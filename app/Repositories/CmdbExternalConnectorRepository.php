@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Repositories;
 
+use App\Core\Crypto;
 use App\DTOs\SaveExternalConnectorDto;
 use App\Models\CmdbExternalConnector;
 use PDO;
@@ -46,29 +47,37 @@ class CmdbExternalConnectorRepository
 
     public function insert(SaveExternalConnectorDto $dto): int
     {
+        $encryptedApiKey = ($dto->apiKey !== null && $dto->apiKey !== '')
+            ? Crypto::encrypt($dto->apiKey)
+            : '';
+        $encryptedWebhookSecret = ($dto->webhookSecret !== null && $dto->webhookSecret !== '')
+            ? Crypto::encrypt($dto->webhookSecret)
+            : null;
+
         $stmt = $this->pdo->prepare("
             INSERT INTO `cmdb_external_connectors` (
-                `name`, `provider`, `api_url`, `api_key_encrypted`, `tenant_id`,
+                `name`, `provider`, `api_url`, `api_key_encrypted`, `webhook_secret_encrypted`, `tenant_id`,
                 `is_active`, `sync_mode`, `sync_interval_minutes`,
                 `attribute_mapping_json`, `filter_criteria_json`, `created_at`, `updated_at`
             ) VALUES (
-                :name, :provider, :api_url, :api_key_encrypted, :tenant_id,
+                :name, :provider, :api_url, :api_key_encrypted, :webhook_secret_encrypted, :tenant_id,
                 :is_active, :sync_mode, :sync_interval_minutes,
                 :attribute_mapping_json, :filter_criteria_json, NOW(), NOW()
             )
         ");
 
         $stmt->execute([
-            'name'                   => $dto->name,
-            'provider'               => $dto->provider->value,
-            'api_url'                => $dto->apiUrl,
-            'api_key_encrypted'      => $dto->apiKey ?? '',
-            'tenant_id'              => $dto->tenantId,
-            'is_active'              => $dto->isActive ? 1 : 0,
-            'sync_mode'              => $dto->syncMode->value,
-            'sync_interval_minutes'  => $dto->syncIntervalMinutes,
-            'attribute_mapping_json' => $dto->attributeMapping !== null ? json_encode($dto->attributeMapping) : null,
-            'filter_criteria_json'   => $dto->filterCriteria !== null ? json_encode($dto->filterCriteria) : null,
+            'name'                     => $dto->name,
+            'provider'                 => $dto->provider->value,
+            'api_url'                  => $dto->apiUrl,
+            'api_key_encrypted'        => $encryptedApiKey,
+            'webhook_secret_encrypted' => $encryptedWebhookSecret,
+            'tenant_id'                => $dto->tenantId,
+            'is_active'                => $dto->isActive ? 1 : 0,
+            'sync_mode'                => $dto->syncMode->value,
+            'sync_interval_minutes'    => $dto->syncIntervalMinutes,
+            'attribute_mapping_json'   => $dto->attributeMapping !== null ? json_encode($dto->attributeMapping) : null,
+            'filter_criteria_json'     => $dto->filterCriteria !== null ? json_encode($dto->filterCriteria) : null,
         ]);
 
         return (int) $this->pdo->lastInsertId();
@@ -91,8 +100,12 @@ class CmdbExternalConnectorRepository
 
         $keyUpdate = '';
         if ($dto->apiKey !== null && $dto->apiKey !== '') {
-            $keyUpdate = ", `api_key_encrypted` = :api_key_encrypted";
-            $fields['api_key_encrypted'] = $dto->apiKey;
+            $keyUpdate .= ", `api_key_encrypted` = :api_key_encrypted";
+            $fields['api_key_encrypted'] = Crypto::encrypt($dto->apiKey);
+        }
+        if ($dto->webhookSecret !== null && $dto->webhookSecret !== '') {
+            $keyUpdate .= ", `webhook_secret_encrypted` = :webhook_secret_encrypted";
+            $fields['webhook_secret_encrypted'] = Crypto::encrypt($dto->webhookSecret);
         }
 
         $stmt = $this->pdo->prepare("

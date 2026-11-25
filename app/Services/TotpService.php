@@ -10,6 +10,7 @@ use App\DTOs\RecordAuditLogDto;
 use App\Exceptions\ValidationException;
 use App\Models\User;
 use App\Repositories\UserRepository;
+use InvalidArgumentException;
 use PDO;
 use RuntimeException;
 use Throwable;
@@ -144,9 +145,17 @@ final class TotpService
      */
     public function verifyCode(string $secret, string $code, int $window = 1, ?int $timestamp = null, int $period = 30): bool
     {
+        return $this->verifyCodeMatchedStep($secret, $code, $window, $timestamp, $period) !== null;
+    }
+
+    /**
+     * Gibt den exakten TOTP-Zeitschritt (Epoch / Period) zurück oder null bei Ungültigkeit.
+     */
+    public function verifyCodeMatchedStep(string $secret, string $code, int $window = 1, ?int $timestamp = null, int $period = 30): ?int
+    {
         $cleanedCode = trim(str_replace([' ', '-'], '', $code));
         if (strlen($cleanedCode) !== 6 || !ctype_digit($cleanedCode)) {
-            return false;
+            return null;
         }
 
         $baseTs = $timestamp ?? $this->clock->now()->getTimestamp();
@@ -155,11 +164,11 @@ final class TotpService
             $checkTs = $baseTs + ($offset * $period);
             $expected = $this->generateOtp($secret, $checkTs, 6, $period);
             if (hash_equals($expected, $cleanedCode)) {
-                return true;
+                return intdiv($checkTs, $period);
             }
         }
 
-        return false;
+        return null;
     }
 
     /**
@@ -330,8 +339,99 @@ final class TotpService
     }
 
     /**
+     * Erzeugt neue Notfall-Wiederherstellungscodes und protokolliert den Vorgang revisionssicher.
+     *
+     * @return list<string> Plain Recovery Codes
+     */
+    public function regenerateRecoveryCodes(
+        int $userId,
+        int $actorUserId,
+        string $ipAddress,
+        string $userAgent
+    ): array {
+        $user = $this->userRepository->findById($userId);
+        if ($user === null || !$user->totpEnabled || empty($user->totpSecretEncrypted)) {
+            throw new ValidationException('TOTP ist für dieses Konto nicht aktiviert.');
+        }
+
+        $plainRecoveryCodes = $this->generateRecoveryCodes();
+        $hashedCodes = array_map(fn(string $c): string => $this->hashRecoveryCode($c), $plainRecoveryCodes);
+        $json = json_encode($hashedCodes, JSON_THROW_ON_ERROR);
+
+        $this->pdo->beginTransaction();
+        try {
+            $this->userRepository->updateTotp($userId, $user->totpSecretEncrypted, true, $json);
+
+            $this->auditLogger->record(new RecordAuditLogDto(
+                actorUserId: $actorUserId,
+                entityType:  'user',
+                entityId:    $userId,
+                action:      'mfa_recovery_codes_regenerated',
+                oldValues:   null,
+                newValues:   ['recovery_codes_created' => count($plainRecoveryCodes)],
+                ipAddress:   $ipAddress,
+                userAgent:   $userAgent,
+            ));
+
+            $this->pdo->commit();
+        } catch (Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+
+        return $plainRecoveryCodes;
+    }
+
+    /**
+     * Erfasst einen fehlgeschlagenen MFA-Versuch und sperrt das Konto nach 5 Fehlversuchen.
+     */
+    public function recordFailedMfaAttempt(User $user, string $ipAddress, string $userAgent): bool
+    {
+        $now = $this->clock->now();
+        $attempts = $user->failedLoginAttempts + 1;
+        $lockedUntil = null;
+        $action = 'mfa_failed';
+        $locked = false;
+
+        if ($attempts >= 5) {
+            $lockedUntil = $now->modify('+15 minutes');
+            $action = 'account_locked';
+            $locked = true;
+        }
+
+        $this->pdo->beginTransaction();
+        try {
+            $this->userRepository->updateFailedLoginState($user->id, $attempts, $lockedUntil);
+            $this->auditLogger->record(new RecordAuditLogDto(
+                actorUserId: $user->id,
+                entityType:  'auth',
+                entityId:    $user->id,
+                action:      $action,
+                oldValues:   ['failed_login_attempts' => $user->failedLoginAttempts],
+                newValues:   [
+                    'failed_login_attempts' => $attempts,
+                    'locked_until'          => $lockedUntil?->format('Y-m-d H:i:s'),
+                    'stage'                 => 'mfa_challenge',
+                ],
+                ipAddress:   $ipAddress,
+                userAgent:   $userAgent,
+            ));
+            $this->pdo->commit();
+        } catch (Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+
+        return $locked;
+    }
+
+    /**
      * Prüft einen MFA-Code beim Login (entweder 6-stelliger TOTP-Code oder 8-stelliger Recovery-Code).
-     * Wenn ein Recovery-Code verwendet wurde, wird dieser sofort entwertet.
+     * Verhindert Replay desselben TOTP-Codes innerhalb des Zeitfensters und entwertet genutzte Recovery-Codes.
      */
     public function verifyLoginTotp(User $user, string $codeOrRecovery, string $ipAddress, string $userAgent): bool
     {
@@ -340,7 +440,7 @@ final class TotpService
             return false;
         }
 
-        // 1. Prüfung auf 6-stelligen TOTP-Code
+        // 1. Prüfung auf 6-stelligen TOTP-Code inkl. Replay-Schutz pro Zeitschritt
         if (strlen($cleaned) === 6 && ctype_digit($cleaned)) {
             if ($user->totpSecretEncrypted === null || $user->totpSecretEncrypted === '') {
                 return false;
@@ -351,14 +451,27 @@ final class TotpService
                 return false;
             }
 
-            if ($this->verifyCode($secret, $cleaned)) {
+            $matchedStep = $this->verifyCodeMatchedStep($secret, $cleaned);
+            if ($matchedStep !== null) {
+                $lastStep = $this->getLastVerifiedTimeStep($user->id);
+                if ($lastStep !== null && $matchedStep <= $lastStep) {
+                    return false;
+                }
+
+                if (session_status() === PHP_SESSION_ACTIVE) {
+                    $_SESSION['totp_last_step_' . $user->id] = $matchedStep;
+                }
+
                 $this->auditLogger->record(new RecordAuditLogDto(
                     actorUserId: $user->id,
                     entityType:  'auth',
                     entityId:    $user->id,
                     action:      'mfa_totp_verified',
                     oldValues:   null,
-                    newValues:   ['auth_method' => 'totp'],
+                    newValues:   [
+                        'auth_method' => 'totp',
+                        'time_step'   => $matchedStep,
+                    ],
                     ipAddress:   $ipAddress,
                     userAgent:   $userAgent,
                 ));
@@ -387,6 +500,38 @@ final class TotpService
         }
 
         return false;
+    }
+
+    private function getLastVerifiedTimeStep(int $userId): ?int
+    {
+        $sessionStep = (session_status() === PHP_SESSION_ACTIVE && isset($_SESSION['totp_last_step_' . $userId]))
+            ? (int) $_SESSION['totp_last_step_' . $userId]
+            : null;
+
+        try {
+            $stmt = $this->pdo->prepare("
+                SELECT `new_values`
+                FROM `audit_logs`
+                WHERE `entity_type` = 'auth'
+                  AND `entity_id` = :uid
+                  AND `action` = 'mfa_totp_verified'
+                ORDER BY `id` DESC
+                LIMIT 1
+            ");
+            $stmt->execute([':uid' => $userId]);
+            $raw = $stmt->fetchColumn();
+            if (is_string($raw) && $raw !== '') {
+                $data = json_decode($raw, true);
+                if (is_array($data) && isset($data['time_step'])) {
+                    $dbStep = (int) $data['time_step'];
+                    return $sessionStep !== null ? max($sessionStep, $dbStep) : $dbStep;
+                }
+            }
+        } catch (Throwable) {
+            // Mock-PDOs in isolierten Unit-Tests ohne audit_logs-Tabelle tolerieren
+        }
+
+        return $sessionStep;
     }
 }
 

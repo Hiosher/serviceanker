@@ -104,28 +104,50 @@ final class RequestTest
 
     private function testIsSecure(): void
     {
-        $_SERVER = [];
-        $request = new Request();
-        $this->assertFalse($request->isSecure(), 'isSecure() false by default');
+        $oldTrusted = getenv('TRUSTED_PROXIES');
+        putenv('TRUSTED_PROXIES');
+        unset($_ENV['TRUSTED_PROXIES']);
 
-        $_SERVER['HTTPS'] = 'on';
-        $this->assertTrue($request->isSecure(), 'isSecure() true when HTTPS=on');
+        try {
+            $_SERVER = [];
+            $request = new Request();
+            $this->assertFalse($request->isSecure(), 'isSecure() false by default');
 
-        $_SERVER['HTTPS'] = 'off';
-        $this->assertFalse($request->isSecure(), 'isSecure() false when HTTPS=off');
+            $_SERVER['HTTPS'] = 'on';
+            $this->assertTrue($request->isSecure(), 'isSecure() true when HTTPS=on');
 
-        unset($_SERVER['HTTPS']);
-        $_SERVER['HTTP_X_FORWARDED_PROTO'] = 'https';
-        $this->assertTrue($request->isSecure(), 'isSecure() true when X-Forwarded-Proto=https');
+            $_SERVER['HTTPS'] = 'off';
+            $this->assertFalse($request->isSecure(), 'isSecure() false when HTTPS=off');
 
-        $_SERVER['HTTP_X_FORWARDED_PROTO'] = 'http';
-        $this->assertFalse($request->isSecure(), 'isSecure() false when X-Forwarded-Proto=http');
+            unset($_SERVER['HTTPS']);
+            $_SERVER['HTTP_X_FORWARDED_PROTO'] = 'https';
+            $this->assertFalse($request->isSecure(), 'isSecure() rejects untrusted X-Forwarded-Proto=https without TRUSTED_PROXIES');
 
-        unset($_SERVER['HTTP_X_FORWARDED_PROTO']);
-        $_SERVER['SERVER_PORT'] = '443';
-        $this->assertTrue($request->isSecure(), 'isSecure() true when SERVER_PORT=443');
+            $_SERVER['REMOTE_ADDR'] = '10.0.0.5';
+            putenv('TRUSTED_PROXIES=10.0.0.0/8');
+            $_ENV['TRUSTED_PROXIES'] = '10.0.0.0/8';
+            $this->assertTrue($request->isSecure(), 'isSecure() true when X-Forwarded-Proto=https from trusted proxy');
 
-        $_SERVER = [];
+            $_SERVER['HTTP_X_FORWARDED_PROTO'] = 'http';
+            $this->assertFalse($request->isSecure(), 'isSecure() false when X-Forwarded-Proto=http');
+
+            unset($_SERVER['HTTP_X_FORWARDED_PROTO'], $_SERVER['REMOTE_ADDR']);
+            putenv('TRUSTED_PROXIES');
+            unset($_ENV['TRUSTED_PROXIES']);
+            $_SERVER['SERVER_PORT'] = '443';
+            $this->assertTrue($request->isSecure(), 'isSecure() true when SERVER_PORT=443');
+
+            $_SERVER = [];
+        } finally {
+            $_SERVER = [];
+            if ($oldTrusted !== false) {
+                putenv("TRUSTED_PROXIES={$oldTrusted}");
+                $_ENV['TRUSTED_PROXIES'] = $oldTrusted;
+            } else {
+                putenv('TRUSTED_PROXIES');
+                unset($_ENV['TRUSTED_PROXIES']);
+            }
+        }
     }
 
     private function testScheme(): void

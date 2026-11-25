@@ -678,6 +678,18 @@ final readonly class ChangeManagementService
 
         $this->assertValidPhaseTransition($detail->changePhase, $dto->targetPhase);
 
+        // Sicherheits-Gate: Durchführung/Abschluss blockieren, falls CAB-Genehmigung abgelehnt oder noch ausstehend ist
+        if (in_array($dto->targetPhase, [ChangePhase::SCHEDULED, ChangePhase::IMPLEMENTING, ChangePhase::PIR_REVIEW, ChangePhase::COMPLETED], true)) {
+            if ($this->approvalService !== null) {
+                if ($this->approvalService->hasRejectedApproval($ticket->id) || $this->approvalService->isWorkflowBlockedOrAborted($ticket->id)) {
+                    throw new ValidationException('Dieser Change kann nicht weitergeführt werden, da eine erforderliche Genehmigung abgelehnt oder abgebrochen wurde.');
+                }
+                if ($detail->changeCategory !== ChangeCategory::STANDARD && !$this->approvalService->isTicketFullyApproved($ticket->id)) {
+                    throw new ValidationException('Dieser Change erfordert vor der Einplanung/Durchführung alle ausstehenden CAB- oder Workflow-Freigaben.');
+                }
+            }
+        }
+
         $now           = $this->clock->now()->setTimezone($this->utc);
         $actualStartAt = $dto->actualStartAt?->setTimezone($this->utc) ?? $detail->actualStartAt;
         $actualEndAt   = $dto->actualEndAt?->setTimezone($this->utc) ?? $detail->actualEndAt;
@@ -922,17 +934,44 @@ final readonly class ChangeManagementService
 
         $now = $this->clock->now()->setTimezone($this->utc);
 
-        $this->changeRepository->updateChangePhaseAndOutcome(
-            ticketId:             $ticketId,
-            phase:                ChangePhase::REJECTED,
-            actualStartAtUtc:     $detail->actualStartAt,
-            actualEndAtUtc:       $detail->actualEndAt,
-            outcome:              ChangeOutcome::CANCELLED,
-            pirSummary:           $reason !== '' ? 'Freigabe abgelehnt: ' . $reason : $detail->pirSummary,
-            pirCompletedByUserId: $actorUserId,
-            pirCompletedAtUtc:    $now,
-            nowUtc:               $now,
-        );
+        $ownTx = !$this->pdo->inTransaction();
+        if ($ownTx) {
+            $this->pdo->beginTransaction();
+        }
+        try {
+            $this->changeRepository->updateChangePhaseAndOutcome(
+                ticketId:             $ticketId,
+                phase:                ChangePhase::REJECTED,
+                actualStartAtUtc:     $detail->actualStartAt,
+                actualEndAtUtc:       $detail->actualEndAt,
+                outcome:              ChangeOutcome::CANCELLED,
+                pirSummary:           $reason !== '' ? 'Freigabe abgelehnt: ' . $reason : $detail->pirSummary,
+                pirCompletedByUserId: $actorUserId,
+                pirCompletedAtUtc:    $now,
+                nowUtc:               $now,
+            );
+
+            if ($ticket->status !== TicketStatus::CLOSED) {
+                $this->ticketRepository->updateStatusWithOptimisticLock(
+                    ticketId:          $ticket->id,
+                    newStatus:         TicketStatus::CLOSED,
+                    resolutionSummary: $reason !== '' ? 'Change abgelehnt: ' . $reason : 'Change-Freigabe abgelehnt.',
+                    resolvedAtUtc:     $ticket->resolvedAt ?? $now,
+                    closedAtUtc:       $now,
+                    expectedVersion:   $ticket->version,
+                    nowUtc:            $now,
+                );
+            }
+
+            if ($ownTx) {
+                $this->pdo->commit();
+            }
+        } catch (Throwable $e) {
+            if ($ownTx && $this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
     }
 
     // =========================================================================

@@ -87,20 +87,43 @@ class NotificationPreferenceRepository
 
     private function executeSave(int $userId, array $preferences): void
     {
-        $stmt = $this->pdo->prepare("
+        $nowStr = (new \DateTimeImmutable('now', new \DateTimeZone('UTC')))->format('Y-m-d H:i:s');
+        $checkStmt = $this->pdo->prepare("
+            SELECT COUNT(*) FROM `user_notification_preferences`
+            WHERE `user_id` = :user_id AND `event_key` = :event_key
+        ");
+        $updateStmt = $this->pdo->prepare("
+            UPDATE `user_notification_preferences`
+            SET `email_enabled` = :email_enabled,
+                `updated_at`    = :updated_at
+            WHERE `user_id` = :user_id AND `event_key` = :event_key
+        ");
+        $insertStmt = $this->pdo->prepare("
             INSERT INTO `user_notification_preferences` (`user_id`, `event_key`, `email_enabled`, `created_at`, `updated_at`)
-            VALUES (:user_id, :event_key, :email_enabled, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-            ON DUPLICATE KEY UPDATE
-                `email_enabled` = VALUES(`email_enabled`),
-                `updated_at`    = CURRENT_TIMESTAMP
+            VALUES (:user_id, :event_key, :email_enabled, :created_at, :updated_at)
         ");
 
         foreach ($preferences as $eventKey => $enabled) {
-            $stmt->execute([
-                ':user_id'       => $userId,
-                ':event_key'     => $eventKey,
-                ':email_enabled' => $enabled ? 1 : 0,
+            $checkStmt->execute([
+                ':user_id'   => $userId,
+                ':event_key' => $eventKey,
             ]);
+            if ((int) $checkStmt->fetchColumn() > 0) {
+                $updateStmt->execute([
+                    ':email_enabled' => $enabled ? 1 : 0,
+                    ':updated_at'    => $nowStr,
+                    ':user_id'       => $userId,
+                    ':event_key'     => $eventKey,
+                ]);
+            } else {
+                $insertStmt->execute([
+                    ':user_id'       => $userId,
+                    ':event_key'     => $eventKey,
+                    ':email_enabled' => $enabled ? 1 : 0,
+                    ':created_at'    => $nowStr,
+                    ':updated_at'    => $nowStr,
+                ]);
+            }
         }
     }
 

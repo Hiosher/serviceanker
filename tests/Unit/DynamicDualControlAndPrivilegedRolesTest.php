@@ -305,6 +305,9 @@ final class DynamicDualControlAndPrivilegedRolesTest
             public function __construct(PDO $pdo, public array &$grants) {
                 parent::__construct($pdo);
             }
+            public function findPendingRoleAssignmentByRoleAndUser(int $roleId, int $targetUserId): ?PermissionGrantRequest {
+                return null;
+            }
             public function insertRoleAssignment(RequestRoleAssignmentGrantDto $dto, DateTimeImmutable $now): int {
                 $this->grants[] = $dto;
                 return count($this->grants);

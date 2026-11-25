@@ -11,7 +11,12 @@ final class Session
             return;
         }
 
-        $forwardedProto = strtolower((string) ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? ''));
+        $trustedProxies = trim((string) Env::get('TRUSTED_PROXIES', ''));
+        $remoteAddr = (string) ($_SERVER['REMOTE_ADDR'] ?? '');
+        $forwardedProto = '';
+        if ($trustedProxies !== '' && $remoteAddr !== '' && UrlSafetyValidator::ipMatchesAllowlist($remoteAddr, $trustedProxies)) {
+            $forwardedProto = strtolower(trim(explode(',', (string) ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? ''), 2)[0]));
+        }
         $appUrl = (string) Env::get('APP_URL', '');
         $isSecure = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
             || $forwardedProto === 'https'

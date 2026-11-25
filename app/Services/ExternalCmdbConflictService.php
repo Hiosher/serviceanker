@@ -79,17 +79,18 @@ class ExternalCmdbConflictService
                         `ip_address` = :ip,
                         `location` = :loc,
                         `sync_status` = 'synced',
-                        `last_synced_at` = :now,
-                        `updated_at` = :now
+                        `last_synced_at` = :synced_at,
+                        `updated_at` = :updated_at
                     WHERE `id` = :id
                 ");
                 $stmt->execute([
-                    'name'   => $remote['name'] ?? $ci->name,
-                    'status' => $remote['status'] ?? $ci->status->value,
-                    'ip'     => $remote['ip_address'] ?? $ci->ipAddress,
-                    'loc'    => $remote['location'] ?? $ci->location,
-                    'now'    => $now,
-                    'id'     => $ci->id,
+                    'name'       => $remote['name'] ?? $ci->name,
+                    'status'     => $remote['status'] ?? $ci->status->value,
+                    'ip'         => $remote['ip_address'] ?? $ci->ipAddress,
+                    'loc'        => $remote['location'] ?? $ci->location,
+                    'synced_at'  => $now,
+                    'updated_at' => $now,
+                    'id'         => $ci->id,
                 ]);
             } else {
                 // Ignorieren: CI-Status wieder auf normal setzen

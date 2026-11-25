@@ -76,15 +76,35 @@ final readonly class UserDeputyService
             throw new ValidationException("Der gewählte Stellvertreter #{$dto->deputyUserId} existiert nicht.");
         }
 
-        if (!$deputy->isActive) {
-            throw new ValidationException('Ein inaktiver Benutzer kann nicht als Stellvertreter hinterlegt werden.');
+        if (!$deputy->isActive || $deputy->isAnonymized) {
+            throw new ValidationException('Ein inaktiver oder anonymisierter Benutzer kann nicht als Stellvertreter hinterlegt werden.');
         }
 
-        // Datumsvalidierung falls angegeben
-        if ($dto->validFrom !== null && $dto->validUntil !== null && $dto->validFrom !== '' && $dto->validUntil !== '') {
-            if ($dto->validFrom > $dto->validUntil) {
-                throw new ValidationException('Das Gültigkeitsende darf nicht vor dem Beginn liegen.');
+        // Verhindert Rechteausweitung über Stellvertretung durch reine Melder oder schreibgeschützte Revisoren
+        if (
+            $deputy->role === \App\Enums\UserRole::REVISOR
+            || ($deputy->role === \App\Enums\UserRole::REQUESTER && $principal->role !== \App\Enums\UserRole::REQUESTER)
+        ) {
+            throw new ValidationException('Ein Benutzer mit der Rolle „Requester“ oder „Revisor“ kann keinen berechtigten Bearbeiter oder Freigeber vertreten.');
+        }
+
+        // Strikte Y-m-d Datumsvalidierung falls angegeben
+        $validFrom = ($dto->validFrom !== null && trim($dto->validFrom) !== '') ? trim($dto->validFrom) : null;
+        $validUntil = ($dto->validUntil !== null && trim($dto->validUntil) !== '') ? trim($dto->validUntil) : null;
+        if ($validFrom !== null) {
+            $parsedFrom = \DateTimeImmutable::createFromFormat('!Y-m-d', $validFrom);
+            if ($parsedFrom === false || $parsedFrom->format('Y-m-d') !== $validFrom) {
+                throw new ValidationException('Ungültiges Startdatum (erwartetes Format: YYYY-MM-DD).');
             }
+        }
+        if ($validUntil !== null) {
+            $parsedUntil = \DateTimeImmutable::createFromFormat('!Y-m-d', $validUntil);
+            if ($parsedUntil === false || $parsedUntil->format('Y-m-d') !== $validUntil) {
+                throw new ValidationException('Ungültiges Enddatum (erwartetes Format: YYYY-MM-DD).');
+            }
+        }
+        if ($validFrom !== null && $validUntil !== null && $validFrom > $validUntil) {
+            throw new ValidationException('Das Gültigkeitsende darf nicht vor dem Beginn liegen.');
         }
 
         $existing = $this->deputyRepository->findByUserAndDeputy($dto->userId, $dto->deputyUserId);

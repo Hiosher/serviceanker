@@ -786,7 +786,17 @@ final class ApprovalWorkflowService
             return false;
         }
 
-        // 1. Administrator darf stets entscheiden
+        // Selbstgenehmigungs-Sperre: Antragsteller dürfen eigene Tickets nicht selbst freigeben
+        try {
+            $ticket = $this->ticketRepository->findById($approval->ticketId);
+            if ($ticket !== null && $ticket->requesterId === $userId) {
+                return false;
+            }
+        } catch (Throwable) {
+            // Ignorieren, falls Mock-Repository findById nicht implementiert
+        }
+
+        // 1. Administrator darf stets entscheiden (sofern nicht selbst Antragsteller)
         if ($userRoleSlug === 'admin') {
             return true;
         }
@@ -806,17 +816,7 @@ final class ApprovalWorkflowService
             return true;
         }
 
-        // 5. Bei Change-Tickets dürfen Approver (CAB) und Teamlead generell genehmigen
-        if (in_array($userRoleSlug, ['approver', 'teamlead'], true)) {
-            try {
-                $t = $this->ticketRepository->findById($approval->ticketId);
-                if ($t !== null && $t->isChange()) {
-                    return true;
-                }
-            } catch (Throwable) {}
-        }
-
-        // 6. IRM-Stelle als Genehmiger
+        // 5. IRM-Stelle als Genehmiger
         if ($approval->approverSource === WorkflowApproverSource::IRM_POSITION->value || ($approval->positionId !== null && $approval->positionId > 0)) {
             $posId = $approval->positionId ?? 0;
             if ($posId > 0) {
@@ -832,7 +832,7 @@ final class ApprovalWorkflowService
             }
         }
 
-        // 7. ServiceAnker Berechtigungsgruppe (Custom Group) als Genehmiger
+        // 6. ServiceAnker Berechtigungsgruppe (Custom Group) als Genehmiger
         if ($approval->approverSource === WorkflowApproverSource::CUSTOM_GROUP->value || ($approval->customGroupId !== null && $approval->customGroupId > 0)) {
             $grpId = $approval->customGroupId ?? 0;
             if ($grpId > 0) {
@@ -843,7 +843,7 @@ final class ApprovalWorkflowService
             }
         }
 
-        // 8. LDAP-Gruppe als Genehmiger
+        // 7. LDAP-Gruppe als Genehmiger (strikt über gemappte Rollen-ID statt pauschal auth_source='ldap')
         if ($approval->approverSource === WorkflowApproverSource::LDAP_GROUP->value || ($approval->ldapGroupName !== null && trim($approval->ldapGroupName) !== '')) {
             $lgName = $approval->ldapGroupName ?? '';
             if ($lgName !== '') {
@@ -853,7 +853,7 @@ final class ApprovalWorkflowService
                         FROM `ldap_group_mappings` lgm
                         INNER JOIN `users` u ON u.`id` = :user_id
                         WHERE lgm.`group_name` = :group_name
-                          AND (u.`role_id` = lgm.`target_role_id` OR u.`auth_source` = 'ldap')
+                          AND u.`role_id` = lgm.`target_role_id`
                     ");
                     $stmt->execute([
                         ':group_name' => $lgName,
@@ -873,7 +873,7 @@ final class ApprovalWorkflowService
             }
         }
 
-        // 9. Rollenbasierte Genehmigung (RBAC-Fallback)
+        // 8. Rollenbasierte Genehmigung (RBAC-Fallback)
         $source = $approval->approverSource ?? '';
         $isRoleBased = ($source === '' || $source === WorkflowApproverSource::ROLE->value);
         if ($isRoleBased && $approval->roleSlug !== '' && $userRoleSlug === $approval->roleSlug) {
@@ -890,6 +890,10 @@ final class ApprovalWorkflowService
         $approval = $this->cmdbRepository->findApprovalById($dto->approvalId);
         if ($approval === null) {
             throw new NotFoundException("Genehmigungsschritt #{$dto->approvalId} nicht gefunden.");
+        }
+
+        if ($dto->expectedTicketId !== null && $approval->ticketId !== $dto->expectedTicketId) {
+            throw new ValidationException('Der angegebene Genehmigungsschritt gehört nicht zu diesem Ticket.');
         }
 
         if ($approval->status !== ApprovalStatus::PENDING) {

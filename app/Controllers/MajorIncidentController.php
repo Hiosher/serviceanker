@@ -18,6 +18,7 @@ use App\Enums\MajorIncidentStatus;
 use App\Enums\MIMResponderRole;
 use App\Exceptions\NotFoundException;
 use App\Exceptions\ValidationException;
+use App\Models\MajorIncident;
 use App\Repositories\MajorIncidentRepository;
 use App\Repositories\TicketRepository;
 use App\Repositories\UserRepository;

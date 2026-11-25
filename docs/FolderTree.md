@@ -121,6 +121,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── Container.php
 │   │   ├── Crypto.php
 │   │   ├── Csrf.php
+│   │   ├── CsvSafetyHelper.php
 │   │   ├── Database.php
 │   │   ├── DatabaseConnection.php
 │   │   ├── Env.php
@@ -134,6 +135,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── Router.php
 │   │   ├── Session.php
 │   │   ├── SystemClock.php
+│   │   ├── UrlSafetyValidator.php
 │   │   └── View.php
 │   ├── DTOs/                               # Typisierte Datentransferobjekte (readonly classes)
 │   │   ├── AddTicketCommentDto.php
@@ -391,6 +393,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── CustomFieldType.php
 │   │   ├── DeflectionAction.php
 │   │   ├── DeflectionResultType.php
+│   │   ├── DeploymentEnvironment.php
 │   │   ├── EmailDirection.php
 │   │   ├── EmailRecipientType.php
 │   │   ├── ExportFormat.php
@@ -871,6 +874,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 062_add_replaces_procurement_id.sql
 │   │   ├── 063_add_procurement_blueprint_allowed_service_centers.sql
 │   │   ├── 064_add_procurement_slas_and_reporting.sql
+│   │   ├── 065_add_webhook_secret_to_cmdb_connectors.sql
 │   │   ├── mysql/
 │   │   │   ├── 001_init_core_rbac_audit.sql
 │   │   │   ├── 002_create_tickets_and_comments.sql
@@ -934,7 +938,8 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── 061_add_procurement_notifications_and_blueprint_recipients.sql
 │   │   │   ├── 062_add_replaces_procurement_id.sql
 │   │   │   ├── 063_add_procurement_blueprint_allowed_service_centers.sql
-│   │   │   └── 064_add_procurement_slas_and_reporting.sql
+│   │   │   ├── 064_add_procurement_slas_and_reporting.sql
+│   │   │   └── 065_add_webhook_secret_to_cmdb_connectors.sql
 │   │   ├── pgsql/
 │   │   │   ├── 001_init_core_rbac_audit.sql
 │   │   │   ├── 002_create_tickets_and_comments.sql
@@ -998,7 +1003,8 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── 061_add_procurement_notifications_and_blueprint_recipients.sql
 │   │   │   ├── 062_add_replaces_procurement_id.sql
 │   │   │   ├── 063_add_procurement_blueprint_allowed_service_centers.sql
-│   │   │   └── 064_add_procurement_slas_and_reporting.sql
+│   │   │   ├── 064_add_procurement_slas_and_reporting.sql
+│   │   │   └── 065_add_webhook_secret_to_cmdb_connectors.sql
 │   │   └── sqlsrv/
 │   │       ├── 001_init_core_rbac_audit.sql
 │   │       ├── 002_create_tickets_and_comments.sql
@@ -1062,7 +1068,8 @@ serviceanker/                       # Repository-Root
 │   │       ├── 061_add_procurement_notifications_and_blueprint_recipients.sql
 │   │       ├── 062_add_replaces_procurement_id.sql
 │   │       ├── 063_add_procurement_blueprint_allowed_service_centers.sql
-│   │       └── 064_add_procurement_slas_and_reporting.sql
+│   │       ├── 064_add_procurement_slas_and_reporting.sql
+│   │       └── 065_add_webhook_secret_to_cmdb_connectors.sql
 │   └── seeds/                              # Initiale Stammdaten & Entwicklungs-Testdaten
 │       ├── .gitkeep
 │       ├── DatabaseSeeder.php
@@ -1145,6 +1152,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 061-dark-mode-and-theme-switcher.md
 │   │   ├── 062-configurable-color-schemes-and-corporate-design.md
 │   │   ├── 063-blueprint-designer-navigation-and-color-coding.md
+│   │   ├── 064-environment-aware-db-hardening-instructions.md
 │   │   └── _template.md
 │   ├── FolderTree.md                       # Automatisierte Projekt- und Verzeichnisstruktur
 │   ├── gui_guidelines.md                   # GUI Design- & Gestaltungsrichtlinien
@@ -1327,6 +1335,7 @@ serviceanker/                       # Repository-Root
 │       ├── RoutingRuleServiceTest.php
 │       ├── SacmServiceTest.php
 │       ├── ScimProvisioningTest.php
+│       ├── SecurityAndPortabilityRegressionTest.php
 │       ├── SecurityHardeningTest.php
 │       ├── SelectiveSeedingTest.php
 │       ├── ServiceCatalogViewAndSearchTest.php

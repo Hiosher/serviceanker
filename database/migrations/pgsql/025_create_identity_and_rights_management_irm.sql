@@ -13,10 +13,10 @@ CREATE TABLE IF NOT EXISTS "org_positions" (
     "description" TEXT NULL,
     "department" VARCHAR(100) NULL,
     "supervisor_position_id" INTEGER NULL,
-    "is_active" SMALLINT(1) NOT NULL DEFAULT 1,
+    "is_active" SMALLINT NOT NULL DEFAULT 1,
     "created_at" TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    "updated_at" TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ,
-    CONSTRAINT "fk_org_pos_supervisor" FOREIGN KEY ("supervisor_position_id") 
+    "updated_at" TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT "fk_org_pos_supervisor" FOREIGN KEY ("supervisor_position_id")
         REFERENCES "org_positions"("id") ON DELETE RESTRICT
 );
 
@@ -27,33 +27,33 @@ CREATE TABLE IF NOT EXISTS "user_positions" (
     "id" SERIAL PRIMARY KEY,
     "user_id" INTEGER NOT NULL,
     "position_id" INTEGER NOT NULL,
-    "is_primary" SMALLINT(1) NOT NULL DEFAULT 1,
+    "is_primary" SMALLINT NOT NULL DEFAULT 1,
     "valid_from" DATE NOT NULL,
     "valid_until" DATE NULL,
     "created_at" TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT "fk_user_pos_user" FOREIGN KEY ("user_id") REFERENCES "users"("id") ON DELETE CASCADE,
     CONSTRAINT "fk_user_pos_pos" FOREIGN KEY ("position_id") REFERENCES "org_positions"("id") ON DELETE RESTRICT,
-    UNIQUE KEY "uq_user_pos_period" ("user_id", "position_id", "valid_from")
+    CONSTRAINT "uq_user_pos_period" UNIQUE ("user_id", "position_id", "valid_from")
 );
 
 -- ----------------------------------------------------------------------------
 -- 3. Erweiterung: configuration_items (Verantwortlichkeiten Fach & Berechtigungsmanager)
 -- ----------------------------------------------------------------------------
-SET @col_ci_bo_exists = (
-    SELECT COUNT(*) 
-    FROM information_schema.columns 
-    WHERE table_schema = DATABASE() 
-      AND table_name = 'configuration_items' 
-      AND column_name = 'business_owner_id'
-);
-SET @sql_col_ci_bo = IF(
-    @col_ci_bo_exists = 0,
-    'ALTER TABLE "configuration_items" ADD COLUMN "business_owner_id" INTEGER NULL AFTER "owner_id", ADD COLUMN "access_manager_id" INTEGER NULL AFTER "business_owner_id", ADD CONSTRAINT "fk_ci_business_owner" FOREIGN KEY ("business_owner_id") REFERENCES "users"("id") ON DELETE SET NULL, ADD CONSTRAINT "fk_ci_access_manager" FOREIGN KEY ("access_manager_id") REFERENCES "users"("id") ON DELETE SET NULL',
-    'SELECT 1'
-);
-PREPARE stmt_col_ci_bo FROM @sql_col_ci_bo;
-EXECUTE stmt_col_ci_bo;
-DEALLOCATE PREPARE stmt_col_ci_bo;
+ALTER TABLE "configuration_items"
+    ADD COLUMN IF NOT EXISTS "business_owner_id" INTEGER NULL,
+    ADD COLUMN IF NOT EXISTS "access_manager_id" INTEGER NULL;
+
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_ci_business_owner') THEN
+        ALTER TABLE "configuration_items"
+            ADD CONSTRAINT "fk_ci_business_owner" FOREIGN KEY ("business_owner_id") REFERENCES "users"("id") ON DELETE SET NULL;
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_ci_access_manager') THEN
+        ALTER TABLE "configuration_items"
+            ADD CONSTRAINT "fk_ci_access_manager" FOREIGN KEY ("access_manager_id") REFERENCES "users"("id") ON DELETE SET NULL;
+    END IF;
+END $$;
 
 -- ----------------------------------------------------------------------------
 -- 4. Tabelle: irm_entitlements (Berechtigungen / Rollen an CIs)
@@ -62,17 +62,17 @@ CREATE TABLE IF NOT EXISTS "irm_entitlements" (
     "id" SERIAL PRIMARY KEY,
     "ci_id" INTEGER NOT NULL,
     "name" VARCHAR(150) NOT NULL,
-    "identifier" VARCHAR(100) NOT NULL ,
+    "identifier" VARCHAR(100) NOT NULL,
     "description" TEXT NULL,
-    "risk_level" ENUM('low', 'medium', 'high', 'critical') NOT NULL DEFAULT 'low',
-    "is_auto_provisionable" SMALLINT(1) NOT NULL DEFAULT 0,
-    "provisioning_type" ENUM('ldap_group', 'manual_ticket', 'webhook') NOT NULL DEFAULT 'manual_ticket',
-    "provisioning_target" VARCHAR(255) NULL ,
-    "is_active" SMALLINT(1) NOT NULL DEFAULT 1,
+    "risk_level" VARCHAR(20) NOT NULL DEFAULT 'low',
+    "is_auto_provisionable" SMALLINT NOT NULL DEFAULT 0,
+    "provisioning_type" VARCHAR(30) NOT NULL DEFAULT 'manual_ticket',
+    "provisioning_target" VARCHAR(255) NULL,
+    "is_active" SMALLINT NOT NULL DEFAULT 1,
     "created_at" TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    "updated_at" TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ,
+    "updated_at" TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT "fk_entitlement_ci" FOREIGN KEY ("ci_id") REFERENCES "configuration_items"("id") ON DELETE RESTRICT,
-    UNIQUE KEY "uq_ci_entitlement" ("ci_id", "identifier")
+    CONSTRAINT "uq_ci_entitlement" UNIQUE ("ci_id", "identifier")
 );
 
 -- ----------------------------------------------------------------------------
@@ -85,7 +85,7 @@ CREATE TABLE IF NOT EXISTS "irm_position_entitlements" (
     "created_at" TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT "fk_pos_ent_pos" FOREIGN KEY ("position_id") REFERENCES "org_positions"("id") ON DELETE CASCADE,
     CONSTRAINT "fk_pos_ent_ent" FOREIGN KEY ("entitlement_id") REFERENCES "irm_entitlements"("id") ON DELETE CASCADE,
-    UNIQUE KEY "uq_pos_ent" ("position_id", "entitlement_id")
+    CONSTRAINT "uq_pos_ent" UNIQUE ("position_id", "entitlement_id")
 );
 
 -- ----------------------------------------------------------------------------
@@ -95,16 +95,16 @@ CREATE TABLE IF NOT EXISTS "irm_user_entitlements" (
     "id" SERIAL PRIMARY KEY,
     "user_id" INTEGER NOT NULL,
     "entitlement_id" INTEGER NOT NULL,
-    "assignment_type" ENUM('position_based', 'direct_exception') NOT NULL DEFAULT 'position_based',
-    "source_position_id" INTEGER NULL ,
-    "ticket_id" INTEGER NULL ,
-    "status" ENUM('active', 'pending_provisioning', 'pending_revocation', 'revoked', 'expired') NOT NULL DEFAULT 'pending_provisioning',
+    "assignment_type" VARCHAR(30) NOT NULL DEFAULT 'position_based',
+    "source_position_id" INTEGER NULL,
+    "ticket_id" INTEGER NULL,
+    "status" VARCHAR(30) NOT NULL DEFAULT 'pending_provisioning',
     "valid_from" DATE NOT NULL,
     "valid_until" DATE NULL,
     "last_certified_at" TIMESTAMP NULL DEFAULT NULL,
     "last_certified_by" INTEGER NULL,
     "created_at" TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    "updated_at" TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ,
+    "updated_at" TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT "fk_user_ent_user" FOREIGN KEY ("user_id") REFERENCES "users"("id") ON DELETE CASCADE,
     CONSTRAINT "fk_user_ent_ent" FOREIGN KEY ("entitlement_id") REFERENCES "irm_entitlements"("id") ON DELETE RESTRICT,
     CONSTRAINT "fk_user_ent_pos" FOREIGN KEY ("source_position_id") REFERENCES "org_positions"("id") ON DELETE SET NULL,
@@ -119,8 +119,8 @@ CREATE INDEX IF NOT EXISTS "idx_user_ent_lookup" ON "irm_user_entitlements" ("us
 CREATE TABLE IF NOT EXISTS "irm_provisioning_queue" (
     "id" SERIAL PRIMARY KEY,
     "user_entitlement_id" INTEGER NOT NULL,
-    "action" ENUM('grant', 'revoke') NOT NULL,
-    "status" ENUM('pending', 'processing', 'completed', 'failed') NOT NULL DEFAULT 'pending',
+    "action" VARCHAR(20) NOT NULL,
+    "status" VARCHAR(20) NOT NULL DEFAULT 'pending',
     "attempts" INTEGER NOT NULL DEFAULT 0,
     "error_message" TEXT NULL,
     "scheduled_at" TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -139,7 +139,7 @@ CREATE TABLE IF NOT EXISTS "irm_certification_campaigns" (
     "ci_id" INTEGER NOT NULL,
     "reviewer_id" INTEGER NOT NULL,
     "deadline" DATE NOT NULL,
-    "status" ENUM('active', 'completed', 'cancelled') NOT NULL DEFAULT 'active',
+    "status" VARCHAR(20) NOT NULL DEFAULT 'active',
     "created_at" TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT "fk_camp_ci" FOREIGN KEY ("ci_id") REFERENCES "configuration_items"("id") ON DELETE RESTRICT,
     CONSTRAINT "fk_camp_reviewer" FOREIGN KEY ("reviewer_id") REFERENCES "users"("id") ON DELETE RESTRICT
@@ -149,7 +149,7 @@ CREATE TABLE IF NOT EXISTS "irm_certification_items" (
     "id" SERIAL PRIMARY KEY,
     "campaign_id" INTEGER NOT NULL,
     "user_entitlement_id" INTEGER NOT NULL,
-    "decision" ENUM('pending', 'confirmed', 'revoked') NOT NULL DEFAULT 'pending',
+    "decision" VARCHAR(20) NOT NULL DEFAULT 'pending',
     "comment" TEXT NULL,
     "decided_at" TIMESTAMP NULL DEFAULT NULL,
     "decided_by" INTEGER NULL,
@@ -162,28 +162,31 @@ CREATE TABLE IF NOT EXISTS "irm_certification_items" (
 -- 9. Berechtigungen (Permissions) & Rollen-Zuweisung
 -- ----------------------------------------------------------------------------
 INSERT INTO "permissions" ("slug", "module", "description") VALUES
-('irm.admin', 'irm', 'Vollzugriff: Stellenverwaltung, Sollkonzepte, Connector-Konfiguration, Queue-Einsicht'),
-('irm.positions.manage', 'irm', 'Organisatorische Stellen anlegen, pflegen und Mitarbeiter zuordnen'),
-('irm.entitlements.manage', 'irm', 'Berechtigungen an CIs und Soll-Matrix verwalten'),
-('irm.ci.manage_entitlements', 'irm', 'Soll-Matrix eigener CIs verwalten und Ausnahmen freigeben'),
-('irm.certification.review', 'irm', 'Periodische Rezertifizierungen (Access Reviews) durchführen'),
-('irm.fulfillment.process', 'irm', 'Manuelle Zuweisungs- und Entzugs-Aufträge bearbeiten'),
-('irm.team.view_rights', 'irm', 'Ist-Berechtigungen unterstellter Mitarbeiter einsehen'),
-('irm.requests.approve_supervisor', 'irm', 'Disziplinarische Freigabe von Berechtigungsanträgen'),
-('irm.catalog.request', 'irm', 'Berechtigungen über den Service-Katalog anfordern'),
-('irm.audit.view', 'irm', 'Revisionssichere IRM-Auswertungen und Rezertifizierungs-Historie einsehen'),
-('irm.reports.export', 'irm', 'IRM-Berichte und Soll-Ist-Abweichungen exportieren')
-ON DUPLICATE KEY UPDATE "module" = VALUES("module"), "description" = VALUES("description");
+    ('irm.admin', 'irm', 'Vollzugriff: Stellenverwaltung, Sollkonzepte, Connector-Konfiguration, Queue-Einsicht'),
+    ('irm.positions.manage', 'irm', 'Organisatorische Stellen anlegen, pflegen und Mitarbeiter zuordnen'),
+    ('irm.entitlements.manage', 'irm', 'Berechtigungen an CIs und Soll-Matrix verwalten'),
+    ('irm.ci.manage_entitlements', 'irm', 'Soll-Matrix eigener CIs verwalten und Ausnahmen freigeben'),
+    ('irm.certification.review', 'irm', 'Periodische Rezertifizierungen (Access Reviews) durchführen'),
+    ('irm.fulfillment.process', 'irm', 'Manuelle Zuweisungs- und Entzugs-Aufträge bearbeiten'),
+    ('irm.team.view_rights', 'irm', 'Ist-Berechtigungen unterstellter Mitarbeiter einsehen'),
+    ('irm.requests.approve_supervisor', 'irm', 'Disziplinarische Freigabe von Berechtigungsanträgen'),
+    ('irm.catalog.request', 'irm', 'Berechtigungen über den Service-Katalog anfordern'),
+    ('irm.audit.view', 'irm', 'Revisionssichere IRM-Auswertungen und Rezertifizierungs-Historie einsehen'),
+    ('irm.reports.export', 'irm', 'IRM-Berichte und Soll-Ist-Abweichungen exportieren')
+ON CONFLICT ("slug") DO UPDATE SET
+    "module" = EXCLUDED."module",
+    "description" = EXCLUDED."description";
 
 -- Admin erhält alle IRM-Rechte
-INSERT IGNORE INTO "role_permissions" ("role_id", "permission_id")
+INSERT INTO "role_permissions" ("role_id", "permission_id")
 SELECT r."id", p."id"
 FROM "roles" r
 CROSS JOIN "permissions" p
-WHERE r."slug" = 'admin' AND p."module" = 'irm';
+WHERE r."slug" = 'admin' AND p."module" = 'irm'
+ON CONFLICT ("role_id", "permission_id") DO NOTHING;
 
 -- Teamlead (Führungskraft)
-INSERT IGNORE INTO "role_permissions" ("role_id", "permission_id")
+INSERT INTO "role_permissions" ("role_id", "permission_id")
 SELECT r."id", p."id"
 FROM "roles" r
 CROSS JOIN "permissions" p
@@ -193,10 +196,11 @@ WHERE r."slug" = 'teamlead' AND p."slug" IN (
     'irm.ci.manage_entitlements',
     'irm.certification.review',
     'irm.catalog.request'
-);
+)
+ON CONFLICT ("role_id", "permission_id") DO NOTHING;
 
 -- Approver (Genehmiger)
-INSERT IGNORE INTO "role_permissions" ("role_id", "permission_id")
+INSERT INTO "role_permissions" ("role_id", "permission_id")
 SELECT r."id", p."id"
 FROM "roles" r
 CROSS JOIN "permissions" p
@@ -204,20 +208,22 @@ WHERE r."slug" = 'approver' AND p."slug" IN (
     'irm.requests.approve_supervisor',
     'irm.certification.review',
     'irm.catalog.request'
-);
+)
+ON CONFLICT ("role_id", "permission_id") DO NOTHING;
 
 -- Agent (Bearbeiter / Berechtigungsmanager)
-INSERT IGNORE INTO "role_permissions" ("role_id", "permission_id")
+INSERT INTO "role_permissions" ("role_id", "permission_id")
 SELECT r."id", p."id"
 FROM "roles" r
 CROSS JOIN "permissions" p
 WHERE r."slug" = 'agent' AND p."slug" IN (
     'irm.fulfillment.process',
     'irm.catalog.request'
-);
+)
+ON CONFLICT ("role_id", "permission_id") DO NOTHING;
 
 -- Revisor (Prüfer)
-INSERT IGNORE INTO "role_permissions" ("role_id", "permission_id")
+INSERT INTO "role_permissions" ("role_id", "permission_id")
 SELECT r."id", p."id"
 FROM "roles" r
 CROSS JOIN "permissions" p
@@ -227,14 +233,16 @@ WHERE r."slug" = 'revisor' AND p."slug" IN (
     'irm.certification.review',
     'irm.audit.view',
     'irm.reports.export'
-);
+)
+ON CONFLICT ("role_id", "permission_id") DO NOTHING;
 
 -- Requester (Melder)
-INSERT IGNORE INTO "role_permissions" ("role_id", "permission_id")
+INSERT INTO "role_permissions" ("role_id", "permission_id")
 SELECT r."id", p."id"
 FROM "roles" r
 CROSS JOIN "permissions" p
-WHERE r."slug" = 'requester' AND p."slug" = 'irm.catalog.request';
+WHERE r."slug" = 'requester' AND p."slug" = 'irm.catalog.request'
+ON CONFLICT ("role_id", "permission_id") DO NOTHING;
 
 -- ----------------------------------------------------------------------------
 -- 10. Standard Service-Katalog-Leistung für Berechtigungsantrag
@@ -256,7 +264,7 @@ INSERT INTO "service_catalog_items" (
         {"name": "validity_type", "label": "Gültigkeitsdauer", "type": "select", "required": true, "options": ["permanent", "temporary"]},
         {"name": "valid_until", "label": "Befristet bis (Stichtag)", "type": "date", "required": false},
         {"name": "justification", "label": "Begründung des Zugriffs", "type": "textarea", "required": true}
-    ]',
+    ]'::jsonb,
     'low',
     'medium',
     'p3_medium',
@@ -265,9 +273,8 @@ INSERT INTO "service_catalog_items" (
     20,
     1
 )
-ON DUPLICATE KEY UPDATE
-    "name" = VALUES("name"),
-    "category" = VALUES("category"),
-    "description" = VALUES("description"),
-    "form_schema" = VALUES("form_schema");
-
+ON CONFLICT ("slug") DO UPDATE SET
+    "name" = EXCLUDED."name",
+    "category" = EXCLUDED."category",
+    "description" = EXCLUDED."description",
+    "form_schema" = EXCLUDED."form_schema";

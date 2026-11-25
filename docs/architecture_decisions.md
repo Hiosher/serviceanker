@@ -58,6 +58,7 @@ Um bei wachsender Projektgröße Spaghetticode zu verhindern, gilt eine strikte 
 * **Repository (`App\Repositories\TicketRepository`):**
   * Kapselt ausschließlich den Datenbankzugriff via `PDO` und Prepared Statements (`findById()`, `save()`, `findOpenChildTickets()`).
   * Nimmt Entitäten entgegen oder gibt Entitäten (bzw. typisierte Collections) zurück.
+  * **Multi-DBMS-Portabilität & PDO-Kompatibilität:** SQL-Abfragen müssen über MySQL/MariaDB, PostgreSQL und Microsoft SQL Server (über `QueryNormalizer`) lauffähig bleiben. Dialekt-Lock-ins (`ON DUPLICATE KEY UPDATE`, `INSERT IGNORE`, `JSON_EXTRACT`, `DATE_ADD`/`DATE_SUB`, `TIMESTAMPDIFF`, `IF(c,a,b)`) sowie mehrfach verwendete benannte PDO-Parameter in derselben Query (inkompatibel mit nativen Prepared Statements) sind verboten. Schema-Migrationen werden synchron für `database/migrations/`, `pgsql/` und `sqlsrv/` (inkl. Vermeidung mehrerer Kaskadenpfade / Msg 1785 und Pflege von `DatabaseMigrationService::TRANSFER_ORDER`) bereitgestellt.
   * Enthält **keine Geschäftslogik**: Berechnet keine SLAs, prüft keine Statusübergänge und löst keine Events aus.
 * **Service (`App\Services\TicketService`, `SlaCalculatorService`):**
   * Enthält die gesamte ITIL-Geschäftslogik.
@@ -84,8 +85,8 @@ Controller sind schlanke Vermittler: Sie prüfen Berechtigungen (RBAC & CSRF), v
 }
 ```
 
-* **Globale Sicherheits-Header & gehärtete Cookies:**
-  Jeder HTTP-Response muss über die globale Middleware-Pipeline mit zentralen Schutzheadern (`X-Frame-Options: SAMEORIGIN`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy: camera=(), microphone=(), geolocation=()`) ausgeliefert werden. Session-Cookies (`Session::start()`) tragen ausnahmslos die Schutzattribute `HttpOnly`, `SameSite=Strict` und in Produktions- bzw. HTTPS-Umgebungen `Secure`.
+* **Globale Sicherheits-Header, Trusted Proxies & gehärtete Cookies:**
+  Jeder HTTP-Response muss über die globale Middleware-Pipeline mit zentralen Schutzheadern (`X-Frame-Options: SAMEORIGIN`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy: camera=(), microphone=(), geolocation=()`) ausgeliefert werden. Session-Cookies (`Session::start()`) tragen ausnahmslos die Schutzattribute `HttpOnly`, `SameSite=Strict` und in Produktions- bzw. HTTPS-Umgebungen `Secure`; Proxy-Header wie `X-Forwarded-Proto` werden in `Request` und `Session` ausschließlich für in `TRUSTED_PROXIES` definierte Reverse Proxies ausgewertet.
 
 ---
 
@@ -127,9 +128,9 @@ Der `EventDispatcher` entkoppelt Kernprozesse (z. B. `TicketStatusChangedEvent`)
 * **Strikte Trennung von HTML, CSS und JavaScript (Zero Inline Code):**
   In PHP-View-Templates unter `views/` sind `<script>`-Tags, `<style>`-Tags, Inline-`style="..."`-Attribute sowie Inline-Event-Handler (`onclick=`, `onchange=`, `onsubmit=`, `oninput=` etc.) strikt verboten (automatisiert geprüft durch Check 11 in `bin/verify_docs.php`). Dynamische Werte für JavaScript werden ausschließlich über mit `e($value)` bzw. `e((string) json_encode(...))` maskierte `data-*`-Attribute übergeben und durch ES6-Module unter `public/assets/js/modules/` verarbeitet.
 * **Schutz vor Server-Side Request Forgery (SSRF):**
-  Alle Services mit ausgehenden HTTP-Verbindungen (z. B. `WebhookQueueService`, LLM-Clients) müssen Zieladressen validieren. Private und reservierte IP-Bereiche (`127.0.0.0/8`, `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `169.254.169.254`), Docker-interne Hostnamen sowie unzulässige Protokolle (cURL strikt auf `HTTP` und `HTTPS` beschränkt) werden blockiert.
+  Alle Services mit ausgehenden HTTP-Verbindungen (Webhooks, OIDC-Discovery/JWKS, externe CMDB-Connectors, LLM-Clients) müssen Zieladressen zwingend über [`App\Core\UrlSafetyValidator`](../app/Core/UrlSafetyValidator.php) validieren und dessen gehärtete cURL-Optionen (`CURLOPT_FOLLOWLOCATION = false`, Schema-Sperre auf `HTTP`/`HTTPS`, `CURLOPT_RESOLVE` IP-Pinning gegen DNS-Rebinding) nutzen. Cloud-Metadaten-/Link-Local-Ziele (`169.254.0.0/16`, `fe80::/10`, `metadata.google.internal`), eingebettete URL-Credentials sowie oktale/hexadezimale/dezimale IPv4-Kodierungen (`0x...`, `2130706433`) werden konsequent geprüft bzw. blockiert; private On-Premise-Netze lassen sich ausschließlich explizit über `ALLOW_PRIVATE_NETWORK_URLS` oder gezielt per `PRIVATE_NETWORK_ALLOWLIST` freischalten.
 * **Schutz vor CSV Formula Injection (CWE-1236):**
-  Beim Generieren von CSV- oder Excel-Exporten (`ReportingService`) müssen Zellinhalte, die mit `['=', '+', '-', '@', "\t", "\r"]` beginnen, durch Voranstellen eines einfachen Apostrophs (`'`) neutralisiert werden, um die Ausführung bösartiger Tabellen-Befehle beim Öffnen durch Anwender zu verhindern.
+  Beim Generieren sämtlicher CSV- oder Excel-Exporte muss [`App\Core\CsvSafetyHelper`](../app/Core/CsvSafetyHelper.php) angewendet werden, der Zellinhalte beginnend mit `['=', '+', '-', '@', "\t", "\r", "\n"]` (auch nach führenden Leerzeichen) durch ein führendes Apostroph (`'`) neutralisiert.
 * **Sicheres Dateianhang-Handling:**
   * Hochgeladene Dateien werden anhand ihrer tatsächlichen Magic-Bytes (`finfo_file`) auf erlaubte MIME-Types geprüft.
   * Die Speicherung erfolgt **außerhalb des `public/`-Webroots** unter einem zufällig generierten UUID-Dateinamen. Der Original-Dateiname wird nur in der Datenbank gespeichert.
@@ -162,11 +163,11 @@ Die Benutzeroberfläche folgt den in [`docs/gui_guidelines.md`](gui_guidelines.m
 Der vertrauliche Umgang mit Drittsystem-Zugangsdaten, kryptografischen Schlüsseln und die Sicherstellung einer lückenlosen Transportverschlüsselung sind verbindliche Kernbestandteile der ServiceAnker-Architektur:
 
 * **Verschlüsselung sensibler Secrets (AES-256-GCM):**
-  Alle sensiblen Zugangsdaten (SMTP- und IMAP-Passwörter, LDAP-Bind-Passwörter, Microsoft 365 OAuth-Client-Secrets sowie private SSL/TLS-Schlüssel) dürfen **niemals im Klartext** in der Datenbank gespeichert werden. Sie müssen vor dem Persistieren über [`App\Core\Crypto::encrypt()`](../app/Core/Crypto.php#L17) mit AES-256-GCM verschlüsselt werden.
-* **Verpflichtender kryptografischer `APP_KEY`:**
-  Der für `Crypto::encrypt()` und `decrypt()` genutzte `APP_KEY` muss mindestens 32 Bytes (256 Bit Entropie) aufweisen. Ein statischer Default-Schlüssel ist in Nicht-Local-Umgebungen (`production`, `staging`) strikt verboten – [`Crypto::resolveKey()`](../app/Core/Crypto.php#L83) bricht bei fehlendem Schlüssel mit einer `RuntimeException` ab.
-* **Kryptografisches Token-Hashing (Einmal-Tokens):**
-  Sicherheitsrelevante Einmal-Tokens (Passwort-Reset-Tokens, CSAT-Feedback-Links, CMDB-API-Keys, Inbound-Webhook-Monitoring-Tokens) werden niemals im Klartext in der Datenbank gespeichert. In der Datenbank liegt ausnahmslos der SHA-256-Hash (`hash('sha256', $token)`) des Tokens vor.
+  Alle sensiblen Zugangsdaten (SMTP- und IMAP-Passwörter, LDAP-Bind-Passwörter, Microsoft 365 OAuth-Client-Secrets, CMDB-Webhook-Secrets `webhook_secret_encrypted` sowie private SSL/TLS-Schlüssel) dürfen **niemals im Klartext** in der Datenbank gespeichert werden. Sie müssen vor dem Persistieren über [`App\Core\Crypto::encrypt()`](../app/Core/Crypto.php#L17) mit AES-256-GCM verschlüsselt werden.
+* **Verpflichtender kryptografischer `APP_KEY` & Verbot schwacher Produktions-Defaults:**
+  Der für `Crypto::encrypt()` und `decrypt()` genutzte `APP_KEY` muss mindestens 32 Bytes (256 Bit Entropie) aufweisen. Ein statischer Default-Schlüssel ist in Nicht-Local-Umgebungen (`production`, `staging`) strikt verboten – [`Crypto::resolveKey()`](../app/Core/Crypto.php#L83) bricht bei fehlendem Schlüssel mit einer `RuntimeException` ab. Ebenso verweigern [`Database::createConnection()`](../app/Core/Database.php), Seeder und der Container-Entrypoint in `APP_ENV=production` bekannte Entwicklungs-Defaults (`secret_password`, `root_secret`) und leere DB-Passwörter; `DatabaseSeeder` vergibt ohne `ADMIN_INITIAL_PASSWORD` ein zufälliges Einmalpasswort mit `must_change_password = 1`.
+* **Kryptografisches Token-Hashing & Verifikation von ID-Tokens / Webhooks:**
+  Sicherheitsrelevante Einmal-Tokens (Passwort-Reset-Tokens, CSAT-Feedback-Links, CMDB-API-Keys, Inbound-Webhook-Monitoring-Tokens) werden niemals im Klartext in der Datenbank gespeichert; persistiert wird ausnahmslos der SHA-256-Hash (`hash('sha256', $token)`). OIDC ID-Tokens werden in `OidcAuthService` kryptografisch gegen das JWKS verifiziert (`RS256`/`ES256`, `iss`/`aud`/`exp`/`nbf`/`nonce`), eingehende CMDB-Webhooks in `ExternalCmdbApiController` per HMAC-SHA256 bzw. Bearer-Secret über `hash_equals()`.
 * **Transportverschlüsselung & HTTPS-Erzwingung (HSTS):**
   * Das Einbinden von SSL/TLS-Zertifikaten (PEM) erfordert zwingend einen kryptografischen Schlüsselabgleich (`openssl_x509_check_private_key()`) vor dem Speichern, um versehentliche Fehlkonfigurationen auszuschließen.
   * Private Schlüsseldateien im Dateisystem (`storage/ssl/privkey.pem`) müssen mit den restriktiven Dateirechten `0600` geschützt werden.

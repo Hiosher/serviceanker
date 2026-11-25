@@ -69,6 +69,7 @@ final readonly class GdprAnonymizerService
         $usersCount       = 0;
         $ticketsCount     = 0;
         $attachmentsCount = 0;
+        $filesToDelete    = [];
 
         $this->pdo->beginTransaction();
         try {
@@ -84,10 +85,12 @@ final readonly class GdprAnonymizerService
                 $ticketsCount++;
             }
 
-            // 3. Physische Dateianhänge löschen
+            // 3. Anhangsdatensätze in DB löschen (physische Dateien erst NACH Commit entfernen)
             foreach ($attachmentsDel as $att) {
-                $this->attachmentService->deletePhysicalFile($att['stored_uuid_filename']);
                 $this->reportingRepository->deleteAttachmentRecord((int) $att['id']);
+                if (!empty($att['stored_uuid_filename'])) {
+                    $filesToDelete[] = (string) $att['stored_uuid_filename'];
+                }
                 $attachmentsCount++;
             }
 
@@ -128,6 +131,15 @@ final readonly class GdprAnonymizerService
 
             $this->pdo->commit();
 
+            // Physische Dateilöschung erst nach erfolgreichem DB-Commit ausführen
+            foreach ($filesToDelete as $storedFilename) {
+                try {
+                    $this->attachmentService->deletePhysicalFile($storedFilename);
+                } catch (Throwable) {
+                    // Physischer Bereinigungsfehler darf bereits committeten DSGVO-Lauf nicht mehr rückgängig machen
+                }
+            }
+
             $logs[] = "DSGVO-Bereinigung erfolgreich abgeschlossen: {$details}";
 
             return new GdprAnonymizationResultDto(
@@ -143,15 +155,19 @@ final readonly class GdprAnonymizerService
                 $this->pdo->rollBack();
             }
 
-            $this->reportingRepository->insertGdprCleanupLog(
-                retentionDays:      $dto->retentionDays,
-                usersAnonymized:    $usersCount,
-                ticketsScrubbed:    $ticketsCount,
-                commentsScrubbed:   $ticketsCount,
-                attachmentsDeleted: $attachmentsCount,
-                status:             'failed',
-                details:            'Fehler beim Bereinigungslauf: ' . $e->getMessage(),
-            );
+            try {
+                $this->reportingRepository->insertGdprCleanupLog(
+                    retentionDays:      $dto->retentionDays,
+                    usersAnonymized:    0,
+                    ticketsScrubbed:    0,
+                    commentsScrubbed:   0,
+                    attachmentsDeleted: 0,
+                    status:             'failed',
+                    details:            'Fehler beim Bereinigungslauf: ' . $e->getMessage(),
+                );
+            } catch (Throwable) {
+                // Logging-Fehler im Fehlerpfad ignorieren
+            }
 
             $logs[] = 'FEHLER: ' . $e->getMessage();
 

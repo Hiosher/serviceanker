@@ -368,7 +368,9 @@ final class SystemHealthService
                 if ($driver === 'sqlsrv') {
                     $tableExists = (bool) $pdo->query("SELECT 1 FROM sys.tables WHERE name = 'schema_migrations'")->fetchColumn();
                 } elseif ($driver === 'pgsql') {
-                    $tableExists = (bool) $pdo->query("SELECT 1 FROM information_schema.tables WHERE table_name = 'schema_migrations'")->fetchColumn();
+                    $tableExists = (bool) $pdo->query("SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'schema_migrations'")->fetchColumn();
+                } elseif ($driver === 'sqlite') {
+                    $tableExists = (bool) $pdo->query("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'schema_migrations'")->fetchColumn();
                 } else {
                     $tableExists = (bool) $pdo->query("SHOW TABLES LIKE 'schema_migrations'")->fetchColumn();
                 }
@@ -683,7 +685,13 @@ final class SystemHealthService
                 return $info;
             }
 
-            $tables = $pdo->query('SHOW TABLES')->fetchAll(PDO::FETCH_COLUMN) ?: [];
+            $driver = $pdo->getAttribute(PDO::ATTR_DRIVER_NAME);
+            $tables = match ($driver) {
+                'sqlsrv' => $pdo->query("SELECT name FROM sys.tables")->fetchAll(PDO::FETCH_COLUMN) ?: [],
+                'pgsql'  => $pdo->query("SELECT tablename FROM pg_tables WHERE schemaname = 'public'")->fetchAll(PDO::FETCH_COLUMN) ?: [],
+                'sqlite' => $pdo->query("SELECT name FROM sqlite_master WHERE type = 'table'")->fetchAll(PDO::FETCH_COLUMN) ?: [],
+                default  => $pdo->query('SHOW TABLES')->fetchAll(PDO::FETCH_COLUMN) ?: [],
+            };
 
             if (in_array('mail_queue', $tables, true)) {
                 $stmt = $pdo->query("SELECT status, COUNT(*) AS cnt FROM mail_queue WHERE status IN ('queued', 'failed') GROUP BY status");

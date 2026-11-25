@@ -1896,6 +1896,14 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
                         <div class="adm-set-meta-label">Benutzer</div>
                         <div class="adm-set-meta-value text-mono"><?= e((string) ($dbData['username'] ?? 'serviceanker_user')) ?></div>
                     </div>
+                    <div>
+                        <div class="adm-set-meta-label">Installationsumgebung</div>
+                        <div class="adm-set-meta-value"><?= e((string) ($dbData['environment_label'] ?? ($detectedDbEnvironment?->shortLabel() ?? 'Docker'))) ?></div>
+                    </div>
+                    <div>
+                        <div class="adm-set-meta-label">Konfiguration (.env)</div>
+                        <div class="adm-set-meta-value"><?= !empty($dbData['env_writable']) ? 'Beschreibbar' : 'Schreibgeschützt (Host)' ?></div>
+                    </div>
                 </div>
             </div>
         </div>
@@ -2006,6 +2014,18 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
 
                         <div class="adm-set-form-grid mb-lg">
                             <div class="form-group mb-0">
+                                <label for="gen-environment">Installationsumgebung *</label>
+                                <select id="gen-environment" class="form-control" data-no-search="true" required>
+                                    <?php $selectedEnvKey = (string) ($detectedDbEnvironment?->value ?? 'docker_local'); ?>
+                                    <?php foreach ($dbEnvironments ?? [] as $envCase): ?>
+                                        <option value="<?= e($envCase->value) ?>" data-default-host="<?= e($envCase->defaultMysqlHostFilter()) ?>" <?= ($selectedEnvKey === $envCase->value) ? 'selected' : '' ?>>
+                                            <?= e($envCase->label()) ?>
+                                        </option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </div>
+
+                            <div class="form-group mb-0">
                                 <label for="gen-driver">RDBMS-Treiber *</label>
                                 <select id="gen-driver" class="form-control" data-no-search="true" required>
                                     <option value="mysql" <?= ($dbHard?->driver === 'mysql') ? 'selected' : '' ?>>MySQL / MariaDB</option>
@@ -2049,9 +2069,23 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
                                 <input type="password" id="gen-aud-pass" class="form-control" placeholder="Optional">
                             </div>
 
+                            <?php
+                            $initialDriver = (string) ($dbHard?->driver ?? 'mysql');
+                            $initialHostLabel = $initialDriver === 'mysql' ? 'MySQL Host-Filter' : 'Datenbank-Schema';
+                            $initialHostValue = match ($initialDriver) {
+                                'pgsql'  => 'public',
+                                'sqlsrv' => 'dbo',
+                                default  => $detectedDbEnvironment?->defaultMysqlHostFilter() ?? '%',
+                            };
+                            $initialHostPlaceholder = match ($initialDriver) {
+                                'pgsql'  => 'public',
+                                'sqlsrv' => 'dbo',
+                                default  => '% (Docker) oder localhost',
+                            };
+                            ?>
                             <div class="form-group mb-0">
-                                <label for="gen-host">Host-Filter / Schema</label>
-                                <input type="text" id="gen-host" class="form-control" value="%" placeholder="% (MySQL) oder public (PG)">
+                                <label for="gen-host" id="gen-host-label"><?= e($initialHostLabel) ?></label>
+                                <input type="text" id="gen-host" class="form-control" value="<?= e($initialHostValue) ?>" placeholder="<?= e($initialHostPlaceholder) ?>">
                             </div>
                         </div>
 
@@ -2095,8 +2129,13 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
                             </div>
                         </div>
 
-                        <div class="text-muted">
-                            <?= svg_icon('info') ?> <strong>Nächste Schritte:</strong> Führe das SQL-Skript als Datenbank-Administrator (z. B. <code>root</code> / <code>sa</code> / <code>postgres</code>) in deinem RDBMS aus, hinterlege die angezeigten Zeilen in deiner <code>.env</code>-Datei und führe <code>php bin/migrate.php</code> aus.
+                        <div id="hardening-instructions-panel" class="adm-set-env-guide">
+                            <div class="adm-set-env-guide-header">
+                                <strong class="adm-set-card-title"><?= svg_icon('server') ?> Nächste Schritte nach Installationsumgebung</strong>
+                                <div id="hardening-env-tabs" class="adm-set-env-tabs" role="tablist" aria-label="Installationsumgebung wählen"></div>
+                            </div>
+                            <div id="hardening-env-warnings" class="adm-set-env-warnings d-none"></div>
+                            <div id="hardening-env-steps" class="adm-set-env-steps"></div>
                         </div>
                     </div>
 
@@ -2118,7 +2157,9 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
             <div class="card-body">
                 <div id="migration-alert" class="alert d-none mb-lg"></div>
 
-                <form id="db-migration-form">
+                <form id="db-migration-form"
+                      data-is-docker="<?= !empty($dbData['is_docker']) ? '1' : '0' ?>"
+                      data-env-writable="<?= !empty($dbData['env_writable']) ? '1' : '0' ?>">
                     <div class="adm-set-form-grid mb-lg">
                         <div class="form-group mb-0">
                             <label for="target-driver">Ziel-Datenbanksystem *</label>

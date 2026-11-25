@@ -365,19 +365,21 @@ final readonly class AppProcurementController
 
             // Optional mitgelieferte Herstellerunterlage beim Erstantrag speichern
             $file = $request->file('initial_vendor_document');
-            if (is_array($file) && ($file['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_OK && !empty($file['tmp_name'])) {
+            if ($file !== null && $file->isValidUpload() && is_file($file->tmpPath)) {
                 $docCatStr = (string) $request->input('initial_document_category', 'product_sheet');
                 $docCat = ProcurementDocumentCategory::tryFrom($docCatStr) ?? ProcurementDocumentCategory::PRODUCT_SHEET;
+                $finfo = new \finfo(FILEINFO_MIME_TYPE);
+                $detectedMime = (string) ($finfo->file($file->tmpPath) ?: 'application/octet-stream');
                 $this->procurementService->uploadAttachment(
                     new UploadProcurementAttachmentDto(
                         procurementId:    $created->id,
                         gateInstanceId:   null,
                         uploadedByUserId: $actorId,
                         documentCategory: $docCat,
-                        originalFilename: (string) ($file['name'] ?? 'unterlage.txt'),
-                        tmpFilePath:      (string) $file['tmp_name'],
-                        mimeType:         (string) ($file['type'] ?? 'application/octet-stream'),
-                        fileSizeBytes:    (int) ($file['size'] ?? 0),
+                        originalFilename: $file->originalName !== '' ? $file->originalName : 'unterlage.txt',
+                        tmpFilePath:      $file->tmpPath,
+                        mimeType:         $detectedMime,
+                        fileSizeBytes:    $file->sizeBytes,
                     ),
                     $request->ip(),
                     $request->userAgent()
@@ -402,6 +404,11 @@ final readonly class AppProcurementController
     {
         try {
             $proc = $this->procurementService->getRequestById((int) $id);
+            $actorId = (int) Session::get('user_id', 0);
+            $roleSlug = (string) Session::get('role_slug', 'requester');
+            if ($actorId <= 0 || ($proc->requesterUserId !== $actorId && $roleSlug !== 'admin' && !Session::hasPermission('procurement.manage'))) {
+                Response::abort($request, 403, 'Du bist nicht berechtigt, diesen Beschaffungsentwurf zu bearbeiten.');
+            }
             if ($proc->status !== ProcurementStatus::DRAFT) {
                 Session::flash('error', 'Bereits eingereichte Anträge können nicht mehr über den Entwurfs-Assistenten bearbeitet werden.');
                 Response::redirect('/app-procurement/' . $proc->id);
@@ -470,6 +477,11 @@ final readonly class AppProcurementController
             $annualStr    = trim((string) $request->input('estimated_annual_cost', ''));
 
             $proc = $this->procurementService->getRequestById($procId);
+            $actorId = (int) Session::get('user_id', 0);
+            $roleSlug = (string) Session::get('role_slug', 'requester');
+            if ($actorId <= 0 || ($proc->requesterUserId !== $actorId && $roleSlug !== 'admin' && !Session::hasPermission('procurement.manage'))) {
+                Response::abort($request, 403, 'Du bist nicht berechtigt, diesen Beschaffungsentwurf zu ändern.');
+            }
             $blueprint = $this->blueprintService->getBlueprintById($proc->blueprintId);
             $targetCiType = \App\Enums\CiType::tryFrom($rawCiType)?->value ?? ($proc->targetCiType ?? $blueprint->defaultCiType ?? 'software');
 
@@ -627,13 +639,17 @@ final readonly class AppProcurementController
         try {
             $proc = $this->procurementService->getRequestById((int) $id);
             $gates = $this->procurementService->getGatesForRequest($proc->id);
+
+            $currentUserId  = (int) Session::get('user_id', 0);
+            $roleSlug       = (string) Session::get('role_slug', 'requester');
+            if (!$this->canViewProcurement($proc, $gates, $currentUserId, $roleSlug)) {
+                Response::abort($request, 403, 'Du hast keine Berechtigung, diese Beschaffungsakte einzusehen.');
+            }
+
             $comments = $this->procurementService->getCommentsForRequest($proc->id);
             $attachments = $this->procurementService->getAttachmentsForRequest($proc->id);
             $votes = $this->procurementService->getVotesForRequest($proc->id);
             $clarifications = $this->procurementService->getClarificationsForRequest($proc->id);
-
-            $currentUserId  = (int) Session::get('user_id', 0);
-            $roleSlug       = (string) Session::get('role_slug', 'requester');
             $canDecideGates = $roleSlug === 'admin' || Session::hasPermission('procurement.gate.decide') || Session::hasPermission('procurement.manage');
             $canVote        = $canDecideGates;
             $canReopen      = $roleSlug === 'admin' || Session::hasPermission('procurement.gate.reopen') || Session::hasPermission('procurement.manage');
@@ -876,10 +892,10 @@ final readonly class AppProcurementController
                 throw new NotFoundException('Prüf-Gate nicht gefunden.');
             }
 
-            $actorId = (int) Session::get('user_id', 1);
+            $actorId = (int) Session::get('user_id', 0);
             $roleSlug = (string) Session::get('role_slug', 'requester');
             $proc = $this->procurementService->getRequestById($procId);
-            if (!$this->isUserAuthorizedForGate($targetGate, $proc, $actorId, $roleSlug)) {
+            if ($actorId <= 0 || ($roleSlug !== 'admin' && !Session::hasPermission('procurement.manage') && !$this->isUserAuthorizedForGate($targetGate, $proc, $actorId, $roleSlug))) {
                 throw new ValidationException('Du bist nicht berechtigt, dieses Prüf-Gate zu entscheiden.');
             }
 
@@ -909,7 +925,6 @@ final readonly class AppProcurementController
                 }
             }
 
-            $actorId = (int) Session::get('user_id', 1);
             $dto = new SubmitGateDecisionDto(
                 procurementId:         $procId,
                 gateInstanceId:        $gId,
@@ -951,10 +966,10 @@ final readonly class AppProcurementController
                 throw new NotFoundException('Prüf-Gate nicht gefunden.');
             }
 
-            $actorId  = (int) Session::get('user_id', 1);
+            $actorId  = (int) Session::get('user_id', 0);
             $roleSlug = (string) Session::get('role_slug', 'requester');
             $proc     = $this->procurementService->getRequestById($procId);
-            if (!$this->isUserAuthorizedForGate($targetGate, $proc, $actorId, $roleSlug)) {
+            if ($actorId <= 0 || ($roleSlug !== 'admin' && !Session::hasPermission('procurement.manage') && !$this->isUserAuthorizedForGate($targetGate, $proc, $actorId, $roleSlug))) {
                 throw new ValidationException('Du bist nicht berechtigt, für dieses Prüf-Gate abzustimmen.');
             }
 
@@ -972,7 +987,7 @@ final readonly class AppProcurementController
             $dto = new SubmitGateVoteDto(
                 procurementId:    $procId,
                 gateInstanceId:   $gId,
-                actorUserId:      (int) Session::get('user_id', 1),
+                actorUserId:      $actorId,
                 voteStatus:       $voteStatus,
                 formData:         [],
                 conditionsText:   $conds,
@@ -998,12 +1013,22 @@ final readonly class AppProcurementController
         try {
             $procId   = (int) $id;
             $gId      = (int) $gateId;
+            $actorId  = (int) Session::get('user_id', 0);
+            $roleSlug = (string) Session::get('role_slug', 'requester');
+            $proc     = $this->procurementService->getRequestById($procId);
+            $targetGate = $this->procurementService->getGateById($gId);
+            if ($targetGate === null || $targetGate->procurementId !== $proc->id) {
+                throw new NotFoundException('Prüf-Gate wurde nicht gefunden.');
+            }
+            if ($actorId <= 0 || ($roleSlug !== 'admin' && !Session::hasPermission('procurement.manage') && !$this->isUserAuthorizedForGate($targetGate, $proc, $actorId, $roleSlug))) {
+                throw new ValidationException('Du bist nicht berechtigt, für dieses Prüf-Gate eine Rückfrage zu stellen.');
+            }
             $question = trim((string) $request->input('question', ''));
 
             $dto = new RequestClarificationDto(
                 procurementId:  $procId,
                 gateInstanceId: $gId,
-                actorUserId:    (int) Session::get('user_id', 1),
+                actorUserId:    $actorId,
                 question:       $question,
             );
 
@@ -1021,12 +1046,29 @@ final readonly class AppProcurementController
     public function answerClarification(Request $request, string $id, string $clarId): void
     {
         try {
-            $cId    = (int) $clarId;
+            $procId   = (int) $id;
+            $cId      = (int) $clarId;
+            $actorId  = (int) Session::get('user_id', 0);
+            $roleSlug = (string) Session::get('role_slug', 'requester');
+            $proc     = $this->procurementService->getRequestById($procId);
+            if ($actorId <= 0 || ($proc->requesterUserId !== $actorId && $roleSlug !== 'admin' && !Session::hasPermission('procurement.manage'))) {
+                throw new ValidationException('Du bist nicht berechtigt, Rückfragen zu diesem Antrag zu beantworten.');
+            }
+            $clarOwned = false;
+            foreach ($this->procurementService->getClarificationsForRequest($procId) as $clar) {
+                if ($clar->id === $cId && $clar->procurementId === $procId) {
+                    $clarOwned = true;
+                    break;
+                }
+            }
+            if (!$clarOwned) {
+                throw new NotFoundException("Rückfrage #{$cId} wurde in dieser Beschaffungsakte nicht gefunden.");
+            }
             $answer = trim((string) $request->input('answer', ''));
 
             $dto = new AnswerClarificationDto(
                 clarificationId: $cId,
-                actorUserId:     (int) Session::get('user_id', 1),
+                actorUserId:     $actorId,
                 answer:          $answer,
             );
 
@@ -1044,14 +1086,19 @@ final readonly class AppProcurementController
     public function reopenGate(Request $request, string $id, string $gateId): void
     {
         try {
-            $procId = (int) $id;
-            $gId    = (int) $gateId;
+            $procId   = (int) $id;
+            $gId      = (int) $gateId;
+            $actorId  = (int) Session::get('user_id', 0);
+            $roleSlug = (string) Session::get('role_slug', 'requester');
+            if ($actorId <= 0 || ($roleSlug !== 'admin' && !Session::hasPermission('procurement.gate.reopen') && !Session::hasPermission('procurement.manage'))) {
+                throw new ValidationException('Du bist nicht berechtigt, dieses Prüf-Gate wiederzueröffnen.');
+            }
             $reason = trim((string) $request->input('reason', ''));
 
             $dto = new ReopenGateDto(
                 procurementId:  $procId,
                 gateInstanceId: $gId,
-                actorUserId:    (int) Session::get('user_id', 1),
+                actorUserId:    $actorId,
                 reason:         $reason,
             );
 
@@ -1084,7 +1131,7 @@ final readonly class AppProcurementController
                 throw new NotFoundException('Prüf-Gate nicht gefunden.');
             }
 
-            $actorId  = (int) Session::get('user_id', 1);
+            $actorId  = (int) Session::get('user_id', 0);
             $roleSlug = (string) Session::get('role_slug', 'requester');
 
             $canAssignAny = $roleSlug === 'admin'
@@ -1093,7 +1140,7 @@ final readonly class AppProcurementController
 
             $isAssigned = $this->isUserAuthorizedForGate($targetGate, $proc, $actorId, $roleSlug);
 
-            if (!$canAssignAny && !$isAssigned) {
+            if ($actorId <= 0 || (!$canAssignAny && !$isAssigned)) {
                 throw new ValidationException('Du bist nicht berechtigt, dieses Prüf-Gate zuzuweisen oder zu delegieren.');
             }
 
@@ -1143,7 +1190,7 @@ final readonly class AppProcurementController
 
             $dto = new InsertAdhocGateDto(
                 procurementId:          $procId,
-                actorUserId:            (int) Session::get('user_id', 1),
+                actorUserId:            (int) Session::get('user_id', 0),
                 gateTitle:              $title,
                 stageKey:               $stageKey,
                 insertAfterGateKey:     $afterKey,
@@ -1167,7 +1214,14 @@ final readonly class AppProcurementController
     public function addComment(Request $request, string $id): void
     {
         try {
-            $procId = (int) $id;
+            $procId   = (int) $id;
+            $actorId  = (int) Session::get('user_id', 0);
+            $roleSlug = (string) Session::get('role_slug', 'requester');
+            $proc     = $this->procurementService->getRequestById($procId);
+            $gates    = $this->procurementService->getGatesForRequest($proc->id);
+            if (!$this->canViewProcurement($proc, $gates, $actorId, $roleSlug)) {
+                throw new ValidationException('Du bist nicht berechtigt, diese Beschaffungsakte zu kommentieren.');
+            }
             $body   = trim((string) $request->input('body', ''));
             $type   = (string) $request->input('comment_type', 'note');
             $internal = ((string) $request->input('is_internal', '0')) === '1';
@@ -1176,7 +1230,7 @@ final readonly class AppProcurementController
                 new AddProcurementCommentDto(
                     procurementId:  $procId,
                     gateInstanceId: null,
-                    userId:         (int) Session::get('user_id', 1),
+                    userId:         $actorId,
                     commentType:    $type,
                     isInternal:     $internal,
                     body:           $body,
@@ -1195,26 +1249,42 @@ final readonly class AppProcurementController
     public function uploadAttachment(Request $request, string $id): void
     {
         try {
-            $procId = (int) $id;
+            $procId   = (int) $id;
+            $actorId  = (int) Session::get('user_id', 0);
+            $roleSlug = (string) Session::get('role_slug', 'requester');
+            $proc     = $this->procurementService->getRequestById($procId);
+            $gates    = $this->procurementService->getGatesForRequest($proc->id);
+            if (!$this->canViewProcurement($proc, $gates, $actorId, $roleSlug)) {
+                throw new ValidationException('Du bist nicht berechtigt, Dateien an diese Beschaffungsakte anzuhängen.');
+            }
             $file   = $request->file('document');
-            if (!is_array($file) || ($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK || empty($file['tmp_name'])) {
+            if ($file === null || !$file->isValidUpload() || !is_file($file->tmpPath)) {
                 throw new ValidationException('Bitte wähle eine gültige Datei zum Hochladen aus.');
+            }
+
+            $originalName = $file->originalName !== '' ? $file->originalName : 'dokument.txt';
+            $ext = strtolower(pathinfo($originalName, PATHINFO_EXTENSION));
+            $allowedExtensions = ['pdf', 'txt', 'csv', 'md', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'png', 'jpg', 'jpeg', 'gif', 'webp'];
+            if ($ext === '' || !in_array($ext, $allowedExtensions, true)) {
+                throw new ValidationException('Dateityp nicht erlaubt. Zulässig sind gängige Dokumente (PDF, Office, TXT/CSV/MD) sowie Rasterbilder (PNG/JPG/WEBP/GIF).');
             }
 
             $catStr = (string) $request->input('document_category', 'general');
             $cat    = ProcurementDocumentCategory::tryFrom($catStr) ?? ProcurementDocumentCategory::GENERAL;
             $gateId = (int) $request->input('gate_instance_id', 0);
+            $finfo  = new \finfo(FILEINFO_MIME_TYPE);
+            $detectedMime = (string) ($finfo->file($file->tmpPath) ?: 'application/octet-stream');
 
             $att = $this->procurementService->uploadAttachment(
                 new UploadProcurementAttachmentDto(
                     procurementId:    $procId,
                     gateInstanceId:   $gateId > 0 ? $gateId : null,
-                    uploadedByUserId: (int) Session::get('user_id', 1),
+                    uploadedByUserId: $actorId,
                     documentCategory: $cat,
-                    originalFilename: (string) ($file['name'] ?? 'dokument.txt'),
-                    tmpFilePath:      (string) $file['tmp_name'],
-                    mimeType:         (string) ($file['type'] ?? 'application/octet-stream'),
-                    fileSizeBytes:    (int) ($file['size'] ?? 0),
+                    originalFilename: $originalName,
+                    tmpFilePath:      $file->tmpPath,
+                    mimeType:         $detectedMime,
+                    fileSizeBytes:    $file->sizeBytes,
                 ),
                 $request->ip(),
                 $request->userAgent()
@@ -1233,14 +1303,31 @@ final readonly class AppProcurementController
 
     public function downloadAttachment(Request $request, string $id, string $attachmentId): void
     {
+        try {
+            $proc = $this->procurementService->getRequestById((int) $id);
+        } catch (NotFoundException) {
+            Response::abort($request, 404, 'Beschaffungsakte nicht gefunden.');
+        }
+
+        $gates = $this->procurementService->getGatesForRequest($proc->id);
+        $actorId = (int) Session::get('user_id', 0);
+        $roleSlug = (string) Session::get('role_slug', 'requester');
+        if (!$this->canViewProcurement($proc, $gates, $actorId, $roleSlug)) {
+            Response::abort($request, 403, 'Du bist nicht berechtigt, Anhänge dieser Beschaffungsakte herunterzuladen.');
+        }
+
         $att = $this->procurementRepository->findAttachmentById((int) $attachmentId);
-        if ($att === null || $att->procurementId !== (int) $id || !is_file($att->storagePath)) {
+        if ($att === null || $att->procurementId !== $proc->id || !is_file($att->storagePath)) {
             Session::flash('error', 'Angeforderte Unterlage wurde nicht gefunden.');
-            Response::redirect('/app-procurement/' . (int) $id);
+            Response::redirect('/app-procurement/' . $proc->id);
             return;
         }
 
-        $isInline = $request->input('inline') === '1' || str_starts_with($att->mimeType, 'image/');
+        // Aktive Inhalte wie SVG/HTML niemals inline ausliefern (Stored-XSS-Schutz)
+        $mimeLower = strtolower($att->mimeType);
+        $safeInlineMimes = ['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'application/pdf'];
+        $isInline = ($request->input('inline') === '1' || str_starts_with($mimeLower, 'image/'))
+            && in_array($mimeLower, $safeInlineMimes, true);
         $disposition = $isInline ? 'inline' : 'attachment';
 
         header('Content-Type: ' . ($isInline ? $att->mimeType : 'application/octet-stream'));
@@ -1258,7 +1345,7 @@ final readonly class AppProcurementController
             $rawCiType = trim((string) $request->input('cmdb_ci_type', ''));
             $dto = new ExecuteProcurementTransitionDto(
                 procurementId:            $procId,
-                actorUserId:              (int) Session::get('user_id', 1),
+                actorUserId:              (int) Session::get('user_id', 0),
                 createCmdbCi:             ((string) $request->input('create_cmdb_ci', '0')) === '1',
                 cmdbCriticality:          (string) $request->input('cmdb_criticality', 'medium'),
                 createSamContract:        ((string) $request->input('create_sam_contract', '0')) === '1',
@@ -1285,6 +1372,11 @@ final readonly class AppProcurementController
         try {
             $proc           = $this->procurementService->getRequestById((int) $id);
             $gates          = $this->procurementService->getGatesForRequest($proc->id);
+            $actorId        = (int) Session::get('user_id', 0);
+            $roleSlug       = (string) Session::get('role_slug', 'requester');
+            if (!$this->canViewProcurement($proc, $gates, $actorId, $roleSlug)) {
+                Response::abort($request, 403, 'Du bist nicht berechtigt, das PDF dieser Beschaffungsakte zu exportieren.');
+            }
             $attachments    = $this->procurementService->getAttachmentsForRequest($proc->id);
             $votes          = $this->procurementService->getVotesForRequest($proc->id);
             $clarifications = $this->procurementService->getClarificationsForRequest($proc->id);
@@ -1340,15 +1432,19 @@ final readonly class AppProcurementController
 
     public function saveTestCase(Request $request, string $id, string $gateId): void
     {
-        $procId = (int) $id;
-        $gId    = (int) $gateId;
-        $actorId = (int) Session::get('user_id', 1);
+        $procId   = (int) $id;
+        $gId      = (int) $gateId;
+        $actorId  = (int) Session::get('user_id', 0);
+        $roleSlug = (string) Session::get('role_slug', 'requester');
 
         try {
             $proc = $this->procurementService->getRequestById($procId);
             $gate = $this->procurementService->getGateById($gId);
             if ($gate === null || $gate->procurementId !== $proc->id) {
                 throw new NotFoundException('Prüf-Gate wurde nicht gefunden.');
+            }
+            if ($actorId <= 0 || ($roleSlug !== 'admin' && !Session::hasPermission('procurement.manage') && !$this->isUserAuthorizedForGate($gate, $proc, $actorId, $roleSlug))) {
+                throw new ValidationException('Du bist nicht berechtigt, Testfälle in diesem Prüf-Gate zu bearbeiten.');
             }
 
             $tcId      = (int) $request->input('test_case_id', 0);
@@ -1398,12 +1494,22 @@ final readonly class AppProcurementController
 
     public function deleteTestCase(Request $request, string $id, string $caseId): void
     {
-        $procId = (int) $id;
-        $cId    = (int) $caseId;
-        $actorId = (int) Session::get('user_id', 1);
+        $procId   = (int) $id;
+        $cId      = (int) $caseId;
+        $actorId  = (int) Session::get('user_id', 0);
+        $roleSlug = (string) Session::get('role_slug', 'requester');
 
         try {
-            $this->testService->deleteTestCase($cId, $actorId, $request->ip(), $request->userAgent());
+            $proc = $this->procurementService->getRequestById($procId);
+            $tc   = $this->testService->getTestCaseById($cId);
+            if ($tc === null || $tc->procurementId !== $proc->id) {
+                throw new NotFoundException("Testfall #{$cId} wurde in dieser Beschaffungsakte nicht gefunden.");
+            }
+            $gate = $this->procurementService->getGateById($tc->gateInstanceId);
+            if ($gate === null || $actorId <= 0 || ($roleSlug !== 'admin' && !Session::hasPermission('procurement.manage') && !$this->isUserAuthorizedForGate($gate, $proc, $actorId, $roleSlug))) {
+                throw new ValidationException('Du bist nicht berechtigt, diesen Testfall zu löschen.');
+            }
+            $this->testService->deleteTestCase($cId, $actorId, $request->ip(), $request->userAgent(), $procId);
 
             if ($request->isAjax() || str_contains((string) $request->header('Accept'), 'application/json')) {
                 Response::json(['success' => true]);
@@ -1424,30 +1530,44 @@ final readonly class AppProcurementController
 
     public function uploadTestScreenshot(Request $request, string $id, string $caseId): void
     {
-        $procId = (int) $id;
-        $cId    = (int) $caseId;
-        $actorId = (int) Session::get('user_id', 1);
+        $procId   = (int) $id;
+        $cId      = (int) $caseId;
+        $actorId  = (int) Session::get('user_id', 0);
+        $roleSlug = (string) Session::get('role_slug', 'requester');
 
+        $tmpPasteFile = null;
         try {
+            $proc = $this->procurementService->getRequestById($procId);
+            $tc   = $this->testService->getTestCaseById($cId);
+            if ($tc === null || $tc->procurementId !== $proc->id) {
+                throw new NotFoundException("Testfall #{$cId} wurde in dieser Beschaffungsakte nicht gefunden.");
+            }
+            $gate = $this->procurementService->getGateById($tc->gateInstanceId);
+            if ($gate === null || $actorId <= 0 || ($roleSlug !== 'admin' && !Session::hasPermission('procurement.manage') && !$this->isUserAuthorizedForGate($gate, $proc, $actorId, $roleSlug))) {
+                throw new ValidationException('Du bist nicht berechtigt, Screenshots zu diesem Testfall hochzuladen.');
+            }
             $dataUri = $request->input('data_uri');
             $tmpFile = null;
             $origFilename = 'screenshot_' . date('Ymd_His') . '.png';
-            $mimeType = 'image/png';
 
             if (is_string($dataUri) && str_starts_with($dataUri, 'data:')) {
                 if (preg_match('/^data:([^;]+);base64,(.*)$/', $dataUri, $matches)) {
-                    $mimeType = $matches[1];
+                    $declaredMime = strtolower(trim($matches[1]));
                     $data = base64_decode($matches[2], true);
-                    if ($data === false) {
+                    if ($data === false || $data === '') {
                         throw new ValidationException('Ungültige Bilddaten aus der Zwischenablage.');
                     }
-                    $tmpFile = tempnam(sys_get_temp_dir(), 'test_paste_');
-                    file_put_contents($tmpFile, $data);
+                    $tmpPasteFile = tempnam(sys_get_temp_dir(), 'test_paste_');
+                    if ($tmpPasteFile === false) {
+                        throw new \RuntimeException('Temporäre Datei für Screenshot konnte nicht erstellt werden.');
+                    }
+                    file_put_contents($tmpPasteFile, $data);
+                    $tmpFile = $tmpPasteFile;
                     $inputFilename = trim((string) $request->input('filename', ''));
                     if ($inputFilename !== '') {
                         $origFilename = $inputFilename;
                     } else {
-                        $ext = match ($mimeType) {
+                        $ext = match ($declaredMime) {
                             'image/jpeg' => 'jpg',
                             'image/webp' => 'webp',
                             'image/gif'  => 'gif',
@@ -1458,27 +1578,29 @@ final readonly class AppProcurementController
                 } else {
                     throw new ValidationException('Ungültiges Data-URI Format.');
                 }
-            } elseif (isset($_FILES['screenshot']) && is_uploaded_file($_FILES['screenshot']['tmp_name'])) {
-                $tmpFile = $_FILES['screenshot']['tmp_name'];
-                $origFilename = $_FILES['screenshot']['name'] ?: 'screenshot.png';
-                $mimeType = $_FILES['screenshot']['type'] ?: 'image/png';
             } else {
-                throw new ValidationException('Keine Datei oder Bilddaten übermittelt.');
+                $uploaded = $request->file('screenshot');
+                if ($uploaded !== null && $uploaded->isValidUpload() && is_file($uploaded->tmpPath)) {
+                    $tmpFile = $uploaded->tmpPath;
+                    $origFilename = $uploaded->originalName !== '' ? $uploaded->originalName : 'screenshot.png';
+                } else {
+                    throw new ValidationException('Keine Datei oder Bilddaten übermittelt.');
+                }
             }
+
+            $finfo = new \finfo(FILEINFO_MIME_TYPE);
+            $mimeType = (string) ($finfo->file($tmpFile) ?: 'application/octet-stream');
 
             $att = $this->testService->attachScreenshot(
-                testCaseId:       $cId,
-                actorUserId:      $actorId,
-                originalFilename: $origFilename,
-                tmpFilePath:      $tmpFile,
-                mimeType:         $mimeType,
-                ip:               $request->ip(),
-                ua:               $request->userAgent()
+                testCaseId:            $cId,
+                actorUserId:           $actorId,
+                originalFilename:      $origFilename,
+                tmpFilePath:           $tmpFile,
+                mimeType:              $mimeType,
+                ip:                    $request->ip(),
+                ua:                    $request->userAgent(),
+                expectedProcurementId: $procId,
             );
-
-            if ($tmpFile !== null && is_file($tmpFile) && str_contains($tmpFile, 'test_paste_')) {
-                @unlink($tmpFile);
-            }
 
             if ($request->isAjax() || str_contains((string) $request->header('Accept'), 'application/json')) {
                 Response::json([
@@ -1501,6 +1623,10 @@ final readonly class AppProcurementController
                 return;
             }
             Session::flash('error', 'Fehler beim Hochladen des Screenshots: ' . $e->getMessage());
+        } finally {
+            if ($tmpPasteFile !== null && is_file($tmpPasteFile)) {
+                @unlink($tmpPasteFile);
+            }
         }
 
         Response::redirect('/app-procurement/' . $procId);
@@ -1508,15 +1634,24 @@ final readonly class AppProcurementController
 
     public function delegateGate(Request $request, string $id, string $gateId): void
     {
-        $procId = (int) $id;
-        $gId    = (int) $gateId;
-        $actorId = (int) Session::get('user_id', 1);
+        $procId   = (int) $id;
+        $gId      = (int) $gateId;
+        $actorId  = (int) Session::get('user_id', 0);
+        $roleSlug = (string) Session::get('role_slug', 'requester');
 
         try {
             $proc = $this->procurementService->getRequestById($procId);
             $targetGate = $this->procurementService->getGateById($gId);
             if ($targetGate === null || $targetGate->procurementId !== $proc->id) {
                 throw new NotFoundException('Prüf-Gate wurde nicht gefunden.');
+            }
+
+            $canAssign = $roleSlug === 'admin'
+                || Session::hasPermission('procurement.gate.assign')
+                || Session::hasPermission('procurement.manage')
+                || $this->isUserAuthorizedForGate($targetGate, $proc, $actorId, $roleSlug);
+            if ($actorId <= 0 || !$canAssign) {
+                throw new ValidationException('Du bist nicht berechtigt, dieses Test-Gate zu delegieren.');
             }
 
             $assigneeType  = trim((string) $request->input('assignee_type', ''));
@@ -1545,6 +1680,37 @@ final readonly class AppProcurementController
         }
 
         Response::redirect('/app-procurement/' . $procId . '#gate-card-' . $gId);
+    }
+
+    /**
+     * @param list<\App\Models\AppProcurementGateInstance> $gates
+     */
+    private function canViewProcurement(
+        \App\Models\AppProcurementRequest $proc,
+        array $gates,
+        int $userId,
+        string $roleSlug,
+    ): bool {
+        if ($userId <= 0) {
+            return false;
+        }
+        if (
+            $roleSlug === 'admin'
+            || Session::hasPermission('procurement.view.all')
+            || Session::hasPermission('procurement.manage')
+            || Session::hasPermission('procurement.reporting')
+            || $proc->requesterUserId === $userId
+        ) {
+            return true;
+        }
+
+        foreach ($gates as $gate) {
+            if ($this->isUserAuthorizedForGate($gate, $proc, $userId, $roleSlug)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private function isUserAuthorizedForGate(

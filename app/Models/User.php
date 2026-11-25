@@ -62,6 +62,6 @@ final readonly class User
 
     public function isManagedExternally(): bool
     {
-        return $this->authSource === 'ldap' || $this->authSource === 'oidc';
+        return in_array($this->authSource, ['ldap', 'oidc', 'scim'], true);
     }
 }

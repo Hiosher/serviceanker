@@ -58,6 +58,9 @@ final readonly class LdapAuthService
         if ($ldapUser === null) {
             return null;
         }
+        if (!$ldapUser->isActive) {
+            throw new ValidationException('Dieses Verzeichniskonto ist im LDAP/Active Directory deaktiviert.');
+        }
 
         // Determine target role based on group mappings (ordered by priority DESC)
         $roleId = $this->resolveRoleId($config, $ldapUser);
@@ -66,6 +69,12 @@ final readonly class LdapAuthService
         $user = $this->userRepository->findByLdapGuid($ldapUser->guid)
             ?? $this->userRepository->findByUsername($ldapUser->username)
             ?? $this->userRepository->findByIdentifier($ldapUser->email);
+
+        if ($user !== null && $user->authSource !== 'ldap') {
+            if (in_array($user->role->value, ['admin', 'revisor'], true)) {
+                throw new ValidationException('Lokale Administrator- oder Prüferkonten können nicht durch LDAP-Logins übernommen werden.');
+            }
+        }
 
         if ($user === null) {
             if (!$config->jitProvisioning) {
@@ -203,7 +212,8 @@ final readonly class LdapAuthService
             $mappingNameLower = strtolower($mapping->groupName);
 
             foreach ($userGroupsLower as $ug) {
-                if ($ug === $mappingDnLower || $ug === $mappingNameLower || str_contains($ug, "cn={$mappingNameLower},") || str_starts_with($ug, "cn={$mappingNameLower}")) {
+                $cnPattern = '/(?:^|,)cn=' . preg_quote($mappingNameLower, '/') . '(?:,|$)/i';
+                if ($ug === $mappingDnLower || $ug === $mappingNameLower || preg_match($cnPattern, $ug) === 1) {
                     return $mapping->targetRoleId;
                 }
             }

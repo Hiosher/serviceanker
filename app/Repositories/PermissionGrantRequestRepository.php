@@ -160,17 +160,23 @@ class PermissionGrantRequestRepository
                     `reviewed_at` = :reviewed_at,
                     `review_comment` = :comment,
                     `updated_at` = :updated_at
-                WHERE `id` = :id";
+                WHERE `id` = :id
+                  AND `status` = :pending_status";
 
         $stmt = $this->pdo->prepare($sql);
         $stmt->execute([
-            ':id'          => $id,
-            ':status'      => $status->value,
-            ':reviewer_id' => $reviewerUserId,
-            ':reviewed_at' => $nowUtc->format('Y-m-d H:i:s'),
-            ':comment'     => $comment,
-            ':updated_at'  => $nowUtc->format('Y-m-d H:i:s'),
+            ':id'             => $id,
+            ':status'         => $status->value,
+            ':reviewer_id'    => $reviewerUserId,
+            ':reviewed_at'    => $nowUtc->format('Y-m-d H:i:s'),
+            ':comment'        => $comment,
+            ':updated_at'     => $nowUtc->format('Y-m-d H:i:s'),
+            ':pending_status' => PermissionGrantStatus::PENDING->value,
         ]);
+
+        if ($stmt->rowCount() === 0) {
+            throw new \App\Exceptions\ValidationException('Der Freigabeantrag wurde bereits parallel entschieden oder existiert nicht mehr.');
+        }
     }
 
     public function revokeForRoleAndPermission(int $roleId, string $permissionSlug, DateTimeImmutable $nowUtc): void

@@ -66,11 +66,16 @@ final readonly class ProblemController
             $filters['search'] = $search;
         }
 
+        $visibleCenters = $this->filterAccessibleServiceCenters($this->serviceCenterRepository?->findAllActive() ?? []);
+        if (!$this->hasGlobalConfidentialAccess() && $this->serviceCenterRepository !== null) {
+            $filters['allowed_service_center_ids'] = array_map(static fn($sc): int => $sc->id, $visibleCenters);
+        }
+
         $problems = $this->problemService->listProblems($filters, $limit, $offset);
         $totalCount = $this->problemService->countProblems($filters);
         $statusCounts = $this->problemService->getStatusCounts();
 
-        $serviceCenters = $this->serviceCenterRepository?->findAllActive() ?? [];
+        $serviceCenters = $visibleCenters;
 
         View::render('problems/index', [
             'pageTitle'      => 'Problem Management & Ursachenanalyse – ServiceAnker',
@@ -94,9 +99,12 @@ final readonly class ProblemController
         $prefilledIncident = null;
         if ($prefilledIncidentId > 0 && $this->ticketRepository !== null) {
             $prefilledIncident = $this->ticketRepository->findById($prefilledIncidentId);
+            if ($prefilledIncident !== null && !$this->canAccessServiceCenterId($prefilledIncident->serviceCenterId)) {
+                $prefilledIncident = null;
+            }
         }
 
-        $serviceCenters = $this->serviceCenterRepository?->findAllActive() ?? [];
+        $serviceCenters = $this->filterAccessibleServiceCenters($this->serviceCenterRepository?->findAllActive() ?? []);
         $assignableStaff = $this->userRepository?->findAssignableStaff() ?? [];
         $assets = $this->cmdbRepository?->findAll() ?? [];
 
@@ -142,6 +150,9 @@ final readonly class ProblemController
         }
 
         try {
+            if ($serviceCenterId > 0 && !$this->canAccessServiceCenterId($serviceCenterId)) {
+                Response::abort($request, 403, 'Du besitzt keine Berechtigung für dieses vertrauliche Service-Center.');
+            }
             $dto = new CreateProblemDto(
                 serviceCenterId:  $serviceCenterId,
                 title:            $title,
@@ -174,6 +185,7 @@ final readonly class ProblemController
         if ($problem === null) {
             Response::abort($request, 404, "Problem #{$problemId} wurde nicht gefunden.");
         }
+        $this->assertCanAccessProblem($request, $problem);
 
         $activeTab = trim((string) $request->input('tab', 'rca'));
         if (!in_array($activeTab, ['rca', 'incidents', 'assets', 'audit'], true)) {
@@ -192,7 +204,7 @@ final readonly class ProblemController
             ));
         }
 
-        $serviceCenters = $this->serviceCenterRepository?->findAllActive() ?? [];
+        $serviceCenters = $this->filterAccessibleServiceCenters($this->serviceCenterRepository?->findAllActive() ?? []);
         $assignableStaff = $this->userRepository?->findAssignableStaff() ?? [];
         $allAssets = $this->cmdbRepository?->findAll() ?? [];
 
@@ -215,6 +227,7 @@ final readonly class ProblemController
     {
         $this->verifyCsrf($request);
         $problemId = (int) $id;
+        $this->assertCanAccessProblemById($request, $problemId);
         $userId = (int) Session::get('user_id', 0);
 
         $title = $request->input('title');
@@ -264,6 +277,7 @@ final readonly class ProblemController
     {
         $this->verifyCsrf($request);
         $problemId = (int) $id;
+        $this->assertCanAccessProblemById($request, $problemId);
         $userId = (int) Session::get('user_id', 0);
         $statusRaw = (string) $request->input('status', '');
         $status = ProblemStatus::tryFrom($statusRaw);
@@ -288,6 +302,7 @@ final readonly class ProblemController
     {
         $this->verifyCsrf($request);
         $problemId = (int) $id;
+        $this->assertCanAccessProblemById($request, $problemId);
         $userId = (int) Session::get('user_id', 0);
         $workaround = (string) $request->input('workaround', '');
         $notify = (bool) $request->input('notify_incidents', false);
@@ -315,6 +330,7 @@ final readonly class ProblemController
     {
         $this->verifyCsrf($request);
         $problemId = (int) $id;
+        $this->assertCanAccessProblemById($request, $problemId);
         $userId = (int) Session::get('user_id', 0);
         $resolution = (string) $request->input('resolution', '');
         $closeIncidents = (bool) $request->input('close_linked_incidents', false);
@@ -342,6 +358,7 @@ final readonly class ProblemController
     {
         $this->verifyCsrf($request);
         $problemId = (int) $id;
+        $this->assertCanAccessProblemById($request, $problemId);
         $userId = (int) Session::get('user_id', 0);
         $comment = trim((string) $request->input('comment', ''));
 
@@ -359,6 +376,7 @@ final readonly class ProblemController
     {
         $this->verifyCsrf($request);
         $problemId = (int) $id;
+        $this->assertCanAccessProblemById($request, $problemId);
         $userId = (int) Session::get('user_id', 0);
         $incidentId = (int) $request->input('incident_id', 0);
         $ticketNumber = trim((string) $request->input('ticket_number', ''));
@@ -367,6 +385,13 @@ final readonly class ProblemController
             $ticket = $this->ticketRepository->findByTicketNumber($ticketNumber);
             if ($ticket !== null) {
                 $incidentId = $ticket->id;
+            }
+        }
+
+        if ($incidentId > 0 && $this->ticketRepository !== null) {
+            $incTicket = $this->ticketRepository->findById($incidentId);
+            if ($incTicket !== null && !$this->canAccessServiceCenterId($incTicket->serviceCenterId)) {
+                Response::abort($request, 403, 'Du besitzt keine Berechtigung, ein vertrauliches Incident-Ticket zu verknüpfen.');
             }
         }
 
@@ -389,6 +414,7 @@ final readonly class ProblemController
     {
         $this->verifyCsrf($request);
         $problemId = (int) $id;
+        $this->assertCanAccessProblemById($request, $problemId);
         $incId = (int) $incidentId;
         $userId = (int) Session::get('user_id', 0);
 
@@ -406,6 +432,7 @@ final readonly class ProblemController
     {
         $this->verifyCsrf($request);
         $problemId = (int) $id;
+        $this->assertCanAccessProblemById($request, $problemId);
         $ciItemId = (int) $request->input('ci_item_id', 0);
         $userId = (int) Session::get('user_id', 0);
 
@@ -428,6 +455,7 @@ final readonly class ProblemController
     {
         $this->verifyCsrf($request);
         $problemId = (int) $id;
+        $this->assertCanAccessProblemById($request, $problemId);
         $ciItemId = (int) $assetId;
         $userId = (int) Session::get('user_id', 0);
 
@@ -445,6 +473,7 @@ final readonly class ProblemController
     {
         $this->verifyCsrf($request);
         $problemId = (int) $id;
+        $this->assertCanAccessProblemById($request, $problemId);
         $userId = (int) Session::get('user_id', 0);
 
         try {
@@ -467,6 +496,7 @@ final readonly class ProblemController
     {
         $this->verifyCsrf($request);
         $problemId = (int) $id;
+        $this->assertCanAccessProblemById($request, $problemId);
         $userId = (int) Session::get('user_id', 0);
 
         try {
@@ -477,6 +507,59 @@ final readonly class ProblemController
             Session::flash('error', 'Fehler beim Löschen: ' . $e->getMessage());
             Response::redirect('/problems/' . $problemId);
         }
+    }
+
+    private function assertCanAccessProblemById(Request $request, int $problemId): void
+    {
+        $problem = $this->problemService->getProblemById($problemId);
+        if ($problem !== null) {
+            $this->assertCanAccessProblem($request, $problem);
+        }
+    }
+
+    private function assertCanAccessProblem(Request $request, \App\Models\Problem $problem): void
+    {
+        if (!$this->canAccessServiceCenterId($problem->serviceCenterId)) {
+            Response::abort($request, 403, 'Du besitzt keine Berechtigung für vertrauliche Problem-Tickets dieses Service-Centers.');
+        }
+    }
+
+    private function hasGlobalConfidentialAccess(): bool
+    {
+        $roleSlug = (string) Session::get('role_slug', 'requester');
+        return $roleSlug === 'admin'
+            || $roleSlug === 'revisor'
+            || Session::hasPermission('service_center.view_all');
+    }
+
+    private function canAccessServiceCenterId(int $serviceCenterId): bool
+    {
+        if ($serviceCenterId <= 0 || $this->serviceCenterRepository === null || $this->hasGlobalConfidentialAccess()) {
+            return true;
+        }
+        $center = $this->serviceCenterRepository->findById($serviceCenterId);
+        if ($center === null || !$center->isConfidential) {
+            return true;
+        }
+        $userId = (int) Session::get('user_id', 0);
+        return $userId > 0 && $this->serviceCenterRepository->isUserAssignedToCenter($serviceCenterId, $userId);
+    }
+
+    /**
+     * @param list<\App\Models\ServiceCenter> $centers
+     * @return list<\App\Models\ServiceCenter>
+     */
+    private function filterAccessibleServiceCenters(array $centers): array
+    {
+        if ($this->hasGlobalConfidentialAccess() || $this->serviceCenterRepository === null) {
+            return $centers;
+        }
+        $userId = (int) Session::get('user_id', 0);
+        return array_values(array_filter(
+            $centers,
+            fn(\App\Models\ServiceCenter $sc): bool => !$sc->isConfidential
+                || ($userId > 0 && $this->serviceCenterRepository->isUserAssignedToCenter($sc->id, $userId))
+        ));
     }
 
     private function verifyCsrf(Request $request): void

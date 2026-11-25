@@ -21,9 +21,12 @@ declare(strict_types=1);
  *   --migrator-pass=<pass>         Passwort für Migrations-User (Standard: DB_MIGRATION_PASSWORD oder Platzhalter)
  *   --auditor-user=<name>          Revisor-User (Standard: DB_AUDIT_READONLY_USERNAME oder serviceanker_auditor)
  *   --auditor-pass=<pass>          Passwort für Revisor-User (Standard: DB_AUDIT_READONLY_PASSWORD oder Platzhalter)
- *   --host=<mask>                  Host-Maske für MySQL (Standard: %)
+ *   --host=<mask>                  Host-Maske für MySQL (Standard: je nach Umgebung '%' oder 'localhost')
  *   --schema=<name>                Schema für PostgreSQL/MSSQL (Standard: public bzw. dbo)
+ *   --env=<target>                 Zielumgebung (docker-local, docker-external, linux, windows)
  *   --no-auditor                   Revisor-User im Skript weglassen
+ *   --env-snippet                  Passendes .env-Konfigurationssnippet zusätzlich ausgeben
+ *   --instructions                 Umgebungsspezifische Schritt-für-Schritt-Anleitung ausgeben
  *   --output=<file>                SQL-Ausgabe in Datei schreiben statt stdout
  *   --help                         Diese Hilfe anzeigen
  */
@@ -62,7 +65,10 @@ $longOptions = [
     'auditor-pass::',
     'host::',
     'schema::',
+    'env::',
     'no-auditor',
+    'env-snippet',
+    'instructions',
     'output::',
     'help',
 ];
@@ -71,8 +77,8 @@ $cliOpts = getopt('d::h', $longOptions);
 
 if (isset($cliOpts['help']) || isset($cliOpts['h'])) {
     echo <<<HELP
-ServiceAnker – RDBMS SQL-Grant Generator (F-030 Least Privilege)
-================================================================
+ServiceAnker – RDBMS SQL-Grant Generator (F-030 Least Privilege & F-064)
+========================================================================
 Verwendung: php bin/generate_db_grants.php [Optionen]
 
 Optionen:
@@ -84,55 +90,92 @@ Optionen:
   --migrator-pass=<pass>         Passwort für Migrations-User (Standard: DB_MIGRATION_PASSWORD oder Vorgabe)
   --auditor-user=<name>          Optionaler Revisor-Benutzer (Standard: 'serviceanker_auditor')
   --auditor-pass=<pass>          Passwort für Revisor-Benutzer
-  --host=<maske>                 Host-Filter für MySQL-User (Standard: '%')
+  --host=<maske>                 Host-Filter für MySQL-User (Standard: '%' bei Docker, 'localhost' bei Bare-Metal/IIS)
   --schema=<schema>              Schema für PostgreSQL/MSSQL (Standard: 'public' bzw. 'dbo')
+  --env=<zielumgebung>           Zielumgebung: docker-local | docker-external | linux | windows (Standard: Auto-Erkennung)
   --no-auditor                   Generiert keine Befehle für den Revisor-User
-  --output=<datei>               Schreibt die SQL-Befehle in die angegebene Datei
+  --env-snippet                  Gibt zusätzlich die passenden .env-Einträge aus
+  --instructions                 Gibt zusätzlich die umgebungsspezifischen Schritte aus
+  --output=<datei>               Schreibt SQL in Datei und zeigt .env + Schritte auf stdout an
   --help                         Zeigt diese Hilfe an
 
-Beispiel:
+Beispiele:
   php bin/generate_db_grants.php --driver=mysql --db=serviceanker --app-user=sa_app --migrator-user=sa_migrator
+  php bin/generate_db_grants.php --env=docker-local --output=/tmp/serviceanker_grants.sql
 
 HELP;
     exit(0);
 }
 
-$rawDriver = (string) ($cliOpts['driver'] ?? \App\Core\Env::get('DB_DRIVER', 'mysql'));
-$database  = (string) ($cliOpts['db'] ?? ($cliOpts['database'] ?? \App\Core\Env::get('DB_DATABASE', 'serviceanker')));
-
-$appUser   = (string) ($cliOpts['app-user'] ?? \App\Core\Env::get('DB_USERNAME', 'serviceanker_app'));
-$appPass   = (string) ($cliOpts['app-pass'] ?? \App\Core\Env::get('DB_PASSWORD', 'StarkesPasswort_App123!'));
-
-$migUser   = (string) ($cliOpts['migrator-user'] ?? \App\Core\Env::get('DB_MIGRATION_USERNAME', 'serviceanker_migrator'));
-$migPass   = (string) ($cliOpts['migrator-pass'] ?? \App\Core\Env::get('DB_MIGRATION_PASSWORD', 'StarkesPasswort_Migrator123!'));
-
-$noAuditor = isset($cliOpts['no-auditor']);
-$audUser   = $noAuditor ? null : (string) ($cliOpts['auditor-user'] ?? \App\Core\Env::get('DB_AUDIT_READONLY_USERNAME', 'serviceanker_auditor'));
-$audPass   = $noAuditor ? null : (string) ($cliOpts['auditor-pass'] ?? \App\Core\Env::get('DB_AUDIT_READONLY_PASSWORD', 'StarkesPasswort_Auditor123!'));
-
-$host      = (string) ($cliOpts['host'] ?? '%');
-$schema    = (string) ($cliOpts['schema'] ?? ($rawDriver === 'sqlsrv' ? 'dbo' : 'public'));
-$output    = isset($cliOpts['output']) && is_string($cliOpts['output']) ? trim($cliOpts['output']) : null;
-
 $service = new \App\Services\DatabaseGrantGeneratorService();
 
+$rawDriver   = (string) ($cliOpts['driver'] ?? \App\Core\Env::get('DB_DRIVER', 'mysql'));
+$database    = (string) ($cliOpts['db'] ?? ($cliOpts['database'] ?? \App\Core\Env::get('DB_DATABASE', 'serviceanker')));
+$envOption   = isset($cliOpts['env']) && is_string($cliOpts['env']) ? trim($cliOpts['env']) : null;
+$targetEnv   = \App\Enums\DeploymentEnvironment::fromString($envOption) ?? $service->detectEnvironment();
+
+$appUser     = (string) ($cliOpts['app-user'] ?? \App\Core\Env::get('DB_USERNAME', 'serviceanker_app'));
+$appPass     = (string) ($cliOpts['app-pass'] ?? \App\Core\Env::get('DB_PASSWORD', ''));
+
+$migUser     = (string) ($cliOpts['migrator-user'] ?? \App\Core\Env::get('DB_MIGRATION_USERNAME', 'serviceanker_migrator'));
+$migPass     = (string) ($cliOpts['migrator-pass'] ?? \App\Core\Env::get('DB_MIGRATION_PASSWORD', ''));
+
+$noAuditor   = isset($cliOpts['no-auditor']);
+$audUser     = $noAuditor ? null : (string) ($cliOpts['auditor-user'] ?? \App\Core\Env::get('DB_AUDIT_READONLY_USERNAME', 'serviceanker_auditor'));
+$audPass     = $noAuditor ? null : (string) ($cliOpts['auditor-pass'] ?? \App\Core\Env::get('DB_AUDIT_READONLY_PASSWORD', ''));
+
+$host        = (string) ($cliOpts['host'] ?? $targetEnv->defaultMysqlHostFilter());
+$schema      = (string) ($cliOpts['schema'] ?? ($rawDriver === 'sqlsrv' ? 'dbo' : 'public'));
+$output      = isset($cliOpts['output']) && is_string($cliOpts['output']) ? trim($cliOpts['output']) : null;
+$showEnv     = isset($cliOpts['env-snippet']);
+$showSteps   = isset($cliOpts['instructions']);
+
+$dto = new \App\DTOs\Database\GenerateDatabaseGrantsDto(
+    tier:             $noAuditor ? 'b' : 'c',
+    driver:           $rawDriver,
+    database:         $database,
+    appUser:          $appUser,
+    appPassword:      $appPass !== '' ? $appPass : null,
+    migratorUser:     $migUser,
+    migratorPassword: $migPass !== '' ? $migPass : null,
+    auditorUser:      $audUser,
+    auditorPassword:  $audPass !== null && $audPass !== '' ? $audPass : null,
+    host:             $host,
+    schema:           $schema,
+    environment:      $targetEnv->value,
+);
+
 try {
-    $sql = $service->generate(
-        driver:           $rawDriver,
-        database:         $database,
-        appUser:          $appUser,
-        appPassword:      $appPass,
-        migratorUser:     $migUser,
-        migratorPassword: $migPass,
-        auditorUser:      $audUser,
-        auditorPassword:  $audPass,
-        host:             $host,
-        schema:           $schema
-    );
+    $result = $service->generateFromDto($dto);
+    $sql = $result['sql'];
 } catch (\Throwable $e) {
     fwrite(STDERR, "❌ Fehler: " . $e->getMessage() . PHP_EOL);
     exit(1);
 }
+
+$renderCliGuide = static function (array $res) use ($targetEnv): string {
+    $lines = [];
+    $envData = $res['instructions'][$targetEnv->value] ?? null;
+    if (is_array($envData)) {
+        $lines[] = "--- Anleitung ({$envData['full_label']}) ---";
+        foreach ($envData['warnings'] ?? [] as $warn) {
+            $lines[] = "⚠️  {$warn}";
+        }
+        foreach ($envData['steps'] ?? [] as $step) {
+            $lines[] = "";
+            $lines[] = $step['title'];
+            $lines[] = "   " . $step['description'];
+            if (!empty($step['command'])) {
+                $lines[] = "   $ " . $step['command'];
+            }
+            if (!empty($step['alt_command'])) {
+                $lines[] = "   " . ($step['alt_label'] ?? 'Alternative:');
+                $lines[] = "   $ " . $step['alt_command'];
+            }
+        }
+    }
+    return implode(PHP_EOL, $lines) . PHP_EOL;
+};
 
 if ($output !== null && $output !== '') {
     $written = @file_put_contents($output, $sql);
@@ -140,9 +183,21 @@ if ($output !== null && $output !== '') {
         fwrite(STDERR, "❌ Fehler: Konnte SQL-Skript nicht in Datei '{$output}' schreiben." . PHP_EOL);
         exit(1);
     }
-    echo "✅ SQL-Berechtigungsskript erfolgreich in '{$output}' gespeichert (" . number_format($written, 0, ',', '.') . " Bytes)." . PHP_EOL;
+    echo "✅ SQL-Berechtigungsskript erfolgreich in '{$output}' gespeichert (" . number_format($written, 0, ',', '.') . " Bytes)." . PHP_EOL . PHP_EOL;
+    echo "--- .env-Konfiguration ---" . PHP_EOL;
+    echo $result['env_snippet'] . PHP_EOL;
+    echo $renderCliGuide($result);
     exit(0);
 }
 
 echo $sql;
+
+if ($showEnv) {
+    echo PHP_EOL . "# --- .env-Konfiguration ---" . PHP_EOL;
+    echo $result['env_snippet'];
+}
+
+if ($showSteps) {
+    echo PHP_EOL . $renderCliGuide($result);
+}
 

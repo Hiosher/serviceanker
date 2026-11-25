@@ -303,15 +303,24 @@ class TicketCategoryRepository
             return;
         }
 
+        $checkStmt = $this->pdo->prepare("
+            SELECT COUNT(*) FROM `category_service_centers`
+            WHERE `category_id` = :cat_id AND `service_center_id` = :sc_id
+        ");
         $ins = $this->pdo->prepare("
-            INSERT IGNORE INTO `category_service_centers` (`category_id`, `service_center_id`)
+            INSERT INTO `category_service_centers` (`category_id`, `service_center_id`)
             VALUES (:cat_id, :sc_id)
         ");
 
+        $seen = [];
         foreach ($serviceCenterIds as $scId) {
             $scId = (int) $scId;
-            if ($scId > 0) {
-                $ins->execute([':cat_id' => $categoryId, ':sc_id' => $scId]);
+            if ($scId > 0 && !isset($seen[$scId])) {
+                $seen[$scId] = true;
+                $checkStmt->execute([':cat_id' => $categoryId, ':sc_id' => $scId]);
+                if ((int) $checkStmt->fetchColumn() === 0) {
+                    $ins->execute([':cat_id' => $categoryId, ':sc_id' => $scId]);
+                }
             }
         }
     }

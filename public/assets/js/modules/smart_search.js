@@ -79,6 +79,46 @@ export function initSmartSearch(
         }
     });
 
+    // Ereignisdelegation ohne Inline-Event-Handler (CWE-79 / GUI-Richtlinie)
+    dropdown.addEventListener('click', (e) => {
+        const resolveBtn = e.target.closest('.btn-deflection-resolve');
+        if (resolveBtn) {
+            e.preventDefault();
+            e.stopPropagation();
+            const kbId = Number(resolveBtn.dataset.kbId || 0);
+            const query = resolveBtn.dataset.query || '';
+            if (kbId > 0) {
+                window.ServiceAnkerResolveKb(resolveBtn, kbId, query);
+            }
+            return;
+        }
+
+        const kbCard = e.target.closest('.smart-search-kb-card');
+        if (kbCard) {
+            const safeUrl = sanitizeClientUrl(kbCard.dataset.actionUrl || '');
+            if (safeUrl !== '#') {
+                window.open(safeUrl, '_blank', 'noopener,noreferrer');
+            }
+            return;
+        }
+
+        const serviceCard = e.target.closest('.smart-search-service-card');
+        if (serviceCard) {
+            const serviceId = Number(serviceCard.dataset.id || 0);
+            const safeUrl = sanitizeClientUrl(serviceCard.dataset.actionUrl || '');
+            const query = serviceCard.dataset.query || '';
+            if (serviceId > 0 && safeUrl !== '#') {
+                window.ServiceAnkerSelectService(serviceId, safeUrl, query);
+            }
+            return;
+        }
+
+        const fallbackLink = e.target.closest('.smart-search-fallback-link');
+        if (fallbackLink) {
+            window.ServiceAnkerTrackIncidentFallback(fallbackLink.dataset.query || '');
+        }
+    });
+
     async function triggerSearch(query) {
         if (spinner) spinner.style.display = 'inline';
 
@@ -118,12 +158,13 @@ export function initSmartSearch(
         const fallbackUrl = data.fallback_incident_url || `/tickets/create-incident?title=${encodeURIComponent(query)}`;
 
         if (!hasKb && !hasServices) {
+            const safeFallbackUrl = sanitizeClientUrl(fallbackUrl);
             dropdown.innerHTML = `
                 <div style="padding:1.5rem;text-align:center;color:var(--text-muted);">
                     <p style="margin:0 0 1rem;font-size:0.95rem;">
                         Keine passenden Einträge für <em>„${escapeHtml(query)}“</em> gefunden.
                     </p>
-                    <a href="${escapeHtml(fallbackUrl)}" class="btn btn-primary btn-sm search-result-item" style="text-decoration:none;">
+                    <a href="${escapeHtml(safeFallbackUrl)}" class="btn btn-primary btn-sm search-result-item smart-search-fallback-link" data-query="${escapeHtml(query)}" style="text-decoration:none;">
                         Störung melden &rarr;
                     </a>
                 </div>
@@ -160,9 +201,9 @@ export function initSmartSearch(
             `;
 
             kbArticles.forEach((art) => {
+                const safeActionUrl = sanitizeClientUrl(art.action_url || '');
                 html += `
-                    <div class="search-result-item card" data-type="kb" data-id="${art.id}" style="padding:0.75rem;border:1px solid var(--border-color);border-radius:6px;transition:all 0.15s;cursor:pointer;background:var(--bg-surface);"
-                         onclick="window.open('${escapeHtml(art.action_url)}', '_blank')">
+                    <div class="search-result-item card smart-search-kb-card" data-type="kb" data-id="${Number(art.id)}" data-action-url="${escapeHtml(safeActionUrl)}" style="padding:0.75rem;border:1px solid var(--border-color);border-radius:6px;transition:all 0.15s;cursor:pointer;background:var(--bg-surface);">
                         <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:0.5rem;">
                             <div style="font-weight:600;font-size:0.95rem;color:var(--primary);">
                                 ${escapeHtml(art.title)} <svg class="icon" style="width:13px;height:13px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
@@ -173,9 +214,8 @@ export function initSmartSearch(
                             ${escapeHtml(art.snippet)}
                         </div>
                         <div style="margin-top:0.5rem;padding-top:0.4rem;border-top:1px dashed var(--border-color);display:flex;justify-content:flex-end;">
-                            <button type="button" class="btn btn-sm btn-outline btn-deflection-resolve" data-kb-id="${art.id}" data-query="${escapeHtml(query)}"
-                                    style="font-size:0.75rem;padding:0.2rem 0.5rem;color:var(--success);border-color:var(--success);background:var(--success-light);"
-                                    onclick="event.stopPropagation(); window.ServiceAnkerResolveKb(this, ${art.id}, '${escapeHtml(query)}')">
+                            <button type="button" class="btn btn-sm btn-outline btn-deflection-resolve" data-kb-id="${Number(art.id)}" data-query="${escapeHtml(query)}"
+                                    style="font-size:0.75rem;padding:0.2rem 0.5rem;color:var(--success);border-color:var(--success);background:var(--success-light);">
                                 Problem gelöst
                             </button>
                         </div>
@@ -197,9 +237,9 @@ export function initSmartSearch(
             `;
 
             services.forEach((srv) => {
+                const safeActionUrl = sanitizeClientUrl(srv.action_url || '');
                 html += `
-                    <div class="search-result-item card" data-type="service" data-id="${srv.id}" style="padding:0.75rem;border:1px solid var(--border-color);border-radius:6px;transition:all 0.15s;cursor:pointer;background:var(--bg-surface);"
-                         onclick="window.ServiceAnkerSelectService(${srv.id}, '${escapeHtml(srv.action_url)}', '${escapeHtml(query)}')">
+                    <div class="search-result-item card smart-search-service-card" data-type="service" data-id="${Number(srv.id)}" data-action-url="${escapeHtml(safeActionUrl)}" data-query="${escapeHtml(query)}" style="padding:0.75rem;border:1px solid var(--border-color);border-radius:6px;transition:all 0.15s;cursor:pointer;background:var(--bg-surface);">
                         <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:0.5rem;">
                             <div style="font-weight:600;font-size:0.95rem;color:var(--text-main);">
                                 ${escapeHtml(srv.title)}
@@ -222,11 +262,11 @@ export function initSmartSearch(
         html += `</div>`;
 
         // Footer: 1-Klick-Incident-Fallback
+        const safeFallbackUrl = sanitizeClientUrl(fallbackUrl);
         html += `
             <div style="background:var(--bg-input);padding:0.85rem 1.25rem;border-top:1px solid var(--border-color);display:flex;justify-content:space-between;align-items:center;font-size:0.88rem;">
                 <span style="color:var(--text-muted);">Nichts Passendes dabei?</span>
-                <a href="${escapeHtml(fallbackUrl)}" class="btn btn-outline btn-sm search-result-item" style="border-color:var(--border-input);font-weight:600;"
-                   onclick="window.ServiceAnkerTrackIncidentFallback('${escapeHtml(query)}')">
+                <a href="${escapeHtml(safeFallbackUrl)}" class="btn btn-outline btn-sm search-result-item smart-search-fallback-link" data-query="${escapeHtml(query)}" style="border-color:var(--border-input);font-weight:600;">
                     Störung melden &rarr;
                 </a>
             </div>
@@ -302,6 +342,10 @@ window.ServiceAnkerResolveKb = async function(btn, kbId, query) {
 };
 
 window.ServiceAnkerSelectService = async function(serviceId, url, query) {
+    const safeUrl = sanitizeClientUrl(url);
+    if (safeUrl === '#') {
+        return;
+    }
     try {
         const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
         fetch('/api/deflection/track', {
@@ -321,7 +365,7 @@ window.ServiceAnkerSelectService = async function(serviceId, url, query) {
     } catch (e) {
         // silent
     }
-    window.location.href = url;
+    window.location.href = safeUrl;
 };
 
 window.ServiceAnkerTrackIncidentFallback = function(query) {
@@ -336,6 +380,23 @@ window.ServiceAnkerTrackIncidentFallback = function(query) {
         // silent
     }
 };
+
+function sanitizeClientUrl(rawUrl) {
+    if (typeof rawUrl !== 'string') {
+        return '#';
+    }
+    const url = rawUrl.trim();
+    if (url === '') {
+        return '#';
+    }
+    if (url.startsWith('/') && !url.startsWith('//') && !url.startsWith('/\\')) {
+        return url;
+    }
+    if (/^https?:\/\//i.test(url)) {
+        return url;
+    }
+    return '#';
+}
 
 function escapeHtml(str) {
     if (!str) return '';

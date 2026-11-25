@@ -9,6 +9,7 @@ use App\Core\Session;
 use App\DTOs\AiReplySuggestionRequestDto;
 use App\Enums\Priority;
 use App\Enums\TicketType;
+use App\Exceptions\AuthorizationException;
 use App\Exceptions\ConflictException;
 use App\Exceptions\NotFoundException;
 use App\Exceptions\ValidationException;
@@ -50,6 +51,8 @@ final readonly class TicketAiApiController
             }
 
             Response::jsonSuccess($res->toArray());
+        } catch (AuthorizationException $e) {
+            Response::jsonError($e->getMessage(), 403);
         } catch (Throwable $e) {
             Response::jsonError('Interner Fehler bei der KI-Antwortgenerierung: ' . $e->getMessage(), 500);
         }
@@ -73,6 +76,8 @@ final readonly class TicketAiApiController
             }
 
             Response::jsonSuccess($res->toArray());
+        } catch (AuthorizationException $e) {
+            Response::jsonError($e->getMessage(), 403);
         } catch (Throwable $e) {
             Response::jsonError('Interner Fehler bei der Ticketzusammenfassung: ' . $e->getMessage(), 500);
         }
@@ -95,6 +100,8 @@ final readonly class TicketAiApiController
             }
 
             Response::jsonSuccess($res->toArray());
+        } catch (AuthorizationException $e) {
+            Response::jsonError($e->getMessage(), 403);
         } catch (Throwable $e) {
             Response::jsonError('Interner Fehler bei der Triage-Analyse: ' . $e->getMessage(), 500);
         }
@@ -135,6 +142,8 @@ final readonly class TicketAiApiController
             Response::jsonError($e->getMessage(), 409);
         } catch (ValidationException $e) {
             Response::jsonError($e->getMessage(), 422);
+        } catch (AuthorizationException $e) {
+            Response::jsonError($e->getMessage(), 403);
         } catch (Throwable $e) {
             Response::jsonError('Fehler beim Anwenden der Triage: ' . $e->getMessage(), 500);
         }
@@ -157,6 +166,8 @@ final readonly class TicketAiApiController
             }
 
             Response::jsonSuccess($res->toArray());
+        } catch (AuthorizationException $e) {
+            Response::jsonError($e->getMessage(), 403);
         } catch (Throwable $e) {
             Response::jsonError('Interner Fehler beim Erstellen des KB-Entwurfs: ' . $e->getMessage(), 500);
         }

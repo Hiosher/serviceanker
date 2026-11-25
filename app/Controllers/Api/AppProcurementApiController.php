@@ -81,11 +81,13 @@ final readonly class AppProcurementApiController
             $docName     = trim((string) $request->input('document_name', 'Herstellerunterlage'));
 
             $file = $request->file('vendor_document');
-            if (is_array($file) && ($file['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_OK && !empty($file['tmp_name'])) {
-                $docName = (string) ($file['name'] ?? $docName);
+            if ($file !== null && $file->isValidUpload() && is_file($file->tmpPath)) {
+                $docName = $file->originalName !== '' ? $file->originalName : $docName;
+                $finfo = new \finfo(FILEINFO_MIME_TYPE);
+                $detectedMime = (string) ($finfo->file($file->tmpPath) ?: 'application/octet-stream');
                 $extracted = $this->extractorService->extractFromFile(
-                    (string) $file['tmp_name'],
-                    (string) ($file['type'] ?? ''),
+                    $file->tmpPath,
+                    $detectedMime,
                     $docName
                 );
                 if ($extracted['text'] !== '') {

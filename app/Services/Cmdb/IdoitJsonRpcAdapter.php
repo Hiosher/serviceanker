@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Services\Cmdb;
 
+use App\Core\Crypto;
 use App\DTOs\ConnectionTestResultDto;
 use App\DTOs\ExternalAssetDto;
 use App\Models\CmdbExternalConnector;
@@ -172,20 +173,24 @@ class IdoitJsonRpcAdapter implements ExternalCmdbAdapterInterface
      */
     protected function callRpc(string $method, array $params): array
     {
+        $apiKey = $this->resolveApiKey();
         $payload = [
             'jsonrpc' => '2.0',
             'method'  => $method,
-            'params'  => array_merge(['apikey' => $this->connector->apiKeyEncrypted], $params),
+            'params'  => array_merge(['apikey' => $apiKey], $params),
             'id'      => 1,
         ];
 
         if ($this->httpTransport !== null) {
+            \App\Core\UrlSafetyValidator::assertSafeOutgoingUrl($this->connector->apiUrl, allowPrivate: false, resolveDns: false, contextLabel: 'External-CMDB API-URL');
             $fn = $this->httpTransport;
             return $fn('POST', $this->connector->apiUrl, [
                 'Content-Type: application/json',
-                'X-RPC-Auth-API-Key: ' . $this->connector->apiKeyEncrypted,
+                'X-RPC-Auth-API-Key: ' . $apiKey,
             ], $payload);
         }
+
+        $validatedUrl = \App\Core\UrlSafetyValidator::assertSafeOutgoingUrl($this->connector->apiUrl, allowPrivate: false, resolveDns: true, contextLabel: 'External-CMDB API-URL');
 
         $ch = curl_init($this->connector->apiUrl);
         if ($ch === false) {
@@ -198,10 +203,11 @@ class IdoitJsonRpcAdapter implements ExternalCmdbAdapterInterface
         curl_setopt($ch, CURLOPT_POSTFIELDS, $jsonPayload);
         curl_setopt($ch, CURLOPT_HTTPHEADER, [
             'Content-Type: application/json',
-            'X-RPC-Auth-API-Key: ' . $this->connector->apiKeyEncrypted,
+            'X-RPC-Auth-API-Key: ' . $apiKey,
         ]);
         curl_setopt($ch, CURLOPT_TIMEOUT, 15);
         curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 5);
+        \App\Core\UrlSafetyValidator::applyCurlOptions($ch, $validatedUrl['host'], $validatedUrl['port'], $validatedUrl['resolved_ips']);
 
         $body = curl_exec($ch);
         $err = curl_error($ch);
@@ -258,6 +264,12 @@ class IdoitJsonRpcAdapter implements ExternalCmdbAdapterInterface
             'decommissioned' => '5',
             default          => '2',
         };
+    }
+
+    private function resolveApiKey(): string
+    {
+        $decrypted = Crypto::decrypt($this->connector->apiKeyEncrypted);
+        return $decrypted ?? $this->connector->apiKeyEncrypted;
     }
 }
 

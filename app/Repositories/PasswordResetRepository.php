@@ -116,11 +116,37 @@ class PasswordResetRepository
             UPDATE `password_resets`
             SET `used_at` = :used_at
             WHERE `id` = :id
+              AND `used_at` IS NULL
         ");
         $stmt->execute([
             ':used_at' => $nowStr,
             ':id'      => $id,
         ]);
+
+        if ($stmt->rowCount() === 0) {
+            throw new \App\Exceptions\ValidationException(
+                'Dieser Link zum Zurücksetzen des Kennworts wurde bereits verwendet oder ist ungültig.'
+            );
+        }
+    }
+
+    public function hasRecentPendingForUser(int $userId, DateTimeImmutable $sinceUtc): bool
+    {
+        $sinceStr = $sinceUtc->setTimezone($this->utc)->format('Y-m-d H:i:s');
+        $stmt = $this->pdo->prepare("
+            SELECT 1
+            FROM `password_resets`
+            WHERE `user_id` = :user_id
+              AND `used_at` IS NULL
+              AND `created_at` > :since
+            LIMIT 1
+        ");
+        $stmt->execute([
+            ':user_id' => $userId,
+            ':since'   => $sinceStr,
+        ]);
+
+        return $stmt->fetchColumn() !== false;
     }
 
     public function invalidatePendingForUser(int $userId, DateTimeImmutable $nowUtc): void

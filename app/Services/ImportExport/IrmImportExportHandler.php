@@ -284,8 +284,8 @@ final class IrmImportExportHandler implements DomainImportExportHandlerInterface
         // CI auflösen
         $ciRef = trim((string) ($data['ci_name'] ?? ''));
         if ($ciRef !== '') {
-            $stmt = $this->pdo->prepare("SELECT id FROM `configuration_items` WHERE `name` = :ci OR `ci_number` = :ci LIMIT 1");
-            $stmt->execute([':ci' => $ciRef]);
+            $stmt = $this->pdo->prepare("SELECT id FROM `configuration_items` WHERE `name` = :ci_name OR `ci_number` = :ci_num LIMIT 1");
+            $stmt->execute([':ci_name' => $ciRef, ':ci_num' => $ciRef]);
             $ciId = $stmt->fetchColumn();
             if ($ciId === false) {
                 $errors[] = "Zugehöriges CI/Anwendung '{$ciRef}' wurde nicht in der CMDB gefunden.";

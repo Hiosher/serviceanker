@@ -311,7 +311,7 @@ final readonly class ImapIngestService
                     senderName:         $cleanFromName,
                     recipientEmail:     $matchedTicket->serviceCenterName ?? 'support@serviceanker.local',
                     recipientName:      null,
-                    ccEmails:           null,
+                    ccEmails:           !empty($email->headers['cc']) ? trim((string) $email->headers['cc']) : null,
                     subject:            $email->subject,
                     bodyText:           $cleanBody,
                     bodyHtml:           null,
@@ -653,9 +653,31 @@ final readonly class ImapIngestService
         }
 
         $secrets = $this->mailAccountRepository?->findRawSecretsById($account->id);
-        $password = !empty($secrets['imap_password_encrypted'])
-            ? Crypto::decrypt($secrets['imap_password_encrypted'])
-            : '';
+        $password = '';
+        if (!empty($secrets['imap_password_encrypted'])) {
+            $decrypted = Crypto::decrypt($secrets['imap_password_encrypted']);
+            if ($decrypted === null) {
+                $this->mailAccountRepository?->updatePollStatus(
+                    id:          $account->id,
+                    status:      MailSyncStatus::FAILED,
+                    message:     'IMAP-Passwort konnte nicht entschlüsselt werden (APP_KEY prüfen).',
+                    polledAtUtc: $this->clock->now(),
+                );
+                return $stats;
+            }
+            $password = $decrypted;
+        }
+
+        $safeHost = trim(str_replace(["\r", "\n", "\0", '{', '}'], '', $account->imapHost));
+        if ($safeHost === '' || !preg_match('/^[a-zA-Z0-9.\-:\[\]]+$/', $safeHost)) {
+            $this->mailAccountRepository?->updatePollStatus(
+                id:          $account->id,
+                status:      MailSyncStatus::FAILED,
+                message:     'Ungültiger IMAP-Hostname.',
+                polledAtUtc: $this->clock->now(),
+            );
+            return $stats;
+        }
 
         $flags = match ($account->imapEncryption) {
             'ssl'      => '/imap/ssl',
@@ -663,8 +685,8 @@ final readonly class ImapIngestService
             default    => '/imap/notls',
         };
 
-        $mailboxStr = sprintf('{%s:%d%s}INBOX', $account->imapHost, $account->imapPort ?? 993, $flags);
-        $inbox = @imap_open($mailboxStr, $account->imapUsername, $password ?? '');
+        $mailboxStr = sprintf('{%s:%d%s}INBOX', $safeHost, $account->imapPort ?? 993, $flags);
+        $inbox = @imap_open($mailboxStr, $account->imapUsername, $password);
         if ($inbox === false) {
             $this->mailAccountRepository?->updatePollStatus(
                 id:          $account->id,
@@ -912,6 +934,10 @@ final readonly class ImapIngestService
         }
 
         $allUsers = $this->userRepository->findAll();
+        if (empty($allUsers)) {
+            throw new \RuntimeException('Kein Fallback-Benutzer für den E-Mail-Ingest in der Datenbank gefunden.');
+        }
+
         return $allUsers[0];
     }
 
@@ -920,8 +946,10 @@ final readonly class ImapIngestService
      */
     private function parseRawHeaderLines(string $rawHeaders): array
     {
-        $headers = [];
-        $lines   = preg_split('/\r\n|\r|\n/', $rawHeaders) ?: [];
+        // RFC 5322 Header-Folding (Fortsetzungszeilen mit führendem Leerzeichen/Tab) zusammenführen
+        $unfolded = preg_replace('/\r?\n[ \t]+/', ' ', $rawHeaders) ?? $rawHeaders;
+        $headers  = [];
+        $lines    = preg_split('/\r\n|\r|\n/', $unfolded) ?: [];
         foreach ($lines as $line) {
             if (str_contains($line, ':')) {
                 [$k, $v] = explode(':', $line, 2);

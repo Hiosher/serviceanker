@@ -15,6 +15,8 @@ const SVG_ICONS = {
     lock: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" aria-hidden="true" class="icon icon-lock" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>',
     plug: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" aria-hidden="true" class="icon icon-plug" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 2v6"/><path d="M18 8v5a6 6 0 0 1-12 0V8z"/></svg>',
     spinner: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" aria-hidden="true" class="icon icon-spinner icon-spin" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>',
+    copy: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" aria-hidden="true" class="icon icon-copy" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>',
+    warning: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" aria-hidden="true" class="icon icon-warning" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>',
 };
 
 function escapeHtmlText(str) {
@@ -411,6 +413,151 @@ function initHardeningGenerator() {
     const migPassBox = document.getElementById('gen-box-migrator-pass');
     const audBox = document.getElementById('gen-box-auditor');
     const audPassBox = document.getElementById('gen-box-auditor-pass');
+    const envSelect = document.getElementById('gen-environment');
+    const driverSelect = document.getElementById('gen-driver');
+    const hostInput = document.getElementById('gen-host');
+    const hostLabel = document.getElementById('gen-host-label');
+    const envTabsEl = document.getElementById('hardening-env-tabs');
+    const envWarningsEl = document.getElementById('hardening-env-warnings');
+    const envStepsEl = document.getElementById('hardening-env-steps');
+
+    let userEditedHost = false;
+    let currentInstructions = {};
+
+    function getDefaultHostOrSchema(driver, envKey) {
+        if (driver === 'pgsql') return 'public';
+        if (driver === 'sqlsrv') return 'dbo';
+        return envKey.startsWith('docker') ? '%' : 'localhost';
+    }
+
+    function syncHostOrSchemaField(syncValue = true) {
+        if (!(driverSelect instanceof HTMLSelectElement) || !(hostInput instanceof HTMLInputElement)) {
+            return;
+        }
+        const driver = driverSelect.value || 'mysql';
+        let envKey = envSelect instanceof HTMLSelectElement ? envSelect.value : 'docker_local';
+
+        // Integrierte Compose-DB ('local-db') unterstützt ausschließlich MySQL
+        if (driver !== 'mysql' && envKey === 'docker_local' && envSelect instanceof HTMLSelectElement) {
+            envSelect.value = 'docker_external';
+            envKey = 'docker_external';
+        }
+
+        if (hostLabel) {
+            hostLabel.textContent = driver === 'mysql' ? 'MySQL Host-Filter' : 'Datenbank-Schema';
+        }
+        hostInput.placeholder = driver === 'mysql'
+            ? '% (Docker) oder localhost'
+            : (driver === 'sqlsrv' ? 'dbo' : 'public');
+
+        if (!syncValue) {
+            return;
+        }
+
+        const cur = hostInput.value.trim();
+        const isAutoValue = cur === '' || ['%', 'localhost', '127.0.0.1', 'public', 'dbo'].includes(cur);
+        if (!userEditedHost || isAutoValue) {
+            hostInput.value = getDefaultHostOrSchema(driver, envKey);
+            userEditedHost = false;
+        }
+    }
+
+    function copyTextToClipboard(text) {
+        if (!text) return;
+        navigator.clipboard.writeText(text).then(() => {
+            toast.success('In die Zwischenablage kopiert.');
+        });
+    }
+
+    function renderCommandBlock(command, altLabel, altCommand) {
+        let html = '';
+        if (command) {
+            html += `
+                <div class="adm-set-env-cmd-row">
+                    <pre class="adm-set-env-cmd-code"><code>${escapeHtmlText(command)}</code></pre>
+                    <button type="button" class="btn btn-outline btn-sm" data-copy-cmd="${escapeHtmlText(command)}">
+                        ${SVG_ICONS.copy} Kopieren
+                    </button>
+                </div>
+            `;
+        }
+        if (altCommand) {
+            html += `
+                <div class="adm-set-env-alt-label">${escapeHtmlText(altLabel || 'Alternative:')}</div>
+                <div class="adm-set-env-cmd-row">
+                    <pre class="adm-set-env-cmd-code"><code>${escapeHtmlText(altCommand)}</code></pre>
+                    <button type="button" class="btn btn-outline btn-sm" data-copy-cmd="${escapeHtmlText(altCommand)}">
+                        ${SVG_ICONS.copy} Kopieren
+                    </button>
+                </div>
+            `;
+        }
+        return html;
+    }
+
+    function renderHardeningInstructions(activeEnvKey) {
+        if (!envTabsEl || !envWarningsEl || !envStepsEl) {
+            return;
+        }
+        const envKeys = Object.keys(currentInstructions);
+        if (envKeys.length === 0) {
+            return;
+        }
+        const resolvedKey = currentInstructions[activeEnvKey] ? activeEnvKey : envKeys[0];
+        const activeData = currentInstructions[resolvedKey];
+
+        envTabsEl.innerHTML = envKeys.map((key) => {
+            const item = currentInstructions[key];
+            const isActive = key === resolvedKey;
+            return `<button type="button" role="tab" class="adm-set-env-tab ${isActive ? 'active' : ''}" aria-selected="${isActive ? 'true' : 'false'}" data-hardening-env="${escapeHtmlText(key)}">${escapeHtmlText(item.label)}</button>`;
+        }).join('');
+
+        envTabsEl.querySelectorAll('[data-hardening-env]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const targetEnv = btn.getAttribute('data-hardening-env') || '';
+                if (targetEnv) {
+                    renderHardeningInstructions(targetEnv);
+                }
+            });
+        });
+
+        const warnings = Array.isArray(activeData.warnings) ? activeData.warnings : [];
+        envWarningsEl.classList.toggle('d-none', warnings.length === 0);
+        envWarningsEl.innerHTML = warnings.map((w) => `
+            <div class="adm-set-env-warning">
+                ${SVG_ICONS.warning}
+                <span>${escapeHtmlText(w)}</span>
+            </div>
+        `).join('');
+
+        const steps = Array.isArray(activeData.steps) ? activeData.steps : [];
+        envStepsEl.innerHTML = steps.map((step) => `
+            <div class="adm-set-env-step">
+                <strong class="adm-set-env-step-title">${escapeHtmlText(step.title)}</strong>
+                <div class="adm-set-env-step-desc">${escapeHtmlText(step.description)}</div>
+                ${renderCommandBlock(step.command, step.alt_label, step.alt_command)}
+            </div>
+        `).join('');
+
+        envStepsEl.querySelectorAll('[data-copy-cmd]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                copyTextToClipboard(btn.getAttribute('data-copy-cmd') || '');
+            });
+        });
+    }
+
+    if (hostInput instanceof HTMLInputElement) {
+        hostInput.addEventListener('input', () => {
+            userEditedHost = hostInput.value.trim() !== '';
+        });
+    }
+    if (driverSelect instanceof HTMLSelectElement) {
+        driverSelect.addEventListener('change', () => syncHostOrSchemaField(true));
+    }
+    if (envSelect instanceof HTMLSelectElement) {
+        envSelect.addEventListener('change', () => syncHostOrSchemaField(true));
+    }
+    syncHostOrSchemaField(false);
 
     function syncTierFields(tier) {
         const showMig = tier !== 'a';
@@ -438,7 +585,8 @@ function initHardeningGenerator() {
         event.preventDefault();
         const tierRadio = form.querySelector('input[name="target_tier"]:checked');
         const tier = tierRadio instanceof HTMLInputElement ? tierRadio.value : 'b';
-        const driver = document.getElementById('gen-driver')?.value || 'mysql';
+        const environment = envSelect instanceof HTMLSelectElement ? envSelect.value : 'docker_local';
+        const driver = driverSelect instanceof HTMLSelectElement ? driverSelect.value : 'mysql';
         const database = document.getElementById('gen-database')?.value.trim() || 'serviceanker';
         const appUser = document.getElementById('gen-app-user')?.value.trim() || 'serviceanker_app';
         const appPass = document.getElementById('gen-app-pass')?.value || '';
@@ -446,7 +594,9 @@ function initHardeningGenerator() {
         const migPass = document.getElementById('gen-mig-pass')?.value || '';
         const audUser = document.getElementById('gen-aud-user')?.value.trim() || 'serviceanker_auditor';
         const audPass = document.getElementById('gen-aud-pass')?.value || '';
-        const host = document.getElementById('gen-host')?.value.trim() || '%';
+        const rawHostOrSchema = hostInput instanceof HTMLInputElement ? hostInput.value.trim() : '';
+        const host = driver === 'mysql' ? (rawHostOrSchema || getDefaultHostOrSchema('mysql', environment)) : '%';
+        const schema = driver === 'mysql' ? 'public' : (rawHostOrSchema || getDefaultHostOrSchema(driver, environment));
 
         const submitBtn = form.querySelector('button[type="submit"]');
         if (submitBtn instanceof HTMLButtonElement) {
@@ -463,6 +613,7 @@ function initHardeningGenerator() {
                 },
                 body: JSON.stringify({
                     tier,
+                    environment,
                     driver,
                     database,
                     app_user: appUser,
@@ -472,6 +623,7 @@ function initHardeningGenerator() {
                     auditor_user: audUser,
                     auditor_pass: audPass,
                     host,
+                    schema,
                 }),
             });
 
@@ -488,6 +640,9 @@ function initHardeningGenerator() {
                 if (summary) {
                     summary.innerHTML = `<strong>${escapeHtmlText(json.data.tier_label)}:</strong> ${escapeHtmlText(json.data.summary)}`;
                 }
+
+                currentInstructions = json.data.instructions || {};
+                renderHardeningInstructions(json.data.environment || environment);
             } else {
                 toast.error('Fehler: ' + (json.error?.message || json.message || 'Unbekannter Fehler'));
             }
@@ -507,9 +662,7 @@ function initHardeningGenerator() {
             if (!(el instanceof HTMLTextAreaElement) || !el.value) {
                 return;
             }
-            navigator.clipboard.writeText(el.value).then(() => {
-                toast.success('In die Zwischenablage kopiert.');
-            });
+            copyTextToClipboard(el.value);
         });
     });
 
@@ -838,12 +991,25 @@ function initDatabaseMigrationWizard() {
 
                 if (progressBar instanceof HTMLElement) progressBar.style.width = '100%';
                 if (percentLabel) percentLabel.textContent = '100%';
-                if (phaseLabel) phaseLabel.textContent = 'Schritt 5/5: Live-Migration erfolgreich abgeschlossen!';
-                logToConsole('Wartungsmodus deaktiviert. .env aktualisiert. Änderungsprotokoll geschrieben.');
-                logToConsole('System erfolgreich auf die neue Unternehmensdatenbank migriert!');
+                if (phaseLabel) phaseLabel.textContent = 'Schritt 5/5: Live-Migration abgeschlossen!';
 
-                showBanner('success', 'Die Live-Migration wurde erfolgreich abgeschlossen! Die Seite wird in Kürze neu geladen.');
-                setTimeout(() => window.location.reload(), 3000);
+                const envWritten = fData.data?.env_written !== false;
+                const isDockerEnv = Boolean(fData.data?.is_docker) || migForm.getAttribute('data-is-docker') === '1';
+                const nextAction = fData.data?.next_action || '';
+
+                logToConsole(`Wartungsmodus deaktiviert. .env ${envWritten ? 'aktualisiert' : 'NICHT schreibbar (Host-seitig pflegen)'}. Änderungsprotokoll geschrieben.`);
+                if (nextAction) {
+                    logToConsole(`Nächster Schritt: ${nextAction}`);
+                }
+
+                if (!envWritten || isDockerEnv) {
+                    const bannerType = envWritten ? 'success' : 'warning';
+                    const msg = fData.data?.message || 'Migration abgeschlossen. Container per "docker compose up -d --force-recreate app worker" neu erzeugen.';
+                    showBanner(bannerType, msg);
+                } else {
+                    showBanner('success', 'Die Live-Migration wurde erfolgreich abgeschlossen! Die Seite wird in Kürze neu geladen.');
+                    setTimeout(() => window.location.reload(), 3000);
+                }
             } catch (err) {
                 const msg = err?.message || 'Unbekannter Fehler';
                 logToConsole(`ABBRUCH WEGEN FEHLER: ${msg}`);

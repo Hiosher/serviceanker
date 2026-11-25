@@ -86,20 +86,36 @@ class ModuleRepository
         $timestamp  = $nowUtc->setTimezone($this->utc)->format('Y-m-d H:i:s');
         $valStr     = $enabled ? '1' : '0';
 
-        $stmt = $this->pdo->prepare("
-            INSERT INTO `system_settings` (`setting_key`, `setting_value`, `created_at`, `updated_at`)
-            VALUES (:key, :value, :created_at, :updated_at)
-            ON DUPLICATE KEY UPDATE
-                `setting_value` = VALUES(`setting_value`),
-                `updated_at` = VALUES(`updated_at`)
+        $checkStmt = $this->pdo->prepare("
+            SELECT COUNT(*) FROM `system_settings`
+            WHERE `setting_key` = :key
         ");
+        $checkStmt->execute([':key' => $settingKey]);
 
-        $stmt->execute([
-            ':key'        => $settingKey,
-            ':value'      => $valStr,
-            ':created_at' => $timestamp,
-            ':updated_at' => $timestamp,
-        ]);
+        if ((int) $checkStmt->fetchColumn() > 0) {
+            $stmt = $this->pdo->prepare("
+                UPDATE `system_settings`
+                SET `setting_value` = :value,
+                    `updated_at` = :updated_at
+                WHERE `setting_key` = :key
+            ");
+            $stmt->execute([
+                ':value'      => $valStr,
+                ':updated_at' => $timestamp,
+                ':key'        => $settingKey,
+            ]);
+        } else {
+            $stmt = $this->pdo->prepare("
+                INSERT INTO `system_settings` (`setting_key`, `setting_value`, `created_at`, `updated_at`)
+                VALUES (:key, :value, :created_at, :updated_at)
+            ");
+            $stmt->execute([
+                ':key'        => $settingKey,
+                ':value'      => $valStr,
+                ':created_at' => $timestamp,
+                ':updated_at' => $timestamp,
+            ]);
+        }
 
         // Legacy-Key bereinigen falls vorhanden
         if (str_starts_with($moduleKey, 'dashboard.')) {

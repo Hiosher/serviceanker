@@ -8,13 +8,15 @@ use App\Core\Env;
 use App\DTOs\Database\DatabaseHardeningCheckItemDto;
 use App\DTOs\Database\DatabaseHardeningStatusDto;
 use App\DTOs\Database\GenerateDatabaseGrantsDto;
+use App\Enums\DeploymentEnvironment;
 use InvalidArgumentException;
 use PDO;
 use Throwable;
 
 /**
  * Service zur Generierung von RDBMS-Berechtigungsskripten (Grants)
- * für das 3-User-Rollenmodell (Principle of Least Privilege & Audit-Härtung gemäß F-030).
+ * für das 3-User-Rollenmodell (Principle of Least Privilege & Audit-Härtung gemäß F-030)
+ * sowie umgebungsspezifischer Bereitstellungsanleitungen (F-064).
  */
 final class DatabaseGrantGeneratorService
 {
@@ -54,15 +56,21 @@ final class DatabaseGrantGeneratorService
         ?string $auditorUser = null,
         ?string $auditorPassword = null,
         string $host = '%',
-        string $schema = 'public'
+        string $schema = 'public',
+        ?DeploymentEnvironment $environment = null
     ): string {
         $normalizedDriver = $this->normalizeDriver($driver);
 
         return match ($normalizedDriver) {
-            'mysql'  => $this->generateMysql($database, $appUser, $appPassword, $migratorUser, $migratorPassword, $auditorUser, $auditorPassword, $host),
-            'pgsql'  => $this->generatePgsql($database, $appUser, $appPassword, $migratorUser, $migratorPassword, $auditorUser, $auditorPassword, $schema),
-            'sqlsrv' => $this->generateSqlsrv($database, $appUser, $appPassword, $migratorUser, $migratorPassword, $auditorUser, $auditorPassword, $schema),
+            'mysql'  => $this->generateMysql($database, $appUser, $appPassword, $migratorUser, $migratorPassword, $auditorUser, $auditorPassword, $host, $environment),
+            'pgsql'  => $this->generatePgsql($database, $appUser, $appPassword, $migratorUser, $migratorPassword, $auditorUser, $auditorPassword, $schema, $environment),
+            'sqlsrv' => $this->generateSqlsrv($database, $appUser, $appPassword, $migratorUser, $migratorPassword, $auditorUser, $auditorPassword, $schema, $environment),
         };
+    }
+
+    public function detectEnvironment(?string $serverSoftware = null): DeploymentEnvironment
+    {
+        return DeploymentEnvironment::detectCurrent(serverSoftwareOverride: $serverSoftware);
     }
 
     /**
@@ -90,20 +98,24 @@ final class DatabaseGrantGeneratorService
         string $migratorPassword,
         ?string $auditorUser = null,
         ?string $auditorPassword = null,
-        string $host = '%'
+        string $host = '%',
+        ?DeploymentEnvironment $environment = null
     ): string {
-        $cleanDb       = str_replace('`', '``', $database);
-        $cleanHost     = str_replace("'", "\\'", $host);
-        $cleanMigUser  = str_replace("'", "\\'", $migratorUser);
-        $cleanMigPass  = str_replace("'", "\\'", $migratorPassword);
-        $cleanAppUser  = str_replace("'", "\\'", $appUser);
-        $cleanAppPass  = str_replace("'", "\\'", $appPassword);
+        $cleanDb       = $this->escapeMysqlIdent($database);
+        $cleanHost     = $this->escapeMysqlString($host);
+        $cleanMigUser  = $this->escapeMysqlString($migratorUser);
+        $cleanMigPass  = $this->escapeMysqlString($migratorPassword);
+        $cleanAppUser  = $this->escapeMysqlString($appUser);
+        $cleanAppPass  = $this->escapeMysqlString($appPassword);
 
         $out = [];
         $out[] = "-- ==============================================================================";
         $out[] = "-- ServiceAnker: RDBMS Least-Privilege & Audit-Hardening Grants (MySQL / MariaDB)";
         $out[] = "-- Datenbank: `{$cleanDb}` | Host: '{$cleanHost}'";
         $out[] = "-- (Principle of Least Privilege & RDBMS Audit-Trail Härtung)";
+        foreach ($this->buildSqlEnvironmentHeaderLines($environment, 'mysql', $database) as $hintLine) {
+            $out[] = $hintLine;
+        }
         $out[] = "-- ==============================================================================";
         $out[] = "";
         $out[] = "-- 1. Migration-User (volles Schema- und DDL/DML-Recht für bin/migrate.php)";
@@ -119,8 +131,8 @@ final class DatabaseGrantGeneratorService
         $out[] = "";
 
         if (!empty($auditorUser)) {
-            $cleanAudUser = str_replace("'", "\\'", $auditorUser);
-            $cleanAudPass = str_replace("'", "\\'", (string) $auditorPassword);
+            $cleanAudUser = $this->escapeMysqlString($auditorUser);
+            $cleanAudPass = $this->escapeMysqlString((string) $auditorPassword);
             $out[] = "-- 3. Optionaler Revisor / Compliance Read-Only User (SIEM, Auditoren)";
             $out[] = "CREATE USER IF NOT EXISTS '{$cleanAudUser}'@'{$cleanHost}' IDENTIFIED BY '{$cleanAudPass}';";
             $out[] = "GRANT SELECT ON `{$cleanDb}`.`audit_logs` TO '{$cleanAudUser}'@'{$cleanHost}';";
@@ -144,7 +156,8 @@ final class DatabaseGrantGeneratorService
         string $migratorPassword,
         ?string $auditorUser = null,
         ?string $auditorPassword = null,
-        string $schema = 'public'
+        string $schema = 'public',
+        ?DeploymentEnvironment $environment = null
     ): string {
         $cleanDb       = $this->quotePgIdent($database);
         $cleanSchema   = $this->quotePgIdent($schema);
@@ -160,6 +173,9 @@ final class DatabaseGrantGeneratorService
         $out[] = "-- ServiceAnker: RDBMS Least-Privilege & Audit-Hardening Grants (PostgreSQL)";
         $out[] = "-- Datenbank: {$cleanDb} | Schema: {$cleanSchema}";
         $out[] = "-- (Principle of Least Privilege & RDBMS Audit-Trail Härtung)";
+        foreach ($this->buildSqlEnvironmentHeaderLines($environment, 'pgsql', $database) as $hintLine) {
+            $out[] = $hintLine;
+        }
         $out[] = "-- ==============================================================================";
         $out[] = "";
         $out[] = "-- 1. Migration-User (Schema-Owner / Migrationen via bin/migrate.php)";
@@ -228,7 +244,8 @@ final class DatabaseGrantGeneratorService
         string $migratorPassword,
         ?string $auditorUser = null,
         ?string $auditorPassword = null,
-        string $schema = 'dbo'
+        string $schema = 'dbo',
+        ?DeploymentEnvironment $environment = null
     ): string {
         $cleanDb       = str_replace(']', ']]', $database);
         $cleanSchema   = str_replace(']', ']]', $schema === '' ? 'dbo' : $schema);
@@ -244,6 +261,9 @@ final class DatabaseGrantGeneratorService
         $out[] = "-- ServiceAnker: RDBMS Least-Privilege & Audit-Hardening Grants (Microsoft SQL Server)";
         $out[] = "-- Datenbank: [{$cleanDb}] | Schema: [{$cleanSchema}]";
         $out[] = "-- (Principle of Least Privilege & RDBMS Audit-Trail Härtung)";
+        foreach ($this->buildSqlEnvironmentHeaderLines($environment, 'sqlsrv', $database) as $hintLine) {
+            $out[] = $hintLine;
+        }
         $out[] = "-- ==============================================================================";
         $out[] = "";
         $out[] = "USE [{$cleanDb}];";
@@ -307,12 +327,33 @@ final class DatabaseGrantGeneratorService
         return implode(PHP_EOL, $out);
     }
 
+    private function escapeMysqlString(string $value): string
+    {
+        $sanitized = str_replace(["\0", "\r", "\n"], '', $value);
+        return strtr($sanitized, ['\\' => '\\\\', "'" => "\\'"]);
+    }
+
+    private function escapeMysqlIdent(string $ident): string
+    {
+        $sanitized = str_replace(["\0", "\r", "\n"], '', trim($ident));
+        return str_replace('`', '``', $sanitized);
+    }
+
+    private function formatEnvValue(string $value): string
+    {
+        $sanitized = str_replace(["\0", "\r", "\n"], '', $value);
+        if ($sanitized !== '' && !preg_match('/[\s#"\'$=\\\\]/', $sanitized)) {
+            return $sanitized;
+        }
+        return '"' . strtr($sanitized, ['\\' => '\\\\', '"' => '\\"', '$' => '\\$']) . '"';
+    }
+
     /**
      * Zitiert PostgreSQL Identifier sicher.
      */
     private function quotePgIdent(string $ident): string
     {
-        $ident = trim($ident);
+        $ident = trim(str_replace(["\0", "\r", "\n"], '', $ident));
         if (preg_match('/^[a-z_][a-z0-9_]*$/', $ident)) {
             return $ident;
         }
@@ -324,14 +365,16 @@ final class DatabaseGrantGeneratorService
     // =========================================================================
 
     /**
-     * Erzeugt SQL-Grants und das zugehörige .env-Snippet auf Basis eines GenerateDatabaseGrantsDto.
+     * Erzeugt SQL-Grants, das zugehörige .env-Snippet sowie umgebungsspezifische Anleitungen.
      *
-     * @return array{sql: string, env_snippet: string, tier: string, tier_label: string, summary: string}
+     * @return array{sql: string, env_snippet: string, tier: string, tier_label: string, summary: string, environment: string, environment_label: string, detected_environment: string, instructions: array<string, array{key: string, label: string, full_label: string, is_docker: bool, warnings: list<string>, steps: list<array{title: string, description: string, command: ?string, alt_label: ?string, alt_command: ?string}>}>}
      */
-    public function generateFromDto(GenerateDatabaseGrantsDto $dto): array
+    public function generateFromDto(GenerateDatabaseGrantsDto $dto, ?string $serverSoftware = null): array
     {
         $tier = strtolower(trim($dto->tier));
         $normalizedDriver = $this->normalizeDriver($dto->driver);
+        $detectedEnv = $this->detectEnvironment($serverSoftware);
+        $targetEnv = DeploymentEnvironment::fromString($dto->environment) ?? $detectedEnv;
 
         $appUser = $dto->appUser !== '' ? $dto->appUser : 'serviceanker_app';
         $appPass = $dto->appPassword ?: 'StarkesPasswort_App123!';
@@ -347,17 +390,19 @@ final class DatabaseGrantGeneratorService
 
         if ($tier === 'a' || $tier === 'single') {
             $sql = $this->generateSingleUserGrants(
-                driver:   $normalizedDriver,
-                database: $dto->database,
-                user:     $appUser,
-                password: $appPass,
-                host:     $dto->host,
-                schema:   $schema
+                driver:      $normalizedDriver,
+                database:    $dto->database,
+                user:        $appUser,
+                password:    $appPass,
+                host:        $dto->host,
+                schema:      $schema,
+                environment: $targetEnv
             );
             $tierKey    = 'a';
             $tierLabel  = 'Stufe A: Single-User (Legacy)';
             $summary    = 'Ein einziger Benutzer mit vollständigen DDL- und DML-Rechten. Keine Trennung von Migration und Laufzeit; Audit-Trail nur auf Anwendungsebene geschützt.';
-            $envSnippet = $this->generateEnvSnippet('a', $appUser, $appPass, null, null, null, null);
+            $envSnippet = $this->generateEnvSnippet('a', $appUser, $appPass, null, null, null, null, $targetEnv);
+            $hasPlaceholderPass = ($dto->appPassword === null || $dto->appPassword === '');
         } elseif ($tier === 'c' || $tier === 'compliance') {
             $sql = $this->generate(
                 driver:           $normalizedDriver,
@@ -369,12 +414,16 @@ final class DatabaseGrantGeneratorService
                 auditorUser:      $audUser,
                 auditorPassword:  $audPass,
                 host:             $dto->host,
-                schema:           $schema
+                schema:           $schema,
+                environment:      $targetEnv
             );
             $tierKey    = 'c';
             $tierLabel  = 'Stufe C: Enterprise Compliance (3 User)';
             $summary    = 'Volle DDL/DML-Trennung (Migrator vs. App) plus dedizierter Read-Only Revisor-User für SIEM-Systeme und Auditoren. audit_logs ist RDBMS-seitig unlöschbar und unveränderbar.';
-            $envSnippet = $this->generateEnvSnippet('c', $appUser, $appPass, $migUser, $migPass, $audUser, $audPass);
+            $envSnippet = $this->generateEnvSnippet('c', $appUser, $appPass, $migUser, $migPass, $audUser, $audPass, $targetEnv);
+            $hasPlaceholderPass = ($dto->appPassword === null || $dto->appPassword === '')
+                || ($dto->migratorPassword === null || $dto->migratorPassword === '')
+                || ($dto->auditorPassword === null || $dto->auditorPassword === '');
         } else {
             // Standard: Stufe B (Least Privilege 2-User)
             $sql = $this->generate(
@@ -387,20 +436,35 @@ final class DatabaseGrantGeneratorService
                 auditorUser:      null,
                 auditorPassword:  null,
                 host:             $dto->host,
-                schema:           $schema
+                schema:           $schema,
+                environment:      $targetEnv
             );
             $tierKey    = 'b';
             $tierLabel  = 'Stufe B: Least-Privilege (2 User – Empfohlen)';
             $summary    = 'Strikte Trennung von Migrations-User (DDL) und Runtime-User (DML). Auf der Tabelle audit_logs sind UPDATE, DELETE und DROP RDBMS-seitig verboten (Append-Only).';
-            $envSnippet = $this->generateEnvSnippet('b', $appUser, $appPass, $migUser, $migPass, null, null);
+            $envSnippet = $this->generateEnvSnippet('b', $appUser, $appPass, $migUser, $migPass, null, null, $targetEnv);
+            $hasPlaceholderPass = ($dto->appPassword === null || $dto->appPassword === '')
+                || ($dto->migratorPassword === null || $dto->migratorPassword === '');
         }
 
+        $instructions = $this->buildAllEnvironmentInstructions(
+            driver:             $normalizedDriver,
+            database:           $dto->database,
+            tier:               $tierKey,
+            host:               $dto->host,
+            hasPlaceholderPass: $hasPlaceholderPass,
+        );
+
         return [
-            'sql'         => $sql,
-            'env_snippet' => $envSnippet,
-            'tier'        => $tierKey,
-            'tier_label'  => $tierLabel,
-            'summary'     => $summary,
+            'sql'                  => $sql,
+            'env_snippet'          => $envSnippet,
+            'tier'                 => $tierKey,
+            'tier_label'           => $tierLabel,
+            'summary'              => $summary,
+            'environment'          => $targetEnv->value,
+            'environment_label'    => $targetEnv->label(),
+            'detected_environment' => $detectedEnv->value,
+            'instructions'         => $instructions,
         ];
     }
 
@@ -413,28 +477,32 @@ final class DatabaseGrantGeneratorService
         string $user,
         string $password,
         string $host = '%',
-        string $schema = 'public'
+        string $schema = 'public',
+        ?DeploymentEnvironment $environment = null
     ): string {
         $normalizedDriver = $this->normalizeDriver($driver);
 
         return match ($normalizedDriver) {
-            'mysql'  => $this->generateSingleUserMysql($database, $user, $password, $host),
-            'pgsql'  => $this->generateSingleUserPgsql($database, $user, $password, $schema),
-            'sqlsrv' => $this->generateSingleUserSqlsrv($database, $user, $password),
+            'mysql'  => $this->generateSingleUserMysql($database, $user, $password, $host, $environment),
+            'pgsql'  => $this->generateSingleUserPgsql($database, $user, $password, $schema, $environment),
+            'sqlsrv' => $this->generateSingleUserSqlsrv($database, $user, $password, $environment),
         };
     }
 
-    private function generateSingleUserMysql(string $database, string $user, string $password, string $host): string
+    private function generateSingleUserMysql(string $database, string $user, string $password, string $host, ?DeploymentEnvironment $environment = null): string
     {
-        $cleanDb   = str_replace('`', '``', $database);
-        $cleanHost = str_replace("'", "\\'", $host);
-        $cleanUser = str_replace("'", "\\'", $user);
-        $cleanPass = str_replace("'", "\\'", $password);
+        $cleanDb   = $this->escapeMysqlIdent($database);
+        $cleanHost = $this->escapeMysqlString($host);
+        $cleanUser = $this->escapeMysqlString($user);
+        $cleanPass = $this->escapeMysqlString($password);
 
         $out = [];
         $out[] = "-- ==============================================================================";
         $out[] = "-- ServiceAnker: RDBMS Grants Stufe A: Single-User (MySQL / MariaDB)";
         $out[] = "-- Datenbank: `{$cleanDb}` | Host: '{$cleanHost}'";
+        foreach ($this->buildSqlEnvironmentHeaderLines($environment, 'mysql', $database) as $hintLine) {
+            $out[] = $hintLine;
+        }
         $out[] = "-- ==============================================================================";
         $out[] = "";
         $out[] = "CREATE USER IF NOT EXISTS '{$cleanUser}'@'{$cleanHost}' IDENTIFIED BY '{$cleanPass}';";
@@ -444,7 +512,7 @@ final class DatabaseGrantGeneratorService
         return implode(PHP_EOL, $out);
     }
 
-    private function generateSingleUserPgsql(string $database, string $user, string $password, string $schema): string
+    private function generateSingleUserPgsql(string $database, string $user, string $password, string $schema, ?DeploymentEnvironment $environment = null): string
     {
         $cleanDb   = $this->quotePgIdent($database);
         $cleanSch  = $this->quotePgIdent($schema);
@@ -456,6 +524,9 @@ final class DatabaseGrantGeneratorService
         $out[] = "-- ==============================================================================";
         $out[] = "-- ServiceAnker: RDBMS Grants Stufe A: Single-User (PostgreSQL)";
         $out[] = "-- Datenbank: {$cleanDb} | Schema: {$cleanSch}";
+        foreach ($this->buildSqlEnvironmentHeaderLines($environment, 'pgsql', $database) as $hintLine) {
+            $out[] = $hintLine;
+        }
         $out[] = "-- ==============================================================================";
         $out[] = "";
         $out[] = "DO $$";
@@ -475,7 +546,7 @@ final class DatabaseGrantGeneratorService
         return implode(PHP_EOL, $out);
     }
 
-    private function generateSingleUserSqlsrv(string $database, string $user, string $password): string
+    private function generateSingleUserSqlsrv(string $database, string $user, string $password, ?DeploymentEnvironment $environment = null): string
     {
         $cleanDb   = str_replace(']', ']]', $database);
         $cleanUser = str_replace(']', ']]', $user);
@@ -486,6 +557,9 @@ final class DatabaseGrantGeneratorService
         $out[] = "-- ==============================================================================";
         $out[] = "-- ServiceAnker: RDBMS Grants Stufe A: Single-User (Microsoft SQL Server)";
         $out[] = "-- Datenbank: [{$cleanDb}]";
+        foreach ($this->buildSqlEnvironmentHeaderLines($environment, 'sqlsrv', $database) as $hintLine) {
+            $out[] = $hintLine;
+        }
         $out[] = "-- ==============================================================================";
         $out[] = "";
         $out[] = "USE [{$cleanDb}];";
@@ -516,18 +590,49 @@ final class DatabaseGrantGeneratorService
         ?string $migratorUser,
         ?string $migratorPassword,
         ?string $auditorUser,
-        ?string $auditorPassword
+        ?string $auditorPassword,
+        ?DeploymentEnvironment $environment = null
     ): string {
         $lines = [];
+        if ($environment !== null) {
+            $lines[] = "# Zielumgebung: " . $environment->label();
+            if ($environment->isDocker()) {
+                $lines[] = "# Docker-Aktivierung: Werte in Host-.env speichern und Container neu erstellen:";
+                $lines[] = "#   docker compose up -d --force-recreate app worker";
+                $lines[] = "#   (Prod: docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --force-recreate app worker)";
+                $lines[] = "# Wichtig: 'docker compose restart' übernimmt KEINE geänderten .env-Variablen!";
+                if ($tier === 'b' || $tier === 'c') {
+                    $lines[] = "# Hinweis: Bei AUTO_MIGRATE=true müssen DB_MIGRATION_* vor dem Recreate in .env stehen.";
+                }
+                if ($environment === DeploymentEnvironment::DOCKER_LOCAL) {
+                    $lines[] = "# Hinweis (local-db): DB_ROOT_PASSWORD bleibt in .env für Admin-Befehle im DB-Container relevant.";
+                }
+            } elseif ($environment === DeploymentEnvironment::LINUX_BARE_METAL) {
+                $lines[] = "# Hinweis (Bare-Metal): .env mit 'chmod 600 .env' schützen und Worker neu starten:";
+                $lines[] = "#   sudo systemctl restart serviceanker-worker.service";
+            } else {
+                $lines[] = "# Hinweis (Windows IIS): Nach Änderung den Application Pool recyceln:";
+                $lines[] = "#   Restart-WebAppPool -Name \"ServiceAnker\"";
+            }
+
+            $hasPlaceholder = $this->isPlaceholderPassword($appPassword)
+                || (($tier === 'b' || $tier === 'c') && $this->isPlaceholderPassword($migratorPassword))
+                || ($tier === 'c' && $this->isPlaceholderPassword($auditorPassword));
+            if ($hasPlaceholder) {
+                $lines[] = "# ACHTUNG: Beispiel-Passwörter vor Produktivbetrieb (APP_ENV=production) durch eigene Kennwörter ersetzen!";
+            }
+            $lines[] = "";
+        }
+
         $lines[] = "# Datenbank-Zugangsdaten (Runtime / Web & Worker)";
-        $lines[] = "DB_USERNAME=" . $appUser;
-        $lines[] = "DB_PASSWORD=" . ($appPassword ?: 'secret_password');
+        $lines[] = "DB_USERNAME=" . $this->formatEnvValue($appUser);
+        $lines[] = "DB_PASSWORD=" . $this->formatEnvValue($appPassword ?: bin2hex(random_bytes(16)));
         $lines[] = "";
 
         if ($tier === 'b' || $tier === 'c') {
             $lines[] = "# Optionale Migrations- & DDL-Zugangsdaten (Least-Privilege)";
-            $lines[] = "DB_MIGRATION_USERNAME=" . ($migratorUser ?: 'serviceanker_migrator');
-            $lines[] = "DB_MIGRATION_PASSWORD=" . ($migratorPassword ?: 'secret_migrator_password');
+            $lines[] = "DB_MIGRATION_USERNAME=" . $this->formatEnvValue($migratorUser ?: 'serviceanker_migrator');
+            $lines[] = "DB_MIGRATION_PASSWORD=" . $this->formatEnvValue($migratorPassword ?: bin2hex(random_bytes(16)));
             $lines[] = "";
         } else {
             $lines[] = "# Migrations-Credentials leer lassen für Single-User Fallback:";
@@ -538,8 +643,8 @@ final class DatabaseGrantGeneratorService
 
         if ($tier === 'c') {
             $lines[] = "# Optionaler Read-Only Revisor-/Auditor-User (SIEM/Auditoren)";
-            $lines[] = "DB_AUDIT_READONLY_USERNAME=" . ($auditorUser ?: 'serviceanker_auditor');
-            $lines[] = "DB_AUDIT_READONLY_PASSWORD=" . ($auditorPassword ?: 'secret_auditor_password');
+            $lines[] = "DB_AUDIT_READONLY_USERNAME=" . $this->formatEnvValue($auditorUser ?: 'serviceanker_auditor');
+            $lines[] = "DB_AUDIT_READONLY_PASSWORD=" . $this->formatEnvValue($auditorPassword ?: bin2hex(random_bytes(16)));
             $lines[] = "";
         } else {
             $lines[] = "DB_AUDIT_READONLY_USERNAME=";
@@ -548,6 +653,206 @@ final class DatabaseGrantGeneratorService
         }
 
         return implode(PHP_EOL, $lines);
+    }
+
+    /**
+     * Erstellt umgebungs- und treiberspezifische Schritt-für-Schritt-Anleitungen für alle unterstützten Umgebungen.
+     *
+     * @return array<string, array{
+     *     key: string,
+     *     label: string,
+     *     full_label: string,
+     *     is_docker: bool,
+     *     warnings: list<string>,
+     *     steps: list<array{title: string, description: string, command: ?string, alt_label: ?string, alt_command: ?string}>
+     * }>
+     */
+    public function buildAllEnvironmentInstructions(
+        string $driver,
+        string $database,
+        string $tier,
+        string $host = '%',
+        bool $hasPlaceholderPass = false
+    ): array {
+        $normalizedDriver = $this->normalizeDriver($driver);
+        $result = [];
+
+        foreach (DeploymentEnvironment::cases() as $env) {
+            $result[$env->value] = $this->buildInstructionForEnvironment(
+                env:                $env,
+                driver:             $normalizedDriver,
+                database:           $database,
+                tier:               $tier,
+                host:               $host,
+                hasPlaceholderPass: $hasPlaceholderPass,
+            );
+        }
+
+        return $result;
+    }
+
+    /**
+     * @return array{
+     *     key: string,
+     *     label: string,
+     *     full_label: string,
+     *     is_docker: bool,
+     *     warnings: list<string>,
+     *     steps: list<array{title: string, description: string, command: ?string, alt_label: ?string, alt_command: ?string}>
+     * }
+     */
+    private function buildInstructionForEnvironment(
+        DeploymentEnvironment $env,
+        string $driver,
+        string $database,
+        string $tier,
+        string $host,
+        bool $hasPlaceholderPass
+    ): array {
+        $warnings = [];
+        if ($env === DeploymentEnvironment::DOCKER_LOCAL && $driver !== 'mysql') {
+            $warnings[] = "Die integrierte Docker-Datenbank (Profil 'local-db' in docker-compose.yml) stellt ausschließlich MySQL 8.4 bereit. Für '{$driver}' nutze die Anleitung unter 'Docker (Externe DB)'.";
+        }
+        if ($env->isDocker() && $driver === 'mysql' && in_array(strtolower(trim($host)), ['localhost', '127.0.0.1'], true)) {
+            $warnings[] = "Im Docker-Netzwerk verbinden sich 'app' und 'worker' über Container-IPs. Mit MySQL Host-Filter '{$host}' schlägt der Login fehl – wähle '%' oder das Docker-Subnetz.";
+        }
+        if ($hasPlaceholderPass) {
+            $warnings[] = "Mindestens ein Passwortfeld war leer – es wurden Beispiel-Passwörter eingesetzt. Ersetze sie vor dem Ausführen durch eigene starke Kennwörter (in APP_ENV=production sind Standardpasswörter wie 'secret_password' verboten).";
+        }
+        if ($env->isDocker() && ($tier === 'b' || $tier === 'c')) {
+            $warnings[] = "Bei AUTO_MIGRATE=true (Standard in docker-compose.yml) führt der App-Start automatisch 'cli/migrate.php' inkl. DDL ('CREATE TABLE IF NOT EXISTS schema_migrations') aus. Hinterlege DB_MIGRATION_* daher zwingend vor dem Container-Recreate in der Host-.env.";
+        }
+
+        $sqlCommand    = $this->buildSqlExecuteCommand($env, $driver, $database);
+        $sqlAltLabel   = null;
+        $sqlAltCommand = null;
+
+        if ($env === DeploymentEnvironment::DOCKER_LOCAL && $driver === 'mysql') {
+            $sqlStepDesc   = "Der Compose-Service 'db' bindet Port 3306 standardmäßig nur an 127.0.0.1 und schließt ihn in docker-compose.prod.yml komplett. Spiele das Skript als 'root' (DB_ROOT_PASSWORD aus .env) direkt per Pipe ein:";
+            $sqlAltLabel   = "Produktiv-Override (docker-compose.prod.yml):";
+            $sqlAltCommand = "docker compose -f docker-compose.yml -f docker-compose.prod.yml exec -T db mysql -u root -p < serviceanker_grants.sql";
+        } elseif ($env === DeploymentEnvironment::DOCKER_EXTERNAL) {
+            $sqlStepDesc = "Führe das SQL-Skript mit administrativen DB-Rechten (root / postgres / sa) gegen den externen Datenbank-Host aus. Bei MySQL muss der Host-Filter '%' bzw. die IP des Docker-Hosts erlauben:";
+        } elseif ($env === DeploymentEnvironment::LINUX_BARE_METAL) {
+            $sqlStepDesc = "Führe das SQL-Skript als Datenbank-Administrator (root / postgres / sa) lokal oder gegen deinen DB-Server aus:";
+        } else {
+            $sqlStepDesc = "Führe das SQL-Skript als Datenbank-Administrator (z. B. sa / root / postgres) in PowerShell, sqlcmd oder SSMS aus:";
+        }
+
+        $envAltLabel   = null;
+        $envAltCommand = null;
+        $migAltLabel   = null;
+        $migAltCommand = null;
+
+        if ($env->isDocker()) {
+            $envStepDesc   = "Trage das .env-Snippet in die '.env'-Datei auf dem Docker-Host ein und erzeuge 'app' sowie 'worker' neu. Ein bloßes 'docker compose restart' genügt nicht, da gesetzte Container-Variablen aus env_file erhalten bleiben (und docker-compose.prod.yml die Datei .env nicht mountet):";
+            $envCommand    = "docker compose up -d --force-recreate app worker";
+            $envAltLabel   = "Produktiv-Override (docker-compose.prod.yml):";
+            $envAltCommand = "docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --force-recreate app worker";
+
+            $migStepDesc   = "Prüfe die Schema-Migration direkt im App-Container (in docker-compose.prod.yml ist AUTO_MIGRATE=false) und starte danach oben die Live-Berechtigungsprüfung:";
+            $migCommand    = "docker compose exec app php bin/migrate.php";
+            $migAltLabel   = "Produktiv-Override (docker-compose.prod.yml):";
+            $migAltCommand = "docker compose -f docker-compose.yml -f docker-compose.prod.yml exec app php bin/migrate.php";
+        } elseif ($env === DeploymentEnvironment::LINUX_BARE_METAL) {
+            $envStepDesc = "Speichere die Zeilen in deiner '.env' im Anwendungsstammverzeichnis, beschränke die Dateirechte (0600) und starte den Hintergrund-Worker sowie ggf. Apache/PHP-FPM neu:";
+            $envCommand  = "chmod 600 .env && sudo systemctl restart serviceanker-worker.service";
+            $migStepDesc = "Führe die Migration im Anwendungsstammverzeichnis aus und klicke danach oben auf 'Härtungsstatus & Berechtigungen live prüfen':";
+            $migCommand  = "php bin/migrate.php";
+        } else {
+            $envStepDesc = "Speichere die Zeilen in deiner '.env' im ServiceAnker-Verzeichnis und recycle den IIS Application Pool, damit PHP-FastCGI die neuen Werte lädt (geplante Worker-Tasks nutzen .env beim nächsten Lauf):";
+            $envCommand  = 'Restart-WebAppPool -Name "ServiceAnker"';
+            $migStepDesc = "Führe die Migration in der PowerShell im Installationsverzeichnis aus und klicke danach oben auf 'Härtungsstatus & Berechtigungen live prüfen':";
+            $migCommand  = "php bin/migrate.php";
+        }
+
+        return [
+            'key'        => $env->value,
+            'label'      => $env->shortLabel(),
+            'full_label' => $env->label(),
+            'is_docker'  => $env->isDocker(),
+            'warnings'   => $warnings,
+            'steps'      => [
+                [
+                    'title'       => '1. SQL-Berechtigungsskript im RDBMS ausführen',
+                    'description' => $sqlStepDesc,
+                    'command'     => $sqlCommand,
+                    'alt_label'   => $sqlAltLabel,
+                    'alt_command' => $sqlAltCommand,
+                ],
+                [
+                    'title'       => $env->isDocker() ? '2. Host-.env aktualisieren & Container neu erstellen' : '2. .env aktualisieren & Dienste neu laden',
+                    'description' => $envStepDesc,
+                    'command'     => $envCommand,
+                    'alt_label'   => $envAltLabel,
+                    'alt_command' => $envAltCommand,
+                ],
+                [
+                    'title'       => '3. Migration testen & Live-Prüfung starten',
+                    'description' => $migStepDesc,
+                    'command'     => $migCommand,
+                    'alt_label'   => $migAltLabel,
+                    'alt_command' => $migAltCommand,
+                ],
+            ],
+        ];
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function buildSqlEnvironmentHeaderLines(?DeploymentEnvironment $environment, string $driver, string $database): array
+    {
+        if ($environment === null) {
+            return [];
+        }
+
+        $lines = [
+            "-- Zielumgebung: " . $environment->label(),
+            "-- Ausführung:   " . $this->buildSqlExecuteCommand($environment, $driver, $database),
+        ];
+
+        if ($environment->isDocker()) {
+            $lines[] = "-- Aktivierung:  docker compose up -d --force-recreate app worker";
+        }
+
+        return $lines;
+    }
+
+    private function buildSqlExecuteCommand(DeploymentEnvironment $env, string $driver, string $database): string
+    {
+        $cleanDb = preg_replace('/[^a-zA-Z0-9_.-]/', '', $database) ?: 'serviceanker';
+
+        if ($env === DeploymentEnvironment::DOCKER_LOCAL && $driver === 'mysql') {
+            return 'docker compose exec -T db mysql -u root -p < serviceanker_grants.sql';
+        }
+
+        return match ($driver) {
+            'pgsql' => match ($env) {
+                DeploymentEnvironment::LINUX_BARE_METAL => "sudo -u postgres psql -d {$cleanDb} -f serviceanker_grants.sql",
+                DeploymentEnvironment::WINDOWS_IIS      => "psql -U postgres -d {$cleanDb} -f serviceanker_grants.sql",
+                default                                 => "psql -h <DB_HOST> -p 5432 -U postgres -d {$cleanDb} -f serviceanker_grants.sql",
+            },
+            'sqlsrv' => match ($env) {
+                DeploymentEnvironment::WINDOWS_IIS => 'sqlcmd -S localhost,1433 -U sa -i serviceanker_grants.sql',
+                default                            => 'sqlcmd -S <DB_HOST>,1433 -U sa -i serviceanker_grants.sql',
+            },
+            default => match ($env) {
+                DeploymentEnvironment::DOCKER_EXTERNAL => 'mysql -h <DB_HOST> -P 3306 -u root -p < serviceanker_grants.sql',
+                default                                => 'mysql -u root -p < serviceanker_grants.sql',
+            },
+        };
+    }
+
+    private function isPlaceholderPassword(?string $password): bool
+    {
+        if ($password === null || trim($password) === '') {
+            return true;
+        }
+
+        return $password === 'secret_password'
+            || $password === 'root_secret'
+            || str_starts_with($password, 'StarkesPasswort_');
     }
 
     // =========================================================================

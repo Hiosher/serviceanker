@@ -155,7 +155,14 @@ final readonly class LdapApiController
         $q = trim((string) $request->input('q', ''));
         $filter = null;
         if ($q !== '') {
-            $filter = "(&(objectClass=group)(cn=*{$q}*))";
+            $escapedQ = strtr($q, [
+                '\\' => '\5c',
+                '*'  => '\2a',
+                '('  => '\28',
+                ')'  => '\29',
+                "\0" => '\00',
+            ]);
+            $filter = "(&(objectClass=group)(cn=*{$escapedQ}*))";
         }
 
         $groups = $this->ldapClient->searchGroups($config, $filter);

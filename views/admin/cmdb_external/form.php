@@ -75,6 +75,14 @@ $csrfToken = Session::getCsrfToken();
                        <?= $isEdit ? '' : 'required' ?>>
             </div>
 
+            <div class="form-group mb-0">
+                <label for="webhook_secret">Webhook-Secret (HMAC-SHA256 / Bearer) <?= ($isEdit && $connector->hasWebhookSecret()) ? '(hinterlegt – leer lassen, um beizubehalten)' : '(optional)' ?></label>
+                <input type="password" id="webhook_secret" name="webhook_secret" class="form-control"
+                       autocomplete="new-password"
+                       placeholder="<?= ($isEdit && $connector->hasWebhookSecret()) ? '••••••••••••••••' : 'Geheimes Secret für POST /api/cmdb/external/webhook' ?>">
+                <small class="form-hint text-muted">Ermöglicht authentifizierte Push-Webhooks über <code>X-Webhook-Signature</code> (HMAC-SHA256) oder <code>Authorization: Bearer</code>.</small>
+            </div>
+
             <div class="grid-two-col">
                 <div class="form-group mb-0">
                     <label for="sync_interval_minutes">Abgleich-Intervall (Minuten)</label>

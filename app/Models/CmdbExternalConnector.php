@@ -30,7 +30,13 @@ final readonly class CmdbExternalConnector
         public ?string $lastErrorMessage,
         public DateTimeImmutable $createdAt,
         public DateTimeImmutable $updatedAt,
+        public ?string $webhookSecretEncrypted = null,
     ) {}
+
+    public function hasWebhookSecret(): bool
+    {
+        return $this->webhookSecretEncrypted !== null && $this->webhookSecretEncrypted !== '';
+    }
 
     /**
      * @param array<string, mixed> $data
@@ -73,6 +79,9 @@ final readonly class CmdbExternalConnector
             lastErrorMessage: isset($data['last_error_message']) ? (string) $data['last_error_message'] : null,
             createdAt: new DateTimeImmutable((string) ($data['created_at'] ?? 'now')),
             updatedAt: new DateTimeImmutable((string) ($data['updated_at'] ?? 'now')),
+            webhookSecretEncrypted: isset($data['webhook_secret_encrypted']) && $data['webhook_secret_encrypted'] !== ''
+                ? (string) $data['webhook_secret_encrypted']
+                : null,
         );
     }
 }

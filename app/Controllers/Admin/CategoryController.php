@@ -95,9 +95,10 @@ final readonly class CategoryController
         }
     }
 
-    public function edit(Request $request, array $params = []): void
+    public function edit(Request $request, string|int|array $params = []): void
     {
-        $id = (int) ($params['id'] ?? $request->input('id', 0));
+        $rawId = is_array($params) ? ($params['id'] ?? $request->input('id', 0)) : $params;
+        $id = (int) $rawId;
         $category = $this->categoryService->getCategory($id);
 
         if ($category === null) {
@@ -115,11 +116,12 @@ final readonly class CategoryController
         ]);
     }
 
-    public function update(Request $request, array $params = []): void
+    public function update(Request $request, string|int|array $params = []): void
     {
         $this->validateCsrf($request);
 
-        $id = (int) ($params['id'] ?? $request->input('id', 0));
+        $rawId = is_array($params) ? ($params['id'] ?? $request->input('id', 0)) : $params;
+        $id = (int) $rawId;
         $dto = $this->buildDtoFromRequest($request);
 
         try {
@@ -137,11 +139,12 @@ final readonly class CategoryController
         }
     }
 
-    public function toggle(Request $request, array $params = []): void
+    public function toggle(Request $request, string|int|array $params = []): void
     {
         $this->validateCsrf($request);
 
-        $id = (int) ($params['id'] ?? $request->input('id', 0));
+        $rawId = is_array($params) ? ($params['id'] ?? $request->input('id', 0)) : $params;
+        $id = (int) $rawId;
 
         try {
             $actorId = (int) Session::get('user_id');
@@ -155,11 +158,12 @@ final readonly class CategoryController
         Response::redirect('/admin/categories');
     }
 
-    public function delete(Request $request, array $params = []): void
+    public function delete(Request $request, string|int|array $params = []): void
     {
         $this->validateCsrf($request);
 
-        $id = (int) ($params['id'] ?? $request->input('id', 0));
+        $rawId = is_array($params) ? ($params['id'] ?? $request->input('id', 0)) : $params;
+        $id = (int) $rawId;
 
         try {
             $actorId = (int) Session::get('user_id');
@@ -214,9 +218,14 @@ final readonly class CategoryController
 
     private function validateCsrf(Request $request): void
     {
-        $token = (string) $request->input('_csrf', '');
+        $token = (string) (
+            $request->header('X-CSRF-Token')
+            ?? $request->input('_csrf_token')
+            ?? $request->input('csrf_token')
+            ?? $request->input('_csrf', '')
+        );
         if ($token === '' || !Session::validateCsrfToken($token)) {
-            Session::flash('error', 'Ungültiger CSRF-Sicherheitstoken. Bitte versuchen Sie es erneut.');
+            Session::flash('error', 'Ungültiges oder abgelaufenes Sicherheits-Token (CSRF). Bitte versuche es erneut.');
             Response::redirect('/admin/categories');
             exit;
         }

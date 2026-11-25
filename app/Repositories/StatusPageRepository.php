@@ -363,15 +363,38 @@ class StatusPageRepository
 
     public function addSubscriber(int $broadcastId, ?int $userId, string $email, DateTimeImmutable $now): void
     {
+        $normalizedEmail = strtolower(trim($email));
+        $checkStmt = $this->pdo->prepare("
+            SELECT COUNT(*) FROM service_broadcast_subscribers
+            WHERE broadcast_id = :broadcast_id AND email = :email
+        ");
+        $checkStmt->execute([
+            'broadcast_id' => $broadcastId,
+            'email'        => $normalizedEmail,
+        ]);
+
+        if ((int) $checkStmt->fetchColumn() > 0) {
+            $stmt = $this->pdo->prepare("
+                UPDATE service_broadcast_subscribers
+                SET user_id = :user_id
+                WHERE broadcast_id = :broadcast_id AND email = :email
+            ");
+            $stmt->execute([
+                'user_id'      => $userId,
+                'broadcast_id' => $broadcastId,
+                'email'        => $normalizedEmail,
+            ]);
+            return;
+        }
+
         $stmt = $this->pdo->prepare("
             INSERT INTO service_broadcast_subscribers (broadcast_id, user_id, email, created_at)
             VALUES (:broadcast_id, :user_id, :email, :created_at)
-            ON DUPLICATE KEY UPDATE user_id = VALUES(user_id)
         ");
         $stmt->execute([
             'broadcast_id' => $broadcastId,
             'user_id'      => $userId,
-            'email'        => strtolower(trim($email)),
+            'email'        => $normalizedEmail,
             'created_at'   => $now->format('Y-m-d H:i:s'),
         ]);
     }
@@ -419,15 +442,38 @@ class StatusPageRepository
 
     public function linkTicket(int $broadcastId, int $ticketId, DateTimeImmutable $now): void
     {
+        $nowStr = $now->format('Y-m-d H:i:s');
+        $checkStmt = $this->pdo->prepare("
+            SELECT COUNT(*) FROM service_broadcast_tickets
+            WHERE broadcast_id = :broadcast_id AND ticket_id = :ticket_id
+        ");
+        $checkStmt->execute([
+            'broadcast_id' => $broadcastId,
+            'ticket_id'    => $ticketId,
+        ]);
+
+        if ((int) $checkStmt->fetchColumn() > 0) {
+            $stmt = $this->pdo->prepare("
+                UPDATE service_broadcast_tickets
+                SET created_at = :created_at
+                WHERE broadcast_id = :broadcast_id AND ticket_id = :ticket_id
+            ");
+            $stmt->execute([
+                'created_at'   => $nowStr,
+                'broadcast_id' => $broadcastId,
+                'ticket_id'    => $ticketId,
+            ]);
+            return;
+        }
+
         $stmt = $this->pdo->prepare("
             INSERT INTO service_broadcast_tickets (broadcast_id, ticket_id, created_at)
             VALUES (:broadcast_id, :ticket_id, :created_at)
-            ON DUPLICATE KEY UPDATE created_at = VALUES(created_at)
         ");
         $stmt->execute([
             'broadcast_id' => $broadcastId,
             'ticket_id'    => $ticketId,
-            'created_at'   => $now->format('Y-m-d H:i:s'),
+            'created_at'   => $nowStr,
         ]);
     }
 

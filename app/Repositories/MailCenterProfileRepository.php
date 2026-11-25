@@ -97,58 +97,82 @@ class MailCenterProfileRepository
     public function save(SaveMailCenterProfileDto $dto, DateTimeImmutable $nowUtc): MailCenterProfile
     {
         $timestamp = $nowUtc->setTimezone($this->utc)->format('Y-m-d H:i:s');
+        $displayName = $dto->senderDisplayName !== null ? trim($dto->senderDisplayName) : null;
 
-        $stmt = $this->pdo->prepare("
-            INSERT INTO `mail_center_profiles` (
-                `service_center_id`,
-                `inbound_account_id`,
-                `outbound_account_id`,
-                `sender_display_name`,
-                `email_signature_html`,
-                `email_signature_text`,
-                `auto_reply_enabled`,
-                `auto_reply_subject_template`,
-                `auto_reply_body_template`,
-                `created_at`,
-                `updated_at`
-            ) VALUES (
-                :service_center_id,
-                :inbound_account_id,
-                :outbound_account_id,
-                :sender_display_name,
-                :email_signature_html,
-                :email_signature_text,
-                :auto_reply_enabled,
-                :auto_reply_subject_template,
-                :auto_reply_body_template,
-                :created_at,
-                :updated_at
-            )
-            ON DUPLICATE KEY UPDATE
-                `inbound_account_id`          = VALUES(`inbound_account_id`),
-                `outbound_account_id`         = VALUES(`outbound_account_id`),
-                `sender_display_name`         = VALUES(`sender_display_name`),
-                `email_signature_html`        = VALUES(`email_signature_html`),
-                `email_signature_text`        = VALUES(`email_signature_text`),
-                `auto_reply_enabled`          = VALUES(`auto_reply_enabled`),
-                `auto_reply_subject_template` = VALUES(`auto_reply_subject_template`),
-                `auto_reply_body_template`    = VALUES(`auto_reply_body_template`),
-                `updated_at`                  = VALUES(`updated_at`)
+        $checkStmt = $this->pdo->prepare("
+            SELECT COUNT(*) FROM `mail_center_profiles`
+            WHERE `service_center_id` = :service_center_id
         ");
+        $checkStmt->execute([':service_center_id' => $dto->serviceCenterId]);
 
-        $stmt->execute([
-            ':service_center_id'           => $dto->serviceCenterId,
-            ':inbound_account_id'          => $dto->inboundAccountId,
-            ':outbound_account_id'         => $dto->outboundAccountId,
-            ':sender_display_name'         => $dto->senderDisplayName !== null ? trim($dto->senderDisplayName) : null,
-            ':email_signature_html'        => $dto->emailSignatureHtml,
-            ':email_signature_text'        => $dto->emailSignatureText,
-            ':auto_reply_enabled'          => $dto->autoReplyEnabled ? 1 : 0,
-            ':auto_reply_subject_template' => $dto->autoReplySubjectTemplate,
-            ':auto_reply_body_template'    => $dto->autoReplyBodyTemplate,
-            ':created_at'                  => $timestamp,
-            ':updated_at'                  => $timestamp,
-        ]);
+        if ((int) $checkStmt->fetchColumn() > 0) {
+            $stmt = $this->pdo->prepare("
+                UPDATE `mail_center_profiles`
+                SET `inbound_account_id`          = :inbound_account_id,
+                    `outbound_account_id`         = :outbound_account_id,
+                    `sender_display_name`         = :sender_display_name,
+                    `email_signature_html`        = :email_signature_html,
+                    `email_signature_text`        = :email_signature_text,
+                    `auto_reply_enabled`          = :auto_reply_enabled,
+                    `auto_reply_subject_template` = :auto_reply_subject_template,
+                    `auto_reply_body_template`    = :auto_reply_body_template,
+                    `updated_at`                  = :updated_at
+                WHERE `service_center_id` = :service_center_id
+            ");
+            $stmt->execute([
+                ':inbound_account_id'          => $dto->inboundAccountId,
+                ':outbound_account_id'         => $dto->outboundAccountId,
+                ':sender_display_name'         => $displayName,
+                ':email_signature_html'        => $dto->emailSignatureHtml,
+                ':email_signature_text'        => $dto->emailSignatureText,
+                ':auto_reply_enabled'          => $dto->autoReplyEnabled ? 1 : 0,
+                ':auto_reply_subject_template' => $dto->autoReplySubjectTemplate,
+                ':auto_reply_body_template'    => $dto->autoReplyBodyTemplate,
+                ':updated_at'                  => $timestamp,
+                ':service_center_id'           => $dto->serviceCenterId,
+            ]);
+        } else {
+            $stmt = $this->pdo->prepare("
+                INSERT INTO `mail_center_profiles` (
+                    `service_center_id`,
+                    `inbound_account_id`,
+                    `outbound_account_id`,
+                    `sender_display_name`,
+                    `email_signature_html`,
+                    `email_signature_text`,
+                    `auto_reply_enabled`,
+                    `auto_reply_subject_template`,
+                    `auto_reply_body_template`,
+                    `created_at`,
+                    `updated_at`
+                ) VALUES (
+                    :service_center_id,
+                    :inbound_account_id,
+                    :outbound_account_id,
+                    :sender_display_name,
+                    :email_signature_html,
+                    :email_signature_text,
+                    :auto_reply_enabled,
+                    :auto_reply_subject_template,
+                    :auto_reply_body_template,
+                    :created_at,
+                    :updated_at
+                )
+            ");
+            $stmt->execute([
+                ':service_center_id'           => $dto->serviceCenterId,
+                ':inbound_account_id'          => $dto->inboundAccountId,
+                ':outbound_account_id'         => $dto->outboundAccountId,
+                ':sender_display_name'         => $displayName,
+                ':email_signature_html'        => $dto->emailSignatureHtml,
+                ':email_signature_text'        => $dto->emailSignatureText,
+                ':auto_reply_enabled'          => $dto->autoReplyEnabled ? 1 : 0,
+                ':auto_reply_subject_template' => $dto->autoReplySubjectTemplate,
+                ':auto_reply_body_template'    => $dto->autoReplyBodyTemplate,
+                ':created_at'                  => $timestamp,
+                ':updated_at'                  => $timestamp,
+            ]);
+        }
 
         $profile = $this->findByServiceCenterId($dto->serviceCenterId);
         if ($profile === null) {

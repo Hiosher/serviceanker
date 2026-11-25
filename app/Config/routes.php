@@ -99,12 +99,12 @@ $router->get('/tickets/create-request', [TicketController::class, 'createRequest
 $router->post('/tickets/request', [TicketController::class, 'storeRequest'], [AuthMiddleware::class, 'can:ticket.create', 'module:ticketing']);
 $router->get('/tickets/create-change', [ChangeController::class, 'create'], [AuthMiddleware::class, 'can:ticket.create', 'module:change_management']);
 $router->post('/tickets/change', [ChangeController::class, 'store'], [AuthMiddleware::class, 'can:ticket.create', 'module:change_management']);
-$router->get('/changes', [ChangeController::class, 'index'], [AuthMiddleware::class, 'module:change_management']);
-$router->get('/changes/calendar', [ChangeController::class, 'calendar'], [AuthMiddleware::class, 'module:change_management']);
+$router->get('/changes', [ChangeController::class, 'index'], [AuthMiddleware::class, 'can:change.view,ticket.view.all', 'module:change_management']);
+$router->get('/changes/calendar', [ChangeController::class, 'calendar'], [AuthMiddleware::class, 'can:change.view,ticket.view.all', 'module:change_management']);
 $router->get('/changes/create', [ChangeController::class, 'create'], [AuthMiddleware::class, 'can:ticket.create', 'module:change_management']);
 $router->post('/changes', [ChangeController::class, 'store'], [AuthMiddleware::class, 'can:ticket.create', 'module:change_management']);
 $router->post('/tickets/{id}/change-phase', [ChangeController::class, 'advancePhase'], [AuthMiddleware::class, 'can:ticket.work', 'module:change_management']);
-$router->get('/api/changes/conflicts', [ChangeApiController::class, 'conflicts'], [AuthMiddleware::class, 'module:change_management']);
+$router->get('/api/changes/conflicts', [ChangeApiController::class, 'conflicts'], [AuthMiddleware::class, 'can:change.view,ticket.view.all', 'module:change_management']);
 $router->get('/tickets/{id}', [TicketController::class, 'show'], [AuthMiddleware::class, 'module:ticketing']);
 $router->post('/tickets/{id}/status', [TicketController::class, 'changeStatus'], [AuthMiddleware::class, 'module:ticketing']);
 $router->post('/tickets/{id}/assign', [TicketController::class, 'assign'], [AuthMiddleware::class, 'can:ticket.assign', 'module:ticketing']);
@@ -197,9 +197,9 @@ $router->get('/api/v1/cmdb/{id}/topology', [CiTopologyApiController::class, 'gra
 $router->get('/api/v1/cmdb/{id}/blast-radius', [CiTopologyApiController::class, 'blastRadius'], [AuthMiddleware::class, 'can:cmdb.topology_view']);
 
 // F-010: Automatisches Asset- & CMDB-Lifecycle-Tracking (Barcode/QR & Discovery)
-$router->get('/admin/cmdb/{id}/label', [CmdbController::class, 'showLabel'], [AuthMiddleware::class]);
-$router->get('/cmdb/{id}/label', [CmdbController::class, 'showLabel'], [AuthMiddleware::class]);
-$router->get('/cmdb/scan/{assetTag}', [CmdbController::class, 'mobileScan'], [AuthMiddleware::class]);
+$router->get('/admin/cmdb/{id}/label', [CmdbController::class, 'showLabel'], [AuthMiddleware::class, 'can:cmdb.view']);
+$router->get('/cmdb/{id}/label', [CmdbController::class, 'showLabel'], [AuthMiddleware::class, 'can:cmdb.view']);
+$router->get('/cmdb/scan/{assetTag}', [CmdbController::class, 'mobileScan'], [AuthMiddleware::class, 'can:cmdb.view']);
 
 // F-010: CMDB Discovery API-Keys Verwaltung
 $router->get('/admin/cmdb/api-keys', [CmdbApiKeyController::class, 'index'], [AuthMiddleware::class, 'can:cmdb.manage']);
@@ -258,7 +258,7 @@ $router->get('/api/kpi', [KpiController::class, 'getMetrics'], [AuthMiddleware::
 
 // Governance, SLA-Konfiguration & Administration (Meilenstein 1 & 3)
 $router->get('/audit', [AuditLogController::class, 'index'], [AuthMiddleware::class, 'can:audit.view']);
-$router->get('/admin/sla', [SlaProfileController::class, 'index'], [AuthMiddleware::class]);
+$router->get('/admin/sla', [SlaProfileController::class, 'index'], [AuthMiddleware::class, 'can:system.settings']);
 $router->post('/admin/sla/matrix', [SlaProfileController::class, 'updatePriorityMatrix'], [AuthMiddleware::class, 'can:system.settings']);
 $router->post('/admin/sla/matrix/reset', [SlaProfileController::class, 'resetPriorityMatrix'], [AuthMiddleware::class, 'can:system.settings']);
 $router->post('/admin/sla/profiles', [SlaProfileController::class, 'updateProfile'], [AuthMiddleware::class, 'can:system.settings']);
@@ -562,20 +562,20 @@ $router->get('/data/templates/{id}/edit', [DataManagementController::class, 'edi
 $router->post('/data/templates', [DataManagementController::class, 'saveTemplate'], [AuthMiddleware::class, 'can:data.templates.manage']);
 $router->post('/data/templates/{id}/delete', [DataManagementController::class, 'deleteTemplate'], [AuthMiddleware::class, 'can:data.templates.manage']);
 
-$router->get('/data/import', [DataManagementController::class, 'importWizard'], [AuthMiddleware::class]);
-$router->post('/data/import/preview', [DataManagementController::class, 'previewImport'], [AuthMiddleware::class]);
-$router->post('/data/import/execute', [DataManagementController::class, 'executeImport'], [AuthMiddleware::class]);
+$router->get('/data/import', [DataManagementController::class, 'importWizard'], [AuthMiddleware::class, 'can:data.cmdb.import,data.irm.import']);
+$router->post('/data/import/preview', [DataManagementController::class, 'previewImport'], [AuthMiddleware::class, 'can:data.cmdb.import,data.irm.import']);
+$router->post('/data/import/execute', [DataManagementController::class, 'executeImport'], [AuthMiddleware::class, 'can:data.cmdb.import,data.irm.import']);
 
-$router->get('/data/export', [DataManagementController::class, 'exportIndex'], [AuthMiddleware::class]);
-$router->post('/data/export/download', [DataManagementController::class, 'downloadExport'], [AuthMiddleware::class]);
+$router->get('/data/export', [DataManagementController::class, 'exportIndex'], [AuthMiddleware::class, 'can:data.cmdb.export,data.irm.export']);
+$router->post('/data/export/download', [DataManagementController::class, 'downloadExport'], [AuthMiddleware::class, 'can:data.cmdb.export,data.irm.export']);
 
 $router->get('/data/history', [DataManagementController::class, 'history'], [AuthMiddleware::class, 'can:data.history.view']);
 $router->get('/data/history/{id}/source', [DataManagementController::class, 'downloadSourceFile'], [AuthMiddleware::class, 'can:data.history.view']);
 $router->get('/data/history/{id}/errors', [DataManagementController::class, 'downloadErrorFile'], [AuthMiddleware::class, 'can:data.history.view']);
 
 // API-Endpunkte für dynamische Schemata & Vorlagen
-$router->get('/api/data/fields', [DataManagementApiController::class, 'fields'], [AuthMiddleware::class]);
-$router->get('/api/data/entities', [DataManagementApiController::class, 'entities'], [AuthMiddleware::class]);
+$router->get('/api/data/fields', [DataManagementApiController::class, 'fields'], [AuthMiddleware::class, 'can:data.cmdb.import,data.irm.import,data.cmdb.export,data.irm.export,data.templates.manage']);
+$router->get('/api/data/entities', [DataManagementApiController::class, 'entities'], [AuthMiddleware::class, 'can:data.cmdb.import,data.irm.import,data.cmdb.export,data.irm.export,data.templates.manage']);
 
 // F-035: IT-Vertragsmanagement & Software-Lizenz-Compliance (SAM)
 $router->get('/contracts', [ContractController::class, 'index'], [AuthMiddleware::class, 'can:contract.view', 'module:contract_and_license_management']);
@@ -646,8 +646,8 @@ $router->post('/app-procurement/{id}/gates/{gateId}/vote', [\App\Controllers\App
 $router->post('/app-procurement/{id}/gates/{gateId}/clarify', [\App\Controllers\AppProcurementController::class, 'requestClarification'], [AuthMiddleware::class, 'can:procurement.clarification.request,procurement.gate.decide,procurement.manage', 'module:app_procurement']);
 $router->post('/app-procurement/{id}/clarifications/{clarId}/answer', [\App\Controllers\AppProcurementController::class, 'answerClarification'], [AuthMiddleware::class, 'module:app_procurement']);
 $router->post('/app-procurement/{id}/gates/{gateId}/reopen', [\App\Controllers\AppProcurementController::class, 'reopenGate'], [AuthMiddleware::class, 'can:procurement.gate.reopen,procurement.manage', 'module:app_procurement']);
-$router->post('/app-procurement/{id}/gates/{gateId}/reassign', [\App\Controllers\AppProcurementController::class, 'reassignGate'], [AuthMiddleware::class, 'module:app_procurement']);
-$router->post('/app-procurement/{id}/gates/{gateId}/delegate', [\App\Controllers\AppProcurementController::class, 'delegateGate'], [AuthMiddleware::class, 'module:app_procurement']);
+$router->post('/app-procurement/{id}/gates/{gateId}/reassign', [\App\Controllers\AppProcurementController::class, 'reassignGate'], [AuthMiddleware::class, 'can:procurement.gate.assign,procurement.manage', 'module:app_procurement']);
+$router->post('/app-procurement/{id}/gates/{gateId}/delegate', [\App\Controllers\AppProcurementController::class, 'delegateGate'], [AuthMiddleware::class, 'can:procurement.gate.assign,procurement.manage,procurement.gate.decide', 'module:app_procurement']);
 $router->post('/app-procurement/{id}/gates/{gateId}/test-cases', [\App\Controllers\AppProcurementController::class, 'saveTestCase'], [AuthMiddleware::class, 'module:app_procurement']);
 $router->post('/app-procurement/{id}/test-cases/{caseId}/delete', [\App\Controllers\AppProcurementController::class, 'deleteTestCase'], [AuthMiddleware::class, 'module:app_procurement']);
 $router->post('/app-procurement/{id}/test-cases/{caseId}/screenshots', [\App\Controllers\AppProcurementController::class, 'uploadTestScreenshot'], [AuthMiddleware::class, 'module:app_procurement']);
@@ -656,7 +656,7 @@ $router->post('/app-procurement/{id}/comments', [\App\Controllers\AppProcurement
 $router->post('/app-procurement/{id}/attachments', [\App\Controllers\AppProcurementController::class, 'uploadAttachment'], [AuthMiddleware::class, 'module:app_procurement']);
 $router->get('/app-procurement/{id}/attachments/{attachmentId}/download', [\App\Controllers\AppProcurementController::class, 'downloadAttachment'], [AuthMiddleware::class, 'module:app_procurement']);
 $router->post('/app-procurement/{id}/transition', [\App\Controllers\AppProcurementController::class, 'executeTransition'], [AuthMiddleware::class, 'can:procurement.transition,procurement.manage', 'module:app_procurement']);
-$router->get('/app-procurement/{id}/pdf', [\App\Controllers\AppProcurementController::class, 'exportPdf'], [AuthMiddleware::class, 'module:app_procurement']);
+$router->get('/app-procurement/{id}/pdf', [\App\Controllers\AppProcurementController::class, 'exportPdf'], [AuthMiddleware::class, 'can:procurement.pdf.export,procurement.view.all,procurement.manage,procurement.create', 'module:app_procurement']);
 
 // F-046: Prozess-Blueprint-Designer (Admin WebGUI)
 $router->get('/admin/app-procurement/blueprints', [\App\Controllers\Admin\AppProcurementBlueprintController::class, 'index'], [AuthMiddleware::class, 'can:procurement.blueprint.manage,system.settings', 'module:app_procurement']);

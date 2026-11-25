@@ -960,11 +960,11 @@ final class WebhookEventAutomationTest
                 return isset($this->tickets[$id]) ? $this->hydrateRow($this->tickets[$id]) : null;
             }
 
-            public function insertComment(int $ticketId, int $authorId, string $content, bool $isInternal, DateTimeImmutable $nowUtc): int {
+            public function insertComment(int $ticketId, int $authorId, string $body, bool $isInternal, DateTimeImmutable $nowUtc): int {
                 $this->comments[] = [
                     'ticket_id' => $ticketId,
                     'author_id' => $authorId,
-                    'content'   => $content,
+                    'content'   => $body,
                 ];
                 return count($this->comments);
             }

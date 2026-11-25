@@ -72,14 +72,16 @@ final readonly class ExternalCmdbController
             $providerVal = trim((string) $request->input('provider', 'idoit'));
             $apiUrl = trim((string) $request->input('api_url', ''));
             $apiKey = trim((string) $request->input('api_key', ''));
+            $webhookSecret = trim((string) $request->input('webhook_secret', ''));
             $tenantId = trim((string) $request->input('tenant_id', ''));
             $syncModeVal = trim((string) $request->input('sync_mode', 'bidirectional'));
             $interval = (int) $request->input('sync_interval_minutes', 30);
-            $isActive = (bool) $request->input('is_active', true);
+            $isActive = filter_var($request->input('is_active', '0'), FILTER_VALIDATE_BOOL);
 
             if ($name === '' || $apiUrl === '') {
                 throw new ValidationException('Name und API-URL sind Pflichtfelder.');
             }
+            \App\Core\UrlSafetyValidator::assertSafeOutgoingUrl($apiUrl, allowPrivate: false, resolveDns: false, contextLabel: 'External-CMDB API-URL');
 
             $provider = CmdbProviderType::tryFrom($providerVal) ?? CmdbProviderType::IDOIT;
             $syncMode = CmdbSyncMode::tryFrom($syncModeVal) ?? CmdbSyncMode::BIDIRECTIONAL;
@@ -93,6 +95,7 @@ final readonly class ExternalCmdbController
                 isActive: $isActive,
                 syncMode: $syncMode,
                 syncIntervalMinutes: max(5, $interval),
+                webhookSecret: $webhookSecret !== '' ? $webhookSecret : null,
             );
 
             $id = $this->connectorRepository->insert($dto);
@@ -140,14 +143,16 @@ final readonly class ExternalCmdbController
             $providerVal = trim((string) $request->input('provider', 'idoit'));
             $apiUrl = trim((string) $request->input('api_url', ''));
             $apiKey = trim((string) $request->input('api_key', ''));
+            $webhookSecret = trim((string) $request->input('webhook_secret', ''));
             $tenantId = trim((string) $request->input('tenant_id', ''));
             $syncModeVal = trim((string) $request->input('sync_mode', 'bidirectional'));
             $interval = (int) $request->input('sync_interval_minutes', 30);
-            $isActive = (bool) $request->input('is_active', true);
+            $isActive = filter_var($request->input('is_active', '0'), FILTER_VALIDATE_BOOL);
 
             if ($name === '' || $apiUrl === '') {
                 throw new ValidationException('Name und API-URL sind Pflichtfelder.');
             }
+            \App\Core\UrlSafetyValidator::assertSafeOutgoingUrl($apiUrl, allowPrivate: false, resolveDns: false, contextLabel: 'External-CMDB API-URL');
 
             $provider = CmdbProviderType::tryFrom($providerVal) ?? CmdbProviderType::IDOIT;
             $syncMode = CmdbSyncMode::tryFrom($syncModeVal) ?? CmdbSyncMode::BIDIRECTIONAL;
@@ -161,6 +166,7 @@ final readonly class ExternalCmdbController
                 isActive: $isActive,
                 syncMode: $syncMode,
                 syncIntervalMinutes: max(5, $interval),
+                webhookSecret: $webhookSecret !== '' ? $webhookSecret : null,
             );
 
             $this->connectorRepository->update($id, $dto);
@@ -258,7 +264,7 @@ final readonly class ExternalCmdbController
     {
         $id = (int) $request->param('id');
         $user = Session::getUser();
-        $userId = $user ? (int) $user['id'] : 1;
+        $userId = $user ? (int) $user['id'] : 0;
 
         $strategy = trim((string) $request->input('strategy', 'local_wins'));
         $notes = trim((string) $request->input('notes', ''));

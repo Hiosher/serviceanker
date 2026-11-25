@@ -36,6 +36,9 @@ if (PHP_SAPI !== 'cli' && isset($_SERVER['REMOTE_ADDR'])) {
 
 $baseDir = dirname(__DIR__);
 
+require_once $baseDir . '/app/Core/Autoloader.php';
+\App\Core\Autoloader::register($baseDir);
+
 // 1. .env Datei laden (falls vorhanden)
 $envFile = $baseDir . '/.env';
 $envFound = false;
@@ -44,56 +47,54 @@ if (!file_exists($envFile) && file_exists($baseDir . '/.env.serviceanker')) {
 }
 if (file_exists($envFile)) {
     $envFound = true;
-    $lines = file($envFile, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
-    foreach ($lines as $line) {
-        $line = trim($line);
-        if ($line === '' || str_starts_with($line, '#') || !str_contains($line, '=')) {
-            continue;
-        }
-        [$key, $val] = explode('=', $line, 2);
-        $key = trim($key);
-        $val = trim($val);
-        if (strlen($val) >= 2 && (($val[0] === '"' && $val[-1] === '"') || ($val[0] === "'" && $val[-1] === "'"))) {
-            $val = substr($val, 1, -1);
-        }
-        if (!getenv($key)) {
-            putenv("{$key}={$val}");
-            $_ENV[$key] = $val;
-        }
-    }
+    \App\Core\Env::load($envFile);
 }
 
-$dbHost = getenv('DB_HOST') ?: '127.0.0.1';
-$dbPort = getenv('DB_PORT');
-if ($dbPort === false || trim((string) $dbPort) === '') {
+$appEnv = strtolower((string) \App\Core\Env::get('APP_ENV', 'production'));
+$driver = strtolower((string) \App\Core\Env::get('DB_DRIVER', 'mysql'));
+if ($driver === 'mariadb') {
+    $driver = 'mysql';
+}
+$dbHost = (string) \App\Core\Env::get('DB_HOST', '127.0.0.1');
+$dbPort = \App\Core\Env::get('DB_PORT');
+if ($dbPort === false || $dbPort === null || trim((string) $dbPort) === '') {
     $dbPort = null;
 }
-$dbName = getenv('DB_DATABASE') ?: 'serviceanker';
-$dbUser = getenv('DB_USERNAME') ?: 'serviceanker_user';
-$dbPass = getenv('DB_PASSWORD') ?: 'secret_password';
-$dbSocket = getenv('DB_SOCKET');
+$dbName = (string) \App\Core\Env::get('DB_DATABASE', 'serviceanker');
+$dbUser = (string) \App\Core\Env::get('DB_USERNAME', 'serviceanker_user');
+$dbPass = (string) \App\Core\Env::get('DB_PASSWORD', $appEnv === 'production' ? '' : 'secret_password');
 
-if (!empty($dbSocket)) {
-    $dsn = "mysql:unix_socket={$dbSocket};dbname={$dbName};charset=utf8mb4";
-} else {
-    $dsn = "mysql:host={$dbHost};dbname={$dbName};charset=utf8mb4";
-    if (!empty($dbPort) && (string) $dbPort !== '0') {
-        $dsn .= ";port={$dbPort}";
+if ($appEnv === 'production') {
+    if ($dbPass === 'secret_password' || $dbPass === 'root_secret' || ($driver !== 'sqlite' && $dbPass === '')) {
+        fwrite(STDERR, "❌ [SICHERHEIT] Standard- oder leeres DB_PASSWORD ist im Produktivbetrieb (APP_ENV=production) unzulässig." . PHP_EOL);
+        exit(1);
+    }
+    if (trim((string) \App\Core\Env::get('APP_KEY', '')) === '') {
+        fwrite(STDERR, "❌ [SICHERHEIT] APP_KEY darf im Produktivbetrieb (APP_ENV=production) nicht leer sein." . PHP_EOL);
+        exit(1);
     }
 }
 
 try {
-    $pdo = new PDO($dsn, $dbUser, $dbPass, [
-        PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
-        PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-        PDO::ATTR_EMULATE_PREPARES   => false,
+    $pdo = \App\Core\Database::createConnection([
+        'driver'                   => $driver,
+        'host'                     => $dbHost,
+        'port'                     => $dbPort,
+        'database'                 => $dbName,
+        'username'                 => $dbUser,
+        'password'                 => $dbPass,
+        'socket'                   => \App\Core\Env::get('DB_SOCKET'),
+        'trust_server_certificate' => \App\Core\Env::get('DB_TRUST_SERVER_CERTIFICATE', 'true'),
+        'encrypt'                  => \App\Core\Env::get('DB_ENCRYPT', 'true'),
+        'ssl_mode'                 => \App\Core\Env::get('DB_SSL_MODE', 'prefer'),
     ]);
-} catch (PDOException $e) {
-    fwrite(STDERR, "[FEHLER] Datenbankverbindung fehlgeschlagen: " . $e->getMessage() . PHP_EOL);
+} catch (Throwable $e) {
+    fwrite(STDERR, "[FEHLER] Datenbankverbindung fehlgeschlagen ({$driver}): " . $e->getMessage() . PHP_EOL);
     if (!$envFound) {
         fwrite(STDERR, PHP_EOL . "⚠️  Hinweis: Die Konfigurationsdatei '.env' (oder '.env.serviceanker') wurde nicht gefunden ({$envFile})." . PHP_EOL);
     } else {
         fwrite(STDERR, PHP_EOL . "ℹ️  Verwendete Verbindungsdaten (aus " . basename($envFile) . "):" . PHP_EOL);
+        fwrite(STDERR, "   DB_DRIVER:   {$driver}" . PHP_EOL);
         fwrite(STDERR, "   DB_HOST:     {$dbHost}" . PHP_EOL);
         fwrite(STDERR, "   DB_PORT:     " . ($dbPort !== null ? $dbPort : '(kein Port / Standard)') . PHP_EOL);
         fwrite(STDERR, "   DB_DATABASE: {$dbName}" . PHP_EOL);
@@ -107,9 +108,14 @@ echo " ServiceAnker - Database Seeder: Identity & Rights Management" . PHP_EOL;
 echo " (Feature 014: IRM / IGA - Stellen, Rechte, Soll, Reviews)   " . PHP_EOL;
 echo "=============================================================" . PHP_EOL;
 
-// Prüfen ob IRM-Tabellen existieren
-$hasIrmTables = (int) $pdo->query("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = 'org_positions'")->fetchColumn();
-if ($hasIrmTables === 0) {
+// Prüfen ob IRM-Tabellen existieren (dialektunabhängig)
+$hasIrmTables = false;
+try {
+    $hasIrmTables = $pdo->query("SELECT 1 FROM \"org_positions\" WHERE 1 = 0") !== false;
+} catch (Throwable) {
+    $hasIrmTables = false;
+}
+if (!$hasIrmTables) {
     fwrite(STDERR, "[FEHLER] IRM-Tabellen nicht gefunden. Bitte führe zuerst die Migrationen aus: php cli/migrate.php" . PHP_EOL);
     exit(1);
 }

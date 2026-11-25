@@ -63,15 +63,39 @@ class CiBaselineRepository
 
     public function createItem(int $baselineId, int $ciId, string $snapshotData): void
     {
+        $nowStr = (new \DateTimeImmutable('now', new \DateTimeZone('UTC')))->format('Y-m-d H:i:s');
+        $checkStmt = $this->pdo->prepare("
+            SELECT COUNT(*) FROM `ci_baseline_items`
+            WHERE baseline_id = :baseline_id AND ci_id = :ci_id
+        ");
+        $checkStmt->execute([
+            'baseline_id' => $baselineId,
+            'ci_id'       => $ciId,
+        ]);
+
+        if ((int) $checkStmt->fetchColumn() > 0) {
+            $stmt = $this->pdo->prepare("
+                UPDATE `ci_baseline_items`
+                SET snapshot_data = :snapshot_data
+                WHERE baseline_id = :baseline_id AND ci_id = :ci_id
+            ");
+            $stmt->execute([
+                'snapshot_data' => $snapshotData,
+                'baseline_id'   => $baselineId,
+                'ci_id'         => $ciId,
+            ]);
+            return;
+        }
+
         $stmt = $this->pdo->prepare("
             INSERT INTO `ci_baseline_items` (baseline_id, ci_id, snapshot_data, created_at)
-            VALUES (:baseline_id, :ci_id, :snapshot_data, NOW())
-            ON DUPLICATE KEY UPDATE snapshot_data = VALUES(snapshot_data)
+            VALUES (:baseline_id, :ci_id, :snapshot_data, :created_at)
         ");
         $stmt->execute([
             'baseline_id'   => $baselineId,
             'ci_id'         => $ciId,
             'snapshot_data' => $snapshotData,
+            'created_at'    => $nowStr,
         ]);
     }
 

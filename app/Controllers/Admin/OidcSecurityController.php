@@ -75,6 +75,15 @@ final readonly class OidcSecurityController
             Response::redirect('/admin/security/sso');
         }
 
+        if ($discoveryUrl !== '') {
+            try {
+                \App\Core\UrlSafetyValidator::assertSafeOutgoingUrl($discoveryUrl, allowPrivate: false, resolveDns: false, contextLabel: 'OIDC Discovery-URL');
+            } catch (Throwable $e) {
+                Session::flash('error', $e->getMessage());
+                Response::redirect('/admin/security/sso');
+            }
+        }
+
         $encryptedSecret = null;
         if ($clientSecret !== '') {
             $encryptedSecret = Crypto::encrypt($clientSecret);

@@ -213,7 +213,7 @@ class ExternalCmdbSyncService
                 :ci_num, :name, :type, :status, :ip, :loc,
                 :tag, :ext_source, :ext_id, :ext_url,
                 'synced', :last_sync, :hash,
-                :now, :now
+                :created_at, :updated_at
             )
         ");
 
@@ -238,7 +238,8 @@ class ExternalCmdbSyncService
             'ext_url'    => $asset->externalUrl,
             'last_sync'  => $now,
             'hash'       => $hash,
-            'now'        => $now,
+            'created_at' => $now,
+            'updated_at' => $now,
         ]);
 
         $newId = (int) $this->pdo->lastInsertId();

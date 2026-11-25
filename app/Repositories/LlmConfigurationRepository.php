@@ -48,21 +48,46 @@ class LlmConfigurationRepository
 
     public function save(UpdateLlmConfigDto $dto, int $id = 1): void
     {
+        $nowStr = (new \DateTimeImmutable('now', new \DateTimeZone('UTC')))->format('Y-m-d H:i:s');
+        $apiKey = $dto->apiKey !== null && $dto->apiKey !== '' ? $dto->apiKey : null;
+
+        $checkStmt = $this->pdo->prepare("SELECT COUNT(*) FROM `llm_configurations` WHERE `id` = :id");
+        $checkStmt->execute([':id' => $id]);
+
+        if ((int) $checkStmt->fetchColumn() > 0) {
+            $stmt = $this->pdo->prepare("
+                UPDATE `llm_configurations`
+                SET `is_enabled`      = :is_enabled,
+                    `provider`        = :provider,
+                    `api_url`         = :api_url,
+                    `model_name`      = :model_name,
+                    `api_key`         = :api_key,
+                    `timeout_seconds` = :timeout_seconds,
+                    `temperature`     = :temperature,
+                    `system_prompt`   = :system_prompt,
+                    `updated_at`      = :updated_at
+                WHERE `id` = :id
+            ");
+            $stmt->execute([
+                ':id'              => $id,
+                ':is_enabled'      => $dto->isEnabled ? 1 : 0,
+                ':provider'        => $dto->provider->value,
+                ':api_url'         => $dto->apiUrl,
+                ':model_name'      => $dto->modelName,
+                ':api_key'         => $apiKey,
+                ':timeout_seconds' => $dto->timeoutSeconds,
+                ':temperature'     => $dto->temperature,
+                ':system_prompt'   => $dto->systemPrompt,
+                ':updated_at'      => $nowStr,
+            ]);
+            return;
+        }
+
         $stmt = $this->pdo->prepare("
             INSERT INTO `llm_configurations`
                 (`id`, `is_enabled`, `provider`, `api_url`, `model_name`, `api_key`, `timeout_seconds`, `temperature`, `system_prompt`, `created_at`, `updated_at`)
             VALUES
-                (:id, :is_enabled, :provider, :api_url, :model_name, :api_key, :timeout_seconds, :temperature, :system_prompt, UTC_TIMESTAMP(), UTC_TIMESTAMP())
-            ON DUPLICATE KEY UPDATE
-                `is_enabled`      = VALUES(`is_enabled`),
-                `provider`        = VALUES(`provider`),
-                `api_url`         = VALUES(`api_url`),
-                `model_name`      = VALUES(`model_name`),
-                `api_key`         = VALUES(`api_key`),
-                `timeout_seconds` = VALUES(`timeout_seconds`),
-                `temperature`     = VALUES(`temperature`),
-                `system_prompt`   = VALUES(`system_prompt`),
-                `updated_at`      = UTC_TIMESTAMP()
+                (:id, :is_enabled, :provider, :api_url, :model_name, :api_key, :timeout_seconds, :temperature, :system_prompt, :created_at, :updated_at)
         ");
 
         $stmt->execute([
@@ -71,10 +96,12 @@ class LlmConfigurationRepository
             ':provider'        => $dto->provider->value,
             ':api_url'         => $dto->apiUrl,
             ':model_name'      => $dto->modelName,
-            ':api_key'         => $dto->apiKey !== null && $dto->apiKey !== '' ? $dto->apiKey : null,
+            ':api_key'         => $apiKey,
             ':timeout_seconds' => $dto->timeoutSeconds,
             ':temperature'     => $dto->temperature,
             ':system_prompt'   => $dto->systemPrompt,
+            ':created_at'      => $nowStr,
+            ':updated_at'      => $nowStr,
         ]);
     }
 

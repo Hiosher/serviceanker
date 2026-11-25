@@ -202,6 +202,7 @@ final readonly class CannedResponseService
     {
         $this->assertModuleEnabled();
         $existing = $this->requireById($dto->id);
+        $this->assertCanManageScope($dto->actorUserId, $dto->actorRole, $existing->serviceCenterId);
         $this->assertCanManageScope($dto->actorUserId, $dto->actorRole, $dto->serviceCenterId);
 
         $title    = trim($dto->title);
@@ -287,9 +288,13 @@ final readonly class CannedResponseService
         int $actorUserId,
         ?string $ipAddress = null,
         ?string $userAgent = null,
+        ?UserRole $actorRole = null,
     ): CannedResponse {
         $this->assertModuleEnabled();
         $existing = $this->requireById($id);
+        if ($actorRole !== null) {
+            $this->assertCanManageScope($actorUserId, $actorRole, $existing->serviceCenterId);
+        }
         $now = $this->clock->now();
 
         $ownTx = !$this->pdo->inTransaction();
@@ -329,9 +334,13 @@ final readonly class CannedResponseService
         int $actorUserId,
         ?string $ipAddress = null,
         ?string $userAgent = null,
+        ?UserRole $actorRole = null,
     ): void {
         $this->assertModuleEnabled();
         $existing = $this->requireById($id);
+        if ($actorRole !== null) {
+            $this->assertCanManageScope($actorUserId, $actorRole, $existing->serviceCenterId);
+        }
 
         $ownTx = !$this->pdo->inTransaction();
         if ($ownTx) {
@@ -549,5 +558,42 @@ final readonly class CannedResponseService
         }
 
         throw new AuthorizationException('Du besitzt keine Berechtigung zum Verwalten von Textbausteinen.');
+    }
+
+    public function assertUserCanAccessServiceCenterScope(
+        int $userId,
+        UserRole $role,
+        ?int $serviceCenterId,
+        ?int $ticketRequesterId = null,
+    ): void {
+        if ($serviceCenterId === null || $serviceCenterId <= 0 || $this->serviceCenterRepository === null) {
+            return;
+        }
+        if ($ticketRequesterId !== null && $ticketRequesterId === $userId) {
+            return;
+        }
+
+        $center = $this->serviceCenterRepository->findById($serviceCenterId);
+        if ($center === null || !$center->isConfidential) {
+            return;
+        }
+
+        if ($role === UserRole::ADMIN || $role === UserRole::REVISOR) {
+            return;
+        }
+
+        if ($this->userRepository !== null && $userId > 0) {
+            $user = $this->userRepository->findById($userId);
+            if ($user !== null && $user->isActive) {
+                $perms = $this->userRepository->findPermissionSlugsByRoleId($user->roleId);
+                if (in_array('service_center.view_all', $perms, true)) {
+                    return;
+                }
+            }
+        }
+
+        if ($userId <= 0 || !$this->serviceCenterRepository->isUserAssignedToCenter($serviceCenterId, $userId)) {
+            throw new AuthorizationException('Du besitzt keine Berechtigung für dieses vertrauliche Service-Center.');
+        }
     }
 }

@@ -164,15 +164,21 @@ final readonly class SmtpQueueService
      */
     private function sendViaAccountSmtpSocket(MailQueueItem $item, MailAccount $account): void
     {
-        $host        = $account->smtpHost ?? '127.0.0.1';
+        $host        = $this->sanitizeHeader($account->smtpHost ?? '127.0.0.1');
         $port        = $account->smtpPort ?? 587;
-        $fromAddress = $account->emailAddress;
-        $fromName    = $account->fromName;
+        $fromAddress = $this->sanitizeEmailAddress($account->emailAddress, 'Absender-Adresse');
+        $fromName    = $this->sanitizeHeader($account->fromName);
+        $toEmail     = $this->sanitizeEmailAddress($item->recipientEmail, 'Empfänger-Adresse');
+        $toName      = $this->sanitizeHeader($item->recipientName ?? $toEmail);
 
         $secrets = $this->mailAccountRepository?->findRawSecretsById($account->id);
-        $password = !empty($secrets['smtp_password_encrypted'])
-            ? Crypto::decrypt($secrets['smtp_password_encrypted'])
-            : null;
+        $password = null;
+        if (!empty($secrets['smtp_password_encrypted'])) {
+            $password = Crypto::decrypt($secrets['smtp_password_encrypted']);
+            if ($password === null) {
+                throw new RuntimeException('SMTP-Passwort konnte nicht entschlüsselt werden.');
+            }
+        }
 
         $errno  = 0;
         $errstr = '';
@@ -203,20 +209,21 @@ final readonly class SmtpQueueService
             }
 
             $this->sendSmtpCommand($socket, "MAIL FROM:<{$fromAddress}>", [250]);
-            $this->sendSmtpCommand($socket, "RCPT TO:<{$item->recipientEmail}>", [250, 251]);
+            $this->sendSmtpCommand($socket, "RCPT TO:<{$toEmail}>", [250, 251]);
             $this->sendSmtpCommand($socket, 'DATA', [354]);
 
             $headers = [
                 'Date: ' . $this->clock->now()->format(DATE_RFC2822),
-                sprintf('From: "%s" <%s>', addslashes($fromName), $fromAddress),
-                sprintf('To: "%s" <%s>', addslashes($item->recipientName ?? $item->recipientEmail), $item->recipientEmail),
-                'Subject: =?UTF-8?B?' . base64_encode($item->subject) . '?=',
-                'Message-ID: ' . $item->messageIdHeader,
+                'From: ' . $this->formatEncodedAddressHeader($fromName, $fromAddress),
+                'To: ' . $this->formatEncodedAddressHeader($toName, $toEmail),
+                'Subject: =?UTF-8?B?' . base64_encode($this->sanitizeHeader($item->subject)) . '?=',
+                'Message-ID: ' . $this->sanitizeHeader($item->messageIdHeader),
             ];
 
-            if ($item->inReplyToHeader !== null && $item->inReplyToHeader !== '') {
-                $headers[] = 'In-Reply-To: ' . $item->inReplyToHeader;
-                $headers[] = 'References: ' . $item->inReplyToHeader;
+            if ($item->inReplyToHeader !== null && trim($item->inReplyToHeader) !== '') {
+                $cleanReplyTo = $this->sanitizeHeader($item->inReplyToHeader);
+                $headers[] = 'In-Reply-To: ' . $cleanReplyTo;
+                $headers[] = 'References: ' . $cleanReplyTo;
             }
 
             $headers[] = 'Auto-Submitted: auto-generated';
@@ -249,14 +256,20 @@ final readonly class SmtpQueueService
      */
     private function sendViaSmtpSocket(MailQueueItem $item): void
     {
-        $host        = (string) Env::get('SMTP_HOST', 'mailpit');
+        $host        = $this->sanitizeHeader((string) Env::get('SMTP_HOST', 'mailpit'));
         $port        = (int) Env::get('SMTP_PORT', '1025');
-        $fromAddress = (string) Env::get('SMTP_FROM_ADDRESS', 'servicedesk@serviceanker.local');
-        $fromName    = (string) Env::get('SMTP_FROM_NAME', 'ServiceAnker IT Service Desk');
+        $encryption  = strtolower(trim((string) Env::get('SMTP_ENCRYPTION', '')));
+        $username    = trim((string) Env::get('SMTP_USERNAME', ''));
+        $password    = (string) Env::get('SMTP_PASSWORD', '');
+        $fromAddress = $this->sanitizeEmailAddress((string) Env::get('SMTP_FROM_ADDRESS', 'servicedesk@serviceanker.local'), 'Absender-Adresse');
+        $fromName    = $this->sanitizeHeader((string) Env::get('SMTP_FROM_NAME', 'ServiceAnker IT Service Desk'));
+        $toEmail     = $this->sanitizeEmailAddress($item->recipientEmail, 'Empfänger-Adresse');
+        $toName      = $this->sanitizeHeader($item->recipientName ?? $toEmail);
 
         $errno  = 0;
         $errstr = '';
-        $socket = @fsockopen($host, $port, $errno, $errstr, 5.0);
+        $prefix = ($encryption === 'ssl') ? 'ssl://' : '';
+        $socket = @fsockopen($prefix . $host, $port, $errno, $errstr, 5.0);
         if (!is_resource($socket)) {
             throw new RuntimeException("SMTP-Verbindung zu {$host}:{$port} fehlgeschlagen: [{$errno}] {$errstr}");
         }
@@ -266,21 +279,37 @@ final readonly class SmtpQueueService
         try {
             $this->expectSmtpCode($socket, [220]);
             $this->sendSmtpCommand($socket, 'EHLO serviceanker.local', [250]);
+
+            if ($encryption === 'starttls') {
+                $this->sendSmtpCommand($socket, 'STARTTLS', [220]);
+                if (!stream_socket_enable_crypto($socket, true, STREAM_CRYPTO_METHOD_TLS_CLIENT)) {
+                    throw new RuntimeException('STARTTLS-Aushandlung fehlgeschlagen.');
+                }
+                $this->sendSmtpCommand($socket, 'EHLO serviceanker.local', [250]);
+            }
+
+            if ($username !== '' && $password !== '') {
+                $this->sendSmtpCommand($socket, 'AUTH LOGIN', [334]);
+                $this->sendSmtpCommand($socket, base64_encode($username), [334]);
+                $this->sendSmtpCommand($socket, base64_encode($password), [235]);
+            }
+
             $this->sendSmtpCommand($socket, "MAIL FROM:<{$fromAddress}>", [250]);
-            $this->sendSmtpCommand($socket, "RCPT TO:<{$item->recipientEmail}>", [250, 251]);
+            $this->sendSmtpCommand($socket, "RCPT TO:<{$toEmail}>", [250, 251]);
             $this->sendSmtpCommand($socket, 'DATA', [354]);
 
             $headers = [
                 'Date: ' . $this->clock->now()->format(DATE_RFC2822),
-                sprintf('From: "%s" <%s>', addslashes($fromName), $fromAddress),
-                sprintf('To: "%s" <%s>', addslashes($item->recipientName ?? $item->recipientEmail), $item->recipientEmail),
-                'Subject: =?UTF-8?B?' . base64_encode($item->subject) . '?=',
-                'Message-ID: ' . $item->messageIdHeader,
+                'From: ' . $this->formatEncodedAddressHeader($fromName, $fromAddress),
+                'To: ' . $this->formatEncodedAddressHeader($toName, $toEmail),
+                'Subject: =?UTF-8?B?' . base64_encode($this->sanitizeHeader($item->subject)) . '?=',
+                'Message-ID: ' . $this->sanitizeHeader($item->messageIdHeader),
             ];
 
-            if ($item->inReplyToHeader !== null && $item->inReplyToHeader !== '') {
-                $headers[] = 'In-Reply-To: ' . $item->inReplyToHeader;
-                $headers[] = 'References: ' . $item->inReplyToHeader;
+            if ($item->inReplyToHeader !== null && trim($item->inReplyToHeader) !== '') {
+                $cleanReplyTo = $this->sanitizeHeader($item->inReplyToHeader);
+                $headers[] = 'In-Reply-To: ' . $cleanReplyTo;
+                $headers[] = 'References: ' . $cleanReplyTo;
             }
 
             // Ausgehende Loop-Protection-Header gemäß RFC 3834
@@ -308,6 +337,29 @@ final readonly class SmtpQueueService
         } finally {
             fclose($socket);
         }
+    }
+
+    private function sanitizeHeader(string $value): string
+    {
+        return trim(str_replace(["\r", "\n", "\0"], '', $value));
+    }
+
+    private function sanitizeEmailAddress(string $email, string $label): string
+    {
+        $clean = $this->sanitizeHeader($email);
+        if ($clean === '' || filter_var($clean, FILTER_VALIDATE_EMAIL) === false) {
+            throw new RuntimeException("Ungültige {$label} im E-Mail-Versand: {$clean}");
+        }
+        return $clean;
+    }
+
+    private function formatEncodedAddressHeader(string $name, string $email): string
+    {
+        $cleanName = $this->sanitizeHeader($name);
+        if ($cleanName === '' || $cleanName === $email) {
+            return "<{$email}>";
+        }
+        return '=?UTF-8?B?' . base64_encode($cleanName) . "?= <{$email}>";
     }
 
     /**

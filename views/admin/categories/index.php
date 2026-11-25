@@ -156,7 +156,7 @@ $csrfToken = \App\Core\Session::getCsrfToken();
                                         </a>
 
                                         <form method="post" action="/admin/categories/<?= (int) $cat->id ?>/toggle" class="inline-form">
-                                            <input type="hidden" name="_csrf" value="<?= e((string) $csrfToken) ?>">
+                                            <?= \App\Middleware\CsrfMiddleware::field() ?>
                                             <button type="submit" class="btn btn-outline btn-xs" title="<?= $cat->isActive ? 'Deaktivieren' : 'Aktivieren' ?>">
                                                 <?= svg_icon($cat->isActive ? 'eye-off' : 'eye') ?>
                                             </button>
@@ -167,7 +167,7 @@ $csrfToken = \App\Core\Session::getCsrfToken();
                                               data-confirm-title="Kategorie löschen"
                                               data-confirm-type="danger"
                                               data-confirm-btn="Löschen">
-                                            <input type="hidden" name="_csrf" value="<?= e((string) $csrfToken) ?>">
+                                            <?= \App\Middleware\CsrfMiddleware::field() ?>
                                             <button type="submit" class="btn btn-danger btn-xs" title="Löschen">
                                                 <?= svg_icon('trash') ?>
                                             </button>

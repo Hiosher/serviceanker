@@ -278,8 +278,8 @@ if (!class_exists('Tests\Unit\MockDataMgmtPdo')) {
                 return false;
             }
 
-            if (str_contains($sql, 'SELECT id FROM `configuration_items` WHERE `name` = :ci OR `ci_number` = :ci')) {
-                $val = $this->lastExecutedParams[':ci'] ?? '';
+            if (str_contains($sql, 'SELECT id FROM `configuration_items` WHERE `name` = :ci_name OR `ci_number` = :ci_num')) {
+                $val = $this->lastExecutedParams[':ci_name'] ?? '';
                 foreach ($this->cis as $id => $ci) {
                     if (($ci['name'] ?? null) === $val || ($ci['ci_number'] ?? null) === $val) {
                         return $id;

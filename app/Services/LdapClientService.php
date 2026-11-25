@@ -148,7 +148,7 @@ class LdapClientService implements LdapClientInterface
 
     public function authenticate(LdapConfig $config, string $username, string $password): bool
     {
-        if ($password === '') {
+        if ($password === '' || str_contains($password, "\0")) {
             return false;
         }
 
@@ -399,12 +399,17 @@ class LdapClientService implements LdapClientInterface
             }
         }
 
-        $bindPassword = null;
+        $bindPassword = '';
         if (!empty($config->bindPasswordEncrypted)) {
-            $bindPassword = Crypto::decrypt($config->bindPasswordEncrypted);
+            $decrypted = Crypto::decrypt($config->bindPasswordEncrypted);
+            if ($decrypted === null) {
+                @ldap_unbind($conn);
+                return null;
+            }
+            $bindPassword = $decrypted;
         }
 
-        $bindSuccess = @ldap_bind($conn, $config->bindDn, $bindPassword ?? '');
+        $bindSuccess = @ldap_bind($conn, $config->bindDn, $bindPassword);
         if (!$bindSuccess) {
             @ldap_unbind($conn);
             return null;
@@ -540,11 +545,13 @@ class LdapClientService implements LdapClientInterface
             }
         }
 
-        if (!empty($caCertPath) && is_file($caCertPath)) {
+        if (!empty($caCertPath) && strpbrk($caCertPath, "\r\n\0") === false && is_file($caCertPath)) {
             putenv('LDAPTLS_CACERT=' . $caCertPath);
             if (defined('LDAP_OPT_X_TLS_CACERTFILE')) {
                 @ldap_set_option(null, LDAP_OPT_X_TLS_CACERTFILE, $caCertPath);
             }
+        } else {
+            putenv('LDAPTLS_CACERT');
         }
     }
 

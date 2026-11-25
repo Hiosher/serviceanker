@@ -7,14 +7,14 @@
 INSERT INTO "permissions" ("slug", "module", "description")
 VALUES
     ('deflection.use', 'deflection', 'Intelligente Einstiegssuche und Ticket-Deflection nutzen')
-ON DUPLICATE KEY UPDATE
-    "module" = VALUES("module"),
-    "description" = VALUES("description");
+ON CONFLICT ("slug") DO UPDATE SET
+    "module" = EXCLUDED."module",
+    "description" = EXCLUDED."description";
 
 -- Alle existierenden Rollen erhalten standardmäßig die Berechtigung deflection.use
-INSERT IGNORE INTO "role_permissions" ("role_id", "permission_id")
+INSERT INTO "role_permissions" ("role_id", "permission_id")
 SELECT r."id", p."id"
 FROM "roles" r
 CROSS JOIN "permissions" p
-WHERE p."slug" = 'deflection.use';
-
+WHERE p."slug" = 'deflection.use'
+ON CONFLICT ("role_id", "permission_id") DO NOTHING;

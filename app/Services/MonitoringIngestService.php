@@ -239,7 +239,7 @@ final readonly class MonitoringIngestService
                     $this->ticketRepository->insertComment(
                         ticketId:   $existingTicket->id,
                         authorId:   $actorUserId > 0 ? $actorUserId : $existingTicket->requesterId,
-                        content:    $commentText,
+                        body:       $commentText,
                         isInternal: false,
                         nowUtc:     $now,
                     );
@@ -286,7 +286,7 @@ final readonly class MonitoringIngestService
                 $this->ticketRepository->insertComment(
                     ticketId:   $existingTicket->id,
                     authorId:   $actorUserId > 0 ? $actorUserId : $existingTicket->requesterId,
-                    content:    $commentText,
+                    body:       $commentText,
                     isInternal: false,
                     nowUtc:     $now,
                 );
@@ -396,7 +396,7 @@ final readonly class MonitoringIngestService
             $this->ticketRepository->insertComment(
                 ticketId:   $ticketId,
                 authorId:   $requesterId,
-                content:    "🤖 Automatisierter Incident-Import aus Überwachungssystem.\nAlarm-ID: {$alertId}\nSeverity: {$dto->severity}",
+                body:       "🤖 Automatisierter Incident-Import aus Überwachungssystem.\nAlarm-ID: {$alertId}\nSeverity: {$dto->severity}",
                 isInternal: false,
                 nowUtc:     $now,
             );

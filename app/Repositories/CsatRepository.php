@@ -59,6 +59,7 @@ class CsatRepository
      */
     public function saveCsatSettings(CsatConfigurationDto $dto): void
     {
+        $nowStr = (new \DateTimeImmutable('now', $this->utc))->format('Y-m-d H:i:s');
         $pairs = [
             'csat.enabled'             => $dto->enabled ? '1' : '0',
             'csat.token_validity_days' => (string) $dto->tokenValidityDays,
@@ -66,14 +67,17 @@ class CsatRepository
             'csat.default_sample_rate' => (string) $dto->defaultSampleRate,
         ];
 
-        $stmt = $this->pdo->prepare("
-            INSERT INTO `system_settings` (`setting_key`, `setting_value`)
-            VALUES (:key, :val)
-            ON DUPLICATE KEY UPDATE `setting_value` = VALUES(`setting_value`)
-        ");
+        $checkStmt = $this->pdo->prepare("SELECT COUNT(*) FROM `system_settings` WHERE `setting_key` = :key");
+        $updateStmt = $this->pdo->prepare("UPDATE `system_settings` SET `setting_value` = :val, `updated_at` = :updated_at WHERE `setting_key` = :key");
+        $insertStmt = $this->pdo->prepare("INSERT INTO `system_settings` (`setting_key`, `setting_value`, `created_at`, `updated_at`) VALUES (:key, :val, :created_at, :updated_at)");
 
         foreach ($pairs as $key => $val) {
-            $stmt->execute([':key' => $key, ':val' => $val]);
+            $checkStmt->execute([':key' => $key]);
+            if ((int) $checkStmt->fetchColumn() > 0) {
+                $updateStmt->execute([':key' => $key, ':val' => $val, ':updated_at' => $nowStr]);
+            } else {
+                $insertStmt->execute([':key' => $key, ':val' => $val, ':created_at' => $nowStr, ':updated_at' => $nowStr]);
+            }
         }
     }
 

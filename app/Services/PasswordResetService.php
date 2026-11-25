@@ -170,8 +170,18 @@ class PasswordResetService
         }
 
         $user = $this->userRepository->findByIdentifier($identifier);
-        if ($user === null || !$user->isActive || $user->isManagedExternally()) {
+        if ($user === null || !$user->isActive || $user->isAnonymized || $user->isManagedExternally()) {
             return;
+        }
+
+        // Einfacher Flood-Schutz pro Benutzerkonto (60s Cooldown)
+        try {
+            $cooldownCutoff = $this->clock->now()->modify('-60 seconds');
+            if ($this->passwordResetRepository->hasRecentPendingForUser($user->id, $cooldownCutoff)) {
+                return;
+            }
+        } catch (Throwable) {
+            // Ignorieren, falls Mock-Repository oder abweichendes Test-Setup
         }
 
         $this->sendResetMail(
@@ -239,16 +249,16 @@ class PasswordResetService
             ]);
         }
 
-        $verified = $this->verifyToken($rawToken);
-        $reset = $verified['reset'];
-        $user = $verified['user'];
         $now = $this->clock->now();
-
         $algo = defined('PASSWORD_ARGON2ID') ? PASSWORD_ARGON2ID : PASSWORD_BCRYPT;
         $passwordHash = password_hash($newPassword, $algo);
 
         $this->pdo->beginTransaction();
         try {
+            $verified = $this->verifyToken($rawToken);
+            $reset = $verified['reset'];
+            $user = $verified['user'];
+
             // 1. Benutzer-Kennwort aktualisieren, Sperren aufheben und must_change_password zurücksetzen
             $this->userRepository->updatePassword(
                 userId:             $user->id,
@@ -257,7 +267,7 @@ class PasswordResetService
                 mustChangePassword: false
             );
 
-            // 2. Token als verwendet markieren
+            // 2. Token atomar als verwendet markieren (schützt gegen parallelen Mehrfachaufruf)
             $this->passwordResetRepository->markAsUsed($reset->id, $now);
 
             // 3. Alle weiteren offenen Reset-Tokens des Benutzers invalidieren

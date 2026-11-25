@@ -91,6 +91,17 @@ final class RoleService
             throw new ValidationException("Eine Rolle mit dem Slug '{$slug}' existiert bereits.");
         }
 
+        $dualControlPerms = $this->getDualControlPermissionSlugs();
+        $immediateSlugs = [];
+        $requestedDualControl = [];
+        foreach ($dto->permissionSlugs as $permSlug) {
+            if (in_array($permSlug, $dualControlPerms, true)) {
+                $requestedDualControl[] = $permSlug;
+            } else {
+                $immediateSlugs[] = $permSlug;
+            }
+        }
+
         $now = $this->clock->now();
 
         $this->pdo->beginTransaction();
@@ -104,9 +115,37 @@ final class RoleService
                 nowUtc:      $now,
             );
 
-            if ($dto->permissionSlugs !== []) {
-                $permIds = $this->permissionRepository->findIdsBySlugs($dto->permissionSlugs);
+            if ($immediateSlugs !== []) {
+                $permIds = $this->permissionRepository->findIdsBySlugs($immediateSlugs);
                 $this->roleRepository->syncPermissions($roleId, $permIds);
+            }
+
+            foreach ($requestedDualControl as $permSlug) {
+                $reqDto = new RequestPermissionGrantDto(
+                    roleId:            $roleId,
+                    permissionSlug:    $permSlug,
+                    requestedByUserId: $dto->actorUserId,
+                    reason:            'Beantragt bei Neuerstellung der Rolle ' . $name,
+                    ipAddress:         $dto->ipAddress,
+                    userAgent:         $dto->userAgent,
+                );
+                $reqId = $this->permissionGrantRepo->insert($reqDto, $now);
+
+                $this->auditLogger->record(new RecordAuditLogDto(
+                    actorUserId: $dto->actorUserId,
+                    entityType:  'permission_grant_request',
+                    entityId:    $reqId,
+                    action:      'permission_grant_requested',
+                    oldValues:   null,
+                    newValues:   [
+                        'role_id'               => $roleId,
+                        'role_name'             => $name,
+                        'permission_slug'       => $permSlug,
+                        'requires_dual_control' => true,
+                    ],
+                    ipAddress:   $dto->ipAddress,
+                    userAgent:   $dto->userAgent,
+                ));
             }
 
             $this->auditLogger->record(new RecordAuditLogDto(
@@ -121,7 +160,8 @@ final class RoleService
                     'description' => $dto->description,
                     'base_role'   => $dto->baseRole->value,
                     'is_system'   => false,
-                    'permissions' => $dto->permissionSlugs,
+                    'permissions' => $immediateSlugs,
+                    'pending_dual_control' => $requestedDualControl,
                 ],
                 ipAddress:   $dto->ipAddress,
                 userAgent:   $dto->userAgent,
@@ -228,6 +268,13 @@ final class RoleService
         foreach ($dto->dualControlSlugs as $slug) {
             if (is_string($slug) && in_array($slug, $validSlugs, true) && !in_array($slug, $cleanSlugs, true)) {
                 $cleanSlugs[] = $slug;
+            }
+        }
+
+        // System-Kernrechte des Vier-Augen-Prinzips dürfen nicht ausgehebelt werden
+        foreach (self::DUAL_CONTROL_PERMISSIONS as $mandatorySlug) {
+            if (in_array($mandatorySlug, $validSlugs, true) && !in_array($mandatorySlug, $cleanSlugs, true)) {
+                throw new ValidationException("Die geschützte 4-Augen-Berechtigung '{$mandatorySlug}' darf nicht aus der Dual-Control-Pflicht entfernt werden.");
             }
         }
 

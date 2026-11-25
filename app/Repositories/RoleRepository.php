@@ -180,8 +180,20 @@ class RoleRepository
 
     public function assignPermission(int $roleId, int $permissionId): void
     {
+        $checkStmt = $this->pdo->prepare("
+            SELECT COUNT(*) FROM `role_permissions`
+            WHERE `role_id` = :role_id AND `permission_id` = :permission_id
+        ");
+        $checkStmt->execute([
+            ':role_id'       => $roleId,
+            ':permission_id' => $permissionId,
+        ]);
+        if ((int) $checkStmt->fetchColumn() > 0) {
+            return;
+        }
+
         $stmt = $this->pdo->prepare("
-            INSERT IGNORE INTO `role_permissions` (`role_id`, `permission_id`)
+            INSERT INTO `role_permissions` (`role_id`, `permission_id`)
             VALUES (:role_id, :permission_id)
         ");
         $stmt->execute([

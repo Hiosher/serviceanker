@@ -36,13 +36,13 @@ Jedes neue funktionale Feature **MUSS**:
 8. Wurden neue oder geänderte RBAC-Berechtigungen in `docs/PERMISSIONS.md` dokumentiert?
 9. Wurde die Verzeichnisstruktur synchronisiert (`php bin/generate_folder_tree.php`)?
 10. Halten alle geänderten oder neuen Views, CSS- und JS-Dateien strikt [`docs/gui_guidelines.md`](docs/gui_guidelines.md) ein (keine `<script>`/`<style>`/`on*=` in Views, keine `#hex`-Farben außerhalb `:root`, keine Emojis/Unicode-Pfeile, keine Bootstrap-Klassen, keine nativen Browser-Dialoge, keine Service-/Repository-Aufrufe in Views, informelle „Du“-Ansprache)?
-11. Führt `php bin/verify_docs.php` ohne Fehler aus (`[ERFOLG] Alle 11 Prüfungen bestanden!`)?
+11. Führen `php bin/verify_docs.php` (`[ERFOLG] Alle 11 Prüfungen bestanden!`) und `php bin/test.php` (`Fehlgeschlagen: 0`) ohne Fehler aus?
 
-Führe vor Abschluss immer folgenden Befehl aus:
+Führe vor Abschluss immer folgende Befehle aus:
 ```bash
-php bin/verify_docs.php
+php bin/verify_docs.php && php bin/test.php
 ```
-Schlägt die Verifikation fehl, darf die Aufgabe nicht als abgeschlossen gemeldet werden.
+Schlägt eine der Prüfungen fehl, darf die Aufgabe nicht als abgeschlossen gemeldet werden.
 
 ---
 
@@ -56,6 +56,8 @@ Schlägt die Verifikation fehl, darf die Aufgabe nicht als abgeschlossen gemelde
   - Services: ITIL-Geschäftslogik, Transaktionshoheit (`beginTransaction`), Events.
 - **Audit-Trail Zwang:** Zustandsänderungen müssen in derselben Transaktion im `AuditLogRepository` historisiert werden.
 - **XSS & CSRF:** Jede HTML-Ausgabe wird über `e($value)` escaped; Formulardaten sind CSRF-geschützt.
+- **Zentrale Sicherheits-Helper & Produktions-Secrets:** Alle ausgehenden HTTP-/cURL-Verbindungen nutzen zwingend `App\Core\UrlSafetyValidator` (inkl. `applyCurlOptions`), alle CSV-Exporte `App\Core\CsvSafetyHelper` und Proxy-Header ausschließlich `TRUSTED_PROXIES`. Hartkodierte Default-Passwörter (`secret_password`, `root_secret`, `Password123!`) sind im Produktivbetrieb (`APP_ENV=production`) sowie in Code-/Env-Generatoren unzulässig.
+- **Multi-DBMS-Portabilität & PDO-Kompatibilität:** Alle Abfragen müssen über MySQL/MariaDB, PostgreSQL und MS SQL Server (`App\Core\QueryNormalizer`) sowie SQLite lauffähig sein. Dialekt-Lock-ins (`ON DUPLICATE KEY UPDATE`, `INSERT IGNORE`, `JSON_EXTRACT`, `DATE_ADD`/`DATE_SUB`, `TIMESTAMPDIFF`, `IF(c,a,b)`) sowie mehrfach verwendete benannte PDO-Parameter in derselben Query (inkompatibel mit `ATTR_EMULATE_PREPARES=false`) sind verboten. Schema-Änderungen müssen synchron für `database/migrations/`, `pgsql/` und `sqlsrv/` (ohne Multiple-Cascade-Paths / Msg 1785) gepflegt sowie in `DatabaseMigrationService::TRANSFER_ORDER` berücksichtigt werden.
 - **Zero-Dependency Core:** Keine Einführung externer Frameworks im Core; bestehende Container- und Router-Strukturen nutzen.
 - **KI- & LLM-Entwicklung:** Neue KI-Features müssen ausnahmslos die 6 Leitplanken aus [`docs/ai_guidelines.md`](docs/ai_guidelines.md) einhalten (Human-in-the-Loop, Assistenz-Doktrin/Drafts, Prompt-Delimiter-Isolation, On-Premise/Ollama-First, Resilienz & Timeouts, Revisionssicherheit).
 - **Architektur-Entscheidungen (ADR):** Bei architektonischen Grundsatzfragen sind die bestehenden Architecture Decision Records in [`docs/architecture_decisions.md`](docs/architecture_decisions.md) verbindlich.

@@ -206,8 +206,11 @@ final readonly class RoleController
             Session::flash('error', $e->getMessage());
         }
 
-        $returnUrl = (string) $request->input('return_url', '/admin/roles');
-        Response::redirect($returnUrl !== '' ? $returnUrl : '/admin/roles');
+        $returnUrl = trim((string) $request->input('return_url', '/admin/roles'));
+        if (!\App\Middleware\AuthMiddleware::isSafeRedirectUrl($returnUrl)) {
+            $returnUrl = '/admin/roles';
+        }
+        Response::redirect($returnUrl);
     }
 
     public function rejectPermissionGrant(Request $request, string $id): void
@@ -238,8 +241,11 @@ final readonly class RoleController
             Session::flash('error', $e->getMessage());
         }
 
-        $returnUrl = (string) $request->input('return_url', '/admin/roles');
-        Response::redirect($returnUrl !== '' ? $returnUrl : '/admin/roles');
+        $returnUrl = trim((string) $request->input('return_url', '/admin/roles'));
+        if (!\App\Middleware\AuthMiddleware::isSafeRedirectUrl($returnUrl)) {
+            $returnUrl = '/admin/roles';
+        }
+        Response::redirect($returnUrl);
     }
 
     public function delete(Request $request, string $id): void

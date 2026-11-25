@@ -748,12 +748,34 @@ class TicketRepository
     ): void {
         $timestamp = $nowUtc->setTimezone($this->utc)->format('Y-m-d H:i:s');
 
+        $checkStmt = $this->pdo->prepare("
+            SELECT COUNT(*) FROM `ticket_locks`
+            WHERE `ticket_id` = :ticket_id AND `user_id` = :user_id
+        ");
+        $checkStmt->execute([
+            ':ticket_id' => $ticketId,
+            ':user_id'   => $userId,
+        ]);
+
+        if ((int) $checkStmt->fetchColumn() > 0) {
+            $stmt = $this->pdo->prepare("
+                UPDATE `ticket_locks`
+                SET `mode`              = :mode,
+                    `last_heartbeat_at` = :last_heartbeat_at
+                WHERE `ticket_id` = :ticket_id AND `user_id` = :user_id
+            ");
+            $stmt->execute([
+                ':mode'              => $mode->value,
+                ':last_heartbeat_at' => $timestamp,
+                ':ticket_id'         => $ticketId,
+                ':user_id'           => $userId,
+            ]);
+            return;
+        }
+
         $stmt = $this->pdo->prepare("
             INSERT INTO `ticket_locks` (`ticket_id`, `user_id`, `mode`, `last_heartbeat_at`)
             VALUES (:ticket_id, :user_id, :mode, :last_heartbeat_at)
-            ON DUPLICATE KEY UPDATE
-                `mode`              = VALUES(`mode`),
-                `last_heartbeat_at` = VALUES(`last_heartbeat_at`)
         ");
 
         $stmt->execute([

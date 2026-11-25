@@ -462,7 +462,7 @@ class ScimProvisioningService
         $this->checkModuleEnabled();
 
         $user = $this->userRepository->findById($id);
-        if ($user === null || $user->isAnonymized) {
+        if ($user === null || $user->isAnonymized || $user->authSource !== 'scim') {
             throw new ScimException("Benutzer mit ID {$id} wurde nicht gefunden.", 404);
         }
 
@@ -594,7 +594,7 @@ class ScimProvisioningService
         $this->checkModuleEnabled();
 
         $user = $this->userRepository->findById($id);
-        if ($user === null || $user->isAnonymized) {
+        if ($user === null || $user->isAnonymized || $user->authSource !== 'scim') {
             throw new ScimException("Benutzer mit ID {$id} wurde nicht gefunden.", 404);
         }
 
@@ -620,7 +620,10 @@ class ScimProvisioningService
 
         $targetActive = isset($payload['active']) ? (bool) $payload['active'] : $user->isActive;
 
-        $targetRoleId = $this->resolveTargetRoleId($payload) ?? $user->roleId;
+        // Bestehende Rolle beibehalten, wenn PUT kein groups-Attribut sendet
+        $targetRoleId = array_key_exists('groups', $payload)
+            ? $this->resolveTargetRoleId($payload)
+            : $user->roleId;
         $targetScId   = $this->resolveTargetServiceCenterId($payload);
 
         $now = $this->clock->now();
@@ -719,7 +722,7 @@ class ScimProvisioningService
         $this->checkModuleEnabled();
 
         $user = $this->userRepository->findById($id);
-        if ($user === null || $user->isAnonymized) {
+        if ($user === null || $user->isAnonymized || $user->authSource !== 'scim') {
             throw new ScimException("Benutzer mit ID {$id} wurde nicht gefunden.", 404);
         }
 
@@ -735,15 +738,42 @@ class ScimProvisioningService
         $newLastName  = null;
         $newEmail     = null;
         $newPhone     = null;
+        $phoneSet     = false;
         $newDept      = null;
+        $deptSet      = false;
         $newExtId     = null;
+        $extIdSet     = false;
 
         foreach ($operations as $op) {
+            if (!is_array($op)) {
+                throw new ScimException('Ungültige PATCH-Operation.', 400, 'invalidSyntax');
+            }
             $action = strtolower((string) ($op['op'] ?? 'replace'));
             $path   = isset($op['path']) ? trim((string) $op['path']) : null;
             $val    = $op['value'] ?? null;
 
-            if ($action !== 'replace' && $action !== 'add' && $action !== 'remove') {
+            if (!in_array($action, ['replace', 'add', 'remove'], true)) {
+                throw new ScimException("Nicht unterstützte PATCH-Operation '{$action}'.", 400, 'invalidSyntax');
+            }
+
+            if ($action === 'remove') {
+                if ($path === null || $path === '') {
+                    throw new ScimException('PATCH-Operation "remove" erfordert ein path-Attribut.', 400, 'noTarget');
+                }
+                $lowerPath = strtolower($path);
+                if ($lowerPath === 'username' || str_starts_with($lowerPath, 'emails')) {
+                    throw new ScimException("Pflichtattribut '{$path}' kann nicht entfernt werden.", 400, 'mutability');
+                }
+                if ($lowerPath === 'department') {
+                    $deptSet = true;
+                    $newDept = null;
+                } elseif (str_starts_with($lowerPath, 'phonenumbers') || $lowerPath === 'phone') {
+                    $phoneSet = true;
+                    $newPhone = null;
+                } elseif ($lowerPath === 'externalid') {
+                    $extIdSet = true;
+                    $newExtId = null;
+                }
                 continue;
             }
 
@@ -760,18 +790,33 @@ class ScimProvisioningService
 
             // Fall 3: Attribute in path oder value Map
             if ($path !== null) {
-                match (strtolower($path)) {
+                $lowerPath = strtolower($path);
+                match ($lowerPath) {
                     'name.givenname'  => $newFirstName = is_string($val) ? trim($val) : null,
                     'name.familyname' => $newLastName  = is_string($val) ? trim($val) : null,
-                    'department'      => $newDept      = is_string($val) ? trim($val) : null,
-                    'externalid'      => $newExtId     = is_string($val) ? trim($val) : null,
+                    'department'      => (static function () use ($val, &$newDept, &$deptSet): void {
+                        $deptSet = true;
+                        $newDept = is_string($val) ? trim($val) : null;
+                    })(),
+                    'externalid'      => (static function () use ($val, &$newExtId, &$extIdSet): void {
+                        $extIdSet = true;
+                        $newExtId = is_string($val) && trim($val) !== '' ? trim($val) : null;
+                    })(),
                     default           => null,
                 };
-                if (str_starts_with(strtolower($path), 'emails')) {
+                if (str_starts_with($lowerPath, 'emails')) {
                     if (is_string($val)) {
                         $newEmail = trim($val);
                     } elseif (is_array($val) && isset($val['value'])) {
                         $newEmail = trim((string) $val['value']);
+                    }
+                }
+                if (str_starts_with($lowerPath, 'phonenumbers') || $lowerPath === 'phone') {
+                    $phoneSet = true;
+                    if (is_string($val)) {
+                        $newPhone = trim($val) !== '' ? trim($val) : null;
+                    } elseif (is_array($val) && isset($val['value'])) {
+                        $newPhone = trim((string) $val['value']) !== '' ? trim((string) $val['value']) : null;
                     }
                 }
             } elseif (is_array($val)) {
@@ -781,12 +826,25 @@ class ScimProvisioningService
                 if (isset($val['name']['familyName'])) {
                     $newLastName = trim((string) $val['name']['familyName']);
                 }
-                if (isset($val['department'])) {
-                    $newDept = trim((string) $val['department']);
+                if (array_key_exists('department', $val)) {
+                    $deptSet = true;
+                    $newDept = is_string($val['department']) ? trim($val['department']) : null;
                 }
-                if (isset($val['externalId'])) {
-                    $newExtId = trim((string) $val['externalId']);
+                if (array_key_exists('externalId', $val)) {
+                    $extIdSet = true;
+                    $newExtId = is_string($val['externalId']) && trim($val['externalId']) !== '' ? trim($val['externalId']) : null;
                 }
+                if (isset($val['phoneNumbers']) || isset($val['phone'])) {
+                    $phoneSet = true;
+                    $newPhone = $this->extractPhone($val);
+                }
+            }
+        }
+
+        if ($extIdSet && $newExtId !== null && $newExtId !== $user->scimExternalId) {
+            $existingExt = $this->userRepository->findByScimExternalId($newExtId);
+            if ($existingExt !== null && $existingExt->id !== $user->id) {
+                throw new ScimException("Ein Benutzer mit externalId '{$newExtId}' existiert bereits.", 409, 'uniqueness');
             }
         }
 
@@ -825,16 +883,20 @@ class ScimProvisioningService
             }
 
             // 2. Attributänderungen verarbeiten
-            if ($newFirstName !== null || $newLastName !== null || $newEmail !== null || $newDept !== null || $newPhone !== null || $newExtId !== null) {
+            $effectiveDept = $deptSet ? $newDept : $user->department;
+            $effectivePhone = $phoneSet ? $newPhone : $user->phone;
+            $effectiveExtId = $extIdSet ? $newExtId : $user->scimExternalId;
+
+            if ($newFirstName !== null || $newLastName !== null || $newEmail !== null || $deptSet || $phoneSet || $extIdSet) {
                 $this->userRepository->updateScimUserData(
                     userId:         $user->id,
                     email:          $newEmail ?? $user->email,
                     firstName:      $newFirstName ?? $user->firstName,
                     lastName:       $newLastName ?? $user->lastName,
-                    department:     $newDept ?? $user->department,
-                    phone:          $newPhone ?? $user->phone,
+                    department:     $effectiveDept,
+                    phone:          $effectivePhone,
                     roleId:         null,
-                    scimExternalId: $newExtId ?? $user->scimExternalId,
+                    scimExternalId: $effectiveExtId,
                     nowUtc:         $now
                 );
 
@@ -853,7 +915,7 @@ class ScimProvisioningService
                         'first_name' => $newFirstName ?? $user->firstName,
                         'last_name'  => $newLastName ?? $user->lastName,
                         'email'      => $newEmail ?? $user->email,
-                        'department' => $newDept ?? $user->department,
+                        'department' => $effectiveDept,
                     ]
                 ));
             }
@@ -878,7 +940,7 @@ class ScimProvisioningService
         $this->checkModuleEnabled();
 
         $user = $this->userRepository->findById($id);
-        if ($user === null || $user->isAnonymized) {
+        if ($user === null || $user->isAnonymized || $user->authSource !== 'scim') {
             throw new ScimException("Benutzer mit ID {$id} wurde nicht gefunden.", 404);
         }
 
@@ -1070,7 +1132,7 @@ class ScimProvisioningService
         // userName eq "max.mustermann"
         // externalId eq "entra-id-123"
         // emails[type eq "work"].value eq "max@example.com"
-        if (preg_match('/^\s*([a-zA-Z0-9_.\[\]"]+)\s+eq\s+["\']?([^"\']+)["\']?\s*$/i', trim($filter), $matches)) {
+        if (preg_match('/^\s*([a-zA-Z0-9_.\[\]"]+)\s+eq\s+["\']([^"\']+)["\']\s*$/i', trim($filter), $matches)) {
             $attr = strtolower($matches[1]);
             $val  = trim($matches[2]);
 
@@ -1085,7 +1147,7 @@ class ScimProvisioningService
             }
         }
 
-        return [null, null];
+        throw new ScimException("Nicht unterstützter SCIM-Filter '{$filter}'.", 400, 'invalidFilter');
     }
 
     private function extractEmail(array $payload, string $fallback): string
@@ -1172,8 +1234,22 @@ class ScimProvisioningService
             return;
         }
 
+        $check = $this->pdo->prepare("
+            SELECT 1
+            FROM `service_center_users`
+            WHERE `service_center_id` = :sc_id
+              AND `user_id` = :user_id
+        ");
+        $check->execute([
+            ':sc_id'   => $serviceCenterId,
+            ':user_id' => $userId,
+        ]);
+        if ($check->fetchColumn() !== false) {
+            return;
+        }
+
         $stmt = $this->pdo->prepare("
-            INSERT IGNORE INTO `service_center_users` (`service_center_id`, `user_id`, `is_primary`)
+            INSERT INTO `service_center_users` (`service_center_id`, `user_id`, `is_primary`)
             VALUES (:sc_id, :user_id, 1)
         ");
         $stmt->execute([

@@ -65,9 +65,28 @@ final readonly class MacroApiController
         $ticket = null;
         if ($ticketId !== null) {
             $ticket = $this->ticketRepository->findById($ticketId);
-            if ($ticket !== null && $serviceCenterId === null) {
+            if ($ticket === null) {
+                Response::jsonError('Ticket wurde nicht gefunden.', 404);
+                return;
+            }
+            if ($serviceCenterId === null) {
                 $serviceCenterId = $ticket->serviceCenterId;
             }
+        }
+
+        try {
+            $this->cannedResponseService->assertUserCanAccessServiceCenterScope(
+                $userId,
+                $role,
+                $ticket?->serviceCenterId ?? $serviceCenterId,
+                $ticket?->requesterId,
+            );
+            if ($ticket !== null && $serviceCenterId !== null && $serviceCenterId !== $ticket->serviceCenterId) {
+                $this->cannedResponseService->assertUserCanAccessServiceCenterScope($userId, $role, $serviceCenterId);
+            }
+        } catch (AuthorizationException $e) {
+            Response::jsonError($e->getMessage(), 403);
+            return;
         }
 
         $agent = $userId > 0 ? $this->userRepository->findById($userId) : null;
@@ -103,6 +122,7 @@ final readonly class MacroApiController
             );
         }
 
+        $userId = (int) Session::get('user_id', 0);
         $role = UserRole::tryFrom((string) Session::get('role_slug', 'requester')) ?? UserRole::REQUESTER;
         if (!$role->isStaff() && $role !== UserRole::REVISOR) {
             Response::jsonError('Keine Berechtigung zum Abruf von Aktions-Makros.', 403);
@@ -112,6 +132,13 @@ final readonly class MacroApiController
         $serviceCenterId = ($scRaw !== null && is_numeric($scRaw) && (int) $scRaw > 0)
             ? (int) $scRaw
             : null;
+
+        try {
+            $this->cannedResponseService->assertUserCanAccessServiceCenterScope($userId, $role, $serviceCenterId);
+        } catch (AuthorizationException $e) {
+            Response::jsonError($e->getMessage(), 403);
+            return;
+        }
 
         $macros = $this->macroExecutionService->listActiveForServiceCenter($serviceCenterId);
 

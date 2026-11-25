@@ -101,15 +101,30 @@ class SlaRepository
     public function savePriorityMatrix(array $matrix, DateTimeImmutable $nowUtc): void
     {
         $timestamp = $nowUtc->setTimezone($this->utc)->format('Y-m-d H:i:s');
+        $encoded = json_encode($matrix, JSON_THROW_ON_ERROR);
+        $checkStmt = $this->pdo->prepare("SELECT COUNT(*) FROM `system_settings` WHERE `setting_key` = 'sla_priority_matrix'");
+        $checkStmt->execute();
+
+        if ((int) $checkStmt->fetchColumn() > 0) {
+            $stmt = $this->pdo->prepare("
+                UPDATE `system_settings`
+                SET `setting_value` = :val,
+                    `updated_at`    = :updated_at
+                WHERE `setting_key` = 'sla_priority_matrix'
+            ");
+            $stmt->execute([
+                ':val'        => $encoded,
+                ':updated_at' => $timestamp,
+            ]);
+            return;
+        }
+
         $stmt = $this->pdo->prepare("
             INSERT INTO `system_settings` (`setting_key`, `setting_value`, `created_at`, `updated_at`)
             VALUES ('sla_priority_matrix', :val, :created_at, :updated_at)
-            ON DUPLICATE KEY UPDATE
-                `setting_value` = VALUES(`setting_value`),
-                `updated_at`    = VALUES(`updated_at`)
         ");
         $stmt->execute([
-            ':val'        => json_encode($matrix, JSON_THROW_ON_ERROR),
+            ':val'        => $encoded,
             ':created_at' => $timestamp,
             ':updated_at' => $timestamp,
         ]);
@@ -259,12 +274,34 @@ class SlaRepository
         bool $isHalfDay,
         DateTimeImmutable $nowUtc,
     ): int {
+        $checkStmt = $this->pdo->prepare("
+            SELECT `id` FROM `holidays`
+            WHERE `calendar_code` = :calendar_code AND `holiday_date` = :holiday_date
+        ");
+        $checkStmt->execute([
+            ':calendar_code' => $calendarCode,
+            ':holiday_date'  => $holidayDate,
+        ]);
+        $existingId = $checkStmt->fetchColumn();
+
+        if ($existingId !== false) {
+            $updStmt = $this->pdo->prepare("
+                UPDATE `holidays`
+                SET `name`        = :name,
+                    `is_half_day` = :is_half_day
+                WHERE `id` = :id
+            ");
+            $updStmt->execute([
+                ':name'        => $name,
+                ':is_half_day' => $isHalfDay ? 1 : 0,
+                ':id'          => (int) $existingId,
+            ]);
+            return (int) $existingId;
+        }
+
         $stmt = $this->pdo->prepare("
             INSERT INTO `holidays` (`calendar_code`, `holiday_date`, `name`, `is_half_day`, `created_at`)
             VALUES (:calendar_code, :holiday_date, :name, :is_half_day, :created_at)
-            ON DUPLICATE KEY UPDATE
-                `name`        = VALUES(`name`),
-                `is_half_day` = VALUES(`is_half_day`)
         ");
 
         $stmt->execute([
@@ -673,8 +710,19 @@ class SlaRepository
     {
         $timestamp = $nowUtc->setTimezone($this->utc)->format('Y-m-d H:i:s');
 
+        if ($dto->messageIdHeader !== null && trim($dto->messageIdHeader) !== '') {
+            $checkStmt = $this->pdo->prepare("
+                SELECT COUNT(*) FROM `mail_queue`
+                WHERE `message_id_header` = :message_id_header
+            ");
+            $checkStmt->execute([':message_id_header' => $dto->messageIdHeader]);
+            if ((int) $checkStmt->fetchColumn() > 0) {
+                return 0;
+            }
+        }
+
         $stmt = $this->pdo->prepare("
-            INSERT IGNORE INTO `mail_queue` (
+            INSERT INTO `mail_queue` (
                 `ticket_id`,
                 `mail_account_id`,
                 `service_center_id`,
@@ -870,8 +918,18 @@ class SlaRepository
         ?int $serviceCenterId = null,
         ?string $rawHeaders = null,
     ): int {
+        $cleanMessageId = substr(trim($messageId), 0, 255);
+        $checkStmt = $this->pdo->prepare("
+            SELECT COUNT(*) FROM `mail_ingest_logs`
+            WHERE `message_id` = :message_id
+        ");
+        $checkStmt->execute([':message_id' => $cleanMessageId]);
+        if ((int) $checkStmt->fetchColumn() > 0) {
+            return 0;
+        }
+
         $stmt = $this->pdo->prepare("
-            INSERT IGNORE INTO `mail_ingest_logs` (
+            INSERT INTO `mail_ingest_logs` (
                 `mail_account_id`,
                 `service_center_id`,
                 `message_id`,
@@ -901,7 +959,7 @@ class SlaRepository
         $stmt->execute([
             ':mail_account_id'    => $mailAccountId,
             ':service_center_id'  => $serviceCenterId,
-            ':message_id'         => substr(trim($messageId), 0, 255),
+            ':message_id'         => $cleanMessageId,
             ':in_reply_to'        => $inReplyTo !== null ? substr(trim($inReplyTo), 0, 255) : null,
             ':sender_email'       => strtolower(substr(trim($senderEmail), 0, 191)),
             ':subject'            => substr(trim($subject), 0, 255),

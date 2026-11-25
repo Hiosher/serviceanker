@@ -266,7 +266,7 @@ class WebhookRepository
     public function findQueueItemById(int $id): ?WebhookQueueItem
     {
         $stmt = $this->pdo->prepare("
-            SELECT wq.*, ws.name AS subscription_name, ws.target_url, ws.secret_token
+            SELECT wq.*, ws.name AS subscription_name, ws.target_url, ws.secret_token, ws.http_method
             FROM `webhook_queue` wq
             INNER JOIN `webhook_subscriptions` ws ON ws.id = wq.subscription_id
             WHERE wq.id = :id
@@ -286,7 +286,7 @@ class WebhookRepository
         $timestamp = $nowUtc->setTimezone($this->utc)->format('Y-m-d H:i:s');
 
         $stmt = $this->pdo->prepare("
-            SELECT wq.*, ws.name AS subscription_name, ws.target_url, ws.secret_token
+            SELECT wq.*, ws.name AS subscription_name, ws.target_url, ws.secret_token, ws.http_method
             FROM `webhook_queue` wq
             INNER JOIN `webhook_subscriptions` ws ON ws.id = wq.subscription_id
             WHERE wq.status = 'queued'
@@ -311,7 +311,7 @@ class WebhookRepository
     public function findRecentQueueItems(int $limit = 50, ?string $statusFilter = null): array
     {
         $sql = "
-            SELECT wq.*, ws.name AS subscription_name, ws.target_url, ws.secret_token
+            SELECT wq.*, ws.name AS subscription_name, ws.target_url, ws.secret_token, ws.http_method
             FROM `webhook_queue` wq
             INNER JOIN `webhook_subscriptions` ws ON ws.id = wq.subscription_id
         ";

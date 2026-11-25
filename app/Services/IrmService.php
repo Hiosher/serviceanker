@@ -29,6 +29,7 @@ use App\Enums\IrmQueueStatus;
 use App\Enums\Priority;
 use App\Enums\TicketType;
 use App\Enums\Urgency;
+use App\Enums\UserRole;
 use App\Events\ApprovalRequestedEvent;
 use App\Exceptions\AuthorizationException;
 use App\Exceptions\NotFoundException;
@@ -1432,6 +1433,8 @@ final readonly class IrmService
         }
 
         $oldDecision = $item->decision;
+        $this->assertCanActAsReviewer($campaign, $reviewerId, $item->userId);
+
         if ($oldDecision === IrmDecision::PENDING) {
             return;
         }
@@ -1486,6 +1489,8 @@ final readonly class IrmService
         if ($item === null || $item->campaignId !== $dto->campaignId) {
             throw new NotFoundException("Rezertifizierungs-Eintrag #{$dto->itemId} gehört nicht zur Kampagne.");
         }
+
+        $this->assertCanActAsReviewer($campaign, $dto->reviewerId, $item->userId);
 
         if ($dto->decision === IrmDecision::PENDING) {
             $this->resetCertificationItem($dto->campaignId, $dto->itemId, $dto->reviewerId, $dto->ipAddress, $dto->userAgent);
@@ -1657,6 +1662,8 @@ final readonly class IrmService
             throw new NotFoundException("Rezertifizierungs-Eintrag #{$dto->itemId} gehört nicht zur Kampagne.");
         }
 
+        $this->assertCanActAsReviewer($campaign, $dto->reviewerId, $item->userId);
+
         if ($item->userId === null) {
             throw new ValidationException('Dieses Zielsystem-Konto ist keinem Benutzer in ServiceAnker zugeordnet. Bitte zuerst die Zuordnung herstellen.');
         }
@@ -1733,5 +1740,32 @@ final readonly class IrmService
             }
             throw $e;
         }
+    }
+
+    private function assertCanActAsReviewer(
+        IrmCertificationCampaign $campaign,
+        int $actorUserId,
+        ?int $subjectUserId = null,
+    ): void {
+        if ($subjectUserId !== null && $subjectUserId === $actorUserId) {
+            throw new AuthorizationException('Selbst-Rezertifizierung eigener Berechtigungen ist nicht zulässig (Vier-Augen-Prinzip).');
+        }
+
+        if ($campaign->reviewerId === $actorUserId) {
+            return;
+        }
+
+        $actor = $actorUserId > 0 ? $this->userRepository->findById($actorUserId) : null;
+        if ($actor !== null && $actor->isActive) {
+            if ($actor->role === \App\Enums\UserRole::ADMIN) {
+                return;
+            }
+            $perms = $this->userRepository->findPermissionSlugsByRoleId($actor->roleId);
+            if (in_array('irm.audit.manage', $perms, true)) {
+                return;
+            }
+        }
+
+        throw new AuthorizationException('Du bist nicht als zuständiger Reviewer für diese Rezertifizierungs-Kampagne eingetragen.');
     }
 }

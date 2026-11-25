@@ -13,7 +13,7 @@ Die **Anwendungs-Basis** umfasst die zentrale Systemverwaltung, das Rollen- und 
 
 | Verwaltungsbereich | URL-Pfad | Zuständiger Admin-/Kern-Controller | Kern-Services |
 | :--- | :--- | :--- | :--- |
-| **Systemeinstellungen, Module, DB & Wartung** | `/admin/settings` | `SystemSettingsController`, `DatabaseMigrationApiController`, `MaintenanceModeApiController` | `SystemHealthService`, `ModuleManagementService`, `ColorSchemeService`, `MaintenanceModeService`, `DatabaseMigrationService`, `BareMetalSetupService` |
+| **Systemeinstellungen, Module, DB & Wartung** | `/admin/settings` | `SystemSettingsController`, `DatabaseMigrationApiController`, `MaintenanceModeApiController` | `SystemHealthService`, `ModuleManagementService`, `ColorSchemeService`, `MaintenanceModeService`, `DatabaseMigrationService`, `DatabaseGrantGeneratorService`, `BareMetalSetupService` |
 | **Benutzerverwaltung** | `/admin/users` | `UserController` | `UserService`, `TotpService`, `PasswordResetService`, `UserDeputyService`, `NotificationPreferenceService` |
 | **Rollen, RBAC & Vier-Augen-Prinzip (4AP)** | `/admin/roles`, `/admin/roles/dual-control` | `RoleController` | `RoleService`, `NavigationService` |
 | **Service-Center (Mandanten / ESM)** | `/admin/service-centers` | `ServiceCenterController` | `ServiceCenterService` |
@@ -45,7 +45,7 @@ Die **Anwendungs-Basis** umfasst die zentrale Systemverwaltung, das Rollen- und 
 4. **Tab „Erscheinungsbild & Farbschema“ (`F-062`):** Instanzweite Auswahl des Corporate-Farbschemas aus 6 kuratierten, WCAG-2.1-AA-geprüften Enterprise-Paletten (*Blau*, *Ozean/Petrol*, *Smaragd*, *Indigo*, *Bernstein*, *Schiefer*) oder dem Modus *Eigenes Corporate-Design* (Color-Picker für Primär- & Sidebar-Farbe mit automatischer Nuancen- und Dark-Mode-Ableitung sowie Live-Vorschau).
 5. **Tab „Wartungsmodus“ (`F-009`):** Führt einen Pre-Flight-Blocker-Check durch (offene Transaktionen, aktive Ticket-Locks, laufende Worker) und schaltet das System für Nicht-Admins auf `HTTP 503`.
 5. **Tab „SSL/TLS & HTTPS“:** Zertifikats-Inspektor, Upload eigener Zertifikatsketten und HSTS-Steuerung (`SslCertificateService`).
-6. **Tab „Externe DB & Migration“ (`F-016`):** Geführter Live-Migrationsassistent zum unterbrechungsfreien Chunked-ETL-Transfer zwischen MySQL/MariaDB, PostgreSQL 14+ und MS SQL Server 2017+.
+6. **Tab „Externe DB & Migration“ (`F-016`, `F-030`, `F-064`):** Geführter Live-Migrationsassistent zum unterbrechungsfreien Chunked-ETL-Transfer zwischen MySQL/MariaDB, PostgreSQL 14+ und MS SQL Server 2017+ sowie umgebungsbewusster SQL-Grant- & `.env`-Generator (`docker_local`, `docker_external`, `linux_bare_metal`, `windows_iis`) mit Schritt-für-Schritt-Befehlen und Live-Rechte-Check.
 7. **Tab „Organisatorische Stellen“ (`F-058`):** Automatischer Fallback-Reiter zur Pflege des Organigramms, wenn das IRM-Modul deaktiviert ist.
 
 ### 2.2 Rollen, Berechtigungen & Dynamisches Vier-Augen-Prinzip (`/admin/roles`)
@@ -85,7 +85,7 @@ Die **Anwendungs-Basis** umfasst die zentrale Systemverwaltung, das Rollen- und 
 | `cli/ldap_sync.php` | Stündlich / Täglich | Synchronisiert Benutzer und Gruppen aus Active Directory / OpenLDAP. |
 | `cli/cron_webhook_queue.php` | Jede Minute | Versendet asynchrone Outbound-Webhooks mit HMAC-SHA256-Signatur und Exponential Backoff. |
 | `cli/cron_gdpr_cleanup.php` | Täglich (nachts) | Pseudonymisiert personenbezogene Daten abgelaufener Alt-Vorgänge unter Erhalt der Statistik-KPIs. |
-| `cli/generate_db_grants.php` | Bei DB-Härtung | Generiert das SQL-Rechteskript für die 3-User-Datenbanktrennung (`F-030`). |
+| `cli/generate_db_grants.php` | Bei DB-Härtung | Generiert SQL-Rechteskript, `.env`-Snippet und umgebungsspezifische Schritte für die 3-User-Datenbanktrennung (`F-030`, `F-064`; `--env`, `--env-snippet`, `--instructions`). |
 
 ---
 

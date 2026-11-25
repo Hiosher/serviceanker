@@ -85,13 +85,13 @@ class AppProcurementRepository
 
             $scClause = '';
             if ($scIds !== []) {
-                $scInList = implode(',', $scIds);
-                $scClause = " OR (g.assignee_type = 'service_center' AND CAST(g.assignee_value AS UNSIGNED) IN ({$scInList}))";
+                $scInList = implode(',', array_map(static fn(int $id): string => "'" . $id . "'", $scIds));
+                $scClause = " OR (g.assignee_type = 'service_center' AND g.assignee_value IN ({$scInList}))";
             }
             $posClause = '';
             if ($posIds !== []) {
-                $posInList = implode(',', $posIds);
-                $posClause = " OR (g.assignee_type = 'position' AND CAST(g.assignee_value AS UNSIGNED) IN ({$posInList}))";
+                $posInList = implode(',', array_map(static fn(int $id): string => "'" . $id . "'", $posIds));
+                $posClause = " OR (g.assignee_type = 'position' AND g.assignee_value IN ({$posInList}))";
             }
 
             $sql .= " AND EXISTS (
@@ -138,13 +138,13 @@ class AppProcurementRepository
 
         $scClause = '';
         if ($scIds !== []) {
-            $scInList = implode(',', $scIds);
-            $scClause = " OR (g.assignee_type = 'service_center' AND CAST(g.assignee_value AS UNSIGNED) IN ({$scInList}))";
+            $scInList = implode(',', array_map(static fn(int $id): string => "'" . $id . "'", $scIds));
+            $scClause = " OR (g.assignee_type = 'service_center' AND g.assignee_value IN ({$scInList}))";
         }
         $posClause = '';
         if ($posIds !== []) {
-            $posInList = implode(',', $posIds);
-            $posClause = " OR (g.assignee_type = 'position' AND CAST(g.assignee_value AS UNSIGNED) IN ({$posInList}))";
+            $posInList = implode(',', array_map(static fn(int $id): string => "'" . $id . "'", $posIds));
+            $posClause = " OR (g.assignee_type = 'position' AND g.assignee_value IN ({$posInList}))";
         }
 
         $sql = "SELECT COUNT(DISTINCT r.id) AS cnt

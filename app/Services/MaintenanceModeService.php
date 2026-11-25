@@ -337,6 +337,31 @@ final class MaintenanceModeService
                 'path' => $this->basePath . '/storage/locks/ldap_sync.lock',
                 'rel'  => '/storage/locks/ldap_sync.lock',
             ],
+            'cron_procurement_sla_check' => [
+                'name' => 'App-Procurement SLA-Überwachung (cron_procurement_sla_check)',
+                'path' => $this->basePath . '/storage/logs/cron_procurement_sla_check.lock',
+                'rel'  => '/storage/logs/cron_procurement_sla_check.lock',
+            ],
+            'cron_contract_monitor' => [
+                'name' => 'Vertrags-Überwachung (cron_contract_monitor)',
+                'path' => $this->basePath . '/storage/logs/cron_contract_monitor.lock',
+                'rel'  => '/storage/logs/cron_contract_monitor.lock',
+            ],
+            'cron_external_cmdb_sync' => [
+                'name' => 'Externe CMDB-Synchronisation (cron_external_cmdb_sync)',
+                'path' => $this->basePath . '/storage/logs/cron_external_cmdb_sync.lock',
+                'rel'  => '/storage/logs/cron_external_cmdb_sync.lock',
+            ],
+            'worker_cmdb_sync_queue' => [
+                'name' => 'CMDB Sync-Queue Worker (worker_cmdb_sync_queue)',
+                'path' => $this->basePath . '/storage/logs/worker_cmdb_sync_queue.lock',
+                'rel'  => '/storage/logs/worker_cmdb_sync_queue.lock',
+            ],
+            'cron_sacm_policy_audit' => [
+                'name' => 'SACM Policy-Audit (cron_sacm_policy_audit)',
+                'path' => $this->basePath . '/storage/logs/cron_sacm_policy_audit.lock',
+                'rel'  => '/storage/logs/cron_sacm_policy_audit.lock',
+            ],
         ];
 
         $items = [];
@@ -405,6 +430,11 @@ final class MaintenanceModeService
             ],
             'irm_provisioning_queue' => [
                 'name'               => 'IRM-Provisioning-Queue (irm_provisioning_queue)',
+                'in_progress_status' => 'processing',
+                'queued_status'      => 'pending',
+            ],
+            'cmdb_sync_queue' => [
+                'name'               => 'Externe CMDB-Sync-Queue (cmdb_sync_queue)',
                 'in_progress_status' => 'processing',
                 'queued_status'      => 'pending',
             ],
@@ -493,6 +523,11 @@ final class MaintenanceModeService
             'cron_gdpr_cleanup.php',
             'cron_irm_provision.php',
             'cron_irm_lifecycle.php',
+            'cron_procurement_sla_check.php',
+            'cron_contract_monitor.php',
+            'cron_external_cmdb_sync.php',
+            'worker_cmdb_sync_queue.php',
+            'cron_sacm_policy_audit.php',
             'ldap_sync.php',
             'bin/worker.php',
         ];

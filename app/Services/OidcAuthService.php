@@ -71,6 +71,8 @@ final class OidcAuthService
             $url = rtrim($url, '/') . '/.well-known/openid-configuration';
         }
 
+        \App\Core\UrlSafetyValidator::assertSafeOutgoingUrl($url, allowPrivate: false, resolveDns: ($this->httpTransport === null), contextLabel: 'OIDC Discovery-URL');
+
         $response = $this->httpRequest($url, 'GET', ['Accept: application/json']);
         if ($response['status'] < 200 || $response['status'] >= 300) {
             throw new ValidationException("OIDC-Discovery fehlgeschlagen (HTTP {$response['status']}).");
@@ -81,13 +83,31 @@ final class OidcAuthService
             throw new ValidationException('Das abgerufene Discovery-Dokument enthält nicht alle erforderlichen OIDC-Endpunkte (issuer, authorization_endpoint, token_endpoint).');
         }
 
+        $authEndpoint = (string) $data['authorization_endpoint'];
+        $tokenEndpoint = (string) $data['token_endpoint'];
+        $userinfoEndpoint = isset($data['userinfo_endpoint']) && $data['userinfo_endpoint'] !== '' ? (string) $data['userinfo_endpoint'] : null;
+        $jwksUri = isset($data['jwks_uri']) && $data['jwks_uri'] !== '' ? (string) $data['jwks_uri'] : null;
+        $endSessionEndpoint = isset($data['end_session_endpoint']) && $data['end_session_endpoint'] !== '' ? (string) $data['end_session_endpoint'] : null;
+
+        \App\Core\UrlSafetyValidator::assertSafeHttpUrl($authEndpoint, 'OIDC authorization_endpoint');
+        \App\Core\UrlSafetyValidator::assertSafeOutgoingUrl($tokenEndpoint, allowPrivate: false, resolveDns: false, contextLabel: 'OIDC token_endpoint');
+        if ($userinfoEndpoint !== null) {
+            \App\Core\UrlSafetyValidator::assertSafeOutgoingUrl($userinfoEndpoint, allowPrivate: false, resolveDns: false, contextLabel: 'OIDC userinfo_endpoint');
+        }
+        if ($jwksUri !== null) {
+            \App\Core\UrlSafetyValidator::assertSafeOutgoingUrl($jwksUri, allowPrivate: false, resolveDns: false, contextLabel: 'OIDC jwks_uri');
+        }
+        if ($endSessionEndpoint !== null) {
+            \App\Core\UrlSafetyValidator::assertSafeHttpUrl($endSessionEndpoint, 'OIDC end_session_endpoint');
+        }
+
         return new OidcDiscoveryDto(
             issuer:                 (string) $data['issuer'],
-            authorizationEndpoint:  (string) $data['authorization_endpoint'],
-            tokenEndpoint:          (string) $data['token_endpoint'],
-            userinfoEndpoint:       isset($data['userinfo_endpoint']) ? (string) $data['userinfo_endpoint'] : null,
-            jwksUri:                isset($data['jwks_uri']) ? (string) $data['jwks_uri'] : null,
-            endSessionEndpoint:     isset($data['end_session_endpoint']) ? (string) $data['end_session_endpoint'] : null,
+            authorizationEndpoint:  $authEndpoint,
+            tokenEndpoint:          $tokenEndpoint,
+            userinfoEndpoint:       $userinfoEndpoint,
+            jwksUri:                $jwksUri,
+            endSessionEndpoint:     $endSessionEndpoint,
             responseTypesSupported: isset($data['response_types_supported']) && is_array($data['response_types_supported'])
                 ? array_values($data['response_types_supported'])
                 : ['code'],
@@ -199,9 +219,10 @@ final class OidcAuthService
         string $expectedState,
         string $codeVerifier,
         string $redirectUri,
-        ?OidcDiscoveryDto $discovery = null
+        ?OidcDiscoveryDto $discovery = null,
+        ?string $expectedNonce = null
     ): array {
-        if (!hash_equals($expectedState, $dto->state)) {
+        if (trim($expectedState) === '' || trim($dto->state) === '' || !hash_equals($expectedState, $dto->state)) {
             throw new ValidationException('Ungültiger SSO-Status (State-Mismatch oder möglicher CSRF-Angriff). Bitte erneut versuchen.');
         }
 
@@ -238,9 +259,10 @@ final class OidcAuthService
             throw new ValidationException('Antwort des Identity-Providers enthielt kein gültiges ID-Token.');
         }
 
-        $claims = $this->parseJwtPayload((string) $tokens['id_token']);
+        // Kryptografische JWS-Signatur- und Claim-Prüfung (iss, aud, azp, exp, nbf, nonce) über JWKS
+        $claims = $this->verifyAndDecodeIdToken((string) $tokens['id_token'], $config, $disc, $expectedNonce);
 
-        // Optional UserInfo Endpoint abfragen, falls vorhanden
+        // Optional UserInfo Endpoint abfragen, falls vorhanden (mit sub-Abgleich nach OIDC Core 5.3.2)
         if (!empty($tokens['access_token']) && $disc->userinfoEndpoint !== null) {
             try {
                 $userinfoResp = $this->httpRequest($disc->userinfoEndpoint, 'GET', [
@@ -250,11 +272,14 @@ final class OidcAuthService
                 if ($userinfoResp['status'] >= 200 && $userinfoResp['status'] < 300) {
                     $userinfoData = json_decode($userinfoResp['body'], true);
                     if (is_array($userinfoData)) {
-                        $claims = array_merge($userinfoData, $claims);
+                        $idTokenSub = (string) ($claims['sub'] ?? '');
+                        if (!isset($userinfoData['sub']) || (string) $userinfoData['sub'] === $idTokenSub) {
+                            $claims = array_merge($userinfoData, $claims);
+                        }
                     }
                 }
             } catch (Throwable) {
-                // UserInfo ist optional, ID-Token-Claims reichen im Regelfall aus
+                // UserInfo ist optional, verifizierte ID-Token-Claims reichen aus
             }
         }
 
@@ -292,7 +317,7 @@ final class OidcAuthService
         $department = isset($claims['department']) ? (string) $claims['department'] : null;
         $phone      = isset($claims['phone_number']) ? (string) $claims['phone_number'] : null;
 
-        // Rollen-Bestimmung anhand von Claims oder Default-Rolle
+        // Rollen-Bestimmung anhand von Claims (ohne automatische Erhebung auf privilegierte 4AP-/Admin-/Revisor-Rollen)
         $roleId = $config->defaultRoleId;
         $roleClaimKey = $mapping['roles'] ?? 'roles';
         $idpRoles = (array) ($claims[$roleClaimKey] ?? $claims['groups'] ?? []);
@@ -301,6 +326,11 @@ final class OidcAuthService
             $allRoles = $this->roleRepository->findAll();
             foreach ($allRoles as $r) {
                 $slugStr = is_string($r->slug) ? $r->slug : (isset($r->slug->value) ? $r->slug->value : '');
+                $isPrivilegedRole = in_array($slugStr, ['admin', 'revisor'], true)
+                    || in_array($r->baseRole->value, ['admin', 'revisor'], true);
+                if ($isPrivilegedRole) {
+                    continue;
+                }
                 if (in_array($slugStr, $idpRoles, true) || in_array($r->name, $idpRoles, true)) {
                     $roleId = $r->id;
                     break;
@@ -309,6 +339,7 @@ final class OidcAuthService
         }
 
         $now = $this->clock->now();
+        $emailVerified = filter_var($claims['email_verified'] ?? false, FILTER_VALIDATE_BOOL, FILTER_NULL_ON_FAILURE) === true;
 
         // JIT Provisioning & Login
         $this->pdo->beginTransaction();
@@ -316,11 +347,20 @@ final class OidcAuthService
             $user = $this->userRepository->findByOidcSub($oidcSub);
 
             if ($user === null) {
-                // Suche per E-Mail oder Username
-                $user = $this->userRepository->findByIdentifier($email);
-                if ($user !== null) {
-                    // Bestehenden Benutzer mit OIDC Sub verknüpfen
-                    $this->userRepository->updateOidcSub($user->id, $oidcSub);
+                // Bestehenden Account nur bei explizit verifizierter E-Mail-Adresse verknüpfen (Anti-Takeover)
+                $existingByIdentifier = $this->userRepository->findByIdentifier($email);
+                if ($existingByIdentifier !== null) {
+                    if (!$emailVerified) {
+                        throw new ValidationException('Konto-Verknüpfung per E-Mail abgelehnt: Der Identity-Provider hat email_verified nicht bestätigt.');
+                    }
+                    if ($existingByIdentifier->isAnonymized || !$existingByIdentifier->isActive) {
+                        throw new ValidationException('Dieses Benutzerkonto ist deaktiviert oder anonymisiert.');
+                    }
+                    if ($existingByIdentifier->authSource === 'local' && in_array($existingByIdentifier->role->value, ['admin', 'revisor'], true)) {
+                        throw new ValidationException('Lokale Administrator- oder Prüferkonten dürfen aus Sicherheitsgründen nicht automatisch per OIDC-E-Mail verknüpft werden.');
+                    }
+                    $this->userRepository->updateOidcSub($existingByIdentifier->id, $oidcSub);
+                    $user = $existingByIdentifier;
                 } else {
                     // Neuen Benutzer per JIT anlegen
                     $username = $this->generateUniqueUsername($email, $claims['preferred_username'] ?? null);
@@ -357,7 +397,7 @@ final class OidcAuthService
                 }
             }
 
-            if ($user === null || !$user->isActive) {
+            if ($user === null || !$user->isActive || $user->isAnonymized) {
                 throw new ValidationException('Dieses Benutzerkonto ist deaktiviert oder gesperrt.');
             }
 
@@ -395,6 +435,247 @@ final class OidcAuthService
             'user'        => $freshUser,
             'permissions' => $permissions,
         ];
+    }
+
+    /**
+     * Verifiziert JWS-Signatur (RS256/RS384/RS512, ES256/ES384/ES512 über JWKS) sowie OIDC Standard-Claims.
+     *
+     * @return array<string, mixed>
+     */
+    public function verifyAndDecodeIdToken(
+        string $jwt,
+        OidcConfig $config,
+        OidcDiscoveryDto $discovery,
+        ?string $expectedNonce = null
+    ): array {
+        $parts = explode('.', $jwt);
+        if (count($parts) !== 3 || $parts[0] === '' || $parts[1] === '' || $parts[2] === '') {
+            throw new ValidationException('Ungültiges JWS ID-Token-Format (Header.Payload.Signatur erforderlich).');
+        }
+
+        $headerJson = base64_decode(strtr($parts[0], '-_', '+/'), true);
+        $header = is_string($headerJson) ? json_decode($headerJson, true) : null;
+        if (!is_array($header) || empty($header['alg'])) {
+            throw new ValidationException('Ungültiger ID-Token-Header.');
+        }
+
+        $alg = strtoupper((string) $header['alg']);
+        $opensslAlg = match ($alg) {
+            'RS256', 'ES256' => OPENSSL_ALGO_SHA256,
+            'RS384', 'ES384' => OPENSSL_ALGO_SHA384,
+            'RS512', 'ES512' => OPENSSL_ALGO_SHA512,
+            default          => throw new ValidationException("Nicht unterstützter oder unsicherer JWT-Signaturalgorithmus '{$alg}'."),
+        };
+
+        if (empty($discovery->jwksUri)) {
+            throw new ValidationException('OIDC-Discovery enthält keine jwks_uri zur Verifikation des ID-Tokens.');
+        }
+
+        $jwksResp = $this->httpRequest($discovery->jwksUri, 'GET', ['Accept: application/json']);
+        if ($jwksResp['status'] < 200 || $jwksResp['status'] >= 300) {
+            throw new ValidationException("Abruf des JWKS-Endpunkts fehlgeschlagen (HTTP {$jwksResp['status']}).");
+        }
+
+        $jwks = json_decode($jwksResp['body'], true);
+        if (!is_array($jwks) || empty($jwks['keys']) || !is_array($jwks['keys'])) {
+            throw new ValidationException('JWKS-Antwort enthält keine gültigen Schlüssel.');
+        }
+
+        $kid = isset($header['kid']) ? (string) $header['kid'] : null;
+        $pemKey = $this->resolvePublicKeyPemFromJwks($jwks['keys'], $kid, $alg);
+        $publicKey = openssl_pkey_get_public($pemKey);
+        if ($publicKey === false) {
+            throw new ValidationException('Öffentlicher Signaturschlüssel aus JWKS konnte nicht geladen werden.');
+        }
+
+        $signatureRaw = base64_decode(strtr($parts[2], '-_', '+/'), true);
+        if ($signatureRaw === false || $signatureRaw === '') {
+            throw new ValidationException('Ungültige Base64URL-Kodierung der ID-Token-Signatur.');
+        }
+
+        $verifySig = str_starts_with($alg, 'ES')
+            ? $this->ecdsaRawToDer($signatureRaw)
+            : $signatureRaw;
+
+        $verified = openssl_verify($parts[0] . '.' . $parts[1], $verifySig, $publicKey, $opensslAlg);
+        if ($verified !== 1) {
+            throw new ValidationException('Kryptografische Signaturprüfung des OIDC ID-Tokens fehlgeschlagen.');
+        }
+
+        $claims = $this->parseJwtPayload($jwt);
+        $nowTs = $this->clock->now()->getTimestamp();
+        $clockSkew = 60;
+
+        $iss = isset($claims['iss']) ? rtrim((string) $claims['iss'], '/') : '';
+        if ($iss === '' || $iss !== rtrim($discovery->issuer, '/')) {
+            throw new ValidationException('ID-Token Issuer (iss) stimmt nicht mit dem konfigurierten Identity-Provider überein.');
+        }
+
+        $aud = $claims['aud'] ?? null;
+        if (is_string($aud)) {
+            if ($aud !== $config->clientId) {
+                throw new ValidationException('ID-Token Audience (aud) stimmt nicht mit der Client-ID überein.');
+            }
+        } elseif (is_array($aud)) {
+            if (!in_array($config->clientId, $aud, true)) {
+                throw new ValidationException('ID-Token Audience (aud) enthält die konfigurierte Client-ID nicht.');
+            }
+            if (count($aud) > 1) {
+                $azp = (string) ($claims['azp'] ?? '');
+                if ($azp !== $config->clientId) {
+                    throw new ValidationException('ID-Token Authorized Party (azp) stimmt bei Multi-Audience nicht mit der Client-ID überein.');
+                }
+            }
+        } else {
+            throw new ValidationException('ID-Token enthält kein gültiges aud-Claim.');
+        }
+
+        if (!isset($claims['exp']) || !is_numeric($claims['exp']) || ((int) $claims['exp'] + $clockSkew) < $nowTs) {
+            throw new ValidationException('Das OIDC ID-Token ist bereits abgelaufen (exp).');
+        }
+
+        if (isset($claims['nbf']) && is_numeric($claims['nbf']) && ((int) $claims['nbf'] - $clockSkew) > $nowTs) {
+            throw new ValidationException('Das OIDC ID-Token ist noch nicht gültig (nbf).');
+        }
+
+        if ($expectedNonce !== null && $expectedNonce !== '') {
+            $tokenNonce = isset($claims['nonce']) ? (string) $claims['nonce'] : '';
+            if ($tokenNonce === '' || !hash_equals($expectedNonce, $tokenNonce)) {
+                throw new ValidationException('ID-Token Nonce stimmt nicht mit der Login-Anfrage überein.');
+            }
+        }
+
+        return $claims;
+    }
+
+    /**
+     * @param list<array<string, mixed>> $keys
+     */
+    private function resolvePublicKeyPemFromJwks(array $keys, ?string $kid, string $alg): string
+    {
+        $expectedKty = str_starts_with($alg, 'RS') ? 'RSA' : 'EC';
+
+        foreach ($keys as $jwk) {
+            if (!is_array($jwk)) {
+                continue;
+            }
+            if ($kid !== null && ($jwk['kid'] ?? null) !== $kid) {
+                continue;
+            }
+            if (isset($jwk['use']) && $jwk['use'] !== 'sig') {
+                continue;
+            }
+            if (isset($jwk['kty']) && strtoupper((string) $jwk['kty']) !== $expectedKty) {
+                continue;
+            }
+
+            if (!empty($jwk['x5c'][0]) && is_string($jwk['x5c'][0])) {
+                $certPem = "-----BEGIN CERTIFICATE-----\n"
+                    . chunk_split(preg_replace('/\s+/', '', $jwk['x5c'][0]) ?? '', 64, "\n")
+                    . "-----END CERTIFICATE-----\n";
+                $pub = openssl_pkey_get_public($certPem);
+                if ($pub !== false) {
+                    $details = openssl_pkey_get_details($pub);
+                    if (is_array($details) && !empty($details['key'])) {
+                        return (string) $details['key'];
+                    }
+                }
+            }
+
+            if ($expectedKty === 'RSA' && !empty($jwk['n']) && !empty($jwk['e'])) {
+                return $this->rsaJwkToPem((string) $jwk['n'], (string) $jwk['e']);
+            }
+
+            if ($expectedKty === 'EC' && !empty($jwk['crv']) && !empty($jwk['x']) && !empty($jwk['y'])) {
+                return $this->ecJwkToPem((string) $jwk['crv'], (string) $jwk['x'], (string) $jwk['y']);
+            }
+        }
+
+        throw new ValidationException('Kein passender öffentlicher Signaturschlüssel (JWK) im JWKS gefunden.');
+    }
+
+    private function rsaJwkToPem(string $nB64u, string $eB64u): string
+    {
+        $n = base64_decode(strtr($nB64u, '-_', '+/'), true);
+        $e = base64_decode(strtr($eB64u, '-_', '+/'), true);
+        if ($n === false || $e === false || $n === '' || $e === '') {
+            throw new ValidationException('Ungültige RSA-JWK-Komponenten.');
+        }
+
+        $rsaPubKeySeq = $this->derSequence(
+            $this->derInteger($n) . $this->derInteger($e)
+        );
+        // OID 1.2.840.113549.1.1.1 (rsaEncryption) + NULL
+        $algId = "\x30\x0d\x06\x09\x2a\x86\x48\x86\xf7\x0d\x01\x01\x01\x05\x00";
+        $spki = $this->derSequence($algId . $this->derBitString($rsaPubKeySeq));
+
+        return "-----BEGIN PUBLIC KEY-----\n" . chunk_split(base64_encode($spki), 64, "\n") . "-----END PUBLIC KEY-----\n";
+    }
+
+    private function ecJwkToPem(string $crv, string $xB64u, string $yB64u): string
+    {
+        $x = base64_decode(strtr($xB64u, '-_', '+/'), true);
+        $y = base64_decode(strtr($yB64u, '-_', '+/'), true);
+        if ($x === false || $y === false || $x === '' || $y === '') {
+            throw new ValidationException('Ungültige EC-JWK-Koordinaten.');
+        }
+
+        $curveOid = match ($crv) {
+            'P-256' => "\x06\x08\x2a\x86\x48\xce\x3d\x03\x01\x07",
+            'P-384' => "\x06\x05\x2b\x81\x04\x00\x22",
+            'P-521' => "\x06\x05\x2b\x81\x04\x00\x23",
+            default => throw new ValidationException("Nicht unterstützte EC-Kurve '{$crv}'."),
+        };
+        // id-ecPublicKey (1.2.840.10045.2.1)
+        $ecPubKeyOid = "\x06\x07\x2a\x86\x48\xce\x3d\x02\x01";
+        $algId = $this->derSequence($ecPubKeyOid . $curveOid);
+        $uncompressedPoint = "\x04" . $x . $y;
+        $spki = $this->derSequence($algId . $this->derBitString($uncompressedPoint));
+
+        return "-----BEGIN PUBLIC KEY-----\n" . chunk_split(base64_encode($spki), 64, "\n") . "-----END PUBLIC KEY-----\n";
+    }
+
+    private function ecdsaRawToDer(string $raw): string
+    {
+        $len = strlen($raw);
+        if ($len < 2 || ($len % 2) !== 0) {
+            throw new ValidationException('Ungültige Länge der ECDSA-Signatur.');
+        }
+        $half = intdiv($len, 2);
+        return $this->derSequence(
+            $this->derInteger(substr($raw, 0, $half)) . $this->derInteger(substr($raw, $half))
+        );
+    }
+
+    private function derLength(int $length): string
+    {
+        if ($length < 128) {
+            return chr($length);
+        }
+        $temp = ltrim(pack('N', $length), "\x00");
+        return chr(0x80 | strlen($temp)) . $temp;
+    }
+
+    private function derInteger(string $unsignedBytes): string
+    {
+        $bytes = ltrim($unsignedBytes, "\x00");
+        if ($bytes === '') {
+            $bytes = "\x00";
+        } elseif ((ord($bytes[0]) & 0x80) !== 0) {
+            $bytes = "\x00" . $bytes;
+        }
+        return "\x02" . $this->derLength(strlen($bytes)) . $bytes;
+    }
+
+    private function derBitString(string $data): string
+    {
+        $payload = "\x00" . $data;
+        return "\x03" . $this->derLength(strlen($payload)) . $payload;
+    }
+
+    private function derSequence(string $content): string
+    {
+        return "\x30" . $this->derLength(strlen($content)) . $content;
     }
 
     /**
@@ -448,8 +729,11 @@ final class OidcAuthService
     private function httpRequest(string $url, string $method, array $headers = [], ?string $body = null): array
     {
         if ($this->httpTransport !== null) {
+            \App\Core\UrlSafetyValidator::assertSafeOutgoingUrl($url, allowPrivate: false, resolveDns: false, contextLabel: 'OIDC Endpunkt-URL');
             return ($this->httpTransport)($url, $method, $headers, $body);
         }
+
+        $validatedUrl = \App\Core\UrlSafetyValidator::assertSafeOutgoingUrl($url, allowPrivate: false, resolveDns: true, contextLabel: 'OIDC Endpunkt-URL');
 
         $ch = curl_init($url);
         if ($ch === false) {
@@ -458,15 +742,12 @@ final class OidcAuthService
 
         curl_setopt_array($ch, [
             CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_FOLLOWLOCATION => true,
-            CURLOPT_MAXREDIRS      => 3,
             CURLOPT_TIMEOUT        => 10,
             CURLOPT_CONNECTTIMEOUT => 5,
             CURLOPT_CUSTOMREQUEST  => strtoupper($method),
             CURLOPT_HTTPHEADER     => $headers,
-            CURLOPT_SSL_VERIFYPEER => true,
-            CURLOPT_SSL_VERIFYHOST => 2,
         ]);
+        \App\Core\UrlSafetyValidator::applyCurlOptions($ch, $validatedUrl['host'], $validatedUrl['port'], $validatedUrl['resolved_ips']);
 
         if ($body !== null && in_array(strtoupper($method), ['POST', 'PUT', 'PATCH'], true)) {
             curl_setopt($ch, CURLOPT_POSTFIELDS, $body);

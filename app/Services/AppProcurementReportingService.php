@@ -766,7 +766,7 @@ final readonly class AppProcurementReportingService
             }
             $slaStatusText = $isBreached ? 'Frist überschritten' : ($stEnum === \App\Enums\ProcurementStatus::COMPLETED ? 'Eingehalten' : ($stEnum === \App\Enums\ProcurementStatus::DRAFT ? 'Entwurf' : 'Im Zeitplan'));
 
-            fputcsv($output, [
+            fputcsv($output, \App\Core\CsvSafetyHelper::sanitizeRow([
                 $row['request_number'],
                 $row['title'],
                 $row['application_name'],
@@ -784,7 +784,7 @@ final readonly class AppProcurementReportingService
                 number_format($tco, 2, ',', '.'),
                 $row['submitted_at'] ?? '–',
                 $row['completed_at'] ?? '–',
-            ], ';');
+            ]), ';');
         }
 
         rewind($output);

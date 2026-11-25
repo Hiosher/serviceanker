@@ -45,12 +45,27 @@ class MailSettingsRepository
     {
         $timestamp = $nowUtc->setTimezone($this->utc)->format('Y-m-d H:i:s');
 
+        $checkStmt = $this->pdo->prepare("SELECT COUNT(*) FROM `system_settings` WHERE `setting_key` = :key");
+        $checkStmt->execute([':key' => $key]);
+
+        if ((int) $checkStmt->fetchColumn() > 0) {
+            $stmt = $this->pdo->prepare("
+                UPDATE `system_settings`
+                SET `setting_value` = :value,
+                    `updated_at`    = :updated_at
+                WHERE `setting_key` = :key
+            ");
+            $stmt->execute([
+                ':value'      => $value,
+                ':updated_at' => $timestamp,
+                ':key'        => $key,
+            ]);
+            return;
+        }
+
         $stmt = $this->pdo->prepare("
             INSERT INTO `system_settings` (`setting_key`, `setting_value`, `created_at`, `updated_at`)
             VALUES (:key, :value, :created_at, :updated_at)
-            ON DUPLICATE KEY UPDATE
-                `setting_value` = VALUES(`setting_value`),
-                `updated_at`    = VALUES(`updated_at`)
         ");
 
         $stmt->execute([

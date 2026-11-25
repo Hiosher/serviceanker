@@ -176,10 +176,21 @@ final readonly class TicketEmailService
             }
         }
 
-        // 3. Ticket laden
+        // 3. Ticket laden & Vertraulichkeitssperre prüfen
         $ticket = $this->ticketRepository->findById($dto->ticketId);
         if ($ticket === null) {
             throw new NotFoundException("Ticket mit ID {$dto->ticketId} nicht gefunden.");
+        }
+
+        if ($ticket->requesterId !== $dto->authorId && $this->serviceCenterRepository !== null) {
+            $center = $this->serviceCenterRepository->findById($ticket->serviceCenterId);
+            if ($center !== null && $center->isConfidential) {
+                $hasGlobalView = in_array($dto->authorRole, [UserRole::ADMIN, UserRole::REVISOR], true)
+                    || in_array('service_center.view_all', $this->userRepository->findPermissionSlugsByRoleId($this->userRepository->findById($dto->authorId)?->roleId ?? 0), true);
+                if (!$hasGlobalView && !$this->serviceCenterRepository->isUserAssignedToCenter($ticket->serviceCenterId, $dto->authorId)) {
+                    throw new AuthorizationException('Du besitzt keine Berechtigung zum Versenden von E-Mails für vertrauliche Service-Center-Tickets.');
+                }
+            }
         }
 
         // 4. Absenderadresse des Service-Centers ermitteln
@@ -369,7 +380,38 @@ final readonly class TicketEmailService
                 inReplyToHeader:  $inReplyTo,
                 mailAccountId:    $mailAccountId,
                 serviceCenterId:  $ticket->serviceCenterId,
+                ccEmails:         $cleanCc,
             ));
+
+            if ($cleanCc !== null) {
+                $seenRecipients = [strtolower($recipientEmail) => true];
+                $ccIdx = 0;
+                foreach (array_map('trim', explode(',', $cleanCc)) as $ccAddress) {
+                    if ($ccAddress === '' || filter_var($ccAddress, FILTER_VALIDATE_EMAIL) === false) {
+                        continue;
+                    }
+                    $ccLower = strtolower($ccAddress);
+                    if (isset($seenRecipients[$ccLower])) {
+                        continue;
+                    }
+                    $seenRecipients[$ccLower] = true;
+                    $ccIdx++;
+                    $ccMessageId = sprintf('<ticket-%d-cc-%d-%s@%s>', $ticket->id, $ccIdx, bin2hex(random_bytes(6)), $senderDomain);
+                    $this->smtpQueueService->enqueue(new EnqueueMailDto(
+                        ticketId:         $ticket->id,
+                        recipientEmail:   $ccAddress,
+                        recipientName:    null,
+                        subject:          $subjectWithTag,
+                        bodyText:         $mailQueueBody,
+                        eventName:        'ticket.email_sent.cc',
+                        messageIdHeader:  $ccMessageId,
+                        inReplyToHeader:  $inReplyTo,
+                        mailAccountId:    $mailAccountId,
+                        serviceCenterId:  $ticket->serviceCenterId,
+                        ccEmails:         $cleanCc,
+                    ));
+                }
+            }
 
             $this->pdo->commit();
         } catch (Throwable $e) {

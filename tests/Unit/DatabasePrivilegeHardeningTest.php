@@ -9,6 +9,7 @@ use App\Core\Env;
 use App\DTOs\Database\DatabaseHardeningCheckItemDto;
 use App\DTOs\Database\DatabaseHardeningStatusDto;
 use App\DTOs\Database\GenerateDatabaseGrantsDto;
+use App\Enums\DeploymentEnvironment;
 use App\Repositories\AuditLogRepository;
 use App\Services\DatabaseGrantGeneratorService;
 use InvalidArgumentException;
@@ -56,6 +57,9 @@ final class DatabasePrivilegeHardeningTest
         $this->testGenerateSingleUserAllDrivers();
         $this->testGenerateEnvSnippetAllTiers();
         $this->testHardeningStatusAndVerifyHardening();
+        $this->testDeploymentEnvironmentDetectionAndDefaults();
+        $this->testEnvironmentAwareGrantAndInstructionGeneration();
+        $this->testCliEnvironmentFlagsAndOutput();
 
         echo "✅ [OK] DatabasePrivilegeHardeningTest: Alle {$this->assertions} Assertions erfolgreich bestanden.\n";
     }
@@ -425,6 +429,130 @@ final class DatabasePrivilegeHardeningTest
         $this->assertTrue(in_array('audit_insert', $checkKeys, true), 'audit_insert geprüft');
         $this->assertTrue(in_array('audit_update_deny', $checkKeys, true), 'audit_update_deny geprüft');
         $this->assertTrue(in_array('ddl_restriction', $checkKeys, true), 'ddl_restriction geprüft');
+    }
+
+    private function testDeploymentEnvironmentDetectionAndDefaults(): void
+    {
+        $this->assertSame(DeploymentEnvironment::DOCKER_LOCAL, DeploymentEnvironment::fromString('docker-local'));
+        $this->assertSame(DeploymentEnvironment::DOCKER_EXTERNAL, DeploymentEnvironment::fromString('docker_external'));
+        $this->assertSame(DeploymentEnvironment::LINUX_BARE_METAL, DeploymentEnvironment::fromString('linux'));
+        $this->assertSame(DeploymentEnvironment::WINDOWS_IIS, DeploymentEnvironment::fromString('iis'));
+        $this->assertSame(null, DeploymentEnvironment::fromString('unknown_env'));
+
+        $this->assertSame('%', DeploymentEnvironment::DOCKER_LOCAL->defaultMysqlHostFilter());
+        $this->assertSame('%', DeploymentEnvironment::DOCKER_EXTERNAL->defaultMysqlHostFilter());
+        $this->assertSame('localhost', DeploymentEnvironment::LINUX_BARE_METAL->defaultMysqlHostFilter());
+        $this->assertSame('localhost', DeploymentEnvironment::WINDOWS_IIS->defaultMysqlHostFilter());
+
+        $this->assertTrue(DeploymentEnvironment::DOCKER_LOCAL->isDocker());
+        $this->assertTrue(DeploymentEnvironment::DOCKER_EXTERNAL->isDocker());
+        $this->assertFalse(DeploymentEnvironment::LINUX_BARE_METAL->isDocker());
+        $this->assertFalse(DeploymentEnvironment::WINDOWS_IIS->isDocker());
+
+        $this->assertSame(
+            DeploymentEnvironment::DOCKER_LOCAL,
+            DeploymentEnvironment::detectCurrent('mysql', 'db', 'local-db', true, 'Linux', 'Apache')
+        );
+        $this->assertSame(
+            DeploymentEnvironment::DOCKER_EXTERNAL,
+            DeploymentEnvironment::detectCurrent('pgsql', 'pg.corp.local', '', true, 'Linux', 'Apache')
+        );
+        $this->assertSame(
+            DeploymentEnvironment::LINUX_BARE_METAL,
+            DeploymentEnvironment::detectCurrent('mysql', '127.0.0.1', '', false, 'Linux', 'Apache')
+        );
+        $this->assertSame(
+            DeploymentEnvironment::WINDOWS_IIS,
+            DeploymentEnvironment::detectCurrent('sqlsrv', 'localhost', '', false, 'Windows', 'Microsoft-IIS/10.0')
+        );
+    }
+
+    private function testEnvironmentAwareGrantAndInstructionGeneration(): void
+    {
+        $service = new DatabaseGrantGeneratorService();
+
+        // Docker Local + MySQL + Stufe B
+        $resDockerLocal = $service->generateFromDto(new GenerateDatabaseGrantsDto(
+            tier:             'b',
+            driver:           'mysql',
+            database:         'serviceanker',
+            appUser:          'sa_app',
+            appPassword:      'RealAppPass99!',
+            migratorUser:     'sa_mig',
+            migratorPassword: 'RealMigPass99!',
+            host:             '%',
+            environment:      'docker_local',
+        ));
+
+        $this->assertSame('docker_local', $resDockerLocal['environment']);
+        $this->assertStringContains('docker compose exec -T db mysql -u root -p < serviceanker_grants.sql', $resDockerLocal['sql']);
+        $this->assertStringContains('docker compose up -d --force-recreate app worker', $resDockerLocal['env_snippet']);
+        $this->assertStringContains("'docker compose restart' übernimmt KEINE", $resDockerLocal['env_snippet']);
+        $this->assertStringContains('AUTO_MIGRATE=true', $resDockerLocal['env_snippet']);
+
+        $instructions = $resDockerLocal['instructions'];
+        $this->assertTrue(isset($instructions['docker_local'], $instructions['docker_external'], $instructions['linux_bare_metal'], $instructions['windows_iis']));
+
+        $dockerLocalSteps = $instructions['docker_local']['steps'];
+        $this->assertSame(3, count($dockerLocalSteps));
+        $this->assertStringContains('exec -T db mysql', $dockerLocalSteps[0]['command']);
+        $this->assertStringContains('docker-compose.prod.yml', (string) $dockerLocalSteps[0]['alt_command']);
+        $this->assertStringContains('docker compose up -d --force-recreate app worker', $dockerLocalSteps[1]['command']);
+        $this->assertStringContains('docker compose exec app php bin/migrate.php', $dockerLocalSteps[2]['command']);
+
+        // Warnung bei MySQL Host-Filter 'localhost' in Docker & Platzhalter-Passwörtern
+        $resDockerWarn = $service->generateFromDto(new GenerateDatabaseGrantsDto(
+            tier:        'b',
+            driver:      'mysql',
+            database:    'serviceanker',
+            appUser:     'sa_app',
+            host:        'localhost',
+            environment: 'docker_external',
+        ));
+        $warnJoined = implode("\n", $resDockerWarn['instructions']['docker_external']['warnings']);
+        $this->assertStringContains("Host-Filter 'localhost'", $warnJoined);
+        $this->assertStringContains('Beispiel-Passwörter', $warnJoined);
+        $this->assertStringContains('AUTO_MIGRATE=true', $warnJoined);
+
+        // Warnung bei docker_local + pgsql
+        $pgLocalWarns = implode("\n", $resDockerWarn['instructions']['docker_local']['warnings']);
+        // Check with pgsql specifically
+        $resPg = $service->generateFromDto(new GenerateDatabaseGrantsDto(
+            tier:        'b',
+            driver:      'pgsql',
+            database:    'sa_pg',
+            appUser:     'sa_app',
+            migratorUser:'sa_mig',
+            environment: 'docker_local',
+        ));
+        $this->assertStringContains('ausschließlich MySQL 8.4', implode("\n", $resPg['instructions']['docker_local']['warnings']));
+        $this->assertStringContains('sudo -u postgres psql -d sa_pg -f serviceanker_grants.sql', $resPg['instructions']['linux_bare_metal']['steps'][0]['command']);
+        $this->assertStringContains('chmod 600 .env', $resPg['instructions']['linux_bare_metal']['steps'][1]['command']);
+        $this->assertStringContains('Restart-WebAppPool', $resPg['instructions']['windows_iis']['steps'][1]['command']);
+    }
+
+    private function testCliEnvironmentFlagsAndOutput(): void
+    {
+        $cliScript = dirname(__DIR__, 2) . '/bin/generate_db_grants.php';
+
+        // 1. Mit --env=docker-local --env-snippet --instructions auf stdout
+        $cmd1 = 'php ' . escapeshellarg($cliScript) . ' --driver=mysql --db=sa_cli --env=docker-local --no-auditor --env-snippet --instructions';
+        $out1 = (string) shell_exec($cmd1);
+        $this->assertStringContains('docker compose exec -T db mysql -u root -p < serviceanker_grants.sql', $out1);
+        $this->assertStringContains('docker compose up -d --force-recreate app worker', $out1);
+        $this->assertStringContains('--- .env-Konfiguration ---', $out1);
+        $this->assertStringContains('--- Anleitung (Docker Compose (Integrierte DB: local-db)) ---', $out1);
+
+        // 2. Mit --output schreibt reine SQL-Datei und gibt .env + Anleitung auf stdout aus
+        $outFile = $this->tempDir . '/docker_grants.sql';
+        $cmd2 = 'php ' . escapeshellarg($cliScript) . ' --driver=mysql --db=sa_cli_out --env=docker-local --output=' . escapeshellarg($outFile);
+        $out2 = (string) shell_exec($cmd2);
+        $this->assertTrue(file_exists($outFile), 'SQL-Datei wurde erzeugt');
+        $fileSql = (string) file_get_contents($outFile);
+        $this->assertStringContains('CREATE USER IF NOT EXISTS', $fileSql);
+        $this->assertFalse(str_contains($fileSql, '--- .env-Konfiguration ---'), 'SQL-Datei enthält keine Nicht-SQL-Texte');
+        $this->assertStringContains('--- .env-Konfiguration ---', $out2);
+        $this->assertStringContains('docker compose exec app php bin/migrate.php', $out2);
     }
 
     private function assertSame(mixed $expected, mixed $actual, string $message = ''): void

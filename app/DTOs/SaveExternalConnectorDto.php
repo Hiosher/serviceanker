@@ -23,6 +23,7 @@ final readonly class SaveExternalConnectorDto
         public int $syncIntervalMinutes = 30,
         public ?array $attributeMapping = null,
         public ?array $filterCriteria = null,
+        public ?string $webhookSecret = null,
     ) {}
 }
 

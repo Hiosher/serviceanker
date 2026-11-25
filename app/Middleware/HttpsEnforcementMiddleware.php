@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace App\Middleware;
 
 use App\Core\Container;
+use App\Core\Env;
 use App\Core\Request;
 use App\Core\Response;
 use App\Services\SslCertificateService;
@@ -13,6 +14,42 @@ final class HttpsEnforcementMiddleware implements MiddlewareInterface
     public function __construct(
         private ?SslCertificateService $sslService = null
     ) {
+    }
+
+    private function resolveSafeRedirectHost(Request $request): string
+    {
+        $configuredAppUrl = trim((string) Env::get('APP_URL', ''));
+        $appEnv = strtolower((string) Env::get('APP_ENV', 'development'));
+        $appHost = parse_url($configuredAppUrl, PHP_URL_HOST);
+        $appPort = parse_url($configuredAppUrl, PHP_URL_PORT);
+
+        if ($appEnv === 'production' && is_string($appHost) && $appHost !== '' && !in_array(strtolower($appHost), ['localhost', '127.0.0.1'], true)) {
+            return $appPort !== null && !in_array((int) $appPort, [80, 443], true)
+                ? "{$appHost}:{$appPort}"
+                : $appHost;
+        }
+
+        $host = $request->host();
+        if (str_contains($host, ':')) {
+            [$hostOnly, $portPart] = explode(':', $host, 2);
+            if (in_array($portPart, ['80', '8080'], true)) {
+                $host = $hostOnly;
+            }
+        }
+
+        $trustedHosts = trim((string) Env::get('TRUSTED_HOSTS', ''));
+        if ($trustedHosts !== '') {
+            $hostWithoutPort = strtolower(explode(':', $host, 2)[0]);
+            $allowed = array_filter(array_map(static fn(string $h): string => strtolower(trim($h)), explode(',', $trustedHosts)));
+            if (!in_array($hostWithoutPort, $allowed, true) && !in_array(strtolower($host), $allowed, true)) {
+                if (is_string($appHost) && $appHost !== '') {
+                    return $appHost;
+                }
+                return reset($allowed) ?: 'localhost';
+            }
+        }
+
+        return $host;
     }
 
     public function handle(Request $request, callable $next): mixed
@@ -28,14 +65,11 @@ final class HttpsEnforcementMiddleware implements MiddlewareInterface
 
         // 1. HTTP zu HTTPS Weiterleitung erzwingen, falls aktiviert
         if ($settings->forceHttps && !$isSecure) {
-            $host = $request->host();
-            if (str_contains($host, ':')) {
-                [$hostOnly, $portPart] = explode(':', $host, 2);
-                if (in_array($portPart, ['80', '8080'], true)) {
-                    $host = $hostOnly;
-                }
-            }
+            $host = $this->resolveSafeRedirectHost($request);
             $uri = $request->uri();
+            if (!str_starts_with($uri, '/') || str_starts_with($uri, '//')) {
+                $uri = '/';
+            }
             $targetUrl = 'https://' . $host . $uri;
 
             Response::redirect($targetUrl, 301);

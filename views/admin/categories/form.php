@@ -48,7 +48,7 @@ $colors = [
 
     <div class="card-body">
         <form method="post" action="<?= e((string) $actionUrl) ?>" class="form-stack">
-            <input type="hidden" name="_csrf" value="<?= e((string) $csrfToken) ?>">
+            <?= \App\Middleware\CsrfMiddleware::field() ?>
 
             <div class="grid-two-col">
                 <div class="form-group mb-0">

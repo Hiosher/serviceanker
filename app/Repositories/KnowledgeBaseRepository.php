@@ -252,7 +252,7 @@ class KnowledgeBaseRepository
             if ($b['score'] === $a['score']) {
                 return $b['article']->helpfulCount <=> $a['article']->helpfulCount;
             }
-            return $b['score'] <=> $a['score'] ? -1 : 1;
+            return $b['score'] <=> $a['score'];
         });
 
         return array_slice($scored, 0, $limit);

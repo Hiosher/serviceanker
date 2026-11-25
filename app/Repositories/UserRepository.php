@@ -1088,37 +1088,73 @@ class UserRepository
 
     public function consumeRecoveryCode(int $userId, string $codeHash): bool
     {
-        $user = $this->findById($userId);
-        if ($user === null || empty($user->totpRecoveryCodesHash)) {
-            return false;
+        $startedTx = false;
+        if (!$this->pdo->inTransaction()) {
+            $this->pdo->beginTransaction();
+            $startedTx = true;
         }
 
-        $codes = json_decode($user->totpRecoveryCodesHash, true);
-        if (!is_array($codes)) {
-            return false;
+        try {
+            $stmtSelect = $this->pdo->prepare("SELECT `totp_recovery_codes_hash` FROM `users` WHERE `id` = :id");
+            $stmtSelect->execute([':id' => $userId]);
+            $rawJson = $stmtSelect->fetchColumn();
+            if (!is_string($rawJson) || $rawJson === '') {
+                if ($startedTx) {
+                    $this->pdo->rollBack();
+                }
+                return false;
+            }
+
+            $codes = json_decode($rawJson, true);
+            if (!is_array($codes)) {
+                if ($startedTx) {
+                    $this->pdo->rollBack();
+                }
+                return false;
+            }
+
+            $key = array_search($codeHash, $codes, true);
+            if ($key === false) {
+                if ($startedTx) {
+                    $this->pdo->rollBack();
+                }
+                return false;
+            }
+
+            unset($codes[$key]);
+            $newJson = json_encode(array_values($codes), JSON_THROW_ON_ERROR);
+
+            // Optimistische Compare-and-Swap-Entwertung gegen parallele Mehrfachverwendung
+            $stmt = $this->pdo->prepare("
+                UPDATE `users`
+                SET `totp_recovery_codes_hash` = :recovery_codes,
+                    `updated_at` = :updated_at
+                WHERE `id` = :id
+                  AND `totp_recovery_codes_hash` = :expected_codes
+            ");
+            $stmt->execute([
+                ':recovery_codes' => $newJson,
+                ':updated_at'     => (new DateTimeImmutable('now', $this->utc))->format('Y-m-d H:i:s'),
+                ':id'             => $userId,
+                ':expected_codes' => $rawJson,
+            ]);
+
+            $consumed = $stmt->rowCount() === 1;
+            if ($startedTx) {
+                if ($consumed) {
+                    $this->pdo->commit();
+                } else {
+                    $this->pdo->rollBack();
+                }
+            }
+
+            return $consumed;
+        } catch (\Throwable $e) {
+            if ($startedTx && $this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
         }
-
-        $key = array_search($codeHash, $codes, true);
-        if ($key === false) {
-            return false;
-        }
-
-        unset($codes[$key]);
-        $newJson = json_encode(array_values($codes));
-
-        $stmt = $this->pdo->prepare("
-            UPDATE `users`
-            SET `totp_recovery_codes_hash` = :recovery_codes,
-                `updated_at` = :updated_at
-            WHERE `id` = :id
-        ");
-        $stmt->execute([
-            ':recovery_codes' => $newJson,
-            ':updated_at'     => (new DateTimeImmutable('now', $this->utc))->format('Y-m-d H:i:s'),
-            ':id'             => $userId,
-        ]);
-
-        return true;
     }
 
     /**

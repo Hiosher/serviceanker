@@ -61,6 +61,11 @@ class AppProcurementTestService
     // 1. TESTFALL-ABFRAGEN, ZUSAMMENFASSUNG & FREIGABESPERRE
     // =========================================================================
 
+    public function getTestCaseById(int $testCaseId): ?AppProcurementTestCase
+    {
+        return $this->testCaseRepository->findById($testCaseId);
+    }
+
     /**
      * @return list<AppProcurementTestCase>
      */
@@ -252,10 +257,11 @@ class AppProcurementTestService
         int $testCaseId,
         int $actorUserId,
         ?string $ip = null,
-        ?string $ua = null
+        ?string $ua = null,
+        int $expectedProcurementId = 0
     ): bool {
         $existing = $this->testCaseRepository->findById($testCaseId);
-        if ($existing === null) {
+        if ($existing === null || ($expectedProcurementId > 0 && $existing->procurementId !== $expectedProcurementId)) {
             throw new NotFoundException("Testfall #{$testCaseId} wurde nicht gefunden.");
         }
 
@@ -303,10 +309,11 @@ class AppProcurementTestService
         string $tmpFilePath,
         string $mimeType,
         ?string $ip = null,
-        ?string $ua = null
+        ?string $ua = null,
+        int $expectedProcurementId = 0
     ): AppProcurementAttachment {
         $tc = $this->testCaseRepository->findById($testCaseId);
-        if ($tc === null) {
+        if ($tc === null || ($expectedProcurementId > 0 && $tc->procurementId !== $expectedProcurementId)) {
             throw new NotFoundException("Testfall #{$testCaseId} wurde nicht gefunden.");
         }
 

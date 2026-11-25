@@ -320,7 +320,7 @@ final readonly class CmdbController
         }
 
         $redirectTo = trim((string) $request->input('redirect_to', ''));
-        if ($redirectTo !== '') {
+        if ($redirectTo !== '' && \App\Middleware\AuthMiddleware::isSafeRedirectUrl($redirectTo)) {
             Response::redirect($redirectTo);
             return;
         }

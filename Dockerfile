@@ -68,26 +68,35 @@ if [ ! -f /var/www/html/.env ] && [ -f /var/www/html/.env.example ]; then
     cp /var/www/html/.env.example /var/www/html/.env 2>/dev/null || true
 fi
 
-# Warnung bei unsicheren Standard-Zugangsdaten im Produktivbetrieb
+# Abbruch bei unsicheren Standard-Zugangsdaten oder fehlendem APP_KEY im Produktivbetrieb
 if [ "${APP_ENV:-production}" = "production" ]; then
-    if [ "${DB_PASSWORD}" = "secret_password" ] || [ "${DB_ROOT_PASSWORD}" = "root_secret" ]; then
-        echo "⚠️  [SICHERHEIT] Standard-Datenbankpasswörter in Produktion aktiv - bitte DB_PASSWORD/DB_ROOT_PASSWORD ändern!"
+    if [ "${DB_PASSWORD:-}" = "secret_password" ] || [ "${DB_ROOT_PASSWORD:-}" = "root_secret" ] || { [ "${DB_DRIVER:-mysql}" != "sqlite" ] && [ -z "${DB_PASSWORD:-}" ]; }; then
+        echo "❌ [SICHERHEIT] Unsichere oder leere DB-Passwörter (secret_password/root_secret/leer) sind bei APP_ENV=production unzulässig!" >&2
+        exit 1
     fi
 fi
 
 # Sicherstellen, dass ein gültiger APP_KEY existiert
-if [ -f /var/www/html/.env ]; then
+EFFECTIVE_APP_KEY="${APP_KEY:-}"
+if [ -z "$EFFECTIVE_APP_KEY" ] && [ -f /var/www/html/.env ]; then
     CURRENT_KEY=$(grep -E '^APP_KEY=' /var/www/html/.env | cut -d '=' -f2- | tr -d '"'\'' ' || true)
     if [ -z "$CURRENT_KEY" ]; then
         GEN_KEY=$(php -r 'echo bin2hex(random_bytes(32));' 2>/dev/null || true)
         if [ -n "$GEN_KEY" ]; then
             if grep -q '^APP_KEY=' /var/www/html/.env; then
-                sed -i "s|^APP_KEY=.*|APP_KEY=${GEN_KEY}|" /var/www/html/.env
+                sed -i "s|^APP_KEY=.*|APP_KEY=${GEN_KEY}|" /var/www/html/.env 2>/dev/null || true
             else
-                printf "\nAPP_KEY=%s\n" "${GEN_KEY}" >> /var/www/html/.env
+                printf "\nAPP_KEY=%s\n" "${GEN_KEY}" >> /var/www/html/.env 2>/dev/null || true
             fi
         fi
+        EFFECTIVE_APP_KEY=$(grep -E '^APP_KEY=' /var/www/html/.env | cut -d '=' -f2- | tr -d '"'\'' ' || true)
+    else
+        EFFECTIVE_APP_KEY="$CURRENT_KEY"
     fi
+fi
+if [ "${APP_ENV:-production}" = "production" ] && [ -z "$EFFECTIVE_APP_KEY" ]; then
+    echo "❌ [SICHERHEIT] APP_KEY fehlt im Produktivbetrieb (APP_ENV=production) und konnte nicht in .env generiert werden!" >&2
+    exit 1
 fi
 
 # Dynamische PHP-Konfiguration anhand APP_ENV / DISPLAY_ERRORS
@@ -101,14 +110,17 @@ if [ -z "$PHP_DISP" ]; then
 fi
 sed -i "s/^display_errors = .*/display_errors = ${PHP_DISP}/" /usr/local/etc/php/conf.d/serviceanker.ini 2>/dev/null || true
 
-# Storage-Ordner sicherstellen & Schreibrechte vergeben
+# Storage-Ordner sicherstellen & restriktive Schreibrechte vergeben
 mkdir -p /var/www/html/storage/attachments \
          /var/www/html/storage/exports \
+         /var/www/html/storage/install \
+         /var/www/html/storage/locks \
          /var/www/html/storage/logs \
-         /var/www/html/storage/ssl 2>/dev/null || true
+         /var/www/html/storage/ssl \
+         /var/www/html/storage/uploads 2>/dev/null || true
 if [ "$(id -u)" = "0" ]; then
     chown -R www-data:www-data /var/www/html/storage 2>/dev/null || true
-    chmod -R 775 /var/www/html/storage 2>/dev/null || true
+    chmod -R 770 /var/www/html/storage 2>/dev/null || true
 fi
 
 # Socket-Check für konfigurierte Datenbank (DB_HOST:DB_PORT)
@@ -134,7 +146,7 @@ if [ "$ROLE" = "worker" ]; then
         if [ -f "/var/www/html/storage/maintenance.flag" ]; then
             echo "⏸️  [ServiceAnker Worker] Wartungsmodus aktiv (/storage/maintenance.flag) – überspringe Worker-Zyklus..."
         else
-            for script in cron_sla_check.php cron_mail_ingest.php cron_mail_queue.php cron_webhook_queue.php cron_irm_provision.php cron_irm_lifecycle.php; do
+            for script in cron_sla_check.php cron_procurement_sla_check.php cron_mail_ingest.php cron_mail_queue.php cron_webhook_queue.php cron_irm_provision.php cron_irm_lifecycle.php cron_external_cmdb_sync.php worker_cmdb_sync_queue.php cron_contract_monitor.php cron_sacm_policy_audit.php; do
                 if [ -f "/var/www/html/storage/maintenance.flag" ]; then
                     break
                 fi
@@ -182,7 +194,7 @@ RUN chmod 755 /usr/local/bin/serviceanker-entrypoint.sh \
 WORKDIR /var/www/html
 COPY --chown=root:www-data . /var/www/html
 RUN chmod -R u=rwX,g=rX,o= /var/www/html \
-    && mkdir -p storage/attachments storage/exports storage/logs storage/ssl \
+    && mkdir -p storage/attachments storage/exports storage/install storage/locks storage/logs storage/ssl storage/uploads \
     && chown -R www-data:www-data storage \
     && chmod -R 770 storage
 

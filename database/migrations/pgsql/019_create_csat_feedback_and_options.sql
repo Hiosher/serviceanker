@@ -14,22 +14,8 @@ CREATE TABLE IF NOT EXISTS "system_settings" (
     "updated_at" TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
--- Spalte description in system_settings sicherstellen
-SET @col_ss_desc_exists = (
-    SELECT COUNT(*)
-    FROM information_schema.columns
-    WHERE table_schema = DATABASE()
-      AND table_name = 'system_settings'
-      AND column_name = 'description'
-);
-SET @sql_col_ss_desc = IF(
-    @col_ss_desc_exists = 0,
-    'ALTER TABLE "system_settings" ADD COLUMN "description" VARCHAR(255) NULL AFTER "setting_value"',
-    'SELECT 1'
-);
-PREPARE stmt_col_ss_desc FROM @sql_col_ss_desc;
-EXECUTE stmt_col_ss_desc;
-DEALLOCATE PREPARE stmt_col_ss_desc;
+ALTER TABLE "system_settings"
+    ADD COLUMN IF NOT EXISTS "description" VARCHAR(255) NULL;
 
 -- Standardeinstellungen für CSAT (Standard: deaktiviert)
 INSERT INTO "system_settings" ("setting_key", "setting_value", "description")
@@ -38,45 +24,20 @@ VALUES
     ('csat.token_validity_days', '7', 'Gültigkeitsdauer des Einmal-Feedback-Links in Tagen'),
     ('csat.cooldown_days', '14', 'Cooldown-Tage je Melder gegen Umfrage-Müdigkeit (0 = immer senden)'),
     ('csat.default_sample_rate', '100', 'Prozentuale Stichprobenquote berechtigter Tickets (1-100)')
-ON CONFLICT ("slug") DO UPDATE SET "description" = EXCLUDED."description";
+ON CONFLICT ("setting_key") DO UPDATE SET
+    "description" = EXCLUDED."description";
 
 -- ----------------------------------------------------------------------------
 -- 2. Erweiterung Service-Center (Standard: deaktiviert)
 -- ----------------------------------------------------------------------------
-SET @col_sc_csat_exists = (
-    SELECT COUNT(*)
-    FROM information_schema.columns
-    WHERE table_schema = DATABASE()
-      AND table_name = 'service_centers'
-      AND column_name = 'is_csat_enabled'
-);
-SET @sql_col_sc_csat = IF(
-    @col_sc_csat_exists = 0,
-    'ALTER TABLE "service_centers" ADD COLUMN "is_csat_enabled" SMALLINT(1) NOT NULL DEFAULT 0 COMMENT \'CSAT-Feedback für dieses Service-Center aktiv (Standard: 0 = deaktiviert)\' AFTER "is_active"',
-    'SELECT 1'
-);
-PREPARE stmt_col_sc_csat FROM @sql_col_sc_csat;
-EXECUTE stmt_col_sc_csat;
-DEALLOCATE PREPARE stmt_col_sc_csat;
+ALTER TABLE "service_centers"
+    ADD COLUMN IF NOT EXISTS "is_csat_enabled" SMALLINT NOT NULL DEFAULT 0;
 
 -- ----------------------------------------------------------------------------
 -- 3. Erweiterung Service-Katalog / Vorlagen (Standard: deaktiviert)
 -- ----------------------------------------------------------------------------
-SET @col_sci_csat_exists = (
-    SELECT COUNT(*)
-    FROM information_schema.columns
-    WHERE table_schema = DATABASE()
-      AND table_name = 'service_catalog_items'
-      AND column_name = 'is_csat_enabled'
-);
-SET @sql_col_sci_csat = IF(
-    @col_sci_csat_exists = 0,
-    'ALTER TABLE "service_catalog_items" ADD COLUMN "is_csat_enabled" SMALLINT(1) NOT NULL DEFAULT 0 COMMENT \'CSAT-Feedback für diese Katalog-Leistung aktiv (Standard: 0 = deaktiviert)\' AFTER "is_active"',
-    'SELECT 1'
-);
-PREPARE stmt_col_sci_csat FROM @sql_col_sci_csat;
-EXECUTE stmt_col_sci_csat;
-DEALLOCATE PREPARE stmt_col_sci_csat;
+ALTER TABLE "service_catalog_items"
+    ADD COLUMN IF NOT EXISTS "is_csat_enabled" SMALLINT NOT NULL DEFAULT 0;
 
 -- ----------------------------------------------------------------------------
 -- 4. Berechtigungen für CSAT anlegen und Standardrollen zuweisen
@@ -85,23 +46,25 @@ INSERT INTO "permissions" ("slug", "module", "description")
 VALUES
     ('csat.manage', 'admin', 'CSAT-Umfragen, globale Einstellungen und Fragebögen verwalten'),
     ('csat.view',   'audit', 'CSAT-KPIs, Feedback-Ergebnisse und Zufriedenheitsberichte einsehen')
-ON DUPLICATE KEY UPDATE
-    "module" = VALUES("module"),
-    "description" = VALUES("description");
+ON CONFLICT ("slug") DO UPDATE SET
+    "module" = EXCLUDED."module",
+    "description" = EXCLUDED."description";
 
 -- csat.manage für Admin-Rolle
-INSERT IGNORE INTO "role_permissions" ("role_id", "permission_id")
+INSERT INTO "role_permissions" ("role_id", "permission_id")
 SELECT r."id", p."id"
 FROM "roles" r
 CROSS JOIN "permissions" p
-WHERE r."slug" = 'admin' AND p."slug" = 'csat.manage';
+WHERE r."slug" = 'admin' AND p."slug" = 'csat.manage'
+ON CONFLICT ("role_id", "permission_id") DO NOTHING;
 
 -- csat.view für Admin, Teamlead und Revisor
-INSERT IGNORE INTO "role_permissions" ("role_id", "permission_id")
+INSERT INTO "role_permissions" ("role_id", "permission_id")
 SELECT r."id", p."id"
 FROM "roles" r
 CROSS JOIN "permissions" p
-WHERE r."slug" IN ('admin', 'teamlead', 'revisor') AND p."slug" = 'csat.view';
+WHERE r."slug" IN ('admin', 'teamlead', 'revisor') AND p."slug" = 'csat.view'
+ON CONFLICT ("role_id", "permission_id") DO NOTHING;
 
 -- ----------------------------------------------------------------------------
 -- 5. Tabelle für Feedback-Datensätze
@@ -110,11 +73,11 @@ CREATE TABLE IF NOT EXISTS "ticket_feedback" (
     "id" BIGSERIAL PRIMARY KEY,
     "ticket_id" INTEGER NOT NULL UNIQUE,
     "service_center_id" INTEGER NOT NULL,
-    "catalog_item_id" INTEGER NULL ,
+    "catalog_item_id" INTEGER NULL,
     "agent_id" INTEGER NULL,
-    "rating" SMALLINT UNSIGNED NULL DEFAULT NULL ,
-    "comment" TEXT NULL ,
-    "token_hash" VARCHAR(64) NOT NULL UNIQUE ,
+    "rating" SMALLINT NULL DEFAULT NULL,
+    "comment" TEXT NULL,
+    "token_hash" VARCHAR(64) NOT NULL UNIQUE,
     "token_expires_at" TIMESTAMP NOT NULL,
     "submitted_at" TIMESTAMP NULL DEFAULT NULL,
     "ip_address_pseudonymized" VARCHAR(45) NULL,
@@ -128,4 +91,3 @@ CREATE INDEX IF NOT EXISTS "idx_feedback_sc_rating" ON "ticket_feedback" ("servi
 CREATE INDEX IF NOT EXISTS "idx_feedback_catalog_rating" ON "ticket_feedback" ("catalog_item_id", "rating");
 CREATE INDEX IF NOT EXISTS "idx_feedback_agent" ON "ticket_feedback" ("agent_id");
 CREATE INDEX IF NOT EXISTS "idx_feedback_submitted_at" ON "ticket_feedback" ("submitted_at");
-

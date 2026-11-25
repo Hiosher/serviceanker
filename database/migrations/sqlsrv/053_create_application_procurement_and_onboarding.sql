@@ -141,7 +141,7 @@ BEGIN
         [ai_source_attachment_ids_json] NVARCHAR(MAX) NULL,
         [created_at] DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
         CONSTRAINT [fk_proc_vote_req] FOREIGN KEY ([procurement_id]) REFERENCES [app_procurement_requests] ([id]) ON DELETE CASCADE,
-        CONSTRAINT [fk_proc_vote_gate] FOREIGN KEY ([gate_instance_id]) REFERENCES [app_procurement_gate_instances] ([id]) ON DELETE CASCADE,
+        CONSTRAINT [fk_proc_vote_gate] FOREIGN KEY ([gate_instance_id]) REFERENCES [app_procurement_gate_instances] ([id]) ON DELETE NO ACTION,
         CONSTRAINT [fk_proc_vote_user] FOREIGN KEY ([user_id]) REFERENCES [users] ([id]),
         CONSTRAINT [fk_proc_vote_deputy] FOREIGN KEY ([on_behalf_of_user_id]) REFERENCES [users] ([id]),
         CONSTRAINT [uq_proc_gate_user_vote] UNIQUE ([gate_instance_id], [user_id])
@@ -166,7 +166,7 @@ BEGIN
         [created_at] DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
         [updated_at] DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
         CONSTRAINT [fk_proc_clar_req] FOREIGN KEY ([procurement_id]) REFERENCES [app_procurement_requests] ([id]) ON DELETE CASCADE,
-        CONSTRAINT [fk_proc_clar_gate] FOREIGN KEY ([gate_instance_id]) REFERENCES [app_procurement_gate_instances] ([id]) ON DELETE CASCADE,
+        CONSTRAINT [fk_proc_clar_gate] FOREIGN KEY ([gate_instance_id]) REFERENCES [app_procurement_gate_instances] ([id]) ON DELETE NO ACTION,
         CONSTRAINT [fk_proc_clar_req_user] FOREIGN KEY ([requested_by_user_id]) REFERENCES [users] ([id]),
         CONSTRAINT [fk_proc_clar_tgt_user] FOREIGN KEY ([target_user_id]) REFERENCES [users] ([id]),
         CONSTRAINT [fk_proc_clar_ans_user] FOREIGN KEY ([answered_by_user_id]) REFERENCES [users] ([id])

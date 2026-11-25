@@ -62,6 +62,14 @@ final readonly class LlmConfigurationService
             throw new ValidationException('Die API-URL darf nicht leer sein.');
         }
 
+        // SSRF-Prüfung: Lokales Ollama erlaubt Private/Loopback (ohne Cloud-Metadaten), externe Provider erzwingen öffentliche Ziele oder explizite Allowlist
+        \App\Core\UrlSafetyValidator::assertSafeOutgoingUrl(
+            url: trim($dto->apiUrl),
+            allowPrivate: $dto->provider === \App\Enums\LlmProvider::OLLAMA,
+            resolveDns: true,
+            contextLabel: 'LLM API-URL',
+        );
+
         if (trim($dto->modelName) === '') {
             throw new ValidationException('Der Modellname darf nicht leer sein.');
         }
@@ -75,20 +83,34 @@ final readonly class LlmConfigurationService
         }
 
         $existing = $this->repository->findConfig();
+        $effectiveApiKey = ($dto->apiKey !== null && trim($dto->apiKey) !== '')
+            ? trim($dto->apiKey)
+            : $existing?->apiKey;
+
+        $effectiveDto = new UpdateLlmConfigDto(
+            isEnabled:      $dto->isEnabled,
+            provider:       $dto->provider,
+            apiUrl:         trim($dto->apiUrl),
+            modelName:      trim($dto->modelName),
+            apiKey:         $effectiveApiKey,
+            timeoutSeconds: $dto->timeoutSeconds,
+            temperature:    $dto->temperature,
+            systemPrompt:   $dto->systemPrompt,
+        );
 
         $this->pdo->beginTransaction();
         try {
-            $this->repository->save($dto, 1);
+            $this->repository->save($effectiveDto, 1);
 
             $newValues = [
-                'is_enabled'      => $dto->isEnabled,
-                'provider'        => $dto->provider->value,
-                'api_url'         => $dto->apiUrl,
-                'model_name'      => $dto->modelName,
-                'api_key'         => $dto->apiKey ? '***' : null,
-                'timeout_seconds' => $dto->timeoutSeconds,
-                'temperature'     => $dto->temperature,
-                'system_prompt'   => $dto->systemPrompt,
+                'is_enabled'      => $effectiveDto->isEnabled,
+                'provider'        => $effectiveDto->provider->value,
+                'api_url'         => $effectiveDto->apiUrl,
+                'model_name'      => $effectiveDto->modelName,
+                'api_key'         => $effectiveDto->apiKey ? '***' : null,
+                'timeout_seconds' => $effectiveDto->timeoutSeconds,
+                'temperature'     => $effectiveDto->temperature,
+                'system_prompt'   => $effectiveDto->systemPrompt,
             ];
 
             $oldValues = $existing !== null ? [

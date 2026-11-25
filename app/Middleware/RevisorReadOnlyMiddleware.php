@@ -23,13 +23,15 @@ final class RevisorReadOnlyMiddleware implements MiddlewareInterface
         '/tickets/request',
         '/irm/request',
         '/data/export/download',
+        '/profile/deputies',
     ];
 
     public function handle(Request $request, callable $next): mixed
     {
         $currentRole = (string) Session::get('role_slug', '');
+        $baseRole = (string) Session::get('base_role', '');
 
-        if ($currentRole !== 'revisor') {
+        if ($currentRole !== 'revisor' && $baseRole !== 'revisor') {
             return $next($request);
         }
 
@@ -43,11 +45,12 @@ final class RevisorReadOnlyMiddleware implements MiddlewareInterface
             return $next($request);
         }
 
-        // Erlaube dynamische Mitarbeiter- und Genehmigungspfade (Kommentare zu Tickets, Freigaben, Feedback)
+        // Erlaube dynamische Mitarbeiter- und Genehmigungspfade (Kommentare zu Tickets, Freigaben, Feedback, Stellvertreter)
         if (
             preg_match('#^/tickets/\d+/comments$#', $path) === 1
             || preg_match('#^/tickets/\d+/approvals/decide$#', $path) === 1
             || preg_match('#^/feedback/[a-zA-Z0-9_-]+$#', $path) === 1
+            || preg_match('#^/profile/deputies/\d+/(?:toggle|delete)$#', $path) === 1
         ) {
             return $next($request);
         }

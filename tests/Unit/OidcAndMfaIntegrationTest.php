@@ -420,7 +420,31 @@ final class OidcAndMfaIntegrationTest
         $mockAudit = $this->createMockAuditLogger();
         $mockRoleRepo = $this->createMockRoleRepository();
 
+        $b64u = static fn(string $bin): string => rtrim(strtr(base64_encode($bin), '+/', '-_'), '=');
+        $privateKey = openssl_pkey_new([
+            'private_key_bits' => 2048,
+            'private_key_type' => OPENSSL_KEYTYPE_RSA,
+        ]);
+        $keyDetails = is_object($privateKey) || is_resource($privateKey) ? openssl_pkey_get_details($privateKey) : false;
+        $this->assert(is_array($keyDetails) && !empty($keyDetails['rsa']['n']) && !empty($keyDetails['rsa']['e']), 'RSA-Testschlüssel für OIDC JWKS erzeugt.');
+
+        $jwksPayload = json_encode([
+            'keys' => [[
+                'kty' => 'RSA',
+                'use' => 'sig',
+                'alg' => 'RS256',
+                'kid' => 'test-key-1',
+                'n'   => $b64u($keyDetails['rsa']['n']),
+                'e'   => $b64u($keyDetails['rsa']['e']),
+            ]],
+        ]);
+
+        $nowTs = $this->clock->now()->getTimestamp();
         $payload = [
+            'iss'                => 'https://login.microsoftonline.com/tenant/v2.0',
+            'aud'                => 'client-123',
+            'iat'                => $nowTs,
+            'exp'                => $nowTs + 3600,
             'sub'                => 'sub-jit-new-user-999',
             'email'              => 'jit.user@example.com',
             'given_name'         => 'Erika',
@@ -429,9 +453,12 @@ final class OidcAndMfaIntegrationTest
             'roles'              => ['agent'],
         ];
 
-        $headerB64  = rtrim(strtr(base64_encode(json_encode(['alg' => 'RS256'])), '+/', '-_'), '=');
-        $payloadB64 = rtrim(strtr(base64_encode(json_encode($payload)), '+/', '-_'), '=');
-        $fakeIdToken = "{$headerB64}.{$payloadB64}.dummy-signature";
+        $headerB64  = $b64u((string) json_encode(['alg' => 'RS256', 'typ' => 'JWT', 'kid' => 'test-key-1']));
+        $payloadB64 = $b64u((string) json_encode($payload));
+        $rawSig = '';
+        $signedOk = openssl_sign("{$headerB64}.{$payloadB64}", $rawSig, $privateKey, OPENSSL_ALGO_SHA256);
+        $this->assert($signedOk, 'Test-ID-Token mit RS256 signiert.');
+        $signedIdToken = "{$headerB64}.{$payloadB64}." . $b64u($rawSig);
 
         $oidcSvc = new OidcAuthService(
             pdo:                  new OidcMockPdo(),
@@ -440,13 +467,20 @@ final class OidcAndMfaIntegrationTest
             roleRepository:       $mockRoleRepo,
             auditLogger:          $mockAudit,
             clock:                $this->clock,
-            httpTransport:        function (string $url, string $method, array $headers, ?string $body) use ($fakeIdToken): array {
+            httpTransport:        function (string $url, string $method, array $headers, ?string $body) use ($signedIdToken, $jwksPayload): array {
+                if (str_contains($url, 'keys')) {
+                    return [
+                        'status'  => 200,
+                        'body'    => (string) $jwksPayload,
+                        'headers' => [],
+                    ];
+                }
                 if (str_contains($url, 'token')) {
                     return [
                         'status' => 200,
                         'body'   => json_encode([
                             'access_token' => 'access-token-123',
-                            'id_token'     => $fakeIdToken,
+                            'id_token'     => $signedIdToken,
                             'token_type'   => 'Bearer',
                         ]),
                         'headers' => [],
@@ -460,6 +494,7 @@ final class OidcAndMfaIntegrationTest
             issuer:                'https://login.microsoftonline.com/tenant/v2.0',
             authorizationEndpoint: 'https://login.microsoftonline.com/tenant/oauth2/v2.0/authorize',
             tokenEndpoint:         'https://login.microsoftonline.com/tenant/oauth2/v2.0/token',
+            jwksUri:               'https://login.microsoftonline.com/tenant/discovery/v2.0/keys',
         );
 
         $config = new OidcConfig(

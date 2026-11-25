@@ -210,25 +210,7 @@ final readonly class TicketService
             throw new AuthorizationException('Du bist nur berechtigt, deine eigenen gemeldeten Tickets einzusehen.');
         }
 
-        // Vertraulichkeitssperre für Service-Center prüfen (z.B. HR-Tickets)
-        if ($ticket->requesterId !== $viewerUserId && $this->serviceCenterRepository !== null) {
-            $center = $this->serviceCenterRepository->findById($ticket->serviceCenterId);
-            if ($center !== null && $center->isConfidential) {
-                $hasGlobalView = false;
-                $user = $this->userRepository->findById($viewerUserId);
-                if ($user !== null) {
-                    if ($user->role === UserRole::ADMIN || $user->role === UserRole::REVISOR) {
-                        $hasGlobalView = true;
-                    } else {
-                        $perms = $this->userRepository->findPermissionSlugsByRoleId($user->roleId);
-                        $hasGlobalView = in_array('service_center.view_all', $perms, true);
-                    }
-                }
-                if (!$hasGlobalView && !$this->serviceCenterRepository->isUserAssignedToCenter($ticket->serviceCenterId, $viewerUserId)) {
-                    throw new AuthorizationException('Du besitzt keine Berechtigung für vertrauliche Tickets dieses Service-Centers.');
-                }
-            }
-        }
+        $this->assertConfidentialAccess($ticket, $viewerUserId);
 
         $canSeeInternal = $viewerRole->isStaff() || $viewerRole === UserRole::REVISOR;
 
@@ -551,6 +533,7 @@ final readonly class TicketService
     public function changeStatus(ChangeTicketStatusDto $dto): Ticket
     {
         $ticket = $this->requireTicketById($dto->ticketId);
+        $this->assertConfidentialAccess($ticket, $dto->actorUserId);
 
         if (!$dto->actorRole->isStaff() && $ticket->requesterId !== $dto->actorUserId) {
             throw new AuthorizationException('Du bist nicht berechtigt, den Status dieses Tickets zu ändern.');
@@ -694,6 +677,7 @@ final readonly class TicketService
         }
 
         $ticket      = $this->requireTicketById($dto->ticketId);
+        $this->assertConfidentialAccess($ticket, $dto->actorUserId, true);
         $now         = $this->clock->now();
 
         // Fristfrei-Logik (F-029): Im Standard fristfrei bleiben, auf Wunsch per enableSla reaktivierbar
@@ -808,6 +792,7 @@ final readonly class TicketService
         }
 
         $ticket  = $this->requireTicketById($ticketId);
+        $this->assertConfidentialAccess($ticket, $actorUserId, true);
         $subtask = $this->slaRepository->findSubtaskById($subtaskId);
         if ($subtask === null || $subtask->ticketId !== $ticket->id) {
             throw new NotFoundException('Die angeforderte Teilaufgabe existiert nicht.');
@@ -870,6 +855,7 @@ final readonly class TicketService
         }
 
         $ticket = $this->requireTicketById($dto->ticketId);
+        $this->assertConfidentialAccess($ticket, $dto->actorUserId, true);
 
         $targetAgentName = null;
         if ($dto->assignedAgentId !== null) {
@@ -978,6 +964,10 @@ final readonly class TicketService
     public function addComment(AddTicketCommentDto $dto): TicketComment
     {
         $ticket = $this->requireTicketById($dto->ticketId);
+
+        if (!$dto->isEmail) {
+            $this->assertConfidentialAccess($ticket, $dto->authorId);
+        }
 
         if (!$dto->isEmail && !$dto->authorRole->isStaff() && $ticket->requesterId !== $dto->authorId) {
             throw new AuthorizationException('Du bist nicht berechtigt, dieses Ticket zu kommentieren.');
@@ -1150,6 +1140,7 @@ final readonly class TicketService
         if (!$canViewAll && $ticket->requesterId !== $viewerUserId) {
             throw new AuthorizationException('Zugriff auf diesen Dateianhang verweigert.');
         }
+        $this->assertConfidentialAccess($ticket, $viewerUserId);
 
         $attachment = $this->ticketRepository->findAttachmentById($attachmentId);
         if ($attachment === null || $attachment->ticketId !== $ticket->id) {
@@ -1188,6 +1179,7 @@ final readonly class TicketService
         if (!$canViewAll && $ticket->requesterId !== $dto->userId) {
             throw new AuthorizationException('Keine Berechtigung für dieses Ticket.');
         }
+        $this->assertConfidentialAccess($ticket, $dto->userId);
 
         $now       = $this->clock->now();
         $threshold = $now->modify('-' . self::HEARTBEAT_TTL_SECONDS . ' seconds');
@@ -1309,8 +1301,15 @@ final readonly class TicketService
         ?string $ipAddress = null,
         ?string $userAgent = null,
     ): void {
+        $actor = $this->userRepository->findById($dto->userId);
+        if ($actor === null || !$actor->isActive || !$actor->role->isStaff()) {
+            throw new AuthorizationException('Nur aktive IT-Service-Desk-Mitarbeiter dürfen Master-Tickets verknüpfen.');
+        }
+
         $childTicket  = $this->requireTicketById($dto->childTicketId);
         $masterTicket = $this->requireTicketById($dto->masterTicketId);
+        $this->assertConfidentialAccess($childTicket, $dto->userId, true);
+        $this->assertConfidentialAccess($masterTicket, $dto->userId, true);
 
         if ($childTicket->id === $masterTicket->id) {
             throw new ValidationException('Ein Ticket kann nicht an sich selbst gekoppelt werden.');
@@ -1355,7 +1354,13 @@ final readonly class TicketService
         ?string $ipAddress = null,
         ?string $userAgent = null,
     ): void {
+        $actor = $this->userRepository->findById($dto->agentId);
+        if ($actor === null || !$actor->isActive || !$actor->role->isStaff()) {
+            throw new AuthorizationException('Nur aktive IT-Service-Desk-Mitarbeiter dürfen KEDB-Workarounds anwenden.');
+        }
+
         $ticket = $this->requireTicketById($dto->ticketId);
+        $this->assertConfidentialAccess($ticket, $dto->agentId, true);
 
         $body = sprintf(
             "[KEDB Workaround angewendet aus %s]:\n%s",
@@ -1366,13 +1371,45 @@ final readonly class TicketService
         $this->addComment(new AddTicketCommentDto(
             ticketId:   $ticket->id,
             authorId:   $dto->agentId,
-            authorRole: UserRole::AGENT,
+            authorRole: $actor->role,
             body:       $body,
             isInternal: !$dto->addPublicComment,
             attachment: null,
             ipAddress:  $ipAddress,
             userAgent:  $userAgent,
         ));
+    }
+
+    private function assertConfidentialAccess(Ticket $ticket, int $actorUserId, bool $requireStaffCenterMembership = false): void
+    {
+        if (!$requireStaffCenterMembership && $ticket->requesterId === $actorUserId) {
+            return;
+        }
+        if ($this->serviceCenterRepository === null || $ticket->serviceCenterId <= 0) {
+            return;
+        }
+
+        $center = $this->serviceCenterRepository->findById($ticket->serviceCenterId);
+        if ($center === null || !$center->isConfidential) {
+            return;
+        }
+
+        $hasGlobalView = false;
+        if ($actorUserId > 0) {
+            $user = $this->userRepository->findById($actorUserId);
+            if ($user !== null && $user->isActive) {
+                if ($user->role === UserRole::ADMIN || $user->role === UserRole::REVISOR) {
+                    $hasGlobalView = true;
+                } else {
+                    $perms = $this->userRepository->findPermissionSlugsByRoleId($user->roleId);
+                    $hasGlobalView = in_array('service_center.view_all', $perms, true);
+                }
+            }
+        }
+
+        if (!$hasGlobalView && ($actorUserId <= 0 || !$this->serviceCenterRepository->isUserAssignedToCenter($ticket->serviceCenterId, $actorUserId))) {
+            throw new AuthorizationException('Du besitzt keine Berechtigung für vertrauliche Tickets dieses Service-Centers.');
+        }
     }
 
     private function requireTicketById(int $ticketId): Ticket

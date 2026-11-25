@@ -17,6 +17,7 @@ declare(strict_types=1);
  *   php bin/worker.php procurement:sla
  *   php bin/worker.php contract:monitor
  *   php bin/worker.php cmdb:sync
+ *   php bin/worker.php cmdb:queue
  *   php bin/worker.php sacm:audit
  *   php bin/worker.php gdpr:cleanup
  */
@@ -26,14 +27,19 @@ require_once dirname(__DIR__) . '/cli/bootstrap_cli.php';
 $action = $argv[1] ?? 'help';
 $basePath = dirname(__DIR__);
 
+$isMaintenanceActive = static function () use ($basePath): bool {
+    $primaryFlag = getenv('SERVICEANKER_MAINTENANCE_FLAG') ?: ($basePath . '/storage/maintenance.flag');
+    $altFlag     = $basePath . '/app/storage/maintenance.flag';
+    return getenv('ALLOW_DURING_MAINTENANCE') !== '1' && (file_exists($primaryFlag) || file_exists($altFlag));
+};
+
 /**
  * Führt eine Liste von CLI-Cron-Skripten sicher in einem Unterprozess aus.
  *
  * @param list<string> $scripts
  */
-$runScripts = static function (array $scripts) use ($basePath): int {
-    $maintenanceFlag = $basePath . '/storage/maintenance.flag';
-    if (file_exists($maintenanceFlag)) {
+$runScripts = static function (array $scripts) use ($basePath, $isMaintenanceActive): int {
+    if ($isMaintenanceActive()) {
         echo '[ServiceAnker Worker] Wartungsmodus aktiv (storage/maintenance.flag) – Zyklus wird übersprungen.' . PHP_EOL;
         return 0;
     }
@@ -42,7 +48,7 @@ $runScripts = static function (array $scripts) use ($basePath): int {
     $failures = 0;
 
     foreach ($scripts as $script) {
-        if (file_exists($maintenanceFlag)) {
+        if ($isMaintenanceActive()) {
             break;
         }
         $scriptPath = $basePath . '/cli/' . $script;
@@ -76,6 +82,7 @@ $periodicScripts = [
     'cron_irm_provision.php',
     'cron_irm_lifecycle.php',
     'cron_external_cmdb_sync.php',
+    'worker_cmdb_sync_queue.php',
     'cron_contract_monitor.php',
     'cron_sacm_policy_audit.php',
 ];
@@ -96,8 +103,7 @@ switch ($action) {
             $runScripts($periodicScripts);
 
             $now = time();
-            $maintenanceFlag = $basePath . '/storage/maintenance.flag';
-            if (!file_exists($maintenanceFlag) && ($now - $lastGdprRun) >= 86400) {
+            if (!$isMaintenanceActive() && ($now - $lastGdprRun) >= 86400) {
                 $runScripts(['cron_gdpr_cleanup.php']);
                 $lastGdprRun = $now;
             }
@@ -141,6 +147,10 @@ switch ($action) {
         require $basePath . '/cli/cron_external_cmdb_sync.php';
         break;
 
+    case 'cmdb:queue':
+        require $basePath . '/cli/worker_cmdb_sync_queue.php';
+        break;
+
     case 'sacm:audit':
         require $basePath . '/cli/cron_sacm_policy_audit.php';
         break;
@@ -163,6 +173,7 @@ switch ($action) {
         echo "  procurement:sla   Procurement-Gate-SLAs prüfen und eskalieren" . PHP_EOL;
         echo "  contract:monitor  Vertrags- und Lizenzfristen überwachen" . PHP_EOL;
         echo "  cmdb:sync         Externe CMDB-Connectoren synchronisieren" . PHP_EOL;
+        echo "  cmdb:queue        CMDB Write-Back Warteschlange verarbeiten" . PHP_EOL;
         echo "  sacm:audit        SACM-Compliance-Policies und Baselines prüfen" . PHP_EOL;
         echo "  gdpr:cleanup      DSGVO-Bereinigung und Pseudonymisierung ausführen" . PHP_EOL;
         break;

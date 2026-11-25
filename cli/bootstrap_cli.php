@@ -31,3 +31,8 @@ if (
     echo '[SKIP] Wartungsmodus aktiv (storage/maintenance.flag) – Hintergrund-Worker pausiert.' . PHP_EOL;
     exit(0);
 }
+
+require_once $cliBaseDir . '/app/Core/Autoloader.php';
+\App\Core\Autoloader::register($cliBaseDir);
+\App\Core\Env::load($cliBaseDir . '/.env');
+date_default_timezone_set((string) \App\Core\Env::get('APP_TIMEZONE', 'UTC'));

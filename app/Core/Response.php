@@ -49,7 +49,11 @@ final class Response
         http_response_code($statusCode);
         header('Content-Type: application/scim+json; charset=utf-8');
         foreach ($headers as $name => $value) {
-            header($name . ': ' . $value);
+            $safeName = str_replace(["\r", "\n", "\0", ':'], '', (string) $name);
+            $safeValue = str_replace(["\r", "\n", "\0"], '', (string) $value);
+            if ($safeName !== '') {
+                header($safeName . ': ' . $safeValue);
+            }
         }
         echo json_encode($data, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         exit;
@@ -120,9 +124,13 @@ final class Response
     public static function download(string $filePath, string $originalFilename, string $mimeType, int $sizeBytes): never
     {
         $safeFilename = preg_replace('/[^a-zA-Z0-9._-]/', '_', basename($originalFilename)) ?: 'attachment.bin';
+        $cleanMime = trim(str_replace(["\r", "\n", "\0"], '', $mimeType));
+        if (!preg_match('/^[a-zA-Z0-9.+-]+\/[a-zA-Z0-9.+-]+$/', $cleanMime)) {
+            $cleanMime = 'application/octet-stream';
+        }
 
         http_response_code(200);
-        header('Content-Type: ' . $mimeType);
+        header('Content-Type: ' . $cleanMime);
         header('Content-Disposition: attachment; filename="' . $safeFilename . '"');
         header('X-Content-Type-Options: nosniff');
         header('Content-Length: ' . $sizeBytes);
@@ -137,12 +145,17 @@ final class Response
 
     public static function redirect(string $url, int $statusCode = 302): never
     {
+        $safeUrl = str_replace(["\r", "\n", "\0"], '', trim($url));
+        if ($safeUrl === '') {
+            $safeUrl = '/';
+        }
+
         if (self::$redirectHandler !== null) {
-            (self::$redirectHandler)($url, $statusCode);
+            (self::$redirectHandler)($safeUrl, $statusCode);
         }
 
         http_response_code($statusCode);
-        header("Location: {$url}");
+        header("Location: {$safeUrl}");
         exit;
     }
 

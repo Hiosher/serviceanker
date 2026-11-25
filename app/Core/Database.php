@@ -178,6 +178,16 @@ final class Database
             $driver = 'mysql';
         }
 
+        // Invariant (F-030 / Hardening): Im Produktionsbetrieb darf keine Netzwerk-Datenbank
+        // mit bekannten Entwicklungs-Defaults oder leerem Passwort geöffnet werden.
+        $appEnv = strtolower((string) Env::get('APP_ENV', ''));
+        $rawPassword = (string) ($config['password'] ?? '');
+        if ($appEnv === 'production' && $driver !== 'sqlite' && in_array($rawPassword, ['secret_password', 'root_secret', ''], true)) {
+            throw new RuntimeException(
+                'Sicherheitsfehler: Standard- oder leeres Datenbank-Passwort ist im Produktionsmodus (APP_ENV=production) unzulässig.'
+            );
+        }
+
         [$dsn, $user, $pass, $options] = self::buildDsnAndOptions($config);
 
         try {
@@ -189,7 +199,8 @@ final class Database
             } elseif ($driver === 'pgsql') {
                 $pdo->exec("SET NAMES 'UTF8';");
             } elseif ($driver === 'mysql') {
-                $pdo->exec("SET sql_mode = 'ANSI_QUOTES';");
+                // ANSI_QUOTES + strikte SQL-Modi kombinieren, da das Setzen von sql_mode bestehende Defaults sonst ueberschreibt
+                $pdo->exec("SET sql_mode = 'STRICT_TRANS_TABLES,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION,ANSI_QUOTES';");
             }
 
             return $pdo;

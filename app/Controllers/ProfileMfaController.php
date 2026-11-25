@@ -9,6 +9,7 @@ use App\Core\Response;
 use App\Core\Session;
 use App\Core\View;
 use App\Exceptions\ValidationException;
+use App\Repositories\OidcConfigRepository;
 use App\Repositories\UserRepository;
 use App\Services\TotpService;
 
@@ -17,6 +18,7 @@ final readonly class ProfileMfaController
     public function __construct(
         private UserRepository $userRepository,
         private TotpService $totpService,
+        private ?OidcConfigRepository $oidcConfigRepository = null,
     ) {}
 
     public function index(Request $request): void
@@ -106,9 +108,22 @@ final readonly class ProfileMfaController
             Response::redirect('/profile/mfa');
         }
 
+        // Rollenbasierte MFA-Pflicht darf nicht durch den Benutzer deaktiviert werden
+        $oidcConfig = $this->oidcConfigRepository?->get();
+        if ($oidcConfig !== null && in_array($user->role->value, $oidcConfig->enforceMfaRoles, true)) {
+            Session::flash('error', 'Für deine Rolle ist die Zwei-Faktor-Authentifizierung verpflichtend vorgeschrieben und kann nicht deaktiviert werden.');
+            Response::redirect('/profile/mfa');
+        }
+
         $password = (string) $request->input('password', '');
         if ($user->authSource === 'local' && !password_verify($password, $user->passwordHash)) {
             Session::flash('error', 'Das eingegebene Kennwort ist ungültig.');
+            Response::redirect('/profile/mfa');
+        }
+
+        $code = trim((string) $request->input('code', ''));
+        if ($code === '' || !$this->totpService->verifyLoginTotp($user, $code, $request->ip(), $request->userAgent())) {
+            Session::flash('error', 'Ungültiger Authenticator- oder Notfall-Code zur Bestätigung.');
             Response::redirect('/profile/mfa');
         }
 
@@ -133,14 +148,32 @@ final readonly class ProfileMfaController
             Response::redirect('/profile/mfa');
         }
 
-        $plainRecoveryCodes = $this->totpService->generateRecoveryCodes();
-        $hashedCodes = array_map(fn(string $c): string => $this->totpService->hashRecoveryCode($c), $plainRecoveryCodes);
-        $json = json_encode($hashedCodes, JSON_THROW_ON_ERROR);
+        $password = (string) $request->input('password', '');
+        if ($user->authSource === 'local' && !password_verify($password, $user->passwordHash)) {
+            Session::flash('error', 'Das eingegebene Kennwort ist ungültig.');
+            Response::redirect('/profile/mfa');
+        }
 
-        $this->userRepository->updateTotp($userId, $user->totpSecretEncrypted, true, $json);
+        $code = trim((string) $request->input('code', ''));
+        $secret = \App\Core\Crypto::decrypt($user->totpSecretEncrypted);
+        if ($code === '' || $secret === null || !$this->totpService->verifyCode($secret, $code)) {
+            Session::flash('error', 'Ungültiger 6-stelliger Bestätigungscode.');
+            Response::redirect('/profile/mfa');
+        }
 
-        Session::set('new_recovery_codes', $plainRecoveryCodes);
-        Session::flash('success', 'Neue Notfall-Wiederherstellungscodes wurden generiert. Bitte sicher aufbewahren.');
+        try {
+            $plainRecoveryCodes = $this->totpService->regenerateRecoveryCodes(
+                userId:      $userId,
+                actorUserId: $userId,
+                ipAddress:   $request->ip(),
+                userAgent:   $request->userAgent(),
+            );
+            Session::set('new_recovery_codes', $plainRecoveryCodes);
+            Session::flash('success', 'Neue Notfall-Wiederherstellungscodes wurden generiert. Bitte sicher aufbewahren.');
+        } catch (ValidationException $e) {
+            Session::flash('error', $e->getMessage());
+        }
+
         Response::redirect('/profile/mfa');
     }
 }

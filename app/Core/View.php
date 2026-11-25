@@ -23,7 +23,7 @@ final class View
             $_viewData = self::enrichColorSchemeData($_viewData);
         }
 
-        extract($_viewData, EXTR_OVERWRITE);
+        extract($_viewData, EXTR_SKIP);
 
         ob_start();
         require $_viewFilePath;
@@ -211,7 +211,7 @@ namespace {
 
     if (!function_exists('is_module_enabled')) {
         /**
-         * Prüft, ob ein Systemmodul aktiv ist (mit sicherem Fallback für Views ohne DB)
+         * Prüft, ob ein Systemmodul aktiv ist (Fail-Closed bei unerwarteten Fehlern).
          */
         function is_module_enabled(\App\Enums\SystemModule|string $module): bool
         {
@@ -219,14 +219,14 @@ namespace {
                 $service = new \App\Services\ModuleManagementService();
                 return $service->isEnabled($module);
             } catch (\Throwable) {
-                return true;
+                return false;
             }
         }
     }
 
     if (!function_exists('is_dashboard_widget_visible')) {
         /**
-         * Prüft, ob ein Dashboard-Widget sichtbar ist (eingeschaltet und abhängiges Modul aktiv).
+         * Prüft, ob ein Dashboard-Widget sichtbar ist (Fail-Closed bei unerwarteten Fehlern).
          */
         function is_dashboard_widget_visible(string $widgetKey): bool
         {
@@ -234,7 +234,7 @@ namespace {
                 $service = new \App\Services\ModuleManagementService();
                 return $service->isDashboardWidgetVisible($widgetKey);
             } catch (\Throwable) {
-                return true;
+                return false;
             }
         }
     }

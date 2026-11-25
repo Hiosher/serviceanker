@@ -184,6 +184,7 @@ class AssetLabelService
 
         $labelWidth = 360;
         $labelHeight = 170;
+        $typeX = $labelWidth - 12;
         $trimmedName = strlen($ci->name) > 24 ? substr($ci->name, 0, 21) . '...' : $ci->name;
         $ciName = htmlspecialchars($trimmedName, ENT_QUOTES, 'UTF-8');
         $ciNum = htmlspecialchars($ci->ciNumber, ENT_QUOTES, 'UTF-8');
@@ -200,7 +201,7 @@ class AssetLabelService
 
     <!-- Header / Brand -->
     <text x="12" y="19" fill="#ffffff" font-size="12" font-weight="700" letter-spacing="0.5">SERVICEANKER ITAM</text>
-    <text x="{$labelWidth} - 12" y="19" text-anchor="end" fill="#94a3b8" font-size="10" font-weight="600">{$ciType}</text>
+    <text x="{$typeX}" y="19" text-anchor="end" fill="#94a3b8" font-size="10" font-weight="600">{$ciType}</text>
 
     <!-- QR Code Container (Links) -->
     <g transform="translate(12, 38)">

@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Controllers;
 
+use App\Core\Crypto;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
@@ -16,6 +17,8 @@ use App\Repositories\UserRepository;
 use App\Services\AuthService;
 use App\Services\OidcAuthService;
 use App\Services\TotpService;
+use DateTimeImmutable;
+use DateTimeZone;
 use Throwable;
 
 final readonly class AuthController
@@ -71,6 +74,7 @@ final readonly class AuthController
             Session::regenerate();
             Session::set('user_id', $user->id);
             Session::set('role_slug', $user->role->value);
+            Session::set('base_role', $user->role->value);
             Session::set('permissions', $result['permissions']);
             Session::set('user', [
                 'id'         => $user->id,
@@ -95,6 +99,8 @@ final readonly class AuthController
         }
     }
 
+    private const OIDC_TX_COOKIE = 'SERVICEANKER_OIDC_TX';
+
     public function showMfaChallenge(Request $request): void
     {
         $userId = (int) Session::get('mfa_pending_user_id', 0);
@@ -103,8 +109,13 @@ final readonly class AuthController
         }
 
         $user = $this->userRepository->findById($userId);
-        if ($user === null || !$user->isActive) {
+        $nowUtc = new DateTimeImmutable('now', new DateTimeZone('UTC'));
+        if ($user === null || !$user->isActive || $user->isAnonymized || $user->isLocked($nowUtc)) {
             Session::remove('mfa_pending_user_id');
+            Session::remove('temp_mfa_secret');
+            if ($user !== null && $user->isLocked($nowUtc)) {
+                Session::flash('error', 'Das Konto ist wegen zu vieler Fehlversuche vorübergehend gesperrt.');
+            }
             Response::redirect('/login');
         }
 
@@ -145,8 +156,13 @@ final readonly class AuthController
         }
 
         $user = $this->userRepository->findById($userId);
-        if ($user === null || !$user->isActive) {
+        $nowUtc = new DateTimeImmutable('now', new DateTimeZone('UTC'));
+        if ($user === null || !$user->isActive || $user->isAnonymized || $user->isLocked($nowUtc)) {
             Session::remove('mfa_pending_user_id');
+            Session::remove('temp_mfa_secret');
+            if ($user !== null && $user->isLocked($nowUtc)) {
+                Session::flash('error', 'Das Konto ist wegen zu vieler Fehlversuche vorübergehend gesperrt. Bitte später erneut versuchen.');
+            }
             Response::redirect('/login');
         }
 
@@ -155,14 +171,22 @@ final readonly class AuthController
         if ($user->totpEnabled) {
             $valid = $this->totpService->verifyLoginTotp($user, $code, $request->ip(), $request->userAgent());
             if (!$valid) {
+                $locked = $this->totpService->recordFailedMfaAttempt($user, $request->ip(), $request->userAgent());
+                if ($locked) {
+                    Session::remove('mfa_pending_user_id');
+                    Session::flash('error', 'Zu viele ungültige MFA-Versuche. Das Konto wurde vorübergehend gesperrt.');
+                    Response::redirect('/login');
+                }
                 Session::flash('error', 'Ungültiger Einmalkennwort- oder Wiederherstellungscode.');
                 Response::redirect('/auth/mfa');
             }
 
+            $this->userRepository->recordSuccessfulLogin($user->id, $nowUtc);
             Session::regenerate();
             Session::remove('mfa_pending_user_id');
             Session::set('user_id', $user->id);
             Session::set('role_slug', $user->role->value);
+            Session::set('base_role', $user->role->value);
             Session::set('permissions', $this->userRepository->findPermissionSlugsByRoleId($user->roleId));
             Session::set('user', [
                 'id'         => $user->id,
@@ -173,6 +197,11 @@ final readonly class AuthController
                 'role_label' => $user->role->label(),
                 'department' => $user->department,
             ]);
+
+            if ($user->mustChangePassword) {
+                Session::flash('warning', "Willkommen, {$user->fullName()}! Für dein Benutzerkonto ist eine Kennwortänderung erforderlich. Bitte vergib ein neues Kennwort.");
+                Response::redirect('/profile');
+            }
 
             Session::flash('success', "Willkommen zurück, {$user->fullName()}!");
             Response::redirect(AuthMiddleware::consumeIntendedUrl('/'));
@@ -194,11 +223,13 @@ final readonly class AuthController
                 $request->userAgent()
             );
 
+            $this->userRepository->recordSuccessfulLogin($user->id, $nowUtc);
             Session::regenerate();
             Session::remove('mfa_pending_user_id');
             Session::remove('temp_mfa_secret');
             Session::set('user_id', $user->id);
             Session::set('role_slug', $user->role->value);
+            Session::set('base_role', $user->role->value);
             Session::set('permissions', $this->userRepository->findPermissionSlugsByRoleId($user->roleId));
             Session::set('user', [
                 'id'         => $user->id,
@@ -213,6 +244,13 @@ final readonly class AuthController
             Session::flash('success', 'Zwei-Faktor-Authentifizierung wurde erfolgreich aktiviert!');
             Response::redirect('/profile/mfa');
         } catch (ValidationException $e) {
+            $locked = $this->totpService->recordFailedMfaAttempt($user, $request->ip(), $request->userAgent());
+            if ($locked) {
+                Session::remove('mfa_pending_user_id');
+                Session::remove('temp_mfa_secret');
+                Session::flash('error', 'Zu viele ungültige MFA-Versuche. Das Konto wurde vorübergehend gesperrt.');
+                Response::redirect('/login');
+            }
             Session::flash('error', $e->getMessage());
             Response::redirect('/auth/mfa');
         }
@@ -231,6 +269,9 @@ final readonly class AuthController
             Session::set('oidc_state', $pkce['state']);
             Session::set('oidc_verifier', $pkce['code_verifier']);
             Session::set('oidc_nonce', $pkce['nonce']);
+
+            // Signiertes, kurzlebiges SameSite=Lax-Transaktionscookie setzen, da SERVICEANKER_SID SameSite=Strict nutzt
+            $this->setOidcTransactionCookie($request, $pkce['state'], $pkce['code_verifier'], $pkce['nonce']);
 
             $redirectUri = $this->resolveRedirectUri($request);
             $authUrl = $this->oidcAuthService->buildAuthorizationUrl(
@@ -258,15 +299,31 @@ final readonly class AuthController
 
         $expectedState = (string) Session::get('oidc_state', '');
         $codeVerifier  = (string) Session::get('oidc_verifier', '');
+        $expectedNonce = (string) Session::get('oidc_nonce', '');
+
+        if ($expectedState === '' || $codeVerifier === '' || $expectedNonce === '') {
+            $txData = $this->readAndVerifyOidcTransactionCookie();
+            if ($txData !== null) {
+                $expectedState = $txData['state'];
+                $codeVerifier  = $txData['verifier'];
+                $expectedNonce = $txData['nonce'];
+            }
+        }
 
         Session::remove('oidc_state');
         Session::remove('oidc_verifier');
         Session::remove('oidc_nonce');
+        $this->clearOidcTransactionCookie($request);
 
         $error = $request->input('error');
         if ($error !== null) {
             $errorDesc = (string) $request->input('error_description', $error);
             Session::flash('error', "SSO-Anmeldung vom Identity-Provider abgelehnt: {$errorDesc}");
+            Response::redirect('/login');
+        }
+
+        if ($expectedState === '' || $codeVerifier === '' || $expectedNonce === '') {
+            Session::flash('error', 'Ungültiger oder abgelaufener SSO-Status. Bitte melde dich erneut an.');
             Response::redirect('/login');
         }
 
@@ -285,18 +342,31 @@ final readonly class AuthController
 
         try {
             $result = $this->oidcAuthService->handleCallback(
-                $config,
-                $dto,
-                $expectedState,
-                $codeVerifier,
-                $redirectUri
+                config:        $config,
+                dto:           $dto,
+                expectedState: $expectedState,
+                codeVerifier:  $codeVerifier,
+                redirectUri:   $redirectUri,
+                discovery:     null,
+                expectedNonce: $expectedNonce,
             );
 
             $user = $result['user'];
 
+            // Auch bei OIDC-Logins lokale MFA-Pflicht (TOTP aktiv oder Rolle in enforceMfaRoles) durchsetzen
+            $mfaRequired = $user->totpEnabled
+                || in_array($user->role->value, $config->enforceMfaRoles, true);
+
+            if ($mfaRequired) {
+                Session::regenerate();
+                Session::set('mfa_pending_user_id', $user->id);
+                Response::redirect('/auth/mfa');
+            }
+
             Session::regenerate();
             Session::set('user_id', $user->id);
             Session::set('role_slug', $user->role->value);
+            Session::set('base_role', $user->role->value);
             Session::set('permissions', $result['permissions']);
             Session::set('user', [
                 'id'         => $user->id,
@@ -308,6 +378,11 @@ final readonly class AuthController
                 'department' => $user->department,
             ]);
 
+            if ($user->mustChangePassword) {
+                Session::flash('warning', "Willkommen, {$user->fullName()}! Für dein Benutzerkonto ist eine Kennwortänderung erforderlich. Bitte vergib ein neues Kennwort.");
+                Response::redirect('/profile');
+            }
+
             Session::flash('success', "Willkommen, {$user->fullName()}! Erfolgreich angemeldet über {$config->providerName}.");
             Response::redirect(AuthMiddleware::consumeIntendedUrl('/'));
         } catch (ValidationException $e) {
@@ -317,6 +392,80 @@ final readonly class AuthController
             Session::flash('error', 'SSO-Authentifizierung fehlgeschlagen: ' . $e->getMessage());
             Response::redirect('/login');
         }
+    }
+
+    private function setOidcTransactionCookie(Request $request, string $state, string $verifier, string $nonce): void
+    {
+        if (headers_sent()) {
+            return;
+        }
+        $payload = rtrim(strtr(base64_encode(json_encode([
+            'state'    => $state,
+            'verifier' => $verifier,
+            'nonce'    => $nonce,
+            'exp'      => time() + 300,
+        ], JSON_THROW_ON_ERROR)), '+/', '-_'), '=');
+        $sig = Crypto::signHmac($payload, 'oidc_tx');
+
+        setcookie(self::OIDC_TX_COOKIE, $payload . '.' . $sig, [
+            'expires'  => time() + 300,
+            'path'     => '/',
+            'secure'   => $request->isSecure(),
+            'httponly' => true,
+            'samesite' => 'Lax',
+        ]);
+    }
+
+    /**
+     * @return array{state: string, verifier: string, nonce: string}|null
+     */
+    private function readAndVerifyOidcTransactionCookie(): ?array
+    {
+        $raw = (string) ($_COOKIE[self::OIDC_TX_COOKIE] ?? '');
+        if (!str_contains($raw, '.')) {
+            return null;
+        }
+
+        [$payload, $sig] = explode('.', $raw, 2);
+        if ($payload === '' || !Crypto::verifyHmac($payload, $sig, 'oidc_tx')) {
+            return null;
+        }
+
+        $json = base64_decode(strtr($payload, '-_', '+/'), true);
+        if ($json === false) {
+            return null;
+        }
+
+        $data = json_decode($json, true);
+        if (
+            !is_array($data)
+            || empty($data['state'])
+            || empty($data['verifier'])
+            || empty($data['nonce'])
+            || (int) ($data['exp'] ?? 0) < time()
+        ) {
+            return null;
+        }
+
+        return [
+            'state'    => (string) $data['state'],
+            'verifier' => (string) $data['verifier'],
+            'nonce'    => (string) $data['nonce'],
+        ];
+    }
+
+    private function clearOidcTransactionCookie(Request $request): void
+    {
+        if (!headers_sent()) {
+            setcookie(self::OIDC_TX_COOKIE, '', [
+                'expires'  => time() - 3600,
+                'path'     => '/',
+                'secure'   => $request->isSecure(),
+                'httponly' => true,
+                'samesite' => 'Lax',
+            ]);
+        }
+        unset($_COOKIE[self::OIDC_TX_COOKIE]);
     }
 
     public function logout(Request $request): void

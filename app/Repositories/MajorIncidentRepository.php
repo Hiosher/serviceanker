@@ -174,17 +174,30 @@ class MajorIncidentRepository
     public function getAverageMttrMinutes(): ?float
     {
         $stmt = $this->pdo->query("
-            SELECT AVG(TIMESTAMPDIFF(MINUTE, `started_at`, `resolved_at`)) AS avg_mttr
+            SELECT `started_at`, `resolved_at`
             FROM `major_incidents`
-            WHERE `resolved_at` IS NOT NULL AND `resolved_at` >= `started_at`
+            WHERE `resolved_at` IS NOT NULL AND `started_at` IS NOT NULL AND `resolved_at` >= `started_at`
         ");
 
         if ($stmt === false) {
             return null;
         }
 
-        $val = $stmt->fetchColumn();
-        return ($val !== null && $val !== false) ? round((float) $val, 1) : null;
+        $totalMinutes = 0.0;
+        $count = 0;
+        while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
+            try {
+                $start = new DateTimeImmutable((string) $row['started_at'], $this->utc);
+                $end = new DateTimeImmutable((string) $row['resolved_at'], $this->utc);
+            } catch (\Throwable) {
+                continue;
+            }
+            $diffSeconds = max(0, $end->getTimestamp() - $start->getTimestamp());
+            $totalMinutes += ($diffSeconds / 60.0);
+            $count++;
+        }
+
+        return $count > 0 ? round($totalMinutes / $count, 1) : null;
     }
 
     public function insert(
@@ -394,6 +407,30 @@ class MajorIncidentRepository
         MIMResponderRole $role,
         DateTimeImmutable $now
     ): int {
+        $checkStmt = $this->pdo->prepare("
+            SELECT `id` FROM `major_incident_responders`
+            WHERE `major_incident_id` = :major_incident_id
+              AND `user_id` = :user_id
+        ");
+        $checkStmt->execute([
+            ':major_incident_id' => $majorIncidentId,
+            ':user_id'           => $userId,
+        ]);
+        $existingId = $checkStmt->fetchColumn();
+
+        if ($existingId !== false) {
+            $updStmt = $this->pdo->prepare("
+                UPDATE `major_incident_responders`
+                SET `role_in_incident` = :role_in_incident
+                WHERE `id` = :id
+            ");
+            $updStmt->execute([
+                ':role_in_incident' => $role->value,
+                ':id'               => (int) $existingId,
+            ]);
+            return (int) $existingId;
+        }
+
         $stmt = $this->pdo->prepare("
             INSERT INTO `major_incident_responders` (
                 `major_incident_id`,
@@ -406,7 +443,6 @@ class MajorIncidentRepository
                 :role_in_incident,
                 :joined_at
             )
-            ON DUPLICATE KEY UPDATE `role_in_incident` = VALUES(`role_in_incident`)
         ");
 
         $stmt->execute([

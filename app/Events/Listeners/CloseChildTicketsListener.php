@@ -47,16 +47,17 @@ final readonly class CloseChildTicketsListener implements EventListenerInterface
         );
 
         foreach ($openChildren as $child) {
-            // Eventuell offene SLA-Pause des Child-Tickets sauber schließen
+            // Eventuell offene SLA-Pause des Child-Tickets mit realer Pausendauer sauber schließen
             $openPause = $this->slaRepository->findOpenPauseByTicketId($child->id);
             if ($openPause !== null) {
-                $this->slaRepository->closePause($openPause->id, $event->occurredAt, 0);
+                $pausedSeconds = max(0, $event->occurredAt->getTimestamp() - $openPause->startedAt->getTimestamp());
+                $this->slaRepository->closePause($openPause->id, $event->occurredAt, $pausedSeconds);
             }
 
             $resolvedAt = $child->resolvedAt ?? $event->occurredAt;
             $closedAt   = $event->newStatus === TicketStatus::CLOSED ? $event->occurredAt : $child->closedAt;
 
-            $this->ticketRepository->updateStatusWithOptimisticLock(
+            $updated = $this->ticketRepository->updateStatusWithOptimisticLock(
                 ticketId:          $child->id,
                 newStatus:         $event->newStatus,
                 resolutionSummary: $inheritedSummary,
@@ -66,25 +67,27 @@ final readonly class CloseChildTicketsListener implements EventListenerInterface
                 nowUtc:            $event->occurredAt,
             );
 
-            $this->auditLogger->record(new RecordAuditLogDto(
-                actorUserId: $event->actorUserId,
-                entityType:  'ticket',
-                entityId:    $child->id,
-                action:      'child_status_inherited',
-                oldValues:   [
-                    'status'  => $child->status->value,
-                    'version' => $child->version,
-                ],
-                newValues:   [
-                    'status'             => $event->newStatus->value,
-                    'master_ticket_id'   => $masterTicket->id,
-                    'master_ticket_num'  => $masterTicket->ticketNumber,
-                    'resolution_summary' => $inheritedSummary,
-                    'version'            => $child->version + 1,
-                ],
-                ipAddress:   $event->ipAddress,
-                userAgent:   $event->userAgent,
-            ));
+            if ($updated) {
+                $this->auditLogger->record(new RecordAuditLogDto(
+                    actorUserId: $event->actorUserId,
+                    entityType:  'ticket',
+                    entityId:    $child->id,
+                    action:      'child_status_inherited',
+                    oldValues:   [
+                        'status'  => $child->status->value,
+                        'version' => $child->version,
+                    ],
+                    newValues:   [
+                        'status'             => $event->newStatus->value,
+                        'master_ticket_id'   => $masterTicket->id,
+                        'master_ticket_num'  => $masterTicket->ticketNumber,
+                        'resolution_summary' => $inheritedSummary,
+                        'version'            => $child->version + 1,
+                    ],
+                    ipAddress:   $event->ipAddress,
+                    userAgent:   $event->userAgent,
+                ));
+            }
         }
     }
 }

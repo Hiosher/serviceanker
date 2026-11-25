@@ -543,7 +543,7 @@ final readonly class AppProcurementSlaService
             "Fristablauf:       " . ($metrics->dueAt?->format('d.m.Y H:i') ?? '–'),
             "",
             "Bitte prüfen Sie den Vorgang zeitnah im ServiceAnker-Portal:",
-            "/procurement/{$request->id}",
+            "/app-procurement/{$request->id}",
             "",
             "-- ",
             "ServiceAnker Beschaffungs- & SLA-Überwachung",

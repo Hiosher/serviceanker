@@ -211,6 +211,7 @@ final readonly class MacroExecutionService
     {
         $this->assertModuleEnabled();
         $existing = $this->requireById($dto->id);
+        $this->assertCanManageScope($dto->actorUserId, $dto->actorRole, $existing->serviceCenterId);
         $this->assertCanManageScope($dto->actorUserId, $dto->actorRole, $dto->serviceCenterId);
 
         $name        = trim($dto->name);
@@ -296,9 +297,13 @@ final readonly class MacroExecutionService
         int $actorUserId,
         ?string $ipAddress = null,
         ?string $userAgent = null,
+        ?UserRole $actorRole = null,
     ): TicketMacro {
         $this->assertModuleEnabled();
         $existing = $this->requireById($id);
+        if ($actorRole !== null) {
+            $this->assertCanManageScope($actorUserId, $actorRole, $existing->serviceCenterId);
+        }
         $now = $this->clock->now();
 
         $ownTx = !$this->pdo->inTransaction();
@@ -338,9 +343,13 @@ final readonly class MacroExecutionService
         int $actorUserId,
         ?string $ipAddress = null,
         ?string $userAgent = null,
+        ?UserRole $actorRole = null,
     ): void {
         $this->assertModuleEnabled();
         $existing = $this->requireById($id);
+        if ($actorRole !== null) {
+            $this->assertCanManageScope($actorUserId, $actorRole, $existing->serviceCenterId);
+        }
 
         $ownTx = !$this->pdo->inTransaction();
         if ($ownTx) {
@@ -395,6 +404,23 @@ final readonly class MacroExecutionService
         $ticket = $this->ticketRepository->findById($dto->ticketId);
         if ($ticket === null) {
             throw new NotFoundException("Ticket #{$dto->ticketId} wurde nicht gefunden.");
+        }
+
+        if ($this->serviceCenterRepository !== null && $ticket->serviceCenterId > 0) {
+            $center = $this->serviceCenterRepository->findById($ticket->serviceCenterId);
+            if ($center !== null && $center->isConfidential) {
+                $hasGlobalView = $dto->actorRole === UserRole::ADMIN || $dto->actorRole === UserRole::REVISOR;
+                if (!$hasGlobalView) {
+                    $actorForPerm = $this->userRepository->findById($dto->actorUserId);
+                    if ($actorForPerm !== null && $actorForPerm->isActive) {
+                        $perms = $this->userRepository->findPermissionSlugsByRoleId($actorForPerm->roleId);
+                        $hasGlobalView = in_array('service_center.view_all', $perms, true);
+                    }
+                }
+                if (!$hasGlobalView && !$this->serviceCenterRepository->isUserAssignedToCenter($ticket->serviceCenterId, $dto->actorUserId)) {
+                    throw new AuthorizationException('Du besitzt keine Berechtigung für vertrauliche Tickets dieses Service-Centers.');
+                }
+            }
         }
 
         $macro = $this->macroRepository->findById($dto->macroId);

@@ -25,8 +25,15 @@ final class QueryNormalizer
         if ($driver === 'sqlsrv') {
             $sql = preg_replace('/\bUTC_TIMESTAMP\(\)/i', 'SYSUTCDATETIME()', $sql);
             $sql = preg_replace('/\bNOW\(\)/i', 'GETUTCDATE()', $sql);
+            $sql = preg_replace('/\bCURRENT_DATE\(\)/i', 'CAST(GETUTCDATE() AS DATE)', $sql);
+            $sql = preg_replace('/\bCAST\s*\((.+?)\s+AS\s+UNSIGNED\s*\)/i', 'TRY_CAST($1 AS BIGINT)', $sql);
         } elseif ($driver === 'pgsql') {
             $sql = preg_replace('/\bUTC_TIMESTAMP\(\)/i', "(NOW() AT TIME ZONE 'UTC')", $sql);
+            $sql = preg_replace('/\bCURRENT_DATE\(\)/i', 'CURRENT_DATE', $sql);
+            $sql = preg_replace('/\bCAST\s*\((.+?)\s+AS\s+UNSIGNED\s*\)/i', 'CAST($1 AS BIGINT)', $sql);
+        } elseif ($driver === 'sqlite') {
+            $sql = preg_replace('/\bCURRENT_DATE\(\)/i', "DATE('now')", $sql);
+            $sql = preg_replace('/\bCAST\s*\((.+?)\s+AS\s+UNSIGNED\s*\)/i', 'CAST($1 AS INTEGER)', $sql);
         }
 
         // 3. Pagination-Normalisierung

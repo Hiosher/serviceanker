@@ -86,12 +86,12 @@ final readonly class LdapController
         $existing = $this->configRepository->findConfig();
 
         $dto = new SaveLdapConfigDto(
-            isEnabled:              $request->has('is_enabled'),
+            isEnabled:              filter_var($request->input('is_enabled', false), FILTER_VALIDATE_BOOL),
             serverName:             trim((string) $request->input('server_name', 'Primary Domain Controller')),
             host:                   $host,
             port:                   $port,
             encryption:             $encryption,
-            verifyCert:             $request->has('verify_cert'),
+            verifyCert:             filter_var($request->input('verify_cert', false), FILTER_VALIDATE_BOOL),
             caCertPath:             trim((string) $request->input('ca_cert_path')) ?: null,
             bindDn:                 trim((string) $request->input('bind_dn')) ?: null,
             bindPassword:           $bindPasswordStr,
@@ -103,9 +103,9 @@ final readonly class LdapController
             groupMemberAttribute:   trim((string) $request->input('group_member_attribute', 'member')),
             attributeMapping:       $attributeMapping,
             defaultRoleId:          $defaultRoleId,
-            jitProvisioning:        $request->has('jit_provisioning'),
-            syncOnLogin:            $request->has('sync_on_login'),
-            deactivateMissingUsers: $request->has('deactivate_missing_users'),
+            jitProvisioning:        filter_var($request->input('jit_provisioning', false), FILTER_VALIDATE_BOOL),
+            syncOnLogin:            filter_var($request->input('sync_on_login', false), FILTER_VALIDATE_BOOL),
+            deactivateMissingUsers: filter_var($request->input('deactivate_missing_users', false), FILTER_VALIDATE_BOOL),
         );
 
         $actorUserId = Session::userId();

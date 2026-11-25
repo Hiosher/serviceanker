@@ -70,6 +70,7 @@ final readonly class WebhookQueueService
         }
 
         $this->validateTargetUrl($url);
+        $httpMethod = $this->normalizeHttpMethod($dto->httpMethod);
 
         $events = !empty($dto->subscribedEvents) ? $dto->subscribedEvents : ['*'];
         $now = $this->clock->now();
@@ -77,7 +78,7 @@ final readonly class WebhookQueueService
         $subId = $this->webhookRepository->insertSubscription(
             name:                  $name,
             targetUrl:             $url,
-            httpMethod:            $dto->httpMethod,
+            httpMethod:            $httpMethod,
             secretToken:           $dto->secretToken,
             subscribedEvents:      $events,
             filterServiceCenterId: $dto->filterServiceCenterId,
@@ -122,6 +123,10 @@ final readonly class WebhookQueueService
         }
 
         $this->validateTargetUrl($url);
+        $httpMethod = $this->normalizeHttpMethod($dto->httpMethod);
+        $preservedSecret = ($dto->secretToken !== null && $dto->secretToken !== '')
+            ? $dto->secretToken
+            : $sub->secretToken;
 
         $events = !empty($dto->subscribedEvents) ? $dto->subscribedEvents : ['*'];
 
@@ -129,8 +134,8 @@ final readonly class WebhookQueueService
             id:                    $dto->id,
             name:                  $name,
             targetUrl:             $url,
-            httpMethod:            $dto->httpMethod,
-            secretToken:           $dto->secretToken,
+            httpMethod:            $httpMethod,
+            secretToken:           $preservedSecret,
             subscribedEvents:      $events,
             filterServiceCenterId: $dto->filterServiceCenterId,
             payloadFormat:         $dto->payloadFormat,
@@ -445,7 +450,7 @@ final readonly class WebhookQueueService
 
                 $res = $this->sendPayload(
                     url:             $targetUrl,
-                    method:          'POST',
+                    method:          $item->httpMethod,
                     payloadJson:     $item->payloadJson,
                     secretToken:     $secretToken,
                     eventName:       $item->eventName,
@@ -627,12 +632,16 @@ final readonly class WebhookQueueService
             return $customTransport($url, $method, $payloadJson, $headers);
         }
 
+        // Erneute SSRF-/DNS-Validierung unmittelbar vor dem Netzwerkzugriff (Schutz vor DNS-Rebinding)
+        $validatedUrl = \App\Core\UrlSafetyValidator::assertSafeOutgoingUrl($url, allowPrivate: false, resolveDns: true, contextLabel: 'Webhook');
+
         // Standard HTTP-Client via cURL
         if (function_exists('curl_init')) {
             $ch = curl_init($url);
             $formattedHeaders = [];
             foreach ($headers as $k => $v) {
-                $formattedHeaders[] = "{$k}: {$v}";
+                $safeHeaderVal = str_replace(["\r", "\n", "\0"], '', (string) $v);
+                $formattedHeaders[] = "{$k}: {$safeHeaderVal}";
             }
 
             curl_setopt($ch, CURLOPT_CUSTOMREQUEST, strtoupper($method));
@@ -641,12 +650,7 @@ final readonly class WebhookQueueService
             curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
             curl_setopt($ch, CURLOPT_TIMEOUT, 5);
             curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 3);
-            curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
-            curl_setopt($ch, CURLOPT_MAXREDIRS, 3);
-            if (defined('CURLPROTO_HTTP') && defined('CURLPROTO_HTTPS')) {
-                curl_setopt($ch, CURLOPT_PROTOCOLS, CURLPROTO_HTTP | CURLPROTO_HTTPS);
-                curl_setopt($ch, CURLOPT_REDIR_PROTOCOLS, CURLPROTO_HTTP | CURLPROTO_HTTPS);
-            }
+            \App\Core\UrlSafetyValidator::applyCurlOptions($ch, $validatedUrl['host'], $validatedUrl['port'], $validatedUrl['resolved_ips']);
 
             $response = curl_exec($ch);
             $httpCode = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
@@ -663,19 +667,22 @@ final readonly class WebhookQueueService
             ];
         }
 
-        // Fallback via file_get_contents
+        // Fallback via file_get_contents (ohne Weiterleitungen / Redirect-SSRF-Schutz)
         $headerLines = '';
         foreach ($headers as $k => $v) {
-            $headerLines .= "{$k}: {$v}\r\n";
+            $safeHeaderVal = str_replace(["\r", "\n", "\0"], '', (string) $v);
+            $headerLines .= "{$k}: {$safeHeaderVal}\r\n";
         }
 
         $context = stream_context_create([
             'http' => [
-                'method'        => strtoupper($method),
-                'header'        => $headerLines,
-                'content'       => $payloadJson,
-                'timeout'       => 5,
-                'ignore_errors' => true,
+                'method'          => strtoupper($method),
+                'header'          => $headerLines,
+                'content'         => $payloadJson,
+                'timeout'         => 5,
+                'ignore_errors'   => true,
+                'follow_location' => 0,
+                'max_redirects'   => 0,
             ],
         ]);
 
@@ -694,21 +701,17 @@ final readonly class WebhookQueueService
         ];
     }
 
+    private function normalizeHttpMethod(string $method): string
+    {
+        $upper = strtoupper(trim($method));
+        if (!in_array($upper, ['POST', 'PUT', 'PATCH', 'GET'], true)) {
+            throw new ValidationException('Ungültige HTTP-Methode für Webhook. Zulässig sind GET, POST, PUT oder PATCH.');
+        }
+        return $upper;
+    }
+
     private function validateTargetUrl(string $url): void
     {
-        if (!filter_var($url, FILTER_VALIDATE_URL)) {
-            throw new ValidationException('Die angegebene Ziel-URL ist ungültig.');
-        }
-
-        $parsed = parse_url($url);
-        $scheme = strtolower((string) ($parsed['scheme'] ?? ''));
-        if (!in_array($scheme, ['http', 'https'], true)) {
-            throw new ValidationException('Webhook-URLs müssen das HTTP- oder HTTPS-Protokoll verwenden.');
-        }
-
-        $host = strtolower((string) ($parsed['host'] ?? ''));
-        if ($host === '169.254.169.254' || $host === 'metadata.google.internal') {
-            throw new ValidationException('Zugriff auf Cloud-Metadaten-Endpunkte ist aus Sicherheitsgründen untersagt.');
-        }
+        \App\Core\UrlSafetyValidator::assertSafeOutgoingUrl($url, allowPrivate: false, resolveDns: true, contextLabel: 'Webhook');
     }
 }

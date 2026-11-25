@@ -140,10 +140,23 @@ final class ImportJobRepository
      */
     public function update(int $id, array $data): void
     {
+        $allowedColumns = [
+            'status',
+            'inserted_rows',
+            'updated_rows',
+            'skipped_rows',
+            'failed_rows',
+            'error_summary',
+            'error_filepath',
+            'completed_at',
+        ];
         $fields = [];
         $params = [':id' => $id];
 
         foreach ($data as $key => $value) {
+            if (!in_array((string) $key, $allowedColumns, true)) {
+                throw new \InvalidArgumentException("Unzulaessiges Update-Feld fuer ImportJob: {$key}");
+            }
             if ($key === 'error_summary' && is_array($value)) {
                 $value = json_encode($value, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
             }

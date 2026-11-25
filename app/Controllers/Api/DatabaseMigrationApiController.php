@@ -146,17 +146,18 @@ final class DatabaseMigrationApiController
      */
     public function generateGrants(Request $request): never
     {
-        $tier     = (string) $request->input('tier', 'b');
-        $driver   = (string) $request->input('driver', Database::getDriver());
-        $database = (string) $request->input('database', (string) Env::get('DB_DATABASE', 'serviceanker'));
-        $appUser  = (string) $request->input('app_user', (string) Env::get('DB_USERNAME', 'serviceanker_app'));
-        $appPass  = (string) $request->input('app_pass', '');
-        $migUser  = (string) $request->input('migrator_user', (string) (Env::get('DB_MIGRATION_USERNAME') ?: 'serviceanker_migrator'));
-        $migPass  = (string) $request->input('migrator_pass', '');
-        $audUser  = (string) $request->input('auditor_user', (string) (Env::get('DB_AUDIT_READONLY_USERNAME') ?: 'serviceanker_auditor'));
-        $audPass  = (string) $request->input('auditor_pass', '');
-        $host     = (string) $request->input('host', '%');
-        $schema   = (string) $request->input('schema', $driver === 'sqlsrv' ? 'dbo' : 'public');
+        $tier        = (string) $request->input('tier', 'b');
+        $driver      = (string) $request->input('driver', Database::getDriver());
+        $database    = (string) $request->input('database', (string) Env::get('DB_DATABASE', 'serviceanker'));
+        $appUser     = (string) $request->input('app_user', (string) Env::get('DB_USERNAME', 'serviceanker_app'));
+        $appPass     = (string) $request->input('app_pass', '');
+        $migUser     = (string) $request->input('migrator_user', (string) (Env::get('DB_MIGRATION_USERNAME') ?: 'serviceanker_migrator'));
+        $migPass     = (string) $request->input('migrator_pass', '');
+        $audUser     = (string) $request->input('auditor_user', (string) (Env::get('DB_AUDIT_READONLY_USERNAME') ?: 'serviceanker_auditor'));
+        $audPass     = (string) $request->input('auditor_pass', '');
+        $host        = (string) $request->input('host', '%');
+        $schema      = (string) $request->input('schema', $driver === 'sqlsrv' ? 'dbo' : 'public');
+        $environment = $request->input('environment');
 
         $dto = new GenerateDatabaseGrantsDto(
             tier:             $tier,
@@ -169,11 +170,13 @@ final class DatabaseMigrationApiController
             auditorUser:      $audUser !== '' ? $audUser : null,
             auditorPassword:  $audPass !== '' ? $audPass : null,
             host:             $host !== '' ? $host : '%',
-            schema:           $schema !== '' ? $schema : 'public'
+            schema:           $schema !== '' ? $schema : 'public',
+            environment:      is_string($environment) && trim($environment) !== '' ? trim($environment) : null,
         );
 
         try {
-            $result = $this->grantGeneratorService->generateFromDto($dto);
+            $serverSoftware = (string) $request->server('SERVER_SOFTWARE', '');
+            $result = $this->grantGeneratorService->generateFromDto($dto, $serverSoftware);
             Response::jsonSuccess($result);
         } catch (Throwable $e) {
             Response::jsonError('Fehler bei der Grant-Generierung: ' . $e->getMessage(), 400);

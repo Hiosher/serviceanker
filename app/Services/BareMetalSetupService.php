@@ -191,17 +191,17 @@ final class BareMetalSetupService
      */
     public function generateConfigurations(BareMetalSetupConfigDto $config): GeneratedConfigFilesDto
     {
-        $basePath   = rtrim($config->basePath !== '' ? $config->basePath : $this->basePath, '/\\');
+        $basePath   = $this->sanitizeConfigScalar(rtrim($config->basePath !== '' ? $config->basePath : $this->basePath, '/\\'));
         $publicDir  = $basePath . '/public';
-        $serverName = $config->serverName !== '' ? $config->serverName : 'localhost';
+        $serverName = $this->sanitizeConfigScalar($config->serverName !== '' ? $config->serverName : 'localhost');
         $appPort    = $config->appPort > 0 ? $config->appPort : 80;
-        $user       = $config->serviceUser !== '' ? $config->serviceUser : 'www-data';
-        $fpmSocket  = $config->phpFpmSocket !== '' ? $config->phpFpmSocket : '/run/php/php8.4-fpm.sock';
+        $user       = $this->sanitizeConfigScalar($config->serviceUser !== '' ? $config->serviceUser : 'www-data');
+        $fpmSocket  = $this->sanitizeConfigScalar($config->phpFpmSocket !== '' ? $config->phpFpmSocket : '/run/php/php8.4-fpm.sock');
 
-        $phpCgiPath = $config->phpCgiPath !== '' ? $config->phpCgiPath : $this->detectPhpCgiPath();
+        $phpCgiPath = $this->sanitizeConfigScalar($config->phpCgiPath !== '' ? $config->phpCgiPath : $this->detectPhpCgiPath());
         $phpCliPath = str_ireplace('php-cgi.exe', 'php.exe', $phpCgiPath);
-        $siteName   = $config->iisSiteName !== '' ? $config->iisSiteName : 'ServiceAnker';
-        $certThumb  = trim($config->iisCertThumbprint);
+        $siteName   = $this->sanitizeConfigScalar($config->iisSiteName !== '' ? $config->iisSiteName : 'ServiceAnker');
+        $certThumb  = $this->sanitizeConfigScalar(trim($config->iisCertThumbprint));
         $winBase    = str_replace('/', '\\', $basePath);
         $winPublic  = $winBase . '\\public';
 
@@ -415,6 +415,14 @@ XML;
         $customIdentity = ($user !== '' && $user !== 'www-data' && $user !== 'ApplicationPoolIdentity') ? $user : '';
         $aclPrincipal = $customIdentity !== '' ? $customIdentity : "IIS AppPool\\{$siteName}";
 
+        $psSiteName     = $this->escapePowerShellDoubleQuoted($siteName);
+        $psWinBase      = $this->escapePowerShellDoubleQuoted($winBase);
+        $psWinPublic    = $this->escapePowerShellDoubleQuoted($winPublic);
+        $psPhpCgiPath   = $this->escapePowerShellDoubleQuoted($phpCgiPath);
+        $psServerName   = $this->escapePowerShellDoubleQuoted($serverName);
+        $psCertThumb    = $this->escapePowerShellDoubleQuoted($certThumb);
+        $psAclPrincipal = $this->escapePowerShellDoubleQuoted($aclPrincipal);
+
         $iisProvisioning = <<<PS1
 #Requires -RunAsAdministrator
 <#
@@ -427,15 +435,15 @@ XML;
 #>
 \$ErrorActionPreference = "Stop"
 
-\$SiteName       = "{$siteName}"
-\$AppPoolName    = "{$siteName}"
-\$BasePath       = "{$winBase}"
-\$PublicPath     = "{$winPublic}"
-\$PhpCgiPath     = "{$phpCgiPath}"
+\$SiteName       = "{$psSiteName}"
+\$AppPoolName    = "{$psSiteName}"
+\$BasePath       = "{$psWinBase}"
+\$PublicPath     = "{$psWinPublic}"
+\$PhpCgiPath     = "{$psPhpCgiPath}"
 \$AppPort        = {$appPort}
-\$HostHeader     = "{$serverName}"
-\$CertThumbprint = "{$certThumb}"
-\$AclIdentity    = "{$aclPrincipal}"
+\$HostHeader     = "{$psServerName}"
+\$CertThumbprint = "{$psCertThumb}"
+\$AclIdentity    = "{$psAclPrincipal}"
 
 Write-Host "=========================================================" -ForegroundColor Cyan
 Write-Host "  ServiceAnker – IIS 10+ & FastCGI Provisioning          " -ForegroundColor Cyan
@@ -529,6 +537,8 @@ PS1;
 
         // 8. PowerShell-Skript für Windows Aufgabenplanung (serviceanker-windows-worker-tasks.ps1)
         $taskUser = ($customIdentity !== '') ? $customIdentity : 'NT AUTHORITY\NETWORK SERVICE';
+        $psPhpCliPath = $this->escapePowerShellDoubleQuoted($phpCliPath);
+        $psTaskUser   = $this->escapePowerShellDoubleQuoted($taskUser);
         $windowsWorkerTasks = <<<PS1
 #Requires -RunAsAdministrator
 <#
@@ -540,14 +550,14 @@ PS1;
     2. ServiceAnker-GDPR-Cleanup (täglich um 02:30 Uhr: DSGVO-Bereinigung & Pseudonymisierung)
 
     Alternativ für den Betrieb als dauerhafter Windows-Dienst (z. B. via NSSM / WinSW):
-    "{$phpCliPath}" "{$winBase}\\bin\\worker.php" daemon
+    "{$psPhpCliPath}" "{$psWinBase}\\bin\\worker.php" daemon
 #>
 \$ErrorActionPreference = "Stop"
 
-\$BasePath    = "{$winBase}"
-\$PhpCliPath  = "{$phpCliPath}"
+\$BasePath    = "{$psWinBase}"
+\$PhpCliPath  = "{$psPhpCliPath}"
 \$WorkerPath  = Join-Path \$BasePath "bin\\worker.php"
-\$ServiceUser = "{$taskUser}"
+\$ServiceUser = "{$psTaskUser}"
 
 Write-Host "=========================================================" -ForegroundColor Cyan
 Write-Host "  ServiceAnker – Windows Task Scheduler Einrichtung      " -ForegroundColor Cyan
@@ -718,23 +728,23 @@ INI;
             '# Erstellt durch Bare-Metal-Setup-Assistent: ' . gmdate('Y-m-d H:i:s') . ' UTC',
             '',
             '# App-Grundeinstellungen',
-            "APP_ENV={$config->appEnv}",
-            "APP_URL={$config->appUrl}",
+            'APP_ENV=' . $this->formatEnvValue($config->appEnv),
+            'APP_URL=' . $this->formatEnvValue($config->appUrl),
             "APP_PORT={$config->appPort}",
-            "APP_TIMEZONE={$config->appTimezone}",
-            "APP_DISPLAY_TIMEZONE={$config->appDisplayTimezone}",
-            "APP_KEY={$finalAppKey}",
+            'APP_TIMEZONE=' . $this->formatEnvValue($config->appTimezone),
+            'APP_DISPLAY_TIMEZONE=' . $this->formatEnvValue($config->appDisplayTimezone),
+            'APP_KEY=' . $this->formatEnvValue($finalAppKey),
             '',
             '# Datenbank-Konfiguration',
-            "DB_DRIVER={$config->dbDriver}",
-            "DB_HOST={$config->dbHost}",
+            'DB_DRIVER=' . $this->formatEnvValue($config->dbDriver),
+            'DB_HOST=' . $this->formatEnvValue($config->dbHost),
             "DB_PORT={$config->dbPort}",
-            "DB_DATABASE={$config->dbDatabase}",
-            "DB_USERNAME={$config->dbUsername}",
-            "DB_PASSWORD={$config->dbPassword}",
-            "DB_TRUST_SERVER_CERTIFICATE=" . ($config->dbTrustServerCertificate ? 'true' : 'false'),
-            "DB_ENCRYPT=" . ($config->dbEncrypt ? 'true' : 'false'),
-            "DB_SSL_MODE={$config->dbSslMode}",
+            'DB_DATABASE=' . $this->formatEnvValue($config->dbDatabase),
+            'DB_USERNAME=' . $this->formatEnvValue($config->dbUsername),
+            'DB_PASSWORD=' . $this->formatEnvValue($config->dbPassword),
+            'DB_TRUST_SERVER_CERTIFICATE=' . ($config->dbTrustServerCertificate ? 'true' : 'false'),
+            'DB_ENCRYPT=' . ($config->dbEncrypt ? 'true' : 'false'),
+            'DB_SSL_MODE=' . $this->formatEnvValue($config->dbSslMode),
             '',
             '# Worker & Hintergrund-Intervalle',
             'WORKER_INTERVAL_SECONDS=60',
@@ -747,9 +757,12 @@ INI;
 
         $tmpFile = $envPath . '.tmp.' . bin2hex(random_bytes(4));
         file_put_contents($tmpFile, $content);
+        @chmod($tmpFile, 0600);
         if (!rename($tmpFile, $envPath)) {
+            @unlink($tmpFile);
             throw new RuntimeException("Konnte .env-Datei nicht atomar schreiben: {$envPath}");
         }
+        @chmod($envPath, 0600);
 
         return $finalAppKey;
     }
@@ -969,5 +982,41 @@ INI;
             'archive_json_path'     => $archJsonPath,
             'archive_markdown_path' => $archMdPath,
         ];
+    }
+
+    /**
+     * Bereinigt einzeilige Konfigurationswerte von Zeilenumbrüchen und Steuerzeichen
+     * zur Absicherung generierter Webserver-/Systemd-/PowerShell-Templates.
+     */
+    private function sanitizeConfigScalar(string $value): string
+    {
+        return trim((string) preg_replace('/[\x00-\x1F\x7F]/', '', $value));
+    }
+
+    /**
+     * Escapet PowerShell-Steuerzeichen für doppelt zitierte Variablenzuweisungen ("...").
+     */
+    private function escapePowerShellDoubleQuoted(string $value): string
+    {
+        $clean = $this->sanitizeConfigScalar($value);
+        return str_replace(['`', '$', '"'], ['``', '`$', '`"'], $clean);
+    }
+
+    /**
+     * Formatiert einen .env-Wert ohne Steuerzeichen und mit sicherem Quoting bei Sonderzeichen.
+     */
+    private function formatEnvValue(string $value): string
+    {
+        $clean = (string) preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F\r\n]/', '', $value);
+        if ($clean === '') {
+            return '';
+        }
+        if (preg_match('/[\s#"\'=$\\\\]/', $clean) === 1) {
+            if (!str_contains($clean, "'")) {
+                return "'" . $clean . "'";
+            }
+            return '"' . str_replace('"', '', $clean) . '"';
+        }
+        return $clean;
     }
 }

@@ -37,9 +37,9 @@ final readonly class CiTopologyApiController
     /**
      * GET /api/v1/cmdb/{id}/topology
      */
-    public function graph(Request $request, array $params): void
+    public function graph(Request $request, string|int|array $params): void
     {
-        $id = (int) ($params['id'] ?? 0);
+        $id = is_array($params) ? (int) ($params['id'] ?? 0) : (int) $params;
         $depth = (int) ($request->input('depth', 2));
         if ($depth < 1) {
             $depth = 1;
@@ -58,9 +58,9 @@ final readonly class CiTopologyApiController
     /**
      * GET /api/v1/cmdb/{id}/blast-radius
      */
-    public function blastRadius(Request $request, array $params): void
+    public function blastRadius(Request $request, string|int|array $params): void
     {
-        $id = (int) ($params['id'] ?? 0);
+        $id = is_array($params) ? (int) ($params['id'] ?? 0) : (int) $params;
         $distance = (int) ($request->input('distance', 4));
 
         try {

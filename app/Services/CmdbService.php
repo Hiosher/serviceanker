@@ -470,7 +470,10 @@ final readonly class CmdbService
 
         $kedbNumber = 'KEDB-' . $this->clock->now()->format('Y') . '-' . str_pad((string) random_int(1, 99999), 5, '0', STR_PAD_LEFT);
 
-        $this->pdo->beginTransaction();
+        $ownTx = !$this->pdo->inTransaction();
+        if ($ownTx) {
+            $this->pdo->beginTransaction();
+        }
         try {
             $id = $this->cmdbRepository->insertKnownError(
                 kedbNumber:      $kedbNumber,
@@ -496,7 +499,9 @@ final readonly class CmdbService
                 userAgent:   'CLI/App',
             ));
 
-            $this->pdo->commit();
+            if ($ownTx) {
+                $this->pdo->commit();
+            }
 
             $error = $this->cmdbRepository->findKnownErrorById($id);
             if ($error === null) {
@@ -505,7 +510,7 @@ final readonly class CmdbService
 
             return $error;
         } catch (Throwable $e) {
-            if ($this->pdo->inTransaction()) {
+            if ($ownTx && $this->pdo->inTransaction()) {
                 $this->pdo->rollBack();
             }
             throw $e;

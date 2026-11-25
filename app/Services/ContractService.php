@@ -413,8 +413,18 @@ class ContractService
         string $messageIdHeader
     ): bool {
         try {
+            $checkStmt = $this->pdo->prepare("
+                SELECT COUNT(*) FROM `mail_queue`
+                WHERE `message_id_header` = :message_id_header
+            ");
+            $checkStmt->execute([':message_id_header' => $messageIdHeader]);
+            if ((int) $checkStmt->fetchColumn() > 0) {
+                return false;
+            }
+
+            $nowStr = (new \DateTimeImmutable('now', new \DateTimeZone('UTC')))->format('Y-m-d H:i:s');
             $stmt = $this->pdo->prepare("
-                INSERT IGNORE INTO `mail_queue` (
+                INSERT INTO `mail_queue` (
                     `recipient_email`,
                     `recipient_name`,
                     `subject`,
@@ -436,8 +446,8 @@ class ContractService
                     'queued',
                     0,
                     3,
-                    UTC_TIMESTAMP(),
-                    UTC_TIMESTAMP()
+                    :scheduled_at,
+                    :created_at
                 )
             ");
 
@@ -447,6 +457,8 @@ class ContractService
                 ':subject'           => $subject,
                 ':body_text'         => $bodyText,
                 ':message_id_header' => $messageIdHeader,
+                ':scheduled_at'      => $nowStr,
+                ':created_at'        => $nowStr,
             ]);
         } catch (Throwable) {
             return false;

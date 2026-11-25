@@ -80,6 +80,21 @@ final class Crypto
         return $decrypted !== false ? $decrypted : null;
     }
 
+    public static function signHmac(string $data, string $purpose = 'default'): string
+    {
+        $key = self::resolveKey(null);
+        return hash_hmac('sha256', $purpose . '|' . $data, $key);
+    }
+
+    public static function verifyHmac(string $data, string $signature, string $purpose = 'default'): bool
+    {
+        if ($signature === '') {
+            return false;
+        }
+        $expected = self::signHmac($data, $purpose);
+        return hash_equals($expected, $signature);
+    }
+
     private static function resolveKey(?string $key): string
     {
         if ($key === null || $key === '') {

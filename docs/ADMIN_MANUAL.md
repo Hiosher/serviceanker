@@ -145,7 +145,7 @@ Beim Deployment (via `./deploy.sh`, `deploy.ps1`, `php cli/setup_baremetal.php` 
    * **Empfohlen für Entwicklungs-, Demo- und Staging-Umgebungen:** Initialisiert alle 6 vorkonfigurierten Rollenkonten, 2 Beispiel-Tickets (`INC-2026-00001` und `SRQ-2026-00002`), 4 CMDB-Assets, KEDB-Einträge, Wissensdatenbank-Artikel und IRM-Testdaten.
 
 * **URL:** `http://localhost:8080/login`
-* **Standard-Passwort:** `Password123!` (oder individuell über `ADMIN_INITIAL_PASSWORD=...` vorkonfiguriert)
+* **Initialpasswort (`admin`):** Über `ADMIN_INITIAL_PASSWORD=...` festlegbar; bleibt die Variable leer, generiert das Seeding automatisch ein zufälliges Einmalpasswort (Ausgabe in der CLI/Log-Ausgabe beim ersten Start) und erzwingt einen Passwortwechsel beim ersten Login (`SEED_TEST_DATA=true` legt optionale Demo-Testkonten für die übrigen Rollen an).
 
 | Benutzername | Rolle | Standard-E-Mail | Bereitgestellt in | Verwendungszweck |
 | :--- | :--- | :--- | :--- | :--- |
@@ -719,6 +719,7 @@ Unter `/cmdb/baselines`, `/cmdb/drifts` und `/cmdb/health` steuern Administrator
 ### 7.5 Externe CMDB-Connectors & i-doit Föderierung
 Unter **Administration → Externe CMDB** (`/admin/cmdb/external`, verwaltet über `ExternalCmdbController`) richtest du bidirektionale Kopplungen zu externen Asset-Management- und Dokumentationssystemen ein:
 * **System-Anbindung & Provider:** Unterstützung von i-doit via JSON-RPC 2.0 API (`src/jsonrpc.php`) mit verschlüsselter API-Key-Verwaltung und interaktivem 1-Klick-Verbindungstest.
+* **Webhook-Absicherung:** Eingehende Push-Trigger auf `POST /api/cmdb/external/webhook` werden pro Connector über das AES-256-GCM-verschlüsselte Feld `webhook_secret_encrypted` per HMAC-SHA256 (`X-Webhook-Signature` / `X-Hub-Signature-256`), `Authorization: Bearer` oder `X-Webhook-Secret` authentifiziert; Konnektoren ohne hinterlegtes Secret werden abgewiesen.
 * **Inbound-Synchronisation (Shadow-Cache):** Automatisierter Import und laufender Abgleich externer CIs in die lokale `configuration_items`-Tabelle (`external_source`, `external_id`). CIs erhalten Deep-Links (*„In i-doit öffnen“*) und stehen sofort in Tickets, Vorlagen und Changes zur Verfügung.
 * **Outbound Write-Back:** Bei Abschluss von Changes (`CiChangeExecutionService`) oder Statusänderungen werden neue Attributwerte asynchron in die Queue eingereiht und an das Quellsystem zurückgemeldet (`cli/worker_cmdb_sync_queue.php`).
 * **Konfliktmanagement:** Erkennung gleichzeitiger Änderungen mit geführter Konfliktlösung (`/admin/cmdb/external/conflicts`) – wahlweise setzt sich ServiceAnker durch (*Lokal gewinnt*), das Quellsystem (*Remote gewinnt*) oder der Konflikt wird ignoriert.
@@ -996,14 +997,14 @@ Zur Härtung der Produktionsdatenbank und Erfüllung von Compliance-Anforderunge
 
 #### Integrierter WebGUI-Assistent (/admin/settings?tab=database)
 Direkt in der Web-Oberfläche unter **Administration → Einstellungen → Datenbank** steht Administratoren ein geführter Assistent für den Rollenmodell-Wechsel und die Härtung zur Verfügung:
-1. **Live-Statusanzeige:** Erkennt automatisch die aktive Stufe (a, b oder c) und visualisiert den aktuellen Härtungsgrad mit Farb-Badges.
-2. **Interaktiver Skript- & .env-Generator:**
+1. **Live-Statusanzeige:** Erkennt automatisch die aktive Stufe (a, b oder c), die Installationsumgebung (`Docker Compose`, `Linux Bare-Metal`, `Windows Server IIS`) sowie den Schreibstatus der `.env` und visualisiert den aktuellen Härtungsgrad mit Farb-Badges.
+2. **Interaktiver Skript-, `.env`- & Umgebungs-Generator (`F-030`, `F-064`):**
    - Auswahl der Zielstufe per Radio-Button:
      - `a) Nur DDL-User` (Single-User mit Vollzugriff)
      - `b) mit Runtime-User` (2-User Least-Privilege mit Append-Only Schutz für `audit_logs`)
      - `c) mit Runtime + Audit-User` (3-User Enterprise-Compliance mit isoliertem SIEM-User)
-   - Automatisches Vorbelegen von Treibern, Host, Datenbank und Benutzernamen.
-   - 1-Klick-Erzeugung von SQL-Befehlen und passendem `.env`-Konfigurationsblock (inkl. *„In Zwischenablage kopieren“* und *„Als .sql Datei herunterladen“*).
+   - Auswahl der **Installationsumgebung** (`Docker Compose Integrierte DB`, `Docker Compose Externe DB`, `Linux Bare-Metal`, `Windows Server IIS`) inklusive automatischer Erkennung und passender Vorbelegung von **MySQL Host-Filter** (`%` im Docker-Netzwerk vs. `localhost` auf Bare-Metal/IIS) bzw. **Datenbank-Schema** (`public` / `dbo`).
+   - 1-Klick-Erzeugung von SQL-Befehlen, kommentiertem `.env`-Konfigurationsblock sowie einem umschaltbaren **Schritt-für-Schritt-Leitfaden mit kopierbaren Befehlen** pro Umgebung (u. a. `docker compose exec -T db ...`, Hinweis auf `docker compose up -d --force-recreate app worker` statt `restart`, `AUTO_MIGRATE=true`, sowie `docker-compose.prod.yml`-Varianten).
 3. **Live-Rechte-Diagnosetest:**
    - Ein Klick auf *„Härtungsstatus & Berechtigungen live prüfen“* validiert die aktive Datenbankverbindung live gegen die Least-Privilege-Kriterien:
      - Prüfung von `SELECT` und atomarem `INSERT` auf `audit_logs`.
@@ -1012,20 +1013,20 @@ Direkt in der Web-Oberfläche unter **Administration → Einstellungen → Daten
      - Verbindungstest zu separaten Migrations- und Auditor-Accounts.
 
 #### Generierung der SQL-Berechtigungsskripte via CLI (`bin/generate_db_grants.php`)
-Administratoren können passende Berechtigungsskripte für ihr spezifisches RDBMS automatisiert generieren:
+Administratoren können passende Berechtigungsskripte, `.env`-Snippets und umgebungsspezifische Schritte für ihr spezifisches RDBMS automatisiert generieren:
 
 ```bash
-# MySQL / MariaDB:
-php bin/generate_db_grants.php --driver=mysql --db=serviceanker --app-user=sa_app --migrator-user=sa_migrator
+# Docker Compose (integrierte DB) – SQL in Datei schreiben + .env & Schritte anzeigen:
+php bin/generate_db_grants.php --driver=mysql --db=serviceanker --env=docker-local --output=/tmp/serviceanker_grants.sql
 
-# PostgreSQL:
-php bin/generate_db_grants.php --driver=pgsql --db=serviceanker --app-user=sa_app --migrator-user=sa_migrator
+# Docker Compose (direkte Pipe in MySQL-Container):
+php bin/generate_db_grants.php --driver=mysql --db=serviceanker --env=docker-local | docker compose exec -T db mysql -u root -p
 
-# Microsoft SQL Server:
-php bin/generate_db_grants.php --driver=sqlsrv --db=serviceanker --app-user=sa_app --migrator-user=sa_migrator
+# PostgreSQL (mit --env-snippet und --instructions):
+php bin/generate_db_grants.php --driver=pgsql --db=serviceanker --app-user=sa_app --migrator-user=sa_migrator --env=linux --env-snippet --instructions
 
-# Ausgabe direkt in eine Datei schreiben:
-php bin/generate_db_grants.php --driver=mysql --db=serviceanker --output=/tmp/sa_grants.sql
+# Microsoft SQL Server (Windows IIS):
+php bin/generate_db_grants.php --driver=sqlsrv --db=serviceanker --app-user=sa_app --migrator-user=sa_migrator --env=windows --instructions
 ```
 
 > [!TIP]
@@ -1056,7 +1057,7 @@ Unter **Administration → Webhooks → Monitoring-Tokens** (`/admin/webhooks`):
 
 ### 16.2 Outbound Webhooks, Retry-Queue & SSRF-Schutz
 * Unter `/admin/webhooks` registrierst du ausgehende Webhooks für Events (z. B. `ticket.created`, `change.approved`).
-* **SSRF-Schutz:** Das System blockiert Webhook-URLs auf private IP-Netze (`127.0.0.0/8`, `10.0.0.0/8`, `192.168.0.0/16`, Docker-Subnetze), um Angriffe auf das interne Netzwerk auszuschließen.
+* **SSRF-Schutz:** Das System blockiert ausgehende Ziel-URLs auf private IP-Netze (`127.0.0.0/8`, `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`), Redirects, eingebettete URL-Zugangsdaten sowie Cloud-Metadaten-Endpunkte (`169.254.169.254`). Für interne On-Premise-Endpunkte können gezielte IPs, CIDR-Subnetze oder Hostnamen über `PRIVATE_NETWORK_ALLOWLIST` (bzw. `ALLOW_PRIVATE_NETWORK_URLS=true`) in der `.env` freigeschaltet werden; Reverse-Proxy-Header (`X-Forwarded-Proto`) werden nur für `TRUSTED_PROXIES` akzeptiert.
 * **Retry-Queue:** Schlägt ein Webhook-Aufruf fehl, wird er mit Exponential Backoff bis zu 5-mal wiederholt (`cron_webhook_queue.php`).
 
 ---

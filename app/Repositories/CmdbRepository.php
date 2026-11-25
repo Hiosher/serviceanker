@@ -105,40 +105,44 @@ class CmdbRepository
 
     public function findBySerialNumber(string $serialNumber): ?ConfigurationItem
     {
+        $needle = '%' . strtr($serialNumber, ['\\' => '\\\\', '%' => '\\%', '_' => '\\_']) . '%';
         $stmt = $this->pdo->prepare("
             SELECT " . self::CI_SELECT_FIELDS . "
             FROM `configuration_items` ci
             " . self::CI_JOINS . "
-            WHERE JSON_UNQUOTE(JSON_EXTRACT(ci.attributes, '$.serial_number')) = :serial1
-               OR JSON_UNQUOTE(JSON_EXTRACT(ci.attributes, '$.serial')) = :serial2
-            LIMIT 1
+            WHERE ci.attributes LIKE :serial_number_needle
         ");
-        $stmt->execute([
-            ':serial1' => $serialNumber,
-            ':serial2' => $serialNumber,
-        ]);
-        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        $stmt->execute([':serial_number_needle' => $needle]);
 
-        return $row ? ConfigurationItem::fromDatabaseRow($row) : null;
+        while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
+            $attrs = is_string($row['attributes'] ?? null) ? json_decode($row['attributes'], true) : null;
+            if (is_array($attrs) && (($attrs['serial_number'] ?? null) === $serialNumber || ($attrs['serial'] ?? null) === $serialNumber)) {
+                return ConfigurationItem::fromDatabaseRow($row);
+            }
+        }
+
+        return null;
     }
 
     public function findByMacAddress(string $macAddress): ?ConfigurationItem
     {
+        $needle = '%' . strtr($macAddress, ['\\' => '\\\\', '%' => '\\%', '_' => '\\_']) . '%';
         $stmt = $this->pdo->prepare("
             SELECT " . self::CI_SELECT_FIELDS . "
             FROM `configuration_items` ci
             " . self::CI_JOINS . "
-            WHERE JSON_UNQUOTE(JSON_EXTRACT(ci.attributes, '$.mac_address')) = :mac1
-               OR JSON_UNQUOTE(JSON_EXTRACT(ci.attributes, '$.mac')) = :mac2
-            LIMIT 1
+            WHERE ci.attributes LIKE :mac_address_needle
         ");
-        $stmt->execute([
-            ':mac1' => $macAddress,
-            ':mac2' => $macAddress,
-        ]);
-        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        $stmt->execute([':mac_address_needle' => $needle]);
 
-        return $row ? ConfigurationItem::fromDatabaseRow($row) : null;
+        while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
+            $attrs = is_string($row['attributes'] ?? null) ? json_decode($row['attributes'], true) : null;
+            if (is_array($attrs) && (($attrs['mac_address'] ?? null) === $macAddress || ($attrs['mac'] ?? null) === $macAddress)) {
+                return ConfigurationItem::fromDatabaseRow($row);
+            }
+        }
+
+        return null;
     }
 
     public function findByNameOrHost(string $host): ?ConfigurationItem
@@ -698,17 +702,41 @@ class CmdbRepository
 
     public function linkTicketToAsset(int $ticketId, int $ciId, string $impactType = 'affected'): int
     {
+        $nowStr = (new \DateTimeImmutable('now', $this->utc))->format('Y-m-d H:i:s');
+        $checkStmt = $this->pdo->prepare("
+            SELECT `id` FROM `ticket_asset_links`
+            WHERE `ticket_id` = :ticket_id AND `ci_id` = :ci_id
+        ");
+        $checkStmt->execute([
+            ':ticket_id' => $ticketId,
+            ':ci_id'     => $ciId,
+        ]);
+        $existingId = $checkStmt->fetchColumn();
+
+        if ($existingId !== false) {
+            $updStmt = $this->pdo->prepare("
+                UPDATE `ticket_asset_links`
+                SET `impact_type` = :impact_type
+                WHERE `id` = :id
+            ");
+            $updStmt->execute([
+                ':impact_type' => $impactType,
+                ':id'          => (int) $existingId,
+            ]);
+            return (int) $existingId;
+        }
+
         $stmt = $this->pdo->prepare("
             INSERT INTO `ticket_asset_links`
                 (`ticket_id`, `ci_id`, `impact_type`, `created_at`)
             VALUES
-                (:ticket_id, :ci_id, :impact_type, UTC_TIMESTAMP())
-            ON DUPLICATE KEY UPDATE `impact_type` = VALUES(`impact_type`)
+                (:ticket_id, :ci_id, :impact_type, :created_at)
         ");
         $stmt->execute([
             ':ticket_id'   => $ticketId,
             ':ci_id'       => $ciId,
             ':impact_type' => $impactType,
+            ':created_at'  => $nowStr,
         ]);
 
         return (int) $this->pdo->lastInsertId();

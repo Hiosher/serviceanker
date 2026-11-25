@@ -55,17 +55,17 @@ CREATE TABLE [users] (
     [last_name] NVARCHAR(100) NOT NULL,
     [department] NVARCHAR(100) NULL ,
     [phone] NVARCHAR(50) NULL,
-    [is_active] TINYINT(1) NOT NULL DEFAULT 1 ,
-    [is_anonymized] TINYINT(1) NOT NULL DEFAULT 0 ,
+    [is_active] BIT NOT NULL DEFAULT 1,
+    [is_anonymized] BIT NOT NULL DEFAULT 0,
     [anonymized_at] DATETIME2 NULL DEFAULT NULL,
-    [failed_login_attempts] TINYINT UNSIGNED NOT NULL DEFAULT 0,
-    [locked_until] DATETIME2 NULL DEFAULT NULL ,
+    [failed_login_attempts] INT NOT NULL DEFAULT 0,
+    [locked_until] DATETIME2 NULL DEFAULT NULL,
     [last_login_at] DATETIME2 NULL DEFAULT NULL,
-    [created_at] DATETIME2 NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    [updated_at] DATETIME2 NOT NULL DEFAULT CURRENT_TIMESTAMP ,
+    [created_at] DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
+    [updated_at] DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
     INDEX [idx_users_role] ([role_id]),
     INDEX [idx_users_active_anon] ([is_active], [is_anonymized]),
-    CONSTRAINT [fk_users_role] FOREIGN KEY ([role_id]) REFERENCES [roles] ([id]) ON DELETE RESTRICT ON UPDATE CASCADE
+    CONSTRAINT [fk_users_role] FOREIGN KEY ([role_id]) REFERENCES [roles] ([id]) ON DELETE NO ACTION ON UPDATE CASCADE
 ) ;
 
 -- ----------------------------------------------------------------------------
@@ -76,19 +76,19 @@ CREATE TABLE [users] (
 IF OBJECT_ID(N'[audit_logs]', N'U') IS NULL
 CREATE TABLE [audit_logs] (
     [id] BIGINT IDENTITY(1,1) PRIMARY KEY,
-    [actor_user_id] INT NULL ,
-    [entity_type] NVARCHAR(50) NOT NULL ,
-    [entity_id] INT NOT NULL ,
-    [action] NVARCHAR(50) NOT NULL ,
-    [old_values] NVARCHAR(MAX) NULL ,
-    [new_values] NVARCHAR(MAX) NULL ,
-    [ip_address] NVARCHAR(45) NULL ,
+    [actor_user_id] INT NULL,
+    [entity_type] NVARCHAR(50) NOT NULL,
+    [entity_id] INT NOT NULL,
+    [action] NVARCHAR(50) NOT NULL,
+    [old_values] NVARCHAR(MAX) NULL,
+    [new_values] NVARCHAR(MAX) NULL,
+    [ip_address] NVARCHAR(45) NULL,
     [user_agent] NVARCHAR(255) NULL,
-    [created_at] DATETIME2(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    [created_at] DATETIME2(3) NOT NULL DEFAULT SYSUTCDATETIME(),
     INDEX [idx_audit_entity] ([entity_type], [entity_id]),
     INDEX [idx_audit_actor] ([actor_user_id]),
     INDEX [idx_audit_action] ([action]),
     INDEX [idx_audit_created] ([created_at]),
-    CONSTRAINT [fk_audit_actor] FOREIGN KEY ([actor_user_id]) REFERENCES [users] ([id]) ON DELETE RESTRICT ON UPDATE CASCADE
+    CONSTRAINT [fk_audit_actor] FOREIGN KEY ([actor_user_id]) REFERENCES [users] ([id]) ON DELETE NO ACTION ON UPDATE NO ACTION
 ) ;
 

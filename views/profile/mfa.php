@@ -46,8 +46,18 @@
                 </div>
 
                 <div>
-                    <form method="post" action="/profile/mfa/recovery-codes">
+                    <form method="post" action="/profile/mfa/recovery-codes" class="form-stack">
                         <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                        <div class="form-group">
+                            <label for="regen_code">Aktueller 6-stelliger Authenticator-Code *</label>
+                            <input type="text" id="regen_code" name="code" class="form-control mfa-totp-input" placeholder="123456" maxlength="10" required autocomplete="one-time-code">
+                        </div>
+                        <?php if ($user->authSource === 'local'): ?>
+                            <div class="form-group">
+                                <label for="regen_password">Aktuelles Kennwort bestätigen *</label>
+                                <input type="password" id="regen_password" name="password" class="form-control" placeholder="Dein Kennwort" required autocomplete="current-password">
+                            </div>
+                        <?php endif; ?>
                         <button type="submit" class="btn btn-secondary" data-confirm="Möchtest du wirklich neue Notfall-Codes generieren? Alte Codes werden dadurch ungültig." data-confirm-title="Notfall-Codes erzeugen" data-confirm-type="warning" data-confirm-btn="Neue Codes erzeugen">
                             <?= svg_icon('refresh') ?> Neue Notfall-Codes erzeugen
                         </button>
@@ -63,6 +73,11 @@
 
                 <form method="post" action="/profile/mfa/disable" class="form-stack">
                     <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+
+                    <div class="form-group">
+                        <label for="disable_code">Aktueller 6-stelliger Authenticator- oder Notfall-Code *</label>
+                        <input type="text" id="disable_code" name="code" class="form-control mfa-totp-input" placeholder="123456" maxlength="16" required autocomplete="one-time-code">
+                    </div>
 
                     <?php if ($user->authSource === 'local'): ?>
                         <div class="form-group">

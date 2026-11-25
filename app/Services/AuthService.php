@@ -7,9 +7,13 @@ use App\Core\ClockInterface;
 use App\DTOs\CreateUserRequestDto;
 use App\DTOs\LoginRequestDto;
 use App\DTOs\RecordAuditLogDto;
+use App\DTOs\RequestRoleAssignmentGrantDto;
+use App\Enums\PermissionGrantType;
+use App\Enums\UserRole;
 use App\Exceptions\ValidationException;
 use App\Models\User;
 use App\Repositories\OidcConfigRepository;
+use App\Repositories\PermissionGrantRequestRepository;
 use App\Repositories\UserRepository;
 use PDO;
 use RuntimeException;
@@ -28,6 +32,8 @@ final readonly class AuthService
 {
     private const MAX_FAILED_ATTEMPTS = 5;
     private const LOCKOUT_MINUTES     = 15;
+    // Konstanter Bcrypt-Dummy-Hash zur Verhinderung von Timing-Side-Channels bei unbekannten Benutzernamen
+    private const DUMMY_PASSWORD_HASH = '$2y$10$usesomesillystringfore7hnbRJHxXVLeakoG8K30oukPsA.ztMG';
 
     public function __construct(
         private PDO $pdo,
@@ -65,9 +71,18 @@ final readonly class AuthService
                     $dto->userAgent
                 );
                 if ($ldapResult !== null) {
+                    if ($this->requiresMfa($ldapResult['user'])) {
+                        return [
+                            'user'         => $ldapResult['user'],
+                            'permissions'  => [],
+                            'mfa_required' => true,
+                        ];
+                    }
                     return $ldapResult;
                 }
             }
+            // Timing-Safe Dummy-Hash-Prüfung gegen Benutzername-Enumeration
+            password_verify($dto->password, self::DUMMY_PASSWORD_HASH);
             throw new ValidationException('Ungültige Zugangsdaten.');
         }
 
@@ -109,6 +124,13 @@ final readonly class AuthService
                 $dto->userAgent
             );
             if ($ldapResult !== null) {
+                if ($this->requiresMfa($ldapResult['user'])) {
+                    return [
+                        'user'         => $ldapResult['user'],
+                        'permissions'  => [],
+                        'mfa_required' => true,
+                    ];
+                }
                 return $ldapResult;
             }
         } else {
@@ -153,17 +175,7 @@ final readonly class AuthService
         }
 
         // Prüfe MFA-Zwang (aktives TOTP oder erzwungene Rolle in oidc_configs)
-        $mfaRequired = false;
-        if ($user->totpEnabled) {
-            $mfaRequired = true;
-        } elseif ($this->oidcConfigRepository !== null) {
-            $oidcConfig = $this->oidcConfigRepository->get();
-            if ($oidcConfig !== null && in_array($user->role->value, $oidcConfig->enforceMfaRoles, true)) {
-                $mfaRequired = true;
-            }
-        }
-
-        if ($mfaRequired) {
+        if ($this->requiresMfa($user)) {
             return [
                 'user'         => $user,
                 'permissions'  => [],
@@ -256,6 +268,40 @@ final readonly class AuthService
             throw new RuntimeException("Rolle nicht in der Datenbank gefunden.");
         }
 
+        // 4-Augen-Prinzip auch bei Neuanlage durch bestehende Administratoren erzwingen
+        $intendedRoleId = $roleId;
+        $requiresDualControl = false;
+        if ($dto->actorUserId > 0) {
+            if ($dto->role === UserRole::ADMIN || $dto->role === UserRole::REVISOR) {
+                $requiresDualControl = true;
+            } else {
+                $targetPerms = $this->userRepository->findPermissionSlugsByRoleId($intendedRoleId);
+                $dualControlSlugs = [];
+                try {
+                    $dcStmt = $this->pdo->query("SELECT `slug` FROM `permissions` WHERE `requires_dual_control` = 1");
+                    if ($dcStmt !== false) {
+                        $dualControlSlugs = array_values(array_map('strval', $dcStmt->fetchAll(PDO::FETCH_COLUMN) ?: []));
+                    }
+                } catch (Throwable) {
+                    $dualControlSlugs = [];
+                }
+                if ($dualControlSlugs === []) {
+                    $dualControlSlugs = RoleService::DUAL_CONTROL_PERMISSIONS;
+                }
+                if (array_intersect($targetPerms, $dualControlSlugs) !== []) {
+                    $requiresDualControl = true;
+                }
+            }
+
+            if ($requiresDualControl) {
+                $requesterRoleId = $this->userRepository->findRoleIdByRole(UserRole::REQUESTER);
+                if ($requesterRoleId === null) {
+                    throw new ValidationException('Privilegierte Rollen können nur über das Vier-Augen-Prinzip vergeben werden.');
+                }
+                $roleId = $requesterRoleId;
+            }
+        }
+
         $algo = defined('PASSWORD_ARGON2ID') ? PASSWORD_ARGON2ID : PASSWORD_BCRYPT;
         $passwordHash = password_hash($dto->plainPassword, $algo);
         $now = $this->clock->now();
@@ -283,7 +329,7 @@ final readonly class AuthService
                 newValues:   [
                     'username'   => $username,
                     'email'      => $email,
-                    'role'       => $dto->role->value,
+                    'role'       => $requiresDualControl ? UserRole::REQUESTER->value : $dto->role->value,
                     'first_name' => $firstName,
                     'last_name'  => $lastName,
                     'department' => $dto->department,
@@ -291,6 +337,34 @@ final readonly class AuthService
                 ipAddress:   $dto->ipAddress,
                 userAgent:   $dto->userAgent,
             ));
+
+            if ($requiresDualControl) {
+                $grantRepo = new PermissionGrantRequestRepository($this->pdo);
+                $reqId = $grantRepo->insertRoleAssignment(new RequestRoleAssignmentGrantDto(
+                    roleId:            $intendedRoleId,
+                    targetUserId:      $newUserId,
+                    requestedByUserId: $dto->actorUserId,
+                    reason:            "Erstzuweisung zur privilegierten 4AP-Rolle bei Benutzeranlage",
+                    ipAddress:         $dto->ipAddress,
+                    userAgent:         $dto->userAgent,
+                ), $now);
+
+                $this->auditLogger->record(new RecordAuditLogDto(
+                    actorUserId: $dto->actorUserId,
+                    entityType:  'permission_grant_request',
+                    entityId:    $reqId,
+                    action:      'role_assignment_requested',
+                    oldValues:   ['current_role_id' => $roleId],
+                    newValues:   [
+                        'target_role_id'        => $intendedRoleId,
+                        'target_user_id'        => $newUserId,
+                        'grant_type'            => PermissionGrantType::ROLE_ASSIGNMENT->value,
+                        'requires_dual_control' => true,
+                    ],
+                    ipAddress:   $dto->ipAddress,
+                    userAgent:   $dto->userAgent,
+                ));
+            }
 
             $this->pdo->commit();
         } catch (Throwable $e) {
@@ -319,6 +393,20 @@ final readonly class AuthService
     public function countActiveUsers(): int
     {
         return $this->userRepository->countAllActive();
+    }
+
+    private function requiresMfa(User $user): bool
+    {
+        if ($user->totpEnabled) {
+            return true;
+        }
+        if ($this->oidcConfigRepository !== null) {
+            $oidcConfig = $this->oidcConfigRepository->get();
+            if ($oidcConfig !== null && in_array($user->role->value, $oidcConfig->enforceMfaRoles, true)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

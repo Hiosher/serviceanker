@@ -125,7 +125,7 @@ final class Milestone5Test
         $auditLogger = $this->createMockAuditLogger();
 
         $repoMock = new class($this->pdo) extends ReportingRepository {
-            public function findTicketsForExport(?string $startDate = null, ?string $endDate = null): array {
+            public function findTicketsForExport(?string $startDate = null, ?string $endDate = null, ?array $allowedCenterIds = null): array {
                 return [
                     [
                         'ticket_number' => 'INC-2026-00001',

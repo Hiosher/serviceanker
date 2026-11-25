@@ -44,7 +44,8 @@ final readonly class StartSlaTimerListener implements EventListenerInterface
             $catalogItem = $this->ticketRepository->findCatalogItemById($ticket->catalogItemId);
         }
 
-        $isExempt = $ticket->isSlaExempt || ($catalogItem !== null && !$catalogItem->isSlaEnabled);
+        $isExempt    = $ticket->isSlaExempt || ($catalogItem !== null && !$catalogItem->isSlaEnabled);
+        $calculation = null;
 
         if ($isExempt) {
             // Fristen per Vorlage deaktiviert (F-029)
@@ -172,7 +173,7 @@ final readonly class StartSlaTimerListener implements EventListenerInterface
                         'rule_name'          => $rule->name,
                         'auto_assigned_to'   => $rule->targetAgentName ?? $routedAgentId,
                         'generated_subtasks' => $createdSubtasks,
-                        'sla_profile'        => $calculation->slaProfile?->name,
+                        'sla_profile'        => $calculation?->slaProfile?->name,
                     ],
                     ipAddress:   $event->ipAddress,
                     userAgent:   $event->userAgent,

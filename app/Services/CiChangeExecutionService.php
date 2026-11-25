@@ -43,17 +43,22 @@ class CiChangeExecutionService
             throw new ValidationException('Das angegebene Configuration Item existiert nicht.');
         }
 
-        // Aktuellen Wert ermitteln
+        // Aktuellen Wert ermitteln & erlaubten Schlüssel validieren
         $currentVal = null;
         if (str_starts_with($key, 'attribut:')) {
             $sub = substr($key, strlen('attribut:'));
             $currentVal = isset($ci->attributes[$sub]) ? (string) $ci->attributes[$sub] : null;
         } else {
+            $allowedCols = ['name', 'location', 'ip_address', 'status', 'asset_tag'];
+            if (!in_array($key, $allowedCols, true)) {
+                throw new ValidationException("Ungültiger Attribut-Schlüssel '{$key}'.");
+            }
             $currentVal = match ($key) {
                 'name'       => $ci->name,
                 'location'   => $ci->location,
                 'ip_address' => $ci->ipAddress,
                 'status'     => $ci->status->value,
+                'asset_tag'  => $ci->assetTag,
                 default      => null,
             };
         }
@@ -125,19 +130,20 @@ class CiChangeExecutionService
                     $stmt->execute(['attrs' => json_encode($attrs), 'id' => $ci->id]);
                 } else {
                     $allowedCols = ['name', 'location', 'ip_address', 'status', 'asset_tag'];
-                    if (in_array($key, $allowedCols, true)) {
-                        $prev = match ($key) {
-                            'name'       => $ci->name,
-                            'location'   => (string) ($ci->location ?? ''),
-                            'ip_address' => (string) ($ci->ipAddress ?? ''),
-                            'status'     => $ci->status->value,
-                            'asset_tag'  => (string) ($ci->assetTag ?? ''),
-                            default      => '',
-                        };
-
-                        $stmt = $this->pdo->prepare("UPDATE `configuration_items` SET `{$key}` = :val, updated_at = NOW() WHERE id = :id");
-                        $stmt->execute(['val' => $val, 'id' => $ci->id]);
+                    if (!in_array($key, $allowedCols, true)) {
+                        throw new ValidationException("Ungültiger Attribut-Schlüssel '{$key}' bei Change-Ausführung.");
                     }
+                    $prev = match ($key) {
+                        'name'       => $ci->name,
+                        'location'   => (string) ($ci->location ?? ''),
+                        'ip_address' => (string) ($ci->ipAddress ?? ''),
+                        'status'     => $ci->status->value,
+                        'asset_tag'  => (string) ($ci->assetTag ?? ''),
+                        default      => '',
+                    };
+
+                    $stmt = $this->pdo->prepare("UPDATE `configuration_items` SET `{$key}` = :val, updated_at = NOW() WHERE id = :id");
+                    $stmt->execute(['val' => $val, 'id' => $ci->id]);
                 }
 
                 $this->changeAttributeRepository->markApplied($item->id, $prev ?? '');
@@ -169,7 +175,9 @@ class CiChangeExecutionService
 
             $this->pdo->commit();
         } catch (\Throwable $e) {
-            $this->pdo->rollBack();
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
             throw $e;
         }
 

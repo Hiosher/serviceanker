@@ -15,12 +15,19 @@ final readonly class RbacMiddleware implements MiddlewareInterface
 
     public function handle(Request $request, callable $next): mixed
     {
-        // Admin hat laut Seeder-Matrix Vollzugriff
-        if (Session::get('role_slug') === 'admin') {
-            return $next($request);
-        }
-
+        $roleSlug = (string) Session::get('role_slug', '');
         $userPermissions = (array) Session::get('permissions', []);
+
+        $hasPermission = static function (string $perm) use ($roleSlug, $userPermissions): bool {
+            if (in_array($perm, $userPermissions, true)) {
+                return true;
+            }
+            // Admin besitzt Vollzugriff – außer bei strikten 4-Augen-Berechtigungen (STRICT_PERMISSIONS)
+            if ($roleSlug === 'admin' && !in_array($perm, Session::STRICT_PERMISSIONS, true)) {
+                return true;
+            }
+            return false;
+        };
 
         // Erlaube kommagetrennte oder Pipe-getrennte Permissions (ODER-Verknüpfung)
         $delimiter = str_contains($this->requiredPermission, ',') ? ',' : (str_contains($this->requiredPermission, '|') ? '|' : null);
@@ -28,7 +35,7 @@ final readonly class RbacMiddleware implements MiddlewareInterface
             $requiredPermissions = array_filter(array_map('trim', explode($delimiter, $this->requiredPermission)));
             $hasAnyPermission = false;
             foreach ($requiredPermissions as $perm) {
-                if (in_array($perm, $userPermissions, true)) {
+                if ($hasPermission($perm)) {
                     $hasAnyPermission = true;
                     break;
                 }
@@ -40,7 +47,7 @@ final readonly class RbacMiddleware implements MiddlewareInterface
                     "Zugriff verweigert: Fehlende Berechtigung ({$this->requiredPermission})."
                 );
             }
-        } elseif (!in_array($this->requiredPermission, $userPermissions, true)) {
+        } elseif (!$hasPermission($this->requiredPermission)) {
             Response::abort(
                 $request,
                 403,

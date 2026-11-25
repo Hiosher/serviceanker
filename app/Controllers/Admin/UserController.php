@@ -94,10 +94,17 @@ final readonly class UserController
 
         try {
             $created = $this->authService->createUser($dto);
-            Session::flash(
-                'success',
-                "Benutzer '{$created->username}' ({$created->roleName}) wurde erfolgreich angelegt und im Audit-Log protokolliert."
-            );
+            if ($roleId > 0 && $created->roleId !== $roleId) {
+                Session::flash(
+                    'warning',
+                    "Benutzer '{$created->username}' wurde zunächst mit der Basisrolle '{$created->roleName}' angelegt. Die angeforderte privilegierte Zielrolle erfordert eine 4-Augen-Freigabe."
+                );
+            } else {
+                Session::flash(
+                    'success',
+                    "Benutzer '{$created->username}' ({$created->roleName}) wurde erfolgreich angelegt und im Audit-Log protokolliert."
+                );
+            }
         } catch (ValidationException $e) {
             Session::flash('error', $e->getMessage());
         }

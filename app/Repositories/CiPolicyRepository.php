@@ -69,50 +69,83 @@ class CiPolicyRepository
 
     public function recordViolation(int $ruleId, int $ciId, string $message): void
     {
-        $stmt = $this->pdo->prepare("
-            INSERT INTO `ci_policy_violations` (rule_id, ci_id, violation_message, detected_at, resolved_at)
-            VALUES (:rule_id, :ci_id, :message, NOW(), NULL)
-            ON DUPLICATE KEY UPDATE
-                violation_message = VALUES(violation_message),
-                resolved_at = NULL
+        $nowStr = (new \DateTimeImmutable('now', new \DateTimeZone('UTC')))->format('Y-m-d H:i:s');
+        $checkStmt = $this->pdo->prepare("
+            SELECT COUNT(*) FROM `ci_policy_violations`
+            WHERE rule_id = :rule_id AND ci_id = :ci_id
         ");
-        $stmt->execute([
+        $checkStmt->execute([
             'rule_id' => $ruleId,
             'ci_id'   => $ciId,
-            'message' => $message,
+        ]);
+
+        if ((int) $checkStmt->fetchColumn() > 0) {
+            $stmt = $this->pdo->prepare("
+                UPDATE `ci_policy_violations`
+                SET violation_message = :message,
+                    resolved_at = NULL
+                WHERE rule_id = :rule_id AND ci_id = :ci_id
+            ");
+            $stmt->execute([
+                'message' => $message,
+                'rule_id' => $ruleId,
+                'ci_id'   => $ciId,
+            ]);
+            return;
+        }
+
+        $stmt = $this->pdo->prepare("
+            INSERT INTO `ci_policy_violations` (rule_id, ci_id, violation_message, detected_at, resolved_at)
+            VALUES (:rule_id, :ci_id, :message, :detected_at, NULL)
+        ");
+        $stmt->execute([
+            'rule_id'     => $ruleId,
+            'ci_id'       => $ciId,
+            'message'     => $message,
+            'detected_at' => $nowStr,
         ]);
     }
 
     public function resolveViolation(int $ruleId, int $ciId): void
     {
+        $nowStr = (new \DateTimeImmutable('now', new \DateTimeZone('UTC')))->format('Y-m-d H:i:s');
         $stmt = $this->pdo->prepare("
             UPDATE `ci_policy_violations`
-            SET resolved_at = NOW()
+            SET resolved_at = :resolved_at
             WHERE rule_id = :rule_id AND ci_id = :ci_id AND resolved_at IS NULL
         ");
         $stmt->execute([
-            'rule_id' => $ruleId,
-            'ci_id'   => $ciId,
+            'resolved_at' => $nowStr,
+            'rule_id'     => $ruleId,
+            'ci_id'       => $ciId,
         ]);
     }
 
     public function resolveAllForCi(int $ciId): void
     {
+        $nowStr = (new \DateTimeImmutable('now', new \DateTimeZone('UTC')))->format('Y-m-d H:i:s');
         $stmt = $this->pdo->prepare("
             UPDATE `ci_policy_violations`
-            SET resolved_at = NOW()
+            SET resolved_at = :resolved_at
             WHERE ci_id = :ci_id AND resolved_at IS NULL
         ");
-        $stmt->execute(['ci_id' => $ciId]);
+        $stmt->execute([
+            'resolved_at' => $nowStr,
+            'ci_id'       => $ciId,
+        ]);
     }
 
     public function clearResolvedViolationsOlderThan(int $days = 30): void
     {
+        $days = max(1, $days);
+        $cutoff = (new \DateTimeImmutable('now', new \DateTimeZone('UTC')))
+            ->modify("-{$days} days")
+            ->format('Y-m-d H:i:s');
         $stmt = $this->pdo->prepare("
             DELETE FROM `ci_policy_violations`
-            WHERE resolved_at IS NOT NULL AND resolved_at < DATE_SUB(NOW(), INTERVAL :days DAY)
+            WHERE resolved_at IS NOT NULL AND resolved_at < :cutoff
         ");
-        $stmt->execute(['days' => $days]);
+        $stmt->execute(['cutoff' => $cutoff]);
     }
 
     /**

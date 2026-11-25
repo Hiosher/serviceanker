@@ -255,6 +255,9 @@ final readonly class CmdbDiscoveryService
         if (empty($rawItems)) {
             throw new ValidationException('Keine Asset-Daten zur Inventarisierung übergeben.');
         }
+        if (count($rawItems) > 500) {
+            throw new ValidationException('Ein Discovery-Batch darf maximal 500 Assets umfassen.');
+        }
 
         $now = $this->clock->now();
         $results = [];
@@ -289,6 +292,20 @@ final readonly class CmdbDiscoveryService
                 $matchedCi = $this->findMatchingCi($dto);
 
                 if ($matchedCi !== null) {
+                    if (
+                        $authenticatedKey !== null
+                        && $authenticatedKey->allowedCiTypes !== null
+                        && !empty($authenticatedKey->allowedCiTypes)
+                        && !in_array($matchedCi->type->value, $authenticatedKey->allowedCiTypes, true)
+                    ) {
+                        $results[] = [
+                            'index'  => $idx,
+                            'name'   => $matchedCi->name,
+                            'status' => 'skipped',
+                            'reason' => "Ziel-CI-Typ '{$matchedCi->type->value}' für diesen API-Schlüssel nicht zugelassen.",
+                        ];
+                        continue;
+                    }
                     // Vorhandenes CI aktualisieren
                     $res = $this->syncExistingCi($matchedCi, $dto, $now, $actorUserId);
                     if ($res['changed']) {

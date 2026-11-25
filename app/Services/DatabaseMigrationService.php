@@ -7,6 +7,7 @@ use App\Core\Database;
 use App\Core\DatabaseConnection;
 use App\Core\Env;
 use App\DTOs\RecordAuditLogDto;
+use App\Enums\DeploymentEnvironment;
 use PDO;
 use RuntimeException;
 use Throwable;
@@ -105,6 +106,38 @@ final class DatabaseMigrationService
         'ticket_macro_actions',
         'user_notification_preferences',
         'user_deputies',
+        'user_quick_links',
+        'module_activation_requests',
+        'oidc_configs',
+        'scim_api_tokens',
+        'scim_group_mappings',
+        'ticket_categories',
+        'category_service_centers',
+        'import_export_templates',
+        'import_jobs',
+        'contracts',
+        'contract_asset_links',
+        'software_licenses',
+        'license_assignments',
+        'asset_disposals',
+        'ci_baselines',
+        'ci_baseline_items',
+        'ci_drifts',
+        'ci_change_attributes',
+        'ci_policy_rules',
+        'ci_policy_violations',
+        'cmdb_external_connectors',
+        'cmdb_sync_queue',
+        'cmdb_sync_conflicts',
+        'app_procurement_blueprints',
+        'app_procurement_requests',
+        'app_procurement_gate_instances',
+        'app_procurement_gate_votes',
+        'app_procurement_clarifications',
+        'app_procurement_comments',
+        'app_procurement_attachments',
+        'app_procurement_test_cases',
+        'app_procurement_sla_pauses',
     ];
 
     public function __construct(
@@ -230,15 +263,40 @@ final class DatabaseMigrationService
      */
     public function getMaskedActiveDatabaseInfo(): array
     {
+        $driver = Database::getDriver();
+        $env    = DeploymentEnvironment::detectCurrent(
+            driver:          $driver,
+            dbHost:          (string) Env::get('DB_HOST', '127.0.0.1'),
+            composeProfiles: (string) Env::get('COMPOSE_PROFILES', ''),
+        );
+
         return [
-            'driver'           => Database::getDriver(),
-            'host'             => self::maskHost((string) Env::get('DB_HOST', '127.0.0.1')),
-            'port'             => (string) Env::get('DB_PORT', '3306'),
-            'database'         => self::maskIdentifier((string) Env::get('DB_DATABASE', 'serviceanker')),
-            'username'         => self::maskIdentifier((string) Env::get('DB_USERNAME', 'serviceanker_user')),
-            'maintenance_mode' => $this->isMaintenanceMode(),
-            'tables'           => $this->getTableTransferOrder(),
+            'driver'            => $driver,
+            'host'              => self::maskHost((string) Env::get('DB_HOST', '127.0.0.1')),
+            'port'              => (string) Env::get('DB_PORT', '3306'),
+            'database'          => self::maskIdentifier((string) Env::get('DB_DATABASE', 'serviceanker')),
+            'username'          => self::maskIdentifier((string) Env::get('DB_USERNAME', 'serviceanker_user')),
+            'maintenance_mode'  => $this->isMaintenanceMode(),
+            'tables'            => $this->getTableTransferOrder(),
+            'environment'       => $env->value,
+            'environment_label' => $env->shortLabel(),
+            'is_docker'         => $env->isDocker(),
+            'env_writable'      => $this->isEnvFileWritable(),
         ];
+    }
+
+    public function isEnvFileWritable(): bool
+    {
+        $envPath = $this->basePath . '/.env';
+        if (!file_exists($envPath) && file_exists($this->basePath . '/.env.serviceanker')) {
+            $envPath = $this->basePath . '/.env.serviceanker';
+        }
+
+        if (file_exists($envPath)) {
+            return is_writable($envPath);
+        }
+
+        return is_dir($this->basePath) && is_writable($this->basePath);
     }
 
     /**
@@ -434,8 +492,15 @@ final class DatabaseMigrationService
             $targetDriver = 'mysql';
         }
 
+        $sourceDriver = strtolower((string) $source->getAttribute(PDO::ATTR_DRIVER_NAME));
+        $sourceTableQuoted = match ($sourceDriver) {
+            'sqlsrv' => "[{$table}]",
+            'pgsql', 'sqlite' => "\"{$table}\"",
+            default  => "`{$table}`",
+        };
+
         // Gesamtzahl in Quell-Tabelle ermitteln
-        $countStmt = $source->query("SELECT COUNT(*) FROM `{$table}`");
+        $countStmt = $source->query("SELECT COUNT(*) FROM {$sourceTableQuoted}");
         $total = (int) $countStmt->fetchColumn();
 
         if ($total === 0 || $offset >= $total) {
@@ -450,7 +515,9 @@ final class DatabaseMigrationService
         }
 
         // Chunk aus Quelltabelle abrufen (geordnet)
-        $fetchStmt = $source->prepare("SELECT * FROM `{$table}` ORDER BY 1 ASC LIMIT :limit OFFSET :offset");
+        $limit = max(1, min(5000, $limit));
+        $offset = max(0, $offset);
+        $fetchStmt = $source->prepare("SELECT * FROM {$sourceTableQuoted} ORDER BY 1 ASC LIMIT :limit OFFSET :offset");
         $fetchStmt->bindValue(':limit', $limit, PDO::PARAM_INT);
         $fetchStmt->bindValue(':offset', $offset, PDO::PARAM_INT);
         $fetchStmt->execute();
@@ -465,24 +532,6 @@ final class DatabaseMigrationService
                 'total'       => $total,
                 'is_finished' => true,
             ];
-        }
-
-        // Vorbereitung Zieldatenbank für Fremdschlüssel/Identity-Einfügungen
-        if ($targetDriver === 'sqlsrv') {
-            // Prüfen ob Tabelle eine IDENTITY-Spalte besitzt
-            try {
-                $target->exec("SET IDENTITY_INSERT [{$table}] ON;");
-            } catch (Throwable) {
-                // Keine Identity-Spalte vorhanden, ignorieren
-            }
-        } elseif ($targetDriver === 'pgsql') {
-            try {
-                $target->exec("SET session_replication_role = 'replica';");
-            } catch (Throwable) {
-                // Fallback falls keine Superuser-Rechte vorhanden
-            }
-        } elseif ($targetDriver === 'mysql') {
-            $target->exec("SET FOREIGN_KEY_CHECKS = 0;");
         }
 
         $firstRow = $rows[0];
@@ -504,32 +553,57 @@ final class DatabaseMigrationService
             default  => "`{$table}`",
         };
 
-        $insertSql = "INSERT INTO {$tableNameQuoted} (" . implode(', ', $quotedColumns) . ") VALUES (" . implode(', ', $placeholders) . ")";
-        $insertStmt = $target->prepare($insertSql);
-
-        $transferred = 0;
-        foreach ($rows as $row) {
-            $params = [];
-            foreach ($row as $k => $v) {
-                $params[':' . $k] = $v;
-            }
-            $insertStmt->execute($params);
-            $transferred++;
-        }
-
-        // Bereinigung nach Einfügung
+        // Vorbereitung Zieldatenbank für Fremdschlüssel/Identity-Einfügungen
         if ($targetDriver === 'sqlsrv') {
             try {
-                $target->exec("SET IDENTITY_INSERT [{$table}] OFF;");
-            } catch (Throwable) {}
+                $target->exec("SET IDENTITY_INSERT [{$table}] ON;");
+            } catch (Throwable) {
+                // Keine Identity-Spalte vorhanden, ignorieren
+            }
         } elseif ($targetDriver === 'pgsql') {
             try {
-                $target->exec("SET session_replication_role = 'origin';");
-                // Sequenz für 'id' Spalte synchronisieren falls vorhanden
-                if (in_array('id', $columns, true)) {
-                    $target->exec("SELECT setval(pg_get_serial_sequence('\"{$table}\"', 'id'), coalesce(max(\"id\"), 1)) FROM \"{$table}\";");
+                $target->exec("SET session_replication_role = 'replica';");
+            } catch (Throwable) {
+                // Fallback falls keine Superuser-Rechte vorhanden
+            }
+        } elseif ($targetDriver === 'mysql') {
+            $target->exec("SET FOREIGN_KEY_CHECKS = 0;");
+        }
+
+        $transferred = 0;
+        try {
+            $insertSql = "INSERT INTO {$tableNameQuoted} (" . implode(', ', $quotedColumns) . ") VALUES (" . implode(', ', $placeholders) . ")";
+            $insertStmt = $target->prepare($insertSql);
+
+            foreach ($rows as $row) {
+                $params = [];
+                foreach ($row as $k => $v) {
+                    $params[':' . $k] = $v;
                 }
-            } catch (Throwable) {}
+                $insertStmt->execute($params);
+                $transferred++;
+            }
+        } finally {
+            // Bereinigung nach Einfügung garantiert ausführen
+            if ($targetDriver === 'sqlsrv') {
+                try {
+                    $target->exec("SET IDENTITY_INSERT [{$table}] OFF;");
+                } catch (Throwable) {
+                }
+            } elseif ($targetDriver === 'pgsql') {
+                try {
+                    $target->exec("SET session_replication_role = 'origin';");
+                    if (in_array('id', $columns, true)) {
+                        $target->exec("SELECT setval(pg_get_serial_sequence('\"{$table}\"', 'id'), coalesce(max(\"id\"), 1)) FROM \"{$table}\";");
+                    }
+                } catch (Throwable) {
+                }
+            } elseif ($targetDriver === 'mysql') {
+                try {
+                    $target->exec("SET FOREIGN_KEY_CHECKS = 1;");
+                } catch (Throwable) {
+                }
+            }
         }
 
         $isFinished = ($offset + $transferred) >= $total;
@@ -607,7 +681,12 @@ final class DatabaseMigrationService
         }
 
         // 2. .env Datei umschreiben
-        $this->updateEnvFile($targetConfig);
+        $envWritten = $this->updateEnvFile($targetConfig);
+        $env = DeploymentEnvironment::detectCurrent(
+            driver:          $targetDriver,
+            dbHost:          (string) ($targetConfig['host'] ?? ''),
+            composeProfiles: (string) Env::get('COMPOSE_PROFILES', ''),
+        );
 
         // 3. Wartungsmodus deaktivieren
         $this->setMaintenanceMode(false);
@@ -638,10 +717,29 @@ final class DatabaseMigrationService
             }
         }
 
+        $message = "Live-Migration erfolgreich abgeschlossen! Die Anwendung wurde auf {$targetDriver} umgestellt.";
+        $nextAction = null;
+        if ($env->isDocker()) {
+            if (!$envWritten) {
+                $message = "Datenbank-Transfer erfolgreich abgeschlossen ({$targetDriver}), aber .env ist im Container schreibgeschützt. Bitte DB_* auf dem Host aktualisieren und Container neu erzeugen.";
+                $nextAction = 'Host-.env aktualisieren und `docker compose up -d --force-recreate app worker` ausführen.';
+            } else {
+                $message = "Live-Migration abgeschlossen ({$targetDriver}) und .env aktualisiert. Erzeuge die Docker-Container neu, damit app & worker die neuen Umgebungsvariablen laden.";
+                $nextAction = 'docker compose up -d --force-recreate app worker';
+            }
+        } elseif (!$envWritten) {
+            $message = "Datenbank-Transfer erfolgreich abgeschlossen ({$targetDriver}), aber .env konnte nicht automatisch geschrieben werden. Bitte DB_* manuell in .env aktualisieren.";
+            $nextAction = '.env manuell anpassen und Webserver/Worker neu laden.';
+        }
+
         return [
-            'success'       => true,
+            'success'     => true,
             'discrepancies' => [],
-            'message'       => "Live-Migration erfolgreich abgeschlossen! Die Anwendung wurde auf {$targetDriver} umgestellt.",
+            'env_written' => $envWritten,
+            'is_docker'   => $env->isDocker(),
+            'environment' => $env->value,
+            'next_action' => $nextAction,
+            'message'     => $message,
         ];
     }
 
@@ -650,11 +748,15 @@ final class DatabaseMigrationService
      *
      * @param array<string, mixed> $newConfig
      */
-    public function updateEnvFile(array $newConfig): void
+    public function updateEnvFile(array $newConfig): bool
     {
         $envPath = $this->basePath . '/.env';
         if (!file_exists($envPath) && file_exists($this->basePath . '/.env.serviceanker')) {
             $envPath = $this->basePath . '/.env.serviceanker';
+        }
+
+        if ((file_exists($envPath) && !is_writable($envPath)) || (!file_exists($envPath) && !is_writable($this->basePath))) {
+            return false;
         }
 
         $driver   = strtolower((string) ($newConfig['driver'] ?? 'mysql'));
@@ -722,7 +824,10 @@ final class DatabaseMigrationService
             }
         }
 
-        file_put_contents($envPath, implode("\n", $newLines) . "\n");
+        $written = @file_put_contents($envPath, implode("\n", $newLines) . "\n");
+        if ($written === false) {
+            return false;
+        }
 
         // Umgebung im aktuellen Laufzeit-Prozess aktualisieren
         foreach ($updates as $k => $v) {
@@ -731,5 +836,6 @@ final class DatabaseMigrationService
         }
 
         Database::resetInstance();
+        return true;
     }
 }

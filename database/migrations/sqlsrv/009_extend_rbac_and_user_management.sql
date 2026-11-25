@@ -7,12 +7,14 @@
 -- ----------------------------------------------------------------------------
 -- 1. Erweiterung: roles (Schutz von Systemrollen & ITIL-Basistyp)
 -- ----------------------------------------------------------------------------
-ALTER TABLE [roles]
-    ADD COLUMN [is_system] TINYINT(1) NOT NULL DEFAULT 0
-         AFTER [description],
-    ADD COLUMN [base_role] NVARCHAR(50) NOT NULL DEFAULT 'requester'
-         AFTER [is_system],
-    ADD INDEX [idx_roles_system] ([is_system]);
+IF COL_LENGTH('roles', 'is_system') IS NULL
+    ALTER TABLE [roles] ADD [is_system] BIT NOT NULL DEFAULT 0;
+
+IF COL_LENGTH('roles', 'base_role') IS NULL
+    ALTER TABLE [roles] ADD [base_role] NVARCHAR(50) NOT NULL DEFAULT 'requester';
+
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID('roles') AND name = 'idx_roles_system')
+    CREATE INDEX [idx_roles_system] ON [roles] ([is_system]);
 
 -- Bestehende 6 Standardrollen als geschützte Systemrollen markieren
 UPDATE [roles] SET [is_system] = 1, [base_role] = [slug] WHERE [slug] IN ('requester', 'agent', 'teamlead', 'approver', 'revisor', 'admin');
@@ -20,51 +22,33 @@ UPDATE [roles] SET [is_system] = 1, [base_role] = [slug] WHERE [slug] IN ('reque
 -- ----------------------------------------------------------------------------
 -- 2. Erweiterung: users (Vorbereitung auth_source für F-003 & Deaktivierungs-Metadaten)
 -- ----------------------------------------------------------------------------
--- Spalte auth_source (falls noch nicht vorhanden)
-SET @col_auth_009_exists = (
-    SELECT COUNT(*) 
-    FROM information_schema.columns 
-    WHERE table_schema = DATABASE() 
-      AND table_name = 'users' 
-      AND column_name = 'auth_source'
-);
-SET @sql_col_auth_009 = IF(
-    @col_auth_009_exists = 0,
-    'ALTER TABLE [users] ADD COLUMN [auth_source] NVARCHAR(20) NOT NULL DEFAULT \'local\' COMMENT \'local = Lokales Passwort, ldap = Active Directory / OpenLDAP\' AFTER [role_id]',
-    'SELECT 1'
-);
-PREPARE stmt_col_auth_009 FROM @sql_col_auth_009;
-EXECUTE stmt_col_auth_009;
-DEALLOCATE PREPARE stmt_col_auth_009;
+IF COL_LENGTH('users', 'auth_source') IS NULL
+    ALTER TABLE [users] ADD [auth_source] NVARCHAR(20) NOT NULL DEFAULT 'local';
 
--- Deaktivierungs-Spalten & Foreign Key (falls noch nicht vorhanden)
-SET @col_deact_exists = (
-    SELECT COUNT(*) 
-    FROM information_schema.columns 
-    WHERE table_schema = DATABASE() 
-      AND table_name = 'users' 
-      AND column_name = 'deactivated_at'
-);
-SET @sql_col_deact = IF(
-    @col_deact_exists = 0,
-    'ALTER TABLE [users] ADD COLUMN [deactivated_at] DATETIME2 NULL DEFAULT NULL AFTER [is_active], ADD COLUMN [deactivated_by_user_id] INT NULL AFTER [deactivated_at], ADD COLUMN [must_change_password] TINYINT(1) NOT NULL DEFAULT 0 COMMENT \'1 = Benutzer muss beim nächsten Login sein Passwort ändern\' AFTER [locked_until], ADD CONSTRAINT [fk_users_deactivated_by] FOREIGN KEY ([deactivated_by_user_id]) REFERENCES [users] ([id]) ON DELETE RESTRICT',
-    'SELECT 1'
-);
-PREPARE stmt_col_deact FROM @sql_col_deact;
-EXECUTE stmt_col_deact;
-DEALLOCATE PREPARE stmt_col_deact;
+IF COL_LENGTH('users', 'deactivated_at') IS NULL
+    ALTER TABLE [users] ADD [deactivated_at] DATETIME2 NULL DEFAULT NULL;
+
+IF COL_LENGTH('users', 'deactivated_by_user_id') IS NULL
+    ALTER TABLE [users] ADD [deactivated_by_user_id] INT NULL;
+
+IF COL_LENGTH('users', 'must_change_password') IS NULL
+    ALTER TABLE [users] ADD [must_change_password] BIT NOT NULL DEFAULT 0;
+
+IF OBJECT_ID(N'[fk_users_deactivated_by]', N'F') IS NULL
+    ALTER TABLE [users] ADD CONSTRAINT [fk_users_deactivated_by] FOREIGN KEY ([deactivated_by_user_id]) REFERENCES [users] ([id]) ON DELETE NO ACTION ON UPDATE NO ACTION;
 
 -- ----------------------------------------------------------------------------
 -- 3. Neue Berechtigung: role.manage
 -- ----------------------------------------------------------------------------
-INSERT INTO [permissions] ([slug], [module], [description])
-VALUES ('role.manage', 'admin', 'Rollen und Berechtigungs-Matrix verwalten')
-ON DUPLICATE KEY UPDATE [module] = VALUES([module]), [description] = VALUES([description]);
+IF EXISTS (SELECT 1 FROM [permissions] WHERE [slug] = 'role.manage')
+    UPDATE [permissions] SET [module] = 'admin', [description] = N'Rollen und Berechtigungs-Matrix verwalten' WHERE [slug] = 'role.manage';
+ELSE
+    INSERT INTO [permissions] ([slug], [module], [description]) VALUES ('role.manage', 'admin', N'Rollen und Berechtigungs-Matrix verwalten');
 
 -- role.manage der Admin-Rolle zuweisen
-INSERT IGNORE INTO [role_permissions] ([role_id], [permission_id])
+INSERT INTO [role_permissions] ([role_id], [permission_id])
 SELECT r.[id], p.[id]
 FROM [roles] r
 CROSS JOIN [permissions] p
-WHERE r.[slug] = 'admin' AND p.[slug] = 'role.manage';
-
+WHERE r.[slug] = 'admin' AND p.[slug] = 'role.manage'
+  AND NOT EXISTS (SELECT 1 FROM [role_permissions] rp WHERE rp.[role_id] = r.[id] AND rp.[permission_id] = p.[id]);

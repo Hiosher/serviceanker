@@ -163,6 +163,7 @@ final readonly class MacroAdminController
     {
         $macroId     = (int) $id;
         $actorUserId = (int) Session::get('user_id', 0);
+        $actorRole   = UserRole::tryFrom((string) Session::get('role_slug', 'requester')) ?? UserRole::REQUESTER;
 
         try {
             $existing = $this->macroExecutionService->requireById($macroId);
@@ -176,6 +177,7 @@ final readonly class MacroAdminController
                 actorUserId: $actorUserId,
                 ipAddress:   $request->ip(),
                 userAgent:   $request->userAgent(),
+                actorRole:   $actorRole,
             );
 
             $statusText = $updated->isActive ? 'aktiviert' : 'deaktiviert';
@@ -195,6 +197,7 @@ final readonly class MacroAdminController
     {
         $macroId     = (int) $id;
         $actorUserId = (int) Session::get('user_id', 0);
+        $actorRole   = UserRole::tryFrom((string) Session::get('role_slug', 'requester')) ?? UserRole::REQUESTER;
 
         try {
             $this->macroExecutionService->deleteMacro(
@@ -202,6 +205,7 @@ final readonly class MacroAdminController
                 actorUserId: $actorUserId,
                 ipAddress:   $request->ip(),
                 userAgent:   $request->userAgent(),
+                actorRole:   $actorRole,
             );
             Session::flash('success', 'Aktions-Makro wurde gelöscht.');
         } catch (AuthorizationException $e) {

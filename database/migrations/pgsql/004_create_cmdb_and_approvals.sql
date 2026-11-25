@@ -34,7 +34,7 @@ CREATE TABLE IF NOT EXISTS "ci_relationships" (
     "child_ci_id" INTEGER NOT NULL ,
     "relation_type" VARCHAR(40) NOT NULL ,
     "created_at" TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    UNIQUE KEY "uq_ci_relationship" ("parent_ci_id", "child_ci_id", "relation_type"),
+    CONSTRAINT "uq_ci_relationship" UNIQUE ("parent_ci_id", "child_ci_id", "relation_type"),
     CONSTRAINT "fk_rel_parent" FOREIGN KEY ("parent_ci_id") REFERENCES "configuration_items" ("id") ON DELETE CASCADE ON UPDATE CASCADE,
     CONSTRAINT "fk_rel_child" FOREIGN KEY ("child_ci_id") REFERENCES "configuration_items" ("id") ON DELETE CASCADE ON UPDATE CASCADE
 );
@@ -50,7 +50,7 @@ CREATE TABLE IF NOT EXISTS "ticket_asset_links" (
     "ci_id" INTEGER NOT NULL,
     "impact_type" VARCHAR(40) NOT NULL DEFAULT 'affected' ,
     "created_at" TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    UNIQUE KEY "uq_ticket_ci" ("ticket_id", "ci_id"),
+    CONSTRAINT "uq_ticket_ci" UNIQUE ("ticket_id", "ci_id"),
     CONSTRAINT "fk_tal_ticket" FOREIGN KEY ("ticket_id") REFERENCES "tickets" ("id") ON DELETE CASCADE ON UPDATE CASCADE,
     CONSTRAINT "fk_tal_ci" FOREIGN KEY ("ci_id") REFERENCES "configuration_items" ("id") ON DELETE RESTRICT ON UPDATE CASCADE
 );
@@ -63,7 +63,7 @@ CREATE INDEX IF NOT EXISTS "idx_link_ci" ON "ticket_asset_links" ("ci_id");
 CREATE TABLE IF NOT EXISTS "ticket_approvals" (
     "id" SERIAL PRIMARY KEY,
     "ticket_id" INTEGER NOT NULL,
-    "step_number" SMALLINT UNSIGNED NOT NULL DEFAULT 1 ,
+    "step_number" SMALLINT NOT NULL DEFAULT 1,
     "approver_id" INTEGER NULL ,
     "role_slug" VARCHAR(50) NOT NULL DEFAULT 'approver' ,
     "status" VARCHAR(30) NOT NULL DEFAULT 'pending' ,
@@ -107,7 +107,7 @@ CREATE TABLE IF NOT EXISTS "kb_articles" (
     "category" VARCHAR(100) NOT NULL,
     "content" TEXT NOT NULL ,
     "solution" TEXT NULL ,
-    "is_public" SMALLINT(1) NOT NULL DEFAULT 1 ,
+    "is_public" SMALLINT NOT NULL DEFAULT 1,
     "author_id" INTEGER NOT NULL,
     "view_count" INTEGER NOT NULL DEFAULT 0,
     "helpful_count" INTEGER NOT NULL DEFAULT 0,
@@ -117,5 +117,5 @@ CREATE TABLE IF NOT EXISTS "kb_articles" (
 );
 CREATE INDEX IF NOT EXISTS "idx_kb_category" ON "kb_articles" ("category");
 CREATE INDEX IF NOT EXISTS "idx_kb_public" ON "kb_articles" ("is_public");
-CREATE INDEX IF NOT EXISTS "idx_kb_search" ON "kb_articles" ("title", "content");
+CREATE INDEX IF NOT EXISTS "idx_kb_search" ON "kb_articles" USING GIN (to_tsvector('simple', COALESCE("title", '') || ' ' || COALESCE("content", '')));
 

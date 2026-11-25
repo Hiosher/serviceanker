@@ -199,7 +199,7 @@ final class ExternalDatabaseSupportTest
         $service = new DatabaseMigrationService();
         $order = $service->getTableTransferOrder();
 
-        $this->assertSame(79, count($order), 'Genau 79 Tabellen im geordneten ETL-Transfer');
+        $this->assertSame(111, count($order), 'Genau 111 Tabellen im geordneten ETL-Transfer');
 
         // Abhängigkeitsprüfungen (Foreign Key Reihenfolge)
         $idxRoles = array_search('roles', $order, true);
@@ -309,7 +309,7 @@ final class ExternalDatabaseSupportTest
         // Umbenennen für Test
         rename($tempEnv, $this->tempStorageDir . '/.env');
 
-        $method->invoke($service, [
+        $written = $method->invoke($service, [
             'driver'                   => 'sqlsrv',
             'host'                     => 'db-cluster.corp.net',
             'port'                     => 1433,
@@ -320,6 +320,7 @@ final class ExternalDatabaseSupportTest
             'encrypt'                  => true,
         ]);
 
+        $this->assertTrue($written === true, 'updateEnvFile liefert true bei beschreibbarer .env');
         $updatedContent = file_get_contents($this->tempStorageDir . '/.env');
         $this->assertStringContains('DB_DRIVER=sqlsrv', $updatedContent, 'Treiber auf sqlsrv umgeschrieben');
         $this->assertStringContains('DB_HOST=db-cluster.corp.net', $updatedContent, 'Host umgeschrieben');
@@ -328,6 +329,24 @@ final class ExternalDatabaseSupportTest
         $this->assertStringContains('DB_USERNAME=sa_app_user', $updatedContent, 'User umgeschrieben');
         $this->assertStringContains('COMPOSE_PROFILES=', $updatedContent, 'local-db Profil entfernt');
         $this->assertStringContains('DB_TRUST_SERVER_CERTIFICATE=true', $updatedContent, 'Trust cert umgeschrieben');
+
+        // Schreibgeschützte .env simulieren
+        chmod($this->tempStorageDir . '/.env', 0444);
+        try {
+            $readOnlyWrite = $method->invoke($service, [
+                'driver'   => 'mysql',
+                'host'     => '127.0.0.1',
+                'port'     => 3306,
+                'database' => 'sa_ro',
+                'username' => 'sa_ro_u',
+                'password' => 'Pass123!',
+            ]);
+            if (function_exists('posix_geteuid') && posix_geteuid() !== 0) {
+                $this->assertTrue($readOnlyWrite === false, 'updateEnvFile liefert false bei schreibgeschützter .env');
+            }
+        } finally {
+            @chmod($this->tempStorageDir . '/.env', 0644);
+        }
 
         $prop->setValue($service, $oldBase);
     }
@@ -459,6 +478,10 @@ final class ExternalDatabaseSupportTest
         $this->assertTrue(isset($masked['port']), 'port vorhanden');
         $this->assertTrue(isset($masked['database']), 'database vorhanden');
         $this->assertTrue(isset($masked['username']), 'username vorhanden');
+        $this->assertTrue(isset($masked['environment']), 'environment vorhanden');
+        $this->assertTrue(isset($masked['environment_label']), 'environment_label vorhanden');
+        $this->assertTrue(isset($masked['is_docker']), 'is_docker vorhanden');
+        $this->assertTrue(isset($masked['env_writable']), 'env_writable vorhanden');
         $this->assertStringContains('***', $masked['host'], 'host ist maskiert');
         $this->assertStringContains('***', $masked['database'], 'database ist maskiert');
         $this->assertStringContains('***', $masked['username'], 'username ist maskiert');

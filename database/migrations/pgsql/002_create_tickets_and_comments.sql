@@ -17,8 +17,8 @@ CREATE TABLE IF NOT EXISTS "service_catalog_items" (
     "default_impact" VARCHAR(20) NOT NULL DEFAULT 'low',
     "default_urgency" VARCHAR(20) NOT NULL DEFAULT 'medium',
     "default_priority" VARCHAR(30) NOT NULL DEFAULT 'p3_medium',
-    "requires_approval" SMALLINT(1) NOT NULL DEFAULT 0 ,
-    "is_active" SMALLINT(1) NOT NULL DEFAULT 1,
+    "requires_approval" SMALLINT NOT NULL DEFAULT 0,
+    "is_active" SMALLINT NOT NULL DEFAULT 1,
     "created_at" TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updated_at" TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
@@ -60,7 +60,7 @@ CREATE INDEX IF NOT EXISTS "idx_tickets_priority" ON "tickets" ("priority");
 CREATE INDEX IF NOT EXISTS "idx_tickets_requester" ON "tickets" ("requester_id");
 CREATE INDEX IF NOT EXISTS "idx_tickets_agent" ON "tickets" ("assigned_agent_id");
 CREATE INDEX IF NOT EXISTS "idx_tickets_created" ON "tickets" ("created_at");
-CREATE INDEX IF NOT EXISTS "ft_tickets_search" ON "tickets" ("title", "description");
+CREATE INDEX IF NOT EXISTS "ft_tickets_search" ON "tickets" USING GIN (to_tsvector('simple', COALESCE("title", '') || ' ' || COALESCE("description", '')));
 
 -- ----------------------------------------------------------------------------
 -- 3. Tabelle: ticket_comments (Öffentliche Kundenkommunikation vs. interne Agenten-Notizen)
@@ -70,7 +70,7 @@ CREATE TABLE IF NOT EXISTS "ticket_comments" (
     "ticket_id" INTEGER NOT NULL,
     "author_id" INTEGER NOT NULL,
     "body" TEXT NOT NULL,
-    "is_internal" SMALLINT(1) NOT NULL DEFAULT 0 ,
+    "is_internal" SMALLINT NOT NULL DEFAULT 0,
     "created_at" TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT "fk_comments_ticket" FOREIGN KEY ("ticket_id") REFERENCES "tickets" ("id") ON DELETE CASCADE ON UPDATE CASCADE,
     CONSTRAINT "fk_comments_author" FOREIGN KEY ("author_id") REFERENCES "users" ("id") ON DELETE RESTRICT ON UPDATE CASCADE
@@ -91,7 +91,7 @@ CREATE TABLE IF NOT EXISTS "ticket_attachments" (
     "mime_type" VARCHAR(120) NOT NULL ,
     "size_bytes" INTEGER NOT NULL,
     "sha256_hash" CHAR(64) NOT NULL ,
-    "is_internal" SMALLINT(1) NOT NULL DEFAULT 0 ,
+    "is_internal" SMALLINT NOT NULL DEFAULT 0,
     "created_at" TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT "fk_attachments_ticket" FOREIGN KEY ("ticket_id") REFERENCES "tickets" ("id") ON DELETE CASCADE ON UPDATE CASCADE,
     CONSTRAINT "fk_attachments_comment" FOREIGN KEY ("comment_id") REFERENCES "ticket_comments" ("id") ON DELETE SET NULL ON UPDATE CASCADE,

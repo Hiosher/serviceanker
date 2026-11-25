@@ -122,17 +122,29 @@ final class UserService
 
         $now = $this->clock->now();
 
-        // 4-Augen-Prinzip: Prüfen, ob die Zielrolle sensibel/privilegiert ist
+        // 4-Augen-Prinzip: Prüfen, ob die Zielrolle sensibel/privilegiert ist (Fail-Closed mit Fallback auf RoleService::DUAL_CONTROL_PERMISSIONS)
         $effectiveRoleId = $dto->roleId;
         $roleAssignmentRequested = false;
 
         if ($existingUser->roleId !== $dto->roleId) {
+            $dualControlSlugs = [];
             try {
                 $dualControlSlugs = $this->permissionRepository->findDualControlSlugs();
-                $targetRolePerms = $targetRole->permissionSlugs !== []
-                    ? $targetRole->permissionSlugs
-                    : $this->roleRepository->findPermissionSlugsByRoleId($targetRole->id);
+            } catch (Throwable) {
+                $dualControlSlugs = [];
+            }
+            if ($dualControlSlugs === []) {
+                $dualControlSlugs = RoleService::DUAL_CONTROL_PERMISSIONS;
+            }
 
+            $targetRolePerms = $targetRole->permissionSlugs !== []
+                ? $targetRole->permissionSlugs
+                : $this->roleRepository->findPermissionSlugsByRoleId($targetRole->id);
+
+            if ($targetRole->baseRole === \App\Enums\UserRole::ADMIN || $targetRole->baseRole === \App\Enums\UserRole::REVISOR) {
+                $roleAssignmentRequested = true;
+                $effectiveRoleId = $existingUser->roleId;
+            } else {
                 foreach ($targetRolePerms as $slug) {
                     if (in_array($slug, $dualControlSlugs, true)) {
                         $roleAssignmentRequested = true;
@@ -140,8 +152,6 @@ final class UserService
                         break;
                     }
                 }
-            } catch (\Throwable) {
-                // Robuster Fallback bei Unittests ohne vollständige DB-Mocks
             }
         }
 
@@ -161,35 +171,38 @@ final class UserService
                 nowUtc:              $now,
             );
 
-            // Falls Zuweisung zu einer privilegierten Rolle: 4-Augen-Antrag stellen
+            // Falls Zuweisung zu einer privilegierten Rolle: 4-Augen-Antrag stellen (ohne Dubletten)
             if ($roleAssignmentRequested) {
-                $reqDto = new RequestRoleAssignmentGrantDto(
-                    roleId:            $targetRole->id,
-                    targetUserId:      $existingUser->id,
-                    requestedByUserId: $dto->actorUserId,
-                    reason:            "Zuweisung zur privilegierten 4AP-Rolle '{$targetRole->name}' über Benutzerverwaltung",
-                    ipAddress:         $dto->ipAddress,
-                    userAgent:         $dto->userAgent,
-                );
-                $reqId = $this->permissionGrantRepo->insertRoleAssignment($reqDto, $now);
+                $existingReq = $this->permissionGrantRepo->findPendingRoleAssignmentByRoleAndUser($targetRole->id, $existingUser->id);
+                if ($existingReq === null) {
+                    $reqDto = new RequestRoleAssignmentGrantDto(
+                        roleId:            $targetRole->id,
+                        targetUserId:      $existingUser->id,
+                        requestedByUserId: $dto->actorUserId,
+                        reason:            "Zuweisung zur privilegierten 4AP-Rolle '{$targetRole->name}' über Benutzerverwaltung",
+                        ipAddress:         $dto->ipAddress,
+                        userAgent:         $dto->userAgent,
+                    );
+                    $reqId = $this->permissionGrantRepo->insertRoleAssignment($reqDto, $now);
 
-                $this->auditLogger->record(new RecordAuditLogDto(
-                    actorUserId: $dto->actorUserId,
-                    entityType:  'permission_grant_request',
-                    entityId:    $reqId,
-                    action:      'role_assignment_requested',
-                    oldValues:   ['current_role_id' => $existingUser->roleId],
-                    newValues:   [
-                        'target_role_id'        => $targetRole->id,
-                        'target_role_name'      => $targetRole->name,
-                        'target_user_id'        => $existingUser->id,
-                        'target_user_name'      => $existingUser->fullName(),
-                        'grant_type'            => PermissionGrantType::ROLE_ASSIGNMENT->value,
-                        'requires_dual_control' => true,
-                    ],
-                    ipAddress:   $dto->ipAddress,
-                    userAgent:   $dto->userAgent,
-                ));
+                    $this->auditLogger->record(new RecordAuditLogDto(
+                        actorUserId: $dto->actorUserId,
+                        entityType:  'permission_grant_request',
+                        entityId:    $reqId,
+                        action:      'role_assignment_requested',
+                        oldValues:   ['current_role_id' => $existingUser->roleId],
+                        newValues:   [
+                            'target_role_id'        => $targetRole->id,
+                            'target_role_name'      => $targetRole->name,
+                            'target_user_id'        => $existingUser->id,
+                            'target_user_name'      => $existingUser->fullName(),
+                            'grant_type'            => PermissionGrantType::ROLE_ASSIGNMENT->value,
+                            'requires_dual_control' => true,
+                        ],
+                        ipAddress:   $dto->ipAddress,
+                        userAgent:   $dto->userAgent,
+                    ));
+                }
             }
 
             $oldValues = [

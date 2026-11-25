@@ -821,6 +821,14 @@ class AppProcurementService
             throw new ValidationException('Dieses Prüf-Gate wartet noch auf den Abschluss vorgeschalteter Gates.');
         }
 
+        if ($dto->onBehalfOfUserId !== null) {
+            $deputyRepo = new \App\Repositories\UserDeputyRepository($this->pdo);
+            $deputy = $deputyRepo->findByUserAndDeputy($dto->onBehalfOfUserId, $dto->actorUserId);
+            if ($deputy === null || !$deputy->isCurrentlyValid($this->clock->now())) {
+                throw new ValidationException('Du besitzt aktuell keine gültige Vertretungsvollmacht für diesen Benutzer.', ['on_behalf_of_user_id' => 'Vertretung unzulässig']);
+            }
+        }
+
         // Bei Freigabe (mit oder ohne Auflagen) Pflichtfelder des Gate-Formulars und Pflichtdokumente prüfen
         if (in_array($dto->decisionStatus, [ProcurementGateStatus::APPROVED, ProcurementGateStatus::APPROVED_WITH_CONDITIONS], true)) {
             $this->validateRequiredDocumentsForGate($req, $gate);
@@ -972,6 +980,20 @@ class AppProcurementService
         // außer wenn das Prüf-Gate explizit dem Antragsteller zugewiesen ist (z. B. Bestätigung, Abnahme oder Klärung).
         if ($dto->voteStatus !== ProcurementGateStatus::REJECTED && $dto->actorUserId === $req->requesterUserId && $gate->assigneeType !== 'requester') {
             throw new ValidationException('Selbstfreigabe nicht zulässig: Als Antragsteller können Sie keine Freigabestimme für Ihr eigenes Verfahren abgeben.', ['actor_user_id' => 'Selbstfreigabe unzulässig']);
+        }
+
+        if ($dto->onBehalfOfUserId !== null) {
+            $deputyRepo = new \App\Repositories\UserDeputyRepository($this->pdo);
+            $deputy = $deputyRepo->findByUserAndDeputy($dto->onBehalfOfUserId, $dto->actorUserId);
+            if ($deputy === null || !$deputy->isCurrentlyValid($this->clock->now())) {
+                throw new ValidationException('Du besitzt aktuell keine gültige Vertretungsvollmacht für diesen Benutzer.', ['on_behalf_of_user_id' => 'Vertretung unzulässig']);
+            }
+            if ($dto->voteStatus !== ProcurementGateStatus::REJECTED && $dto->onBehalfOfUserId === $req->requesterUserId && $gate->assigneeType !== 'requester') {
+                throw new ValidationException('Selbstfreigabe durch Vertretung nicht zulässig.', ['on_behalf_of_user_id' => 'Selbstfreigabe unzulässig']);
+            }
+            if ($this->gateRepository->hasUserVotedOnGate($gate->id, $dto->onBehalfOfUserId)) {
+                throw new ValidationException('Der vertretene Benutzer hat für dieses Prüf-Gate bereits abgestimmt.', ['on_behalf_of_user_id' => 'Bereits abgestimmt']);
+            }
         }
 
         // Dubletten-Prüfung: Hat der Benutzer (oder sein Vertreter) bereits abgestimmt?

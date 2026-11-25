@@ -129,9 +129,9 @@ $csrfToken = Session::getCsrfToken();
 
                         <div class="form-group mb-0">
                             <label for="api_key">API-Schlüssel (optional)</label>
-                            <input type="password" id="api_key" name="api_key" class="form-control"
-                                   value="<?= e($config->apiKey ?? '') ?>"
-                                   placeholder="Nur bei externen APIs erforderlich">
+                            <input type="password" id="api_key" name="api_key" class="form-control" autocomplete="new-password"
+                                   value=""
+                                   placeholder="<?= !empty($config->apiKey) ? 'API-Schlüssel hinterlegt (leer lassen zum Beibehalten)' : 'Nur bei externen APIs erforderlich' ?>">
                         </div>
                     </div>
 

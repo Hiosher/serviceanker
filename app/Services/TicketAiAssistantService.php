@@ -14,6 +14,8 @@ use App\Enums\AiTask;
 use App\Enums\Priority;
 use App\Enums\SystemModule;
 use App\Enums\TicketType;
+use App\Enums\UserRole;
+use App\Exceptions\AuthorizationException;
 use App\Exceptions\ConflictException;
 use App\Exceptions\NotFoundException;
 use App\Exceptions\ValidationException;
@@ -21,6 +23,7 @@ use App\Models\AiTaskConfiguration;
 use App\Models\Ticket;
 use App\Repositories\ServiceCenterRepository;
 use App\Repositories\TicketRepository;
+use App\Repositories\UserRepository;
 use App\Services\Llm\OllamaClient;
 use PDO;
 use Throwable;
@@ -45,6 +48,7 @@ final readonly class TicketAiAssistantService
         private ClockInterface $clock,
         private OllamaClient $llmClient,
         private PDO $pdo,
+        private ?UserRepository $userRepository = null,
     ) {}
 
     // =========================================================================
@@ -93,6 +97,10 @@ final readonly class TicketAiAssistantService
         // 3. Telefonnummern maskieren (deutsche und internationale Muster)
         $text = preg_replace('/(?:\+49|0049|0)[\s\/\-]?[1-9][0-9\s\/\-]{4,14}[0-9]/', '[Telefonnummer maskiert]', $text) ?? $text;
 
+        // 4. XML-/Prompt-Delimiter-Tags neutralisieren (Schutz vor Prompt-Injection, Leitplanke 4)
+        $text = preg_replace('/<\/?[a-zA-Z0-9_\-:]+(?:\s[^>]*)?>/', '', $text) ?? $text;
+        $text = str_replace(['<', '>'], '', $text);
+
         return $text;
     }
 
@@ -126,8 +134,10 @@ final readonly class TicketAiAssistantService
                 error:         'Ticket nicht gefunden.'
             );
         }
+        $this->assertActorCanAccessTicket($ticket, $actorUserId);
 
-        $comments = $this->ticketRepository->findCommentsByTicketId($ticket->id, true);
+        // Für externe Antwortentwürfe niemals interne Agenten-Notizen einbeziehen
+        $comments = $this->ticketRepository->findCommentsByTicketId($ticket->id, false);
         $historyLines = [];
         foreach ($comments as $c) {
             $author = $c->isEmail ? 'Melder (E-Mail)' : $c->authorName;
@@ -212,6 +222,7 @@ final readonly class TicketAiAssistantService
                 error:   'Ticket nicht gefunden.'
             );
         }
+        $this->assertActorCanAccessTicket($ticket, $actorUserId);
 
         // Caching-Prüfung (sofern nicht explizit neu angefordert)
         $isOutdated = false;
@@ -328,6 +339,7 @@ final readonly class TicketAiAssistantService
                 error:   'Ticket nicht gefunden.'
             );
         }
+        $this->assertActorCanAccessTicket($ticket, $actorUserId);
 
         $userPrompt = "<ticket_data>\n"
             . "<title>" . $this->sanitizeContext($ticket->title) . "</title>\n"
@@ -415,6 +427,7 @@ final readonly class TicketAiAssistantService
         if ($ticket === null) {
             throw new NotFoundException("Ticket #{$ticketId} nicht gefunden.");
         }
+        $this->assertActorCanAccessTicket($ticket, $actorUserId, true);
 
         $now = $this->clock->now();
 
@@ -491,6 +504,7 @@ final readonly class TicketAiAssistantService
                 error:   'Ticket nicht gefunden.'
             );
         }
+        $this->assertActorCanAccessTicket($ticket, $actorUserId);
 
         $resolution = $ticket->resolutionSummary;
         if ($resolution === null || trim($resolution) === '') {
@@ -550,5 +564,89 @@ final readonly class TicketAiAssistantService
             modelUsed:       $res->modelUsed,
             durationMs:      $res->durationMs
         );
+    }
+
+    private function assertActorCanAccessTicket(
+        Ticket $ticket,
+        int $actorUserId,
+        bool $requireStaffCenterMembership = false,
+    ): void {
+        $actorInfo = $this->resolveActorRoleAndPerms($actorUserId);
+        if ($requireStaffCenterMembership) {
+            if ($this->userRepository !== null && $actorInfo === null) {
+                throw new AuthorizationException('Nur aktive IT-Service-Desk-Mitarbeiter dürfen Triage-Empfehlungen übernehmen.');
+            }
+            if ($actorInfo !== null && !$actorInfo['role']->isStaff()) {
+                throw new AuthorizationException('Nur IT-Service-Desk-Mitarbeiter dürfen Triage-Empfehlungen übernehmen.');
+            }
+        }
+
+        if ($ticket->serviceCenterId <= 0) {
+            return;
+        }
+        if (!$requireStaffCenterMembership && $ticket->requesterId === $actorUserId) {
+            return;
+        }
+
+        $center = $this->serviceCenterRepository->findById($ticket->serviceCenterId);
+        if ($center === null || !$center->isConfidential) {
+            return;
+        }
+
+        $hasGlobalView = false;
+        if ($actorInfo !== null) {
+            if ($actorInfo['role'] === UserRole::ADMIN || $actorInfo['role'] === UserRole::REVISOR) {
+                $hasGlobalView = true;
+            } elseif (in_array('service_center.view_all', $actorInfo['perms'], true)) {
+                $hasGlobalView = true;
+            }
+        }
+
+        if (!$hasGlobalView && ($actorUserId <= 0 || !$this->serviceCenterRepository->isUserAssignedToCenter($ticket->serviceCenterId, $actorUserId))) {
+            throw new AuthorizationException('Du besitzt keine Berechtigung für vertrauliche Tickets dieses Service-Centers.');
+        }
+    }
+
+    /**
+     * @return array{role: UserRole, perms: list<string>}|null
+     */
+    private function resolveActorRoleAndPerms(int $userId): ?array
+    {
+        if ($userId <= 0) {
+            return null;
+        }
+
+        if ($this->userRepository !== null) {
+            $user = $this->userRepository->findById($userId);
+            if ($user === null || !$user->isActive) {
+                return null;
+            }
+            return [
+                'role'  => $user->role,
+                'perms' => $this->userRepository->findPermissionSlugsByRoleId($user->roleId),
+            ];
+        }
+
+        try {
+            $stmt = $this->pdo->prepare('SELECT u.role_id, r.slug, r.base_role FROM users u JOIN roles r ON r.id = u.role_id WHERE u.id = :id AND u.is_active = 1 LIMIT 1');
+            $stmt->execute([':id' => $userId]);
+            $row = $stmt->fetch(PDO::FETCH_ASSOC);
+            if (!is_array($row)) {
+                return null;
+            }
+            $role = UserRole::tryFrom((string) ($row['base_role'] ?? $row['slug'] ?? ''));
+            if ($role === null) {
+                return null;
+            }
+            $pStmt = $this->pdo->prepare('SELECT p.slug FROM permissions p JOIN role_permissions rp ON rp.permission_id = p.id WHERE rp.role_id = :rid');
+            $pStmt->execute([':rid' => (int) ($row['role_id'] ?? 0)]);
+            $perms = $pStmt->fetchAll(PDO::FETCH_COLUMN);
+            return [
+                'role'  => $role,
+                'perms' => is_array($perms) ? array_values(array_map('strval', $perms)) : [],
+            ];
+        } catch (Throwable) {
+            return null;
+        }
     }
 }

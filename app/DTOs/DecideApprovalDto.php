@@ -16,5 +16,6 @@ final readonly class DecideApprovalDto
         public ?string $comment,
         public int $userId,
         public string $userRoleSlug,
+        public ?int $expectedTicketId = null,
     ) {}
 }

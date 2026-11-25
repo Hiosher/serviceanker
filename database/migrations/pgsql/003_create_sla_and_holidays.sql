@@ -15,14 +15,14 @@ CREATE TABLE IF NOT EXISTS "sla_profiles" (
     "priority" VARCHAR(30) NOT NULL UNIQUE ,
     "response_time_minutes" INTEGER NOT NULL ,
     "resolution_time_minutes" INTEGER NOT NULL ,
-    "warning_threshold_percent" SMALLINT UNSIGNED NOT NULL DEFAULT 80 ,
-    "timezone" VARCHAR(64) NOT NULL DEFAULT 'Europe/Berlin' ,
-    "calendar_code" VARCHAR(30) NOT NULL DEFAULT 'DE-BUND' ,
-    "is_24x7" SMALLINT(1) NOT NULL DEFAULT 0 ,
-    "business_days" JSONB NOT NULL ,
-    "work_start_time" TIME NOT NULL DEFAULT '08:00:00' ,
-    "work_end_time" TIME NOT NULL DEFAULT '17:00:00' ,
-    "is_active" SMALLINT(1) NOT NULL DEFAULT 1,
+    "warning_threshold_percent" SMALLINT NOT NULL DEFAULT 80,
+    "timezone" VARCHAR(64) NOT NULL DEFAULT 'Europe/Berlin',
+    "calendar_code" VARCHAR(30) NOT NULL DEFAULT 'DE-BUND',
+    "is_24x7" SMALLINT NOT NULL DEFAULT 0,
+    "business_days" JSONB NOT NULL,
+    "work_start_time" TIME NOT NULL DEFAULT '08:00:00',
+    "work_end_time" TIME NOT NULL DEFAULT '17:00:00',
+    "is_active" SMALLINT NOT NULL DEFAULT 1,
     "created_at" TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updated_at" TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
@@ -34,12 +34,12 @@ CREATE INDEX IF NOT EXISTS "idx_sla_active" ON "sla_profiles" ("is_active");
 -- ----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS "holidays" (
     "id" SERIAL PRIMARY KEY,
-    "calendar_code" VARCHAR(30) NOT NULL DEFAULT 'DE-BUND' ,
-    "holiday_date" DATE NOT NULL ,
-    "name" VARCHAR(120) NOT NULL ,
-    "is_half_day" SMALLINT(1) NOT NULL DEFAULT 0 ,
+    "calendar_code" VARCHAR(30) NOT NULL DEFAULT 'DE-BUND',
+    "holiday_date" DATE NOT NULL,
+    "name" VARCHAR(120) NOT NULL,
+    "is_half_day" SMALLINT NOT NULL DEFAULT 0,
     "created_at" TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    UNIQUE KEY "uq_holidays_calendar_date" ("calendar_code", "holiday_date")
+    CONSTRAINT "uq_holidays_calendar_date" UNIQUE ("calendar_code", "holiday_date")
 );
 CREATE INDEX IF NOT EXISTS "idx_holidays_date" ON "holidays" ("holiday_date");
 
@@ -47,17 +47,22 @@ CREATE INDEX IF NOT EXISTS "idx_holidays_date" ON "holidays" ("holiday_date");
 -- 3. Erweiterung der Tabelle: tickets (SLA-Zuweisung, Fristen & E-Mail-Thread-ID)
 -- ----------------------------------------------------------------------------
 ALTER TABLE "tickets"
-    ADD COLUMN "sla_profile_id" INTEGER NULL DEFAULT NULL  AFTER "priority",
-    ADD COLUMN "first_response_due_at" TIMESTAMP NULL DEFAULT NULL  AFTER "version",
-    ADD COLUMN "first_responded_at" TIMESTAMP NULL DEFAULT NULL  AFTER "first_response_due_at",
-    ADD COLUMN "resolution_due_at" TIMESTAMP NULL DEFAULT NULL  AFTER "first_responded_at",
-    ADD COLUMN "sla_paused_seconds" INTEGER NOT NULL DEFAULT 0  AFTER "resolution_due_at",
-    ADD COLUMN "sla_warning_sent_at" TIMESTAMP NULL DEFAULT NULL  AFTER "sla_paused_seconds",
-    ADD COLUMN "sla_breached_at" TIMESTAMP NULL DEFAULT NULL  AFTER "sla_warning_sent_at",
-    ADD COLUMN "external_message_id" VARCHAR(255) NULL DEFAULT NULL  AFTER "sla_breached_at",
-    ADD INDEX "idx_tickets_sla_due" ("status", "resolution_due_at"),
-    ADD INDEX "idx_tickets_ext_msgid" ("external_message_id"),
-    ADD CONSTRAINT "fk_tickets_sla_profile" FOREIGN KEY ("sla_profile_id") REFERENCES "sla_profiles" ("id") ON DELETE SET NULL ON UPDATE CASCADE;
+    ADD COLUMN IF NOT EXISTS "sla_profile_id" INTEGER NULL DEFAULT NULL,
+    ADD COLUMN IF NOT EXISTS "first_response_due_at" TIMESTAMP NULL DEFAULT NULL,
+    ADD COLUMN IF NOT EXISTS "first_responded_at" TIMESTAMP NULL DEFAULT NULL,
+    ADD COLUMN IF NOT EXISTS "resolution_due_at" TIMESTAMP NULL DEFAULT NULL,
+    ADD COLUMN IF NOT EXISTS "sla_paused_seconds" INTEGER NOT NULL DEFAULT 0,
+    ADD COLUMN IF NOT EXISTS "sla_warning_sent_at" TIMESTAMP NULL DEFAULT NULL,
+    ADD COLUMN IF NOT EXISTS "sla_breached_at" TIMESTAMP NULL DEFAULT NULL,
+    ADD COLUMN IF NOT EXISTS "external_message_id" VARCHAR(255) NULL DEFAULT NULL;
+CREATE INDEX IF NOT EXISTS "idx_tickets_sla_due" ON "tickets" ("status", "resolution_due_at");
+CREATE INDEX IF NOT EXISTS "idx_tickets_ext_msgid" ON "tickets" ("external_message_id");
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_tickets_sla_profile') THEN
+        ALTER TABLE "tickets" ADD CONSTRAINT "fk_tickets_sla_profile" FOREIGN KEY ("sla_profile_id") REFERENCES "sla_profiles" ("id") ON DELETE SET NULL ON UPDATE CASCADE;
+    END IF;
+END $$;
 
 -- ----------------------------------------------------------------------------
 -- 4. Tabelle: sla_pauses (SLA-Pause-Tracking nach dem Stop-Watch-Prinzip)
@@ -88,7 +93,7 @@ CREATE TABLE IF NOT EXISTS "routing_rules" (
     "target_agent_id" INTEGER NULL ,
     "subtask_templates" JSONB NULL ,
     "priority_order" INTEGER NOT NULL DEFAULT 10,
-    "is_active" SMALLINT(1) NOT NULL DEFAULT 1,
+    "is_active" SMALLINT NOT NULL DEFAULT 1,
     "created_at" TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT "fk_routing_agent" FOREIGN KEY ("target_agent_id") REFERENCES "users" ("id") ON DELETE SET NULL ON UPDATE CASCADE
 );
@@ -102,7 +107,7 @@ CREATE TABLE IF NOT EXISTS "ticket_subtasks" (
     "ticket_id" INTEGER NOT NULL,
     "title" VARCHAR(255) NOT NULL,
     "assigned_group" VARCHAR(100) NOT NULL ,
-    "is_completed" SMALLINT(1) NOT NULL DEFAULT 0,
+    "is_completed" SMALLINT NOT NULL DEFAULT 0,
     "completed_by_user_id" INTEGER NULL,
     "completed_at" TIMESTAMP NULL DEFAULT NULL,
     "created_at" TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -125,8 +130,8 @@ CREATE TABLE IF NOT EXISTS "mail_queue" (
     "message_id_header" VARCHAR(255) NOT NULL UNIQUE ,
     "in_reply_to_header" VARCHAR(255) NULL,
     "status" VARCHAR(30) NOT NULL DEFAULT 'queued' ,
-    "attempts" SMALLINT UNSIGNED NOT NULL DEFAULT 0,
-    "max_attempts" SMALLINT UNSIGNED NOT NULL DEFAULT 3,
+    "attempts" SMALLINT NOT NULL DEFAULT 0,
+    "max_attempts" SMALLINT NOT NULL DEFAULT 3,
     "last_error" TEXT NULL,
     "scheduled_at" TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "sent_at" TIMESTAMP NULL DEFAULT NULL,

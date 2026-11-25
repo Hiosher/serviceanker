@@ -992,11 +992,12 @@ final readonly class TicketController
 
         try {
             $this->approvalService->decide(new DecideApprovalDto(
-                approvalId:   $approvalId,
-                decision:     $decision,
-                comment:      $comment !== '' ? $comment : null,
-                userId:       $userId,
-                userRoleSlug: $roleSlug,
+                approvalId:       $approvalId,
+                decision:         $decision,
+                comment:          $comment !== '' ? $comment : null,
+                userId:           $userId,
+                userRoleSlug:     $roleSlug,
+                expectedTicketId: $ticketId,
             ));
             Session::flash('success', "Freigabeentscheidung ({$decision->label()}) wurde erfasst.");
         } catch (ValidationException|AuthorizationException|NotFoundException $e) {
@@ -1019,7 +1020,7 @@ final readonly class TicketController
                 userId:         $userId,
             ), $request->ip(), $request->userAgent());
             Session::flash('success', 'Ticket erfolgreich an Master-Ticket gekoppelt.');
-        } catch (ValidationException|NotFoundException $e) {
+        } catch (AuthorizationException|ValidationException|NotFoundException $e) {
             Session::flash('error', $e->getMessage());
         }
 

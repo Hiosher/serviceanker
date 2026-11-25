@@ -191,21 +191,66 @@ class UserQuickLinkRepository
         }
 
         try {
-            $this->pdo->exec("
-                CREATE TABLE IF NOT EXISTS user_quick_links (
-                    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-                    user_id INT UNSIGNED NOT NULL,
-                    title VARCHAR(60) NOT NULL,
-                    url VARCHAR(255) NOT NULL,
-                    icon VARCHAR(40) NOT NULL DEFAULT 'bookmark',
-                    sort_order INT NOT NULL DEFAULT 0,
-                    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-                    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-                    INDEX idx_uql_user_sort (user_id, sort_order)
-                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-            ");
+            $driver = (string) $this->pdo->getAttribute(PDO::ATTR_DRIVER_NAME);
+            if ($driver === 'sqlite') {
+                $this->pdo->exec("
+                    CREATE TABLE IF NOT EXISTS user_quick_links (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        user_id INTEGER NOT NULL,
+                        title VARCHAR(60) NOT NULL,
+                        url VARCHAR(255) NOT NULL,
+                        icon VARCHAR(40) NOT NULL DEFAULT 'bookmark',
+                        sort_order INTEGER NOT NULL DEFAULT 0,
+                        created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                        updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+                    )
+                ");
+            } elseif ($driver === 'pgsql') {
+                $this->pdo->exec('
+                    CREATE TABLE IF NOT EXISTS "user_quick_links" (
+                        "id" SERIAL PRIMARY KEY,
+                        "user_id" INTEGER NOT NULL,
+                        "title" VARCHAR(60) NOT NULL,
+                        "url" VARCHAR(255) NOT NULL,
+                        "icon" VARCHAR(40) NOT NULL DEFAULT \'bookmark\',
+                        "sort_order" INTEGER NOT NULL DEFAULT 0,
+                        "created_at" TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                        "updated_at" TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+                    )
+                ');
+            } elseif ($driver === 'sqlsrv') {
+                $this->pdo->exec("
+                    IF NOT EXISTS (SELECT * FROM sys.tables WHERE name = 'user_quick_links')
+                    BEGIN
+                        CREATE TABLE [user_quick_links] (
+                            [id] INT IDENTITY(1,1) PRIMARY KEY,
+                            [user_id] INT NOT NULL,
+                            [title] NVARCHAR(60) NOT NULL,
+                            [url] NVARCHAR(255) NOT NULL,
+                            [icon] NVARCHAR(40) NOT NULL DEFAULT 'bookmark',
+                            [sort_order] INT NOT NULL DEFAULT 0,
+                            [created_at] DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
+                            [updated_at] DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME()
+                        );
+                    END
+                ");
+            } else {
+                $this->pdo->exec("
+                    CREATE TABLE IF NOT EXISTS user_quick_links (
+                        id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+                        user_id INT UNSIGNED NOT NULL,
+                        title VARCHAR(60) NOT NULL,
+                        url VARCHAR(255) NOT NULL,
+                        icon VARCHAR(40) NOT NULL DEFAULT 'bookmark',
+                        sort_order INT NOT NULL DEFAULT 0,
+                        created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                        updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+                        INDEX idx_uql_user_sort (user_id, sort_order)
+                    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+                ");
+            }
         } catch (Throwable) {
-            // Ignore if already exists or dialect specific
+            // Ignore if already exists or insufficient DDL privileges
         }
     }
 }

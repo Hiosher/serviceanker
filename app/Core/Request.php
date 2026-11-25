@@ -186,33 +186,49 @@ final class Request
 
     public function ip(): string
     {
-        return (string)($_SERVER['REMOTE_ADDR'] ?? '0.0.0.0');
+        return (string) ($this->server('REMOTE_ADDR') ?? '0.0.0.0');
     }
 
     public function userAgent(): string
     {
-        return substr((string)($_SERVER['HTTP_USER_AGENT'] ?? 'Unknown'), 0, 255);
+        return substr((string) ($this->server('HTTP_USER_AGENT') ?? 'Unknown'), 0, 255);
+    }
+
+    public function isFromTrustedProxy(): bool
+    {
+        $trusted = trim((string) Env::get('TRUSTED_PROXIES', ''));
+        if ($trusted === '') {
+            return false;
+        }
+
+        return UrlSafetyValidator::ipMatchesAllowlist($this->ip(), $trusted);
     }
 
     public function isSecure(): bool
     {
         $https = $this->server('HTTPS');
-        if ($https !== null && strtolower((string)$https) !== 'off' && (string)$https !== '') {
+        if ($https !== null && strtolower((string) $https) !== 'off' && (string) $https !== '') {
             return true;
         }
 
-        $forwardedProto = $this->server('HTTP_X_FORWARDED_PROTO');
-        if ($forwardedProto !== null && strtolower((string)$forwardedProto) === 'https') {
-            return true;
-        }
+        // Proxy-Header nur akzeptieren, wenn die direkte Verbindung von einem vertrauenswürdigen Reverse Proxy stammt
+        if ($this->isFromTrustedProxy()) {
+            $forwardedProto = $this->server('HTTP_X_FORWARDED_PROTO');
+            if ($forwardedProto !== null) {
+                $firstProto = strtolower(trim(explode(',', (string) $forwardedProto, 2)[0]));
+                if ($firstProto === 'https') {
+                    return true;
+                }
+            }
 
-        $frontEndHttps = $this->server('HTTP_FRONT_END_HTTPS');
-        if ($frontEndHttps !== null && strtolower((string)$frontEndHttps) !== 'off') {
-            return true;
+            $frontEndHttps = $this->server('HTTP_FRONT_END_HTTPS');
+            if ($frontEndHttps !== null && strtolower((string) $frontEndHttps) !== 'off' && (string) $frontEndHttps !== '') {
+                return true;
+            }
         }
 
         $serverPort = $this->server('SERVER_PORT');
-        if ($serverPort !== null && (int)$serverPort === 443) {
+        if ($serverPort !== null && (int) $serverPort === 443) {
             return true;
         }
 
@@ -226,17 +242,31 @@ final class Request
 
     public function host(): string
     {
-        $host = $this->server('HTTP_HOST') ?? $this->server('SERVER_NAME') ?? 'localhost';
-        return (string) $host;
+        $rawHost = trim((string) ($this->server('HTTP_HOST') ?? $this->server('SERVER_NAME') ?? ''));
+        if ($rawHost !== '' && strpbrk($rawHost, "\r\n\0/\\@ \t") === false) {
+            if (preg_match('/^(?:\[[0-9a-fA-F:]+\]|[a-zA-Z0-9.-]+)(?::\d{1,5})?$/', $rawHost)) {
+                return $rawHost;
+            }
+        }
+
+        $appUrlHost = parse_url((string) Env::get('APP_URL', ''), PHP_URL_HOST);
+        if (is_string($appUrlHost) && $appUrlHost !== '') {
+            $appUrlPort = parse_url((string) Env::get('APP_URL', ''), PHP_URL_PORT);
+            return $appUrlPort !== null ? "{$appUrlHost}:{$appUrlPort}" : $appUrlHost;
+        }
+
+        return 'localhost';
     }
 
     public function uri(): string
     {
-        return (string) (
+        $raw = (string) (
             $this->server('REQUEST_URI')
             ?? $this->server('HTTP_X_ORIGINAL_URL')
             ?? $this->server('UNENCODED_URL')
             ?? '/'
         );
+        $clean = str_replace(["\r", "\n", "\0"], '', $raw);
+        return $clean !== '' && str_starts_with($clean, '/') ? $clean : '/' . ltrim($clean, '/');
     }
 }

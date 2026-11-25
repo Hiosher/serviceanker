@@ -11,11 +11,11 @@ CREATE TABLE IF NOT EXISTS "webhook_subscriptions" (
     "name" VARCHAR(120) NOT NULL,
     "target_url" VARCHAR(255) NOT NULL,
     "http_method" VARCHAR(10) NOT NULL DEFAULT 'POST',
-    "secret_token" VARCHAR(100) NULL ,
-    "subscribed_events" JSONB NOT NULL ,
+    "secret_token" VARCHAR(100) NULL,
+    "subscribed_events" JSONB NOT NULL,
     "filter_service_center_id" INTEGER NULL,
-    "payload_format" VARCHAR(20) NOT NULL DEFAULT 'generic_json' ,
-    "is_active" SMALLINT(1) NOT NULL DEFAULT 1,
+    "payload_format" VARCHAR(20) NOT NULL DEFAULT 'generic_json',
+    "is_active" SMALLINT NOT NULL DEFAULT 1,
     "created_at" TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT "fk_ws_sc" FOREIGN KEY ("filter_service_center_id") REFERENCES "service_centers" ("id") ON DELETE CASCADE
 );
@@ -29,8 +29,8 @@ CREATE TABLE IF NOT EXISTS "webhook_queue" (
     "subscription_id" INTEGER NOT NULL,
     "event_name" VARCHAR(100) NOT NULL,
     "payload_json" TEXT NOT NULL,
-    "status" VARCHAR(20) NOT NULL DEFAULT 'queued' ,
-    "attempts" SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+    "status" VARCHAR(20) NOT NULL DEFAULT 'queued',
+    "attempts" SMALLINT NOT NULL DEFAULT 0,
     "last_http_code" INTEGER NULL,
     "last_error" TEXT NULL,
     "scheduled_at" TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -48,7 +48,7 @@ CREATE TABLE IF NOT EXISTS "monitoring_api_tokens" (
     "name" VARCHAR(120) NOT NULL,
     "token_hash" VARCHAR(64) NOT NULL UNIQUE,
     "default_service_center_id" INTEGER NULL,
-    "is_active" SMALLINT(1) NOT NULL DEFAULT 1,
+    "is_active" SMALLINT NOT NULL DEFAULT 1,
     "last_used_at" TIMESTAMP NULL DEFAULT NULL,
     "created_at" TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT "fk_mat_sc" FOREIGN KEY ("default_service_center_id") REFERENCES "service_centers" ("id") ON DELETE SET NULL
@@ -58,21 +58,9 @@ CREATE INDEX IF NOT EXISTS "idx_mat_active" ON "monitoring_api_tokens" ("is_acti
 -- ----------------------------------------------------------------------------
 -- 4. Erweiterung: tickets (Alarm-Deduplizierung für Monitoring-Trigger)
 -- ----------------------------------------------------------------------------
-SET @col_ext_alarm_exists = (
-    SELECT COUNT(*) 
-    FROM information_schema.columns 
-    WHERE table_schema = DATABASE() 
-      AND table_name = 'tickets' 
-      AND column_name = 'external_alarm_id'
-);
-SET @sql_col_ext_alarm = IF(
-    @col_ext_alarm_exists = 0,
-    'ALTER TABLE "tickets" ADD COLUMN "external_alarm_id" VARCHAR(100) NULL AFTER "master_ticket_id", ADD INDEX "idx_tickets_ext_alarm" ("external_alarm_id")',
-    'SELECT 1'
-);
-PREPARE stmt_col_ext_alarm FROM @sql_col_ext_alarm;
-EXECUTE stmt_col_ext_alarm;
-DEALLOCATE PREPARE stmt_col_ext_alarm;
+ALTER TABLE "tickets"
+    ADD COLUMN IF NOT EXISTS "external_alarm_id" VARCHAR(100) NULL;
+CREATE INDEX IF NOT EXISTS "idx_tickets_ext_alarm" ON "tickets" ("external_alarm_id");
 
 -- ----------------------------------------------------------------------------
 -- 5. Berechtigungen (RBAC) & Rollenzuweisungen
@@ -81,21 +69,22 @@ INSERT INTO "permissions" ("slug", "module", "description")
 VALUES
     ('webhook.manage', 'webhooks', 'Webhook-Abonnements pflegen, Inbound-API-Tokens verwalten, Webhook-Queue überwachen'),
     ('webhook.view',   'webhooks', 'Webhook-Konfigurationen, Logs und Queue-Status einsehen')
-ON DUPLICATE KEY UPDATE
-    "module" = VALUES("module"),
-    "description" = VALUES("description");
+ON CONFLICT ("slug") DO UPDATE SET
+    "module" = EXCLUDED."module",
+    "description" = EXCLUDED."description";
 
 -- Admin erhält vollen Zugriff
-INSERT IGNORE INTO "role_permissions" ("role_id", "permission_id")
+INSERT INTO "role_permissions" ("role_id", "permission_id")
 SELECT r."id", p."id"
 FROM "roles" r
 CROSS JOIN "permissions" p
-WHERE r."slug" = 'admin' AND p."slug" IN ('webhook.manage', 'webhook.view');
+WHERE r."slug" = 'admin' AND p."slug" IN ('webhook.manage', 'webhook.view')
+ON CONFLICT ("role_id", "permission_id") DO NOTHING;
 
 -- Teamlead und Revisor erhalten Lesezugriff
-INSERT IGNORE INTO "role_permissions" ("role_id", "permission_id")
+INSERT INTO "role_permissions" ("role_id", "permission_id")
 SELECT r."id", p."id"
 FROM "roles" r
 CROSS JOIN "permissions" p
-WHERE r."slug" IN ('teamlead', 'revisor') AND p."slug" = 'webhook.view';
-
+WHERE r."slug" IN ('teamlead', 'revisor') AND p."slug" = 'webhook.view'
+ON CONFLICT ("role_id", "permission_id") DO NOTHING;

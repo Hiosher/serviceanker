@@ -315,6 +315,15 @@ class ProblemRepository
             $params[':sc_id'] = (int) $filters['service_center_id'];
         }
 
+        if (isset($filters['allowed_service_center_ids']) && is_array($filters['allowed_service_center_ids'])) {
+            $allowedIds = array_values(array_unique(array_filter(array_map('intval', $filters['allowed_service_center_ids']), static fn(int $id): bool => $id > 0)));
+            if ($allowedIds === []) {
+                $conditions[] = '1 = 0';
+            } else {
+                $conditions[] = 'p.`service_center_id` IN (' . implode(',', $allowedIds) . ')';
+            }
+        }
+
         if (!empty($filters['priority'])) {
             $prioVal = $filters['priority'] instanceof Priority ? $filters['priority']->value : (string) $filters['priority'];
             $conditions[] = "p.`priority` = :priority";

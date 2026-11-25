@@ -284,6 +284,13 @@ class LdapSyncService
                     $errors[] = "Fehler beim Anlegen von '{$record->username}': " . $e->getMessage();
                 }
             } else {
+                // Lokale Administrator- oder Prüferkonten dürfen niemals per LDAP-Sync überschrieben werden
+                if ($existing->authSource !== 'ldap' && in_array($existing->role->value, ['admin', 'revisor'], true)) {
+                    $warnings[] = "Konto '{$existing->username}' übersprungen (lokales Admin-/Prüferkonto vor Übernahme geschützt).";
+                    $skipped++;
+                    continue;
+                }
+
                 // Update existing user
                 $this->pdo->beginTransaction();
                 try {
@@ -300,7 +307,11 @@ class LdapSyncService
                     );
 
                     if (!$record->isActive && $existing->isActive) {
-                        $this->userRepository->deactivateUser($existing->id, $now);
+                        if ($existing->role->value === 'admin' && $this->userRepository->countActiveAdmins() <= 1) {
+                            $warnings[] = "Letzter aktiver Systemadministrator '{$existing->username}' darf nicht deaktiviert werden.";
+                        } else {
+                            $this->userRepository->deactivateUser($existing->id, $now);
+                        }
                     }
 
                     $this->auditLogger->record(new RecordAuditLogDto(
@@ -334,6 +345,10 @@ class LdapSyncService
         if ($config->deactivateMissingUsers) {
             foreach ($existingLdapUsers as $eu) {
                 if ($eu->isActive && !empty($eu->ldapGuid) && !isset($seenGuids[$eu->ldapGuid])) {
+                    if ($eu->role->value === 'admin' && $this->userRepository->countActiveAdmins() <= 1) {
+                        $warnings[] = "Letzter aktiver Systemadministrator '{$eu->username}' wird trotz Abwesenheit im LDAP nicht deaktiviert.";
+                        continue;
+                    }
                     $this->pdo->beginTransaction();
                     try {
                         $this->userRepository->deactivateUser($eu->id, $now);
@@ -431,7 +446,8 @@ class LdapSyncService
             $mappingNameLower = strtolower($mapping->groupName);
 
             foreach ($userGroupsLower as $ug) {
-                if ($ug === $mappingDnLower || $ug === $mappingNameLower || str_contains($ug, "cn={$mappingNameLower},") || str_starts_with($ug, "cn={$mappingNameLower}")) {
+                $cnPattern = '/(?:^|,)cn=' . preg_quote($mappingNameLower, '/') . '(?:,|$)/i';
+                if ($ug === $mappingDnLower || $ug === $mappingNameLower || preg_match($cnPattern, $ug) === 1) {
                     return $mapping->targetRoleId;
                 }
             }

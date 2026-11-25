@@ -7,147 +7,71 @@
 -- ----------------------------------------------------------------------------
 -- 1. Tabelle service_catalog_items erweitern
 -- ----------------------------------------------------------------------------
+IF COL_LENGTH('service_catalog_items', 'template_type') IS NULL
+    ALTER TABLE [service_catalog_items] ADD [template_type] NVARCHAR(30) NOT NULL DEFAULT 'service_request';
 
--- Spalte template_type (incident vs service_request)
-SET @col_template_type_exists = (
-    SELECT COUNT(*)
-    FROM information_schema.columns
-    WHERE table_schema = DATABASE()
-      AND table_name = 'service_catalog_items'
-      AND column_name = 'template_type'
-);
-SET @sql_col_template_type = IF(
-    @col_template_type_exists = 0,
-    'ALTER TABLE [service_catalog_items] ADD COLUMN [template_type] NVARCHAR(30) NOT NULL DEFAULT \'service_request\' COMMENT \'Backed Enum TicketType: incident, service_request\' AFTER [slug]',
-    'SELECT 1'
-);
-PREPARE stmt_col_template_type FROM @sql_col_template_type;
-EXECUTE stmt_col_template_type;
-DEALLOCATE PREPARE stmt_col_template_type;
+IF COL_LENGTH('service_catalog_items', 'default_title_prefix') IS NULL
+    ALTER TABLE [service_catalog_items] ADD [default_title_prefix] NVARCHAR(150) NULL;
 
--- Spalte default_title_prefix
-SET @col_default_title_prefix_exists = (
-    SELECT COUNT(*)
-    FROM information_schema.columns
-    WHERE table_schema = DATABASE()
-      AND table_name = 'service_catalog_items'
-      AND column_name = 'default_title_prefix'
-);
-SET @sql_col_default_title_prefix = IF(
-    @col_default_title_prefix_exists = 0,
-    'ALTER TABLE [service_catalog_items] ADD COLUMN [default_title_prefix] NVARCHAR(150) NULL COMMENT \'Optionaler Vorlagen-Betreff für Ticket-Erstellung\' AFTER [description]',
-    'SELECT 1'
-);
-PREPARE stmt_col_default_title_prefix FROM @sql_col_default_title_prefix;
-EXECUTE stmt_col_default_title_prefix;
-DEALLOCATE PREPARE stmt_col_default_title_prefix;
+IF COL_LENGTH('service_catalog_items', 'default_description_template') IS NULL
+    ALTER TABLE [service_catalog_items] ADD [default_description_template] NVARCHAR(MAX) NULL;
 
--- Spalte default_description_template
-SET @col_default_desc_exists = (
-    SELECT COUNT(*)
-    FROM information_schema.columns
-    WHERE table_schema = DATABASE()
-      AND table_name = 'service_catalog_items'
-      AND column_name = 'default_description_template'
-);
-SET @sql_col_default_desc = IF(
-    @col_default_desc_exists = 0,
-    'ALTER TABLE [service_catalog_items] ADD COLUMN [default_description_template] NVARCHAR(MAX) NULL COMMENT \'Vorausgefüllter NVARCHAR(MAX) / Checkliste für die Beschreibung\' AFTER [default_title_prefix]',
-    'SELECT 1'
-);
-PREPARE stmt_col_default_desc FROM @sql_col_default_desc;
-EXECUTE stmt_col_default_desc;
-DEALLOCATE PREPARE stmt_col_default_desc;
+IF COL_LENGTH('service_catalog_items', 'is_public') IS NULL
+    ALTER TABLE [service_catalog_items] ADD [is_public] BIT NOT NULL DEFAULT 1;
 
--- Spalte is_public
-SET @col_is_public_exists = (
-    SELECT COUNT(*)
-    FROM information_schema.columns
-    WHERE table_schema = DATABASE()
-      AND table_name = 'service_catalog_items'
-      AND column_name = 'is_public'
-);
-SET @sql_col_is_public = IF(
-    @col_is_public_exists = 0,
-    'ALTER TABLE [service_catalog_items] ADD COLUMN [is_public] TINYINT(1) NOT NULL DEFAULT 1 COMMENT \'1 = Im Self-Service sichtbar, 0 = Nur intern für Agents\' AFTER [requires_approval]',
-    'SELECT 1'
-);
-PREPARE stmt_col_is_public FROM @sql_col_is_public;
-EXECUTE stmt_col_is_public;
-DEALLOCATE PREPARE stmt_col_is_public;
+IF COL_LENGTH('service_catalog_items', 'sort_order') IS NULL
+    ALTER TABLE [service_catalog_items] ADD [sort_order] INT NOT NULL DEFAULT 100;
 
--- Spalte sort_order
-SET @col_sort_order_exists = (
-    SELECT COUNT(*)
-    FROM information_schema.columns
-    WHERE table_schema = DATABASE()
-      AND table_name = 'service_catalog_items'
-      AND column_name = 'sort_order'
-);
-SET @sql_col_sort_order = IF(
-    @col_sort_order_exists = 0,
-    'ALTER TABLE [service_catalog_items] ADD COLUMN [sort_order] INT NOT NULL DEFAULT 100 AFTER [is_active]',
-    'SELECT 1'
-);
-PREPARE stmt_col_sort_order FROM @sql_col_sort_order;
-EXECUTE stmt_col_sort_order;
-DEALLOCATE PREPARE stmt_col_sort_order;
-
--- Index idx_catalog_type_active_sort
-SET @idx_catalog_exists = (
-    SELECT COUNT(*)
-    FROM information_schema.statistics
-    WHERE table_schema = DATABASE()
-      AND table_name = 'service_catalog_items'
-      AND index_name = 'idx_catalog_type_active_sort'
-);
-SET @sql_idx_catalog = IF(
-    @idx_catalog_exists = 0,
-    'ALTER TABLE [service_catalog_items] ADD INDEX [idx_catalog_type_active_sort] ([template_type], [is_active], [sort_order])',
-    'SELECT 1'
-);
-PREPARE stmt_idx_catalog FROM @sql_idx_catalog;
-EXECUTE stmt_idx_catalog;
-DEALLOCATE PREPARE stmt_idx_catalog;
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID('service_catalog_items') AND name = 'idx_catalog_type_active_sort')
+    CREATE INDEX [idx_catalog_type_active_sort] ON [service_catalog_items] ([template_type], [is_active], [sort_order]);
 
 -- ----------------------------------------------------------------------------
 -- 2. Neue RBAC-Berechtigungen für F-001
 -- ----------------------------------------------------------------------------
-INSERT INTO [permissions] ([slug], [module], [description])
-VALUES 
-    ('template.manage', 'admin', 'Ticket- und Service-Katalog-Vorlagen verwalten'),
-    ('template.use',    'ticket', 'Vorlagen für Incidents und Service Requests anwenden'),
-    ('template.view',   'audit',  'Vorlagen-Konfiguration und Änderungen einsehen')
-ON DUPLICATE KEY UPDATE 
-    [module] = VALUES([module]), 
-    [description] = VALUES([description]);
+IF EXISTS (SELECT 1 FROM [permissions] WHERE [slug] = 'template.manage')
+    UPDATE [permissions] SET [module] = 'admin', [description] = N'Ticket- und Service-Katalog-Vorlagen verwalten' WHERE [slug] = 'template.manage';
+ELSE
+    INSERT INTO [permissions] ([slug], [module], [description]) VALUES ('template.manage', 'admin', N'Ticket- und Service-Katalog-Vorlagen verwalten');
+
+IF EXISTS (SELECT 1 FROM [permissions] WHERE [slug] = 'template.use')
+    UPDATE [permissions] SET [module] = 'ticket', [description] = N'Vorlagen für Incidents und Service Requests anwenden' WHERE [slug] = 'template.use';
+ELSE
+    INSERT INTO [permissions] ([slug], [module], [description]) VALUES ('template.use', 'ticket', N'Vorlagen für Incidents und Service Requests anwenden');
+
+IF EXISTS (SELECT 1 FROM [permissions] WHERE [slug] = 'template.view')
+    UPDATE [permissions] SET [module] = 'audit', [description] = N'Vorlagen-Konfiguration und Änderungen einsehen' WHERE [slug] = 'template.view';
+ELSE
+    INSERT INTO [permissions] ([slug], [module], [description]) VALUES ('template.view', 'audit', N'Vorlagen-Konfiguration und Änderungen einsehen');
 
 -- Rollen-Zuweisungen (Matrix)
 -- Admin erhält template.manage, template.use, template.view
-INSERT IGNORE INTO [role_permissions] ([role_id], [permission_id])
+INSERT INTO [role_permissions] ([role_id], [permission_id])
 SELECT r.[id], p.[id]
 FROM [roles] r
 CROSS JOIN [permissions] p
-WHERE r.[slug] = 'admin' AND p.[slug] IN ('template.manage', 'template.use', 'template.view');
+WHERE r.[slug] = 'admin' AND p.[slug] IN ('template.manage', 'template.use', 'template.view')
+  AND NOT EXISTS (SELECT 1 FROM [role_permissions] rp WHERE rp.[role_id] = r.[id] AND rp.[permission_id] = p.[id]);
 
 -- Teamlead erhält template.manage, template.use, template.view
-INSERT IGNORE INTO [role_permissions] ([role_id], [permission_id])
+INSERT INTO [role_permissions] ([role_id], [permission_id])
 SELECT r.[id], p.[id]
 FROM [roles] r
 CROSS JOIN [permissions] p
-WHERE r.[slug] = 'teamlead' AND p.[slug] IN ('template.manage', 'template.use', 'template.view');
+WHERE r.[slug] = 'teamlead' AND p.[slug] IN ('template.manage', 'template.use', 'template.view')
+  AND NOT EXISTS (SELECT 1 FROM [role_permissions] rp WHERE rp.[role_id] = r.[id] AND rp.[permission_id] = p.[id]);
 
 -- Agent erhält template.use, template.view
-INSERT IGNORE INTO [role_permissions] ([role_id], [permission_id])
+INSERT INTO [role_permissions] ([role_id], [permission_id])
 SELECT r.[id], p.[id]
 FROM [roles] r
 CROSS JOIN [permissions] p
-WHERE r.[slug] = 'agent' AND p.[slug] IN ('template.use', 'template.view');
+WHERE r.[slug] = 'agent' AND p.[slug] IN ('template.use', 'template.view')
+  AND NOT EXISTS (SELECT 1 FROM [role_permissions] rp WHERE rp.[role_id] = r.[id] AND rp.[permission_id] = p.[id]);
 
 -- Revisor erhält template.view
-INSERT IGNORE INTO [role_permissions] ([role_id], [permission_id])
+INSERT INTO [role_permissions] ([role_id], [permission_id])
 SELECT r.[id], p.[id]
 FROM [roles] r
 CROSS JOIN [permissions] p
-WHERE r.[slug] = 'revisor' AND p.[slug] = 'template.view';
-
+WHERE r.[slug] = 'revisor' AND p.[slug] = 'template.view'
+  AND NOT EXISTS (SELECT 1 FROM [role_permissions] rp WHERE rp.[role_id] = r.[id] AND rp.[permission_id] = p.[id]);

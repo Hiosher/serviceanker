@@ -23,10 +23,32 @@ class ProblemLinkRepository
     public function linkIncident(int $problemId, int $incidentId, int $userId, DateTimeImmutable $now): bool
     {
         $nowStr = $now->setTimezone($this->utc)->format('Y-m-d H:i:s');
+        $checkStmt = $this->pdo->prepare("
+            SELECT COUNT(*) FROM `problem_incident_links`
+            WHERE `problem_id` = :problem_id AND `incident_id` = :incident_id
+        ");
+        $checkStmt->execute([
+            ':problem_id'  => $problemId,
+            ':incident_id' => $incidentId,
+        ]);
+
+        if ((int) $checkStmt->fetchColumn() > 0) {
+            $stmt = $this->pdo->prepare("
+                UPDATE `problem_incident_links`
+                SET `linked_by_user_id` = :user_id
+                WHERE `problem_id` = :problem_id AND `incident_id` = :incident_id
+            ");
+
+            return $stmt->execute([
+                ':user_id'     => $userId,
+                ':problem_id'  => $problemId,
+                ':incident_id' => $incidentId,
+            ]);
+        }
+
         $stmt = $this->pdo->prepare("
             INSERT INTO `problem_incident_links` (`problem_id`, `incident_id`, `linked_by_user_id`, `created_at`)
             VALUES (:problem_id, :incident_id, :user_id, :created_at)
-            ON DUPLICATE KEY UPDATE `linked_by_user_id` = VALUES(`linked_by_user_id`)
         ");
 
         return $stmt->execute([
@@ -145,10 +167,32 @@ class ProblemLinkRepository
     public function linkAsset(int $problemId, int $ciItemId, DateTimeImmutable $now): bool
     {
         $nowStr = $now->setTimezone($this->utc)->format('Y-m-d H:i:s');
+        $checkStmt = $this->pdo->prepare("
+            SELECT COUNT(*) FROM `problem_asset_links`
+            WHERE `problem_id` = :problem_id AND `ci_item_id` = :ci_item_id
+        ");
+        $checkStmt->execute([
+            ':problem_id' => $problemId,
+            ':ci_item_id' => $ciItemId,
+        ]);
+
+        if ((int) $checkStmt->fetchColumn() > 0) {
+            $stmt = $this->pdo->prepare("
+                UPDATE `problem_asset_links`
+                SET `created_at` = :created_at
+                WHERE `problem_id` = :problem_id AND `ci_item_id` = :ci_item_id
+            ");
+
+            return $stmt->execute([
+                ':created_at' => $nowStr,
+                ':problem_id' => $problemId,
+                ':ci_item_id' => $ciItemId,
+            ]);
+        }
+
         $stmt = $this->pdo->prepare("
             INSERT INTO `problem_asset_links` (`problem_id`, `ci_item_id`, `created_at`)
             VALUES (:problem_id, :ci_item_id, :created_at)
-            ON DUPLICATE KEY UPDATE `created_at` = VALUES(`created_at`)
         ");
 
         return $stmt->execute([

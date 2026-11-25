@@ -20,7 +20,7 @@ BEGIN
         created_at DATETIME2(3) NOT NULL DEFAULT SYSUTCDATETIME(),
         updated_at DATETIME2(3) NOT NULL DEFAULT SYSUTCDATETIME(),
         CONSTRAINT fk_proc_tc_proc FOREIGN KEY (procurement_id) REFERENCES app_procurement_requests (id) ON DELETE CASCADE,
-        CONSTRAINT fk_proc_tc_gate FOREIGN KEY (gate_instance_id) REFERENCES app_procurement_gate_instances (id) ON DELETE CASCADE,
+        CONSTRAINT fk_proc_tc_gate FOREIGN KEY (gate_instance_id) REFERENCES app_procurement_gate_instances (id) ON DELETE NO ACTION,
         CONSTRAINT fk_proc_tc_exec FOREIGN KEY (executed_by_user_id) REFERENCES users (id) ON DELETE SET NULL,
         CONSTRAINT fk_proc_tc_creator FOREIGN KEY (created_by_user_id) REFERENCES users (id)
     );
@@ -32,5 +32,5 @@ END;
 IF COL_LENGTH('app_procurement_attachments', 'test_case_id') IS NULL
 BEGIN
     ALTER TABLE app_procurement_attachments ADD test_case_id INT NULL;
-    ALTER TABLE app_procurement_attachments ADD CONSTRAINT fk_proc_att_tc FOREIGN KEY (test_case_id) REFERENCES app_procurement_test_cases (id) ON DELETE CASCADE;
+    ALTER TABLE app_procurement_attachments ADD CONSTRAINT fk_proc_att_tc FOREIGN KEY (test_case_id) REFERENCES app_procurement_test_cases (id) ON DELETE NO ACTION;
 END;

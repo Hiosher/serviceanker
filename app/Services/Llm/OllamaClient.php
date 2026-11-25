@@ -566,18 +566,23 @@ final class OllamaClient
         int $timeoutSeconds
     ): array {
         if ($this->httpTransport !== null) {
+            \App\Core\UrlSafetyValidator::assertSafeOutgoingUrl($url, allowPrivate: true, resolveDns: false, contextLabel: 'LLM API-URL');
             return ($this->httpTransport)($method, $url, $headers, $payload, $timeoutSeconds);
         }
 
+        $validatedUrl = \App\Core\UrlSafetyValidator::assertSafeOutgoingUrl($url, allowPrivate: true, resolveDns: true, contextLabel: 'LLM API-URL');
+
         if (!function_exists('curl_init')) {
-            // Fallback via file_get_contents wenn kein curl vorhanden
+            // Fallback via file_get_contents wenn kein curl vorhanden (ohne Redirects wegen SSRF-Schutz)
             $opts = [
                 'http' => [
-                    'method'        => $method,
-                    'header'        => implode("\r\n", $headers),
-                    'content'       => $payload,
-                    'timeout'       => $timeoutSeconds,
-                    'ignore_errors' => true,
+                    'method'          => $method,
+                    'header'          => implode("\r\n", $headers),
+                    'content'         => $payload,
+                    'timeout'         => $timeoutSeconds,
+                    'ignore_errors'   => true,
+                    'follow_location' => 0,
+                    'max_redirects'   => 0,
                 ],
             ];
             $ctx = stream_context_create($opts);
@@ -599,6 +604,7 @@ final class OllamaClient
         curl_setopt($ch, CURLOPT_TIMEOUT, $timeoutSeconds);
         curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, min(2, $timeoutSeconds));
         curl_setopt($ch, CURLOPT_HTTPHEADER, $headers);
+        \App\Core\UrlSafetyValidator::applyCurlOptions($ch, $validatedUrl['host'], $validatedUrl['port'], $validatedUrl['resolved_ips']);
 
         if ($method === 'POST') {
             curl_setopt($ch, CURLOPT_POST, true);

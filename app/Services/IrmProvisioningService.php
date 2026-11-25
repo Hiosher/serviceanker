@@ -75,6 +75,11 @@ final readonly class IrmProvisioningService
             );
 
             try {
+                $ownTx = !$this->pdo->inTransaction();
+                if ($ownTx) {
+                    $this->pdo->beginTransaction();
+                }
+
                 if ($item->provisioningType === IrmProvisioningType::LDAP_GROUP) {
                     $this->processLdapProvisioning($item);
                     $success = true;
@@ -96,12 +101,11 @@ final readonly class IrmProvisioningService
                     $counts['manual_tickets']++;
                 }
 
-                // Erfolgreichen Abschluss verbuchen
+                // Erfolgreichen Abschluss atomar innerhalb derselben Transaktion verbuchen
                 $newEntStatus = ($item->action === IrmQueueAction::GRANT)
                     ? IrmEntitlementStatus::ACTIVE
                     : IrmEntitlementStatus::REVOKED;
 
-                $this->pdo->beginTransaction();
                 try {
                     $this->irmRepository->updateQueueItemStatus(
                         id:           $item->id,
@@ -129,39 +133,48 @@ final readonly class IrmProvisioningService
                         userAgent:   'CLI/IrmWorker',
                     ));
 
-                    $this->pdo->commit();
+                    if ($ownTx) {
+                        $this->pdo->commit();
+                    }
                 } catch (Throwable $e) {
-                    if ($this->pdo->inTransaction()) {
+                    if ($ownTx && $this->pdo->inTransaction()) {
                         $this->pdo->rollBack();
                     }
                     throw $e;
                 }
             } catch (Throwable $e) {
+                if ($this->pdo->inTransaction()) {
+                    $this->pdo->rollBack();
+                }
                 $counts['failed']++;
                 $attempts = $item->attempts + 1;
                 $finalStatus = ($attempts >= 3) ? IrmQueueStatus::FAILED : IrmQueueStatus::PENDING;
 
-                $this->irmRepository->updateQueueItemStatus(
-                    id:           $item->id,
-                    status:       $finalStatus,
-                    attempts:     $attempts,
-                    errorMessage: $e->getMessage(),
-                );
+                try {
+                    $this->irmRepository->updateQueueItemStatus(
+                        id:           $item->id,
+                        status:       $finalStatus,
+                        attempts:     $attempts,
+                        errorMessage: $e->getMessage(),
+                    );
 
-                $this->auditLogger->record(new RecordAuditLogDto(
-                    actorUserId: null,
-                    entityType:  'irm_provisioning_queue',
-                    entityId:    $item->id,
-                    action:      'irm_provisioning_failed',
-                    oldValues:   ['attempts' => $item->attempts],
-                    newValues:   [
-                        'attempts'      => $attempts,
-                        'status'        => $finalStatus->value,
-                        'error_message' => $e->getMessage(),
-                    ],
-                    ipAddress:   '127.0.0.1',
-                    userAgent:   'CLI/IrmWorker',
-                ));
+                    $this->auditLogger->record(new RecordAuditLogDto(
+                        actorUserId: null,
+                        entityType:  'irm_provisioning_queue',
+                        entityId:    $item->id,
+                        action:      'irm_provisioning_failed',
+                        oldValues:   ['attempts' => $item->attempts],
+                        newValues:   [
+                            'attempts'      => $attempts,
+                            'status'        => $finalStatus->value,
+                            'error_message' => $e->getMessage(),
+                        ],
+                        ipAddress:   '127.0.0.1',
+                        userAgent:   'CLI/IrmWorker',
+                    ));
+                } catch (Throwable) {
+                    // Fehlerprotokollierung darf Batch-Schleife nicht zum Absturz bringen
+                }
             }
         }
 
@@ -244,11 +257,16 @@ final readonly class IrmProvisioningService
         $now = $this->clock->now();
         $tempNum = 'TMP-' . bin2hex(random_bytes(8));
 
+        $requesterId = $item->userId ?? $item->accessManagerId ?? 0;
+        if ($requesterId <= 0) {
+            throw new \RuntimeException("IRM-Provisionierungs-Job #{$item->id} hat keinen gültigen Antragsteller (userId).");
+        }
+
         $ticketId = $this->ticketRepository->insertTicket(
             ticketNumber:    $tempNum,
             type:            TicketType::SERVICE_REQUEST,
             catalogItemId:   null,
-            requesterId:     $item->userId ?? 1,
+            requesterId:     $requesterId,
             assignedAgentId: $item->accessManagerId,
             title:           $title,
             description:     $description,

@@ -47,7 +47,7 @@ Gesetzt in `public/.htaccess`, `docker/apache-security.conf` und `app/Core/Respo
 | `Strict-Transport-Security` | Setzt `HttpsEnforcementMiddleware` (nur bei HTTPS, konfigurierbar) |
 
 > [!NOTE]
-> Sämtliche 129 PHP-Views unter `views/` sind vollständig frei von `<script>`-Tags, `<style>`-Tags, `style="..."`-Attributen und Inline-Event-Handlern (`onclick=`, `onchange=`, `onsubmit=` etc.) – dies wird durch Check 11 in `bin/verify_docs.php` erzwungen. Externe Ressourcen, Framing und Plugins sind über die CSP gesperrt.
+> Sämtliche 126 PHP-Views unter `views/` sind vollständig frei von `<script>`-Tags, `<style>`-Tags, `style="..."`-Attributen und Inline-Event-Handlern (`onclick=`, `onchange=`, `onsubmit=` etc.) – dies wird durch Check 11 in `bin/verify_docs.php` erzwungen. Externe Ressourcen, Framing und Plugins sind über die CSP gesperrt.
 
 ---
 
@@ -67,7 +67,7 @@ Gesetzt in `public/.htaccess`, `docker/apache-security.conf` und `app/Core/Respo
 | `max_execution_time=30`, `max_input_time=30`, `max_input_vars=2000`, `memory_limit=256M`, `max_file_uploads=10` | Ressourcenlimits |
 | `zend.assertions = -1` | Keine Assertions in Produktion |
 
-Das `secure`-Flag des Session-Cookies setzt `app/Core/Session.php` abhängig von HTTPS, `X-Forwarded-Proto` oder `APP_URL=https://…`.
+Das `secure`-Flag des Session-Cookies setzt `app/Core/Session.php` abhängig von HTTPS, `APP_URL=https://…` oder `X-Forwarded-Proto: https` – Letzteres (ebenso wie in `app/Core/Request::isSecure()`) jedoch ausschließlich, wenn `REMOTE_ADDR` in `TRUSTED_PROXIES` (IPs/CIDR-Netze über `UrlSafetyValidator::ipMatchesAllowlist()`) gelistet ist.
 
 > [!WARNING]
 > `allow_url_fopen=Off` schaltet die `file_get_contents($url)`-Fallbacks in `OllamaClient` und `WebhookQueueService` ab. Diese greifen nur ohne cURL, und cURL ist im Image enthalten. Passt ein Feature nicht zu `open_basedir`, muss die Zeile in `docker/php-security.ini` erweitert werden.
@@ -81,7 +81,7 @@ Das `secure`-Flag des Session-Cookies setzt `app/Core/Session.php` abhängig von
 - Schreibbar ist ausschließlich `storage/` (Owner `www-data`, Modus `770`).
 - Der Container läuft standardmäßig vollständig als Nicht-Root-Benutzer (`USER www-data`). Apache lauscht auf Port `8080` (kein `NET_BIND_SERVICE` erforderlich).
 - `.dockerignore` hält `.env`, `.git`, `docs/`, `tests/` und Laufzeitdaten aus dem Image.
-- Der Entrypoint warnt, wenn in Produktion die Standard-Datenbankpasswörter aktiv sind, und überspringt `chown`-Aufrufe im unprivilegierten Modus.
+- Der Entrypoint bricht in `APP_ENV=production` hart mit Exit-Code `1` ab, wenn Standard-/leere Datenbankpasswörter (`secret_password`, `root_secret`, leer) oder kein `APP_KEY` gesetzt sind, und überspringt `chown`-Aufrufe im unprivilegierten Modus. Ebenso verweigern `Database::createConnection()`, `cli/seed_irm.php` und `database/seeds/seed.php` im Produktionsmodus Standard- oder leere DB-Passwörter per `RuntimeException`/Exit `1`.
 - Das Basis-Image regelmäßig neu bauen (`docker compose build --pull --no-cache`) und scannen, z. B. mit Trivy.
 
 ---
@@ -94,7 +94,7 @@ Das `secure`-Flag des Session-Cookies setzt `app/Core/Session.php` abhängig von
 |---|---|
 | `cap_drop: ALL` | Vollständiger Entzug aller Linux-Capabilities inkl. Leerung des Bounding-Sets (verhindert Privilegieneskalation über `setuid`-Binaries und bleibt kompatibel mit dem AppArmor-Profilübergang `runc -> docker-default` unter Ubuntu 24.04+/26.04) |
 | `pids_limit: 256` | Schutz gegen Fork-Bombs |
-| `DB_PASSWORD`, `DB_ROOT_PASSWORD` in `.env` + Entrypoint-Check | Für lokale Entwicklungs-Starts greift `docker-compose.yml` auf Dev-Defaults zurück; in `APP_ENV=production` warnt der Entrypoint ausdrücklich vor Standard-Passwörtern |
+| `DB_PASSWORD`, `DB_ROOT_PASSWORD` in `.env` + Entrypoint-Check | Für lokale Entwicklungs-Starts greift `docker-compose.yml` auf Dev-Defaults zurück; in `APP_ENV=production` brechen Container-Entrypoint, `Database::createConnection()` und Seeder bei Standard- oder leeren Passwörtern sowie fehlendem `APP_KEY` strikt mit Fehler ab |
 | Datenbank-Port an `127.0.0.1` gebunden (`DB_BIND_IP`) | DB nicht von außen erreichbar |
 | Mailpit nur im Profil `dev` & gepinnt (`v1.22`) | Kein Mailpit in Produktion; reproduzierbare Builds ohne Breaking Changes |
 | Healthcheck für die App | Erkennt ausgefallene Container (Port 8080 `/login`) |
@@ -135,23 +135,21 @@ Zur Einhaltung von BSI IT-Grundschutz, CIS Database Benchmarks und ISO/IEC 27001
 Damit Fachänderungen (z. B. Statuswechsel eines Tickets) und der zugehörige Eintrag in `audit_logs` in derselben Datenbanktransaktion (`$pdo->beginTransaction()`) festgeschrieben werden können, schreibt der Runtime-User beide Tabellen über dieselbe Datenbankverbindung. Durch den RDBMS-seitigen Entzug von Modifikations- und Löschrechten auf `audit_logs` ist das Revisions-Log dennoch manipulationssicher geschützt.
 
 ### 5.2 Automatischer SQL-Grant-Generator (`bin/generate_db_grants.php`)
-Vorgefertigte Berechtigungsskripte für MySQL/MariaDB, PostgreSQL und MS SQL Server können über die CLI generiert werden:
+Vorgefertigte Berechtigungsskripte für MySQL/MariaDB, PostgreSQL und MS SQL Server können über die WebGUI (`/admin/settings?tab=database`) oder die CLI generiert werden (`F-030`, `F-064`):
 
 ```bash
-# MySQL / MariaDB (Standard)
-php bin/generate_db_grants.php --driver=mysql --db=serviceanker --app-user=serviceanker_app --migrator-user=serviceanker_migrator
+# Docker Compose (integrierte MySQL-DB) – inkl. .env-Snippet & Schritt-für-Schritt-Anleitung:
+php bin/generate_db_grants.php --driver=mysql --db=serviceanker --env=docker-local --output=/tmp/serviceanker_grants.sql
+docker compose exec -T db mysql -u root -p < /tmp/serviceanker_grants.sql
 
-# PostgreSQL
-php bin/generate_db_grants.php --driver=pgsql --db=serviceanker --app-user=serviceanker_app --migrator-user=serviceanker_migrator
+# PostgreSQL (z. B. Linux Bare-Metal oder externe DB)
+php bin/generate_db_grants.php --driver=pgsql --db=serviceanker --app-user=serviceanker_app --migrator-user=serviceanker_migrator --env=linux --instructions
 
-# Microsoft SQL Server
-php bin/generate_db_grants.php --driver=sqlsrv --db=serviceanker --app-user=serviceanker_app --migrator-user=serviceanker_migrator
-
-# Ausgabe direkt in Datei schreiben
-php bin/generate_db_grants.php --driver=mysql --db=serviceanker --output=/tmp/db_grants.sql
+# Microsoft SQL Server (z. B. Windows Server IIS)
+php bin/generate_db_grants.php --driver=sqlsrv --db=serviceanker --app-user=serviceanker_app --migrator-user=serviceanker_migrator --env=windows --instructions
 ```
 
-### 5.3 Konfiguration in `.env`
+### 5.3 Konfiguration in `.env` & Aktivierung im Docker-Stack
 Werden `DB_MIGRATION_USERNAME` und `DB_MIGRATION_PASSWORD` nicht gesetzt, greift `bin/migrate.php` transparent auf `DB_USERNAME` zurück (volle Rückwärtskompatibilität):
 
 ```dotenv
@@ -168,16 +166,24 @@ DB_AUDIT_READONLY_USERNAME=serviceanker_auditor
 DB_AUDIT_READONLY_PASSWORD=StarkesAuditorPasswort123!
 ```
 
+> [!IMPORTANT]
+> **Docker Compose (`.env`-Übernahme & `AUTO_MIGRATE`):**
+> 1. In `docker-compose.yml` und `docker-compose.prod.yml` werden `DB_*`-Variablen beim Container-Start per `env_file` / `environment:` gesetzt (`Env::load()` überschreibt gesetzte Prozess-Variablen nicht). Nach Anpassung der Host-`.env` müssen die Container daher zwingend neu erzeugt werden (`docker compose up -d --force-recreate app worker`, bzw. mit `-f docker-compose.yml -f docker-compose.prod.yml`) – ein bloßes `docker compose restart` reicht nicht.
+> 2. Da `cli/migrate.php` beim Start `CREATE TABLE IF NOT EXISTS schema_migrations` (DDL) ausführt und in `docker-compose.yml` `AUTO_MIGRATE=true` aktiv ist, müssen `DB_MIGRATION_USERNAME` und `DB_MIGRATION_PASSWORD` **vor** dem Container-Recreate in der Host-`.env` stehen.
+> 3. Im Docker-Netzwerk verbinden sich `app` und `worker` über Container-IPs; bei MySQL ist daher als Host-Filter `'%'` (oder das Docker-Subnetz) statt `'localhost'` erforderlich.
+
 ---
 
 ## 6. Betrieb & Checkliste
 
-- [ ] `.env` mit eigenen, starken Werten für `DB_PASSWORD`, `DB_ROOT_PASSWORD` und `APP_KEY` (`openssl rand -hex 32`) anlegen. Die Werte aus `.env.example` sind nur Platzhalter.
+- [ ] `.env` mit eigenen, starken Werten für `DB_PASSWORD`, `DB_ROOT_PASSWORD` und `APP_KEY` (`openssl rand -hex 32`) sowie Dateirechten `0600` anlegen (`BareMetalSetupService` setzt `0600` automatisch). Die Werte aus `.env.example` sind nur Platzhalter; bleibt `ADMIN_INITIAL_PASSWORD` beim Erst-Seeding leer, generiert `DatabaseSeeder` ein zufälliges Einmalpasswort (`must_change_password = 1`).
 - [ ] RDBMS-Privilegientrennung (F-030) über `php bin/generate_db_grants.php` generieren und in der Datenbank ausführen.
 - [ ] `DB_MIGRATION_USERNAME` und `DB_MIGRATION_PASSWORD` in `.env` hinterlegen und `bin/migrate.php` testen.
 - [ ] `APP_ENV=production`, `APP_DEBUG=false`, `DISPLAY_ERRORS=Off`, `COMPOSE_PROFILES` leer.
-- [ ] Reverse Proxy (Traefik, Caddy oder nginx) mit TLS vorschalten und `X-Forwarded-Proto` setzen. `APP_URL=https://…` setzen, damit das `secure`-Cookie-Flag greift.
+- [ ] Reverse Proxy (Traefik, Caddy oder nginx) mit TLS vorschalten, `X-Forwarded-Proto` setzen und Proxy-IP bzw. Subnetz zwingend in `TRUSTED_PROXIES` eintragen. `APP_URL=https://…` setzen, damit das `secure`-Cookie-Flag greift.
 - [ ] HTTPS-Erzwingung und HSTS in den Systemeinstellungen aktivieren, sobald TLS stabil läuft.
+- [ ] Für ausgehende Webhooks/Konnektoren in On-Premise-Netzen `ALLOW_PRIVATE_NETWORK_URLS=false` belassen und interne Ziele gezielt über `PRIVATE_NETWORK_ALLOWLIST` freigeben (Cloud-Metadaten bleiben immer blockiert).
+- [ ] Für jeden aktiven externen CMDB-Connector ein verschlüsseltes Webhook-Secret (`webhook_secret_encrypted`) hinterlegen (`POST /api/cmdb/external/webhook` prüft HMAC-SHA256 / Bearer).
 - [ ] API-Endpunkte (`X-API-Key`) per IP-Allowlist am Proxy einschränken (z. B. auf interne Monitoring-/ERP-Netze).
 - [ ] Rate-Limiting für `/login` und `/forgot-password` am Proxy ergänzen (Schutz vor DoS/Brute-Force vor dem DB-Zugriff).
 - [ ] Backups von `db_data` (via `mysqldump --single-transaction`) und `app_storage` einrichten.
@@ -218,7 +224,7 @@ Für den nativen Betrieb unter Microsoft Windows Server (2019 / 2022 / 2025) mit
 
 ## 8. Offene Punkte & Roadmap
 
-- [x] **Eliminierung von Inline-JS & Inline-Styles in allen Views:** Vollständig umgesetzt über alle 129 PHP-Views (`0` `<script>`, `0` `<style>`, `0` `style=`, `0` `on*=`-Handler; automatisiert geprüft durch Check 11 in `bin/verify_docs.php`).
+- [x] **Eliminierung von Inline-JS & Inline-Styles in allen Views:** Vollständig umgesetzt über alle 126 PHP-Views (`0` `<script>`, `0` `<style>`, `0` `style=`, `0` `on*=`-Handler; automatisiert geprüft durch Check 11 in `bin/verify_docs.php`).
 - **Web Application Firewall (WAF):** ModSecurity / OWASP Core Rule Set bzw. Coraza WAF sollte am **Reverse Proxy** (Caddy/Nginx) implementiert werden, um den Anwendungscontainer schlank zu halten.
 - [x] **Container als Nicht-Root betreiben:** Vollständig umgesetzt (`USER www-data`, Apache `Listen 8080`, `cap_drop: ALL`).
 - [x] **Mailpit-Image auf feste Version pinnen:** Umgesetzt (`axllent/mailpit:v1.22`).

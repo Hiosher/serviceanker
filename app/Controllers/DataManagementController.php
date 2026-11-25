@@ -104,9 +104,9 @@ final readonly class DataManagementController
     /**
      * Vorlage bearbeiten (Formular)
      */
-    public function editTemplate(Request $request, array $params): void
+    public function editTemplate(Request $request, string|int|array $params): void
     {
-        $id = (int) ($params['id'] ?? 0);
+        $id = is_array($params) ? (int) ($params['id'] ?? 0) : (int) $params;
         $template = $this->templateService->getTemplate($id);
         if ($template === null) {
             Response::abort($request, 404, "Vorlage #{$id} nicht gefunden.");
@@ -184,9 +184,9 @@ final readonly class DataManagementController
     /**
      * Vorlage löschen (POST)
      */
-    public function deleteTemplate(Request $request, array $params): void
+    public function deleteTemplate(Request $request, string|int|array $params): void
     {
-        $id = (int) ($params['id'] ?? 0);
+        $id = is_array($params) ? (int) ($params['id'] ?? 0) : (int) $params;
         $template = $this->templateService->getTemplate($id);
         if ($template !== null) {
             $this->templateService->deleteTemplate($id);
@@ -237,7 +237,7 @@ final readonly class DataManagementController
             originalFilename: $originalFilename,
             mode: $mode,
             transactionMode: $txMode,
-            userId: (int) Session::get('user_id', 1)
+            userId: (int) Session::get('user_id', 0)
         );
 
         try {
@@ -273,7 +273,7 @@ final readonly class DataManagementController
             templateId: $templateId,
             mode: $mode,
             transactionMode: $txMode,
-            userId: (int) Session::get('user_id', 1)
+            userId: (int) Session::get('user_id', 0)
         );
 
         try {
@@ -305,7 +305,7 @@ final readonly class DataManagementController
     public function downloadExport(Request $request): void
     {
         $templateId = (int) $request->input('template_id', 0);
-        $userId = (int) Session::get('user_id', 1);
+        $userId = (int) Session::get('user_id', 0);
 
         $dto = new ExportExecutionRequestDto(
             templateId: $templateId,
@@ -350,18 +350,19 @@ final readonly class DataManagementController
     /**
      * Originale archivierte Import-Datei herunterladen
      */
-    public function downloadSourceFile(Request $request, array $params): void
+    public function downloadSourceFile(Request $request, string|int|array $params): void
     {
-        $id = (int) ($params['id'] ?? 0);
+        $id = is_array($params) ? (int) ($params['id'] ?? 0) : (int) $params;
         $job = $this->jobRepository->findById($id);
         if ($job === null) {
             Response::abort($request, 404, "Import-Job #{$id} nicht gefunden.");
         }
 
-        $basePath = dirname(__DIR__, 2) . '/storage/imports/';
-        $fullPath = $basePath . $job->storedFilepath;
+        $basePath = dirname(__DIR__, 2) . '/storage/imports';
+        $baseReal = realpath($basePath);
+        $fullPath = realpath($basePath . DIRECTORY_SEPARATOR . ltrim((string) $job->storedFilepath, '/\\'));
 
-        if (!file_exists($fullPath) || !is_readable($fullPath)) {
+        if ($baseReal === false || $fullPath === false || !str_starts_with($fullPath, $baseReal . DIRECTORY_SEPARATOR) || !is_file($fullPath) || !is_readable($fullPath)) {
             Response::abort($request, 404, "Archivierte Import-Datei existiert nicht mehr auf dem Server.");
         }
 
@@ -371,18 +372,19 @@ final readonly class DataManagementController
     /**
      * Generierte Fehler-CSV herunterladen
      */
-    public function downloadErrorFile(Request $request, array $params): void
+    public function downloadErrorFile(Request $request, string|int|array $params): void
     {
-        $id = (int) ($params['id'] ?? 0);
+        $id = is_array($params) ? (int) ($params['id'] ?? 0) : (int) $params;
         $job = $this->jobRepository->findById($id);
         if ($job === null || $job->errorFilepath === null) {
             Response::abort($request, 404, "Keine Fehler-Datei für Import-Job #{$id} vorhanden.");
         }
 
-        $basePath = dirname(__DIR__, 2) . '/storage/imports/';
-        $fullPath = $basePath . $job->errorFilepath;
+        $basePath = dirname(__DIR__, 2) . '/storage/imports';
+        $baseReal = realpath($basePath);
+        $fullPath = realpath($basePath . DIRECTORY_SEPARATOR . ltrim((string) $job->errorFilepath, '/\\'));
 
-        if (!file_exists($fullPath) || !is_readable($fullPath)) {
+        if ($baseReal === false || $fullPath === false || !str_starts_with($fullPath, $baseReal . DIRECTORY_SEPARATOR) || !is_file($fullPath) || !is_readable($fullPath)) {
             Response::abort($request, 404, "Fehler-Datei existiert nicht mehr.");
         }
 

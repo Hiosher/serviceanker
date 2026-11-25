@@ -251,6 +251,10 @@ final readonly class ScimApiController
         if ($e instanceof ScimException) {
             Response::scim($e->toScimError(), $e->getCode());
         }
-        Response::scim($this->genericError($e), 500);
+        Response::scim([
+            'schemas' => ['urn:ietf:params:scim:api:messages:2.0:Error'],
+            'detail'  => 'Interner Serverfehler bei der SCIM-Verarbeitung.',
+            'status'  => '500',
+        ], 500);
     }
 }

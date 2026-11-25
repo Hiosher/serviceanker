@@ -63,6 +63,16 @@ final readonly class ReportingService
     {
         $timestamp = $this->clock->now()->format('Ymd_His');
 
+        $allowedCenterIds = null;
+        if (
+            \App\Core\Session::has('user_id')
+            && (string) \App\Core\Session::get('role_slug', '') !== 'admin'
+            && (string) \App\Core\Session::get('role_slug', '') !== 'revisor'
+            && !\App\Core\Session::hasPermission('service_center.view_all')
+        ) {
+            $allowedCenterIds = $this->reportingRepository->findVisibleServiceCenterIdsForUser($dto->userId);
+        }
+
         if ($dto->reportType === ReportType::AUDIT_COMPLIANCE) {
             $rows = $this->reportingRepository->findAuditLogsForExport($dto->startDate, $dto->endDate);
             if (!\App\Core\Session::hasPermission('audit.view_ip')) {
@@ -75,10 +85,10 @@ final readonly class ReportingService
             }
             $filename = "audit_compliance_export_{$timestamp}";
         } elseif ($dto->reportType === ReportType::CSAT_FEEDBACK) {
-            $rows = $this->reportingRepository->findCsatFeedbackForExport($dto->startDate, $dto->endDate);
+            $rows = $this->reportingRepository->findCsatFeedbackForExport($dto->startDate, $dto->endDate, $allowedCenterIds);
             $filename = "csat_feedback_export_{$timestamp}";
         } else {
-            $rows = $this->reportingRepository->findTicketsForExport($dto->startDate, $dto->endDate);
+            $rows = $this->reportingRepository->findTicketsForExport($dto->startDate, $dto->endDate, $allowedCenterIds);
             $filename = "itsm_report_{$dto->reportType->value}_{$timestamp}";
         }
 
@@ -132,28 +142,10 @@ final readonly class ReportingService
 
         if (!empty($rows)) {
             // Header-Zeile aus den Schlüsseln der ersten Zeile
-            fputcsv($fp, array_keys($rows[0]), ';');
+            fputcsv($fp, \App\Core\CsvSafetyHelper::sanitizeRow(array_keys($rows[0])), ';');
 
             foreach ($rows as $row) {
-                $cleanedRow = array_map(function ($val) {
-                    if ($val === null) {
-                        return '';
-                    }
-                    if (is_array($val) || is_object($val)) {
-                        $str = json_encode($val, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
-                    } else {
-                        $str = (string) $val;
-                    }
-
-                    // CSV Formula Injection Schutz (OWASP): Verhindert Ausführung von Formeln/DDE in Tabellenkalkulationen
-                    if ($str !== '' && in_array($str[0], ['=', '+', '-', '@', "\t", "\r"], true)) {
-                        $str = "'" . $str;
-                    }
-
-                    return $str;
-                }, $row);
-
-                fputcsv($fp, $cleanedRow, ';');
+                fputcsv($fp, \App\Core\CsvSafetyHelper::sanitizeRow($row), ';');
             }
         }
 

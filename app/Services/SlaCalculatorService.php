@@ -1075,6 +1075,7 @@ final readonly class SlaCalculatorService
             return;
         }
 
+        $eventName      = $isBreach ? 'sla.breached' : 'sla.warning';
         $recipientEmail = 'teamlead@serviceanker.local';
         $recipientName  = 'IT Service Desk Leitung';
 
@@ -1090,7 +1091,6 @@ final readonly class SlaCalculatorService
             }
         }
 
-        $eventName = $isBreach ? 'sla.breached' : 'sla.warning';
         $prefix    = $isBreach ? '🚨 SLA-BRUCH ESKALATION' : '⚠️ SLA-VORWARNUNG';
         $subject   = sprintf('[%s] %s: %s (%s%% verbraucht)', $ticket->ticketNumber, $prefix, $ticket->title, $metrics->consumedPercentage);
 

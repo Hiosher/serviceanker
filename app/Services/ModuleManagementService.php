@@ -191,9 +191,12 @@ class ModuleManagementService
             );
         }
 
-        // Aktuellen DB-Zustand prüfen
+        // Aktuellen DB-Zustand prüfen (SCIM startet im Default opt-in = false)
         $dbRaw = $this->repository?->getModuleSetting($module->value);
-        $currentDbState = ($dbRaw !== null) ? in_array(strtolower(trim($dbRaw)), ['1', 'true', 'yes', 'on'], true) : true;
+        $defaultEnabled = ($module !== SystemModule::SCIM);
+        $currentDbState = ($dbRaw !== null)
+            ? in_array(strtolower(trim($dbRaw)), ['1', 'true', 'yes', 'on'], true)
+            : $defaultEnabled;
 
         if ($dto->requestedState === $currentDbState) {
             $stateLabel = $dto->requestedState ? 'aktiviert' : 'deaktiviert';

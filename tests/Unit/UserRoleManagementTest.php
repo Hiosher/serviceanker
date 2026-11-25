@@ -277,6 +277,9 @@ final class UserRoleManagementTest
                     createdAt: $this->now
                 );
             }
+            public function findPermissionSlugsByRoleId(int $roleId): array {
+                return ['ticket.view.own'];
+            }
         };
 
         $service = new UserService($this->pdo, $userRepo, $roleRepo, $auditLogger, $this->clock);
@@ -348,6 +351,7 @@ final class UserRoleManagementTest
             public function findById(int $id): ?Role {
                 return new Role(1, 'requester', 'Melder', null, true, UserRole::REQUESTER, $this->now);
             }
+            public function findPermissionSlugsByRoleId(int $roleId): array { return ['ticket.create']; }
         };
 
         $service = new UserService($this->pdo, $userRepo, $roleRepo, $auditLogger, $this->clock);
@@ -419,6 +423,7 @@ final class UserRoleManagementTest
             public function findById(int $id): ?Role {
                 return new Role(2, 'agent', 'Service Desk Agent', null, true, UserRole::AGENT, $this->now);
             }
+            public function findPermissionSlugsByRoleId(int $roleId): array { return ['ticket.view.own']; }
         };
 
         $service = new UserService($this->pdo, $userRepo, $roleRepo, $auditLogger, $this->clock);
@@ -505,6 +510,7 @@ final class UserRoleManagementTest
             public function findById(int $id): ?Role {
                 return new Role(2, 'agent', 'Service Desk Agent', null, true, UserRole::AGENT, $this->now);
             }
+            public function findPermissionSlugsByRoleId(int $roleId): array { return ['ticket.view.own']; }
         };
 
         $service = new UserService($this->pdo, $userRepo, $roleRepo, $auditLogger, $this->clock);

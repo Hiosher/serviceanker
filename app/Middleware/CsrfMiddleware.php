@@ -17,8 +17,12 @@ final class CsrfMiddleware implements MiddlewareInterface
             return $next($request);
         }
 
-        // Externe REST-APIs mit API-Schlüssel- oder Bearer-Authentifizierung (z.B. CMDB Ingest, SCIM 2.0) sind von CSRF befreit
-        if (str_starts_with($request->path(), '/api/v1/') || str_starts_with($request->path(), '/api/scim/')) {
+        // Externe REST-APIs mit API-Schlüssel-, HMAC- oder Bearer-Authentifizierung sind von CSRF befreit
+        if (
+            str_starts_with($request->path(), '/api/v1/')
+            || str_starts_with($request->path(), '/api/scim/')
+            || $request->path() === '/api/cmdb/external/webhook'
+        ) {
             return $next($request);
         }
 

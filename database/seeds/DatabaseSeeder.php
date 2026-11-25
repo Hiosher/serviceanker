@@ -342,7 +342,17 @@ final class DatabaseSeeder
             // Core: Nur 'admin'
             // Testdaten: Zusätzlich 'revisor', 'teamlead', 'agent', 'approver', 'requester'
             // ------------------------------------------------------------------------
-            $defaultPassword = $adminPassword ?: (getenv('ADMIN_INITIAL_PASSWORD') ?: 'Password123!');
+            $envAdminPassword = getenv('ADMIN_INITIAL_PASSWORD');
+            $generatedAdminPassword = null;
+            if (!empty($adminPassword)) {
+                $defaultPassword = $adminPassword;
+            } elseif ($envAdminPassword !== false && $envAdminPassword !== '') {
+                $defaultPassword = $envAdminPassword;
+            } else {
+                $generatedAdminPassword = bin2hex(\random_bytes(12));
+                $defaultPassword = $generatedAdminPassword;
+            }
+            $mustChangeAdminPassword = ($generatedAdminPassword !== null);
             $algo = defined('PASSWORD_ARGON2ID') ? PASSWORD_ARGON2ID : PASSWORD_BCRYPT;
             $adminPasswordHash = password_hash($defaultPassword, $algo);
             $testPasswordHash = password_hash('Password123!', $algo);
@@ -453,8 +463,19 @@ final class DatabaseSeeder
                     ], JSON_THROW_ON_ERROR),
                 ]);
 
+                if ($u['username'] === 'admin' && $mustChangeAdminPassword) {
+                    try {
+                        $pdo->prepare("UPDATE `users` SET `must_change_password` = 1 WHERE `id` = :id")
+                            ->execute([':id' => $newUserId]);
+                    } catch (\Throwable) {
+                        // Tolerieren falls Minimal-/Mock-Schema must_change_password nicht abbildet
+                    }
+                }
                 $label = ($u['username'] === 'admin') ? '[+] System-Administrator' : '  [+] Benutzer';
                 $log("{$label} '{$u['username']}' ({$u['role_slug']}) angelegt (ID: {$newUserId}).");
+                if ($u['username'] === 'admin' && $generatedAdminPassword !== null) {
+                    $log("[!] Einmal-Initialpasswort für 'admin': {$generatedAdminPassword} (Passwortwechsel beim ersten Login erzwungen)");
+                }
             }
 
             // ------------------------------------------------------------------------

@@ -39,7 +39,7 @@ BEGIN
         [snapshot_data] NVARCHAR(MAX) NOT NULL,
         [created_at] DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
         CONSTRAINT [fk_baseitem_baseline] FOREIGN KEY ([baseline_id]) REFERENCES [ci_baselines] ([id]) ON DELETE CASCADE,
-        CONSTRAINT [fk_baseitem_ci] FOREIGN KEY ([ci_id]) REFERENCES [configuration_items] ([id]) ON DELETE CASCADE,
+        CONSTRAINT [fk_baseitem_ci] FOREIGN KEY ([ci_id]) REFERENCES [configuration_items] ([id]) ON DELETE NO ACTION,
         CONSTRAINT [uk_base_ci] UNIQUE ([baseline_id], [ci_id])
     );
 END;

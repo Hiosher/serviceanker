@@ -16,5 +16,6 @@ final readonly class EnqueueMailDto
         public ?string $inReplyToHeader = null,
         public ?int $mailAccountId = null,
         public ?int $serviceCenterId = null,
+        public ?string $ccEmails = null,
     ) {}
 }

@@ -231,14 +231,36 @@ class IrmRepository
             $clearStmt->execute([':user_id' => $userId]);
         }
 
+        $checkStmt = $this->pdo->prepare("
+            SELECT id FROM user_positions
+            WHERE user_id = :user_id AND position_id = :position_id
+        ");
+        $checkStmt->execute([
+            ':user_id'     => $userId,
+            ':position_id' => $positionId,
+        ]);
+        $existingId = $checkStmt->fetchColumn();
+
+        if ($existingId !== false) {
+            $updStmt = $this->pdo->prepare("
+                UPDATE user_positions
+                SET is_primary = :is_primary,
+                    valid_until = :valid_until
+                WHERE id = :id
+            ");
+            $updStmt->execute([
+                ':is_primary'  => $isPrimary ? 1 : 0,
+                ':valid_until' => $validUntil,
+                ':id'          => (int) $existingId,
+            ]);
+            return (int) $existingId;
+        }
+
         $stmt = $this->pdo->prepare("
             INSERT INTO user_positions
                 (user_id, position_id, is_primary, valid_from, valid_until, created_at)
             VALUES
                 (:user_id, :position_id, :is_primary, :valid_from, :valid_until, CURRENT_TIMESTAMP)
-            ON DUPLICATE KEY UPDATE
-                is_primary = VALUES(is_primary),
-                valid_until = VALUES(valid_until)
         ");
         $stmt->execute([
             ':user_id'     => $userId,
@@ -499,8 +521,20 @@ class IrmRepository
 
     public function assignEntitlementToPosition(int $positionId, int $entitlementId): void
     {
+        $checkStmt = $this->pdo->prepare("
+            SELECT COUNT(*) FROM irm_position_entitlements
+            WHERE position_id = :position_id AND entitlement_id = :entitlement_id
+        ");
+        $checkStmt->execute([
+            ':position_id'    => $positionId,
+            ':entitlement_id' => $entitlementId,
+        ]);
+        if ((int) $checkStmt->fetchColumn() > 0) {
+            return;
+        }
+
         $stmt = $this->pdo->prepare("
-            INSERT IGNORE INTO irm_position_entitlements (position_id, entitlement_id, created_at)
+            INSERT INTO irm_position_entitlements (position_id, entitlement_id, created_at)
             VALUES (:position_id, :entitlement_id, CURRENT_TIMESTAMP)
         ");
         $stmt->execute([

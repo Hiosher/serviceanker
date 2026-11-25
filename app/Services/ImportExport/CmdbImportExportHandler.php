@@ -117,20 +117,37 @@ final class CmdbImportExportHandler implements DomainImportExportHandlerInterfac
 
         if ($matchingKey === 'asset_tag') {
             $stmt = $this->pdo->prepare("SELECT id FROM `configuration_items` WHERE `asset_tag` = :val LIMIT 1");
-        } elseif ($matchingKey === 'ci_number') {
+            $stmt->execute([':val' => $cleanVal]);
+            $id = $stmt->fetchColumn();
+            return $id !== false ? (int) $id : null;
+        }
+        if ($matchingKey === 'ci_number') {
             $stmt = $this->pdo->prepare("SELECT id FROM `configuration_items` WHERE `ci_number` = :val LIMIT 1");
-        } elseif ($matchingKey === 'name') {
+            $stmt->execute([':val' => $cleanVal]);
+            $id = $stmt->fetchColumn();
+            return $id !== false ? (int) $id : null;
+        }
+        if ($matchingKey === 'name') {
             $stmt = $this->pdo->prepare("SELECT id FROM `configuration_items` WHERE `name` = :val LIMIT 1");
-        } elseif ($matchingKey === 'serial_number') {
-            $stmt = $this->pdo->prepare("SELECT id FROM `configuration_items` WHERE JSON_UNQUOTE(JSON_EXTRACT(`attributes`, '$.serial_number')) = :val LIMIT 1");
-        } else {
+            $stmt->execute([':val' => $cleanVal]);
+            $id = $stmt->fetchColumn();
+            return $id !== false ? (int) $id : null;
+        }
+        if ($matchingKey === 'serial_number') {
+            // Dialekt-agnostisch: ANSI-LIKE Vorfilter + exakter PHP-JSON-Vergleich (kein JSON_EXTRACT)
+            $escaped = strtr($cleanVal, ['\\' => '\\\\', '%' => '\\%', '_' => '\\_']);
+            $stmt = $this->pdo->prepare("SELECT id, `attributes` FROM `configuration_items` WHERE `attributes` LIKE :needle");
+            $stmt->execute([':needle' => '%' . $escaped . '%']);
+            foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) ?: [] as $row) {
+                $attrs = is_string($row['attributes'] ?? null) ? json_decode($row['attributes'], true) : null;
+                if (is_array($attrs) && (string) ($attrs['serial_number'] ?? '') === $cleanVal) {
+                    return (int) $row['id'];
+                }
+            }
             return null;
         }
 
-        $stmt->execute([':val' => $cleanVal]);
-        $id = $stmt->fetchColumn();
-
-        return $id !== false ? (int) $id : null;
+        return null;
     }
 
     public function validateRow(string $entityType, array $data, ?string $matchingKey, ImportMode $mode): ValidationResultDto
@@ -372,7 +389,7 @@ final class CmdbImportExportHandler implements DomainImportExportHandlerInterfac
     {
         $sql = "
             SELECT ci.ci_number, ci.name, ci.type, ci.status, ci.asset_tag,
-                   JSON_UNQUOTE(JSON_EXTRACT(ci.attributes, '$.serial_number')) as serial_number,
+                   ci.attributes,
                    ci.location, ci.ip_address, u.email as owner_email,
                    ci.discovery_source, ci.created_at, ci.updated_at
             FROM `configuration_items` ci
@@ -397,6 +414,10 @@ final class CmdbImportExportHandler implements DomainImportExportHandlerInterfac
 
         $rows = [];
         while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
+            $attrs = is_string($row['attributes'] ?? null) ? json_decode($row['attributes'], true) : null;
+            $serialNumber = is_array($attrs) ? ($attrs['serial_number'] ?? null) : null;
+            unset($row['attributes']);
+            $row['serial_number'] = $serialNumber;
             $rows[] = $row;
         }
         return $rows;

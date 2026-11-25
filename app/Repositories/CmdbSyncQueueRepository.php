@@ -24,13 +24,19 @@ class CmdbSyncQueueRepository
         array $payload,
         int $delaySeconds = 0
     ): int {
+        $utc = new \DateTimeZone('UTC');
+        $now = new \DateTimeImmutable('now', $utc);
+        $delaySeconds = max(0, $delaySeconds);
+        $nowStr = $now->format('Y-m-d H:i:s');
+        $scheduledStr = $now->modify("+{$delaySeconds} seconds")->format('Y-m-d H:i:s');
+
         $stmt = $this->pdo->prepare("
             INSERT INTO `cmdb_sync_queue` (
                 `connector_id`, `ci_id`, `direction`, `operation`, `payload_json`,
                 `status`, `retry_count`, `max_retries`, `scheduled_at`, `created_at`
             ) VALUES (
                 :connector_id, :ci_id, :direction, :operation, :payload_json,
-                :status, 0, 5, DATE_ADD(NOW(), INTERVAL :delay SECOND), NOW()
+                :status, 0, 5, :scheduled_at, :created_at
             )
         ");
 
@@ -41,7 +47,8 @@ class CmdbSyncQueueRepository
             'operation'    => $operation,
             'payload_json' => json_encode($payload),
             'status'       => CmdbQueueStatus::PENDING->value,
-            'delay'        => $delaySeconds,
+            'scheduled_at' => $scheduledStr,
+            'created_at'   => $nowStr,
         ]);
 
         return (int) $this->pdo->lastInsertId();
@@ -52,15 +59,18 @@ class CmdbSyncQueueRepository
      */
     public function fetchPending(int $limit = 50): array
     {
+        $limit = max(1, min(500, $limit));
+        $nowStr = (new \DateTimeImmutable('now', new \DateTimeZone('UTC')))->format('Y-m-d H:i:s');
         $stmt = $this->pdo->prepare("
             SELECT q.*, c.name AS connector_name, ci.name AS ci_name, ci.ci_number
             FROM `cmdb_sync_queue` q
             JOIN `cmdb_external_connectors` c ON q.connector_id = c.id
             JOIN `configuration_items` ci ON q.ci_id = ci.id
-            WHERE q.status = 'pending' AND q.scheduled_at <= NOW()
+            WHERE q.status = 'pending' AND q.scheduled_at <= :now
             ORDER BY q.scheduled_at ASC
             LIMIT :limit
         ");
+        $stmt->bindValue(':now', $nowStr);
         $stmt->bindValue(':limit', $limit, PDO::PARAM_INT);
         $stmt->execute();
 
@@ -101,43 +111,51 @@ class CmdbSyncQueueRepository
 
     public function markCompleted(int $id): bool
     {
+        $nowStr = (new \DateTimeImmutable('now', new \DateTimeZone('UTC')))->format('Y-m-d H:i:s');
         $stmt = $this->pdo->prepare("
             UPDATE `cmdb_sync_queue`
-            SET `status` = 'completed', `processed_at` = NOW()
+            SET `status` = 'completed', `processed_at` = :processed_at
             WHERE `id` = :id
         ");
-        return $stmt->execute(['id' => $id]);
+        return $stmt->execute(['processed_at' => $nowStr, 'id' => $id]);
     }
 
     public function markFailed(int $id, string $error, int $retryAfterSeconds = 60): bool
     {
+        $retryAfterSeconds = max(0, $retryAfterSeconds);
+        $scheduledStr = (new \DateTimeImmutable('now', new \DateTimeZone('UTC')))
+            ->modify("+{$retryAfterSeconds} seconds")
+            ->format('Y-m-d H:i:s');
+
         $stmt = $this->pdo->prepare("
             UPDATE `cmdb_sync_queue`
             SET `retry_count` = `retry_count` + 1,
                 `last_error` = :error,
                 `status` = CASE WHEN `retry_count` + 1 >= `max_retries` THEN 'failed' ELSE 'pending' END,
-                `scheduled_at` = DATE_ADD(NOW(), INTERVAL :delay SECOND)
+                `scheduled_at` = :scheduled_at
             WHERE `id` = :id
         ");
         return $stmt->execute([
-            'error' => $error,
-            'delay' => $retryAfterSeconds,
-            'id'    => $id,
+            'error'        => $error,
+            'scheduled_at' => $scheduledStr,
+            'id'           => $id,
         ]);
     }
 
     public function markConflict(int $id, string $error): bool
     {
+        $nowStr = (new \DateTimeImmutable('now', new \DateTimeZone('UTC')))->format('Y-m-d H:i:s');
         $stmt = $this->pdo->prepare("
             UPDATE `cmdb_sync_queue`
             SET `status` = 'conflict',
                 `last_error` = :error,
-                `processed_at` = NOW()
+                `processed_at` = :processed_at
             WHERE `id` = :id
         ");
         return $stmt->execute([
-            'error' => $error,
-            'id'    => $id,
+            'error'        => $error,
+            'processed_at' => $nowStr,
+            'id'           => $id,
         ]);
     }
 

@@ -581,7 +581,7 @@ $canDelete = \App\Core\Session::hasPermission('problem.delete') || $roleSlug ===
                                         <?php if (!empty($log->newValues)): ?>
                                             <div style="max-height:80px;overflow-y:auto;">
                                                 <?php foreach ($log->newValues as $k => $v): ?>
-                                                    <div><strong><?= e($k) ?>:</strong> <?= is_scalar($v) ? e((string)$v) : json_encode($v) ?></div>
+                                                    <div><strong><?= e($k) ?>:</strong> <?= is_scalar($v) ? e((string)$v) : e((string) json_encode($v, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)) ?></div>
                                                 <?php endforeach; ?>
                                             </div>
                                         <?php else: ?>

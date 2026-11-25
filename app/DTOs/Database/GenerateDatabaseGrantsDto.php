@@ -20,6 +20,7 @@ final readonly class GenerateDatabaseGrantsDto
      * @param string|null $auditorPassword   Passwort für Auditor-User
      * @param string      $host              Host-Maske (MySQL, z. B. '%')
      * @param string      $schema            Schema (PostgreSQL/MSSQL, z. B. 'public' oder 'dbo')
+     * @param string|null $environment       Ziel-Installationsumgebung (docker_local, docker_external, linux_bare_metal, windows_iis)
      */
     public function __construct(
         public string $tier,
@@ -33,6 +34,7 @@ final readonly class GenerateDatabaseGrantsDto
         public ?string $auditorPassword = null,
         public string $host = '%',
         public string $schema = 'public',
+        public ?string $environment = null,
     ) {}
 }
 

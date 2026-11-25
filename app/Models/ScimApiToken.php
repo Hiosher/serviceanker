@@ -36,17 +36,18 @@ final readonly class ScimApiToken
      */
     public static function fromDatabaseRow(array $data): self
     {
+        $utc = new \DateTimeZone('UTC');
         return new self(
             id:              (int) $data['id'],
             name:            (string) $data['name'],
             tokenHash:       (string) $data['token_hash'],
             tokenPrefix:     (string) $data['token_prefix'],
             isActive:        (bool) ($data['is_active'] ?? true),
-            expiresAt:       !empty($data['expires_at']) ? new DateTimeImmutable((string) $data['expires_at']) : null,
-            lastUsedAt:      !empty($data['last_used_at']) ? new DateTimeImmutable((string) $data['last_used_at']) : null,
+            expiresAt:       !empty($data['expires_at']) ? new DateTimeImmutable((string) $data['expires_at'], $utc) : null,
+            lastUsedAt:      !empty($data['last_used_at']) ? new DateTimeImmutable((string) $data['last_used_at'], $utc) : null,
             createdByUserId: (int) ($data['created_by_user_id'] ?? 0),
-            createdAt:       new DateTimeImmutable((string) ($data['created_at'] ?? 'now')),
-            updatedAt:       new DateTimeImmutable((string) ($data['updated_at'] ?? 'now')),
+            createdAt:       new DateTimeImmutable((string) ($data['created_at'] ?? 'now'), $utc),
+            updatedAt:       new DateTimeImmutable((string) ($data['updated_at'] ?? 'now'), $utc),
             createdByName:   isset($data['created_by_name']) ? (string) $data['created_by_name'] : null,
         );
     }

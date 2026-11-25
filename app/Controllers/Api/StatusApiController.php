@@ -81,6 +81,11 @@ final readonly class StatusApiController
 
     public function linkTicket(Request $request): void
     {
+        if (!Session::has('user_id') || (!Session::hasPermission('ticket.work') && !Session::hasPermission('status.manage'))) {
+            Response::jsonError('Keine Berechtigung zur Ticket-Verknüpfung.', 403);
+            return;
+        }
+
         $ticketId = (int) $request->param('id');
         $broadcastId = (int) $request->input('broadcast_id', 0);
         $actorUserId = (int) Session::get('user_id', 0);

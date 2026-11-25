@@ -178,6 +178,8 @@ class MajorIncidentService
             throw new ValidationException('Die Beschreibung der geschäftlichen Auswirkung (Business Impact) muss mindestens 5 Zeichen enthalten.');
         }
 
+        $safeBridgeUrl = \App\Core\UrlSafetyValidator::assertSafeHttpUrl($dto->bridgeUrl, 'Konferenz-Bridge-URL');
+
         $ticket = $this->ticketRepository->findById($dto->ticketId);
         if ($ticket === null) {
             throw new NotFoundException("Das Ticket #{$dto->ticketId} wurde nicht gefunden.");
@@ -220,7 +222,7 @@ class MajorIncidentService
                 ticketId: $ticket->id,
                 commanderUserId: $dto->commanderUserId,
                 businessImpact: $impact,
-                bridgeUrl: $dto->bridgeUrl,
+                bridgeUrl: $safeBridgeUrl,
                 nextBroadcastDueAt: $nextDue,
                 now: $now
             );
@@ -250,8 +252,8 @@ class MajorIncidentService
 
             // Internen Kommentar im Basis-Ticket hinterlegen
             $commentMsg = "🚨 Dieses Ticket wurde zum MAJOR INCIDENT deklariert. Ein Live-War-Room wurde eröffnet.";
-            if (!empty($dto->bridgeUrl)) {
-                $commentMsg .= "\nKonferenz-Bridge: " . $dto->bridgeUrl;
+            if ($safeBridgeUrl !== null) {
+                $commentMsg .= "\nKonferenz-Bridge: " . $safeBridgeUrl;
             }
             $this->ticketRepository->insertComment($ticket->id, $actorUserId, $commentMsg, true, $now);
 
@@ -267,7 +269,7 @@ class MajorIncidentService
                     'ticket_number'      => $ticket->ticketNumber,
                     'commander_user_id'  => $dto->commanderUserId,
                     'business_impact'    => $impact,
-                    'bridge_url'         => $dto->bridgeUrl,
+                    'bridge_url'         => $safeBridgeUrl,
                     'next_broadcast_due' => $nextDue?->format('Y-m-d H:i:s'),
                 ],
                 ipAddress:   $ip,

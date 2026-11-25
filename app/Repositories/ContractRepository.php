@@ -281,8 +281,20 @@ class ContractRepository
 
     public function linkAsset(int $contractId, int $ciItemId): bool
     {
+        $checkStmt = $this->pdo->prepare("
+            SELECT COUNT(*) FROM `contract_asset_links`
+            WHERE `contract_id` = :contract_id AND `ci_item_id` = :ci_item_id
+        ");
+        $checkStmt->execute([
+            ':contract_id' => $contractId,
+            ':ci_item_id'  => $ciItemId,
+        ]);
+        if ((int) $checkStmt->fetchColumn() > 0) {
+            return true;
+        }
+
         $stmt = $this->pdo->prepare("
-            INSERT IGNORE INTO `contract_asset_links` (`contract_id`, `ci_item_id`, `created_at`)
+            INSERT INTO `contract_asset_links` (`contract_id`, `ci_item_id`, `created_at`)
             VALUES (:contract_id, :ci_item_id, UTC_TIMESTAMP())
         ");
         return $stmt->execute([

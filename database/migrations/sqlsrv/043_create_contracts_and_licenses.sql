@@ -84,8 +84,8 @@ BEGIN
         [ci_item_id] INT NULL,
         [assigned_at] DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
         CONSTRAINT [fk_la_license] FOREIGN KEY ([license_id]) REFERENCES [software_licenses] ([id]) ON DELETE CASCADE,
-        CONSTRAINT [fk_la_user] FOREIGN KEY ([user_id]) REFERENCES [users] ([id]) ON DELETE CASCADE,
-        CONSTRAINT [fk_la_asset] FOREIGN KEY ([ci_item_id]) REFERENCES [configuration_items] ([id]) ON DELETE CASCADE
+        CONSTRAINT [fk_la_user] FOREIGN KEY ([user_id]) REFERENCES [users] ([id]) ON DELETE SET NULL,
+        CONSTRAINT [fk_la_asset] FOREIGN KEY ([ci_item_id]) REFERENCES [configuration_items] ([id]) ON DELETE NO ACTION
     );
 END;
 

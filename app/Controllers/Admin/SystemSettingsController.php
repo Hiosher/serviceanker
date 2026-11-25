@@ -17,6 +17,7 @@ use App\DTOs\SaveHttpsEnforcementDto;
 use App\DTOs\SaveSslCertificateDto;
 use App\DTOs\TicketStateMachineConfigDto;
 use App\Enums\ColorScheme;
+use App\Enums\DeploymentEnvironment;
 use App\Enums\ModuleRequestStatus;
 use App\Enums\StateMachineMode;
 use App\Enums\SystemModule;
@@ -89,6 +90,11 @@ final class SystemSettingsController
 
         if ($activeTab === 'positions' && $isIrmEnabled) {
             Response::redirect('/irm/positions');
+            return;
+        }
+
+        if (!Session::hasPermission('system.settings')) {
+            Response::redirect('/admin/settings/positions');
             return;
         }
 
@@ -193,6 +199,8 @@ final class SystemSettingsController
             $allowedTabs[] = 'positions';
         }
 
+        $detectedDbEnv = $this->grantGeneratorService->detectEnvironment((string) $request->server('SERVER_SOFTWARE', ''));
+
         View::render('admin/settings/index', [
             'pageTitle'                   => 'Systemeinstellungen & Komponenten-Status – ServiceAnker',
             'config'                      => $csatConfig,
@@ -205,6 +213,8 @@ final class SystemSettingsController
             'colorSchemeCases'            => ColorScheme::cases(),
             'dbInfo'                      => $migrationService->getMaskedActiveDatabaseInfo(),
             'dbHardening'                 => $this->grantGeneratorService->getHardeningStatus(),
+            'detectedDbEnvironment'       => $detectedDbEnv,
+            'dbEnvironments'              => DeploymentEnvironment::cases(),
             'techDocHtml'                 => $techDocHtml,
             'techDocSize'                 => $techDocSize,
             'docCatalog'                  => $docCatalog,

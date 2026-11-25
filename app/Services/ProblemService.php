@@ -674,37 +674,40 @@ class ProblemService
         }
 
         $now = $this->clock->now()->setTimezone($this->utc);
-        $kedbId = 0;
-        if ($this->cmdbService !== null) {
-            $dto = new CreateKnownErrorDto(
-                title:            $problem->title,
-                rootCause:        $rootCause !== '' ? $rootCause : 'Siehe Problemdetails ' . $problem->problemNumber,
-                workaround:       $workaround !== '' ? $workaround : 'Kein Workaround dokumentiert.',
-                problemTicketId:  null,
-                status:           $workaround !== '' ? KedbStatus::WORKAROUND_AVAILABLE : KedbStatus::OPEN,
-                createdBy:        $actorUserId,
-            );
-            $ke = $this->cmdbService->createKnownError($dto);
-            $kedbId = $ke->id;
-        } elseif ($this->cmdbRepository !== null) {
-            $count = 1;
-            $allKe = $this->cmdbRepository->findAllKnownErrors();
-            $count = count($allKe) + 1;
-            $kedbNumber = sprintf('KEDB-%s-%04d', $now->format('Y'), $count);
-
-            $kedbId = $this->cmdbRepository->insertKnownError(
-                kedbNumber:       $kedbNumber,
-                problemTicketId:  null,
-                title:            $problem->title,
-                rootCause:        $rootCause !== '' ? $rootCause : 'Siehe Problemdetails ' . $problem->problemNumber,
-                workaround:       $workaround !== '' ? $workaround : 'Kein Workaround dokumentiert.',
-                status:           $workaround !== '' ? KedbStatus::WORKAROUND_AVAILABLE : KedbStatus::OPEN,
-                createdBy:        $actorUserId
-            );
+        $ownTx = !$this->pdo->inTransaction();
+        if ($ownTx) {
+            $this->pdo->beginTransaction();
         }
 
-        $this->pdo->beginTransaction();
         try {
+            $kedbId = 0;
+            if ($this->cmdbService !== null) {
+                $dto = new CreateKnownErrorDto(
+                    title:            $problem->title,
+                    rootCause:        $rootCause !== '' ? $rootCause : 'Siehe Problemdetails ' . $problem->problemNumber,
+                    workaround:       $workaround !== '' ? $workaround : 'Kein Workaround dokumentiert.',
+                    problemTicketId:  null,
+                    status:           $workaround !== '' ? KedbStatus::WORKAROUND_AVAILABLE : KedbStatus::OPEN,
+                    createdBy:        $actorUserId,
+                );
+                $ke = $this->cmdbService->createKnownError($dto);
+                $kedbId = $ke->id;
+            } elseif ($this->cmdbRepository !== null) {
+                $allKe = $this->cmdbRepository->findAllKnownErrors();
+                $count = count($allKe) + 1;
+                $kedbNumber = sprintf('KEDB-%s-%04d', $now->format('Y'), $count);
+
+                $kedbId = $this->cmdbRepository->insertKnownError(
+                    kedbNumber:       $kedbNumber,
+                    problemTicketId:  null,
+                    title:            $problem->title,
+                    rootCause:        $rootCause !== '' ? $rootCause : 'Siehe Problemdetails ' . $problem->problemNumber,
+                    workaround:       $workaround !== '' ? $workaround : 'Kein Workaround dokumentiert.',
+                    status:           $workaround !== '' ? KedbStatus::WORKAROUND_AVAILABLE : KedbStatus::OPEN,
+                    createdBy:        $actorUserId
+                );
+            }
+
             $fields = ['kedb_article_id' => $kedbId];
             if ($problem->status === ProblemStatus::DRAFT || $problem->status === ProblemStatus::UNDER_INVESTIGATION || $problem->status === ProblemStatus::WORKAROUND_FOUND) {
                 $fields['status'] = ProblemStatus::KNOWN_ERROR->value;
@@ -723,10 +726,12 @@ class ProblemService
                 userAgent:   $ua,
             ), $now);
 
-            $this->pdo->commit();
+            if ($ownTx) {
+                $this->pdo->commit();
+            }
             return $kedbId;
         } catch (Throwable $e) {
-            if ($this->pdo->inTransaction()) {
+            if ($ownTx && $this->pdo->inTransaction()) {
                 $this->pdo->rollBack();
             }
             throw $e;

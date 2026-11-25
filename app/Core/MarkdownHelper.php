@@ -67,6 +67,9 @@ final class MarkdownHelper
             return $key;
         }, $text) ?? $text;
 
+        // 4.2 Gefährliche Roh-HTML-Tags und Inline-Event-Handler vor weiterer Verarbeitung neutralisieren (XSS-Schutz)
+        $text = self::sanitizeRawHtml($text);
+
         // 4.5 Mathematische Formeln & LaTeX-Symbole ($$display$$ und $inline$)
         $text = preg_replace_callback('/\$\$(.+?)\$\$/s', function ($matches): string {
             return self::renderMath($matches[1], true);
@@ -212,11 +215,11 @@ final class MarkdownHelper
             return "<a href=\"{$escapedUrl}\"{$target} class=\"text-primary text-decoration-none\">{$label}</a>";
         }, $text) ?? $text;
 
-        // 10.5 Vorhandene HTML <a href="..."> Tags ebenfalls standardisieren
+        // 10.5 Vorhandene HTML <a href="..."> Tags ebenfalls standardisieren und Event-Handler entfernen
         $text = preg_replace_callback('/<a\s+([^>]*?)href=["\']([^"\']+)["\']([^>]*)>/i', function ($matches) use ($docBasePath, $currentDoc): string {
-            $before = $matches[1];
+            $before = self::stripDangerousHtmlAttributes($matches[1]);
             $rawUrl = $matches[2];
-            $after = $matches[3];
+            $after = self::stripDangerousHtmlAttributes($matches[3]);
 
             $normalized = self::normalizeDocLink($rawUrl, $docBasePath, $currentDoc);
             $escaped = htmlspecialchars($normalized, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
@@ -263,13 +266,50 @@ final class MarkdownHelper
     }
 
     /**
+     * Entfernt gefährliche HTML-Tags und Inline-Event-Handler aus Markdown-Text,
+     * bevor vertrauenswürdige HTML-Strukturen erzeugt werden.
+     */
+    private static function sanitizeRawHtml(string $text): string
+    {
+        // Script/Style/Iframe/Object/Embed/SVG/Math inkl. Inhalt oder öffnend/schließend entschärfen
+        $text = preg_replace(
+            '#<\s*(script|style|iframe|object|embed|svg|math|form|meta|link|base)\b[^>]*>.*?</\s*\1\s*>#is',
+            '',
+            $text
+        ) ?? $text;
+        $text = preg_replace(
+            '#</?\s*(script|style|iframe|object|embed|svg|math|form|input|button|textarea|select|meta|link|base)\b[^>]*>#is',
+            '',
+            $text
+        ) ?? $text;
+
+        // Inline Event-Handler (onclick=, onerror=, onload= etc.) und javascript: Attribute aus übrigen Roh-HTML-Tags entfernen
+        $text = preg_replace_callback('/<[a-zA-Z][^>]*>/', static function (array $m): string {
+            return self::stripDangerousHtmlAttributes($m[0]);
+        }, $text) ?? $text;
+
+        return $text;
+    }
+
+    private static function stripDangerousHtmlAttributes(string $fragment): string
+    {
+        $clean = preg_replace('/\s+on[a-z]+\s*=\s*(?:"[^"]*"|\'[^\']*\'|[^\s>]+)/i', '', $fragment) ?? $fragment;
+        $clean = preg_replace('/\s+(?:href|src|action|formaction|xlink:href)\s*=\s*(?:"\s*(?:javascript|vbscript|data)\s*:[^"]*"|\'\s*(?:javascript|vbscript|data)\s*:[^\']*\'|(?:javascript|vbscript|data)\s*:[^\s>]+)/i', ' href="#"', $clean) ?? $clean;
+        return $clean;
+    }
+
+    /**
      * Wandelt alle internen Dokumentations- und Markdown-Hyperlinks einheitlich in
      * das Format {$docBasePath}?doc=<relativer_pfad>#<anker> um.
      * Verhindert fehlerhafte Pfade wie /admin/hardening.md oder veraltete Routen.
      */
     public static function normalizeDocLink(string $url, string $docBasePath = '/documentation/admin', ?string $currentDoc = null): string
     {
-        $url = trim($url);
+        $url = trim(html_entity_decode($url, ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+        $normalizedForScheme = preg_replace('/[\x00-\x20]+/', '', strtolower($url)) ?? '';
+        if (preg_match('/^(?:javascript|vbscript|data|file):/i', $normalizedForScheme)) {
+            return '#';
+        }
         if ($url === '' || str_starts_with($url, '#') || str_starts_with($url, 'mailto:')) {
             return $url;
         }

@@ -202,72 +202,94 @@ final class ImportService
 
     public function execute(ImportExecutionRequestDto $dto): ImportExecutionResultDto
     {
+        if (!preg_match('/^[a-f0-9]{32}$/', $dto->stagingToken)) {
+            throw new RuntimeException("Ungültiger Import-Token.");
+        }
+
         $metaFile = $this->storageBasePath . '/staging/' . $dto->stagingToken . '.meta.json';
         if (!file_exists($metaFile)) {
             throw new RuntimeException("Ungültiger oder abgelaufener Import-Token.");
         }
 
         $meta = json_decode((string) file_get_contents($metaFile), true);
-        $ext = $meta['extension'] ?? 'csv';
-        $originalFilename = $meta['original_filename'] ?? 'import.' . $ext;
+        if (!is_array($meta)) {
+            @unlink($metaFile);
+            throw new RuntimeException("Ungültige Metadaten für Import-Token.");
+        }
+        if ((int) ($meta['user_id'] ?? 0) !== $dto->userId || (int) ($meta['template_id'] ?? 0) !== $dto->templateId) {
+            throw new RuntimeException("Dieser Import-Token ist nicht für deinen Benutzer oder diese Vorlage autorisiert.");
+        }
+
+        $ext = strtolower((string) ($meta['extension'] ?? 'csv'));
+        if (!in_array($ext, ['csv', 'json'], true)) {
+            @unlink($metaFile);
+            throw new RuntimeException("Ungültige Dateierweiterung im Import-Token.");
+        }
+        $originalFilename = (string) ($meta['original_filename'] ?? 'import.' . $ext);
 
         $stagingFile = $this->storageBasePath . '/staging/' . $dto->stagingToken . '.' . $ext;
         if (!file_exists($stagingFile)) {
+            @unlink($metaFile);
             throw new RuntimeException("Quelldatei für Token nicht mehr vorhanden.");
         }
 
-        $template = $this->templateRepository->findById($dto->templateId);
-        if ($template === null) {
-            throw new InvalidArgumentException("Vorlage mit ID #{$dto->templateId} wurde nicht gefunden.");
+        try {
+            $template = $this->templateRepository->findById($dto->templateId);
+            if ($template === null) {
+                throw new InvalidArgumentException("Vorlage mit ID #{$dto->templateId} wurde nicht gefunden.");
+            }
+
+            $fileHash = hash_file('sha256', $stagingFile);
+
+            // Dauerhaftes Archivverzeichnis
+            $year = $this->clock->now()->format('Y');
+            $archiveDir = $this->storageBasePath . '/archive/' . $year;
+            if (!is_dir($archiveDir)) {
+                @mkdir($archiveDir, 0775, true);
+            }
+            $archiveFilename = bin2hex(random_bytes(8)) . '_' . preg_replace('/[^a-zA-Z0-9_\.-]/', '_', $originalFilename);
+            $archivePath = $archiveDir . '/' . $archiveFilename;
+            $relativeArchive = 'archive/' . $year . '/' . $archiveFilename;
+
+            copy($stagingFile, $archivePath);
+
+            $parsed = $this->parseFile($stagingFile, $template->format);
+            $rawRows = $parsed['rows'];
+            $totalRows = count($rawRows);
+
+            $handler = $this->registry->getHandler($template->domain);
+
+            // Job initial in DB registrieren
+            $jobId = $this->jobRepository->insert([
+                'template_id'       => $template->id,
+                'domain'            => $template->domain->value,
+                'entity_type'       => $template->entityType,
+                'mode'              => $dto->mode->value,
+                'transaction_mode'  => $dto->transactionMode->value,
+                'status'            => ImportJobStatus::RUNNING->value,
+                'source_filename'   => $originalFilename,
+                'stored_filepath'   => $relativeArchive,
+                'file_hash_sha256'  => $fileHash,
+                'total_rows'        => $totalRows,
+                'inserted_rows'     => 0,
+                'updated_rows'      => 0,
+                'skipped_rows'      => 0,
+                'failed_rows'       => 0,
+                'error_summary'     => null,
+                'error_filepath'    => null,
+                'user_id'           => $dto->userId,
+                'created_at'        => $this->clock->now()->format('Y-m-d H:i:s'),
+            ]);
+
+            if ($dto->transactionMode === ImportTransactionMode::ROLLBACK_ON_ERROR) {
+                return $this->executeStrictAtomic($jobId, $template, $handler, $rawRows, $dto, $originalFilename, $fileHash);
+            }
+
+            return $this->executeBestEffort($jobId, $template, $handler, $rawRows, $dto, $originalFilename, $fileHash);
+        } finally {
+            @unlink($metaFile);
+            @unlink($stagingFile);
         }
-
-        $fileHash = hash_file('sha256', $stagingFile);
-
-        // Dauerhaftes Archivverzeichnis
-        $year = $this->clock->now()->format('Y');
-        $archiveDir = $this->storageBasePath . '/archive/' . $year;
-        if (!is_dir($archiveDir)) {
-            @mkdir($archiveDir, 0775, true);
-        }
-        $archiveFilename = bin2hex(random_bytes(8)) . '_' . preg_replace('/[^a-zA-Z0-9_\.-]/', '_', $originalFilename);
-        $archivePath = $archiveDir . '/' . $archiveFilename;
-        $relativeArchive = 'archive/' . $year . '/' . $archiveFilename;
-
-        copy($stagingFile, $archivePath);
-
-        $parsed = $this->parseFile($stagingFile, $template->format);
-        $rawRows = $parsed['rows'];
-        $totalRows = count($rawRows);
-
-        $handler = $this->registry->getHandler($template->domain);
-
-        // Job initial in DB registrieren
-        $jobId = $this->jobRepository->insert([
-            'template_id'       => $template->id,
-            'domain'            => $template->domain->value,
-            'entity_type'       => $template->entityType,
-            'mode'              => $dto->mode->value,
-            'transaction_mode'  => $dto->transactionMode->value,
-            'status'            => ImportJobStatus::RUNNING->value,
-            'source_filename'   => $originalFilename,
-            'stored_filepath'   => $relativeArchive,
-            'file_hash_sha256'  => $fileHash,
-            'total_rows'        => $totalRows,
-            'inserted_rows'     => 0,
-            'updated_rows'      => 0,
-            'skipped_rows'      => 0,
-            'failed_rows'       => 0,
-            'error_summary'     => null,
-            'error_filepath'    => null,
-            'user_id'           => $dto->userId,
-            'created_at'        => $this->clock->now()->format('Y-m-d H:i:s'),
-        ]);
-
-        if ($dto->transactionMode === ImportTransactionMode::ROLLBACK_ON_ERROR) {
-            return $this->executeStrictAtomic($jobId, $template, $handler, $rawRows, $dto, $originalFilename, $fileHash);
-        }
-
-        return $this->executeBestEffort($jobId, $template, $handler, $rawRows, $dto, $originalFilename, $fileHash);
     }
 
     /**
@@ -459,14 +481,14 @@ final class ImportService
                 // BOM für Excel
                 fwrite($fp, pack('H*', 'EFBBBF'));
                 $firstRowDataKeys = !empty($failedRowsData[0]['data']) ? array_keys($failedRowsData[0]['data']) : [];
-                fputcsv($fp, array_merge(['Zeile', 'Fehlermeldung'], $firstRowDataKeys), ';');
+                fputcsv($fp, \App\Core\CsvSafetyHelper::sanitizeRow(array_merge(['Zeile', 'Fehlermeldung'], $firstRowDataKeys)), ';');
 
                 foreach ($failedRowsData as $item) {
                     $line = [$item['row'], $item['errors']];
                     foreach ($firstRowDataKeys as $k) {
                         $line[] = $item['data'][$k] ?? '';
                     }
-                    fputcsv($fp, $line, ';');
+                    fputcsv($fp, \App\Core\CsvSafetyHelper::sanitizeRow($line), ';');
                 }
                 fclose($fp);
             }

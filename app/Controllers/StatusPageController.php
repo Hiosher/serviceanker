@@ -23,8 +23,8 @@ final readonly class StatusPageController
 
     public function index(Request $request): void
     {
-        $overview = $this->statusPageService->getStatusOverview(publicOnly: false);
         $isLoggedIn = Session::has('user_id');
+        $overview = $this->statusPageService->getStatusOverview(publicOnly: !$isLoggedIn);
 
         View::render('status/index', [
             'pageTitle'        => 'Systemstatus & Wartungsfenster – ServiceAnker',

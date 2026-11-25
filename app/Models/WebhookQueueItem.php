@@ -23,6 +23,7 @@ final readonly class WebhookQueueItem
         public ?string $subscriptionName = null,
         public ?string $targetUrl = null,
         public ?string $secretToken = null,
+        public string $httpMethod = 'POST',
     ) {}
 
     /**
@@ -47,6 +48,7 @@ final readonly class WebhookQueueItem
             subscriptionName: isset($data['subscription_name']) ? (string) $data['subscription_name'] : null,
             targetUrl:        isset($data['target_url']) ? (string) $data['target_url'] : null,
             secretToken:      isset($data['secret_token']) && $data['secret_token'] !== '' ? (string) $data['secret_token'] : null,
+            httpMethod:       isset($data['http_method']) && $data['http_method'] !== '' ? strtoupper((string) $data['http_method']) : 'POST',
         );
     }
 }

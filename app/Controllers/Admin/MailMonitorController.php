@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Controllers\Admin;
 
 use App\Core\Request;
+use App\Core\Response;
 use App\Core\Session;
 use App\Core\View;
 use App\Enums\MailQueueStatus;

@@ -301,7 +301,10 @@ final readonly class StatusController
             Session::flash('error', 'Fehler beim Verknüpfen des Tickets: ' . $e->getMessage());
         }
 
-        $redirectTo = (string) $request->input('redirect_to', '/admin/services');
+        $redirectTo = trim((string) $request->input('redirect_to', '/admin/services'));
+        if (!\App\Middleware\AuthMiddleware::isSafeRedirectUrl($redirectTo)) {
+            $redirectTo = '/admin/services';
+        }
         Response::redirect($redirectTo);
     }
 }

@@ -107,7 +107,7 @@ final readonly class WebhookController
                     subscribedEvents:      $events,
                     filterServiceCenterId: $centerId,
                     payloadFormat:         $format,
-                    isActive:              (bool) $request->input('is_active', true),
+                    isActive:              filter_var($request->input('is_active', '0'), FILTER_VALIDATE_BOOL),
                 ),
                 actorUserId: $userId
             );

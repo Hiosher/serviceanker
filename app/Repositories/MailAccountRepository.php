@@ -318,7 +318,7 @@ class MailAccountRepository
 
         $stmt = $this->pdo->prepare("
             UPDATE `mail_accounts`
-            SET `{$column}` = IF(`{$column}` = 1, 0, 1)
+            SET `{$column}` = CASE WHEN `{$column}` = 1 THEN 0 ELSE 1 END
             WHERE id = :id
         ");
         $stmt->execute([':id' => $id]);

@@ -25,7 +25,8 @@ class ProcurementDocumentExtractorService
         }
 
         $ext = strtolower(pathinfo($originalFilename !== '' ? $originalFilename : $filePath, PATHINFO_EXTENSION));
-        $raw = (string) @file_get_contents($filePath);
+        // Maximale Einlesegröße auf 10 MB begrenzen (DoS-/OOM-Schutz)
+        $raw = (string) @file_get_contents($filePath, false, null, 0, 10 * 1024 * 1024);
         if ($raw === '') {
             return ['text' => '', 'status' => 'failed'];
         }
@@ -53,12 +54,12 @@ class ProcurementDocumentExtractorService
             ];
         }
 
-        // 3. Microsoft Word (.docx) oder OpenDocument (.odt) via ZipArchive
+        // 3. Microsoft Word (.docx) oder OpenDocument (.odt) via ZipArchive (inkl. ZIP-Bomb-Größenlimit 5 MB)
         if (in_array($ext, ['docx', 'odt'], true) && class_exists(ZipArchive::class)) {
             $zip = new ZipArchive();
             if ($zip->open($filePath) === true) {
                 $xmlEntry = $ext === 'docx' ? 'word/document.xml' : 'content.xml';
-                $xmlContent = $zip->getFromName($xmlEntry);
+                $xmlContent = $zip->getFromName($xmlEntry, 5 * 1024 * 1024);
                 $zip->close();
                 if (is_string($xmlContent) && $xmlContent !== '') {
                     $withBreaks = str_replace(['</w:p>', '</text:p>', '<w:br/>', '<w:tab/>'], ["\n", "\n", "\n", "\t"], $xmlContent);

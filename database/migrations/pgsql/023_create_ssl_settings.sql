@@ -26,7 +26,7 @@ VALUES
     ('ssl.hsts_max_age', '31536000', 'HSTS max-age Gültigkeitsdauer in Sekunden (Standard: 31536000 = 1 Jahr)'),
     ('ssl.hsts_include_subdomains', '1', 'HSTS includeSubDomains Flag mitsenden (0/1)'),
     ('ssl.hsts_preload', '0', 'HSTS preload Flag mitsenden (0/1)')
-ON CONFLICT ("slug") DO UPDATE SET "description" = EXCLUDED."description";
+ON CONFLICT ("setting_key") DO UPDATE SET "description" = EXCLUDED."description";
 
 -- ----------------------------------------------------------------------------
 -- 2. Berechtigung ssl.manage anlegen und Administrator zuweisen
@@ -35,9 +35,9 @@ INSERT INTO "permissions" ("slug", "module", "description")
 VALUES ('ssl.manage', 'admin', 'SSL/TLS-Zertifikate und HTTPS-Erzwingung verwalten')
 ON CONFLICT ("slug") DO UPDATE SET "description" = EXCLUDED."description";
 
-INSERT IGNORE INTO "role_permissions" ("role_id", "permission_id")
+INSERT INTO "role_permissions" ("role_id", "permission_id")
 SELECT r."id", p."id"
 FROM "roles" r
 CROSS JOIN "permissions" p
-WHERE r."slug" = 'admin' AND p."slug" = 'ssl.manage';
-
+WHERE r."slug" = 'admin' AND p."slug" = 'ssl.manage'
+ON CONFLICT ("role_id", "permission_id") DO NOTHING;

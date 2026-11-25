@@ -120,9 +120,9 @@ final readonly class SacmController
         }
     }
 
-    public function showBaseline(Request $request, array $params): void
+    public function showBaseline(Request $request, string|int|array $params): void
     {
-        $id = (int) ($params['id'] ?? 0);
+        $id = is_array($params) ? (int) ($params['id'] ?? 0) : (int) $params;
         $baseline = $this->baselineService->getBaseline($id);
         if (!$baseline) {
             Session::flash('error', 'Baseline nicht gefunden.');
@@ -141,9 +141,9 @@ final readonly class SacmController
         ]);
     }
 
-    public function diffBaseline(Request $request, array $params): void
+    public function diffBaseline(Request $request, string|int|array $params): void
     {
-        $id = (int) ($params['id'] ?? 0);
+        $id = is_array($params) ? (int) ($params['id'] ?? 0) : (int) $params;
         $compareWithRaw = $request->input('compare_with');
         $compareBaselineId = !empty($compareWithRaw) ? (int) $compareWithRaw : null;
 
@@ -164,9 +164,9 @@ final readonly class SacmController
         }
     }
 
-    public function approveBaseline(Request $request, array $params): void
+    public function approveBaseline(Request $request, string|int|array $params): void
     {
-        $id = (int) ($params['id'] ?? 0);
+        $id = is_array($params) ? (int) ($params['id'] ?? 0) : (int) $params;
         $userId = (int) Session::get('user_id', 1);
 
         try {
@@ -199,9 +199,9 @@ final readonly class SacmController
         ]);
     }
 
-    public function resolveDrift(Request $request, array $params): void
+    public function resolveDrift(Request $request, string|int|array $params): void
     {
-        $id = (int) ($params['id'] ?? 0);
+        $id = is_array($params) ? (int) ($params['id'] ?? 0) : (int) $params;
         $userId = (int) Session::get('user_id', 1);
 
         $actionRaw = (string) $request->input('action', 'acknowledged');
@@ -265,9 +265,9 @@ final readonly class SacmController
     // 4. Interaktive Topologie
     // =========================================================================
 
-    public function topology(Request $request, array $params): void
+    public function topology(Request $request, string|int|array $params): void
     {
-        $ciId = (int) ($params['id'] ?? 0);
+        $ciId = is_array($params) ? (int) ($params['id'] ?? 0) : (int) $params;
         $ci = $this->cmdbRepository->findById($ciId);
         if (!$ci) {
             Session::flash('error', 'Configuration Item nicht gefunden.');
@@ -290,9 +290,9 @@ final readonly class SacmController
     // 5. Change Control: Planned Attributes
     // =========================================================================
 
-    public function applyChangeAttributes(Request $request, array $params): void
+    public function applyChangeAttributes(Request $request, string|int|array $params): void
     {
-        $changeId = (int) ($params['id'] ?? 0);
+        $changeId = is_array($params) ? (int) ($params['id'] ?? 0) : (int) $params;
         $userId = (int) Session::get('user_id', 1);
 
         try {

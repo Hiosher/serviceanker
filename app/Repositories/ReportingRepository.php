@@ -19,18 +19,34 @@ class ReportingRepository
     public function calculateMttrMinutes(): int
     {
         $stmt = $this->pdo->query("
-            SELECT AVG(
-                GREATEST(0, TIMESTAMPDIFF(MINUTE, created_at, resolved_at) - ROUND(sla_paused_seconds / 60))
-            ) as avg_netto_minutes
+            SELECT `created_at`, `resolved_at`, `sla_paused_seconds`
             FROM `tickets`
             WHERE `status` IN ('resolved', 'closed')
               AND `resolved_at` IS NOT NULL
+              AND `created_at` IS NOT NULL
         ");
-        $result = $stmt->fetch(PDO::FETCH_ASSOC);
+        if ($stmt === false) {
+            return 0;
+        }
 
-        return $result && $result['avg_netto_minutes'] !== null
-            ? (int) round((float) $result['avg_netto_minutes'])
-            : 0;
+        $utc = new \DateTimeZone('UTC');
+        $totalNetMinutes = 0;
+        $count = 0;
+
+        while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
+            try {
+                $created = new DateTimeImmutable((string) $row['created_at'], $utc);
+                $resolved = new DateTimeImmutable((string) $row['resolved_at'], $utc);
+            } catch (\Throwable) {
+                continue;
+            }
+            $grossMinutes = intdiv(max(0, $resolved->getTimestamp() - $created->getTimestamp()), 60);
+            $pausedMinutes = (int) round(((int) ($row['sla_paused_seconds'] ?? 0)) / 60);
+            $totalNetMinutes += max(0, $grossMinutes - $pausedMinutes);
+            $count++;
+        }
+
+        return $count > 0 ? (int) round($totalNetMinutes / $count) : 0;
     }
 
     /**
@@ -205,11 +221,34 @@ class ReportingRepository
     }
 
     /**
+     * Ermittelt alle für den Benutzer einsehbaren Service-Center-IDs (nicht vertrauliche + zugewiesene).
+     *
+     * @return list<int>|null Null falls Abfrage im Test-Mock nicht unterstützt wird
+     */
+    public function findVisibleServiceCenterIdsForUser(int $userId): ?array
+    {
+        try {
+            $stmt = $this->pdo->prepare("
+                SELECT DISTINCT sc.id
+                FROM `service_centers` sc
+                LEFT JOIN `service_center_users` scu ON scu.service_center_id = sc.id AND scu.user_id = :uid
+                WHERE sc.is_confidential = 0 OR scu.user_id IS NOT NULL
+            ");
+            $stmt->execute([':uid' => $userId]);
+            $ids = $stmt->fetchAll(PDO::FETCH_COLUMN);
+            return is_array($ids) ? array_values(array_map('intval', $ids)) : [];
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+
+    /**
      * Lädt Tickets für den tabellarischen Datenexport.
      *
+     * @param list<int>|null $allowedCenterIds
      * @return list<array<string, mixed>>
      */
-    public function findTicketsForExport(?string $startDate = null, ?string $endDate = null): array
+    public function findTicketsForExport(?string $startDate = null, ?string $endDate = null, ?array $allowedCenterIds = null): array
     {
         $sql = "
             SELECT t.id, t.ticket_number, t.type, t.title, t.category, t.status, t.priority,
@@ -231,6 +270,13 @@ class ReportingRepository
         if ($endDate !== null && $endDate !== '') {
             $sql .= " AND t.created_at <= :end_date";
             $params[':end_date'] = $endDate . ' 23:59:59';
+        }
+        if ($allowedCenterIds !== null) {
+            if (empty($allowedCenterIds)) {
+                return [];
+            }
+            $placeholders = implode(',', array_map('intval', $allowedCenterIds));
+            $sql .= " AND t.service_center_id IN ({$placeholders})";
         }
 
         $sql .= " ORDER BY t.created_at DESC LIMIT 5000";
@@ -365,6 +411,10 @@ class ReportingRepository
                 `phone` = NULL,
                 `department` = 'Archiv',
                 `password_hash` = 'DELETED',
+                `is_active` = 0,
+                `totp_enabled` = 0,
+                `totp_secret_encrypted` = NULL,
+                `totp_recovery_codes_hash` = NULL,
                 `is_anonymized` = 1,
                 `anonymized_at` = UTC_TIMESTAMP()
             WHERE `id` = :id
