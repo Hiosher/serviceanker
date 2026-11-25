@@ -83,7 +83,7 @@ Unter **Profil → Stellvertreter** (`/profile/deputies`, `ProfileDeputyControll
 
 ### 1.7 Topbar-Ergonomie: Globale Schnellsuche (Strg + K) & Individuelle Favoriten (`GlobalSearchController`, `UserQuickLinkController`)
 * **Globale Schnellsuche (`Strg + K` oder Klick auf die Lupe):**
-  * Gesteuert über den `GlobalSearchController` (`/api/search/global`). Öffnet ein Spotlight-Suchfeld, in dem du in Echtzeit nach Ticketnummern (z. B. `INC#2026-10-27-0001`), Wissensartikeln, Bestellungen oder Menüpunkten suchen kannst.
+  * Gesteuert über den `GlobalSearchController` (`/api/search/global`). Öffnet ein Spotlight-Suchfeld, in dem du in Echtzeit modulübergreifend nach Tickets (z. B. `#123` oder `INC#2026-10-27-0001`), Service-Katalog-Artikeln, eigenen Beschaffungsanträgen, Wissensartikeln, überwachten IT-Services sowie – entsprechend deiner Berechtigungen und aktiven Module – auch nach Verträgen, Lizenzen, Assets, Major Incidents, Changes, Problems, IRM-Bereichen und Personen suchen kannst.
 * **Individuelle Schnellzugriffe (Pins):**
   * Verwaltet über `UserQuickLinkController` (`/api/quick-links/*`). Über das Pin-Symbol in Tabellen und Formularen kannst du häufig genutzte Ansichten an deine persönliche Kopfzeile anheften, um sie mit einem Klick zu erreichen.
 

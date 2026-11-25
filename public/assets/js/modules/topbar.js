@@ -19,15 +19,21 @@ function initGlobalSearch() {
 
     if (!modal || !input) return;
 
+    let activeSearchSeq = 0;
+
     function openModal() {
+        clearTimeout(searchDebounceTimer);
+        activeSearchSeq++;
         modal.style.display = 'flex';
         input.value = '';
         selectedSearchIndex = -1;
-        resultsContainer.innerHTML = '<div class="spotlight-hint">Gib mindestens 2 Zeichen ein, um Tickets (#123), Assets, Wissen und Kontakte zu durchsuchen.</div>';
+        resultsContainer.innerHTML = '<div class="spotlight-hint">Gib mindestens 2 Zeichen ein, um aktive und für dich freigegebene Module zu durchsuchen.</div>';
         setTimeout(() => input.focus(), 50);
     }
 
     function closeModal() {
+        clearTimeout(searchDebounceTimer);
+        activeSearchSeq++;
         modal.style.display = 'none';
         selectedSearchIndex = -1;
     }
@@ -47,7 +53,7 @@ function initGlobalSearch() {
     });
 
     window.addEventListener('keydown', (e) => {
-        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        if ((e.ctrlKey || e.metaKey) && String(e.key || '').toLowerCase() === 'k') {
             e.preventDefault();
             if (modal.style.display === 'flex') {
                 closeModal();
@@ -61,27 +67,35 @@ function initGlobalSearch() {
 
     input.addEventListener('input', () => {
         clearTimeout(searchDebounceTimer);
+        const requestSeq = ++activeSearchSeq;
         const query = input.value.trim();
 
         if (query.length < 2) {
             selectedSearchIndex = -1;
-            resultsContainer.innerHTML = '<div class="spotlight-hint">Gib mindestens 2 Zeichen ein, um Tickets, Assets, Wissen und Kontakte zu durchsuchen.</div>';
+            resultsContainer.innerHTML = '<div class="spotlight-hint">Gib mindestens 2 Zeichen ein, um aktive und für dich freigegebene Module zu durchsuchen.</div>';
             return;
         }
 
-        resultsContainer.innerHTML = '<div class="spotlight-loading"><span class="spinner-icon"></span> Suche läuft...</div>';
+        resultsContainer.innerHTML = '<div class="spotlight-loading"><svg class="icon icon-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg> Suche läuft...</div>';
 
         searchDebounceTimer = setTimeout(async () => {
             try {
                 const data = await apiRequest('/api/search/global?q=' + encodeURIComponent(query));
+                if (requestSeq !== activeSearchSeq || input.value.trim().length < 2) {
+                    return;
+                }
                 renderSearchResults(data, query);
             } catch (err) {
+                if (requestSeq !== activeSearchSeq) {
+                    return;
+                }
                 resultsContainer.innerHTML = `<div class="spotlight-error">Fehler bei der Suche: ${escapeHtml(err.message)}</div>`;
             }
         }, 150);
     });
 
     input.addEventListener('keydown', (e) => {
+        if (e.isComposing) return;
         const items = resultsContainer.querySelectorAll('.spotlight-result-item');
         if (!items.length) return;
 
@@ -141,7 +155,7 @@ function initGlobalSearch() {
                         <div class="result-content-wrap">
                             <div class="result-title-line">
                                 <span class="result-title">${highlightQuery(item.title, query)}</span>
-                                ${item.badge ? `<span class="badge badge-sm badge-secondary">${escapeHtml(item.badge)}</span>` : ''}
+                                ${item.badge ? `<span class="badge badge-sm badge-neutral">${escapeHtml(item.badge)}</span>` : ''}
                             </div>
                             ${item.subtitle ? `<div class="result-subtitle">${escapeHtml(item.subtitle)}</div>` : ''}
                         </div>
@@ -435,6 +449,11 @@ function initQuickLinks() {
 }
 
 function guessIconForUrl(url) {
+    if (url.includes('/major-incidents')) return 'zap';
+    if (url.includes('/create-request')) return 'grid';
+    if (url.includes('/app-procurement')) return 'layers';
+    if (url.includes('/contracts')) return 'file-text';
+    if (url.includes('/licenses')) return 'package';
     if (url.includes('/tickets')) return 'ticket';
     if (url.includes('/cmdb')) return 'server';
     if (url.includes('/kb')) return 'book-open';
@@ -442,7 +461,7 @@ function guessIconForUrl(url) {
     if (url.includes('/changes')) return 'git-pull-request';
     if (url.includes('/problems')) return 'alert-triangle';
     if (url.includes('/irm')) return 'shield';
-    if (url.includes('/status')) return 'activity';
+    if (url.includes('/status') || url.includes('/admin/services')) return 'activity';
     return 'bookmark';
 }
 
@@ -474,11 +493,17 @@ function renderIcon(iconName) {
         'book-open': '<svg xmlns="http://www.w3.org/2000/svg" class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>',
         'users': '<svg xmlns="http://www.w3.org/2000/svg" class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>',
         'git-pull-request': '<svg xmlns="http://www.w3.org/2000/svg" class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M13 6h3a2 2 0 0 1 2 2v7"/><line x1="6" y1="9" x2="6" y2="21"/></svg>',
+        'git-branch': '<svg xmlns="http://www.w3.org/2000/svg" class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="6" y1="3" x2="6" y2="15"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/></svg>',
         'alert-triangle': '<svg xmlns="http://www.w3.org/2000/svg" class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>',
         'shield': '<svg xmlns="http://www.w3.org/2000/svg" class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>',
         'pin': '<svg xmlns="http://www.w3.org/2000/svg" class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="17" x2="12" y2="22"/><path d="M5 17h14v-1.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1a2 2 0 0 0 0-4H8a2 2 0 0 0 0 4h1v4.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24Z"/></svg>',
         'star': '<svg xmlns="http://www.w3.org/2000/svg" class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>',
         'activity': '<svg xmlns="http://www.w3.org/2000/svg" class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>',
+        'zap': '<svg xmlns="http://www.w3.org/2000/svg" class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>',
+        'grid': '<svg xmlns="http://www.w3.org/2000/svg" class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>',
+        'layers': '<svg xmlns="http://www.w3.org/2000/svg" class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>',
+        'file-text': '<svg xmlns="http://www.w3.org/2000/svg" class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>',
+        'package': '<svg xmlns="http://www.w3.org/2000/svg" class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>',
         'search': '<svg xmlns="http://www.w3.org/2000/svg" class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>',
     };
 

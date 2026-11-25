@@ -14,7 +14,7 @@ Die Topbar in ServiceAnker ist permanent sichtbar (sticky), unabhängig vom vert
 Gleichzeitig erfordert die tägliche ITSM-Arbeit schnelles Umschalten zwischen häufig genutzten Ansichten sowie zügiges Auffinden konkreter Vorgänge, Assets oder Personen. Benutzer müssen bisher oft mehrere Klicks durch Navigationsmenüs durchführen oder in getrennte Modullisten navigieren, um ein Ticket anhand seiner Nummer oder ein Configuration Item anhand seines Asset-Tags aufzurufen.
 
 Mit diesem Feature wird die Topbar zu einer ergonomischen Schaltzentrale ausgebaut:
-1. **Modulübergreifende Globale Suche (`Strg + K` / Spotlight):** Eine zentrale, tastaturoptimierte Schnellsuche, die parallel Tickets, CMDB-Assets, Wissensdatenbank-Artikel, Changes, Problems und Benutzer/Kollegen durchsucht und Soforttreffer liefert.
+1. **Modulübergreifende Globale Suche (`Strg + K` / Spotlight):** Eine zentrale, tastaturoptimierte Schnellsuche, die parallel Tickets, Service-Katalog, Major Incidents, Beschaffung, Verträge, Lizenzen (SAM), CMDB-Assets, Wissensdatenbank-Artikel, Changes, Problems, IRM (Stellen & Rezertifizierungen), Systemstatus und Benutzer durchsucht und Soforttreffer liefert.
 2. **Individuelle Schnellzugriffe (Quick-Links / Bookmarks):** Eine vom Anwender frei belegbare Leiste kompakter Chips in der Topbar, über die persönliche Standardfilter, Lieblingslisten oder häufig benötigte Werkzeuge mit einem Klick erreichbar sind.
 
 ### User Stories
@@ -32,12 +32,12 @@ Die Verwaltung der eigenen Schnellzugriffe steht jedem authentifizierten Benutze
 
 | Rolle | Schnellzugriffe | Globale Suche | Sichtbare Suchkategorien |
 | :--- | :--- | :--- | :--- |
-| **Admin** | Eigene Schnellzugriffe erstellen, ordnen, löschen | Vollzugriff | Tickets, CMDB, KB, Users, Changes, Problems, MIM, Verträge |
-| **Teamlead** | Eigene Schnellzugriffe erstellen, ordnen, löschen | Vollzugriff | Tickets (eigenes/zugeordnete Center), CMDB, KB, Users, Changes, Problems |
-| **Agent** | Eigene Schnellzugriffe erstellen, ordnen, löschen | Fachbezogen | Tickets (zugeordnete Center), CMDB, KB, Users, Changes, Problems |
-| **Approver** | Eigene Schnellzugriffe erstellen, ordnen, löschen | Eingeschränkt | Eigene Genehmigungen, KB, Relevante Tickets |
-| **Requester** | Eigene Schnellzugriffe erstellen, ordnen, löschen | Melder-Sicht | Eigene Tickets, KB-Artikel, Service-Katalog |
-| **Revisor** | Eigene Schnellzugriffe erstellen, ordnen, löschen | Nur Lesen | Tickets, CMDB, KB, Changes, Problems (revisionssicher schreibgeschützt) |
+| **Admin** | Eigene Schnellzugriffe erstellen, ordnen, löschen | Vollzugriff | Alle aktiven Module (Tickets, Katalog, MIM, Beschaffung, Verträge, Lizenzen, CMDB, KB, Benutzer, Changes, Problems, IRM, Systemstatus) |
+| **Teamlead** | Eigene Schnellzugriffe erstellen, ordnen, löschen | Fachbezogen + Steuerung | Tickets & Katalog, MIM, Beschaffung, Verträge, Lizenzen, CMDB, KB, Benutzer, Changes, Problems, IRM-Rezertifizierungen, Systemstatus |
+| **Agent** | Eigene Schnellzugriffe erstellen, ordnen, löschen | Fachbezogen | Tickets (zugeordnete Center) & Katalog, MIM, Beschaffung, Verträge, Lizenzen, CMDB, KB, Changes, Problems, Systemstatus |
+| **Approver** | Eigene Schnellzugriffe erstellen, ordnen, löschen | Eingeschränkt | Eigene/alle Tickets, Katalog, Beschaffung (Gates), CMDB, KB, Changes, IRM-Rezertifizierungen, Systemstatus |
+| **Requester** | Eigene Schnellzugriffe erstellen, ordnen, löschen | Melder-Sicht | Eigene Tickets, öffentliche Katalog-Vorlagen, eigene Beschaffungsanträge, öffentliche KB-Artikel, öffentliche Status-Services |
+| **Revisor** | Eigene Schnellzugriffe erstellen, ordnen, löschen | Nur Lesen | Systemweite Read-Only-Einsicht gemäß RBAC-Berechtigungen über alle aktiven Module |
 
 *Neue Permission-Slugs:* Keine zusätzlichen Systemrollen erforderlich; Standard-Zugriff über Session-Authentifizierung. Optional kann eine administrative Einschränkung `quick_links.manage` entfallen, da Schnellzugriffe rein benutzerspezifische Präferenzen darstellen.
 
@@ -93,9 +93,9 @@ Gemäß **Architekturregeln 3, 5, 6 & 7**:
     * Führt Neuanlage, Umbenennung, Löschung und Sortierung innerhalb von DB-Transaktionen aus.
     * Revisionssichere Protokollierung über `AuditLogRepository` bei Modifikationen.
   * `App\Services\GlobalSearchService`:
-    * Parallele Abfrage der Kernmodule (Tickets, CMDB, KB, Benutzer, Changes, Problems).
-    * Automatische Prüfung von `is_module_enabled()` für jedes Teilsystem.
-    * Berücksichtigung der Rollen- und Sichtbarkeitsregeln des anfragenden Benutzers.
+    * Modulübergreifende Abfrage aller 13 Suchkategorien (Tickets, Service-Katalog, Major Incidents, Beschaffung, Verträge, Lizenzen, CMDB, KB, Benutzer, Changes, Problems, IRM, Systemstatus).
+    * Automatische Prüfung von `ModuleManagementService::isEnabled()` / `is_module_enabled()` für jedes Systemmodul.
+    * Strikte Durchsetzung der RBAC-Berechtigungen sowie der Service-Center-Vertraulichkeit (`ServiceCenterRepository`) und Responder-/Antragsteller-Isolation.
     * Limitierung auf maximal 4–5 Top-Treffer je Kategorie für garantierte Antwortzeiten < 50 ms.
     * Spezialfilter: Direkte Erkennung von Ticketnummern (z. B. `SRQ#...`, `INC#...` oder Ziffernfolge `#123`).
 

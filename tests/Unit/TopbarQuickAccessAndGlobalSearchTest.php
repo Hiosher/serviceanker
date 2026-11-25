@@ -48,6 +48,7 @@ final class TopbarQuickAccessAndGlobalSearchTest
         $this->testUserQuickLinkValidation();
         $this->testUserQuickLinkServiceCrud();
         $this->testGlobalSearchService();
+        $this->testGlobalSearchQueriesNativePrepareAndSchemaCompliance();
         $this->testRoutesAndControllersRegistered();
         $this->testDatabaseMigrationsAndSeeder();
         $this->testTopbarPageTitlesConfiguredForKbAndCmdb();
@@ -414,6 +415,478 @@ final class TopbarQuickAccessAndGlobalSearchTest
         $this->assert(isset($result->resultsByCategory['CMDB Assets']), 'CMDB Assets in Suchergebnissen');
         $this->assert($result->resultsByCategory['Tickets'][0]->badge === 'open', 'Badge von Ticket-Treffer ist open');
         $this->assert(str_contains($result->resultsByCategory['CMDB Assets'][0]->title, 'SRV-EXCHANGE-01'), 'CMDB Name im Titel enthalten');
+    }
+
+    private function testGlobalSearchQueriesNativePrepareAndSchemaCompliance(): void
+    {
+        $capturedQueries = [];
+
+        $strictPdo = new class($capturedQueries) extends PDO {
+            public function __construct(public array &$log) {}
+
+            public function prepare(string $query, array $options = []): PDOStatement
+            {
+                return new class($query, $this->log) extends PDOStatement {
+                    private array $lastParams = [];
+
+                    public function __construct(
+                        private string $sql,
+                        private array &$logRef
+                    ) {}
+
+                    public function execute(?array $params = null): bool
+                    {
+                        $params = $params ?? [];
+
+                        // Simuliere PDO::ATTR_EMULATE_PREPARES => false:
+                        // Jeder benannte Parameter darf im SQL exakt einmal vorkommen und muss gebunden sein.
+                        preg_match_all('/:[a-zA-Z_][a-zA-Z0-9_]*/', $this->sql, $matches);
+                        $sqlPlaceholders = $matches[0] ?? [];
+                        $counts = array_count_values($sqlPlaceholders);
+                        foreach ($counts as $ph => $cnt) {
+                            if ($cnt > 1) {
+                                throw new \PDOException("SQLSTATE[HY093]: Invalid parameter number (duplicate placeholder {$ph})");
+                            }
+                        }
+
+                        $boundKeys = array_keys($params);
+                        sort($sqlPlaceholders);
+                        sort($boundKeys);
+                        if ($sqlPlaceholders !== $boundKeys) {
+                            throw new \PDOException(
+                                'SQLSTATE[HY093]: Invalid parameter number (expected '
+                                . implode(',', $sqlPlaceholders) . ', got ' . implode(',', $boundKeys) . ')'
+                            );
+                        }
+
+                        // Reale Schema-Invarianten prüfen (verhindert Regressionen auf nicht-existente Tabellen/Spalten)
+                        $forbidden = [
+                            't.creator_id',
+                            'kb.is_published',
+                            'FROM changes',
+                            'c.change_number',
+                            'c.current_phase',
+                            'c.change_type',
+                            'FROM irm_positions',
+                            'r.requester_id',
+                            'mi.status',
+                            'sl.quantity',
+                        ];
+                        foreach ($forbidden as $bad) {
+                            if (str_contains($this->sql, $bad)) {
+                                throw new \PDOException("SQLSTATE[42S22]: Unknown column or table reference '{$bad}'");
+                            }
+                        }
+
+                        $this->lastParams = $params;
+                        $this->logRef[] = [
+                            'sql' => $this->sql,
+                            'params' => $params,
+                        ];
+
+                        return true;
+                    }
+
+                    public function fetchAll(int $mode = PDO::FETCH_DEFAULT, mixed ...$args): array
+                    {
+                        if (str_contains($this->sql, 'FROM tickets')) {
+                            return [
+                                [
+                                    'id' => 123,
+                                    'ticket_number' => 'INC#2026-11-25-0123',
+                                    'title' => 'Drucker im Erdgeschoss streikt',
+                                    'status' => 'in_progress',
+                                    'ticket_type' => 'incident',
+                                    'creator_first_name' => 'Sabine',
+                                    'creator_last_name' => 'Musterfrau',
+                                ],
+                            ];
+                        }
+                        if (str_contains($this->sql, 'FROM configuration_items')) {
+                            return [
+                                [
+                                    'id' => 9,
+                                    'ci_number' => 'CI-PRT-009',
+                                    'asset_tag' => 'INV-009',
+                                    'name' => 'PRT-EG-01',
+                                    'type' => 'printer',
+                                    'status' => 'operational',
+                                    'ip_address' => '10.10.20.5',
+                                ],
+                            ];
+                        }
+                        if (str_contains($this->sql, 'FROM kb_articles')) {
+                            return [
+                                [
+                                    'id' => 14,
+                                    'title' => 'Drucker neu verbinden',
+                                    'category' => 'Hardware',
+                                ],
+                            ];
+                        }
+                        if (str_contains($this->sql, 'FROM users')) {
+                            return [
+                                [
+                                    'id' => 7,
+                                    'first_name' => 'Sabine',
+                                    'last_name' => 'Musterfrau',
+                                    'email' => 'sabine@example.com',
+                                    'username' => 'smusterfrau',
+                                    'role_slug' => 'requester',
+                                    'role_name' => 'Melder',
+                                ],
+                            ];
+                        }
+                        if (str_contains($this->sql, 'FROM change_request_details')) {
+                            return [
+                                [
+                                    'id' => 205,
+                                    'ticket_number' => 'CHG#2026-11-25-0002',
+                                    'title' => 'Druckertreiber Rollout',
+                                    'status' => 'in_progress',
+                                    'change_phase' => 'scheduled',
+                                    'change_category' => 'update',
+                                ],
+                            ];
+                        }
+                        if (str_contains($this->sql, 'FROM problems')) {
+                            return [
+                                [
+                                    'id' => 33,
+                                    'problem_number' => 'PRB#2026-11-25-0001',
+                                    'title' => 'Spooler-Absturz auf Printserver',
+                                    'status' => 'under_investigation',
+                                    'priority' => 'p2_high',
+                                ],
+                            ];
+                        }
+                        if (str_contains($this->sql, 'FROM major_incidents')) {
+                            return [
+                                [
+                                    'id' => 18,
+                                    'current_status' => 'investigating',
+                                    'ticket_number' => 'INC#2026-11-25-0999',
+                                    'title' => 'Printserver Cluster Ausfall',
+                                    'priority' => 'p1_critical',
+                                ],
+                            ];
+                        }
+                        if (str_contains($this->sql, 'FROM service_catalog_items')) {
+                            return [
+                                [
+                                    'id' => 21,
+                                    'name' => 'Netzwerkdrucker einrichten',
+                                    'category' => 'Arbeitsplatz',
+                                    'description' => 'Anbindung neuer Etagendrucker',
+                                ],
+                            ];
+                        }
+                        if (str_contains($this->sql, 'FROM app_procurement_requests')) {
+                            return [
+                                [
+                                    'id' => 55,
+                                    'request_number' => 'APP#2026-0055',
+                                    'title' => 'PrintAudit Enterprise',
+                                    'application_name' => 'PrintAudit',
+                                    'vendor_name' => 'SecurePrint GmbH',
+                                    'deployment_model' => 'saas',
+                                    'status' => 'in_review',
+                                ],
+                            ];
+                        }
+                        if (str_contains($this->sql, 'FROM contracts')) {
+                            return [
+                                [
+                                    'id' => 66,
+                                    'contract_number' => 'CTR-2026-066',
+                                    'title' => 'Wartungsvertrag Etagendrucker',
+                                    'contract_type' => 'maintenance',
+                                    'vendor_name' => 'DruckService AG',
+                                    'cost_center' => 'KST-4100',
+                                    'status' => 'active',
+                                ],
+                            ];
+                        }
+                        if (str_contains($this->sql, 'FROM software_licenses')) {
+                            return [
+                                [
+                                    'id' => 77,
+                                    'name' => 'PrintManagement Suite',
+                                    'publisher' => 'FollowMe Corp',
+                                    'license_model' => 'named_user',
+                                    'total_quantity' => 250,
+                                    'expiry_date' => '2027-12-31',
+                                ],
+                            ];
+                        }
+                        if (str_contains($this->sql, 'FROM org_positions')) {
+                            return [
+                                [
+                                    'id' => 88,
+                                    'name' => 'Print- & Output-Administrator',
+                                    'code' => 'POS-IT-088',
+                                    'department' => 'IT Infrastructure',
+                                ],
+                            ];
+                        }
+                        if (str_contains($this->sql, 'FROM irm_certification_campaigns')) {
+                            return [
+                                [
+                                    'id' => 99,
+                                    'name' => 'Q4 Drucker-Admin Rezertifizierung',
+                                    'status' => 'active',
+                                    'deadline' => '2026-12-15',
+                                ],
+                            ];
+                        }
+                        if (str_contains($this->sql, 'FROM monitored_services')) {
+                            $isHiddenAllowed = !str_contains($this->sql, 'ms.is_visible_public = 1');
+                            return [
+                                [
+                                    'id' => 11,
+                                    'name' => $isHiddenAllowed ? 'Interner Print-Spooler Cluster' : 'Druckdienste Standort Nord',
+                                    'description' => 'Zentraler Spooler-Dienst',
+                                    'current_status' => $isHiddenAllowed ? 'degraded' : 'operational',
+                                    'is_visible_public' => $isHiddenAllowed ? 0 : 1,
+                                ],
+                            ];
+                        }
+                        return [];
+                    }
+                };
+            }
+        };
+
+        $mockScRepo = new class($strictPdo) extends \App\Repositories\ServiceCenterRepository {
+            public function __construct(PDO $pdo)
+            {
+                parent::__construct($pdo);
+            }
+
+            public function findCentersForUser(int $userId): array
+            {
+                return [
+                    new \App\Models\ServiceCenter(
+                        id: 1,
+                        slug: 'it',
+                        codePrefix: 'IT',
+                        name: 'IT-Service',
+                        description: '',
+                        contactEmail: null,
+                        defaultSlaProfileId: null,
+                        isConfidential: false,
+                        isActive: true,
+                        createdAt: new DateTimeImmutable('2026-01-01 00:00:00'),
+                        updatedAt: new DateTimeImmutable('2026-01-01 00:00:00'),
+                    ),
+                ];
+            }
+        };
+
+        $mockMimRepo = new class($strictPdo) extends \App\Repositories\MajorIncidentRepository {
+            public function __construct(PDO $pdo)
+            {
+                parent::__construct($pdo);
+            }
+
+            public function isUserResponderInAnyMajorIncident(int $userId): bool
+            {
+                return $userId === 88;
+            }
+        };
+
+        $service = new GlobalSearchService($strictPdo, $mockScRepo, null, $mockMimRepo);
+
+        // 1. Vollständige Admin-Suche über alle 13 Kategorien (14 Treffer, 14 SQL-Queries)
+        $adminFullRes = $service->search('Drucker', 1, 'admin', []);
+
+        $this->assert($adminFullRes->totalCount === 14, 'Admin-Suche findet Treffer in allen 13 Kategorien (14 Items inkl. IRM Position + Kampagne)');
+        $expectedCategories = [
+            'Tickets',
+            'CMDB Assets',
+            'Wissensdatenbank',
+            'Benutzer & Kontakte',
+            'Changes',
+            'Problems',
+            'Major Incidents',
+            'Service-Katalog',
+            'Beschaffung',
+            'Verträge',
+            'Lizenzen (SAM)',
+            'Identity & Rechte (IRM)',
+            'Systemstatus',
+        ];
+        foreach ($expectedCategories as $cat) {
+            $this->assert(isset($adminFullRes->resultsByCategory[$cat]), "Kategorie '{$cat}' vorhanden");
+        }
+        $this->assert($adminFullRes->resultsByCategory['Changes'][0]->url === '/tickets/205', 'Change-Treffer verlinkt auf gültige Route /tickets/{id}');
+        $this->assert($adminFullRes->resultsByCategory['Major Incidents'][0]->url === '/major-incidents/18/war-room', 'MIM-Treffer verlinkt auf War-Room');
+        $this->assert($adminFullRes->resultsByCategory['Service-Katalog'][0]->url === '/tickets/create-request?catalog_item_id=21', 'Service-Katalog verlinkt auf Bestellformular');
+        $this->assert($adminFullRes->resultsByCategory['Beschaffung'][0]->url === '/app-procurement/55', 'Beschaffung verlinkt auf /app-procurement/{id}');
+        $this->assert($adminFullRes->resultsByCategory['Verträge'][0]->url === '/contracts/66', 'Verträge verlinken auf /contracts/{id}');
+        $this->assert($adminFullRes->resultsByCategory['Lizenzen (SAM)'][0]->url === '/licenses/77', 'Lizenzen verlinken auf /licenses/{id}');
+        $this->assert($adminFullRes->resultsByCategory['Identity & Rechte (IRM)'][0]->url === '/irm/positions/88', 'IRM-Stelle verlinkt auf /irm/positions/{id}');
+        $this->assert($adminFullRes->resultsByCategory['Identity & Rechte (IRM)'][1]->url === '/irm/certification/99', 'IRM-Kampagne verlinkt auf /irm/certification/{id}');
+        $this->assert($adminFullRes->resultsByCategory['Systemstatus'][0]->url === '/admin/services', 'Versteckter Status-Service verlinkt für Berechtigte auf /admin/services');
+
+        $this->assert(count($capturedQueries) === 14, 'Exakt 14 SQL-Queries für alle 13 Kategorien ausgeführt');
+
+        // 2. QueryNormalizer Kompatibilität über alle Dialekte (MySQL, PostgreSQL, MS-SQL)
+        foreach ($capturedQueries as $entry) {
+            foreach (['mysql', 'pgsql', 'sqlsrv'] as $driver) {
+                $normalized = \App\Core\QueryNormalizer::normalize($entry['sql'], $driver);
+                $this->assert($normalized !== '', "QueryNormalizer liefert gültiges SQL für {$driver}");
+            }
+            $sqlsrvSql = \App\Core\QueryNormalizer::normalize($entry['sql'], 'sqlsrv');
+            $this->assert(str_contains($sqlsrvSql, 'FETCH NEXT 5 ROWS ONLY'), 'SQLSRV-Pagination für TOP 5 normalisiert');
+        }
+
+        // 3. Agent-Suche mit fachbezogenen Rechten: Vertrauliche Service-Center geschützt, keine IRM-Admin-Abfragen
+        $capturedQueries = [];
+        $res = $service->search('Drucker', 5, 'agent', [
+            'ticket.view.all',
+            'ticket.create',
+            'cmdb.view',
+            'kb.view',
+            'user.view',
+            'change.view',
+            'problem.view',
+            'major_incident.view',
+            'procurement.view.all',
+            'contract.view',
+            'license.view',
+        ]);
+        $this->assert($res->totalCount === 12, 'Agent erhält 12 Modul-Treffer (ohne IRM-Adminbereiche)');
+        $this->assert(!isset($res->resultsByCategory['Identity & Rechte (IRM)']), 'Agent ohne IRM-Rechte erhält keine IRM-Treffer');
+        $this->assert($res->resultsByCategory['Benutzer & Kontakte'][0]->url === 'mailto:sabine@example.com', 'Agent ohne user.manage erhält mailto:-Link');
+        $this->assert($res->resultsByCategory['Systemstatus'][0]->url === '/status', 'Agent ohne service_status.view erhält öffentlichen /status-Link');
+
+        $ticketSql = $capturedQueries[0]['sql'];
+        $this->assert(str_contains($ticketSql, 't.requester_id'), 'Tickets-Query nutzt t.requester_id');
+        $this->assert(str_contains($ticketSql, 't.type AS ticket_type'), 'Tickets-Query selektiert t.type');
+        $this->assert(str_contains($ticketSql, "t.type IN ('incident', 'service_request')"), 'Tickets-Query schließt Changes und Problems aus');
+        $this->assert(str_contains($ticketSql, 'sc.is_confidential = 0'), 'Agent-Tickets-Query schützt vertrauliche Service-Center');
+
+        $kbSql = $capturedQueries[2]['sql'];
+        $this->assert(str_contains($kbSql, 'kb.is_public = 1'), 'Agent ohne kb.manage/ticket.work sieht öffentliche KB-Artikel');
+
+        $problemSql = $capturedQueries[5]['sql'];
+        $this->assert(str_contains($problemSql, 'sc.is_confidential = 0'), 'Agent-Problems-Query schützt vertrauliche Service-Center');
+
+        $mimSql = $capturedQueries[6]['sql'];
+        $this->assert(str_contains($mimSql, 'sc.is_confidential = 0'), 'Agent-MIM-Query schützt vertrauliche Service-Center');
+
+        $catalogSql = $capturedQueries[7]['sql'];
+        $this->assert(str_contains($catalogSql, 'sci.is_public = 1'), 'Agent ohne template.view/manage sieht öffentliche Katalog-Vorlagen');
+
+        $procSql = $capturedQueries[8]['sql'];
+        $this->assert(str_contains($procSql, 'sc.is_confidential = 0'), 'Agent-Beschaffungs-Query schützt vertrauliche Service-Center');
+
+        $statusSql = $capturedQueries[11]['sql'];
+        $this->assert(str_contains($statusSql, 'ms.is_visible_public = 1'), 'Agent ohne service_status.view sieht ausschließlich öffentliche Status-Services');
+
+        // 4. Requester-Suche: Nur eigene Tickets, öffentliche KB/Katalog/Status-Services, eigene Beschaffungsanträge, Nummernsuche #123
+        $capturedQueries = [];
+        $reqRes = $service->search('#123', 42, 'requester', [
+            'ticket.view.own',
+            'ticket.create',
+            'kb.view',
+            'procurement.create',
+        ]);
+        $this->assert($reqRes->totalCount === 5, 'Requester erhält exakt 5 Bereiche (Tickets, KB, Katalog, eigene Beschaffung, öffentlicher Status)');
+        $this->assert(isset($reqRes->resultsByCategory['Tickets']), 'Requester erhält Tickets');
+        $this->assert(isset($reqRes->resultsByCategory['Wissensdatenbank']), 'Requester erhält KB');
+        $this->assert(isset($reqRes->resultsByCategory['Service-Katalog']), 'Requester erhält Service-Katalog');
+        $this->assert(isset($reqRes->resultsByCategory['Beschaffung']), 'Requester erhält Beschaffung');
+        $this->assert(isset($reqRes->resultsByCategory['Systemstatus']), 'Requester erhält Systemstatus');
+        $this->assert(!isset($reqRes->resultsByCategory['Benutzer & Kontakte']), 'Requester ohne user.view erhält keine Benutzer & Kontakte');
+        $this->assert(!isset($reqRes->resultsByCategory['Verträge']), 'Requester ohne contract.view erhält keine Verträge');
+        $this->assert(!isset($reqRes->resultsByCategory['Lizenzen (SAM)']), 'Requester ohne license.view erhält keine Lizenzen');
+        $this->assert(!isset($reqRes->resultsByCategory['Major Incidents']), 'Requester ohne MIM-Recht erhält keine Major Incidents');
+
+        $reqTicketQuery = $capturedQueries[0];
+        $this->assert(($reqTicketQuery['params'][':user_id'] ?? null) === 42, 'Requester wird auf eigene requester_id = 42 gefiltert');
+        $this->assert(($reqTicketQuery['params'][':ticket_id'] ?? null) === 123, 'Suche nach #123 bindet numerische ticket_id = 123');
+        $this->assert(($reqTicketQuery['params'][':num_q'] ?? null) === '%123%', 'Suche nach #123 bindet :num_q = %123%');
+        $reqCatalogSql = $capturedQueries[2]['sql'];
+        $this->assert(str_contains($reqCatalogSql, 'sci.is_public = 1'), 'Requester sieht nur öffentliche Service-Katalog-Vorlagen');
+        $reqProcParams = $capturedQueries[3]['params'];
+        $this->assert(($reqProcParams[':proc_own_uid'] ?? null) === 42, 'Requester wird in Beschaffung auf eigene requester_user_id = 42 beschränkt');
+        $this->assert(($reqProcParams[':proc_num_id'] ?? null) === 123, 'Suche nach #123 bindet :proc_num_id = 123');
+
+        // 5. Major Incident Responder-Fallback ohne major_incident.view
+        $capturedQueries = [];
+        $responderRes = $service->search('Print', 88, 'agent', ['search.global']);
+        $this->assert(isset($responderRes->resultsByCategory['Major Incidents']), 'Zugewiesener MIM-Responder ohne major_incident.view findet seinen War-Room');
+        $this->assert(str_contains($capturedQueries[0]['sql'], 'major_incident_responders'), 'Responder-Scope filtert über major_incident_responders');
+        $this->assert(($capturedQueries[0]['params'][':mim_resp_uid'] ?? null) === 88, 'Responder-User-ID wird gebunden');
+
+        // 6. Feingranulares IRM & Vertrags-RBAC
+        $capturedQueries = [];
+        $certContractRes = $service->search('Drucker', 91, 'approver', ['contract.view', 'irm.certification.review']);
+        $this->assert(isset($certContractRes->resultsByCategory['Verträge']), 'contract.view liefert Verträge');
+        $this->assert(!isset($certContractRes->resultsByCategory['Lizenzen (SAM)']), 'Fehlendes license.view liefert keine Lizenzen');
+        $this->assert(
+            isset($certContractRes->resultsByCategory['Identity & Rechte (IRM)'])
+            && count($certContractRes->resultsByCategory['Identity & Rechte (IRM)']) === 1
+            && $certContractRes->resultsByCategory['Identity & Rechte (IRM)'][0]->badge === 'Rezertifizierung',
+            'Nur irm.certification.review liefert ausschließlich Rezertifizierungen (keine Stellen)'
+        );
+
+        // 7. Suche nach "##" darf kein leeres Wildcard '%%' binden
+        $capturedQueries = [];
+        $service->search('##', 1, 'admin', []);
+        $this->assert(!array_key_exists(':num_q', $capturedQueries[0]['params']), 'Reines ##-Muster erzeugt kein Wildcard :num_q = %%');
+        $this->assert(count($capturedQueries) === 6, 'Reines ##-Muster löst keine erweiterten LIKE %% Queries aus');
+
+        // 8. Mehrwort-Benutzersuche ("Sabine Musterfrau") und Admin-Bearbeitungslink
+        $capturedQueries = [];
+        $adminRes = $service->search('Sabine Musterfrau', 1, 'admin', []);
+        $userQuery = $capturedQueries[3];
+        $this->assert(($userQuery['params'][':fn1'] ?? null) === '%sabine%', 'Mehrwort-Benutzersuche bindet :fn1');
+        $this->assert(($userQuery['params'][':ln1'] ?? null) === '%musterfrau%', 'Mehrwort-Benutzersuche bindet :ln1');
+        $this->assert($adminRes->resultsByCategory['Benutzer & Kontakte'][0]->url === '/admin/users/7/edit', 'Admin erhält Benutzer-Bearbeitungslink');
+
+        // 9. RBAC-Stripping: Custom-Rolle / Agent ohne Berechtigungen erhält keinerlei geschützte Treffer
+        $capturedQueries = [];
+        $noPermAgentRes = $service->search('Drucker', 77, 'agent', ['search.global']);
+        $this->assert($noPermAgentRes->totalCount === 1, 'Agent ohne Fachrechte sieht höchstens öffentliche Status-Page');
+        $this->assert(count($capturedQueries) === 1 && str_contains($capturedQueries[0]['sql'], 'FROM monitored_services') && str_contains($capturedQueries[0]['sql'], 'is_visible_public = 1'), 'Nur öffentliche Status-Abfrage ohne geschützte Fach-Queries');
+
+        // Agent mit nur ticket.view.own sieht ausschließlich eigene Tickets (kein ticket.view.all Bypass über roleSlug)
+        $capturedQueries = [];
+        $ownOnlyAgentRes = $service->search('Drucker', 77, 'agent', ['search.global', 'ticket.view.own']);
+        $this->assert($ownOnlyAgentRes->totalCount === 2, 'Agent mit nur ticket.view.own erhält nur eigene Tickets + öffentlichen Status');
+        $this->assert(($capturedQueries[0]['params'][':user_id'] ?? null) === 77, 'Agent ohne ticket.view.all wird auf requester_id = 77 beschränkt');
+
+        // 10. Deaktivierte Module liefern selbst für Admins keine Treffer und lösen keine Queries aus
+        $disabledModulesSvc = new class extends \App\Services\ModuleManagementService {
+            public function __construct() {}
+
+            public function isEnabled(\App\Enums\SystemModule|string $module): bool
+            {
+                $val = $module instanceof \App\Enums\SystemModule ? $module->value : $module;
+                return $val === \App\Enums\SystemModule::CMDB->value;
+            }
+        };
+        $moduleScopedSearch = new GlobalSearchService($strictPdo, $mockScRepo, $disabledModulesSvc, $mockMimRepo);
+        $capturedQueries = [];
+        $modRes = $moduleScopedSearch->search('Drucker', 1, 'admin', []);
+        $this->assert($modRes->totalCount === 2, 'Nur aktives CMDB-Modul und Core-Benutzer liefern Treffer (2 statt 14)');
+        foreach (['Tickets', 'Service-Katalog', 'Wissensdatenbank', 'Changes', 'Problems', 'Major Incidents', 'Beschaffung', 'Verträge', 'Lizenzen (SAM)', 'Identity & Rechte (IRM)', 'Systemstatus'] as $disabledCat) {
+            $this->assert(!isset($modRes->resultsByCategory[$disabledCat]), "Deaktiviertes Modul blendet '{$disabledCat}' aus");
+        }
+        $this->assert(isset($modRes->resultsByCategory['CMDB Assets']), 'Aktiviertes CMDB-Modul liefert Treffer');
+        $this->assert(isset($modRes->resultsByCategory['Benutzer & Kontakte']), 'Core-Benutzerbereich bleibt für Berechtigte aktiv');
+
+        // 11. Frontend topbar.js Hygiene- & Icon-Check
+        $topbarJs = (string) file_get_contents($this->rootDir . '/public/assets/js/modules/topbar.js');
+        $this->assert(!str_contains($topbarJs, 'badge-secondary'), 'topbar.js nutzt kein veraltetes .badge-secondary');
+        $this->assert(str_contains($topbarJs, 'badge-neutral'), 'topbar.js nutzt .badge-neutral');
+        $this->assert(str_contains($topbarJs, 'activeSearchSeq'), 'topbar.js schützt vor Race-Conditions bei schneller Eingabe');
+        foreach (['ticket', 'zap', 'grid', 'layers', 'file-text', 'package', 'server', 'book-open', 'users', 'git-pull-request', 'alert-triangle', 'shield', 'activity'] as $iconKey) {
+            $this->assert(str_contains($topbarJs, "'{$iconKey}':"), "topbar.js enthält SVG-Icon '{$iconKey}'");
+        }
     }
 
     private function testRoutesAndControllersRegistered(): void

@@ -236,12 +236,17 @@ Die Applikations-Topbar am oberen Bildschirmrand steht jedem Benutzer permanent 
 
 #### 1.7.1 Globale Spotlight-Suche (`GlobalSearchController`, `Strg + K`)
 * **Tastenkürzel:** Drücke an beliebiger Stelle im System **`Strg + K`** (bzw. `Cmd + K` auf macOS) oder klicke auf das zentrierte Suchfeld in der Topbar (`🔍 Suchen...`), um das schwebende Spotlight-Suchfenster zu öffnen.
-* **Modulübergreifende Sofort-Ergebnisse:** Ab der Eingabe von 2 Zeichen durchsucht das System simultan alle aktiven und für deine Rolle freigegebenen Bereiche:
-  * **Tickets:** Direktsuche nach Ticket-Nummern (z. B. `#1042` oder `INC#2026-001`) oder Schlagworten im Betreff.
+* **Modulübergreifende Sofort-Ergebnisse:** Ab der Eingabe von 2 Zeichen durchsucht das System simultan alle aktiven und für deine Berechtigungen freigegebenen Bereiche:
+  * **Tickets & Service-Katalog:** Direktsuche nach Ticket-Nummern (z. B. `#1042` oder `INC#2026-001`), Schlagworten im Betreff sowie passenden Service-Katalog-Vorlagen (`/tickets/create-request`).
+  * **Major Incidents (MIM):** Direkter Sprung in aktive Krisen-War-Rooms für berechtigte Bearbeiter und zugewiesene Responder.
+  * **Anwendungsbeschaffung:** Suche nach Beschaffungsnummern (`APP#...`), Titel, Software oder Hersteller (Endanwender sehen ausschließlich eigene Anträge).
+  * **Verträge & Software-Lizenzen (SAM):** Schnelles Auffinden von IT-Verträgen (Vertragsnummer, Titel, Lieferant, Kostenstelle) und Lizenzpools (Produkt, Hersteller, Modell) bei vorliegendem Lese-Recht.
   * **CMDB-Assets:** Auffinden von Servern, Arbeitsplätzen und Geräten nach Hostname, Asset-Tag, Seriennummer oder IP-Adresse.
   * **Wissensdatenbank:** Schneller Zugriff auf veröffentlichte Anleitungen und Standard-Lösungen.
-  * **Benutzer & Kontakte:** Finden von Kollegen und Teammitgliedern nach Name oder E-Mail-Adresse.
+  * **Benutzer & Kontakte:** Finden von Kollegen und Teammitgliedern nach Name oder E-Mail-Adresse (nur mit `user.view`).
   * **Changes & Problems:** Relevante RFCs und Problem-Tickets im Schnellzugriff.
+  * **Identity & Rechte (IRM):** Direktsuche nach organisatorischen Stellen und Rezertifizierungskampagnen gemäß IRM-Rechten.
+  * **Systemstatus:** Suche nach überwachten IT-Services und deren aktuellem Betriebszustand (`/status`).
 * **Tastaturnavigation:** Navigiere mit den `Pfeiltasten (Hoch/Runter)` durch die Trefferliste und drücke `Enter`, um direkt zum gewählten Vorgang zu springen. Mit `Esc` schließt du das Suchfenster jederzeit.
 
 #### 1.7.2 Individuelle Schnellzugriffe & Bookmarks (`UserQuickLinkController`)

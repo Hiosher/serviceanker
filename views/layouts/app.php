@@ -166,14 +166,14 @@ $isCurrentPinned = (bool) ($isCurrentPinned ?? false);
         <div class="spotlight-card">
             <div class="spotlight-header">
                 <span class="spotlight-search-icon"><?= svg_icon('search') ?></span>
-                <input type="text" id="global-search-input" class="spotlight-input" placeholder="Tickets (#123), Inventar (CI), Wissen, Personen, Änderungen..." autocomplete="off" spellcheck="false">
+                <input type="text" id="global-search-input" class="spotlight-input" placeholder="Tickets (#123), Katalog, Beschaffung, Verträge, Inventar (CI), Wissen..." autocomplete="off" spellcheck="false">
                 <button type="button" class="spotlight-close-btn" id="global-search-close-btn" title="Schließen (Esc)" aria-label="Schließen">
                     <?= svg_icon('x') ?>
                 </button>
             </div>
             <div class="spotlight-body" id="global-search-results">
                 <div class="spotlight-hint">
-                    Gib mindestens 2 Zeichen ein, um Tickets, Inventar, Wissen und Kontakte zu durchsuchen.
+                    Gib mindestens 2 Zeichen ein, um aktive und für dich freigegebene Module zu durchsuchen.
                 </div>
             </div>
             <div class="spotlight-footer">

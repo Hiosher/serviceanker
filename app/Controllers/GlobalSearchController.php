@@ -24,8 +24,9 @@ final readonly class GlobalSearchController
         }
 
         $query = (string) ($request->query('q') ?? $request->input('q') ?? '');
-        $roleSlug = (string) Session::get('role_slug', 'requester');
-        $permissions = (array) Session::get('permissions', []);
+        $sessionUser = (array) Session::get('user', []);
+        $roleSlug = (string) (Session::get('role_slug') ?: ($sessionUser['role_slug'] ?? 'requester'));
+        $permissions = array_values(array_map('strval', (array) Session::get('permissions', [])));
 
         try {
             $result = $this->searchService->search($query, $userId, $roleSlug, $permissions);

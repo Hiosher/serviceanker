@@ -6,22 +6,28 @@ namespace App\Services;
 use App\DTOs\GlobalSearchResponseDto;
 use App\DTOs\GlobalSearchResultItemDto;
 use App\Enums\SystemModule;
+use App\Repositories\ServiceCenterRepository;
 use PDO;
 use Throwable;
 
 /**
- * Domänen-Service für die globale, modulübergreifende Schnellsuche (Command Palette / Spotlight, F-020).
+ * Domänen-Service für die globale, modulübergreifende Schnellsuche (Command Palette / Spotlight, F-020 / F-040).
  *
  * Verantwortlichkeiten & Sicherheitsgrenzen:
- * - Durchsucht nur aktivierte Systemmodule (`SystemModule`) und prüft vor jeder Teilabfrage die
- *   RBAC-Berechtigungen des aufrufenden Benutzers.
- * - Erzwingt bei Endanwendern (`requester` bzw. nur `ticket.view.own`) eine strikte Mandanten-/Eigentümerfilterung
- *   (`creator_id = :user_id`), sodass fremde Tickets niemals über Suchvorschläge offengelegt werden.
+ * - Durchsucht nur aktivierte Systemmodule (`SystemModule`) und prüft vor jeder Teilabfrage strikt
+ *   die RBAC-Berechtigungen des aufrufenden Benutzers (ohne pauschale Rollen-Bypässe außerhalb von `admin`).
+ * - Erzwingt ohne `ticket.view.all` eine strikte Eigentümerfilterung (`requester_id = :user_id`) und
+ *   schützt vertrauliche Service-Center bei Tickets, Changes und Problems vor unberechtigten Bearbeitern.
+ * - Nutzt durchgängig eindeutige Parameter-Platzhalter (`:q1`, `:q2`, ...), da `Database` native Prepared
+ *   Statements (`PDO::ATTR_EMULATE_PREPARES => false`) erzwingt und Mehrfachbindung eines Parameters scheitert.
  */
 final readonly class GlobalSearchService
 {
     public function __construct(
-        private PDO $pdo
+        private PDO $pdo,
+        private ?ServiceCenterRepository $serviceCenterRepository = null,
+        private ?ModuleManagementService $moduleService = null,
+        private ?\App\Repositories\MajorIncidentRepository $majorIncidentRepository = null,
     ) {}
 
     /**
@@ -46,8 +52,10 @@ final readonly class GlobalSearchService
         $resultsByCategory = [];
         $totalCount = 0;
 
-        // 1. Tickets
-        if ($this->isModuleActive(SystemModule::TICKETING)) {
+        $ticketingActive = $this->isModuleActive(SystemModule::TICKETING);
+
+        // 1. Tickets (Incidents & Service Requests; Changes werden separat unter „Changes“ aufgeführt)
+        if ($ticketingActive && $this->hasTicketAccess($roleSlug, $userPermissions)) {
             $ticketItems = $this->searchTickets($cleanQuery, $userId, $roleSlug, $userPermissions);
             if (!empty($ticketItems)) {
                 $resultsByCategory['Tickets'] = $ticketItems;
@@ -65,8 +73,8 @@ final readonly class GlobalSearchService
         }
 
         // 3. Knowledge Base
-        if ($this->isModuleActive(SystemModule::KNOWLEDGE_BASE)) {
-            $kbItems = $this->searchKb($cleanQuery);
+        if ($this->isModuleActive(SystemModule::KNOWLEDGE_BASE) && $this->hasKbAccess($roleSlug, $userPermissions)) {
+            $kbItems = $this->searchKb($cleanQuery, $roleSlug, $userPermissions);
             if (!empty($kbItems)) {
                 $resultsByCategory['Wissensdatenbank'] = $kbItems;
                 $totalCount += count($kbItems);
@@ -75,7 +83,7 @@ final readonly class GlobalSearchService
 
         // 4. Benutzer & Kontakte
         if ($this->hasUserAccess($roleSlug, $userPermissions)) {
-            $userItems = $this->searchUsers($cleanQuery, $roleSlug);
+            $userItems = $this->searchUsers($cleanQuery, $roleSlug, $userPermissions);
             if (!empty($userItems)) {
                 $resultsByCategory['Benutzer & Kontakte'] = $userItems;
                 $totalCount += count($userItems);
@@ -84,7 +92,7 @@ final readonly class GlobalSearchService
 
         // 5. Enterprise Changes
         if ($this->isModuleActive(SystemModule::CHANGE_MANAGEMENT) && $this->hasChangeAccess($roleSlug, $userPermissions)) {
-            $changeItems = $this->searchChanges($cleanQuery);
+            $changeItems = $this->searchChanges($cleanQuery, $userId, $roleSlug, $userPermissions);
             if (!empty($changeItems)) {
                 $resultsByCategory['Changes'] = $changeItems;
                 $totalCount += count($changeItems);
@@ -93,10 +101,75 @@ final readonly class GlobalSearchService
 
         // 6. Problem Management
         if ($this->isModuleActive(SystemModule::PROBLEM_MANAGEMENT) && $this->hasProblemAccess($roleSlug, $userPermissions)) {
-            $problemItems = $this->searchProblems($cleanQuery);
+            $problemItems = $this->searchProblems($cleanQuery, $userId, $roleSlug, $userPermissions);
             if (!empty($problemItems)) {
                 $resultsByCategory['Problems'] = $problemItems;
                 $totalCount += count($problemItems);
+            }
+        }
+
+        // 7. Major Incident Management (MIM)
+        if ($this->isModuleActive(SystemModule::MAJOR_INCIDENTS) && $this->hasMajorIncidentAccess($userId, $roleSlug, $userPermissions)) {
+            $majorItems = $this->searchMajorIncidents($cleanQuery, $userId, $roleSlug, $userPermissions);
+            if (!empty($majorItems)) {
+                $resultsByCategory['Major Incidents'] = $majorItems;
+                $totalCount += count($majorItems);
+            }
+        }
+
+        // 8. Service-Katalog (im Modul Ticketing)
+        if ($ticketingActive && $this->hasServiceCatalogAccess($roleSlug, $userPermissions)) {
+            $catalogItems = $this->searchServiceCatalog($cleanQuery, $roleSlug, $userPermissions);
+            if (!empty($catalogItems)) {
+                $resultsByCategory['Service-Katalog'] = $catalogItems;
+                $totalCount += count($catalogItems);
+            }
+        }
+
+        // 9. Anwendungsbeschaffung
+        if ($this->isModuleActive(SystemModule::APP_PROCUREMENT) && $this->hasProcurementAccess($roleSlug, $userPermissions)) {
+            $procurementItems = $this->searchProcurement($cleanQuery, $userId, $roleSlug, $userPermissions);
+            if (!empty($procurementItems)) {
+                $resultsByCategory['Beschaffung'] = $procurementItems;
+                $totalCount += count($procurementItems);
+            }
+        }
+
+        $contractAndLicenseActive = $this->isModuleActive(SystemModule::CONTRACT_AND_LICENSE_MANAGEMENT);
+
+        // 10. IT-Verträge (Vertrags- & Lizenzmanagement)
+        if ($contractAndLicenseActive && $this->hasContractAccess($roleSlug, $userPermissions)) {
+            $contractItems = $this->searchContracts($cleanQuery);
+            if (!empty($contractItems)) {
+                $resultsByCategory['Verträge'] = $contractItems;
+                $totalCount += count($contractItems);
+            }
+        }
+
+        // 11. Software-Lizenzen (SAM)
+        if ($contractAndLicenseActive && $this->hasLicenseAccess($roleSlug, $userPermissions)) {
+            $licenseItems = $this->searchLicenses($cleanQuery);
+            if (!empty($licenseItems)) {
+                $resultsByCategory['Lizenzen (SAM)'] = $licenseItems;
+                $totalCount += count($licenseItems);
+            }
+        }
+
+        // 12. Identity & Rechte (IRM)
+        if ($this->isModuleActive(SystemModule::IRM) && $this->hasIrmSearchAccess($roleSlug, $userPermissions)) {
+            $irmItems = $this->searchIrm($cleanQuery, $roleSlug, $userPermissions);
+            if (!empty($irmItems)) {
+                $resultsByCategory['Identity & Rechte (IRM)'] = $irmItems;
+                $totalCount += count($irmItems);
+            }
+        }
+
+        // 13. Systemstatus (Überwachte Services)
+        if ($this->isModuleActive(SystemModule::STATUS_PAGE)) {
+            $statusItems = $this->searchStatusServices($cleanQuery, $roleSlug, $userPermissions);
+            if (!empty($statusItems)) {
+                $resultsByCategory['Systemstatus'] = $statusItems;
+                $totalCount += count($statusItems);
             }
         }
 
@@ -108,40 +181,86 @@ final readonly class GlobalSearchService
     }
 
     /**
+     * @param list<string> $userPermissions
      * @return list<GlobalSearchResultItemDto>
      */
     private function searchTickets(string $query, int $userId, string $roleSlug, array $userPermissions): array
     {
         try {
-            $likeQuery = '%' . $query . '%';
+            $lowerQuery = $this->toLower($query);
+            $likeQuery = '%' . $lowerQuery . '%';
             $numQuery = ltrim($query, '#');
+            $lowerNumQuery = $this->toLower($numQuery);
+            $numericTicketId = ($numQuery !== '' && ctype_digit($numQuery) && (int) $numQuery > 0)
+                ? (int) $numQuery
+                : null;
 
-            $onlyOwn = ($roleSlug === 'requester')
-                || (in_array('ticket.view.own', $userPermissions, true) && !in_array('ticket.view.all', $userPermissions, true) && !in_array($roleSlug, ['admin', 'teamlead', 'agent', 'revisor'], true));
+            $canViewAll = ($roleSlug === 'admin') || in_array('ticket.view.all', $userPermissions, true);
+            $onlyOwn = !$canViewAll;
 
+            $hasGlobalCenterView = in_array($roleSlug, ['admin', 'revisor'], true)
+                || in_array('service_center.view_all', $userPermissions, true);
+            $needsCenterScope = !$onlyOwn && !$hasGlobalCenterView && $this->serviceCenterRepository !== null;
+
+            // `type` und `requester_id` sind die realen Spalten in `tickets`; die Aliase sichern Abwärtskompatibilität.
             $sql = "
-                SELECT t.id, t.ticket_number, t.title, t.status, t.ticket_type,
+                SELECT t.id, t.ticket_number, t.title, t.status, t.type AS ticket_type,
                        u.first_name AS creator_first_name, u.last_name AS creator_last_name
                 FROM tickets t
-                LEFT JOIN users u ON u.id = t.creator_id
-                WHERE (t.ticket_number LIKE :q OR t.title LIKE :q OR t.ticket_number LIKE :num_q)
+                LEFT JOIN users u ON u.id = t.requester_id
             ";
+            if ($needsCenterScope) {
+                $sql .= " LEFT JOIN service_centers sc ON sc.id = t.service_center_id";
+            }
+
+            // Ausschließlich Incidents und Service Requests: Changes/Problems gehören zu eigenen Modulen & Zugriffsrechten.
+            $sql .= "
+                WHERE t.type IN ('incident', 'service_request')
+                  AND (
+                      LOWER(t.ticket_number) LIKE :q1
+                      OR LOWER(t.title) LIKE :q2
+                      OR LOWER(t.description) LIKE :q3
+            ";
+            $params = [
+                ':q1' => $likeQuery,
+                ':q2' => $likeQuery,
+                ':q3' => $likeQuery,
+            ];
+
+            if ($numQuery !== '' && $numQuery !== $query) {
+                $sql .= " OR LOWER(t.ticket_number) LIKE :num_q";
+                $params[':num_q'] = '%' . $lowerNumQuery . '%';
+            }
+
+            if ($numericTicketId !== null) {
+                $sql .= " OR t.id = :ticket_id";
+                $params[':ticket_id'] = $numericTicketId;
+            }
+            $sql .= " )";
 
             if ($onlyOwn) {
-                $sql .= " AND t.creator_id = :user_id";
+                $sql .= " AND t.requester_id = :user_id";
+                $params[':user_id'] = $userId;
+            } elseif ($needsCenterScope) {
+                $centers = $this->serviceCenterRepository->findCentersForUser($userId);
+                $allowedCenterIds = array_values(array_unique(array_map(static fn($c): int => $c->id, $centers)));
+                $params[':self_user_id'] = $userId;
+                if ($allowedCenterIds !== []) {
+                    $scPlaceholders = [];
+                    foreach ($allowedCenterIds as $idx => $scId) {
+                        $ph = ':sc_' . $idx;
+                        $scPlaceholders[] = $ph;
+                        $params[$ph] = $scId;
+                    }
+                    $sql .= " AND (t.requester_id = :self_user_id OR sc.is_confidential = 0 OR sc.is_confidential IS NULL OR t.service_center_id IN (" . implode(', ', $scPlaceholders) . "))";
+                } else {
+                    $sql .= " AND (t.requester_id = :self_user_id OR sc.is_confidential = 0 OR sc.is_confidential IS NULL)";
+                }
             }
 
             $sql .= " ORDER BY t.id DESC LIMIT 5";
 
             $stmt = $this->pdo->prepare($sql);
-            $params = [
-                ':q' => $likeQuery,
-                ':num_q' => '%' . $numQuery . '%',
-            ];
-            if ($onlyOwn) {
-                $params[':user_id'] = $userId;
-            }
-
             $stmt->execute($params);
             $rows = $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
 
@@ -150,7 +269,7 @@ final readonly class GlobalSearchService
                 $num = (string) ($row['ticket_number'] ?: ('#' . $row['id']));
                 $title = (string) ($row['title'] ?? '');
                 $status = (string) ($row['status'] ?? 'new');
-                $type = (string) ($row['ticket_type'] ?? 'incident');
+                $type = (string) ($row['ticket_type'] ?? $row['type'] ?? 'incident');
                 $creator = trim(($row['creator_first_name'] ?? '') . ' ' . ($row['creator_last_name'] ?? ''));
 
                 $subtitleParts = [];
@@ -182,16 +301,30 @@ final readonly class GlobalSearchService
     private function searchCmdb(string $query): array
     {
         try {
-            $likeQuery = '%' . $query . '%';
+            $likeQuery = '%' . $this->toLower($query) . '%';
 
             $stmt = $this->pdo->prepare("
                 SELECT ci.id, ci.ci_number, ci.asset_tag, ci.name, ci.type, ci.status, ci.ip_address
                 FROM configuration_items ci
-                WHERE (ci.name LIKE :q OR ci.ci_number LIKE :q OR ci.asset_tag LIKE :q OR ci.ip_address LIKE :q)
+                WHERE (
+                    LOWER(ci.name) LIKE :q1
+                    OR LOWER(ci.ci_number) LIKE :q2
+                    OR LOWER(ci.asset_tag) LIKE :q3
+                    OR LOWER(ci.ip_address) LIKE :q4
+                    OR LOWER(ci.location) LIKE :q5
+                    OR LOWER(ci.barcode_data) LIKE :q6
+                )
                 ORDER BY ci.id DESC
                 LIMIT 5
             ");
-            $stmt->execute([':q' => $likeQuery]);
+            $stmt->execute([
+                ':q1' => $likeQuery,
+                ':q2' => $likeQuery,
+                ':q3' => $likeQuery,
+                ':q4' => $likeQuery,
+                ':q5' => $likeQuery,
+                ':q6' => $likeQuery,
+            ]);
             $rows = $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
 
             $items = [];
@@ -233,21 +366,47 @@ final readonly class GlobalSearchService
     }
 
     /**
+     * @param list<string> $userPermissions
      * @return list<GlobalSearchResultItemDto>
      */
-    private function searchKb(string $query): array
+    private function searchKb(string $query, string $roleSlug, array $userPermissions): array
     {
         try {
-            $likeQuery = '%' . $query . '%';
+            $likeQuery = '%' . $this->toLower($query) . '%';
+            $canSeeInternal = ($roleSlug === 'admin')
+                || ($roleSlug === 'revisor')
+                || in_array('kb.manage', $userPermissions, true)
+                || in_array('ticket.work', $userPermissions, true);
+            $onlyPublic = !$canSeeInternal;
 
-            $stmt = $this->pdo->prepare("
+            $sql = "
                 SELECT kb.id, kb.title, kb.category
                 FROM kb_articles kb
-                WHERE kb.is_published = 1 AND (kb.title LIKE :q OR kb.keywords LIKE :q)
+                WHERE 1 = 1
+            ";
+            if ($onlyPublic) {
+                $sql .= " AND kb.is_public = 1";
+            }
+            $sql .= "
+                  AND (
+                      LOWER(kb.title) LIKE :q1
+                      OR LOWER(kb.keywords) LIKE :q2
+                      OR LOWER(kb.category) LIKE :q3
+                      OR LOWER(kb.content) LIKE :q4
+                      OR LOWER(kb.solution) LIKE :q5
+                  )
                 ORDER BY kb.id DESC
                 LIMIT 5
-            ");
-            $stmt->execute([':q' => $likeQuery]);
+            ";
+
+            $stmt = $this->pdo->prepare($sql);
+            $stmt->execute([
+                ':q1' => $likeQuery,
+                ':q2' => $likeQuery,
+                ':q3' => $likeQuery,
+                ':q4' => $likeQuery,
+                ':q5' => $likeQuery,
+            ]);
             $rows = $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
 
             $items = [];
@@ -269,23 +428,54 @@ final readonly class GlobalSearchService
     }
 
     /**
+     * @param list<string> $userPermissions
      * @return list<GlobalSearchResultItemDto>
      */
-    private function searchUsers(string $query, string $roleSlug): array
+    private function searchUsers(string $query, string $roleSlug, array $userPermissions): array
     {
         try {
-            $likeQuery = '%' . $query . '%';
+            $lowerQuery = $this->toLower($query);
+            $likeQuery = '%' . $lowerQuery . '%';
+            $tokens = preg_split('/\s+/', $lowerQuery, -1, PREG_SPLIT_NO_EMPTY) ?: [];
 
-            $stmt = $this->pdo->prepare("
+            $sql = "
                 SELECT u.id, u.first_name, u.last_name, u.email, u.username, r.slug AS role_slug, r.name AS role_name
                 FROM users u
                 LEFT JOIN roles r ON r.id = u.role_id
-                WHERE u.is_active = 1 AND (u.first_name LIKE :q OR u.last_name LIKE :q OR u.email LIKE :q OR u.username LIKE :q)
-                ORDER BY u.id ASC
-                LIMIT 5
-            ");
-            $stmt->execute([':q' => $likeQuery]);
+                WHERE u.is_active = 1
+                  AND u.is_anonymized = 0
+                  AND (
+                      LOWER(u.first_name) LIKE :q1
+                      OR LOWER(u.last_name) LIKE :q2
+                      OR LOWER(u.email) LIKE :q3
+                      OR LOWER(u.username) LIKE :q4
+            ";
+            $params = [
+                ':q1' => $likeQuery,
+                ':q2' => $likeQuery,
+                ':q3' => $likeQuery,
+                ':q4' => $likeQuery,
+            ];
+
+            // Mehrwort-Suche ("Vorname Nachname") ohne dialektabhängiges CONCAT
+            if (count($tokens) >= 2) {
+                $p1 = '%' . $tokens[0] . '%';
+                $p2 = '%' . $tokens[1] . '%';
+                $sql .= " OR (LOWER(u.first_name) LIKE :fn1 AND LOWER(u.last_name) LIKE :ln1)"
+                    . " OR (LOWER(u.first_name) LIKE :fn2 AND LOWER(u.last_name) LIKE :ln2)";
+                $params[':fn1'] = $p1;
+                $params[':ln1'] = $p2;
+                $params[':fn2'] = $p2;
+                $params[':ln2'] = $p1;
+            }
+
+            $sql .= " ) ORDER BY u.id ASC LIMIT 5";
+
+            $stmt = $this->pdo->prepare($sql);
+            $stmt->execute($params);
             $rows = $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
+
+            $canManageUsers = ($roleSlug === 'admin') || in_array('user.manage', $userPermissions, true);
 
             $items = [];
             foreach ($rows as $row) {
@@ -293,7 +483,7 @@ final readonly class GlobalSearchService
                 $email = (string) ($row['email'] ?? '');
                 $roleLabel = (string) ($row['role_name'] ?? $row['role_slug'] ?? 'Benutzer');
 
-                $url = ($roleSlug === 'admin')
+                $url = $canManageUsers
                     ? '/admin/users/' . $row['id'] . '/edit'
                     : 'mailto:' . $email;
 
@@ -314,34 +504,92 @@ final readonly class GlobalSearchService
     }
 
     /**
+     * @param list<string> $userPermissions
      * @return list<GlobalSearchResultItemDto>
      */
-    private function searchChanges(string $query): array
+    private function searchChanges(string $query, int $userId, string $roleSlug, array $userPermissions): array
     {
         try {
-            $likeQuery = '%' . $query . '%';
+            $lowerQuery = $this->toLower($query);
+            $likeQuery = '%' . $lowerQuery . '%';
+            $numQuery = ltrim($query, '#');
+            $lowerNumQuery = $this->toLower($numQuery);
+            $numericTicketId = ($numQuery !== '' && ctype_digit($numQuery) && (int) $numQuery > 0)
+                ? (int) $numQuery
+                : null;
 
-            $stmt = $this->pdo->prepare("
-                SELECT c.id, c.change_number, c.title, c.current_phase, c.change_type
-                FROM changes c
-                WHERE (c.change_number LIKE :q OR c.title LIKE :q)
-                ORDER BY c.id DESC
-                LIMIT 5
-            ");
-            $stmt->execute([':q' => $likeQuery]);
+            $hasGlobalCenterView = in_array($roleSlug, ['admin', 'revisor'], true)
+                || in_array('service_center.view_all', $userPermissions, true);
+            $needsCenterScope = !$hasGlobalCenterView && $this->serviceCenterRepository !== null;
+
+            // Changes liegen als Tickets (type = 'change') mit 1:1-Details in change_request_details vor und werden unter /tickets/{id} geöffnet.
+            $sql = "
+                SELECT t.id, t.ticket_number, t.title, t.status,
+                       crd.change_phase, crd.change_category
+                FROM change_request_details crd
+                INNER JOIN tickets t ON t.id = crd.ticket_id
+            ";
+            if ($needsCenterScope) {
+                $sql .= " LEFT JOIN service_centers sc ON sc.id = t.service_center_id";
+            }
+            $sql .= "
+                WHERE t.type = 'change'
+                  AND (
+                      LOWER(t.ticket_number) LIKE :q1
+                      OR LOWER(t.title) LIKE :q2
+                      OR LOWER(t.description) LIKE :q3
+            ";
+            $params = [
+                ':q1' => $likeQuery,
+                ':q2' => $likeQuery,
+                ':q3' => $likeQuery,
+            ];
+
+            if ($numQuery !== '' && $numQuery !== $query) {
+                $sql .= " OR LOWER(t.ticket_number) LIKE :num_q";
+                $params[':num_q'] = '%' . $lowerNumQuery . '%';
+            }
+
+            if ($numericTicketId !== null) {
+                $sql .= " OR t.id = :ticket_id";
+                $params[':ticket_id'] = $numericTicketId;
+            }
+            $sql .= " )";
+
+            if ($needsCenterScope) {
+                $centers = $this->serviceCenterRepository->findCentersForUser($userId);
+                $allowedCenterIds = array_values(array_unique(array_map(static fn($c): int => $c->id, $centers)));
+                $params[':self_user_id'] = $userId;
+                if ($allowedCenterIds !== []) {
+                    $scPlaceholders = [];
+                    foreach ($allowedCenterIds as $idx => $scId) {
+                        $ph = ':sc_' . $idx;
+                        $scPlaceholders[] = $ph;
+                        $params[$ph] = $scId;
+                    }
+                    $sql .= " AND (t.requester_id = :self_user_id OR sc.is_confidential = 0 OR sc.is_confidential IS NULL OR t.service_center_id IN (" . implode(', ', $scPlaceholders) . "))";
+                } else {
+                    $sql .= " AND (t.requester_id = :self_user_id OR sc.is_confidential = 0 OR sc.is_confidential IS NULL)";
+                }
+            }
+
+            $sql .= " ORDER BY t.id DESC LIMIT 5";
+
+            $stmt = $this->pdo->prepare($sql);
+            $stmt->execute($params);
             $rows = $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
 
             $items = [];
             foreach ($rows as $row) {
-                $num = (string) ($row['change_number'] ?? ('CHG#' . $row['id']));
-                $phase = (string) ($row['current_phase'] ?? 'draft');
-                $type = (string) ($row['change_type'] ?? 'standard');
+                $num = (string) ($row['ticket_number'] ?: ('CHG#' . $row['id']));
+                $phase = (string) ($row['change_phase'] ?? $row['status'] ?? 'submitted');
+                $category = (string) ($row['change_category'] ?? 'update');
 
                 $items[] = new GlobalSearchResultItemDto(
                     category: 'Changes',
                     title: $num . ' – ' . (string) ($row['title'] ?? ''),
-                    subtitle: 'Phase: ' . $phase . ' | Typ: ' . $type,
-                    url: '/changes/' . $row['id'],
+                    subtitle: 'Phase: ' . $phase . ' | Art: ' . $category,
+                    url: '/tickets/' . $row['id'],
                     badge: $phase,
                     icon: 'git-pull-request'
                 );
@@ -354,21 +602,75 @@ final readonly class GlobalSearchService
     }
 
     /**
+     * @param list<string> $userPermissions
      * @return list<GlobalSearchResultItemDto>
      */
-    private function searchProblems(string $query): array
+    private function searchProblems(string $query, int $userId, string $roleSlug, array $userPermissions): array
     {
         try {
-            $likeQuery = '%' . $query . '%';
+            $lowerQuery = $this->toLower($query);
+            $likeQuery = '%' . $lowerQuery . '%';
+            $numQuery = ltrim($query, '#');
+            $lowerNumQuery = $this->toLower($numQuery);
+            $numericProblemId = ($numQuery !== '' && ctype_digit($numQuery) && (int) $numQuery > 0)
+                ? (int) $numQuery
+                : null;
 
-            $stmt = $this->pdo->prepare("
+            $hasGlobalCenterView = in_array($roleSlug, ['admin', 'revisor'], true)
+                || in_array('service_center.view_all', $userPermissions, true);
+            $needsCenterScope = !$hasGlobalCenterView && $this->serviceCenterRepository !== null;
+
+            $sql = "
                 SELECT p.id, p.problem_number, p.title, p.status, p.priority
                 FROM problems p
-                WHERE (p.problem_number LIKE :q OR p.title LIKE :q)
-                ORDER BY p.id DESC
-                LIMIT 5
-            ");
-            $stmt->execute([':q' => $likeQuery]);
+            ";
+            if ($needsCenterScope) {
+                $sql .= " LEFT JOIN service_centers sc ON sc.id = p.service_center_id";
+            }
+            $sql .= "
+                WHERE (
+                    LOWER(p.problem_number) LIKE :q1
+                    OR LOWER(p.title) LIKE :q2
+                    OR LOWER(p.description) LIKE :q3
+            ";
+            $params = [
+                ':q1' => $likeQuery,
+                ':q2' => $likeQuery,
+                ':q3' => $likeQuery,
+            ];
+
+            if ($numQuery !== '' && $numQuery !== $query) {
+                $sql .= " OR LOWER(p.problem_number) LIKE :num_q";
+                $params[':num_q'] = '%' . $lowerNumQuery . '%';
+            }
+
+            if ($numericProblemId !== null) {
+                $sql .= " OR p.id = :problem_id";
+                $params[':problem_id'] = $numericProblemId;
+            }
+            $sql .= " )";
+
+            if ($needsCenterScope) {
+                $centers = $this->serviceCenterRepository->findCentersForUser($userId);
+                $allowedCenterIds = array_values(array_unique(array_map(static fn($c): int => $c->id, $centers)));
+                $params[':self_user_id'] = $userId;
+                if ($allowedCenterIds !== []) {
+                    $scPlaceholders = [];
+                    foreach ($allowedCenterIds as $idx => $scId) {
+                        $ph = ':sc_' . $idx;
+                        $scPlaceholders[] = $ph;
+                        $params[$ph] = $scId;
+                    }
+                    $sql .= " AND (p.created_by_user_id = :self_user_id OR sc.is_confidential = 0 OR sc.is_confidential IS NULL OR p.service_center_id IN (" . implode(', ', $scPlaceholders) . "))";
+                } else {
+                    $sql .= " AND (p.created_by_user_id = :self_user_id OR sc.is_confidential = 0 OR sc.is_confidential IS NULL)";
+                }
+            }
+
+            $sql .= " ORDER BY p.id DESC LIMIT 5";
+
+            $stmt = $this->pdo->prepare($sql);
+            $stmt->execute($params);
             $rows = $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
 
             $items = [];
@@ -393,35 +695,746 @@ final readonly class GlobalSearchService
         }
     }
 
+    private function toLower(string $value): string
+    {
+        return function_exists('mb_strtolower') ? mb_strtolower($value, 'UTF-8') : strtolower($value);
+    }
+
     private function isModuleActive(SystemModule $module): bool
     {
+        if ($this->moduleService !== null) {
+            return $this->moduleService->isEnabled($module);
+        }
         if (function_exists('is_module_enabled')) {
             return is_module_enabled($module);
         }
         return true;
     }
 
+    private function hasTicketAccess(string $roleSlug, array $userPermissions): bool
+    {
+        return $roleSlug === 'admin'
+            || in_array('ticket.view.all', $userPermissions, true)
+            || in_array('ticket.view.own', $userPermissions, true);
+    }
+
     private function hasCmdbAccess(string $roleSlug, array $userPermissions): bool
     {
-        return in_array('cmdb.view', $userPermissions, true)
-            || in_array($roleSlug, ['admin', 'agent', 'teamlead', 'revisor'], true);
+        return $roleSlug === 'admin'
+            || in_array('cmdb.view', $userPermissions, true);
+    }
+
+    private function hasKbAccess(string $roleSlug, array $userPermissions): bool
+    {
+        return $roleSlug === 'admin'
+            || in_array('kb.view', $userPermissions, true)
+            || in_array('kb.manage', $userPermissions, true);
     }
 
     private function hasUserAccess(string $roleSlug, array $userPermissions): bool
     {
-        return in_array('user.view', $userPermissions, true)
-            || in_array($roleSlug, ['admin', 'agent', 'teamlead', 'revisor', 'requester', 'approver'], true);
+        return $roleSlug === 'admin'
+            || in_array('user.view', $userPermissions, true);
     }
 
     private function hasChangeAccess(string $roleSlug, array $userPermissions): bool
     {
-        return in_array('change.view', $userPermissions, true)
-            || in_array($roleSlug, ['admin', 'teamlead', 'agent', 'revisor'], true);
+        return $roleSlug === 'admin'
+            || in_array('change.view', $userPermissions, true);
     }
 
     private function hasProblemAccess(string $roleSlug, array $userPermissions): bool
     {
-        return in_array('problem.view', $userPermissions, true)
-            || in_array($roleSlug, ['admin', 'teamlead', 'agent', 'revisor'], true);
+        return $roleSlug === 'admin'
+            || in_array('problem.view', $userPermissions, true);
+    }
+
+    // =========================================================================
+    // Erweiterte Modulsuche (MIM, Service-Katalog, Beschaffung, SAM, IRM, Status)
+    // =========================================================================
+
+    private function searchMajorIncidents(string $query, int $userId, string $roleSlug, array $userPermissions): array
+    {
+        $stripped = trim(ltrim($query, '#'));
+        if ($stripped === '') {
+            return [];
+        }
+
+        $like = '%' . $this->toLowerSearch($stripped) . '%';
+        $numericId = $this->parsePositiveIntQuery($query);
+        $hasGlobalMim = ($roleSlug === 'admin') || in_array('major_incident.view', $userPermissions, true);
+
+        $matchParts = [
+            'LOWER(t.ticket_number) LIKE :mim_q1',
+            'LOWER(t.title) LIKE :mim_q2',
+            "LOWER(COALESCE(mi.current_status, '')) LIKE :mim_q3",
+        ];
+        $params = [
+            ':mim_q1' => $like,
+            ':mim_q2' => $like,
+            ':mim_q3' => $like,
+        ];
+
+        if ($numericId !== null) {
+            $matchParts[] = 'mi.id = :mim_num_id';
+            $matchParts[] = 't.id = :mim_t_id';
+            $params[':mim_num_id'] = $numericId;
+            $params[':mim_t_id'] = $numericId;
+        }
+
+        $whereParts = ['(' . implode(' OR ', $matchParts) . ')'];
+
+        if (!$hasGlobalMim) {
+            // Eingeschränkte Responder dürfen ausschließlich aktiv zugewiesene War-Rooms sehen.
+            $whereParts[] = 'EXISTS (SELECT 1 FROM major_incident_responders mir WHERE mir.major_incident_id = mi.id AND mir.user_id = :mim_resp_uid)';
+            $params[':mim_resp_uid'] = $userId;
+        } elseif (!$this->canViewAllServiceCenters($roleSlug, $userPermissions)) {
+            $extraOr = [
+                't.requester_id = :mim_self_uid',
+                'EXISTS (SELECT 1 FROM major_incident_responders mir2 WHERE mir2.major_incident_id = mi.id AND mir2.user_id = :mim_resp_uid2)',
+            ];
+            $params[':mim_self_uid'] = $userId;
+            $params[':mim_resp_uid2'] = $userId;
+            $this->appendConfidentialCenterCondition($whereParts, $params, 't.service_center_id', $userId, 'mim_sc', $extraOr);
+        }
+
+        $sql = 'SELECT mi.id, mi.current_status, t.ticket_number, t.title, t.priority '
+            . 'FROM major_incidents mi '
+            . 'INNER JOIN tickets t ON t.id = mi.ticket_id '
+            . 'LEFT JOIN service_centers sc ON sc.id = t.service_center_id '
+            . 'WHERE ' . implode(' AND ', $whereParts) . ' '
+            . 'ORDER BY mi.id DESC '
+            . 'LIMIT 5';
+
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->execute($params);
+        $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+        $results = [];
+        foreach ($rows as $row) {
+            $prefix = !empty($row['ticket_number']) ? (string) $row['ticket_number'] : ('MIM#' . (int) $row['id']);
+            $priority = !empty($row['priority']) ? ' • Priorität ' . strtoupper((string) $row['priority']) : '';
+            $results[] = new GlobalSearchResultItemDto(
+                category: 'Major Incidents',
+                title: $prefix . ': ' . (string) $row['title'],
+                subtitle: 'Major Incident War-Room' . $priority,
+                url: '/major-incidents/' . (int) $row['id'] . '/war-room',
+                badge: strtoupper((string) ($row['current_status'] ?? 'AKTIV')),
+                icon: 'zap',
+            );
+        }
+
+        return $results;
+    }
+
+    private function searchServiceCatalog(string $query, string $roleSlug, array $userPermissions): array
+    {
+        $stripped = trim(ltrim($query, '#'));
+        if ($stripped === '') {
+            return [];
+        }
+
+        $like = '%' . $this->toLowerSearch($stripped) . '%';
+        $canViewInternal = ($roleSlug === 'admin')
+            || in_array('template.view', $userPermissions, true)
+            || in_array('template.manage', $userPermissions, true);
+
+        $whereParts = [
+            "sci.template_type = 'service_request'",
+            'sci.is_active = 1',
+            '('
+            . 'LOWER(sci.name) LIKE :sci_q1 '
+            . "OR LOWER(COALESCE(sci.category, '')) LIKE :sci_q2 "
+            . "OR LOWER(COALESCE(sci.description, '')) LIKE :sci_q3 "
+            . "OR LOWER(COALESCE(sci.keywords, '')) LIKE :sci_q4 "
+            . "OR LOWER(COALESCE(sci.slug, '')) LIKE :sci_q5"
+            . ')',
+        ];
+        if (!$canViewInternal) {
+            $whereParts[] = 'sci.is_public = 1';
+        }
+
+        $sql = 'SELECT sci.id, sci.name, sci.category, sci.description '
+            . 'FROM service_catalog_items sci '
+            . 'WHERE ' . implode(' AND ', $whereParts) . ' '
+            . 'ORDER BY sci.name ASC '
+            . 'LIMIT 5';
+
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->execute([
+            ':sci_q1' => $like,
+            ':sci_q2' => $like,
+            ':sci_q3' => $like,
+            ':sci_q4' => $like,
+            ':sci_q5' => $like,
+        ]);
+        $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+        $results = [];
+        foreach ($rows as $row) {
+            $cat = !empty($row['category']) ? (string) $row['category'] : 'Service-Anfrage';
+            $desc = $this->truncateSearchSubtitle((string) ($row['description'] ?? ''), 55);
+            $subtitle = $desc !== '' ? ($cat . ' • ' . $desc) : $cat;
+
+            $results[] = new GlobalSearchResultItemDto(
+                category: 'Service-Katalog',
+                title: (string) $row['name'],
+                subtitle: $subtitle,
+                url: '/tickets/create-request?catalog_item_id=' . (int) $row['id'],
+                badge: 'Katalog',
+                icon: 'grid',
+            );
+        }
+
+        return $results;
+    }
+
+    private function searchProcurement(string $query, int $userId, string $roleSlug, array $userPermissions): array
+    {
+        $stripped = trim(ltrim($query, '#'));
+        if ($stripped === '') {
+            return [];
+        }
+
+        $like = '%' . $this->toLowerSearch($stripped) . '%';
+        $numericId = $this->parsePositiveIntQuery($query);
+        $canViewAll = $this->canViewAllProcurement($roleSlug, $userPermissions);
+
+        $matchParts = [
+            'LOWER(r.request_number) LIKE :proc_q1',
+            'LOWER(r.title) LIKE :proc_q2',
+            'LOWER(r.application_name) LIKE :proc_q3',
+            "LOWER(COALESCE(r.vendor_name, '')) LIKE :proc_q4",
+        ];
+        $params = [
+            ':proc_q1' => $like,
+            ':proc_q2' => $like,
+            ':proc_q3' => $like,
+            ':proc_q4' => $like,
+        ];
+
+        if ($numericId !== null) {
+            $matchParts[] = 'r.id = :proc_num_id';
+            $params[':proc_num_id'] = $numericId;
+        }
+
+        $whereParts = ['(' . implode(' OR ', $matchParts) . ')'];
+
+        if (!$canViewAll) {
+            // Endanwender ohne Prüf-/Gesamtrechte sehen ausschließlich eigene Beschaffungsanträge.
+            $whereParts[] = 'r.requester_user_id = :proc_own_uid';
+            $params[':proc_own_uid'] = $userId;
+        } elseif (!$this->canViewAllServiceCenters($roleSlug, $userPermissions)) {
+            $params[':proc_self_uid'] = $userId;
+            $this->appendConfidentialCenterCondition($whereParts, $params, 'r.service_center_id', $userId, 'proc_sc', ['r.requester_user_id = :proc_self_uid']);
+        }
+
+        $sql = 'SELECT r.id, r.request_number, r.title, r.application_name, r.vendor_name, r.deployment_model, r.status '
+            . 'FROM app_procurement_requests r '
+            . 'LEFT JOIN service_centers sc ON sc.id = r.service_center_id '
+            . 'WHERE ' . implode(' AND ', $whereParts) . ' '
+            . 'ORDER BY r.id DESC '
+            . 'LIMIT 5';
+
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->execute($params);
+        $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+        $results = [];
+        foreach ($rows as $row) {
+            $titleText = !empty($row['title']) ? (string) $row['title'] : (string) ($row['application_name'] ?? '');
+            $prefix = !empty($row['request_number']) ? (string) $row['request_number'] : ('#' . (int) $row['id']);
+            $meta = array_values(array_filter([
+                (string) ($row['application_name'] ?? ''),
+                (string) ($row['vendor_name'] ?? ''),
+                (string) ($row['deployment_model'] ?? ''),
+            ], static fn(string $v): bool => trim($v) !== ''));
+
+            $results[] = new GlobalSearchResultItemDto(
+                category: 'Beschaffung',
+                title: $prefix . ': ' . $titleText,
+                subtitle: !empty($meta) ? implode(' • ', $meta) : 'Anwendungsbeschaffung',
+                url: '/app-procurement/' . (int) $row['id'],
+                badge: $this->translateProcurementStatus((string) ($row['status'] ?? '')),
+                icon: 'layers',
+            );
+        }
+
+        return $results;
+    }
+
+    private function searchContracts(string $query): array
+    {
+        $stripped = trim(ltrim($query, '#'));
+        if ($stripped === '') {
+            return [];
+        }
+
+        $like = '%' . $this->toLowerSearch($stripped) . '%';
+        $numericId = $this->parsePositiveIntQuery($query);
+
+        $matchParts = [
+            'LOWER(c.contract_number) LIKE :ctr_q1',
+            'LOWER(c.title) LIKE :ctr_q2',
+            "LOWER(COALESCE(c.vendor_name, '')) LIKE :ctr_q3",
+            "LOWER(COALESCE(c.cost_center, '')) LIKE :ctr_q4",
+            "LOWER(COALESCE(c.contract_type, '')) LIKE :ctr_q5",
+        ];
+        $params = [
+            ':ctr_q1' => $like,
+            ':ctr_q2' => $like,
+            ':ctr_q3' => $like,
+            ':ctr_q4' => $like,
+            ':ctr_q5' => $like,
+        ];
+
+        if ($numericId !== null) {
+            $matchParts[] = 'c.id = :ctr_num_id';
+            $params[':ctr_num_id'] = $numericId;
+        }
+
+        $sql = 'SELECT c.id, c.contract_number, c.title, c.contract_type, c.vendor_name, c.cost_center, c.status '
+            . 'FROM contracts c '
+            . 'WHERE ' . implode(' OR ', $matchParts) . ' '
+            . 'ORDER BY c.id DESC '
+            . 'LIMIT 5';
+
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->execute($params);
+        $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+        $results = [];
+        foreach ($rows as $row) {
+            $prefix = !empty($row['contract_number']) ? (string) $row['contract_number'] : ('CTR#' . (int) $row['id']);
+            $meta = array_values(array_filter([
+                (string) ($row['vendor_name'] ?? ''),
+                (string) ($row['contract_type'] ?? ''),
+                (string) ($row['cost_center'] ?? ''),
+            ], static fn(string $v): bool => trim($v) !== ''));
+
+            $results[] = new GlobalSearchResultItemDto(
+                category: 'Verträge',
+                title: $prefix . ': ' . (string) $row['title'],
+                subtitle: !empty($meta) ? implode(' • ', $meta) : 'IT-Vertrag',
+                url: '/contracts/' . (int) $row['id'],
+                badge: $this->translateContractStatus((string) ($row['status'] ?? '')),
+                icon: 'file-text',
+            );
+        }
+
+        return $results;
+    }
+
+    private function searchLicenses(string $query): array
+    {
+        $stripped = trim(ltrim($query, '#'));
+        if ($stripped === '') {
+            return [];
+        }
+
+        $like = '%' . $this->toLowerSearch($stripped) . '%';
+        $numericId = $this->parsePositiveIntQuery($query);
+
+        $matchParts = [
+            'LOWER(sl.name) LIKE :lic_q1',
+            "LOWER(COALESCE(sl.publisher, '')) LIKE :lic_q2",
+            "LOWER(COALESCE(sl.license_model, '')) LIKE :lic_q3",
+        ];
+        $params = [
+            ':lic_q1' => $like,
+            ':lic_q2' => $like,
+            ':lic_q3' => $like,
+        ];
+
+        if ($numericId !== null) {
+            $matchParts[] = 'sl.id = :lic_num_id';
+            $params[':lic_num_id'] = $numericId;
+        }
+
+        $sql = 'SELECT sl.id, sl.name, sl.publisher, sl.license_model, sl.total_quantity, sl.expiry_date '
+            . 'FROM software_licenses sl '
+            . 'WHERE ' . implode(' OR ', $matchParts) . ' '
+            . 'ORDER BY sl.id DESC '
+            . 'LIMIT 5';
+
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->execute($params);
+        $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+        $results = [];
+        foreach ($rows as $row) {
+            $meta = array_values(array_filter([
+                (string) ($row['publisher'] ?? ''),
+                (string) ($row['license_model'] ?? ''),
+                !empty($row['expiry_date']) ? ('Ablauf: ' . (string) $row['expiry_date']) : '',
+            ], static fn(string $v): bool => trim($v) !== ''));
+
+            $seatBadge = isset($row['total_quantity']) && $row['total_quantity'] !== ''
+                ? ((int) $row['total_quantity'] . ' Seats')
+                : 'Lizenz';
+
+            $results[] = new GlobalSearchResultItemDto(
+                category: 'Lizenzen (SAM)',
+                title: (string) $row['name'],
+                subtitle: !empty($meta) ? implode(' • ', $meta) : 'Software-Lizenzpool',
+                url: '/licenses/' . (int) $row['id'],
+                badge: $seatBadge,
+                icon: 'package',
+            );
+        }
+
+        return $results;
+    }
+
+    private function searchIrm(string $query, string $roleSlug, array $userPermissions): array
+    {
+        $stripped = trim(ltrim($query, '#'));
+        if ($stripped === '') {
+            return [];
+        }
+
+        $like = '%' . $this->toLowerSearch($stripped) . '%';
+        $numericId = $this->parsePositiveIntQuery($query);
+        $results = [];
+
+        if ($this->hasIrmPositionAccess($roleSlug, $userPermissions)) {
+            $posMatchParts = [
+                'LOWER(op.name) LIKE :pos_q1',
+                "LOWER(COALESCE(op.code, '')) LIKE :pos_q2",
+                "LOWER(COALESCE(op.department, '')) LIKE :pos_q3",
+            ];
+            $posParams = [
+                ':pos_q1' => $like,
+                ':pos_q2' => $like,
+                ':pos_q3' => $like,
+            ];
+            if ($numericId !== null) {
+                $posMatchParts[] = 'op.id = :pos_num_id';
+                $posParams[':pos_num_id'] = $numericId;
+            }
+
+            $posSql = 'SELECT op.id, op.name, op.code, op.department '
+                . 'FROM org_positions op '
+                . 'WHERE op.is_active = 1 AND (' . implode(' OR ', $posMatchParts) . ') '
+                . 'ORDER BY op.name ASC '
+                . 'LIMIT 5';
+
+            $posStmt = $this->pdo->prepare($posSql);
+            $posStmt->execute($posParams);
+            foreach ($posStmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+                $meta = array_values(array_filter([
+                    (string) ($row['code'] ?? ''),
+                    (string) ($row['department'] ?? ''),
+                ], static fn(string $v): bool => trim($v) !== ''));
+
+                $results[] = new GlobalSearchResultItemDto(
+                    category: 'Identity & Rechte (IRM)',
+                    title: (string) $row['name'],
+                    subtitle: !empty($meta) ? implode(' • ', $meta) : 'Organisatorische Stelle',
+                    url: '/irm/positions/' . (int) $row['id'],
+                    badge: 'Stelle',
+                    icon: 'shield',
+                );
+            }
+        }
+
+        if ($this->hasIrmCertificationAccess($roleSlug, $userPermissions) && count($results) < 5) {
+            $certMatchParts = [
+                'LOWER(icc.name) LIKE :cert_q1',
+                "LOWER(COALESCE(icc.status, '')) LIKE :cert_q2",
+            ];
+            $certParams = [
+                ':cert_q1' => $like,
+                ':cert_q2' => $like,
+            ];
+            if ($numericId !== null) {
+                $certMatchParts[] = 'icc.id = :cert_num_id';
+                $certParams[':cert_num_id'] = $numericId;
+            }
+
+            $certSql = 'SELECT icc.id, icc.name, icc.status, icc.deadline '
+                . 'FROM irm_certification_campaigns icc '
+                . 'WHERE ' . implode(' OR ', $certMatchParts) . ' '
+                . 'ORDER BY icc.id DESC '
+                . 'LIMIT 5';
+
+            $certStmt = $this->pdo->prepare($certSql);
+            $certStmt->execute($certParams);
+            foreach ($certStmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+                $subtitle = 'Access Review';
+                if (!empty($row['status']) || !empty($row['deadline'])) {
+                    $parts = array_values(array_filter([
+                        !empty($row['status']) ? ('Status: ' . (string) $row['status']) : '',
+                        !empty($row['deadline']) ? ('Frist: ' . (string) $row['deadline']) : '',
+                    ]));
+                    $subtitle = implode(' • ', $parts);
+                }
+
+                $results[] = new GlobalSearchResultItemDto(
+                    category: 'Identity & Rechte (IRM)',
+                    title: (string) $row['name'],
+                    subtitle: $subtitle,
+                    url: '/irm/certification/' . (int) $row['id'],
+                    badge: 'Rezertifizierung',
+                    icon: 'shield',
+                );
+            }
+        }
+
+        return array_slice($results, 0, 5);
+    }
+
+    private function searchStatusServices(string $query, string $roleSlug, array $userPermissions): array
+    {
+        $stripped = trim(ltrim($query, '#'));
+        if ($stripped === '') {
+            return [];
+        }
+
+        $like = '%' . $this->toLowerSearch($stripped) . '%';
+        $canViewHidden = ($roleSlug === 'admin')
+            || in_array('service_status.view', $userPermissions, true)
+            || in_array('service_status.manage', $userPermissions, true);
+
+        $whereParts = [
+            '('
+            . 'LOWER(ms.name) LIKE :sts_q1 '
+            . "OR LOWER(COALESCE(ms.description, '')) LIKE :sts_q2 "
+            . "OR LOWER(COALESCE(ms.current_status, '')) LIKE :sts_q3"
+            . ')',
+        ];
+        if (!$canViewHidden) {
+            $whereParts[] = 'ms.is_visible_public = 1';
+        }
+
+        $sql = 'SELECT ms.id, ms.name, ms.description, ms.current_status, ms.is_visible_public '
+            . 'FROM monitored_services ms '
+            . 'WHERE ' . implode(' AND ', $whereParts) . ' '
+            . 'ORDER BY ms.name ASC '
+            . 'LIMIT 5';
+
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->execute([
+            ':sts_q1' => $like,
+            ':sts_q2' => $like,
+            ':sts_q3' => $like,
+        ]);
+        $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+        $results = [];
+        foreach ($rows as $row) {
+            $desc = $this->truncateSearchSubtitle((string) ($row['description'] ?? ''), 70);
+            $isHiddenService = ((int) ($row['is_visible_public'] ?? 1)) === 0;
+            $targetUrl = ($isHiddenService && $canViewHidden) ? '/admin/services' : '/status';
+
+            $results[] = new GlobalSearchResultItemDto(
+                category: 'Systemstatus',
+                title: (string) $row['name'],
+                subtitle: $desc !== '' ? $desc : 'Überwachter IT-Dienst',
+                url: $targetUrl,
+                badge: $this->translateMonitoredServiceStatus((string) ($row['current_status'] ?? 'operational')),
+                icon: 'activity',
+            );
+        }
+
+        return $results;
+    }
+
+    private function hasMajorIncidentAccess(int $userId, string $roleSlug, array $userPermissions): bool
+    {
+        if ($roleSlug === 'admin' || in_array('major_incident.view', $userPermissions, true)) {
+            return true;
+        }
+
+        return $this->majorIncidentRepository !== null
+            && $this->majorIncidentRepository->isUserResponderInAnyMajorIncident($userId);
+    }
+
+    private function hasServiceCatalogAccess(string $roleSlug, array $userPermissions): bool
+    {
+        return $roleSlug === 'admin'
+            || in_array('ticket.create', $userPermissions, true);
+    }
+
+    private function canViewAllProcurement(string $roleSlug, array $userPermissions): bool
+    {
+        return $roleSlug === 'admin'
+            || in_array('procurement.view.all', $userPermissions, true)
+            || in_array('procurement.manage', $userPermissions, true)
+            || in_array('procurement.gate.decide', $userPermissions, true);
+    }
+
+    private function hasProcurementAccess(string $roleSlug, array $userPermissions): bool
+    {
+        return $this->canViewAllProcurement($roleSlug, $userPermissions)
+            || in_array('procurement.create', $userPermissions, true)
+            || in_array('procurement.pdf.export', $userPermissions, true)
+            || in_array('procurement.reporting', $userPermissions, true)
+            || in_array('procurement.clarification.request', $userPermissions, true);
+    }
+
+    private function hasContractAccess(string $roleSlug, array $userPermissions): bool
+    {
+        return $roleSlug === 'admin'
+            || in_array('contract.view', $userPermissions, true);
+    }
+
+    private function hasLicenseAccess(string $roleSlug, array $userPermissions): bool
+    {
+        return $roleSlug === 'admin'
+            || in_array('license.view', $userPermissions, true);
+    }
+
+    private function hasIrmPositionAccess(string $roleSlug, array $userPermissions): bool
+    {
+        return $roleSlug === 'admin'
+            || in_array('irm.positions.manage', $userPermissions, true)
+            || in_array('irm.audit.view', $userPermissions, true)
+            || in_array('irm.admin', $userPermissions, true)
+            || in_array('system.settings', $userPermissions, true);
+    }
+
+    private function hasIrmCertificationAccess(string $roleSlug, array $userPermissions): bool
+    {
+        return $roleSlug === 'admin'
+            || in_array('irm.certification.review', $userPermissions, true)
+            || in_array('irm.audit.view', $userPermissions, true)
+            || in_array('irm.admin', $userPermissions, true);
+    }
+
+    private function hasIrmSearchAccess(string $roleSlug, array $userPermissions): bool
+    {
+        return $this->hasIrmPositionAccess($roleSlug, $userPermissions)
+            || $this->hasIrmCertificationAccess($roleSlug, $userPermissions);
+    }
+
+    private function canViewAllServiceCenters(string $roleSlug, array $userPermissions): bool
+    {
+        return $roleSlug === 'admin'
+            || in_array('service_center.view_all', $userPermissions, true);
+    }
+
+    /**
+     * Verhindert das Auslesen vertraulicher Service-Center-Einträge ohne explizite Bereichszuordnung.
+     *
+     * @param list<string> $whereParts
+     * @param array<string, mixed> $params
+     * @param list<string> $extraOrConditions
+     */
+    private function appendConfidentialCenterCondition(
+        array &$whereParts,
+        array &$params,
+        string $centerColumn,
+        int $userId,
+        string $paramPrefix,
+        array $extraOrConditions = []
+    ): void {
+        $orClauses = array_merge(['sc.is_confidential IS NULL', 'sc.is_confidential = 0'], $extraOrConditions);
+
+        if ($this->serviceCenterRepository !== null) {
+            $centerIds = [];
+            foreach ($this->serviceCenterRepository->findCentersForUser($userId) as $center) {
+                $cid = match (true) {
+                    is_int($center) || is_string($center) => (int) $center,
+                    is_array($center) && isset($center['id']) => (int) $center['id'],
+                    is_object($center) && isset($center->id) => (int) $center->id,
+                    default => 0,
+                };
+                if ($cid > 0) {
+                    $centerIds[$cid] = $cid;
+                }
+            }
+
+            if (!empty($centerIds)) {
+                $inPlaceholders = [];
+                $idx = 0;
+                foreach (array_values($centerIds) as $cid) {
+                    $key = ':' . $paramPrefix . '_' . $idx;
+                    $inPlaceholders[] = $key;
+                    $params[$key] = $cid;
+                    $idx++;
+                }
+                $orClauses[] = $centerColumn . ' IN (' . implode(', ', $inPlaceholders) . ')';
+            }
+        }
+
+        $whereParts[] = '(' . implode(' OR ', $orClauses) . ')';
+    }
+
+    private function parsePositiveIntQuery(string $query): ?int
+    {
+        if (preg_match('/^#?(\d+)$/', trim($query), $matches) === 1) {
+            $val = (int) $matches[1];
+            return $val > 0 ? $val : null;
+        }
+
+        return null;
+    }
+
+    private function toLowerSearch(string $value): string
+    {
+        return function_exists('mb_strtolower')
+            ? mb_strtolower($value, 'UTF-8')
+            : strtolower($value);
+    }
+
+    private function truncateSearchSubtitle(string $text, int $maxLength): string
+    {
+        $clean = trim(preg_replace('/\s+/', ' ', strip_tags($text)) ?? '');
+        if ($clean === '') {
+            return '';
+        }
+
+        if (function_exists('mb_strlen') && function_exists('mb_substr')) {
+            if (mb_strlen($clean, 'UTF-8') > $maxLength) {
+                return mb_substr($clean, 0, max(1, $maxLength - 3), 'UTF-8') . '...';
+            }
+
+            return $clean;
+        }
+
+        if (strlen($clean) > $maxLength) {
+            return substr($clean, 0, max(1, $maxLength - 3)) . '...';
+        }
+
+        return $clean;
+    }
+
+    private function translateProcurementStatus(string $status): string
+    {
+        return match (strtolower(trim($status))) {
+            'draft' => 'Entwurf',
+            'submitted' => 'Eingereicht',
+            'in_review' => 'In Prüfung',
+            'clarification_requested' => 'Rückfrage',
+            'approved' => 'Freigegeben',
+            'approved_with_conditions' => 'Mit Auflagen',
+            'rejected' => 'Abgelehnt',
+            'transitioned' => 'Produktiv',
+            'cancelled' => 'Storniert',
+            default => $status !== '' ? strtoupper($status) : 'Beschaffung',
+        };
+    }
+
+    private function translateContractStatus(string $status): string
+    {
+        return match (strtolower(trim($status))) {
+            'active' => 'Aktiv',
+            'terminating' => 'In Kündigung',
+            'expired' => 'Abgelaufen',
+            'cancelled' => 'Beendet',
+            default => $status !== '' ? strtoupper($status) : 'Vertrag',
+        };
+    }
+
+    private function translateMonitoredServiceStatus(string $status): string
+    {
+        return match (strtolower(trim($status))) {
+            'operational' => 'Betriebsbereit',
+            'degraded' => 'Eingeschränkt',
+            'outage', 'major_outage' => 'Störung',
+            'maintenance' => 'Wartung',
+            default => $status !== '' ? strtoupper($status) : 'Status',
+        };
     }
 }
