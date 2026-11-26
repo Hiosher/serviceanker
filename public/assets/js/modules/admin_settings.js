@@ -178,6 +178,14 @@ function initStateMachineMatrix() {
 
 function initTabsAndMaintenance() {
     let maintenancePollTimer = null;
+    let isMaintenanceRequestInFlight = false;
+
+    function syncGlobalMaintenanceBanner(isActive) {
+        const globalBanner = document.getElementById('global-maintenance-banner');
+        if (globalBanner) {
+            globalBanner.classList.toggle('d-none', !isActive);
+        }
+    }
 
     function renderMaintenanceUi(data) {
         if (!data) {
@@ -200,6 +208,8 @@ function initTabsAndMaintenance() {
         if (tabBadge) {
             tabBadge.classList.toggle('d-none', !data.maintenance_active);
         }
+
+        syncGlobalMaintenanceBanner(Boolean(data.maintenance_active));
 
         if (banner && icon && headline && subline) {
             banner.classList.remove('is-ready', 'is-draining', 'is-inactive');
@@ -255,17 +265,48 @@ function initTabsAndMaintenance() {
         }
 
         const queuesBadge = document.getElementById('maint-queues-badge');
-        const cliProcCount = document.getElementById('maint-cli-proc-count');
+        const queuesList = document.getElementById('maint-queues-list');
         const qInProg = Number(data.queues?.in_progress_count || 0) + Number(data.cli_processes?.active_count || 0);
         if (queuesBadge) {
             queuesBadge.className = 'badge ' + (qInProg === 0 ? 'badge-success' : 'badge-warning');
             queuesBadge.textContent = qInProg === 0 ? 'Ruhig (0 in Arbeit)' : `${qInProg} in Arbeit`;
         }
-        if (cliProcCount && data.cli_processes) {
-            const cCount = Number(data.cli_processes.active_count || 0);
-            cliProcCount.innerHTML = cCount > 0
-                ? `<strong class="text-warning">${cCount} Prozess(e) aktiv</strong>`
-                : '<span class="text-success">Keine aktiven Prozesse</span>';
+        if (queuesList && Array.isArray(data.queues?.items)) {
+            const cCount = Number(data.cli_processes?.active_count || 0);
+            const queueRowsHtml = data.queues.items.map((q) => {
+                const inProg = Number(q.in_progress || 0);
+                const queued = Number(q.queued || 0);
+                return `
+                    <div class="adm-set-kv-row">
+                        <span>${escapeHtmlText(q.name)}</span>
+                        <span>
+                            ${inProg > 0
+                                ? `<strong class="text-warning">${inProg} wird gerade versendet</strong>`
+                                : '<span class="text-success">0 in Verarbeitung</span>'}
+                            <span class="text-muted"> (${queued} wartend)</span>
+                        </span>
+                    </div>
+                `;
+            }).join('');
+            const cliRowHtml = `
+                <div class="adm-set-kv-row">
+                    <span>Aktive PHP-CLI-Worker-Prozesse im Container</span>
+                    <span id="maint-cli-proc-count">
+                        ${cCount > 0
+                            ? `<strong class="text-warning">${cCount} Prozess(e) aktiv</strong>`
+                            : '<span class="text-success">Keine aktiven Prozesse</span>'}
+                    </span>
+                </div>
+            `;
+            queuesList.innerHTML = queueRowsHtml + cliRowHtml;
+        } else {
+            const cliProcCount = document.getElementById('maint-cli-proc-count');
+            if (cliProcCount && data.cli_processes) {
+                const cCount = Number(data.cli_processes.active_count || 0);
+                cliProcCount.innerHTML = cCount > 0
+                    ? `<strong class="text-warning">${cCount} Prozess(e) aktiv</strong>`
+                    : '<span class="text-success">Keine aktiven Prozesse</span>';
+            }
         }
 
         const dbBadge = document.getElementById('maint-db-badge');
@@ -289,17 +330,40 @@ function initTabsAndMaintenance() {
         }
     }
 
-    async function refreshMaintenanceStatus() {
+    async function refreshMaintenanceStatus(manual = false) {
+        if (!manual && isMaintenanceRequestInFlight) {
+            return null;
+        }
         try {
             const res = await fetch('/api/admin/maintenance/status', {
-                headers: { Accept: 'application/json' },
+                headers: {
+                    Accept: 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest',
+                },
             });
-            const json = await res.json();
-            if (json.success && json.data) {
-                renderMaintenanceUi(json.data);
+            const json = await res.json().catch(() => null);
+            if (!res.ok || !json || !json.success || !json.data) {
+                const errMsg = json?.error?.message || `HTTP ${res.status}`;
+                if (manual) {
+                    toast.error(`Ruhe-Prüfung fehlgeschlagen: ${errMsg}`);
+                }
+                return null;
             }
-        } catch {
-            // Transiente Polling-Fehler stillschweigend ignorieren
+            renderMaintenanceUi(json.data);
+            if (manual) {
+                const blockersCount = Number(json.data.blockers_count || 0);
+                if (blockersCount === 0) {
+                    toast.success('Ruhe-Prüfung aktualisiert: Alle Systeme sind ruhig.');
+                } else {
+                    toast.warning(`Ruhe-Prüfung aktualisiert: ${blockersCount} aktiver Blocker erkannt.`);
+                }
+            }
+            return json.data;
+        } catch (err) {
+            if (manual) {
+                toast.error(`Netzwerkfehler bei der Ruhe-Prüfung: ${err?.message || 'Verbindung fehlgeschlagen'}`);
+            }
+            return null;
         }
     }
 
@@ -308,8 +372,8 @@ function initTabsAndMaintenance() {
         const isVisible = Boolean(maintTab && maintTab.classList.contains('active'));
         if (isVisible) {
             if (!maintenancePollTimer) {
-                refreshMaintenanceStatus();
-                maintenancePollTimer = setInterval(refreshMaintenanceStatus, 2000);
+                refreshMaintenanceStatus(false);
+                maintenancePollTimer = setInterval(() => refreshMaintenanceStatus(false), 2000);
             }
         } else if (maintenancePollTimer) {
             clearInterval(maintenancePollTimer);
@@ -319,10 +383,21 @@ function initTabsAndMaintenance() {
 
     const refreshBtn = document.getElementById('btn-maint-refresh');
     if (refreshBtn instanceof HTMLButtonElement) {
+        const defaultRefreshHtml = refreshBtn.innerHTML;
         refreshBtn.addEventListener('click', async () => {
+            if (isMaintenanceRequestInFlight) {
+                return;
+            }
+            isMaintenanceRequestInFlight = true;
             refreshBtn.disabled = true;
-            await refreshMaintenanceStatus();
-            refreshBtn.disabled = false;
+            refreshBtn.innerHTML = `${SVG_ICONS.spinner} Prüfe...`;
+            try {
+                await refreshMaintenanceStatus(true);
+            } finally {
+                refreshBtn.innerHTML = defaultRefreshHtml;
+                refreshBtn.disabled = false;
+                isMaintenanceRequestInFlight = false;
+            }
         });
     }
 
@@ -330,15 +405,23 @@ function initTabsAndMaintenance() {
     if (maintForm instanceof HTMLFormElement) {
         maintForm.addEventListener('submit', async (event) => {
             event.preventDefault();
+            if (isMaintenanceRequestInFlight) {
+                return;
+            }
+
             const formActionEl = document.getElementById('maint-form-action');
             const formAction = formActionEl instanceof HTMLInputElement ? formActionEl.value : 'enable';
+            const shouldEnable = formAction !== 'disable';
             const toggleBtn = document.getElementById('btn-maint-toggle');
-            const endpoint = formAction === 'disable'
-                ? '/api/admin/maintenance/disable'
-                : '/api/admin/maintenance/enable';
+            const endpoint = shouldEnable
+                ? '/api/admin/maintenance/enable'
+                : '/api/admin/maintenance/disable';
 
+            isMaintenanceRequestInFlight = true;
+            const prevToggleHtml = toggleBtn instanceof HTMLButtonElement ? toggleBtn.innerHTML : '';
             if (toggleBtn instanceof HTMLButtonElement) {
                 toggleBtn.disabled = true;
+                toggleBtn.innerHTML = `${SVG_ICONS.spinner} ${shouldEnable ? 'Aktiviere...' : 'Beende...'}`;
             }
 
             try {
@@ -347,22 +430,43 @@ function initTabsAndMaintenance() {
                     headers: {
                         'Content-Type': 'application/json',
                         Accept: 'application/json',
+                        'X-Requested-With': 'XMLHttpRequest',
                         'X-CSRF-Token': getCsrfToken(),
                     },
                     body: JSON.stringify({}),
                 });
-                const json = await res.json();
-                if (json.success && json.data) {
-                    renderMaintenanceUi(json.data);
-                } else {
-                    maintForm.submit();
+                const json = await res.json().catch(() => null);
+                if (!res.ok || !json || !json.success || !json.data) {
+                    const errMsg = json?.error?.message || `HTTP ${res.status}`;
+                    toast.error(`Wartungsmodus konnte nicht umgeschaltet werden: ${errMsg}`);
+                    if (toggleBtn instanceof HTMLButtonElement) {
+                        toggleBtn.innerHTML = prevToggleHtml;
+                    }
+                    return;
                 }
-            } catch {
-                maintForm.submit();
+
+                renderMaintenanceUi(json.data);
+
+                const activeNow = Boolean(json.data.maintenance_active);
+                if (shouldEnable && !activeNow) {
+                    toast.error('Wartungsmodus konnte nicht aktiviert werden. Bitte prüfe die Schreibrechte auf /storage.');
+                } else if (!shouldEnable && activeNow) {
+                    toast.error('Wartungsmodus konnte nicht beendet werden. Bitte prüfe die Schreibrechte auf /storage.');
+                } else if (shouldEnable) {
+                    toast.success('Wartungsmodus aktiviert (/storage/maintenance.flag gesetzt).');
+                } else {
+                    toast.success('Wartungsmodus beendet. Das System befindet sich wieder im Normalbetrieb.');
+                }
+            } catch (err) {
+                toast.error(`Netzwerkfehler beim Umschalten des Wartungsmodus: ${err?.message || 'Verbindung fehlgeschlagen'}`);
+                if (toggleBtn instanceof HTMLButtonElement) {
+                    toggleBtn.innerHTML = prevToggleHtml;
+                }
             } finally {
                 if (toggleBtn instanceof HTMLButtonElement) {
                     toggleBtn.disabled = false;
                 }
+                isMaintenanceRequestInFlight = false;
             }
         });
     }
@@ -1451,12 +1555,21 @@ function initAppearanceSettings() {
 }
 
 export function initAdminSettings() {
-    initProgressBars();
-    initDocExplorer();
-    initInlineDrawers();
-    initStateMachineMatrix();
-    initAppearanceSettings();
-    initTabsAndMaintenance();
-    initHardeningGenerator();
-    initDatabaseMigrationWizard();
+    const initializers = [
+        initTabsAndMaintenance,
+        initProgressBars,
+        initDocExplorer,
+        initInlineDrawers,
+        initStateMachineMatrix,
+        initAppearanceSettings,
+        initHardeningGenerator,
+        initDatabaseMigrationWizard,
+    ];
+    initializers.forEach((fn) => {
+        try {
+            fn();
+        } catch (err) {
+            console.error('[ServiceAnker] Fehler in Admin-Settings-Modul:', err);
+        }
+    });
 }

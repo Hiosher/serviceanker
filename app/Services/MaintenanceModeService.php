@@ -107,8 +107,10 @@ final class MaintenanceModeService
         ?string $userAgent = null
     ): array {
         $storageDir = dirname($this->flagFile);
-        if (!is_dir($storageDir)) {
-            @mkdir($storageDir, 0775, true);
+        if (!is_dir($storageDir) && !@mkdir($storageDir, 0775, true) && !is_dir($storageDir)) {
+            throw new \RuntimeException(
+                "Das Verzeichnis für das Wartungs-Flag ({$storageDir}) konnte nicht erstellt werden. Bitte prüfe die Schreibrechte auf /storage."
+            );
         }
 
         $effectiveReason = ($reason !== null && trim($reason) !== '')
@@ -124,7 +126,11 @@ final class MaintenanceModeService
         ];
 
         $payload = (string) json_encode($details, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
-        file_put_contents($this->flagFile, $payload);
+        if (@file_put_contents($this->flagFile, $payload) === false) {
+            throw new \RuntimeException(
+                "Das Wartungs-Flag ({$this->flagFile}) konnte nicht geschrieben werden. Bitte prüfe die Schreibrechte auf /storage."
+            );
+        }
 
         $altDir = $this->basePath . '/app/storage';
         if (is_dir($altDir)) {
@@ -151,13 +157,17 @@ final class MaintenanceModeService
         ?string $ipAddress = null,
         ?string $userAgent = null
     ): void {
-        if (file_exists($this->flagFile)) {
-            @unlink($this->flagFile);
+        if (file_exists($this->flagFile) && !@unlink($this->flagFile)) {
+            throw new \RuntimeException(
+                "Das Wartungs-Flag ({$this->flagFile}) konnte nicht entfernt werden. Bitte prüfe die Schreibrechte auf /storage."
+            );
         }
 
         $altFile = $this->basePath . '/app/storage/maintenance.flag';
-        if (file_exists($altFile)) {
-            @unlink($altFile);
+        if (file_exists($altFile) && !@unlink($altFile)) {
+            throw new \RuntimeException(
+                "Das Wartungs-Flag ({$altFile}) konnte nicht entfernt werden. Bitte prüfe die Schreibrechte auf /app/storage."
+            );
         }
 
         $this->recordAudit(

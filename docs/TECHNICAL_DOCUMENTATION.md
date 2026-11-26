@@ -516,7 +516,7 @@ Die visuelle Ausgestaltung der Plattform kombiniert ein global vom Administrator
 ### 7.1 E-Mail-Integration (IMAP, SMTP-Queue, MS Graph API)
 * **IMAP Ingest (`App\Services\ImapIngestService`):** Pollt konfigurierte Postfächer, parst Absender, Betreff und MIME-Multipart-Bodies, extrahiert Anhänge und erzeugt automatisch Incidents (inkl. Persistierung in `ticket_emails`) oder hängt E-Mails an bestehende Ticket-Threads an.
 * **Microsoft Graph API (`App\Services\MsGraphClientService`):** Moderne Microsoft 365 Integration über OAuth2 Client-Credentials Flow ohne unsicheres Basic Auth.
-* **Asynchrone SMTP-Queue (`App\Services\SmtpQueueService`):** Ausgehende E-Mails werden transaktionssicher in `mail_queue` gespeichert und asynchron versendet.
+* **Asynchrone SMTP-Queue (`App\Services\SmtpQueueService`) & Zentraler SMTP-Client (`App\Core\SmtpClient`):** Ausgehende E-Mails werden transaktionssicher in `mail_queue` gespeichert und asynchron versendet. Sowohl die Queue-Zustellung als auch der Postfach-Testversand (`MailAccountService`) nutzen den zentralen, RFC-5321/5322-konformen `App\Core\SmtpClient` (Plain/STARTTLS/SSL mit SNI, `AUTH LOGIN` & `AUTH PLAIN` anhand von `EHLO`-Capabilities, CRLF-Normalisierung & Dot-Stuffing sowie strukturierte Fehlerdiagnose bei Timeouts, Verbindungsabbrüchen und Port-/Verschlüsselungs-Mismatches).
 * **Ticket-E-Mail-Threading, Antworten & Weiterleiten (`App\Services\TicketEmailService`):** Ermöglicht das gezielte Beantworten (`reply`) oder Weiterleiten (`forward`) von im Ticket eingegangenen E-Mails. Generiert saubere RFC-5322 Threading-Header (`In-Reply-To`, `References`), formatiert Zitate, ergänzt Betreffpräfixe (`Re:`, `WG:`) und protokolliert Vorgänge revisionssicher in `audit_logs` und `ticket_comments`.
 
 ### 7.2 LDAP / Active Directory Integration
@@ -764,7 +764,7 @@ Zur Sicherstellung der Wartbarkeit und Dokumentationsintegrität listet die folg
 | `MajorIncidentService` | ITIL v4 Major Incident Management (Krisen-Workflow, Incident-Swarming, Stakeholder-Broadcasts, War-Room-Koordination, PIR-Generierung) | `MajorIncidentRepository`, `MajorIncidentTimelineRepository`, `TicketRepository`, `StatusPageService`, `WebhookQueueService`, `AuditLogRepository` |
 | `ModuleManagementService` | Modulare Architektur, Feature-Toggles & 4-Augen-Freigabe | `ModuleRepository`, `system_settings` |
 | `NavigationService` | Single Source of Truth für Hauptnavigation & Startseiten-Widget „Navigation & Schnellzugriff“ (F-054): RBAC- & Modulfilterung in typisierte DTOs; E-Mail-Administration als modulunabhängige Kern-Infrastruktur (F-065) | `ModuleManagementService`, `MajorIncidentRepository` |
-| `MaintenanceModeService` | Aktivierung des Wartungsmodus & Drain-Guard für Worker | `storage/maintenance.flag` |
+| `MaintenanceModeService` | Aktivierung/Deaktivierung des Wartungsmodus (inkl. Schreibrechteprüfung auf das Flag) & Drain-Guard für Worker | `storage/maintenance.flag` |
 | `MonitoringIngestService` | Ingestion externer Monitoring-Alarme via Webhook | `MonitoringTokenRepository` |
 | `MsGraphClientService` | Microsoft 365 Graph API Client via OAuth2 Client Credentials | `MsGraphClientInterface` |
 | `NotificationPreferenceService` | Modulare Benachrichtigungs-Präferenzen nach Fachbereich und Ereignis, 1-Klick-Presets, Schutz unumgehbarer Sicherheits-Mails, Prüfung vor E-Mail-Enqueueing (F-038) sowie Modul-Filterung mit Präferenz-Erhalt bei deaktivierten Modulen (F-065) | `NotificationPreferenceRepository`, `UserRepository`, `AuditLogRepository`, `ModuleManagementService` |
@@ -784,7 +784,7 @@ Zur Sicherstellung der Wartbarkeit und Dokumentationsintegrität listet die folg
 | `SmtpQueueService` | Asynchrones Einreihen & Versenden ausgehender E-Mails | `MailQueueItem` |
 | `SslCertificateService` | SSL/TLS-Zertifikatsverwaltung & Validierung von PEM-Schlüsseln | `SslSettingsRepository` |
 | `StatusPageService` | Verwaltung von Diensten, Vorfällen & öffentlichen Statusseiten | `StatusPageRepository`, `MonitoredService` |
-| `SystemHealthService` | Echtzeitprüfung von Datenbank, Speicher, Rechten & Warteschlangen | System-Metriken |
+| `SystemHealthService` | Echtzeitprüfung von Datenbank, Speicher, Rechten & Warteschlangen inkl. konkreter Handlungsschritte (`action_items`) | System-Metriken |
 | `TemplateManagementService` | Dynamische Ticket- und Formularvorlagen | `ServiceCatalogRepository` |
 | `TicketDeflectionService` | Messung & Protokollierung von Self-Service-Ticketvermeidung | `TicketDeflectionLogRepository` |
 | `TicketEmailService` | E-Mail-Kommunikation innerhalb von Ticket-Threads, Antworten (Reply) & Weiterleiten (Forward) inkl. RFC-5322 Threading | `TicketEmailRepository`, `TicketEmail` |

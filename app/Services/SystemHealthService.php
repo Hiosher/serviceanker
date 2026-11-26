@@ -70,11 +70,14 @@ final class SystemHealthService
             $overallLabel  = "Hinweise oder Updates empfohlen ({$warningsCount} Meldung" . ($warningsCount > 1 ? 'en' : '') . ')';
         }
 
+        $actionItems = $this->buildActionItems($phpInfo, $extensionsInfo, $databaseInfo, $storageInfo);
+
         return [
             'overall_status' => $overallStatus,
             'overall_label'  => $overallLabel,
             'warnings_count' => $warningsCount,
             'danger_count'   => $dangerCount,
+            'action_items'   => $actionItems,
             'php'            => $phpInfo,
             'extensions'     => $extensionsInfo,
             'opcache'        => $opcacheInfo,
@@ -85,6 +88,184 @@ final class SystemHealthService
             'webserver'      => $_SERVER['SERVER_SOFTWARE'] ?? 'Apache / PHP SAPI (' . PHP_SAPI . ')',
             'checked_at'     => gmdate('d.m.Y H:i:s') . ' UTC',
         ];
+    }
+
+    /**
+     * Erzeugt konkrete, umgebungsspezifische Handlungsschritte für erkannte Diagnose-Probleme.
+     *
+     * @param array<string, mixed> $phpInfo
+     * @param array<string, mixed> $extensionsInfo
+     * @param array<string, mixed> $databaseInfo
+     * @param array<string, mixed> $storageInfo
+     * @return list<array{
+     *     severity: 'danger'|'warning',
+     *     category: string,
+     *     title: string,
+     *     summary: string,
+     *     steps: list<array{label: string, command: ?string, note: string}>
+     * }>
+     */
+    public function buildActionItems(
+        array $phpInfo,
+        array $extensionsInfo,
+        array $databaseInfo,
+        array $storageInfo
+    ): array {
+        $items = [];
+
+        // 1. Dateisystem-Schreibrechte (storage/)
+        $unwritablePaths = is_array($storageInfo['unwritable_paths'] ?? null) ? $storageInfo['unwritable_paths'] : [];
+        if ($unwritablePaths !== []) {
+            $pathList = implode(', ', array_map(static fn(string $p): string => $p . '/', $unwritablePaths));
+            $items[] = [
+                'severity' => 'danger',
+                'category' => 'Dateisystem & Speicherplatz',
+                'title'    => 'Fehlende Schreibrechte im Verzeichnis storage/',
+                'summary'  => "Betroffene Pfade: {$pathList}. Ohne Schreibrechte schlagen u. a. der Wartungsmodus (/storage/maintenance.flag), Datei-Uploads, Logs, Exporte und Worker-Locks fehl.",
+                'steps'    => [
+                    [
+                        'label'   => 'Docker mit Host-Bind-Mount (Linux-Host)',
+                        'command' => 'sudo chown -R 33:33 storage && sudo chmod -R 775 storage',
+                        'note'    => 'UID/GID 33 entspricht dem Benutzer www-data im ServiceAnker-Container. Anschließend die Seite neu laden.',
+                    ],
+                    [
+                        'label'   => 'Linux Bare-Metal (Apache / PHP-FPM)',
+                        'command' => 'sudo chown -R www-data:www-data storage && sudo chmod -R 775 storage',
+                        'note'    => 'Falls der Webserver unter einem anderen Benutzer läuft (z. B. apache oder nginx), diesen entsprechend einsetzen.',
+                    ],
+                    [
+                        'label'   => 'Windows Server (IIS / PowerShell als Administrator)',
+                        'command' => 'icacls storage /grant "IIS_IUSRS:(OI)(CI)M" /T',
+                        'note'    => 'Gewährt dem IIS-Anwendungspool Änderungs- und Schreibrechte für storage und alle Unterverzeichnisse.',
+                    ],
+                ],
+            ];
+        }
+
+        // 2. Knapper Speicherplatz
+        $diskStatus = (string) ($storageInfo['disk_status'] ?? 'ok');
+        if ($diskStatus === 'danger' || $diskStatus === 'warning') {
+            $freeHuman = (string) ($storageInfo['disk_free_human'] ?? '–');
+            $usedPct   = (string) ($storageInfo['disk_used_percent'] ?? '0');
+            $items[] = [
+                'severity' => $diskStatus,
+                'category' => 'Dateisystem & Speicherplatz',
+                'title'    => $diskStatus === 'danger' ? 'Kritisch wenig freier Speicherplatz' : 'Speicherplatz wird knapp',
+                'summary'  => "Aktuell sind {$usedPct}% belegt (nur noch {$freeHuman} frei). Bei vollem Datenträger brechen Datenbank-Schreibvorgänge, Uploads und Protokolle ab.",
+                'steps'    => [
+                    [
+                        'label'   => 'Speicherbelegung unter storage/ analysieren',
+                        'command' => 'du -sh storage/*',
+                        'note'    => 'Prüfe insbesondere alte Exporte (storage/exports/) und große Logdateien (storage/logs/) und erweitere bei Bedarf das Volume.',
+                    ],
+                ],
+            ];
+        }
+
+        // 3. Fehlende Pflicht-PHP-Erweiterungen
+        $missingExtensions = [];
+        foreach ($extensionsInfo['items'] ?? [] as $ext) {
+            if (!empty($ext['required']) && empty($ext['loaded'])) {
+                $missingExtensions[] = (string) $ext['name'];
+            }
+        }
+        if ($missingExtensions !== []) {
+            $extList = implode(', ', $missingExtensions);
+            $items[] = [
+                'severity' => 'danger',
+                'category' => 'PHP-Erweiterungen',
+                'title'    => 'Erforderliche PHP-Erweiterungen fehlen',
+                'summary'  => "Folgende Pflicht-Module sind nicht geladen: {$extList}.",
+                'steps'    => [
+                    [
+                        'label'   => 'Docker-Betrieb',
+                        'command' => 'docker compose build --no-cache app worker && docker compose up -d',
+                        'note'    => 'Stellt sicher, dass das offizielle ServiceAnker-Image mit allen vorkonfigurierten PHP-Erweiterungen aktiv ist.',
+                    ],
+                    [
+                        'label'   => 'Linux / Windows (Bare-Metal)',
+                        'command' => null,
+                        'note'    => "Installiere bzw. aktiviere die fehlenden Module ({$extList}) in der php.ini und starte anschließend Apache, PHP-FPM oder IIS neu.",
+                    ],
+                ],
+            ];
+        }
+
+        // 4. Datenbank-Verbindung oder ausstehende Migrationen
+        if (array_key_exists('connected', $databaseInfo) && empty($databaseInfo['connected'])) {
+            $items[] = [
+                'severity' => 'danger',
+                'category' => 'Datenbank',
+                'title'    => 'Keine Datenbankverbindung möglich',
+                'summary'  => (string) ($databaseInfo['recommendation'] ?? 'Die konfigurierte Datenbank ist derzeit nicht erreichbar.'),
+                'steps'    => [
+                    [
+                        'label'   => 'Konfiguration & Dienststatus prüfen',
+                        'command' => 'docker compose ps',
+                        'note'    => 'Prüfe DB_DRIVER, DB_HOST, DB_PORT, DB_DATABASE, DB_USERNAME und DB_PASSWORD in der .env sowie die Netzwerk-/Firewall-Erreichbarkeit.',
+                    ],
+                ],
+            ];
+        } else {
+            $pendingMigrations = (int) ($databaseInfo['pending_migrations'] ?? 0);
+            if ($pendingMigrations > 0) {
+                $items[] = [
+                    'severity' => 'warning',
+                    'category' => 'Datenbank',
+                    'title'    => "{$pendingMigrations} Datenbank-Migration" . ($pendingMigrations > 1 ? 'en' : '') . ' ausstehend',
+                    'summary'  => 'Das Datenbankschema ist nicht auf dem neuesten Stand. Fehlende Tabellen oder Spalten können zu Laufzeitfehlern führen.',
+                    'steps'    => [
+                        [
+                            'label'   => 'Docker-Betrieb',
+                            'command' => 'docker compose exec app php cli/migrate.php',
+                            'note'    => 'Führt alle ausstehenden SQL-Migrationen idempotent im laufenden App-Container aus.',
+                        ],
+                        [
+                            'label'   => 'Bare-Metal / Direkte CLI',
+                            'command' => 'php cli/migrate.php',
+                            'note'    => 'Vorab empfiehlt sich ein Datenbank-Backup sowie die Aktivierung des Wartungsmodus.',
+                        ],
+                    ],
+                ];
+            }
+
+            $dbStatus = (string) ($databaseInfo['status'] ?? 'ok');
+            if (($dbStatus === 'danger' || $dbStatus === 'warning') && $pendingMigrations === 0 && !empty($databaseInfo['recommendation'])) {
+                $items[] = [
+                    'severity' => $dbStatus,
+                    'category' => 'Datenbank',
+                    'title'    => 'Datenbank-Version prüfen (' . (string) ($databaseInfo['status_label'] ?? 'Lifecycle') . ')',
+                    'summary'  => (string) $databaseInfo['recommendation'],
+                    'steps'    => [
+                        [
+                            'label'   => 'Upgrade vorbereiten',
+                            'command' => null,
+                            'note'    => 'Erstelle ein vollständiges Backup, aktiviere den Wartungsmodus im Tab „Wartungsmodus“ und plane ein Upgrade auf eine unterstützte LTS-Version.',
+                        ],
+                    ],
+                ];
+            }
+        }
+
+        // 5. PHP-Lifecycle (EOL / Supportende)
+        $phpStatus = (string) ($phpInfo['status'] ?? 'ok');
+        if (($phpStatus === 'danger' || $phpStatus === 'warning') && !empty($phpInfo['recommendation'])) {
+            $items[] = [
+                'severity' => $phpStatus,
+                'category' => 'PHP Runtime',
+                'title'    => 'PHP-Version aktualisieren (' . (string) ($phpInfo['branch'] ?? PHP_VERSION) . ')',
+                'summary'  => (string) $phpInfo['recommendation'],
+                'steps'    => [
+                    [
+                        'label'   => 'Runtime-Upgrade durchführen',
+                        'command' => null,
+                        'note'    => 'Aktualisiere das Basis-Image (php:8.4-apache-bookworm) bzw. die lokale PHP-Installation auf PHP 8.4 oder neuer.',
+                    ],
+                ],
+            ];
+        }
+
+        return $items;
     }
 
     /**
@@ -529,9 +710,11 @@ final class SystemHealthService
     /**
      * @return array{
      *     status: 'ok'|'warning'|'danger',
+     *     disk_status: 'ok'|'warning'|'danger',
      *     disk_free_human: string,
      *     disk_total_human: string,
      *     disk_used_percent: float,
+     *     unwritable_paths: list<string>,
      *     paths: list<array{name: string, path: string, exists: bool, writable: bool}>
      * }
      */
@@ -541,11 +724,13 @@ final class SystemHealthService
             'storage'             => $this->basePath . '/storage',
             'storage/attachments' => $this->basePath . '/storage/attachments',
             'storage/logs'        => $this->basePath . '/storage/logs',
+            'storage/locks'       => $this->basePath . '/storage/locks',
             'storage/exports'     => $this->basePath . '/storage/exports',
             'storage/ssl'         => $this->basePath . '/storage/ssl',
         ];
 
         $paths = [];
+        $unwritablePaths = [];
         $allWritable = true;
 
         foreach ($directories as $name => $fullPath) {
@@ -554,6 +739,7 @@ final class SystemHealthService
 
             if (!$writable) {
                 $allWritable = false;
+                $unwritablePaths[] = $name;
             }
 
             $paths[] = [
@@ -570,20 +756,22 @@ final class SystemHealthService
 
         $usedPercent = $totalBytes > 0 ? round(($usedBytes / $totalBytes) * 100, 1) : 0.0;
 
-        $status = 'ok';
-        if (!$allWritable) {
-            $status = 'danger';
-        } elseif ($totalBytes > 0 && ($freeBytes / $totalBytes) < 0.05) {
-            $status = 'danger';
+        $diskStatus = 'ok';
+        if ($totalBytes > 0 && ($freeBytes / $totalBytes) < 0.05) {
+            $diskStatus = 'danger';
         } elseif ($totalBytes > 0 && ($freeBytes / $totalBytes) < 0.15) {
-            $status = 'warning';
+            $diskStatus = 'warning';
         }
+
+        $status = !$allWritable ? 'danger' : $diskStatus;
 
         return [
             'status'            => $status,
+            'disk_status'       => $diskStatus,
             'disk_free_human'   => $this->formatBytes((float) $freeBytes),
             'disk_total_human'  => $this->formatBytes((float) $totalBytes),
             'disk_used_percent' => $usedPercent,
+            'unwritable_paths'  => $unwritablePaths,
             'paths'             => $paths,
         ];
     }

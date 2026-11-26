@@ -6,6 +6,7 @@ namespace App\Services;
 
 use App\Core\ClockInterface;
 use App\Core\Crypto;
+use App\Core\SmtpClient;
 use App\DTOs\RecordAuditLogDto;
 use App\DTOs\SaveMailAccountDto;
 use App\DTOs\TestMsGraphConnectionDto;
@@ -41,6 +42,7 @@ final class MailAccountService
         private MsGraphClientInterface $msGraphClient,
         private ClockInterface $clock,
         private PDO $pdo,
+        private ?SmtpClient $smtpClient = null,
     ) {
         $this->utc = new DateTimeZone('UTC');
     }
@@ -422,91 +424,29 @@ final class MailAccountService
         $host = $account->smtpHost ?? '127.0.0.1';
         $port = $account->smtpPort ?? 587;
 
-        $secrets = $this->mailAccountRepository->findRawSecretsById($account->id);
-        $password = !empty($secrets['smtp_password_encrypted'])
-            ? Crypto::decrypt($secrets['smtp_password_encrypted'])
-            : null;
-
-        $errno  = 0;
-        $errstr = '';
-        $prefix = ($account->smtpEncryption === 'ssl') ? 'ssl://' : '';
-        $socket = @fsockopen($prefix . $host, $port, $errno, $errstr, 5.0);
-        if (!is_resource($socket)) {
-            throw new RuntimeException("SMTP-Verbindung zu {$host}:{$port} fehlgeschlagen: [{$errno}] {$errstr}");
-        }
-
-        stream_set_timeout($socket, 5);
-
-        try {
-            $this->expectSmtpResponse($socket, [220]);
-            $this->sendSmtpLine($socket, 'EHLO serviceanker.local', [250]);
-
-            if ($account->smtpEncryption === 'starttls') {
-                $this->sendSmtpLine($socket, 'STARTTLS', [220]);
-                if (!stream_socket_enable_crypto($socket, true, STREAM_CRYPTO_METHOD_TLS_CLIENT)) {
-                    throw new RuntimeException('STARTTLS-Aushandlung fehlgeschlagen.');
-                }
-                $this->sendSmtpLine($socket, 'EHLO serviceanker.local', [250]);
-            }
-
-            if (!empty($account->smtpUsername) && $password !== null) {
-                $this->sendSmtpLine($socket, 'AUTH LOGIN', [334]);
-                $this->sendSmtpLine($socket, base64_encode($account->smtpUsername), [334]);
-                $this->sendSmtpLine($socket, base64_encode($password), [235]);
-            }
-
-            $this->sendSmtpLine($socket, "MAIL FROM:<{$account->emailAddress}>", [250]);
-            $this->sendSmtpLine($socket, "RCPT TO:<{$toEmail}>", [250, 251]);
-            $this->sendSmtpLine($socket, 'DATA', [354]);
-
-            $headers = [
-                'Date: ' . $this->clock->now()->format(DATE_RFC2822),
-                sprintf('From: "%s" <%s>', addslashes($account->fromName), $account->emailAddress),
-                sprintf('To: <%s>', $toEmail),
-                'Subject: =?UTF-8?B?' . base64_encode($subject) . '?=',
-                'Auto-Submitted: auto-generated',
-                'X-Auto-Response-Suppress: All',
-                'Precedence: bulk',
-                'MIME-Version: 1.0',
-                'Content-Type: text/plain; charset=UTF-8',
-                'Content-Transfer-Encoding: 8bit',
-            ];
-
-            $payload = implode("\r\n", $headers) . "\r\n\r\n" . $bodyText . "\r\n.";
-            $this->sendSmtpLine($socket, $payload, [250]);
-            $this->sendSmtpLine($socket, 'QUIT', [221]);
-        } finally {
-            fclose($socket);
-        }
-    }
-
-    /**
-     * @param resource $socket
-     * @param list<int> $expectedCodes
-     */
-    private function sendSmtpLine($socket, string $command, array $expectedCodes): void
-    {
-        fwrite($socket, $command . "\r\n");
-        $this->expectSmtpResponse($socket, $expectedCodes);
-    }
-
-    /**
-     * @param resource $socket
-     * @param list<int> $expectedCodes
-     */
-    private function expectSmtpResponse($socket, array $expectedCodes): void
-    {
-        $response = '';
-        while (($line = fgets($socket, 515)) !== false) {
-            $response .= $line;
-            if (strlen($line) >= 4 && $line[3] === ' ') {
-                break;
+        $secrets  = $this->mailAccountRepository->findRawSecretsById($account->id);
+        $password = null;
+        if (!empty($secrets['smtp_password_encrypted'])) {
+            $password = Crypto::decrypt($secrets['smtp_password_encrypted']);
+            if ($password === null) {
+                throw new RuntimeException('SMTP-Passwort konnte nicht entschlüsselt werden.');
             }
         }
 
-        $code = (int) substr($response, 0, 3);
-        if (!in_array($code, $expectedCodes, true)) {
-            throw new RuntimeException('Unerwartete SMTP-Serverantwort: ' . trim($response));
-        }
+        $client = $this->smtpClient ?? new SmtpClient();
+        $client->send(
+            host:        $host,
+            port:        $port,
+            encryption:  (string) ($account->smtpEncryption ?? 'starttls'),
+            username:    $account->smtpUsername,
+            password:    $password,
+            fromAddress: $account->emailAddress,
+            fromName:    $account->fromName,
+            toEmail:     $toEmail,
+            toName:      $toEmail,
+            subject:     $subject,
+            bodyText:    $bodyText,
+            date:        $this->clock->now(),
+        );
     }
 }

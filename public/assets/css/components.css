@@ -10125,6 +10125,85 @@ details.broadcast-accordion-item[open] summary .accordion-chevron {
     color: var(--text-main);
 }
 
+/* Diagnose-Handlungsschritte (Tab 1: Komponenten & Lifecycle) */
+.adm-set-action-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.9rem;
+}
+
+.adm-set-action-item {
+    border: 1px solid var(--border-color);
+    border-left: 4px solid var(--warning);
+    border-radius: var(--radius);
+    background: var(--bg-surface);
+    padding: 0.9rem 1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+}
+
+.adm-set-action-item.is-danger {
+    border-left-color: var(--danger);
+}
+
+.adm-set-action-item.is-warning {
+    border-left-color: var(--warning);
+}
+
+.adm-set-action-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.adm-set-action-title-wrap {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+}
+
+.adm-set-action-title {
+    font-size: 0.95rem;
+    color: var(--text-main);
+}
+
+.adm-set-action-summary {
+    font-size: 0.87rem;
+    color: var(--text-muted);
+    line-height: 1.45;
+}
+
+.adm-set-action-steps {
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
+    margin-top: 0.25rem;
+}
+
+.adm-set-action-step {
+    padding-top: 0.55rem;
+    border-top: 1px dashed var(--border-color);
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+}
+
+.adm-set-action-step-label {
+    font-size: 0.83rem;
+    font-weight: 600;
+    color: var(--text-main);
+}
+
+.adm-set-action-step-note {
+    font-size: 0.82rem;
+    color: var(--text-muted);
+    line-height: 1.4;
+}
+
 /* Metadaten-Raster (PHP, DB, SSL) */
 .adm-set-meta-grid {
     display: grid;

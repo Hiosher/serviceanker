@@ -213,6 +213,59 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
             </div>
         </div>
 
+        <?php $healthActionItems = is_array($health['action_items'] ?? null) ? $health['action_items'] : []; ?>
+        <?php if ($healthActionItems !== []): ?>
+            <div class="card bg-subtle mb-lg" id="system-health-remediation-card">
+                <div class="card-header flex-between">
+                    <h3 class="adm-set-card-title"><?= svg_icon($overallStatus === 'danger' ? 'critical' : 'warning') ?> Empfohlene Handlungsschritte</h3>
+                    <span class="badge <?= $overallStatus === 'danger' ? 'badge-danger' : 'badge-warning' ?>">
+                        <?= count($healthActionItems) ?> <?= count($healthActionItems) === 1 ? 'Maßnahme' : 'Maßnahmen' ?>
+                    </span>
+                </div>
+                <div class="card-body">
+                    <div class="adm-set-action-list">
+                        <?php foreach ($healthActionItems as $item): ?>
+                            <?php $isDangerItem = ($item['severity'] ?? 'warning') === 'danger'; ?>
+                            <div class="adm-set-action-item <?= $isDangerItem ? 'is-danger' : 'is-warning' ?>">
+                                <div class="adm-set-action-head">
+                                    <div class="adm-set-action-title-wrap">
+                                        <span class="badge <?= $isDangerItem ? 'badge-danger' : 'badge-warning' ?>">
+                                            <?= $isDangerItem ? 'Kritisch' : 'Hinweis' ?>
+                                        </span>
+                                        <span class="badge badge-neutral"><?= e((string) ($item['category'] ?? 'System')) ?></span>
+                                        <strong class="adm-set-action-title"><?= e((string) ($item['title'] ?? '')) ?></strong>
+                                    </div>
+                                </div>
+                                <?php if (!empty($item['summary'])): ?>
+                                    <div class="adm-set-action-summary"><?= e((string) $item['summary']) ?></div>
+                                <?php endif; ?>
+                                <?php if (!empty($item['steps']) && is_array($item['steps'])): ?>
+                                    <div class="adm-set-action-steps">
+                                        <?php foreach ($item['steps'] as $step): ?>
+                                            <div class="adm-set-action-step">
+                                                <div class="adm-set-action-step-label"><?= e((string) ($step['label'] ?? '')) ?></div>
+                                                <?php if (!empty($step['command'])): ?>
+                                                    <div class="adm-set-env-cmd-row">
+                                                        <pre class="adm-set-env-cmd-code"><code><?= e((string) $step['command']) ?></code></pre>
+                                                        <button type="button" class="btn btn-outline btn-sm" data-copy-text="<?= e((string) $step['command']) ?>">
+                                                            <?= svg_icon('copy') ?> Kopieren
+                                                        </button>
+                                                    </div>
+                                                <?php endif; ?>
+                                                <?php if (!empty($step['note'])): ?>
+                                                    <div class="adm-set-action-step-note"><?= e((string) $step['note']) ?></div>
+                                                <?php endif; ?>
+                                            </div>
+                                        <?php endforeach; ?>
+                                    </div>
+                                <?php endif; ?>
+                            </div>
+                        <?php endforeach; ?>
+                    </div>
+                </div>
+            </div>
+        <?php endif; ?>
+
         <?php $php = is_array($health['php'] ?? null) ? $health['php'] : []; ?>
         <div class="card bg-subtle mb-lg">
             <div class="card-header flex-between">
@@ -358,6 +411,12 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
                             </tbody>
                         </table>
                     </div>
+
+                    <?php if (!empty($storage['unwritable_paths']) && is_array($storage['unwritable_paths'])): ?>
+                        <div class="alert alert-danger mt-md mb-0">
+                            <strong>Schreibrechte fehlen:</strong> Mindestens ein Verzeichnis unter <code>storage/</code> ist für den Webserver-Benutzer nicht beschreibbar. Siehe die empfohlenen Handlungsschritte oben (z. B. <code>chown</code> / <code>chmod</code> bzw. <code>icacls</code>).
+                        </div>
+                    <?php endif; ?>
                 </div>
             </div>
         </div>
@@ -1458,7 +1517,7 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
                         </span>
                     </div>
                     <div class="card-body" id="maint-queues-box">
-                        <div class="adm-set-kv-list">
+                        <div class="adm-set-kv-list" id="maint-queues-list">
                             <?php foreach ($maint['queues']['items'] ?? [] as $q): ?>
                                 <div class="adm-set-kv-row">
                                     <span><?= e((string) $q['name']) ?></span>

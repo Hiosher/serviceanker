@@ -6,6 +6,7 @@ namespace App\Services;
 use App\Core\ClockInterface;
 use App\Core\Crypto;
 use App\Core\Env;
+use App\Core\SmtpClient;
 use App\DTOs\EnqueueMailDto;
 use App\Enums\MailProviderType;
 use App\Models\MailAccount;
@@ -37,6 +38,7 @@ final readonly class SmtpQueueService
         private ?MailAccountService $mailAccountService = null,
         private ?MsGraphClientInterface $msGraphClient = null,
         private ?TicketRepository $ticketRepository = null,
+        private ?SmtpClient $smtpClient = null,
     ) {}
 
     public function enqueue(EnqueueMailDto $dto): int
@@ -164,14 +166,7 @@ final readonly class SmtpQueueService
      */
     private function sendViaAccountSmtpSocket(MailQueueItem $item, MailAccount $account): void
     {
-        $host        = $this->sanitizeHeader($account->smtpHost ?? '127.0.0.1');
-        $port        = $account->smtpPort ?? 587;
-        $fromAddress = $this->sanitizeEmailAddress($account->emailAddress, 'Absender-Adresse');
-        $fromName    = $this->sanitizeHeader($account->fromName);
-        $toEmail     = $this->sanitizeEmailAddress($item->recipientEmail, 'Empfänger-Adresse');
-        $toName      = $this->sanitizeHeader($item->recipientName ?? $toEmail);
-
-        $secrets = $this->mailAccountRepository?->findRawSecretsById($account->id);
+        $secrets  = $this->mailAccountRepository?->findRawSecretsById($account->id);
         $password = null;
         if (!empty($secrets['smtp_password_encrypted'])) {
             $password = Crypto::decrypt($secrets['smtp_password_encrypted']);
@@ -180,75 +175,23 @@ final readonly class SmtpQueueService
             }
         }
 
-        $errno  = 0;
-        $errstr = '';
-        $prefix = ($account->smtpEncryption === 'ssl') ? 'ssl://' : '';
-        $socket = @fsockopen($prefix . $host, $port, $errno, $errstr, 5.0);
-        if (!is_resource($socket)) {
-            throw new RuntimeException("SMTP-Verbindung zu {$host}:{$port} fehlgeschlagen: [{$errno}] {$errstr}");
-        }
-
-        stream_set_timeout($socket, 5);
-
-        try {
-            $this->expectSmtpCode($socket, [220]);
-            $this->sendSmtpCommand($socket, 'EHLO serviceanker.local', [250]);
-
-            if ($account->smtpEncryption === 'starttls') {
-                $this->sendSmtpCommand($socket, 'STARTTLS', [220]);
-                if (!stream_socket_enable_crypto($socket, true, STREAM_CRYPTO_METHOD_TLS_CLIENT)) {
-                    throw new RuntimeException('STARTTLS-Aushandlung fehlgeschlagen.');
-                }
-                $this->sendSmtpCommand($socket, 'EHLO serviceanker.local', [250]);
-            }
-
-            if (!empty($account->smtpUsername) && $password !== null) {
-                $this->sendSmtpCommand($socket, 'AUTH LOGIN', [334]);
-                $this->sendSmtpCommand($socket, base64_encode($account->smtpUsername), [334]);
-                $this->sendSmtpCommand($socket, base64_encode($password), [235]);
-            }
-
-            $this->sendSmtpCommand($socket, "MAIL FROM:<{$fromAddress}>", [250]);
-            $this->sendSmtpCommand($socket, "RCPT TO:<{$toEmail}>", [250, 251]);
-            $this->sendSmtpCommand($socket, 'DATA', [354]);
-
-            $headers = [
-                'Date: ' . $this->clock->now()->format(DATE_RFC2822),
-                'From: ' . $this->formatEncodedAddressHeader($fromName, $fromAddress),
-                'To: ' . $this->formatEncodedAddressHeader($toName, $toEmail),
-                'Subject: =?UTF-8?B?' . base64_encode($this->sanitizeHeader($item->subject)) . '?=',
-                'Message-ID: ' . $this->sanitizeHeader($item->messageIdHeader),
-            ];
-
-            if ($item->inReplyToHeader !== null && trim($item->inReplyToHeader) !== '') {
-                $cleanReplyTo = $this->sanitizeHeader($item->inReplyToHeader);
-                $headers[] = 'In-Reply-To: ' . $cleanReplyTo;
-                $headers[] = 'References: ' . $cleanReplyTo;
-            }
-
-            $headers[] = 'Auto-Submitted: auto-generated';
-            $headers[] = 'X-Auto-Response-Suppress: All';
-            $headers[] = 'Precedence: bulk';
-            $headers[] = 'MIME-Version: 1.0';
-            $headers[] = 'Content-Type: text/plain; charset=UTF-8';
-            $headers[] = 'Content-Transfer-Encoding: 8bit';
-
-            $normalizedBody = str_replace(["\r\n", "\r"], "\n", $item->bodyText);
-            $stuffedLines   = [];
-            foreach (explode("\n", $normalizedBody) as $line) {
-                $stuffedLines[] = str_starts_with($line, '.') ? '.' . $line : $line;
-            }
-
-            $payload = implode("\r\n", $headers)
-                . "\r\n\r\n"
-                . implode("\r\n", $stuffedLines)
-                . "\r\n.";
-
-            $this->sendSmtpCommand($socket, $payload, [250]);
-            $this->sendSmtpCommand($socket, 'QUIT', [221]);
-        } finally {
-            fclose($socket);
-        }
+        $client = $this->smtpClient ?? new SmtpClient();
+        $client->send(
+            host:        $account->smtpHost ?? '127.0.0.1',
+            port:        $account->smtpPort ?? 587,
+            encryption:  (string) ($account->smtpEncryption ?? 'starttls'),
+            username:    $account->smtpUsername,
+            password:    $password,
+            fromAddress: $account->emailAddress,
+            fromName:    $account->fromName,
+            toEmail:     $item->recipientEmail,
+            toName:      $item->recipientName ?? $item->recipientEmail,
+            subject:     $item->subject,
+            bodyText:    $item->bodyText,
+            date:        $this->clock->now(),
+            messageId:   $item->messageIdHeader,
+            inReplyTo:   $item->inReplyToHeader,
+        );
     }
 
     /**
@@ -256,139 +199,22 @@ final readonly class SmtpQueueService
      */
     private function sendViaSmtpSocket(MailQueueItem $item): void
     {
-        $host        = $this->sanitizeHeader((string) Env::get('SMTP_HOST', 'mailpit'));
-        $port        = (int) Env::get('SMTP_PORT', '1025');
-        $encryption  = strtolower(trim((string) Env::get('SMTP_ENCRYPTION', '')));
-        $username    = trim((string) Env::get('SMTP_USERNAME', ''));
-        $password    = (string) Env::get('SMTP_PASSWORD', '');
-        $fromAddress = $this->sanitizeEmailAddress((string) Env::get('SMTP_FROM_ADDRESS', 'servicedesk@serviceanker.local'), 'Absender-Adresse');
-        $fromName    = $this->sanitizeHeader((string) Env::get('SMTP_FROM_NAME', 'ServiceAnker IT Service Desk'));
-        $toEmail     = $this->sanitizeEmailAddress($item->recipientEmail, 'Empfänger-Adresse');
-        $toName      = $this->sanitizeHeader($item->recipientName ?? $toEmail);
-
-        $errno  = 0;
-        $errstr = '';
-        $prefix = ($encryption === 'ssl') ? 'ssl://' : '';
-        $socket = @fsockopen($prefix . $host, $port, $errno, $errstr, 5.0);
-        if (!is_resource($socket)) {
-            throw new RuntimeException("SMTP-Verbindung zu {$host}:{$port} fehlgeschlagen: [{$errno}] {$errstr}");
-        }
-
-        stream_set_timeout($socket, 5);
-
-        try {
-            $this->expectSmtpCode($socket, [220]);
-            $this->sendSmtpCommand($socket, 'EHLO serviceanker.local', [250]);
-
-            if ($encryption === 'starttls') {
-                $this->sendSmtpCommand($socket, 'STARTTLS', [220]);
-                if (!stream_socket_enable_crypto($socket, true, STREAM_CRYPTO_METHOD_TLS_CLIENT)) {
-                    throw new RuntimeException('STARTTLS-Aushandlung fehlgeschlagen.');
-                }
-                $this->sendSmtpCommand($socket, 'EHLO serviceanker.local', [250]);
-            }
-
-            if ($username !== '' && $password !== '') {
-                $this->sendSmtpCommand($socket, 'AUTH LOGIN', [334]);
-                $this->sendSmtpCommand($socket, base64_encode($username), [334]);
-                $this->sendSmtpCommand($socket, base64_encode($password), [235]);
-            }
-
-            $this->sendSmtpCommand($socket, "MAIL FROM:<{$fromAddress}>", [250]);
-            $this->sendSmtpCommand($socket, "RCPT TO:<{$toEmail}>", [250, 251]);
-            $this->sendSmtpCommand($socket, 'DATA', [354]);
-
-            $headers = [
-                'Date: ' . $this->clock->now()->format(DATE_RFC2822),
-                'From: ' . $this->formatEncodedAddressHeader($fromName, $fromAddress),
-                'To: ' . $this->formatEncodedAddressHeader($toName, $toEmail),
-                'Subject: =?UTF-8?B?' . base64_encode($this->sanitizeHeader($item->subject)) . '?=',
-                'Message-ID: ' . $this->sanitizeHeader($item->messageIdHeader),
-            ];
-
-            if ($item->inReplyToHeader !== null && trim($item->inReplyToHeader) !== '') {
-                $cleanReplyTo = $this->sanitizeHeader($item->inReplyToHeader);
-                $headers[] = 'In-Reply-To: ' . $cleanReplyTo;
-                $headers[] = 'References: ' . $cleanReplyTo;
-            }
-
-            // Ausgehende Loop-Protection-Header gemäß RFC 3834
-            $headers[] = 'Auto-Submitted: auto-generated';
-            $headers[] = 'X-Auto-Response-Suppress: All';
-            $headers[] = 'Precedence: bulk';
-            $headers[] = 'MIME-Version: 1.0';
-            $headers[] = 'Content-Type: text/plain; charset=UTF-8';
-            $headers[] = 'Content-Transfer-Encoding: 8bit';
-
-            // Dot-Stuffing nach RFC 5321 (Zeilen, die mit '.' beginnen, verdoppeln)
-            $normalizedBody = str_replace(["\r\n", "\r"], "\n", $item->bodyText);
-            $stuffedLines   = [];
-            foreach (explode("\n", $normalizedBody) as $line) {
-                $stuffedLines[] = str_starts_with($line, '.') ? '.' . $line : $line;
-            }
-
-            $payload = implode("\r\n", $headers)
-                . "\r\n\r\n"
-                . implode("\r\n", $stuffedLines)
-                . "\r\n.";
-
-            $this->sendSmtpCommand($socket, $payload, [250]);
-            $this->sendSmtpCommand($socket, 'QUIT', [221]);
-        } finally {
-            fclose($socket);
-        }
-    }
-
-    private function sanitizeHeader(string $value): string
-    {
-        return trim(str_replace(["\r", "\n", "\0"], '', $value));
-    }
-
-    private function sanitizeEmailAddress(string $email, string $label): string
-    {
-        $clean = $this->sanitizeHeader($email);
-        if ($clean === '' || filter_var($clean, FILTER_VALIDATE_EMAIL) === false) {
-            throw new RuntimeException("Ungültige {$label} im E-Mail-Versand: {$clean}");
-        }
-        return $clean;
-    }
-
-    private function formatEncodedAddressHeader(string $name, string $email): string
-    {
-        $cleanName = $this->sanitizeHeader($name);
-        if ($cleanName === '' || $cleanName === $email) {
-            return "<{$email}>";
-        }
-        return '=?UTF-8?B?' . base64_encode($cleanName) . "?= <{$email}>";
-    }
-
-    /**
-     * @param resource $socket
-     * @param list<int> $expectedCodes
-     */
-    private function sendSmtpCommand($socket, string $command, array $expectedCodes): void
-    {
-        fwrite($socket, $command . "\r\n");
-        $this->expectSmtpCode($socket, $expectedCodes);
-    }
-
-    /**
-     * @param resource $socket
-     * @param list<int> $expectedCodes
-     */
-    private function expectSmtpCode($socket, array $expectedCodes): void
-    {
-        $response = '';
-        while (($line = fgets($socket, 515)) !== false) {
-            $response .= $line;
-            if (strlen($line) >= 4 && $line[3] === ' ') {
-                break;
-            }
-        }
-
-        $code = (int) substr($response, 0, 3);
-        if (!in_array($code, $expectedCodes, true)) {
-            throw new RuntimeException('Unerwartete SMTP-Serverantwort: ' . trim($response));
-        }
+        $client = $this->smtpClient ?? new SmtpClient();
+        $client->send(
+            host:        (string) Env::get('SMTP_HOST', 'mailpit'),
+            port:        (int) Env::get('SMTP_PORT', '1025'),
+            encryption:  (string) Env::get('SMTP_ENCRYPTION', ''),
+            username:    (string) Env::get('SMTP_USERNAME', ''),
+            password:    (string) Env::get('SMTP_PASSWORD', ''),
+            fromAddress: (string) Env::get('SMTP_FROM_ADDRESS', 'servicedesk@serviceanker.local'),
+            fromName:    (string) Env::get('SMTP_FROM_NAME', 'ServiceAnker IT Service Desk'),
+            toEmail:     $item->recipientEmail,
+            toName:      $item->recipientName ?? $item->recipientEmail,
+            subject:     $item->subject,
+            bodyText:    $item->bodyText,
+            date:        $this->clock->now(),
+            messageId:   $item->messageIdHeader,
+            inReplyTo:   $item->inReplyToHeader,
+        );
     }
 }

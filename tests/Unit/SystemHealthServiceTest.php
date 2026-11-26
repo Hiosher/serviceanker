@@ -23,6 +23,7 @@ final class SystemHealthServiceTest
         $this->testStorageInfoStructure();
         $this->testWorkersInfoStructure();
         $this->testGetSystemHealthAggregatesCorrectly();
+        $this->testBuildActionItemsGeneratesRemediationSteps();
 
         echo "[OK] SystemHealthServiceTest: Alle {$this->assertions} Assertions erfolgreich bestanden." . PHP_EOL;
     }
@@ -142,6 +143,42 @@ final class SystemHealthServiceTest
         $this->assertTrue(isset($health['extensions']));
         $this->assertTrue(isset($health['workers']));
         $this->assertTrue(isset($health['checked_at']));
+        $this->assertTrue(isset($health['action_items']) && is_array($health['action_items']));
+    }
+
+    private function testBuildActionItemsGeneratesRemediationSteps(): void
+    {
+        $service = new SystemHealthService(null, dirname(__DIR__, 2));
+
+        // 1. Alles OK -> keine Handlungsschritte
+        $emptyActions = $service->buildActionItems(
+            ['status' => 'ok', 'branch' => '8.4', 'recommendation' => null],
+            ['all_required_loaded' => true, 'items' => []],
+            ['connected' => true, 'status' => 'ok', 'pending_migrations' => 0, 'recommendation' => null],
+            ['status' => 'ok', 'disk_status' => 'ok', 'unwritable_paths' => [], 'paths' => []]
+        );
+        $this->assertSame(0, count($emptyActions), 'Ohne Probleme werden keine Handlungsschritte generiert');
+
+        // 2. Schreibgeschütztes storage/ + fehlende Extension + ausstehende Migrationen
+        $actions = $service->buildActionItems(
+            ['status' => 'warning', 'branch' => '8.3', 'recommendation' => 'Upgrade auf PHP 8.4 empfohlen.'],
+            ['all_required_loaded' => false, 'items' => [['name' => 'intl', 'required' => true, 'loaded' => false]]],
+            ['connected' => true, 'status' => 'warning', 'pending_migrations' => 2, 'recommendation' => 'Migrationen offen'],
+            ['status' => 'danger', 'disk_status' => 'ok', 'unwritable_paths' => ['storage', 'storage/logs'], 'paths' => []]
+        );
+
+        $this->assertSame(4, count($actions), 'Alle 4 Problemkategorien erzeugen Handlungsschritte');
+        $this->assertSame('danger', $actions[0]['severity']);
+        $this->assertStringContains('storage/', $actions[0]['summary']);
+        $this->assertTrue(count($actions[0]['steps']) === 3, 'Storage-Handlungsschritte enthalten Docker, Linux und Windows');
+        $this->assertStringContains('chown -R 33:33 storage', (string) $actions[0]['steps'][0]['command']);
+        $this->assertStringContains('icacls storage', (string) $actions[0]['steps'][2]['command']);
+
+        // 3. View enthält den Bereich für empfohlene Handlungsschritte
+        $viewHtml = (string) file_get_contents(dirname(__DIR__, 2) . '/views/admin/settings/index.php');
+        $this->assertStringContains('id="system-health-remediation-card"', $viewHtml);
+        $this->assertStringContains('Empfohlene Handlungsschritte', $viewHtml);
+        $this->assertStringContains('data-copy-text=', $viewHtml);
     }
 
     private function assertSame(mixed $expected, mixed $actual, string $message = ''): void

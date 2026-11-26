@@ -39,6 +39,8 @@ final class MaintenanceModeTest
         $this->testCliProcessScannerBlocksReadiness();
         $this->testMiddlewareRedirectsNonAdminsAndAllowsMaintenanceApi();
         $this->testCliBootstrapSkipsExecutionWhenFlagIsSet();
+        $this->testEnableAndDisableThrowWhenFlagFileIsNotWritable();
+        $this->testMaintenanceUiAndJsHooksPresent();
 
         echo "[OK] MaintenanceModeTest: Alle {$this->assertions} Assertions erfolgreich bestanden." . PHP_EOL;
     }
@@ -388,6 +390,61 @@ final class MaintenanceModeTest
         $this->assertFalse(str_contains($output, 'RAN_WORKER'), 'Worker-Code nach bootstrap_cli wird bei aktivem Flag nicht ausgeführt');
 
         @unlink($flagFile);
+    }
+
+    private function testEnableAndDisableThrowWhenFlagFileIsNotWritable(): void
+    {
+        $queues = [];
+        $locks  = [];
+        $procs  = [];
+        $pdo = $this->createMockPdo($queues, $locks, $procs);
+
+        // Zielpfad ist ein Verzeichnis -> file_put_contents schlägt deterministisch (auch als root) fehl
+        $dirAsFlag = $this->tempBaseDir . '/storage/not_a_file_dir';
+        @mkdir($dirAsFlag, 0775, true);
+
+        $service = new MaintenanceModeService(
+            pdo:            $pdo,
+            auditLogger:    null,
+            basePath:       $this->tempBaseDir,
+            flagFile:       $dirAsFlag,
+            processScanner: static fn(): array => []
+        );
+
+        $enableThrew = false;
+        try {
+            $service->enable(1, 'Admin');
+        } catch (RuntimeException $e) {
+            $enableThrew = str_contains($e->getMessage(), 'konnte nicht geschrieben werden');
+        }
+        $this->assertTrue($enableThrew, 'enable() wirft RuntimeException bei fehlgeschlagener Flag-Erstellung');
+
+        $disableThrew = false;
+        try {
+            $service->disable(1);
+        } catch (RuntimeException $e) {
+            $disableThrew = str_contains($e->getMessage(), 'konnte nicht entfernt werden');
+        }
+        $this->assertTrue($disableThrew, 'disable() wirft RuntimeException wenn Flag nicht entfernt werden kann');
+
+        @rmdir($dirAsFlag);
+    }
+
+    private function testMaintenanceUiAndJsHooksPresent(): void
+    {
+        $rootDir = dirname(__DIR__, 2);
+        $viewHtml = (string) file_get_contents($rootDir . '/views/admin/settings/index.php');
+        $jsSource = (string) file_get_contents($rootDir . '/public/assets/js/modules/admin_settings.js');
+
+        $this->assertStringContains('id="btn-maint-refresh"', $viewHtml, 'Prüf-Button in Settings-View vorhanden');
+        $this->assertStringContains('id="maint-toggle-form"', $viewHtml, 'Toggle-Formular in Settings-View vorhanden');
+        $this->assertStringContains('id="btn-maint-toggle"', $viewHtml, 'Aktivieren/Beenden-Button in Settings-View vorhanden');
+        $this->assertStringContains('id="maint-queues-list"', $viewHtml, 'Queue-Liste mit ID für Live-Updates vorhanden');
+
+        $this->assertStringContains('toast.error', $jsSource, 'admin_settings.js meldet Fehler per Toast');
+        $this->assertStringContains('toast.success', $jsSource, 'admin_settings.js meldet Erfolge per Toast');
+        $this->assertStringContains('X-Requested-With', $jsSource, 'admin_settings.js sendet X-Requested-With-Header');
+        $this->assertStringContains('maint-queues-list', $jsSource, 'admin_settings.js aktualisiert Queue-Liste live');
     }
 
     private function cleanupDir(string $dir): void

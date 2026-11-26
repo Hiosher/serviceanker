@@ -134,6 +134,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── Response.php
 │   │   ├── Router.php
 │   │   ├── Session.php
+│   │   ├── SmtpClient.php
 │   │   ├── SystemClock.php
 │   │   ├── UrlSafetyValidator.php
 │   │   └── View.php
@@ -1356,6 +1357,7 @@ serviceanker/                       # Repository-Root
 │       ├── SlaCalculatorTest.php
 │       ├── SlaRulesAndCustomMatrixTest.php
 │       ├── SmartSearchAndDeflectionTest.php
+│       ├── SmtpClientTest.php
 │       ├── SslCertificateManagementTest.php
 │       ├── StateMachineTest.php
 │       ├── StatusPageTest.php
