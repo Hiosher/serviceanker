@@ -22,8 +22,21 @@ $totalDocCount = count($docCatalog['master'] ?? [])
     + count($docCatalog['module_admin_manuals'] ?? [])
     + count($docCatalog['architecture'] ?? [])
     + count($docCatalog['features'] ?? []);
+$docIsEmptyState = !empty($isEmptyState) || $totalDocCount === 0;
 ?>
 
+<?php if ($docIsEmptyState): ?>
+    <div class="card">
+        <div class="card-body text-center py-lg">
+            <div class="mb-sm text-muted"><?= svg_icon('book-open') ?></div>
+            <h2 class="mb-sm">Keine Handbücher freigegeben</h2>
+            <p class="text-muted mb-md">
+                Aktuell sind für deine Benutzerrolle keine Benutzer-Handbücher im Dokumentations-Center freigegeben.
+            </p>
+            <a href="/" class="btn btn-outline btn-sm">Zurück zur Startseite</a>
+        </div>
+    </div>
+<?php else: ?>
 <div class="doc-explorer-container doc-explorer-viewport" data-admin-settings>
     <div class="doc-explorer-sidebar">
         <div class="doc-explorer-sidebar-header">
@@ -156,3 +169,4 @@ $totalDocCount = count($docCatalog['master'] ?? [])
         </div>
     </div>
 </div>
+<?php endif; ?>

@@ -39,10 +39,12 @@ $_resolvedNavGroups = $navigationGroups ?? navigation_groups();
         <?php endforeach; ?>
     </nav>
 
-    <div class="sidebar-footer">
-        <a href="/documentation" class="sidebar-footer-link" title="ServiceAnker Dokumentation">
-            <span class="sidebar-footer-icon" aria-hidden="true"><?= svg_icon('book-open') ?></span>
-            <span class="sidebar-footer-text">ServiceAnker Dokumentation</span>
-        </a>
-    </div>
+    <?php if (has_visible_documentation()): ?>
+        <div class="sidebar-footer">
+            <a href="/documentation" class="sidebar-footer-link" title="ServiceAnker Dokumentation">
+                <span class="sidebar-footer-icon" aria-hidden="true"><?= svg_icon('book-open') ?></span>
+                <span class="sidebar-footer-text">ServiceAnker Dokumentation</span>
+            </a>
+        </div>
+    <?php endif; ?>
 </aside>

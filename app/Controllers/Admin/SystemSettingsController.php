@@ -9,6 +9,7 @@ use App\Core\Response;
 use App\Core\Session;
 use App\Core\View;
 use App\DTOs\Csat\CsatConfigurationDto;
+use App\DTOs\Documentation\SaveDocumentationVisibilityDto;
 use App\DTOs\Module\RequestModuleStateChangeDto;
 use App\DTOs\Module\ReviewModuleStateChangeDto;
 use App\DTOs\Procurement\SaveProcurementPdfSettingsDto;
@@ -28,6 +29,7 @@ use App\Services\AuditLoggerService;
 use App\Services\ColorSchemeService;
 use App\Services\CsatService;
 use App\Services\DatabaseGrantGeneratorService;
+use App\Services\DocumentationVisibilityService;
 use App\Services\MaintenanceModeService;
 use App\Services\ModuleManagementService;
 use App\Services\SslCertificateService;
@@ -43,6 +45,7 @@ final class SystemSettingsController
     private TicketStateMachine $ticketStateMachine;
     private AppProcurementPdfService $procurementPdfService;
     private ColorSchemeService $colorSchemeService;
+    private DocumentationVisibilityService $documentationVisibilityService;
     private ?IrmRepository $irmRepository;
 
     public function __construct(
@@ -57,13 +60,15 @@ final class SystemSettingsController
         ?AppProcurementPdfService $procurementPdfService = null,
         ?IrmRepository $irmRepository = null,
         ?ColorSchemeService $colorSchemeService = null,
+        ?DocumentationVisibilityService $documentationVisibilityService = null,
     ) {
-        $this->systemHealthService    = $systemHealthService ?? new SystemHealthService();
-        $this->maintenanceService     = $maintenanceService ?? new MaintenanceModeService(null, $auditLogger);
-        $this->moduleService          = $moduleService ?? new ModuleManagementService();
-        $this->grantGeneratorService  = $grantGeneratorService ?? new DatabaseGrantGeneratorService();
-        $this->procurementPdfService  = $procurementPdfService ?? new AppProcurementPdfService();
-        $this->colorSchemeService     = $colorSchemeService ?? new ColorSchemeService();
+        $this->systemHealthService            = $systemHealthService ?? new SystemHealthService();
+        $this->maintenanceService             = $maintenanceService ?? new MaintenanceModeService(null, $auditLogger);
+        $this->moduleService                  = $moduleService ?? new ModuleManagementService();
+        $this->grantGeneratorService          = $grantGeneratorService ?? new DatabaseGrantGeneratorService();
+        $this->procurementPdfService          = $procurementPdfService ?? new AppProcurementPdfService();
+        $this->colorSchemeService             = $colorSchemeService ?? new ColorSchemeService();
+        $this->documentationVisibilityService = $documentationVisibilityService ?? new DocumentationVisibilityService(null, null, $this->moduleService, $auditLogger);
         if ($ticketStateMachine !== null) {
             $this->ticketStateMachine = $ticketStateMachine;
         } else {
@@ -183,6 +188,13 @@ final class SystemSettingsController
         $procurementPdfSettings = $this->procurementPdfService->getPdfSettings();
         $appearanceSettings     = $this->colorSchemeService->getSettings();
 
+        try {
+            $docVisibilityItems = $this->documentationVisibilityService->getConfigurableItems();
+        } catch (Throwable $e) {
+            error_log('[SystemSettingsController] Fehler beim Laden der Handbuch-Sichtbarkeit: ' . $e->getMessage());
+            $docVisibilityItems = [];
+        }
+
         $orgPositions = [];
         if (!$isIrmEnabled) {
             try {
@@ -218,6 +230,7 @@ final class SystemSettingsController
             'techDocHtml'                 => $techDocHtml,
             'techDocSize'                 => $techDocSize,
             'docCatalog'                  => $docCatalog,
+            'docVisibilityItems'          => $docVisibilityItems,
             'selectedDoc'                 => $selectedDoc,
             'selectedDocTitle'            => $selectedDocTitle,
             'moduleStatuses'              => $moduleStatuses,
@@ -682,6 +695,36 @@ final class SystemSettingsController
         }
 
         Response::redirect('/admin/settings?tab=dashboard');
+    }
+
+    /**
+     * Speichert die Sichtbarkeitskonfiguration der Benutzer-Handbücher (F-067).
+     */
+    public function saveDocumentationVisibility(Request $request): void
+    {
+        $userId        = (int) Session::get('user_id', 0);
+        $submittedDocs = (array) $request->input('visible_docs', []);
+
+        $visibilityMap = [];
+        foreach ($this->documentationVisibilityService->getConfigurableDefinitions() as $def) {
+            $path = $def['path'];
+            $visibilityMap[$path] = isset($submittedDocs[$path]);
+        }
+
+        try {
+            $this->documentationVisibilityService->saveVisibility(new SaveDocumentationVisibilityDto(
+                visibilityMap: $visibilityMap,
+                actorUserId:   $userId,
+                ipAddress:     $request->ip(),
+                userAgent:     $request->userAgent(),
+            ));
+
+            Session::flash('success', 'Sichtbarkeit der Benutzer-Handbücher erfolgreich gespeichert.');
+        } catch (Throwable $e) {
+            Session::flash('error', 'Fehler beim Speichern der Handbuch-Sichtbarkeit: ' . $e->getMessage());
+        }
+
+        Response::redirect('/admin/settings?tab=documentation');
     }
 
     /**

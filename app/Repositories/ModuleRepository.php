@@ -129,6 +129,59 @@ class ModuleRepository
         }
     }
 
+    public function getRawSetting(string $settingKey): ?string
+    {
+        try {
+            $stmt = $this->pdo->prepare("SELECT `setting_value` FROM `system_settings` WHERE `setting_key` = :key LIMIT 1");
+            $stmt->execute([':key' => $settingKey]);
+
+            $val = $stmt->fetchColumn();
+            if ($val !== false && $val !== null) {
+                return (string) $val;
+            }
+
+            return null;
+        } catch (Throwable) {
+            return null;
+        }
+    }
+
+    public function setRawSetting(string $settingKey, string $value, DateTimeImmutable $nowUtc): void
+    {
+        $timestamp = $nowUtc->setTimezone($this->utc)->format('Y-m-d H:i:s');
+
+        $checkStmt = $this->pdo->prepare("
+            SELECT COUNT(*) FROM `system_settings`
+            WHERE `setting_key` = :key
+        ");
+        $checkStmt->execute([':key' => $settingKey]);
+
+        if ((int) $checkStmt->fetchColumn() > 0) {
+            $stmt = $this->pdo->prepare("
+                UPDATE `system_settings`
+                SET `setting_value` = :value,
+                    `updated_at` = :updated_at
+                WHERE `setting_key` = :key
+            ");
+            $stmt->execute([
+                ':value'      => $value,
+                ':updated_at' => $timestamp,
+                ':key'        => $settingKey,
+            ]);
+        } else {
+            $stmt = $this->pdo->prepare("
+                INSERT INTO `system_settings` (`setting_key`, `setting_value`, `created_at`, `updated_at`)
+                VALUES (:key, :value, :created_at, :updated_at)
+            ");
+            $stmt->execute([
+                ':key'        => $settingKey,
+                ':value'      => $value,
+                ':created_at' => $timestamp,
+                ':updated_at' => $timestamp,
+            ]);
+        }
+    }
+
     public function insertRequest(RequestModuleStateChangeDto $dto, DateTimeImmutable $nowUtc): int
     {
         $timestamp = $nowUtc->setTimezone($this->utc)->format('Y-m-d H:i:s');

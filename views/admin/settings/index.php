@@ -2274,7 +2274,94 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
             + count($docCatalog['architecture'] ?? [])
             + count($docCatalog['features'] ?? []);
         $tabSelectedDoc = (string) ($selectedDoc ?? 'TECHNICAL_DOCUMENTATION.md');
+        $docVisItems = $docVisibilityItems ?? [];
+        $docVisGroups = [];
+        $docVisEffectiveCount = 0;
+        foreach ($docVisItems as $docVisItem) {
+            $docVisGroups[$docVisItem->category]['label'] = $docVisItem->categoryLabel;
+            $docVisGroups[$docVisItem->category]['items'][] = $docVisItem;
+            if ($docVisItem->effectiveVisible) {
+                $docVisEffectiveCount++;
+            }
+        }
         ?>
+
+        <?php if (!empty($docVisGroups)): ?>
+            <div class="card mb-lg">
+                <div class="card-header flex-between">
+                    <h3 class="adm-set-card-title"><?= svg_icon('book-open') ?> Sichtbarkeit der Benutzer-Handbücher</h3>
+                    <span class="badge badge-neutral"><?= (int) $docVisEffectiveCount ?> / <?= count($docVisItems) ?> für Benutzer sichtbar</span>
+                </div>
+                <div class="card-body">
+                    <form method="POST" action="/admin/settings/documentation/visibility">
+                        <input type="hidden" name="_csrf_token" value="<?= $csrfToken ?>">
+
+                        <?php foreach ($docVisGroups as $catKey => $group): ?>
+                            <h4 class="mb-sm mt-md"><?= e((string) $group['label']) ?></h4>
+                            <div class="adm-set-stack mb-lg">
+                                <?php foreach ($group['items'] as $item): ?>
+                                    <?php
+                                    $itemId = 'doc-vis-' . preg_replace('/[^a-zA-Z0-9_-]/', '-', $item->path);
+                                    $reqMod = $item->requiredModule;
+                                    ?>
+                                    <div class="adm-set-widget-item">
+                                        <div class="adm-set-widget-left">
+                                            <input type="checkbox"
+                                                   name="visible_docs[<?= e($item->path) ?>]"
+                                                   value="1"
+                                                   id="<?= e($itemId) ?>"
+                                                   <?= $item->adminEnabled ? 'checked' : '' ?>>
+                                            <div>
+                                                <label for="<?= e($itemId) ?>" class="adm-set-widget-label">
+                                                    <?= e($item->title) ?>
+                                                </label>
+                                                <p class="adm-set-widget-desc">
+                                                    <code>docs/<?= e($item->path) ?></code>
+                                                </p>
+                                                <div>
+                                                    <?php if ($reqMod instanceof \App\Enums\SystemModule): ?>
+                                                        <?php if (!$item->isModuleActive): ?>
+                                                            <span class="badge badge-danger">
+                                                                <?= svg_icon('warning') ?> Modul &bdquo;<?= e($reqMod->label()) ?>&ldquo; inaktiv (automatisch ausgeblendet)
+                                                            </span>
+                                                        <?php else: ?>
+                                                            <span class="badge badge-success">
+                                                                <?= svg_icon('check') ?> Modul &bdquo;<?= e($reqMod->label()) ?>&ldquo; aktiv
+                                                            </span>
+                                                        <?php endif; ?>
+                                                    <?php else: ?>
+                                                        <span class="badge badge-neutral">
+                                                            Basiskomponente (modulunabhängig)
+                                                        </span>
+                                                    <?php endif; ?>
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        <div>
+                                            <?php if ($item->effectiveVisible): ?>
+                                                <span class="badge badge-success">Sichtbar</span>
+                                            <?php elseif (!$item->isModuleActive): ?>
+                                                <span class="badge badge-neutral">Modul inaktiv</span>
+                                            <?php else: ?>
+                                                <span class="badge badge-warning">Ausgeblendet</span>
+                                            <?php endif; ?>
+                                        </div>
+                                    </div>
+                                <?php endforeach; ?>
+                            </div>
+                        <?php endforeach; ?>
+
+                        <div class="form-actions-end">
+                            <button type="submit" class="btn btn-primary">
+                                <?= svg_icon('check-circle') ?> Sichtbarkeit speichern
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        <?php endif; ?>
+
         <div class="adm-set-toolbar-bar mb-lg">
             <div>
                 <div class="adm-doc-badges">
@@ -2286,7 +2373,7 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
                 <h3 class="adm-doc-title"><?= e((string) ($selectedDocTitle ?? 'Dokumentation')) ?></h3>
             </div>
             <div class="action-group">
-                <a href="/documentation/admin?doc=<?= urlencode($tabSelectedDoc) ?>" class="btn btn-primary btn-sm">
+                <a href="/documentation/admin?doc=<?= urlencode($tabSelectedDoc) ?>" class="btn btn-outline btn-sm">
                     <?= svg_icon('external-link') ?> Im Dokumentations-Center öffnen
                 </a>
             </div>

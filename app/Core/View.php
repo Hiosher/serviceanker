@@ -239,6 +239,23 @@ namespace {
         }
     }
 
+    if (!function_exists('has_visible_documentation')) {
+        /**
+         * Prüft, ob für die aktuell angemeldete Rolle mindestens ein Dokument im Dokumentations-Center sichtbar ist (F-067).
+         */
+        function has_visible_documentation(): bool
+        {
+            try {
+                $roleSlug = (string) \App\Core\Session::get('role_slug', 'requester');
+                $hasAdminAccess = \App\Core\Session::hasPermission('system.settings');
+                $service = new \App\Services\DocumentationVisibilityService();
+                return $service->hasAnyVisibleDocsForRole($roleSlug, $hasAdminAccess);
+            } catch (\Throwable) {
+                return true;
+            }
+        }
+    }
+
     if (!function_exists('navigation_groups')) {
         /**
          * Fallback-Helper für isoliert gerenderte Sidebar-Partials (z. B. in Unit-Tests).

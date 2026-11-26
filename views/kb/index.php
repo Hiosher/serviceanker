@@ -42,6 +42,7 @@
     </form>
 </div>
 
+<?php if (has_visible_documentation()): ?>
 <!-- Offizielles Dokumentations-Center & Handbücher -->
 <div class="card kb-doc-banner">
     <div class="flex-between gap-sm">
@@ -59,6 +60,7 @@
         </div>
     </div>
 </div>
+<?php endif; ?>
 
 <div class="grid-cards">
     <?php if (empty($articles)): ?>

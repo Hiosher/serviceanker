@@ -204,6 +204,9 @@ serviceanker/                       # Repository-Root
 │   │   ├── DecidePermissionGrantDto.php
 │   │   ├── DecommissionServiceCenterDto.php
 │   │   ├── DeflectionSuggestionDto.php
+│   │   ├── Documentation/
+│   │   │   ├── DocumentationVisibilityItemDto.php
+│   │   │   └── SaveDocumentationVisibilityDto.php
 │   │   ├── EnqueueMailDto.php
 │   │   ├── EvaluateCiPolicyResultDto.php
 │   │   ├── ExportDocumentDto.php
@@ -712,6 +715,7 @@ serviceanker/                       # Repository-Root
 │       ├── CustomGroupService.php
 │       ├── DatabaseGrantGeneratorService.php
 │       ├── DatabaseMigrationService.php
+│       ├── DocumentationVisibilityService.php
 │       ├── ExportService.php
 │       ├── ExternalCmdbConflictService.php
 │       ├── ExternalCmdbSyncService.php
@@ -1157,6 +1161,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 064-environment-aware-db-hardening-instructions.md
 │   │   ├── 065-decouple-mail-from-ticketing.md
 │   │   ├── 066-hybrid-error-modal-and-layout-error-page.md
+│   │   ├── 067-configurable-user-manual-visibility.md
 │   │   └── _template.md
 │   ├── FolderTree.md                       # Automatisierte Projekt- und Verzeichnisstruktur
 │   ├── gui_guidelines.md                   # GUI Design- & Gestaltungsrichtlinien
@@ -1305,6 +1310,7 @@ serviceanker/                       # Repository-Root
 │       ├── DatabasePrivilegeHardeningTest.php
 │       ├── DeepLinkPostLoginRedirectTest.php
 │       ├── DocumentationIntegrityTest.php
+│       ├── DocumentationVisibilityServiceTest.php
 │       ├── DynamicDualControlAndPrivilegedRolesTest.php
 │       ├── DynamicTemplatesCmdbWorkflowsTest.php
 │       ├── EnterpriseChangeManagementTest.php

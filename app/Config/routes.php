@@ -484,6 +484,7 @@ $router->post('/admin/settings/maintenance', [SystemSettingsController::class, '
 $router->post('/admin/settings/modules/request', [SystemSettingsController::class, 'requestModuleChange'], [AuthMiddleware::class, 'can:system.settings']);
 $router->post('/admin/settings/modules/review', [SystemSettingsController::class, 'reviewModuleChange'], [AuthMiddleware::class, 'can:system.settings']);
 $router->post('/admin/settings/dashboard', [SystemSettingsController::class, 'saveDashboardWidgets'], [AuthMiddleware::class, 'can:system.settings']);
+$router->post('/admin/settings/documentation/visibility', [SystemSettingsController::class, 'saveDocumentationVisibility'], [AuthMiddleware::class, 'can:system.settings']);
 $router->post('/admin/settings/transitions', [SystemSettingsController::class, 'saveTransitions'], [AuthMiddleware::class, 'can:system.settings']);
 $router->post('/admin/settings/transitions/reset', [SystemSettingsController::class, 'resetTransitions'], [AuthMiddleware::class, 'can:system.settings']);
 $router->post('/admin/settings/procurement-pdf', [SystemSettingsController::class, 'saveProcurementPdf'], [AuthMiddleware::class, 'can:system.settings']);

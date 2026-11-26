@@ -8,6 +8,7 @@ use App\Core\Response;
 use App\Core\Session;
 use App\Core\View;
 use App\Core\MarkdownHelper;
+use App\Services\DocumentationVisibilityService;
 
 /**
  * Zentrales Dokumentations-Center für alle System- und Benutzerdokumentationen.
@@ -19,53 +20,31 @@ use App\Core\MarkdownHelper;
  */
 final class DocumentationController
 {
+    private ?DocumentationVisibilityService $visibilityService = null;
+
+    public function __construct(?DocumentationVisibilityService $visibilityService = null)
+    {
+        $this->visibilityService = $visibilityService;
+    }
+
+    private function visibilityService(): DocumentationVisibilityService
+    {
+        return $this->visibilityService ??= new DocumentationVisibilityService();
+    }
+
     /**
      * Alle 16 Benutzer-Modulhandbücher (Anwendungs-Basis + 15 Systemmodule).
      *
      * @var list<string>
      */
-    private const ALL_MODULE_USER_DOCS = [
-        'modules/user/00_base.md',
-        'modules/user/01_ticketing.md',
-        'modules/user/02_change_management.md',
-        'modules/user/03_cmdb.md',
-        'modules/user/04_irm.md',
-        'modules/user/05_knowledge_base.md',
-        'modules/user/06_reporting_csat.md',
-        'modules/user/07_status_page.md',
-        'modules/user/08_ai_assistant.md',
-        'modules/user/09_problem_management.md',
-        'modules/user/10_major_incidents.md',
-        'modules/user/11_canned_responses_macros.md',
-        'modules/user/12_contract_and_license_management.md',
-        'modules/user/13_app_procurement.md',
-        'modules/user/14_scim.md',
-        'modules/user/15_self_service_orders.md',
-    ];
+    private const ALL_MODULE_USER_DOCS = DocumentationVisibilityService::ALL_MODULE_USER_DOCS;
 
     /**
      * Alle 16 Admin-Modulhandbücher (Anwendungs-Basis + 15 Systemmodule).
      *
      * @var list<string>
      */
-    private const ALL_MODULE_ADMIN_DOCS = [
-        'modules/admin/00_base.md',
-        'modules/admin/01_ticketing.md',
-        'modules/admin/02_change_management.md',
-        'modules/admin/03_cmdb.md',
-        'modules/admin/04_irm.md',
-        'modules/admin/05_knowledge_base.md',
-        'modules/admin/06_reporting_csat.md',
-        'modules/admin/07_status_page.md',
-        'modules/admin/08_ai_assistant.md',
-        'modules/admin/09_problem_management.md',
-        'modules/admin/10_major_incidents.md',
-        'modules/admin/11_canned_responses_macros.md',
-        'modules/admin/12_contract_and_license_management.md',
-        'modules/admin/13_app_procurement.md',
-        'modules/admin/14_scim.md',
-        'modules/admin/15_self_service_orders.md',
-    ];
+    private const ALL_MODULE_ADMIN_DOCS = DocumentationVisibilityService::ALL_MODULE_ADMIN_DOCS;
 
     /**
      * Erlaubte Dokumente pro Benutzerrolle (Whitelist).
@@ -73,71 +52,7 @@ final class DocumentationController
      *
      * @var array<string, list<string>>
      */
-    private const ROLE_ALLOWED_DOCS = [
-        'requester' => [
-            'USER_MANUAL.md',
-            'user_manual/01_requester_guide.md',
-            'modules/user/00_base.md',
-            'modules/user/01_ticketing.md',
-            'modules/user/04_irm.md',
-            'modules/user/05_knowledge_base.md',
-            'modules/user/06_reporting_csat.md',
-            'modules/user/07_status_page.md',
-            'modules/user/13_app_procurement.md',
-            'modules/user/15_self_service_orders.md',
-        ],
-        'agent' => [
-            'USER_MANUAL.md',
-            'user_manual/01_requester_guide.md',
-            'user_manual/02_agent_guide.md',
-            'user_manual/03_approver_guide.md',
-            'user_manual/04_itil_specialist_guide.md',
-            'PERMISSIONS.md',
-            'roadmap.md',
-            ...self::ALL_MODULE_USER_DOCS,
-        ],
-        'teamlead' => [
-            'USER_MANUAL.md',
-            'user_manual/01_requester_guide.md',
-            'user_manual/02_agent_guide.md',
-            'user_manual/03_approver_guide.md',
-            'user_manual/04_itil_specialist_guide.md',
-            'PERMISSIONS.md',
-            'roadmap.md',
-            ...self::ALL_MODULE_USER_DOCS,
-        ],
-        'approver' => [
-            'USER_MANUAL.md',
-            'user_manual/01_requester_guide.md',
-            'user_manual/03_approver_guide.md',
-            'PERMISSIONS.md',
-            'roadmap.md',
-            ...self::ALL_MODULE_USER_DOCS,
-        ],
-        'asset_manager' => [
-            'USER_MANUAL.md',
-            'user_manual/01_requester_guide.md',
-            'user_manual/02_agent_guide.md',
-            'user_manual/04_itil_specialist_guide.md',
-            'PERMISSIONS.md',
-            'roadmap.md',
-            ...self::ALL_MODULE_USER_DOCS,
-        ],
-        'revisor' => [
-            'USER_MANUAL.md',
-            'user_manual/01_requester_guide.md',
-            'user_manual/02_agent_guide.md',
-            'user_manual/03_approver_guide.md',
-            'user_manual/04_itil_specialist_guide.md',
-            'ADMIN_MANUAL.md',
-            'PERMISSIONS.md',
-            'hardening.md',
-            'architecture_decisions.md',
-            'roadmap.md',
-            ...self::ALL_MODULE_USER_DOCS,
-            ...self::ALL_MODULE_ADMIN_DOCS,
-        ],
-    ];
+    private const ROLE_ALLOWED_DOCS = DocumentationVisibilityService::ROLE_ALLOWED_DOCS;
 
     /**
      * Zentrale Einstiegsweiche (/documentation).
@@ -195,7 +110,7 @@ final class DocumentationController
     {
         $roleSlug = (string) Session::get('role_slug', 'requester');
         $defaultDoc = 'USER_MANUAL.md';
-        $requestedDoc = (string) $request->query('doc', $defaultDoc);
+        $requestedDoc = (string) $request->query('doc', '');
 
         $this->renderDocumentationCenter(
             request: $request,
@@ -246,10 +161,48 @@ final class DocumentationController
     ): void {
         $allowedDocs = $this->getAllowedDocsForRole($roleSlug);
 
+        // Leerzustand, wenn für diese Rolle aktuell kein einziges Dokument freigegeben ist (F-067)
+        if ($allowedDocs !== null && $allowedDocs === []) {
+            View::render('admin/settings/documentation', [
+                'pageTitle'        => 'Dokumentations-Center – ServiceAnker',
+                'htmlContent'      => '',
+                'rawMarkdown'      => '',
+                'docSize'          => 0,
+                'docCatalog'       => [
+                    'master'               => [],
+                    'user_manuals'         => [],
+                    'module_user_manuals'  => [],
+                    'module_admin_manuals' => [],
+                    'architecture'         => [],
+                    'features'             => [],
+                ],
+                'selectedDoc'      => '',
+                'selectedDocTitle' => 'Dokumentations-Center',
+                'docBasePath'      => $docBasePath,
+                'isAdminArea'      => $isAdminArea,
+                'roleSlug'         => $roleSlug,
+                'counterpartDoc'   => null,
+                'isEmptyState'     => true,
+            ]);
+            return;
+        }
+
+        // Effektives Standarddokument bestimmen (Fallback auf das erste sichtbare Dokument, falls USER_MANUAL.md ausgeblendet ist)
+        $effectiveDefaultDoc = $defaultDoc;
+        if ($allowedDocs !== null && !in_array($effectiveDefaultDoc, $allowedDocs, true)) {
+            $effectiveDefaultDoc = $allowedDocs[0];
+        }
+
+        if ($requestedDoc === '') {
+            $requestedDoc = $effectiveDefaultDoc;
+        }
+
         // Prüfung: Darf diese Rolle das angeforderte Dokument sehen?
         if ($allowedDocs !== null && !in_array($requestedDoc, $allowedDocs, true)) {
-            Session::flash('error', "Zugriff verweigert: Das Dokument '{$requestedDoc}' ist für deine Rolle nicht freigegeben.");
-            Response::redirect($docBasePath . '?doc=' . urlencode($defaultDoc));
+            if ($requestedDoc !== $defaultDoc) {
+                Session::flash('error', "Zugriff verweigert: Das Dokument '{$requestedDoc}' ist für deine Rolle nicht freigegeben.");
+            }
+            Response::redirect($docBasePath . '?doc=' . urlencode($effectiveDefaultDoc));
             return;
         }
 
@@ -260,16 +213,16 @@ final class DocumentationController
             return;
         }
 
-        [$selectedDoc, $targetPath, $rawMarkdown, $selectedDocTitle] = $this->resolveDocPath($docsDir, $requestedDoc, $defaultDoc);
+        [$selectedDoc, $targetPath, $rawMarkdown, $selectedDocTitle] = $this->resolveDocPath($docsDir, $requestedDoc, $effectiveDefaultDoc);
 
         if (!file_exists($targetPath)) {
             Session::flash('error', 'Die angeforderte Dokumentation wurde nicht gefunden.');
-            Response::redirect($docBasePath . '?doc=' . urlencode($defaultDoc));
+            Response::redirect($docBasePath . '?doc=' . urlencode($effectiveDefaultDoc));
             return;
         }
 
-        // Benutzerhandbuch dynamisch nach aktivierten Modulen filtern
-        if ($selectedDoc === 'USER_MANUAL.md') {
+        // Benutzerhandbuch im Anwenderbereich dynamisch nach aktivierten & freigegebenen Modulen filtern
+        if ($selectedDoc === 'USER_MANUAL.md' && !$isAdminArea) {
             $rawMarkdown = $this->filterUserManualByEnabledModules($rawMarkdown);
         }
 
@@ -290,6 +243,7 @@ final class DocumentationController
             'isAdminArea'      => $isAdminArea,
             'roleSlug'         => $roleSlug,
             'counterpartDoc'   => $counterpartDoc,
+            'isEmptyState'     => false,
         ]);
     }
 
@@ -334,33 +288,10 @@ final class DocumentationController
      */
     private function getAllowedDocsForRole(string $roleSlug): ?array
     {
-        if (Session::hasPermission('system.settings') || $roleSlug === 'admin') {
-            return null; // Uneingeschränkter Vollzugriff
-        }
-
-        $docs = self::ROLE_ALLOWED_DOCS[$roleSlug] ?? self::ROLE_ALLOWED_DOCS['requester'];
-
-        // Revisoren sehen zu Revisionszwecken immer alle Handbücher (auch deaktivierter Module)
-        if ($roleSlug === 'revisor') {
-            return $docs;
-        }
-
-        $disabledModuleDocs = [];
-        foreach (\App\Enums\SystemModule::cases() as $module) {
-            if (\function_exists('is_module_enabled') && !\is_module_enabled($module->value)) {
-                $disabledModuleDocs[$module->userManualDocPath()] = true;
-                $disabledModuleDocs[$module->adminManualDocPath()] = true;
-            }
-        }
-
-        if ($disabledModuleDocs === []) {
-            return $docs;
-        }
-
-        return array_values(array_filter(
-            $docs,
-            static fn (string $doc): bool => !isset($disabledModuleDocs[$doc])
-        ));
+        return $this->visibilityService()->getAllowedDocsForRole(
+            $roleSlug,
+            Session::hasPermission('system.settings')
+        );
     }
 
     /**
@@ -536,8 +467,9 @@ final class DocumentationController
     }
 
     /**
-     * Filtert das Benutzer-Handbuch dynamisch nach den aktuell im System aktivierten Modulen.
-     * Abschnitte und Inhaltsverzeichniseinträge deaktivierter Module werden ausgeblendet.
+     * Filtert das Benutzer-Handbuch dynamisch nach den im System aktivierten und durch Administratoren
+     * für Benutzer freigegebenen Modulen (F-067).
+     * Abschnitte und Inhaltsverzeichniseinträge deaktivierter oder ausgeblendeter Module werden entfernt.
      */
     private function filterUserManualByEnabledModules(string $markdown): string
     {
@@ -632,7 +564,7 @@ final class DocumentationController
                 $tocBlock = substr($markdown, $tocPos, $tocEnd - $tocPos);
 
                 foreach ($moduleFilters as $module => $config) {
-                    if (\function_exists('is_module_enabled') && !\is_module_enabled($module)) {
+                    if (!$this->visibilityService()->isModuleUserManualVisible($module)) {
                         foreach ($config['toc'] as $tocPattern) {
                             $tocBlock = preg_replace($tocPattern, '', $tocBlock) ?? $tocBlock;
                         }
@@ -643,9 +575,9 @@ final class DocumentationController
             }
         }
 
-        // 2. Fließtext-Abschnitte deaktivierter Module entfernen
+        // 2. Fließtext-Abschnitte deaktivierter oder ausgeblendeter Module entfernen
         foreach ($moduleFilters as $module => $config) {
-            if (\function_exists('is_module_enabled') && !\is_module_enabled($module)) {
+            if (!$this->visibilityService()->isModuleUserManualVisible($module)) {
                 foreach ($config['headers'] as $header) {
                     $pos = strpos($markdown, $header);
                     if ($pos === false) {
