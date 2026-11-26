@@ -1351,7 +1351,11 @@ function initAppearanceSettings() {
                 val = '#' + val;
             }
             if (isValidHex(val)) {
-                pickerEl.value = val.toLowerCase();
+                const normalized = val.toLowerCase();
+                if (hexEl.value !== normalized) {
+                    hexEl.value = normalized;
+                }
+                pickerEl.value = normalized;
                 updateCustomPreviewAndWcag();
             }
         });
@@ -1431,6 +1435,19 @@ function initAppearanceSettings() {
             }, 20);
         }
     });
+
+    if (typeof window.matchMedia === 'function') {
+        const darkMql = window.matchMedia('(prefers-color-scheme: dark)');
+        const onSystemThemeChange = () => {
+            const selectedRadio = form.querySelector('input[name="color_scheme"]:checked');
+            if (selectedRadio instanceof HTMLInputElement && selectedRadio.value === 'custom') {
+                updateCustomPreviewAndWcag();
+            }
+        };
+        if (typeof darkMql.addEventListener === 'function') {
+            darkMql.addEventListener('change', onSystemThemeChange);
+        }
+    }
 }
 
 export function initAdminSettings() {

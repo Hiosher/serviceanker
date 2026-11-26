@@ -287,6 +287,28 @@ final class ConfigurableColorSchemesTest
             $this->assert(str_contains($mainCss, 'html[data-color-scheme="indigo"]'), 'main.css definiert Palette indigo');
             $this->assert(str_contains($mainCss, 'html[data-color-scheme="amber"]'), 'main.css definiert Palette amber');
             $this->assert(str_contains($mainCss, 'html[data-color-scheme="slate"]'), 'main.css definiert Palette slate');
+
+            // Regressionstest: Sidebar-Elemente & Login-Hintergrund müssen Design-Tokens statt hartkodierter Farben nutzen
+            $this->assert(
+                (bool) preg_match('/\.nav-link\s*\{[^}]*color:\s*var\(--text-sidebar-main\)/s', $mainCss),
+                'main.css nutzt var(--text-sidebar-main) für .nav-link statt hartkodierter Schriftfarbe'
+            );
+            $this->assert(
+                (bool) preg_match('/\.nav-group\s+summary\.nav-section\s*\{[^}]*color:\s*var\(--text-sidebar-muted\)/s', $mainCss),
+                'main.css nutzt var(--text-sidebar-muted) für Sektions-Titel in der Sidebar'
+            );
+            $this->assert(
+                (bool) preg_match('/\.sidebar-flyout-header\s*\{[^}]*color:\s*var\(--text-sidebar-muted\)/s', $mainCss),
+                'main.css nutzt var(--text-sidebar-muted) für den Sidebar-Flyout-Header'
+            );
+            $this->assert(
+                (bool) preg_match('/\.sidebar-footer-link\s*\{[^}]*color:\s*var\(--text-sidebar-muted\)/s', $mainCss),
+                'main.css nutzt var(--text-sidebar-muted) für den Sidebar-Footer-Link'
+            );
+            $this->assert(
+                (bool) preg_match('/\.layout-guest\s*\{[^}]*var\(--bg-sidebar\)/s', $mainCss),
+                'main.css nutzt var(--bg-sidebar) für den Login-Hintergrund (.layout-guest)'
+            );
         } finally {
             Response::$redirectHandler = null;
             @unlink($cacheFile);
