@@ -8,8 +8,7 @@
  */
 ?>
 <div class="card mb-lg">
-    <div class="card-header flex-between">
-        <h2>Soll-Konfigurationen (Baselines)</h2>
+    <div class="card-header flex-between justify-content-end">
         <div class="action-group">
             <a href="/cmdb" class="btn btn-outline btn-sm">Inventar (CMDB)</a>
             <a href="/cmdb/baselines" class="btn btn-secondary btn-sm">Baselines</a>

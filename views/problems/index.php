@@ -1,20 +1,15 @@
 <?php
 $roleSlug = (string) \App\Core\Session::get('role_slug', 'requester');
 ?>
-<div class="content-header flex-between mb-md">
+<?php if (\App\Core\Session::hasPermission('problem.create') && $roleSlug !== 'revisor'): ?>
+<div class="content-header flex-between justify-content-end mb-md">
     <div>
-        <h2 class="page-title" style="display:flex;align-items:center;gap:0.5rem;margin:0;">
-            <?= svg_icon('alert-octagon') ?> Problemverwaltung &amp; Ursachenanalyse (RCA)
-        </h2>
+        <a href="/problems/create" class="btn btn-primary" style="display:inline-flex;align-items:center;gap:0.4rem;">
+            <?= svg_icon('plus') ?> Problem erfassen
+        </a>
     </div>
-    <?php if (\App\Core\Session::hasPermission('problem.create') && $roleSlug !== 'revisor'): ?>
-        <div>
-            <a href="/problems/create" class="btn btn-primary" style="display:inline-flex;align-items:center;gap:0.4rem;">
-                <?= svg_icon('plus') ?> Problem erfassen
-            </a>
-        </div>
-    <?php endif; ?>
 </div>
+<?php endif; ?>
 
 <!-- KPI Status-Karten -->
 <div class="kpi-grid mb-md" style="display:grid;grid-template-columns:repeat(auto-fit, minmax(200px, 1fr));gap:1rem;">

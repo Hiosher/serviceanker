@@ -1,6 +1,5 @@
 <div class="card mb-lg">
-    <div class="card-header flex-between">
-        <h2>Multi-Faktor-Authentifizierung (MFA / TOTP)</h2>
+    <div class="card-header flex-between justify-content-end">
         <a href="/profile" class="btn btn-secondary">
             &larr; Zurück zum Profil
         </a>

@@ -945,7 +945,7 @@ final class TopbarQuickAccessAndGlobalSearchTest
 
         $cmdbController = (string) file_get_contents($this->rootDir . '/app/Controllers/CmdbController.php');
         $this->assert(
-            str_contains($cmdbController, "'pageTitle'     => 'CMDB – ServiceAnker'"),
+            str_contains($cmdbController, "'pageTitle'     => 'Inventar (CMDB) – ServiceAnker'"),
             'CmdbController::index setzt pageTitle für Topbar'
         );
         $this->assert(

@@ -12,9 +12,6 @@ $currentUserId = (int) \App\Core\Session::get('user_id', 0);
 </div>
 
 <div class="card form-card-medium">
-    <div class="card-header">
-        <h2>Neuen IT-Vertrag anlegen</h2>
-    </div>
     <div class="card-body">
         <form method="post" action="/contracts" class="form-stack">
             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">

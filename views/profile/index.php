@@ -13,8 +13,7 @@ $themeLabels = [
 <div class="card mb-lg">
     <div class="card-header flex-between">
         <div>
-            <h2>Mein Profil</h2>
-            <p class="text-muted mb-0"><span class="text-mono">@<?= e($user->username) ?></span> (ID #<?= e($user->id) ?>)</p>
+            <span class="badge badge-neutral text-mono">@<?= e($user->username) ?> (ID #<?= e($user->id) ?>)</span>
         </div>
         <div class="badge-list">
             <?php if ($user->isManagedExternally()): ?>

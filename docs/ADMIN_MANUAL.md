@@ -180,7 +180,7 @@ Der Administrationsbereich ist über das Menü oder direkt über folgende URIs e
 | **CMDB-Vorlagen & API-Keys** | `/admin/cmdb/templates`, `/admin/cmdb/templates/create`, `/admin/cmdb/api-keys` | `CmdbTemplateController`, `CmdbApiKeyController` | `can:cmdb.manage` |
 | **Externe CMDB-Connectors & Föderierung** | `/admin/cmdb/external` | `ExternalCmdbController` | `can:cmdb.external.manage` / `can:cmdb.external.sync` |
 | **Change-Deployment-Typen** | `/admin/change-deployment-types` | `DeploymentTypeController` | `can:system.settings` |
-| **E-Mail-Administration** | `/admin/mail` (Tabs: Übersicht, Postfächer, Service-Center, Warteschlange, Einstellungen) | `MailAdministrationController`, `MailAccountController`, `MailMonitorController` | `can:mail.manage` / `can:mail_account.view` / `can:mail_monitor.view` |
+| **E-Mail-Administration** | `/admin/mail` (Tabs: Übersicht, Postfächer, Service-Center, Vorlagen, Warteschlange, Einstellungen) | `MailAdministrationController`, `MailAccountController`, `MailMonitorController` | `can:mail.manage` / `can:mail_account.view` / `can:mail_monitor.view` |
 | **LDAP / Active Directory** | `/admin/ldap` | `LdapController` | `can:ldap.view` / `can:ldap.manage` |
 | **OIDC Single Sign-On (SSO) & MFA** | `/admin/security/sso` | `OidcSecurityController` | `can:auth_security.view` / `can:auth_security.manage` |
 | **SCIM 2.0 Identity Provisioning** | `/admin/scim` | `ScimAdminController` | `can:scim.view` / `can:scim.manage` |
@@ -781,6 +781,7 @@ Die E-Mail-Funktionen sind in der Sidebar unter **Administration → E-Mail** (`
 * **Postfächer:** Verwaltung und Anbindung von Microsoft Graph- und IMAP/SMTP-Konten (`MailAccountController`).
 * **Service-Center:** Matrix zur Zuordnung von Eingangs- und Ausgangspostfächern, Absendernamen und E-Mail-Signaturen je Service-Center.
 * **Warteschlange & Ingest:** Asynchrone SMTP-Queue überwachen, Batch-Retry für fehlgeschlagene E-Mails und Audit-Logs eingehender E-Mails (`MailMonitorController`).
+* **Vorlagen (System-E-Mail-Vorlagen, F-068):** Zentrale Bearbeitung aller automatisch versendeten System-Mails (Ticketing, SLA, CSAT, Anwendungsbeschaffung, Statusseite, Kennwort-Reset – gefiltert nach aktivierten Modulen). Unterstützt globale Vorlagen, optionale Überschreibungen pro Service-Center (Fallback auf Global), Aktiv-/Inaktiv-Schalter (mit Sperre für Sicherheits-Pflicht-Mails wie `auth.password_reset`), klickbare Platzhalter-Chips inkl. `{signature}` und optionalen Bedingungsblöcken (`{#key}...{/key}`) sowie Zurücksetzen auf Systemstandard bzw. Entfernen von Center-Überschreibungen (`MailAdministrationController`).
 * **Einstellungen:** Globale Schleifenschutz-Parameter, Rate-Limits, Dateianhangsbeschränkungen und Fallback-Absender (`MailAdministrationController`).
 
 ### 10.1 IMAP- & POP3-Postfächer anbinden

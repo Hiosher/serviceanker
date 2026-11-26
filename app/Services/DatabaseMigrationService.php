@@ -58,6 +58,7 @@ final class DatabaseMigrationService
         'ldap_group_mappings',
         'mail_accounts',
         'mail_center_profiles',
+        'email_notification_templates',
         'system_settings',
         'monitored_services',
         'service_incidents_broadcasts',

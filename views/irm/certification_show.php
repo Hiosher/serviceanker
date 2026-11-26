@@ -62,9 +62,6 @@ if ($isSollIst) {
 <?php endif; ?>
 
 <div class="card mb-lg">
-    <div class="card-header">
-        <h2>Rezertifizierung – Access Review: <?= e($campaign->name) ?></h2>
-    </div>
     <div class="card-body">
         <div class="irm-snapshot-meta">
             <div class="text-muted">

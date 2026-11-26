@@ -481,4 +481,46 @@ export function initAdminMail() {
             }
         });
     }
+
+    // 11. System-E-Mail-Vorlagen: Scope-Umschalter & klickbare Platzhalter-Chips (F-068)
+    const templateScopeSelect = document.querySelector('[data-template-scope-select]');
+    if (templateScopeSelect && templateScopeSelect.form) {
+        templateScopeSelect.addEventListener('change', () => {
+            templateScopeSelect.form.submit();
+        });
+    }
+
+    const placeholderTargets = Array.from(document.querySelectorAll('[data-placeholder-target]'));
+    const placeholderChips = document.querySelectorAll('[data-insert-placeholder]');
+    if (placeholderTargets.length > 0 && placeholderChips.length > 0) {
+        let activeTarget = document.getElementById('tpl-body') || placeholderTargets[0];
+
+        placeholderTargets.forEach((field) => {
+            field.addEventListener('focus', () => {
+                activeTarget = field;
+            });
+        });
+
+        placeholderChips.forEach((chip) => {
+            chip.addEventListener('click', () => {
+                const token = chip.dataset.insertPlaceholder || '';
+                if (!token || !activeTarget || activeTarget.readOnly || activeTarget.disabled) {
+                    return;
+                }
+
+                const start = typeof activeTarget.selectionStart === 'number' ? activeTarget.selectionStart : activeTarget.value.length;
+                const end = typeof activeTarget.selectionEnd === 'number' ? activeTarget.selectionEnd : activeTarget.value.length;
+                const before = activeTarget.value.slice(0, start);
+                const after = activeTarget.value.slice(end);
+
+                activeTarget.value = `${before}${token}${after}`;
+                const nextPos = start + token.length;
+                activeTarget.focus();
+                if (typeof activeTarget.setSelectionRange === 'function') {
+                    activeTarget.setSelectionRange(nextPos, nextPos);
+                }
+                activeTarget.dispatchEvent(new Event('input', { bubbles: true }));
+            });
+        });
+    }
 }

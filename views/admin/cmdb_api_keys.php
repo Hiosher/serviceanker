@@ -11,8 +11,7 @@ use App\Core\Session;
 $newApiKey = Session::getFlash('new_api_key');
 $csrfToken = Session::getCsrfToken();
 ?>
-<div class="adm-int-toolbar">
-    <h2>API-Schlüssel – Inventar (CMDB)</h2>
+<div class="adm-int-toolbar justify-content-end">
     <a href="/cmdb" class="btn btn-outline btn-sm">
         <?= svg_icon('arrow-left') ?> Zurück zum Inventar
     </a>

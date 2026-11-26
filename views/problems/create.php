@@ -1,10 +1,5 @@
 <div class="content-header mb-md">
-    <div style="display:flex;align-items:center;gap:0.75rem;">
-        <a href="/problems" class="btn btn-outline btn-sm">&larr; Zurück</a>
-        <h2 class="page-title" style="margin:0;display:flex;align-items:center;gap:0.5rem;">
-            <?= svg_icon('alert-octagon') ?> Neues Problem-Ticket erfassen
-        </h2>
-    </div>
+    <a href="/problems" class="btn btn-outline btn-sm">&larr; Zurück</a>
 </div>
 
 <?php if ($prefilledIncident !== null): ?>

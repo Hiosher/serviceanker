@@ -32,6 +32,7 @@ final readonly class WebhookController
         $serviceCenters = $this->serviceCenterRepository?->findAllActive() ?? [];
 
         View::render('admin/webhooks', [
+            'pageTitle'      => 'Webhooks & Monitoring-Schnittstellen – ServiceAnker',
             'subscriptions'  => $this->webhookService->getAllSubscriptions(),
             'tokens'         => $this->monitoringService->getAllTokens(),
             'queueItems'     => $this->webhookService->getRecentQueueItems(50, $statusFilter !== '' ? $statusFilter : null),

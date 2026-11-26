@@ -23,10 +23,7 @@ $toList = $responsibleCis['technical_owner'] ?? [];
 $amList = $responsibleCis['access_manager'] ?? [];
 $uniqueCount = (int) ($responsibleCis['unique_ci_count'] ?? 0);
 ?>
-<div class="irm-page-toolbar">
-    <div>
-        <h2 class="mb-0">Meine Stellen, Berechtigungen &amp; Systemverantwortungen (CIs)</h2>
-    </div>
+<div class="irm-page-toolbar justify-content-end">
     <div>
         <a href="/irm/request" class="btn btn-primary"><?= svg_icon('plus') ?> Neue Berechtigung anfordern</a>
     </div>

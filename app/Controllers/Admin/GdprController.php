@@ -25,7 +25,8 @@ final readonly class GdprController
         $logs = $this->gdprService->getRecentCleanupLogs(30);
 
         View::render('admin/gdpr', [
-            'logs' => $logs,
+            'pageTitle' => 'DSGVO-Datenbereinigung – ServiceAnker',
+            'logs'      => $logs,
         ]);
     }
 

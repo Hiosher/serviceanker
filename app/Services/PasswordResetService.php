@@ -6,6 +6,7 @@ namespace App\Services;
 use App\Core\ClockInterface;
 use App\Core\Env;
 use App\DTOs\EnqueueMailDto;
+use App\Enums\SystemEmailTemplate;
 use App\DTOs\RecordAuditLogDto;
 use App\Exceptions\ValidationException;
 use App\Models\PasswordReset;
@@ -35,6 +36,7 @@ class PasswordResetService
         private readonly SlaRepository $slaRepository,
         private readonly AuditLoggerService $auditLogger,
         private readonly ClockInterface $clock,
+        private readonly ?EmailTemplateService $emailTemplateService = null,
     ) {}
 
     /**
@@ -98,21 +100,22 @@ class PasswordResetService
             $baseUrl = rtrim((string) Env::get('APP_URL', 'http://localhost:8080'), '/');
             $resetUrl = "{$baseUrl}/password-reset/{$rawToken}";
 
-            $subject = '[ServiceAnker] Zurücksetzen deines Kennworts';
-            $body = implode("\n", [
-                "Hallo {$user->fullName()},",
-                "",
-                "für dein Benutzerkonto bei ServiceAnker ({$user->username}) wurde das Zurücksetzen deines Kennworts angefordert.",
-                "",
-                "Bitte klicke auf den folgenden Link, um ein neues Kennwort festzulegen:",
-                $resetUrl,
-                "",
-                "Hinweis: Dieser Link ist aus Sicherheitsgründen " . self::TOKEN_VALIDITY_HOURS . " Stunden gültig.",
-                "Falls du diese Anfrage nicht ausgelöst oder veranlasst hast, wende dich bitte an deinen Administrator oder ignoriere diese E-Mail. Dein Kennwort bleibt unverändert.",
-                "",
-                "-- ",
-                "ServiceAnker IT Service Desk",
-            ]);
+            $vars = [
+                'recipient_name' => $user->fullName(),
+                'username'       => $user->username,
+                'reset_url'      => $resetUrl,
+                'validity_hours' => (string) self::TOKEN_VALIDITY_HOURS,
+            ];
+
+            if ($this->emailTemplateService !== null) {
+                $rendered = $this->emailTemplateService->renderTemplate(SystemEmailTemplate::AUTH_PASSWORD_RESET, $vars, null);
+                $subject  = $rendered->subject;
+                $body     = $rendered->bodyText;
+            } else {
+                $vars['signature'] = SystemEmailTemplate::AUTH_PASSWORD_RESET->defaultSignatureFallback();
+                $subject = trim(EmailTemplateService::interpolate(SystemEmailTemplate::AUTH_PASSWORD_RESET->defaultSubject(), $vars));
+                $body    = trim(EmailTemplateService::interpolate(SystemEmailTemplate::AUTH_PASSWORD_RESET->defaultBody(), $vars));
+            }
 
             $messageId = sprintf('<password-reset-%d-%s@serviceanker.local>', $user->id, $now->format('U'));
 

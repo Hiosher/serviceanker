@@ -9,12 +9,6 @@
 $canViewIp = \App\Core\Session::hasPermission('audit.view_ip');
 ?>
 <section class="card mb-lg">
-    <div class="card-header flex-between">
-        <div>
-            <h2>Änderungsprotokoll (Audit-Trail)</h2>
-        </div>
-    </div>
-
     <form method="get" action="/audit" class="filter-bar">
         <div class="form-group">
             <label for="entity_type">Objekt (Entität)</label>

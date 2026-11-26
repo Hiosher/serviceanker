@@ -23,6 +23,7 @@ final readonly class ReportController
         $kpis = $this->reportingService->getKpiDashboard();
 
         View::render('reports/index', [
+            'pageTitle'   => 'Kennzahlen & Berichte – ServiceAnker',
             'kpis'        => $kpis,
             'reportTypes' => ReportType::cases(),
             'formats'     => ExportFormat::cases(),

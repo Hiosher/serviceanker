@@ -17,6 +17,7 @@ use App\Exceptions\NotFoundException;
 use App\Exceptions\ValidationException;
 use App\Models\Ticket;
 use App\Models\TicketFeedback;
+use App\Enums\SystemEmailTemplate;
 use App\Repositories\CsatRepository;
 use App\Repositories\ServiceCatalogRepository;
 use App\Repositories\ServiceCenterRepository;
@@ -42,6 +43,7 @@ final readonly class CsatService
         private SlaRepository $slaRepository,
         private AuditLoggerService $auditLogger,
         private ClockInterface $clock,
+        private ?EmailTemplateService $emailTemplateService = null,
     ) {}
 
     public function getSettings(): CsatConfigurationDto
@@ -390,33 +392,29 @@ final readonly class CsatService
         $baseUrl = rtrim((string) Env::get('APP_URL', 'http://localhost:8080'), '/');
         $feedbackUrl = "{$baseUrl}/feedback/{$token}";
 
-        $subject = sprintf(
-            '[%s] Deine Meinung ist uns wichtig: Wie bewertest du unseren Service?',
-            $ticket->ticketNumber
-        );
-
-        $bodyLines = [
-            "Hallo {$requester->fullName()},",
-            "",
-            "Dein Ticket [{$ticket->ticketNumber}] '{$ticket->title}' wurde gelöst.",
-            "",
-            "Um unseren Service kontinuierlich zu verbessern, möchten wir gerne erfahren, wie zufrieden du mit der Bearbeitung warst.",
-            "",
-            "Gib deine Bewertung bitte mit einem Klick ab:",
-            "  * [ 5 Sterne - Sehr zufrieden ] -> {$feedbackUrl}?rating=5",
-            "  * [ 4 Sterne - Zufrieden      ] -> {$feedbackUrl}?rating=4",
-            "  * [ 3 Sterne - Neutral        ] -> {$feedbackUrl}?rating=3",
-            "  * [ 2 Sterne - Unzufrieden    ] -> {$feedbackUrl}?rating=2",
-            "  * [ 1 Stern  - Sehr unzufrieden] -> {$feedbackUrl}?rating=1",
-            "",
-            "Alternativ kannst du direkt das Feedback-Formular aufrufen und einen kurzen Kommentar hinterlassen:",
-            "{$feedbackUrl}",
-            "",
-            "Vielen Dank für deine Unterstützung!",
-            "",
-            "-- ",
-            "ServiceAnker IT Service Desk",
+        $vars = [
+            'recipient_name' => $requester->fullName(),
+            'ticket_number'  => $ticket->ticketNumber,
+            'ticket_title'   => $ticket->title,
+            'feedback_url'   => $feedbackUrl,
         ];
+
+        if ($this->emailTemplateService !== null) {
+            $rendered = $this->emailTemplateService->renderTemplate(
+                SystemEmailTemplate::TICKET_CSAT_SURVEY,
+                $vars,
+                $ticket->serviceCenterId
+            );
+            if (!$rendered->shouldSend) {
+                return;
+            }
+            $subject = $rendered->subject;
+            $body    = $rendered->bodyText;
+        } else {
+            $vars['signature'] = SystemEmailTemplate::TICKET_CSAT_SURVEY->defaultSignatureFallback();
+            $subject = trim(EmailTemplateService::interpolate(SystemEmailTemplate::TICKET_CSAT_SURVEY->defaultSubject(), $vars));
+            $body    = trim(EmailTemplateService::interpolate(SystemEmailTemplate::TICKET_CSAT_SURVEY->defaultBody(), $vars));
+        }
 
         $messageId = sprintf('<ticket-%d-csat-%s@serviceanker.local>', $ticket->id, $now->format('U'));
         $inReplyTo = $ticket->externalMessageId ?? sprintf('<ticket-%d-created@serviceanker.local>', $ticket->id);
@@ -426,10 +424,11 @@ final readonly class CsatService
             recipientEmail:  $requester->email,
             recipientName:   $requester->fullName(),
             subject:         $subject,
-            bodyText:        implode("\n", $bodyLines),
+            bodyText:        $body,
             eventName:       'ticket.csat_survey',
             messageIdHeader: $messageId,
             inReplyToHeader: $inReplyTo,
+            serviceCenterId: $ticket->serviceCenterId,
         ), $now);
     }
 }

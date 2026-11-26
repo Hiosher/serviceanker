@@ -14,8 +14,7 @@ $preSelectedSnapshotId = isset($_GET['snapshot_id']) ? (int) $_GET['snapshot_id'
 $preSelectedType = isset($_GET['type']) ? (string) $_GET['type'] : 'soll_soll';
 ?>
 <div class="card">
-    <div class="card-header flex-between">
-        <h2>Rezertifizierungskampagnen (Access Reviews)</h2>
+    <div class="card-header flex-between justify-content-end">
         <div class="action-group">
             <a href="/irm/actual-entitlements" class="btn btn-sm btn-outline"><?= svg_icon('database') ?> Ist-Berechtigungen (Import)</a>
             <a href="/irm/entitlements" class="btn btn-sm btn-outline">Sollkonzepte</a>

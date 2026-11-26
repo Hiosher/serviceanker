@@ -8,11 +8,14 @@ use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
 use App\Core\View;
+use App\DTOs\SaveEmailNotificationTemplateDto;
 use App\DTOs\SaveGlobalMailSettingsDto;
 use App\DTOs\SaveMailCenterProfileDto;
+use App\Enums\SystemEmailTemplate;
 use App\Exceptions\ValidationException;
 use App\Repositories\MailAccountRepository;
 use App\Repositories\ServiceCenterRepository;
+use App\Services\EmailTemplateService;
 use App\Services\MailAdministrationService;
 use App\Services\MailMonitorService;
 use Throwable;
@@ -24,6 +27,7 @@ final readonly class MailAdministrationController
         private MailMonitorService $mailMonitorService,
         private MailAccountRepository $mailAccountRepository,
         private ServiceCenterRepository $serviceCenterRepository,
+        private EmailTemplateService $emailTemplateService,
     ) {}
 
     public function index(Request $request): void
@@ -54,10 +58,12 @@ final readonly class MailAdministrationController
             }
         }
 
-        $validTabs = ['overview', 'accounts', 'center-profiles', 'queue', 'settings'];
+        $validTabs = ['overview', 'accounts', 'center-profiles', 'templates', 'queue', 'settings'];
         if (!in_array($activeTab, $validTabs, true)) {
             $activeTab = $defaultTab;
         }
+
+        $canViewTemplates = $canManageMail || $userRole === 'revisor' || $userRole === 'admin';
 
         // Filter & Scoping für Queue/Ingest
         $rawStatus          = (string) $request->input('status', '');
@@ -130,32 +136,54 @@ final readonly class MailAdministrationController
 
         $totalPages = max(1, (int) ceil($totalItems / 25));
 
+        $templateScopeRaw      = (string) $request->input('tpl_sc', '');
+        $templateScopeCenterId = ($templateScopeRaw !== '' && ctype_digit($templateScopeRaw) && (int) $templateScopeRaw > 0)
+            ? (int) $templateScopeRaw
+            : null;
+
+        $allowedCenterIds = array_map(static fn($c) => $c->id, $allowedCenters);
+        if ($templateScopeCenterId !== null && $userRole === 'teamlead' && !in_array($templateScopeCenterId, $allowedCenterIds, true)) {
+            $templateScopeCenterId = $allowedCenterIds[0] ?? null;
+        }
+
+        $templateGroups = $canViewTemplates
+            ? $this->emailTemplateService->getTemplatesOverview($templateScopeCenterId, true)
+            : [];
+        $templateCount = 0;
+        foreach ($templateGroups as $group) {
+            $templateCount += count($group['items']);
+        }
+
         View::render('admin/mail/index', [
-            'pageTitle'          => 'Zentrale E-Mail-Administration – ServiceAnker',
-            'activeTab'          => $activeTab,
-            'queueSubtab'        => $queueSubtab,
-            'stats'              => $stats,
-            'accounts'           => $accounts,
-            'serviceCenters'     => $serviceCenters,
-            'centerProfiles'     => $centerProfiles,
-            'profilesByCenterId' => $profilesByCenterId,
-            'globalSettings'     => $globalSettings,
-            'queueItems'         => $queueItems,
-            'ingestLogs'         => $ingestLogs,
-            'allowedCenters'     => $allowedCenters,
-            'serviceCenterId'    => $serviceCenterId,
-            'rawStatus'          => $rawStatus,
-            'actionTaken'        => $actionTaken,
-            'search'             => $search,
-            'page'               => $page,
-            'totalPages'         => $totalPages,
-            'totalItems'         => $totalItems,
-            'userRole'           => $userRole,
-            'canManageMail'      => $canManageMail,
-            'canManageAccounts'  => $canManageAccounts,
-            'canViewAccounts'    => $canViewAccounts,
-            'canViewMonitor'     => $canViewMonitor,
-            'canManageQueue'     => $canManageQueue,
+            'pageTitle'             => 'Zentrale E-Mail-Administration – ServiceAnker',
+            'activeTab'             => $activeTab,
+            'queueSubtab'           => $queueSubtab,
+            'stats'                 => $stats,
+            'accounts'              => $accounts,
+            'serviceCenters'        => $serviceCenters,
+            'centerProfiles'        => $centerProfiles,
+            'profilesByCenterId'    => $profilesByCenterId,
+            'globalSettings'        => $globalSettings,
+            'queueItems'            => $queueItems,
+            'ingestLogs'            => $ingestLogs,
+            'allowedCenters'        => $allowedCenters,
+            'serviceCenterId'       => $serviceCenterId,
+            'rawStatus'             => $rawStatus,
+            'actionTaken'           => $actionTaken,
+            'search'                => $search,
+            'page'                  => $page,
+            'totalPages'            => $totalPages,
+            'totalItems'            => $totalItems,
+            'userRole'              => $userRole,
+            'canManageMail'         => $canManageMail,
+            'canManageAccounts'     => $canManageAccounts,
+            'canViewAccounts'       => $canViewAccounts,
+            'canViewMonitor'        => $canViewMonitor,
+            'canManageQueue'        => $canManageQueue,
+            'canViewTemplates'      => $canViewTemplates,
+            'templateGroups'        => $templateGroups,
+            'templateCount'         => $templateCount,
+            'templateScopeCenterId' => $templateScopeCenterId,
         ]);
     }
 
@@ -259,5 +287,146 @@ final readonly class MailAdministrationController
             Session::flash('error', 'Fehler beim Speichern der Einstellungen: ' . $e->getMessage());
             Response::redirect('/admin/mail?tab=settings');
         }
+    }
+
+    public function editTemplate(Request $request): void
+    {
+        $key      = (string) $request->param('key');
+        $template = SystemEmailTemplate::tryFrom($key);
+        if ($template === null) {
+            Response::abort($request, 404, 'E-Mail-Vorlage nicht gefunden.');
+        }
+
+        $userId   = (int) (Session::get('user_id') ?? 1);
+        $userRole = (string) (Session::get('role_slug') ?? 'agent');
+
+        $scRaw           = (string) $request->input('sc', '');
+        $serviceCenterId = ($scRaw !== '' && ctype_digit($scRaw) && (int) $scRaw > 0) ? (int) $scRaw : null;
+
+        if ($serviceCenterId !== null && !$template->supportsServiceCenterOverride()) {
+            $serviceCenterId = null;
+        }
+
+        $serviceCenter = null;
+        if ($serviceCenterId !== null) {
+            $serviceCenter = $this->serviceCenterRepository->findById($serviceCenterId);
+            if ($serviceCenter === null) {
+                Response::abort($request, 404, 'Service-Center nicht gefunden.');
+            }
+        }
+
+        $canEditScope = $this->canEditTemplateScope($userId, $userRole, $serviceCenterId);
+        $resolved     = $this->emailTemplateService->resolveEffectiveTemplate($template, $serviceCenterId);
+
+        View::render('admin/mail/template_edit', [
+            'pageTitle'       => "Vorlage: {$template->label()} – ServiceAnker",
+            'template'        => $template,
+            'resolved'        => $resolved,
+            'serviceCenterId' => $serviceCenterId,
+            'serviceCenter'   => $serviceCenter,
+            'canEditScope'    => $canEditScope,
+            'placeholders'    => $template->placeholders(),
+        ]);
+    }
+
+    public function saveTemplate(Request $request): void
+    {
+        $key      = (string) $request->param('key');
+        $template = SystemEmailTemplate::tryFrom($key);
+        if ($template === null) {
+            Response::abort($request, 404, 'E-Mail-Vorlage nicht gefunden.');
+        }
+
+        $userId    = (int) (Session::get('user_id') ?? 1);
+        $userRole  = (string) (Session::get('role_slug') ?? 'agent');
+        $ipAddress = (string) ($request->server['REMOTE_ADDR'] ?? '127.0.0.1');
+        $userAgent = (string) ($request->server['HTTP_USER_AGENT'] ?? 'WebGUI');
+
+        $scRaw           = (string) $request->input('service_center_id', '');
+        $serviceCenterId = ($scRaw !== '' && ctype_digit($scRaw) && (int) $scRaw > 0) ? (int) $scRaw : null;
+
+        if (!$this->canEditTemplateScope($userId, $userRole, $serviceCenterId)) {
+            Response::abort($request, 403, 'Keine Berechtigung zum Bearbeiten dieser E-Mail-Vorlage.');
+        }
+
+        $redirectBase = '/admin/mail?tab=templates' . ($serviceCenterId !== null ? '&tpl_sc=' . $serviceCenterId : '');
+        $editUrl      = '/admin/mail/templates/' . rawurlencode($template->value) . '/edit' . ($serviceCenterId !== null ? '?sc=' . $serviceCenterId : '');
+
+        $dto = new SaveEmailNotificationTemplateDto(
+            templateKey:     $template,
+            serviceCenterId: $serviceCenterId,
+            subjectTemplate: (string) $request->input('subject_template', ''),
+            bodyTemplate:    (string) $request->input('body_template', ''),
+            isActive:        $template->isMandatory() || $request->input('is_active') === '1',
+        );
+
+        try {
+            $this->emailTemplateService->saveTemplate($dto, $userId, $ipAddress, $userAgent);
+            Session::flash('success', "Die E-Mail-Vorlage '{$template->label()}' wurde erfolgreich gespeichert.");
+            Response::redirect($redirectBase);
+        } catch (ValidationException $e) {
+            Session::flash('error', $e->getMessage());
+            Response::redirect($editUrl);
+        } catch (Throwable $e) {
+            Session::flash('error', 'Fehler beim Speichern der Vorlage: ' . $e->getMessage());
+            Response::redirect($editUrl);
+        }
+    }
+
+    public function resetTemplate(Request $request): void
+    {
+        $key      = (string) $request->param('key');
+        $template = SystemEmailTemplate::tryFrom($key);
+        if ($template === null) {
+            Response::abort($request, 404, 'E-Mail-Vorlage nicht gefunden.');
+        }
+
+        $userId    = (int) (Session::get('user_id') ?? 1);
+        $userRole  = (string) (Session::get('role_slug') ?? 'agent');
+        $ipAddress = (string) ($request->server['REMOTE_ADDR'] ?? '127.0.0.1');
+        $userAgent = (string) ($request->server['HTTP_USER_AGENT'] ?? 'WebGUI');
+
+        $scRaw           = (string) $request->input('service_center_id', '');
+        $serviceCenterId = ($scRaw !== '' && ctype_digit($scRaw) && (int) $scRaw > 0) ? (int) $scRaw : null;
+
+        if (!$this->canEditTemplateScope($userId, $userRole, $serviceCenterId)) {
+            Response::abort($request, 403, 'Keine Berechtigung zum Zurücksetzen dieser E-Mail-Vorlage.');
+        }
+
+        $redirectBase = '/admin/mail?tab=templates' . ($serviceCenterId !== null ? '&tpl_sc=' . $serviceCenterId : '');
+
+        try {
+            $deleted = $this->emailTemplateService->resetTemplate($template, $serviceCenterId, $userId, $ipAddress, $userAgent);
+            if ($deleted) {
+                $msg = $serviceCenterId !== null
+                    ? "Die Service-Center-Überschreibung für '{$template->label()}' wurde entfernt. Es gilt wieder die globale Vorlage."
+                    : "Die Vorlage '{$template->label()}' wurde auf den Systemstandard zurückgesetzt.";
+                Session::flash('success', $msg);
+            } else {
+                Session::flash('info', 'Für diese Ebene war keine individuelle Anpassung hinterlegt.');
+            }
+            Response::redirect($redirectBase);
+        } catch (Throwable $e) {
+            Session::flash('error', 'Fehler beim Zurücksetzen der Vorlage: ' . $e->getMessage());
+            Response::redirect($redirectBase);
+        }
+    }
+
+    private function canEditTemplateScope(int $userId, string $userRole, ?int $serviceCenterId): bool
+    {
+        if ($userRole === 'revisor' || !Session::hasPermission('mail.manage')) {
+            return false;
+        }
+
+        if ($userRole === 'teamlead') {
+            if ($serviceCenterId === null) {
+                return false;
+            }
+            $userCenters      = $this->serviceCenterRepository->findCentersForUser($userId);
+            $allowedCenterIds = array_map(static fn($c) => $c->id, $userCenters);
+            return in_array($serviceCenterId, $allowedCenterIds, true);
+        }
+
+        return true;
     }
 }

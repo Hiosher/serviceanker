@@ -13,10 +13,7 @@ $canManage = isset($canManage)
 ?>
 
 <div class="adm-mail-root" data-admin-mail-root>
-    <div class="adm-mail-page-header">
-        <div class="adm-mail-page-title-group">
-            <h2 class="mt-0 mb-0">E-Mail-Postfächer</h2>
-        </div>
+    <div class="adm-mail-page-header justify-content-end">
         <div class="action-group">
             <?php if ($canManage): ?>
                 <a href="/admin/mail-accounts/create" class="btn btn-primary">

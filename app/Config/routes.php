@@ -396,6 +396,9 @@ $router->get('/admin/mail/center-profiles/{id}/edit', [\App\Controllers\Admin\Ma
 $router->post('/admin/mail/center-profiles/{id}', [\App\Controllers\Admin\MailAdministrationController::class, 'saveCenterProfile'], [AuthMiddleware::class, 'can:mail.manage']);
 $router->get('/admin/mail/settings', [\App\Controllers\Admin\MailAdministrationController::class, 'settings'], [AuthMiddleware::class, 'can:mail.manage']);
 $router->post('/admin/mail/settings', [\App\Controllers\Admin\MailAdministrationController::class, 'saveSettings'], [AuthMiddleware::class, 'can:mail.manage']);
+$router->get('/admin/mail/templates/{key}/edit', [\App\Controllers\Admin\MailAdministrationController::class, 'editTemplate'], [AuthMiddleware::class, 'can:mail.manage,mail_account.view,mail_monitor.view']);
+$router->post('/admin/mail/templates/{key}', [\App\Controllers\Admin\MailAdministrationController::class, 'saveTemplate'], [AuthMiddleware::class, 'can:mail.manage']);
+$router->post('/admin/mail/templates/{key}/reset', [\App\Controllers\Admin\MailAdministrationController::class, 'resetTemplate'], [AuthMiddleware::class, 'can:mail.manage']);
 
 // F-006: Mail-Monitor WebGUI
 $router->get('/admin/mail/monitor', [\App\Controllers\Admin\MailMonitorController::class, 'index'], [AuthMiddleware::class, 'can:mail_monitor.view']);

@@ -44,6 +44,7 @@ final readonly class ScimAdminController
         $scimBaseUrl = "{$scheme}://{$host}/api/scim/v2";
 
         View::render('admin/scim/index', [
+            'pageTitle'   => 'SCIM 2.0 Identity Provisioning – ServiceAnker',
             'tokens'      => $tokens,
             'mappings'    => $mappings,
             'roles'       => $roles,

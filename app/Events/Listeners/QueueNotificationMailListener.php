@@ -5,6 +5,7 @@ namespace App\Events\Listeners;
 
 use App\DTOs\EnqueueMailDto;
 use App\Enums\NotificationEvent;
+use App\Enums\SystemEmailTemplate;
 use App\Events\Contracts\EventListenerInterface;
 use App\Events\TicketAssignedEvent;
 use App\Events\TicketCreatedEvent;
@@ -12,6 +13,7 @@ use App\Events\TicketStatusChangedEvent;
 use App\Events\TicketTransferredEvent;
 use App\Repositories\SlaRepository;
 use App\Repositories\UserRepository;
+use App\Services\EmailTemplateService;
 use App\Services\NotificationPreferenceService;
 
 /**
@@ -27,6 +29,7 @@ final readonly class QueueNotificationMailListener implements EventListenerInter
         private SlaRepository $slaRepository,
         private UserRepository $userRepository,
         private ?NotificationPreferenceService $notificationPreferenceService = null,
+        private ?EmailTemplateService $emailTemplateService = null,
     ) {}
 
     public function handle(object $event): void
@@ -65,24 +68,20 @@ final readonly class QueueNotificationMailListener implements EventListenerInter
             return;
         }
 
-        $subject = sprintf('[%s] Zuweisung an dich: %s', $ticket->ticketNumber, $ticket->title);
-        $body    = implode("\n", [
-            "Hallo {$agent->fullName()},",
-            "",
-            "Dir wurde ein Vorgang zur Bearbeitung zugewiesen:",
-            "",
-            "Ticket-Nummer: {$ticket->ticketNumber}",
-            "Betreff:       {$ticket->title}",
-            "Prozesstyp:    {$ticket->type->label()}",
-            "Priorität:     {$ticket->priority->label()}",
-            "Status:        {$ticket->status->label()}",
-            "Kategorie:     {$ticket->category}",
-            "",
-            "Bitte öffne ServiceAnker, um den Vorgang zu bearbeiten.",
-            "",
-            "-- ",
-            "ServiceAnker IT Service Desk",
-        ]);
+        $vars = [
+            'recipient_name'  => $agent->fullName(),
+            'ticket_number'   => $ticket->ticketNumber,
+            'ticket_title'    => $ticket->title,
+            'ticket_type'     => $ticket->type->label(),
+            'ticket_priority' => $ticket->priority->label(),
+            'ticket_status'   => $ticket->status->label(),
+            'ticket_category' => $ticket->category,
+        ];
+
+        $rendered = $this->renderTemplate(SystemEmailTemplate::TICKET_ASSIGNED, $vars, $ticket->serviceCenterId);
+        if (!$rendered['shouldSend']) {
+            return;
+        }
 
         $messageId = sprintf('<ticket-%d-assigned-%s@serviceanker.local>', $ticket->id, $event->occurredAt->format('U'));
         $inReplyTo = $ticket->externalMessageId ?? sprintf('<ticket-%d-created@serviceanker.local>', $ticket->id);
@@ -91,11 +90,12 @@ final readonly class QueueNotificationMailListener implements EventListenerInter
             ticketId:        $ticket->id,
             recipientEmail:  $agent->email,
             recipientName:   $agent->fullName(),
-            subject:         $subject,
-            bodyText:        $body,
+            subject:         $rendered['subject'],
+            bodyText:        $rendered['body'],
             eventName:       'ticket.assigned',
             messageIdHeader: $messageId,
             inReplyToHeader: $inReplyTo,
+            serviceCenterId: $ticket->serviceCenterId,
         ), $event->occurredAt);
     }
 
@@ -112,24 +112,20 @@ final readonly class QueueNotificationMailListener implements EventListenerInter
             return;
         }
 
-        $subject = sprintf('[%s] Eingangsbestätigung: %s', $ticket->ticketNumber, $ticket->title);
-        $body    = implode("\n", [
-            "Hallo {$requester->fullName()},",
-            "",
-            "vielen Dank für deine Meldung. Dein Vorgang wurde im ServiceAnker-System registriert:",
-            "",
-            "Ticket-Nummer: {$ticket->ticketNumber}",
-            "Prozesstyp:    {$ticket->type->label()}",
-            "Kategorie:     {$ticket->category}",
-            "Priorität:     {$ticket->priority->label()}",
-            "Status:        {$ticket->status->label()}",
-            "",
-            "Du kannst auf diese E-Mail antworten (bitte das Tag [{$ticket->ticketNumber}] im Betreff belassen),",
-            "um weitere Informationen direkt zum Vorgang hinzuzufügen.",
-            "",
-            "-- ",
-            "ServiceAnker IT Service Desk",
-        ]);
+        $vars = [
+            'recipient_name'  => $requester->fullName(),
+            'ticket_number'   => $ticket->ticketNumber,
+            'ticket_title'    => $ticket->title,
+            'ticket_type'     => $ticket->type->label(),
+            'ticket_category' => $ticket->category,
+            'ticket_priority' => $ticket->priority->label(),
+            'ticket_status'   => $ticket->status->label(),
+        ];
+
+        $rendered = $this->renderTemplate(SystemEmailTemplate::TICKET_CREATED, $vars, $ticket->serviceCenterId);
+        if (!$rendered['shouldSend']) {
+            return;
+        }
 
         $messageId = sprintf('<ticket-%d-created@serviceanker.local>', $ticket->id);
 
@@ -137,11 +133,12 @@ final readonly class QueueNotificationMailListener implements EventListenerInter
             ticketId:        $ticket->id,
             recipientEmail:  $requester->email,
             recipientName:   $requester->fullName(),
-            subject:         $subject,
-            bodyText:        $body,
+            subject:         $rendered['subject'],
+            bodyText:        $rendered['body'],
             eventName:       'ticket.created',
             messageIdHeader: $messageId,
             inReplyToHeader: $ticket->externalMessageId,
+            serviceCenterId: $ticket->serviceCenterId,
         ), $event->occurredAt);
     }
 
@@ -158,41 +155,26 @@ final readonly class QueueNotificationMailListener implements EventListenerInter
             return;
         }
 
-        $subject = sprintf(
-            '[%s] Status-Update (%s): %s',
-            $ticket->ticketNumber,
-            $event->newStatus->label(),
-            $ticket->title
-        );
+        $commentText = ($event->comment !== null && trim($event->comment) !== '') ? trim($event->comment) : '';
+        $resolutionText = ($ticket->resolutionSummary !== null && trim($ticket->resolutionSummary) !== '' && !$event->newStatus->isOpen())
+            ? trim($ticket->resolutionSummary)
+            : '';
 
-        $lines = [
-            "Hallo {$requester->fullName()},",
-            "",
-            "der Status deines Tickets {$ticket->ticketNumber} hat sich geändert:",
-            "",
-            "Vorheriger Status: {$event->previousStatus->label()}",
-            "Neuer Status:      {$event->newStatus->label()}",
+        $vars = [
+            'recipient_name'     => $requester->fullName(),
+            'ticket_number'      => $ticket->ticketNumber,
+            'ticket_title'       => $ticket->title,
+            'previous_status'    => $event->previousStatus->label(),
+            'new_status'         => $event->newStatus->label(),
+            'sla_paused'         => $event->newStatus->pausesSla(),
+            'comment'            => $commentText,
+            'resolution_summary' => $resolutionText,
         ];
 
-        if ($event->newStatus->pausesSla()) {
-            $lines[] = "SLA-Hinweis:       ⏸ Die SLA-Bearbeitungszeit pausiert, bis deine Rückmeldung vorliegt.";
+        $rendered = $this->renderTemplate(SystemEmailTemplate::TICKET_STATUS_CHANGED, $vars, $ticket->serviceCenterId);
+        if (!$rendered['shouldSend']) {
+            return;
         }
-
-        if ($event->comment !== null && trim($event->comment) !== '') {
-            $lines[] = "";
-            $lines[] = "Mitteilung des Service Desks:";
-            $lines[] = trim($event->comment);
-        }
-
-        if ($ticket->resolutionSummary !== null && trim($ticket->resolutionSummary) !== '' && !$event->newStatus->isOpen()) {
-            $lines[] = "";
-            $lines[] = "Dokumentierte Lösung:";
-            $lines[] = trim($ticket->resolutionSummary);
-        }
-
-        $lines[] = "";
-        $lines[] = "-- ";
-        $lines[] = "ServiceAnker IT Service Desk";
 
         $messageId = sprintf(
             '<ticket-%d-status-%s-%d@serviceanker.local>',
@@ -206,11 +188,12 @@ final readonly class QueueNotificationMailListener implements EventListenerInter
             ticketId:        $ticket->id,
             recipientEmail:  $requester->email,
             recipientName:   $requester->fullName(),
-            subject:         $subject,
-            bodyText:        implode("\n", $lines),
+            subject:         $rendered['subject'],
+            bodyText:        $rendered['body'],
             eventName:       'ticket.status_changed',
             messageIdHeader: $messageId,
             inReplyToHeader: $inReplyTo,
+            serviceCenterId: $ticket->serviceCenterId,
         ), $event->occurredAt);
     }
 
@@ -225,23 +208,20 @@ final readonly class QueueNotificationMailListener implements EventListenerInter
             return;
         }
 
-        $subject = sprintf('[%s] Vorgangsübernahme an Service-Center %s: %s', $ticket->ticketNumber, $targetCenter->name, $ticket->title);
-        $lines = [
-            "Hallo Team {$targetCenter->name},",
-            "",
-            "an dein Service-Center wurde ein Ticket aus dem Service-Center '{$sourceCenter->name}' übertragen:",
-            "",
-            "Ticket-Nummer: {$ticket->ticketNumber}",
-            "Betreff:       {$ticket->title}",
-            "Priorität:     {$ticket->priority->label()}",
-            "Aktueller Status: {$ticket->status->label()}",
-            "Übergabenotiz: {$event->transferReason}",
-            "",
-            "Bitte prüfe den Vorgang in deiner Queue.",
-            "",
-            "-- ",
-            "ServiceAnker & Enterprise Service Management",
+        $vars = [
+            'target_center_name' => $targetCenter->name,
+            'source_center_name' => $sourceCenter->name,
+            'ticket_number'      => $ticket->ticketNumber,
+            'ticket_title'       => $ticket->title,
+            'ticket_priority'    => $ticket->priority->label(),
+            'ticket_status'      => $ticket->status->label(),
+            'transfer_reason'    => $event->transferReason,
         ];
+
+        $rendered = $this->renderTemplate(SystemEmailTemplate::TICKET_TRANSFERRED, $vars, $targetCenter->id);
+        if (!$rendered['shouldSend']) {
+            return;
+        }
 
         $messageId = sprintf('<ticket-%d-transferred-%s@serviceanker.local>', $ticket->id, $event->occurredAt->format('U'));
         $inReplyTo = $ticket->externalMessageId ?? sprintf('<ticket-%d-created@serviceanker.local>', $ticket->id);
@@ -250,12 +230,36 @@ final readonly class QueueNotificationMailListener implements EventListenerInter
             ticketId:        $ticket->id,
             recipientEmail:  $recipientEmail,
             recipientName:   $targetCenter->name,
-            subject:         $subject,
-            bodyText:        implode("\n", $lines),
+            subject:         $rendered['subject'],
+            bodyText:        $rendered['body'],
             eventName:       'ticket.transferred',
             messageIdHeader: $messageId,
             inReplyToHeader: $inReplyTo,
+            serviceCenterId: $targetCenter->id,
         ), $event->occurredAt);
+    }
+
+    /**
+     * @param array<string, string|int|float|bool|null> $variables
+     * @return array{shouldSend: bool, subject: string, body: string}
+     */
+    private function renderTemplate(SystemEmailTemplate $template, array $variables, ?int $serviceCenterId): array
+    {
+        if ($this->emailTemplateService !== null) {
+            $rendered = $this->emailTemplateService->renderTemplate($template, $variables, $serviceCenterId);
+            return [
+                'shouldSend' => $rendered->shouldSend,
+                'subject'    => $rendered->subject,
+                'body'       => $rendered->bodyText,
+            ];
+        }
+
+        $variables['signature'] = $template->defaultSignatureFallback();
+        return [
+            'shouldSend' => true,
+            'subject'    => trim(EmailTemplateService::interpolate($template->defaultSubject(), $variables)),
+            'body'       => trim(EmailTemplateService::interpolate($template->defaultBody(), $variables)),
+        ];
     }
 }
 

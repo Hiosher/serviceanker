@@ -399,9 +399,7 @@ $docCatsJson = json_encode(array_map(static fn($c) => ['value' => $c->value, 'la
     <!-- 1. Stammdaten -->
     <div class="card mb-lg bp-section-card" id="bp-section-1">
         <div class="card-header flex-between">
-            <h2 class="mb-0">
-                <?= $isEdit ? 'Prozessvorlage bearbeiten: ' . e((string) ($blueprint?->name ?? '')) : 'Neue Prozessvorlage konfigurieren' ?>
-            </h2>
+            <h2 class="mb-0">1. Stammdaten</h2>
             <span class="badge badge-info" id="active-mode-badge">Visueller Designer</span>
         </div>
         <div class="card-body form-stack">

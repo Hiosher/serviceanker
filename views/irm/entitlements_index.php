@@ -12,7 +12,7 @@ $canManage = \App\Core\Session::hasPermission('irm.entitlements.manage')
 ?>
 <div class="card">
     <div class="card-header flex-between">
-        <h2>Berechtigungen an CIs / Anwendungen (<?= (int) count($entitlements) ?>)</h2>
+        <span class="badge badge-neutral"><?= (int) count($entitlements) ?> Berechtigungen</span>
         <div class="action-group">
             <a href="/irm/positions" class="btn btn-sm btn-outline">Organisatorische Stellen</a>
             <a href="/irm/queue" class="btn btn-sm btn-outline">Bereitstellungs-Warteschlange</a>

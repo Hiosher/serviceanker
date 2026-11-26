@@ -517,7 +517,7 @@ final class ModuleManagementDualControlTest
         require dirname(__DIR__, 2) . '/views/orders/index.php';
         $html = (string) ob_get_clean();
 
-        $this->assert(str_contains($html, 'Aufträge &amp; Anträge'), 'Order-View enthält Haupttitel');
+        $this->assert(!str_contains($html, '<h2 class="mb-0">Aufträge &amp; Anträge</h2>'), 'Order-View verzichtet auf redundante Hauptüberschrift');
         $this->assert(str_contains($html, 'Schlanke Auftragsansicht aktiv'), 'Order-View zeigt Hinweis auf inaktives Ticketing');
         $this->assert(str_contains($html, 'Meine Aufträge &amp; Rechte'), 'Order-View enthält Reiter für eigene Rechte');
     }

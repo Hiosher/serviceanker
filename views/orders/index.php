@@ -17,11 +17,8 @@ $canReview = \App\Core\Session::get('role_slug') === 'admin'
 ?>
 
 <div>
-    <div class="flex-between mb-lg">
-        <div>
-            <h2 class="mb-0">Aufträge &amp; Anträge</h2>
-        </div>
-        <div class="d-flex gap-xs">
+    <div class="flex-between justify-content-end mb-lg">
+        <div class="action-group">
             <?php if ($isIrmEnabled && (\App\Core\Session::hasPermission('irm.catalog.request') || \App\Core\Session::get('role_slug') === 'admin')): ?>
                 <a href="/irm/request" class="btn btn-primary">
                     <?= svg_icon('plus') ?> Neuer Antrag / Berechtigung anfordern

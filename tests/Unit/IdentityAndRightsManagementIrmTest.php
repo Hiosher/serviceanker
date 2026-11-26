@@ -1635,7 +1635,7 @@ final class IdentityAndRightsManagementIrmTest
             'allUsers'        => [],
             'currentUserId'   => 1,
         ]);
-        $this->assertTrue(str_contains($output, 'Berechtigung anfordern'), 'request_index renders title');
+        $this->assertTrue(str_contains($output, 'data-irm-request-form="true"'), 'request_index renders request form');
         $this->assertTrue(str_contains($output, '_csrf_token'), 'request_index renders _csrf_token hidden input');
         $this->assertTrue(str_contains($output, 'recipient_type_position'), 'request_index renders position recipient radio');
         $this->assertTrue(str_contains($output, 'recipient_type_user'), 'request_index renders user exception radio');
@@ -1681,7 +1681,7 @@ final class IdentityAndRightsManagementIrmTest
         $output = $this->renderTemplate($baseViewsDir . 'positions_index.php', [
             'positions' => [],
         ]);
-        $this->assertTrue(str_contains($output, 'Organisatorische Stellen'), 'positions_index renders');
+        $this->assertTrue(str_contains($output, '0 Stellen'), 'positions_index renders');
 
         // 3. positions_show.php
         $pos = new OrgPosition(id: 1, name: 'IT Lead', code: 'POS-IT', description: null, department: 'IT', supervisorPositionId: null, isActive: true, createdAt: $this->clock->now(), updatedAt: $this->clock->now());
@@ -1704,20 +1704,20 @@ final class IdentityAndRightsManagementIrmTest
             'riskLevels'    => IrmRiskLevel::cases(),
             'provTypes'     => IrmProvisioningType::cases(),
         ]);
-        $this->assertTrue(str_contains($output, 'Berechtigungen an CIs'), 'entitlements_index renders');
+        $this->assertTrue(str_contains($output, '0 Berechtigungen'), 'entitlements_index renders');
 
         // 5. my_access.php
         $output = $this->renderTemplate($baseViewsDir . 'my_access.php', [
             'userPositions'    => [],
             'userEntitlements' => [],
         ]);
-        $this->assertTrue(str_contains($output, 'Meine Stellen'), 'my_access renders');
+        $this->assertTrue(str_contains($output, 'Zugeordnete Stellen'), 'my_access renders');
 
         // 6. team_access.php
         $output = $this->renderTemplate($baseViewsDir . 'team_access.php', [
             'teamMembers' => [],
         ]);
-        $this->assertTrue(str_contains($output, 'Berechtigungs-Übersicht unterstellter Mitarbeiter'), 'team_access renders');
+        $this->assertTrue(str_contains($output, 'keine Mitarbeiter unterstellt'), 'team_access renders');
 
         // 7. certification_index.php
         $output = $this->renderTemplate($baseViewsDir . 'certification_index.php', [
@@ -1725,7 +1725,7 @@ final class IdentityAndRightsManagementIrmTest
             'cis'       => [],
             'users'     => [],
         ]);
-        $this->assertTrue(str_contains($output, 'Rezertifizierungskampagnen'), 'certification_index renders');
+        $this->assertTrue(str_contains($output, 'Ist-Berechtigungen (Import)'), 'certification_index renders');
 
         // 8. certification_show.php
         $camp = new IrmCertificationCampaign(id: 1, name: 'Q4 Review', ciId: 1, reviewerId: 1, deadline: '2026-12-01', status: IrmCampaignStatus::ACTIVE, createdAt: $this->clock->now());
@@ -1734,7 +1734,7 @@ final class IdentityAndRightsManagementIrmTest
             'items'         => [],
             'currentUserId' => 1,
         ]);
-        $this->assertTrue(str_contains($output, 'Access Review: Q4 Review'), 'certification_show renders');
+        $this->assertTrue(str_contains($output, '2026-12-01'), 'certification_show renders');
 
         // 9. queue_index.php
         $output = $this->renderTemplate($baseViewsDir . 'queue_index.php', [
@@ -1742,7 +1742,7 @@ final class IdentityAndRightsManagementIrmTest
             'selectedStatus' => null,
             'statuses'       => IrmQueueStatus::cases(),
         ]);
-        $this->assertTrue(str_contains($output, 'Provisionierungs-Warteschlange'), 'queue_index renders');
+        $this->assertTrue(str_contains($output, '0 Einträge'), 'queue_index renders');
     }
 
     private function renderTemplate(string $path, array $data): string

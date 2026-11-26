@@ -13,7 +13,7 @@ $baseB = $diffResult['baseline_b'];
 ?>
 <div class="card mb-lg">
     <div class="card-header flex-between">
-        <h2>Soll-Ist-Vergleich (Diff): <?= e($baseline->baselineNumber) ?></h2>
+        <span class="badge badge-neutral text-mono"><?= e($baseline->baselineNumber) ?></span>
         <div class="action-group">
             <a href="/cmdb/baselines/<?= (int) $baseline->id ?>" class="btn btn-outline btn-sm"><?= svg_icon('arrow-left') ?> Zurück zur Baseline</a>
             <form method="get" action="/cmdb/baselines/<?= (int) $baseline->id ?>/diff" class="action-group">

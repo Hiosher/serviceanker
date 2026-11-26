@@ -916,6 +916,7 @@ final readonly class TicketController
         $cis = $this->cmdbService->getAllCis();
 
         View::render('tickets/create_change', [
+            'pageTitle' => 'Neue Änderung (Change Request) planen – ServiceAnker',
             'impacts'   => Impact::cases(),
             'urgencies' => Urgency::cases(),
             'cis'       => $cis,

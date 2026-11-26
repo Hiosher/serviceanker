@@ -26,13 +26,16 @@ declare(strict_types=1);
  * @var bool $canViewAccounts
  * @var bool $canViewMonitor
  * @var bool $canManageQueue
+ * @var bool $canViewTemplates
+ * @var array<string, array{categoryKey: string, categoryLabel: string, items: list<array<string, mixed>>}> $templateGroups
+ * @var int $templateCount
+ * @var ?int $templateScopeCenterId
  */
 ?>
 
 <div class="adm-mail-root" data-admin-mail-root>
     <div class="card adm-mail-card-shell mb-lg">
-        <div class="adm-mail-hub-header">
-            <h2>E-Mail-Administration</h2>
+        <div class="adm-mail-hub-header justify-content-end">
             <div class="action-group">
                 <?php if ($canManageAccounts): ?>
                     <a href="/admin/mail-accounts/create" class="btn btn-primary btn-sm">
@@ -59,6 +62,12 @@ declare(strict_types=1);
                 <button type="button" class="adm-mail-tab-btn<?= $activeTab === 'center-profiles' ? ' active' : '' ?>" data-mail-tab="tab-center-profiles">
                     <?= svg_icon('layers') ?> Service-Center
                     <span class="badge badge-neutral"><?= (int) count($serviceCenters) ?></span>
+                </button>
+            <?php endif; ?>
+            <?php if ($canViewTemplates): ?>
+                <button type="button" class="adm-mail-tab-btn<?= $activeTab === 'templates' ? ' active' : '' ?>" data-mail-tab="tab-templates">
+                    <?= svg_icon('file-text') ?> Vorlagen
+                    <span class="badge badge-neutral"><?= (int) $templateCount ?></span>
                 </button>
             <?php endif; ?>
             <?php if ($canViewMonitor): ?>
@@ -841,6 +850,107 @@ declare(strict_types=1);
                         </button>
                     </div>
                 </form>
+            </div>
+        <?php endif; ?>
+
+        <?php if ($canViewTemplates): ?>
+            <div id="tab-templates" class="adm-mail-tab-content<?= $activeTab === 'templates' ? ' active' : '' ?>">
+                <div class="adm-mail-template-toolbar">
+                    <form method="GET" action="/admin/mail" class="adm-mail-template-scope-form">
+                        <input type="hidden" name="tab" value="templates">
+                        <label for="tpl-scope-select" class="adm-mail-template-scope-label">Geltungsbereich:</label>
+                        <select name="tpl_sc" id="tpl-scope-select" class="form-control form-control-sm" data-template-scope-select>
+                            <option value="" <?= $templateScopeCenterId === null ? 'selected' : '' ?>>Global (Systemstandard)</option>
+                            <?php foreach ($allowedCenters as $center): ?>
+                                <option value="<?= (int) $center->id ?>" <?= $templateScopeCenterId === $center->id ? 'selected' : '' ?>>
+                                    Service-Center: <?= e($center->name) ?>
+                                </option>
+                            <?php endforeach; ?>
+                        </select>
+                        <button type="submit" class="btn btn-outline btn-sm">Anzeigen</button>
+                    </form>
+                </div>
+
+                <?php if ($templateGroups === []): ?>
+                    <div class="card">
+                        <div class="card-body">
+                            <p class="text-muted mb-0">Für die aktuelle Modul- und Geltungsbereichs-Auswahl sind keine E-Mail-Vorlagen verfügbar.</p>
+                        </div>
+                    </div>
+                <?php else: ?>
+                    <?php foreach ($templateGroups as $group): ?>
+                        <div class="card mb-lg">
+                            <div class="card-header">
+                                <h2><?= e($group['categoryLabel']) ?></h2>
+                                <span class="badge badge-neutral"><?= (int) count($group['items']) ?></span>
+                            </div>
+                            <div class="card-body p-0">
+                                <div class="table-responsive">
+                                    <table class="data-table">
+                                        <thead>
+                                            <tr>
+                                                <th>Vorlage &amp; Ereignis</th>
+                                                <th>Betreff-Vorlage</th>
+                                                <th>Herkunft</th>
+                                                <th>Versand</th>
+                                                <th class="text-right">Aktion</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            <?php foreach ($group['items'] as $item): ?>
+                                                <?php
+                                                /** @var \App\Enums\SystemEmailTemplate $tplEnum */
+                                                $tplEnum = $item['template'];
+                                                $tplSource = (string) $item['source'];
+                                                $tplActive = (bool) $item['isActive'];
+                                                $editHref = '/admin/mail/templates/' . rawurlencode($tplEnum->value) . '/edit'
+                                                    . ($templateScopeCenterId !== null ? '?sc=' . (int) $templateScopeCenterId : '');
+                                                $canEditRow = $canManageMail && ($userRole !== 'teamlead' || $templateScopeCenterId !== null);
+                                                ?>
+                                                <tr>
+                                                    <td>
+                                                        <strong><?= e($tplEnum->label()) ?></strong>
+                                                        <div class="adm-mail-template-meta">
+                                                            <code><?= e($tplEnum->value) ?></code>
+                                                            <?php if ($tplEnum->isMandatory()): ?>
+                                                                <span class="badge badge-info">Pflicht</span>
+                                                            <?php endif; ?>
+                                                        </div>
+                                                    </td>
+                                                    <td class="text-mono adm-mail-template-subject-cell">
+                                                        <?= e((string) $item['subjectTemplate']) ?>
+                                                    </td>
+                                                    <td>
+                                                        <?php if ($tplSource === 'center_override'): ?>
+                                                            <span class="badge badge-info">Service-Center</span>
+                                                        <?php elseif ($tplSource === 'global_custom'): ?>
+                                                            <span class="badge badge-success">Global angepasst</span>
+                                                        <?php else: ?>
+                                                            <span class="badge badge-neutral">Systemstandard</span>
+                                                        <?php endif; ?>
+                                                    </td>
+                                                    <td>
+                                                        <?php if ($tplActive): ?>
+                                                            <span class="badge badge-success">Aktiv</span>
+                                                        <?php else: ?>
+                                                            <span class="badge badge-warning">Pausiert</span>
+                                                        <?php endif; ?>
+                                                    </td>
+                                                    <td class="text-right">
+                                                        <a href="<?= e($editHref) ?>" class="btn btn-outline btn-sm">
+                                                            <?= svg_icon($canEditRow ? 'edit' : 'eye') ?>
+                                                            <?= $canEditRow ? 'Bearbeiten' : 'Ansehen' ?>
+                                                        </a>
+                                                    </td>
+                                                </tr>
+                                            <?php endforeach; ?>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    <?php endforeach; ?>
+                <?php endif; ?>
             </div>
         <?php endif; ?>
     </div>

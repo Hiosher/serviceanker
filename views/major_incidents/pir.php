@@ -27,7 +27,6 @@ $canClose = \App\Core\Session::hasPermission('major_incident.close')
             <a href="/major-incidents/<?= e($mi->id) ?>/war-room" class="btn btn-outline btn-xs">&larr; Zum War-Room</a>
             <span class="badge <?= e($mi->currentStatus->badgeClass()) ?>"><?= e($mi->currentStatus->label()) ?></span>
         </div>
-        <h2 style="margin:0;font-size:1.35rem;">Nachbetrachtung (Post-Incident Review / PIR)</h2>
     </div>
     <div style="display:flex;gap:0.5rem;">
         <button type="button" class="btn btn-primary btn-sm" data-print-page="true">

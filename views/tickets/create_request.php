@@ -23,10 +23,7 @@ $selectedCategory = $selectedCategory ?? '';
 <?php if ($activeItem === null): ?>
     <!-- Katalog-Übersicht mit Such- und Filterfunktion -->
     <section class="card">
-        <div class="card-header flex-between">
-            <div>
-                <h2>Servicekatalog</h2>
-            </div>
+        <div class="card-header flex-between justify-content-end">
             <a href="/tickets" class="btn btn-outline btn-sm">&larr; Zurück</a>
         </div>
 
@@ -138,10 +135,7 @@ $selectedCategory = $selectedCategory ?? '';
     <!-- Erfassungsmaske für die gewählte Leistung -->
     <div class="grid-admin-users">
         <section class="card">
-            <div class="card-header flex-between">
-                <div>
-                    <h2>Anfrage stellen</h2>
-                </div>
+            <div class="card-header flex-between justify-content-end">
                 <a href="/tickets/create-request" class="btn btn-outline btn-sm">&larr; Zurück zum Katalog</a>
             </div>
 

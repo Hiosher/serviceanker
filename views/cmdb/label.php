@@ -12,7 +12,6 @@
 <div class="no-print mb-lg flex-between">
     <div class="action-group">
         <a href="/cmdb/<?= (int) $ci->id ?>" class="btn btn-outline btn-sm"><?= svg_icon('arrow-left') ?> Zurück (<?= e($ci->ciNumber) ?>)</a>
-        <h2 class="mt-0 mb-0">Geräte-Etikett</h2>
     </div>
     <div class="action-group">
         <a href="/cmdb/<?= (int) $ci->id ?>/label?format=svg" class="btn btn-outline btn-sm" download="asset-label-<?= e($ci->ciNumber) ?>.svg">

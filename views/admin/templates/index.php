@@ -19,7 +19,7 @@ $csrfToken = Session::getCsrfToken();
 ?>
 <div class="card">
     <div class="card-header flex-between">
-        <h2>Vorlagen (<?= (int) count($templates) ?>)</h2>
+        <span class="badge badge-neutral"><?= (int) count($templates) ?> Vorlagen</span>
         <?php if ($canManage): ?>
             <div class="action-group">
                 <a href="/admin/templates/create?type=incident" class="btn btn-outline btn-sm">

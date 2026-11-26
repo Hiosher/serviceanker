@@ -22,10 +22,6 @@ $entitlementsJson = json_encode(array_values(array_map(static function (\App\Mod
 }, $allEntitlements ?? [])), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP);
 ?>
 <div class="card">
-    <div class="card-header">
-        <h2>Berechtigung anfordern (Service-Katalog)</h2>
-    </div>
-
     <div class="card-body">
         <form method="POST" action="/irm/request" class="form-stack" data-irm-request-form="true" data-entitlements="<?= e((string) $entitlementsJson) ?>">
             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">

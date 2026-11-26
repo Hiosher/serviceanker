@@ -56,8 +56,7 @@
 <?php endif; ?>
 
 <div class="card mb-lg">
-    <div class="card-header flex-between">
-        <h2>Lizenzverwaltung (SAM)</h2>
+    <div class="card-header flex-between justify-content-end">
         <div class="action-group">
             <a href="/contracts" class="btn btn-outline btn-sm">
                 <?= svg_icon('file-text') ?> IT-Verträge

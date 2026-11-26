@@ -38,7 +38,6 @@ $fillClass = $license->isOverbooked()
     <div class="card">
         <div class="card-header flex-between">
             <div>
-                <h2><?= e($license->name) ?></h2>
                 <div class="text-muted"><?= e($license->publisher) ?></div>
             </div>
             <span class="badge badge-neutral">

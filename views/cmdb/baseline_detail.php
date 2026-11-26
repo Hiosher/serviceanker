@@ -9,7 +9,7 @@
 <div class="card mb-lg">
     <div class="card-header flex-between">
         <div class="action-group">
-            <h2>Soll-Konfiguration (Baseline) <?= e($baseline->baselineNumber) ?>: <?= e($baseline->name) ?></h2>
+            <h2><?= e($baseline->name) ?></h2>
             <span class="badge <?= e($baseline->status->badgeClass()) ?>"><?= e($baseline->status->label()) ?></span>
         </div>
         <div class="action-group">

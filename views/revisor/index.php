@@ -9,11 +9,8 @@
 $canViewIp = \App\Core\Session::hasPermission('audit.view_ip');
 ?>
 <div class="card mb-lg">
-    <div class="card-header flex-between">
-        <div>
-            <h2>Revision (Audit-Trail)</h2>
-        </div>
-        <div class="d-flex gap-xs">
+    <div class="card-header flex-between justify-content-end">
+        <div class="action-group">
             <a href="/reports/export?type=audit_compliance&format=csv" class="btn btn-primary btn-sm">
                 <?= svg_icon('download') ?> CSV exportieren
             </a>

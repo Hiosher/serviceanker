@@ -7,8 +7,7 @@ declare(strict_types=1);
  * @var list<\App\Enums\CiType> $ciTypes
  */
 ?>
-<div class="adm-int-toolbar">
-    <h2>Typ-Vorlagen – Inventar (CMDB)</h2>
+<div class="adm-int-toolbar justify-content-end">
     <div class="action-group">
         <a href="/cmdb" class="btn btn-outline btn-sm">
             <?= svg_icon('arrow-left') ?> Zurück zum Inventar

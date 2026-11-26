@@ -9,9 +9,6 @@
 </div>
 
 <div class="card form-card-narrow">
-    <div class="card-header">
-        <h2>Neuen Software-Lizenzpool erfassen</h2>
-    </div>
     <div class="card-body">
         <form method="post" action="/licenses" class="form-stack">
             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">

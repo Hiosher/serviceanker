@@ -88,7 +88,6 @@ $attributesJson = json_encode($ciAttributes, JSON_UNESCAPED_UNICODE | JSON_HEX_T
     <div class="card">
         <div class="card-header flex-between">
             <div>
-                <h2><?= e($ci->name) ?></h2>
                 <div class="text-muted text-mono"><?= e($ci->ciNumber) ?></div>
                 <?php if (!empty($ci->externalSource)): ?>
                     <div class="action-group">

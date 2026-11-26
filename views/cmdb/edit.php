@@ -23,8 +23,7 @@ $attributesJson = json_encode($ciAttributes, JSON_UNESCAPED_UNICODE | JSON_HEX_T
 
 <div class="card">
     <div class="card-header">
-        <h2>Inventarobjekt (CI) bearbeiten: <?= e($ci->name) ?></h2>
-        <div class="text-muted text-mono"><?= e($ci->ciNumber) ?></div>
+        <span class="badge badge-neutral text-mono"><?= e($ci->ciNumber) ?></span>
     </div>
     <div class="card-body">
         <form method="post"

@@ -115,6 +115,7 @@ Das Layout gliedert sich in zwei Hauptbereiche:
   * Zeigt dem Anwender immer unmissverständlich, in welchem Bereich er sich aktuell befindet (z. B. „Startseite“, „Support“, „Tickets > Störung melden“).
   * Über das Pin-Icon (`svg_icon('pin')`) neben dem Seitentitel sowie die anschließende Schnellzugriffsleiste (`UserQuickLinkController`, `F-040`) können bis zu 8 häufig genutzte Ansichten angeheftet und über den `+`-Dialog verwaltet werden.
   * Klare, schnörkellose Typografie ohne redundante Untertitel.
+  * **Keine redundante Seitenüberschrift im Inhaltsbereich:** Da der Seitentitel bereits prominent als `<h1>` in der Topbar angezeigt wird, darf er in der View nicht erneut als (fast) identisches `<h2>` in einer Toolbar oder im Kopf der Hauptkarte wiederholt werden. Zähler werden stattdessen als kompaktes `.badge-neutral` dargestellt und Aktions-Buttons rechtsbündig (`.justify-content-end`) ausgerichtet. `<h2>` bleibt echten, voneinander abgegrenzten Unterabschnitten vorbehalten.
 * **Zentrierte Globale Schnellsuche (`Strg + K` / Spotlight, `GlobalSearchController`):**
   * Öffnet per Klick oder Tastenkürzel `Strg + K` (`Cmd + K`) das modulübergreifende Suchfenster (`public/assets/js/modules/topbar_ergonomics.js`).
 * **Rechtsbündige Schnellaktionen (Icon-basiert):**

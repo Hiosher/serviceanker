@@ -9,7 +9,7 @@ $canManage = \App\Core\Session::hasPermission('irm.admin')
 ?>
 <div class="card">
     <div class="card-header flex-between">
-        <h2>Bereitstellungs- &amp; Provisionierungs-Warteschlange (<?= (int) count($items) ?>)</h2>
+        <span class="badge badge-neutral"><?= (int) count($items) ?> Einträge</span>
         <div class="action-group">
             <?php if ($canManage): ?>
                 <form method="POST" action="/irm/queue/run-batch" class="inline-form">

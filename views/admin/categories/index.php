@@ -20,7 +20,7 @@ $csrfToken = \App\Core\Session::getCsrfToken();
 ?>
 <div class="card">
     <div class="card-header flex-between">
-        <h2>Kategorien-Verwaltung (<?= (int) count($categories) ?>)</h2>
+        <span class="badge badge-neutral"><?= (int) count($categories) ?> Kategorien</span>
         <?php if ($canManage): ?>
             <div class="action-group">
                 <a href="/admin/categories/create" class="btn btn-primary btn-sm">

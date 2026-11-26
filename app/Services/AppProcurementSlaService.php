@@ -17,6 +17,7 @@ use App\Models\AppProcurementSlaPause;
 use App\Models\SlaProfile;
 use App\Repositories\AppProcurementBlueprintRepository;
 use App\Repositories\AppProcurementGateRepository;
+use App\Enums\SystemEmailTemplate;
 use App\Repositories\AppProcurementRepository;
 use App\Repositories\AppProcurementSlaRepository;
 use App\Repositories\AuditLogRepository;
@@ -55,6 +56,7 @@ final readonly class AppProcurementSlaService
         private ?SlaRepository $coreSlaRepository = null,
         private ?UserRepository $userRepository = null,
         private ?AuditLogRepository $auditLogRepository = null,
+        private ?EmailTemplateService $emailTemplateService = null,
     ) {
         $this->utc = new DateTimeZone('UTC');
     }
@@ -529,36 +531,49 @@ final readonly class AppProcurementSlaService
             default => 'SLA-Hinweis',
         };
 
-        $subject = sprintf('[%s] %s – Gate: %s', $request->requestNumber, $levelTitle, $gate->gateTitle);
-        $body = implode("\n", [
-            "Guten Tag,",
-            "",
-            "für den Beschaffungsvorgang '{$request->title}' ({$request->requestNumber}) wurde die folgende Eskalationsstufe erreicht:",
-            "",
-            "Stufe:             {$levelTitle}",
-            "Prüfschritt:       {$gate->gateTitle} (Phase: {$gate->stageTitle})",
-            "Anwendung:         {$request->applicationName} ({$request->vendorName})",
-            "Verbrauchte Zeit:  {$metrics->formattedElapsed()} ({$metrics->consumedPercentage}%)",
-            "Verbleibend:       {$metrics->formattedRemaining()}",
-            "Fristablauf:       " . ($metrics->dueAt?->format('d.m.Y H:i') ?? '–'),
-            "",
-            "Bitte prüfen Sie den Vorgang zeitnah im ServiceAnker-Portal:",
-            "/app-procurement/{$request->id}",
-            "",
-            "-- ",
-            "ServiceAnker Beschaffungs- & SLA-Überwachung",
-        ]);
+        $baseUrl = rtrim((string) ($_ENV['APP_URL'] ?? 'http://localhost:8080'), '/');
+        $procUrl = "{$baseUrl}/procurement/{$request->id}";
 
-        foreach ($recipients as $recipientEmail) {
-            $this->coreSlaRepository->enqueueMail(new EnqueueMailDto(
-                ticketId: null,
-                recipientEmail: $recipientEmail,
-                recipientName: $recipientEmail,
-                subject: $subject,
-                bodyText: $body,
-                eventName: 'procurement.sla.escalation',
-                messageIdHeader: sprintf('<proc-sla-%d-%d-%d@serviceanker.local>', $request->id, $gate->id, $newLevel),
-            ), $nowUtc);
+        $vars = [
+            'request_number'      => $request->requestNumber,
+            'request_title'       => $request->title,
+            'level_title'         => $levelTitle,
+            'stage_title'         => $gate->stageTitle,
+            'gate_title'          => $gate->gateTitle,
+            'application_name'    => $request->applicationName,
+            'vendor_name'         => $request->vendorName,
+            'elapsed_time'        => $metrics->formattedElapsed(),
+            'consumed_percentage' => (string) $metrics->consumedPercentage,
+            'remaining_time'      => $metrics->formattedRemaining(),
+            'due_at'              => $metrics->dueAt?->format('d.m.Y H:i') ?? '–',
+            'procurement_url'     => $procUrl,
+        ];
+
+        $shouldSend = true;
+        if ($this->emailTemplateService !== null) {
+            $rendered   = $this->emailTemplateService->renderTemplate(SystemEmailTemplate::PROCUREMENT_SLA_ESCALATION, $vars, $request->serviceCenterId);
+            $shouldSend = $rendered->shouldSend;
+            $subject    = $rendered->subject;
+            $body       = $rendered->bodyText;
+        } else {
+            $vars['signature'] = SystemEmailTemplate::PROCUREMENT_SLA_ESCALATION->defaultSignatureFallback();
+            $subject = trim(EmailTemplateService::interpolate(SystemEmailTemplate::PROCUREMENT_SLA_ESCALATION->defaultSubject(), $vars));
+            $body    = trim(EmailTemplateService::interpolate(SystemEmailTemplate::PROCUREMENT_SLA_ESCALATION->defaultBody(), $vars));
+        }
+
+        if ($shouldSend) {
+            foreach ($recipients as $recipientEmail) {
+                $this->coreSlaRepository->enqueueMail(new EnqueueMailDto(
+                    ticketId: null,
+                    recipientEmail: $recipientEmail,
+                    recipientName: $recipientEmail,
+                    subject: $subject,
+                    bodyText: $body,
+                    eventName: 'procurement.sla.escalation',
+                    messageIdHeader: sprintf('<proc-sla-%d-%d-%d@serviceanker.local>', $request->id, $gate->id, $newLevel),
+                    serviceCenterId: $request->serviceCenterId,
+                ), $nowUtc);
+            }
         }
 
         if ($this->auditLogRepository !== null) {

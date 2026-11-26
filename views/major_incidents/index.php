@@ -9,14 +9,6 @@
  * @var int $totalPages
  */
 ?>
-<div class="content-header flex-between mb-lg">
-    <div>
-        <h2 style="display:flex;align-items:center;gap:0.5rem;font-size:1.35rem;margin:0;">
-            <span class="text-danger"><?= svg_icon('zap') ?></span>
-            Großstörungen (Major Incident Management)
-        </h2>
-    </div>
-</div>
 
 <!-- KPI Tiles -->
 <div class="grid-stats mb-lg" style="display:grid;grid-template-columns:repeat(auto-fit, minmax(200px, 1fr));gap:1rem;">

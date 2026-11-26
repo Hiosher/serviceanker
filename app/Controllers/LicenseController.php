@@ -149,7 +149,7 @@ final readonly class LicenseController
         $contracts = $this->contractRepository->findAll();
 
         View::render('licenses/edit', [
-            'pageTitle'     => 'Software-Lizenz bearbeiten – ServiceAnker',
+            'pageTitle'     => "Software-Lizenz bearbeiten: {$license->name} – ServiceAnker",
             'license'       => $license,
             'contracts'     => $contracts,
             'licenseModels' => LicenseModel::cases(),

@@ -52,8 +52,7 @@ foreach ($groupedPermissions as $perms) {
     </div>
 
     <div class="card">
-        <div class="card-header flex-between">
-            <h2>Vier-Augen-Prinzip (Dual Control) Konfiguration</h2>
+        <div class="card-header flex-between justify-content-end">
             <span class="badge badge-warning">Privileged Access Management</span>
         </div>
 

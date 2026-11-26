@@ -126,8 +126,7 @@ $maint = $maintenanceStatus ?? [
 $csrfToken = e(\App\Core\Session::getCsrfToken());
 ?>
 <div class="card mb-lg" id="admin-settings-root" data-admin-settings>
-    <div class="card-header flex-between">
-        <h2>Systemeinstellungen &amp; Sicherheit</h2>
+    <div class="card-header flex-between justify-content-end">
         <div class="action-group">
             <a href="/admin/csat" class="btn btn-outline btn-sm"><?= svg_icon('arrow-left') ?> CSAT-Übersicht</a>
             <a href="/admin/services" class="btn btn-outline btn-sm">Services &amp; Status</a>

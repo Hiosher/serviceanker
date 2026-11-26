@@ -53,6 +53,7 @@ final readonly class CategoryController
         $serviceCenters = $this->serviceCenterService->listAllCenters();
 
         View::render('admin/categories/index', [
+            'pageTitle'        => 'Kategorien-Verwaltung – ServiceAnker',
             'categories'       => $categories,
             'serviceCenters'   => $serviceCenters,
             'selectedCenterId' => $serviceCenterId,
@@ -68,6 +69,7 @@ final readonly class CategoryController
         $serviceCenters = $this->serviceCenterService->listAllCenters();
 
         View::render('admin/categories/form', [
+            'pageTitle'      => 'Neue Kategorie anlegen – ServiceAnker',
             'category'       => null,
             'serviceCenters' => $serviceCenters,
             'title'          => 'Neue Kategorie anlegen',
@@ -110,6 +112,7 @@ final readonly class CategoryController
         $serviceCenters = $this->serviceCenterService->listAllCenters();
 
         View::render('admin/categories/form', [
+            'pageTitle'      => "Kategorie bearbeiten: {$category->name} – ServiceAnker",
             'category'       => $category,
             'serviceCenters' => $serviceCenters,
             'title'          => "Kategorie bearbeiten: {$category->name}",

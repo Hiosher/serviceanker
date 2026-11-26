@@ -430,7 +430,7 @@ final class CmdbTypeTemplatesTest
         }
 
         $this->assertNotNull($renderedHtml, 'View erfolgreich gerendert');
-        $this->assertStringContains('Vorlage für Server', $renderedHtml, 'Titel im HTML');
+        $this->assertStringContains('Zusatzfelder konfigurieren', $renderedHtml, 'Formular-Abschnitt im HTML');
         $this->assertStringContains('Betriebssystem', $renderedHtml, 'Feldname im initialen JSON');
     }
 

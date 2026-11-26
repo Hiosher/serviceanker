@@ -27,19 +27,16 @@ $baseQuery = [
 ];
 ?>
 <div id="admin-csat-root">
-    <div class="card mb-lg">
-        <div class="card-header flex-between mb-0 adm-csat-top-header">
-            <h2>Zufriedenheit (CSAT)</h2>
-            <div class="action-group">
-                <?php if ($canManage): ?>
-                    <a href="/admin/settings" class="btn btn-outline btn-sm">
-                        <?= svg_icon('edit') ?> Systemeinstellungen
-                    </a>
-                <?php endif; ?>
-                <a href="/reports" class="btn btn-secondary btn-sm">
-                    <?= svg_icon('download') ?> Berichtexport
+    <div class="adm-int-toolbar justify-content-end">
+        <div class="action-group">
+            <?php if ($canManage): ?>
+                <a href="/admin/settings" class="btn btn-outline btn-sm">
+                    <?= svg_icon('edit') ?> Systemeinstellungen
                 </a>
-            </div>
+            <?php endif; ?>
+            <a href="/reports" class="btn btn-secondary btn-sm">
+                <?= svg_icon('download') ?> Berichtexport
+            </a>
         </div>
     </div>
 

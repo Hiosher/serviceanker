@@ -53,7 +53,7 @@ final readonly class CmdbController
         $typeTemplates = $this->cmdbService->getAllTypeTemplates();
 
         View::render('cmdb/index', [
-            'pageTitle'     => 'CMDB – ServiceAnker',
+            'pageTitle'     => 'Inventar (CMDB) – ServiceAnker',
             'cis'           => $cis,
             'selectedType'  => $typeRaw,
             'selectedStatus'=> $statusRaw,

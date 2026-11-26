@@ -301,6 +301,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── QuickLinkUpdateDto.php
 │   │   ├── RecordAuditLogDto.php
 │   │   ├── RegularizeCertificationItemDto.php
+│   │   ├── RenderedEmailTemplateDto.php
 │   │   ├── ReportExportRequestDto.php
 │   │   ├── RequestEntitlementDto.php
 │   │   ├── RequestPermissionGrantDto.php
@@ -312,6 +313,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── SaveCategoryDto.php
 │   │   ├── SaveCustomGroupDto.php
 │   │   ├── SaveDeploymentTypeDto.php
+│   │   ├── SaveEmailNotificationTemplateDto.php
 │   │   ├── SaveExternalConnectorDto.php
 │   │   ├── SaveGlobalMailSettingsDto.php
 │   │   ├── SaveHttpsEnforcementDto.php
@@ -449,6 +451,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── ServiceHealthStatus.php
 │   │   ├── SlaStatus.php
 │   │   ├── StateMachineMode.php
+│   │   ├── SystemEmailTemplate.php
 │   │   ├── SystemModule.php
 │   │   ├── TicketStatus.php
 │   │   ├── TicketType.php
@@ -540,6 +543,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── ConfigurationItem.php
 │   │   ├── Contract.php
 │   │   ├── CustomGroup.php
+│   │   ├── EmailNotificationTemplate.php
 │   │   ├── GdprCleanupLog.php
 │   │   ├── Holiday.php
 │   │   ├── ImportExportTemplate.php
@@ -633,6 +637,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── ContractRepository.php
 │   │   ├── CsatRepository.php
 │   │   ├── CustomGroupRepository.php
+│   │   ├── EmailNotificationTemplateRepository.php
 │   │   ├── ImportExportTemplateRepository.php
 │   │   ├── ImportJobRepository.php
 │   │   ├── IrmRepository.php
@@ -717,6 +722,7 @@ serviceanker/                       # Repository-Root
 │       ├── DatabaseGrantGeneratorService.php
 │       ├── DatabaseMigrationService.php
 │       ├── DocumentationVisibilityService.php
+│       ├── EmailTemplateService.php
 │       ├── ExportService.php
 │       ├── ExternalCmdbConflictService.php
 │       ├── ExternalCmdbSyncService.php
@@ -882,6 +888,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 063_add_procurement_blueprint_allowed_service_centers.sql
 │   │   ├── 064_add_procurement_slas_and_reporting.sql
 │   │   ├── 065_add_webhook_secret_to_cmdb_connectors.sql
+│   │   ├── 066_add_email_notification_templates.sql
 │   │   ├── mysql/
 │   │   │   ├── 001_init_core_rbac_audit.sql
 │   │   │   ├── 002_create_tickets_and_comments.sql
@@ -946,7 +953,8 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── 062_add_replaces_procurement_id.sql
 │   │   │   ├── 063_add_procurement_blueprint_allowed_service_centers.sql
 │   │   │   ├── 064_add_procurement_slas_and_reporting.sql
-│   │   │   └── 065_add_webhook_secret_to_cmdb_connectors.sql
+│   │   │   ├── 065_add_webhook_secret_to_cmdb_connectors.sql
+│   │   │   └── 066_add_email_notification_templates.sql
 │   │   ├── pgsql/
 │   │   │   ├── 001_init_core_rbac_audit.sql
 │   │   │   ├── 002_create_tickets_and_comments.sql
@@ -1011,7 +1019,8 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── 062_add_replaces_procurement_id.sql
 │   │   │   ├── 063_add_procurement_blueprint_allowed_service_centers.sql
 │   │   │   ├── 064_add_procurement_slas_and_reporting.sql
-│   │   │   └── 065_add_webhook_secret_to_cmdb_connectors.sql
+│   │   │   ├── 065_add_webhook_secret_to_cmdb_connectors.sql
+│   │   │   └── 066_add_email_notification_templates.sql
 │   │   └── sqlsrv/
 │   │       ├── 001_init_core_rbac_audit.sql
 │   │       ├── 002_create_tickets_and_comments.sql
@@ -1076,7 +1085,8 @@ serviceanker/                       # Repository-Root
 │   │       ├── 062_add_replaces_procurement_id.sql
 │   │       ├── 063_add_procurement_blueprint_allowed_service_centers.sql
 │   │       ├── 064_add_procurement_slas_and_reporting.sql
-│   │       └── 065_add_webhook_secret_to_cmdb_connectors.sql
+│   │       ├── 065_add_webhook_secret_to_cmdb_connectors.sql
+│   │       └── 066_add_email_notification_templates.sql
 │   └── seeds/                              # Initiale Stammdaten & Entwicklungs-Testdaten
 │       ├── .gitkeep
 │       ├── DatabaseSeeder.php
@@ -1163,6 +1173,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 065-decouple-mail-from-ticketing.md
 │   │   ├── 066-hybrid-error-modal-and-layout-error-page.md
 │   │   ├── 067-configurable-user-manual-visibility.md
+│   │   ├── 068-editable-system-email-templates.md
 │   │   └── _template.md
 │   ├── FolderTree.md                       # Automatisierte Projekt- und Verzeichnisstruktur
 │   ├── gui_guidelines.md                   # GUI Design- & Gestaltungsrichtlinien
@@ -1314,6 +1325,7 @@ serviceanker/                       # Repository-Root
 │       ├── DocumentationVisibilityServiceTest.php
 │       ├── DynamicDualControlAndPrivilegedRolesTest.php
 │       ├── DynamicTemplatesCmdbWorkflowsTest.php
+│       ├── EmailTemplateServiceTest.php
 │       ├── EnterpriseChangeManagementTest.php
 │       ├── ExtendedApprovalsAndDeputiesTest.php
 │       ├── ExternalCmdbIntegrationTest.php
@@ -1399,7 +1411,8 @@ serviceanker/                       # Repository-Root
     │   │   └── index.php
     │   ├── mail/
     │   │   ├── center_profile_edit.php
-    │   │   └── index.php
+    │   │   ├── index.php
+    │   │   └── template_edit.php
     │   ├── mail_accounts/
     │   │   ├── form.php
     │   │   └── index.php

@@ -19,11 +19,7 @@ $initialFields = $template->fields;
 $initialSchemaJson = (string) json_encode($template->toSchemaArray(), JSON_UNESCAPED_UNICODE);
 ?>
 <div id="cmdb-type-template-root" data-admin-integrations="true">
-    <div class="adm-int-toolbar">
-        <div class="adm-int-heading-icon">
-            <?= $ciType->icon() ?>
-            <h2><?= $isCreate ? 'Neue Typ-Vorlage (CMDB) erstellen' : 'Vorlage für ' . e($ciType->label()) ?></h2>
-        </div>
+    <div class="adm-int-toolbar justify-content-end">
         <a href="/admin/cmdb/templates" class="btn btn-outline btn-sm">
             <?= svg_icon('arrow-left') ?> Zurück zur Übersicht
         </a>

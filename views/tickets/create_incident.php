@@ -28,10 +28,7 @@ $incidentTemplatesJson = json_encode(array_map(fn($t) => [
 ], $templates), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE);
 ?>
 <div class="card">
-    <div class="card-header flex-between">
-        <div>
-            <h2>Störung melden</h2>
-        </div>
+    <div class="card-header flex-between justify-content-end">
         <a href="/tickets" class="btn btn-outline btn-sm">&larr; Zurück</a>
     </div>
 

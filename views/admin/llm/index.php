@@ -23,11 +23,7 @@ use App\Core\Session;
 $csrfToken = Session::getCsrfToken();
 ?>
 <div id="llm-admin-root" data-admin-integrations="true">
-    <div class="adm-int-toolbar">
-        <div class="adm-int-heading-icon">
-            <?= svg_icon('sparkles', ['class' => 'text-primary']) ?>
-            <h2>Künstliche Intelligenz &amp; LLM-Core</h2>
-        </div>
+    <div class="adm-int-toolbar justify-content-end">
         <div class="action-group">
             <a href="/admin/modules" class="btn btn-outline btn-sm">
                 <?= svg_icon('sliders') ?> Modulverwaltung

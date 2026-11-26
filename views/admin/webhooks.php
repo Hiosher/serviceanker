@@ -16,8 +16,7 @@ $csrfToken = Session::getCsrfToken();
 $activeTab = $queueFilter !== '' ? 'queue-tab' : 'sub-tab';
 ?>
 <div id="webhooks-admin-root" data-admin-integrations="true" data-initial-tab="<?= e($activeTab) ?>">
-    <div class="adm-int-toolbar">
-        <h2>Webhooks &amp; Monitoring-Schnittstellen</h2>
+    <div class="adm-int-toolbar justify-content-end">
         <a href="/admin/webhooks" class="btn btn-outline btn-sm">
             <?= svg_icon('refresh') ?> Aktualisieren
         </a>

@@ -17,6 +17,7 @@ use App\Exceptions\NotFoundException;
 use App\Exceptions\ValidationException;
 use App\Models\MonitoredService;
 use App\Models\ServiceIncidentBroadcast;
+use App\Enums\SystemEmailTemplate;
 use App\Repositories\SlaRepository;
 use App\Repositories\StatusPageRepository;
 use DateTimeImmutable;
@@ -35,6 +36,7 @@ final readonly class StatusPageService
         private PDO $pdo,
         private ?SmtpQueueService $smtpQueueService = null,
         private ?SlaRepository $slaRepository = null,
+        private ?EmailTemplateService $emailTemplateService = null,
     ) {}
 
     // =========================================================================
@@ -593,13 +595,20 @@ final readonly class StatusPageService
             return;
         }
 
-        $now = $this->clock->now();
-        $subject = "[Entwarnung] Störung behoben: {$title}";
-        $body = "Hallo,\n\ndie gemeldete Störung / Wartung wurde erfolgreich behoben:\n\n"
-              . "Betreff: {$title}\n\n"
-              . "Der Service steht ab sofort wieder regulär zur Verfügung.\n\n"
-              . "Mit freundlichen Grüßen,\n"
-              . "Dein ServiceAnker IT Service Desk";
+        $now  = $this->clock->now();
+        $vars = ['broadcast_title' => $title];
+        if ($this->emailTemplateService !== null) {
+            $rendered = $this->emailTemplateService->renderTemplate(SystemEmailTemplate::BROADCAST_RESOLVED, $vars, null);
+            if (!$rendered->shouldSend) {
+                return;
+            }
+            $subject = $rendered->subject;
+            $body    = $rendered->bodyText;
+        } else {
+            $vars['signature'] = SystemEmailTemplate::BROADCAST_RESOLVED->defaultSignatureFallback();
+            $subject = trim(EmailTemplateService::interpolate(SystemEmailTemplate::BROADCAST_RESOLVED->defaultSubject(), $vars));
+            $body    = trim(EmailTemplateService::interpolate(SystemEmailTemplate::BROADCAST_RESOLVED->defaultBody(), $vars));
+        }
 
         foreach ($subscribers as $sub) {
             $mailDto = new EnqueueMailDto(

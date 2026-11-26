@@ -39,8 +39,7 @@ $colors = [
 ];
 ?>
 <div class="card adm-cat-form-card" id="admin-category-form-root" data-is-edit="<?= $isEdit ? '1' : '0' ?>">
-    <div class="card-header flex-between">
-        <h2><?= e((string) $title) ?></h2>
+    <div class="card-header flex-between justify-content-end">
         <a href="/admin/categories" class="btn btn-outline btn-sm">
             <?= svg_icon('arrow-left') ?> Zurück zur Übersicht
         </a>

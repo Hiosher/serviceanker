@@ -262,7 +262,7 @@ $buildSortUrl = function(string $column) use ($currentParams, $filter): string {
 <section class="card">
     <div class="card-header flex-between">
         <div style="display:flex;align-items:center;gap:0.75rem;flex-wrap:wrap;">
-            <h2>Tickets (<?= e(count($tickets)) ?>)</h2>
+            <span class="badge badge-neutral"><?= e(count($tickets)) ?> Tickets</span>
             <?php if (!empty($filter->searchQuery)): ?>
                 <span class="text-muted" style="font-size:0.85rem;display:inline-flex;align-items:center;gap:0.4rem;">
                     Suche: <strong>&ldquo;<?= e($filter->searchQuery) ?>&rdquo;</strong>

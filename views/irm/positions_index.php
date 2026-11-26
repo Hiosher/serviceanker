@@ -12,7 +12,7 @@ $canManage = \App\Core\Session::hasPermission('irm.positions.manage')
 ?>
 <div class="card">
     <div class="card-header flex-between">
-        <h2>Organisatorische Stellen (<?= (int) count($positions) ?>)</h2>
+        <span class="badge badge-neutral"><?= (int) count($positions) ?> Stellen</span>
         <?php if ($isIrmEnabled): ?>
         <div class="action-group">
             <a href="/irm/entitlements" class="btn btn-sm btn-outline">Sollkonzepte &amp; Systeme (CIs)</a>

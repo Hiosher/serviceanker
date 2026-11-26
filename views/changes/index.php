@@ -46,7 +46,7 @@ $canManageChange = (
 
 <div class="card">
     <div class="card-header flex-between">
-        <h2>Änderungen (<?= count($changes) ?>)</h2>
+        <span class="badge badge-neutral"><?= (int) count($changes) ?> Änderungen</span>
         <div class="actions" style="display:flex;gap:0.5rem;flex-wrap:wrap;">
             <a href="/changes/calendar" class="btn btn-outline btn-sm">
                 <?= svg_icon('calendar') ?> Änderungskalender (Change-Kalender)

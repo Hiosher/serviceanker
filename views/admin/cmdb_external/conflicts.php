@@ -15,7 +15,7 @@ $csrfToken = Session::getCsrfToken();
 
 <div class="card">
     <div class="card-header flex-between">
-        <h2>Synchronisationskonflikte – Inventar (CMDB) (<?= (int) count($conflicts) ?>)</h2>
+        <span class="badge badge-neutral"><?= (int) count($conflicts) ?> Konflikte</span>
         <a href="/admin/cmdb/external" class="btn btn-secondary btn-sm">
             <?= svg_icon('arrow-left') ?> Zurück zu Connectors
         </a>

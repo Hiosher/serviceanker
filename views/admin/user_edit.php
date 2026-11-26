@@ -13,7 +13,6 @@ declare(strict_types=1);
 
 <div class="card">
     <div class="card-header flex-between">
-        <h2>Benutzer bearbeiten: <?= e((string) $user->fullName()) ?></h2>
         <div class="badge-list">
             <span class="badge badge-neutral text-mono">@<?= e((string) $user->username) ?> (#<?= (int) $user->id ?>)</span>
 

@@ -178,7 +178,7 @@ final readonly class ContractController
         $users = $this->userRepository->findAllActive();
 
         View::render('contracts/edit', [
-            'pageTitle'        => 'Vertrag bearbeiten – ServiceAnker',
+            'pageTitle'        => "Vertrag bearbeiten: {$contract->title} – ServiceAnker",
             'contract'         => $contract,
             'users'            => $users,
             'contractStatuses' => ContractStatus::cases(),

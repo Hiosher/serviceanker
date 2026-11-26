@@ -5,8 +5,7 @@
  */
 ?>
 <div class="card">
-    <div class="card-header flex-between">
-        <h2>Daten-Export</h2>
+    <div class="card-header flex-between justify-content-end">
         <div class="action-group">
             <a href="/data/templates/export" class="btn btn-outline btn-sm">Export-Vorlagen verwalten</a>
         </div>

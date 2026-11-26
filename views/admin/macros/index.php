@@ -91,7 +91,6 @@ $initialActionsJson = json_encode($initialActions, JSON_UNESCAPED_UNICODE);
     <div class="adm-macro-header flex-between mb-lg">
         <div class="adm-macro-header-title">
             <span class="badge badge-primary"><?= svg_icon('zap') ?> 1-Klick-Automation</span>
-            <h2>1-Klick-Aktions-Makros</h2>
         </div>
         <div class="action-group">
             <a href="/admin/canned-responses" class="btn btn-outline btn-sm">

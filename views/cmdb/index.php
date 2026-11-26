@@ -18,8 +18,7 @@ if (!empty($typeTemplates)) {
 $templatesJson = json_encode($typeTemplatesData, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP);
 ?>
 <div class="card mb-lg">
-    <div class="card-header flex-between">
-        <h2>Inventar (CMDB)</h2>
+    <div class="card-header flex-between justify-content-end">
         <div class="action-group">
             <a href="/cmdb" class="btn btn-secondary btn-sm">Inventar (CMDB)</a>
             <a href="/cmdb/baselines" class="btn btn-outline btn-sm">Baselines</a>

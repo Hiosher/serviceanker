@@ -32,7 +32,6 @@ $deadline = $contract->getCancellationDeadline();
     <div class="card">
         <div class="card-header flex-between">
             <div>
-                <h2><?= e($contract->title) ?></h2>
                 <div class="text-muted text-mono"><?= e($contract->contractNumber) ?></div>
             </div>
             <span class="badge <?= e($contract->status->badgeClass()) ?>">

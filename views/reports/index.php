@@ -6,10 +6,7 @@
  */
 ?>
 <div class="card mb-lg">
-    <div class="card-header flex-between">
-        <div>
-            <h2>Kennzahlen &amp; Berichte</h2>
-        </div>
+    <div class="card-header flex-between justify-content-end">
         <button type="button" class="btn btn-primary btn-sm" data-modal-open="modal-export">
             <?= svg_icon('download') ?> Bericht exportieren
         </button>

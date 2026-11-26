@@ -48,6 +48,7 @@ final readonly class DataManagementController
         $templates = $this->templateService->listTemplates($domain, ImportExportType::IMPORT);
 
         View::render('data/templates_import', [
+            'pageTitle'       => 'Datenverwaltung: Import-Vorlagen – ServiceAnker',
             'templates'       => $templates,
             'selectedDomain'  => $domain,
             'domains'         => ImportExportDomain::cases(),
@@ -66,6 +67,7 @@ final readonly class DataManagementController
         $templates = $this->templateService->listTemplates($domain, ImportExportType::EXPORT);
 
         View::render('data/templates_export', [
+            'pageTitle'       => 'Datenverwaltung: Export-Vorlagen – ServiceAnker',
             'templates'       => $templates,
             'selectedDomain'  => $domain,
             'domains'         => ImportExportDomain::cases(),
@@ -89,6 +91,7 @@ final readonly class DataManagementController
         $fields = $this->templateService->getAvailableFields($domain, $firstEntity);
 
         View::render('data/template_form', [
+            'pageTitle'      => 'Neue ' . ($type === ImportExportType::IMPORT ? 'Import' : 'Export') . '-Vorlage – ServiceAnker',
             'template'       => null,
             'type'           => $type,
             'domain'         => $domain,
@@ -116,6 +119,7 @@ final readonly class DataManagementController
         $fields = $this->templateService->getAvailableFields($template->domain, $template->entityType);
 
         View::render('data/template_form', [
+            'pageTitle'      => 'Vorlage bearbeiten: ' . $template->name . ' – ServiceAnker',
             'template'       => $template,
             'type'           => $template->type,
             'domain'         => $template->domain,
@@ -205,6 +209,7 @@ final readonly class DataManagementController
         $templates = $this->templateService->listTemplates(null, ImportExportType::IMPORT);
 
         View::render('data/import_wizard', [
+            'pageTitle' => 'Import-Assistent – ServiceAnker',
             'templates' => $templates,
             'activeTab' => 'import_wizard',
             'preview'   => null,
@@ -245,6 +250,7 @@ final readonly class DataManagementController
             $templates = $this->templateService->listTemplates(null, ImportExportType::IMPORT);
 
             View::render('data/import_wizard', [
+                'pageTitle' => 'Import-Assistent – ServiceAnker',
                 'templates' => $templates,
                 'activeTab' => 'import_wizard',
                 'preview'   => $previewResult,
@@ -294,6 +300,7 @@ final readonly class DataManagementController
         $templates = $this->templateService->listTemplates(null, ImportExportType::EXPORT);
 
         View::render('data/export_index', [
+            'pageTitle' => 'Daten-Export – ServiceAnker',
             'templates' => $templates,
             'activeTab' => 'export',
         ]);
@@ -340,6 +347,7 @@ final readonly class DataManagementController
         $jobs = $this->jobRepository->findAll($domainStr ?: null, 100, 0);
 
         View::render('data/history', [
+            'pageTitle'      => 'Import-Verlauf & Historie – ServiceAnker',
             'jobs'           => $jobs,
             'selectedDomain' => $domainStr,
             'domains'        => ImportExportDomain::cases(),

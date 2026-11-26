@@ -5,6 +5,7 @@ namespace App\Events\Listeners;
 
 use App\DTOs\EnqueueMailDto;
 use App\Enums\NotificationEvent;
+use App\Enums\SystemEmailTemplate;
 use App\Events\Contracts\EventListenerInterface;
 use App\Events\ProcurementClarificationAnsweredEvent;
 use App\Events\ProcurementClarificationRequestedEvent;
@@ -16,6 +17,7 @@ use App\Models\AppProcurementRequest;
 use App\Models\User;
 use App\Repositories\SlaRepository;
 use App\Repositories\UserRepository;
+use App\Services\EmailTemplateService;
 use App\Services\NotificationPreferenceService;
 use PDO;
 use Throwable;
@@ -32,6 +34,7 @@ final readonly class QueueProcurementNotificationMailListener implements EventLi
         private UserRepository $userRepository,
         private PDO $pdo,
         private ?NotificationPreferenceService $notificationPreferenceService = null,
+        private ?EmailTemplateService $emailTemplateService = null,
     ) {}
 
     public function handle(object $event): void
@@ -86,26 +89,22 @@ final readonly class QueueProcurementNotificationMailListener implements EventLi
                 continue;
             }
 
-            $subject = sprintf('[%s] Prüf-Gate zugewiesen: %s (%s)', $procurement->requestNumber, $gate->gateTitle, $procurement->applicationName);
-            $body = implode("\n", [
-                "Hallo {$user->fullName()},",
-                "",
-                "im Anwendungsbeschaffungsverfahren {$procurement->requestNumber} ({$procurement->applicationName} - {$procurement->vendorName}) wurde dir oder deiner Organisationseinheit ein Prüf-Gate zur Bearbeitung zugewiesen:",
-                "",
-                "Vorgangsnummer: {$procurement->requestNumber}",
-                "Anwendung:      {$procurement->applicationName}",
-                "Hersteller:     {$procurement->vendorName}",
-                "Prüfphase:      {$gate->stageTitle}",
-                "Prüf-Gate:      {$gate->gateTitle}",
-                "Status:         {$gate->status->label()}",
-                "Antragsteller:  " . ($procurement->requesterName ?? '–'),
-                "",
-                "Bitte öffne den folgenden Link, um das Prüfformular auszufüllen und dein Votum abzugeben:",
-                $gateUrl,
-                "",
-                "-- ",
-                "ServiceAnker IT-Governance & Anwendungsbeschaffung",
-            ]);
+            $vars = [
+                'recipient_name'   => $user->fullName(),
+                'request_number'   => $procurement->requestNumber,
+                'application_name' => $procurement->applicationName,
+                'vendor_name'      => $procurement->vendorName,
+                'stage_title'      => $gate->stageTitle,
+                'gate_title'       => $gate->gateTitle,
+                'gate_status'      => $gate->status->label(),
+                'requester_name'   => $procurement->requesterName ?? '–',
+                'gate_url'         => $gateUrl,
+            ];
+
+            $rendered = $this->renderTemplate(SystemEmailTemplate::PROCUREMENT_GATE_ASSIGNED, $vars, $procurement->serviceCenterId);
+            if (!$rendered['shouldSend']) {
+                continue;
+            }
 
             $messageId = sprintf('<proc-%d-gate-%d-%s-%d@serviceanker.local>', $procurement->id, $gate->id, $event->occurredAt->format('U'), $user->id);
 
@@ -113,8 +112,8 @@ final readonly class QueueProcurementNotificationMailListener implements EventLi
                 ticketId:        null,
                 recipientEmail:  $user->email,
                 recipientName:   $user->fullName(),
-                subject:         $subject,
-                bodyText:        $body,
+                subject:         $rendered['subject'],
+                bodyText:        $rendered['body'],
                 eventName:       'procurement.gate_assigned',
                 messageIdHeader: $messageId,
                 serviceCenterId: $procurement->serviceCenterId,
@@ -141,27 +140,21 @@ final readonly class QueueProcurementNotificationMailListener implements EventLi
         $baseUrl = $this->getBaseUrl();
         $gateUrl = "{$baseUrl}/procurement/{$procurement->id}#gate-{$gate->id}";
 
-        $subject = sprintf('[%s] Rückfrage zu deinem Beschaffungsantrag: %s', $procurement->requestNumber, $gate->gateTitle);
-        $body = implode("\n", [
-            "Hallo {$requester->fullName()},",
-            "",
-            "zu deinem Anwendungsbeschaffungsantrag {$procurement->requestNumber} ({$procurement->applicationName}) liegt eine Rückfrage aus der Fachprüfung vor:",
-            "",
-            "Vorgangsnummer: {$procurement->requestNumber}",
-            "Anwendung:      {$procurement->applicationName}",
-            "Prüfphase:      {$gate->stageTitle}",
-            "Prüf-Gate:      {$gate->gateTitle}",
-            "Gestellt von:   " . ($clarification->requestedByName ?? 'Fachprüfer'),
-            "",
-            "Rückfrage:",
-            $clarification->question,
-            "",
-            "Bitte beantworte die Rückfrage über folgenden Link, damit das Prüfverfahren fortgesetzt werden kann:",
-            $gateUrl,
-            "",
-            "-- ",
-            "ServiceAnker IT-Governance & Anwendungsbeschaffung",
-        ]);
+        $vars = [
+            'recipient_name'    => $requester->fullName(),
+            'request_number'    => $procurement->requestNumber,
+            'application_name'  => $procurement->applicationName,
+            'stage_title'       => $gate->stageTitle,
+            'gate_title'        => $gate->gateTitle,
+            'requested_by_name' => $clarification->requestedByName ?? 'Fachprüfer',
+            'question'          => $clarification->question,
+            'gate_url'          => $gateUrl,
+        ];
+
+        $rendered = $this->renderTemplate(SystemEmailTemplate::PROCUREMENT_CLARIFICATION_REQUESTED, $vars, $procurement->serviceCenterId);
+        if (!$rendered['shouldSend']) {
+            return;
+        }
 
         $messageId = sprintf('<proc-%d-clarification-%d-%s@serviceanker.local>', $procurement->id, $clarification->id, $event->occurredAt->format('U'));
 
@@ -169,8 +162,8 @@ final readonly class QueueProcurementNotificationMailListener implements EventLi
             ticketId:        null,
             recipientEmail:  $requester->email,
             recipientName:   $requester->fullName(),
-            subject:         $subject,
-            bodyText:        $body,
+            subject:         $rendered['subject'],
+            bodyText:        $rendered['body'],
             eventName:       'procurement.clarification_requested',
             messageIdHeader: $messageId,
             serviceCenterId: $procurement->serviceCenterId,
@@ -197,28 +190,21 @@ final readonly class QueueProcurementNotificationMailListener implements EventLi
         $baseUrl = $this->getBaseUrl();
         $gateUrl = "{$baseUrl}/procurement/{$procurement->id}#gate-{$gate->id}";
 
-        $subject = sprintf('[%s] Rückfrage beantwortet: %s (%s)', $procurement->requestNumber, $gate->gateTitle, $procurement->applicationName);
-        $body = implode("\n", [
-            "Hallo {$reviewer->fullName()},",
-            "",
-            "der Antragsteller hat die offene Rückfrage im Prüf-Gate „{$gate->gateTitle}“ für den Beschaffungsantrag {$procurement->requestNumber} ({$procurement->applicationName}) beantwortet:",
-            "",
-            "Vorgangsnummer: {$procurement->requestNumber}",
-            "Anwendung:      {$procurement->applicationName}",
-            "Antragsteller:  " . ($procurement->requesterName ?? '–'),
-            "",
-            "Ursprüngliche Rückfrage:",
-            $clarification->question,
-            "",
-            "Antwort des Antragstellers:",
-            (string) ($clarification->answer ?? '–'),
-            "",
-            "Du kannst das Prüf-Gate nun über folgenden Link weiter bearbeiten:",
-            $gateUrl,
-            "",
-            "-- ",
-            "ServiceAnker IT-Governance & Anwendungsbeschaffung",
-        ]);
+        $vars = [
+            'recipient_name'   => $reviewer->fullName(),
+            'request_number'   => $procurement->requestNumber,
+            'application_name' => $procurement->applicationName,
+            'gate_title'       => $gate->gateTitle,
+            'requester_name'   => $procurement->requesterName ?? '–',
+            'question'         => $clarification->question,
+            'answer'           => (string) ($clarification->answer ?? '–'),
+            'gate_url'         => $gateUrl,
+        ];
+
+        $rendered = $this->renderTemplate(SystemEmailTemplate::PROCUREMENT_CLARIFICATION_ANSWERED, $vars, $procurement->serviceCenterId);
+        if (!$rendered['shouldSend']) {
+            return;
+        }
 
         $messageId = sprintf('<proc-%d-clarification-ans-%d-%s@serviceanker.local>', $procurement->id, $clarification->id, $event->occurredAt->format('U'));
 
@@ -226,8 +212,8 @@ final readonly class QueueProcurementNotificationMailListener implements EventLi
             ticketId:        null,
             recipientEmail:  $reviewer->email,
             recipientName:   $reviewer->fullName(),
-            subject:         $subject,
-            bodyText:        $body,
+            subject:         $rendered['subject'],
+            bodyText:        $rendered['body'],
             eventName:       'procurement.clarification_answered',
             messageIdHeader: $messageId,
             serviceCenterId: $procurement->serviceCenterId,
@@ -247,38 +233,49 @@ final readonly class QueueProcurementNotificationMailListener implements EventLi
                 || $this->notificationPreferenceService->shouldSendEmail($requester->id, NotificationEvent::PROCUREMENT_COMPLETED);
 
             if ($sendRequester) {
-                $subject = sprintf('[%s] Beschaffungsantrag freigegeben: %s', $procurement->requestNumber, $procurement->applicationName);
-                $body = implode("\n", [
-                    "Hallo {$requester->fullName()},",
-                    "",
-                    "dein Anwendungsbeschaffungsantrag {$procurement->requestNumber} ({$procurement->applicationName} - {$procurement->vendorName}) wurde erfolgreich durch alle Prüfinstanzen freigegeben und abgeschlossen.",
-                    "",
-                    "Status:                " . $procurement->status->label(),
-                    "Verbindliche Auflagen: " . ($procurement->compiledConditionsText ?? 'Keine besonderen Auflagen'),
-                    "",
-                    "Das vollständige Freigabedossier sowie die Dokumentation stehen im ServiceAnker-Portal zum Abruf bereit:",
-                    $procUrl,
-                    "",
-                    "-- ",
-                    "ServiceAnker IT-Governance & Anwendungsbeschaffung",
-                ]);
+                $vars = [
+                    'recipient_name'     => $requester->fullName(),
+                    'request_number'     => $procurement->requestNumber,
+                    'application_name'   => $procurement->applicationName,
+                    'vendor_name'        => $procurement->vendorName,
+                    'procurement_status' => $procurement->status->label(),
+                    'conditions_text'    => $procurement->compiledConditionsText ?? 'Keine besonderen Auflagen',
+                    'procurement_url'    => $procUrl,
+                ];
 
-                $messageId = sprintf('<proc-%d-completed-req-%s@serviceanker.local>', $procurement->id, $event->occurredAt->format('U'));
+                $rendered = $this->renderTemplate(SystemEmailTemplate::PROCUREMENT_COMPLETED, $vars, $procurement->serviceCenterId);
+                if ($rendered['shouldSend']) {
+                    $messageId = sprintf('<proc-%d-completed-req-%s@serviceanker.local>', $procurement->id, $event->occurredAt->format('U'));
 
-                $this->slaRepository->enqueueMail(new EnqueueMailDto(
-                    ticketId:        null,
-                    recipientEmail:  $requester->email,
-                    recipientName:   $requester->fullName(),
-                    subject:         $subject,
-                    bodyText:        $body,
-                    eventName:       'procurement.completed',
-                    messageIdHeader: $messageId,
-                    serviceCenterId: $procurement->serviceCenterId,
-                ), $event->occurredAt);
+                    $this->slaRepository->enqueueMail(new EnqueueMailDto(
+                        ticketId:        null,
+                        recipientEmail:  $requester->email,
+                        recipientName:   $requester->fullName(),
+                        subject:         $rendered['subject'],
+                        bodyText:        $rendered['body'],
+                        eventName:       'procurement.completed',
+                        messageIdHeader: $messageId,
+                        serviceCenterId: $procurement->serviceCenterId,
+                    ), $event->occurredAt);
+                }
             }
         }
 
         // 2. Definierte Abschluss-Verteiler (z. B. Einkauf, Controlling) informieren
+        $distVars = [
+            'request_number'     => $procurement->requestNumber,
+            'application_name'   => $procurement->applicationName,
+            'vendor_name'        => $procurement->vendorName,
+            'procurement_status' => $procurement->status->label(),
+            'requester_name'     => $procurement->requesterName ?? '–',
+            'conditions_text'    => $procurement->compiledConditionsText ?? 'Keine besonderen Auflagen',
+            'procurement_url'    => $procUrl,
+        ];
+        $distRendered = $this->renderTemplate(SystemEmailTemplate::PROCUREMENT_COMPLETED_DISTRIBUTION, $distVars, $procurement->serviceCenterId);
+        if (!$distRendered['shouldSend']) {
+            return;
+        }
+
         foreach ($procurement->completionRecipients as $email) {
             $email = trim((string) $email);
             if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
@@ -290,34 +287,14 @@ final readonly class QueueProcurementNotificationMailListener implements EventLi
                 continue;
             }
 
-            $subject = sprintf('[%s] Freigabedossier Anwendungsbeschaffung: %s (%s)', $procurement->requestNumber, $procurement->applicationName, $procurement->vendorName);
-            $body = implode("\n", [
-                "Sehr geehrte Damen und Herren,",
-                "",
-                "das Anwendungsbeschaffungsverfahren {$procurement->requestNumber} ({$procurement->applicationName} - {$procurement->vendorName}) wurde erfolgreich durch alle Prüfinstanzen freigegeben und abgeschlossen.",
-                "",
-                "Vorgangsnummer:        {$procurement->requestNumber}",
-                "Anwendung:             {$procurement->applicationName}",
-                "Hersteller:            {$procurement->vendorName}",
-                "Status:                " . $procurement->status->label(),
-                "Antragsteller:         " . ($procurement->requesterName ?? '–'),
-                "Verbindliche Auflagen: " . ($procurement->compiledConditionsText ?? 'Keine besonderen Auflagen'),
-                "",
-                "Das vollständige Freigabedossier steht im ServiceAnker-Portal zum Abruf bereit:",
-                $procUrl,
-                "",
-                "-- ",
-                "ServiceAnker IT-Governance & Anwendungsbeschaffung",
-            ]);
-
             $messageId = sprintf('<proc-%d-completed-dist-%s-%d@serviceanker.local>', $procurement->id, $event->occurredAt->format('U'), abs(crc32($email)));
 
             $this->slaRepository->enqueueMail(new EnqueueMailDto(
                 ticketId:        null,
                 recipientEmail:  $email,
                 recipientName:   null,
-                subject:         $subject,
-                bodyText:        $body,
+                subject:         $distRendered['subject'],
+                bodyText:        $distRendered['body'],
                 eventName:       'procurement.completed',
                 messageIdHeader: $messageId,
                 serviceCenterId: $procurement->serviceCenterId,
@@ -341,26 +318,20 @@ final readonly class QueueProcurementNotificationMailListener implements EventLi
         $baseUrl = $this->getBaseUrl();
         $procUrl = "{$baseUrl}/procurement/{$procurement->id}";
 
-        $subject = sprintf('[%s] Beschaffungsantrag abgelehnt: %s', $procurement->requestNumber, $procurement->applicationName);
-        $body = implode("\n", [
-            "Hallo {$requester->fullName()},",
-            "",
-            "dein Anwendungsbeschaffungsantrag {$procurement->requestNumber} ({$procurement->applicationName} - {$procurement->vendorName}) wurde leider abgelehnt.",
-            "",
-            "Vorgangsnummer: {$procurement->requestNumber}",
-            "Anwendung:      {$procurement->applicationName}",
-            "Hersteller:     {$procurement->vendorName}",
-            "Status:         " . $procurement->status->label(),
-            "",
-            "Begründung / Kommentar:",
-            (string) ($event->reason ?? '– Keine Begründung angegeben –'),
-            "",
-            "Details zum Prüfverlauf findest du im ServiceAnker-Portal:",
-            $procUrl,
-            "",
-            "-- ",
-            "ServiceAnker IT-Governance & Anwendungsbeschaffung",
-        ]);
+        $vars = [
+            'recipient_name'     => $requester->fullName(),
+            'request_number'     => $procurement->requestNumber,
+            'application_name'   => $procurement->applicationName,
+            'vendor_name'        => $procurement->vendorName,
+            'procurement_status' => $procurement->status->label(),
+            'rejection_reason'   => (string) ($event->reason ?? '– Keine Begründung angegeben –'),
+            'procurement_url'    => $procUrl,
+        ];
+
+        $rendered = $this->renderTemplate(SystemEmailTemplate::PROCUREMENT_REJECTED, $vars, $procurement->serviceCenterId);
+        if (!$rendered['shouldSend']) {
+            return;
+        }
 
         $messageId = sprintf('<proc-%d-rejected-%s@serviceanker.local>', $procurement->id, $event->occurredAt->format('U'));
 
@@ -368,12 +339,35 @@ final readonly class QueueProcurementNotificationMailListener implements EventLi
             ticketId:        null,
             recipientEmail:  $requester->email,
             recipientName:   $requester->fullName(),
-            subject:         $subject,
-            bodyText:        $body,
+            subject:         $rendered['subject'],
+            bodyText:        $rendered['body'],
             eventName:       'procurement.rejected',
             messageIdHeader: $messageId,
             serviceCenterId: $procurement->serviceCenterId,
         ), $event->occurredAt);
+    }
+
+    /**
+     * @param array<string, string|int|float|bool|null> $variables
+     * @return array{shouldSend: bool, subject: string, body: string}
+     */
+    private function renderTemplate(SystemEmailTemplate $template, array $variables, ?int $serviceCenterId): array
+    {
+        if ($this->emailTemplateService !== null) {
+            $rendered = $this->emailTemplateService->renderTemplate($template, $variables, $serviceCenterId);
+            return [
+                'shouldSend' => $rendered->shouldSend,
+                'subject'    => $rendered->subject,
+                'body'       => $rendered->bodyText,
+            ];
+        }
+
+        $variables['signature'] = $template->defaultSignatureFallback();
+        return [
+            'shouldSend' => true,
+            'subject'    => trim(EmailTemplateService::interpolate($template->defaultSubject(), $variables)),
+            'body'       => trim(EmailTemplateService::interpolate($template->defaultBody(), $variables)),
+        ];
     }
 
     /**

@@ -16,8 +16,7 @@ $canSyncLdap = \App\Core\Session::hasPermission('ldap.sync')
 $activeEncryption = $config?->encryption ?? \App\Enums\LdapEncryption::LDAPS;
 ?>
 
-<div class="adm-ldap-toolbar">
-    <h2>Verzeichnisdienst (LDAP)</h2>
+<div class="adm-ldap-toolbar justify-content-end">
     <div class="action-group">
         <a href="/admin/users" class="btn btn-sm btn-outline"><?= svg_icon('users') ?> Benutzerverwaltung</a>
         <a href="/admin/roles" class="btn btn-sm btn-outline"><?= svg_icon('shield') ?> Rollenverwaltung</a>

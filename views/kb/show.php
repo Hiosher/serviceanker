@@ -12,8 +12,7 @@
 <div class="card mb-lg">
     <div class="card-header flex-between">
         <div>
-            <h2><?= e($article->title) ?></h2>
-            <div class="text-muted small mt-xs">
+            <div class="text-muted small">
                 Von <?= e($article->authorName ?? 'Support') ?> am <?= e(\App\Core\View::formatLocal($article->createdAt, 'd.m.Y')) ?>
                 &bull; <?= e($article->viewCount) ?> Aufrufe &bull; <?= e($article->helpfulCount) ?> positiv
             </div>

@@ -14,7 +14,6 @@ declare(strict_types=1);
             <a href="/admin/mail?tab=center-profiles" class="adm-mail-back-link">
                 <?= svg_icon('arrow-left') ?> Zurück
             </a>
-            <h2 class="mt-0 mb-0">Profil: <?= e($center->name) ?></h2>
         </div>
     </div>
 

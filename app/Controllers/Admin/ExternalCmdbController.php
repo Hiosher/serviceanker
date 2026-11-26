@@ -47,6 +47,7 @@ final readonly class ExternalCmdbController
         }
 
         View::render('admin/cmdb_external/index', [
+            'pageTitle'         => 'Externe CMDB-Quellen – ServiceAnker',
             'connectors'        => $connectors,
             'pendingQueueCount' => $pendingQueueCount,
             'openConflictCount' => $openConflictCount,
@@ -58,6 +59,7 @@ final readonly class ExternalCmdbController
     public function create(Request $request): void
     {
         View::render('admin/cmdb_external/form', [
+            'pageTitle'     => 'Neuen Inventar-Connector (CMDB) anlegen – ServiceAnker',
             'connector'     => null,
             'providers'     => CmdbProviderType::cases(),
             'syncModes'     => CmdbSyncMode::cases(),
@@ -120,6 +122,7 @@ final readonly class ExternalCmdbController
         }
 
         View::render('admin/cmdb_external/form', [
+            'pageTitle'  => "Connector bearbeiten: {$connector->name} – ServiceAnker",
             'connector'  => $connector,
             'providers'  => CmdbProviderType::cases(),
             'syncModes'  => CmdbSyncMode::cases(),
@@ -254,6 +257,7 @@ final readonly class ExternalCmdbController
         }
 
         View::render('admin/cmdb_external/conflicts', [
+            'pageTitle'    => 'Synchronisationskonflikte – Inventar (CMDB) – ServiceAnker',
             'conflicts'    => $conflicts,
             'flashSuccess' => Session::getFlash('success'),
             'flashError'   => Session::getFlash('error'),

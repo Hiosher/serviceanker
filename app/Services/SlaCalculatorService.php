@@ -14,6 +14,7 @@ use App\DTOs\UpdateHolidayDto;
 use App\DTOs\UpdateRoutingRuleDto;
 use App\DTOs\UpdateSlaProfileDto;
 use App\Enums\SlaStatus;
+use App\Enums\SystemEmailTemplate;
 use App\Events\SlaBreachedEvent;
 use App\Exceptions\NotFoundException;
 use App\Exceptions\ValidationException;
@@ -59,6 +60,7 @@ final readonly class SlaCalculatorService
         private ?StatusPageRepository $statusPageRepository = null,
         private ?EventDispatcher $eventDispatcher = null,
         private ?NotificationPreferenceService $notificationPreferenceService = null,
+        private ?EmailTemplateService $emailTemplateService = null,
     ) {
         $this->utc = new DateTimeZone('UTC');
     }
@@ -1091,38 +1093,46 @@ final readonly class SlaCalculatorService
             }
         }
 
-        $prefix    = $isBreach ? '🚨 SLA-BRUCH ESKALATION' : '⚠️ SLA-VORWARNUNG';
-        $subject   = sprintf('[%s] %s: %s (%s%% verbraucht)', $ticket->ticketNumber, $prefix, $ticket->title, $metrics->consumedPercentage);
+        $templateEnum = $isBreach ? SystemEmailTemplate::SLA_BREACHED : SystemEmailTemplate::SLA_WARNING;
+        $vars = [
+            'recipient_name'      => $recipientName,
+            'ticket_number'       => $ticket->ticketNumber,
+            'ticket_title'        => $ticket->title,
+            'ticket_priority'     => $ticket->priority->label(),
+            'sla_profile_name'    => $metrics->profile?->name ?? 'Standard',
+            'consumed_percentage' => (string) $metrics->consumedPercentage,
+            'elapsed_time'        => $metrics->formattedElapsedBusinessTime(),
+            'remaining_time'      => $metrics->formattedRemainingBusinessTime(),
+        ];
 
-        $body = implode("\n", [
-            "Hallo {$recipientName},",
-            "",
-            $isBreach
-                ? "für das Ticket {$ticket->ticketNumber} wurde die vereinbarte Netto-SLA-Lösungszeit überschritten!"
-                : "das Ticket {$ticket->ticketNumber} hat die SLA-Vorwarnstufe ({$metrics->consumedPercentage}%) erreicht.",
-            "",
-            "Ticket-Nummer:     {$ticket->ticketNumber}",
-            "Betreff:           {$ticket->title}",
-            "Priorität:         {$ticket->priority->label()}",
-            "SLA-Profil:        " . ($metrics->profile?->name ?? 'Standard'),
-            "Verbrauchte Zeit:  {$metrics->formattedElapsedBusinessTime()}",
-            "Verbleibende Zeit: {$metrics->formattedRemainingBusinessTime()}",
-            "",
-            "-- ",
-            "ServiceAnker Automatisierte SLA-Überwachung",
-        ]);
+        $subject = '';
+        $body    = '';
+        $shouldEnqueueMail = true;
+        if ($this->emailTemplateService !== null) {
+            $rendered = $this->emailTemplateService->renderTemplate($templateEnum, $vars, $ticket->serviceCenterId);
+            $shouldEnqueueMail = $rendered->shouldSend;
+            $subject = $rendered->subject;
+            $body    = $rendered->bodyText;
+        } else {
+            $vars['signature'] = $templateEnum->defaultSignatureFallback();
+            $subject = trim(EmailTemplateService::interpolate($templateEnum->defaultSubject(), $vars));
+            $body    = trim(EmailTemplateService::interpolate($templateEnum->defaultBody(), $vars));
+        }
 
-        $messageId = sprintf('<sla-%s-ticket-%d@serviceanker.local>', $isBreach ? 'breach' : 'warn', $ticket->id);
+        if ($shouldEnqueueMail) {
+            $messageId = sprintf('<sla-%s-ticket-%d@serviceanker.local>', $isBreach ? 'breach' : 'warn', $ticket->id);
 
-        $this->slaRepository->enqueueMail(new EnqueueMailDto(
-            ticketId:        $ticket->id,
-            recipientEmail:  $recipientEmail,
-            recipientName:   $recipientName,
-            subject:         $subject,
-            bodyText:        $body,
-            eventName:       $eventName,
-            messageIdHeader: $messageId,
-        ), $nowUtc);
+            $this->slaRepository->enqueueMail(new EnqueueMailDto(
+                ticketId:        $ticket->id,
+                recipientEmail:  $recipientEmail,
+                recipientName:   $recipientName,
+                subject:         $subject,
+                bodyText:        $body,
+                eventName:       $eventName,
+                messageIdHeader: $messageId,
+                serviceCenterId: $ticket->serviceCenterId,
+            ), $nowUtc);
+        }
 
         if ($this->eventDispatcher !== null) {
             $this->eventDispatcher->dispatch(new SlaBreachedEvent(

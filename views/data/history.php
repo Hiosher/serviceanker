@@ -7,8 +7,7 @@
  */
 ?>
 <div class="card">
-    <div class="card-header flex-between">
-        <h2>Import-Verlauf &amp; Historie</h2>
+    <div class="card-header flex-between justify-content-end">
         <div class="action-group">
             <a href="/data/import" class="btn btn-primary btn-sm">
                 <?= svg_icon('upload') ?> Neuer Import

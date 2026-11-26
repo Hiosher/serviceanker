@@ -59,7 +59,7 @@ $moduleLabels = [
 
     <div class="card">
         <div class="card-header">
-            <h2>Berechtigungen: <?= e((string) $role->name) ?> <code class="adm-rbac-slug-code">(<?= e((string) $role->slug) ?>)</code></h2>
+            <span class="badge badge-neutral text-mono"><?= e((string) $role->slug) ?></span>
         </div>
 
         <?php if ($role->slug === 'admin'): ?>

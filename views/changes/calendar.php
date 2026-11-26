@@ -47,7 +47,7 @@ $monthLabel = ($monthNames[(int) $firstOfMonth->format('n')] ?? $firstOfMonth->f
 <div class="card mb-lg">
     <div class="card-header flex-between">
         <div style="display:flex;align-items:center;gap:0.75rem;">
-            <h2>Änderungskalender (Change-Kalender): <?= e($monthLabel) ?></h2>
+            <h2><?= e($monthLabel) ?></h2>
         </div>
         <div class="actions" style="display:flex;gap:0.5rem;align-items:center;flex-wrap:wrap;">
             <a href="/changes/calendar?month=<?= e($prevMonth) ?>" class="btn btn-outline btn-sm">

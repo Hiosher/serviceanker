@@ -10,9 +10,6 @@
 </div>
 
 <div class="card form-card-narrow">
-    <div class="card-header">
-        <h2>Software-Lizenz bearbeiten: <?= e($license->name) ?></h2>
-    </div>
     <div class="card-body">
         <form method="post" action="/licenses/<?= (int) $license->id ?>" class="form-stack">
             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">

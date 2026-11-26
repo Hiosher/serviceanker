@@ -77,9 +77,8 @@ if ($initialImplPlan === '' && $prefilledProblem !== null) {
 }
 ?>
 <div class="card">
-    <div class="card-header flex-between">
-        <h2>Änderung planen (Change Request)</h2>
-        <div style="display:flex;gap:0.5rem;">
+    <div class="card-header flex-between justify-content-end">
+        <div class="action-group">
             <a href="/changes/calendar" class="btn btn-outline btn-sm"><?= svg_icon('calendar') ?> Change-Kalender</a>
             <a href="/changes" class="btn btn-outline btn-sm">&larr; Zur Übersicht</a>
         </div>

@@ -9,16 +9,15 @@ $canManage = \App\Core\Session::hasPermission('data.templates.manage')
     && \App\Core\Session::get('role_slug') !== 'revisor';
 ?>
 <div class="card">
-    <div class="card-header flex-between">
-        <h2>Datenverwaltung</h2>
-        <?php if ($canManage): ?>
+    <?php if ($canManage): ?>
+        <div class="card-header flex-between justify-content-end">
             <div class="action-group">
                 <a href="/data/templates/create?type=import" class="btn btn-primary btn-sm">
                     <?= svg_icon('plus') ?> Neue Import-Vorlage
                 </a>
             </div>
-        <?php endif; ?>
-    </div>
+        </div>
+    <?php endif; ?>
 
     <div class="card-body">
         <?php require __DIR__ . '/partials/tabs.php'; ?>

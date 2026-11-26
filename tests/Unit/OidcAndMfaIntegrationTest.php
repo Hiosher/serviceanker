@@ -562,7 +562,7 @@ final class OidcAndMfaIntegrationTest
         require dirname(__DIR__, 2) . '/views/admin/security/sso.php';
         $html = (string) ob_get_clean();
 
-        $this->assert(str_contains($html, 'OpenID Connect (OIDC) Single Sign-On'), 'SSO Admin-View Titel gerendert.');
+        $this->assert(str_contains($html, 'id="sso-config-form"'), 'SSO Admin-View Formular gerendert.');
         $this->assert(str_contains($html, 'http://localhost:8080/auth/oidc/callback'), 'Redirect-URI im HTML enthalten.');
         $this->assert(str_contains($html, 'Requester (requester)'), 'Rollen-Optionen mit sauberem String-Slug gerendert.');
         $this->assert(str_contains($html, 'value="admin"') && str_contains($html, 'checked'), 'Admin MFA-Checkbox ist gecheckt.');

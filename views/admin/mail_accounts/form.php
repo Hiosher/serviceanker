@@ -19,7 +19,6 @@ $providerType = $account?->providerType ?? \App\Enums\MailProviderType::MS_GRAPH
             <a href="/admin/mail?tab=accounts" class="adm-mail-back-link">
                 <?= svg_icon('arrow-left') ?> Zurück
             </a>
-            <h2 class="mt-0 mb-0"><?= $isEdit ? 'Postfach bearbeiten' : 'Neues Postfach' ?></h2>
         </div>
     </div>
 

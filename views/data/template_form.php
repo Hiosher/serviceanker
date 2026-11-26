@@ -47,8 +47,7 @@ foreach ($fields as $fKey => $fMeta) {
 $fieldOptionsJson = json_encode($fieldOptionsData, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP);
 ?>
 <div class="card">
-    <div class="card-header flex-between">
-        <h2><?= e($pageTitle) ?></h2>
+    <div class="card-header flex-between justify-content-end">
         <div class="action-group">
             <a href="<?= $type === ImportExportType::IMPORT ? '/data/templates/import' : '/data/templates/export' ?>" class="btn btn-outline btn-sm">
                 <?= svg_icon('arrow-left') ?> Zurück zur Übersicht

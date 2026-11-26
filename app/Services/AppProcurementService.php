@@ -1829,6 +1829,34 @@ class AppProcurementService
         try {
             $slaRepo = new \App\Repositories\SlaRepository($this->pdo);
             $smtpQueue = new \App\Services\SmtpQueueService($slaRepo, $this->clock);
+
+            $baseUrl = rtrim((string) ($_ENV['APP_URL'] ?? 'http://localhost:8080'), '/');
+            $procUrl = "{$baseUrl}/procurement/{$req->id}";
+            $vars = [
+                'request_number'     => $req->requestNumber,
+                'application_name'   => $req->applicationName,
+                'vendor_name'        => $req->vendorName,
+                'procurement_status' => $req->status->label(),
+                'requester_name'     => $req->requesterName ?? '–',
+                'conditions_text'    => $req->compiledConditionsText ?? 'Keine besonderen Auflagen',
+                'procurement_url'    => $procUrl,
+            ];
+
+            $emailTemplateService = new \App\Services\EmailTemplateService(
+                repository: new \App\Repositories\EmailNotificationTemplateRepository($this->pdo),
+                auditLogger: new \App\Services\AuditLoggerService($this->auditLogRepository, $this->clock),
+                clock: $this->clock,
+                pdo: $this->pdo,
+            );
+            $rendered = $emailTemplateService->renderTemplate(
+                \App\Enums\SystemEmailTemplate::PROCUREMENT_COMPLETED_DISTRIBUTION,
+                $vars,
+                $req->serviceCenterId
+            );
+            if (!$rendered->shouldSend) {
+                return;
+            }
+
             foreach ($req->completionRecipients as $email) {
                 $email = trim((string) $email);
                 if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
@@ -1838,16 +1866,8 @@ class AppProcurementService
                     ticketId:        null,
                     recipientEmail:  $email,
                     recipientName:   null,
-                    subject:         sprintf('Freigabedossier Anwendungsbeschaffung %s: %s', $req->requestNumber, $req->applicationName),
-                    bodyText:        sprintf(
-                        "Sehr geehrte Damen und Herren,\n\ndas Anwendungsbeschaffungsverfahren %s (%s - %s) wurde erfolgreich durch alle Prüfinstanzen freigegeben.\n\nStatus: %s\nAntragsteller: %s\nVerbindliche Auflagen: %s\n\nDas vollständige Freigabedossier steht im ServiceAnker-Portal zum Abruf bereit.",
-                        $req->requestNumber,
-                        $req->applicationName,
-                        $req->vendorName,
-                        $req->status->label(),
-                        $req->requesterName ?? '–',
-                        $req->compiledConditionsText ?? 'Keine Auflagen'
-                    ),
+                    subject:         $rendered->subject,
+                    bodyText:        $rendered->bodyText,
                     eventName:       'procurement.completed',
                     messageIdHeader: sprintf('<proc-%d-%d@serviceanker.local>', $req->id, time()),
                     serviceCenterId: $req->serviceCenterId

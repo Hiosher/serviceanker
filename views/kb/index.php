@@ -8,16 +8,13 @@
  */
 ?>
 <div class="card mb-lg">
-    <div class="card-header flex-between">
-        <div>
-            <h2>Wissensdatenbank</h2>
-        </div>
-        <?php if ($canManageKb): ?>
+    <?php if ($canManageKb): ?>
+        <div class="card-header flex-between justify-content-end">
             <button type="button" class="btn btn-primary btn-sm" data-modal-open="modal-create-article">
                 <?= svg_icon('plus') ?> Neuer Artikel
             </button>
-        <?php endif; ?>
-    </div>
+        </div>
+    <?php endif; ?>
 
     <form method="get" action="/kb" class="filter-bar">
         <div class="form-group">

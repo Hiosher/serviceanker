@@ -92,7 +92,7 @@ final class ServiceCatalogViewAndSearchTest
             'selectedCategory'  => '',
         ]);
 
-        $this->assertStringContains('<h2>Servicekatalog</h2>', $html, 'Servicekatalog Überschrift vorhanden');
+        $this->assertStringNotContains('<h2>Servicekatalog</h2>', $html, 'Keine redundante Servicekatalog-Überschrift');
         $this->assertStringContains('id="catalog-search-input"', $html, 'Suchfeld vorhanden');
         $this->assertStringContains('id="catalog-grid"', $html, 'Katalog-Grid vorhanden');
         $this->assertStringContains('Laptop bestellen', $html, 'Item 1 Titel gerendert');
@@ -162,7 +162,7 @@ final class ServiceCatalogViewAndSearchTest
             'selectedCategory'  => '',
         ]);
 
-        $this->assertStringContains('<h2>Anfrage stellen</h2>', $html, 'Anfrage stellen Überschrift vorhanden');
+        $this->assertStringNotContains('<h2>Anfrage stellen</h2>', $html, 'Keine redundante Anfrage-stellen-Überschrift');
         $this->assertStringContains('Software-Lizenz', $html, 'Aktiver Leistungstitel vorhanden');
         $this->assertStringContains('Genehmigung erforderlich', $html, 'Genehmigungshinweis vorhanden');
         $this->assertStringContains('<form method="post" action="/tickets/request"', $html, 'Formular für Ticketerstellung vorhanden');

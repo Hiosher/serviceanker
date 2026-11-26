@@ -328,6 +328,7 @@ ServiceAnker unterstützt **MySQL**, **PostgreSQL** und **Microsoft SQL Server**
 | `063_add_procurement_blueprint_allowed_service_centers.sql` | Blueprint Service-Center-Einschränkung & Pflichtfeld-Kopplung – Ergänzung von `allowed_service_center_ids_json` in `app_procurement_blueprints` zur Festlegung zulässiger Service-Center je Blueprint sowie Pflichtfeld-Etablierung des federführenden Standard-Service-Centers (F-050) |
 | `064_add_procurement_slas_and_reporting.sql` | Procurement-SLAs, Stakeholder-Zeittracking & Reporting – Schema-Erweiterungen für Blueprint- und Vorgangs-SLAs, Liegezeiten, Gate-Ziellaufzeiten, Stopwatch-Pausenintervalle (`app_procurement_sla_pauses`) sowie RBAC-Berechtigung `procurement.reporting` (F-053) |
 | `065_add_webhook_secret_to_cmdb_connectors.sql` | Härtung des externen CMDB-Webhook-Endpunkts (`POST /api/cmdb/external/webhook`) – Ergänzung der Spalte `webhook_secret_encrypted` in `cmdb_external_connectors` zur AES-256-GCM-Verschlüsselung pro Connector sowie Verifikation via `X-Webhook-Signature` (HMAC-SHA256), `Authorization: Bearer` oder `X-Webhook-Secret` |
+| `066_add_email_notification_templates.sql` | Bearbeitbare System-E-Mail-Vorlagen (`email_notification_templates`) mit globalen Vorlagen und optionalen Service-Center-Überschreibungen (`scope_key`), Aktiv-Schalter und Multi-DBMS-Kompatibilität (F-068) |
 
 ---
 
@@ -759,6 +760,7 @@ Zur Sicherstellung der Wartbarkeit und Dokumentationsintegrität listet die folg
 | `LlmConfigurationService` | Verwaltung von LLM-Prompts & Verbindungsdaten (Ollama/APIs) | `LlmConfigurationRepository` |
 | `MailAccountService` | Konfiguration & Statusprüfung eingehender Postfächer | `MailAccountRepository` |
 | `MailAdministrationService` | Globale E-Mail-Einstellungen & Dispatch-Profile | `MailSettingsRepository`, `MailCenterProfileRepository` |
+| `EmailTemplateService` | Bearbeitbare System-E-Mail-Vorlagen, mehrstufige Auflösung (Service-Center → Global → Standard), Platzhalter-/Block-Rendering (`{#key}...{/key}`, `{signature}`) & Versandsteuerung (F-068) | `EmailNotificationTemplateRepository`, `MailAdministrationService`, `AuditLoggerService` |
 | `MailMonitorService` | Überwachung von Ingest-Fehlern, Queue-Status & Logs inkl. Ticketing-Modul-Guard beim Ticket-Reprocessing (F-065) | `MailMonitorRepository`, `ModuleManagementService` |
 | `MacroExecutionService` | Verwaltung und atomare Transaktionsausführung mehrstufiger 1-Klick-Aktions-Makros auf Tickets inkl. `TicketStateMachine`-Prüfung und aggregiertem Audit-Logging (`macro_executed`, F-032) | `TicketMacroRepository`, `CannedResponseService`, `TicketRepository`, `UserRepository`, `TicketStateMachine`, `PriorityMatrixService`, `SlaCalculatorService`, `AuditLoggerService` |
 | `MajorIncidentService` | ITIL v4 Major Incident Management (Krisen-Workflow, Incident-Swarming, Stakeholder-Broadcasts, War-Room-Koordination, PIR-Generierung) | `MajorIncidentRepository`, `MajorIncidentTimelineRepository`, `TicketRepository`, `StatusPageService`, `WebhookQueueService`, `AuditLogRepository` |

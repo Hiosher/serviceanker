@@ -13,7 +13,7 @@ $csrfToken = \App\Core\Session::getCsrfToken();
 
 <div class="card mb-lg" data-admin-service-routing="routing-rules">
     <div class="card-header flex-between">
-        <h2>Ticket-Routing &amp; Dispatching-Regeln (<?= count($routingRules) ?>)</h2>
+        <span class="badge badge-neutral"><?= (int) count($routingRules) ?> Regeln</span>
         <?php if ($canEditSettings): ?>
             <button type="button" class="btn btn-primary btn-sm" id="btn-create-rule">
                 <?= svg_icon('plus') ?> Neue Routing-Regel

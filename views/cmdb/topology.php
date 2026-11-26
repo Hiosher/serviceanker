@@ -11,7 +11,7 @@ $edgesJson = json_encode($graph['edges'] ?? [], JSON_HEX_TAG | JSON_HEX_APOS | J
 <div id="topology-root" data-nodes="<?= e((string) $nodesJson) ?>" data-edges="<?= e((string) $edgesJson) ?>">
     <div class="card mb-lg">
         <div class="card-header flex-between">
-            <h2>Service-Topologie &amp; Wirkungsbereich (Blast-Radius): <?= e($ci->name) ?> (<?= e($ci->ciNumber) ?>)</h2>
+            <span class="badge badge-neutral text-mono"><?= e($ci->ciNumber) ?></span>
             <div class="action-group">
                 <a href="/cmdb/<?= (int) $ci->id ?>" class="btn btn-outline btn-sm"><?= svg_icon('arrow-left') ?> Zurück zum Inventarobjekt (CI)</a>
                 <a href="/cmdb/drifts?ci_id=<?= (int) $ci->id ?>" class="btn btn-outline btn-sm">Abweichungen (Drifts)</a>

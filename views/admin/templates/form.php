@@ -58,8 +58,7 @@ $initialWorkflowJson = (string) json_encode($item?->workflowDefinition ?? null, 
 $initialSubtasksJson = (string) json_encode($item?->subtaskTemplates ?? [], JSON_UNESCAPED_UNICODE);
 ?>
 <div class="card">
-    <div class="card-header flex-between">
-        <h2><?= $isEdit ? 'Vorlage bearbeiten' : 'Neue Vorlage' ?></h2>
+    <div class="card-header flex-between justify-content-end">
         <a href="/admin/templates" class="btn btn-outline btn-sm">
             <?= svg_icon('arrow-left') ?> Zurück
         </a>

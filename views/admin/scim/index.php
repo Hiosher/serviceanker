@@ -14,8 +14,7 @@ use App\Middleware\CsrfMiddleware;
 
 $newScimToken = Session::getFlash('new_scim_token');
 ?>
-<div class="adm-scim-toolbar">
-    <h2>SCIM 2.0 Identity Provisioning</h2>
+<div class="adm-scim-toolbar justify-content-end">
     <a href="/admin/settings" class="btn btn-outline btn-sm"><?= svg_icon('arrow-left') ?> Zurück zu den Einstellungen</a>
 </div>
 

@@ -15,10 +15,6 @@ declare(strict_types=1);
     </div>
 
     <div class="card mb-lg">
-        <div class="card-header">
-            <h2>OpenID Connect (OIDC) Single Sign-On &amp; MFA-Richtlinien</h2>
-        </div>
-
         <div class="card-body">
             <form id="sso-config-form" method="post" action="/admin/security/sso" class="form-stack">
                 <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">

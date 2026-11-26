@@ -11,9 +11,6 @@
 </div>
 
 <div class="card form-card-medium">
-    <div class="card-header">
-        <h2>Vertrag bearbeiten: <?= e($contract->title) ?></h2>
-    </div>
     <div class="card-body">
         <form method="post" action="/contracts/<?= (int) $contract->id ?>" class="form-stack">
             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">

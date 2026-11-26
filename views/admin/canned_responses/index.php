@@ -32,7 +32,6 @@ $csrfToken        = \App\Core\Session::getCsrfToken();
     <div class="adm-cr-header flex-between mb-lg">
         <div class="adm-cr-header-title">
             <span class="badge badge-primary"><?= svg_icon('file-text') ?> Service Desk Automation</span>
-            <h2>Textbausteine</h2>
         </div>
         <div class="action-group">
             <a href="/admin/macros" class="btn btn-outline btn-sm">

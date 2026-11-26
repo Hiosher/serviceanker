@@ -4,10 +4,6 @@
  */
 ?>
 <div class="card">
-    <div class="card-header flex-between">
-        <h2>Berechtigungs-Übersicht unterstellter Mitarbeiter (Teamleitung)</h2>
-    </div>
-
     <?php if (empty($teamMembers)): ?>
         <div class="irm-empty-box">
             Aktuell sind deinem Benutzerkonto über die Stellenhierarchie keine Mitarbeiter unterstellt.

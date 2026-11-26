@@ -18,8 +18,7 @@ $csrfToken = Session::getCsrfToken();
 ?>
 
 <div class="card adm-cmdb-form-card">
-    <div class="card-header flex-between">
-        <h2><?= $isEdit ? 'Connector bearbeiten: ' . e($connector->name) : 'Neuen Inventar-Connector (CMDB) anlegen' ?></h2>
+    <div class="card-header flex-between justify-content-end">
         <a href="/admin/cmdb/external" class="btn btn-secondary btn-sm">
             <?= svg_icon('arrow-left') ?> Zurück zur Übersicht
         </a>

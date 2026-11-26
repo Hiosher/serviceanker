@@ -42,7 +42,7 @@ $activeCount = count(array_filter($connectors, static fn(CmdbExternalConnector $
 
 <div class="card">
     <div class="card-header flex-between">
-        <h2>Externe Quellen – Inventar (CMDB) (<?= (int) count($connectors) ?>)</h2>
+        <span class="badge badge-neutral"><?= (int) count($connectors) ?> Quellen</span>
         <div class="action-group">
             <?php if ($canResolve && $openConflictCount > 0): ?>
                 <a href="/admin/cmdb/external/conflicts" class="btn btn-secondary btn-sm">
