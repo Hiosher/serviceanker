@@ -172,4 +172,45 @@ final class Session
         unset($_SESSION['_flashes']);
         return $flashes;
     }
+
+    /**
+     * Speichert eine einmalige Fehler-Modal-Meldung für den nächsten Seitenaufruf (F-066).
+     */
+    public static function flashErrorModal(
+        int $statusCode,
+        string $title,
+        string $message,
+        string $severity = 'danger'
+    ): void {
+        $_SESSION['_error_modal'] = [
+            'code'     => $statusCode,
+            'title'    => $title,
+            'message'  => $message,
+            'severity' => in_array($severity, ['danger', 'warning', 'info'], true) ? $severity : 'danger',
+        ];
+    }
+
+    /**
+     * Liest und entfernt eine vorgemerkte Fehler-Modal-Meldung atomar (F-066).
+     *
+     * @return array{code: int, title: string, message: string, severity: string}|null
+     */
+    public static function pullErrorModal(): ?array
+    {
+        $payload = $_SESSION['_error_modal'] ?? null;
+        unset($_SESSION['_error_modal']);
+
+        if (!is_array($payload) || !isset($payload['message'])) {
+            return null;
+        }
+
+        $severity = (string) ($payload['severity'] ?? 'danger');
+
+        return [
+            'code'     => (int) ($payload['code'] ?? 0),
+            'title'    => (string) ($payload['title'] ?? 'Fehler'),
+            'message'  => (string) $payload['message'],
+            'severity' => in_array($severity, ['danger', 'warning', 'info'], true) ? $severity : 'danger',
+        ];
+    }
 }

@@ -5,7 +5,7 @@ import { initSidebar } from './modules/sidebar.js';
 import { initUserMenu } from './modules/user_menu.js';
 import { initTopbar } from './modules/topbar.js';
 import { initTheme, setTheme } from './modules/theme.js';
-import { confirm, alert, prompt, toast, initModalInterception } from './modules/modal.js';
+import { confirm, alert, prompt, toast, initModalInterception, initServerErrorModal } from './modules/modal.js';
 
 window.ServiceAnker = {
     apiRequest,
@@ -38,6 +38,7 @@ document.addEventListener('DOMContentLoaded', () => {
     initDeclarativeUiActions();
     initSearchableSelect();
     initModalInterception();
+    initServerErrorModal();
 
     // Fach- & Admin-Module bedarfsgesteuert nach DOM-Markern nachladen
     if (document.getElementById('notificationsForm') || document.getElementById('csat-form')) {

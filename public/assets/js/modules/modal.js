@@ -141,8 +141,10 @@ export function alert(message, options = {}) {
     return new Promise((resolve) => {
         const type = options.type || 'info';
         const title = options.title || 'Hinweis';
+        const badge = options.badge || '';
         const confirmText = options.confirmText || 'OK';
         const iconHtml = ICONS[type] || ICONS.info;
+        const badgeClass = type === 'danger' ? 'badge-danger' : (type === 'warning' ? 'badge-warning' : 'badge-neutral');
 
         const previousActive = document.activeElement;
 
@@ -159,6 +161,7 @@ export function alert(message, options = {}) {
                     <div class="sa-modal-header-left">
                         <span class="sa-modal-icon">${iconHtml}</span>
                         <h3 id="sa-modal-title" class="sa-modal-title">${escapeHtml(title)}</h3>
+                        ${badge ? `<span class="badge ${badgeClass} sa-modal-status-badge">${escapeHtml(badge)}</span>` : ''}
                     </div>
                     <button type="button" class="sa-modal-close-btn" aria-label="Schließen">${ICONS.close}</button>
                 </div>
@@ -498,4 +501,40 @@ export function initModalInterception() {
         }
     }, true);
 }
+
+/**
+ * Initialisiert serverseitig vorgemerkte Fehler-Modals (F-066) sowie deklarative Zurück-Buttons.
+ */
+export function initServerErrorModal() {
+    const trigger = document.querySelector('[data-error-modal="true"]');
+    if (trigger) {
+        const code = (trigger.dataset.errorCode || '').trim();
+        const title = (trigger.dataset.errorTitle || 'Fehler').trim();
+        const message = trigger.dataset.errorMessage || '';
+        const severity = trigger.dataset.errorSeverity || 'danger';
+        trigger.remove();
+
+        if (message !== '') {
+            alert(message, {
+                type: severity,
+                title,
+                badge: code !== '' && code !== '0' ? `HTTP ${code}` : '',
+                confirmText: 'Verstanden'
+            });
+        }
+    }
+
+    document.addEventListener('click', (e) => {
+        const backBtn = e.target.closest('[data-history-back="true"]');
+        if (!backBtn) return;
+
+        e.preventDefault();
+        if (window.history.length > 1) {
+            window.history.back();
+        } else {
+            window.location.href = '/';
+        }
+    });
+}
+
 

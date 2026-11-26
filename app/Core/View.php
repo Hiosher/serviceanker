@@ -7,7 +7,7 @@ use RuntimeException;
 
 final class View
 {
-    public static function render(string $_viewTemplate, array $_viewData = [], ?string $_viewLayout = 'layouts/app'): void
+    public static function render(string $_viewTemplate, array $_viewData = [], ?string $_viewLayout = 'layouts/app', int $_statusCode = 200): void
     {
         $_viewBasePath = dirname(__DIR__, 2) . '/views/';
         $_viewFilePath = $_viewBasePath . ltrim($_viewTemplate, '/') . '.php';
@@ -37,10 +37,10 @@ final class View
             ob_start();
             require $_viewLayoutFile;
             $finalHtml = (string) ob_get_clean();
-            Response::html($finalHtml);
+            Response::html($finalHtml, $_statusCode);
         }
 
-        Response::html($content);
+        Response::html($content, $_statusCode);
     }
 
     /**

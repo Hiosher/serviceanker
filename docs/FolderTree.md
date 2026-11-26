@@ -1156,6 +1156,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 063-blueprint-designer-navigation-and-color-coding.md
 │   │   ├── 064-environment-aware-db-hardening-instructions.md
 │   │   ├── 065-decouple-mail-from-ticketing.md
+│   │   ├── 066-hybrid-error-modal-and-layout-error-page.md
 │   │   └── _template.md
 │   ├── FolderTree.md                       # Automatisierte Projekt- und Verzeichnisstruktur
 │   ├── gui_guidelines.md                   # GUI Design- & Gestaltungsrichtlinien
@@ -1311,6 +1312,7 @@ serviceanker/                       # Repository-Root
 │       ├── ExternalCmdbIntegrationTest.php
 │       ├── ExternalDatabaseSupportTest.php
 │       ├── FlexibleBlueprintWorkflowAndTriageTest.php
+│       ├── HybridErrorModalTest.php
 │       ├── IdentityAndRightsManagementIrmTest.php
 │       ├── IrmSollIstReconciliationTest.php
 │       ├── KnowledgeBaseManualIntegrationTest.php
@@ -1460,6 +1462,7 @@ serviceanker/                       # Repository-Root
     │   ├── templates_import.php
     │   └── template_form.php
     ├── errors/
+    │   ├── http_error.php
     │   └── module_disabled.php
     ├── feedback/
     │   ├── invalid.php

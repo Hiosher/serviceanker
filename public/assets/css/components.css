@@ -3279,6 +3279,12 @@ body.sa-modal-open {
     text-overflow: ellipsis;
 }
 
+.sa-modal-status-badge {
+    flex-shrink: 0;
+    font-size: 0.72rem;
+    letter-spacing: 0.02em;
+}
+
 .sa-modal-close-btn {
     background: transparent;
     border: none;
@@ -4869,6 +4875,77 @@ details.broadcast-accordion-item[open] summary .accordion-chevron {
     padding: 1rem;
     margin-bottom: 1.5rem;
     text-align: left;
+}
+
+.http-error-wrap {
+    max-width: 560px;
+    margin: 3rem auto;
+    padding: 0 1rem;
+}
+
+.http-error-card {
+    text-align: center;
+    padding: 2rem 1.75rem;
+}
+
+.http-error-card.http-error-danger {
+    border-top: 4px solid var(--danger);
+}
+
+.http-error-card.http-error-warning {
+    border-top: 4px solid var(--warning);
+}
+
+.http-error-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 60px;
+    height: 60px;
+    border-radius: 50%;
+    margin: 0 auto 1rem;
+}
+
+.http-error-icon .icon {
+    width: 28px;
+    height: 28px;
+}
+
+.http-error-icon.http-error-danger {
+    background: var(--danger-light);
+    color: var(--danger);
+}
+
+.http-error-icon.http-error-warning {
+    background: var(--warning-light);
+    color: var(--warning);
+}
+
+.http-error-badge-wrap {
+    margin-bottom: 0.75rem;
+}
+
+.http-error-title {
+    margin: 0 0 0.65rem;
+    font-size: 1.35rem;
+    font-weight: 600;
+    color: var(--text-main);
+}
+
+.http-error-message {
+    margin: 0 0 1.5rem;
+    font-size: 0.96rem;
+    line-height: 1.55;
+    color: var(--text-muted);
+    word-break: break-word;
+}
+
+.http-error-actions {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 0.65rem;
 }
 
 .audit-value-cell {

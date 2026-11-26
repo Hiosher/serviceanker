@@ -162,6 +162,120 @@ final class Response
         exit;
     }
 
+    /**
+     * Liefert statuscode-spezifische deutsche Metadaten für Fehler-Modal & Fehler-Karte (F-066).
+     *
+     * @return array{title: string, badge: string, icon: string, severity: string}
+     */
+    public static function resolveErrorMeta(int $statusCode): array
+    {
+        return match ($statusCode) {
+            401 => [
+                'title'    => 'Sitzung abgelaufen',
+                'badge'    => 'HTTP 401',
+                'icon'     => 'lock',
+                'severity' => 'warning',
+            ],
+            403 => [
+                'title'    => 'Zugriff verweigert',
+                'badge'    => 'HTTP 403',
+                'icon'     => 'shield',
+                'severity' => 'danger',
+            ],
+            404 => [
+                'title'    => 'Seite nicht gefunden',
+                'badge'    => 'HTTP 404',
+                'icon'     => 'search',
+                'severity' => 'warning',
+            ],
+            419 => [
+                'title'    => 'Sitzung oder Formular abgelaufen',
+                'badge'    => 'HTTP 419',
+                'icon'     => 'warning',
+                'severity' => 'warning',
+            ],
+            500 => [
+                'title'    => 'Systemfehler aufgetreten',
+                'badge'    => 'HTTP 500',
+                'icon'     => 'alert-triangle',
+                'severity' => 'danger',
+            ],
+            default => [
+                'title'    => $statusCode >= 500 ? 'Systemfehler aufgetreten' : 'Fehler aufgetreten',
+                'badge'    => "HTTP {$statusCode}",
+                'icon'     => $statusCode >= 500 ? 'alert-triangle' : 'warning',
+                'severity' => $statusCode >= 500 ? 'danger' : 'warning',
+            ],
+        };
+    }
+
+    /**
+     * Extrahiert einen sicheren, anwendungs-internen relativen Pfad aus dem HTTP-Referer (CWE-601 & Loop-Schutz, F-066).
+     */
+    public static function resolveSafeInternalReferer(Request $request): ?string
+    {
+        $rawReferer = $request->header('Referer');
+        if ($rawReferer === null) {
+            return null;
+        }
+
+        $rawReferer = trim($rawReferer);
+        if ($rawReferer === '' || strpbrk($rawReferer, "\r\n\0") !== false) {
+            return null;
+        }
+
+        $parts = parse_url($rawReferer);
+        if ($parts === false || empty($parts['scheme']) || empty($parts['host'])) {
+            return null;
+        }
+
+        $scheme = strtolower((string) $parts['scheme']);
+        if (!in_array($scheme, ['http', 'https'], true)) {
+            return null;
+        }
+
+        $refHost = strtolower((string) $parts['host']);
+        $refPort = isset($parts['port']) ? (int) $parts['port'] : null;
+        if (($scheme === 'http' && $refPort === 80) || ($scheme === 'https' && $refPort === 443)) {
+            $refPort = null;
+        }
+        $normalizedRefHost = $refPort !== null ? "{$refHost}:{$refPort}" : $refHost;
+
+        $reqHostRaw = strtolower($request->host());
+        $reqHostParts = parse_url($request->scheme() . '://' . $reqHostRaw);
+        $reqHost = strtolower((string) ($reqHostParts['host'] ?? $reqHostRaw));
+        $reqPort = isset($reqHostParts['port']) ? (int) $reqHostParts['port'] : null;
+        if (($request->scheme() === 'http' && $reqPort === 80) || ($request->scheme() === 'https' && $reqPort === 443)) {
+            $reqPort = null;
+        }
+        $normalizedReqHost = $reqPort !== null ? "{$reqHost}:{$reqPort}" : $reqHost;
+
+        if ($normalizedRefHost !== $normalizedReqHost) {
+            return null;
+        }
+
+        $path = (string) ($parts['path'] ?? '/');
+        if ($path === '') {
+            $path = '/';
+        }
+        $relative = $path . (isset($parts['query']) && $parts['query'] !== '' ? '?' . $parts['query'] : '');
+
+        if (!\App\Middleware\AuthMiddleware::isSafeRedirectUrl($relative)) {
+            return null;
+        }
+
+        // Loop-Schutz: Bei GET-Aufrufen nicht auf exakt dieselbe URL zurückleiten (z. B. nach Reload einer 403/404-Seite)
+        if ($request->method() === 'GET') {
+            $normRef = rtrim($relative, '/') ?: '/';
+            $normCur = rtrim($request->uri(), '/') ?: '/';
+            if ($normRef === $normCur) {
+                return null;
+            }
+        }
+
+        return $relative;
+    }
+
     public static function abort(Request $request, int $statusCode, string $message): never
     {
         while (ob_get_level() > 0) {
@@ -179,12 +293,55 @@ final class Response
             ], $statusCode);
         }
 
-        $safeMsg = htmlspecialchars($message, ENT_QUOTES, 'UTF-8');
-        self::html("<!DOCTYPE html><html lang='de'><head><meta charset='utf-8'><title>Fehler {$statusCode}</title>
-            <style>body{font-family:system-ui,sans-serif;background:#f8fafc;color:#1e293b;display:flex;align-items:center;justify-content:center;height:100vh;margin:0}
-            .box{background:#fff;padding:2rem;border-radius:8px;box-shadow:0 4px 12px rgba(0,0,0,.08);max-width:480px;border-left:4px solid #ef4444}
-            h1{margin-top:0;font-size:1.25rem;color:#b91c1c}a{color:#2563eb;text-decoration:none}</style></head>
-            <body><div class='box'><h1>HTTP {$statusCode} – Zugriff verweigert / Fehler</h1><p>{$safeMsg}</p><p><a href='/'>&larr; Zurück zur Startseite</a></p></div></body></html>",
+        $meta = self::resolveErrorMeta($statusCode);
+
+        // Hybrides Fehler-Modal (F-066): Bei interner Browser-Navigation (außer 401/500) zurück zur Ursprungsseite + Modal
+        $canUseSession = session_status() === PHP_SESSION_ACTIVE || PHP_SAPI === 'cli';
+        if ($statusCode !== 500 && $statusCode !== 401 && $canUseSession) {
+            $safeReferer = self::resolveSafeInternalReferer($request);
+            if ($safeReferer !== null) {
+                Session::flashErrorModal($statusCode, $meta['title'], $message, $meta['severity']);
+                self::redirect($safeReferer, 302);
+            }
+        }
+
+        // Direktaufruf, 401 oder HTTP 500: Zentrierte Fehler-Karte im normalen ServiceAnker-Layout
+        $isLoggedIn = Session::has('user_id');
+        $layout = $isLoggedIn ? 'layouts/app' : 'layouts/guest';
+
+        try {
+            View::render('errors/http_error', [
+                'pageTitle'    => $meta['title'] . ' – ServiceAnker',
+                'statusCode'   => $statusCode,
+                'errorTitle'   => $meta['title'],
+                'errorBadge'   => $meta['badge'],
+                'errorIcon'    => $meta['icon'],
+                'errorSeverity'=> $meta['severity'],
+                'errorMessage' => $message,
+                'isLoggedIn'   => $isLoggedIn,
+            ], $layout, $statusCode);
+        } catch (\Throwable $e) {
+            // Test-Handler-Exceptions (die exit() in Unit-Tests abfangen) niemals verschlucken
+            if (self::$htmlHandler !== null) {
+                throw $e;
+            }
+        }
+
+        // Fail-Safe-Notfallseite, falls das Layout-Rendering selbst (z. B. bei kritischem 500er) fehlschlägt
+        $safeTitle = htmlspecialchars($meta['title'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        $safeBadge = htmlspecialchars($meta['badge'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        $safeMsg = htmlspecialchars($message, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        $accentColor = $meta['severity'] === 'danger' ? '#ef4444' : '#f59e0b';
+        self::html(
+            "<!DOCTYPE html><html lang='de'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1.0'>"
+            . "<title>{$safeTitle} – ServiceAnker</title>"
+            . "<style>:root{color-scheme:light dark}body{font-family:system-ui,-apple-system,sans-serif;background:#f8fafc;color:#1e293b;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;padding:1.5rem;box-sizing:border-box}"
+            . ".box{background:#fff;padding:2rem;border-radius:10px;box-shadow:0 12px 32px rgba(15,23,42,.12);max-width:480px;width:100%;border-top:4px solid {$accentColor}}"
+            . ".badge{display:inline-block;font-size:.75rem;font-weight:600;padding:.2rem .55rem;border-radius:999px;background:#f1f5f9;color:#475569;margin-bottom:.75rem}"
+            . "h1{margin:0 0 .5rem 0;font-size:1.25rem}p{margin:0 0 1.25rem 0;line-height:1.5;color:#475569}"
+            . "a{display:inline-block;background:#2563eb;color:#fff;text-decoration:none;padding:.55rem 1rem;border-radius:6px;font-weight:500;font-size:.9rem}"
+            . "@media(prefers-color-scheme:dark){body{background:#0f172a;color:#e2e8f0}.box{background:#1e293b;box-shadow:0 12px 32px rgba(0,0,0,.45)}.badge{background:#334155;color:#cbd5e1}p{color:#94a3b8}}</style></head>"
+            . "<body><div class='box'><span class='badge'>{$safeBadge}</span><h1>{$safeTitle}</h1><p>{$safeMsg}</p><a href='/'>Zur Startseite</a></div></body></html>",
             $statusCode
         );
     }
