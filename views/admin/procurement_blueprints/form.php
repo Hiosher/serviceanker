@@ -545,11 +545,31 @@ $docCatsJson = json_encode(array_map(static fn($c) => ['value' => $c->value, 'la
     <!-- Visueller Designer (Bereiche 2 bis 5) + Rechte Strukturübersicht -->
     <div id="bp-designer-split" class="bp-designer-split">
         <div id="visual-designer-sections" class="bp-designer-main">
-            <div class="card mb-lg bp-section-card" id="bp-section-2">
-                <div class="card-header">
-                    <h2 class="mb-0">2. Verantwortlichkeiten, Mengengerüst &amp; Budget (Schritt 2)</h2>
+            <div class="card mb-lg bp-section-card bp-section-collapsible" id="bp-section-2" data-section-id="bp-section-2">
+                <div class="card-header flex-between bp-section-header">
+                    <div class="bp-section-header-main">
+                        <button type="button"
+                                class="bp-collapse-toggle btn-toggle-section-collapse"
+                                data-section-id="bp-section-2"
+                                aria-expanded="true"
+                                aria-controls="bp-section-2-body"
+                                title="Schritt 2 einklappen"
+                                aria-label="Schritt 2 einklappen">
+                            <?= svg_icon('chevron-down') ?>
+                        </button>
+                        <h2 class="mb-0 bp-section-heading">
+                            <button type="button"
+                                    class="bp-section-header-trigger"
+                                    data-section-id="bp-section-2"
+                                    aria-expanded="true"
+                                    aria-controls="bp-section-2-body">
+                                2. Verantwortlichkeiten, Mengengerüst &amp; Budget (Schritt 2)
+                            </button>
+                        </h2>
+                    </div>
+                    <span class="badge badge-neutral" id="bp-section-2-count"><?= count($defaultGovernance) ?> <?= count($defaultGovernance) === 1 ? 'Feld' : 'Felder' ?></span>
                 </div>
-                <div class="card-body">
+                <div class="card-body bp-section-body" id="bp-section-2-body">
                     <div id="gov-fields-container"></div>
                     <div class="proc-toolbar-actions adm-bp-section-actions" id="gov-fields-actions">
                         <button type="button" class="btn btn-outline btn-sm bp-dashed-btn adm-bp-flex-1" id="btn-add-gov-field">
@@ -562,11 +582,31 @@ $docCatsJson = json_encode(array_map(static fn($c) => ['value' => $c->value, 'la
                 </div>
             </div>
 
-            <div class="card mb-lg bp-section-card" id="bp-section-3">
-                <div class="card-header">
-                    <h2 class="mb-0">3. Fachlicher &amp; regulatorischer Fragebogen (Schritt 3)</h2>
+            <div class="card mb-lg bp-section-card bp-section-collapsible" id="bp-section-3" data-section-id="bp-section-3">
+                <div class="card-header flex-between bp-section-header">
+                    <div class="bp-section-header-main">
+                        <button type="button"
+                                class="bp-collapse-toggle btn-toggle-section-collapse"
+                                data-section-id="bp-section-3"
+                                aria-expanded="true"
+                                aria-controls="bp-section-3-body"
+                                title="Schritt 3 einklappen"
+                                aria-label="Schritt 3 einklappen">
+                            <?= svg_icon('chevron-down') ?>
+                        </button>
+                        <h2 class="mb-0 bp-section-heading">
+                            <button type="button"
+                                    class="bp-section-header-trigger"
+                                    data-section-id="bp-section-3"
+                                    aria-expanded="true"
+                                    aria-controls="bp-section-3-body">
+                                3. Fachlicher &amp; regulatorischer Fragebogen (Schritt 3)
+                            </button>
+                        </h2>
+                    </div>
+                    <span class="badge badge-neutral" id="bp-section-3-count"><?= count($defaultIntake) ?> <?= count($defaultIntake) === 1 ? 'Fachfrage' : 'Fachfragen' ?></span>
                 </div>
-                <div class="card-body">
+                <div class="card-body bp-section-body" id="bp-section-3-body">
                     <div id="intake-fields-container"></div>
                     <div class="adm-bp-section-actions">
                         <button type="button" class="btn btn-outline btn-sm bp-dashed-btn" id="btn-add-intake-field">

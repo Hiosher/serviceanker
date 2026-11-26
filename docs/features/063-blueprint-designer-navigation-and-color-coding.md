@@ -24,8 +24,8 @@ Mit **F-063** wird der visuelle Blueprint-Designer um gezielte Orientierungs- un
    * Titeländerungen an Phasen und Gates aktualisieren die Übersicht **live beim Tippen**.
    * **Kombiniertes Scrollspy- & Fokus-Tracking:** Beim Scrollen in `.app-scroll-area` werden aktiver Abschnitt, aktive Phase und aktives Gate automatisch hervorgehoben; beim Klick/Fokus in ein Eingabefeld springt die Markierung direkt auf die fokussierte Karte.
    * **Direktsprung & Aktions-Fuß:** Ein Klick auf einen Eintrag in der Übersicht klappt eingeklappte Ziele automatisch wieder auf, scrollt weich zur Zielkarte und hebt diese kurz visuell hervor. Im Aktions-Fuß stehen *„Alle zuklappen / Alle aufklappen“* sowie ein sekundärer *„Speichern“*-Button direkt aus jeder Scroll-Position bereit.
-3. **Einklappbare Phasen- & Gate-Karten + Responsivität (`<= 1200px`):**
-   * Phasen- und Gate-Karten bleiben standardmäßig aufgeklappt, erhalten aber je einen kompakten Einklapp-Schalter (mit kompakter Gate-Kopfzeile im eingeklappten Zustand), während alle Formularfelder im DOM erhalten bleiben (`syncFromDom()`).
+3. **Einklappbare Schritte 2 & 3 sowie Phasen- & Gate-Karten + Responsivität (`<= 1200px`):**
+   * Schritt 2 (Verantwortlichkeiten, Mengengerüst & Budget), Schritt 3 (Fachlicher & regulatorischer Fragebogen) sowie alle Phasen- und Gate-Karten bleiben standardmäßig aufgeklappt, erhalten aber je einen kompakten Einklapp-Schalter (mit Mengenzähler-Badge bzw. kompakter Gate-Kopfzeile im eingeklappten Zustand), während alle Formularfelder im DOM erhalten bleiben (`syncFromDom()`). Über *„Alle zuklappen / Alle aufklappen“* in der Strukturübersicht werden Schritte 2 & 3 sowie alle Phasen gemeinsam gesteuert; ein Direktsprung klappt eingeklappte Abschnitte automatisch wieder auf.
    * Auf schmaleren Bildschirmen (`<= 1200px`) wandert die Übersicht als kompaktes, einklappbares Panel oberhalb von Bereich 2–5, sodass Formularfelder volle Breite behalten.
 
 ### User Stories

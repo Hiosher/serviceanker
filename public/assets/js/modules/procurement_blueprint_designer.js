@@ -67,6 +67,8 @@ export function initProcurementBlueprintDesigner() {
     const outlineList = document.getElementById('bp-outline-list');
 
     // Objektbasierter Einklappzustand bleibt auch bei Umsortierung von Phasen/Gates konsistent
+    const COLLAPSIBLE_SECTION_IDS = ['bp-section-2', 'bp-section-3'];
+    const collapsedSectionIds = new Set();
     const collapsedStageObjs = new WeakSet();
     const collapsedGateObjs = new WeakSet();
 
@@ -952,6 +954,7 @@ export function initProcurementBlueprintDesigner() {
         if (!govSchema.length) {
             govContainer.innerHTML =
                 '<p class="text-muted mb-0">Keine Governance-Felder für Schritt 2 definiert.</p>';
+            renderOutline();
             return;
         }
         let html = '';
@@ -1460,6 +1463,7 @@ export function initProcurementBlueprintDesigner() {
         if (!intakeContainer) return;
         if (!intakeSchema.length) {
             intakeContainer.innerHTML = '<p class="text-muted mb-0">Keine Fachfragen definiert.</p>';
+            renderOutline();
             return;
         }
         let html = '';
@@ -1567,18 +1571,62 @@ export function initProcurementBlueprintDesigner() {
         renderOutline();
     }
 
+    function setSectionCollapsed(sectionId, collapsed) {
+        if (!COLLAPSIBLE_SECTION_IDS.includes(sectionId)) return;
+        const sectionEl = document.getElementById(sectionId);
+        if (!sectionEl) return;
+
+        if (collapsed) collapsedSectionIds.add(sectionId);
+        else collapsedSectionIds.delete(sectionId);
+
+        sectionEl.classList.toggle('is-collapsed', collapsed);
+        const stepLabel = sectionId === 'bp-section-2' ? 'Schritt 2' : 'Schritt 3';
+        const actionLabel = collapsed ? stepLabel + ' aufklappen' : stepLabel + ' einklappen';
+        const toggleBtn = sectionEl.querySelector('.btn-toggle-section-collapse');
+        if (toggleBtn) {
+            toggleBtn.setAttribute('aria-expanded', !collapsed ? 'true' : 'false');
+            toggleBtn.setAttribute('title', actionLabel);
+            toggleBtn.setAttribute('aria-label', actionLabel);
+            toggleBtn.innerHTML = collapsed ? SVG_ICONS.chevronRight : SVG_ICONS.chevronDown;
+        }
+        const triggerBtn = sectionEl.querySelector('.bp-section-header-trigger');
+        if (triggerBtn) {
+            triggerBtn.setAttribute('aria-expanded', !collapsed ? 'true' : 'false');
+        }
+    }
+
+    function updateSectionCountBadges() {
+        const sec2Count = document.getElementById('bp-section-2-count');
+        if (sec2Count) {
+            sec2Count.textContent = govSchema.length + (govSchema.length === 1 ? ' Feld' : ' Felder');
+        }
+        const sec3Count = document.getElementById('bp-section-3-count');
+        if (sec3Count) {
+            sec3Count.textContent = intakeSchema.length + (intakeSchema.length === 1 ? ' Fachfrage' : ' Fachfragen');
+        }
+    }
+
     function updateToggleAllButtonsLabel() {
-        const allCollapsed =
+        const allStagesCollapsed =
             stagesDef.length > 0 && stagesDef.every((st) => collapsedStageObjs.has(st));
-        const labelText = allCollapsed ? 'Alle aufklappen' : 'Alle zuklappen';
-        ['btn-stages-toggle-all', 'btn-outline-toggle-all'].forEach((btnId) => {
-            const btn = document.getElementById(btnId);
-            if (!btn) return;
-            btn.disabled = stagesDef.length === 0;
-            btn.setAttribute('aria-pressed', allCollapsed ? 'true' : 'false');
-            const span = btn.querySelector('span');
-            if (span) span.textContent = labelText;
-        });
+        const stagesBtn = document.getElementById('btn-stages-toggle-all');
+        if (stagesBtn) {
+            stagesBtn.disabled = stagesDef.length === 0;
+            stagesBtn.setAttribute('aria-pressed', allStagesCollapsed ? 'true' : 'false');
+            const span = stagesBtn.querySelector('span');
+            if (span) span.textContent = allStagesCollapsed ? 'Alle aufklappen' : 'Alle zuklappen';
+        }
+
+        const allSectionsCollapsed = COLLAPSIBLE_SECTION_IDS.every((id) => collapsedSectionIds.has(id));
+        const allOutlineCollapsed =
+            allSectionsCollapsed && (stagesDef.length === 0 || allStagesCollapsed);
+        const outlineBtn = document.getElementById('btn-outline-toggle-all');
+        if (outlineBtn) {
+            outlineBtn.disabled = false;
+            outlineBtn.setAttribute('aria-pressed', allOutlineCollapsed ? 'true' : 'false');
+            const span = outlineBtn.querySelector('span');
+            if (span) span.textContent = allOutlineCollapsed ? 'Alle aufklappen' : 'Alle zuklappen';
+        }
     }
 
     function ensureOutlineItemVisible() {
@@ -1821,6 +1869,7 @@ export function initProcurementBlueprintDesigner() {
 
         outlineList.innerHTML = html;
         if (outlineBody) outlineBody.scrollTop = prevScrollTop;
+        updateSectionCountBadges();
         updateToggleAllButtonsLabel();
         scheduleScrollspyUpdate();
     }
@@ -3141,7 +3190,7 @@ export function initProcurementBlueprintDesigner() {
             return;
         }
 
-        if (btn.id === 'btn-stages-toggle-all' || btn.id === 'btn-outline-toggle-all') {
+        if (btn.id === 'btn-stages-toggle-all') {
             if (!stagesDef.length) return;
             syncFromDom();
             const allCollapsed = stagesDef.every((st) => collapsedStageObjs.has(st));
@@ -3154,6 +3203,35 @@ export function initProcurementBlueprintDesigner() {
                 stagesDef.forEach((st) => collapsedStageObjs.add(st));
             }
             renderStages();
+            return;
+        }
+
+        if (btn.id === 'btn-outline-toggle-all') {
+            syncFromDom();
+            const allSectionsCollapsed = COLLAPSIBLE_SECTION_IDS.every((id) => collapsedSectionIds.has(id));
+            const allStagesCollapsed = stagesDef.length === 0 || stagesDef.every((st) => collapsedStageObjs.has(st));
+            const allCollapsed = allSectionsCollapsed && allStagesCollapsed;
+            if (allCollapsed) {
+                COLLAPSIBLE_SECTION_IDS.forEach((id) => setSectionCollapsed(id, false));
+                stagesDef.forEach((st) => {
+                    collapsedStageObjs.delete(st);
+                    (st.gates || []).forEach((g) => collapsedGateObjs.delete(g));
+                });
+            } else {
+                COLLAPSIBLE_SECTION_IDS.forEach((id) => setSectionCollapsed(id, true));
+                stagesDef.forEach((st) => collapsedStageObjs.add(st));
+            }
+            renderStages();
+            return;
+        }
+
+        if (btn.classList.contains('btn-toggle-section-collapse') || btn.classList.contains('bp-section-header-trigger')) {
+            const secId = btn.getAttribute('data-section-id');
+            if (secId && COLLAPSIBLE_SECTION_IDS.includes(secId)) {
+                setSectionCollapsed(secId, !collapsedSectionIds.has(secId));
+                updateToggleAllButtonsLabel();
+                scheduleScrollspyUpdate();
+            }
             return;
         }
 
@@ -3203,6 +3281,10 @@ export function initProcurementBlueprintDesigner() {
             if (!targetId) return;
 
             let didExpand = false;
+            if (COLLAPSIBLE_SECTION_IDS.includes(targetId) && collapsedSectionIds.has(targetId)) {
+                setSectionCollapsed(targetId, false);
+                updateToggleAllButtonsLabel();
+            }
             const sAttr = btn.getAttribute('data-outline-sidx');
             const gAttr = btn.getAttribute('data-outline-gidx');
             const jumpSIdx = sAttr !== null ? parseInt(sAttr, 10) : null;

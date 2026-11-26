@@ -75,6 +75,12 @@ final class BlueprintDesignerNavigationAndColorCodingTest
         $this->assert(str_contains($createHtml, 'id="btn-outline-toggle-all"'), 'Alle-ein/ausklappen Button in der Übersicht muss vorhanden sein');
         $this->assert(str_contains($createHtml, 'id="btn-outline-save"'), 'Sekundärer Speichern-Button in der Übersicht muss vorhanden sein');
         $this->assert(str_contains($createHtml, 'id="btn-outline-mobile-toggle"'), 'Responsiver Einklapp-Schalter der Übersicht muss vorhanden sein');
+        $this->assert(str_contains($createHtml, 'id="bp-section-2-body"'), 'Einklappbarer Inhaltsbereich für Schritt 2 muss vorhanden sein');
+        $this->assert(str_contains($createHtml, 'id="bp-section-3-body"'), 'Einklappbarer Inhaltsbereich für Schritt 3 muss vorhanden sein');
+        $this->assert(str_contains($createHtml, 'id="bp-section-2-count"'), 'Mengenzähler-Badge für Schritt 2 muss vorhanden sein');
+        $this->assert(str_contains($createHtml, 'id="bp-section-3-count"'), 'Mengenzähler-Badge für Schritt 3 muss vorhanden sein');
+        $this->assert(str_contains($createHtml, 'btn-toggle-section-collapse'), 'Einklapp-Schalter für Schritte 2 und 3 müssen vorhanden sein');
+        $this->assert(str_contains($createHtml, 'bp-section-header-trigger'), 'Klickbare Überschriften für Schritte 2 und 3 müssen vorhanden sein');
         $this->assert(substr_count($createHtml, 'btn-primary') === 1, 'Pro Formular darf maximal ein .btn-primary existieren');
 
         $blueprint = new AppProcurementBlueprint(
@@ -114,6 +120,9 @@ final class BlueprintDesignerNavigationAndColorCodingTest
         $css = (string) file_get_contents($cssPath);
 
         $requiredSelectors = [
+            '.bp-section-collapsible',
+            '.bp-section-card.is-collapsed > .bp-section-body',
+            '.bp-section-header-trigger',
             '.bp-stage-accent-0',
             '.bp-stage-accent-1',
             '.bp-stage-accent-2',
@@ -150,6 +159,12 @@ final class BlueprintDesignerNavigationAndColorCodingTest
         $js = (string) file_get_contents($jsPath);
 
         $requiredSnippets = [
+            'COLLAPSIBLE_SECTION_IDS',
+            'collapsedSectionIds',
+            'setSectionCollapsed',
+            'updateSectionCountBadges',
+            'btn-toggle-section-collapse',
+            'bp-section-header-trigger',
             'collapsedStageObjs',
             'collapsedGateObjs',
             'bp-stage-accent-',

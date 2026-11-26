@@ -11453,6 +11453,49 @@ details.broadcast-accordion-item[open] summary .accordion-chevron {
     scroll-margin-top: 1.25rem;
 }
 
+.bp-section-collapsible > .card-header.bp-section-header {
+    gap: 0.75rem;
+}
+
+.bp-section-card.is-collapsed > .card-header.bp-section-header {
+    margin-bottom: 0;
+    padding-bottom: 0;
+    border-bottom: none;
+}
+
+.bp-section-card.is-collapsed > .bp-section-body {
+    display: none;
+}
+
+.bp-section-header-main {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    min-width: 0;
+    flex: 1 1 auto;
+}
+
+.bp-section-heading {
+    min-width: 0;
+}
+
+.bp-section-header-trigger {
+    display: inline-flex;
+    align-items: center;
+    text-align: left;
+    background: transparent;
+    border: none;
+    padding: 0;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+    transition: color 0.15s ease;
+}
+
+.bp-section-header-trigger:hover {
+    color: var(--primary);
+}
+
 .bp-designer-split {
     display: flex;
     flex-direction: column;
@@ -11865,6 +11908,7 @@ details.broadcast-accordion-item[open] summary .accordion-chevron {
         display: none !important;
     }
 
+    .bp-section-card.is-collapsed > .bp-section-body,
     .bp-stage-card.is-collapsed .bp-stage-body,
     .bp-gate-card.is-collapsed .bp-gate-body {
         display: block !important;
