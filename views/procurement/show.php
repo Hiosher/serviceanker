@@ -620,19 +620,15 @@ $isTerminalRejected = in_array($procurement->status, [\App\Enums\ProcurementStat
             <?php foreach ($stageGates as $gate): ?>
                 <?php
                 $isRequesterForGate = $procurement->requesterUserId === ($currentUserId ?? 0);
-                $isAssignedToGate = false;
-                if (!empty($canDecideGates)) {
-                    $isAssignedToGate = true;
-                } elseif ($gate->assigneeType === 'user' && (int) $gate->assigneeValue === ($currentUserId ?? 0)) {
-                    $isAssignedToGate = true;
-                } elseif ($gate->assigneeType === 'requester' && ((int) $gate->assigneeValue === ($currentUserId ?? 0) || $isRequesterForGate)) {
-                    $isAssignedToGate = true;
-                } elseif ($gate->assigneeType === 'role' && ($gate->assigneeValue === ($roleSlug ?? '') || ($roleSlug ?? '') === 'admin')) {
-                    $isAssignedToGate = true;
-                } elseif ($gate->assigneeType === 'service_center' && in_array((int) $gate->assigneeValue, $userServiceCenterIds ?? [], true)) {
-                    $isAssignedToGate = true;
-                } elseif ($gate->assigneeType === 'position' && in_array((int) $gate->assigneeValue, $userPositionIds ?? [], true)) {
-                    $isAssignedToGate = true;
+                if (isset($gateAuthMap) && is_array($gateAuthMap) && array_key_exists($gate->id, $gateAuthMap)) {
+                    $isAssignedToGate = (bool) $gateAuthMap[$gate->id] || !empty($canDecideGates);
+                } else {
+                    $isAssignedToGate = !empty($canDecideGates)
+                        || ($gate->assigneeType === 'user' && (int) $gate->assigneeValue === ($currentUserId ?? 0))
+                        || ($gate->assigneeType === 'requester' && ((int) $gate->assigneeValue === ($currentUserId ?? 0) || $isRequesterForGate))
+                        || ($gate->assigneeType === 'role' && ($gate->assigneeValue === ($roleSlug ?? '') || ($roleSlug ?? '') === 'admin'))
+                        || ($gate->assigneeType === 'service_center' && in_array((int) $gate->assigneeValue, $userServiceCenterIds ?? [], true))
+                        || ($gate->assigneeType === 'position' && in_array((int) $gate->assigneeValue, $userPositionIds ?? [], true));
                 }
 
                 $canDecideThisGate   = $isAssignedToGate;
@@ -970,7 +966,7 @@ $isTerminalRejected = in_array($procurement->status, [\App\Enums\ProcurementStat
                             <?php endif; ?>
                         <?php endif; ?>
 
-                        <?php if (!empty($canClarify)): ?>
+                        <?php if (!empty($canClarify) || $isAssignedToGate): ?>
                             <details class="proc-accordion mt-2">
                                 <summary>
                                     <span style="display: inline-flex; align-items: center; gap: 0.4rem;">

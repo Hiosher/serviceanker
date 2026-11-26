@@ -38,6 +38,7 @@ use App\Repositories\IrmRepository;
 use App\Repositories\RoleRepository;
 use App\Repositories\ServiceCenterRepository;
 use App\Repositories\UserRepository;
+use App\Services\AppProcurementAccessService;
 use App\Services\AppProcurementAiAssistantService;
 use App\Services\AppProcurementBlueprintService;
 use App\Services\AppProcurementPdfService;
@@ -60,6 +61,7 @@ final readonly class AppProcurementController
     private IrmRepository $irmRepository;
     private RoleRepository $roleRepository;
     private ModuleManagementService $moduleManagementService;
+    private AppProcurementAccessService $accessService;
 
     public function __construct(
         ?AppProcurementService $procurementService = null,
@@ -73,6 +75,7 @@ final readonly class AppProcurementController
         ?IrmRepository $irmRepository = null,
         ?RoleRepository $roleRepository = null,
         ?ModuleManagementService $moduleManagementService = null,
+        ?AppProcurementAccessService $accessService = null,
     ) {
         $pdo = null;
         try {
@@ -92,6 +95,13 @@ final readonly class AppProcurementController
         $this->irmRepository           = $irmRepository ?? new IrmRepository($pdo);
         $this->roleRepository          = $roleRepository ?? new RoleRepository($pdo);
         $this->moduleManagementService = $moduleManagementService ?? new ModuleManagementService($pdo);
+        $this->accessService           = $accessService ?? new AppProcurementAccessService(
+            $pdo,
+            $this->userRepository,
+            $this->roleRepository,
+            $this->serviceCenterRepository,
+            $this->irmRepository,
+        );
     }
 
     public function index(Request $request): void
@@ -100,42 +110,32 @@ final readonly class AppProcurementController
         $search    = trim((string) $request->input('q', ''));
         $tab       = trim((string) $request->input('tab', 'all'));
 
-        $userId   = (int) Session::get('user_id', 0);
-        $roleSlug = (string) Session::get('role_slug', 'requester');
-        $canViewAll = $roleSlug === 'admin'
-            || Session::hasPermission('procurement.view.all')
-            || Session::hasPermission('procurement.manage')
-            || Session::hasPermission('procurement.gate.decide');
+        $accessCtx  = $this->accessService->buildContextFromSession();
+        $userId     = $accessCtx->userId;
+        $roleSlug   = $accessCtx->roleSlug;
+        $canViewAll = $accessCtx->hasViewAllPermission || $accessCtx->hasGlobalGateDecidePermission;
 
-        $userSCs = $this->serviceCenterRepository->findCentersForUser($userId);
-        $userServiceCenterIds = array_map(static fn($sc) => (int) $sc->id, $userSCs);
+        $pendingCount = $this->procurementService->countPendingForUser($accessCtx);
 
-        $userPositions = $this->irmRepository->findUserPositions($userId, true);
-        $userPositionIds = array_map(static fn($up) => (int) $up->positionId, $userPositions);
-
-        $pendingCriteria = [
-            'user_id'            => $userId,
-            'role_slug'          => $roleSlug,
-            'service_center_ids' => $userServiceCenterIds,
-            'position_ids'       => $userPositionIds,
-        ];
-        $pendingCount = $this->procurementService->countPendingForUser($pendingCriteria);
-
-        $statusFilter = $statusRaw !== '' ? ProcurementStatus::tryFrom($statusRaw) : null;
-        $requesterFilter = null;
-        $pendingForUser = null;
+        $statusFilter      = $statusRaw !== '' ? ProcurementStatus::tryFrom($statusRaw) : null;
+        $requesterFilter   = null;
+        $pendingForUser    = null;
+        $accessibleForUser = null;
 
         if ($tab === 'pending') {
-            $pendingForUser = $pendingCriteria;
-        } elseif (!$canViewAll || $tab === 'mine') {
+            $pendingForUser = $accessCtx;
+        } elseif ($tab === 'mine') {
             $requesterFilter = $userId;
+        } elseif (!$canViewAll) {
+            $accessibleForUser = $accessCtx;
         }
 
         $requests = $this->procurementService->getAllRequests(
             $statusFilter,
             $search !== '' ? $search : null,
             $requesterFilter,
-            $pendingForUser
+            $pendingForUser,
+            $accessibleForUser
         );
 
         View::render('procurement/index', [
@@ -640,9 +640,10 @@ final readonly class AppProcurementController
             $proc = $this->procurementService->getRequestById((int) $id);
             $gates = $this->procurementService->getGatesForRequest($proc->id);
 
-            $currentUserId  = (int) Session::get('user_id', 0);
-            $roleSlug       = (string) Session::get('role_slug', 'requester');
-            if (!$this->canViewProcurement($proc, $gates, $currentUserId, $roleSlug)) {
+            $accessCtx      = $this->accessService->buildContextFromSession();
+            $currentUserId  = $accessCtx->userId;
+            $roleSlug       = $accessCtx->roleSlug;
+            if (!$this->accessService->canViewProcurement($proc, $gates, $accessCtx)) {
                 Response::abort($request, 403, 'Du hast keine Berechtigung, diese Beschaffungsakte einzusehen.');
             }
 
@@ -650,40 +651,26 @@ final readonly class AppProcurementController
             $attachments = $this->procurementService->getAttachmentsForRequest($proc->id);
             $votes = $this->procurementService->getVotesForRequest($proc->id);
             $clarifications = $this->procurementService->getClarificationsForRequest($proc->id);
-            $canDecideGates = $roleSlug === 'admin' || Session::hasPermission('procurement.gate.decide') || Session::hasPermission('procurement.manage');
+            $canDecideGates = $accessCtx->hasGlobalGateDecidePermission;
             $canVote        = $canDecideGates;
-            $canReopen      = $roleSlug === 'admin' || Session::hasPermission('procurement.gate.reopen') || Session::hasPermission('procurement.manage');
-            $canAssignAnyGate = $roleSlug === 'admin' || Session::hasPermission('procurement.gate.assign') || Session::hasPermission('procurement.manage');
-            $canAdhoc       = $roleSlug === 'admin' || Session::hasPermission('procurement.gate.adhoc') || Session::hasPermission('procurement.manage');
-            $canClarify     = $roleSlug === 'admin' || Session::hasPermission('procurement.clarification.request') || Session::hasPermission('procurement.gate.decide') || Session::hasPermission('procurement.manage');
-            $canTransition  = $roleSlug === 'admin' || Session::hasPermission('procurement.transition') || Session::hasPermission('procurement.manage');
-            $canExportPdf   = $roleSlug === 'admin' || Session::hasPermission('procurement.pdf.export') || $proc->requesterUserId === $currentUserId;
+            $canReopen      = $accessCtx->isAdmin || Session::hasPermission('procurement.gate.reopen') || $accessCtx->hasManagePermission;
+            $canAssignAnyGate = $accessCtx->isAdmin || Session::hasPermission('procurement.gate.assign') || $accessCtx->hasManagePermission;
+            $canAdhoc       = $accessCtx->isAdmin || Session::hasPermission('procurement.gate.adhoc') || $accessCtx->hasManagePermission;
+            $canClarify     = $accessCtx->isAdmin || Session::hasPermission('procurement.clarification.request') || $canDecideGates;
+            $canTransition  = $accessCtx->isAdmin || Session::hasPermission('procurement.transition') || $accessCtx->hasManagePermission;
+            $canExportPdf   = true;
             $aiAvailable    = $this->aiAssistantService->isAiAnalysisAvailable($proc->serviceCenterId);
 
-            $userSCs = $this->serviceCenterRepository->findCentersForUser($currentUserId);
-            $userServiceCenterIds = array_map(static fn($sc) => (int) $sc->id, $userSCs);
+            $userServiceCenterIds = $accessCtx->serviceCenterIds;
+            $userPositionIds      = $accessCtx->positionIds;
 
-            $userPositions = $this->irmRepository->findUserPositions($currentUserId, true);
-            $userPositionIds = array_map(static fn($up) => (int) $up->positionId, $userPositions);
-
+            $gateAuthMap = [];
             $myActiveGates = [];
             foreach ($gates as $g) {
-                if ($g->isActionable() && !$proc->status->isTerminal() && $proc->status !== ProcurementStatus::DRAFT) {
-                    $matches = false;
-                    if ($g->assigneeType === 'user' && (int) $g->assigneeValue === $currentUserId) {
-                        $matches = true;
-                    } elseif ($g->assigneeType === 'requester' && ((int) $g->assigneeValue === $currentUserId || $proc->requesterUserId === $currentUserId || $roleSlug === 'admin')) {
-                        $matches = true;
-                    } elseif ($g->assigneeType === 'role' && ($g->assigneeValue === $roleSlug || $roleSlug === 'admin')) {
-                        $matches = true;
-                    } elseif ($g->assigneeType === 'service_center' && (in_array((int) $g->assigneeValue, $userServiceCenterIds, true) || $roleSlug === 'admin')) {
-                        $matches = true;
-                    } elseif ($g->assigneeType === 'position' && (in_array((int) $g->assigneeValue, $userPositionIds, true) || $roleSlug === 'admin')) {
-                        $matches = true;
-                    }
-                    if ($matches) {
-                        $myActiveGates[] = $g;
-                    }
+                $isAuthorized = $this->accessService->isAuthorizedForGate($g, $proc, $accessCtx);
+                $gateAuthMap[$g->id] = $isAuthorized;
+                if ($isAuthorized && $g->isActionable() && !$proc->status->isTerminal() && $proc->status !== ProcurementStatus::DRAFT) {
+                    $myActiveGates[] = $g;
                 }
             }
 
@@ -761,6 +748,7 @@ final readonly class AppProcurementController
                 'successors'         => $successors,
                 'canRestart'         => $canRestart,
                 'gates'              => $gates,
+                'gateAuthMap'        => $gateAuthMap,
                 'gateSlaMetrics'     => $gateSlaMetrics,
                 'myActiveGates'      => $myActiveGates,
                 'comments'           => $comments,
@@ -1691,26 +1679,13 @@ final readonly class AppProcurementController
         int $userId,
         string $roleSlug,
     ): bool {
-        if ($userId <= 0) {
-            return false;
+        $ctx = $this->accessService->buildContextFromSession();
+        if ($ctx->userId !== $userId) {
+            $rawPerms = Session::get('permissions', []);
+            $perms = is_array($rawPerms) ? array_values(array_map('strval', $rawPerms)) : [];
+            $ctx = $this->accessService->buildContext($userId, $roleSlug, $perms);
         }
-        if (
-            $roleSlug === 'admin'
-            || Session::hasPermission('procurement.view.all')
-            || Session::hasPermission('procurement.manage')
-            || Session::hasPermission('procurement.reporting')
-            || $proc->requesterUserId === $userId
-        ) {
-            return true;
-        }
-
-        foreach ($gates as $gate) {
-            if ($this->isUserAuthorizedForGate($gate, $proc, $userId, $roleSlug)) {
-                return true;
-            }
-        }
-
-        return false;
+        return $this->accessService->canViewProcurement($proc, $gates, $ctx);
     }
 
     private function isUserAuthorizedForGate(
@@ -1719,38 +1694,12 @@ final readonly class AppProcurementController
         int $userId,
         string $roleSlug
     ): bool {
-        if ($roleSlug === 'admin') {
-            return true;
+        $ctx = $this->accessService->buildContextFromSession();
+        if ($ctx->userId !== $userId) {
+            $rawPerms = Session::get('permissions', []);
+            $perms = is_array($rawPerms) ? array_values(array_map('strval', $rawPerms)) : [];
+            $ctx = $this->accessService->buildContext($userId, $roleSlug, $perms);
         }
-
-        if ($gate->assigneeType === 'user' && (int) $gate->assigneeValue === $userId) {
-            return true;
-        }
-
-        if ($gate->assigneeType === 'requester' && ((int) $gate->assigneeValue === $userId || $proc->requesterUserId === $userId)) {
-            return true;
-        }
-
-        if ($gate->assigneeType === 'role' && ($gate->assigneeValue === $roleSlug || $roleSlug === 'admin')) {
-            return true;
-        }
-
-        if ($gate->assigneeType === 'service_center') {
-            $userSCs = $this->serviceCenterRepository->findCentersForUser($userId);
-            $userServiceCenterIds = array_map(static fn($sc) => (int) $sc->id, $userSCs);
-            if (in_array((int) $gate->assigneeValue, $userServiceCenterIds, true)) {
-                return true;
-            }
-        }
-
-        if ($gate->assigneeType === 'position') {
-            $userPositions = $this->irmRepository->findUserPositions($userId, true);
-            $userPositionIds = array_map(static fn($up) => (int) $up->positionId, $userPositions);
-            if (in_array((int) $gate->assigneeValue, $userPositionIds, true)) {
-                return true;
-            }
-        }
-
-        return false;
+        return $this->accessService->isAuthorizedForGate($gate, $proc, $ctx);
     }
 }

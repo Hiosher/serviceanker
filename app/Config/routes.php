@@ -641,13 +641,13 @@ $router->post('/app-procurement/{id}/edit', [\App\Controllers\AppProcurementCont
 $router->post('/app-procurement/{id}', [\App\Controllers\AppProcurementController::class, 'update'], [AuthMiddleware::class, 'can:procurement.create', 'module:app_procurement']);
 $router->post('/app-procurement/{id}/submit', [\App\Controllers\AppProcurementController::class, 'submitDraft'], [AuthMiddleware::class, 'module:app_procurement']);
 $router->post('/app-procurement/{id}/restart', [\App\Controllers\AppProcurementController::class, 'restart'], [AuthMiddleware::class, 'module:app_procurement']);
-$router->post('/app-procurement/{id}/gates/{gateId}/decide', [\App\Controllers\AppProcurementController::class, 'decideGate'], [AuthMiddleware::class, 'can:procurement.gate.decide,procurement.manage,procurement.create', 'module:app_procurement']);
-$router->post('/app-procurement/{id}/gates/{gateId}/vote', [\App\Controllers\AppProcurementController::class, 'voteGate'], [AuthMiddleware::class, 'can:procurement.gate.decide,procurement.manage,procurement.create', 'module:app_procurement']);
-$router->post('/app-procurement/{id}/gates/{gateId}/clarify', [\App\Controllers\AppProcurementController::class, 'requestClarification'], [AuthMiddleware::class, 'can:procurement.clarification.request,procurement.gate.decide,procurement.manage', 'module:app_procurement']);
+$router->post('/app-procurement/{id}/gates/{gateId}/decide', [\App\Controllers\AppProcurementController::class, 'decideGate'], [AuthMiddleware::class, 'module:app_procurement']);
+$router->post('/app-procurement/{id}/gates/{gateId}/vote', [\App\Controllers\AppProcurementController::class, 'voteGate'], [AuthMiddleware::class, 'module:app_procurement']);
+$router->post('/app-procurement/{id}/gates/{gateId}/clarify', [\App\Controllers\AppProcurementController::class, 'requestClarification'], [AuthMiddleware::class, 'module:app_procurement']);
 $router->post('/app-procurement/{id}/clarifications/{clarId}/answer', [\App\Controllers\AppProcurementController::class, 'answerClarification'], [AuthMiddleware::class, 'module:app_procurement']);
 $router->post('/app-procurement/{id}/gates/{gateId}/reopen', [\App\Controllers\AppProcurementController::class, 'reopenGate'], [AuthMiddleware::class, 'can:procurement.gate.reopen,procurement.manage', 'module:app_procurement']);
-$router->post('/app-procurement/{id}/gates/{gateId}/reassign', [\App\Controllers\AppProcurementController::class, 'reassignGate'], [AuthMiddleware::class, 'can:procurement.gate.assign,procurement.manage', 'module:app_procurement']);
-$router->post('/app-procurement/{id}/gates/{gateId}/delegate', [\App\Controllers\AppProcurementController::class, 'delegateGate'], [AuthMiddleware::class, 'can:procurement.gate.assign,procurement.manage,procurement.gate.decide', 'module:app_procurement']);
+$router->post('/app-procurement/{id}/gates/{gateId}/reassign', [\App\Controllers\AppProcurementController::class, 'reassignGate'], [AuthMiddleware::class, 'module:app_procurement']);
+$router->post('/app-procurement/{id}/gates/{gateId}/delegate', [\App\Controllers\AppProcurementController::class, 'delegateGate'], [AuthMiddleware::class, 'module:app_procurement']);
 $router->post('/app-procurement/{id}/gates/{gateId}/test-cases', [\App\Controllers\AppProcurementController::class, 'saveTestCase'], [AuthMiddleware::class, 'module:app_procurement']);
 $router->post('/app-procurement/{id}/test-cases/{caseId}/delete', [\App\Controllers\AppProcurementController::class, 'deleteTestCase'], [AuthMiddleware::class, 'module:app_procurement']);
 $router->post('/app-procurement/{id}/test-cases/{caseId}/screenshots', [\App\Controllers\AppProcurementController::class, 'uploadTestScreenshot'], [AuthMiddleware::class, 'module:app_procurement']);
@@ -656,7 +656,7 @@ $router->post('/app-procurement/{id}/comments', [\App\Controllers\AppProcurement
 $router->post('/app-procurement/{id}/attachments', [\App\Controllers\AppProcurementController::class, 'uploadAttachment'], [AuthMiddleware::class, 'module:app_procurement']);
 $router->get('/app-procurement/{id}/attachments/{attachmentId}/download', [\App\Controllers\AppProcurementController::class, 'downloadAttachment'], [AuthMiddleware::class, 'module:app_procurement']);
 $router->post('/app-procurement/{id}/transition', [\App\Controllers\AppProcurementController::class, 'executeTransition'], [AuthMiddleware::class, 'can:procurement.transition,procurement.manage', 'module:app_procurement']);
-$router->get('/app-procurement/{id}/pdf', [\App\Controllers\AppProcurementController::class, 'exportPdf'], [AuthMiddleware::class, 'can:procurement.pdf.export,procurement.view.all,procurement.manage,procurement.create', 'module:app_procurement']);
+$router->get('/app-procurement/{id}/pdf', [\App\Controllers\AppProcurementController::class, 'exportPdf'], [AuthMiddleware::class, 'module:app_procurement']);
 
 // F-046: Prozess-Blueprint-Designer (Admin WebGUI)
 $router->get('/admin/app-procurement/blueprints', [\App\Controllers\Admin\AppProcurementBlueprintController::class, 'index'], [AuthMiddleware::class, 'can:procurement.blueprint.manage,system.settings', 'module:app_procurement']);
@@ -669,7 +669,7 @@ $router->post('/admin/app-procurement/blueprints/{id}/clone', [\App\Controllers\
 // F-046: KI-Dokumenten-Assistent & Live-Dublettenprüfung API
 $router->get('/api/app-procurement/duplicate-check', [\App\Controllers\Api\AppProcurementApiController::class, 'duplicateCheck'], [AuthMiddleware::class, 'module:app_procurement']);
 $router->post('/api/app-procurement/ai/prefill-intake', [\App\Controllers\Api\AppProcurementApiController::class, 'aiPrefillIntake'], [AuthMiddleware::class, 'can:procurement.create', 'module:app_procurement']);
-$router->post('/api/app-procurement/{id}/gates/{gateId}/ai-prefill', [\App\Controllers\Api\AppProcurementApiController::class, 'aiPrefillGate'], [AuthMiddleware::class, 'can:procurement.gate.decide,procurement.manage', 'module:app_procurement']);
+$router->post('/api/app-procurement/{id}/gates/{gateId}/ai-prefill', [\App\Controllers\Api\AppProcurementApiController::class, 'aiPrefillGate'], [AuthMiddleware::class, 'module:app_procurement']);
 
 
 

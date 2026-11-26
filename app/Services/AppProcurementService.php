@@ -156,23 +156,38 @@ class AppProcurementService
     // =========================================================================
 
     /**
-     * @param array{user_id: int, role_slug: string, service_center_ids?: list<int>}|null $pendingForUser
+     * @param \App\DTOs\Procurement\ProcurementAccessContextDto|array{user_id: int, role_slug: string, service_center_ids?: list<int>, position_ids?: list<int>}|null $pendingForUser
      * @return list<AppProcurementRequest>
      */
     public function getAllRequests(
         ?ProcurementStatus $status = null,
         ?string $search = null,
         ?int $requesterUserId = null,
-        ?array $pendingForUser = null
+        \App\DTOs\Procurement\ProcurementAccessContextDto|array|null $pendingForUser = null,
+        ?\App\DTOs\Procurement\ProcurementAccessContextDto $accessibleForUser = null
     ): array {
+        if ($pendingForUser instanceof \App\DTOs\Procurement\ProcurementAccessContextDto || $accessibleForUser !== null) {
+            return $this->procurementRepository->findAllWithAccessContext(
+                $status,
+                $search,
+                $requesterUserId,
+                $pendingForUser instanceof \App\DTOs\Procurement\ProcurementAccessContextDto ? $pendingForUser : null,
+                $accessibleForUser
+            );
+        }
+
         return $this->procurementRepository->findAll($status, $search, $requesterUserId, $pendingForUser);
     }
 
     /**
-     * @param array{user_id: int, role_slug: string, service_center_ids?: list<int>} $pendingForUser
+     * @param \App\DTOs\Procurement\ProcurementAccessContextDto|array{user_id: int, role_slug: string, service_center_ids?: list<int>, position_ids?: list<int>} $pendingForUser
      */
-    public function countPendingForUser(array $pendingForUser): int
+    public function countPendingForUser(\App\DTOs\Procurement\ProcurementAccessContextDto|array $pendingForUser): int
     {
+        if ($pendingForUser instanceof \App\DTOs\Procurement\ProcurementAccessContextDto) {
+            return $this->procurementRepository->countPendingWithAccessContext($pendingForUser);
+        }
+
         return $this->procurementRepository->countPendingForUser($pendingForUser);
     }
 

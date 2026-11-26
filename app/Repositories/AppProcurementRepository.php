@@ -3,12 +3,14 @@ declare(strict_types=1);
 
 namespace App\Repositories;
 
+use App\DTOs\Procurement\ProcurementAccessContextDto;
 use App\Enums\ApplicationDeploymentModel;
 use App\Enums\ProcurementDocumentCategory;
 use App\Enums\ProcurementStatus;
 use App\Models\AppProcurementAttachment;
 use App\Models\AppProcurementComment;
 use App\Models\AppProcurementRequest;
+use App\Services\AppProcurementAccessService;
 use DateTimeImmutable;
 use DateTimeZone;
 use PDO;
@@ -35,7 +37,7 @@ class AppProcurementRepository
     }
 
     /**
-     * @param array{user_id: int, role_slug: string, service_center_ids?: list<int>}|null $pendingForUser
+     * @param array{user_id: int, role_slug: string, service_center_ids?: list<int>, position_ids?: list<int>}|null $pendingForUser
      * @return list<AppProcurementRequest>
      */
     public function findAll(
@@ -43,8 +45,21 @@ class AppProcurementRepository
         ?string $search = null,
         ?int $requesterUserId = null,
         ?array $pendingForUser = null
-    ): array
-    {
+    ): array {
+        $pendingCtx = $pendingForUser !== null ? $this->normalizeAccessContext($pendingForUser) : null;
+        return $this->findAllWithAccessContext($status, $search, $requesterUserId, $pendingCtx, null);
+    }
+
+    /**
+     * @return list<AppProcurementRequest>
+     */
+    public function findAllWithAccessContext(
+        ?ProcurementStatus $status = null,
+        ?string $search = null,
+        ?int $requesterUserId = null,
+        ?ProcurementAccessContextDto $pendingForUser = null,
+        ?ProcurementAccessContextDto $accessibleForUser = null
+    ): array {
         $sql = "SELECT r.*,
                        r_parent.request_number AS replaces_request_number,
                        bp.name AS blueprint_name,
@@ -73,44 +88,24 @@ class AppProcurementRepository
             $params[':req_id'] = $requesterUserId;
         }
         if ($search !== null && trim($search) !== '') {
-            $sql .= ' AND (r.request_number LIKE :q OR r.title LIKE :q OR r.application_name LIKE :q OR r.vendor_name LIKE :q)';
-            $params[':q'] = '%' . trim($search) . '%';
+            $like = '%' . trim($search) . '%';
+            $sql .= ' AND (r.request_number LIKE :q1 OR r.title LIKE :q2 OR r.application_name LIKE :q3 OR r.vendor_name LIKE :q4)';
+            $params[':q1'] = $like;
+            $params[':q2'] = $like;
+            $params[':q3'] = $like;
+            $params[':q4'] = $like;
         }
         if ($pendingForUser !== null) {
-            $uId = (int) ($pendingForUser['user_id'] ?? 0);
-            $rSlug = (string) ($pendingForUser['role_slug'] ?? '');
-            $isAdmin = $rSlug === 'admin' ? 1 : 0;
-            $scIds = array_map('intval', (array) ($pendingForUser['service_center_ids'] ?? []));
-            $posIds = array_map('intval', (array) ($pendingForUser['position_ids'] ?? []));
-
-            $scClause = '';
-            if ($scIds !== []) {
-                $scInList = implode(',', array_map(static fn(int $id): string => "'" . $id . "'", $scIds));
-                $scClause = " OR (g.assignee_type = 'service_center' AND g.assignee_value IN ({$scInList}))";
-            }
-            $posClause = '';
-            if ($posIds !== []) {
-                $posInList = implode(',', array_map(static fn(int $id): string => "'" . $id . "'", $posIds));
-                $posClause = " OR (g.assignee_type = 'position' AND g.assignee_value IN ({$posInList}))";
-            }
-
-            $sql .= " AND EXISTS (
-                SELECT 1 FROM app_procurement_gate_instances g
-                WHERE g.procurement_id = r.id
-                  AND g.status IN ('pending', 'in_progress', 'clarification_requested')
-                  AND (
-                      (g.assignee_type = 'user' AND g.assignee_value = :pa_user_id)
-                      OR (g.assignee_type = 'requester' AND (g.assignee_value = :pa_req_val OR r.requester_user_id = :pa_req_uid))
-                      OR (g.assignee_type = 'role' AND (g.assignee_value = :pa_role OR :pa_is_admin = 1))
-                      {$scClause}
-                      {$posClause}
-                  )
-            )";
-            $params[':pa_user_id'] = (string) $uId;
-            $params[':pa_req_val'] = (string) $uId;
-            $params[':pa_req_uid'] = $uId;
-            $params[':pa_role'] = $rSlug;
-            $params[':pa_is_admin'] = $isAdmin;
+            $accessService = new AppProcurementAccessService($this->pdo);
+            $gateClause = $accessService->buildGateAccessSqlClause($pendingForUser, 'g_pend', 'r', 'pa', onlyActionable: true);
+            $sql .= " AND r.status NOT IN ('draft', 'completed', 'rejected', 'cancelled') AND " . $gateClause['sql'];
+            $params = array_merge($params, $gateClause['params']);
+        } elseif ($accessibleForUser !== null) {
+            $accessService = new AppProcurementAccessService($this->pdo);
+            $gateClause = $accessService->buildGateAccessSqlClause($accessibleForUser, 'g_acc', 'r', 'acc', onlyActionable: false);
+            $sql .= " AND (r.requester_user_id = :acc_req_uid OR (r.status <> 'draft' AND " . $gateClause['sql'] . '))';
+            $params[':acc_req_uid'] = $accessibleForUser->userId;
+            $params = array_merge($params, $gateClause['params']);
         }
 
         $sql .= ' ORDER BY r.updated_at DESC, r.id DESC';
@@ -126,49 +121,52 @@ class AppProcurementRepository
     }
 
     /**
-     * @param array{user_id: int, role_slug: string, service_center_ids?: list<int>} $pendingForUser
+     * @param array{user_id: int, role_slug: string, service_center_ids?: list<int>, position_ids?: list<int>} $pendingForUser
      */
     public function countPendingForUser(array $pendingForUser): int
     {
-        $uId = (int) ($pendingForUser['user_id'] ?? 0);
-        $rSlug = (string) ($pendingForUser['role_slug'] ?? '');
-        $isAdmin = $rSlug === 'admin' ? 1 : 0;
-        $scIds = array_map('intval', (array) ($pendingForUser['service_center_ids'] ?? []));
-        $posIds = array_map('intval', (array) ($pendingForUser['position_ids'] ?? []));
+        return $this->countPendingWithAccessContext($this->normalizeAccessContext($pendingForUser));
+    }
 
-        $scClause = '';
-        if ($scIds !== []) {
-            $scInList = implode(',', array_map(static fn(int $id): string => "'" . $id . "'", $scIds));
-            $scClause = " OR (g.assignee_type = 'service_center' AND g.assignee_value IN ({$scInList}))";
-        }
-        $posClause = '';
-        if ($posIds !== []) {
-            $posInList = implode(',', array_map(static fn(int $id): string => "'" . $id . "'", $posIds));
-            $posClause = " OR (g.assignee_type = 'position' AND g.assignee_value IN ({$posInList}))";
-        }
+    public function countPendingWithAccessContext(ProcurementAccessContextDto $ctx): int
+    {
+        $accessService = new AppProcurementAccessService($this->pdo);
+        $gateClause = $accessService->buildGateAccessSqlClause($ctx, 'g_cnt', 'r', 'pcnt', onlyActionable: true);
 
         $sql = "SELECT COUNT(DISTINCT r.id) AS cnt
                 FROM app_procurement_requests r
-                INNER JOIN app_procurement_gate_instances g ON g.procurement_id = r.id
                 WHERE r.status NOT IN ('draft', 'completed', 'rejected', 'cancelled')
-                  AND g.status IN ('pending', 'in_progress', 'clarification_requested')
-                  AND (
-                      (g.assignee_type = 'user' AND g.assignee_value = :pa_user_id)
-                      OR (g.assignee_type = 'requester' AND (g.assignee_value = :pa_req_val OR r.requester_user_id = :pa_req_uid))
-                      OR (g.assignee_type = 'role' AND (g.assignee_value = :pa_role OR :pa_is_admin = 1))
-                      {$scClause}
-                      {$posClause}
-                  )";
+                  AND " . $gateClause['sql'];
 
         $stmt = $this->pdo->prepare($sql);
-        $stmt->execute([
-            ':pa_user_id'  => (string) $uId,
-            ':pa_req_val'  => (string) $uId,
-            ':pa_req_uid'  => $uId,
-            ':pa_role'     => $rSlug,
-            ':pa_is_admin' => $isAdmin,
-        ]);
+        $stmt->execute($gateClause['params']);
         return (int) $stmt->fetchColumn();
+    }
+
+    /**
+     * @param ProcurementAccessContextDto|array{user_id: int, role_slug: string, service_center_ids?: list<int>, position_ids?: list<int>} $criteria
+     */
+    private function normalizeAccessContext(ProcurementAccessContextDto|array $criteria): ProcurementAccessContextDto
+    {
+        if ($criteria instanceof ProcurementAccessContextDto) {
+            return $criteria;
+        }
+
+        $uId = (int) ($criteria['user_id'] ?? 0);
+        $rSlug = strtolower(trim((string) ($criteria['role_slug'] ?? 'requester')));
+        $roleSlugs = $rSlug !== '' ? [$rSlug] : [];
+        $scIds = array_values(array_map('intval', (array) ($criteria['service_center_ids'] ?? [])));
+        $posIds = array_values(array_map('intval', (array) ($criteria['position_ids'] ?? [])));
+
+        return new ProcurementAccessContextDto(
+            userId:           $uId,
+            roleSlug:         $rSlug !== '' ? $rSlug : 'requester',
+            matchedRoleSlugs: $roleSlugs,
+            effectiveUserIds: $uId > 0 ? [$uId] : [],
+            serviceCenterIds: $scIds,
+            positionIds:      $posIds,
+            isAdmin:          $rSlug === 'admin',
+        );
     }
 
     public function findById(int $id): ?AppProcurementRequest

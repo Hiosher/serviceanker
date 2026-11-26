@@ -28,6 +28,7 @@ final readonly class GlobalSearchService
         private ?ServiceCenterRepository $serviceCenterRepository = null,
         private ?ModuleManagementService $moduleService = null,
         private ?\App\Repositories\MajorIncidentRepository $majorIncidentRepository = null,
+        private ?AppProcurementAccessService $procurementAccessService = null,
     ) {}
 
     /**
@@ -921,12 +922,20 @@ final readonly class GlobalSearchService
         $whereParts = ['(' . implode(' OR ', $matchParts) . ')'];
 
         if (!$canViewAll) {
-            // Endanwender ohne Prüf-/Gesamtrechte sehen ausschließlich eigene Beschaffungsanträge.
-            $whereParts[] = 'r.requester_user_id = :proc_own_uid';
+            $gateClause   = $this->buildProcurementGateSearchClause($userId, $roleSlug, $userPermissions);
+            $gateOverride = "(r.status <> 'draft' AND " . $gateClause['sql'] . ')';
+
+            // Endanwender ohne Gesamtsicht sehen eigene Anträge sowie eingereichte Akten mit zugewiesenem Prüf-Gate.
+            $whereParts[] = '(r.requester_user_id = :proc_own_uid OR ' . $gateOverride . ')';
             $params[':proc_own_uid'] = $userId;
+            $params = array_merge($params, $gateClause['params']);
         } elseif (!$this->canViewAllServiceCenters($roleSlug, $userPermissions)) {
+            $gateClause   = $this->buildProcurementGateSearchClause($userId, $roleSlug, $userPermissions);
+            $gateOverride = "(r.status <> 'draft' AND " . $gateClause['sql'] . ')';
+
             $params[':proc_self_uid'] = $userId;
-            $this->appendConfidentialCenterCondition($whereParts, $params, 'r.service_center_id', $userId, 'proc_sc', ['r.requester_user_id = :proc_self_uid']);
+            $params = array_merge($params, $gateClause['params']);
+            $this->appendConfidentialCenterCondition($whereParts, $params, 'r.service_center_id', $userId, 'proc_sc', ['r.requester_user_id = :proc_self_uid', $gateOverride]);
         }
 
         $sql = 'SELECT r.id, r.request_number, r.title, r.application_name, r.vendor_name, r.deployment_model, r.status '
@@ -961,6 +970,78 @@ final readonly class GlobalSearchService
         }
 
         return $results;
+    }
+
+    /**
+     * Erzeugt das Gate-Zugriffs-Prädikat für die Beschaffungssuche.
+     * Nutzt bei injiziertem AppProcurementAccessService den vollständigen Kontext (inkl. IRM-Stellen & Stellvertreter)
+     * und ansonsten eine einzelne Multi-DBMS-portable SQL-EXISTS-Abfrage ohne Zusatz-Queries.
+     *
+     * @param list<string> $userPermissions
+     * @return array{sql: string, params: array<string, mixed>}
+     */
+    private function buildProcurementGateSearchClause(int $userId, string $roleSlug, array $userPermissions): array
+    {
+        if ($this->procurementAccessService !== null) {
+            $ctx = $this->procurementAccessService->buildContext($userId, $roleSlug, $userPermissions);
+            return $this->procurementAccessService->buildGateAccessSqlClause($ctx, 'g_gs', 'r', 'gsp', onlyActionable: false);
+        }
+
+        $params = [
+            ':gsp_u'        => (string) $userId,
+            ':gsp_req_v'    => (string) $userId,
+            ':gsp_req_i'    => $userId,
+            ':gsp_role'     => strtolower(trim($roleSlug)),
+            ':gsp_role_uid' => $userId,
+        ];
+
+        $conditions = [
+            "(g_gs.assignee_type = 'user' AND g_gs.assignee_value = :gsp_u)",
+            "(g_gs.assignee_type = 'requester' AND (g_gs.assignee_value = :gsp_req_v OR r.requester_user_id = :gsp_req_i))",
+            "(g_gs.assignee_type = 'role' AND (LOWER(g_gs.assignee_value) = :gsp_role OR EXISTS ("
+                . 'SELECT 1 FROM users u_gs '
+                . 'INNER JOIN roles ro_gs ON ro_gs.id = u_gs.role_id '
+                . 'WHERE u_gs.id = :gsp_role_uid '
+                . 'AND (LOWER(ro_gs.slug) = LOWER(g_gs.assignee_value) OR LOWER(ro_gs.base_role) = LOWER(g_gs.assignee_value))'
+                . ')))',
+        ];
+
+        if ($this->serviceCenterRepository !== null && $userId > 0) {
+            try {
+                $scIds = [];
+                foreach ($this->serviceCenterRepository->findCentersForUser($userId) as $center) {
+                    $cid = match (true) {
+                        is_int($center) || is_string($center) => (int) $center,
+                        is_array($center) && isset($center['id']) => (int) $center['id'],
+                        is_object($center) && isset($center->id) => (int) $center->id,
+                        default => 0,
+                    };
+                    if ($cid > 0) {
+                        $scIds[$cid] = $cid;
+                    }
+                }
+                if ($scIds !== []) {
+                    $scPlaceholders = [];
+                    foreach (array_values($scIds) as $idx => $cid) {
+                        $pKey = ':gsp_sc_' . $idx;
+                        $params[$pKey] = (string) $cid;
+                        $scPlaceholders[] = $pKey;
+                    }
+                    $conditions[] = "(g_gs.assignee_type = 'service_center' AND g_gs.assignee_value IN (" . implode(', ', $scPlaceholders) . '))';
+                }
+            } catch (Throwable) {
+                // Ignorieren bei fehlender Service-Center-Verbindung
+            }
+        }
+
+        $sql = 'EXISTS ('
+            . 'SELECT 1 FROM app_procurement_gate_instances g_gs '
+            . 'WHERE g_gs.procurement_id = r.id '
+            . "AND g_gs.status <> 'skipped_by_condition' "
+            . 'AND (' . implode(' OR ', $conditions) . ')'
+            . ')';
+
+        return ['sql' => $sql, 'params' => $params];
     }
 
     private function searchContracts(string $query): array

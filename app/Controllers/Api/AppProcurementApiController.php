@@ -9,6 +9,7 @@ use App\Core\Response;
 use App\DTOs\Procurement\AnalyzeProcurementDocumentsRequestDto;
 use App\Repositories\AppProcurementGateRepository;
 use App\Repositories\AppProcurementRepository;
+use App\Services\AppProcurementAccessService;
 use App\Services\AppProcurementAiAssistantService;
 use App\Services\AppProcurementBlueprintService;
 use App\Services\ProcurementDocumentExtractorService;
@@ -22,6 +23,7 @@ final readonly class AppProcurementApiController
     private AppProcurementBlueprintService $blueprintService;
     private AppProcurementAiAssistantService $aiAssistantService;
     private ProcurementDocumentExtractorService $extractorService;
+    private AppProcurementAccessService $accessService;
 
     public function __construct(
         ?AppProcurementRepository $procurementRepository = null,
@@ -29,6 +31,7 @@ final readonly class AppProcurementApiController
         ?AppProcurementBlueprintService $blueprintService = null,
         ?AppProcurementAiAssistantService $aiAssistantService = null,
         ?ProcurementDocumentExtractorService $extractorService = null,
+        ?AppProcurementAccessService $accessService = null,
     ) {
         $pdo = null;
         try {
@@ -42,6 +45,7 @@ final readonly class AppProcurementApiController
         $this->blueprintService      = $blueprintService ?? new AppProcurementBlueprintService($pdo);
         $this->aiAssistantService    = $aiAssistantService ?? new AppProcurementAiAssistantService($pdo);
         $this->extractorService      = $extractorService ?? new ProcurementDocumentExtractorService();
+        $this->accessService         = $accessService ?? new AppProcurementAccessService($pdo);
     }
 
     /**
@@ -148,13 +152,24 @@ final readonly class AppProcurementApiController
         try {
             $procId = (int) $id;
             $gId    = (int) $gateId;
+            $proc   = $this->procurementRepository->findById($procId);
             $gate   = $this->gateRepository->findById($gId);
-            if ($gate === null || $gate->procurementId !== $procId) {
+            if ($proc === null || $gate === null || $gate->procurementId !== $procId) {
                 Response::json([
                     'success' => false,
                     'data'    => null,
                     'error'   => 'Prüf-Gate nicht gefunden.',
                 ], 404);
+                return;
+            }
+
+            $accessCtx = $this->accessService->buildContextFromSession();
+            if (!$this->accessService->isAuthorizedForGate($gate, $proc, $accessCtx) && !$accessCtx->hasGlobalGateDecidePermission) {
+                Response::json([
+                    'success' => false,
+                    'data'    => null,
+                    'error'   => 'Du bist nicht berechtigt, die KI-Auswertung für dieses Prüf-Gate auszuführen.',
+                ], 403);
                 return;
             }
 

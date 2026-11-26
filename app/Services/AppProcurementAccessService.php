@@ -1,0 +1,361 @@
+<?php
+declare(strict_types=1);
+
+namespace App\Services;
+
+use App\Core\ClockInterface;
+use App\Core\Session;
+use App\Core\SystemClock;
+use App\DTOs\Procurement\ProcurementAccessContextDto;
+use App\Enums\ProcurementGateStatus;
+use App\Enums\ProcurementStatus;
+use App\Models\AppProcurementGateInstance;
+use App\Models\AppProcurementRequest;
+use App\Repositories\IrmRepository;
+use App\Repositories\RoleRepository;
+use App\Repositories\ServiceCenterRepository;
+use App\Repositories\UserDeputyRepository;
+use App\Repositories\UserRepository;
+use PDO;
+use Throwable;
+
+/**
+ * Zentrale Autorisierungs- und Zugriffslogik für Beschaffungsakten und Prüf-Gates (F-046).
+ *
+ * Verantwortlichkeiten:
+ * - Ermittelt den vollständigen Zugriffskontext eines Benutzers als Single Source of Truth:
+ *   Benutzer-ID, aktive Stellvertretungen (`user_deputies`), echte Rollen-Slugs inkl. `base_role`
+ *   (Custom-Role-Kompatibilität), Service-Center-Mitgliedschaften sowie aktive IRM-Stellen
+ *   (inkl. Stellen vertretener Personen).
+ * - Prüft Akten-Sichtbarkeit (`canViewProcurement`) und Gate-Zuständigkeit (`isAuthorizedForGate`)
+ *   einheitlich für Controller, API, Listenabfragen, Globale Suche und Views.
+ * - Erzeugt Multi-DBMS-portable SQL-Prädikate (`buildGateAccessSqlClause`) mit eindeutigen
+ *   PDO-Parameternamen (`ATTR_EMULATE_PREPARES=false`-kompatibel).
+ *
+ * Invarianten:
+ * - Entwürfe (`ProcurementStatus::DRAFT`) sind über Gate-Zuweisungen niemals einsehbar;
+ *   sie bleiben Antragsteller, Admin und `procurement.manage` vorbehalten.
+ * - Per Bedingung übersprungene Gates (`SKIPPED_BY_CONDITION`) begründen keinen Aktenzugriff.
+ */
+class AppProcurementAccessService
+{
+    private readonly UserRepository $userRepository;
+    private readonly RoleRepository $roleRepository;
+    private readonly ServiceCenterRepository $serviceCenterRepository;
+    private readonly IrmRepository $irmRepository;
+    private readonly UserDeputyRepository $userDeputyRepository;
+    private readonly ClockInterface $clock;
+
+    public function __construct(
+        private readonly PDO $pdo,
+        ?UserRepository $userRepository = null,
+        ?RoleRepository $roleRepository = null,
+        ?ServiceCenterRepository $serviceCenterRepository = null,
+        ?IrmRepository $irmRepository = null,
+        ?UserDeputyRepository $userDeputyRepository = null,
+        ?ClockInterface $clock = null,
+    ) {
+        $this->userRepository          = $userRepository ?? new UserRepository($pdo);
+        $this->roleRepository          = $roleRepository ?? new RoleRepository($pdo);
+        $this->serviceCenterRepository = $serviceCenterRepository ?? new ServiceCenterRepository($pdo);
+        $this->irmRepository           = $irmRepository ?? new IrmRepository($pdo);
+        $this->userDeputyRepository    = $userDeputyRepository ?? new UserDeputyRepository($pdo);
+        $this->clock                   = $clock ?? new SystemClock();
+    }
+
+    /**
+     * Erstellt den Zugriffskontext direkt aus der aktiven Benutzersession.
+     */
+    public function buildContextFromSession(): ProcurementAccessContextDto
+    {
+        $userId      = (int) Session::get('user_id', 0);
+        $roleSlug    = (string) Session::get('role_slug', 'requester');
+        $rawPerms    = Session::get('permissions', []);
+        $permissions = is_array($rawPerms) ? array_values(array_map('strval', $rawPerms)) : [];
+
+        return $this->buildContext($userId, $roleSlug, $permissions);
+    }
+
+    /**
+     * @param list<string> $permissions
+     */
+    public function buildContext(
+        int $userId,
+        string $sessionRoleSlug = 'requester',
+        array $permissions = [],
+    ): ProcurementAccessContextDto {
+        $normalizedSessionRole = strtolower(trim($sessionRoleSlug));
+        $matchedRoleSlugs = [];
+        if ($normalizedSessionRole !== '') {
+            $matchedRoleSlugs[$normalizedSessionRole] = true;
+        }
+
+        $effectiveUserIds = [];
+        $serviceCenterIds = [];
+        $positionIds      = [];
+
+        if ($userId > 0) {
+            $effectiveUserIds[$userId] = true;
+
+            // Echte Rolle (roles.slug) + Basisrolle (roles.base_role) direkt aus der DB laden,
+            // da Session::get('role_slug') aus Kompatibilitätsgründen die Basisrolle hält.
+            try {
+                $user = $this->userRepository->findById($userId);
+                if ($user !== null) {
+                    $baseSlug = strtolower(trim($user->role->value));
+                    if ($baseSlug !== '') {
+                        $matchedRoleSlugs[$baseSlug] = true;
+                    }
+                    $role = $this->roleRepository->findById($user->roleId);
+                    if ($role !== null) {
+                        $customSlug = strtolower(trim($role->slug));
+                        $roleBase   = strtolower(trim($role->baseRole->value));
+                        if ($customSlug !== '') {
+                            $matchedRoleSlugs[$customSlug] = true;
+                        }
+                        if ($roleBase !== '') {
+                            $matchedRoleSlugs[$roleBase] = true;
+                        }
+                    }
+                }
+            } catch (Throwable) {
+                // Fallback auf Session-Rolle bei unvollständigem Mock-/Test-Schema
+            }
+
+            // Aktive, zeitlich gültige Stellvertretungen (user_deputies) auflösen
+            try {
+                $now = $this->clock->now();
+                foreach ($this->userDeputyRepository->findPrincipalsForDeputy($userId, onlyActive: true) as $deputy) {
+                    if ($deputy->userId > 0 && $deputy->isCurrentlyValid($now)) {
+                        $effectiveUserIds[$deputy->userId] = true;
+                    }
+                }
+            } catch (Throwable) {
+                // Bei fehlender Tabelle ignorieren
+            }
+
+            // Service-Center-Mitgliedschaften (direkt, Gruppe, LDAP)
+            try {
+                foreach ($this->serviceCenterRepository->findCentersForUser($userId) as $sc) {
+                    if ((int) $sc->id > 0) {
+                        $serviceCenterIds[(int) $sc->id] = true;
+                    }
+                }
+            } catch (Throwable) {
+                // Bei fehlender Tabelle ignorieren
+            }
+
+            // Aktive IRM-Stellen des Benutzers sowie aller aktiv vertretenen Personen
+            try {
+                foreach (array_keys($effectiveUserIds) as $uid) {
+                    foreach ($this->irmRepository->findUserPositions((int) $uid, true) as $up) {
+                        if ((int) $up->positionId > 0) {
+                            $positionIds[(int) $up->positionId] = true;
+                        }
+                    }
+                }
+            } catch (Throwable) {
+                // Bei fehlender IRM-Tabelle ignorieren
+            }
+        }
+
+        $roleList = array_values(array_keys($matchedRoleSlugs));
+        $isAdmin  = in_array('admin', $roleList, true);
+
+        $permSet = array_flip($permissions);
+        $hasManage = $isAdmin || isset($permSet['procurement.manage']);
+        $hasViewAll = $hasManage
+            || isset($permSet['procurement.view.all'])
+            || isset($permSet['procurement.reporting']);
+        $hasGlobalDecide = $hasManage || isset($permSet['procurement.gate.decide']);
+
+        return new ProcurementAccessContextDto(
+            userId:                        $userId,
+            roleSlug:                      $normalizedSessionRole !== '' ? $normalizedSessionRole : 'requester',
+            matchedRoleSlugs:              $roleList,
+            effectiveUserIds:              array_values(array_map('intval', array_keys($effectiveUserIds))),
+            serviceCenterIds:              array_values(array_map('intval', array_keys($serviceCenterIds))),
+            positionIds:                   array_values(array_map('intval', array_keys($positionIds))),
+            isAdmin:                       $isAdmin,
+            hasViewAllPermission:          $hasViewAll,
+            hasManagePermission:           $hasManage,
+            hasGlobalGateDecidePermission: $hasGlobalDecide,
+        );
+    }
+
+    /**
+     * Prüft, ob ein Benutzer die Beschaffungsakte öffnen darf.
+     *
+     * @param list<AppProcurementGateInstance> $gates
+     */
+    public function canViewProcurement(
+        AppProcurementRequest $proc,
+        array $gates,
+        ProcurementAccessContextDto $ctx,
+    ): bool {
+        if ($ctx->userId <= 0) {
+            return false;
+        }
+
+        if (
+            $ctx->isAdmin
+            || $ctx->hasManagePermission
+            || $proc->requesterUserId === $ctx->userId
+            || $ctx->hasViewAllPermission
+        ) {
+            return true;
+        }
+
+        // Entwürfe sind über Gate-Zuweisungen noch nicht freigegeben
+        if ($proc->status === ProcurementStatus::DRAFT) {
+            return false;
+        }
+
+        foreach ($gates as $gate) {
+            if ($this->isAuthorizedForGate($gate, $proc, $ctx)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Prüft, ob ein Benutzer dem konkreten Prüf-Gate zugewiesen ist (inkl. Admin/Manage,
+     * Custom-Roles, Service-Center, IRM-Stellen und aktiver Stellvertretung).
+     */
+    public function isAuthorizedForGate(
+        AppProcurementGateInstance $gate,
+        AppProcurementRequest $proc,
+        ProcurementAccessContextDto $ctx,
+    ): bool {
+        if ($ctx->userId <= 0) {
+            return false;
+        }
+
+        if ($ctx->isAdmin || $ctx->hasManagePermission) {
+            return true;
+        }
+
+        if ($gate->status === ProcurementGateStatus::SKIPPED_BY_CONDITION) {
+            return false;
+        }
+
+        $type  = strtolower(trim($gate->assigneeType));
+        $value = trim($gate->assigneeValue);
+
+        if ($type === 'user') {
+            return is_numeric($value) && in_array((int) $value, $ctx->effectiveUserIds, true);
+        }
+
+        if ($type === 'requester') {
+            $valueMatches = is_numeric($value) && in_array((int) $value, $ctx->effectiveUserIds, true);
+            return $valueMatches || in_array($proc->requesterUserId, $ctx->effectiveUserIds, true);
+        }
+
+        if ($type === 'role') {
+            $valLower = strtolower($value);
+            return $valLower !== '' && in_array($valLower, $ctx->matchedRoleSlugs, true);
+        }
+
+        if ($type === 'service_center') {
+            return is_numeric($value) && in_array((int) $value, $ctx->serviceCenterIds, true);
+        }
+
+        if ($type === 'position') {
+            return is_numeric($value) && in_array((int) $value, $ctx->positionIds, true);
+        }
+
+        return false;
+    }
+
+    /**
+     * Erzeugt ein Multi-DBMS-portables SQL-EXISTS-Prädikat mit eindeutigen benannten Parametern
+     * für Listenabfragen (`AppProcurementRepository`) und die Globale Suche (`GlobalSearchService`).
+     *
+     * @return array{sql: string, params: array<string, mixed>}
+     */
+    public function buildGateAccessSqlClause(
+        ProcurementAccessContextDto $ctx,
+        string $gateAlias = 'g',
+        string $requestAlias = 'r',
+        string $paramPrefix = 'pa',
+        bool $onlyActionable = false,
+    ): array {
+        $params = [];
+        $assigneeConditions = [];
+
+        if ($ctx->isAdmin) {
+            $assigneeConditions[] = '1 = 1';
+        } else {
+            if ($ctx->effectiveUserIds !== []) {
+                $userValPlaceholders = [];
+                $reqValPlaceholders  = [];
+                $reqUidPlaceholders  = [];
+                foreach ($ctx->effectiveUserIds as $idx => $uid) {
+                    $pUser = ':' . $paramPrefix . '_u_' . $idx;
+                    $pReqV = ':' . $paramPrefix . '_rv_' . $idx;
+                    $pReqI = ':' . $paramPrefix . '_ri_' . $idx;
+                    $params[$pUser] = (string) $uid;
+                    $params[$pReqV] = (string) $uid;
+                    $params[$pReqI] = $uid;
+                    $userValPlaceholders[] = $pUser;
+                    $reqValPlaceholders[]  = $pReqV;
+                    $reqUidPlaceholders[]  = $pReqI;
+                }
+                $assigneeConditions[] = "({$gateAlias}.assignee_type = 'user' AND {$gateAlias}.assignee_value IN (" . implode(', ', $userValPlaceholders) . '))';
+                $assigneeConditions[] = "({$gateAlias}.assignee_type = 'requester' AND ({$gateAlias}.assignee_value IN (" . implode(', ', $reqValPlaceholders) . ") OR {$requestAlias}.requester_user_id IN (" . implode(', ', $reqUidPlaceholders) . ')))';
+            }
+
+            if ($ctx->matchedRoleSlugs !== []) {
+                $rolePlaceholders = [];
+                foreach ($ctx->matchedRoleSlugs as $idx => $slug) {
+                    $pRole = ':' . $paramPrefix . '_role_' . $idx;
+                    $params[$pRole] = $slug;
+                    $rolePlaceholders[] = $pRole;
+                }
+                $assigneeConditions[] = "({$gateAlias}.assignee_type = 'role' AND LOWER({$gateAlias}.assignee_value) IN (" . implode(', ', $rolePlaceholders) . '))';
+            }
+
+            if ($ctx->serviceCenterIds !== []) {
+                $scPlaceholders = [];
+                foreach ($ctx->serviceCenterIds as $idx => $scId) {
+                    $pSc = ':' . $paramPrefix . '_sc_' . $idx;
+                    $params[$pSc] = (string) $scId;
+                    $scPlaceholders[] = $pSc;
+                }
+                $assigneeConditions[] = "({$gateAlias}.assignee_type = 'service_center' AND {$gateAlias}.assignee_value IN (" . implode(', ', $scPlaceholders) . '))';
+            }
+
+            if ($ctx->positionIds !== []) {
+                $posPlaceholders = [];
+                foreach ($ctx->positionIds as $idx => $posId) {
+                    $pPos = ':' . $paramPrefix . '_pos_' . $idx;
+                    $params[$pPos] = (string) $posId;
+                    $posPlaceholders[] = $pPos;
+                }
+                $assigneeConditions[] = "({$gateAlias}.assignee_type = 'position' AND {$gateAlias}.assignee_value IN (" . implode(', ', $posPlaceholders) . '))';
+            }
+        }
+
+        if ($assigneeConditions === []) {
+            return ['sql' => '1 = 0', 'params' => []];
+        }
+
+        $statusFilter = $onlyActionable
+            ? "{$gateAlias}.status IN ('pending', 'in_progress', 'clarification_requested')"
+            : "{$gateAlias}.status <> 'skipped_by_condition'";
+
+        $sql = "EXISTS (
+            SELECT 1 FROM app_procurement_gate_instances {$gateAlias}
+            WHERE {$gateAlias}.procurement_id = {$requestAlias}.id
+              AND {$statusFilter}
+              AND (" . implode(' OR ', $assigneeConditions) . ")
+        )";
+
+        return [
+            'sql'    => $sql,
+            'params' => $params,
+        ];
+    }
+}

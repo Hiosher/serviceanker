@@ -275,6 +275,7 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── DelegateProcurementTestGateDto.php
 │   │   │   ├── ExecuteProcurementTransitionDto.php
 │   │   │   ├── InsertAdhocGateDto.php
+│   │   │   ├── ProcurementAccessContextDto.php
 │   │   │   ├── ProcurementAiPrefillResultDto.php
 │   │   │   ├── ProcurementBlueprintDetailReportDto.php
 │   │   │   ├── ProcurementKpiSummaryDto.php
@@ -673,6 +674,7 @@ serviceanker/                       # Repository-Root
 │   │   └── WorkflowRepository.php
 │   └── Services/                           # ITIL-Geschäftslogik & Transaktionshoheit (Services)
 │       ├── AiConfigurationService.php
+│       ├── AppProcurementAccessService.php
 │       ├── AppProcurementAiAssistantService.php
 │       ├── AppProcurementBlueprintService.php
 │       ├── AppProcurementPdfService.php
@@ -1279,6 +1281,7 @@ serviceanker/                       # Repository-Root
 ├── tests/                                  # Automatisierte Tests
 │   └── Unit/                               # Unit-Tests für ITIL-Logik & Dokumentationsintegrität
 │       ├── AiDomainIntegrationAndAssistantsTest.php
+│       ├── AppProcurementAccessTest.php
 │       ├── AppProcurementProgressiveDossierTest.php
 │       ├── AppProcurementRestartTest.php
 │       ├── AppProcurementServiceTest.php
