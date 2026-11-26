@@ -1153,6 +1153,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 062-configurable-color-schemes-and-corporate-design.md
 │   │   ├── 063-blueprint-designer-navigation-and-color-coding.md
 │   │   ├── 064-environment-aware-db-hardening-instructions.md
+│   │   ├── 065-decouple-mail-from-ticketing.md
 │   │   └── _template.md
 │   ├── FolderTree.md                       # Automatisierte Projekt- und Verzeichnisstruktur
 │   ├── gui_guidelines.md                   # GUI Design- & Gestaltungsrichtlinien
@@ -1313,6 +1314,7 @@ serviceanker/                       # Repository-Root
 │       ├── LdapIntegrationTest.php
 │       ├── MailAccountIntegrationTest.php
 │       ├── MailAdministrationAndMonitorTest.php
+│       ├── MailTicketingDecouplingTest.php
 │       ├── MaintenanceModeTest.php
 │       ├── MajorIncidentManagementTest.php
 │       ├── Milestone4Test.php

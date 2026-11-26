@@ -355,7 +355,8 @@ final class NavigationService
             );
         }
 
-        $canSeeMail = $ticketing && ($isAdmin || $this->can('mail.manage', 'mail_account.view', 'mail_account.manage', 'mail_monitor.view'));
+        // F-065: E-Mail-Administration ist modulunabhängige Kern-Infrastruktur (Ausgangsversand wird modulübergreifend genutzt).
+        $canSeeMail = $isAdmin || $this->can('mail.manage', 'mail_account.view', 'mail_account.manage', 'mail_monitor.view');
         if ($isAdmin || $this->can('user.view', 'system.settings', 'service_status.manage', 'ldap.view', 'ldap.manage', 'auth_security.view', 'auth_security.manage') || $canSeeMail) {
             $isSettingsPage = ($path === '/admin/settings' && $tab !== 'transitions')
                 || str_starts_with($path, '/admin/settings/positions');

@@ -45,7 +45,7 @@ enum SystemModule: string
     public function description(): string
     {
         return match ($this) {
-            self::TICKETING          => 'Erfassung und Bearbeitung von Störungen, Serviceanfragen, SLAs und E-Mail-Postfächern.',
+            self::TICKETING          => 'Erfassung und Bearbeitung von Störungen, Serviceanfragen, SLAs und eingehendem Ticket-E-Mail-Abruf.',
             self::CHANGE_MANAGEMENT  => 'Planung, CAB-Genehmigungen und Ausbringung von Changes inkl. Change-Kalender.',
             self::CMDB               => 'Verwaltung von Configuration Items (CIs), Beziehungen, QR-Codes und Discovery.',
             self::IRM                => 'Soll-Berechtigungskonzepte, Rezertifizierung, Ist-Imports und Provisionierungs-Queue.',

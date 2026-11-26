@@ -24,7 +24,7 @@ Das Modul **Incident- & Request-Management (`ticketing`)** steuert die gesamte V
 | **Interaktiver Mail-Monitor (Ingest & Queue)** | `/admin/mail-monitor` | `MailMonitorController`, `MailMonitorApiController` | `MailIngestService`, `SmtpQueueService` (`mail_queue`, `mail_ingest_logs`) |
 
 ### Verhalten bei Deaktivierung (`MODULE_TICKETING_ENABLED=false`)
-Wird `ticketing` deaktiviert, pausiert der E-Mail-Ingest für Tickets automatisch. Sofern `self_service_orders` aktiv ist, ersetzt der `NavigationService` das Ticket-Menü nahtlos durch die schlanke Auftragsverwaltung (`/orders`).
+Wird `ticketing` deaktiviert, pausieren der automatische und manuelle E-Mail-Ingest (`cron_mail_ingest.php`, Sofort-Abruf) sowie die Ticket-Nachverarbeitung (*„Als Ticket freigeben“*) automatisch (F-065). Die E-Mail-Administration (`/admin/mail`, `/admin/mail-accounts`) und der ausgehende E-Mail-Versand (`cron_mail_queue.php`) bleiben als modulunabhängige Kern-Infrastruktur für alle anderen Module vollständig nutzbar. Sofern `self_service_orders` aktiv ist, ersetzt der `NavigationService` das Ticket-Menü nahtlos durch die schlanke Auftragsverwaltung (`/orders`).
 
 ---
 

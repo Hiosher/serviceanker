@@ -148,5 +148,39 @@ enum NotificationEvent: string
     {
         return $this === self::AUTH_PASSWORD_RESET;
     }
+
+    /**
+     * Ordnet modulgebundene Benachrichtigungs-Ereignisse ihrem Systemmodul zu (F-065).
+     * Gibt `null` für modulübergreifende Ereignisse (Genehmigungen, Sicherheitsmails) zurück.
+     */
+    public function requiredModule(): ?SystemModule
+    {
+        return match ($this) {
+            self::TICKET_ASSIGNED,
+            self::TICKET_COMMENTED,
+            self::TICKET_CREATED,
+            self::TICKET_STATUS_CHANGED,
+            self::TICKET_TRANSFERRED,
+            self::SLA_WARNING,
+            self::SLA_BREACHED                  => SystemModule::TICKETING,
+
+            self::CHANGE_CAB_REVIEW,
+            self::CHANGE_DECIDED                => SystemModule::CHANGE_MANAGEMENT,
+
+            self::MAJOR_INCIDENT_BROADCAST      => SystemModule::MAJOR_INCIDENTS,
+
+            self::CONTRACT_CANCELLATION_WARNING => SystemModule::CONTRACT_AND_LICENSE_MANAGEMENT,
+
+            self::PROCUREMENT_GATE_ASSIGNED,
+            self::PROCUREMENT_CLARIFICATION_REQUESTED,
+            self::PROCUREMENT_CLARIFICATION_ANSWERED,
+            self::PROCUREMENT_COMPLETED,
+            self::PROCUREMENT_REJECTED          => SystemModule::APP_PROCUREMENT,
+
+            self::APPROVAL_REQUESTED,
+            self::APPROVAL_DECIDED,
+            self::AUTH_PASSWORD_RESET           => null,
+        };
+    }
 }
 

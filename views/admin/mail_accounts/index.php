@@ -26,11 +26,12 @@ $canManage = isset($canManage)
         </div>
     </div>
 
-    <?php if (!is_module_enabled(\App\Enums\SystemModule::TICKETING)): ?>
+    <?php $ticketingEnabled = is_module_enabled(\App\Enums\SystemModule::TICKETING); ?>
+    <?php if (!$ticketingEnabled): ?>
         <div class="alert alert-warning adm-mail-alert-banner">
             <?= svg_icon('alert-triangle') ?>
             <div>
-                <strong>Modul Ticketing ist deaktiviert:</strong> Der automatisierte E-Mail-Abruf zur Ticket-Erstellung ist derzeit pausiert.
+                <strong>Modul Ticketing ist deaktiviert:</strong> Der E-Mail-Abruf zur Ticket-Erstellung ist pausiert. Der ausgehende E-Mail-Versand für alle anderen Module läuft unverändert weiter.
             </div>
         </div>
     <?php endif; ?>
@@ -127,7 +128,7 @@ $canManage = isset($canManage)
                                 <td class="adm-mail-actions-cell">
                                     <?php if ($canManage): ?>
                                         <div class="action-group">
-                                            <button type="button" class="btn btn-sm btn-outline btn-poll-now" data-account-id="<?= (int) $acc->id ?>" title="Sofort abrufen">
+                                            <button type="button" class="btn btn-sm btn-outline btn-poll-now" data-account-id="<?= (int) $acc->id ?>" title="<?= $ticketingEnabled ? 'Sofort abrufen' : 'E-Mail-Abruf pausiert (Modul Ticketing deaktiviert)' ?>"<?= !$ticketingEnabled ? ' disabled' : '' ?>>
                                                 Abrufen
                                             </button>
                                             <button type="button" class="btn btn-sm btn-outline btn-send-test" data-account-id="<?= (int) $acc->id ?>" data-account-name="<?= e($acc->name) ?>" title="Test-E-Mail senden">

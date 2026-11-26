@@ -8,6 +8,7 @@ use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
 use App\DTOs\TestMsGraphConnectionDto;
+use App\Exceptions\ValidationException;
 use App\Services\ImapIngestService;
 use App\Services\MailAccountService;
 use Throwable;
@@ -87,6 +88,8 @@ final readonly class MailAccountApiController
                     $stats['suppressed']
                 ),
             ]);
+        } catch (ValidationException $e) {
+            Response::jsonError($e->getMessage(), 422);
         } catch (Throwable $e) {
             Response::jsonError('Ingest fehlgeschlagen: ' . $e->getMessage(), 500);
         }

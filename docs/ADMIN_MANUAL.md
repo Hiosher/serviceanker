@@ -773,6 +773,8 @@ Nach der Notfall-Implementierung wechselt der Change in die Phase `pir_review`. 
 
 ## 10. E-Mail- & Postfach-Administration
 
+Die E-Mail-Verarbeitung ist als **modulunabhängige Kern-Infrastruktur** (F-065) ausgelegt und steht Administratoren unter **Administration → E-Mail** (`/admin/mail`) auch dann vollständig zur Verfügung, wenn das Modul `ticketing` deaktiviert ist. Ausgehende E-Mails (`cron_mail_queue.php`) werden modulübergreifend genutzt (u. a. Anwendungsbeschaffung, Vertragsfristen, Statuspage, Change Management, Genehmigungen und Kennwort-Reset). Bei deaktiviertem Modul `ticketing` pausieren ausschließlich der eingehende Ticket-Ingest (`cron_mail_ingest.php` sowie manuelles Abrufen) und die Ticket-Nachverarbeitung (*„Als Ticket freigeben“*), während historische Ingest-Protokolle aus Revisionsgründen lesbar bleiben.
+
 Die E-Mail-Funktionen sind in der Sidebar unter **Administration → E-Mail** (`/admin/mail`) in einer zentralen Tab-Ansicht analog zu den Systemeinstellungen zusammengefasst:
 * **Übersicht:** Kennzahlen zu Queue, Fehlern und 24h-Durchsatz sowie Schnellzugriffe.
 * **Postfächer:** Verwaltung und Anbindung von Microsoft Graph- und IMAP/SMTP-Konten (`MailAccountController`).
@@ -810,6 +812,7 @@ Im Tab **Warteschlange & Ingest** (`/admin/mail?tab=queue`) siehst du:
 Zur Vermeidung von E-Mail-Überflutung (**Notification Fatigue**) steuern Benutzer ihre E-Mail-Präferenzen modular im eigenen Profil (`/profile/notifications`, `ProfileNotificationController`):
 * **Rollenbasierte System-Defaults:** Solange ein Benutzer keine individuellen Präferenzen speichert, greifen rollenspezifische Voreinstellungen (z. B. erhalten 1st/2nd-Level-Bearbeiter Benachrichtigungen bei Zuweisung `ticket.assigned`, Kundenrückmeldungen und SLA-Eskalationen, während Melder Eingangs- und Statusbestätigungen erhalten).
 * **Unveränderliche Sicherheits-Mails (Mandatory):** Transaktionale Systemnachrichten wie Kennwort-Reset-Mails (`auth.password_reset`) können von Benutzern niemals abgewählt werden (`isMandatory()`).
+* **Modulabhängige Filterung (F-065):** In `/profile/notifications` werden ausschließlich Benachrichtigungs-Kategorien aktuell aktiver Systemmodule angezeigt. Bereits gespeicherte Benutzer-Präferenzen für vorübergehend deaktivierte Module bleiben in der Datenbank unverändert erhalten.
 * **Audit-Trail:** Jede Änderung an Benachrichtigungs-Präferenzen wird im Append-Only-Audit-Trail (`audit_logs`) unter der Aktion `user_notification_preferences_updated` revisionssicher mit vorherigen und neuen Einstellungen protokolliert.
 
 ---

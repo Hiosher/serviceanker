@@ -548,6 +548,14 @@ final readonly class ImapIngestService
      */
     public function pollAccount(MailAccount $account): array
     {
+        // F-065: Auch manueller Einzel-Abruf bleibt bei deaktiviertem Ticketing-Modul serverseitig gesperrt.
+        $moduleService = $this->moduleService ?? new ModuleManagementService();
+        if (!$moduleService->isEnabled(\App\Enums\SystemModule::TICKETING)) {
+            throw new \App\Exceptions\ValidationException(
+                'Der E-Mail-Abruf zur Ticket-Erstellung ist pausiert, solange das Modul „Ticketing“ deaktiviert ist.'
+            );
+        }
+
         if ($account->providerType === MailProviderType::MS_GRAPH) {
             return $this->pollMsGraphAccount($account);
         }

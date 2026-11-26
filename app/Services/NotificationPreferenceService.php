@@ -17,7 +17,12 @@ use PDO;
 use Throwable;
 
 /**
- * Service für das modulare Benachrichtigungs- und E-Mail-Präferenzmanagement (F-038).
+ * Service für das modulare Benachrichtigungs- und E-Mail-Präferenzmanagement (F-038 / F-065).
+ *
+ * Architektur- & Sicherheits-Invarianten:
+ * - Sicherheitsrelevante Pflichtbenachrichtigungen (`isMandatory()`) sind niemals abwählbar.
+ * - Ereignisse deaktivierter Module werden in den Benutzer-Präferenzen ausgeblendet; beim Speichern
+ *   bleiben bereits persistierte DB-Einstellungen für vorübergehend deaktivierte Module erhalten.
  */
 final readonly class NotificationPreferenceService
 {
@@ -26,6 +31,7 @@ final readonly class NotificationPreferenceService
         private UserRepository $userRepository,
         private AuditLogRepository $auditLogRepository,
         private PDO $pdo,
+        private ?ModuleManagementService $moduleService = null,
     ) {}
 
     /**
@@ -71,6 +77,10 @@ final readonly class NotificationPreferenceService
         $categories = [];
 
         foreach (NotificationEvent::cases() as $event) {
+            if (!$this->isEventModuleActive($event)) {
+                continue;
+            }
+
             $key = $event->value;
             $catKey = $event->categoryKey();
 
@@ -120,6 +130,14 @@ final readonly class NotificationPreferenceService
         foreach (NotificationEvent::cases() as $event) {
             if ($event->isMandatory()) {
                 $toSave[$event->value] = true;
+                continue;
+            }
+
+            // F-065: Für aktuell deaktivierte Module bleiben bestehende DB-Präferenzen unangetastet.
+            if (!$this->isEventModuleActive($event)) {
+                if (array_key_exists($event->value, $oldStored)) {
+                    $toSave[$event->value] = (bool) $oldStored[$event->value];
+                }
                 continue;
             }
 
@@ -277,6 +295,20 @@ final readonly class NotificationPreferenceService
                 default => false,
             },
         };
+    }
+
+    /**
+     * Prüft, ob das zugeordnete Fachmodul eines Benachrichtigungs-Ereignisses aktiv ist (F-065).
+     */
+    private function isEventModuleActive(NotificationEvent $event): bool
+    {
+        $requiredModule = $event->requiredModule();
+        if ($requiredModule === null) {
+            return true;
+        }
+
+        $moduleService = $this->moduleService ?? new ModuleManagementService($this->pdo);
+        return $moduleService->isEnabled($requiredModule);
     }
 
     /**

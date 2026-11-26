@@ -11,6 +11,7 @@ use App\DTOs\MailMonitorStatsDto;
 use App\DTOs\RecordAuditLogDto;
 use App\Enums\Impact;
 use App\Enums\MailQueueStatus;
+use App\Enums\SystemModule;
 use App\Enums\TicketStatus;
 use App\Enums\Urgency;
 use App\Exceptions\ValidationException;
@@ -42,6 +43,7 @@ final readonly class MailMonitorService
         private TicketRepository $ticketRepository,
         private UserRepository $userRepository,
         private ?ServiceCenterRepository $serviceCenterRepository = null,
+        private ?ModuleManagementService $moduleService = null,
     ) {}
 
     public function getStats(?int $serviceCenterId = null): MailMonitorStatsDto
@@ -286,6 +288,12 @@ final readonly class MailMonitorService
         $log = $this->monitorRepository->findIngestLogById($logId);
         if ($log === null) {
             throw new ValidationException("Ingest-Log mit ID {$logId} wurde nicht gefunden.");
+        }
+
+        // F-065: Nachverarbeitung zu einem Ticket ist nur bei aktivem Ticketing-Modul zulässig.
+        $moduleService = $this->moduleService ?? new ModuleManagementService($this->pdo);
+        if (!$moduleService->isEnabled(SystemModule::TICKETING)) {
+            throw new ValidationException('Die Nachverarbeitung zu einem Ticket ist pausiert, solange das Modul „Ticketing“ deaktiviert ist.');
         }
 
         if ($log->isReprocessed()) {

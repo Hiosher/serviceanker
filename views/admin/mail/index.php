@@ -77,11 +77,12 @@ declare(strict_types=1);
         </div>
 
         <div id="tab-overview" class="adm-mail-tab-content<?= $activeTab === 'overview' ? ' active' : '' ?>">
-            <?php if (!is_module_enabled(\App\Enums\SystemModule::TICKETING)): ?>
+            <?php $ticketingEnabled = is_module_enabled(\App\Enums\SystemModule::TICKETING); ?>
+            <?php if (!$ticketingEnabled): ?>
                 <div class="alert alert-warning adm-mail-alert-banner">
                     <?= svg_icon('alert-triangle') ?>
                     <div>
-                        <strong>Modul Ticketing ist deaktiviert:</strong> Der automatisierte E-Mail-Abruf zur Ticket-Erstellung ist derzeit pausiert.
+                        <strong>Modul Ticketing ist deaktiviert:</strong> Der E-Mail-Abruf und die Ticket-Nachverarbeitung sind pausiert. Der ausgehende E-Mail-Versand für alle anderen Module läuft unverändert weiter.
                     </div>
                 </div>
             <?php endif; ?>
@@ -289,7 +290,7 @@ declare(strict_types=1);
                                         <td class="adm-mail-actions-cell">
                                             <?php if ($canManageAccounts): ?>
                                                 <div class="action-group">
-                                                    <button type="button" class="btn btn-sm btn-outline btn-poll-now" data-account-id="<?= (int) $acc->id ?>" title="Sofort abrufen">
+                                                    <button type="button" class="btn btn-sm btn-outline btn-poll-now" data-account-id="<?= (int) $acc->id ?>" title="<?= $ticketingEnabled ? 'Sofort abrufen' : 'E-Mail-Abruf pausiert (Modul Ticketing deaktiviert)' ?>"<?= !$ticketingEnabled ? ' disabled' : '' ?>>
                                                         Abrufen
                                                     </button>
                                                     <button type="button" class="btn btn-sm btn-outline btn-send-test" data-account-id="<?= (int) $acc->id ?>" data-account-name="<?= e($acc->name) ?>" title="Test-E-Mail senden">
@@ -686,7 +687,8 @@ declare(strict_types=1);
                                                                 data-id="<?= (int) $log->id ?>"
                                                                 data-sender="<?= e($log->senderEmail) ?>"
                                                                 data-subject="<?= e($log->subject) ?>"
-                                                                data-sc="<?= e((string) ($log->serviceCenterId ?? '')) ?>">
+                                                                data-sc="<?= e((string) ($log->serviceCenterId ?? '')) ?>"
+                                                                title="<?= $ticketingEnabled ? 'Unterdrückte E-Mail manuell als Ticket freigeben' : 'Ticket-Freigabe pausiert (Modul Ticketing deaktiviert)' ?>"<?= !$ticketingEnabled ? ' disabled' : '' ?>>
                                                             Als Ticket freigeben
                                                         </button>
                                                     <?php endif; ?>
