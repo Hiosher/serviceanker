@@ -197,6 +197,8 @@ Steuert das ITIL-konforme Change Management (`F-018`, Systemmodul `change_manage
 | **`change.implement`** | Durchführung, Phasenwechsel und Post-Implementation Review (PIR) von Changes | Berechtigt Change-Implementierer dazu, genehmigte Changes durch die operativen Phasen (`scheduled` $\rightarrow$ `implementing` $\rightarrow$ `pir_review` $\rightarrow$ `completed`) über `POST /tickets/{id}/change-phase` zu führen, das Implementierungsergebnis (`ChangeOutcome`) zu dokumentieren und das Post-Implementation Review (PIR) auszufüllen. | `agent`, `teamlead`, `admin` |
 | **`change.manage`** | Verwaltung von Ausbringungstypen, Change-Vorlagen und Notfall-Eskalationen | Prozess-Owner-Berechtigung (Change Manager): Erlaubt die übergeordnete Steuerung aller Changes, die Verwaltung von Ausbringungstypen (`/admin/change-deployment-types`), die Koordination von CAB-Reviews sowie das Übersteuern von Phasen-Blockaden im Eskalationsfall. | `teamlead`, `admin` |
 | **`change.approve_emergency`** | Eil- und Nachtrags-Freigabe für Notfallpatches (Emergency Patches) | Spezielle Eil-Kompetenz für das Emergency CAB (ECAB): Erlaubt die beschleunigte Freigabe oder die verpflichtende **nachträgliche Genehmigung (Post-hoc Approval)** von kritischen Notfall-Changes (`Emergency Change`), die zur Abwehr akuter Sicherheits- oder Produktionsausfälle sofort eingespielt werden mussten. | `teamlead`, `approver`, `admin` |
+| **`change.edit`** | Bearbeiten von Change Requests, Zuweisungen, Kommentaren, Anhängen, Teilaufgaben und E-Mails | Berechtigt Bearbeiter zur fachlichen Pflege eigenständiger Changes (`/changes/{id}`), inklusive Zuweisung, Checklisten/Teilaufgaben, Dateianhängen, bidirektionalem E-Mail-Versand, SACM-CI-Attributen und optionalen Ticket-Verknüpfungen (F-071). | `agent`, `teamlead`, `admin` |
+| **`change.approve`** | Genehmigen und Ablehnen von Change Requests im CAB- und Workflow-Freigabeprozess | Berechtigt Mitglieder des Change Advisory Boards (CAB) sowie Fachgenehmiger zur formalen Prüfung und Entscheidung offener Change-Freigabestufen direkt auf `/changes/{id}` sowie in der Auftragszentrale `/orders` (F-071). | `teamlead`, `approver`, `admin` |
 
 ---
 
@@ -504,6 +506,8 @@ Die folgende Matrix zeigt für alle **133 aktiven Berechtigungen** die ausgelief
 | 11 | `category.manage` | `admin` | – | – | – | – | – | – | ✅ |
 | 12 | `category.view` | `ticket` | – | ✅ | ✅ | ✅ | 📖 | – | ✅ |
 | 13 | `change.approve_emergency` | `change` | – | – | ✅ | ✅ | – | – | ✅ |
+| 13b | `change.edit` | `change` | – | ✅ | ✅ | – | – | – | ✅ |
+| 13c | `change.approve` | `change` | – | – | ✅ | ✅ | – | – | ✅ |
 | 14 | `change.create` | `change` | – | ✅ | ✅ | – | – | – | ✅ |
 | 15 | `change.implement` | `change` | – | ✅ | ✅ | – | – | – | ✅ |
 | 16 | `change.manage` | `change` | – | – | ✅ | – | – | – | ✅ |

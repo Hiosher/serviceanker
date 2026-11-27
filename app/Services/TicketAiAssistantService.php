@@ -427,7 +427,6 @@ final readonly class TicketAiAssistantService
         $ticketType = match ($typeRaw) {
             'incident', 'störung'                 => TicketType::INCIDENT,
             'service_request', 'anfrage', 'request' => TicketType::SERVICE_REQUEST,
-            'change'                              => TicketType::CHANGE,
             'problem'                             => TicketType::PROBLEM,
             default                               => null,
         };

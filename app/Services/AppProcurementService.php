@@ -2198,81 +2198,63 @@ class AppProcurementService
                 $licenseId = (int) $this->pdo->lastInsertId();
             }
 
-            // 4. Technischen Rollout-Change (CHG#) in tickets anlegen
+            // 4. Technischen Rollout-Change (CHG#) in eigenständiger Tabelle changes anlegen (F-071)
             if ($dto->createRolloutChange && $changeTicketId === null) {
                 $chgNum = 'CHG#' . $dateStr . '-' . str_pad((string) (900 + $req->id), 4, '0', STR_PAD_LEFT);
-                $stmtChg = $this->pdo->prepare(
-                    'INSERT INTO tickets
-                        (ticket_number, type, status, title, description, category, impact, urgency, priority,
-                         requester_id, assigned_agent_id, service_center_id, created_at, updated_at)
-                     VALUES
-                        (:tnum, :type, :status, :title, :desc, :cat, :imp, :urg, :prio, :req_uid, :agent_uid, :sc_id, :created, :updated)'
-                );
                 $chgDesc = "Technische Bereitstellung und Produktivsetzung aus freigegebener Anwendungsbeschaffung {$req->requestNumber}:\n"
                     . "- Anwendung: {$req->applicationName} ({$req->vendorName})\n"
                     . "- Betriebsmodell: {$req->deploymentModel->label()}\n"
                     . ($req->compiledConditionsText ? "\nEinzuhaltende Betriebsauflagen:\n" . $req->compiledConditionsText : '')
                     . ($dto->transitionNotes ? "\nTransition-Hinweise:\n" . $dto->transitionNotes : '');
 
+                $stmtChg = $this->pdo->prepare(
+                    'INSERT INTO changes
+                        (change_number, service_center_id, requester_id, assigned_user_id, title, description,
+                         change_category, target_type, risk_level, impact, urgency, priority, change_phase,
+                         planned_start_at, planned_end_at, implementation_plan, rollback_plan, test_plan,
+                         created_at, updated_at)
+                     VALUES
+                        (:cnum, :sc_id, :req_uid, :agent_uid, :title, :desc,
+                         :cat, :ttype, :risk, :imp, :urg, :prio, :phase,
+                         :pstart, :pend, :impl, :rb, :test,
+                         :created, :updated)'
+                );
                 $stmtChg->execute([
-                    ':tnum'      => $chgNum,
-                    ':type'      => 'change',
-                    ':status'    => 'new',
+                    ':cnum'      => $chgNum,
+                    ':sc_id'     => $req->serviceCenterId ?? 1,
+                    ':req_uid'   => $req->requesterUserId,
+                    ':agent_uid' => $req->technicalOwnerUserId ?? $dto->actorUserId,
                     ':title'     => 'Rollout & Inbetriebnahme: ' . $req->applicationName . ' (' . $req->requestNumber . ')',
                     ':desc'      => $chgDesc,
-                    ':cat'       => 'Application Onboarding',
+                    ':cat'       => 'release',
+                    ':ttype'     => 'cmdb_assets',
+                    ':risk'      => 'medium',
                     ':imp'       => 'medium',
                     ':urg'       => 'medium',
                     ':prio'      => 'p3_medium',
-                    ':req_uid'   => $req->requesterUserId,
-                    ':agent_uid' => $req->technicalOwnerUserId ?? $dto->actorUserId,
-                    ':sc_id'     => $req->serviceCenterId ?? 1,
+                    ':phase'     => 'scheduled',
+                    ':pstart'    => $now->modify('+1 day')->format('Y-m-d H:i:s'),
+                    ':pend'      => $now->modify('+2 days')->format('Y-m-d H:i:s'),
+                    ':impl'      => $chgDesc,
+                    ':rb'        => 'Deaktivierung des Zugangs / Rücknahme der Bereitstellung vor Produktivfreigabe.',
+                    ':test'      => 'Prüfung aller freigegebenen Betriebsauflagen aus Beschaffungsakte ' . $req->requestNumber . '.',
                     ':created'   => $nowStr,
                     ':updated'   => $nowStr,
                 ]);
                 $changeTicketId = (int) $this->pdo->lastInsertId();
 
-                if ($changeTicketId > 0) {
-                    if ($cmdbCiId !== null && $cmdbCiId > 0) {
-                        try {
-                            $stmtTal = $this->pdo->prepare(
-                                'INSERT INTO ticket_asset_links (ticket_id, ci_id, impact_type, created_at) VALUES (:tid, :ciid, :impact, :created)'
-                            );
-                            $stmtTal->execute([
-                                ':tid'     => $changeTicketId,
-                                ':ciid'    => $cmdbCiId,
-                                ':impact'  => 'affected',
-                                ':created' => $nowStr,
-                            ]);
-                        } catch (Throwable) {
-                            // Optionaler Link
-                        }
-                    }
-
+                if ($changeTicketId > 0 && $cmdbCiId !== null && $cmdbCiId > 0) {
                     try {
-                        $stmtChgDet = $this->pdo->prepare(
-                            'INSERT INTO change_request_details
-                                (ticket_id, change_category, target_type, risk_level, change_phase,
-                                 planned_start_at, planned_end_at, implementation_plan, rollback_plan, test_plan, created_at, updated_at)
-                             VALUES
-                                (:tid, :cat, :ttype, :risk, :phase, :pstart, :pend, :impl, :rb, :test, :created, :updated)'
+                        $stmtCal = $this->pdo->prepare(
+                            'INSERT INTO change_asset_links (change_id, ci_id, created_at) VALUES (:cid, :ciid, :created)'
                         );
-                        $stmtChgDet->execute([
-                            ':tid'     => $changeTicketId,
-                            ':cat'     => 'release',
-                            ':ttype'   => 'cmdb_ci',
-                            ':risk'    => 'medium',
-                            ':phase'   => 'scheduled',
-                            ':pstart'  => $now->modify('+1 day')->format('Y-m-d H:i:s'),
-                            ':pend'    => $now->modify('+2 days')->format('Y-m-d H:i:s'),
-                            ':impl'    => $chgDesc,
-                            ':rb'      => 'Deaktivierung des Zugangs / Rücknahme der Bereitstellung vor Produktivfreigabe.',
-                            ':test'    => 'Prüfung aller freigegebenen Betriebsauflagen aus Beschaffungsakte ' . $req->requestNumber . '.',
+                        $stmtCal->execute([
+                            ':cid'     => $changeTicketId,
+                            ':ciid'    => $cmdbCiId,
                             ':created' => $nowStr,
-                            ':updated' => $nowStr,
                         ]);
                     } catch (Throwable) {
-                        // Optional falls Change-Modul-Detailtabelle abweicht
+                        // Optionaler Link
                     }
                 }
             }

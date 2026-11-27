@@ -6,22 +6,24 @@ namespace App\Controllers\Api;
 use App\Core\Request;
 use App\Core\Response;
 use App\Services\ChangeManagementService;
+use App\Services\ChangeTemplateService;
 use DateTimeImmutable;
 use DateTimeZone;
 use Throwable;
 
 /**
- * API-Controller für das Enterprise Change Management (F-018):
- * Live-Prüfung auf Termin- und Ressourcen-Überschneidungen.
+ * API-Controller für das eigenständige Change Management (F-018 / F-071):
+ * Live-Konfliktprüfung sowie Abruf von Change-Vorlagen-Details.
  */
 final readonly class ChangeApiController
 {
     public function __construct(
         private ChangeManagementService $changeService,
+        private ChangeTemplateService $templateService,
     ) {}
 
     /**
-     * GET /api/changes/conflicts?start=...&end=...&ci_ids=1,2&deployment_type_id=3&exclude_ticket_id=10
+     * GET /api/changes/conflicts?start=...&end=...&ci_ids=1,2&deployment_type_id=3&exclude_change_id=10
      */
     public function conflicts(Request $request): void
     {
@@ -29,7 +31,7 @@ final readonly class ChangeApiController
         $endRaw         = trim((string) $request->input('end', ''));
         $ciIdsRaw       = $request->input('ci_ids', '');
         $depTypeId      = (int) $request->input('deployment_type_id', 0);
-        $excludeTicket  = (int) $request->input('exclude_ticket_id', 0);
+        $excludeChange  = (int) $request->input('exclude_change_id', (int) $request->input('exclude_ticket_id', 0));
 
         if ($startRaw === '' || $endRaw === '') {
             Response::jsonSuccess(['conflicts' => [], 'count' => 0]);
@@ -48,36 +50,51 @@ final readonly class ChangeApiController
                 $ciIds = array_values(array_filter(array_map('intval', $parts), static fn(int $id): bool => $id > 0));
             }
 
-            $rawConflicts = $this->changeService->detectConflicts(
-                startUtc:         $startUtc,
-                endUtc:           $endUtc,
-                ciIds:            $ciIds,
+            $conflicts = $this->changeService->detectConflicts(
+                plannedStartUtc:  $startUtc,
+                plannedEndUtc:    $endUtc,
+                affectedCiIds:    $ciIds,
                 deploymentTypeId: $depTypeId > 0 ? $depTypeId : null,
-                excludeTicketId:  $excludeTicket > 0 ? $excludeTicket : null,
+                excludeChangeId:  $excludeChange > 0 ? $excludeChange : null,
             );
 
-            $items = [];
-            foreach ($rawConflicts as $row) {
-                $t = $row['ticket'];
-                $d = $row['detail'];
-                $items[] = [
-                    'ticket_id'        => $t->id,
-                    'ticket_number'    => $t->ticketNumber,
-                    'title'            => $t->title,
-                    'change_category'  => $d->changeCategory->label(),
-                    'change_phase'     => $d->changePhase->label(),
-                    'planned_start_at' => $d->plannedStartAt->format('d.m.Y H:i') . ' UTC',
-                    'planned_end_at'   => $d->plannedEndAt->format('d.m.Y H:i') . ' UTC',
-                    'conflict_reason'  => $row['conflict_reason'],
-                ];
-            }
-
             Response::jsonSuccess([
-                'conflicts' => $items,
-                'count'     => count($items),
+                'conflicts' => $conflicts,
+                'count'     => count($conflicts),
             ]);
         } catch (Throwable $e) {
             Response::jsonError('Fehler bei der Konfliktprüfung: ' . $e->getMessage(), 400);
+        }
+    }
+
+    /**
+     * GET /api/change-templates/{id}
+     */
+    public function templateDetail(Request $request, string|int $id): void
+    {
+        $id = (int) $id;
+        try {
+            $tpl = $this->templateService->getById($id);
+            Response::jsonSuccess([
+                'id'                         => $tpl->id,
+                'name'                       => $tpl->name,
+                'slug'                       => $tpl->slug,
+                'category'                   => $tpl->category,
+                'description'                => $tpl->description,
+                'requires_approval'          => $tpl->requiresApproval,
+                'default_change_category'    => $tpl->defaultChangeCategory->value,
+                'default_target_type'        => $tpl->defaultTargetType->value,
+                'default_deployment_type_id' => $tpl->defaultDeploymentTypeId,
+                'default_risk_level'         => $tpl->defaultRiskLevel->value,
+                'default_impact'             => $tpl->defaultImpact->value,
+                'default_urgency'            => $tpl->defaultUrgency->value,
+                'default_rollback_template'  => $tpl->defaultRollbackTemplate,
+                'default_test_plan_template' => $tpl->defaultTestPlanTemplate,
+                'form_schema'                => $tpl->formSchema,
+                'is_public'                  => $tpl->isPublic,
+            ]);
+        } catch (Throwable $e) {
+            Response::jsonError($e->getMessage(), 404);
         }
     }
 }

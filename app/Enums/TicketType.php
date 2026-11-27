@@ -7,7 +7,6 @@ enum TicketType: string
 {
     case INCIDENT        = 'incident';
     case SERVICE_REQUEST = 'service_request';
-    case CHANGE          = 'change';
     case PROBLEM         = 'problem';
 
     public function prefix(): string
@@ -15,7 +14,6 @@ enum TicketType: string
         return match ($this) {
             self::INCIDENT        => 'INC',
             self::SERVICE_REQUEST => 'SRQ',
-            self::CHANGE          => 'CHG',
             self::PROBLEM         => 'PRB',
         };
     }
@@ -25,7 +23,6 @@ enum TicketType: string
         return match ($this) {
             self::INCIDENT        => 'Störung',
             self::SERVICE_REQUEST => 'Anfrage',
-            self::CHANGE          => 'Änderung',
             self::PROBLEM         => 'Problem',
         };
     }
@@ -35,7 +32,6 @@ enum TicketType: string
         return match ($this) {
             self::INCIDENT        => 'Störung',
             self::SERVICE_REQUEST => 'Anfrage',
-            self::CHANGE          => 'Änderung',
             self::PROBLEM         => 'Problem',
         };
     }
@@ -50,7 +46,6 @@ enum TicketType: string
         return match ($this) {
             self::INCIDENT        => 'badge-type-incident',
             self::SERVICE_REQUEST => 'badge-type-request',
-            self::CHANGE          => 'badge-type-change',
             self::PROBLEM         => 'badge-type-problem',
         };
     }

@@ -1260,7 +1260,7 @@ final readonly class TicketService
                 actorUserId: $dto->creatorId,
                 entityType:  'ticket',
                 entityId:    $ticketId,
-                action:      $dto->type === TicketType::CHANGE ? 'change_created' : 'problem_created',
+                action:      'problem_created',
                 oldValues:   null,
                 newValues:   [
                     'ticket_number'     => $ticketNumber,

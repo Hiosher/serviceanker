@@ -4,12 +4,14 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Core\ClockInterface;
-use App\Core\EventDispatcher;
+use App\DTOs\AddChangeCommentDto;
 use App\DTOs\AdvanceChangePhaseDto;
 use App\DTOs\CreateChangeRequestDto;
+use App\DTOs\CreateChangeSubtaskDto;
 use App\DTOs\RecordAuditLogDto;
 use App\DTOs\SaveBroadcastDto;
 use App\DTOs\SaveDeploymentTypeDto;
+use App\DTOs\UpdateChangeRequestDto;
 use App\DTOs\UploadedFileDto;
 use App\Enums\BroadcastSeverity;
 use App\Enums\BroadcastStatus;
@@ -19,57 +21,54 @@ use App\Enums\ChangePhase;
 use App\Enums\ChangeRiskLevel;
 use App\Enums\ChangeTargetType;
 use App\Enums\CiStatus;
-use App\Enums\CustomFieldType;
-use App\Enums\TicketStatus;
-use App\Enums\TicketType;
-use App\Events\TicketCreatedEvent;
-use App\Events\TicketStatusChangedEvent;
+use App\Exceptions\AuthorizationException;
 use App\Exceptions\ConflictException;
 use App\Exceptions\NotFoundException;
 use App\Exceptions\ValidationException;
+use App\Models\ChangeAttachment;
+use App\Models\ChangeComment;
 use App\Models\ChangeDeploymentType;
-use App\Models\ChangeRequestDetail;
-use App\Models\Ticket;
+use App\Models\ChangeRequest;
+use App\Models\ChangeSubtask;
 use App\Repositories\AuditLogRepository;
 use App\Repositories\ChangeManagementRepository;
+use App\Repositories\ChangeTemplateRepository;
 use App\Repositories\CmdbRepository;
 use App\Repositories\StatusPageRepository;
-use App\Repositories\TicketRepository;
 use DateTimeImmutable;
 use DateTimeZone;
 use PDO;
 use Throwable;
 
 /**
- * Zentraler Service für das Enterprise Change Management (Change Enablement, F-018).
- * Kapselt:
- * - Verwaltbare Ausbringungstypen (Deployment Types)
- * - Entweder-Oder-Zielzuordnung (1..n CMDB-Assets ODER Ausbringungstyp)
- * - Change-Arten (Release, Update, Wartung, Notfallpatch inkl. Fast-Track)
- * - Individuelle Change-Vorlagen mit Custom Fields & DAG-Workflows
- * - Termin- und Ressourcen-Konfliktprüfung (Change-Kalender)
- * - Automatische Status-Page-Wartungsfenster (F-009) & CMDB-Wartungsstatus
- * - Post-Implementation Review (PIR)
+ * Zentraler Domänen-Service für das eigenständige Enterprise Change Management (F-018 / F-071).
+ *
+ * Architektur- & Sicherheits-Invarianten:
+ * - Vollständig entkoppelt von `TicketRepository` und dem Modul `ticketing`.
+ * - `ChangePhase` ist alleinige Single Source of Truth für den Lebenszyklus (inkl. `DRAFT` -> `SUBMITTED`).
+ * - Alle schreibenden Aktionen laufen atomar in einer Transaktion inkl. `AuditLogRepository`.
+ * - Endanwender (`requester`) dürfen ausschließlich öffentliche Vorlagen (`is_public = 1`) einreichen
+ *   und nur eigene Changes einsehen (keine internen Kommentare).
  */
 final readonly class ChangeManagementService
 {
     private DateTimeZone $utc;
+    private string $attachmentStorageDir;
 
     public function __construct(
         private PDO $pdo,
         private ChangeManagementRepository $changeRepository,
-        private TicketRepository $ticketRepository,
         private CmdbRepository $cmdbRepository,
         private AuditLogRepository $auditLogRepository,
         private PriorityMatrixService $priorityMatrix,
-        private ServiceCatalogValidator $catalogValidator,
-        private ApprovalWorkflowService $approvalWorkflowService,
         private ClockInterface $clock,
-        private ?EventDispatcher $eventDispatcher = null,
-        private ?AttachmentService $attachmentService = null,
+        private ?ChangeTemplateRepository $templateRepository = null,
+        private ?ChangeWorkflowService $workflowService = null,
         private ?StatusPageRepository $statusPageRepository = null,
+        ?string $attachmentStorageDir = null,
     ) {
         $this->utc = new DateTimeZone('UTC');
+        $this->attachmentStorageDir = $attachmentStorageDir ?? (dirname(__DIR__, 2) . '/storage/uploads/changes');
     }
 
     // =========================================================================
@@ -125,20 +124,6 @@ final readonly class ChangeManagementService
         $this->pdo->beginTransaction();
         try {
             $newId = $this->changeRepository->insertDeploymentType($toInsert);
-            $created = new ChangeDeploymentType(
-                id:                   $newId,
-                slug:                 $toInsert->slug,
-                name:                 $toInsert->name,
-                description:          $toInsert->description,
-                icon:                 $toInsert->icon,
-                defaultRiskLevel:     $toInsert->defaultRiskLevel,
-                requiresCabByDefault: $toInsert->requiresCabByDefault,
-                sortOrder:            $toInsert->sortOrder,
-                isActive:             $toInsert->isActive,
-                createdAt:            $now,
-                updatedAt:            $now,
-            );
-
             $this->auditLogRepository->insert(
                 new RecordAuditLogDto(
                     entityType:  'change_deployment_type',
@@ -147,27 +132,25 @@ final readonly class ChangeManagementService
                     actorUserId: $actorUserId,
                     oldValues:   null,
                     newValues:   [
-                        'slug'                    => $created->slug,
-                        'name'                    => $created->name,
-                        'default_risk_level'      => $created->defaultRiskLevel->value,
-                        'requires_cab_by_default' => $created->requiresCabByDefault,
-                        'sort_order'              => $created->sortOrder,
-                        'is_active'               => $created->isActive,
+                        'slug'                    => $slug,
+                        'name'                    => $toInsert->name,
+                        'default_risk_level'      => $toInsert->defaultRiskLevel->value,
+                        'requires_cab_by_default' => $toInsert->requiresCabByDefault,
                     ],
                     ipAddress:   $ipAddress,
                     userAgent:   $userAgent,
                 ),
                 $now
             );
-
             $this->pdo->commit();
-            return $created;
         } catch (Throwable $e) {
             if ($this->pdo->inTransaction()) {
                 $this->pdo->rollBack();
             }
             throw $e;
         }
+
+        return $this->getDeploymentTypeById($newId);
     }
 
     public function updateDeploymentType(
@@ -183,7 +166,7 @@ final readonly class ChangeManagementService
 
         $bySlug = $this->changeRepository->findDeploymentTypeBySlug($slug);
         if ($bySlug !== null && $bySlug->id !== $id) {
-            throw new ConflictException("Der technische Schlüssel '{$slug}' wird bereits von einem anderen Ausbringungstyp verwendet.");
+            throw new ConflictException("Der technische Schlüssel '{$slug}' ist bereits vergeben.");
         }
 
         $now = $this->clock->now()->setTimezone($this->utc);
@@ -204,64 +187,44 @@ final readonly class ChangeManagementService
         $this->pdo->beginTransaction();
         try {
             $this->changeRepository->updateDeploymentType($updated);
-
             $this->auditLogRepository->insert(
                 new RecordAuditLogDto(
                     entityType:  'change_deployment_type',
                     entityId:    $id,
                     action:      'updated',
                     actorUserId: $actorUserId,
-                    oldValues:   [
-                        'slug'                    => $existing->slug,
-                        'name'                    => $existing->name,
-                        'default_risk_level'      => $existing->defaultRiskLevel->value,
-                        'requires_cab_by_default' => $existing->requiresCabByDefault,
-                        'sort_order'              => $existing->sortOrder,
-                        'is_active'               => $existing->isActive,
-                    ],
-                    newValues:   [
-                        'slug'                    => $updated->slug,
-                        'name'                    => $updated->name,
-                        'default_risk_level'      => $updated->defaultRiskLevel->value,
-                        'requires_cab_by_default' => $updated->requiresCabByDefault,
-                        'sort_order'              => $updated->sortOrder,
-                        'is_active'               => $updated->isActive,
-                    ],
+                    oldValues:   ['slug' => $existing->slug, 'name' => $existing->name, 'is_active' => $existing->isActive],
+                    newValues:   ['slug' => $updated->slug, 'name' => $updated->name, 'is_active' => $updated->isActive],
                     ipAddress:   $ipAddress,
                     userAgent:   $userAgent,
                 ),
                 $now
             );
-
             $this->pdo->commit();
-            return $updated;
         } catch (Throwable $e) {
             if ($this->pdo->inTransaction()) {
                 $this->pdo->rollBack();
             }
             throw $e;
         }
+
+        return $this->getDeploymentTypeById($id);
     }
 
-    public function toggleDeploymentType(
-        int $id,
-        int $actorUserId,
-        ?string $ipAddress = null,
-        ?string $userAgent = null,
-    ): ChangeDeploymentType {
+    public function toggleDeploymentType(int $id, int $actorUserId, ?string $ipAddress = null, ?string $userAgent = null): ChangeDeploymentType
+    {
         $existing = $this->getDeploymentTypeById($id);
         $newState = !$existing->isActive;
         $now = $this->clock->now()->setTimezone($this->utc);
 
         $this->pdo->beginTransaction();
         try {
-            $this->changeRepository->toggleDeploymentType($id, $newState, $now);
-
+            $this->changeRepository->setDeploymentTypeActive($id, $newState, $now);
             $this->auditLogRepository->insert(
                 new RecordAuditLogDto(
                     entityType:  'change_deployment_type',
                     entityId:    $id,
-                    action:      'status_changed',
+                    action:      $newState ? 'activated' : 'deactivated',
                     actorUserId: $actorUserId,
                     oldValues:   ['is_active' => $existing->isActive],
                     newValues:   ['is_active' => $newState],
@@ -270,208 +233,153 @@ final readonly class ChangeManagementService
                 ),
                 $now
             );
-
             $this->pdo->commit();
-            return $this->getDeploymentTypeById($id);
         } catch (Throwable $e) {
             if ($this->pdo->inTransaction()) {
                 $this->pdo->rollBack();
             }
             throw $e;
         }
+
+        return $this->getDeploymentTypeById($id);
     }
 
     // =========================================================================
-    // 2. Change Request Erstellung (RfC) inkl. Entweder-Oder & Konfliktprüfung
+    // 2. Change-Erstellung, Entwurf & Bearbeitung
     // =========================================================================
 
-    /**
-     * Erstellt einen neuen Change Request (RfC) atomar mit:
-     * - Entweder-Oder-Zielprüfung (1..n CMDB-Assets ODER Ausbringungstyp)
-     * - Vorlagen-Validierung (Custom Fields + mehrstufige DAG-Workflows)
-     * - Notfallpatch-Fast-Track (Sofortstart in IMPLEMENTING + Eil-Genehmigung)
-     * - Termin- und Ressourcen-Konfliktprüfung
-     *
-     * @return array{
-     *     ticket: Ticket,
-     *     detail: ChangeRequestDetail,
-     *     conflicts: list<array{ticket: Ticket, detail: ChangeRequestDetail, conflict_reason: string}>
-     * }
-     */
-    public function createChangeRequest(CreateChangeRequestDto $dto): array
+    public function createChange(CreateChangeRequestDto $dto): ChangeRequest
     {
-        [
-            'title'                  => $title,
-            'description'            => $description,
-            'implementationPlan'     => $implementationPlan,
-            'rollbackPlan'           => $rollbackPlan,
-            'testPlan'               => $testPlan,
-            'communicationPlan'      => $communicationPlan,
-            'emergencyReason'        => $emergencyReason,
-            'cleanCiIds'             => $cleanCiIds,
-            'resolvedDeploymentType' => $resolvedDeploymentType,
-            'isFastTrack'            => $isFastTrack,
-            'catalogItem'            => $catalogItem,
-            'validatedCustomFields'  => $validatedCustomFields,
-        ] = $this->validateAndPrepareChangeInput($dto);
+        $this->validateCreateDto($dto);
 
-        $now      = $this->clock->now()->setTimezone($this->utc);
-        $priority = $this->priorityMatrix->calculatePriority($dto->impact, $dto->urgency);
-        $category = trim($dto->category) !== '' ? trim($dto->category) : ($catalogItem?->category ?? 'Change Enablement');
-        $tempNum  = 'TMP-' . bin2hex(random_bytes(8));
-
-        $requiresCabFromTarget = $resolvedDeploymentType !== null && $resolvedDeploymentType->requiresCabByDefault;
-        $isPreAuthorizedStandardChange = !$isFastTrack
-            && $catalogItem !== null
-            && !$catalogItem->requiresApproval
-            && $catalogItem->getWorkflowSteps() === []
-            && !$requiresCabFromTarget
-            && $dto->riskLevel === ChangeRiskLevel::LOW;
-
-        if ($isFastTrack) {
-            $initialPhase        = ChangePhase::IMPLEMENTING;
-            $initialTicketStatus = TicketStatus::IN_PROGRESS;
-            $actualStartAt       = $now;
-        } elseif ($isPreAuthorizedStandardChange) {
-            $initialPhase        = ChangePhase::SCHEDULED;
-            $initialTicketStatus = TicketStatus::ASSIGNED;
-            $actualStartAt       = null;
-        } else {
-            $initialPhase        = ChangePhase::CAB_REVIEW;
-            $initialTicketStatus = TicketStatus::NEW;
-            $actualStartAt       = null;
+        $template = null;
+        if ($dto->templateId !== null && $dto->templateId > 0 && $this->templateRepository !== null) {
+            $template = $this->templateRepository->findById($dto->templateId);
+            if ($template === null || !$template->isActive) {
+                throw new ValidationException('Die gewählte Change-Vorlage ist nicht verfügbar.', ['template_id' => 'Ungültige Vorlage']);
+            }
+            if ($dto->requesterRoleSlug === 'requester' && !$template->isPublic) {
+                throw new AuthorizationException('Diese Change-Vorlage ist nicht für Endanwender freigegeben.');
+            }
+        } elseif ($dto->requesterRoleSlug === 'requester') {
+            throw new AuthorizationException('Endanwender dürfen Änderungsanforderungen ausschließlich über freigegebene Change-Vorlagen einreichen.');
         }
 
-        $conflicts = $this->changeRepository->findConflictingChanges(
-            startUtc:         $dto->plannedStartAt,
-            endUtc:           $dto->plannedEndAt,
-            ciIds:            $cleanCiIds,
-            deploymentTypeId: $resolvedDeploymentType?->id,
-        );
+        $deploymentType = null;
+        if ($dto->targetType === ChangeTargetType::DEPLOYMENT_TYPE && $dto->deploymentTypeId !== null) {
+            $deploymentType = $this->getDeploymentTypeById($dto->deploymentTypeId);
+            if (!$deploymentType->isActive) {
+                throw new ValidationException('Der gewählte Ausbringungstyp ist deaktiviert.', ['deployment_type_id' => 'Deaktiviert']);
+            }
+        }
 
-        $storedAttachment = null;
+        $priority = $this->priorityMatrix->calculatePriority($dto->impact, $dto->urgency);
+        $now = $this->clock->now()->setTimezone($this->utc);
+        $initialPhase = $dto->saveAsDraft ? ChangePhase::DRAFT : ChangePhase::SUBMITTED;
+
         $this->pdo->beginTransaction();
         try {
-            $ticketId = $this->ticketRepository->insertTicket(
-                ticketNumber:    $tempNum,
-                type:            TicketType::CHANGE,
-                catalogItemId:   $catalogItem?->id,
-                requesterId:     $dto->requesterId,
-                assignedAgentId: $isFastTrack ? $dto->requesterId : null,
-                title:           $title,
-                description:     $description,
-                category:        $category,
-                status:          $initialTicketStatus,
-                impact:          $dto->impact,
-                urgency:         $dto->urgency,
-                priority:        $priority,
-                customFields:    $validatedCustomFields,
-                nowUtc:          $now,
-                serviceCenterId: $dto->serviceCenterId > 0 ? $dto->serviceCenterId : ($catalogItem?->defaultServiceCenterId ?? 1),
+            $changeNumber = $this->changeRepository->nextChangeNumber($now);
+            $toInsert = new ChangeRequest(
+                id:                       0,
+                changeNumber:             $changeNumber,
+                templateId:               $template?->id,
+                serviceCenterId:          $dto->serviceCenterId,
+                requesterId:              $dto->requesterId,
+                assignedUserId:           null,
+                title:                    trim($dto->title),
+                description:              trim($dto->description),
+                changeCategory:           $dto->changeCategory,
+                targetType:               $dto->targetType,
+                deploymentTypeId:         $dto->targetType === ChangeTargetType::DEPLOYMENT_TYPE ? $dto->deploymentTypeId : null,
+                riskLevel:                $dto->riskLevel,
+                impact:                   $dto->impact,
+                urgency:                  $dto->urgency,
+                priority:                 $priority,
+                changePhase:              $initialPhase,
+                isEmergencyFastTrack:     $dto->isEmergencyFastTrack,
+                emergencyJustification:   $dto->isEmergencyFastTrack && $dto->emergencyJustification !== null ? trim($dto->emergencyJustification) : null,
+                plannedStartAt:           $dto->plannedStartAt->setTimezone($this->utc),
+                plannedEndAt:             $dto->plannedEndAt->setTimezone($this->utc),
+                actualStartAt:            null,
+                actualEndAt:              null,
+                requiresDowntime:         $dto->requiresDowntime,
+                estimatedDowntimeMinutes: $dto->requiresDowntime ? max(0, $dto->estimatedDowntimeMinutes) : 0,
+                implementationPlan:       trim($dto->implementationPlan),
+                rollbackPlan:             trim($dto->rollbackPlan),
+                testPlan:                 $dto->testPlan !== null && trim($dto->testPlan) !== '' ? trim($dto->testPlan) : null,
+                communicationPlan:        $dto->communicationPlan !== null && trim($dto->communicationPlan) !== '' ? trim($dto->communicationPlan) : null,
+                customFields:             $dto->customFields,
+                publishMaintenanceWindow: $dto->publishMaintenanceWindow,
+                monitoredServiceId:       $dto->publishMaintenanceWindow ? $dto->monitoredServiceId : null,
+                broadcastId:              null,
+                relatedProblemId:         $dto->relatedProblemId,
+                relatedKnownErrorId:      $dto->relatedKnownErrorId,
+                pirSummary:               null,
+                outcome:                  null,
+                pirCompletedByUserId:     null,
+                pirCompletedAt:           null,
+                createdAt:                $now,
+                updatedAt:                $now,
             );
 
-            $ticketNumber = $this->ticketRepository->nextTicketNumber(TicketType::CHANGE->prefix(), $now);
-            $this->ticketRepository->updateTicketNumber($ticketId, $ticketNumber);
+            $changeId = $this->changeRepository->insertChange($toInsert);
 
-            $cleanCiIds = $this->linkChangeTargetAssets(
-                ticketId:              $ticketId,
-                cleanCiIds:            $cleanCiIds,
-                catalogItem:           $catalogItem,
-                validatedCustomFields: $validatedCustomFields,
-                isFastTrack:           $isFastTrack,
-                requiresDowntime:      $dto->requiresDowntime,
-            );
+            if ($dto->targetType === ChangeTargetType::CMDB_ASSETS && $dto->affectedCiIds !== []) {
+                $this->changeRepository->syncAssetLinks($changeId, $dto->affectedCiIds);
+            }
 
-            $detailToInsert = new ChangeRequestDetail(
-                ticketId:                   $ticketId,
-                changeCategory:             $dto->changeCategory,
-                targetType:                 $dto->targetType,
-                deploymentTypeId:           $resolvedDeploymentType?->id,
-                deploymentTypeName:         $resolvedDeploymentType?->name,
-                deploymentTypeIcon:         $resolvedDeploymentType?->icon,
-                riskLevel:                  $dto->riskLevel,
-                changePhase:                $initialPhase,
-                isEmergencyFastTrack:       $isFastTrack,
-                emergencyJustification:     $isFastTrack ? $emergencyReason : null,
-                plannedStartAt:             $dto->plannedStartAt->setTimezone($this->utc),
-                plannedEndAt:               $dto->plannedEndAt->setTimezone($this->utc),
-                actualStartAt:              $actualStartAt,
-                actualEndAt:                null,
-                requiresDowntime:           $dto->requiresDowntime,
-                estimatedDowntimeMinutes:   $dto->requiresDowntime ? max(0, $dto->estimatedDowntimeMinutes) : 0,
-                implementationPlan:         $implementationPlan,
-                rollbackPlan:               $rollbackPlan,
-                testPlan:                   $testPlan,
-                communicationPlan:          $communicationPlan,
-                publishMaintenanceWindow:   $dto->publishMaintenanceWindow,
-                monitoredServiceId:         $dto->monitoredServiceId,
-                monitoredServiceName:       null,
-                broadcastId:                null,
-                relatedProblemTicketId:     $dto->relatedProblemTicketId,
-                relatedProblemTicketNumber: null,
-                relatedKnownErrorId:        $dto->relatedKnownErrorId,
-                relatedKnownErrorTitle:     null,
-                pirSummary:                 null,
-                outcome:                    null,
-                pirCompletedByUserId:       null,
-                pirCompletedByUserName:     null,
-                pirCompletedAt:             null,
-                createdAt:                  $now,
-                updatedAt:                  $now,
-            );
+            if ($dto->initialLinkedTicketId !== null && $dto->initialLinkedTicketId > 0) {
+                $this->changeRepository->linkTicket($changeId, $dto->initialLinkedTicketId, $dto->requesterId);
+            }
 
-            $this->changeRepository->insertChangeDetails($detailToInsert);
+            $created = $this->changeRepository->findById($changeId);
+            if ($created === null) {
+                throw new NotFoundException("Neu angelegter Change #{$changeId} konnte nicht geladen werden.");
+            }
 
-            if ($dto->uploadedFile !== null && $this->attachmentService !== null) {
-                $fileDto = UploadedFileDto::fromFilesArray($dto->uploadedFile);
-                if (!$fileDto->isEmptyUpload()) {
-                    $storedAttachment = $this->attachmentService->storeUploadedAttachment(
-                        ticketId:         $ticketId,
-                        commentId:        null,
-                        uploadedByUserId: $dto->requesterId,
-                        file:             $fileDto,
-                        isInternal:       false,
-                    );
+            // Workflow & CAB initialisieren (sofern nicht als Entwurf gespeichert)
+            if (!$dto->saveAsDraft && $this->workflowService !== null) {
+                $needsApproval = $this->workflowService->initializeForChange(
+                    change:                      $created,
+                    template:                    $template,
+                    requiresCabByDeploymentType: $deploymentType?->requiresCabByDefault ?? false
+                );
+                $nextPhase = $needsApproval ? ChangePhase::CAB_REVIEW : ChangePhase::SCHEDULED;
+                $this->changeRepository->updatePhaseAndExecution(
+                    changeId:             $changeId,
+                    phase:                $nextPhase,
+                    actualStartAt:        null,
+                    actualEndAt:          null,
+                    outcome:              null,
+                    pirSummary:           null,
+                    pirCompletedByUserId: null,
+                    pirCompletedAt:       null,
+                    now:                  $now
+                );
+
+                if ($nextPhase === ChangePhase::SCHEDULED && $created->publishMaintenanceWindow) {
+                    $this->publishStatusPageMaintenance($created, $dto->requesterId, $now);
                 }
             }
 
-            if ($isFastTrack) {
-                $this->approvalWorkflowService->initializeEmergencyFastTrackApproval($ticketId);
-            } elseif ($isPreAuthorizedStandardChange) {
-                if ($dto->publishMaintenanceWindow) {
-                    $this->createMaintenanceBroadcastForChange($ticketId, $title, $description, $detailToInsert, $dto->requesterId, $now);
-                }
-            } else {
-                $this->approvalWorkflowService->initializeApprovalsForTicket(
-                    ticketId:         $ticketId,
-                    type:             TicketType::CHANGE,
-                    requiresApproval: true,
-                    catalogItem:      $catalogItem,
-                    customFields:     $validatedCustomFields ?? [],
-                );
+            if ($dto->uploadedFile !== null) {
+                $this->storeAttachmentInternal($changeId, $dto->requesterId, $dto->uploadedFile, $now);
             }
 
             $this->auditLogRepository->insert(
                 new RecordAuditLogDto(
-                    entityType:  'ticket',
-                    entityId:    $ticketId,
-                    action:      $isFastTrack ? 'emergency_change_fast_track_created' : 'change_created',
+                    entityType:  'change',
+                    entityId:    $changeId,
+                    action:      $dto->saveAsDraft ? 'draft_created' : 'created',
                     actorUserId: $dto->requesterId,
                     oldValues:   null,
                     newValues:   [
-                        'ticket_number'           => $ticketNumber,
-                        'title'                   => $title,
-                        'change_category'         => $dto->changeCategory->value,
-                        'target_type'             => $dto->targetType->value,
-                        'affected_ci_ids'         => $cleanCiIds,
-                        'deployment_type_id'      => $resolvedDeploymentType?->id,
-                        'risk_level'              => $dto->riskLevel->value,
-                        'change_phase'            => $initialPhase->value,
-                        'is_emergency_fast_track' => $isFastTrack,
-                        'emergency_justification' => $isFastTrack ? $emergencyReason : null,
-                        'planned_start_at'        => $dto->plannedStartAt->setTimezone($this->utc)->format('Y-m-d H:i:s'),
-                        'planned_end_at'          => $dto->plannedEndAt->setTimezone($this->utc)->format('Y-m-d H:i:s'),
-                        'detected_conflicts'      => count($conflicts),
+                        'change_number'   => $changeNumber,
+                        'title'           => $toInsert->title,
+                        'change_category' => $toInsert->changeCategory->value,
+                        'risk_level'      => $toInsert->riskLevel->value,
+                        'target_type'     => $toInsert->targetType->value,
                     ],
                     ipAddress:   $dto->ipAddress,
                     userAgent:   $dto->userAgent,
@@ -479,353 +387,255 @@ final readonly class ChangeManagementService
                 $now
             );
 
-            $createdTicket = $this->requireTicket($ticketId);
-            $createdDetail = $this->requireChangeDetail($ticketId);
-
-            if ($this->eventDispatcher !== null) {
-                $this->eventDispatcher->dispatch(new TicketCreatedEvent(
-                    ticket:      $createdTicket,
-                    actorUserId: $dto->requesterId,
-                    occurredAt:  $now,
-                    ipAddress:   $dto->ipAddress,
-                    userAgent:   $dto->userAgent,
-                ));
-            }
-
             $this->pdo->commit();
-
-            return [
-                'ticket'    => $createdTicket,
-                'detail'    => $createdDetail,
-                'conflicts' => $conflicts,
-            ];
         } catch (Throwable $e) {
             if ($this->pdo->inTransaction()) {
                 $this->pdo->rollBack();
             }
-            if ($storedAttachment !== null && $this->attachmentService !== null) {
-                $this->attachmentService->deletePhysicalFile($storedAttachment->storedUuidFilename);
+            throw $e;
+        }
+
+        return $this->getById($changeId);
+    }
+
+    public function updateChange(UpdateChangeRequestDto $dto): ChangeRequest
+    {
+        $existing = $this->getById($dto->changeId);
+        if ($existing->isTerminal()) {
+            throw new ValidationException('Abgeschlossene, abgelehnte oder abgebrochene Changes können nicht mehr bearbeitet werden.');
+        }
+
+        $errors = [];
+        if (trim($dto->title) === '') {
+            $errors['title'] = 'Titel ist ein Pflichtfeld.';
+        }
+        if ($dto->plannedEndAt <= $dto->plannedStartAt) {
+            $errors['planned_end_at'] = 'Das geplante Ende muss nach dem geplanten Beginn liegen.';
+        }
+        if ($errors !== []) {
+            throw new ValidationException('Ungültige Change-Angaben.', $errors);
+        }
+
+        $priority = $this->priorityMatrix->calculatePriority($dto->impact, $dto->urgency);
+        $now = $this->clock->now()->setTimezone($this->utc);
+
+        $updated = new ChangeRequest(
+            id:                       $existing->id,
+            changeNumber:             $existing->changeNumber,
+            templateId:               $existing->templateId,
+            serviceCenterId:          $dto->serviceCenterId ?? $existing->serviceCenterId,
+            requesterId:              $existing->requesterId,
+            assignedUserId:           $dto->assignedUserId ?? $existing->assignedUserId,
+            title:                    trim($dto->title),
+            description:              trim($dto->description),
+            changeCategory:           $dto->changeCategory,
+            targetType:               $dto->targetType,
+            deploymentTypeId:         $dto->targetType === ChangeTargetType::DEPLOYMENT_TYPE ? $dto->deploymentTypeId : null,
+            riskLevel:                $dto->riskLevel,
+            impact:                   $dto->impact,
+            urgency:                  $dto->urgency,
+            priority:                 $priority,
+            changePhase:              $existing->changePhase,
+            isEmergencyFastTrack:     $existing->isEmergencyFastTrack,
+            emergencyJustification:   $existing->emergencyJustification,
+            plannedStartAt:           $dto->plannedStartAt->setTimezone($this->utc),
+            plannedEndAt:             $dto->plannedEndAt->setTimezone($this->utc),
+            actualStartAt:            $existing->actualStartAt,
+            actualEndAt:              $existing->actualEndAt,
+            requiresDowntime:         $dto->requiresDowntime,
+            estimatedDowntimeMinutes: $dto->requiresDowntime ? max(0, $dto->estimatedDowntimeMinutes) : 0,
+            implementationPlan:       trim($dto->implementationPlan),
+            rollbackPlan:             trim($dto->rollbackPlan),
+            testPlan:                 $dto->testPlan !== null && trim($dto->testPlan) !== '' ? trim($dto->testPlan) : null,
+            communicationPlan:        $dto->communicationPlan !== null && trim($dto->communicationPlan) !== '' ? trim($dto->communicationPlan) : null,
+            customFields:             $existing->customFields,
+            publishMaintenanceWindow: $existing->publishMaintenanceWindow,
+            monitoredServiceId:       $existing->monitoredServiceId,
+            broadcastId:              $existing->broadcastId,
+            relatedProblemId:         $existing->relatedProblemId,
+            relatedKnownErrorId:      $existing->relatedKnownErrorId,
+            pirSummary:               $existing->pirSummary,
+            outcome:                  $existing->outcome,
+            pirCompletedByUserId:     $existing->pirCompletedByUserId,
+            pirCompletedAt:           $existing->pirCompletedAt,
+            createdAt:                $existing->createdAt,
+            updatedAt:                $now,
+        );
+
+        $this->pdo->beginTransaction();
+        try {
+            $this->changeRepository->updateChange($updated);
+            if ($dto->targetType === ChangeTargetType::CMDB_ASSETS) {
+                $this->changeRepository->syncAssetLinks($existing->id, $dto->affectedCiIds);
+            } else {
+                $this->changeRepository->syncAssetLinks($existing->id, []);
+            }
+
+            $this->auditLogRepository->insert(
+                new RecordAuditLogDto(
+                    entityType:  'change',
+                    entityId:    $existing->id,
+                    action:      'updated',
+                    actorUserId: $dto->actorUserId,
+                    oldValues:   [
+                        'title'            => $existing->title,
+                        'risk_level'       => $existing->riskLevel->value,
+                        'planned_start_at' => $existing->plannedStartAt->format('Y-m-d H:i:s'),
+                    ],
+                    newValues:   [
+                        'title'            => $updated->title,
+                        'risk_level'       => $updated->riskLevel->value,
+                        'planned_start_at' => $updated->plannedStartAt->format('Y-m-d H:i:s'),
+                    ],
+                    ipAddress:   $dto->ipAddress,
+                    userAgent:   $dto->userAgent,
+                ),
+                $now
+            );
+
+            $this->pdo->commit();
+        } catch (Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
             }
             throw $e;
         }
+
+        return $this->getById($existing->id);
     }
 
-    /**
-     * @return array{
-     *     title: string,
-     *     description: string,
-     *     implementationPlan: string,
-     *     rollbackPlan: string,
-     *     testPlan: ?string,
-     *     communicationPlan: ?string,
-     *     emergencyReason: ?string,
-     *     cleanCiIds: list<int>,
-     *     resolvedDeploymentType: ?ChangeDeploymentType,
-     *     isFastTrack: bool,
-     *     catalogItem: ?\App\Models\ServiceCatalogItem,
-     *     validatedCustomFields: ?array<string, mixed>
-     * }
-     */
-    private function validateAndPrepareChangeInput(CreateChangeRequestDto $dto): array
+    public function assignChange(int $changeId, ?int $assignedUserId, int $actorUserId, ?string $ipAddress = null, ?string $userAgent = null): ChangeRequest
     {
-        $title              = trim($dto->title);
-        $description        = trim($dto->description);
-        $implementationPlan = trim($dto->implementationPlan);
-        $rollbackPlan       = trim($dto->rollbackPlan);
-        $testPlan           = $dto->testPlan !== null && trim($dto->testPlan) !== '' ? trim($dto->testPlan) : null;
-        $communicationPlan  = $dto->communicationPlan !== null && trim($dto->communicationPlan) !== '' ? trim($dto->communicationPlan) : null;
-        $emergencyReason    = $dto->emergencyJustification !== null && trim($dto->emergencyJustification) !== ''
-            ? trim($dto->emergencyJustification)
-            : null;
+        $existing = $this->getById($changeId);
+        $now = $this->clock->now()->setTimezone($this->utc);
 
-        $errors = [];
-
-        if ($this->strLen($title) < 5 || $this->strLen($title) > 255) {
-            $errors['title'] = 'Bitte einen aussagekräftigen Titel (5 bis 255 Zeichen) angeben.';
-        }
-        if ($this->strLen($description) < 10) {
-            $errors['description'] = 'Bitte Anlass und Ziel der Änderung beschreiben (mindestens 10 Zeichen).';
-        }
-        if ($this->strLen($implementationPlan) < 10) {
-            $errors['implementation_plan'] = 'Bitte einen nachvollziehbaren Durchführungsplan angeben (mindestens 10 Zeichen).';
-        }
-        if ($this->strLen($rollbackPlan) < 10) {
-            $errors['rollback_plan'] = 'Ein dokumentierter Rückfallplan (Rollback-Plan, mindestens 10 Zeichen) ist für jeden Change verpflichtend.';
-        }
-        if ($dto->plannedEndAt <= $dto->plannedStartAt) {
-            $errors['planned_end_at'] = 'Das geplante Durchführungsende muss zeitlich nach dem geplanten Beginn liegen.';
-        }
-
-        $cleanCiIds = [];
-        $resolvedDeploymentType = null;
-
-        if ($dto->targetType === ChangeTargetType::CMDB_ASSETS) {
-            $candidateIds = array_values(array_unique(array_filter(array_map('intval', $dto->affectedCiIds), static fn(int $id): bool => $id > 0)));
-            foreach ($candidateIds as $ciId) {
-                $ci = $this->cmdbRepository->findById($ciId);
-                if ($ci !== null) {
-                    $cleanCiIds[] = $ci->id;
-                }
+        $this->pdo->beginTransaction();
+        try {
+            $this->changeRepository->updateAssignee($changeId, $assignedUserId, $now);
+            $this->auditLogRepository->insert(
+                new RecordAuditLogDto(
+                    entityType:  'change',
+                    entityId:    $changeId,
+                    action:      'assigned',
+                    actorUserId: $actorUserId,
+                    oldValues:   ['assigned_user_id' => $existing->assignedUserId],
+                    newValues:   ['assigned_user_id' => $assignedUserId],
+                    ipAddress:   $ipAddress,
+                    userAgent:   $userAgent,
+                ),
+                $now
+            );
+            $this->pdo->commit();
+        } catch (Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
             }
-            if ($cleanCiIds === []) {
-                $errors['affected_ci_ids'] = 'Bei Zielzuordnung „CMDB-Assets“ muss mindestens ein gültiges Configuration Item (Asset) aus dem Inventar ausgewählt werden.';
-            }
-        } else {
-            if ($dto->deploymentTypeId === null || $dto->deploymentTypeId <= 0) {
-                $errors['deployment_type_id'] = 'Bei Zielzuordnung „Ausbringungstyp“ muss ein gültiger Ausbringungstyp ausgewählt werden.';
-            } else {
-                $resolvedDeploymentType = $this->changeRepository->findDeploymentTypeById($dto->deploymentTypeId);
-                if ($resolvedDeploymentType === null || !$resolvedDeploymentType->isActive) {
-                    $errors['deployment_type_id'] = 'Der gewählte Ausbringungstyp existiert nicht oder ist deaktiviert.';
-                }
-            }
+            throw $e;
         }
 
-        $isFastTrack = $dto->isEmergencyFastTrack && $dto->changeCategory->allowsFastTrack();
-        if ($dto->isEmergencyFastTrack && !$dto->changeCategory->allowsFastTrack()) {
-            $errors['is_emergency_fast_track'] = 'Das Fast-Track-Notfallverfahren ist ausschließlich für die Change-Art „Notfallpatch“ zulässig.';
-        }
-        if ($isFastTrack && ($emergencyReason === null || $this->strLen($emergencyReason) < 10)) {
-            $errors['emergency_justification'] = 'Für einen Notfallpatch im Fast-Track-Verfahren ist eine ausführliche Notfallbegründung (mindestens 10 Zeichen) zwingend erforderlich.';
-        }
-
-        $catalogItem = null;
-        $validatedCustomFields = null;
-        if ($dto->catalogItemId !== null && $dto->catalogItemId > 0) {
-            $catalogItem = $this->ticketRepository->findCatalogItemById($dto->catalogItemId);
-            if ($catalogItem === null || !$catalogItem->isActive || $catalogItem->templateType !== TicketType::CHANGE) {
-                $errors['catalog_item_id'] = 'Die gewählte Change-Vorlage ist ungültig oder inaktiv.';
-            }
-        }
-
-        if ($errors !== []) {
-            throw new ValidationException(reset($errors), $errors);
-        }
-
-        if ($catalogItem !== null && $catalogItem->formSchema !== []) {
-            $validatedCustomFields = $this->catalogValidator->validateAndNormalize($catalogItem, $dto->customFields ?? []);
-        } elseif ($dto->customFields !== null && $dto->customFields !== []) {
-            $validatedCustomFields = $dto->customFields;
-        }
-
-        return [
-            'title'                  => $title,
-            'description'            => $description,
-            'implementationPlan'     => $implementationPlan,
-            'rollbackPlan'           => $rollbackPlan,
-            'testPlan'               => $testPlan,
-            'communicationPlan'      => $communicationPlan,
-            'emergencyReason'        => $emergencyReason,
-            'cleanCiIds'             => $cleanCiIds,
-            'resolvedDeploymentType' => $resolvedDeploymentType,
-            'isFastTrack'            => $isFastTrack,
-            'catalogItem'            => $catalogItem,
-            'validatedCustomFields'  => $validatedCustomFields,
-        ];
-    }
-
-    /**
-     * @param list<int> $cleanCiIds
-     * @param array<string, mixed>|null $validatedCustomFields
-     * @return list<int>
-     */
-    private function linkChangeTargetAssets(
-        int $ticketId,
-        array $cleanCiIds,
-        ?\App\Models\ServiceCatalogItem $catalogItem,
-        ?array $validatedCustomFields,
-        bool $isFastTrack,
-        bool $requiresDowntime,
-    ): array {
-        foreach ($cleanCiIds as $ciId) {
-            $this->cmdbRepository->linkTicketToAsset($ticketId, $ciId, 'change_target');
-        }
-
-        if ($catalogItem !== null && is_array($validatedCustomFields)) {
-            foreach ($catalogItem->formSchema as $field) {
-                $fieldName = (string) ($field['name'] ?? $field['key'] ?? '');
-                $fieldType = (string) ($field['type'] ?? '');
-                if ($fieldType === CustomFieldType::CMDB_CI->value && !empty($validatedCustomFields[$fieldName])) {
-                    $ciId = (int) $validatedCustomFields[$fieldName];
-                    if ($ciId > 0 && !in_array($ciId, $cleanCiIds, true)) {
-                        $this->cmdbRepository->linkTicketToAsset($ticketId, $ciId, 'change_target');
-                        $cleanCiIds[] = $ciId;
-                    }
-                }
-            }
-        }
-
-        if ($isFastTrack && $requiresDowntime && $cleanCiIds !== []) {
-            foreach ($cleanCiIds as $ciId) {
-                $ci = $this->cmdbRepository->findById($ciId);
-                if ($ci !== null && $ci->status === CiStatus::OPERATIONAL) {
-                    $this->cmdbRepository->updateStatus($ciId, CiStatus::MAINTENANCE);
-                }
-            }
-        }
-
-        return $cleanCiIds;
+        return $this->getById($changeId);
     }
 
     // =========================================================================
-    // 3. Phasenübergänge, Durchführung & Post-Implementation Review (PIR)
+    // 3. Phasensteuerung, Wartungsfenster, CMDB-Status & PIR
     // =========================================================================
 
-    public function advanceChangePhase(AdvanceChangePhaseDto $dto): ChangeRequestDetail
+    public function advancePhase(AdvanceChangePhaseDto $dto): ChangeRequest
     {
-        $ticket = $this->requireTicket($dto->ticketId);
-        $detail = $this->requireChangeDetail($dto->ticketId);
-
-        $this->assertValidPhaseTransition($detail->changePhase, $dto->targetPhase);
-
-        // Sicherheits-Gate: Durchführung/Abschluss blockieren, falls CAB-Genehmigung abgelehnt oder noch ausstehend ist
-        if (in_array($dto->targetPhase, [ChangePhase::SCHEDULED, ChangePhase::IMPLEMENTING, ChangePhase::PIR_REVIEW, ChangePhase::COMPLETED], true)) {
-            if ($this->approvalService !== null) {
-                if ($this->approvalService->hasRejectedApproval($ticket->id) || $this->approvalService->isWorkflowBlockedOrAborted($ticket->id)) {
-                    throw new ValidationException('Dieser Change kann nicht weitergeführt werden, da eine erforderliche Genehmigung abgelehnt oder abgebrochen wurde.');
-                }
-                if ($detail->changeCategory !== ChangeCategory::STANDARD && !$this->approvalService->isTicketFullyApproved($ticket->id)) {
-                    throw new ValidationException('Dieser Change erfordert vor der Einplanung/Durchführung alle ausstehenden CAB- oder Workflow-Freigaben.');
-                }
-            }
+        $change = $this->getById($dto->changeId);
+        if ($change->isTerminal()) {
+            throw new ValidationException('Dieser Change befindet sich bereits in einem Endstatus.');
         }
 
-        $now           = $this->clock->now()->setTimezone($this->utc);
-        $actualStartAt = $dto->actualStartAt?->setTimezone($this->utc) ?? $detail->actualStartAt;
-        $actualEndAt   = $dto->actualEndAt?->setTimezone($this->utc) ?? $detail->actualEndAt;
-        $outcome       = $dto->outcome ?? $detail->outcome;
-        $pirSummary    = $dto->pirSummary !== null && trim($dto->pirSummary) !== ''
-            ? trim($dto->pirSummary)
-            : $detail->pirSummary;
-        $pirUserId     = $detail->pirCompletedByUserId;
-        $pirAt         = $detail->pirCompletedAt;
+        $now = $this->clock->now()->setTimezone($this->utc);
+        $targetPhase = $dto->targetPhase;
 
-        if ($dto->targetPhase === ChangePhase::IMPLEMENTING && $actualStartAt === null) {
-            $actualStartAt = $now;
+        $this->assertValidPhaseTransition($change->changePhase, $targetPhase);
+
+        $actualStart = $change->actualStartAt;
+        $actualEnd   = $change->actualEndAt;
+        $outcome     = $change->outcome;
+        $pirSummary  = $change->pirSummary;
+        $pirUserId   = $change->pirCompletedByUserId;
+        $pirAt       = $change->pirCompletedAt;
+
+        if ($targetPhase === ChangePhase::IMPLEMENTING && $actualStart === null) {
+            $actualStart = ($dto->actualStartAt ?? $now)->setTimezone($this->utc);
         }
-
-        if ($dto->targetPhase === ChangePhase::PIR_REVIEW && $actualEndAt === null) {
-            $actualEndAt = $now;
+        if (in_array($targetPhase, [ChangePhase::PIR_REVIEW, ChangePhase::COMPLETED], true) && $actualEnd === null) {
+            $actualEnd = ($dto->actualEndAt ?? $now)->setTimezone($this->utc);
         }
-
-        if ($dto->targetPhase === ChangePhase::COMPLETED) {
-            $actualStartAt ??= $now;
-            $actualEndAt   ??= $now;
-
-            if ($outcome === null) {
-                throw new ValidationException('Für den Abschluss eines Changes muss ein Durchführungsergebnis (Outcome) ausgewählt werden.', [
-                    'outcome' => 'Bitte Ergebnis auswählen.',
-                ]);
-            }
-            if ($pirSummary === null || $this->strLen($pirSummary) < 10) {
-                throw new ValidationException('Für den Abschluss eines Changes ist ein dokumentierter Abschlussbericht (Post-Implementation Review, mindestens 10 Zeichen) verpflichtend.', [
-                    'pir_summary' => 'Abschlussbericht (mindestens 10 Zeichen) erforderlich.',
-                ]);
-            }
+        if ($targetPhase === ChangePhase::COMPLETED) {
+            $outcome = $dto->outcome ?? ChangeOutcome::SUCCESSFUL;
+            $pirSummary = $dto->pirSummary !== null && trim($dto->pirSummary) !== ''
+                ? trim($dto->pirSummary)
+                : ($change->pirSummary ?? 'Durchführung ohne besondere Vorkommnisse abgeschlossen.');
             $pirUserId = $dto->actorUserId;
-            $pirAt     = $now;
-        }
-
-        if ($dto->targetPhase === ChangePhase::CANCELLED) {
-            $outcome ??= ChangeOutcome::CANCELLED;
-        }
-
-        $targetTicketStatus = $dto->targetPhase->correspondingTicketStatus();
-        $resolvedAt         = $ticket->resolvedAt;
-        $closedAt           = $ticket->closedAt;
-        $resolutionSummary  = $ticket->resolutionSummary;
-
-        if ($targetTicketStatus === TicketStatus::RESOLVED) {
-            $resolvedAt        = $now;
-            $resolutionSummary = $pirSummary ?? $resolutionSummary;
-        } elseif ($targetTicketStatus === TicketStatus::CLOSED) {
-            $resolvedAt        ??= $now;
-            $closedAt          = $now;
-            $resolutionSummary = $pirSummary ?? 'Change wurde abgebrochen / abgelehnt.';
+            $pirAt = $now;
         }
 
         $this->pdo->beginTransaction();
         try {
-            $updated = $this->ticketRepository->updateStatusWithOptimisticLock(
-                ticketId:          $ticket->id,
-                newStatus:         $targetTicketStatus,
-                resolutionSummary: $resolutionSummary,
-                resolvedAtUtc:     $resolvedAt,
-                closedAtUtc:       $closedAt,
-                expectedVersion:   $dto->expectedVersion,
-                nowUtc:            $now,
-            );
+            // Entwurf einreichen -> Workflow initialisieren
+            if ($change->changePhase === ChangePhase::DRAFT && $targetPhase === ChangePhase::SUBMITTED) {
+                $template = ($change->templateId !== null && $this->templateRepository !== null)
+                    ? $this->templateRepository->findById($change->templateId)
+                    : null;
+                $depType = $change->deploymentTypeId !== null
+                    ? $this->changeRepository->findDeploymentTypeById($change->deploymentTypeId)
+                    : null;
 
-            if (!$updated) {
-                throw new ConflictException(
-                    'Bearbeitungskonflikt (HTTP 409): Der Change wurde zwischenzeitlich aktualisiert. Bitte Seite neu laden.'
-                );
-            }
-
-            $this->changeRepository->updateChangePhaseAndOutcome(
-                ticketId:             $ticket->id,
-                phase:                $dto->targetPhase,
-                actualStartAtUtc:     $actualStartAt,
-                actualEndAtUtc:       $actualEndAt,
-                outcome:              $outcome,
-                pirSummary:           $pirSummary,
-                pirCompletedByUserId: $pirUserId,
-                pirCompletedAtUtc:    $pirAt,
-                nowUtc:               $now,
-            );
-
-            // Verknüpfte CMDB-Assets bei Durchführung optional auf MAINTENANCE bzw. zurück auf OPERATIONAL schalten
-            if ($detail->targetsCmdbAssets() && $dto->setCiMaintenanceStatus) {
-                $linkedAssets = $this->cmdbRepository->findAssetsByTicketId($ticket->id);
-                if ($dto->targetPhase === ChangePhase::IMPLEMENTING) {
-                    foreach ($linkedAssets as $assetLink) {
-                        $ciId = $assetLink->ciId;
-                        $ci = $this->cmdbRepository->findById($ciId);
-                        if ($ci !== null && $ci->status === CiStatus::OPERATIONAL) {
-                            $this->cmdbRepository->updateStatus($ciId, CiStatus::MAINTENANCE);
-                        }
-                    }
-                } elseif (in_array($dto->targetPhase, [ChangePhase::PIR_REVIEW, ChangePhase::COMPLETED, ChangePhase::CANCELLED], true)) {
-                    foreach ($linkedAssets as $assetLink) {
-                        $ciId = $assetLink->ciId;
-                        $ci = $this->cmdbRepository->findById($ciId);
-                        if ($ci !== null && $ci->status === CiStatus::MAINTENANCE) {
-                            $this->cmdbRepository->updateStatus($ciId, CiStatus::OPERATIONAL);
-                        }
-                    }
+                if ($this->workflowService !== null) {
+                    $needsApproval = $this->workflowService->initializeForChange(
+                        change:                      $change,
+                        template:                    $template,
+                        requiresCabByDeploymentType: $depType?->requiresCabByDefault ?? false
+                    );
+                    $targetPhase = $needsApproval ? ChangePhase::CAB_REVIEW : ChangePhase::SCHEDULED;
                 }
             }
 
-            // Verknüpftes Status-Page-Wartungsfenster bei Abschluss/Abbruch auf RESOLVED setzen
-            if (
-                $detail->broadcastId !== null
-                && $this->statusPageRepository !== null
-                && in_array($dto->targetPhase, [ChangePhase::COMPLETED, ChangePhase::CANCELLED], true)
-            ) {
-                $broadcast = $this->statusPageRepository->findBroadcastById($detail->broadcastId);
-                if ($broadcast !== null && $broadcast->status !== BroadcastStatus::RESOLVED) {
-                    $this->statusPageRepository->updateBroadcastStatus($broadcast->id, BroadcastStatus::RESOLVED, $now, $now);
+            $this->changeRepository->updatePhaseAndExecution(
+                changeId:             $change->id,
+                phase:                $targetPhase,
+                actualStartAt:        $actualStart,
+                actualEndAt:          $actualEnd,
+                outcome:              $outcome,
+                pirSummary:           $pirSummary,
+                pirCompletedByUserId: $pirUserId,
+                pirCompletedAt:       $pirAt,
+                now:                  $now
+            );
+
+            // Status-Page Wartungsfenster bei Freigabe veröffentlichen
+            if ($targetPhase === ChangePhase::SCHEDULED && $change->publishMaintenanceWindow && $change->broadcastId === null) {
+                $this->publishStatusPageMaintenance($change, $dto->actorUserId, $now);
+            }
+
+            // CMDB-Asset-Wartungsstatus umschalten
+            if ($dto->setCiMaintenanceStatus && $change->targetsCmdbAssets()) {
+                $assetIds = $this->changeRepository->findLinkedAssetIds($change->id);
+                if ($targetPhase === ChangePhase::IMPLEMENTING) {
+                    foreach ($assetIds as $ciId) {
+                        $this->cmdbRepository->updateStatus($ciId, CiStatus::MAINTENANCE, $now);
+                    }
+                } elseif (in_array($targetPhase, [ChangePhase::PIR_REVIEW, ChangePhase::COMPLETED, ChangePhase::CANCELLED], true)) {
+                    foreach ($assetIds as $ciId) {
+                        $this->cmdbRepository->updateStatus($ciId, CiStatus::OPERATIONAL, $now);
+                    }
                 }
             }
 
             $this->auditLogRepository->insert(
                 new RecordAuditLogDto(
-                    entityType:  'ticket',
-                    entityId:    $ticket->id,
-                    action:      'change_phase_changed',
+                    entityType:  'change',
+                    entityId:    $change->id,
+                    action:      'phase_changed',
                     actorUserId: $dto->actorUserId,
-                    oldValues:   [
-                        'change_phase'  => $detail->changePhase->value,
-                        'ticket_status' => $ticket->status->value,
-                        'outcome'       => $detail->outcome?->value,
-                    ],
+                    oldValues:   ['change_phase' => $change->changePhase->value],
                     newValues:   [
-                        'change_phase'    => $dto->targetPhase->value,
-                        'ticket_status'   => $targetTicketStatus->value,
-                        'actual_start_at' => $actualStartAt?->format('Y-m-d H:i:s'),
-                        'actual_end_at'   => $actualEndAt?->format('Y-m-d H:i:s'),
-                        'outcome'         => $outcome?->value,
-                        'pir_summary'     => $pirSummary,
+                        'change_phase' => $targetPhase->value,
+                        'outcome'      => $outcome?->value,
                     ],
                     ipAddress:   $dto->ipAddress,
                     userAgent:   $dto->userAgent,
@@ -833,22 +643,262 @@ final readonly class ChangeManagementService
                 $now
             );
 
-            $updatedTicket = $this->requireTicket($ticket->id);
-            if ($this->eventDispatcher !== null && $ticket->status !== $targetTicketStatus) {
-                $this->eventDispatcher->dispatch(new TicketStatusChangedEvent(
-                    ticket:         $updatedTicket,
-                    previousStatus: $ticket->status,
-                    newStatus:      $targetTicketStatus,
-                    actorUserId:    $dto->actorUserId,
-                    comment:        $pirSummary,
-                    occurredAt:     $now,
-                    ipAddress:      $dto->ipAddress,
-                    userAgent:      $dto->userAgent,
-                ));
-            }
-
             $this->pdo->commit();
-            return $this->requireChangeDetail($ticket->id);
+        } catch (Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+
+        return $this->getById($change->id);
+    }
+
+    // =========================================================================
+    // 4. Kommentare, Anhänge, Teilaufgaben & optionale Ticket-Links
+    // =========================================================================
+
+    public function addComment(AddChangeCommentDto $dto): int
+    {
+        $change = $this->getById($dto->changeId);
+        $body = trim($dto->body);
+        if ($body === '') {
+            throw new ValidationException('Der Kommentar darf nicht leer sein.', ['body' => 'Pflichtfeld']);
+        }
+
+        $now = $this->clock->now()->setTimezone($this->utc);
+        $this->pdo->beginTransaction();
+        try {
+            $commentId = $this->changeRepository->insertComment(
+                changeId:   $change->id,
+                authorId:   $dto->authorId,
+                body:       $body,
+                isInternal: $dto->isInternal,
+                now:        $now
+            );
+            $this->auditLogRepository->insert(
+                new RecordAuditLogDto(
+                    entityType:  'change',
+                    entityId:    $change->id,
+                    action:      'comment_added',
+                    actorUserId: $dto->authorId,
+                    oldValues:   null,
+                    newValues:   ['comment_id' => $commentId, 'is_internal' => $dto->isInternal],
+                    ipAddress:   $dto->ipAddress,
+                    userAgent:   $dto->userAgent,
+                ),
+                $now
+            );
+            $this->pdo->commit();
+            return $commentId;
+        } catch (Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    /**
+     * @param array{name: string, tmp_name: string, size: int, error: int}|UploadedFileDto $uploadedFile
+     */
+    public function uploadAttachment(
+        int $changeId,
+        int $actorUserId,
+        array|UploadedFileDto $uploadedFile,
+        ?string $ipAddress = null,
+        ?string $userAgent = null,
+    ): int {
+        $change = $this->getById($changeId);
+        $now = $this->clock->now()->setTimezone($this->utc);
+
+        $this->pdo->beginTransaction();
+        try {
+            $attachmentId = $this->storeAttachmentInternal($change->id, $actorUserId, $uploadedFile, $now);
+            $this->auditLogRepository->insert(
+                new RecordAuditLogDto(
+                    entityType:  'change',
+                    entityId:    $change->id,
+                    action:      'attachment_uploaded',
+                    actorUserId: $actorUserId,
+                    oldValues:   null,
+                    newValues:   ['attachment_id' => $attachmentId],
+                    ipAddress:   $ipAddress,
+                    userAgent:   $userAgent,
+                ),
+                $now
+            );
+            $this->pdo->commit();
+            return $attachmentId;
+        } catch (Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    public function getAttachmentForDownload(int $changeId, int $attachmentId): array
+    {
+        $attachment = $this->changeRepository->findAttachmentById($attachmentId);
+        if ($attachment === null || $attachment->changeId !== $changeId) {
+            throw new NotFoundException('Dateianhang wurde nicht gefunden.');
+        }
+
+        $safeName = basename($attachment->storedFilename);
+        $fullPath = rtrim($this->attachmentStorageDir, '/') . '/' . $safeName;
+        if (!is_file($fullPath)) {
+            throw new NotFoundException('Die physische Datei ist nicht mehr vorhanden.');
+        }
+
+        return ['attachment' => $attachment, 'path' => $fullPath];
+    }
+
+    public function addSubtask(CreateChangeSubtaskDto $dto, int $actorUserId, ?string $ipAddress = null, ?string $userAgent = null): int
+    {
+        $change = $this->getById($dto->changeId);
+        $title = trim($dto->title);
+        if ($title === '') {
+            throw new ValidationException('Der Titel der Teilaufgabe darf nicht leer sein.', ['title' => 'Pflichtfeld']);
+        }
+
+        $now = $this->clock->now()->setTimezone($this->utc);
+        $this->pdo->beginTransaction();
+        try {
+            $id = $this->changeRepository->insertSubtask($change->id, $title, $dto->assignedUserId, $dto->sortOrder, $now);
+            $this->auditLogRepository->insert(
+                new RecordAuditLogDto(
+                    entityType:  'change',
+                    entityId:    $change->id,
+                    action:      'subtask_added',
+                    actorUserId: $actorUserId,
+                    oldValues:   null,
+                    newValues:   ['subtask_id' => $id, 'title' => $title],
+                    ipAddress:   $ipAddress,
+                    userAgent:   $userAgent,
+                ),
+                $now
+            );
+            $this->pdo->commit();
+            return $id;
+        } catch (Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    public function toggleSubtask(int $changeId, int $subtaskId, int $actorUserId): void
+    {
+        $subtask = $this->changeRepository->findSubtaskById($subtaskId);
+        if ($subtask === null || $subtask->changeId !== $changeId) {
+            throw new NotFoundException('Teilaufgabe wurde nicht gefunden.');
+        }
+
+        $now = $this->clock->now()->setTimezone($this->utc);
+        $newState = !$subtask->isCompleted;
+
+        $this->pdo->beginTransaction();
+        try {
+            $this->changeRepository->setSubtaskCompleted($subtaskId, $newState, $actorUserId, $now);
+            $this->auditLogRepository->insert(
+                new RecordAuditLogDto(
+                    entityType:  'change',
+                    entityId:    $changeId,
+                    action:      $newState ? 'subtask_completed' : 'subtask_reopened',
+                    actorUserId: $actorUserId,
+                    oldValues:   ['is_completed' => $subtask->isCompleted],
+                    newValues:   ['subtask_id' => $subtaskId, 'is_completed' => $newState],
+                ),
+                $now
+            );
+            $this->pdo->commit();
+        } catch (Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    public function deleteSubtask(int $changeId, int $subtaskId, int $actorUserId): void
+    {
+        $subtask = $this->changeRepository->findSubtaskById($subtaskId);
+        if ($subtask === null || $subtask->changeId !== $changeId) {
+            throw new NotFoundException('Teilaufgabe wurde nicht gefunden.');
+        }
+
+        $now = $this->clock->now()->setTimezone($this->utc);
+        $this->pdo->beginTransaction();
+        try {
+            $this->changeRepository->deleteSubtask($subtaskId);
+            $this->auditLogRepository->insert(
+                new RecordAuditLogDto(
+                    entityType:  'change',
+                    entityId:    $changeId,
+                    action:      'subtask_deleted',
+                    actorUserId: $actorUserId,
+                    oldValues:   ['subtask_id' => $subtaskId, 'title' => $subtask->title],
+                    newValues:   null,
+                ),
+                $now
+            );
+            $this->pdo->commit();
+        } catch (Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    public function linkTicket(int $changeId, int $ticketId, int $actorUserId): void
+    {
+        $this->getById($changeId);
+        $now = $this->clock->now()->setTimezone($this->utc);
+        $this->pdo->beginTransaction();
+        try {
+            $this->changeRepository->linkTicket($changeId, $ticketId, $actorUserId);
+            $this->auditLogRepository->insert(
+                new RecordAuditLogDto(
+                    entityType:  'change',
+                    entityId:    $changeId,
+                    action:      'ticket_linked',
+                    actorUserId: $actorUserId,
+                    oldValues:   null,
+                    newValues:   ['ticket_id' => $ticketId],
+                ),
+                $now
+            );
+            $this->pdo->commit();
+        } catch (Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    public function unlinkTicket(int $changeId, int $ticketId, int $actorUserId): void
+    {
+        $this->getById($changeId);
+        $now = $this->clock->now()->setTimezone($this->utc);
+        $this->pdo->beginTransaction();
+        try {
+            $this->changeRepository->unlinkTicket($changeId, $ticketId);
+            $this->auditLogRepository->insert(
+                new RecordAuditLogDto(
+                    entityType:  'change',
+                    entityId:    $changeId,
+                    action:      'ticket_unlinked',
+                    actorUserId: $actorUserId,
+                    oldValues:   ['ticket_id' => $ticketId],
+                    newValues:   null,
+                ),
+                $now
+            );
+            $this->pdo->commit();
         } catch (Throwable $e) {
             if ($this->pdo->inTransaction()) {
                 $this->pdo->rollBack();
@@ -858,133 +908,21 @@ final readonly class ChangeManagementService
     }
 
     // =========================================================================
-    // 4. Event-Kopplung mit Genehmigungsworkflow (TicketFullyApproved / Rejected)
+    // 5. Lese- & Abfragemethoden (Übersicht, Kalender, Konflikte, KPIs)
     // =========================================================================
 
-    /**
-     * Wird aufgerufen, sobald alle Genehmigungsschritte eines Change-Tickets erfolgreich abgeschlossen wurden.
-     * Schaltet reguläre Changes von CAB_REVIEW auf SCHEDULED und veröffentlicht ggf. das Wartungsfenster.
-     */
-    public function onTicketFullyApproved(int $ticketId, int $actorUserId): void
+    public function getById(int $changeId): ChangeRequest
     {
-        $ticket = $this->ticketRepository->findById($ticketId);
-        if ($ticket === null || !$ticket->isChange()) {
-            return;
+        $change = $this->changeRepository->findById($changeId);
+        if ($change === null) {
+            throw new NotFoundException("Change #{$changeId} wurde nicht gefunden.");
         }
 
-        $detail = $this->changeRepository->findChangeDetailByTicketId($ticketId);
-        if ($detail === null) {
-            return;
-        }
-
-        $now = $this->clock->now()->setTimezone($this->utc);
-
-        // Bei Fast-Track-Notfallpatches befindet sich der Change bereits in IMPLEMENTING/COMPLETED;
-        // wir dokumentieren die nachträgliche Genehmigung im Audit-Trail.
-        if (in_array($detail->changePhase, [ChangePhase::SUBMITTED, ChangePhase::CAB_REVIEW], true)) {
-            $this->changeRepository->updateChangePhaseAndOutcome(
-                ticketId:             $ticketId,
-                phase:                ChangePhase::SCHEDULED,
-                actualStartAtUtc:     $detail->actualStartAt,
-                actualEndAtUtc:       $detail->actualEndAt,
-                outcome:              $detail->outcome,
-                pirSummary:           $detail->pirSummary,
-                pirCompletedByUserId: $detail->pirCompletedByUserId,
-                pirCompletedAtUtc:    $detail->pirCompletedAt,
-                nowUtc:               $now,
-            );
-
-            $this->ticketRepository->updateStatusWithOptimisticLock(
-                ticketId:          $ticket->id,
-                newStatus:         TicketStatus::ASSIGNED,
-                resolutionSummary: $ticket->resolutionSummary,
-                resolvedAtUtc:     $ticket->resolvedAt,
-                closedAtUtc:       $ticket->closedAt,
-                expectedVersion:   $ticket->version,
-                nowUtc:            $now,
-            );
-        }
-
-        if ($detail->publishMaintenanceWindow && $detail->broadcastId === null) {
-            $this->createMaintenanceBroadcastForChange(
-                ticketId:    $ticketId,
-                title:       $ticket->title,
-                description: $ticket->description,
-                detail:      $detail,
-                actorUserId: $actorUserId,
-                now:         $now,
-            );
-        }
+        return $change;
     }
 
     /**
-     * Wird aufgerufen, wenn ein Genehmigungsschritt eines Change-Tickets abgelehnt wurde.
-     */
-    public function onTicketApprovalRejected(int $ticketId, int $actorUserId, string $reason = ''): void
-    {
-        $ticket = $this->ticketRepository->findById($ticketId);
-        if ($ticket === null || !$ticket->isChange()) {
-            return;
-        }
-
-        $detail = $this->changeRepository->findChangeDetailByTicketId($ticketId);
-        if ($detail === null) {
-            return;
-        }
-
-        $now = $this->clock->now()->setTimezone($this->utc);
-
-        $ownTx = !$this->pdo->inTransaction();
-        if ($ownTx) {
-            $this->pdo->beginTransaction();
-        }
-        try {
-            $this->changeRepository->updateChangePhaseAndOutcome(
-                ticketId:             $ticketId,
-                phase:                ChangePhase::REJECTED,
-                actualStartAtUtc:     $detail->actualStartAt,
-                actualEndAtUtc:       $detail->actualEndAt,
-                outcome:              ChangeOutcome::CANCELLED,
-                pirSummary:           $reason !== '' ? 'Freigabe abgelehnt: ' . $reason : $detail->pirSummary,
-                pirCompletedByUserId: $actorUserId,
-                pirCompletedAtUtc:    $now,
-                nowUtc:               $now,
-            );
-
-            if ($ticket->status !== TicketStatus::CLOSED) {
-                $this->ticketRepository->updateStatusWithOptimisticLock(
-                    ticketId:          $ticket->id,
-                    newStatus:         TicketStatus::CLOSED,
-                    resolutionSummary: $reason !== '' ? 'Change abgelehnt: ' . $reason : 'Change-Freigabe abgelehnt.',
-                    resolvedAtUtc:     $ticket->resolvedAt ?? $now,
-                    closedAtUtc:       $now,
-                    expectedVersion:   $ticket->version,
-                    nowUtc:            $now,
-                );
-            }
-
-            if ($ownTx) {
-                $this->pdo->commit();
-            }
-        } catch (Throwable $e) {
-            if ($ownTx && $this->pdo->inTransaction()) {
-                $this->pdo->rollBack();
-            }
-            throw $e;
-        }
-    }
-
-    // =========================================================================
-    // 5. Abfragen für Change-Übersicht, Kalender & Konflikt-API
-    // =========================================================================
-
-    public function getChangeDetailForTicket(int $ticketId): ?ChangeRequestDetail
-    {
-        return $this->changeRepository->findChangeDetailByTicketId($ticketId);
-    }
-
-    /**
-     * @return list<array{ticket: Ticket, detail: ChangeRequestDetail, asset_names: list<string>}>
+     * @return list<ChangeRequest>
      */
     public function listChanges(
         ?ChangeCategory $category = null,
@@ -992,157 +930,153 @@ final readonly class ChangeManagementService
         ?ChangeRiskLevel $riskLevel = null,
         ?ChangeTargetType $targetType = null,
         ?string $searchQuery = null,
-        int $limit = 100
+        ?int $requesterId = null,
+        int $limit = 150,
     ): array {
-        return $this->changeRepository->findChangesByFilter(
+        return $this->changeRepository->listChanges(
             category:    $category,
             phase:       $phase,
             riskLevel:   $riskLevel,
             targetType:  $targetType,
             searchQuery: $searchQuery,
+            requesterId: $requesterId,
             limit:       $limit,
         );
     }
 
     /**
-     * @return array{
-     *     upcoming_scheduled: int,
-     *     pending_cab_review: int,
-     *     currently_implementing: int,
-     *     emergency_patches_30d: int
-     * }
-     */
-    public function getKpis(): array
-    {
-        return $this->changeRepository->getChangeKpis($this->clock->now()->setTimezone($this->utc));
-    }
-
-    /**
-     * Lädt alle Changes für den Kalender inkl. automatischer Konfliktmarkierung untereinander.
-     *
-     * @return list<array{
-     *     ticket: Ticket,
-     *     detail: ChangeRequestDetail,
-     *     asset_names: list<string>,
-     *     asset_ids: list<int>,
-     *     conflicts_with: list<string>
-     * }>
+     * @return list<ChangeRequest>
      */
     public function getCalendarEntries(
         DateTimeImmutable $fromUtc,
         DateTimeImmutable $toUtc,
         ?ChangeCategory $category = null,
-        ?ChangePhase $phase = null
+        ?ChangePhase $phase = null,
+        ?int $requesterId = null,
     ): array {
-        $entries = $this->changeRepository->findChangesForCalendar($fromUtc, $toUtc, $category, $phase);
-        $count = count($entries);
-
-        $enriched = [];
-        for ($i = 0; $i < $count; $i++) {
-            $a = $entries[$i];
-            $conflictsWith = [];
-
-            if ($a['detail']->changePhase->isActiveForConflict()) {
-                for ($j = 0; $j < $count; $j++) {
-                    if ($i === $j) {
-                        continue;
-                    }
-                    $b = $entries[$j];
-                    if (!$b['detail']->changePhase->isActiveForConflict()) {
-                        continue;
-                    }
-
-                    // Zeitliche Überlappung
-                    $overlapsTime = $a['detail']->plannedStartAt < $b['detail']->plannedEndAt
-                        && $a['detail']->plannedEndAt > $b['detail']->plannedStartAt;
-                    if (!$overlapsTime) {
-                        continue;
-                    }
-
-                    // Fachliche Überlappung: gleiches Asset oder gleicher Ausbringungstyp
-                    $sameDeployment = $a['detail']->targetsDeploymentType()
-                        && $b['detail']->targetsDeploymentType()
-                        && $a['detail']->deploymentTypeId !== null
-                        && $a['detail']->deploymentTypeId === $b['detail']->deploymentTypeId;
-
-                    $sharedAssets = array_intersect($a['asset_ids'], $b['asset_ids']);
-                    if ($sameDeployment || $sharedAssets !== []) {
-                        $conflictsWith[] = $b['ticket']->ticketNumber;
-                    }
-                }
-            }
-
-            $enriched[] = [
-                'ticket'         => $a['ticket'],
-                'detail'         => $a['detail'],
-                'asset_names'    => $a['asset_names'],
-                'asset_ids'      => $a['asset_ids'],
-                'conflicts_with' => array_values(array_unique($conflictsWith)),
-            ];
-        }
-
-        return $enriched;
+        return $this->changeRepository->findCalendarEntries($fromUtc, $toUtc, $category, $phase, $requesterId);
     }
 
     /**
-     * @param list<int> $ciIds
-     * @return list<array{ticket: Ticket, detail: ChangeRequestDetail, conflict_reason: string}>
+     * @param list<int> $affectedCiIds
+     * @return list<array{change_id: int, change_number: string, title: string, change_phase: string, planned_start_at: string, planned_end_at: string, reason: string}>
      */
     public function detectConflicts(
-        DateTimeImmutable $startUtc,
-        DateTimeImmutable $endUtc,
-        array $ciIds,
-        ?int $deploymentTypeId,
-        ?int $excludeTicketId = null
+        DateTimeImmutable $plannedStartUtc,
+        DateTimeImmutable $plannedEndUtc,
+        array $affectedCiIds = [],
+        ?int $deploymentTypeId = null,
+        ?int $excludeChangeId = null,
     ): array {
-        if ($endUtc <= $startUtc) {
-            return [];
-        }
+        return $this->changeRepository->findConflicts($plannedStartUtc, $plannedEndUtc, $affectedCiIds, $deploymentTypeId, $excludeChangeId);
+    }
 
-        return $this->changeRepository->findConflictingChanges(
-            startUtc:         $startUtc,
-            endUtc:           $endUtc,
-            ciIds:            $ciIds,
-            deploymentTypeId: $deploymentTypeId,
-            excludeTicketId:  $excludeTicketId,
-        );
+    /**
+     * @return array{total: int, open: int, cab_review: int, scheduled: int, implementing: int, emergency: int, completed_30d: int}
+     */
+    public function getKpis(?int $requesterId = null): array
+    {
+        return $this->changeRepository->getKpis($this->clock->now()->setTimezone($this->utc), $requesterId);
+    }
+
+    /**
+     * @return list<ChangeComment>
+     */
+    public function listComments(int $changeId, bool $includeInternal = true): array
+    {
+        return $this->changeRepository->findCommentsByChangeId($changeId, $includeInternal);
+    }
+
+    /**
+     * @return list<ChangeAttachment>
+     */
+    public function listAttachments(int $changeId): array
+    {
+        return $this->changeRepository->findAttachmentsByChangeId($changeId);
+    }
+
+    /**
+     * @return list<ChangeSubtask>
+     */
+    public function listSubtasks(int $changeId): array
+    {
+        return $this->changeRepository->findSubtasksByChangeId($changeId);
+    }
+
+    /**
+     * @return list<array{id: int, asset_tag: string, name: string, ci_type: string, status: string, owner_user_id: ?int}>
+     */
+    public function listLinkedAssets(int $changeId): array
+    {
+        return $this->changeRepository->findLinkedAssets($changeId);
+    }
+
+    /**
+     * @return list<array{id: int, ticket_number: string, title: string, status: string, type: string}>
+     */
+    public function listLinkedTickets(int $changeId): array
+    {
+        return $this->changeRepository->findLinkedTickets($changeId);
     }
 
     // =========================================================================
-    // Private Hilfsmethoden
+    // Interne Validierungs- & Hilfsmethoden
     // =========================================================================
 
-    private function createMaintenanceBroadcastForChange(
-        int $ticketId,
-        string $title,
-        string $description,
-        ChangeRequestDetail $detail,
-        int $actorUserId,
-        DateTimeImmutable $now,
-    ): void {
-        if ($this->statusPageRepository === null) {
-            return;
+    private function validateCreateDto(CreateChangeRequestDto $dto): void
+    {
+        $errors = [];
+        if (trim($dto->title) === '') {
+            $errors['title'] = 'Bitte gib einen Titel für die Änderung an.';
+        }
+        if (trim($dto->description) === '') {
+            $errors['description'] = 'Bitte beschreibe den Anlass und Umfang der Änderung.';
+        }
+        if (trim($dto->implementationPlan) === '') {
+            $errors['implementation_plan'] = 'Ein Durchführungsplan ist verpflichtend.';
+        }
+        if (trim($dto->rollbackPlan) === '') {
+            $errors['rollback_plan'] = 'Ein Rückfallplan (Backout-Plan) ist verpflichtend.';
+        }
+        if ($dto->plannedEndAt <= $dto->plannedStartAt) {
+            $errors['planned_end_at'] = 'Das geplante Ende muss nach dem geplanten Beginn liegen.';
+        }
+        if ($dto->targetType === ChangeTargetType::CMDB_ASSETS && $dto->affectedCiIds === []) {
+            $errors['affected_ci_ids'] = 'Bitte wähle mindestens ein betroffenes CMDB-Asset aus oder wechsle auf Ausbringungstyp.';
+        }
+        if ($dto->targetType === ChangeTargetType::DEPLOYMENT_TYPE && ($dto->deploymentTypeId === null || $dto->deploymentTypeId <= 0)) {
+            $errors['deployment_type_id'] = 'Bitte wähle einen Ausbringungstyp aus.';
+        }
+        if ($dto->isEmergencyFastTrack && ($dto->emergencyJustification === null || trim($dto->emergencyJustification) === '')) {
+            $errors['emergency_justification'] = 'Bei einem Notfallpatch (Fast-Track) ist eine Begründung verpflichtend.';
         }
 
-        $broadcastDto = new SaveBroadcastDto(
-            id:                 null,
-            serviceId:          $detail->monitoredServiceId,
-            title:              'Geplante Wartung: ' . $title,
-            message:            $detail->communicationPlan !== null && trim($detail->communicationPlan) !== ''
-                ? $detail->communicationPlan
-                : $description,
-            severity:           $detail->requiresDowntime ? BroadcastSeverity::WARNING : BroadcastSeverity::INFO,
-            status:             BroadcastStatus::SCHEDULED,
-            startTime:          $detail->plannedStartAt,
-            endTime:            $detail->plannedEndAt,
-            pauseSla:           $detail->requiresDowntime,
-            showBannerInPortal: true,
-            userId:             $actorUserId,
-        );
+        if ($errors !== []) {
+            throw new ValidationException('Der Change Request ist unvollständig oder ungültig.', $errors);
+        }
+    }
 
-        $broadcastId = $this->statusPageRepository->insertBroadcast($broadcastDto, $now);
-        $this->statusPageRepository->linkTicket($broadcastId, $ticketId, $now);
-        $this->changeRepository->updateBroadcastId($ticketId, $broadcastId, $now);
+    private function validateDeploymentTypeDto(SaveDeploymentTypeDto $dto, string $slug): void
+    {
+        $errors = [];
+        if (trim($dto->name) === '') {
+            $errors['name'] = 'Name ist ein Pflichtfeld.';
+        }
+        if ($slug === '' || !preg_match('/^[a-z0-9][a-z0-9\-_]{1,59}$/', $slug)) {
+            $errors['slug'] = 'Ungültiger technischer Schlüssel.';
+        }
+        if ($errors !== []) {
+            throw new ValidationException('Der Ausbringungstyp enthält ungültige Angaben.', $errors);
+        }
+    }
+
+    private function normalizeSlug(string $rawSlug, string $fallbackName): string
+    {
+        $source = trim($rawSlug) !== '' ? trim($rawSlug) : trim($fallbackName);
+        $slug = strtolower($source);
+        $slug = str_replace(['ä', 'ö', 'ü', 'ß'], ['ae', 'oe', 'ue', 'ss'], $slug);
+        $slug = (string) preg_replace('/[^a-z0-9\-_]+/', '-', $slug);
+        return trim($slug, '-_');
     }
 
     private function assertValidPhaseTransition(ChangePhase $from, ChangePhase $to): void
@@ -1150,89 +1084,97 @@ final readonly class ChangeManagementService
         if ($from === $to) {
             return;
         }
+        if ($to === ChangePhase::CANCELLED) {
+            return;
+        }
 
         $allowed = match ($from) {
-            ChangePhase::SUBMITTED, ChangePhase::CAB_REVIEW => [
-                ChangePhase::SCHEDULED,
-                ChangePhase::IMPLEMENTING,
-                ChangePhase::REJECTED,
-                ChangePhase::CANCELLED,
-            ],
-            ChangePhase::SCHEDULED => [
-                ChangePhase::IMPLEMENTING,
-                ChangePhase::CANCELLED,
-            ],
-            ChangePhase::IMPLEMENTING => [
-                ChangePhase::PIR_REVIEW,
-                ChangePhase::COMPLETED,
-                ChangePhase::CANCELLED,
-            ],
-            ChangePhase::PIR_REVIEW => [
-                ChangePhase::COMPLETED,
-            ],
-            ChangePhase::COMPLETED, ChangePhase::REJECTED, ChangePhase::CANCELLED => [],
+            ChangePhase::DRAFT        => [ChangePhase::SUBMITTED, ChangePhase::CANCELLED],
+            ChangePhase::SUBMITTED    => [ChangePhase::CAB_REVIEW, ChangePhase::SCHEDULED, ChangePhase::IMPLEMENTING, ChangePhase::REJECTED],
+            ChangePhase::CAB_REVIEW   => [ChangePhase::SCHEDULED, ChangePhase::IMPLEMENTING, ChangePhase::REJECTED],
+            ChangePhase::SCHEDULED    => [ChangePhase::IMPLEMENTING, ChangePhase::CANCELLED],
+            ChangePhase::IMPLEMENTING => [ChangePhase::PIR_REVIEW, ChangePhase::COMPLETED],
+            ChangePhase::PIR_REVIEW   => [ChangePhase::COMPLETED],
+            default                   => [],
         };
 
         if (!in_array($to, $allowed, true)) {
-            throw new ValidationException(sprintf(
-                'Ungültiger Phasenübergang von „%s“ nach „%s“.',
-                $from->label(),
-                $to->label()
-            ));
+            throw new ValidationException("Phasenwechsel von '{$from->label()}' nach '{$to->label()}' ist nicht zulässig.");
         }
     }
 
-    private function validateDeploymentTypeDto(SaveDeploymentTypeDto $dto, string $slug): void
+    private function publishStatusPageMaintenance(ChangeRequest $change, int $actorUserId, DateTimeImmutable $now): void
     {
-        $errors = [];
-        $nameLen = $this->strLen(trim($dto->name));
-        if ($nameLen < 2 || $nameLen > 120) {
-            $errors['name'] = 'Der Name des Ausbringungstyps muss zwischen 2 und 120 Zeichen lang sein.';
+        if ($this->statusPageRepository === null || $change->monitoredServiceId === null) {
+            return;
         }
-        if (!preg_match('/^[a-z0-9]+(?:-[a-z0-9]+)*$/', $slug)) {
-            $errors['slug'] = 'Der technische Schlüssel darf nur Kleinbuchstaben, Ziffern und Bindestriche enthalten.';
-        }
-
-        if ($errors !== []) {
-            throw new ValidationException(reset($errors), $errors);
+        try {
+            $broadcastId = $this->statusPageRepository->createBroadcast(
+                new SaveBroadcastDto(
+                    title:              "Geplante Wartung ({$change->changeNumber}): {$change->title}",
+                    message:            $change->communicationPlan ?? $change->description,
+                    severity:           BroadcastSeverity::MAINTENANCE,
+                    status:             BroadcastStatus::SCHEDULED,
+                    monitoredServiceId: $change->monitoredServiceId,
+                    scheduledStartAt:   $change->plannedStartAt,
+                    scheduledEndAt:     $change->plannedEndAt,
+                    pauseSla:           $change->requiresDowntime,
+                    isPublic:           true,
+                ),
+                $actorUserId,
+                $now
+            );
+            $this->changeRepository->setBroadcastId($change->id, $broadcastId, $now);
+        } catch (Throwable) {
+            // Status-Page-Fehler dürfen Change-Freigabe nicht abbrechen
         }
     }
 
-    private function normalizeSlug(string $slug, string $fallbackName): string
+    /**
+     * @param array{name: string, tmp_name: string, size: int, error: int}|UploadedFileDto $uploadedFile
+     */
+    private function storeAttachmentInternal(int $changeId, int $actorUserId, array|UploadedFileDto $uploadedFile, DateTimeImmutable $now): int
     {
-        $raw = trim($slug) !== '' ? trim($slug) : trim($fallbackName);
-        $lower = function_exists('mb_strtolower') ? mb_strtolower($raw, 'UTF-8') : strtolower($raw);
-        $lower = str_replace(
-            ['ä', 'ö', 'ü', 'ß', 'Ä', 'Ö', 'Ü'],
-            ['ae', 'oe', 'ue', 'ss', 'ae', 'oe', 'ue'],
-            $lower
+        $origName = $uploadedFile instanceof UploadedFileDto ? $uploadedFile->originalName : (string) ($uploadedFile['name'] ?? '');
+        $tmpPath  = $uploadedFile instanceof UploadedFileDto ? $uploadedFile->tmpPath : (string) ($uploadedFile['tmp_name'] ?? '');
+        $size     = $uploadedFile instanceof UploadedFileDto ? $uploadedFile->sizeBytes : (int) ($uploadedFile['size'] ?? 0);
+        $error    = $uploadedFile instanceof UploadedFileDto ? $uploadedFile->errorCode : (int) ($uploadedFile['error'] ?? UPLOAD_ERR_NO_FILE);
+
+        if ($error !== UPLOAD_ERR_OK || $tmpPath === '' || !is_file($tmpPath)) {
+            throw new ValidationException('Die Datei konnte nicht hochgeladen werden.');
+        }
+
+        if ($size > 15 * 1024 * 1024) {
+            throw new ValidationException('Maximale Dateigröße von 15 MB überschritten.');
+        }
+
+        if (!is_dir($this->attachmentStorageDir)) {
+            mkdir($this->attachmentStorageDir, 0770, true);
+        }
+
+        $safeOrig = basename($origName);
+        $ext = strtolower(pathinfo($safeOrig, PATHINFO_EXTENSION));
+        $storedName = bin2hex(random_bytes(16)) . ($ext !== '' ? '.' . preg_replace('/[^a-z0-9]/', '', $ext) : '');
+        $targetPath = rtrim($this->attachmentStorageDir, '/') . '/' . $storedName;
+
+        $content = file_get_contents($tmpPath);
+        if ($content === false) {
+            throw new ValidationException('Die hochgeladene Datei konnte nicht gelesen werden.');
+        }
+        file_put_contents($targetPath, $content);
+
+        $sha256 = hash('sha256', $content);
+        $mime = function_exists('mime_content_type') ? ((string) (mime_content_type($targetPath) ?: 'application/octet-stream')) : 'application/octet-stream';
+
+        return $this->changeRepository->insertAttachment(
+            changeId:         $changeId,
+            uploadedByUserId: $actorUserId,
+            originalFilename: $safeOrig,
+            storedFilename:   $storedName,
+            mimeType:         $mime,
+            fileSizeBytes:    strlen($content),
+            sha256Hash:       $sha256,
+            now:              $now
         );
-        $clean = preg_replace('/[^a-z0-9]+/', '-', $lower);
-        $clean = trim((string) $clean, '-');
-
-        return $clean !== '' ? $clean : 'deployment-' . time();
-    }
-
-    private function requireTicket(int $ticketId): Ticket
-    {
-        $ticket = $this->ticketRepository->findById($ticketId);
-        if ($ticket === null) {
-            throw new NotFoundException("Ticket #{$ticketId} wurde nicht gefunden.");
-        }
-        return $ticket;
-    }
-
-    private function requireChangeDetail(int $ticketId): ChangeRequestDetail
-    {
-        $detail = $this->changeRepository->findChangeDetailByTicketId($ticketId);
-        if ($detail === null) {
-            throw new NotFoundException("Change-Details für Ticket #{$ticketId} wurden nicht gefunden.");
-        }
-        return $detail;
-    }
-
-    private function strLen(string $str): int
-    {
-        return function_exists('mb_strlen') ? mb_strlen($str) : strlen($str);
     }
 }

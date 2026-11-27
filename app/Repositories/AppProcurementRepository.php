@@ -575,7 +575,7 @@ class AppProcurementRepository
              SET linked_cmdb_ci_id = COALESCE(:ci_id, linked_cmdb_ci_id),
                  linked_contract_id = COALESCE(:contract_id, linked_contract_id),
                  linked_license_id = COALESCE(:license_id, linked_license_id),
-                 linked_change_ticket_id = COALESCE(:change_id, linked_change_ticket_id),
+                 linked_change_id = COALESCE(:change_id, linked_change_id),
                  status = :status,
                  completed_at = COALESCE(:completed_at, completed_at),
                  updated_at = :updated_at
@@ -920,7 +920,7 @@ class AppProcurementRepository
             linkedCmdbCiId:        isset($row['linked_cmdb_ci_id']) ? (int) $row['linked_cmdb_ci_id'] : null,
             linkedContractId:      isset($row['linked_contract_id']) ? (int) $row['linked_contract_id'] : null,
             linkedLicenseId:       isset($row['linked_license_id']) ? (int) $row['linked_license_id'] : null,
-            linkedChangeTicketId:  isset($row['linked_change_ticket_id']) ? (int) $row['linked_change_ticket_id'] : null,
+            linkedChangeTicketId:  isset($row['linked_change_id']) ? (int) $row['linked_change_id'] : (isset($row['linked_change_ticket_id']) ? (int) $row['linked_change_ticket_id'] : null),
             finalPdfStoragePath:   isset($row['final_pdf_storage_path']) ? (string) $row['final_pdf_storage_path'] : null,
             finalPdfSha256:        isset($row['final_pdf_sha256']) ? (string) $row['final_pdf_sha256'] : null,
             submittedAt:           !empty($row['submitted_at']) ? new DateTimeImmutable((string) $row['submitted_at'], $this->utc) : null,

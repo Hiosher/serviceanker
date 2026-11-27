@@ -523,22 +523,20 @@ final readonly class GlobalSearchService
                 || in_array('service_center.view_all', $userPermissions, true);
             $needsCenterScope = !$hasGlobalCenterView && $this->serviceCenterRepository !== null;
 
-            // Changes liegen als Tickets (type = 'change') mit 1:1-Details in change_request_details vor und werden unter /tickets/{id} geöffnet.
+            // Eigenständige Changes aus Tabelle changes (F-071), geöffnet unter /changes/{id}.
             $sql = "
-                SELECT t.id, t.ticket_number, t.title, t.status,
-                       crd.change_phase, crd.change_category
-                FROM change_request_details crd
-                INNER JOIN tickets t ON t.id = crd.ticket_id
+                SELECT c.id, c.change_number, c.title,
+                       c.change_phase, c.change_category
+                FROM changes c
             ";
             if ($needsCenterScope) {
-                $sql .= " LEFT JOIN service_centers sc ON sc.id = t.service_center_id";
+                $sql .= " LEFT JOIN service_centers sc ON sc.id = c.service_center_id";
             }
             $sql .= "
-                WHERE t.type = 'change'
-                  AND (
-                      LOWER(t.ticket_number) LIKE :q1
-                      OR LOWER(t.title) LIKE :q2
-                      OR LOWER(t.description) LIKE :q3
+                WHERE (
+                      LOWER(c.change_number) LIKE :q1
+                      OR LOWER(c.title) LIKE :q2
+                      OR LOWER(c.description) LIKE :q3
             ";
             $params = [
                 ':q1' => $likeQuery,
@@ -547,13 +545,13 @@ final readonly class GlobalSearchService
             ];
 
             if ($numQuery !== '' && $numQuery !== $query) {
-                $sql .= " OR LOWER(t.ticket_number) LIKE :num_q";
+                $sql .= " OR LOWER(c.change_number) LIKE :num_q";
                 $params[':num_q'] = '%' . $lowerNumQuery . '%';
             }
 
             if ($numericTicketId !== null) {
-                $sql .= " OR t.id = :ticket_id";
-                $params[':ticket_id'] = $numericTicketId;
+                $sql .= " OR c.id = :change_id";
+                $params[':change_id'] = $numericTicketId;
             }
             $sql .= " )";
 
@@ -568,13 +566,13 @@ final readonly class GlobalSearchService
                         $scPlaceholders[] = $ph;
                         $params[$ph] = $scId;
                     }
-                    $sql .= " AND (t.requester_id = :self_user_id OR sc.is_confidential = 0 OR sc.is_confidential IS NULL OR t.service_center_id IN (" . implode(', ', $scPlaceholders) . "))";
+                    $sql .= " AND (c.requester_id = :self_user_id OR sc.is_confidential = 0 OR sc.is_confidential IS NULL OR c.service_center_id IN (" . implode(', ', $scPlaceholders) . "))";
                 } else {
-                    $sql .= " AND (t.requester_id = :self_user_id OR sc.is_confidential = 0 OR sc.is_confidential IS NULL)";
+                    $sql .= " AND (c.requester_id = :self_user_id OR sc.is_confidential = 0 OR sc.is_confidential IS NULL)";
                 }
             }
 
-            $sql .= " ORDER BY t.id DESC LIMIT 5";
+            $sql .= " ORDER BY c.id DESC LIMIT 5";
 
             $stmt = $this->pdo->prepare($sql);
             $stmt->execute($params);
@@ -582,15 +580,15 @@ final readonly class GlobalSearchService
 
             $items = [];
             foreach ($rows as $row) {
-                $num = (string) ($row['ticket_number'] ?: ('CHG#' . $row['id']));
-                $phase = (string) ($row['change_phase'] ?? $row['status'] ?? 'submitted');
+                $num = (string) ($row['change_number'] ?: ('CHG#' . $row['id']));
+                $phase = (string) ($row['change_phase'] ?? 'submitted');
                 $category = (string) ($row['change_category'] ?? 'update');
 
                 $items[] = new GlobalSearchResultItemDto(
                     category: 'Changes',
                     title: $num . ' – ' . (string) ($row['title'] ?? ''),
                     subtitle: 'Phase: ' . $phase . ' | Art: ' . $category,
-                    url: '/tickets/' . $row['id'],
+                    url: '/changes/' . $row['id'],
                     badge: $phase,
                     icon: 'git-pull-request'
                 );

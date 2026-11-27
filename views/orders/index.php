@@ -10,10 +10,15 @@
  * @var int $userId
  */
 
+$isChangeEnabled = $isChangeEnabled ?? false;
+$myChanges = $myChanges ?? [];
+$pendingChangeApprovals = $pendingChangeApprovals ?? [];
+
 $canFulfill = \App\Core\Session::get('role_slug') === 'admin'
     || \App\Core\Session::hasPermission('irm.fulfillment.process');
 $canReview = \App\Core\Session::get('role_slug') === 'admin'
-    || \App\Core\Session::hasPermission('irm.certification.review');
+    || \App\Core\Session::hasPermission('irm.certification.review')
+    || \App\Core\Session::hasPermission('change.approve');
 ?>
 
 <div>
@@ -43,7 +48,7 @@ $canReview = \App\Core\Session::get('role_slug') === 'admin'
         </a>
         <?php if ($canReview): ?>
             <a href="/orders?tab=approvals" class="orders-tab-link <?= $activeTab === 'approvals' ? 'active' : '' ?>">
-                Genehmigungen &amp; Prüfungen (<?= e(count($campaigns)) ?>)
+                Genehmigungen &amp; Prüfungen (<?= e(count($campaigns) + count($pendingChangeApprovals)) ?>)
             </a>
         <?php endif; ?>
         <?php if ($canFulfill): ?>
@@ -119,10 +124,76 @@ $canReview = \App\Core\Session::get('role_slug') === 'admin'
                 </div>
             <?php endif; ?>
         </div>
+
+        <?php if ($isChangeEnabled && !empty($myChanges)): ?>
+            <div class="card mt-lg">
+                <div class="card-header">
+                    <h3>Meine Änderungsanforderungen (Changes) (<?= e(count($myChanges)) ?>)</h3>
+                </div>
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="table table-hover">
+                            <thead>
+                                <tr>
+                                    <th>Nummer</th>
+                                    <th>Titel</th>
+                                    <th>Phase</th>
+                                    <th>Geplanter Beginn (UTC)</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <?php foreach ($myChanges as $chg): ?>
+                                    <tr>
+                                        <td><a href="/changes/<?= e($chg->id) ?>"><strong><?= e($chg->changeNumber) ?></strong></a></td>
+                                        <td><a href="/changes/<?= e($chg->id) ?>"><?= e($chg->title) ?></a></td>
+                                        <td><span class="badge <?= e($chg->changePhase->badgeClass()) ?>"><?= e($chg->changePhase->label()) ?></span></td>
+                                        <td><?= e($chg->plannedStartAt->format('d.m.Y H:i')) ?></td>
+                                    </tr>
+                                <?php endforeach; ?>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        <?php endif; ?>
     <?php endif; ?>
 
     <!-- Tab Inhalt: Genehmigungen & Prüfungen -->
     <?php if ($activeTab === 'approvals' && $canReview): ?>
+        <?php if ($isChangeEnabled && !empty($pendingChangeApprovals)): ?>
+            <div class="card mb-lg">
+                <div class="card-header">
+                    <h3>Offene Change-Freigaben (CAB) (<?= e(count($pendingChangeApprovals)) ?>)</h3>
+                </div>
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="table table-hover">
+                            <thead>
+                                <tr>
+                                    <th>Nummer</th>
+                                    <th>Titel</th>
+                                    <th>Freigabestufe</th>
+                                    <th class="text-right">Aktion</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <?php foreach ($pendingChangeApprovals as $item): ?>
+                                    <?php $appr = $item['approval']; ?>
+                                    <tr>
+                                        <td><strong><?= e($item['change_number']) ?></strong></td>
+                                        <td><?= e($item['change_title']) ?></td>
+                                        <td><?= e($appr->stepName) ?></td>
+                                        <td class="text-right">
+                                            <a href="/changes/<?= e($appr->changeId) ?>" class="btn btn-secondary btn-sm">Prüfen &amp; Freigeben</a>
+                                        </td>
+                                    </tr>
+                                <?php endforeach; ?>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        <?php endif; ?>
         <div class="card">
             <?php if (empty($campaigns)): ?>
                 <div class="orders-empty-state">

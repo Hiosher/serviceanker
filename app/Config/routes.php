@@ -97,14 +97,38 @@ $router->get('/tickets/create-incident', [TicketController::class, 'createIncide
 $router->post('/tickets/incident', [TicketController::class, 'storeIncident'], [AuthMiddleware::class, 'can:ticket.create', 'module:ticketing']);
 $router->get('/tickets/create-request', [TicketController::class, 'createRequest'], [AuthMiddleware::class, 'can:ticket.create', 'module:ticketing']);
 $router->post('/tickets/request', [TicketController::class, 'storeRequest'], [AuthMiddleware::class, 'can:ticket.create', 'module:ticketing']);
-$router->get('/tickets/create-change', [ChangeController::class, 'create'], [AuthMiddleware::class, 'can:ticket.create', 'module:change_management']);
-$router->post('/tickets/change', [ChangeController::class, 'store'], [AuthMiddleware::class, 'can:ticket.create', 'module:change_management']);
-$router->get('/changes', [ChangeController::class, 'index'], [AuthMiddleware::class, 'can:change.view,ticket.view.all', 'module:change_management']);
-$router->get('/changes/calendar', [ChangeController::class, 'calendar'], [AuthMiddleware::class, 'can:change.view,ticket.view.all', 'module:change_management']);
-$router->get('/changes/create', [ChangeController::class, 'create'], [AuthMiddleware::class, 'can:ticket.create', 'module:change_management']);
-$router->post('/changes', [ChangeController::class, 'store'], [AuthMiddleware::class, 'can:ticket.create', 'module:change_management']);
-$router->post('/tickets/{id}/change-phase', [ChangeController::class, 'advancePhase'], [AuthMiddleware::class, 'can:ticket.work', 'module:change_management']);
-$router->get('/api/changes/conflicts', [ChangeApiController::class, 'conflicts'], [AuthMiddleware::class, 'can:change.view,ticket.view.all', 'module:change_management']);
+// Legacy-Weiterleitung für alte Ticket-Change-URL (F-071)
+$router->get('/tickets/create-change', [ChangeController::class, 'redirectLegacyCreate'], [AuthMiddleware::class, 'module:change_management']);
+
+// Eigenständiges Change Management (F-018 / F-071 – unabhängig von Ticketing)
+$router->get('/changes', [ChangeController::class, 'index'], [AuthMiddleware::class, 'can:change.view,change.create', 'module:change_management']);
+$router->get('/changes/calendar', [ChangeController::class, 'calendar'], [AuthMiddleware::class, 'can:change.view,change.create', 'module:change_management']);
+$router->get('/changes/create', [ChangeController::class, 'create'], [AuthMiddleware::class, 'can:change.create', 'module:change_management']);
+$router->post('/changes', [ChangeController::class, 'store'], [AuthMiddleware::class, 'can:change.create', 'module:change_management']);
+$router->get('/changes/{id}', [ChangeController::class, 'show'], [AuthMiddleware::class, 'can:change.view,change.create', 'module:change_management']);
+$router->post('/changes/{id}/phase', [ChangeController::class, 'advancePhase'], [AuthMiddleware::class, 'can:change.implement,change.manage', 'module:change_management']);
+$router->post('/changes/{id}/assign', [ChangeController::class, 'assign'], [AuthMiddleware::class, 'can:change.edit,change.manage', 'module:change_management']);
+$router->post('/changes/{id}/approvals/decide', [ChangeController::class, 'decideApproval'], [AuthMiddleware::class, 'can:change.approve,change.approve_emergency,change.manage', 'module:change_management']);
+$router->post('/changes/{id}/comments', [ChangeController::class, 'addComment'], [AuthMiddleware::class, 'can:change.view,change.create,change.edit', 'module:change_management']);
+$router->post('/changes/{id}/attachments', [ChangeController::class, 'uploadAttachment'], [AuthMiddleware::class, 'can:change.edit,change.create,change.implement', 'module:change_management']);
+$router->get('/changes/{id}/attachments/{attachmentId}', [ChangeController::class, 'downloadAttachment'], [AuthMiddleware::class, 'can:change.view,change.create', 'module:change_management']);
+$router->post('/changes/{id}/subtasks', [ChangeController::class, 'addSubtask'], [AuthMiddleware::class, 'can:change.edit,change.implement,change.manage', 'module:change_management']);
+$router->post('/changes/{id}/subtasks/{subtaskId}/toggle', [ChangeController::class, 'toggleSubtask'], [AuthMiddleware::class, 'can:change.edit,change.implement,change.manage', 'module:change_management']);
+$router->post('/changes/{id}/subtasks/{subtaskId}/delete', [ChangeController::class, 'deleteSubtask'], [AuthMiddleware::class, 'can:change.edit,change.manage', 'module:change_management']);
+$router->post('/changes/{id}/emails/send', [ChangeController::class, 'sendEmail'], [AuthMiddleware::class, 'can:change.edit,change.implement,change.manage', 'module:change_management']);
+$router->post('/changes/{id}/tickets/link', [ChangeController::class, 'linkTicket'], [AuthMiddleware::class, 'can:change.edit,change.manage', 'module:change_management']);
+$router->post('/changes/{id}/tickets/unlink', [ChangeController::class, 'unlinkTicket'], [AuthMiddleware::class, 'can:change.edit,change.manage', 'module:change_management']);
+$router->get('/api/changes/conflicts', [ChangeApiController::class, 'conflicts'], [AuthMiddleware::class, 'can:change.view,change.create', 'module:change_management']);
+$router->get('/api/change-templates/{id}', [ChangeApiController::class, 'templateDetail'], [AuthMiddleware::class, 'can:change.view,change.create,change.manage', 'module:change_management']);
+
+// Eigenständige Change-Vorlagen-Verwaltung (F-071)
+$router->get('/admin/change-templates', [\App\Controllers\Admin\ChangeTemplateController::class, 'index'], [AuthMiddleware::class, 'can:change.manage', 'module:change_management']);
+$router->get('/admin/change-templates/create', [\App\Controllers\Admin\ChangeTemplateController::class, 'create'], [AuthMiddleware::class, 'can:change.manage', 'module:change_management']);
+$router->post('/admin/change-templates', [\App\Controllers\Admin\ChangeTemplateController::class, 'store'], [AuthMiddleware::class, 'can:change.manage', 'module:change_management']);
+$router->get('/admin/change-templates/{id}/edit', [\App\Controllers\Admin\ChangeTemplateController::class, 'edit'], [AuthMiddleware::class, 'can:change.manage', 'module:change_management']);
+$router->post('/admin/change-templates/{id}', [\App\Controllers\Admin\ChangeTemplateController::class, 'update'], [AuthMiddleware::class, 'can:change.manage', 'module:change_management']);
+$router->post('/admin/change-templates/{id}/toggle', [\App\Controllers\Admin\ChangeTemplateController::class, 'toggle'], [AuthMiddleware::class, 'can:change.manage', 'module:change_management']);
+$router->post('/admin/change-templates/{id}/delete', [\App\Controllers\Admin\ChangeTemplateController::class, 'delete'], [AuthMiddleware::class, 'can:change.manage', 'module:change_management']);
 $router->get('/tickets/{id}', [TicketController::class, 'show'], [AuthMiddleware::class, 'module:ticketing']);
 $router->post('/tickets/{id}/status', [TicketController::class, 'changeStatus'], [AuthMiddleware::class, 'module:ticketing']);
 $router->post('/tickets/{id}/assign', [TicketController::class, 'assign'], [AuthMiddleware::class, 'can:ticket.assign', 'module:ticketing']);

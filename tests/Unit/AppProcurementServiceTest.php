@@ -1876,7 +1876,7 @@ final class AppProcurementServiceTest
         $allQueries = implode("\n", $this->pdo->queries);
         $this->assertTrue(str_contains($allQueries, '(ci_number, name, type, status, owner_id, attributes, created_at, updated_at)'));
         $this->assertTrue(str_contains($allQueries, '(name, publisher, license_model, total_quantity, contract_id, expiry_date, created_at, updated_at)'));
-        $this->assertTrue(str_contains($allQueries, 'requester_id, assigned_agent_id, service_center_id'));
+        $this->assertTrue(str_contains($allQueries, 'service_center_id, requester_id, assigned_user_id'));
 
         // 8. Mehrseitiges Revisions-PDF Dossier direkt prüfen
         $finalGates = $this->procurementService->getGatesForRequest($transitioned->id);

@@ -77,7 +77,7 @@ $canDelete = \App\Core\Session::hasPermission('problem.delete') || $roleSlug ===
         <?php if ($problem->changeTicketNumber !== null || $problem->changeTicketId !== null): ?>
             <div>
                 <span class="text-muted">Änderungsantrag (RFC):</span><br>
-                <a href="/tickets/<?= e($problem->changeTicketId) ?>" class="text-mono" style="font-weight:600;">
+                <a href="/changes/<?= e($problem->changeTicketId) ?>" class="text-mono" style="font-weight:600;">
                     <?= e($problem->changeTicketNumber ?? ('CHG #' . $problem->changeTicketId)) ?>
                 </a>
             </div>
@@ -330,7 +330,7 @@ $canDelete = \App\Core\Session::hasPermission('problem.delete') || $roleSlug ===
                         <?php if ($problem->changeTicketId !== null): ?>
                             <div class="alert alert-info" style="padding:0.5rem 0.75rem;font-size:0.85rem;margin:0;">
                                 Verknüpfter Change:
-                                <a href="/tickets/<?= e($problem->changeTicketId) ?>" class="text-mono" style="font-weight:600;">
+                                <a href="/changes/<?= e($problem->changeTicketId) ?>" class="text-mono" style="font-weight:600;">
                                     <?= e($problem->changeTicketNumber ?? ('CHG #' . $problem->changeTicketId)) ?>
                                 </a>
                             </div>

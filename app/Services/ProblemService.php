@@ -748,15 +748,15 @@ class ProblemService
         $now = $this->clock->now()->setTimezone($this->utc);
         $this->pdo->beginTransaction();
         try {
-            $this->problemRepository->update($problemId, ['change_ticket_id' => $changeTicketId], $now);
+            $this->problemRepository->update($problemId, ['change_id' => $changeTicketId], $now);
 
             $this->auditLogRepository->insert(new RecordAuditLogDto(
                 actorUserId: $actorUserId,
                 entityType:  'problem',
                 entityId:    $problemId,
                 action:      'problem_change_ticket_linked',
-                oldValues:   ['change_ticket_id' => $problem->changeTicketId],
-                newValues:   ['change_ticket_id' => $changeTicketId],
+                oldValues:   ['change_id' => $problem->changeTicketId],
+                newValues:   ['change_id' => $changeTicketId],
                 ipAddress:   $ip,
                 userAgent:   $ua,
             ), $now);

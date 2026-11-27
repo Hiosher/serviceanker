@@ -88,11 +88,6 @@ final readonly class Ticket
         return $this->type === TicketType::SERVICE_REQUEST;
     }
 
-    public function isChange(): bool
-    {
-        return $this->type === TicketType::CHANGE;
-    }
-
     public function isSlaPaused(): bool
     {
         return $this->status->pausesSla();

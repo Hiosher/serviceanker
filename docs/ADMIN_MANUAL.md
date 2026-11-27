@@ -179,7 +179,8 @@ Der Administrationsbereich ist über das Menü oder direkt über folgende URIs e
 | **SLA-Profile & Fristen** | `/admin/sla` | `SlaProfileController` | `can:system.settings` |
 | **CMDB-Vorlagen & API-Keys** | `/admin/cmdb/templates`, `/admin/cmdb/templates/create`, `/admin/cmdb/api-keys` | `CmdbTemplateController`, `CmdbApiKeyController` | `can:cmdb.manage` |
 | **Externe CMDB-Connectors & Föderierung** | `/admin/cmdb/external` | `ExternalCmdbController` | `can:cmdb.external.manage` / `can:cmdb.external.sync` |
-| **Change-Deployment-Typen** | `/admin/change-deployment-types` | `DeploymentTypeController` | `can:system.settings` |
+| **Change-Deployment-Typen** | `/admin/change-deployment-types` | `DeploymentTypeController` | `can:change.manage` |
+| **Change-Vorlagen** | `/admin/change-templates` | `ChangeTemplateController` | `can:change.manage` |
 | **E-Mail-Administration** | `/admin/mail` (Tabs: Übersicht, Postfächer, Service-Center, Vorlagen, Warteschlange, Einstellungen) | `MailAdministrationController`, `MailAccountController`, `MailMonitorController` | `can:mail.manage` / `can:mail_account.view` / `can:mail_monitor.view` |
 | **LDAP / Active Directory** | `/admin/ldap` | `LdapController` | `can:ldap.view` / `can:ldap.manage` |
 | **OIDC Single Sign-On (SSO) & MFA** | `/admin/security/sso` | `OidcSecurityController` | `can:auth_security.view` / `can:auth_security.manage` |
@@ -576,6 +577,8 @@ Unter **Administration → CMDB → Typ-Vorlagen** (`/admin/cmdb/templates`) def
 
 ### 5.4 Deployment-Typen für Change Management
 Unter **Administration → Deployment-Typen** (`/admin/change-deployment-types`, `DeploymentTypeController`) konfigurierst du standardisierte Rollout-Verfahren für Changes (z. B. *Automatisiert via CI/CD*, *Manuelles DB-Patching*, *Hardware-Tausch*).
+
+Unter **Administration → Change-Vorlagen** (`/admin/change-templates`, `ChangeTemplateController`) pflegst du eigenständige Change-Vorlagen völlig unabhängig vom Ticket-Servicekatalog. Du kannst dort Standard-Änderungsarten, Risikostufen, Ausbringungstypen, vorbefüllte Rückfall- und Testpläne, Zusatzfelder (JSON-Schema) sowie mehrstufige CAB-/Workflow-Definitionen festlegen und einzelne Vorlagen gezielt für Endanwender freigeben.
 
 ### 5.5 Standardisiertes ITIL-Ticketnummern-Schema
 Die Nummernvergabe für alle Vorgänge in ServiceAnker erfolgt tagesaktuell und atomar nach einem einheitlichen Schema (`PREFIX#YYYY-MM-DD-lfd.Nummer`):

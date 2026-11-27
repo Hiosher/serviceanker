@@ -375,13 +375,12 @@ final class Milestone4Test
         $ticketRepo = (new ReflectionClass(TicketRepository::class))->newInstanceWithoutConstructor();
         $workflow = new ApprovalWorkflowService($this->pdo, $repoMock, $ticketRepo, $auditLogger, $this->clock);
 
-        // Change initialisieren -> Stufe 1: teamlead, Stufe 2: approver
-        $workflow->initializeApprovalsForTicket(99, TicketType::CHANGE, true);
+        // Service Request mit Genehmigung initialisieren -> Stufe 1: approver
+        $workflow->initializeApprovalsForTicket(99, TicketType::SERVICE_REQUEST, true);
         $approvals = $workflow->getApprovalsForTicket(99);
 
-        $this->assertSame(2, count($approvals), '2 Freigabestufen angelegt');
-        $this->assertSame('teamlead', $approvals[0]->roleSlug, 'Stufe 1 Teamlead');
-        $this->assertSame('approver', $approvals[1]->roleSlug, 'Stufe 2 Approver');
+        $this->assertSame(1, count($approvals), '1 Freigabestufe angelegt');
+        $this->assertSame('approver', $approvals[0]->roleSlug, 'Stufe 1 Approver');
         $this->assertFalse($workflow->isTicketFullyApproved(99), 'Initial nicht genehmigt');
 
         // Unberechtigter Requester scheitert
@@ -402,21 +401,11 @@ final class Milestone4Test
         $workflow->decide(new DecideApprovalDto(
             approvalId: $approvals[0]->id,
             decision: ApprovalStatus::APPROVED,
-            comment: 'Fachabteilung stimmt zu',
-            userId: 2,
-            userRoleSlug: 'teamlead',
-        ));
-        $this->assertFalse($workflow->isTicketFullyApproved(99), 'Nach Stufe 1 noch nicht voll genehmigt');
-
-        // Stufe 2 genehmigen
-        $workflow->decide(new DecideApprovalDto(
-            approvalId: $approvals[1]->id,
-            decision: ApprovalStatus::APPROVED,
-            comment: 'CAB / IT-Security Freigabe erteilt',
+            comment: 'Freigabe erteilt',
             userId: 3,
             userRoleSlug: 'approver',
         ));
-        $this->assertTrue($workflow->isTicketFullyApproved(99), 'Nach beiden Stufen vollständig freigegeben');
+        $this->assertTrue($workflow->isTicketFullyApproved(99), 'Nach Genehmigung vollständig freigegeben');
     }
 
     private function testKnowledgeBaseValidationAndDeflectionScoring(): void

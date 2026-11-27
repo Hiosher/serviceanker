@@ -4,10 +4,12 @@ declare(strict_types=1);
 namespace App\Enums;
 
 /**
- * Lebenszyklus-Phase eines Change Requests (RfC).
+ * Lebenszyklus-Phase eines eigenständigen Change Requests (RfC, F-018 / F-071).
+ * Dient als alleinige Single Source of Truth für den Change-Status.
  */
 enum ChangePhase: string
 {
+    case DRAFT        = 'draft';
     case SUBMITTED    = 'submitted';
     case CAB_REVIEW   = 'cab_review';
     case SCHEDULED    = 'scheduled';
@@ -20,6 +22,7 @@ enum ChangePhase: string
     public function label(): string
     {
         return match ($this) {
+            self::DRAFT        => 'Entwurf',
             self::SUBMITTED    => 'Eingereicht',
             self::CAB_REVIEW   => 'In Freigabeprüfung',
             self::SCHEDULED    => 'Eingeplant',
@@ -34,6 +37,7 @@ enum ChangePhase: string
     public function badgeClass(): string
     {
         return match ($this) {
+            self::DRAFT        => 'badge-neutral',
             self::SUBMITTED    => 'badge-neutral',
             self::CAB_REVIEW   => 'badge-warning',
             self::SCHEDULED    => 'badge-info',
@@ -45,15 +49,13 @@ enum ChangePhase: string
         };
     }
 
-    public function correspondingTicketStatus(): TicketStatus
+    public function isTerminal(): bool
     {
-        return match ($this) {
-            self::SUBMITTED, self::CAB_REVIEW => TicketStatus::NEW,
-            self::SCHEDULED                   => TicketStatus::ASSIGNED,
-            self::IMPLEMENTING, self::PIR_REVIEW => TicketStatus::IN_PROGRESS,
-            self::COMPLETED                   => TicketStatus::RESOLVED,
-            self::REJECTED, self::CANCELLED   => TicketStatus::CLOSED,
-        };
+        return in_array($this, [
+            self::COMPLETED,
+            self::REJECTED,
+            self::CANCELLED,
+        ], true);
     }
 
     public function isActiveForConflict(): bool

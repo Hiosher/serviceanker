@@ -104,7 +104,7 @@ final readonly class Problem
             resolvedAt: isset($data['resolved_at']) && $data['resolved_at'] !== null ? new DateTimeImmutable((string) $data['resolved_at']) : null,
             closedAt: isset($data['closed_at']) && $data['closed_at'] !== null ? new DateTimeImmutable((string) $data['closed_at']) : null,
             kedbArticleId: isset($data['kedb_article_id']) && $data['kedb_article_id'] !== null ? (int) $data['kedb_article_id'] : null,
-            changeTicketId: isset($data['change_ticket_id']) && $data['change_ticket_id'] !== null ? (int) $data['change_ticket_id'] : null,
+            changeTicketId: isset($data['change_id']) && $data['change_id'] !== null ? (int) $data['change_id'] : (isset($data['change_ticket_id']) && $data['change_ticket_id'] !== null ? (int) $data['change_ticket_id'] : null),
             createdByUserId: (int) $data['created_by_user_id'],
             createdAt: new DateTimeImmutable((string) $data['created_at']),
             updatedAt: new DateTimeImmutable((string) ($data['updated_at'] ?? $data['created_at'])),

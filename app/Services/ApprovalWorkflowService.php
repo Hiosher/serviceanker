@@ -99,7 +99,7 @@ final class ApprovalWorkflowService
     ): void {
         $now = $this->clock->now();
 
-        if ($type === TicketType::SERVICE_REQUEST || $type === TicketType::CHANGE) {
+        if ($type === TicketType::SERVICE_REQUEST) {
             $ticket = null;
             try {
                 $ticket = $this->ticketRepository->findById($ticketId);
@@ -155,68 +155,6 @@ final class ApprovalWorkflowService
 
                 // Initial-Schritte aktivieren
                 $this->advanceWorkflow($ticketId);
-                return;
-            }
-
-            if ($type === TicketType::CHANGE) {
-                if (!$requiresApproval && ($catalogItem === null || !$catalogItem->requiresApproval)) {
-                    // Vorautorisierter Standard-Change ohne Genehmigungspflicht
-                    return;
-                }
-
-                // Standard-Fallback für mehrstufiges Change Enablement:
-                // Stufe 1: Fachbereich / Teamlead
-                // Stufe 2: Change Advisory Board (CAB) / IT-Security
-                $appr1 = $this->cmdbRepository->insertApproval(
-                    ticketId: $ticketId,
-                    stepNumber: 1,
-                    approverId: null,
-                    roleSlug: 'teamlead',
-                    status: ApprovalStatus::PENDING,
-                );
-                $appr2 = $this->cmdbRepository->insertApproval(
-                    ticketId: $ticketId,
-                    stepNumber: 2,
-                    approverId: null,
-                    roleSlug: 'approver',
-                    status: ApprovalStatus::PENDING,
-                );
-
-                $this->workflowRepo->insertStep(
-                    ticketId:               $ticketId,
-                    stepKey:                'change_step_1',
-                    name:                   'Stufe 1: Fachbereichs-Freigabe',
-                    stepType:               WorkflowStepType::APPROVAL,
-                    status:                 WorkflowStepStatus::IN_PROGRESS,
-                    dependsOn:              [],
-                    isVisibleToRequester:   true,
-                    config:                 ['role_slug' => 'teamlead'],
-                    linkedEntityType:       'ticket_approval',
-                    linkedEntityId:         $appr1,
-                );
-                $this->workflowRepo->insertStep(
-                    ticketId:               $ticketId,
-                    stepKey:                'change_step_2',
-                    name:                   'Stufe 2: CAB / Security-Freigabe',
-                    stepType:               WorkflowStepType::APPROVAL,
-                    status:                 WorkflowStepStatus::WAITING,
-                    dependsOn:              ['change_step_1'],
-                    isVisibleToRequester:   true,
-                    config:                 ['role_slug' => 'approver'],
-                    linkedEntityType:       'ticket_approval',
-                    linkedEntityId:         $appr2,
-                );
-
-                if ($this->eventDispatcher !== null) {
-                    $approval = $this->cmdbRepository->findApprovalById($appr1);
-                    if ($ticket !== null && $approval !== null) {
-                        $this->eventDispatcher->dispatch(new ApprovalRequestedEvent(
-                            ticket:     $ticket,
-                            approval:   $approval,
-                            occurredAt: $now,
-                        ));
-                    }
-                }
                 return;
             }
 

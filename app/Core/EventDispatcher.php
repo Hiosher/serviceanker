@@ -6,7 +6,6 @@ namespace App\Core;
 use App\Events\ApprovalRequestedEvent;
 use App\Events\Contracts\EventListenerInterface;
 use App\Events\Listeners\CloseChildTicketsListener;
-use App\Events\Listeners\ChangeTicketApprovalListener;
 use App\Events\Listeners\WorkflowChildTicketListener;
 use App\Events\Listeners\IrmTicketApprovalListener;
 use App\Events\Listeners\PauseSlaOnPendingListener;
@@ -68,9 +67,7 @@ final class EventDispatcher
         $dispatcher->listen(ApprovalRequestedEvent::class, QueueWebhookEventListener::class);
 
         $dispatcher->listen(TicketFullyApprovedEvent::class, IrmTicketApprovalListener::class);
-        $dispatcher->listen(TicketFullyApprovedEvent::class, ChangeTicketApprovalListener::class);
         $dispatcher->listen(TicketApprovalRejectedEvent::class, IrmTicketApprovalListener::class);
-        $dispatcher->listen(TicketApprovalRejectedEvent::class, ChangeTicketApprovalListener::class);
 
         // Anwendungsbeschaffung & Software-Onboarding (F-048)
         $dispatcher->listen(ProcurementGateAssignedEvent::class, QueueProcurementNotificationMailListener::class);

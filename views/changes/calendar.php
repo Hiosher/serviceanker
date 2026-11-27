@@ -3,13 +3,7 @@ use App\Enums\ChangeCategory;
 use App\Enums\ChangePhase;
 
 /**
- * @var list<array{
- *     ticket: \App\Models\Ticket,
- *     detail: \App\Models\ChangeRequestDetail,
- *     asset_names: list<string>,
- *     asset_ids: list<int>,
- *     conflicts_with: list<string>
- * }> $entries
+ * @var list<\App\Models\ChangeRequest> $entries
  * @var string $currentMonth
  * @var \DateTimeImmutable $firstOfMonth
  * @var \DateTimeImmutable $lastOfMonth
@@ -22,16 +16,14 @@ use App\Enums\ChangePhase;
 $daysInMonth = (int) $firstOfMonth->format('t');
 $firstWeekday = (int) $firstOfMonth->format('N'); // 1 (Mo) .. 7 (So)
 
-// Gruppiere Einträge nach Kalendertag (YYYY-MM-DD)
 $entriesByDay = [];
-foreach ($entries as $entry) {
-    $d = $entry['detail'];
-    $cursor = $d->plannedStartAt->setTime(0, 0, 0);
-    $endDay = $d->plannedEndAt->setTime(23, 59, 59);
+foreach ($entries as $chg) {
+    $cursor = $chg->plannedStartAt->setTime(0, 0, 0);
+    $endDay = $chg->plannedEndAt->setTime(23, 59, 59);
     $safety = 0;
     while ($cursor <= $endDay && $safety < 62) {
         $dayKey = $cursor->format('Y-m-d');
-        $entriesByDay[$dayKey][] = $entry;
+        $entriesByDay[$dayKey][] = $chg;
         $cursor = $cursor->modify('+1 day');
         $safety++;
     }
@@ -56,9 +48,11 @@ $monthLabel = ($monthNames[(int) $firstOfMonth->format('n')] ?? $firstOfMonth->f
     </div>
     <div class="page-toolbar-right action-group">
         <a href="/changes" class="btn btn-outline btn-sm">Listenansicht</a>
-        <a href="/changes/create" class="btn btn-primary btn-sm">
-            <?= svg_icon('plus') ?> Änderung planen
-        </a>
+        <?php if (\App\Core\Session::hasPermission('change.create') && \App\Core\Session::get('role_slug') !== 'revisor'): ?>
+            <a href="/changes/create" class="btn btn-primary btn-sm">
+                <?= svg_icon('plus') ?> Änderung planen
+            </a>
+        <?php endif; ?>
     </div>
 </div>
 
@@ -99,135 +93,55 @@ $monthLabel = ($monthNames[(int) $firstOfMonth->format('n')] ?? $firstOfMonth->f
     </form>
 </div>
 
-<div class="card mb-lg">
-    <div class="card-body">
-
-    <!-- Monatsraster -->
-    <div class="change-calendar-grid">
-        <?php foreach (['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'] as $weekdayName): ?>
-            <div class="change-calendar-weekday">
-                <?= e($weekdayName) ?>
-            </div>
-        <?php endforeach; ?>
-
-        <?php for ($pad = 1; $pad < $firstWeekday; $pad++): ?>
-            <div class="change-calendar-pad"></div>
-        <?php endfor; ?>
-
-        <?php for ($day = 1; $day <= $daysInMonth; $day++): ?>
-            <?php
-            $dateKey = sprintf('%s-%02d', $currentMonth, $day);
-            $dayEntries = $entriesByDay[$dateKey] ?? [];
-            $isToday = $dateKey === (new DateTimeImmutable('now', new DateTimeZone('UTC')))->format('Y-m-d');
-            ?>
-            <div class="change-calendar-day<?= $isToday ? ' is-today' : '' ?>">
-                <div class="flex-between">
-                    <span class="change-calendar-day-num">
-                        <?= $day ?>.
-                    </span>
-                    <?php if (count($dayEntries) > 0): ?>
-                        <span class="badge badge-neutral" style="font-size:0.65rem;padding:1px 5px;"><?= count($dayEntries) ?></span>
-                    <?php endif; ?>
-                </div>
-
-                <?php foreach ($dayEntries as $item): ?>
-                    <?php
-                    $t = $item['ticket'];
-                    $d = $item['detail'];
-                    $hasConflict = $item['conflicts_with'] !== [];
-                    ?>
-                    <a href="/tickets/<?= e($t->id) ?>"
-                       class="change-calendar-item<?= $hasConflict ? ' has-conflict' : '' ?>">
-                        <div class="flex-between" style="gap:4px;">
-                            <strong class="text-mono" style="font-size:0.7rem;"><?= e($t->ticketNumber) ?></strong>
-                            <span class="text-muted" style="font-size:0.68rem;"><?= e($d->plannedStartAt->format('H:i')) ?></span>
-                        </div>
-                        <div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
-                            <?= e($t->title) ?>
-                        </div>
-                        <?php if ($hasConflict): ?>
-                            <div class="change-calendar-conflict-label">
-                                <?= svg_icon('warning') ?> Konflikt: <?= e(implode(', ', $item['conflicts_with'])) ?>
-                            </div>
-                        <?php endif; ?>
-                    </a>
-                <?php endforeach; ?>
-            </div>
-        <?php endfor; ?>
-    </div>
-    </div>
-</div>
-
-<!-- Chronologische Timeline des Monats -->
+<!-- Monatskalender -->
 <div class="card">
-    <div class="card-header">
-        <h2>Chronologische Wartungsfenster &amp; Kollisionsprüfung</h2>
-    </div>
-    <div class="table-responsive">
-        <table class="table table-hover">
-            <thead>
-                <tr>
-                    <th>Zeitfenster (UTC)</th>
-                    <th>Änderung (Change)</th>
-                    <th>Änderungsart</th>
-                    <th>Ziel</th>
-                    <th>Phase</th>
-                    <th>Kollisionen</th>
-                </tr>
-            </thead>
-            <tbody>
-                <?php if ($entries === []): ?>
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table">
+                <thead>
                     <tr>
-                        <td colspan="6" class="text-center text-muted" style="padding:2rem;">
-                            Keine eingeplanten Änderungen im gewählten Zeitraum.
-                        </td>
+                        <th>Mo</th>
+                        <th>Di</th>
+                        <th>Mi</th>
+                        <th>Do</th>
+                        <th>Fr</th>
+                        <th>Sa</th>
+                        <th>So</th>
                     </tr>
-                <?php else: ?>
-                    <?php foreach ($entries as $item): ?>
-                        <?php
-                        $t = $item['ticket'];
-                        $d = $item['detail'];
-                        $conflicts = $item['conflicts_with'];
-                        ?>
+                </thead>
+                <tbody>
+                    <?php
+                    $day = 1;
+                    $cell = 1;
+                    while ($day <= $daysInMonth):
+                    ?>
                         <tr>
-                            <td class="text-mono" style="font-size:0.82rem;">
-                                <?= e($d->plannedStartAt->format('d.m.Y H:i')) ?> – <?= e($d->plannedEndAt->format('d.m.Y H:i')) ?>
-                            </td>
-                            <td>
-                                <a href="/tickets/<?= e($t->id) ?>" style="font-weight:600;">
-                                    <?= e($t->ticketNumber) ?> – <?= e($t->title) ?>
-                                </a>
-                            </td>
-                            <td>
-                                <span class="badge <?= e($d->changeCategory->badgeClass()) ?>">
-                                    <?= e($d->changeCategory->label()) ?>
-                                </span>
-                            </td>
-                            <td style="font-size:0.85rem;">
-                                <?php if ($d->targetsDeploymentType()): ?>
-                                    <?= e($d->deploymentTypeName ?? 'Ausbringungstyp') ?>
+                            <?php for ($wd = 1; $wd <= 7; $wd++): ?>
+                                <?php if (($cell < $firstWeekday) || ($day > $daysInMonth)): ?>
+                                    <td class="text-muted"></td>
                                 <?php else: ?>
-                                    <?= e($item['asset_names'] !== [] ? implode(', ', $item['asset_names']) : 'Geräte / Systeme (CMDB)') ?>
+                                    <?php
+                                    $dateStr = sprintf('%s-%02d', $currentMonth, $day);
+                                    $dayEntries = $entriesByDay[$dateStr] ?? [];
+                                    ?>
+                                    <td>
+                                        <div><strong><?= (int) $day ?></strong></div>
+                                        <?php foreach ($dayEntries as $chg): ?>
+                                            <div class="mt-xs">
+                                                <a href="/changes/<?= e($chg->id) ?>" class="badge <?= e($chg->changePhase->badgeClass()) ?>">
+                                                    <?= e($chg->changeNumber) ?> · <?= e($chg->title) ?>
+                                                </a>
+                                            </div>
+                                        <?php endforeach; ?>
+                                    </td>
+                                    <?php $day++; ?>
                                 <?php endif; ?>
-                            </td>
-                            <td>
-                                <span class="badge <?= e($d->changePhase->badgeClass()) ?>">
-                                    <?= e($d->changePhase->label()) ?>
-                                </span>
-                            </td>
-                            <td>
-                                <?php if ($conflicts !== []): ?>
-                                    <span class="badge badge-danger">
-                                        <?= svg_icon('warning') ?> Überschneidung mit <?= e(implode(', ', $conflicts)) ?>
-                                    </span>
-                                <?php else: ?>
-                                    <span class="badge badge-success">Konfliktfrei</span>
-                                <?php endif; ?>
-                            </td>
+                                <?php $cell++; ?>
+                            <?php endfor; ?>
                         </tr>
-                    <?php endforeach; ?>
-                <?php endif; ?>
-            </tbody>
-        </table>
+                    <?php endwhile; ?>
+                </tbody>
+            </table>
+        </div>
     </div>
 </div>

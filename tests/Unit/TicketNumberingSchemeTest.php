@@ -123,7 +123,7 @@ final class TicketNumberingSchemeTest
         $inc1 = $repo->nextTicketNumber(TicketType::INCIDENT->prefix(), $date);
         $this->assertSame('INC#2026-10-27-0001', $inc1, 'First Incident format');
 
-        $chg1 = $repo->nextTicketNumber(TicketType::CHANGE->prefix(), $date);
+        $chg1 = $repo->nextTicketNumber('CHG', $date);
         $this->assertSame('CHG#2026-10-27-0001', $chg1, 'First Change format');
 
         $irm1 = $repo->nextTicketNumber('IRM', $date);

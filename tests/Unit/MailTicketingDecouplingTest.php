@@ -97,6 +97,7 @@ final class MailTicketingDecouplingTest
     private function testMailNavigationVisibleWhenTicketingDisabled(): void
     {
         $_ENV['MODULE_TICKETING_ENABLED'] = 'false';
+        $_ENV['MODULE_CHANGE_MANAGEMENT_ENABLED'] = 'false';
         ModuleManagementService::clearCache();
 
         try {
@@ -126,7 +127,7 @@ final class MailTicketingDecouplingTest
 
             $this->assert(!in_array('/admin/mail', $hrefsNoMail, true), '/admin/mail bleibt ohne Mail-Berechtigung ausgeblendet.');
         } finally {
-            unset($_ENV['MODULE_TICKETING_ENABLED']);
+            unset($_ENV['MODULE_TICKETING_ENABLED'], $_ENV['MODULE_CHANGE_MANAGEMENT_ENABLED']);
             ModuleManagementService::clearCache();
         }
     }
@@ -134,6 +135,7 @@ final class MailTicketingDecouplingTest
     private function testImapPollAccountBlockedWhenTicketingDisabled(): void
     {
         $_ENV['MODULE_TICKETING_ENABLED'] = 'false';
+        $_ENV['MODULE_CHANGE_MANAGEMENT_ENABLED'] = 'false';
         ModuleManagementService::clearCache();
 
         try {
@@ -194,7 +196,7 @@ final class MailTicketingDecouplingTest
 
             $this->assert($thrown, 'ImapIngestService::pollAccount() wirft ValidationException bei deaktiviertem Ticketing.');
         } finally {
-            unset($_ENV['MODULE_TICKETING_ENABLED']);
+            unset($_ENV['MODULE_TICKETING_ENABLED'], $_ENV['MODULE_CHANGE_MANAGEMENT_ENABLED']);
             ModuleManagementService::clearCache();
         }
     }
@@ -202,6 +204,7 @@ final class MailTicketingDecouplingTest
     private function testReprocessSuppressedMailBlockedWhenTicketingDisabled(): void
     {
         $_ENV['MODULE_TICKETING_ENABLED'] = 'false';
+        $_ENV['MODULE_CHANGE_MANAGEMENT_ENABLED'] = 'false';
         ModuleManagementService::clearCache();
 
         try {
@@ -255,7 +258,7 @@ final class MailTicketingDecouplingTest
 
             $this->assert($thrown, 'MailMonitorService::reprocessSuppressedMail() blockiert bei deaktiviertem Ticketing.');
         } finally {
-            unset($_ENV['MODULE_TICKETING_ENABLED']);
+            unset($_ENV['MODULE_TICKETING_ENABLED'], $_ENV['MODULE_CHANGE_MANAGEMENT_ENABLED']);
             ModuleManagementService::clearCache();
         }
     }

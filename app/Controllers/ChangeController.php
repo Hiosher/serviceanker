@@ -7,66 +7,92 @@ use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
 use App\Core\View;
+use App\DTOs\AddChangeCommentDto;
 use App\DTOs\AdvanceChangePhaseDto;
 use App\DTOs\CreateChangeRequestDto;
-use App\DTOs\TicketFilterDto;
+use App\DTOs\CreateChangeSubtaskDto;
+use App\DTOs\DecideChangeApprovalDto;
+use App\DTOs\SendChangeEmailDto;
+use App\DTOs\UpdateChangeRequestDto;
+use App\Enums\ApprovalStatus;
 use App\Enums\ChangeCategory;
 use App\Enums\ChangeOutcome;
 use App\Enums\ChangePhase;
 use App\Enums\ChangeRiskLevel;
 use App\Enums\ChangeTargetType;
+use App\Enums\EmailRecipientType;
 use App\Enums\Impact;
-use App\Enums\TicketType;
+use App\Enums\SystemModule;
 use App\Enums\Urgency;
-use App\Exceptions\ConflictException;
+use App\Exceptions\AuthorizationException;
 use App\Exceptions\NotFoundException;
 use App\Exceptions\ValidationException;
+use App\Repositories\AuditLogRepository;
+use App\Repositories\ChangeWorkflowRepository;
+use App\Repositories\CiChangeAttributeRepository;
 use App\Repositories\CmdbRepository;
 use App\Repositories\ProblemLinkRepository;
 use App\Repositories\ProblemRepository;
 use App\Repositories\ServiceCenterRepository;
 use App\Repositories\StatusPageRepository;
 use App\Repositories\TicketRepository;
+use App\Repositories\UserRepository;
+use App\Services\ChangeEmailService;
 use App\Services\ChangeManagementService;
-use App\Services\ProblemService;
-use App\Services\TemplateManagementService;
+use App\Services\ChangeTemplateService;
+use App\Services\ChangeWorkflowService;
+use App\Services\ModuleManagementService;
 use DateTimeImmutable;
 use DateTimeZone;
 use Throwable;
 
 /**
- * Web-Controller für das Enterprise Change Management (F-018):
+ * Eigenständiger Web-Controller für Enterprise Change Management (F-018 / F-071):
  * - Change-Übersicht & KPIs (/changes)
- * - Change-Kalender & Konflikterkennung (/changes/calendar)
- * - Change-Erfassung (/changes/create & /tickets/create-change)
- * - Phasenübergang & Post-Implementation Review (POST /tickets/{id}/change-phase)
+ * - Change-Kalender (/changes/calendar)
+ * - Change-Erstellung (/changes/create, POST /changes)
+ * - Change-Detailseite (/changes/{id}) inkl. Phasen, CAB/DAG-Workflows, Kommentaren,
+ *   Anhängen, Teilaufgaben, bidirektionaler E-Mail-Kommunikation, CMDB/SACM & optionalen Ticket-Links.
  */
 final readonly class ChangeController
 {
     public function __construct(
         private ChangeManagementService $changeService,
+        private ChangeTemplateService $templateService,
+        private ChangeWorkflowService $workflowService,
+        private ChangeWorkflowRepository $workflowRepository,
+        private ChangeEmailService $emailService,
         private CmdbRepository $cmdbRepository,
-        private TemplateManagementService $templateService,
-        private TicketRepository $ticketRepository,
+        private UserRepository $userRepository,
+        private AuditLogRepository $auditLogRepository,
+        private ModuleManagementService $moduleService,
         private ?StatusPageRepository $statusPageRepository = null,
         private ?ServiceCenterRepository $serviceCenterRepository = null,
         private ?ProblemRepository $problemRepository = null,
         private ?ProblemLinkRepository $problemLinkRepository = null,
-        private ?ProblemService $problemService = null,
+        private ?CiChangeAttributeRepository $ciChangeAttributeRepository = null,
+        private ?TicketRepository $ticketRepository = null,
     ) {}
 
     public function index(Request $request): void
     {
+        $userId   = (int) Session::get('user_id', 0);
+        $roleSlug = (string) Session::get('role_slug', 'requester');
+        $isRequesterOnly = $this->isRequesterOnly($roleSlug);
+
         $catRaw    = trim((string) $request->input('category', ''));
         $phaseRaw  = trim((string) $request->input('phase', ''));
         $riskRaw   = trim((string) $request->input('risk', ''));
         $targetRaw = trim((string) $request->input('target', ''));
         $search    = trim((string) $request->input('q', ''));
+        $filter    = trim((string) $request->input('filter', ''));
 
         $selectedCategory   = $catRaw !== '' ? ChangeCategory::tryFrom($catRaw) : null;
         $selectedPhase      = $phaseRaw !== '' ? ChangePhase::tryFrom($phaseRaw) : null;
         $selectedRisk       = $riskRaw !== '' ? ChangeRiskLevel::tryFrom($riskRaw) : null;
         $selectedTargetType = $targetRaw !== '' ? ChangeTargetType::tryFrom($targetRaw) : null;
+
+        $requesterScope = $isRequesterOnly ? $userId : null;
 
         $changes = $this->changeService->listChanges(
             category:    $selectedCategory,
@@ -74,13 +100,26 @@ final readonly class ChangeController
             riskLevel:   $selectedRisk,
             targetType:  $selectedTargetType,
             searchQuery: $search !== '' ? $search : null,
+            requesterId: $requesterScope,
             limit:       150,
         );
+
+        $pendingApprovals = [];
+        if (!$isRequesterOnly && (Session::hasPermission('change.approve') || in_array($roleSlug, ['admin', 'teamlead', 'approver'], true))) {
+            $pendingApprovals = $this->workflowRepository->findPendingApprovalsForUser(
+                $userId,
+                $roleSlug,
+                in_array($roleSlug, ['admin', 'teamlead'], true)
+            );
+        }
 
         View::render('changes/index', [
             'pageTitle'          => 'Änderungen (Change Management) – ServiceAnker',
             'changes'            => $changes,
-            'kpis'               => $this->changeService->getKpis(),
+            'kpis'               => $this->changeService->getKpis($requesterScope),
+            'pendingApprovals'   => $pendingApprovals,
+            'isRequesterOnly'    => $isRequesterOnly,
+            'activeFilter'       => $filter,
             'selectedCategory'   => $selectedCategory,
             'selectedPhase'      => $selectedPhase,
             'selectedRisk'       => $selectedRisk,
@@ -91,6 +130,10 @@ final readonly class ChangeController
 
     public function calendar(Request $request): void
     {
+        $userId   = (int) Session::get('user_id', 0);
+        $roleSlug = (string) Session::get('role_slug', 'requester');
+        $requesterScope = $this->isRequesterOnly($roleSlug) ? $userId : null;
+
         $utc = new DateTimeZone('UTC');
         $monthParam = trim((string) $request->input('month', ''));
         if (!preg_match('/^\d{4}-\d{2}$/', $monthParam)) {
@@ -109,10 +152,11 @@ final readonly class ChangeController
         $selectedPhase    = $phaseRaw !== '' ? ChangePhase::tryFrom($phaseRaw) : null;
 
         $entries = $this->changeService->getCalendarEntries(
-            fromUtc:  $firstOfMonth->modify('-7 days'),
-            toUtc:    $lastOfMonth->modify('+7 days'),
-            category: $selectedCategory,
-            phase:    $selectedPhase,
+            fromUtc:     $firstOfMonth->modify('-7 days'),
+            toUtc:       $lastOfMonth->modify('+7 days'),
+            category:    $selectedCategory,
+            phase:       $selectedPhase,
+            requesterId: $requesterScope,
         );
 
         View::render('changes/calendar', [
@@ -130,8 +174,11 @@ final readonly class ChangeController
 
     public function create(Request $request): void
     {
+        $roleSlug = (string) Session::get('role_slug', 'requester');
+        $isRequesterOnly = $this->isRequesterOnly($roleSlug);
+
         $selectedTemplateId = (int) $request->input('template_id', 0);
-        $changeTemplates    = $this->templateService->listActiveTemplates(TicketType::CHANGE, onlyPublic: false);
+        $changeTemplates    = $this->templateService->listTemplates(onlyActive: true, onlyPublic: $isRequesterOnly);
         $selectedTemplate   = null;
 
         foreach ($changeTemplates as $tpl) {
@@ -140,8 +187,13 @@ final readonly class ChangeController
                 break;
             }
         }
+        if ($isRequesterOnly && $selectedTemplate === null && $changeTemplates !== []) {
+            $selectedTemplate = $changeTemplates[0];
+        }
 
-        $problems = $this->problemRepository?->findAll([], 100) ?? [];
+        $problems = !$isRequesterOnly && $this->moduleService->isEnabled(SystemModule::PROBLEM_MANAGEMENT)
+            ? ($this->problemRepository?->findAll([], 100) ?? [])
+            : [];
         $prefilledProblemId = (int) $request->input('problem_id', 0);
         $prefilledProblem = $prefilledProblemId > 0 && $this->problemRepository !== null
             ? $this->problemRepository->findById($prefilledProblemId)
@@ -149,25 +201,27 @@ final readonly class ChangeController
 
         $prefilledAssetIds = [];
         if ($prefilledProblem !== null && $this->problemLinkRepository !== null) {
-            $linkedAssets = $this->problemLinkRepository->getLinkedAssets($prefilledProblem->id);
-            foreach ($linkedAssets as $asset) {
+            foreach ($this->problemLinkRepository->getLinkedAssets($prefilledProblem->id) as $asset) {
                 $prefilledAssetIds[] = $asset->id;
             }
         }
 
-        View::render('tickets/create_change', [
+        $prefilledTicketId = (int) $request->input('ticket_id', 0);
+
+        View::render('changes/create', [
             'pageTitle'          => 'Neue Änderung (Change Request) planen – ServiceAnker',
+            'isRequesterOnly'    => $isRequesterOnly,
             'changeTemplates'    => $changeTemplates,
             'selectedTemplate'   => $selectedTemplate,
             'deploymentTypes'    => $this->changeService->listDeploymentTypes(onlyActive: true),
-            'assets'             => $this->cmdbRepository->findAll(),
-            'services'           => $this->statusPageRepository?->findAllServices(publicOnly: false) ?? [],
+            'assets'             => $this->moduleService->isEnabled(SystemModule::CMDB) ? $this->cmdbRepository->findAll() : [],
+            'services'           => $this->moduleService->isEnabled(SystemModule::STATUS_PAGE) ? ($this->statusPageRepository?->findAllServices(publicOnly: false) ?? []) : [],
             'problems'           => $problems,
-            'problemTickets'     => $problems,
             'prefilledProblemId' => $prefilledProblemId,
             'prefilledProblem'   => $prefilledProblem,
             'prefilledAssetIds'  => $prefilledAssetIds,
-            'knownErrors'        => $this->cmdbRepository->findAllKnownErrors(),
+            'prefilledTicketId'  => $prefilledTicketId > 0 ? $prefilledTicketId : null,
+            'knownErrors'        => !$isRequesterOnly ? $this->cmdbRepository->findAllKnownErrors() : [],
             'serviceCenters'     => $this->serviceCenterRepository?->findAllActive() ?? [],
             'impacts'            => Impact::cases(),
             'urgencies'          => Urgency::cases(),
@@ -177,7 +231,7 @@ final readonly class ChangeController
     public function store(Request $request): void
     {
         $userId   = (int) Session::get('user_id', 0);
-        $roleSlug = (string) Session::get('role_slug', 'agent');
+        $roleSlug = (string) Session::get('role_slug', 'requester');
 
         try {
             $utc = new DateTimeZone('UTC');
@@ -199,146 +253,464 @@ final readonly class ChangeController
                 $ciIds = [(int) $rawCiIds];
             }
 
-            // Fallback für Legacy-Feld ci_id
-            $legacyCiId = (int) $request->input('ci_id', 0);
-            if ($legacyCiId > 0 && !in_array($legacyCiId, $ciIds, true)) {
-                $ciIds[] = $legacyCiId;
+            $templateId = (int) $request->input('template_id', 0);
+            $depTypeId  = (int) $request->input('deployment_type_id', 0);
+            $serviceId  = (int) $request->input('monitored_service_id', 0);
+            $problemId  = (int) $request->input('related_problem_id', 0);
+            $keId       = (int) $request->input('related_known_error_id', 0);
+            $scId       = (int) $request->input('service_center_id', 0);
+            $linkedTid  = (int) $request->input('initial_linked_ticket_id', 0);
+
+            $customFieldsRaw = $request->input('custom_fields', null);
+            $customFields = is_array($customFieldsRaw) && $customFieldsRaw !== [] ? $customFieldsRaw : null;
+
+            $uploadedFile = null;
+            $rawFile = $request->file('attachment');
+            if (is_array($rawFile) && ($rawFile['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {
+                $uploadedFile = $rawFile;
             }
-
-            $changeCatRaw  = (string) $request->input('change_category', ChangeCategory::UPDATE->value);
-            $targetTypeRaw = (string) $request->input('target_type', ChangeTargetType::CMDB_ASSETS->value);
-            $riskRaw       = (string) $request->input('risk_level', ChangeRiskLevel::MEDIUM->value);
-            $impactRaw     = (string) $request->input('impact', Impact::MEDIUM->value);
-            $urgencyRaw    = (string) $request->input('urgency', Urgency::MEDIUM->value);
-
-            $depTypeId       = (int) $request->input('deployment_type_id', 0);
-            $catalogItemId   = (int) $request->input('catalog_item_id', 0);
-            $monitoredSvcId  = (int) $request->input('monitored_service_id', 0);
-            $problemTicketId = (int) $request->input('related_problem_ticket_id', 0);
-            $knownErrorId    = (int) $request->input('related_known_error_id', 0);
-            $serviceCenterId = (int) $request->input('service_center_id', 1);
-
-            $customFields = $request->input('custom_fields');
-            $uploadedFile = isset($_FILES['attachment']) && is_array($_FILES['attachment']) ? $_FILES['attachment'] : null;
 
             $dto = new CreateChangeRequestDto(
                 requesterId:              $userId,
                 requesterRoleSlug:        $roleSlug,
                 title:                    (string) $request->input('title', ''),
                 description:              (string) $request->input('description', ''),
-                category:                 (string) $request->input('category', 'Change Enablement'),
-                changeCategory:           ChangeCategory::tryFrom($changeCatRaw) ?? ChangeCategory::UPDATE,
-                targetType:               ChangeTargetType::tryFrom($targetTypeRaw) ?? ChangeTargetType::CMDB_ASSETS,
+                changeCategory:           ChangeCategory::tryFrom((string) $request->input('change_category', 'update')) ?? ChangeCategory::UPDATE,
+                targetType:               ChangeTargetType::tryFrom((string) $request->input('target_type', 'cmdb_assets')) ?? ChangeTargetType::CMDB_ASSETS,
                 affectedCiIds:            $ciIds,
                 deploymentTypeId:         $depTypeId > 0 ? $depTypeId : null,
-                riskLevel:                ChangeRiskLevel::tryFrom($riskRaw) ?? ChangeRiskLevel::MEDIUM,
-                impact:                   Impact::tryFrom($impactRaw) ?? Impact::MEDIUM,
-                urgency:                  Urgency::tryFrom($urgencyRaw) ?? Urgency::MEDIUM,
+                riskLevel:                ChangeRiskLevel::tryFrom((string) $request->input('risk_level', 'medium')) ?? ChangeRiskLevel::MEDIUM,
+                impact:                   Impact::tryFrom((string) $request->input('impact', 'medium')) ?? Impact::MEDIUM,
+                urgency:                  Urgency::tryFrom((string) $request->input('urgency', 'medium')) ?? Urgency::MEDIUM,
                 plannedStartAt:           $plannedStart,
                 plannedEndAt:             $plannedEnd,
                 requiresDowntime:         !empty($request->input('requires_downtime')),
                 estimatedDowntimeMinutes: (int) $request->input('estimated_downtime_minutes', 0),
-                implementationPlan:       (string) $request->input('implementation_plan', $request->input('description', '')),
+                implementationPlan:       (string) $request->input('implementation_plan', ''),
                 rollbackPlan:             (string) $request->input('rollback_plan', ''),
-                testPlan:                 $request->input('test_plan') !== null ? (string) $request->input('test_plan') : null,
-                communicationPlan:        $request->input('communication_plan') !== null ? (string) $request->input('communication_plan') : null,
+                testPlan:                 (string) $request->input('test_plan', ''),
+                communicationPlan:        (string) $request->input('communication_plan', ''),
                 isEmergencyFastTrack:     !empty($request->input('is_emergency_fast_track')),
-                emergencyJustification:   $request->input('emergency_justification') !== null ? (string) $request->input('emergency_justification') : null,
+                emergencyJustification:   (string) $request->input('emergency_justification', ''),
                 publishMaintenanceWindow: !empty($request->input('publish_maintenance_window')),
-                monitoredServiceId:       $monitoredSvcId > 0 ? $monitoredSvcId : null,
-                relatedProblemTicketId:   $problemTicketId > 0 ? $problemTicketId : null,
-                relatedKnownErrorId:      $knownErrorId > 0 ? $knownErrorId : null,
-                catalogItemId:            $catalogItemId > 0 ? $catalogItemId : null,
-                customFields:             is_array($customFields) ? $customFields : null,
+                monitoredServiceId:       $serviceId > 0 ? $serviceId : null,
+                relatedProblemId:         $problemId > 0 ? $problemId : null,
+                relatedKnownErrorId:      $keId > 0 ? $keId : null,
+                templateId:               $templateId > 0 ? $templateId : null,
+                customFields:             $customFields,
                 uploadedFile:             $uploadedFile,
                 ipAddress:                $request->ip(),
                 userAgent:                $request->userAgent(),
-                serviceCenterId:          $serviceCenterId > 0 ? $serviceCenterId : 1,
+                serviceCenterId:          $scId > 0 ? $scId : null,
+                saveAsDraft:              (string) $request->input('submit_action', 'submit') === 'draft',
+                initialLinkedTicketId:    $linkedTid > 0 ? $linkedTid : null,
             );
 
-            $result = $this->changeService->createChangeRequest($dto);
-            $ticket = $result['ticket'];
-            $detail = $result['detail'];
-            $conflictCount = count($result['conflicts']);
+            $change = $this->changeService->createChange($dto);
 
-            if ($problemTicketId > 0) {
+            // Falls Change aus einem Problem heraus erstellt wurde, Problem verknüpfen
+            if ($problemId > 0 && $this->problemRepository !== null) {
                 try {
-                    if ($this->problemService !== null) {
-                        $this->problemService->linkChangeTicket($problemTicketId, $ticket->id, $userId, $request->ip(), $request->userAgent());
-                    } else {
-                        $db = \App\Core\Database::getConnection();
-                        $st = $db->prepare("UPDATE `problems` SET `change_ticket_id` = :cid WHERE `id` = :pid");
-                        $st->execute([':cid' => $ticket->id, ':pid' => $problemTicketId]);
-                    }
-                } catch (\Throwable) {}
+                    $this->problemRepository->update($problemId, ['change_id' => $change->id], new DateTimeImmutable('now', $utc));
+                } catch (Throwable) {
+                    // Kein Blocker
+                }
             }
 
-            $msg = sprintf(
-                'Change Request %s (%s – Phase: %s) wurde erfolgreich angelegt.',
-                $ticket->ticketNumber,
-                $detail->changeCategory->label(),
-                $detail->changePhase->label()
-            );
-            if ($conflictCount > 0) {
-                $msg .= " Hinweis: Es wurden {$conflictCount} zeitliche/fachliche Überschneidung(en) im Change-Kalender erkannt.";
-            }
-
-            Session::flash('success', $msg);
-            Response::redirect('/tickets/' . $ticket->id);
-        } catch (ValidationException $e) {
+            Session::flash('success', "Änderung {$change->changeNumber} wurde erfolgreich angelegt.");
+            Response::redirect('/changes/' . $change->id);
+        } catch (ValidationException|AuthorizationException $e) {
             Session::flash('error', $e->getMessage());
             Response::redirect('/changes/create');
         } catch (Throwable $e) {
-            Session::flash('error', 'Fehler beim Anlegen des Change Requests: ' . $e->getMessage());
+            Session::flash('error', 'Fehler beim Anlegen der Änderung: ' . $e->getMessage());
             Response::redirect('/changes/create');
         }
     }
 
+    public function show(Request $request, string|int $id): void
+    {
+        $changeId = (int) $id;
+        $userId   = (int) Session::get('user_id', 0);
+        $roleSlug = (string) Session::get('role_slug', 'requester');
+        $isRequesterOnly = $this->isRequesterOnly($roleSlug);
+
+        try {
+            $change = $this->changeService->getById($changeId);
+        } catch (NotFoundException $e) {
+            Session::flash('error', $e->getMessage());
+            Response::redirect('/changes');
+            return;
+        }
+
+        if ($isRequesterOnly && $change->requesterId !== $userId) {
+            Session::flash('error', 'Du hast keine Berechtigung, diese Änderung einzusehen.');
+            Response::redirect('/changes');
+            return;
+        }
+
+        $approvals     = $this->workflowRepository->findApprovalsByChangeId($change->id);
+        $workflowSteps = $this->workflowRepository->findWorkflowStepsByChangeId($change->id, onlyVisibleToRequester: $isRequesterOnly);
+        $comments      = $this->changeService->listComments($change->id, includeInternal: !$isRequesterOnly);
+        $attachments   = $this->changeService->listAttachments($change->id);
+        $subtasks      = $this->changeService->listSubtasks($change->id);
+        $linkedAssets  = $this->changeService->listLinkedAssets($change->id);
+        $emails        = !$isRequesterOnly ? $this->emailService->listEmailsForChange($change->id) : [];
+
+        $ticketingEnabled = $this->moduleService->isEnabled(SystemModule::TICKETING);
+        $linkedTickets = $ticketingEnabled ? $this->changeService->listLinkedTickets($change->id) : [];
+
+        $plannedCiAttributes = (!$isRequesterOnly && $this->moduleService->isEnabled(SystemModule::CMDB) && $this->ciChangeAttributeRepository !== null)
+            ? $this->ciChangeAttributeRepository->findByChangeId($change->id)
+            : [];
+
+        $auditLogs = !$isRequesterOnly
+            ? $this->auditLogRepository->findByEntity('change', $change->id, 50)
+            : [];
+
+        $agents = !$isRequesterOnly ? $this->userRepository->findAssignableAgents() : [];
+
+        $decidableApprovalIds = [];
+        foreach ($approvals as $appr) {
+            if ($appr->status === ApprovalStatus::PENDING && $this->workflowService->canUserDecideApproval($appr, $userId, $roleSlug)) {
+                $decidableApprovalIds[] = $appr->id;
+            }
+        }
+
+        $canEdit = !$isRequesterOnly && (Session::hasPermission('change.edit') || Session::hasPermission('change.manage') || in_array($roleSlug, ['admin', 'teamlead'], true));
+        $canImplement = !$isRequesterOnly && (Session::hasPermission('change.implement') || Session::hasPermission('change.manage') || in_array($roleSlug, ['admin', 'teamlead'], true));
+
+        View::render('changes/show', [
+            'pageTitle'            => "{$change->changeNumber} – {$change->title} – ServiceAnker",
+            'change'               => $change,
+            'isRequesterOnly'      => $isRequesterOnly,
+            'canEdit'              => $canEdit,
+            'canImplement'         => $canImplement,
+            'approvals'            => $approvals,
+            'decidableApprovalIds' => $decidableApprovalIds,
+            'workflowSteps'        => $workflowSteps,
+            'comments'             => $comments,
+            'attachments'          => $attachments,
+            'subtasks'             => $subtasks,
+            'linkedAssets'         => $linkedAssets,
+            'emails'               => $emails,
+            'ticketingEnabled'     => $ticketingEnabled,
+            'linkedTickets'        => $linkedTickets,
+            'plannedCiAttributes'  => $plannedCiAttributes,
+            'auditLogs'            => $auditLogs,
+            'agents'               => $agents,
+            'outcomes'             => ChangeOutcome::cases(),
+        ]);
+    }
+
     public function advancePhase(Request $request, string|int $id): void
     {
-        $ticketId = (int) $id;
+        $changeId = (int) $id;
         $userId   = (int) Session::get('user_id', 0);
         $roleSlug = (string) Session::get('role_slug', 'agent');
 
-        try {
-            $utc       = new DateTimeZone('UTC');
-            $phaseRaw  = (string) $request->input('target_phase', '');
-            $phase     = ChangePhase::tryFrom($phaseRaw);
-            if ($phase === null) {
-                throw new ValidationException('Ungültige Zielphase ausgewählt.');
-            }
-
-            $outcomeRaw = (string) $request->input('outcome', '');
-            $outcome    = $outcomeRaw !== '' ? ChangeOutcome::tryFrom($outcomeRaw) : null;
-
-            $actualStartRaw = trim((string) $request->input('actual_start_at', ''));
-            $actualEndRaw   = trim((string) $request->input('actual_end_at', ''));
-
-            $dto = new AdvanceChangePhaseDto(
-                ticketId:               $ticketId,
-                actorUserId:            $userId,
-                actorRoleSlug:          $roleSlug,
-                targetPhase:            $phase,
-                expectedVersion:        (int) $request->input('expected_version', 1),
-                actualStartAt:          $actualStartRaw !== '' ? (new DateTimeImmutable($actualStartRaw))->setTimezone($utc) : null,
-                actualEndAt:            $actualEndRaw !== '' ? (new DateTimeImmutable($actualEndRaw))->setTimezone($utc) : null,
-                outcome:                $outcome,
-                pirSummary:             $request->input('pir_summary') !== null ? (string) $request->input('pir_summary') : null,
-                setCiMaintenanceStatus: $request->input('set_ci_maintenance_status') !== null
-                    ? !empty($request->input('set_ci_maintenance_status'))
-                    : true,
-                ipAddress:              $request->ip(),
-                userAgent:              $request->userAgent(),
-            );
-
-            $updatedDetail = $this->changeService->advanceChangePhase($dto);
-            Session::flash('success', sprintf('Change-Phase erfolgreich auf „%s“ aktualisiert.', $updatedDetail->changePhase->label()));
-        } catch (ValidationException | ConflictException | NotFoundException $e) {
-            Session::flash('error', $e->getMessage());
-        } catch (Throwable $e) {
-            Session::flash('error', 'Fehler beim Phasenwechsel: ' . $e->getMessage());
+        $targetPhaseRaw = trim((string) $request->input('target_phase', ''));
+        $targetPhase = ChangePhase::tryFrom($targetPhaseRaw);
+        if ($targetPhase === null) {
+            Session::flash('error', 'Ungültige Zielphase ausgewählt.');
+            Response::redirect('/changes/' . $changeId);
+            return;
         }
 
-        Response::redirect('/tickets/' . $ticketId);
+        $outcomeRaw = trim((string) $request->input('outcome', ''));
+        $outcome = $outcomeRaw !== '' ? ChangeOutcome::tryFrom($outcomeRaw) : null;
+
+        try {
+            $this->changeService->advancePhase(new AdvanceChangePhaseDto(
+                changeId:               $changeId,
+                actorUserId:            $userId,
+                actorRoleSlug:          $roleSlug,
+                targetPhase:            $targetPhase,
+                outcome:                $outcome,
+                pirSummary:             (string) $request->input('pir_summary', ''),
+                setCiMaintenanceStatus: !empty($request->input('set_ci_maintenance_status', '1')),
+                ipAddress:              $request->ip(),
+                userAgent:              $request->userAgent(),
+            ));
+            Session::flash('success', "Phase wurde auf „{$targetPhase->label()}“ aktualisiert.");
+        } catch (Throwable $e) {
+            Session::flash('error', $e->getMessage());
+        }
+
+        Response::redirect('/changes/' . $changeId);
+    }
+
+    public function assign(Request $request, string|int $id): void
+    {
+        $changeId = (int) $id;
+        $actorId  = (int) Session::get('user_id', 0);
+        $assignee = (int) $request->input('assigned_user_id', 0);
+
+        try {
+            $this->changeService->assignChange($changeId, $assignee > 0 ? $assignee : null, $actorId, $request->ip(), $request->userAgent());
+            Session::flash('success', 'Zuständigkeit wurde aktualisiert.');
+        } catch (Throwable $e) {
+            Session::flash('error', $e->getMessage());
+        }
+
+        Response::redirect('/changes/' . $changeId);
+    }
+
+    public function decideApproval(Request $request, string|int $id): void
+    {
+        $changeId   = (int) $id;
+        $approvalId = (int) $request->input('approval_id', 0);
+        $decisionRaw = trim((string) $request->input('decision', ''));
+        $decision = ApprovalStatus::tryFrom($decisionRaw);
+
+        if ($decision === null) {
+            Session::flash('error', 'Ungültige Freigabeentscheidung.');
+            Response::redirect('/changes/' . $changeId);
+            return;
+        }
+
+        try {
+            $this->workflowService->decideApproval(new DecideChangeApprovalDto(
+                approvalId:    $approvalId,
+                actorUserId:   (int) Session::get('user_id', 0),
+                actorRoleSlug: (string) Session::get('role_slug', 'approver'),
+                decision:      $decision,
+                comment:       (string) $request->input('comment', ''),
+                ipAddress:     $request->ip(),
+                userAgent:     $request->userAgent(),
+            ));
+            Session::flash('success', $decision === ApprovalStatus::APPROVED ? 'Change-Freigabe wurde erteilt.' : 'Change-Freigabe wurde abgelehnt.');
+        } catch (Throwable $e) {
+            Session::flash('error', $e->getMessage());
+        }
+
+        Response::redirect('/changes/' . $changeId);
+    }
+
+    public function addComment(Request $request, string|int $id): void
+    {
+        $changeId = (int) $id;
+        $userId   = (int) Session::get('user_id', 0);
+        $roleSlug = (string) Session::get('role_slug', 'requester');
+        $isRequesterOnly = $this->isRequesterOnly($roleSlug);
+
+        try {
+            $change = $this->changeService->getById($changeId);
+            if ($isRequesterOnly && $change->requesterId !== $userId) {
+                throw new AuthorizationException('Keine Berechtigung für diesen Change.');
+            }
+
+            $isInternal = !$isRequesterOnly && !empty($request->input('is_internal'));
+            $this->changeService->addComment(new AddChangeCommentDto(
+                changeId:   $changeId,
+                authorId:   $userId,
+                body:       (string) $request->input('body', ''),
+                isInternal: $isInternal,
+                ipAddress:  $request->ip(),
+                userAgent:  $request->userAgent(),
+            ));
+            Session::flash('success', 'Kommentar wurde gespeichert.');
+        } catch (Throwable $e) {
+            Session::flash('error', $e->getMessage());
+        }
+
+        Response::redirect('/changes/' . $changeId);
+    }
+
+    public function uploadAttachment(Request $request, string|int $id): void
+    {
+        $changeId = (int) $id;
+        $userId   = (int) Session::get('user_id', 0);
+        $file     = $request->file('attachment');
+
+        try {
+            if (!is_array($file)) {
+                throw new ValidationException('Bitte wähle eine Datei aus.');
+            }
+            $this->changeService->uploadAttachment($changeId, $userId, $file, $request->ip(), $request->userAgent());
+            Session::flash('success', 'Dateianhang wurde hochgeladen.');
+        } catch (Throwable $e) {
+            Session::flash('error', $e->getMessage());
+        }
+
+        Response::redirect('/changes/' . $changeId);
+    }
+
+    public function downloadAttachment(Request $request, string|int $id, string|int $attachmentId): void
+    {
+        $changeId     = (int) $id;
+        $attachmentId = (int) $attachmentId;
+        $userId       = (int) Session::get('user_id', 0);
+        $roleSlug     = (string) Session::get('role_slug', 'requester');
+
+        try {
+            $change = $this->changeService->getById($changeId);
+            if ($this->isRequesterOnly($roleSlug) && $change->requesterId !== $userId) {
+                throw new AuthorizationException('Keine Berechtigung.');
+            }
+
+            $fileData = $this->changeService->getAttachmentForDownload($changeId, $attachmentId);
+            $att = $fileData['attachment'];
+            $path = $fileData['path'];
+
+            header('Content-Type: ' . $att->mimeType);
+            header('Content-Disposition: attachment; filename="' . str_replace('"', '', $att->originalFilename) . '"');
+            header('Content-Length: ' . (string) filesize($path));
+            header('X-Content-Type-Options: nosniff');
+            readfile($path);
+            exit;
+        } catch (Throwable $e) {
+            Session::flash('error', $e->getMessage());
+            Response::redirect('/changes/' . $changeId);
+        }
+    }
+
+    public function addSubtask(Request $request, string|int $id): void
+    {
+        $changeId = (int) $id;
+        $userId   = (int) Session::get('user_id', 0);
+        $assignee = (int) $request->input('assigned_user_id', 0);
+
+        try {
+            $this->changeService->addSubtask(
+                new CreateChangeSubtaskDto(
+                    changeId:       $changeId,
+                    title:          (string) $request->input('title', ''),
+                    assignedUserId: $assignee > 0 ? $assignee : null,
+                ),
+                $userId,
+                $request->ip(),
+                $request->userAgent()
+            );
+            Session::flash('success', 'Teilaufgabe wurde hinzugefügt.');
+        } catch (Throwable $e) {
+            Session::flash('error', $e->getMessage());
+        }
+
+        Response::redirect('/changes/' . $changeId);
+    }
+
+    public function toggleSubtask(Request $request, string|int $id, string|int $subtaskId): void
+    {
+        $changeId  = (int) $id;
+        $subtaskId = (int) $subtaskId;
+        $userId    = (int) Session::get('user_id', 0);
+
+        try {
+            $this->changeService->toggleSubtask($changeId, $subtaskId, $userId);
+        } catch (Throwable $e) {
+            Session::flash('error', $e->getMessage());
+        }
+
+        Response::redirect('/changes/' . $changeId);
+    }
+
+    public function deleteSubtask(Request $request, string|int $id, string|int $subtaskId): void
+    {
+        $changeId  = (int) $id;
+        $subtaskId = (int) $subtaskId;
+        $userId    = (int) Session::get('user_id', 0);
+
+        try {
+            $this->changeService->deleteSubtask($changeId, $subtaskId, $userId);
+            Session::flash('success', 'Teilaufgabe wurde entfernt.');
+        } catch (Throwable $e) {
+            Session::flash('error', $e->getMessage());
+        }
+
+        Response::redirect('/changes/' . $changeId);
+    }
+
+    public function sendEmail(Request $request, string|int $id): void
+    {
+        $changeId = (int) $id;
+        $userId   = (int) Session::get('user_id', 0);
+
+        try {
+            $this->emailService->sendEmail(new SendChangeEmailDto(
+                changeId:         $changeId,
+                actorUserId:      $userId,
+                toEmail:          (string) $request->input('to_email', ''),
+                subject:          (string) $request->input('subject', ''),
+                bodyText:         (string) $request->input('body_text', ''),
+                recipientType:    EmailRecipientType::tryFrom((string) $request->input('recipient_type', 'third_party')) ?? EmailRecipientType::THIRD_PARTY,
+                ccEmails:         (string) $request->input('cc_emails', ''),
+                inReplyTo:        trim((string) $request->input('in_reply_to', '')) ?: null,
+                referencesHeader: trim((string) $request->input('references_header', '')) ?: null,
+                addPublicComment: !empty($request->input('add_public_comment', '1')),
+                ipAddress:        $request->ip(),
+                userAgent:        $request->userAgent(),
+            ));
+            Session::flash('success', 'E-Mail wurde in die Versandwarteschlange eingereiht.');
+        } catch (Throwable $e) {
+            Session::flash('error', $e->getMessage());
+        }
+
+        Response::redirect('/changes/' . $changeId);
+    }
+
+    public function linkTicket(Request $request, string|int $id): void
+    {
+        $changeId = (int) $id;
+        $userId   = (int) Session::get('user_id', 0);
+
+        if (!$this->moduleService->isEnabled(SystemModule::TICKETING)) {
+            Session::flash('error', 'Ticket-Verknüpfungen sind nur bei aktivem Ticketing-Modul verfügbar.');
+            Response::redirect('/changes/' . $changeId);
+            return;
+        }
+
+        $ticketRef = trim((string) $request->input('ticket_ref', ''));
+        try {
+            $ticketId = 0;
+            if (ctype_digit($ticketRef)) {
+                $ticketId = (int) $ticketRef;
+            } elseif ($ticketRef !== '' && $this->ticketRepository !== null) {
+                $t = $this->ticketRepository->findByTicketNumber($ticketRef);
+                if ($t !== null) {
+                    $ticketId = $t->id;
+                }
+            }
+            if ($ticketId <= 0) {
+                throw new ValidationException('Bitte gib eine gültige Ticket-ID oder Ticketnummer an.');
+            }
+            $this->changeService->linkTicket($changeId, $ticketId, $userId);
+            Session::flash('success', 'Ticket wurde mit dem Change verknüpft.');
+        } catch (Throwable $e) {
+            Session::flash('error', $e->getMessage());
+        }
+
+        Response::redirect('/changes/' . $changeId);
+    }
+
+    public function unlinkTicket(Request $request, string|int $id): void
+    {
+        $changeId = (int) $id;
+        $ticketId = (int) $request->input('ticket_id', 0);
+        $userId   = (int) Session::get('user_id', 0);
+
+        try {
+            if ($ticketId > 0) {
+                $this->changeService->unlinkTicket($changeId, $ticketId, $userId);
+                Session::flash('success', 'Ticket-Verknüpfung wurde entfernt.');
+            }
+        } catch (Throwable $e) {
+            Session::flash('error', $e->getMessage());
+        }
+
+        Response::redirect('/changes/' . $changeId);
+    }
+
+    public function redirectLegacyCreate(): void
+    {
+        Response::redirect('/changes/create');
+    }
+
+    private function isRequesterOnly(string $roleSlug): bool
+    {
+        return $roleSlug === 'requester'
+            && !Session::hasPermission('change.view')
+            && !Session::hasPermission('change.edit')
+            && !Session::hasPermission('change.manage');
     }
 }

@@ -14,9 +14,9 @@ Das Modul **Enterprise Change Management (`change_management`)** stellt die Infr
 
 | Verwaltungsbereich | URL-Pfad | Zuständiger Admin-/Fach-Controller | Kern-Services & Tabellen |
 | :--- | :--- | :--- | :--- |
-| **Ausbringungstypen (Deployment Types)** | `/admin/deployment-types` | `DeploymentTypeController` | `ChangeService` (`change_deployment_types`) |
-| **Change-Vorlagen & Workflows** | `/admin/templates` | `TemplateController` | `TemplateManagementService` (`service_catalog_items`) |
-| **Operatives Change-Management & Kalender** | `/changes`, `/changes/calendar` | `ChangeController`, `ChangeApiController` | `ChangeService` (`changes`, `change_approvals`, `change_cis`) |
+| **Ausbringungstypen (Deployment Types)** | `/admin/change-deployment-types` | `DeploymentTypeController` | `ChangeManagementService` (`change_deployment_types`) |
+| **Eigenständige Change-Vorlagen & Workflows** | `/admin/change-templates` | `ChangeTemplateController` | `ChangeTemplateService` (`change_templates`) |
+| **Operatives Change-Management & Kalender** | `/changes`, `/changes/calendar`, `/changes/{id}` | `ChangeController`, `ChangeApiController` | `ChangeManagementService`, `ChangeWorkflowService`, `ChangeEmailService` (`changes`, `change_approvals`, `change_workflow_steps`, `change_asset_links`, `change_comments`, `change_attachments`, `change_subtasks`, `change_emails`, `change_ticket_links`) |
 
 ---
 
@@ -28,10 +28,10 @@ Nicht jede Änderung betrifft nur ein einzelnes physisches Server-CI; oft werden
 2. Vergib Name (z. B. *Microsoft Intune Client-Rollout*, *Active Directory Gruppenrichtlinie (GPO)*, *Kubernetes / Helm Pipeline*, *Firewall-Regelwerk*), ein passendes Icon sowie die Standard-Risikoklasse.
 3. Lege fest, ob für diesen Ausbringungstyp ein Pflicht-Wartungsfenster oder eine Mindestvorlaufzeit (*Lead Time*) gilt.
 
-### 2.2 Change-Vorlagen & Standard-Changes definieren (`/admin/templates`)
-1. Erstelle unter `/admin/templates` eine Vorlage mit dem Typ **Change Request (`change`)**.
-2. **Standard Changes (Vorab genehmigt):** Für risikoarme Routine-Änderungen (z. B. *Standard-Firewall-Freischaltung Testnetz* oder *Zertifikatsrotation*) kannst du die Vorlage als **Standard Change** markieren. Changes auf Basis dieser Vorlage überspringen die manuelle CAB-Phase (`cab_approval`) und wechseln nach der technischen Prüfung direkt auf `scheduled`.
-3. **Normal Changes mit CAB-Workflow:** Hinterlege im Workflow-Designer die erforderlichen CAB-Prüfer (Einzelpersonen, organisatorische Stellen wie *Leitung IT-Betrieb*, *Informationssicherheitsbeauftragter* oder Custom Groups).
+### 2.2 Eigenständige Change-Vorlagen & Standard-Changes definieren (`/admin/change-templates`)
+1. Erstelle unter `/admin/change-templates` (`ChangeTemplateController`) eine Change-Vorlage völlig unabhängig vom Ticket-Servicekatalog.
+2. **Standard Changes (Vorab genehmigt):** Deaktiviere *„Genehmigungspflichtig (CAB / Workflow)“* für risikoarme Routine-Änderungen. Changes auf Basis dieser Vorlage wechseln direkt auf `scheduled`.
+3. **Normal Changes mit CAB-Workflow & Endanwender-Freigabe:** Hinterlege Zusatzfelder (JSON-Schema), mehrstufige DAG-Workflows sowie Standard-Rückfall-/Testpläne. Über die Option **„Für Endanwender (Requester) freigegeben“** steuerst du gezielt, welche Vorlagen auch für Endanwender nutzbar sind.
 
 ### 2.3 Automatische Kopplung an Status-Page & SACM
 * **Status-Page-Wartungsfenster:** Ist das Modul `status_page` aktiv, können eingeplante Changes automatisch ein angekündigtes Wartungsfenster auf `/status` erzeugen, das für die Dauer des Changes auch die Ticket-SLAs der verknüpften Assets pausiert.

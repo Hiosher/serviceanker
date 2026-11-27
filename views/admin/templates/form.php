@@ -92,11 +92,6 @@ $initialSubtasksJson = (string) json_encode($item?->subtaskTemplates ?? [], JSON
                                <?= $currentType === TicketType::INCIDENT ? 'checked' : '' ?>>
                         <span>Störung</span>
                     </label>
-                    <label class="radio-inline-label fw-bold">
-                        <input type="radio" name="template_type" value="change" id="type_change"
-                               <?= $currentType === TicketType::CHANGE ? 'checked' : '' ?>>
-                        <span>Änderung (RFC)</span>
-                    </label>
                 </div>
             </fieldset>
 
@@ -248,7 +243,7 @@ $initialSubtasksJson = (string) json_encode($item?->subtaskTemplates ?? [], JSON
                 </div>
             </fieldset>
 
-            <fieldset class="schema-fieldset <?= $currentType === TicketType::CHANGE ? '' : 'd-none' ?>" id="section-change-defaults">
+            <fieldset class="schema-fieldset d-none" id="section-change-defaults">
                 <legend>Änderungs-Spezifika &amp; Standard-Pläne (RFC)</legend>
                 <div class="grid-two-col">
                     <div class="form-group">

@@ -67,6 +67,7 @@ final readonly class ImapIngestService
         private ?EventDispatcher $eventDispatcher = null,
         private ?AuditLogRepository $auditLogRepository = null,
         private ?ModuleManagementService $moduleService = null,
+        private ?ChangeEmailService $changeEmailService = null,
     ) {}
 
     // =========================================================================
@@ -273,6 +274,65 @@ final readonly class ImapIngestService
 
         // 4. Absender einem bekannten Benutzer zuordnen (oder Fallback auf Standard-Requester)
         $senderUser = $this->resolveSenderUser($email->fromEmail);
+
+        // 4b. Change-Management-Antworten ([CHG#...] / In-Reply-To) auch bei deaktiviertem Ticketing zuordnen (F-071)
+        $moduleService = $this->moduleService ?? new ModuleManagementService();
+        if ($moduleService->isEnabled(\App\Enums\SystemModule::CHANGE_MANAGEMENT) && $this->changeEmailService !== null) {
+            $matchedChangeId = $this->changeEmailService->ingestInboundReply(
+                fromEmail:            $email->fromEmail,
+                toEmail:              (string) ($email->headers['to'] ?? 'changes@serviceanker.local'),
+                subject:              $email->subject,
+                bodyText:             $email->bodyText,
+                messageId:            $messageId,
+                inReplyTo:            $email->inReplyTo,
+                referencesHeader:     $email->references,
+                mailAccountId:        $email->mailAccountId,
+                fallbackAuthorUserId: $senderUser->id,
+            );
+            if ($matchedChangeId !== null) {
+                $this->slaRepository->insertIngestLog(
+                    messageId:         $messageId,
+                    inReplyTo:         $email->inReplyTo,
+                    senderEmail:       $email->fromEmail,
+                    subject:           $email->subject,
+                    ticketId:          null,
+                    actionTaken:       'commented_change',
+                    suppressionReason: "Change #{$matchedChangeId} zugeordnet",
+                    processedAtUtc:    $nowUtc,
+                    mailAccountId:     $email->mailAccountId,
+                    serviceCenterId:   $email->targetServiceCenterId,
+                    rawHeaders:        $rawHeaders,
+                );
+                return [
+                    'action'   => 'commented_change',
+                    'ticketId' => null,
+                    'reason'   => null,
+                ];
+            }
+        }
+
+        // Falls Ticketing deaktiviert ist, werden keine neuen Tickets erstellt
+        if (!$moduleService->isEnabled(\App\Enums\SystemModule::TICKETING)) {
+            $reason = 'Modul Ticketing ist deaktiviert und keine passende Change-Nummer gefunden.';
+            $this->slaRepository->insertIngestLog(
+                messageId:         $messageId,
+                inReplyTo:         $email->inReplyTo,
+                senderEmail:       $email->fromEmail,
+                subject:           $email->subject,
+                ticketId:          null,
+                actionTaken:       'suppressed_ticketing_disabled',
+                suppressionReason: $reason,
+                processedAtUtc:    $nowUtc,
+                mailAccountId:     $email->mailAccountId,
+                serviceCenterId:   $email->targetServiceCenterId,
+                rawHeaders:        $rawHeaders,
+            );
+            return [
+                'action'   => 'suppressed_ticketing_disabled',
+                'ticketId' => null,
+                'reason'   => $reason,
+            ];
+        }
 
         // 5. Thread-Matching: Bestehendes Ticket über Betreff-Tag oder In-Reply-To / References suchen
         $matchedTicket = $this->matchExistingTicket($email);
@@ -515,7 +575,10 @@ final readonly class ImapIngestService
         $totals = ['polled' => 0, 'created' => 0, 'commented' => 0, 'suppressed' => 0];
 
         $moduleService = $this->moduleService ?? new ModuleManagementService();
-        if (!$moduleService->isEnabled(\App\Enums\SystemModule::TICKETING)) {
+        if (
+            !$moduleService->isEnabled(\App\Enums\SystemModule::TICKETING)
+            && !$moduleService->isEnabled(\App\Enums\SystemModule::CHANGE_MANAGEMENT)
+        ) {
             return $totals;
         }
 
@@ -548,11 +611,14 @@ final readonly class ImapIngestService
      */
     public function pollAccount(MailAccount $account): array
     {
-        // F-065: Auch manueller Einzel-Abruf bleibt bei deaktiviertem Ticketing-Modul serverseitig gesperrt.
+        // F-065 / F-071: Abruf nur sperren, wenn weder Ticketing noch Change Management aktiv ist.
         $moduleService = $this->moduleService ?? new ModuleManagementService();
-        if (!$moduleService->isEnabled(\App\Enums\SystemModule::TICKETING)) {
+        if (
+            !$moduleService->isEnabled(\App\Enums\SystemModule::TICKETING)
+            && !$moduleService->isEnabled(\App\Enums\SystemModule::CHANGE_MANAGEMENT)
+        ) {
             throw new \App\Exceptions\ValidationException(
-                'Der E-Mail-Abruf zur Ticket-Erstellung ist pausiert, solange das Modul „Ticketing“ deaktiviert ist.'
+                'Der E-Mail-Abruf ist pausiert, solange weder „Ticketing“ noch „Change Management“ aktiv ist.'
             );
         }
 

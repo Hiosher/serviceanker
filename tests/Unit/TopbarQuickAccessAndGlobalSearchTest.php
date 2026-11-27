@@ -463,8 +463,7 @@ final class TopbarQuickAccessAndGlobalSearchTest
                         $forbidden = [
                             't.creator_id',
                             'kb.is_published',
-                            'FROM changes',
-                            'c.change_number',
+                            'FROM change_request_details',
                             'c.current_phase',
                             'c.change_type',
                             'FROM irm_positions',
@@ -537,13 +536,12 @@ final class TopbarQuickAccessAndGlobalSearchTest
                                 ],
                             ];
                         }
-                        if (str_contains($this->sql, 'FROM change_request_details')) {
+                        if (str_contains($this->sql, 'FROM changes')) {
                             return [
                                 [
                                     'id' => 205,
-                                    'ticket_number' => 'CHG#2026-11-25-0002',
+                                    'change_number' => 'CHG#2026-11-25-0002',
                                     'title' => 'Druckertreiber Rollout',
-                                    'status' => 'in_progress',
                                     'change_phase' => 'scheduled',
                                     'change_category' => 'update',
                                 ],
@@ -719,7 +717,7 @@ final class TopbarQuickAccessAndGlobalSearchTest
         foreach ($expectedCategories as $cat) {
             $this->assert(isset($adminFullRes->resultsByCategory[$cat]), "Kategorie '{$cat}' vorhanden");
         }
-        $this->assert($adminFullRes->resultsByCategory['Changes'][0]->url === '/tickets/205', 'Change-Treffer verlinkt auf gültige Route /tickets/{id}');
+        $this->assert($adminFullRes->resultsByCategory['Changes'][0]->url === '/changes/205', 'Change-Treffer verlinkt auf gültige Route /changes/{id}');
         $this->assert($adminFullRes->resultsByCategory['Major Incidents'][0]->url === '/major-incidents/18/war-room', 'MIM-Treffer verlinkt auf War-Room');
         $this->assert($adminFullRes->resultsByCategory['Service-Katalog'][0]->url === '/tickets/create-request?catalog_item_id=21', 'Service-Katalog verlinkt auf Bestellformular');
         $this->assert($adminFullRes->resultsByCategory['Beschaffung'][0]->url === '/app-procurement/55', 'Beschaffung verlinkt auf /app-procurement/{id}');

@@ -491,11 +491,6 @@ final readonly class TicketController
         } catch (Throwable) {}
 
         $changeDetail = null;
-        if ($details['ticket']->isChange() && $this->changeManagementService !== null) {
-            try {
-                $changeDetail = $this->changeManagementService->getChangeDetailForTicket($ticketId);
-            } catch (Throwable) {}
-        }
 
         $linkedProblem = null;
         if ($this->problemService !== null) {
@@ -948,45 +943,8 @@ final readonly class TicketController
             $impact  = Impact::from((string) $request->input('impact', Impact::MEDIUM->value));
             $urgency = Urgency::from((string) $request->input('urgency', Urgency::MEDIUM->value));
 
-            $customFields = [
-                'rollback_plan' => trim((string) $request->input('rollback_plan', '')),
-            ];
-
-            $affectedCiId = (int) $request->input('affected_ci_id', 0);
-
-            $dto = new CreateProblemOrChangeDto(
-                type:          TicketType::CHANGE,
-                title:         (string) $request->input('title', ''),
-                description:   (string) $request->input('description', ''),
-                category:      (string) $request->input('category', 'Infrastruktur'),
-                impact:        $impact,
-                urgency:       $urgency,
-                creatorId:     $userId,
-                affectedCiIds: $affectedCiId > 0 ? [$affectedCiId] : null,
-                customFields:  $customFields,
-            );
-
-            $ticket = $this->ticketService->createProblemOrChange(
-                dto:       $dto,
-                ipAddress: $request->ip(),
-                userAgent: $request->userAgent(),
-            );
-
-            // Approvals initialisieren
-            $this->approvalService->initializeApprovalsForTicket($ticket->id, TicketType::CHANGE, true);
-
-            // CI Verknüpfung falls ausgewählt
-            if ($affectedCiId > 0) {
-                $this->cmdbService->linkTicketToAsset(new LinkTicketAssetDto(
-                    ticketId:   $ticket->id,
-                    ciId:       $affectedCiId,
-                    impactType: 'change_target',
-                    userId:     $userId,
-                ));
-            }
-
-            Session::flash('success', "Change Request {$ticket->ticketNumber} erfolgreich eingereicht. Genehmigungsprozess gestartet.");
-            Response::redirect('/tickets/' . $ticket->id);
+            Response::redirect('/changes/create');
+            return;
         } catch (ValidationException $e) {
             Session::flash('error', $e->getMessage());
             Response::redirect('/tickets/create-change');

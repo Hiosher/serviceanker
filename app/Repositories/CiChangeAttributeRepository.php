@@ -44,10 +44,10 @@ class CiChangeAttributeRepository
     {
         $stmt = $this->pdo->prepare("
             SELECT cca.*,
-                   t.ticket_number AS change_number,
+                   c.change_number AS change_number,
                    ci.ci_number, ci.name AS ci_name
             FROM `ci_change_attributes` cca
-            LEFT JOIN `tickets` t ON cca.change_id = t.id
+            LEFT JOIN `changes` c ON cca.change_id = c.id
             LEFT JOIN `configuration_items` ci ON cca.ci_id = ci.id
             WHERE cca.change_id = :change_id
             ORDER BY cca.id ASC
@@ -68,10 +68,10 @@ class CiChangeAttributeRepository
     {
         $stmt = $this->pdo->prepare("
             SELECT cca.*,
-                   t.ticket_number AS change_number,
+                   c.change_number AS change_number,
                    ci.ci_number, ci.name AS ci_name
             FROM `ci_change_attributes` cca
-            LEFT JOIN `tickets` t ON cca.change_id = t.id
+            LEFT JOIN `changes` c ON cca.change_id = c.id
             LEFT JOIN `configuration_items` ci ON cca.ci_id = ci.id
             WHERE cca.change_id = :change_id AND cca.applied_at IS NULL
             ORDER BY cca.id ASC

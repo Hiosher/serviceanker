@@ -133,42 +133,33 @@ final class NavigationService
             if ($this->can('ticket.create')) {
                 $items[] = new NavigationItemDto('Störung melden', '/tickets/create-incident', $path === '/tickets/create-incident');
                 $items[] = new NavigationItemDto('Servicekatalog', '/tickets/create-request', $path === '/tickets/create-request');
-                if ($change && $this->can('change.create')) {
-                    $items[] = new NavigationItemDto('Änderung planen', '/changes/create', $path === '/tickets/create-change' || $path === '/changes/create');
-                }
-            }
-            if ($change && $this->can('change.view')) {
-                $items[] = new NavigationItemDto('Änderungsübersicht', '/changes', $path === '/changes');
-                $items[] = new NavigationItemDto('Change-Kalender', '/changes/calendar', $path === '/changes/calendar');
             }
             $groups[] = new NavigationGroupDto('ticketing', 'Tickets', 'ticket', $items);
-        } else {
+        } elseif ($orders) {
             // Schlanke Auftragsansicht – nur bei aktivem Modul „Self-Service-Aufträge“ (F-054)
-            if ($orders) {
-                $items = [new NavigationItemDto('Meine Aufträge', '/orders', $path === '/orders')];
-                if ($irm && ($isAdmin || $this->can('irm.catalog.request'))) {
-                    $items[] = new NavigationItemDto('Rechte beantragen', '/irm/request', $path === '/irm/request');
-                }
-                if ($isAdmin || $this->can('irm.certification.review', 'approval.decide')) {
-                    $items[] = new NavigationItemDto('Genehmigungen', '/orders?tab=approvals', $path === '/orders' && $tab === 'approvals');
-                }
-                if ($isAdmin || $this->can('irm.fulfillment.process')) {
-                    $items[] = new NavigationItemDto('Bereitstellung', '/orders?tab=queue', $path === '/orders' && $tab === 'queue');
-                }
-                $groups[] = new NavigationGroupDto('orders', 'Aufträge', 'ticket', $items, str_starts_with($path, '/orders'));
+            $items = [new NavigationItemDto('Meine Aufträge', '/orders', $path === '/orders')];
+            if ($irm && ($isAdmin || $this->can('irm.catalog.request'))) {
+                $items[] = new NavigationItemDto('Rechte beantragen', '/irm/request', $path === '/irm/request');
             }
+            if ($isAdmin || $this->can('irm.certification.review', 'approval.decide', 'change.approve')) {
+                $items[] = new NavigationItemDto('Genehmigungen', '/orders?tab=approvals', $path === '/orders' && $tab === 'approvals');
+            }
+            if ($isAdmin || $this->can('irm.fulfillment.process')) {
+                $items[] = new NavigationItemDto('Bereitstellung', '/orders?tab=queue', $path === '/orders' && $tab === 'queue');
+            }
+            $groups[] = new NavigationGroupDto('orders', 'Aufträge', 'ticket', $items, str_starts_with($path, '/orders'));
+        }
 
-            if ($change) {
-                $items = [];
-                if ($this->can('change.view')) {
-                    $items[] = new NavigationItemDto('Änderungsübersicht', '/changes', $path === '/changes');
-                    $items[] = new NavigationItemDto('Change-Kalender', '/changes/calendar', $path === '/changes/calendar');
-                }
-                if ($this->can('change.create') && $ctx->roleSlug !== 'revisor') {
-                    $items[] = new NavigationItemDto('Änderung planen', '/changes/create', $path === '/changes/create');
-                }
-                $groups[] = new NavigationGroupDto('changes', 'Change Management', 'calendar', $items, str_starts_with($path, '/changes'));
+        // Eigenständige Navigation für Change Management (F-071 – unabhängig von Ticketing)
+        if ($change && ($isAdmin || $this->can('change.view', 'change.create'))) {
+            $items = [
+                new NavigationItemDto('Änderungsübersicht', '/changes', $path === '/changes'),
+                new NavigationItemDto('Change-Kalender', '/changes/calendar', $path === '/changes/calendar'),
+            ];
+            if ($this->can('change.create') && $ctx->roleSlug !== 'revisor') {
+                $items[] = new NavigationItemDto('Änderung planen', '/changes/create', $path === '/changes/create');
             }
+            $groups[] = new NavigationGroupDto('changes', 'Change Management', 'calendar', $items, str_starts_with($path, '/changes'));
         }
 
         if ($problem && ($isAdmin || $this->can('problem.view'))) {
@@ -303,10 +294,11 @@ final class NavigationService
             if ($isAdmin || $this->can('category.manage', 'category.view')) {
                 $items[] = new NavigationItemDto('Kategorien', '/admin/categories', str_starts_with($path, '/admin/categories'));
             }
-            if ($isAdmin || $this->can('template.manage', 'template.view', 'system.settings')) {
-                $items[] = new NavigationItemDto('Vorlagen', '/admin/templates', str_starts_with($path, '/admin/templates'));
+            if ($ticketing && ($isAdmin || $this->can('template.manage', 'template.view', 'system.settings'))) {
+                $items[] = new NavigationItemDto('Ticket-Vorlagen', '/admin/templates', str_starts_with($path, '/admin/templates'));
             }
-            if ($change && ($isAdmin || $this->can('change.manage', 'template.manage', 'template.view'))) {
+            if ($change && ($isAdmin || $this->can('change.manage'))) {
+                $items[] = new NavigationItemDto('Change-Vorlagen', '/admin/change-templates', str_starts_with($path, '/admin/change-templates'));
                 $items[] = new NavigationItemDto('Ausbringungstypen', '/admin/change-deployment-types', str_starts_with($path, '/admin/change-deployment-types'));
             }
             if ($procurement && ($isAdmin || $this->can('procurement.blueprint.manage', 'system.settings'))) {
@@ -322,6 +314,7 @@ final class NavigationService
                 str_starts_with($path, '/admin/service-centers')
                 || str_starts_with($path, '/admin/categories')
                 || str_starts_with($path, '/admin/templates')
+                || str_starts_with($path, '/admin/change-templates')
                 || str_starts_with($path, '/admin/change-deployment-types')
                 || str_starts_with($path, '/admin/sla')
                 || $isTransitionsTab

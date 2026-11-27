@@ -49,12 +49,12 @@ class CiDriftRepository
             SELECT d.*,
                    ci.ci_number, ci.name AS ci_name,
                    b.baseline_number,
-                   t.ticket_number AS change_ticket_number,
+                   c.change_number AS change_ticket_number,
                    ru.first_name AS resolver_first_name, ru.last_name AS resolver_last_name
             FROM `ci_drifts` d
             LEFT JOIN `configuration_items` ci ON d.ci_id = ci.id
             LEFT JOIN `ci_baselines` b ON d.baseline_id = b.id
-            LEFT JOIN `tickets` t ON d.change_id = t.id
+            LEFT JOIN `changes` c ON d.change_id = c.id
             LEFT JOIN `users` ru ON d.resolved_by = ru.id
             WHERE d.id = :id
             LIMIT 1
@@ -71,12 +71,12 @@ class CiDriftRepository
             SELECT d.*,
                    ci.ci_number, ci.name AS ci_name,
                    b.baseline_number,
-                   t.ticket_number AS change_ticket_number,
+                   c.change_number AS change_ticket_number,
                    ru.first_name AS resolver_first_name, ru.last_name AS resolver_last_name
             FROM `ci_drifts` d
             LEFT JOIN `configuration_items` ci ON d.ci_id = ci.id
             LEFT JOIN `ci_baselines` b ON d.baseline_id = b.id
-            LEFT JOIN `tickets` t ON d.change_id = t.id
+            LEFT JOIN `changes` c ON d.change_id = c.id
             LEFT JOIN `users` ru ON d.resolved_by = ru.id
             WHERE d.ci_id = :ci_id AND d.field_name = :field_name AND d.status IN ('detected', 'acknowledged')
             ORDER BY d.id DESC
@@ -97,12 +97,12 @@ class CiDriftRepository
             SELECT d.*,
                    ci.ci_number, ci.name AS ci_name,
                    b.baseline_number,
-                   t.ticket_number AS change_ticket_number,
+                   c.change_number AS change_ticket_number,
                    ru.first_name AS resolver_first_name, ru.last_name AS resolver_last_name
             FROM `ci_drifts` d
             LEFT JOIN `configuration_items` ci ON d.ci_id = ci.id
             LEFT JOIN `ci_baselines` b ON d.baseline_id = b.id
-            LEFT JOIN `tickets` t ON d.change_id = t.id
+            LEFT JOIN `changes` c ON d.change_id = c.id
             LEFT JOIN `users` ru ON d.resolved_by = ru.id
             WHERE 1=1
         ";
@@ -136,12 +136,12 @@ class CiDriftRepository
             SELECT d.*,
                    ci.ci_number, ci.name AS ci_name,
                    b.baseline_number,
-                   t.ticket_number AS change_ticket_number,
+                   c.change_number AS change_ticket_number,
                    ru.first_name AS resolver_first_name, ru.last_name AS resolver_last_name
             FROM `ci_drifts` d
             LEFT JOIN `configuration_items` ci ON d.ci_id = ci.id
             LEFT JOIN `ci_baselines` b ON d.baseline_id = b.id
-            LEFT JOIN `tickets` t ON d.change_id = t.id
+            LEFT JOIN `changes` c ON d.change_id = c.id
             LEFT JOIN `users` ru ON d.resolved_by = ru.id
             WHERE d.ci_id = :ci_id AND d.status IN ('detected', 'acknowledged')
             ORDER BY d.detected_at DESC

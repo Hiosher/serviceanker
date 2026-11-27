@@ -5,8 +5,10 @@ use App\Enums\ChangeRiskLevel;
 use App\Enums\ChangeTargetType;
 
 /**
- * @var list<array{ticket: \App\Models\Ticket, detail: \App\Models\ChangeRequestDetail, asset_names: list<string>}> $changes
- * @var array{upcoming_scheduled: int, pending_cab_review: int, currently_implementing: int, emergency_patches_30d: int} $kpis
+ * @var list<\App\Models\ChangeRequest> $changes
+ * @var array{total: int, open: int, cab_review: int, scheduled: int, implementing: int, emergency: int, completed_30d: int} $kpis
+ * @var list<array{approval: \App\Models\ChangeApproval, change_number: string, change_title: string, change_phase: string, planned_start_at: string}> $pendingApprovals
+ * @var bool $isRequesterOnly
  * @var ChangeCategory|null $selectedCategory
  * @var ChangePhase|null $selectedPhase
  * @var ChangeRiskLevel|null $selectedRisk
@@ -14,15 +16,11 @@ use App\Enums\ChangeTargetType;
  * @var string $searchQuery
  */
 
-$canCreateChange = (
-    \App\Core\Session::hasPermission('change.create')
-    || \App\Core\Session::hasPermission('ticket.create.change')
-) && \App\Core\Session::get('role_slug') !== 'revisor';
+$canCreateChange = \App\Core\Session::hasPermission('change.create')
+    && \App\Core\Session::get('role_slug') !== 'revisor';
 
-$canManageChange = (
-    \App\Core\Session::hasPermission('change.manage')
-    || \App\Core\Session::hasPermission('template.manage')
-) && \App\Core\Session::get('role_slug') !== 'revisor';
+$canManageChange = \App\Core\Session::hasPermission('change.manage')
+    && \App\Core\Session::get('role_slug') !== 'revisor';
 ?>
 <div class="page-toolbar">
     <div class="page-toolbar-left">
@@ -36,7 +34,7 @@ $canManageChange = (
             <a href="/admin/change-deployment-types" class="btn btn-outline btn-sm">
                 <?= svg_icon('layers') ?> Ausbringungstypen
             </a>
-            <a href="/admin/templates?type=change" class="btn btn-outline btn-sm">
+            <a href="/admin/change-templates" class="btn btn-outline btn-sm">
                 <?= svg_icon('settings') ?> Änderungsvorlagen
             </a>
         <?php endif; ?>
@@ -52,21 +50,58 @@ $canManageChange = (
 <div class="grid-stats mb-lg">
     <div class="card stat-card">
         <div class="stat-label">Geplante Änderungen</div>
-        <div class="stat-value"><?= e($kpis['upcoming_scheduled']) ?></div>
+        <div class="stat-value"><?= e($kpis['scheduled'] ?? 0) ?></div>
     </div>
     <div class="card stat-card">
         <div class="stat-label">Offene Freigaben (CAB)</div>
-        <div class="stat-value"><?= e($kpis['pending_cab_review']) ?></div>
+        <div class="stat-value"><?= e($kpis['cab_review'] ?? 0) ?></div>
     </div>
     <div class="card stat-card">
-        <div class="stat-label">Aktive Wartungsfenster</div>
-        <div class="stat-value"><?= e($kpis['currently_implementing']) ?></div>
+        <div class="stat-label">In Durchführung</div>
+        <div class="stat-value"><?= e($kpis['implementing'] ?? 0) ?></div>
     </div>
     <div class="card stat-card">
-        <div class="stat-label">Notfallpatches (30 Tage)</div>
-        <div class="stat-value"><?= e($kpis['emergency_patches_30d']) ?></div>
+        <div class="stat-label">Abgeschlossen (30 Tage)</div>
+        <div class="stat-value"><?= e($kpis['completed_30d'] ?? 0) ?></div>
     </div>
 </div>
+
+<?php if (!empty($pendingApprovals)): ?>
+<div class="card mb-lg">
+    <div class="card-header">
+        <h3><?= svg_icon('check-circle') ?> Deine offenen Change-Freigaben (<?= (int) count($pendingApprovals) ?>)</h3>
+    </div>
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th>Nummer</th>
+                        <th>Titel</th>
+                        <th>Freigabestufe</th>
+                        <th>Geplanter Beginn</th>
+                        <th>Aktion</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php foreach ($pendingApprovals as $item): ?>
+                        <?php $appr = $item['approval']; ?>
+                        <tr>
+                            <td><strong><?= e($item['change_number']) ?></strong></td>
+                            <td><?= e($item['change_title']) ?></td>
+                            <td><?= e($appr->stepName) ?></td>
+                            <td><?= e($item['planned_start_at']) ?> UTC</td>
+                            <td>
+                                <a href="/changes/<?= e($appr->changeId) ?>" class="btn btn-outline btn-sm">Prüfen &amp; entscheiden</a>
+                            </td>
+                        </tr>
+                    <?php endforeach; ?>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+<?php endif; ?>
 
 <!-- Einheitliche Such- & Filterleiste -->
 <div class="card filter-card mb-lg">
@@ -127,110 +162,88 @@ $canManageChange = (
 
         <div class="filter-actions">
             <button type="submit" class="btn btn-secondary btn-sm"><?= svg_icon('search') ?> Filtern</button>
-            <?php if ($selectedCategory !== null || $selectedPhase !== null || $selectedRisk !== null || $selectedTargetType !== null || $searchQuery !== ''): ?>
+            <?php if ($searchQuery !== '' || $selectedCategory !== null || $selectedPhase !== null || $selectedRisk !== null || $selectedTargetType !== null): ?>
                 <a href="/changes" class="btn btn-outline btn-sm">Zurücksetzen</a>
             <?php endif; ?>
         </div>
     </form>
 </div>
 
+<!-- Change-Liste -->
 <div class="card">
-
-    <div class="table-responsive">
-        <table class="table table-hover">
-            <thead>
-                <tr>
-                    <th>Nummer</th>
-                    <th>Titel &amp; Vorlage</th>
-                    <th>Änderungsart</th>
-                    <th>Ziel (Geräte / Systeme oder Ausbringungstyp)</th>
-                    <th>Geplantes Zeitfenster (UTC)</th>
-                    <th>Risiko</th>
-                    <th>Phase</th>
-                </tr>
-            </thead>
-            <tbody>
-                <?php if ($changes === []): ?>
-                    <tr>
-                        <td colspan="7" class="text-center text-muted" style="padding:2.5rem;">
-                            Keine Änderungen für die aktuelle Filterung gefunden.
-                        </td>
-                    </tr>
-                <?php else: ?>
-                    <?php foreach ($changes as $row): ?>
-                        <?php
-                        $t = $row['ticket'];
-                        $d = $row['detail'];
-                        $assetNames = $row['asset_names'];
-                        ?>
-                        <tr>
-                            <td class="text-mono">
-                                <a href="/tickets/<?= e($t->id) ?>" style="font-weight:600;">
-                                    <?= e($t->ticketNumber) ?>
-                                </a>
-                            </td>
-                            <td>
-                                <a href="/tickets/<?= e($t->id) ?>" style="font-weight:600;color:var(--text-main);">
-                                    <?= e($t->title) ?>
-                                </a>
-                                <?php if ($d->isEmergencyFastTrack): ?>
-                                    <span class="badge badge-danger" style="font-size:0.7rem;margin-left:4px;">Fast-Track</span>
-                                <?php endif; ?>
-                                <?php if ($t->catalogItemName): ?>
-                                    <div class="text-muted" style="font-size:0.78rem;">
-                                        Vorlage: <?= e($t->catalogItemName) ?>
-                                    </div>
-                                <?php endif; ?>
-                            </td>
-                            <td>
-                                <span class="badge <?= e($d->changeCategory->badgeClass()) ?>">
-                                    <?= svg_icon($d->changeCategory->icon()) ?>
-                                    <?= e($d->changeCategory->label()) ?>
-                                </span>
-                            </td>
-                            <td>
-                                <?php if ($d->targetsDeploymentType()): ?>
-                                    <div style="display:flex;align-items:center;gap:0.35rem;font-size:0.85rem;">
-                                        <?= svg_icon($d->deploymentTypeIcon ?? 'layers') ?>
-                                        <span><?= e($d->deploymentTypeName ?? 'Ausbringungstyp') ?></span>
-                                    </div>
-                                    <small class="text-muted">Ausbringungstyp</small>
-                                <?php else: ?>
-                                    <?php if ($assetNames !== []): ?>
-                                        <div style="font-size:0.85rem;">
-                                            <?= e($assetNames[0]) ?>
-                                            <?php if (count($assetNames) > 1): ?>
-                                                <span class="badge badge-neutral" style="font-size:0.7rem;">+<?= count($assetNames) - 1 ?> weitere</span>
-                                            <?php endif; ?>
-                                        </div>
-                                    <?php else: ?>
-                                        <span class="text-muted" style="font-size:0.85rem;">Geräte / Systeme (CMDB)</span>
-                                    <?php endif; ?>
-                                <?php endif; ?>
-                            </td>
-                            <td style="font-size:0.85rem;">
-                                <div><?= e($d->plannedStartAt->format('d.m.Y H:i')) ?></div>
-                                <div class="text-muted">bis <?= e($d->plannedEndAt->format('d.m.Y H:i')) ?></div>
-                                <?php if ($d->requiresDowntime): ?>
-                                    <span class="badge badge-warning" style="font-size:0.7rem;margin-top:2px;">
-                                        Ausfallzeit: <?= e($d->estimatedDowntimeMinutes) ?> Min.
-                                    </span>
-                                <?php endif; ?>
-                            </td>
-                            <td>
-                                <span class="badge <?= e($d->riskLevel->badgeClass()) ?>">
-                                    <?= e($d->riskLevel->label()) ?>
-                                </span>
-                            </td>
-                            <td>
-                                <span class="badge <?= e($d->changePhase->badgeClass()) ?>">
-                                    <?= e($d->changePhase->label()) ?>
-                                </span>
-                            </td>
-                        </tr>
-                    <?php endforeach; ?>
+    <div class="card-body">
+        <?php if (empty($changes)): ?>
+            <div class="empty-state">
+                <p>Keine Änderungen für die gewählten Filterkriterien gefunden.</p>
+                <?php if ($canCreateChange): ?>
+                    <a href="/changes/create" class="btn btn-outline btn-sm">Erste Änderung planen</a>
                 <?php endif; ?>
-            </tbody>
-        </table>
+            </div>
+        <?php else: ?>
+            <div class="table-responsive">
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>Nummer</th>
+                            <th>Titel &amp; Ziel</th>
+                            <th>Art</th>
+                            <th>Risiko</th>
+                            <th>Phase</th>
+                            <th>Zeitfenster (UTC)</th>
+                            <th>Verantwortlich</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <?php foreach ($changes as $chg): ?>
+                            <tr>
+                                <td>
+                                    <a href="/changes/<?= e($chg->id) ?>"><strong><?= e($chg->changeNumber) ?></strong></a>
+                                    <?php if ($chg->isEmergencyFastTrack): ?>
+                                        <div><span class="badge badge-danger">Notfall-Fast-Track</span></div>
+                                    <?php endif; ?>
+                                </td>
+                                <td>
+                                    <a href="/changes/<?= e($chg->id) ?>"><?= e($chg->title) ?></a>
+                                    <div class="text-muted text-sm">
+                                        <?php if ($chg->targetsDeploymentType()): ?>
+                                            <?= svg_icon($chg->deploymentTypeIcon ?? 'layers') ?>
+                                            <?= e($chg->deploymentTypeName ?? 'Ausbringungstyp') ?>
+                                        <?php else: ?>
+                                            <?= svg_icon('database') ?>
+                                            <?= (int) $chg->affectedCiCount ?> CMDB-Asset(s)
+                                        <?php endif; ?>
+                                    </div>
+                                </td>
+                                <td>
+                                    <span class="badge <?= e($chg->changeCategory->badgeClass()) ?>">
+                                        <?= e($chg->changeCategory->label()) ?>
+                                    </span>
+                                </td>
+                                <td>
+                                    <span class="badge <?= e($chg->riskLevel->badgeClass()) ?>">
+                                        <?= e($chg->riskLevel->label()) ?>
+                                    </span>
+                                </td>
+                                <td>
+                                    <span class="badge <?= e($chg->changePhase->badgeClass()) ?>">
+                                        <?= e($chg->changePhase->label()) ?>
+                                    </span>
+                                </td>
+                                <td>
+                                    <div><?= e($chg->plannedStartAt->format('d.m.Y H:i')) ?></div>
+                                    <div class="text-muted text-sm">bis <?= e($chg->plannedEndAt->format('d.m.Y H:i')) ?></div>
+                                </td>
+                                <td>
+                                    <?= e($chg->assignedUserName ?? 'Nicht zugewiesen') ?>
+                                    <?php if ($chg->serviceCenterName !== null): ?>
+                                        <div class="text-muted text-sm"><?= e($chg->serviceCenterName) ?></div>
+                                    <?php endif; ?>
+                                </td>
+                            </tr>
+                        <?php endforeach; ?>
+                    </tbody>
+                </table>
+            </div>
+        <?php endif; ?>
     </div>
 </div>

@@ -10,11 +10,10 @@ use DateTimeImmutable;
 final readonly class AdvanceChangePhaseDto
 {
     public function __construct(
-        public int $ticketId,
+        public int $changeId,
         public int $actorUserId,
         public string $actorRoleSlug,
         public ChangePhase $targetPhase,
-        public int $expectedVersion,
         public ?DateTimeImmutable $actualStartAt = null,
         public ?DateTimeImmutable $actualEndAt = null,
         public ?ChangeOutcome $outcome = null,

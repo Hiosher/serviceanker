@@ -85,7 +85,8 @@ stateDiagram-v2
 
 * **Statusseite & Wartungsfenster (`07_status_page`):** Beim Einplanen eines Changes kann die Option *„Wartungsfenster auf Status-Page veröffentlichen“* aktiviert werden. Während des Fensters pausieren die Netto-SLAs betroffener Tickets automatisch.
 * **CMDB & SACM (`03_cmdb`):** Genehmigte Changes können geplante Attributänderungen (z. B. neue Betriebssystem- oder Release-Version) beim Abschluss automatisch in die CMDB und in eine neue SACM-Baseline zurückschreiben (sowie per Outbound-Write-Back an externe CMDBs wie i-doit übertragen).
-* **Problem Management (`09_problem_management`) & Anwendungsbeschaffung (`13_app_procurement`):** Aus einer abgeschlossenen Ursachenanalyse (Known Error) oder einer freigegebenen Anwendungsbeschaffung lässt sich per 1-Klick direkt ein vorausgefüllter RFC erzeugen.
+* **Problem Management (`09_problem_management`) & Anwendungsbeschaffung (`13_app_procurement`):** Aus einer abgeschlossenen Ursachenanalyse (Known Error) oder einer freigegebenen Anwendungsbeschaffung lässt sich direkt ein vorausgefüllter RFC erzeugen.
+* **Eigenständiger Betrieb & optionale Ticket-Verknüpfung:** Change Management läuft vollständig unabhängig vom Ticketing-Modul. Ist Ticketing zusätzlich aktiv, können Incidents oder Serviceanfragen optional lose mit einem Change verknüpft werden. Aus der Change-Detailseite (`/changes/{id}`) lassen sich zudem direkt E-Mails senden, deren Antworten anhand der `[CHG#...]`-Nummer automatisch wieder dem Change zugeordnet werden. Endanwender können über freigegebene Change-Vorlagen eigene Änderungsanforderungen einreichen und deren Status auch unter `/orders` verfolgen.
 
 ---
 

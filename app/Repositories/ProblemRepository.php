@@ -150,7 +150,7 @@ class ProblemRepository
                    CONCAT(u_assign.first_name, ' ', u_assign.last_name) AS assigned_user_name,
                    CONCAT(u_create.first_name, ' ', u_create.last_name) AS created_by_user_name,
                    ke.kedb_number,
-                   t_chg.ticket_number AS change_ticket_number,
+                   c_chg.change_number AS change_ticket_number,
                    (SELECT COUNT(*) FROM problem_incident_links pil WHERE pil.problem_id = p.id) AS linked_incidents_count,
                    (SELECT COUNT(*) FROM problem_asset_links pal WHERE pal.problem_id = p.id) AS linked_assets_count
             FROM `problems` p
@@ -158,7 +158,7 @@ class ProblemRepository
             LEFT JOIN `users` u_assign ON u_assign.id = p.assigned_user_id
             LEFT JOIN `users` u_create ON u_create.id = p.created_by_user_id
             LEFT JOIN `known_errors` ke ON ke.id = p.kedb_article_id
-            LEFT JOIN `tickets` t_chg ON t_chg.id = p.change_ticket_id
+            LEFT JOIN `changes` c_chg ON c_chg.id = p.change_id
             WHERE p.`id` = :id
             LIMIT 1
         ");
@@ -176,7 +176,7 @@ class ProblemRepository
                    CONCAT(u_assign.first_name, ' ', u_assign.last_name) AS assigned_user_name,
                    CONCAT(u_create.first_name, ' ', u_create.last_name) AS created_by_user_name,
                    ke.kedb_number,
-                   t_chg.ticket_number AS change_ticket_number,
+                   c_chg.change_number AS change_ticket_number,
                    (SELECT COUNT(*) FROM problem_incident_links pil WHERE pil.problem_id = p.id) AS linked_incidents_count,
                    (SELECT COUNT(*) FROM problem_asset_links pal WHERE pal.problem_id = p.id) AS linked_assets_count
             FROM `problems` p
@@ -184,7 +184,7 @@ class ProblemRepository
             LEFT JOIN `users` u_assign ON u_assign.id = p.assigned_user_id
             LEFT JOIN `users` u_create ON u_create.id = p.created_by_user_id
             LEFT JOIN `known_errors` ke ON ke.id = p.kedb_article_id
-            LEFT JOIN `tickets` t_chg ON t_chg.id = p.change_ticket_id
+            LEFT JOIN `changes` c_chg ON c_chg.id = p.change_id
             WHERE p.`problem_number` = :num
             LIMIT 1
         ");
@@ -208,7 +208,7 @@ class ProblemRepository
                    CONCAT(u_assign.first_name, ' ', u_assign.last_name) AS assigned_user_name,
                    CONCAT(u_create.first_name, ' ', u_create.last_name) AS created_by_user_name,
                    ke.kedb_number,
-                   t_chg.ticket_number AS change_ticket_number,
+                   c_chg.change_number AS change_ticket_number,
                    (SELECT COUNT(*) FROM problem_incident_links pil WHERE pil.problem_id = p.id) AS linked_incidents_count,
                    (SELECT COUNT(*) FROM problem_asset_links pal WHERE pal.problem_id = p.id) AS linked_assets_count
             FROM `problems` p
@@ -216,7 +216,7 @@ class ProblemRepository
             LEFT JOIN `users` u_assign ON u_assign.id = p.assigned_user_id
             LEFT JOIN `users` u_create ON u_create.id = p.created_by_user_id
             LEFT JOIN `known_errors` ke ON ke.id = p.kedb_article_id
-            LEFT JOIN `tickets` t_chg ON t_chg.id = p.change_ticket_id
+            LEFT JOIN `changes` c_chg ON c_chg.id = p.change_id
             {$whereSql}
             ORDER BY p.`id` DESC
             LIMIT " . (int) $limit . " OFFSET " . (int) $offset;

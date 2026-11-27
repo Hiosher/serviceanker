@@ -31,6 +31,7 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── AppProcurementBlueprintController.php
 │   │   │   ├── CannedResponseAdminController.php
 │   │   │   ├── CategoryController.php
+│   │   │   ├── ChangeTemplateController.php
 │   │   │   ├── CmdbApiKeyController.php
 │   │   │   ├── CmdbTemplateController.php
 │   │   │   ├── CsatController.php
@@ -139,6 +140,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── UrlSafetyValidator.php
 │   │   └── View.php
 │   ├── DTOs/                               # Typisierte Datentransferobjekte (readonly classes)
+│   │   ├── AddChangeCommentDto.php
 │   │   ├── AddTicketCommentDto.php
 │   │   ├── AdvanceChangePhaseDto.php
 │   │   ├── AiKbDraftResponseDto.php
@@ -169,6 +171,7 @@ serviceanker/                       # Repository-Root
 │   │   │   └── UpdateSoftwareLicenseDto.php
 │   │   ├── CreateCertificationCampaignDto.php
 │   │   ├── CreateChangeRequestDto.php
+│   │   ├── CreateChangeSubtaskDto.php
 │   │   ├── CreateCiBaselineDto.php
 │   │   ├── CreateCiChangeAttributeDto.php
 │   │   ├── CreateCiRelationshipDto.php
@@ -202,6 +205,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── DeactivateUserDto.php
 │   │   ├── DecideApprovalDto.php
 │   │   ├── DecideCertificationItemDto.php
+│   │   ├── DecideChangeApprovalDto.php
 │   │   ├── DecidePermissionGrantDto.php
 │   │   ├── DecommissionServiceCenterDto.php
 │   │   ├── DeflectionSuggestionDto.php
@@ -313,6 +317,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── SaveAppearanceSettingsDto.php
 │   │   ├── SaveBroadcastDto.php
 │   │   ├── SaveCategoryDto.php
+│   │   ├── SaveChangeTemplateDto.php
 │   │   ├── SaveCustomGroupDto.php
 │   │   ├── SaveDeploymentTypeDto.php
 │   │   ├── SaveEmailNotificationTemplateDto.php
@@ -336,6 +341,7 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── CreateScimTokenDto.php
 │   │   │   ├── ScimPatchOperationDto.php
 │   │   │   └── ScimUserDto.php
+│   │   ├── SendChangeEmailDto.php
 │   │   ├── SendTicketEmailDto.php
 │   │   ├── SlaMetricsDto.php
 │   │   ├── SmartSearchRequestDto.php
@@ -352,6 +358,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── TrackDeflectionEventDto.php
 │   │   ├── TransferTicketServiceCenterDto.php
 │   │   ├── UpdateAiTaskConfigDto.php
+│   │   ├── UpdateChangeRequestDto.php
 │   │   ├── UpdateCmdbApiKeyDto.php
 │   │   ├── UpdateConfigurationItemDto.php
 │   │   ├── UpdateConfigurationItemStatusDto.php
@@ -470,7 +477,6 @@ serviceanker/                       # Repository-Root
 │   │   ├── Contracts/                      # Event-Interfaces
 │   │   │   └── EventListenerInterface.php
 │   │   ├── Listeners/                      # Synchrone & asynchrone Event-Listener
-│   │   │   ├── ChangeTicketApprovalListener.php
 │   │   │   ├── CloseChildTicketsListener.php
 │   │   │   ├── IrmTicketApprovalListener.php
 │   │   │   ├── PauseSlaOnPendingListener.php
@@ -526,8 +532,15 @@ serviceanker/                       # Repository-Root
 │   │   ├── AuditLog.php
 │   │   ├── BroadcastSubscriber.php
 │   │   ├── CannedResponse.php
+│   │   ├── ChangeApproval.php
+│   │   ├── ChangeAttachment.php
+│   │   ├── ChangeComment.php
 │   │   ├── ChangeDeploymentType.php
-│   │   ├── ChangeRequestDetail.php
+│   │   ├── ChangeEmail.php
+│   │   ├── ChangeRequest.php
+│   │   ├── ChangeSubtask.php
+│   │   ├── ChangeTemplate.php
+│   │   ├── ChangeWorkflowStep.php
 │   │   ├── CiBaseline.php
 │   │   ├── CiBaselineItem.php
 │   │   ├── CiChangeAttribute.php
@@ -624,7 +637,10 @@ serviceanker/                       # Repository-Root
 │   │   ├── AssetDisposalRepository.php
 │   │   ├── AuditLogRepository.php
 │   │   ├── CannedResponseRepository.php
+│   │   ├── ChangeEmailRepository.php
 │   │   ├── ChangeManagementRepository.php
+│   │   ├── ChangeTemplateRepository.php
+│   │   ├── ChangeWorkflowRepository.php
 │   │   ├── CiBaselineRepository.php
 │   │   ├── CiChangeAttributeRepository.php
 │   │   ├── CiDriftRepository.php
@@ -702,7 +718,10 @@ serviceanker/                       # Repository-Root
 │       ├── BareMetalSetupService.php
 │       ├── CannedResponseService.php
 │       ├── CategoryService.php
+│       ├── ChangeEmailService.php
 │       ├── ChangeManagementService.php
+│       ├── ChangeTemplateService.php
+│       ├── ChangeWorkflowService.php
 │       ├── CiBaselineService.php
 │       ├── CiChangeExecutionService.php
 │       ├── CiDriftDetectionService.php
@@ -892,6 +911,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 065_add_webhook_secret_to_cmdb_connectors.sql
 │   │   ├── 066_add_email_notification_templates.sql
 │   │   ├── 067_harden_dual_control_defaults_and_removal.sql
+│   │   ├── 068_decouple_change_management.sql
 │   │   ├── mysql/
 │   │   │   ├── 001_init_core_rbac_audit.sql
 │   │   │   ├── 002_create_tickets_and_comments.sql
@@ -958,7 +978,8 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── 064_add_procurement_slas_and_reporting.sql
 │   │   │   ├── 065_add_webhook_secret_to_cmdb_connectors.sql
 │   │   │   ├── 066_add_email_notification_templates.sql
-│   │   │   └── 067_harden_dual_control_defaults_and_removal.sql
+│   │   │   ├── 067_harden_dual_control_defaults_and_removal.sql
+│   │   │   └── 068_decouple_change_management.sql
 │   │   ├── pgsql/
 │   │   │   ├── 001_init_core_rbac_audit.sql
 │   │   │   ├── 002_create_tickets_and_comments.sql
@@ -1025,7 +1046,8 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── 064_add_procurement_slas_and_reporting.sql
 │   │   │   ├── 065_add_webhook_secret_to_cmdb_connectors.sql
 │   │   │   ├── 066_add_email_notification_templates.sql
-│   │   │   └── 067_harden_dual_control_defaults_and_removal.sql
+│   │   │   ├── 067_harden_dual_control_defaults_and_removal.sql
+│   │   │   └── 068_decouple_change_management.sql
 │   │   └── sqlsrv/
 │   │       ├── 001_init_core_rbac_audit.sql
 │   │       ├── 002_create_tickets_and_comments.sql
@@ -1092,7 +1114,8 @@ serviceanker/                       # Repository-Root
 │   │       ├── 064_add_procurement_slas_and_reporting.sql
 │   │       ├── 065_add_webhook_secret_to_cmdb_connectors.sql
 │   │       ├── 066_add_email_notification_templates.sql
-│   │       └── 067_harden_dual_control_defaults_and_removal.sql
+│   │       ├── 067_harden_dual_control_defaults_and_removal.sql
+│   │       └── 068_decouple_change_management.sql
 │   └── seeds/                              # Initiale Stammdaten & Entwicklungs-Testdaten
 │       ├── .gitkeep
 │       ├── DatabaseSeeder.php
@@ -1182,6 +1205,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 068-editable-system-email-templates.md
 │   │   ├── 069-unified-view-layout-and-filter-standards.md
 │   │   ├── 070-dual-control-hardening-and-role-matrix-link.md
+│   │   ├── 071-decouple-change-management.md
 │   │   └── _template.md
 │   ├── FolderTree.md                       # Automatisierte Projekt- und Verzeichnisstruktur
 │   ├── gui_guidelines.md                   # GUI Design- & Gestaltungsrichtlinien
@@ -1402,6 +1426,9 @@ serviceanker/                       # Repository-Root
     │   │   └── index.php
     │   ├── change_deployment_types/
     │   │   └── index.php
+    │   ├── change_templates/
+    │   │   ├── form.php
+    │   │   └── index.php
     │   ├── cmdb_api_keys.php
     │   ├── cmdb_external/
     │   │   ├── conflicts.php
@@ -1460,7 +1487,9 @@ serviceanker/                       # Repository-Root
     │   └── reset_password.php
     ├── changes/
     │   ├── calendar.php
-    │   └── index.php
+    │   ├── create.php
+    │   ├── index.php
+    │   └── show.php
     ├── cmdb/
     │   ├── baselines.php
     │   ├── baseline_detail.php
@@ -1561,7 +1590,6 @@ serviceanker/                       # Repository-Root
     ├── status/
     │   └── index.php
     └── tickets/
-        ├── create_change.php
         ├── create_incident.php
         ├── create_request.php
         ├── index.php

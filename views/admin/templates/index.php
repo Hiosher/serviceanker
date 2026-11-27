@@ -44,7 +44,6 @@ $csrfToken = Session::getCsrfToken();
                 <option value="">– Alle Typen –</option>
                 <option value="incident" <?= ($selectedType === TicketType::INCIDENT) ? 'selected' : '' ?>>Störungen</option>
                 <option value="service_request" <?= ($selectedType === TicketType::SERVICE_REQUEST) ? 'selected' : '' ?>>Anfragen</option>
-                <option value="change" <?= ($selectedType === TicketType::CHANGE) ? 'selected' : '' ?>>Änderungen (RFC)</option>
             </select>
         </div>
 
@@ -140,15 +139,6 @@ $csrfToken = Session::getCsrfToken();
                                 <td>
                                     <?php if ($t->templateType === TicketType::INCIDENT): ?>
                                         <span class="badge badge-danger">Störung</span>
-                                    <?php elseif ($t->templateType === TicketType::CHANGE): ?>
-                                        <span class="badge badge-primary">Änderung</span>
-                                        <?php if ($t->defaultChangeCategory !== null): ?>
-                                            <div class="adm-tpl-subbadge-wrap">
-                                                <span class="badge <?= e($t->defaultChangeCategory->badgeClass()) ?>">
-                                                    <?= e($t->defaultChangeCategory->label()) ?>
-                                                </span>
-                                            </div>
-                                        <?php endif; ?>
                                     <?php else: ?>
                                         <span class="badge badge-info">Anfrage</span>
                                     <?php endif; ?>
