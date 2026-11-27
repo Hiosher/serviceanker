@@ -18,6 +18,7 @@ Obwohl ServiceAnker mit F-042 bereits eine dynamische 4-Augen-Prinzip-Verwaltung
 * **Als Administrator** möchte ich direkt aus der Berechtigungs-Matrix einer Rolle (`/admin/roles/{id}/permissions`) zur zentralen 4-Augen-Konfiguration (`/admin/roles/dual-control`) springen können, damit ich 4AP-Regeln ohne Umweg verwalten kann.
 * **Als Sicherheitsbeauftragter / Revisor** möchte ich, dass kritische Administrationsrechte (`user.manage`, `role.manage`, `system.settings`) standardmäßig mit 4AP vorbelegt sind, damit keine privilegierte Rechteausweitung im 2-Augen-Prinzip möglich ist.
 * **Als Revisor** möchte ich, dass das Aktivieren zusätzlicher 4AP-Schutzregeln sofort greift, das **Entfernen** einer 4AP-Pflicht jedoch zwingend eine Zweitprüfung durch einen zweiten Administrator erfordert.
+* **Als Systemadministrator** möchte ich, dass beim Seeding automatisch zwei Admin-Konten (`admin`, `admin2`) angelegt werden und das System stets mindestens zwei aktive Administratoren (`UserService::MIN_ACTIVE_ADMINS = 2`) erzwingt, damit das Vier-Augen-Prinzip niemals in einen Deadlock läuft.
 
 ---
 

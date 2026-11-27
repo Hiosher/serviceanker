@@ -45,19 +45,20 @@ final class SelectiveSeedingTest
         $this->assertTrue(count($mockPdo->permissions) >= 50, 'Core-Modus: Alle Berechtigungen synchronisiert');
         $this->assertTrue(count($mockPdo->rolePermissions) >= 50, 'Core-Modus: Rollen-Berechtigungs-Matrix verknüpft');
 
-        // 2. Benutzer: Ausschließlich 'admin'
-        $this->assertSame(1, count($mockPdo->users), 'Core-Modus: Genau 1 Benutzer angelegt');
+        // 2. Benutzer: Zwei Admin-Konten ('admin' & 'admin2' für das 4-Augen-Prinzip)
+        $this->assertSame(2, count($mockPdo->users), 'Core-Modus: Genau 2 Admin-Benutzer angelegt');
         $this->assertTrue(isset($mockPdo->users['admin']), 'Core-Modus: admin-Konto vorhanden');
+        $this->assertTrue(isset($mockPdo->users['admin2']), 'Core-Modus: admin2-Konto vorhanden');
         $this->assertFalse(isset($mockPdo->users['agent']), 'Core-Modus: agent-Konto NICHT angelegt');
         $this->assertFalse(isset($mockPdo->users['requester']), 'Core-Modus: requester-Konto NICHT angelegt');
         $this->assertFalse(isset($mockPdo->users['revisor']), 'Core-Modus: revisor-Konto NICHT angelegt');
 
         // 3. Audit-Log
-        $this->assertSame(1, count($mockPdo->auditLogs), 'Core-Modus: 1 Audit-Log für admin angelegt');
+        $this->assertSame(2, count($mockPdo->auditLogs), 'Core-Modus: 2 Audit-Logs für admin & admin2 angelegt');
 
         // 4. Service-Center
         $this->assertSame(3, count($mockPdo->serviceCenters), 'Core-Modus: 3 Standard-Service-Center');
-        $this->assertSame(1, count($mockPdo->serviceCenterUsers), 'Core-Modus: 1 SC-Zuweisung (admin)');
+        $this->assertSame(2, count($mockPdo->serviceCenterUsers), 'Core-Modus: 2 SC-Zuweisungen (admin & admin2)');
 
         // 5. System-Vorlagen & SLAs
         $this->assertSame(7, count($mockPdo->catalogItems), 'Core-Modus: 7 Service-Katalog- & Incident-Vorlagen');
@@ -83,7 +84,7 @@ final class SelectiveSeedingTest
         // Zweitlauf
         $stats2 = DatabaseSeeder::run($mockPdo, withTestData: false);
 
-        $this->assertSame(1, count($mockPdo->users), 'Core-Idempotenz: Weiterhin genau 1 Benutzer');
+        $this->assertSame(2, count($mockPdo->users), 'Core-Idempotenz: Weiterhin genau 2 Admin-Benutzer');
         $this->assertSame(6, count($mockPdo->roles), 'Core-Idempotenz: Weiterhin genau 6 Rollen');
         $this->assertSame(0, count($mockPdo->tickets), 'Core-Idempotenz: Weiterhin 0 Tickets');
         $this->assertSame(0, $stats2['users_created'], 'Zweitlauf legt 0 neue Benutzer an');
@@ -95,9 +96,10 @@ final class SelectiveSeedingTest
 
         $stats = DatabaseSeeder::run($mockPdo, withTestData: true);
 
-        // 1. Alle 6 Benutzer
-        $this->assertSame(6, count($mockPdo->users), 'Testdaten-Modus: 6 Benutzerkonten');
+        // 1. Alle 7 Benutzer (2 Admins + 5 Rollen)
+        $this->assertSame(7, count($mockPdo->users), 'Testdaten-Modus: 7 Benutzerkonten (inkl. 2 Admins)');
         $this->assertTrue(isset($mockPdo->users['admin']), 'admin vorhanden');
+        $this->assertTrue(isset($mockPdo->users['admin2']), 'admin2 vorhanden');
         $this->assertTrue(isset($mockPdo->users['revisor']), 'revisor vorhanden');
         $this->assertTrue(isset($mockPdo->users['teamlead']), 'teamlead vorhanden');
         $this->assertTrue(isset($mockPdo->users['agent']), 'agent vorhanden');
@@ -132,7 +134,7 @@ final class SelectiveSeedingTest
         DatabaseSeeder::run($mockPdo, withTestData: true);
         DatabaseSeeder::run($mockPdo, withTestData: true);
 
-        $this->assertSame(6, count($mockPdo->users), 'Testdaten-Idempotenz: Genau 6 Benutzer');
+        $this->assertSame(7, count($mockPdo->users), 'Testdaten-Idempotenz: Genau 7 Benutzer');
         $this->assertSame(2, count($mockPdo->tickets), 'Testdaten-Idempotenz: Genau 2 Tickets');
         $this->assertTrue(count($mockPdo->cis) >= 4, 'Testdaten-Idempotenz: CIs vorhanden');
         $this->assertSame(1, count($mockPdo->knownErrors), 'Testdaten-Idempotenz: Genau 1 KEDB-Eintrag');
@@ -147,8 +149,11 @@ final class SelectiveSeedingTest
         DatabaseSeeder::run($mockPdo, withTestData: false, adminPassword: $customPassword);
 
         $this->assertTrue(isset($mockPdo->users['admin']), 'Admin angelegt');
+        $this->assertTrue(isset($mockPdo->users['admin2']), 'Zweiter Admin angelegt');
         $storedHash = $mockPdo->users['admin']['password_hash'];
+        $storedHash2 = $mockPdo->users['admin2']['password_hash'];
         $this->assertTrue(password_verify($customPassword, $storedHash), 'Individuelles Admin-Initialpasswort wurde korrekt gehasht');
+        $this->assertTrue(password_verify($customPassword, $storedHash2), 'Individuelles Admin-Initialpasswort wurde auch für admin2 korrekt gehasht');
     }
 
     private function assertSame(mixed $expected, mixed $actual, string $message = ''): void

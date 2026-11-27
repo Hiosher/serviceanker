@@ -8,7 +8,7 @@ declare(strict_types=1);
  * 1. Basis / Core (--core-only):
  *    - 6 ITIL-Standardrollen
  *    - Standardberechtigungen & Rollen-Matrix
- *    - System-Admin-Konto ('admin')
+ *    - Zwei System-Admin-Konten ('admin' & 'admin2' für das 4-Augen-Prinzip)
  *    - Standard-Service-Center (IT) & System-Vorlagen
  * 2. Vollständig mit Testdaten (--with-test-data):
  *    - Alle Core-Daten PLUS
@@ -77,7 +77,7 @@ if (isset($options['help']) || isset($options['h'])) {
     echo "Verwendung: php cli/seed.php [Optionen]" . PHP_EOL . PHP_EOL;
     echo "Optionen:" . PHP_EOL;
     echo "  --core-only          Nur 6 ITIL-Standardrollen, Berechtigungen und" . PHP_EOL;
-    echo "                       System-Admin-Konto einspielen (Produktivbetrieb)." . PHP_EOL;
+    echo "                       zwei System-Admin-Konten (4AP) einspielen (Produktivbetrieb)." . PHP_EOL;
     echo "  --with-test-data     Zusätzliche Testdaten einspielen (Test-Benutzer," . PHP_EOL;
     echo "                       Beispiel-Tickets, CMDB-Assets, KEDB & IRM)." . PHP_EOL;
     echo "  --admin-password=PW  Initialpasswort für den Admin-Account festlegen." . PHP_EOL;

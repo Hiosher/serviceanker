@@ -415,7 +415,7 @@ final class UserRoleManagementTest
             public function __construct(PDO $pdo, private User $user) { parent::__construct($pdo); }
             public function findById(int $id): ?User { return $this->user; }
             public function existsByUsernameOrEmailExceptUser(string $username, string $email, int $excludeUserId): bool { return false; }
-            public function countActiveAdmins(): int { return 1; /* Letzter Admin! */ }
+            public function countActiveAdmins(): int { return 2; /* Mindestanzahl für 4AP! */ }
         };
 
         $roleRepo = new class($this->pdo, $now) extends RoleRepository {
@@ -566,7 +566,7 @@ final class UserRoleManagementTest
         $userRepo = new class($this->pdo, $adminUser) extends UserRepository {
             public function __construct(PDO $pdo, private User $user) { parent::__construct($pdo); }
             public function findById(int $id): ?User { return $this->user; }
-            public function countActiveAdmins(): int { return 1; /* Letzter Admin! */ }
+            public function countActiveAdmins(): int { return 2; /* Mindestanzahl für 4AP! */ }
         };
 
         $roleRepo = new class($this->pdo) extends RoleRepository {};

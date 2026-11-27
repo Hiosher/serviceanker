@@ -715,6 +715,11 @@ final readonly class IrmService
             $this->irmRepository->endAllUserPositions($userId, $today);
 
             if ($deactivateAccount) {
+                if ($user->isActive && $user->role === \App\Enums\UserRole::ADMIN && $this->userRepository->countActiveAdmins() <= UserService::MIN_ACTIVE_ADMINS) {
+                    throw new \App\Exceptions\ValidationException(
+                        'Es müssen stets mindestens zwei aktive Systemadministratoren vorhanden sein (4-Augen-Prinzip / Schutz vor administrativem Lockout).'
+                    );
+                }
                 $this->userRepository->deactivateUser($userId, $this->clock->now());
             }
 

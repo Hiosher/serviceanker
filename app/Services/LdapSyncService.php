@@ -307,8 +307,8 @@ class LdapSyncService
                     );
 
                     if (!$record->isActive && $existing->isActive) {
-                        if ($existing->role->value === 'admin' && $this->userRepository->countActiveAdmins() <= 1) {
-                            $warnings[] = "Letzter aktiver Systemadministrator '{$existing->username}' darf nicht deaktiviert werden.";
+                        if ($existing->role->value === 'admin' && $this->userRepository->countActiveAdmins() <= UserService::MIN_ACTIVE_ADMINS) {
+                            $warnings[] = "Systemadministrator '{$existing->username}' darf nicht deaktiviert werden (mindestens zwei aktive Administratoren für 4AP erforderlich).";
                         } else {
                             $this->userRepository->deactivateUser($existing->id, $now);
                         }
@@ -345,8 +345,8 @@ class LdapSyncService
         if ($config->deactivateMissingUsers) {
             foreach ($existingLdapUsers as $eu) {
                 if ($eu->isActive && !empty($eu->ldapGuid) && !isset($seenGuids[$eu->ldapGuid])) {
-                    if ($eu->role->value === 'admin' && $this->userRepository->countActiveAdmins() <= 1) {
-                        $warnings[] = "Letzter aktiver Systemadministrator '{$eu->username}' wird trotz Abwesenheit im LDAP nicht deaktiviert.";
+                    if ($eu->role->value === 'admin' && $this->userRepository->countActiveAdmins() <= UserService::MIN_ACTIVE_ADMINS) {
+                        $warnings[] = "Systemadministrator '{$eu->username}' wird trotz Abwesenheit im LDAP nicht deaktiviert (mindestens zwei aktive Administratoren für 4AP erforderlich).";
                         continue;
                     }
                     $this->pdo->beginTransaction();

@@ -445,8 +445,8 @@ Die Berechtigungsmatrix ist für optimale Übersichtlichkeit in ein- und ausklap
 > Eine vollständige Beschreibung aller **133 aktiven Berechtigungen** in 22 Funktionsmodulen, deren exakter technischer und fachlicher Zweck sowie die Gesamt-Matrix über alle Systemrollen hinweg findest du im Referenzdokument [`docs/PERMISSIONS.md`](PERMISSIONS.md) (auch direkt im Dokumentations-Explorer unter `/documentation/admin?doc=PERMISSIONS.md` abrufbar).
 
 > [!IMPORTANT]
-> **Schutz vor administrativem Self-Lockout (Self-Lockout Prevention):**  
-> Das System garantiert auf Service-Ebene ([`UserService`](../app/Services/UserService.php), [`RoleService`](../app/Services/RoleService.php)), dass der letzte verbleibende Administrator weder deaktiviert, gelöscht noch in seinen Administrationsrechten degradiert werden kann.
+> **Schutz vor administrativem Self-Lockout & 4AP-Deadlock:**  
+> Das System garantiert auf Service-Ebene ([`UserService`](../app/Services/UserService.php), [`RoleService`](../app/Services/RoleService.php), [`ScimProvisioningService`](../app/Services/ScimProvisioningService.php), [`LdapSyncService`](../app/Services/LdapSyncService.php), [`IrmService`](../app/Services/IrmService.php)), dass stets **mindestens zwei aktive Systemadministratoren** (`UserService::MIN_ACTIVE_ADMINS = 2`) erhalten bleiben. Zudem legt das Seeding (`DatabaseSeeder`) ab Werk immer zwei Administratoren (`admin` und `admin2`) an, damit Vier-Augen-Freigaben direkt nach der Installation ausführbar sind.
 
 ### 3.4 Vier-Augen-Prinzip (Dual Control) für kritische Rechte & privilegierte Rollen (PAM)
 Für hochsensible Berechtigungen erzwingt ServiceAnker ein striktes technisches **4-Augen-Prinzip (Dual Control)**:

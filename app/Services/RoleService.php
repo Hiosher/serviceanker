@@ -617,6 +617,23 @@ final class RoleService
                         userAgent:   $dto->userAgent,
                     ));
                 } elseif ($request->grantType === PermissionGrantType::ROLE_ASSIGNMENT && $request->targetUserId !== null && $request->roleId !== null) {
+                    // 4AP- & Lockout-Schutz: Mindestens zwei aktive Admins müssen erhalten bleiben
+                    $targetUser = $this->userRepository->findById($request->targetUserId);
+                    $targetRole = $this->roleRepository->findById($request->roleId);
+                    if (
+                        $targetUser !== null
+                        && $targetUser->isActive
+                        && $targetUser->role === UserRole::ADMIN
+                        && $targetRole !== null
+                        && $targetRole->slug !== 'admin'
+                        && $targetRole->baseRole !== UserRole::ADMIN
+                        && $this->userRepository->countActiveAdmins() <= UserService::MIN_ACTIVE_ADMINS
+                    ) {
+                        throw new ValidationException(
+                            'Es müssen stets mindestens zwei aktive Systemadministratoren vorhanden sein (4-Augen-Prinzip / Schutz vor administrativem Lockout).'
+                        );
+                    }
+
                     // Privilegierte Rolle dem Ziel-Benutzer zuweisen
                     $this->userRepository->updateUserRole($request->targetUserId, $request->roleId, $now);
 

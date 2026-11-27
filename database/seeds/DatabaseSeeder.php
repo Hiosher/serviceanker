@@ -339,7 +339,7 @@ final class DatabaseSeeder
 
             // ------------------------------------------------------------------------
             // 4. Benutzer anlegen
-            // Core: Nur 'admin'
+            // Core: Zwei Administratoren ('admin' & 'admin2' für das 4-Augen-Prinzip)
             // Testdaten: Zusätzlich 'revisor', 'teamlead', 'agent', 'approver', 'requester'
             // ------------------------------------------------------------------------
             $envAdminPassword = getenv('ADMIN_INITIAL_PASSWORD');
@@ -353,8 +353,24 @@ final class DatabaseSeeder
                 $defaultPassword = $generatedAdminPassword;
             }
             $mustChangeAdminPassword = ($generatedAdminPassword !== null);
+
+            $envAdmin2Password = getenv('ADMIN2_INITIAL_PASSWORD');
+            $generatedAdmin2Password = null;
+            if ($envAdmin2Password !== false && $envAdmin2Password !== '') {
+                $defaultPassword2 = $envAdmin2Password;
+            } elseif (!empty($adminPassword)) {
+                $defaultPassword2 = $adminPassword;
+            } elseif ($envAdminPassword !== false && $envAdminPassword !== '') {
+                $defaultPassword2 = $envAdminPassword;
+            } else {
+                $generatedAdmin2Password = bin2hex(\random_bytes(12));
+                $defaultPassword2 = $generatedAdmin2Password;
+            }
+            $mustChangeAdmin2Password = ($generatedAdmin2Password !== null);
+
             $algo = defined('PASSWORD_ARGON2ID') ? PASSWORD_ARGON2ID : PASSWORD_BCRYPT;
             $adminPasswordHash = password_hash($defaultPassword, $algo);
+            $admin2PasswordHash = password_hash($defaultPassword2, $algo);
             $testPasswordHash = password_hash('Password123!', $algo);
 
             $adminUser = [
@@ -367,7 +383,17 @@ final class DatabaseSeeder
                 'password_hash' => $adminPasswordHash,
             ];
 
-            $usersToSeed = [$adminUser];
+            $admin2User = [
+                'role_slug'     => 'admin',
+                'username'      => 'admin2',
+                'email'         => getenv('ADMIN2_EMAIL') ?: 'admin2@serviceanker.local',
+                'first_name'    => 'Zweiter',
+                'last_name'     => 'Administrator',
+                'department'    => 'IT-Governance & Platform',
+                'password_hash' => $admin2PasswordHash,
+            ];
+
+            $usersToSeed = [$adminUser, $admin2User];
 
             if ($withTestData) {
                 $testUsers = [
@@ -463,7 +489,10 @@ final class DatabaseSeeder
                     ], JSON_THROW_ON_ERROR),
                 ]);
 
-                if ($u['username'] === 'admin' && $mustChangeAdminPassword) {
+                $isSeededAdmin = in_array($u['username'], ['admin', 'admin2'], true);
+                $mustChangeThisAdmin = ($u['username'] === 'admin' && $mustChangeAdminPassword)
+                    || ($u['username'] === 'admin2' && $mustChangeAdmin2Password);
+                if ($mustChangeThisAdmin) {
                     try {
                         $pdo->prepare("UPDATE `users` SET `must_change_password` = 1 WHERE `id` = :id")
                             ->execute([':id' => $newUserId]);
@@ -471,10 +500,13 @@ final class DatabaseSeeder
                         // Tolerieren falls Minimal-/Mock-Schema must_change_password nicht abbildet
                     }
                 }
-                $label = ($u['username'] === 'admin') ? '[+] System-Administrator' : '  [+] Benutzer';
+                $label = $isSeededAdmin ? '[+] System-Administrator' : '  [+] Benutzer';
                 $log("{$label} '{$u['username']}' ({$u['role_slug']}) angelegt (ID: {$newUserId}).");
                 if ($u['username'] === 'admin' && $generatedAdminPassword !== null) {
                     $log("[!] Einmal-Initialpasswort für 'admin': {$generatedAdminPassword} (Passwortwechsel beim ersten Login erzwungen)");
+                }
+                if ($u['username'] === 'admin2' && $generatedAdmin2Password !== null) {
+                    $log("[!] Einmal-Initialpasswort für 'admin2': {$generatedAdmin2Password} (Passwortwechsel beim ersten Login erzwungen)");
                 }
             }
 

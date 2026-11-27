@@ -632,9 +632,9 @@ class ScimProvisioningService
         try {
             // Prüfung auf Statusänderung (Aktivierung / Deaktivierung)
             if ($user->isActive && !$targetActive) {
-                // Letzter Admin-Schutz
-                if ($user->role === UserRole::ADMIN && $this->userRepository->countActiveAdmins() <= 1) {
-                    throw new ScimException('Der letzte aktive Systemadministrator darf nicht deprovisioniert werden.', 400);
+                // 4AP- & Lockout-Schutz: Mindestens zwei aktive Admins erforderlich
+                if ($user->role === UserRole::ADMIN && $this->userRepository->countActiveAdmins() <= UserService::MIN_ACTIVE_ADMINS) {
+                    throw new ScimException('Es müssen stets mindestens zwei aktive Systemadministratoren vorhanden sein (4-Augen-Prinzip).', 400);
                 }
                 $this->userRepository->reassignOpenTickets($user->id, null);
                 $this->userRepository->deactivateUser($user->id, $now);
@@ -853,9 +853,9 @@ class ScimProvisioningService
             // 1. Statuswechsel verarbeiten
             if ($newActive !== null) {
                 if ($user->isActive && !$newActive) {
-                    // Letzter Admin-Schutz
-                    if ($user->role === UserRole::ADMIN && $this->userRepository->countActiveAdmins() <= 1) {
-                        throw new ScimException('Der letzte aktive Systemadministrator darf nicht deprovisioniert werden.', 400);
+                    // 4AP- & Lockout-Schutz: Mindestens zwei aktive Admins erforderlich
+                    if ($user->role === UserRole::ADMIN && $this->userRepository->countActiveAdmins() <= UserService::MIN_ACTIVE_ADMINS) {
+                        throw new ScimException('Es müssen stets mindestens zwei aktive Systemadministratoren vorhanden sein (4-Augen-Prinzip).', 400);
                     }
                     $this->userRepository->reassignOpenTickets($user->id, null);
                     $this->userRepository->deactivateUser($user->id, $now);
@@ -944,8 +944,8 @@ class ScimProvisioningService
             throw new ScimException("Benutzer mit ID {$id} wurde nicht gefunden.", 404);
         }
 
-        if ($user->role === UserRole::ADMIN && $this->userRepository->countActiveAdmins() <= 1) {
-            throw new ScimException('Der letzte aktive Systemadministrator darf nicht gelöscht oder deprovisioniert werden.', 400);
+        if ($user->role === UserRole::ADMIN && $this->userRepository->countActiveAdmins() <= UserService::MIN_ACTIVE_ADMINS) {
+            throw new ScimException('Es müssen stets mindestens zwei aktive Systemadministratoren vorhanden sein (4-Augen-Prinzip).', 400);
         }
 
         $now = $this->clock->now();

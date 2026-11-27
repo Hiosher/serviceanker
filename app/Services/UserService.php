@@ -25,13 +25,14 @@ use Throwable;
  * Domänen-Service für die Benutzerverwaltung, Rollenzuweisung, Kontodeaktivierung und Kennwortänderung.
  *
  * Architektur- & Sicherheits-Invarianten:
- * - Schützt das letzte aktive Administrator-Konto vor Deaktivierung oder Herabstufung der Admin-Rolle
- *   (Selbst-Aussperrungsschutz).
+ * - Schützt die Mindestanzahl von zwei aktiven Administrator-Konten (`MIN_ACTIVE_ADMINS = 2`) vor
+ *   Deaktivierung oder Herabstufung der Admin-Rolle (4-Augen-Prinzip / Selbst-Aussperrungsschutz).
  * - Leitet Rollenwechsel auf eine dem 4-Augen-Prinzip unterliegende Zielrolle automatisch in einen
  *   `PermissionGrantRequest` (`ROLE_ASSIGNMENT`) um, statt die Rolle sofort aktiv zu schalten.
  */
 final class UserService
 {
+    public const MIN_ACTIVE_ADMINS = 2;
     private readonly PermissionRepository $permissionRepository;
     private readonly PermissionGrantRequestRepository $permissionGrantRepo;
 
@@ -97,14 +98,14 @@ final class UserService
             );
         }
 
-        // Lockout-Schutz: Letzter Admin darf nicht degradiert werden
-        $isAdmin = ($existingUser->role === UserRole::ADMIN);
+        // Lockout- & 4AP-Schutz: Es müssen stets mindestens zwei aktive Admins verbleiben
+        $isAdmin = ($existingUser->role === UserRole::ADMIN && $existingUser->isActive);
         $willRemainAdmin = ($targetRole->slug === 'admin' || $targetRole->baseRole === UserRole::ADMIN);
         if ($isAdmin && !$willRemainAdmin) {
             $activeAdmins = $this->userRepository->countActiveAdmins();
-            if ($activeAdmins <= 1) {
+            if ($activeAdmins <= self::MIN_ACTIVE_ADMINS) {
                 throw new ValidationException(
-                    'Der letzte aktive Systemadministrator kann nicht degradiert werden (Schutz vor administrativem Lockout).'
+                    'Es müssen stets mindestens zwei aktive Systemadministratoren vorhanden sein (4-Augen-Prinzip / Schutz vor administrativem Lockout).'
                 );
             }
         }
@@ -274,12 +275,12 @@ final class UserService
                 return;
             }
 
-            // Lockout-Schutz: Letzter Admin darf nicht deaktiviert werden
+            // Lockout- & 4AP-Schutz: Es müssen stets mindestens zwei aktive Admins verbleiben
             if ($user->role === UserRole::ADMIN) {
                 $activeAdmins = $this->userRepository->countActiveAdmins();
-                if ($activeAdmins <= 1) {
+                if ($activeAdmins <= self::MIN_ACTIVE_ADMINS) {
                     throw new ValidationException(
-                        'Der letzte aktive Systemadministrator kann nicht deaktiviert werden (Schutz vor administrativem Lockout).'
+                        'Es müssen stets mindestens zwei aktive Systemadministratoren vorhanden sein (4-Augen-Prinzip / Schutz vor administrativem Lockout).'
                     );
                 }
             }

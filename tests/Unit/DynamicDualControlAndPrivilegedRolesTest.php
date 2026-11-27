@@ -108,7 +108,11 @@ final class DynamicDualControlAndPrivilegedRolesTest
 
         $auditRecords = [];
         $auditLogger = $this->createAuditLogger($auditRecords);
-        $roleRepo = new class($this->pdo) extends RoleRepository {};
+        $roleRepo = new class($this->pdo) extends RoleRepository {
+            public function findById(int $id): ?Role {
+                return new Role($id, 'auditor', 'Auditor', null, false, UserRole::REVISOR, new DateTimeImmutable());
+            }
+        };
 
         $roleService = new RoleService(
             pdo: $this->pdo,
@@ -177,7 +181,11 @@ final class DynamicDualControlAndPrivilegedRolesTest
 
         $auditRecords = [];
         $auditLogger = $this->createAuditLogger($auditRecords);
-        $roleRepo = new class($this->pdo) extends RoleRepository {};
+        $roleRepo = new class($this->pdo) extends RoleRepository {
+            public function findById(int $id): ?Role {
+                return new Role($id, 'auditor', 'Auditor', null, false, UserRole::REVISOR, new DateTimeImmutable());
+            }
+        };
 
         $roleService = new RoleService(
             pdo: $this->pdo,
@@ -640,7 +648,11 @@ final class DynamicDualControlAndPrivilegedRolesTest
             }
         };
 
-        $roleRepo = new class($this->pdo) extends RoleRepository {};
+        $roleRepo = new class($this->pdo) extends RoleRepository {
+            public function findById(int $id): ?Role {
+                return new Role($id, 'auditor', 'Auditor', null, false, UserRole::REVISOR, new DateTimeImmutable());
+            }
+        };
         $permRepo = new class($this->pdo) extends PermissionRepository {};
         $records = [];
         $auditLogger = $this->createAuditLogger($records);
@@ -690,9 +702,16 @@ final class DynamicDualControlAndPrivilegedRolesTest
         );
 
         $userRoleAssigned = 0;
-        $userRepo = new class($this->pdo, $userRoleAssigned) extends UserRepository {
-            public function __construct(PDO $pdo, public int &$assignedRoleId) {
+        $targetUser = $this->createUserMock(42, 2, 'Agent', 'max.mustermann', 'max@example.com', 'Max', 'Mustermann');
+        $userRepo = new class($this->pdo, $userRoleAssigned, $targetUser) extends UserRepository {
+            public function __construct(PDO $pdo, public int &$assignedRoleId, private User $user) {
                 parent::__construct($pdo);
+            }
+            public function findById(int $id): ?User {
+                return $id === 42 ? $this->user : null;
+            }
+            public function countActiveAdmins(): int {
+                return 2;
             }
             public function updateUserRole(int $userId, int $roleId, DateTimeImmutable $now): void {
                 $this->assignedRoleId = $roleId;
@@ -716,7 +735,11 @@ final class DynamicDualControlAndPrivilegedRolesTest
             }
         };
 
-        $roleRepo = new class($this->pdo) extends RoleRepository {};
+        $roleRepo = new class($this->pdo) extends RoleRepository {
+            public function findById(int $id): ?Role {
+                return new Role($id, 'auditor', 'Auditor', null, false, UserRole::REVISOR, new DateTimeImmutable());
+            }
+        };
         $permRepo = new class($this->pdo) extends PermissionRepository {};
         $auditRecords = [];
         $auditLogger = $this->createAuditLogger($auditRecords);
