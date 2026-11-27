@@ -754,7 +754,7 @@ $isTerminalRejected = in_array($procurement->status, [\App\Enums\ProcurementStat
                                     title="Antragsangaben, Vorphasen und Unterlagen in der rechten Seitenleiste einblenden">
                                 <?= svg_icon('book-open') ?> Akte einblenden
                             </button>
-                            <?php if ($canDecideThisGate && $gate->isActionable() && !$procurement->status->isTerminal()): ?>
+                            <?php if (!empty($aiAvailable) && $canDecideThisGate && $gate->isActionable() && !$procurement->status->isTerminal()): ?>
                                 <button type="button"
                                         class="btn btn-secondary btn-sm btn-ai-gate-prefill"
                                         data-proc-id="<?= e((string) $procurement->id) ?>"
@@ -1604,7 +1604,11 @@ $isTerminalRejected = in_array($procurement->status, [\App\Enums\ProcurementStat
                                     <?= e($att->documentCategory->label()) ?>
                                 </span>
                                 <?php if ($att->hasExtractedText()): ?>
-                                    <span class="badge badge-success">Für KI-Analyse bereit</span>
+                                    <?php if (!empty($aiAvailable)): ?>
+                                        <span class="badge badge-success">Für KI-Analyse bereit</span>
+                                    <?php else: ?>
+                                        <span class="badge badge-neutral">Text extrahiert</span>
+                                    <?php endif; ?>
                                 <?php else: ?>
                                     <span class="badge badge-neutral">Binärdatei</span>
                                 <?php endif; ?>

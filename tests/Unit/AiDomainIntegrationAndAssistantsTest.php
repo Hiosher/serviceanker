@@ -119,6 +119,7 @@ final class AiDomainIntegrationAndAssistantsTest
         $this->testSuggestTriageAndApplyTriage();
         $this->testDraftKnowledgeArticle();
         $this->testSmartSearchServiceWithCenterGovernance();
+        $this->testUiAvailabilityForTicketAndProcurement();
 
         echo "✅ [OK] AiDomainIntegrationAndAssistantsTest: Alle {$this->assertions} Assertions erfolgreich bestanden.\n";
     }
@@ -770,6 +771,126 @@ final class AiDomainIntegrationAndAssistantsTest
 
         $this->assert($llmClientCalled, "LLM muss für IT-Center aufgerufen werden");
         $this->assert($resIt->llmEnhanced, "Antwort muss als llmEnhanced markiert sein");
+    }
+
+    private function testUiAvailabilityForTicketAndProcurement(): void
+    {
+        $pdo = new MockAiAssistantPdo();
+        $clock = new MockAiClock(new DateTimeImmutable('2026-10-27 12:00:00'));
+
+        $ticketIt = $this->createSampleTicket(1, 1);
+        $ticketHr = $this->createSampleTicket(2, 2);
+
+        $ticketRepo = new class($pdo, $ticketIt, $ticketHr) extends TicketRepository {
+            public function __construct(PDO $p, private Ticket $t1, private Ticket $t2) { parent::__construct($p); }
+            public function findById(int $id): ?Ticket { return $id === 1 ? $this->t1 : ($id === 2 ? $this->t2 : null); }
+        };
+
+        $scRepo = new class($pdo) extends ServiceCenterRepository {
+            public function __construct(PDO $p) { parent::__construct($p); }
+            public function findById(int $id): ?ServiceCenter {
+                return new ServiceCenter(
+                    id: $id,
+                    slug: $id === 1 ? 'it' : 'hr',
+                    codePrefix: $id === 1 ? 'IT' : 'HR',
+                    name: $id === 1 ? 'IT Support' : 'HR',
+                    aiEnabled: $id === 1,
+                );
+            }
+        };
+
+        $llmRepo = new class($pdo) extends LlmConfigurationRepository {
+            public function __construct(PDO $p) { parent::__construct($p); }
+            public function findConfig(): ?LlmConfiguration {
+                return LlmConfiguration::fromDatabaseRow(['id' => 1, 'is_enabled' => 1, 'provider' => 'ollama', 'api_url' => 'http://localhost:11434', 'model_name' => 'llama3.2']);
+            }
+        };
+
+        $taskRepo = new class($pdo) extends AiTaskConfigurationRepository {
+            public function __construct(PDO $p) { parent::__construct($p); }
+            public function ensureDefaultTasksExist(): void {}
+            public function findByTask(AiTask $task): ?AiTaskConfiguration {
+                return AiTaskConfiguration::fromDatabaseRow([
+                    'id'              => 1,
+                    'task_key'        => $task->value,
+                    'is_enabled'      => $task === AiTask::TICKET_TRIAGE ? 0 : 1,
+                    'provider'        => 'ollama',
+                    'model_name'      => 'llama3.2',
+                    'temperature'     => 0.2,
+                    'max_tokens'      => 300,
+                    'timeout_seconds' => 3,
+                    'system_prompt'   => 'Test',
+                ]);
+            }
+        };
+
+        $auditLogger = new AuditLoggerService(new class($pdo) extends AuditLogRepository { public function __construct(PDO $p) { parent::__construct($p); } }, $clock);
+        $llmClient = new OllamaClient(fn() => ['code' => 200, 'body' => '{}', 'error' => null]);
+
+        // 1. KI-Modul aktiviert
+        $moduleEnabledSvc = new class($pdo) extends ModuleManagementService {
+            public function __construct(PDO $p) { parent::__construct($p); }
+            public function isEnabled(SystemModule|string $module): bool { return true; }
+        };
+        $aiConfigEnabled = new AiConfigurationService($pdo, $taskRepo, $llmRepo, $llmClient, $auditLogger, $moduleEnabledSvc, $clock);
+        $ticketAiEnabled = new TicketAiAssistantService($aiConfigEnabled, $ticketRepo, $scRepo, $auditLogger, $clock, $llmClient, $pdo);
+
+        $itAvail = $ticketAiEnabled->getUiAvailabilityForTicket(1);
+        $this->assert($itAvail['allowed'] === true, "IT-Center mit aktivem KI-Modul muss KI-Buttons erlauben");
+        $this->assert($itAvail['summary'] === true, "Summary-Button muss verfügbar sein");
+        $this->assert($itAvail['reply'] === true, "Reply-Button muss verfügbar sein");
+        $this->assert($itAvail['kb_draft'] === true, "KB-Draft-Button muss verfügbar sein");
+        $this->assert($itAvail['triage'] === false, "Deaktivierter Triage-Task muss Triage-Button ausblenden");
+        $this->assert($ticketAiEnabled->isTaskAvailableForTicket(1, AiTask::TICKET_REPLY) === true, "isTaskAvailableForTicket muss true für aktiven Task liefern");
+        $this->assert($ticketAiEnabled->isTaskAvailableForTicket(1, AiTask::TICKET_TRIAGE) === false, "isTaskAvailableForTicket muss false für inaktiven Task liefern");
+
+        $hrAvail = $ticketAiEnabled->getUiAvailabilityForTicket(2);
+        $this->assert($hrAvail['allowed'] === false, "HR-Center (ai_enabled=false) darf keine KI-Buttons anzeigen");
+        $this->assert($hrAvail['summary'] === false && $hrAvail['reply'] === false && $hrAvail['triage'] === false && $hrAvail['kb_draft'] === false, "Alle KI-Buttons müssen bei gesperrtem Service-Center false sein");
+
+        // 2. KI-Modul deaktiviert
+        $moduleDisabledSvc = new class($pdo) extends ModuleManagementService {
+            public function __construct(PDO $p) { parent::__construct($p); }
+            public function isEnabled(SystemModule|string $module): bool { return false; }
+        };
+        $aiConfigDisabled = new AiConfigurationService($pdo, $taskRepo, $llmRepo, $llmClient, $auditLogger, $moduleDisabledSvc, $clock);
+        $ticketAiDisabled = new TicketAiAssistantService($aiConfigDisabled, $ticketRepo, $scRepo, $auditLogger, $clock, $llmClient, $pdo);
+
+        $itAvailModOff = $ticketAiDisabled->getUiAvailabilityForTicket(1);
+        $this->assert($itAvailModOff['allowed'] === false && $itAvailModOff['summary'] === false, "Bei deaktiviertem KI-Modul müssen alle Ticket-KI-Buttons ausgeblendet sein");
+
+        // 3. Anwendungsbeschaffung: Verfügbarkeit & Intake-Prüfung per serviceCenterId
+        $procAiEnabled = new \App\Services\AppProcurementAiAssistantService(
+            pdo:                     $pdo,
+            aiConfigService:         $aiConfigEnabled,
+            serviceCenterRepository: $scRepo,
+            llmClient:               $llmClient,
+        );
+        $this->assert($procAiEnabled->isAiAnalysisAvailable(1) === true, "Beschaffungs-KI muss für IT-Center verfügbar sein");
+        $this->assert($procAiEnabled->isAiAnalysisAvailable(2) === false, "Beschaffungs-KI muss für HR-Center (ai_enabled=false) gesperrt sein");
+
+        $blockedRes = $procAiEnabled->analyzeDocumentsForSchema(
+            new \App\DTOs\Procurement\AnalyzeProcurementDocumentsRequestDto(
+                procurementId:      null,
+                blueprintId:        1,
+                gateInstanceId:     null,
+                targetContext:      'intake',
+                targetFormSchema:   [],
+                attachmentIds:      [],
+                inlineDocumentText: 'Produktdatenblatt Test',
+                inlineDocumentName: 'test.txt',
+                serviceCenterId:    2,
+            )
+        );
+        $this->assert($blockedRes->success === false, "Intake-Analyse für Service-Center mit ai_enabled=false muss abgelehnt werden");
+
+        $procAiDisabled = new \App\Services\AppProcurementAiAssistantService(
+            pdo:                     $pdo,
+            aiConfigService:         $aiConfigDisabled,
+            serviceCenterRepository: $scRepo,
+            llmClient:               $llmClient,
+        );
+        $this->assert($procAiDisabled->isAiAnalysisAvailable(1) === false, "Beschaffungs-KI muss bei deaktiviertem KI-Modul gesperrt sein");
     }
 }
 

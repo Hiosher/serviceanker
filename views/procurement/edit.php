@@ -93,28 +93,30 @@ $selectedMap = [
         </div>
 
         <!-- Optionale KI-Vorbefüllung aus Herstellerunterlagen -->
-        <details class="proc-accordion mb-4" id="step-1-ai-box">
-            <summary>
-                <span style="display: inline-flex; align-items: center; gap: 0.5rem;">
-                    <?= svg_icon('sparkles') ?>
-                    <span>Optionale KI-Dokumentenanalyse (Herstellerunterlage auswerten)</span>
-                    <span class="badge badge-neutral">Optional</span>
-                </span>
-                <span class="badge badge-info">KI-Entwurf</span>
-            </summary>
-            <div class="proc-accordion-body">
-                <p class="text-muted small mb-2">
-                    Lade ein Produktdatenblatt, Angebot oder eine Leistungsbeschreibung hoch, um Felder als Entwurf zu ergänzen.
-                </p>
-                <div class="proc-toolbar-actions">
-                    <input type="file" id="ai_intake_doc_input" class="form-control form-control-sm" style="max-width: 340px;" accept=".pdf,.txt,.md,.docx,.html,.json,.csv">
-                    <button type="button" id="btn_ai_prefill_intake" class="btn btn-secondary btn-sm">
-                        <?= svg_icon('sparkles') ?> Unterlage auswerten
-                    </button>
-                    <span id="ai_intake_status" class="small text-muted"></span>
+        <?php if (!empty($aiModuleEnabled)): ?>
+            <details class="proc-accordion mb-4" id="step-1-ai-box" data-ai-available="<?= !empty($aiAvailable) ? '1' : '0' ?>"<?= empty($aiAvailable) ? ' hidden' : '' ?>>
+                <summary>
+                    <span style="display: inline-flex; align-items: center; gap: 0.5rem;">
+                        <?= svg_icon('sparkles') ?>
+                        <span>Optionale KI-Dokumentenanalyse (Herstellerunterlage auswerten)</span>
+                        <span class="badge badge-neutral">Optional</span>
+                    </span>
+                    <span class="badge badge-info">KI-Entwurf</span>
+                </summary>
+                <div class="proc-accordion-body">
+                    <p class="text-muted small mb-2">
+                        Lade ein Produktdatenblatt, Angebot oder eine Leistungsbeschreibung hoch, um Felder als Entwurf zu ergänzen.
+                    </p>
+                    <div class="proc-toolbar-actions">
+                        <input type="file" id="ai_intake_doc_input" class="form-control form-control-sm" style="max-width: 340px;" accept=".pdf,.txt,.md,.docx,.html,.json,.csv">
+                        <button type="button" id="btn_ai_prefill_intake" class="btn btn-secondary btn-sm">
+                            <?= svg_icon('sparkles') ?> Unterlage auswerten
+                        </button>
+                        <span id="ai_intake_status" class="small text-muted"></span>
+                    </div>
                 </div>
-            </div>
-        </details>
+            </details>
+        <?php endif; ?>
 
         <form method="post" action="/app-procurement/<?= e((string) $procurement->id) ?>/edit" enctype="multipart/form-data" id="procurement-edit-form" data-procurement-wizard="1">
             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
@@ -223,7 +225,7 @@ $selectedMap = [
                                     <small class="text-muted d-block mb-1"><?= e($gHelp) ?></small>
                                 <?php endif; ?>
                                 <input type="text" class="form-control" value="<?= e($singleSc->name) ?><?= $singleSc->codePrefix !== '' ? ' (' . e($singleSc->codePrefix) . ')' : '' ?>" readonly>
-                                <input type="hidden" id="service_center_id" name="service_center_id" value="<?= e((string) $singleSc->id) ?>">
+                                <input type="hidden" id="service_center_id" name="service_center_id" value="<?= e((string) $singleSc->id) ?>" data-ai-enabled="<?= $singleSc->aiEnabled ? '1' : '0' ?>">
                             </div>
                         <?php else: ?>
                             <div class="form-group mb-3">
@@ -232,9 +234,9 @@ $selectedMap = [
                                     <small class="text-muted d-block mb-1"><?= e($gHelp) ?></small>
                                 <?php endif; ?>
                                 <select id="service_center_id" name="service_center_id" class="form-control" required>
-                                    <option value="">– Bitte Service-Center wählen –</option>
+                                    <option value="" data-ai-enabled="0">– Bitte Service-Center wählen –</option>
                                     <?php foreach ($filteredServiceCenters as $sc): ?>
-                                        <option value="<?= e((string) $sc->id) ?>" <?= ($preselectedScId === (int) $sc->id) ? 'selected' : '' ?>>
+                                        <option value="<?= e((string) $sc->id) ?>" data-ai-enabled="<?= $sc->aiEnabled ? '1' : '0' ?>" <?= ($preselectedScId === (int) $sc->id) ? 'selected' : '' ?>>
                                             <?= e($sc->name) ?><?= $sc->codePrefix !== '' ? ' (' . e($sc->codePrefix) . ')' : '' ?>
                                         </option>
                                     <?php endforeach; ?>

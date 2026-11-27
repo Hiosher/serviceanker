@@ -67,6 +67,7 @@ final readonly class TicketController
         private ?\App\Services\CannedResponseService $cannedResponseService = null,
         private ?\App\Services\MacroExecutionService $macroExecutionService = null,
         private ?\App\Repositories\UserRepository $userRepository = null,
+        private ?\App\Services\TicketAiAssistantService $ticketAiAssistantService = null,
     ) {}
 
     public function index(Request $request): void
@@ -545,6 +546,21 @@ final readonly class TicketController
             }
         }
 
+        $aiAvailability = [
+            'allowed'  => false,
+            'summary'  => false,
+            'reply'    => false,
+            'triage'   => false,
+            'kb_draft' => false,
+        ];
+        if ($role->isStaff() && $this->ticketAiAssistantService !== null) {
+            try {
+                $aiAvailability = $this->ticketAiAssistantService->getUiAvailabilityForTicket($ticketId);
+            } catch (Throwable) {
+                // Graceful Degradation: Bei Fehler bleiben KI-Buttons ausgeblendet
+            }
+        }
+
         View::render('tickets/show', [
             'pageTitle'            => $details['ticket']->ticketNumber . ' – ' . $details['ticket']->title,
             'ticket'               => $details['ticket'],
@@ -577,6 +593,7 @@ final readonly class TicketController
             'emailsByCommentId'   => $emailsByCommentId,
             'threadEmails'        => $threadEmails,
             'initialInboundEmail' => $initialInboundEmail,
+            'aiAvailability'      => $aiAvailability,
         ]);
     }
 

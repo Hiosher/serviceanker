@@ -174,9 +174,13 @@ function initWizardForm() {
             btnAi.disabled = true;
 
             const bpInput = document.getElementById('blueprint_id');
+            const scInput = document.getElementById('service_center_id');
             const fd = new FormData();
             fd.append('_csrf_token', getCsrfToken());
             fd.append('blueprint_id', bpInput ? bpInput.value : '0');
+            if (scInput && scInput.value) {
+                fd.append('service_center_id', scInput.value);
+            }
             fd.append('vendor_document', fileAi.files[0]);
 
             fetch('/api/app-procurement/ai/prefill-intake', {
@@ -313,7 +317,9 @@ function initWizardForm() {
             if (p) p.style.display = i === currentStep ? '' : 'none';
         }
         if (aiBox) {
-            aiBox.style.display = currentStep === 1 ? '' : 'none';
+            const isAiAllowed = aiBox.dataset.aiAvailable !== '0';
+            aiBox.hidden = !isAiAllowed;
+            aiBox.style.display = currentStep === 1 && isAiAllowed ? '' : 'none';
         }
         document.querySelectorAll('.proc-wizard-step-btn').forEach((btn) => {
             const s = parseInt(btn.getAttribute('data-step'), 10);
@@ -361,6 +367,24 @@ function initWizardForm() {
                 reqEl.removeAttribute('required');
             });
         });
+    }
+
+    const serviceCenterEl = document.getElementById('service_center_id');
+    if (serviceCenterEl && aiBox) {
+        const syncAiBoxVisibility = () => {
+            let scAiEnabled = true;
+            if (serviceCenterEl.tagName === 'SELECT') {
+                const selectedOpt = serviceCenterEl.options[serviceCenterEl.selectedIndex];
+                scAiEnabled = selectedOpt ? selectedOpt.getAttribute('data-ai-enabled') === '1' : false;
+            } else {
+                scAiEnabled = serviceCenterEl.getAttribute('data-ai-enabled') !== '0';
+            }
+            aiBox.dataset.aiAvailable = scAiEnabled ? '1' : '0';
+            aiBox.hidden = !scAiEnabled;
+            aiBox.style.display = currentStep === 1 && scAiEnabled ? '' : 'none';
+        };
+        serviceCenterEl.addEventListener('change', syncAiBoxVisibility);
+        syncAiBoxVisibility();
     }
 
     setStep(1);

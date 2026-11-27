@@ -18,6 +18,7 @@ final readonly class AnalyzeProcurementDocumentsRequestDto
         public array $attachmentIds = [],
         public ?string $inlineDocumentText = null,
         public ?string $inlineDocumentName = null,
+        public ?int $serviceCenterId = null,
     ) {}
 }
 

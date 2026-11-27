@@ -80,9 +80,10 @@ final readonly class AppProcurementApiController
     public function aiPrefillIntake(Request $request): void
     {
         try {
-            $blueprintId = (int) $request->input('blueprint_id', 0);
-            $inlineText  = trim((string) $request->input('document_text', ''));
-            $docName     = trim((string) $request->input('document_name', 'Herstellerunterlage'));
+            $blueprintId     = (int) $request->input('blueprint_id', 0);
+            $serviceCenterId = (int) $request->input('service_center_id', 0);
+            $inlineText      = trim((string) $request->input('document_text', ''));
+            $docName         = trim((string) $request->input('document_name', 'Herstellerunterlage'));
 
             $file = $request->file('vendor_document');
             if ($file !== null && $file->isValidUpload() && is_file($file->tmpPath)) {
@@ -104,6 +105,9 @@ final readonly class AppProcurementApiController
                 try {
                     $bp = $this->blueprintService->getBlueprintById($blueprintId);
                     $intakeSchema = $bp->intakeFormSchema;
+                    if ($serviceCenterId <= 0 && $bp->defaultServiceCenterId !== null) {
+                        $serviceCenterId = $bp->defaultServiceCenterId;
+                    }
                 } catch (Throwable) {
                     $intakeSchema = [];
                 }
@@ -119,6 +123,7 @@ final readonly class AppProcurementApiController
                     attachmentIds:      [],
                     inlineDocumentText: $inlineText,
                     inlineDocumentName: $docName,
+                    serviceCenterId:    $serviceCenterId > 0 ? $serviceCenterId : null,
                 )
             );
 

@@ -84,6 +84,48 @@ final readonly class TicketAiAssistantService
     }
 
     /**
+     * Prüft, ob ein spezifischer KI-Task für ein bestimmtes Ticket verfügbar ist.
+     * Kriterien:
+     * 1. Globales System-Modul SystemModule::AI_ASSISTANT aktiv
+     * 2. Ticket existiert und Service-Center hat ai_enabled = true (Leitplanke 6)
+     * 3. Aufgabenspezifischer AiTask ist aktiviert
+     */
+    public function isTaskAvailableForTicket(int $ticketId, AiTask $task): bool
+    {
+        if (!$this->isAiAllowedForTicket($ticketId)) {
+            return false;
+        }
+
+        return $this->aiConfigService->getActiveTaskConfig($task) !== null;
+    }
+
+    /**
+     * Liefert die Verfügbarkeit aller Ticket-KI-Aktionen für die bedingte Anzeige von UI-Buttons.
+     *
+     * @return array{allowed: bool, summary: bool, reply: bool, triage: bool, kb_draft: bool}
+     */
+    public function getUiAvailabilityForTicket(int $ticketId): array
+    {
+        if (!$this->isAiAllowedForTicket($ticketId)) {
+            return [
+                'allowed'  => false,
+                'summary'  => false,
+                'reply'    => false,
+                'triage'   => false,
+                'kb_draft' => false,
+            ];
+        }
+
+        return [
+            'allowed'  => true,
+            'summary'  => $this->aiConfigService->getActiveTaskConfig(AiTask::TICKET_SUMMARY) !== null,
+            'reply'    => $this->aiConfigService->getActiveTaskConfig(AiTask::TICKET_REPLY) !== null,
+            'triage'   => $this->aiConfigService->getActiveTaskConfig(AiTask::TICKET_TRIAGE) !== null,
+            'kb_draft' => $this->aiConfigService->getActiveTaskConfig(AiTask::KB_DRAFT) !== null,
+        ];
+    }
+
+    /**
      * Maskiert personenbezogene Daten (PII) vor der Übergabe an das Sprachmodell (Leitplanke 2).
      */
     public function sanitizeContext(string $text): string

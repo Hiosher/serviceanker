@@ -184,26 +184,44 @@ final readonly class AppProcurementController
         $roles = $this->roleRepository->findAll();
         $users = $this->userRepository->findAllActive();
         $serviceCenters = $this->serviceCenterRepository->findAllActive();
-        $aiAvailable = $this->aiAssistantService->isAiAnalysisAvailable($activeBlueprint?->defaultServiceCenterId);
+        $bpAllowedScIds = $activeBlueprint?->allowedServiceCenterIds ?? [];
+        $filteredServiceCenters = array_values(array_filter(
+            $serviceCenters,
+            static fn($sc): bool => $bpAllowedScIds === [] || in_array((int) $sc->id, $bpAllowedScIds, true)
+        ));
+        if ($filteredServiceCenters === []) {
+            $filteredServiceCenters = $serviceCenters;
+        }
+        $initialScId = $activeBlueprint?->defaultServiceCenterId ?? ($filteredServiceCenters[0]->id ?? null);
+        $aiModuleEnabled = $this->moduleManagementService->isEnabled(SystemModule::AI_ASSISTANT);
+        $hasAnyAiServiceCenter = false;
+        foreach ($filteredServiceCenters as $sc) {
+            if ($sc->aiEnabled) {
+                $hasAnyAiServiceCenter = true;
+                break;
+            }
+        }
+        $aiAvailable = $aiModuleEnabled && $this->aiAssistantService->isAiAnalysisAvailable($initialScId);
 
         $governanceSchema = AppProcurementBlueprintService::ensurePermanentGovernanceFields(
             $activeBlueprint !== null ? $activeBlueprint->governanceFormSchema : []
         );
 
         View::render('procurement/create', [
-            'pageTitle'          => 'Neue Beschaffung starten – ServiceAnker',
-            'blueprints'         => $blueprints,
-            'activeBlueprint'    => $activeBlueprint,
-            'governanceSchema'   => $governanceSchema,
-            'deploymentModels'   => ApplicationDeploymentModel::cases(),
-            'ciTypes'            => \App\Enums\CiType::cases(),
-            'documentCategories' => ProcurementDocumentCategory::cases(),
-            'users'              => $users,
-            'serviceCenters'     => $serviceCenters,
-            'positions'          => $positions,
-            'roles'              => $roles,
-            'isIrmEnabled'       => $isIrmEnabled,
-            'aiAvailable'        => $aiAvailable,
+            'pageTitle'             => 'Neue Beschaffung starten – ServiceAnker',
+            'blueprints'            => $blueprints,
+            'activeBlueprint'       => $activeBlueprint,
+            'governanceSchema'      => $governanceSchema,
+            'deploymentModels'      => ApplicationDeploymentModel::cases(),
+            'ciTypes'               => \App\Enums\CiType::cases(),
+            'documentCategories'    => ProcurementDocumentCategory::cases(),
+            'users'                 => $users,
+            'serviceCenters'        => $serviceCenters,
+            'positions'             => $positions,
+            'roles'                 => $roles,
+            'isIrmEnabled'          => $isIrmEnabled,
+            'aiModuleEnabled'       => $aiModuleEnabled && $hasAnyAiServiceCenter,
+            'aiAvailable'           => $aiAvailable,
         ]);
     }
 
@@ -423,7 +441,24 @@ final readonly class AppProcurementController
             $roles = $this->roleRepository->findAll();
             $users = $this->userRepository->findAllActive();
             $serviceCenters = $this->serviceCenterRepository->findAllActive();
-            $aiAvailable = $this->aiAssistantService->isAiAnalysisAvailable($proc->serviceCenterId);
+            $bpAllowedScIds = $blueprint->allowedServiceCenterIds;
+            $filteredServiceCenters = array_values(array_filter(
+                $serviceCenters,
+                static fn($sc): bool => $bpAllowedScIds === [] || in_array((int) $sc->id, $bpAllowedScIds, true)
+            ));
+            if ($filteredServiceCenters === []) {
+                $filteredServiceCenters = $serviceCenters;
+            }
+            $effectiveScId = $proc->serviceCenterId ?? $blueprint->defaultServiceCenterId ?? ($filteredServiceCenters[0]->id ?? null);
+            $aiModuleEnabled = $this->moduleManagementService->isEnabled(SystemModule::AI_ASSISTANT);
+            $hasAnyAiServiceCenter = false;
+            foreach ($filteredServiceCenters as $sc) {
+                if ($sc->aiEnabled) {
+                    $hasAnyAiServiceCenter = true;
+                    break;
+                }
+            }
+            $aiAvailable = $aiModuleEnabled && $this->aiAssistantService->isAiAnalysisAvailable($effectiveScId);
 
             $predecessorProc = null;
             $rejectionDetails = null;
@@ -452,6 +487,7 @@ final readonly class AppProcurementController
                 'positions'          => $positions,
                 'roles'              => $roles,
                 'isIrmEnabled'       => $isIrmEnabled,
+                'aiModuleEnabled'    => $aiModuleEnabled && $hasAnyAiServiceCenter,
                 'aiAvailable'        => $aiAvailable,
             ]);
         } catch (NotFoundException $e) {

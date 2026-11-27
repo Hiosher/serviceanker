@@ -91,11 +91,13 @@ class AppProcurementAiAssistantService
      */
     public function analyzeDocumentsForSchema(AnalyzeProcurementDocumentsRequestDto $dto): ProcurementAiPrefillResultDto
     {
-        $serviceCenterId = null;
+        $serviceCenterId = $dto->serviceCenterId;
         $proc = null;
         if ($dto->procurementId !== null && $dto->procurementId > 0) {
             $proc = $this->procurementRepository->findById($dto->procurementId);
-            $serviceCenterId = $proc?->serviceCenterId;
+            if ($proc !== null && $proc->serviceCenterId > 0) {
+                $serviceCenterId = $proc->serviceCenterId;
+            }
         }
 
         if (!$this->isAiAnalysisAvailable($serviceCenterId)) {

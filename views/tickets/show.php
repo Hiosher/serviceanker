@@ -35,9 +35,21 @@ use App\Models\User;
  * @var array<int, TicketEmail> $emailsByCommentId
  * @var list<array<string, mixed>> $cannedResponses
  * @var list<\App\Models\TicketMacro> $availableMacros
+ * @var array{allowed: bool, summary: bool, reply: bool, triage: bool, kb_draft: bool} $aiAvailability
  */
 
 $serviceCenters      = $serviceCenters ?? [];
+$aiAvailability      = $aiAvailability ?? [
+    'allowed'  => false,
+    'summary'  => false,
+    'reply'    => false,
+    'triage'   => false,
+    'kb_draft' => false,
+];
+$canUseAiSummary = $currentRole->isStaff() && !empty($aiAvailability['summary']);
+$canUseAiReply   = $currentRole->isStaff() && !empty($aiAvailability['reply']);
+$canUseAiTriage  = $currentRole->isStaff() && !empty($aiAvailability['triage']);
+$canUseAiKbDraft = $currentRole->isStaff() && !empty($aiAvailability['kb_draft']);
 $workflowSteps       = $workflowSteps ?? [];
 $isWorkflowBlocked   = $isWorkflowBlocked ?? false;
 $childTickets        = $childTickets ?? [];
@@ -168,7 +180,7 @@ if ($catalogItem !== null) {
                 </div>
 
                 <!-- KI-Ticket-Zusammenfassung -->
-                <?php if ($currentRole->isStaff()): ?>
+                <?php if ($currentRole->isStaff() && ($canUseAiSummary || $ticket->aiSummary !== null)): ?>
                     <div class="card ai-summary-card mt-md mb-md p-0" id="ai-summary-card">
                         <div class="flex-between" style="padding: 0.6rem 0.85rem; align-items: center;">
                             <div style="display: flex; align-items: center; gap: 0.45rem;">
@@ -183,15 +195,17 @@ if ($catalogItem !== null) {
                                     <?php endif; ?>
                                 </span>
                             </div>
-                            <div style="display: flex; gap: 0.35rem; align-items: center;">
-                                <button type="button" class="btn btn-sm btn-outline" id="btn-ai-summarize"
-                                        data-ticket-id="<?= (int) $ticket->id ?>"
-                                        data-force-refresh="<?= $ticket->aiSummary !== null ? '1' : '0' ?>"
-                                        style="padding: 2px 8px; font-size: 0.75rem; display: inline-flex; align-items: center; gap: 0.3rem;">
-                                    <?= svg_icon('sparkles', ['class' => 'icon', 'style' => 'width:11px;height:11px;']) ?>
-                                    <span id="btn-ai-summarize-text"><?= $ticket->aiSummary !== null ? 'Aktualisieren' : 'Zusammenfassen' ?></span>
-                                </button>
-                            </div>
+                            <?php if ($canUseAiSummary): ?>
+                                <div style="display: flex; gap: 0.35rem; align-items: center;">
+                                    <button type="button" class="btn btn-sm btn-outline" id="btn-ai-summarize"
+                                            data-ticket-id="<?= (int) $ticket->id ?>"
+                                            data-force-refresh="<?= $ticket->aiSummary !== null ? '1' : '0' ?>"
+                                            style="padding: 2px 8px; font-size: 0.75rem; display: inline-flex; align-items: center; gap: 0.3rem;">
+                                        <?= svg_icon('sparkles', ['class' => 'icon', 'style' => 'width:11px;height:11px;']) ?>
+                                        <span id="btn-ai-summarize-text"><?= $ticket->aiSummary !== null ? 'Aktualisieren' : 'Zusammenfassen' ?></span>
+                                    </button>
+                                </div>
+                            <?php endif; ?>
                         </div>
                         <div id="ai-summary-content" style="padding: 0 0.85rem 0.6rem; <?= $ticket->aiSummary !== null ? '' : 'display:none;' ?>">
                             <div id="ai-summary-text" class="ai-summary-text"><?= e($ticket->aiSummary ?? '') ?></div>
@@ -1091,23 +1105,27 @@ if ($catalogItem !== null) {
                                                 <?php endforeach; ?>
                                             </select>
                                         <?php endif; ?>
-                                        <select id="ai-reply-preset" class="form-control form-control-sm" style="font-size: 0.78rem; padding: 2px 6px; height: auto;">
-                                            <option value="solution">Lösung / Problemlösung</option>
-                                            <option value="inquiry">Rückfrage nach Details</option>
-                                            <option value="status_update">Zwischenstand / In Bearbeitung</option>
-                                        </select>
-                                        <button type="button" class="btn btn-sm btn-outline" id="btn-ai-suggest-reply" data-ticket-id="<?= (int) $ticket->id ?>" style="padding: 2px 8px; font-size: 0.75rem; display: inline-flex; align-items: center; gap: 0.3rem;">
-                                            <?= svg_icon('sparkles', ['class' => 'icon', 'style' => 'width:12px;height:12px;']) ?>
-                                            <span>Antwort vorschlagen</span>
-                                        </button>
+                                        <?php if ($canUseAiReply): ?>
+                                            <select id="ai-reply-preset" class="form-control form-control-sm" style="font-size: 0.78rem; padding: 2px 6px; height: auto;">
+                                                <option value="solution">Lösung / Problemlösung</option>
+                                                <option value="inquiry">Rückfrage nach Details</option>
+                                                <option value="status_update">Zwischenstand / In Bearbeitung</option>
+                                            </select>
+                                            <button type="button" class="btn btn-sm btn-outline" id="btn-ai-suggest-reply" data-ticket-id="<?= (int) $ticket->id ?>" style="padding: 2px 8px; font-size: 0.75rem; display: inline-flex; align-items: center; gap: 0.3rem;">
+                                                <?= svg_icon('sparkles', ['class' => 'icon', 'style' => 'width:12px;height:12px;']) ?>
+                                                <span>Antwort vorschlagen</span>
+                                            </button>
+                                        <?php endif; ?>
                                     </div>
                                 </div>
-                                <div id="ai-reply-banner" class="ai-reply-banner" style="display:none;">
-                                    <div class="flex-between" style="align-items: center;">
-                                        <span><?= svg_icon('sparkles', ['class' => 'icon', 'style' => 'width:12px;height:12px;']) ?> <strong>KI-Vorschlag eingesetzt.</strong> Bitte vor dem Absenden prüfen und ggf. anpassen.</span>
-                                        <button type="button" class="btn btn-sm btn-outline" data-hide-target="ai-reply-banner" style="padding: 1px 5px; font-size: 0.7rem;">&times;</button>
+                                <?php if ($canUseAiReply): ?>
+                                    <div id="ai-reply-banner" class="ai-reply-banner" style="display:none;">
+                                        <div class="flex-between" style="align-items: center;">
+                                            <span><?= svg_icon('sparkles', ['class' => 'icon', 'style' => 'width:12px;height:12px;']) ?> <strong>KI-Vorschlag eingesetzt.</strong> Bitte vor dem Absenden prüfen und ggf. anpassen.</span>
+                                            <button type="button" class="btn btn-sm btn-outline" data-hide-target="ai-reply-banner" style="padding: 1px 5px; font-size: 0.7rem;">&times;</button>
+                                        </div>
                                     </div>
-                                </div>
+                                <?php endif; ?>
                                 <input type="hidden" name="ai_assisted" id="email-ai-assisted" value="0">
                                 <textarea id="email-body" name="body" rows="6" class="form-control"
                                           placeholder="Deine Nachricht..." required></textarea>
@@ -1433,7 +1451,7 @@ if ($catalogItem !== null) {
                         </form>
                     <?php endif; ?>
 
-                    <?php if ($currentRole->isStaff()): ?>
+                    <?php if ($canUseAiTriage): ?>
                         <hr style="border:0;border-top:1px solid var(--border-color);margin:0.8rem 0;">
                         <div style="font-size:0.82rem;">
                             <div class="flex-between" style="align-items:center;">
@@ -1733,7 +1751,7 @@ if ($catalogItem !== null) {
                             </label>
                             <textarea form="form-sticky-status" id="resolution_summary" name="resolution_summary" rows="2" class="form-control"
                                       placeholder="Beschreibung der Lösung..."><?= e($ticket->resolutionSummary ?? '') ?></textarea>
-                            <?php if ($currentRole->isStaff() && !empty($ticket->resolutionSummary)): ?>
+                            <?php if ($canUseAiKbDraft && !empty($ticket->resolutionSummary)): ?>
                                 <div style="margin-top:0.35rem;">
                                     <button type="button" class="btn btn-sm btn-outline" id="btn-ai-kb-draft" data-ticket-id="<?= (int) $ticket->id ?>" style="padding:2px 8px;font-size:0.75rem;display:inline-flex;align-items:center;gap:0.3rem;">
                                         <?= svg_icon('book-open', ['class' => 'icon', 'style' => 'width:12px;height:12px;']) ?> Wissensartikel entwerfen
@@ -1918,6 +1936,7 @@ if ($catalogItem !== null) {
     <?php endif; ?>
 </div>
 
+<?php if ($canUseAiKbDraft): ?>
 <!-- Modal für Wissensartikel-Entwurf (KB) -->
 <div id="dialog-ai-kb-draft" class="dialog-backdrop kb-draft-modal" style="display:none;">
     <div class="card kb-draft-dialog">
@@ -1958,3 +1977,4 @@ if ($catalogItem !== null) {
         </form>
     </div>
 </div>
+<?php endif; ?>
