@@ -28,7 +28,7 @@ Das Modul **Wissensdatenbank (`knowledge_base`)** bündelt geprüfte Selbsthilfe
 * **Interne Bearbeiter-Runbooks (`visibility = internal`):** Ausschließlich für Support-Mitarbeiter (`Agent`, `Teamlead`, `Asset Manager`, `Revisor`, `Admin`) einsehbar. Enthalten technische Diagnoseschritte, Serverpfade oder Admin-Prozeduren.
 * **Known Error Database (`is_known_error = 1` / KEDB):** Dokumentiert bestätigte Fehlerursachen (Root Causes) aus dem Problem Management inklusive eines sofort anwendbaren **Workarounds**, bis der Fehler durch einen Change endgültig behoben ist.
 
-### 2.2 Kategorien-Scopes & Schlagworte (`F-012`, `F-044`)
+### 2.2 Kategorien-Scopes & Schlagworte
 * Jeder Wissensartikel ist einer zentralen Kategorie zugeordnet, die über Scopes (`kb` oder `both`) und optionale Service-Center-Zuordnungen gesteuert wird.
 * Über hinterlegte **Keywords / Tags** (z. B. `outlook, zertifikat, passwort, vpn`) wird der Artikel sowohl bei exakter Stichwortsuche als auch über die optionale semantische KI-Absichtserkennung sofort gefunden.
 
@@ -52,7 +52,7 @@ Das Modul **Wissensdatenbank (`knowledge_base`)** bündelt geprüfte Selbsthilfe
    * Hinterlege prägnante **Schlagworte (Keywords)** für die Deflection-Engine.
    * Verfasse den Inhalt in strukturiertem Markdown (Überschriften, nummerierte Listen, Codeblöcke).
    * Handelt es sich um einen bekannten Fehler mit Zwischenlösung, aktiviere **„Als Known Error (KEDB) markieren“** und trage Symptom, Ursache sowie den konkreten **Workaround** ein.
-2. **KI-gestützter KB-Artikelentwurf aus gelösten Tickets (`F-028`):**
+2. **KI-gestützter KB-Artikelentwurf aus gelösten Tickets:**
    * Ist in einem Ticket eine nachhaltige Lösung dokumentiert, klicke in der Ticket-Ansicht auf **„KI: KB-Artikelentwurf generieren“**.
    * Der KI-Assistent abstrahiert das Problem und die Lösung (unter Entfernung personenbezogener Daten) zu einem strukturierten Entwurf, den du im Editor prüfen, anpassen und veröffentlichen kannst (*Human-in-the-Loop*).
 

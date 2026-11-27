@@ -23,19 +23,19 @@ Das Modul **CMDB, Inventarverwaltung & SACM (`cmdb`)** bildet die technische Kon
 
 ## 2. Admin-GUI & Modul-Konfiguration
 
-### 2.1 Dynamische CI-Typ-Vorlagen konfigurieren (`/admin/cmdb-templates`, `F-015`)
+### 2.1 Dynamische CI-Typ-Vorlagen konfigurieren (`/admin/cmdb-templates`)
 Unter `/admin/cmdb-templates` definierst du für jeden CI-Typ (z. B. *Server*, *Notebook*, *Fachanwendung*, *Datenbank*, *Firewall*), welche spezifischen technischen Attribute erfasst werden:
 1. Wähle einen CI-Typ oder lege ein neues Typ-Schema an.
 2. Definiere die JSON-gestützten Attributfelder (z. B. `cpu_cores`, `ram_gb`, `os_version`, `ip_address`, `hosting_tier`, `rpo_hours`, `rto_hours`) inklusive Datentyp, Pflichtfeld-Status und Auswahloptionen.
 3. Diese Felder stehen sofort in den CMDB-Formularen, im SACM-Baseline-Snapshot und beim CSV/JSON-Import zur Verfügung.
 
-### 2.2 Automatisierte Discovery-Scanner anbinden (`/admin/cmdb-api-keys`, `F-010`)
+### 2.2 Automatisierte Discovery-Scanner anbinden (`/admin/cmdb-api-keys`)
 1. Erstelle unter `/admin/cmdb-api-keys` einen dedizierten API-Schlüssel für deinen Netzwerk- oder Endpoint-Scanner (z. B. *Microsoft Intune*, *Lansweeper*, *OCS Inventory*).
 2. Das Klartext-Token wird nur einmalig bei der Erstellung angezeigt und in der Datenbank ausschließlich als **SHA-256-Hash** gespeichert.
 3. Der Scanner sendet Inventardaten per `POST /api/cmdb/discovery` mit `Authorization: Bearer <TOKEN>`.
 4. **SACM-Drift-Prüfung beim Ingest:** Besitzt ein aktualisiertes CI eine aktive SACM-Baseline und weichen gemeldete Attribute außerhalb eines genehmigten Change-Wartungsfensters vom Soll-Zustand ab, protokolliert der `SacmService` automatisch einen Configuration Drift (`/cmdb/drifts`).
 
-### 2.3 Bidirektionaler externer CMDB-Connector – i-doit (`/admin/external-cmdb`, `F-045`)
+### 2.3 Bidirektionaler externer CMDB-Connector – i-doit (`/admin/external-cmdb`)
 1. **Connector einrichten:** Hinterlege die JSON-RPC-API-URL deiner i-doit-Instanz, den API-Key (AES-256-GCM verschlüsselt), optionale Mandanten-Zugangsdaten sowie das Objekt-Typ-Mapping.
 2. **Inbound-Delta-Sync:** Synchronisiert externe Objekte als lokalen Shadow-Cache (`external_id`, `external_source = 'idoit'`), damit Tickets, Changes und Beschaffungen verzögerungsfrei verknüpft werden können.
 3. **Outbound-Write-Back:** Werden in ServiceAnker durch genehmigte Changes oder Go-Live-Transitionen Attribute oder Lebenszyklus-Status geändert, reiht ServiceAnker einen Write-Back-Job in `cmdb_sync_queue` ein und überträgt die Änderung revisionssicher zurück an i-doit.

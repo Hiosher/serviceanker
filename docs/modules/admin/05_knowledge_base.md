@@ -10,7 +10,7 @@
 
 ## 1. Architektur, Modul-Schalter & Abhängigkeiten
 
-Das Modul **Wissensdatenbank (`knowledge_base`)** stellt die Infrastruktur für redaktionelle Selbsthilfe-Artikel, interne Support-Runbooks, die **Known Error Database (KEDB)** sowie die **Smart-Search Ticket Deflection Engine (`F-012`)** bereit. Es nutzt die zentrale Kategorienverwaltung (`CategoryService`) und arbeitet bei aktiviertem KI-Modul eng mit dem semantischen Such- und Artikelentwurfs-Assistenten zusammen.
+Das Modul **Wissensdatenbank (`knowledge_base`)** stellt die Infrastruktur für redaktionelle Selbsthilfe-Artikel, interne Support-Runbooks, die **Known Error Database (KEDB)** sowie die **Smart-Search Ticket Deflection Engine** bereit. Es nutzt die zentrale Kategorienverwaltung (`CategoryService`) und arbeitet bei aktiviertem KI-Modul eng mit dem semantischen Such- und Artikelentwurfs-Assistenten zusammen.
 
 | Verwaltungsbereich | URL-Pfad | Zuständiger Admin-/Fach-Controller | Kern-Services & Tabellen |
 | :--- | :--- | :--- | :--- |
@@ -22,13 +22,13 @@ Das Modul **Wissensdatenbank (`knowledge_base`)** stellt die Infrastruktur für 
 
 ## 2. Admin-GUI & Modul-Konfiguration
 
-### 2.1 Wissenskategorien & Service-Center-Scopes steuern (`/admin/categories`, `F-044`)
+### 2.1 Wissenskategorien & Service-Center-Scopes steuern (`/admin/categories`)
 1. Öffne `/admin/categories` und lege Kategorien mit dem Geltungsbereich (**Scope**) `Nur Wissensdatenbank (kb)` oder `Tickets & Wissensdatenbank (both)` an.
 2. **Globale vs. Service-Center-spezifische Kategorien:**
    * Aktiviere **„Global gültig (`is_global`)“**, wenn Artikel dieser Kategorie für alle Bereiche sichtbar sein sollen.
    * Oder ordne die Kategorie gezielt einzelnen **Service-Centern** (z. B. *IT Service Desk*, *HR Personalservice*) zu – dadurch erscheinen beim Melden einer Störung in diesem Center vorrangig die fachlich passenden Deflection-Artikel.
 
-### 2.2 Optimierung der Ticket-Deflection-Engine (`F-012`)
+### 2.2 Optimierung der Ticket-Deflection-Engine
 Die Deflection-Engine arbeitet zweistufig:
 1. **Deterministisches Keyword- & Volltext-Matching (immer aktiv):**  
    Jeder veröffentlichte Artikel und jede Servicekatalog-Leistung verfügt über ein Feld **Keywords / Schlagworte**. Pflegen Redakteure dort typische Synonyme und Fehlercodes, erzielt die Live-Suche bereits ohne KI-Einsatz unmittelbare Treffer mit minimaler Latenz.
@@ -49,7 +49,7 @@ Die Deflection-Engine arbeitet zweistufig:
 | `kb.view` | Öffentliche Wissensartikel lesen und bewerten | Alle Rollen |
 | `kb.view_internal` | Interne Support-Runbooks und technische KEDB-Einträge einsehen | `agent`, `teamlead`, `asset_manager`, `revisor`, `admin` |
 | `kb.manage` | Wissensartikel und Known Errors erstellen, bearbeiten und veröffentlichen | `agent`, `teamlead`, `admin` |
-| `deflection.use` | Live-Lösungsvorschläge (Smart-Search Ticket Deflection) abrufen (`F-018`) | Alle Rollen |
+| `deflection.use` | Live-Lösungsvorschläge (Smart-Search Ticket Deflection) abrufen | Alle Rollen |
 | `categories.manage` | Kategorien und Service-Center-Zuordnungen unter `/admin/categories` pflegen | `admin`, `teamlead` |
 
 ---

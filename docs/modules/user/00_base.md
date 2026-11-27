@@ -44,7 +44,7 @@ ServiceAnker steuert sämtliche Navigationspunkte, Schaltflächen und Datenansic
 * **Lokale Anmeldung & LDAP/Active Directory:** Prüfung gegen die interne Datenbank oder zentrales Unternehmensverzeichnis.
 * **Enterprise Single Sign-On (OIDC / OAuth 2.0):** Direkte Anmeldung über Identity Provider wie Microsoft Entra ID, Keycloak oder Okta mit PKCE-Schutz.
 * **Zwei-Faktor-Authentifizierung (TOTP nach RFC 6238):** Schutz des Kontos durch 6-stellige Einmalcodes sowie 8 persönliche Notfall-Recovery-Codes (`xxxx-xxxx`).
-* **Nahtloser Deeplink-Erhalt (`F-051`):** Rufst du einen Direktlink aus einer E-Mail auf (z. B. `/tickets/1042` oder `/app-procurement/18`), speichert ServiceAnker die Zieladresse sicher in der Sitzung und leitet dich nach erfolgreichem Login (inkl. MFA-Schritt) automatisch direkt zum Vorgang weiter.
+* **Nahtloser Deeplink-Erhalt:** Rufst du einen Direktlink aus einer E-Mail auf (z. B. `/tickets/1042` oder `/app-procurement/18`), speichert ServiceAnker die Zieladresse sicher in der Sitzung und leitet dich nach erfolgreichem Login (inkl. MFA-Schritt) automatisch direkt zum Vorgang weiter.
 
 ### 2.3 Barrierefreie Dialoge & Toast-System
 ServiceAnker verzichtet vollständig auf native Browser-Dialoge:
@@ -57,7 +57,7 @@ ServiceAnker verzichtet vollständig auf native Browser-Dialoge:
 
 ### 3.1 Für alle Benutzer: Konto, Darstellungsmodus, MFA, Benachrichtigungen & Stellvertreter
 1. **Passwort & Darstellungsmodus (Dark-Mode) anpassen (`/profile`):**
-   * Klicke oben rechts auf das Benutzer-Symbol: Direkt im Dropdown-Menü kannst du über den 3-Wege-Schalter (**System**, **Hell**, **Dunkel**) den Helligkeitsmodus sofort ohne Seiten-Reload wechseln (Standard ist *System*, wodurch ServiceAnker automatisch der Einstellung deines Betriebssystems folgt). Das übergeordnete Corporate-Farbschema der Plattform wird zentral durch deinen Systemadministrator in den Systemeinstellungen (`F-062`) vorgegeben und passt sich automatisch an deinen gewählten Helligkeitsmodus an.
+   * Klicke oben rechts auf das Benutzer-Symbol: Direkt im Dropdown-Menü kannst du über den 3-Wege-Schalter (**System**, **Hell**, **Dunkel**) den Helligkeitsmodus sofort ohne Seiten-Reload wechseln (Standard ist *System*, wodurch ServiceAnker automatisch der Einstellung deines Betriebssystems folgt). Das übergeordnete Corporate-Farbschema der Plattform wird zentral durch deinen Systemadministrator in den Systemeinstellungen vorgegeben und passt sich automatisch an deinen gewählten Helligkeitsmodus an.
    * Wähle **Mein Profil & Kennwort** (`/profile`), um den Darstellungsmodus einzusehen oder dein aktuelles Kennwort sowie zweimal das neue Kennwort einzugeben und auf **Kennwort aktualisieren** zu klicken.
 2. **Zwei-Faktor-Authentifizierung aktivieren (`/profile/mfa`):**
    * Öffne im Profil den Bereich **Zwei-Faktor-Authentifizierung (MFA)**.

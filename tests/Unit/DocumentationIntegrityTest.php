@@ -256,6 +256,21 @@ final class DocumentationIntegrityTest
             }
             $this->assertions++;
         }
+
+        // Keine internen Entwicklungs-IDs (F-0XX, ADR-0XX, features/XXX-...) in Admin-Handbüchern
+        $internalRefPattern = '/\b(?:F-\d{2,3}|ADR-\d{2,3})\b|features\/\d{3}-/';
+        if (preg_match($internalRefPattern, $adminDoc, $m)) {
+            throw new RuntimeException("docs/ADMIN_MANUAL.md enthält interne Entwicklungs-Referenz '{$m[0]}' (für Leser unzulässig).");
+        }
+        $this->assertions++;
+        foreach ($expectedModuleBasenames as $modBase) {
+            $relModPath = 'docs/modules/admin/' . $modBase;
+            $modContent = (string) file_get_contents($this->rootDir . '/' . $relModPath);
+            if (preg_match($internalRefPattern, $modContent, $m)) {
+                throw new RuntimeException("Admin-Modulhandbuch '$relModPath' enthält interne Entwicklungs-Referenz '{$m[0]}' (für Leser unzulässig).");
+            }
+            $this->assertions++;
+        }
     }
 
     private function testUserManualExistsAndCoversAllCoreControllers(): void
@@ -349,6 +364,28 @@ final class DocumentationIntegrityTest
             $class = basename($file, '.php');
             if (!str_contains($allUserModManualsContent, $class)) {
                 throw new RuntimeException("Fach-/IRM-Controller '$class' ist nicht in den Benutzer-Modulhandbüchern (docs/modules/user/) dokumentiert.");
+            }
+            $this->assertions++;
+        }
+
+        // Keine internen Entwicklungs-IDs (F-0XX, ADR-0XX, features/XXX-...) in Benutzer-Handbüchern
+        $internalRefPattern = '/\b(?:F-\d{2,3}|ADR-\d{2,3})\b|features\/\d{3}-/';
+        if (preg_match($internalRefPattern, $userDoc, $m)) {
+            throw new RuntimeException("docs/USER_MANUAL.md enthält interne Entwicklungs-Referenz '{$m[0]}' (für Leser unzulässig).");
+        }
+        $this->assertions++;
+        foreach ($subManuals as $subManual) {
+            $subContent = (string) file_get_contents($this->rootDir . '/' . $subManual);
+            if (preg_match($internalRefPattern, $subContent, $m)) {
+                throw new RuntimeException("Rollen-Handbuch '$subManual' enthält interne Entwicklungs-Referenz '{$m[0]}' (für Leser unzulässig).");
+            }
+            $this->assertions++;
+        }
+        foreach ($expectedModuleBasenames as $modBase) {
+            $relModPath = 'docs/modules/user/' . $modBase;
+            $modContent = (string) file_get_contents($this->rootDir . '/' . $relModPath);
+            if (preg_match($internalRefPattern, $modContent, $m)) {
+                throw new RuntimeException("Benutzer-Modulhandbuch '$relModPath' enthält interne Entwicklungs-Referenz '{$m[0]}' (für Leser unzulässig).");
             }
             $this->assertions++;
         }

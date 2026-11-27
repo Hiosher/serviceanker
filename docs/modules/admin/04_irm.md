@@ -21,7 +21,7 @@ Das Modul **Identity & Rights Management (`irm`)** stellt das zentrale Identity 
 | **Zielsystem-Import & Soll-Ist-Reconciliation** | `/irm/actual-entitlements` | `TargetSystemImportController` | `TargetSystemReconciliationService` (`irm_target_imports`, `irm_reconciliation_findings`) |
 | **Rezertifizierungskampagnen (Access Reviews)** | `/irm/certification` | `CertificationController` | `CertificationService` (`irm_certification_campaigns`, `irm_certification_items`) |
 
-### Verhalten bei Deaktivierung (`MODULE_IRM_ENABLED=false`, `F-058`)
+### Verhalten bei Deaktivierung (`MODULE_IRM_ENABLED=false`)
 Wird das IRM-Modul deaktiviert, blendet ServiceAnker alle IGA-spezifischen Menüpunkte (Katalog, Sollkonzepte, Rezertifizierung) aus. Da **organisatorische Stellen** jedoch auch für Genehmigungsworkflows und die Anwendungsbeschaffung benötigt werden, stellt `/admin/settings?tab=positions` automatisch eine schlanke Fallback-Verwaltung für Stellen und deren Besetzung bereit.
 
 ---
@@ -45,7 +45,7 @@ Wird das IRM-Modul deaktiviert, blendet ServiceAnker alle IGA-spezifischen Menü
      * **Manuell / Ticket-Queue (`manual`):** Erzeugt einen strukturierten Provisionierungsauftrag in `/irm/queue`.
 
 ### 2.3 Zielsystem-Abgleich (`/irm/actual-entitlements`) & Rezertifizierung (`/irm/certification`)
-* **Soll-Ist-Abgleich (`F-014`):** Importiere regelmäßig CSV-Berechtigungslisten aus Zielsystemen ( oder nutze Vorlagen aus `/data`). Das System markiert unautorisierte **Schatten-Rechte (Orphaned)** und ermöglicht deren sofortigen Entzug per 1-Klick.
+* **Soll-Ist-Abgleich:** Importiere regelmäßig CSV-Berechtigungslisten aus Zielsystemen (oder nutze Vorlagen aus `/data`). Das System markiert unautorisierte **Schatten-Rechte (Orphaned)** und ermöglicht deren sofortigen Entzug per 1-Klick.
 * **Rezertifizierungskampagnen starten:** Lege unter `/irm/certification` Kampagnen für bestimmte Anwendungen, Kritikalitätsstufen oder Abteilungen mit festem Stichtag an. Nicht fristgerecht bestätigte oder abgelehnte Rechte gehen automatisch in den Entzugs-Workflow.
 
 ---

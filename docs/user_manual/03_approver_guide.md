@@ -137,6 +137,6 @@ Damit Freigaben während deines Urlaubs oder bei Krankheit nicht liegenbleiben:
 **Antwort:** Ja, die ServiceAnker-Oberfläche ist voll responsiv gestaltet. Du kannst über den Link in der E-Mail auf deinem Mobilgerät direkt entscheiden.
 
 ### Warum kann ich ein Prüf-Gate in der Anwendungsbeschaffung noch nicht freigeben?
-**Antwort:** Prüfe auf der Gate-Karte in der Beschaffungsakte (`/app-procurement/{id}`), ob für dein Gate **verpflichtende Nachweisdokumente (`required_document_categories`, F-056)** (z. B. *AVV*, *TOMs* oder *Angebot*) oder **Pflicht-Testfälle (F-047)** konfiguriert sind. Fehlende Pflichtdokumente werden direkt am Gate mit dem Badge `fehlt` hervorgehoben und müssen vor der Freigabe im Vorgang hochgeladen werden.
+**Antwort:** Prüfe auf der Gate-Karte in der Beschaffungsakte (`/app-procurement/{id}`), ob für dein Gate **verpflichtende Nachweisdokumente (`required_document_categories`)** (z. B. *AVV*, *TOMs* oder *Angebot*) oder **Pflicht-Testfälle** konfiguriert sind. Fehlende Pflichtdokumente werden direkt am Gate mit dem Badge `fehlt` hervorgehoben und müssen vor der Freigabe im Vorgang hochgeladen werden.
 
 

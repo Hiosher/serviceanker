@@ -10,7 +10,7 @@
 
 ## 1. Architektur, Modul-Schalter & Abhängigkeiten
 
-Das Modul **Textbausteine & Aktions-Makros (`canned_responses_macros`, `F-032`)** ermöglicht Administratoren und Teamleitern die zentrale Bereitstellung standardisierter Antwortvorlagen mit Platzhalter-Interpolation sowie transaktionaler 1-Klick-Aktionsketten für die Ticketbearbeitung.
+Das Modul **Textbausteine & Aktions-Makros (`canned_responses_macros`)** ermöglicht Administratoren und Teamleitern die zentrale Bereitstellung standardisierter Antwortvorlagen mit Platzhalter-Interpolation sowie transaktionaler 1-Klick-Aktionsketten für die Ticketbearbeitung.
 
 | Verwaltungsbereich | URL-Pfad | Zuständiger Admin-/API-Controller | Kern-Services & Tabellen |
 | :--- | :--- | :--- | :--- |

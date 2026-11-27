@@ -22,7 +22,7 @@ Das Modul **Systemstatus & Dienstüberwachung (`status_page`)** ermöglicht die 
 
 ## 2. Admin-GUI & Modul-Konfiguration
 
-### 2.1 Überwachte IT-Dienste anlegen & Status steuern (`/admin/services`, `F-009`)
+### 2.1 Überwachte IT-Dienste anlegen & Status steuern (`/admin/services`)
 1. **Service im Katalog erfassen:**
    * Öffne `/admin/services` und klicke auf **Neuen Service anlegen**.
    * Vergib Bezeichnung (z. B. *E-Mail & Kalender (Exchange)*, *SAP S/4HANA Produktiv*, *VPN-Zugang / Remote Work*), Beschreibung, Anzeigereihenfolge und verknüpfe optional das führende **CMDB-Service-CI**.
@@ -52,7 +52,7 @@ Das Modul **Systemstatus & Dienstüberwachung (`status_page`)** ermöglicht die 
 ## 4. CLI-Worker, Cronjobs & Automatisierung
 
 * **`cli/cron_sla_check.php`:** Prüft alle 5 Minuten aktive Wartungsfenster (`maintenance_windows`) und berücksichtigt diese bei der Netto-SLA-Berechnung und Pausensteuerung.
-* **Automatisierter Monitoring-Ingest (`POST /api/webhooks/monitoring-alert`, `F-011`):** Externe Monitoring-Systeme (z. B. Checkmk, Zabbix, Prometheus Alertmanager) können per Bearer-Token Alarme einspeisen, die automatisch ein P1/P2-Ticket anlegen und den verknüpften Dienststatus aktualisieren.
+* **Automatisierter Monitoring-Ingest (`POST /api/webhooks/monitoring-alert`):** Externe Monitoring-Systeme (z. B. Checkmk, Zabbix, Prometheus Alertmanager) können per Bearer-Token Alarme einspeisen, die automatisch ein P1/P2-Ticket anlegen und den verknüpften Dienststatus aktualisieren.
 
 ---
 

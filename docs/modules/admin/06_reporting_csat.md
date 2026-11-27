@@ -10,7 +10,7 @@
 
 ## 1. Architektur, Modul-Schalter & Abhängigkeiten
 
-Das Modul **Berichte, Kennzahlen & CSAT (`reporting_csat`)** umfasst die Administration der automatisierten **Kundenzufriedenheitsbefragung (CSAT)**, die zentralen KPI- und Management-Berichte sowie das Zusammenspiel mit der **DSGVO-Aufbewahrungs- und Pseudonymisierungs-Engine (`F-005`, `F-008`)**.
+Das Modul **Berichte, Kennzahlen & CSAT (`reporting_csat`)** umfasst die Administration der automatisierten **Kundenzufriedenheitsbefragung (CSAT)**, die zentralen KPI- und Management-Berichte sowie das Zusammenspiel mit der **DSGVO-Aufbewahrungs- und Pseudonymisierungs-Engine**.
 
 | Verwaltungsbereich | URL-Pfad | Zuständiger Admin-/Fach-Controller | Kern-Services & Tabellen |
 | :--- | :--- | :--- | :--- |
@@ -22,7 +22,7 @@ Das Modul **Berichte, Kennzahlen & CSAT (`reporting_csat`)** umfasst die Adminis
 
 ## 2. Admin-GUI & Modul-Konfiguration
 
-### 2.1 CSAT-Kundenbefragung konfigurieren (`/admin/settings?tab=csat` & `/admin/csat`, `F-008`)
+### 2.1 CSAT-Kundenbefragung konfigurieren (`/admin/settings?tab=csat` & `/admin/csat`)
 1. **Globale & Service-Center-spezifische Aktivierung:**
    * Öffne `/admin/settings?tab=csat`.
    * Lege fest, ob CSAT-Einladungen nach dem Schließen eines Tickets global oder nur für ausgewählte **Service-Center** versendet werden sollen.

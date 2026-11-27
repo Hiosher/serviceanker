@@ -29,7 +29,7 @@ Das Modul **CMDB, Inventarverwaltung & Service Configuration Management (`cmdb`)
 
 ### 2.1 Configuration Items (CIs) & Typ-Vorlagen
 * **Klassifizierung:** Jedes CI besitzt einen eindeutigen `asset_tag` (z. B. `SRV-2026-0042`), einen CI-Typ (*Server*, *Client*, *Network*, *Database*, *Application*, *Service*), Kritikalität (*Niedrig* bis *Geschäftskritisch*) sowie verantwortliche Rollen (technischer Verantwortlicher, Fachverantwortlicher / organisatorische Stelle aus dem IRM).
-* **Dynamische Typ-Attribute (`F-015`):** Je nach gewähltem CI-Typ blendet das Formular spezifische technische Zusatzfelder ein (z. B. CPU/RAM/OS-Version bei Servern, Lizenzmodell/Hosting-Art bei Applikationen).
+* **Dynamische Typ-Attribute:** Je nach gewähltem CI-Typ blendet das Formular spezifische technische Zusatzfelder ein (z. B. CPU/RAM/OS-Version bei Servern, Lizenzmodell/Hosting-Art bei Applikationen).
 * **CI-Lebenszyklusstatus (`CiStatus`):**
   * `planned` (Geplant / Im Onboarding)
   * `in_stock` (Auf Lager / Reserve)
@@ -44,7 +44,7 @@ CIs werden über gerichtete Abhängigkeitstypen miteinander verknüpft:
 * `connected_to` (z. B. Server verbunden mit Core-Switch)
 Anhand dieses Graphen berechnet der `SacmController` bei Störungen oder geplanten Changes sofort den **Upstream- und Downstream-Impact (Blast Radius)**: Fällt ein Core-Switch oder Datenbankserver aus, siehst du auf einen Blick, welche Geschäftsprozesse und Abteilungen indirekt betroffen sind.
 
-### 2.3 Configuration Baselines & Drift-Detection (`F-043`)
+### 2.3 Configuration Baselines & Drift-Detection
 * **Baseline:** Ein kryptografisch gesicherter Snapshot des freigegebenen Soll-Zustands eines CIs (Attribute + Beziehungen) nach einem erfolgreichen Change oder Go-Live.
 * **Configuration Drift:** Meldet ein automatisierter Discovery-Scanner (oder ein externer i-doit-Sync) veränderte Ist-Werte (z. B. geänderte OS-Version, offener Port oder verringerter Arbeitsspeicher), ohne dass hierfür ein genehmigter Change im Wartungsfenster vorlag, erzeugt ServiceAnker automatisch einen **Drift-Eintrag** zur Überprüfung.
 
@@ -89,7 +89,7 @@ Anhand dieses Graphen berechnet der `SacmController` bei Störungen oder geplant
 ## 5. Best Practices & Häufige Fragen (FAQ)
 
 * **Warum sind manche Felder eines CIs als „Extern verwaltet (i-doit)“ gekennzeichnet?**  
-  Wenn in deiner Umgebung der bidirektionale externe CMDB-Connector (`F-045`) aktiv ist, stammen die Kernstammdaten führend aus dem externen System (z. B. i-doit) und werden regelmäßig synchronisiert. Über den Deep-Link-Button springst du direkt zum Datensatz im Quellsystem.
+  Wenn in deiner Umgebung der bidirektionale externe CMDB-Connector aktiv ist, stammen die Kernstammdaten führend aus dem externen System (z. B. i-doit) und werden regelmäßig synchronisiert. Über den Deep-Link-Button springst du direkt zum Datensatz im Quellsystem.
 * **Wann sollte ich eine neue SACM-Baseline erstellen?**  
   Empfohlen wird eine neue Baseline nach jeder Erstinbetriebnahme (Go-Live) sowie nach jedem abgeschlossenen Normal- oder Emergency-Change an geschäftskritischen Servern und Applikationen.
 * **Wie verknüpfe ich ein Ticket nachträglich mit einem betroffenen Gerät?**  

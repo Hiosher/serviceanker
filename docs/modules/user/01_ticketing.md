@@ -79,7 +79,7 @@ stateDiagram-v2
 3. **Kommunikation: Öffentlich, Intern & E-Mail-Threading:**
    * **Öffentlicher Kommentar:** Sichtbar für den Melder im Portal und per Benachrichtigung.
    * **Interne Notiz:** Nur für Support-Mitarbeiter sichtbar (ideal für technische Übergaben).
-   * **E-Mail senden / Antworten / Weiterleiten (`F-013`, `F-022`):** Nutze im Ticketverlauf direkt an einer eingegangenen E-Mail die Buttons **Antworten** (`Re:`) oder **Weiterleiten** (`WG:`), um mit dem Melder oder externen Dritten (z. B. Herstellersupport) über die offizielle Service-Center-Adresse zu korrespondieren.
+   * **E-Mail senden / Antworten / Weiterleiten:** Nutze im Ticketverlauf direkt an einer eingegangenen E-Mail die Buttons **Antworten** (`Re:`) oder **Weiterleiten** (`WG:`), um mit dem Melder oder externen Dritten (z. B. Herstellersupport) über die offizielle Service-Center-Adresse zu korrespondieren.
 4. **Teilaufgaben (Subtasks) & Service-Center-Transfer:**
    * Lege in der rechten Seitenleiste **Teilaufgaben** an und hake diese schrittweise ab (*Wichtig:* Ein Ticket kann erst gelöst werden, wenn alle Pflicht-Subtasks erledigt sind).
    * Gehört ein Vorgang fachlich in einen anderen Bereich (z. B. von *IT* zu *HR*), nutze in der Fußzeile **„Transferieren“**, wähle das Ziel-Service-Center und gib eine Übergabenotiz ein.
@@ -108,4 +108,4 @@ stateDiagram-v2
 * **Warum wechselt ein Ticket von selbst von „Warten auf Rückmeldung“ auf „In Bearbeitung“?**  
   Sobald der Melder einen Kommentar im Portal absendet oder auf eine Ticket-E-Mail antwortet, reaktiviert ServiceAnker das Ticket automatisch, startet die Netto-SLA-Uhr wieder und setzt das Badge **„Kundenantwort“**.
 * **Wie klappe ich bei sehr langen Tickets alle älteren Nachrichten auf?**  
-  ServiceAnker klappt ältere Verlaufseinträge standardmäßig platzsparend ein und fokussiert die neueste Nachricht (`F-026`). Klicke oberhalb des Verlaufs auf **„Alle aufklappen“**, um die gesamte Historie am Stück zu lesen.
+  ServiceAnker klappt ältere Verlaufseinträge standardmäßig platzsparend ein und fokussiert die neueste Nachricht. Klicke oberhalb des Verlaufs auf **„Alle aufklappen“**, um die gesamte Historie am Stück zu lesen.

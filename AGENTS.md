@@ -32,11 +32,12 @@ Jedes neue funktionale Feature **MUSS**:
 4. Wurden neue `.env.example`-Variablen in der Konfigurationstabelle beschrieben?
 5. Wurden neue oder geänderte Admin-Funktionen/Controller in `docs/ADMIN_MANUAL.md` beschrieben?
 6. Wurden neue oder geänderte Endanwender-/Bearbeiterfunktionen in `docs/USER_MANUAL.md` beschrieben?
-7. Wurden neue Features per `docs/features/_template.md` erfasst und in `docs/roadmap.md` eingetragen?
-8. Wurden neue oder geänderte RBAC-Berechtigungen in `docs/PERMISSIONS.md` dokumentiert?
-9. Wurde die Verzeichnisstruktur synchronisiert (`php bin/generate_folder_tree.php`)?
-10. Halten alle geänderten oder neuen Views, CSS- und JS-Dateien strikt [`docs/gui_guidelines.md`](docs/gui_guidelines.md) ein (keine `<script>`/`<style>`/`on*=` in Views, keine `#hex`-Farben außerhalb `:root`, keine Emojis/Unicode-Pfeile, keine Bootstrap-Klassen, keine nativen Browser-Dialoge, keine Service-/Repository-Aufrufe in Views, informelle „Du“-Ansprache)?
-11. Führen `php bin/verify_docs.php` (`[ERFOLG] Alle 11 Prüfungen bestanden!`) und `php bin/test.php` (`Fehlgeschlagen: 0`) ohne Fehler aus?
+7. Sind alle Benutzer- und Admin-Handbücher (`docs/USER_MANUAL.md`, `docs/user_manual/*.md`, `docs/modules/user/*.md`, `docs/ADMIN_MANUAL.md`, `docs/modules/admin/*.md`) frei von internen Entwicklungs-IDs (`F-0XX`, `ADR-0XX`, `features/XXX-...`)? *(Diese gehören ausschließlich in die Entwickler-Dokumentation wie `TECHNICAL_DOCUMENTATION.md`, `PERMISSIONS.md`, `roadmap.md` und `features/*.md`.)*
+8. Wurden neue Features per `docs/features/_template.md` erfasst und in `docs/roadmap.md` eingetragen?
+9. Wurden neue oder geänderte RBAC-Berechtigungen in `docs/PERMISSIONS.md` dokumentiert?
+10. Wurde die Verzeichnisstruktur synchronisiert (`php bin/generate_folder_tree.php`)?
+11. Halten alle geänderten oder neuen Views, CSS- und JS-Dateien strikt [`docs/gui_guidelines.md`](docs/gui_guidelines.md) ein (keine `<script>`/`<style>`/`on*=` in Views, keine `#hex`-Farben außerhalb `:root`, keine Emojis/Unicode-Pfeile, keine Bootstrap-Klassen, keine nativen Browser-Dialoge, keine Service-/Repository-Aufrufe in Views, informelle „Du“-Ansprache)?
+12. Führen `php bin/verify_docs.php` (`[ERFOLG] Alle 11 Prüfungen bestanden!`) und `php bin/test.php` (`Fehlgeschlagen: 0`) ohne Fehler aus?
 
 Führe vor Abschluss immer folgende Befehle aus:
 ```bash

@@ -22,7 +22,7 @@ Das Modul **Enterprise Change Management (`change_management`)** stellt die Infr
 
 ## 2. Admin-GUI & Modul-Konfiguration
 
-### 2.1 Ausbringungstypen verwalten (`/admin/deployment-types`, `F-018`)
+### 2.1 Ausbringungstypen verwalten (`/admin/deployment-types`)
 Nicht jede Änderung betrifft nur ein einzelnes physisches Server-CI; oft werden Änderungen über zentrale Verteilmechanismen ausgerollt. Unter `/admin/deployment-types` pflegst du diese standardisierten **Ausbringungstypen**:
 1. Klicke auf **Neuer Ausbringungstyp**.
 2. Vergib Name (z. B. *Microsoft Intune Client-Rollout*, *Active Directory Gruppenrichtlinie (GPO)*, *Kubernetes / Helm Pipeline*, *Firewall-Regelwerk*), ein passendes Icon sowie die Standard-Risikoklasse.
@@ -34,8 +34,8 @@ Nicht jede Änderung betrifft nur ein einzelnes physisches Server-CI; oft werden
 3. **Normal Changes mit CAB-Workflow:** Hinterlege im Workflow-Designer die erforderlichen CAB-Prüfer (Einzelpersonen, organisatorische Stellen wie *Leitung IT-Betrieb*, *Informationssicherheitsbeauftragter* oder Custom Groups).
 
 ### 2.3 Automatische Kopplung an Status-Page & SACM
-* **Status-Page-Wartungsfenster (`F-009`):** Ist das Modul `status_page` aktiv, können eingeplante Changes automatisch ein angekündigtes Wartungsfenster auf `/status` erzeugen, das für die Dauer des Changes auch die Ticket-SLAs der verknüpften Assets pausiert.
-* **SACM Attribut-Write-Back (`F-043`, `F-045`):** Im Change hinterlegte Ziel-Attributänderungen werden bei Abschluss der Implementierung automatisch in das lokale CMDB-CI, eine neue SACM-Baseline und (falls konfiguriert) in die Outbound-Sync-Queue für externe CMDBs (i-doit) übernommen.
+* **Status-Page-Wartungsfenster:** Ist das Modul `status_page` aktiv, können eingeplante Changes automatisch ein angekündigtes Wartungsfenster auf `/status` erzeugen, das für die Dauer des Changes auch die Ticket-SLAs der verknüpften Assets pausiert.
+* **SACM Attribut-Write-Back:** Im Change hinterlegte Ziel-Attributänderungen werden bei Abschluss der Implementierung automatisch in das lokale CMDB-CI, eine neue SACM-Baseline und (falls konfiguriert) in die Outbound-Sync-Queue für externe CMDBs (i-doit) übernommen.
 
 ---
 
@@ -53,7 +53,7 @@ Nicht jede Änderung betrifft nur ein einzelnes physisches Server-CI; oft werden
 ## 4. CLI-Worker, Cronjobs & Automatisierung
 
 * **`cli/cron_sla_check.php`:** Prüft aktive Wartungsfenster aus eingeplanten Changes (`scheduled` / `implementation`) und pausiert währenddessen die SLA-Zeitmessung betroffener Incidents.
-* **`cli/worker_cmdb_sync_queue.php`:** Überträgt durch Changes ausgelöste CI-Attribut- und Statusänderungen asynchron an angebundene externe CMDB-Systeme (`F-045`).
+* **`cli/worker_cmdb_sync_queue.php`:** Überträgt durch Changes ausgelöste CI-Attribut- und Statusänderungen asynchron an angebundene externe CMDB-Systeme.
 * **`cli/cron_mail_queue.php`:** Versendet CAB-Einladungen, Abstimmungsbenachrichtigungen (inkl. Stellvertreter-Auflösung) und Wartungsankündigungen.
 
 ---

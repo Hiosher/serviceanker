@@ -22,7 +22,7 @@ Das Modul **Self-Service-Aufträge & Anträge (`self_service_orders`)** stellt u
 ## 2. Konzepte, Datenmodell & Status-Lebenszyklus
 
 ### 2.1 Zusammenspiel zwischen Ticketing (`ticketing`) und Aufträgen (`self_service_orders`)
-ServiceAnker passt seine Hauptnavigation über den zentralen `NavigationService` intelligent an die aktiven Module an (`F-019`, `F-054`):
+ServiceAnker passt seine Hauptnavigation über den zentralen `NavigationService` intelligent an die aktiven Module an:
 * **Szenario A – Klassisches Ticketing ist deaktiviert, Self-Service-Aufträge sind aktiv:**  
   Anstelle des umfangreichen Helpdesk-Menüs (*Tickets*, *Störung melden*, *Serviceanfrage*) erscheint in der linken Navigation und auf den Startseiten-Kacheln (`navigation_tiles`) der schlanke Menüpunkt **Aufträge (`/orders`)**.
 * **Szenario B – Beide Module sind deaktiviert (z. B. reiner Application-Procurement- oder CMDB-Betrieb):**  
@@ -59,7 +59,7 @@ Die Ansicht `/orders` gliedert sich rollenabhängig in bis zu drei übersichtlic
 ## 4. Modul-Integrationen, SLAs & Benachrichtigungen
 
 * **Identity & Rights Management (`04_irm`):** `/orders` greift direkt auf die Datenbestände des IRM-Moduls (Anträge, aktive Zuweisungen, Freigaben und Provisionierungs-Queue) zu, ohne Daten redundant zu duplizieren.
-* **Dashboard & Schnellzugriffs-Widget (`00_base` / `F-054`):** Das Dashboard-Widget `navigation_tiles` blendet die Kachel *Aufträge (`/orders`)* automatisch nur dann ein, wenn `self_service_orders` aktiviert ist.
+* **Dashboard & Schnellzugriffs-Widget (`00_base`):** Das Dashboard-Widget `navigation_tiles` blendet die Kachel *Aufträge (`/orders`)* automatisch nur dann ein, wenn `self_service_orders` aktiviert ist.
 
 ---
 

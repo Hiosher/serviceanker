@@ -95,6 +95,6 @@ stateDiagram-v2
 * **Warum sollte ich Berechtigungen bevorzugt im Stellen-Sollkonzept statt als Einzelantrag pflegen?**  
   Rechte im Sollkonzept einer Stelle (`/irm/positions`) werden bei Neueintritten und Abteilungswechseln vollautomatisch zugewiesen und bei Stellenwechsel automatisch wieder entzogen – das spart manuelle Einzelanträge und verhindert Rechte-Wildwuchs (*Privilege Creep*).
 * **Was passiert, wenn das IRM-Modul deaktiviert ist, aber organisatorische Stellen für die Anwendungsbeschaffung benötigt werden?**  
-  ServiceAnker stellt in diesem Fall unter `/admin/settings?tab=positions` automatisch eine schlanke Fallback-Verwaltung für organisatorische Stellen bereit (`F-058`).
+  ServiceAnker stellt in diesem Fall unter `/admin/settings?tab=positions` automatisch eine schlanke Fallback-Verwaltung für organisatorische Stellen bereit.
 * **Darf ich meinen eigenen Berechtigungsantrag selbst genehmigen, wenn ich gleichzeitig Data Owner bin?**  
   Nein. Das technische Vier-Augen-Prinzip verhindert jede Selbstfreigabe; in diesem Fall muss dein Stellvertreter oder die nächsthöhere Instanz entscheiden.

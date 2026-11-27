@@ -10,7 +10,7 @@
 
 ## 1. Architektur, Modul-Schalter & Abhängigkeiten
 
-Das Modul **Major Incident Management & Live-War-Room (`major_incidents`, `F-033`)** stellt die technische Krisenmanagement-Plattform für P1-Großstörungen bereit. Es kombiniert den **Live-War-Room** (Append-Only Krisen-Timeline, Swarm-Roster, Kommunikations-Timer) mit automatisierten **Stakeholder-Broadcasts**, der **Status-Page-Kopplung** und dem strukturierten **Post-Incident Review (PIR)**.
+Das Modul **Major Incident Management & Live-War-Room (`major_incidents`)** stellt die technische Krisenmanagement-Plattform für P1-Großstörungen bereit. Es kombiniert den **Live-War-Room** (Append-Only Krisen-Timeline, Swarm-Roster, Kommunikations-Timer) mit automatisierten **Stakeholder-Broadcasts**, der **Status-Page-Kopplung** und dem strukturierten **Post-Incident Review (PIR)**.
 
 | Verwaltungsbereich | URL-Pfad | Zuständiger Admin-/Fach-Controller | Kern-Services & Tabellen |
 | :--- | :--- | :--- | :--- |

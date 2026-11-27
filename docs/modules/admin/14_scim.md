@@ -10,7 +10,7 @@
 
 ## 1. Architektur, Modul-Schalter & Abhängigkeiten
 
-Das Modul **SCIM 2.0 Identity Provisioning (`scim`, `F-034`)** implementiert das standardisierte Cross-Domain Identity Management Protokoll nach **RFC 7643 (Core Schema)** und **RFC 7644 (Protocol)**. Es ermöglicht Cloud-Identity-Providern (Microsoft Entra ID, Okta, OneLogin, Keycloak) die vollautomatische Push-Provisionierung, Aktualisierung und Echtzeit-Deprovisionierung von Benutzern und Gruppen über gesicherte REST-Endpunkte.
+Das Modul **SCIM 2.0 Identity Provisioning (`scim`)** implementiert das standardisierte Cross-Domain Identity Management Protokoll nach **RFC 7643 (Core Schema)** und **RFC 7644 (Protocol)**. Es ermöglicht Cloud-Identity-Providern (Microsoft Entra ID, Okta, OneLogin, Keycloak) die vollautomatische Push-Provisionierung, Aktualisierung und Echtzeit-Deprovisionierung von Benutzern und Gruppen über gesicherte REST-Endpunkte.
 
 | Verwaltungsbereich | URL-Pfad | Zuständiger Admin-/API-Controller | Kern-Services & Tabellen |
 | :--- | :--- | :--- | :--- |

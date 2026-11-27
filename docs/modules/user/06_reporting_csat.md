@@ -28,7 +28,7 @@ Das Modul **Berichte, Kennzahlen & CSAT (`reporting_csat`)** verbindet das opera
 * **Ticket Deflection Rate:** Anzahl der Anfragen, die durch Vorschläge der Wissensdatenbank bereits vor der Ticketerstellung durch Selbsthilfe gelöst wurden.
 * **CSAT-Score (Ø 1,0 bis 5,0 Sterne):** Durchschnittliche Bewertung der Support-Qualität durch die Melder sowie prozentualer Anteil positiver Bewertungen (4 und 5 Sterne).
 
-### 2.2 Der CSAT-Feedback-Loop (`F-008`)
+### 2.2 Der CSAT-Feedback-Loop
 1. Sobald ein Ticket endgültig geschlossen wird (`closed`), prüft ServiceAnker, ob für das betreffende Service-Center die CSAT-Befragung aktiv ist.
 2. Der Melder erhält einen kryptografisch gesicherten **Einmal-Token-Link** (`/feedback/{token}`).
 3. Über diesen Link kann der Melder **ohne erneuten Login** mit einem Klick eine Sterne-Bewertung (1–5), strukturierte Gründe (z. B. *Schnelle Reaktionszeit*, *Freundlicher Kontakt* oder bei Kritik *Lösung unvollständig*, *Lange Wartezeit*) sowie einen Freitextkommentar abgeben.

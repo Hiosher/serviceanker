@@ -9,6 +9,7 @@ Bei jeder Änderung an Code- oder Konfigurationsdateien in ServiceAnker gilt:
 
 1. **Synchronisationspflicht:**
    Wenn Dateien unter `app/`, `database/migrations/`, `cli/`, `bin/` oder `.env.example` erstellt, verändert oder gelöscht werden, **muss** die entsprechende Dokumentation in `docs/TECHNICAL_DOCUMENTATION.md`, (bei administrativen Funktionen) in `docs/ADMIN_MANUAL.md`, (bei Endanwender- und Bearbeiterfunktionen) in `docs/USER_MANUAL.md` und den modularen Rollen-Handbüchern (`docs/user_manual/`) sowie (bei neuen oder geänderten RBAC-Berechtigungen) in `docs/PERMISSIONS.md` sofort angepasst werden.
+   Benutzer- und Admin-Handbücher (`docs/USER_MANUAL.md`, `docs/user_manual/*.md`, `docs/modules/user/*.md`, `docs/ADMIN_MANUAL.md`, `docs/modules/admin/*.md`) müssen dabei frei von internen Entwicklungs-IDs (`F-0XX`, `ADR-0XX`, `features/XXX-...`) bleiben; diese gehören ausschließlich in die Entwickler-Dokumentation.
 
 2. **Feature-Erfassung & Roadmap-Pflicht:**
    Jedes neue funktionale Feature **muss** vorab anhand der Vorlage `docs/features/_template.md` unter `docs/features/XXX-feature-name.md` konzipiert und sofort in `docs/roadmap.md` registriert werden (nach Fertigstellung als `✅ Abgeschlossen`).

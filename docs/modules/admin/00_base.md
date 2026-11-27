@@ -28,7 +28,7 @@ Die **Anwendungs-Basis** umfasst die zentrale Systemverwaltung, das Rollen- und 
 ### Wichtige `.env`-Parameter der Anwendungs-Basis
 * `APP_ENV`, `APP_DEBUG`, `APP_URL`, `APP_TIMEZONE` – Laufzeitumgebung und Basis-URL.
 * `DB_DRIVER` (`mysql`, `pgsql`, `sqlsrv`), `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD` – Primäre Datenbankverbindung.
-* `DB_MIGRATE_USERNAME` / `DB_REVISOR_USERNAME` – Optionale 3-User-Privilegientrennung (`F-030`).
+* `DB_MIGRATE_USERNAME` / `DB_REVISOR_USERNAME` – Optionale 3-User-Privilegientrennung.
 * `APP_KEY` / `ENCRYPTION_KEY` – AES-256-GCM Schlüssel zur Verschlüsselung von Passwörtern, Tokens und Secrets in der Datenbank.
 
 ---
@@ -37,20 +37,20 @@ Die **Anwendungs-Basis** umfasst die zentrale Systemverwaltung, das Rollen- und 
 
 ### 2.1 Systemeinstellungen & Modul-Steuerung (`/admin/settings`)
 1. **Tab „Komponenten & Lifecycle“:** Echtzeit-Überwachung von PHP-Supportstatus, Dateisystem-Schreibrechten (`storage/`), Datenbank-Migrationsstand, OPcache-Hit-Rate und Worker-Heartbeats.
-2. **Tab „Module & Funktionen“ (`F-019`):**
+2. **Tab „Module & Funktionen“:**
    * Jedes der 15 Fachmodule (`App\Enums\SystemModule`) kann hier aktiviert oder deaktiviert werden.
    * **Technisches Vier-Augen-Prinzip:** Ein Administrator reicht den Änderungsantrag mit Pflichtbegründung (mind. 10 Zeichen) ein; ein **zweiter Administrator** muss den Antrag freigeben (*Selbstfreigabe technisch gesperrt*).
    * **`.env`-Vorrang:** Ist eine Variable wie `MODULE_IRM_ENABLED=true` fest in der `.env` gesetzt, ist der Schalter in der GUI gegen Überschreiben gesperrt.
-3. **Tab „Startseite & Widgets“ (`F-054`):** Aktivierung und Sortierung der Dashboard-Widgets (inkl. `navigation_tiles` für Schnellzugriffs-Kacheln).
-4. **Tab „Erscheinungsbild & Farbschema“ (`F-062`):** Instanzweite Auswahl des Corporate-Farbschemas aus 6 kuratierten, WCAG-2.1-AA-geprüften Enterprise-Paletten (*Blau*, *Ozean/Petrol*, *Smaragd*, *Indigo*, *Bernstein*, *Schiefer*) oder dem Modus *Eigenes Corporate-Design* (Color-Picker für Primär- & Sidebar-Farbe mit automatischer Nuancen- und Dark-Mode-Ableitung sowie Live-Vorschau).
-5. **Tab „Wartungsmodus“ (`F-009`):** Führt einen Pre-Flight-Blocker-Check durch (offene Transaktionen, aktive Ticket-Locks, laufende Worker) und schaltet das System für Nicht-Admins auf `HTTP 503`.
+3. **Tab „Startseite & Widgets“:** Aktivierung und Sortierung der Dashboard-Widgets (inkl. `navigation_tiles` für Schnellzugriffs-Kacheln).
+4. **Tab „Erscheinungsbild & Farbschema“:** Instanzweite Auswahl des Corporate-Farbschemas aus 6 kuratierten, WCAG-2.1-AA-geprüften Enterprise-Paletten (*Blau*, *Ozean/Petrol*, *Smaragd*, *Indigo*, *Bernstein*, *Schiefer*) oder dem Modus *Eigenes Corporate-Design* (Color-Picker für Primär- & Sidebar-Farbe mit automatischer Nuancen- und Dark-Mode-Ableitung sowie Live-Vorschau).
+5. **Tab „Wartungsmodus“:** Führt einen Pre-Flight-Blocker-Check durch (offene Transaktionen, aktive Ticket-Locks, laufende Worker) und schaltet das System für Nicht-Admins auf `HTTP 503`.
 5. **Tab „SSL/TLS & HTTPS“:** Zertifikats-Inspektor, Upload eigener Zertifikatsketten und HSTS-Steuerung (`SslCertificateService`).
-6. **Tab „Externe DB & Migration“ (`F-016`, `F-030`, `F-064`):** Geführter Live-Migrationsassistent zum unterbrechungsfreien Chunked-ETL-Transfer zwischen MySQL/MariaDB, PostgreSQL 14+ und MS SQL Server 2017+ sowie umgebungsbewusster SQL-Grant- & `.env`-Generator (`docker_local`, `docker_external`, `linux_bare_metal`, `windows_iis`) mit Schritt-für-Schritt-Befehlen und Live-Rechte-Check.
-7. **Tab „Organisatorische Stellen“ (`F-058`):** Automatischer Fallback-Reiter zur Pflege des Organigramms, wenn das IRM-Modul deaktiviert ist.
+6. **Tab „Externe DB & Migration“:** Geführter Live-Migrationsassistent zum unterbrechungsfreien Chunked-ETL-Transfer zwischen MySQL/MariaDB, PostgreSQL 14+ und MS SQL Server 2017+ sowie umgebungsbewusster SQL-Grant- & `.env`-Generator (`docker_local`, `docker_external`, `linux_bare_metal`, `windows_iis`) mit Schritt-für-Schritt-Befehlen und Live-Rechte-Check.
+7. **Tab „Organisatorische Stellen“:** Automatischer Fallback-Reiter zur Pflege des Organigramms, wenn das IRM-Modul deaktiviert ist.
 
 ### 2.2 Rollen, Berechtigungen & Dynamisches Vier-Augen-Prinzip (`/admin/roles`)
 * Unter `/admin/roles` werden Systemrollen und benutzerdefinierte Rollen (Custom Groups) verwaltet.
-* Unter `/admin/roles/dual-control` (`F-042`, `F-070` – auch direkt aus der Berechtigungs-Matrix jeder Rolle unter `/admin/roles/{id}/permissions` erreichbar) legst du für jede Berechtigung fest, ob deren Zuweisung an eine Rolle dem **Vier-Augen-Prinzip (4AP)** unterliegt. Kritische Admin-Rechte (`user.manage`, `role.manage`, `system.settings`) und `audit.view_ip` sind standardmäßig mit 4AP vorbelegt; das Aufheben einer 4AP-Pflicht erfordert selbst eine Zweitprüfung durch einen zweiten Administrator. Rollen, die mindestens eine 4AP-geschützte Berechtigung besitzen, gelten automatisch als **privilegierte Rollen** – dadurch erfordert auch die Zuweisung eines Benutzers zu dieser Rolle die Bestätigung eines zweiten Administrators.
+* Unter `/admin/roles/dual-control` (auch direkt aus der Berechtigungs-Matrix jeder Rolle unter `/admin/roles/{id}/permissions` erreichbar) legst du für jede Berechtigung fest, ob deren Zuweisung an eine Rolle dem **Vier-Augen-Prinzip (4AP)** unterliegt. Kritische Admin-Rechte (`user.manage`, `role.manage`, `system.settings`) und `audit.view_ip` sind standardmäßig mit 4AP vorbelegt; das Aufheben einer 4AP-Pflicht erfordert selbst eine Zweitprüfung durch einen zweiten Administrator. Rollen, die mindestens eine 4AP-geschützte Berechtigung besitzen, gelten automatisch als **privilegierte Rollen** – dadurch erfordert auch die Zuweisung eines Benutzers zu dieser Rolle die Bestätigung eines zweiten Administrators.
 
 ### 2.3 Authentifizierung: LDAP (`/admin/ldap`) & OIDC/MFA (`/admin/oidc`)
 * **LDAP/LDAPS:** Konfiguration von Host, Port (389/636), Bind-DN, Base-DN, Suchfilter und Gruppen-zu-Rollen/Service-Center-Mapping inkl. Live-Verbindungstest.
@@ -78,20 +78,20 @@ Die **Anwendungs-Basis** umfasst die zentrale Systemverwaltung, das Rollen- und 
 
 | CLI-Skript | Empfohlenes Intervall | Aufgabe & Funktionsweise |
 | :--- | :--- | :--- |
-| `bin/worker.php` | Daemon / 1 Min. | Zentraler Orchestrierungs-Worker (`run-all` / `daemon`) für Linux Systemd & Windows Task Scheduler (`F-059`). |
+| `bin/worker.php` | Daemon / 1 Min. | Zentraler Orchestrierungs-Worker (`run-all` / `daemon`) für Linux Systemd & Windows Task Scheduler. |
 | `cli/migrate.php` | Bei Deployment | Führt ausstehende SQL-Migrationen (`mysql`, `pgsql`, `sqlsrv`) transaktional aus. |
-| `cli/seed.php` | Bei Erstinstallation | Spielt Basis-Rollen/Permissions (`--core-only`) oder vollständige Demo-Daten (`--with-test-data`) ein (`F-021`). |
-| `cli/setup_baremetal.php` | Bei Erstinstallation | Interaktiver On-Premises Setup-Assistent inkl. Generierung von Apache/Nginx/IIS/Systemd-Konfigurationen (`F-020`, `F-059`). |
+| `cli/seed.php` | Bei Erstinstallation | Spielt Basis-Rollen/Permissions (`--core-only`) oder vollständige Demo-Daten (`--with-test-data`) ein. |
+| `cli/setup_baremetal.php` | Bei Erstinstallation | Interaktiver On-Premises Setup-Assistent inkl. Generierung von Apache/Nginx/IIS/Systemd-Konfigurationen. |
 | `cli/ldap_sync.php` | Stündlich / Täglich | Synchronisiert Benutzer und Gruppen aus Active Directory / OpenLDAP. |
 | `cli/cron_webhook_queue.php` | Jede Minute | Versendet asynchrone Outbound-Webhooks mit HMAC-SHA256-Signatur und Exponential Backoff. |
 | `cli/cron_gdpr_cleanup.php` | Täglich (nachts) | Pseudonymisiert personenbezogene Daten abgelaufener Alt-Vorgänge unter Erhalt der Statistik-KPIs. |
-| `cli/generate_db_grants.php` | Bei DB-Härtung | Generiert SQL-Rechteskript, `.env`-Snippet und umgebungsspezifische Schritte für die 3-User-Datenbanktrennung (`F-030`, `F-064`; `--env`, `--env-snippet`, `--instructions`). |
+| `cli/generate_db_grants.php` | Bei DB-Härtung | Generiert SQL-Rechteskript, `.env`-Snippet und umgebungsspezifische Schritte für die 3-User-Datenbanktrennung (`--env`, `--env-snippet`, `--instructions`). |
 
 ---
 
 ## 5. Betrieb, Audit-Logging & Troubleshooting
 
-* **Audit-Trail-Härtung (`audit_logs`):** Alle schreibenden Operationen in der Anwendungs-Basis erzeugen atomar innerhalb derselben PDO-Transaktion einen `audit_logs`-Eintrag. Bei aktiver DB-Privilegientrennung (`F-030`) besitzt der Laufzeit-Datenbankbenutzer auf `audit_logs` ausschließlich `INSERT`- und `SELECT`-Rechte (kein `UPDATE`/`DELETE`).
+* **Audit-Trail-Härtung (`audit_logs`):** Alle schreibenden Operationen in der Anwendungs-Basis erzeugen atomar innerhalb derselben PDO-Transaktion einen `audit_logs`-Eintrag. Bei aktiver DB-Privilegientrennung besitzt der Laufzeit-Datenbankbenutzer auf `audit_logs` ausschließlich `INSERT`- und `SELECT`-Rechte (kein `UPDATE`/`DELETE`).
 * **Troubleshooting – Administrator ausgesperrt / Konto gesperrt / MFA verloren:**  
   ServiceAnker schützt das letzte aktive Admin-Konto vor Deaktivierung (*Admin-Lockout-Prevention*). Bei fehlgeschlagenen Anmeldeversuchen oder einer vorübergehenden Brute-Force-Sperre kann ein Administrator unter `/admin/users` (oder `/admin/users/{id}/edit`) über **„Fehlversuche zurücksetzen“** (`POST /admin/users/{id}/reset-failed-logins`) den Fehlbedienungszähler auf `0` zurücksetzen und die Sperre sofort aufheben. Bei verlorenem Zweitfaktor kann ein zweiter Administrator unter `/admin/users` das MFA-Secret des betroffenen Kontos zurücksetzen.
 * **Troubleshooting – Worker-Status zeigt „Verzögert“ in `/admin/settings`:**  

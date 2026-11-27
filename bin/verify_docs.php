@@ -185,14 +185,33 @@ if (!file_exists($adminDocPath)) {
             }
         }
 
+        // Interne Entwicklungs-IDs (F-0XX, ADR-0XX, features/XXX-...) sind in Leser-Handbüchern unzulässig
+        $internalRefPattern = '/\b(?:F-\d{2,3}|ADR-\d{2,3})\b|features\/\d{3}-/';
+        $adminManualInternalRefs = [];
+        $adminManualFilesToScan = array_merge(
+            ['docs/ADMIN_MANUAL.md' => $adminDocContent],
+            array_combine(
+                array_map(static fn (string $b): string => 'docs/modules/admin/' . $b, $expectedModuleBasenames),
+                array_map(static fn (string $b): string => file_exists($rootDir . '/docs/modules/admin/' . $b) ? (string) file_get_contents($rootDir . '/docs/modules/admin/' . $b) : '', $expectedModuleBasenames)
+            )
+        );
+        foreach ($adminManualFilesToScan as $relPath => $content) {
+            if (preg_match_all($internalRefPattern, $content, $refMatches)) {
+                $samples = array_slice(array_values(array_unique($refMatches[0])), 0, 5);
+                $adminManualInternalRefs[] = $relPath . ' (' . implode(', ', $samples) . ')';
+            }
+        }
+
         if (!empty($missingAdminControllers)) {
             $errors[] = "Fehlende Dokumentation in docs/ADMIN_MANUAL.md für folgende Admin-/IRM-Controller:\n  - " . implode("\n  - ", $missingAdminControllers);
         } elseif (!empty($missingAdminModManuals)) {
             $errors[] = "Fehlende oder unvollständige Admin-Modulhandbücher (docs/modules/admin/):\n  - " . implode("\n  - ", $missingAdminModManuals);
         } elseif (!empty($missingCtrlInAdminModManuals)) {
             $errors[] = "Fehlende Dokumentation in den Admin-Modulhandbüchern (docs/modules/admin/*.md) für folgende Admin-/IRM-Controller:\n  - " . implode("\n  - ", $missingCtrlInAdminModManuals);
+        } elseif (!empty($adminManualInternalRefs)) {
+            $errors[] = "Interne Entwicklungs-Referenzen (F-0XX, ADR-0XX, features/XXX-...) in Admin-Handbüchern gefunden (für Leser verwirrend; bitte entfernen):\n  - " . implode("\n  - ", $adminManualInternalRefs);
         } else {
-            echo "[OK] Administrator-Handbuch vorhanden (" . number_format(strlen($adminDocContent), 0, ',', '.') . " Bytes), 16 Admin-Modulhandbücher verifiziert und alle " . count($adminControllers) . " Admin- & IRM-Controller sind dokumentiert." . PHP_EOL;
+            echo "[OK] Administrator-Handbuch vorhanden (" . number_format(strlen($adminDocContent), 0, ',', '.') . " Bytes), 16 Admin-Modulhandbücher verifiziert, frei von internen F-/ADR-IDs und alle " . count($adminControllers) . " Admin- & IRM-Controller sind dokumentiert." . PHP_EOL;
             $checksPassed++;
         }
     }
@@ -270,6 +289,26 @@ if (!file_exists($userDocPath)) {
             }
         }
 
+        // Interne Entwicklungs-IDs (F-0XX, ADR-0XX, features/XXX-...) sind in Leser-Handbüchern unzulässig
+        $internalRefPattern = '/\b(?:F-\d{2,3}|ADR-\d{2,3})\b|features\/\d{3}-/';
+        $userManualInternalRefs = [];
+        $userManualFilesToScan = ['docs/USER_MANUAL.md' => $userDocContent];
+        foreach (array_keys($requiredSubManuals) as $relSubPath) {
+            $absSub = $rootDir . '/' . $relSubPath;
+            $userManualFilesToScan[$relSubPath] = file_exists($absSub) ? (string) file_get_contents($absSub) : '';
+        }
+        foreach ($expectedModuleBasenames as $modBase) {
+            $relModPath = 'docs/modules/user/' . $modBase;
+            $absModPath = $rootDir . '/' . $relModPath;
+            $userManualFilesToScan[$relModPath] = file_exists($absModPath) ? (string) file_get_contents($absModPath) : '';
+        }
+        foreach ($userManualFilesToScan as $relPath => $content) {
+            if (preg_match_all($internalRefPattern, $content, $refMatches)) {
+                $samples = array_slice(array_values(array_unique($refMatches[0])), 0, 5);
+                $userManualInternalRefs[] = $relPath . ' (' . implode(', ', $samples) . ')';
+            }
+        }
+
         if (!empty($missingCoreControllers)) {
             $errors[] = "Fehlende Dokumentation in docs/USER_MANUAL.md für folgende Fach-Controller:\n  - " . implode("\n  - ", $missingCoreControllers);
         } elseif (!empty($missingSubManuals)) {
@@ -280,8 +319,10 @@ if (!file_exists($userDocPath)) {
             $errors[] = "Fehlende oder unvollständige Benutzer-Modulhandbücher (docs/modules/user/):\n  - " . implode("\n  - ", $missingUserModManuals);
         } elseif (!empty($missingCtrlInUserModManuals)) {
             $errors[] = "Fehlende Dokumentation in den Benutzer-Modulhandbüchern (docs/modules/user/*.md) für folgende Fach-Controller:\n  - " . implode("\n  - ", $missingCtrlInUserModManuals);
+        } elseif (!empty($userManualInternalRefs)) {
+            $errors[] = "Interne Entwicklungs-Referenzen (F-0XX, ADR-0XX, features/XXX-...) in Benutzer-Handbüchern gefunden (für Leser verwirrend; bitte entfernen):\n  - " . implode("\n  - ", $userManualInternalRefs);
         } else {
-            echo "[OK] Benutzer-Handbuch vorhanden (" . number_format(strlen($userDocContent), 0, ',', '.') . " Bytes), 4 Rollen-Handbücher & 16 Benutzer-Modulhandbücher verifiziert und alle " . count($coreControllers ?: []) . " Fach-Controller sind vollständig dokumentiert." . PHP_EOL;
+            echo "[OK] Benutzer-Handbuch vorhanden (" . number_format(strlen($userDocContent), 0, ',', '.') . " Bytes), 4 Rollen-Handbücher & 16 Benutzer-Modulhandbücher verifiziert, frei von internen F-/ADR-IDs und alle " . count($coreControllers ?: []) . " Fach-Controller sind vollständig dokumentiert." . PHP_EOL;
             $checksPassed++;
         }
     }

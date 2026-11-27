@@ -10,7 +10,7 @@
 
 ## 1. Architektur, Modul-Schalter & Abhängigkeiten
 
-Das Modul **Problem Management & Ursachenanalyse (`problem_management`)** implementiert den ITIL-v4-Prozess zur Untersuchung wiederkehrender und schwerwiegender Störungen (`PRB#`, `F-031`). Es verbindet das Incident Management (`tickets`), die Konfigurationsdatenbank (`cmdb_cis`), die Known Error Database (`kb_articles`) und das Change Management (`changes`).
+Das Modul **Problem Management & Ursachenanalyse (`problem_management`)** implementiert den ITIL-v4-Prozess zur Untersuchung wiederkehrender und schwerwiegender Störungen (`PRB#`). Es verbindet das Incident Management (`tickets`), die Konfigurationsdatenbank (`cmdb_cis`), die Known Error Database (`kb_articles`) und das Change Management (`changes`).
 
 | Verwaltungsbereich | URL-Pfad | Zuständiger Admin-/Fach-Controller | Kern-Services & Tabellen |
 | :--- | :--- | :--- | :--- |

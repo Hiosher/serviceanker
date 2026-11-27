@@ -49,7 +49,7 @@ Wenn in deinem Unternehmen `SystemModule::SCIM` aktiv ist, ist dein zentraler Cl
 
 ## 4. Modul-Integrationen, SLAs & Benachrichtigungen
 
-* **OIDC Single Sign-On (`00_base` / `F-007`):** SCIM 2.0 ergänzt OIDC-SSO ideal: Während OIDC die Anmeldung beim Klick auf *„Mit SSO anmelden“* durchführt, sorgt SCIM dafür, dass alle Benutzer und Gruppen auch ohne vorherigen Login stets aktuell in Datenbank, Genehmigungslisten und Stellvertreter-Auswahlfeldern vorhanden sind.
+* **OIDC Single Sign-On (`00_base`):** SCIM 2.0 ergänzt OIDC-SSO ideal: Während OIDC die Anmeldung beim Klick auf *„Mit SSO anmelden“* durchführt, sorgt SCIM dafür, dass alle Benutzer und Gruppen auch ohne vorherigen Login stets aktuell in Datenbank, Genehmigungslisten und Stellvertreter-Auswahlfeldern vorhanden sind.
 * **Identity & Rights Management (`04_irm`):** Über SCIM synchronisierte Gruppen und Benutzerattribute stehen unmittelbar für Berechtigungsanträge und Rezertifizierungskampagnen zur Verfügung.
 
 ---

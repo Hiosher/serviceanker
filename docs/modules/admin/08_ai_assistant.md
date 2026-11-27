@@ -10,7 +10,7 @@
 
 ## 1. Architektur, Modul-Schalter & Abhängigkeiten
 
-Das Modul **Künstliche Intelligenz & LLM-Assistenz (`ai_assistant`)** bildet den zentralen KI-Core (`F-027`, `F-028`, `F-046`) von ServiceAnker. Es kapselt die Anbindung lokaler oder OpenAI-kompatibler Sprachmodell-Backends (mit striktem Fokus auf **On-Premises / Ollama-First**), verwaltet **6 unabhängig konfigurierbare Aufgabenprofile (`AiTask`)** mit individuellen Modellen, Temperaturen, Timeouts und System-Prompts und setzt die **6 verbindlichen KI-Leitplanken** aus `docs/ai_guidelines.md` technisch durch.
+Das Modul **Künstliche Intelligenz & LLM-Assistenz (`ai_assistant`)** bildet den zentralen KI-Core von ServiceAnker. Es kapselt die Anbindung lokaler oder OpenAI-kompatibler Sprachmodell-Backends (mit striktem Fokus auf **On-Premises / Ollama-First**), verwaltet **6 unabhängig konfigurierbare Aufgabenprofile (`AiTask`)** mit individuellen Modellen, Temperaturen, Timeouts und System-Prompts und setzt die **6 verbindlichen KI-Leitplanken** aus `docs/ai_guidelines.md` technisch durch.
 
 | Verwaltungsbereich | URL-Pfad | Zuständiger Admin-/API-Controller | Kern-Services & Tabellen |
 | :--- | :--- | :--- | :--- |
@@ -27,11 +27,11 @@ Das Modul **Künstliche Intelligenz & LLM-Assistenz (`ai_assistant`)** bildet de
 
 ## 2. Admin-GUI & Modul-Konfiguration
 
-### 2.1 LLM-Provider & Verbindungstest (`/admin/llm`, `F-012`, `F-027`)
+### 2.1 LLM-Provider & Verbindungstest (`/admin/llm`)
 1. Öffne `/admin/llm` und konfiguriere den **Basis-Endpunkt** (z. B. lokaler Ollama-Server `http://localhost:11434`), einen optionalen API-Key (wird AES-256-GCM verschlüsselt gespeichert) sowie das globale Timeout (empfohlen: 5–15 Sekunden).
 2. Klicke auf **„Verbindung prüfen & Modelle abrufen“** (`/api/admin/llm/models`): Das System fragt live die auf dem Ollama-/LLM-Server installierten Modelle ab und füllt die Modell-Auswahllisten.
 
-### 2.2 Aufgabenspezifische KI-Profile konfigurieren (`AiTask`, `F-027`, `F-028`, `F-046`)
+### 2.2 Aufgabenspezifische KI-Profile konfigurieren (`AiTask`)
 Unter `/admin/llm` lässt sich jedes der **6 Aufgabenprofile** einzeln aktivieren/deaktivieren und feinjustieren:
 
 | Task-Schlüssel (`AiTask`) | Fachbereich | Empfohlene Temperatur | Funktion |

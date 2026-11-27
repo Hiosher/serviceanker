@@ -10,7 +10,7 @@
 
 ## 1. Architektur, Modul-Schalter & Abhängigkeiten
 
-Das Modul **IT-Vertragsmanagement & Lizenz-Compliance (`contract_and_license_management`, `F-035`)** verwaltet Verträge (`it_contracts`), verknüpfte CMDB-Assets (`contract_cis`), Software-Lizenzpools (`software_licenses`), Lizenz-Zuweisungen (`license_assignments`) sowie die DIN-66399-Ausmusterungsnachweise. Über den automatisierten Fristen-Monitor (`cron_contract_monitor.php`) überwacht es nahende Kündigungs- und Verlängerungsstichtage.
+Das Modul **IT-Vertragsmanagement & Lizenz-Compliance (`contract_and_license_management`)** verwaltet Verträge (`it_contracts`), verknüpfte CMDB-Assets (`contract_cis`), Software-Lizenzpools (`software_licenses`), Lizenz-Zuweisungen (`license_assignments`) sowie die DIN-66399-Ausmusterungsnachweise. Über den automatisierten Fristen-Monitor (`cron_contract_monitor.php`) überwacht es nahende Kündigungs- und Verlängerungsstichtage.
 
 | Verwaltungsbereich | URL-Pfad | Zuständiger Admin-/Fach-Controller | Kern-Services & Tabellen |
 | :--- | :--- | :--- | :--- |

@@ -10,7 +10,7 @@
 
 ## 1. Architektur, Modul-Schalter & Abhängigkeiten
 
-Das Modul **Self-Service-Aufträge & Anträge (`self_service_orders`, `F-054`)** steuert die Verfügbarkeit der schlanken Auftrags- und Antragszentrale unter `/orders` (`OrderController`) sowie deren automatische Einbindung in die Hauptnavigation und das Startseiten-Widget **Navigation & Schnellzugriff (`navigation_tiles`)** über den zentralen `NavigationService`.
+Das Modul **Self-Service-Aufträge & Anträge (`self_service_orders`)** steuert die Verfügbarkeit der schlanken Auftrags- und Antragszentrale unter `/orders` (`OrderController`) sowie deren automatische Einbindung in die Hauptnavigation und das Startseiten-Widget **Navigation & Schnellzugriff (`navigation_tiles`)** über den zentralen `NavigationService`.
 
 | Verwaltungsbereich | URL-Pfad | Zuständiger Admin-/Fach-Controller | Kern-Services & Tabellen |
 | :--- | :--- | :--- | :--- |
@@ -31,7 +31,7 @@ Das Modul **Self-Service-Aufträge & Anträge (`self_service_orders`, `F-054`)**
 | **2. Fokussierter IGA / IRM-Betrieb** | **Inaktiv** | **Aktiv** | Das Helpdesk-Ticketmenü entfällt; an seine Stelle rückt prominent der Menüpunkt **Aufträge (`/orders`)**. |
 | **3. Reiner Fachmodul-Betrieb (z. B. nur App-Procurement & CMDB)** | **Inaktiv** | **Inaktiv** | Weder *Tickets* noch *Aufträge* werden in der Navigation oder im Schnellzugriffs-Widget angezeigt; volle Fokussierung auf Beschaffung/CMDB. |
 
-### 2.2 Startseiten-Widget `navigation_tiles` konfigurieren (`/admin/settings?tab=dashboard`, `F-054`)
+### 2.2 Startseiten-Widget `navigation_tiles` konfigurieren (`/admin/settings?tab=dashboard`)
 1. Öffne `/admin/settings?tab=dashboard`.
 2. Aktiviere und positioniere das Widget **„Navigation & Schnellzugriff (`navigation_tiles`)“**.
 3. Da dieses Widget exakt dieselbe Quelle (`NavigationService`) wie die linke Seitenleiste nutzt, zeigt es jedem Benutzer auf dem Dashboard automatisch nur die Kacheln der Module an, die sowohl systemweit aktiviert als auch für seine Rolle berechtigt sind.

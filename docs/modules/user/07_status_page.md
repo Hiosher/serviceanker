@@ -28,7 +28,7 @@ Jeder überwachte Dienst auf `/status` wird durch einen eindeutigen Farb- und St
 * **Teilausfall (`partial_outage` – Orange):** Einzelne Standorte, Benutzergruppen oder Teilfunktionen des Dienstes sind gestört.
 * **Totalausfall (`major_outage` – Rot):** Der Dienst steht unternehmensweit nicht zur Verfügung; die Behebung hat höchste Priorität.
 
-### 2.2 Globale Broadcast-Banner & SLA-Kopplung (`F-009`)
+### 2.2 Globale Broadcast-Banner & SLA-Kopplung
 * **Portal-Warnbanner:** Sobald ein Dienst auf Teil-/Totalausfall steht oder ein Administrator/Incident Commander ein globales Broadcast-Banner schaltet, erscheint am oberen Bildschirmrand ein deutlicher Hinweis mit der voraussichtlichen Entstörungszeit (ETA).
 * **Automatische SLA-Pausierung bei Wartungsfenstern:** Befindet sich ein Dienst oder ein verknüpftes CMDB-Asset in einem aktiven, genehmigten Wartungsfenster, pausiert ServiceAnker automatisch die SLA-Fristen zugehöriger Tickets.
 
