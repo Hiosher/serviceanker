@@ -7,6 +7,7 @@ use App\Core\Autoloader;
 use App\Core\ClockInterface;
 use App\DTOs\DecidePermissionGrantDto;
 use App\DTOs\RecordAuditLogDto;
+use App\DTOs\RequestDualControlRemovalDto;
 use App\DTOs\RequestRoleAssignmentGrantDto;
 use App\DTOs\UpdateDualControlPermissionsDto;
 use App\DTOs\UpdateRolePermissionsDto;
@@ -69,6 +70,10 @@ final class DynamicDualControlAndPrivilegedRolesTest
         echo "⏳ Starte Tests für F-042: Dynamische 4-Augen-Prinzip-Verwaltung & Privilegierte Rollen..." . PHP_EOL;
 
         $this->testDynamicDualControlPermissionsUpdate();
+        $this->testRemovingDualControlRequiresFourEyes();
+        $this->testSelfApprovalPreventionOnDualControlRemoval();
+        $this->testSecondAdminApprovesDualControlRemoval();
+        $this->testSecondAdminRejectsDualControlRemoval();
         $this->testRoleIsPrivilegedEvaluation();
         $this->testPrivilegedRolePermissionUpdateDualControl();
         $this->testPrivilegedRoleAssignmentRequiresDualControl();
@@ -130,6 +135,263 @@ final class DynamicDualControlAndPrivilegedRolesTest
 
         $this->assertSame(1, count($auditRecords), 'Audit-Log für 4AP-Konfigurationsänderung muss erfasst werden');
         $this->assertSame('dual_control_permissions_updated', $auditRecords[0]->action, 'Aktionsname im Audit-Log muss stimmen');
+    }
+
+    public function testRemovingDualControlRequiresFourEyes(): void
+    {
+        $dualControlSlugs = ['audit.view_ip', 'role.manage', 'system.settings'];
+
+        $permRepo = new class($this->pdo, $dualControlSlugs) extends PermissionRepository {
+            public function __construct(PDO $pdo, public array &$slugs) {
+                parent::__construct($pdo);
+            }
+            public function findAll(): array {
+                return [
+                    new Permission(1, 'audit.view_ip', 'audit', 'IPs sehen', new DateTimeImmutable(), true),
+                    new Permission(2, 'system.settings', 'admin', 'Einstellungen', new DateTimeImmutable(), true),
+                    new Permission(3, 'role.manage', 'admin', 'Rollen verwalten', new DateTimeImmutable(), true),
+                    new Permission(4, 'user.manage', 'admin', 'Benutzer verwalten', new DateTimeImmutable(), false),
+                ];
+            }
+            public function findDualControlSlugs(): array {
+                return $this->slugs;
+            }
+            public function updateDualControlSettings(array $activeSlugs): void {
+                $this->slugs = $activeSlugs;
+            }
+        };
+
+        $insertedRemovals = [];
+        $grantRepo = new class($this->pdo, $insertedRemovals) extends PermissionGrantRequestRepository {
+            public function __construct(PDO $pdo, public array &$removals) {
+                parent::__construct($pdo);
+            }
+            public function findPendingDualControlRemovalByPermission(string $permissionSlug): ?PermissionGrantRequest {
+                return null;
+            }
+            public function insertDualControlRemoval(RequestDualControlRemovalDto $dto, DateTimeImmutable $nowUtc): int {
+                $this->removals[] = $dto;
+                return count($this->removals);
+            }
+        };
+
+        $auditRecords = [];
+        $auditLogger = $this->createAuditLogger($auditRecords);
+        $roleRepo = new class($this->pdo) extends RoleRepository {};
+
+        $roleService = new RoleService(
+            pdo: $this->pdo,
+            roleRepository: $roleRepo,
+            permissionRepository: $permRepo,
+            auditLogger: $auditLogger,
+            clock: $this->clock,
+            permissionGrantRepository: $grantRepo,
+        );
+
+        // Admin #1 entfernt role.manage und fügt gleichzeitig user.manage hinzu
+        $result = $roleService->updateDualControlPermissions(new UpdateDualControlPermissionsDto(
+            actorUserId: 1,
+            dualControlSlugs: ['audit.view_ip', 'system.settings', 'user.manage'],
+            ipAddress: '127.0.0.1',
+            userAgent: 'CLI-Test',
+        ));
+
+        $this->assertTrue($result['dual_control_removal_requested'], 'Entfernen von 4AP muss Zweitprüfung anfordern');
+        $this->assertSame(['role.manage'], $result['requested_removals'], 'role.manage muss als ausstehende Aufhebung gemeldet werden');
+        $this->assertSame(['user.manage'], $result['added_permissions'], 'user.manage muss sofort neu aktiviert werden');
+        $this->assertTrue(in_array('role.manage', $dualControlSlugs, true), 'role.manage muss bis zur Zweitfreigabe 4AP-geschützt bleiben');
+        $this->assertTrue(in_array('user.manage', $dualControlSlugs, true), 'user.manage muss sofort 4AP-geschützt sein');
+        $this->assertSame(1, count($insertedRemovals), 'Es muss genau ein Aufhebungsantrag angelegt werden');
+        $this->assertSame('role.manage', $insertedRemovals[0]->permissionSlug, 'Aufhebungsantrag muss role.manage betreffen');
+        $this->assertSame(2, count($auditRecords), 'Audit-Logs für Antrag und Konfigurationsänderung müssen erfasst sein');
+        $this->assertSame('dual_control_removal_requested', $auditRecords[0]->action, 'Erster Audit-Eintrag muss dual_control_removal_requested sein');
+    }
+
+    public function testSelfApprovalPreventionOnDualControlRemoval(): void
+    {
+        $pendingGrant = new PermissionGrantRequest(
+            id: 201,
+            permissionSlug: 'role.manage',
+            roleId: null,
+            requestedByUserId: 1,
+            status: PermissionGrantStatus::PENDING,
+            reason: 'Aufhebung beantragt',
+            reviewedByUserId: null,
+            reviewedAt: null,
+            reviewComment: null,
+            createdAt: new DateTimeImmutable(),
+            updatedAt: new DateTimeImmutable(),
+            grantType: PermissionGrantType::DUAL_CONTROL_REMOVAL,
+        );
+
+        $grantRepo = new class($this->pdo, $pendingGrant) extends PermissionGrantRequestRepository {
+            public function __construct(PDO $pdo, private PermissionGrantRequest $grant) {
+                parent::__construct($pdo);
+            }
+            public function findById(int $id): ?PermissionGrantRequest {
+                return $id === 201 ? $this->grant : null;
+            }
+        };
+
+        $auditRecords = [];
+        $roleService = new RoleService(
+            pdo: $this->pdo,
+            roleRepository: new class($this->pdo) extends RoleRepository {},
+            permissionRepository: new class($this->pdo) extends PermissionRepository {},
+            auditLogger: $this->createAuditLogger($auditRecords),
+            clock: $this->clock,
+            permissionGrantRepository: $grantRepo,
+        );
+
+        $threw = false;
+        try {
+            $roleService->decidePermissionGrant(new DecidePermissionGrantDto(
+                requestId: 201,
+                reviewerUserId: 1,
+                decision: PermissionGrantStatus::APPROVED,
+                comment: 'Selbstfreigabeversuch',
+            ));
+        } catch (ValidationException $e) {
+            $threw = str_contains($e->getMessage(), 'Vier-Augen-Prinzip verletzt');
+        }
+
+        $this->assertTrue($threw, 'Selbstfreigabe einer 4AP-Aufhebung muss strikt verhindert werden');
+    }
+
+    public function testSecondAdminApprovesDualControlRemoval(): void
+    {
+        $disabledSlugs = [];
+        $permRepo = new class($this->pdo, $disabledSlugs) extends PermissionRepository {
+            public function __construct(PDO $pdo, public array &$disabled) {
+                parent::__construct($pdo);
+            }
+            public function setDualControlForSlug(string $slug, bool $requiresDualControl): void {
+                if (!$requiresDualControl) {
+                    $this->disabled[] = $slug;
+                }
+            }
+        };
+
+        $grant = new PermissionGrantRequest(
+            id: 202,
+            permissionSlug: 'role.manage',
+            roleId: null,
+            requestedByUserId: 1,
+            status: PermissionGrantStatus::PENDING,
+            reason: 'Aufhebung beantragt',
+            reviewedByUserId: null,
+            reviewedAt: null,
+            reviewComment: null,
+            createdAt: new DateTimeImmutable(),
+            updatedAt: new DateTimeImmutable(),
+            grantType: PermissionGrantType::DUAL_CONTROL_REMOVAL,
+        );
+
+        $grantRepo = new class($this->pdo, $grant) extends PermissionGrantRequestRepository {
+            public function __construct(PDO $pdo, public PermissionGrantRequest $current) {
+                parent::__construct($pdo);
+            }
+            public function findById(int $id): ?PermissionGrantRequest {
+                return $id === 202 ? $this->current : null;
+            }
+            public function updateDecision(int $id, PermissionGrantStatus $status, int $reviewerUserId, ?string $comment, DateTimeImmutable $nowUtc): void {
+                $this->current = new PermissionGrantRequest(
+                    id: 202, permissionSlug: 'role.manage', roleId: null, requestedByUserId: 1,
+                    status: $status, reason: 'Aufhebung beantragt', reviewedByUserId: $reviewerUserId,
+                    reviewedAt: $nowUtc, reviewComment: $comment, createdAt: new DateTimeImmutable(),
+                    updatedAt: $nowUtc, grantType: PermissionGrantType::DUAL_CONTROL_REMOVAL
+                );
+            }
+        };
+
+        $auditRecords = [];
+        $roleService = new RoleService(
+            pdo: $this->pdo,
+            roleRepository: new class($this->pdo) extends RoleRepository {},
+            permissionRepository: $permRepo,
+            auditLogger: $this->createAuditLogger($auditRecords),
+            clock: $this->clock,
+            permissionGrantRepository: $grantRepo,
+        );
+
+        $result = $roleService->decidePermissionGrant(new DecidePermissionGrantDto(
+            requestId: 202,
+            reviewerUserId: 2,
+            decision: PermissionGrantStatus::APPROVED,
+            comment: 'Geprüft und freigegeben',
+        ));
+
+        $this->assertSame(PermissionGrantStatus::APPROVED, $result->status, 'Aufhebungsantrag muss auf approved stehen');
+        $this->assertSame(['role.manage'], $disabledSlugs, 'role.manage muss nach Zweitfreigabe aus 4AP entfernt werden');
+        $this->assertSame(1, count($auditRecords), 'Audit-Log für dual_control_removal_approved muss geschrieben sein');
+        $this->assertSame('dual_control_removal_approved', $auditRecords[0]->action, 'Aktionsname muss dual_control_removal_approved sein');
+    }
+
+    public function testSecondAdminRejectsDualControlRemoval(): void
+    {
+        $disabledSlugs = [];
+        $permRepo = new class($this->pdo, $disabledSlugs) extends PermissionRepository {
+            public function __construct(PDO $pdo, public array &$disabled) {
+                parent::__construct($pdo);
+            }
+            public function setDualControlForSlug(string $slug, bool $requiresDualControl): void {
+                $this->disabled[] = $slug;
+            }
+        };
+
+        $grant = new PermissionGrantRequest(
+            id: 203,
+            permissionSlug: 'system.settings',
+            roleId: null,
+            requestedByUserId: 1,
+            status: PermissionGrantStatus::PENDING,
+            reason: 'Aufhebung beantragt',
+            reviewedByUserId: null,
+            reviewedAt: null,
+            reviewComment: null,
+            createdAt: new DateTimeImmutable(),
+            updatedAt: new DateTimeImmutable(),
+            grantType: PermissionGrantType::DUAL_CONTROL_REMOVAL,
+        );
+
+        $grantRepo = new class($this->pdo, $grant) extends PermissionGrantRequestRepository {
+            public function __construct(PDO $pdo, public PermissionGrantRequest $current) {
+                parent::__construct($pdo);
+            }
+            public function findById(int $id): ?PermissionGrantRequest {
+                return $id === 203 ? $this->current : null;
+            }
+            public function updateDecision(int $id, PermissionGrantStatus $status, int $reviewerUserId, ?string $comment, DateTimeImmutable $nowUtc): void {
+                $this->current = new PermissionGrantRequest(
+                    id: 203, permissionSlug: 'system.settings', roleId: null, requestedByUserId: 1,
+                    status: $status, reason: 'Aufhebung beantragt', reviewedByUserId: $reviewerUserId,
+                    reviewedAt: $nowUtc, reviewComment: $comment, createdAt: new DateTimeImmutable(),
+                    updatedAt: $nowUtc, grantType: PermissionGrantType::DUAL_CONTROL_REMOVAL
+                );
+            }
+        };
+
+        $auditRecords = [];
+        $roleService = new RoleService(
+            pdo: $this->pdo,
+            roleRepository: new class($this->pdo) extends RoleRepository {},
+            permissionRepository: $permRepo,
+            auditLogger: $this->createAuditLogger($auditRecords),
+            clock: $this->clock,
+            permissionGrantRepository: $grantRepo,
+        );
+
+        $result = $roleService->decidePermissionGrant(new DecidePermissionGrantDto(
+            requestId: 203,
+            reviewerUserId: 2,
+            decision: PermissionGrantStatus::REJECTED,
+            comment: 'Zu kritisch für 2AP',
+        ));
+
+        $this->assertSame(PermissionGrantStatus::REJECTED, $result->status, 'Aufhebungsantrag muss auf rejected stehen');
+        $this->assertSame([], $disabledSlugs, 'Bei Ablehnung darf 4AP nicht deaktiviert werden');
+        $this->assertSame(1, count($auditRecords), 'Audit-Log für dual_control_removal_rejected muss geschrieben sein');
+        $this->assertSame('dual_control_removal_rejected', $auditRecords[0]->action, 'Aktionsname muss dual_control_removal_rejected sein');
     }
 
     public function testRoleIsPrivilegedEvaluation(): void

@@ -303,6 +303,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── RegularizeCertificationItemDto.php
 │   │   ├── RenderedEmailTemplateDto.php
 │   │   ├── ReportExportRequestDto.php
+│   │   ├── RequestDualControlRemovalDto.php
 │   │   ├── RequestEntitlementDto.php
 │   │   ├── RequestPermissionGrantDto.php
 │   │   ├── RequestRoleAssignmentGrantDto.php
@@ -889,6 +890,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 064_add_procurement_slas_and_reporting.sql
 │   │   ├── 065_add_webhook_secret_to_cmdb_connectors.sql
 │   │   ├── 066_add_email_notification_templates.sql
+│   │   ├── 067_harden_dual_control_defaults_and_removal.sql
 │   │   ├── mysql/
 │   │   │   ├── 001_init_core_rbac_audit.sql
 │   │   │   ├── 002_create_tickets_and_comments.sql
@@ -954,7 +956,8 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── 063_add_procurement_blueprint_allowed_service_centers.sql
 │   │   │   ├── 064_add_procurement_slas_and_reporting.sql
 │   │   │   ├── 065_add_webhook_secret_to_cmdb_connectors.sql
-│   │   │   └── 066_add_email_notification_templates.sql
+│   │   │   ├── 066_add_email_notification_templates.sql
+│   │   │   └── 067_harden_dual_control_defaults_and_removal.sql
 │   │   ├── pgsql/
 │   │   │   ├── 001_init_core_rbac_audit.sql
 │   │   │   ├── 002_create_tickets_and_comments.sql
@@ -1020,7 +1023,8 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── 063_add_procurement_blueprint_allowed_service_centers.sql
 │   │   │   ├── 064_add_procurement_slas_and_reporting.sql
 │   │   │   ├── 065_add_webhook_secret_to_cmdb_connectors.sql
-│   │   │   └── 066_add_email_notification_templates.sql
+│   │   │   ├── 066_add_email_notification_templates.sql
+│   │   │   └── 067_harden_dual_control_defaults_and_removal.sql
 │   │   └── sqlsrv/
 │   │       ├── 001_init_core_rbac_audit.sql
 │   │       ├── 002_create_tickets_and_comments.sql
@@ -1086,7 +1090,8 @@ serviceanker/                       # Repository-Root
 │   │       ├── 063_add_procurement_blueprint_allowed_service_centers.sql
 │   │       ├── 064_add_procurement_slas_and_reporting.sql
 │   │       ├── 065_add_webhook_secret_to_cmdb_connectors.sql
-│   │       └── 066_add_email_notification_templates.sql
+│   │       ├── 066_add_email_notification_templates.sql
+│   │       └── 067_harden_dual_control_defaults_and_removal.sql
 │   └── seeds/                              # Initiale Stammdaten & Entwicklungs-Testdaten
 │       ├── .gitkeep
 │       ├── DatabaseSeeder.php
@@ -1175,6 +1180,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 067-configurable-user-manual-visibility.md
 │   │   ├── 068-editable-system-email-templates.md
 │   │   ├── 069-unified-view-layout-and-filter-standards.md
+│   │   ├── 070-dual-control-hardening-and-role-matrix-link.md
 │   │   └── _template.md
 │   ├── FolderTree.md                       # Automatisierte Projekt- und Verzeichnisstruktur
 │   ├── gui_guidelines.md                   # GUI Design- & Gestaltungsrichtlinien

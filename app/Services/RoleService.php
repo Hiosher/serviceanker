@@ -7,6 +7,7 @@ use App\Core\ClockInterface;
 use App\DTOs\CreateRoleDto;
 use App\DTOs\DecidePermissionGrantDto;
 use App\DTOs\RecordAuditLogDto;
+use App\DTOs\RequestDualControlRemovalDto;
 use App\DTOs\RequestPermissionGrantDto;
 use App\DTOs\RequestRoleAssignmentGrantDto;
 use App\DTOs\UpdateDualControlPermissionsDto;
@@ -258,8 +259,17 @@ final class RoleService
 
     /**
      * Aktualisiert die 4-Augen-Prinzip (Dual Control) Konfiguration für Berechtigungen atomar.
+     *
+     * Sicherheitsinvariante (F-070):
+     * - Das Aktivieren neuer 4AP-Rechte (Verschärfung) greift sofort im 2-Augen-Prinzip.
+     * - Das Entfernen bestehender 4AP-Rechte (Lockerung) bleibt aktiv und erzeugt stattdessen
+     *   einen 4-Augen-Freigabeantrag (`dual_control_removal`), den ein zweiter Administrator
+     *   genehmigen muss.
+     * - `audit.view_ip` bleibt vollständig unentfernbar.
+     *
+     * @return array{dual_control_removal_requested: bool, requested_removals: list<string>, added_permissions: list<string>}
      */
-    public function updateDualControlPermissions(UpdateDualControlPermissionsDto $dto): void
+    public function updateDualControlPermissions(UpdateDualControlPermissionsDto $dto): array
     {
         $allPermissions = $this->permissionRepository->findAll();
         $validSlugs = array_map(fn($p) => $p->slug, $allPermissions);
@@ -279,10 +289,45 @@ final class RoleService
         }
 
         $oldSlugs = $this->permissionRepository->findDualControlSlugs();
+        $addedSlugs = array_values(array_diff($cleanSlugs, $oldSlugs));
+        $removalRequestedSlugs = array_values(array_diff($oldSlugs, $cleanSlugs));
+
+        // Bestehende 4AP-Rechte bleiben bis zur Zweitfreigabe aktiv (Fail-Closed)
+        $effectiveActiveSlugs = array_values(array_unique(array_merge($cleanSlugs, $removalRequestedSlugs)));
+        $now = $this->clock->now();
 
         $this->pdo->beginTransaction();
         try {
-            $this->permissionRepository->updateDualControlSettings($cleanSlugs);
+            $this->permissionRepository->updateDualControlSettings($effectiveActiveSlugs);
+
+            foreach ($removalRequestedSlugs as $permSlug) {
+                $existing = $this->permissionGrantRepo->findPendingDualControlRemovalByPermission($permSlug);
+                if ($existing === null) {
+                    $reqDto = new RequestDualControlRemovalDto(
+                        permissionSlug:    $permSlug,
+                        requestedByUserId: $dto->actorUserId,
+                        reason:            "Aufhebung der 4-Augen-Pflicht für '{$permSlug}' beantragt",
+                        ipAddress:         $dto->ipAddress,
+                        userAgent:         $dto->userAgent,
+                    );
+                    $reqId = $this->permissionGrantRepo->insertDualControlRemoval($reqDto, $now);
+
+                    $this->auditLogger->record(new RecordAuditLogDto(
+                        actorUserId: $dto->actorUserId,
+                        entityType:  'permission_grant_request',
+                        entityId:    $reqId,
+                        action:      'dual_control_removal_requested',
+                        oldValues:   ['requires_dual_control' => true],
+                        newValues:   [
+                            'permission_slug'       => $permSlug,
+                            'grant_type'            => PermissionGrantType::DUAL_CONTROL_REMOVAL->value,
+                            'requires_dual_control' => true,
+                        ],
+                        ipAddress:   $dto->ipAddress,
+                        userAgent:   $dto->userAgent,
+                    ));
+                }
+            }
 
             $this->auditLogger->record(new RecordAuditLogDto(
                 actorUserId: $dto->actorUserId,
@@ -290,7 +335,11 @@ final class RoleService
                 entityId:    0,
                 action:      'dual_control_permissions_updated',
                 oldValues:   ['dual_control_permissions' => $oldSlugs],
-                newValues:   ['dual_control_permissions' => $cleanSlugs],
+                newValues:   [
+                    'dual_control_permissions'      => $effectiveActiveSlugs,
+                    'added_dual_control'            => $addedSlugs,
+                    'pending_dual_control_removals' => $removalRequestedSlugs,
+                ],
                 ipAddress:   $dto->ipAddress,
                 userAgent:   $dto->userAgent,
             ));
@@ -302,6 +351,12 @@ final class RoleService
             }
             throw $e;
         }
+
+        return [
+            'dual_control_removal_requested' => $removalRequestedSlugs !== [],
+            'requested_removals'             => $removalRequestedSlugs,
+            'added_permissions'              => $addedSlugs,
+        ];
     }
 
     /**
@@ -532,7 +587,36 @@ final class RoleService
             );
 
             if ($dto->decision === PermissionGrantStatus::APPROVED) {
-                if ($request->grantType === PermissionGrantType::ROLE_ASSIGNMENT && $request->targetUserId !== null) {
+                if ($request->grantType === PermissionGrantType::DUAL_CONTROL_REMOVAL) {
+                    if ($request->permissionSlug === null || $request->permissionSlug === '') {
+                        throw new ValidationException('Ungültiger 4AP-Aufhebungsantrag ohne Berechtigung.');
+                    }
+                    if (in_array($request->permissionSlug, self::DUAL_CONTROL_PERMISSIONS, true)) {
+                        throw new ValidationException("Die geschützte 4-Augen-Berechtigung '{$request->permissionSlug}' darf nicht aus der Dual-Control-Pflicht entfernt werden.");
+                    }
+
+                    $this->permissionRepository->setDualControlForSlug($request->permissionSlug, false);
+
+                    $this->auditLogger->record(new RecordAuditLogDto(
+                        actorUserId: $dto->reviewerUserId,
+                        entityType:  'permission_grant_request',
+                        entityId:    $request->id,
+                        action:      'dual_control_removal_approved',
+                        oldValues:   [
+                            'status'                => PermissionGrantStatus::PENDING->value,
+                            'requires_dual_control' => true,
+                        ],
+                        newValues:   [
+                            'status'                => PermissionGrantStatus::APPROVED->value,
+                            'permission_slug'       => $request->permissionSlug,
+                            'requires_dual_control' => false,
+                            'reviewed_by'           => $dto->reviewerUserId,
+                            'comment'               => $dto->comment,
+                        ],
+                        ipAddress:   $dto->ipAddress,
+                        userAgent:   $dto->userAgent,
+                    ));
+                } elseif ($request->grantType === PermissionGrantType::ROLE_ASSIGNMENT && $request->targetUserId !== null && $request->roleId !== null) {
                     // Privilegierte Rolle dem Ziel-Benutzer zuweisen
                     $this->userRepository->updateUserRole($request->targetUserId, $request->roleId, $now);
 
@@ -554,7 +638,7 @@ final class RoleService
                     ));
                 } else {
                     // Berechtigung der Rolle zuweisen
-                    if ($request->permissionSlug !== null && $request->permissionSlug !== '') {
+                    if ($request->roleId !== null && $request->permissionSlug !== null && $request->permissionSlug !== '') {
                         $permIds = $this->permissionRepository->findIdsBySlugs([$request->permissionSlug]);
                         if (isset($permIds[0])) {
                             $this->roleRepository->assignPermission($request->roleId, $permIds[0]);
@@ -579,9 +663,11 @@ final class RoleService
                     ));
                 }
             } else {
-                $actionName = ($request->grantType === PermissionGrantType::ROLE_ASSIGNMENT)
-                    ? 'role_assignment_rejected'
-                    : 'permission_grant_rejected';
+                $actionName = match ($request->grantType) {
+                    PermissionGrantType::ROLE_ASSIGNMENT      => 'role_assignment_rejected',
+                    PermissionGrantType::DUAL_CONTROL_REMOVAL => 'dual_control_removal_rejected',
+                    PermissionGrantType::PERMISSION           => 'permission_grant_rejected',
+                };
 
                 $this->auditLogger->record(new RecordAuditLogDto(
                     actorUserId: $dto->reviewerUserId,
@@ -624,6 +710,14 @@ final class RoleService
     public function getPendingPermissionGrants(): array
     {
         return $this->permissionGrantRepo->findPending();
+    }
+
+    /**
+     * @return list<PermissionGrantRequest>
+     */
+    public function getPendingDualControlRemovals(): array
+    {
+        return $this->permissionGrantRepo->findPendingDualControlRemovals();
     }
 
     /**

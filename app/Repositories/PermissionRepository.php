@@ -112,6 +112,19 @@ class PermissionRepository
         }
     }
 
+    public function setDualControlForSlug(string $slug, bool $requiresDualControl): void
+    {
+        $stmt = $this->pdo->prepare("
+            UPDATE `permissions`
+            SET `requires_dual_control` = :requires_dual_control
+            WHERE `slug` = :slug
+        ");
+        $stmt->execute([
+            ':requires_dual_control' => $requiresDualControl ? 1 : 0,
+            ':slug'                  => $slug,
+        ]);
+    }
+
     /**
      * @param array<string, mixed> $row
      */

@@ -12,7 +12,7 @@ final readonly class PermissionGrantRequest
     public function __construct(
         public int $id,
         public ?string $permissionSlug,
-        public int $roleId,
+        public ?int $roleId,
         public int $requestedByUserId,
         public PermissionGrantStatus $status,
         public ?string $reason,

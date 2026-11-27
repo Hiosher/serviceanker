@@ -36,11 +36,19 @@ $canManageRoles = \App\Core\Session::hasPermission('role.manage')
                     <?php foreach ($pendingGrants as $grant): ?>
                         <tr>
                             <td>
-                                <strong><?= e((string) ($grant->roleName ?? ('Rolle #' . $grant->roleId))) ?></strong>
-                                <code class="adm-rbac-code-sub"><?= e((string) ($grant->roleSlug ?? '')) ?></code>
+                                <?php if ($grant->grantType === \App\Enums\PermissionGrantType::DUAL_CONTROL_REMOVAL): ?>
+                                    <span class="badge badge-neutral">Global (4AP-Konfiguration)</span>
+                                <?php else: ?>
+                                    <strong><?= e((string) ($grant->roleName ?? ('Rolle #' . $grant->roleId))) ?></strong>
+                                    <code class="adm-rbac-code-sub"><?= e((string) ($grant->roleSlug ?? '')) ?></code>
+                                <?php endif; ?>
                             </td>
                             <td>
-                                <?php if ($grant->grantType === \App\Enums\PermissionGrantType::ROLE_ASSIGNMENT): ?>
+                                <?php if ($grant->grantType === \App\Enums\PermissionGrantType::DUAL_CONTROL_REMOVAL): ?>
+                                    <span class="badge badge-warning">4AP aufheben</span>
+                                    <code><?= e((string) $grant->permissionSlug) ?></code>
+                                    <div class="adm-rbac-subtext"><?= e((string) ($grant->permissionDescription ?? 'Aufhebung der 4-Augen-Pflicht')) ?></div>
+                                <?php elseif ($grant->grantType === \App\Enums\PermissionGrantType::ROLE_ASSIGNMENT): ?>
                                     <span class="badge badge-revisor">Privilegierte Rollenzuweisung</span>
                                     <div class="adm-rbac-subtext">
                                         Ziel-Benutzer: <strong><?= e((string) ($grant->targetUserName ?? ('Benutzer #' . $grant->targetUserId))) ?></strong>

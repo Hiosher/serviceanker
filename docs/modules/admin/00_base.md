@@ -50,7 +50,7 @@ Die **Anwendungs-Basis** umfasst die zentrale Systemverwaltung, das Rollen- und 
 
 ### 2.2 Rollen, Berechtigungen & Dynamisches Vier-Augen-Prinzip (`/admin/roles`)
 * Unter `/admin/roles` werden Systemrollen und benutzerdefinierte Rollen (Custom Groups) verwaltet.
-* Unter `/admin/roles/dual-control` (`F-042`) legst du für jede Berechtigung fest, ob deren Zuweisung an eine Rolle dem **Vier-Augen-Prinzip (4AP)** unterliegt. Rollen, die mindestens eine 4AP-geschützte Berechtigung besitzen, gelten automatisch als **privilegierte Rollen** – dadurch erfordert auch die Zuweisung eines Benutzers zu dieser Rolle die Bestätigung eines zweiten Administrators.
+* Unter `/admin/roles/dual-control` (`F-042`, `F-070` – auch direkt aus der Berechtigungs-Matrix jeder Rolle unter `/admin/roles/{id}/permissions` erreichbar) legst du für jede Berechtigung fest, ob deren Zuweisung an eine Rolle dem **Vier-Augen-Prinzip (4AP)** unterliegt. Kritische Admin-Rechte (`user.manage`, `role.manage`, `system.settings`) und `audit.view_ip` sind standardmäßig mit 4AP vorbelegt; das Aufheben einer 4AP-Pflicht erfordert selbst eine Zweitprüfung durch einen zweiten Administrator. Rollen, die mindestens eine 4AP-geschützte Berechtigung besitzen, gelten automatisch als **privilegierte Rollen** – dadurch erfordert auch die Zuweisung eines Benutzers zu dieser Rolle die Bestätigung eines zweiten Administrators.
 
 ### 2.3 Authentifizierung: LDAP (`/admin/ldap`) & OIDC/MFA (`/admin/oidc`)
 * **LDAP/LDAPS:** Konfiguration von Host, Port (389/636), Bind-DN, Base-DN, Suchfilter und Gruppen-zu-Rollen/Service-Center-Mapping inkl. Live-Verbindungstest.

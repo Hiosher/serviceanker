@@ -4,9 +4,19 @@ declare(strict_types=1);
 /**
  * @var array<string, list<\App\Models\Permission>> $groupedPermissions
  * @var list<string> $dualControlSlugs
+ * @var list<\App\Models\PermissionGrantRequest>|null $pendingRemovals
  */
 $canManageRoles = \App\Core\Session::hasPermission('role.manage')
     && \App\Core\Session::get('role_slug') !== 'revisor';
+
+$pendingRemovalBySlug = [];
+if (!empty($pendingRemovals)) {
+    foreach ($pendingRemovals as $rem) {
+        if ($rem->permissionSlug !== null && $rem->permissionSlug !== '') {
+            $pendingRemovalBySlug[$rem->permissionSlug] = $rem;
+        }
+    }
+}
 
 $moduleLabels = [
     'ticket'                  => 'Tickets (Störungen, Anfragen, Änderungen)',
@@ -50,6 +60,74 @@ foreach ($groupedPermissions as $perms) {
             </span>
         </div>
     </div>
+
+    <?php if (!empty($pendingRemovals)): ?>
+        <section class="card mb-lg adm-rbac-pending-card">
+            <div class="card-header flex-between">
+                <h2 class="adm-rbac-heading-icon">
+                    <?= svg_icon('shield') ?> Ausstehende 4AP-Aufhebungen (<?= count($pendingRemovals) ?>)
+                </h2>
+                <span class="badge badge-warning">Zweitprüfung erforderlich</span>
+            </div>
+
+            <div class="table-responsive">
+                <table class="table table-hover">
+                    <thead>
+                        <tr>
+                            <th>Berechtigung</th>
+                            <th>Antragsteller</th>
+                            <th>Zeitpunkt</th>
+                            <th class="text-right">Aktion (Zweitprüfung)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <?php foreach ($pendingRemovals as $grant): ?>
+                            <tr>
+                                <td>
+                                    <span class="badge badge-warning">4AP aufheben</span>
+                                    <code><?= e((string) $grant->permissionSlug) ?></code>
+                                    <div class="adm-rbac-subtext"><?= e((string) ($grant->permissionDescription ?? 'Aufhebung der 4-Augen-Pflicht')) ?></div>
+                                </td>
+                                <td>
+                                    <?= e((string) ($grant->requesterName ?? ('Benutzer #' . $grant->requestedByUserId))) ?>
+                                    <?php if ($grant->requestedByUserId === \App\Core\Session::userId()): ?>
+                                        <span class="badge badge-neutral">Eigener Antrag</span>
+                                    <?php endif; ?>
+                                </td>
+                                <td class="text-mono"><?= e(\App\Core\View::formatLocal($grant->createdAt, 'd.m.Y H:i')) ?></td>
+                                <td class="adm-rbac-actions-cell">
+                                    <?php if ($grant->requestedByUserId === \App\Core\Session::userId()): ?>
+                                        <span class="text-muted" title="Vier-Augen-Prinzip: Antragsteller kann eigenen Antrag nicht freigeben">
+                                            <?= svg_icon('lock') ?> Wartet auf Zweitprüfer
+                                        </span>
+                                    <?php elseif ($canManageRoles): ?>
+                                        <div class="action-group">
+                                            <form method="post" action="/admin/roles/permission-grants/<?= (int) $grant->id ?>/approve" class="inline-form">
+                                                <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                                                <input type="hidden" name="return_url" value="/admin/roles/dual-control">
+                                                <button type="submit" class="btn btn-sm btn-secondary">
+                                                    <?= svg_icon('check') ?> Genehmigen
+                                                </button>
+                                            </form>
+                                            <form method="post" action="/admin/roles/permission-grants/<?= (int) $grant->id ?>/reject" class="inline-form">
+                                                <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                                                <input type="hidden" name="return_url" value="/admin/roles/dual-control">
+                                                <button type="submit" class="btn btn-sm btn-outline text-danger">
+                                                    <?= svg_icon('x') ?> Ablehnen
+                                                </button>
+                                            </form>
+                                        </div>
+                                    <?php else: ?>
+                                        <span class="text-muted">Nur Lesezugriff</span>
+                                    <?php endif; ?>
+                                </td>
+                            </tr>
+                        <?php endforeach; ?>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    <?php endif; ?>
 
     <div class="card">
         <div class="card-header flex-between justify-content-end">
@@ -122,12 +200,16 @@ foreach ($groupedPermissions as $perms) {
                             <?php foreach ($permissions as $perm): ?>
                                 <?php
                                 $isDc = $perm->requiresDualControl || in_array($perm->slug, $dualControlSlugs, true);
+                                $pendingRemoval = $pendingRemovalBySlug[$perm->slug] ?? null;
                                 $itemClasses = 'adm-rbac-perm-item';
                                 if (!$canManageRoles) {
                                     $itemClasses .= ' is-readonly';
                                 }
                                 if ($isDc) {
                                     $itemClasses .= ' is-dc-active';
+                                }
+                                if ($pendingRemoval !== null) {
+                                    $itemClasses .= ' is-pending';
                                 }
                                 ?>
                                 <label class="<?= $itemClasses ?>">
@@ -138,11 +220,19 @@ foreach ($groupedPermissions as $perms) {
                                             <strong class="adm-rbac-perm-slug"><?= e((string) $perm->slug) ?></strong>
                                             <div class="adm-rbac-perm-badges">
                                                 <span class="badge badge-revisor<?= $isDc ? '' : ' d-none' ?>" data-dc-indicator="true">4-Augen</span>
+                                                <?php if ($pendingRemoval !== null): ?>
+                                                    <span class="badge badge-warning">Aufhebung beantragt</span>
+                                                <?php endif; ?>
                                             </div>
                                         </div>
                                         <div class="adm-rbac-perm-desc">
                                             <?= e((string) $perm->description) ?>
                                         </div>
+                                        <?php if ($pendingRemoval !== null): ?>
+                                            <div class="adm-rbac-pending-note">
+                                                <strong>Ausstehende 4-Augen-Freigabe zur Aufhebung:</strong> Beantragt von <?= e((string) ($pendingRemoval->requesterName ?? ('Benutzer #' . $pendingRemoval->requestedByUserId))) ?> am <?= e(\App\Core\View::formatLocal($pendingRemoval->createdAt, 'd.m.Y H:i')) ?>
+                                            </div>
+                                        <?php endif; ?>
                                     </div>
                                 </label>
                             <?php endforeach; ?>

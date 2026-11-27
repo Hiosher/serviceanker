@@ -46,7 +46,10 @@ $moduleLabels = [
 ?>
 <div data-admin-users-rbac="true">
     <div class="adm-rbac-toolbar">
-        <a href="/admin/roles" class="btn btn-sm btn-outline"><?= svg_icon('arrow-left') ?> Zurück</a>
+        <div class="action-group">
+            <a href="/admin/roles" class="btn btn-sm btn-outline"><?= svg_icon('arrow-left') ?> Zurück</a>
+            <a href="/admin/roles/dual-control" class="btn btn-sm btn-outline"><?= svg_icon('shield') ?> 4-Augen-Prinzip verwalten</a>
+        </div>
         <div class="badge-list">
             <?php if ($role->isSystem): ?>
                 <span class="badge badge-neutral">Systemrolle</span>

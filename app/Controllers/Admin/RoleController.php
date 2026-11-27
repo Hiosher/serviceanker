@@ -148,6 +148,7 @@ final readonly class RoleController
             'pageTitle'          => '4-Augen-Prinzip (Dual Control) Konfiguration – ServiceAnker',
             'groupedPermissions' => $this->permissionRepository->findAllGroupedByModule(),
             'dualControlSlugs'   => $this->permissionRepository->findDualControlSlugs(),
+            'pendingRemovals'    => $this->roleService->getPendingDualControlRemovals(),
         ]);
     }
 
@@ -169,8 +170,19 @@ final readonly class RoleController
         );
 
         try {
-            $this->roleService->updateDualControlPermissions($dto);
-            Session::flash('success', '4-Augen-Prinzip (Dual Control) Konfiguration erfolgreich gespeichert.');
+            $result = $this->roleService->updateDualControlPermissions($dto);
+            if ($result['dual_control_removal_requested']) {
+                $removalList = implode(', ', $result['requested_removals']);
+                $addedNote = $result['added_permissions'] !== []
+                    ? ' Neu aktivierte 4AP-Rechte wurden sofort übernommen.'
+                    : '';
+                Session::flash(
+                    'info',
+                    "Für das Entfernen der 4-Augen-Pflicht bei '{$removalList}' ist eine Zweitprüfung erforderlich. Der Freigabeantrag wurde hinterlegt und muss von einem zweiten Administrator genehmigt werden.{$addedNote}"
+                );
+            } else {
+                Session::flash('success', '4-Augen-Prinzip (Dual Control) Konfiguration erfolgreich gespeichert.');
+            }
         } catch (ValidationException $e) {
             Session::flash('error', $e->getMessage());
         }
@@ -195,7 +207,9 @@ final readonly class RoleController
 
         try {
             $grant = $this->roleService->decidePermissionGrant($dto);
-            if ($grant->grantType === PermissionGrantType::ROLE_ASSIGNMENT) {
+            if ($grant->grantType === PermissionGrantType::DUAL_CONTROL_REMOVAL) {
+                Session::flash('success', "Die 4-Augen-Pflicht für die Berechtigung '{$grant->permissionSlug}' wurde im Vier-Augen-Prinzip aufgehoben.");
+            } elseif ($grant->grantType === PermissionGrantType::ROLE_ASSIGNMENT) {
                 $userName = $grant->targetUserName ?? ('Benutzer #' . $grant->targetUserId);
                 $roleName = $grant->roleName ?? ('Rolle #' . $grant->roleId);
                 Session::flash('success', "Die Zuweisung von '{$userName}' zur privilegierten 4AP-Rolle '{$roleName}' wurde im Vier-Augen-Prinzip erfolgreich freigegeben.");
@@ -230,7 +244,9 @@ final readonly class RoleController
 
         try {
             $grant = $this->roleService->decidePermissionGrant($dto);
-            if ($grant->grantType === PermissionGrantType::ROLE_ASSIGNMENT) {
+            if ($grant->grantType === PermissionGrantType::DUAL_CONTROL_REMOVAL) {
+                Session::flash('warning', "Der Antrag zur Aufhebung der 4-Augen-Pflicht für '{$grant->permissionSlug}' wurde abgelehnt. Der 4AP-Schutz bleibt aktiv.");
+            } elseif ($grant->grantType === PermissionGrantType::ROLE_ASSIGNMENT) {
                 $userName = $grant->targetUserName ?? ('Benutzer #' . $grant->targetUserId);
                 $roleName = $grant->roleName ?? ('Rolle #' . $grant->roleId);
                 Session::flash('warning', "Der Freigabeantrag für die Zuweisung von '{$userName}' zur Rolle '{$roleName}' wurde abgelehnt.");

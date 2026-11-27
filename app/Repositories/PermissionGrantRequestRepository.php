@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Repositories;
 
+use App\DTOs\RequestDualControlRemovalDto;
 use App\DTOs\RequestPermissionGrantDto;
 use App\DTOs\RequestRoleAssignmentGrantDto;
 use App\Enums\PermissionGrantStatus;
@@ -57,6 +58,84 @@ class PermissionGrantRequestRepository
         ]);
 
         return (int) $this->pdo->lastInsertId();
+    }
+
+    public function insertDualControlRemoval(RequestDualControlRemovalDto $dto, DateTimeImmutable $nowUtc): int
+    {
+        $sql = "INSERT INTO `permission_grant_requests`
+                (`grant_type`, `permission_slug`, `role_id`, `target_user_id`, `requested_by_user_id`, `status`, `reason`, `created_at`, `updated_at`)
+                VALUES (:grant_type, :permission_slug, NULL, NULL, :requested_by_user_id, :status, :reason, :created_at, :updated_at)";
+
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->execute([
+            ':grant_type'           => PermissionGrantType::DUAL_CONTROL_REMOVAL->value,
+            ':permission_slug'      => $dto->permissionSlug,
+            ':requested_by_user_id' => $dto->requestedByUserId,
+            ':status'               => PermissionGrantStatus::PENDING->value,
+            ':reason'               => $dto->reason,
+            ':created_at'           => $nowUtc->format('Y-m-d H:i:s'),
+            ':updated_at'           => $nowUtc->format('Y-m-d H:i:s'),
+        ]);
+
+        return (int) $this->pdo->lastInsertId();
+    }
+
+    public function findPendingDualControlRemovalByPermission(string $permissionSlug): ?PermissionGrantRequest
+    {
+        $sql = $this->baseSelect() . " WHERE pgr.`permission_slug` = :perm
+                                       AND pgr.`grant_type` = :grant_type
+                                       AND pgr.`status` = :status
+                                       ORDER BY pgr.`id` DESC LIMIT 1";
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->execute([
+            ':perm'       => $permissionSlug,
+            ':grant_type' => PermissionGrantType::DUAL_CONTROL_REMOVAL->value,
+            ':status'     => PermissionGrantStatus::PENDING->value,
+        ]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        return $row !== false ? $this->hydrate($row) : null;
+    }
+
+    /**
+     * @return list<PermissionGrantRequest>
+     */
+    public function findPendingDualControlRemovals(): array
+    {
+        $sql = $this->baseSelect() . " WHERE pgr.`grant_type` = :grant_type
+                                       AND pgr.`status` = :status
+                                       ORDER BY pgr.`created_at` ASC";
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->execute([
+            ':grant_type' => PermissionGrantType::DUAL_CONTROL_REMOVAL->value,
+            ':status'     => PermissionGrantStatus::PENDING->value,
+        ]);
+
+        $results = [];
+        while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
+            $results[] = $this->hydrate($row);
+        }
+
+        return $results;
+    }
+
+    public function revokeDualControlRemoval(string $permissionSlug, DateTimeImmutable $nowUtc): void
+    {
+        $sql = "UPDATE `permission_grant_requests`
+                SET `status` = :revoked,
+                    `updated_at` = :updated_at
+                WHERE `permission_slug` = :perm
+                  AND `grant_type` = :grant_type
+                  AND `status` = :pending";
+
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->execute([
+            ':revoked'    => PermissionGrantStatus::REVOKED->value,
+            ':updated_at' => $nowUtc->format('Y-m-d H:i:s'),
+            ':perm'       => $permissionSlug,
+            ':grant_type' => PermissionGrantType::DUAL_CONTROL_REMOVAL->value,
+            ':pending'    => PermissionGrantStatus::PENDING->value,
+        ]);
     }
 
     public function findPendingRoleAssignmentByRoleAndUser(int $roleId, int $userId): ?PermissionGrantRequest
@@ -208,7 +287,7 @@ class PermissionGrantRequestRepository
                        CONCAT(u_tgt.`first_name`, ' ', u_tgt.`last_name`) AS target_user_name,
                        p.`description` AS permission_description
                 FROM `permission_grant_requests` pgr
-                INNER JOIN `roles` r ON r.`id` = pgr.`role_id`
+                LEFT JOIN `roles` r ON r.`id` = pgr.`role_id`
                 INNER JOIN `users` u_req ON u_req.`id` = pgr.`requested_by_user_id`
                 LEFT JOIN `users` u_rev ON u_rev.`id` = pgr.`reviewed_by_user_id`
                 LEFT JOIN `users` u_tgt ON u_tgt.`id` = pgr.`target_user_id`
@@ -227,7 +306,7 @@ class PermissionGrantRequestRepository
         return new PermissionGrantRequest(
             id:                    (int) $row['id'],
             permissionSlug:        isset($row['permission_slug']) && $row['permission_slug'] !== null ? (string) $row['permission_slug'] : null,
-            roleId:                (int) $row['role_id'],
+            roleId:                isset($row['role_id']) && $row['role_id'] !== null ? (int) $row['role_id'] : null,
             requestedByUserId:     (int) $row['requested_by_user_id'],
             status:                PermissionGrantStatus::from((string) $row['status']),
             reason:                isset($row['reason']) && $row['reason'] !== null ? (string) $row['reason'] : null,
