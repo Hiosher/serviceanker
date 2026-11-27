@@ -7,31 +7,44 @@
 $canManage = \App\Core\Session::hasPermission('irm.admin')
     || \App\Core\Session::hasPermission('irm.fulfillment.process');
 ?>
-<div class="card">
-    <div class="card-header flex-between">
+<div class="page-toolbar">
+    <div class="page-toolbar-left">
         <span class="badge badge-neutral"><?= (int) count($items) ?> Einträge</span>
-        <div class="action-group">
-            <?php if ($canManage): ?>
-                <form method="POST" action="/irm/queue/run-batch" class="inline-form">
-                    <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
-                    <button type="submit" class="btn btn-sm btn-primary">Warteschlange jetzt abarbeiten</button>
-                </form>
-            <?php endif; ?>
-            <a href="/irm/entitlements" class="btn btn-sm btn-outline">Berechtigungen</a>
-        </div>
     </div>
+    <div class="page-toolbar-right action-group">
+        <a href="/irm/entitlements" class="btn btn-sm btn-outline">Berechtigungen</a>
+        <?php if ($canManage): ?>
+            <form method="POST" action="/irm/queue/run-batch" class="inline-form">
+                <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                <button type="submit" class="btn btn-sm btn-primary">Warteschlange jetzt abarbeiten</button>
+            </form>
+        <?php endif; ?>
+    </div>
+</div>
 
-    <div class="irm-filter-strip">
-        <div class="irm-filter-inline">
-            <span class="irm-filter-label">Status filtern:</span>
-            <a href="/irm/queue" class="btn btn-xs <?= empty($selectedStatus) ? 'btn-secondary' : 'btn-outline' ?>">Alle</a>
-            <?php foreach ($statuses as $st): ?>
-                <a href="/irm/queue?status=<?= e($st->value) ?>" class="btn btn-xs <?= $selectedStatus === $st->value ? 'btn-secondary' : 'btn-outline' ?>">
-                    <?= e($st->label()) ?>
-                </a>
-            <?php endforeach; ?>
+<div class="card filter-card mb-lg">
+    <form method="GET" action="/irm/queue" class="filter-bar">
+        <div class="form-group filter-field">
+            <label for="filter-status">Status</label>
+            <select id="filter-status" name="status" class="form-control form-control-sm" data-submit-on-change="true">
+                <option value="">Alle Status</option>
+                <?php foreach ($statuses as $st): ?>
+                    <option value="<?= e($st->value) ?>" <?= $selectedStatus === $st->value ? 'selected' : '' ?>>
+                        <?= e($st->label()) ?>
+                    </option>
+                <?php endforeach; ?>
+            </select>
         </div>
-    </div>
+        <div class="filter-actions">
+            <button type="submit" class="btn btn-secondary btn-sm"><?= svg_icon('search') ?> Filtern</button>
+            <?php if (!empty($selectedStatus)): ?>
+                <a href="/irm/queue" class="btn btn-sm btn-outline">Zurücksetzen</a>
+            <?php endif; ?>
+        </div>
+    </form>
+</div>
+
+<div class="card">
 
     <div class="table-responsive">
         <table class="table table-hover">

@@ -12,6 +12,22 @@
  * @var string $searchQuery
  */
 ?>
+<div class="page-toolbar">
+    <div class="page-toolbar-left">
+        <span class="badge badge-neutral"><?= (int) count($licenses) ?> Lizenzpools</span>
+    </div>
+    <div class="page-toolbar-right action-group">
+        <a href="/contracts" class="btn btn-outline btn-sm">
+            <?= svg_icon('file-text') ?> IT-Verträge
+        </a>
+        <?php if (\App\Core\Session::hasPermission('license.manage')): ?>
+            <a href="/licenses/create" class="btn btn-primary btn-sm">
+                <?= svg_icon('plus') ?> Neuer Lizenzpool
+            </a>
+        <?php endif; ?>
+    </div>
+</div>
+
 <div class="sam-kpi-grid">
     <div class="card stat-card">
         <div class="stat-label">Erfasste Lizenzpools</div>
@@ -55,33 +71,19 @@
     </div>
 <?php endif; ?>
 
-<div class="card mb-lg">
-    <div class="card-header flex-between justify-content-end">
-        <div class="action-group">
-            <a href="/contracts" class="btn btn-outline btn-sm">
-                <?= svg_icon('file-text') ?> IT-Verträge
-            </a>
-            <?php if (\App\Core\Session::hasPermission('license.manage')): ?>
-                <a href="/licenses/create" class="btn btn-primary btn-sm">
-                    <?= svg_icon('plus') ?> Neuer Lizenzpool
-                </a>
+<div class="card filter-card mb-lg">
+    <form method="get" action="/licenses" class="filter-bar">
+        <div class="form-group filter-field-search">
+            <label for="filter-q">Suche</label>
+            <input type="text" id="filter-q" name="q" class="form-control form-control-sm" placeholder="Softwarename, Hersteller…" value="<?= e($searchQuery) ?>">
+        </div>
+        <div class="filter-actions">
+            <button type="submit" class="btn btn-secondary btn-sm"><?= svg_icon('search') ?> Filtern</button>
+            <?php if ($searchQuery !== ''): ?>
+                <a href="/licenses" class="btn btn-outline btn-sm">Zurücksetzen</a>
             <?php endif; ?>
         </div>
-    </div>
-    <div class="card-body">
-        <form method="get" action="/licenses" class="filter-bar">
-            <div class="form-group">
-                <label for="filter-q">Software suchen</label>
-                <input type="text" id="filter-q" name="q" class="form-control form-control-sm" placeholder="Softwarename, Hersteller…" value="<?= e($searchQuery) ?>">
-            </div>
-            <div class="filter-actions">
-                <button type="submit" class="btn btn-secondary btn-sm">Suchen</button>
-                <?php if ($searchQuery !== ''): ?>
-                    <a href="/licenses" class="btn btn-outline btn-sm">Zurücksetzen</a>
-                <?php endif; ?>
-            </div>
-        </form>
-    </div>
+    </form>
 </div>
 
 <div class="card">

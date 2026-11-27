@@ -6,35 +6,39 @@
  * @var string $activeTab
  */
 ?>
-<div class="card">
-    <div class="card-header flex-between justify-content-end">
-        <div class="action-group">
-            <a href="/data/import" class="btn btn-primary btn-sm">
-                <?= svg_icon('upload') ?> Neuer Import
-            </a>
-        </div>
-    </div>
-
-    <div class="card-body">
+<div class="page-toolbar">
+    <div class="page-toolbar-left">
         <?php require __DIR__ . '/partials/tabs.php'; ?>
+    </div>
+    <div class="page-toolbar-right action-group">
+        <a href="/data/import" class="btn btn-primary btn-sm">
+            <?= svg_icon('upload') ?> Neuer Import
+        </a>
+    </div>
+</div>
 
-        <form method="get" action="/data/history" class="data-filter-bar">
-            <div class="form-group mb-0">
-                <label for="filter_domain">Fachbereich</label>
-                <select id="filter_domain" name="domain" class="form-control form-control-sm" data-submit-on-change="true">
-                    <option value="">– Alle Bereiche –</option>
-                    <?php foreach ($domains as $d): ?>
-                        <option value="<?= e($d->value) ?>" <?= ($selectedDomain === $d->value) ? 'selected' : '' ?>><?= e($d->label()) ?></option>
-                    <?php endforeach; ?>
-                </select>
-            </div>
-            <div class="filter-actions">
-                <button type="submit" class="btn btn-sm btn-secondary">Filtern</button>
-                <?php if ($selectedDomain !== ''): ?>
-                    <a href="/data/history" class="btn btn-sm btn-outline">Zurücksetzen</a>
-                <?php endif; ?>
-            </div>
-        </form>
+<div class="card filter-card mb-lg">
+    <form method="get" action="/data/history" class="filter-bar">
+        <div class="form-group filter-field">
+            <label for="filter_domain">Fachbereich</label>
+            <select id="filter_domain" name="domain" class="form-control form-control-sm" data-submit-on-change="true">
+                <option value="">– Alle Bereiche –</option>
+                <?php foreach ($domains as $d): ?>
+                    <option value="<?= e($d->value) ?>" <?= ($selectedDomain === $d->value) ? 'selected' : '' ?>><?= e($d->label()) ?></option>
+                <?php endforeach; ?>
+            </select>
+        </div>
+        <div class="filter-actions">
+            <button type="submit" class="btn btn-sm btn-secondary"><?= svg_icon('search') ?> Filtern</button>
+            <?php if ($selectedDomain !== ''): ?>
+                <a href="/data/history" class="btn btn-sm btn-outline">Zurücksetzen</a>
+            <?php endif; ?>
+        </div>
+    </form>
+</div>
+
+<div class="card">
+    <div class="card-body">
 
         <?php if (empty($jobs)): ?>
             <p class="text-muted mb-0">Bisher wurden keine Import-Aufträge durchgeführt.</p>

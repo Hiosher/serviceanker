@@ -23,10 +23,12 @@ $selectedMap = [
     'technical_owner'  => $procurement->technicalOwnerType . ':' . $procurement->technicalOwnerValue,
 ];
 ?>
-<div class="proc-toolbar">
-    <a href="/app-procurement/<?= e((string) $procurement->id) ?>" class="btn btn-outline btn-sm">
-        <?= svg_icon('arrow-left') ?> Zurück zum Dossier
-    </a>
+<div class="page-toolbar">
+    <div class="page-toolbar-left">
+        <a href="/app-procurement/<?= e((string) $procurement->id) ?>" class="btn btn-outline btn-sm">
+            <?= svg_icon('arrow-left') ?> Zurück zum Dossier
+        </a>
+    </div>
 </div>
 
 <?php if ($procurement->replacesProcurementId !== null): ?>

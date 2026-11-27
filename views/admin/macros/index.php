@@ -88,34 +88,45 @@ $crOptionsJson = json_encode(
 $initialActionsJson = json_encode($initialActions, JSON_UNESCAPED_UNICODE);
 ?>
 <div id="admin-macros-root">
-    <div class="adm-macro-header flex-between mb-lg">
-        <div class="adm-macro-header-title">
-            <span class="badge badge-primary"><?= svg_icon('zap') ?> 1-Klick-Automation</span>
+    <div class="page-toolbar">
+        <div class="page-toolbar-left">
+            <span class="badge badge-neutral"><?= (int) count($macros) ?> Makros</span>
         </div>
-        <div class="action-group">
+        <div class="page-toolbar-right action-group">
             <a href="/admin/canned-responses" class="btn btn-outline btn-sm">
                 <?= svg_icon('file-text') ?> Zu den Textbausteinen <?= svg_icon('arrow-right') ?>
             </a>
+            <?php if ($canManage): ?>
+                <button type="button" class="btn btn-primary btn-sm" data-modal-open="modal-macro-form">
+                    <?= svg_icon('plus') ?> Neues Makro
+                </button>
+            <?php endif; ?>
         </div>
     </div>
 
-    <div class="grid-ticket-detail adm-macro-layout">
-        <div class="form-stack">
-            <section class="card">
-                <div class="card-header flex-between adm-macro-list-header">
-                    <h2>Konfigurierte Aktions-Makros (<?= (int) count($macros) ?>)</h2>
-                    <form method="get" action="/admin/macros" class="adm-macro-filter-form">
-                        <select name="service_center_id" class="form-control form-control-sm" data-submit-on-change="true" aria-label="Service-Center filtern">
-                            <option value="">Alle Service-Center</option>
-                            <?php foreach ($serviceCenters as $sc): ?>
-                                <option value="<?= (int) $sc->id ?>" <?= $selectedCenterId === $sc->id ? 'selected' : '' ?>>
-                                    <?= e((string) $sc->name) ?>
-                                </option>
-                            <?php endforeach; ?>
-                        </select>
-                    </form>
-                </div>
+    <div class="card filter-card mb-lg">
+        <form method="get" action="/admin/macros" class="filter-bar">
+            <div class="form-group filter-field">
+                <label for="filter-macro-sc">Service-Center</label>
+                <select id="filter-macro-sc" name="service_center_id" class="form-control form-control-sm" data-submit-on-change="true">
+                    <option value="">Alle Service-Center</option>
+                    <?php foreach ($serviceCenters as $sc): ?>
+                        <option value="<?= (int) $sc->id ?>" <?= $selectedCenterId === $sc->id ? 'selected' : '' ?>>
+                            <?= e((string) $sc->name) ?>
+                        </option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+            <div class="filter-actions">
+                <button type="submit" class="btn btn-secondary btn-sm"><?= svg_icon('search') ?> Filtern</button>
+                <?php if ($selectedCenterId !== null): ?>
+                    <a href="/admin/macros" class="btn btn-outline btn-sm">Zurücksetzen</a>
+                <?php endif; ?>
+            </div>
+        </form>
+    </div>
 
+    <section class="card">
                 <div class="table-responsive">
                     <table class="table table-hover mb-0">
                         <thead>
@@ -201,84 +212,86 @@ $initialActionsJson = json_encode($initialActions, JSON_UNESCAPED_UNICODE);
                             <?php endif; ?>
                         </tbody>
                     </table>
-                </div>
-            </section>
         </div>
+    </section>
 
-        <?php if ($canManage): ?>
-            <aside class="form-stack">
-                <section class="card">
-                    <div class="card-header flex-between">
-                        <h2><?= $editMacro !== null ? 'Aktions-Makro bearbeiten' : 'Neues 1-Klick-Makro erstellen' ?></h2>
-                        <?php if ($editMacro !== null): ?>
-                            <a href="/admin/macros" class="btn btn-outline btn-xs">Abbrechen</a>
-                        <?php endif; ?>
+    <?php if ($canManage): ?>
+        <div id="modal-macro-form"
+             class="app-modal-overlay"
+             data-modal-overlay="true"<?= $editMacro !== null ? ' data-modal-auto-open="true" data-modal-close-url="/admin/macros"' : '' ?>
+             role="dialog"
+             aria-modal="true"
+             aria-labelledby="macroModalTitle">
+            <div class="app-modal-dialog app-modal-dialog-lg">
+                <div class="flex-between mb-lg">
+                    <h3 id="macroModalTitle" class="mt-0 mb-0"><?= $editMacro !== null ? 'Aktions-Makro bearbeiten' : 'Neues 1-Klick-Makro erstellen' ?></h3>
+                    <button type="button" class="btn btn-ghost btn-sm" data-modal-close="modal-macro-form" aria-label="Schließen"><?= svg_icon('x') ?></button>
+                </div>
+
+                <form method="post"
+                      id="macro-builder-form"
+                      action="<?= $editMacro !== null ? '/admin/macros/' . (int) $editMacro->id : '/admin/macros' ?>"
+                      class="form-stack"
+                      data-initial-actions="<?= e((string) $initialActionsJson) ?>"
+                      data-status-options="<?= e((string) $statusOptionsJson) ?>"
+                      data-staff-options="<?= e((string) $staffOptionsJson) ?>"
+                      data-sc-options="<?= e((string) $scOptionsJson) ?>"
+                      data-cr-options="<?= e((string) $crOptionsJson) ?>">
+                    <input type="hidden" name="_csrf_token" value="<?= e((string) $csrfToken) ?>">
+
+                    <div class="form-group mb-0">
+                        <label for="macro-name">Name des Makros *</label>
+                        <input type="text" id="macro-name" name="name" class="form-control" required maxlength="150"
+                               value="<?= e((string) ($editMacro?->name ?? '')) ?>"
+                               placeholder="z. B. Rückfrage an Melder &amp; Frist pausieren">
                     </div>
 
-                    <form method="post"
-                          id="macro-builder-form"
-                          action="<?= $editMacro !== null ? '/admin/macros/' . (int) $editMacro->id : '/admin/macros' ?>"
-                          class="form-stack"
-                          data-initial-actions="<?= e((string) $initialActionsJson) ?>"
-                          data-status-options="<?= e((string) $statusOptionsJson) ?>"
-                          data-staff-options="<?= e((string) $staffOptionsJson) ?>"
-                          data-sc-options="<?= e((string) $scOptionsJson) ?>"
-                          data-cr-options="<?= e((string) $crOptionsJson) ?>">
-                        <input type="hidden" name="_csrf_token" value="<?= e((string) $csrfToken) ?>">
+                    <div class="form-group mb-0">
+                        <label for="macro-desc">Kurzbeschreibung (optional)</label>
+                        <input type="text" id="macro-desc" name="description" class="form-control" maxlength="255"
+                               value="<?= e((string) ($editMacro?->description ?? '')) ?>"
+                               placeholder="z. B. Setzt Status auf Wartend, weist dir zu und fügt Nachfrage-Text ein">
+                    </div>
 
-                        <div class="form-group mb-0">
-                            <label for="macro-name">Name des Makros *</label>
-                            <input type="text" id="macro-name" name="name" class="form-control" required maxlength="150"
-                                   value="<?= e((string) ($editMacro?->name ?? '')) ?>"
-                                   placeholder="z. B. Rückfrage an Melder &amp; Frist pausieren">
-                        </div>
+                    <div class="form-group mb-0">
+                        <label for="macro-sc">Gültigkeitsbereich (Service-Center)</label>
+                        <select id="macro-sc" name="service_center_id" class="form-control" data-searchable="true">
+                            <?php if ($roleSlug === 'admin'): ?>
+                                <option value="">Global (Alle Service-Center)</option>
+                            <?php endif; ?>
+                            <?php foreach ($serviceCenters as $sc): ?>
+                                <option value="<?= (int) $sc->id ?>" <?= ($editMacro?->serviceCenterId === $sc->id) ? 'selected' : '' ?>>
+                                    <?= e((string) $sc->name) ?> (<?= e((string) $sc->codePrefix) ?>)
+                                </option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
 
-                        <div class="form-group mb-0">
-                            <label for="macro-desc">Kurzbeschreibung (optional)</label>
-                            <input type="text" id="macro-desc" name="description" class="form-control" maxlength="255"
-                                   value="<?= e((string) ($editMacro?->description ?? '')) ?>"
-                                   placeholder="z. B. Setzt Status auf Wartend, weist dir zu und fügt Nachfrage-Text ein">
-                        </div>
-
-                        <div class="form-group mb-0">
-                            <label for="macro-sc">Gültigkeitsbereich (Service-Center)</label>
-                            <select id="macro-sc" name="service_center_id" class="form-control" data-searchable="true">
-                                <?php if ($roleSlug === 'admin'): ?>
-                                    <option value="">Global (Alle Service-Center)</option>
-                                <?php endif; ?>
-                                <?php foreach ($serviceCenters as $sc): ?>
-                                    <option value="<?= (int) $sc->id ?>" <?= ($editMacro?->serviceCenterId === $sc->id) ? 'selected' : '' ?>>
-                                        <?= e((string) $sc->name) ?> (<?= e((string) $sc->codePrefix) ?>)
-                                    </option>
-                                <?php endforeach; ?>
-                            </select>
-                        </div>
-
-                        <div class="form-group mb-0">
-                            <div class="flex-between adm-macro-chain-head">
-                                <label class="mb-0">Aktionskette (Atomare Ausführung) *</label>
-                                <button type="button" class="btn btn-outline btn-xs" id="btn-add-macro-step">
-                                    <?= svg_icon('plus') ?> Schritt hinzufügen
-                                </button>
-                            </div>
-                            <div id="macro-steps-container" class="adm-macro-steps"></div>
-                        </div>
-
-                        <div class="form-group mb-0">
-                            <label class="adm-macro-check-label">
-                                <input type="checkbox" name="is_active" value="1" <?= ($editMacro === null || $editMacro->isActive) ? 'checked' : '' ?>>
-                                <span>Makro ist aktiv und in der Ticketbearbeitung ausführbar</span>
-                            </label>
-                        </div>
-
-                        <div>
-                            <button type="submit" class="btn btn-primary">
-                                <?= svg_icon('check') ?> <?= $editMacro !== null ? 'Makro-Änderungen speichern' : 'Aktions-Makro speichern' ?>
+                    <div class="form-group mb-0">
+                        <div class="flex-between adm-macro-chain-head">
+                            <label class="mb-0">Aktionskette (Atomare Ausführung) *</label>
+                            <button type="button" class="btn btn-outline btn-xs" id="btn-add-macro-step">
+                                <?= svg_icon('plus') ?> Schritt hinzufügen
                             </button>
                         </div>
-                    </form>
-                </section>
-            </aside>
-        <?php endif; ?>
-    </div>
+                        <div id="macro-steps-container" class="adm-macro-steps"></div>
+                    </div>
+
+                    <div class="form-group mb-0">
+                        <label class="adm-macro-check-label">
+                            <input type="checkbox" name="is_active" value="1" <?= ($editMacro === null || $editMacro->isActive) ? 'checked' : '' ?>>
+                            <span>Makro ist aktiv und in der Ticketbearbeitung ausführbar</span>
+                        </label>
+                    </div>
+
+                    <div class="form-actions-end">
+                        <button type="button" class="btn btn-outline" data-modal-close="modal-macro-form">Abbrechen</button>
+                        <button type="submit" class="btn btn-primary">
+                            <?= svg_icon('check') ?> <?= $editMacro !== null ? 'Makro-Änderungen speichern' : 'Aktions-Makro speichern' ?>
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    <?php endif; ?>
 </div>

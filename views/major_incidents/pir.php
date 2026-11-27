@@ -21,14 +21,12 @@ $responders = $report['responders'];
 $canClose = \App\Core\Session::hasPermission('major_incident.close')
     || (string) \App\Core\Session::get('role_slug', '') === 'admin';
 ?>
-<div class="content-header flex-between mb-lg no-print">
-    <div>
-        <div style="display:flex;align-items:center;gap:0.5rem;margin-bottom:0.3rem;">
-            <a href="/major-incidents/<?= e($mi->id) ?>/war-room" class="btn btn-outline btn-xs">&larr; Zum War-Room</a>
-            <span class="badge <?= e($mi->currentStatus->badgeClass()) ?>"><?= e($mi->currentStatus->label()) ?></span>
-        </div>
+<div class="page-toolbar no-print">
+    <div class="page-toolbar-left">
+        <a href="/major-incidents/<?= e($mi->id) ?>/war-room" class="btn btn-outline btn-sm"><?= svg_icon('arrow-left') ?> Zum War-Room</a>
+        <span class="badge <?= e($mi->currentStatus->badgeClass()) ?>"><?= e($mi->currentStatus->label()) ?></span>
     </div>
-    <div style="display:flex;gap:0.5rem;">
+    <div class="page-toolbar-right action-group">
         <button type="button" class="btn btn-primary btn-sm" data-print-page="true">
             <?= svg_icon('file-text') ?> Bericht drucken / PDF-Export
         </button>

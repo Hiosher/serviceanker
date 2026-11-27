@@ -13,14 +13,18 @@ $preSelectedCiId = isset($_GET['ci_id']) ? (int) $_GET['ci_id'] : 0;
 $preSelectedSnapshotId = isset($_GET['snapshot_id']) ? (int) $_GET['snapshot_id'] : 0;
 $preSelectedType = isset($_GET['type']) ? (string) $_GET['type'] : 'soll_soll';
 ?>
-<div class="card">
-    <div class="card-header flex-between justify-content-end">
-        <div class="action-group">
-            <a href="/irm/actual-entitlements" class="btn btn-sm btn-outline"><?= svg_icon('database') ?> Ist-Berechtigungen (Import)</a>
-            <a href="/irm/entitlements" class="btn btn-sm btn-outline">Sollkonzepte</a>
-            <a href="/irm/positions" class="btn btn-sm btn-outline">Stellen</a>
-        </div>
+<div class="page-toolbar">
+    <div class="page-toolbar-left">
+        <span class="badge badge-neutral"><?= (int) count($campaigns) ?> Kampagnen</span>
     </div>
+    <div class="page-toolbar-right action-group">
+        <a href="/irm/actual-entitlements" class="btn btn-sm btn-outline"><?= svg_icon('database') ?> Ist-Berechtigungen (Import)</a>
+        <a href="/irm/entitlements" class="btn btn-sm btn-outline">Sollkonzepte</a>
+        <a href="/irm/positions" class="btn btn-sm btn-outline">Stellen</a>
+    </div>
+</div>
+
+<div class="card">
 
     <?php if ($canReview): ?>
     <div class="irm-card-section">

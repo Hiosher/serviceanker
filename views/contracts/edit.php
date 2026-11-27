@@ -6,8 +6,10 @@
  * @var list<\App\Enums\ContractType> $contractTypes
  */
 ?>
-<div class="mb-lg flex-between">
-    <a href="/contracts/<?= (int) $contract->id ?>" class="btn btn-outline btn-sm"><?= svg_icon('arrow-left') ?> Zurück zum Vertrag</a>
+<div class="page-toolbar">
+    <div class="page-toolbar-left">
+        <a href="/contracts/<?= (int) $contract->id ?>" class="btn btn-outline btn-sm"><?= svg_icon('arrow-left') ?> Zurück zum Vertrag</a>
+    </div>
 </div>
 
 <div class="card form-card-medium">

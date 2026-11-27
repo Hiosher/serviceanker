@@ -7,44 +7,45 @@
  * @var int $openDriftsCount
  */
 ?>
-<div class="card mb-lg">
-    <div class="card-header flex-between justify-content-end">
-        <div class="action-group">
-            <a href="/cmdb" class="btn btn-outline btn-sm">Inventar (CMDB)</a>
-            <a href="/cmdb/baselines" class="btn btn-secondary btn-sm">Baselines</a>
-            <a href="/cmdb/drifts" class="btn btn-outline btn-sm">
-                Abweichungen (Drifts)
-                <?php if ($openDriftsCount > 0): ?>
-                    <span class="badge badge-danger"><?= (int) $openDriftsCount ?></span>
-                <?php endif; ?>
-            </a>
-            <a href="/cmdb/health" class="btn btn-outline btn-sm">Prüfregeln (Health)</a>
-            <?php if (\App\Core\Session::hasPermission('cmdb.baseline_manage') || \App\Core\Session::hasPermission('cmdb.manage')): ?>
-                <button type="button" class="btn btn-primary btn-sm" data-modal-open="modal-create-baseline">
-                    <?= svg_icon('plus') ?> Neue Baseline einfrieren
-                </button>
+<div class="page-toolbar">
+    <div class="page-toolbar-left">
+        <span class="badge badge-neutral"><?= (int) count($baselines) ?> Baselines</span>
+    </div>
+    <div class="page-toolbar-right action-group">
+        <a href="/cmdb" class="btn btn-outline btn-sm">Inventar (CMDB)</a>
+        <a href="/cmdb/drifts" class="btn btn-outline btn-sm">
+            Abweichungen (Drifts)
+            <?php if ($openDriftsCount > 0): ?>
+                <span class="badge badge-danger"><?= (int) $openDriftsCount ?></span>
+            <?php endif; ?>
+        </a>
+        <a href="/cmdb/health" class="btn btn-outline btn-sm">Prüfregeln (Health)</a>
+        <?php if (\App\Core\Session::hasPermission('cmdb.baseline_manage') || \App\Core\Session::hasPermission('cmdb.manage')): ?>
+            <button type="button" class="btn btn-primary btn-sm" data-modal-open="modal-create-baseline">
+                <?= svg_icon('plus') ?> Neue Baseline einfrieren
+            </button>
+        <?php endif; ?>
+    </div>
+</div>
+
+<div class="card filter-card mb-lg">
+    <form method="get" action="/cmdb/baselines" class="filter-bar">
+        <div class="form-group filter-field">
+            <label for="filter-status">Status</label>
+            <select id="filter-status" name="status" class="form-control form-control-sm" data-submit-on-change="true">
+                <option value="">Alle Status</option>
+                <option value="draft" <?= $selectedStatus === 'draft' ? 'selected' : '' ?>>Entwurf</option>
+                <option value="active" <?= $selectedStatus === 'active' ? 'selected' : '' ?>>Aktiv</option>
+                <option value="superseded" <?= $selectedStatus === 'superseded' ? 'selected' : '' ?>>Abgelöst</option>
+            </select>
+        </div>
+        <div class="filter-actions">
+            <button type="submit" class="btn btn-secondary btn-sm"><?= svg_icon('search') ?> Filtern</button>
+            <?php if ($selectedStatus !== ''): ?>
+                <a href="/cmdb/baselines" class="btn btn-outline btn-sm">Zurücksetzen</a>
             <?php endif; ?>
         </div>
-    </div>
-
-    <div class="card-body">
-        <form method="get" action="/cmdb/baselines" class="filter-bar">
-            <div class="form-group">
-                <label for="filter-status">Status</label>
-                <select id="filter-status" name="status" class="form-control form-control-sm" data-submit-on-change="true">
-                    <option value="">Alle Status</option>
-                    <option value="draft" <?= $selectedStatus === 'draft' ? 'selected' : '' ?>>Entwurf</option>
-                    <option value="active" <?= $selectedStatus === 'active' ? 'selected' : '' ?>>Aktiv</option>
-                    <option value="superseded" <?= $selectedStatus === 'superseded' ? 'selected' : '' ?>>Abgelöst</option>
-                </select>
-            </div>
-            <?php if ($selectedStatus !== ''): ?>
-                <div class="filter-actions">
-                    <a href="/cmdb/baselines" class="btn btn-outline btn-sm">Zurücksetzen</a>
-                </div>
-            <?php endif; ?>
-        </form>
-    </div>
+    </form>
 </div>
 
 <div class="card">

@@ -26,9 +26,11 @@ $ciAttributes = $ci->attributes ?? [];
 $templatesJson = json_encode($typeTemplatesData, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP);
 $attributesJson = json_encode($ciAttributes, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP);
 ?>
-<div class="mb-lg flex-between">
-    <a href="/cmdb" class="btn btn-outline btn-sm"><?= svg_icon('arrow-left') ?> Zurück zum Inventar</a>
-    <div class="action-group">
+<div class="page-toolbar">
+    <div class="page-toolbar-left">
+        <a href="/cmdb" class="btn btn-outline btn-sm"><?= svg_icon('arrow-left') ?> Zurück zum Inventar</a>
+    </div>
+    <div class="page-toolbar-right action-group">
         <a href="/cmdb/<?= (int) $ci->id ?>/topology" class="btn btn-secondary btn-sm">
             Topologie &amp; Wirkungsbereich
         </a>

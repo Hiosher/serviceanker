@@ -8,37 +8,41 @@
 $canManage = \App\Core\Session::hasPermission('data.templates.manage')
     && \App\Core\Session::get('role_slug') !== 'revisor';
 ?>
-<div class="card">
+<div class="page-toolbar">
+    <div class="page-toolbar-left">
+        <?php require __DIR__ . '/partials/tabs.php'; ?>
+    </div>
     <?php if ($canManage): ?>
-        <div class="card-header flex-between justify-content-end">
-            <div class="action-group">
-                <a href="/data/templates/create?type=import" class="btn btn-primary btn-sm">
-                    <?= svg_icon('plus') ?> Neue Import-Vorlage
-                </a>
-            </div>
+        <div class="page-toolbar-right action-group">
+            <a href="/data/templates/create?type=import" class="btn btn-primary btn-sm">
+                <?= svg_icon('plus') ?> Neue Import-Vorlage
+            </a>
         </div>
     <?php endif; ?>
+</div>
 
+<div class="card filter-card mb-lg">
+    <form method="get" action="/data/templates/import" class="filter-bar">
+        <div class="form-group filter-field">
+            <label for="filter_domain">Fachbereich</label>
+            <select id="filter_domain" name="domain" class="form-control form-control-sm" data-submit-on-change="true">
+                <option value="">– Alle Bereiche –</option>
+                <?php foreach ($domains as $d): ?>
+                    <option value="<?= e($d->value) ?>" <?= ($selectedDomain === $d) ? 'selected' : '' ?>><?= e($d->label()) ?></option>
+                <?php endforeach; ?>
+            </select>
+        </div>
+        <div class="filter-actions">
+            <button type="submit" class="btn btn-sm btn-secondary"><?= svg_icon('search') ?> Filtern</button>
+            <?php if ($selectedDomain !== null): ?>
+                <a href="/data/templates/import" class="btn btn-sm btn-outline">Zurücksetzen</a>
+            <?php endif; ?>
+        </div>
+    </form>
+</div>
+
+<div class="card">
     <div class="card-body">
-        <?php require __DIR__ . '/partials/tabs.php'; ?>
-
-        <form method="get" action="/data/templates/import" class="data-filter-bar">
-            <div class="form-group mb-0">
-                <label for="filter_domain">Fachbereich</label>
-                <select id="filter_domain" name="domain" class="form-control form-control-sm" data-submit-on-change="true">
-                    <option value="">– Alle Bereiche –</option>
-                    <?php foreach ($domains as $d): ?>
-                        <option value="<?= e($d->value) ?>" <?= ($selectedDomain === $d) ? 'selected' : '' ?>><?= e($d->label()) ?></option>
-                    <?php endforeach; ?>
-                </select>
-            </div>
-            <div class="filter-actions">
-                <button type="submit" class="btn btn-sm btn-secondary">Filtern</button>
-                <?php if ($selectedDomain !== null): ?>
-                    <a href="/data/templates/import" class="btn btn-sm btn-outline">Zurücksetzen</a>
-                <?php endif; ?>
-            </div>
-        </form>
 
         <?php if (empty($templates)): ?>
             <p class="text-muted mb-0">Bisher sind keine Import-Vorlagen angelegt.</p>

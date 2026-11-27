@@ -7,11 +7,13 @@ declare(strict_types=1);
  * @var list<\App\Enums\CiType> $ciTypes
  */
 ?>
-<div class="adm-int-toolbar justify-content-end">
-    <div class="action-group">
+<div class="page-toolbar">
+    <div class="page-toolbar-left">
         <a href="/cmdb" class="btn btn-outline btn-sm">
             <?= svg_icon('arrow-left') ?> Zurück zum Inventar
         </a>
+    </div>
+    <div class="page-toolbar-right action-group">
         <a href="/admin/cmdb/templates/create" class="btn btn-primary btn-sm">
             <?= svg_icon('plus') ?> Neue Vorlage
         </a>

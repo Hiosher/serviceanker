@@ -20,9 +20,9 @@ $blockPlaceholders  = array_values(array_filter($placeholders, static fn(array $
 ?>
 
 <div class="adm-mail-root" data-admin-mail-root>
-    <div class="adm-mail-page-header">
-        <div class="adm-mail-page-title-group">
-            <a href="<?= e($backUrl) ?>" class="adm-mail-back-link">
+    <div class="page-toolbar">
+        <div class="page-toolbar-left">
+            <a href="<?= e($backUrl) ?>" class="btn btn-outline btn-sm">
                 <?= svg_icon('arrow-left') ?> Zurück
             </a>
             <code class="adm-mail-template-key"><?= e($template->value) ?></code>

@@ -11,77 +11,82 @@
  */
 ?>
 
-<!-- Filter, Schnellansichten & Aktionen -->
-<div class="card mb-4">
-    <div class="card-body">
-        <div class="proc-toolbar" style="margin-bottom: 0;">
-            <!-- Bereich 1 (Links): Filter & Suche -->
-            <form method="get" action="/app-procurement" class="proc-toolbar-actions">
-                <input type="hidden" name="tab" value="<?= e($activeTab) ?>">
+<!-- 1. Einheitliche Seiten-Aktionsleiste mit Schnellansichts-Tabs links & Aktionen rechts -->
+<div class="page-toolbar">
+    <div class="page-toolbar-left">
+        <nav class="proc-tabs" aria-label="Schnellansichten">
+            <a href="/app-procurement?tab=all<?= $selectedStatus !== '' ? '&status=' . urlencode($selectedStatus) : '' ?><?= $searchQuery !== '' ? '&q=' . urlencode($searchQuery) : '' ?>"
+               class="proc-tab-link <?= ($activeTab === 'all' || $activeTab === '') ? 'is-active' : '' ?>">
+                Alle Verfahren
+            </a>
 
-                <select id="f_status" name="status" class="form-control form-control-sm" data-auto-submit="true" aria-label="Status filtern">
-                    <option value="">– Alle Status –</option>
-                    <?php foreach ($statuses as $st): ?>
-                        <option value="<?= e($st->value) ?>" <?= $selectedStatus === $st->value ? 'selected' : '' ?>>
-                            <?= e($st->label()) ?>
-                        </option>
-                    <?php endforeach; ?>
-                </select>
-
-                <input type="text" id="f_q" name="q" class="form-control form-control-sm"
-                       placeholder="z. B. APP-2026, Office ..."
-                       aria-label="Beschaffungsverfahren durchsuchen"
-                       value="<?= e($searchQuery) ?>">
-
-                <button type="submit" class="btn btn-secondary btn-sm">
-                    <?= svg_icon('filter') ?> Filtern
-                </button>
-                <?php if ($selectedStatus !== '' || $searchQuery !== '' || ($activeTab !== 'all' && $activeTab !== '')): ?>
-                    <a href="/app-procurement" class="btn btn-outline btn-sm" title="Filter zurücksetzen">Zurücksetzen</a>
+            <a href="/app-procurement?tab=pending<?= $selectedStatus !== '' ? '&status=' . urlencode($selectedStatus) : '' ?><?= $searchQuery !== '' ? '&q=' . urlencode($searchQuery) : '' ?>"
+               class="proc-tab-link <?= $activeTab === 'pending' ? 'is-active' : '' ?>">
+                <?= svg_icon('zap') ?> Meine offenen Prüfungen
+                <?php if (!empty($pendingCount)): ?>
+                    <span class="badge badge-warning"><?= e((string) $pendingCount) ?></span>
                 <?php endif; ?>
-            </form>
+            </a>
 
-            <!-- Bereich 2 (Mittig): Schnellansichten / Tabs -->
-            <nav class="proc-tabs" aria-label="Schnellansichten">
-                <a href="/app-procurement?tab=all<?= $selectedStatus !== '' ? '&status=' . urlencode($selectedStatus) : '' ?><?= $searchQuery !== '' ? '&q=' . urlencode($searchQuery) : '' ?>"
-                   class="proc-tab-link <?= ($activeTab === 'all' || $activeTab === '') ? 'is-active' : '' ?>">
-                    Alle Verfahren
-                </a>
-
-                <a href="/app-procurement?tab=pending<?= $selectedStatus !== '' ? '&status=' . urlencode($selectedStatus) : '' ?><?= $searchQuery !== '' ? '&q=' . urlencode($searchQuery) : '' ?>"
-                   class="proc-tab-link <?= $activeTab === 'pending' ? 'is-active' : '' ?>">
-                    <?= svg_icon('zap') ?> Meine offenen Prüfungen
-                    <?php if (!empty($pendingCount)): ?>
-                        <span class="badge badge-warning"><?= e((string) $pendingCount) ?></span>
-                    <?php endif; ?>
-                </a>
-
-                <a href="/app-procurement?tab=mine<?= $selectedStatus !== '' ? '&status=' . urlencode($selectedStatus) : '' ?><?= $searchQuery !== '' ? '&q=' . urlencode($searchQuery) : '' ?>"
-                   class="proc-tab-link <?= $activeTab === 'mine' ? 'is-active' : '' ?>">
-                    Nur meine Anträge
-                </a>
-            </nav>
-
-            <!-- Bereich 3 (Rechts): Auswertung, Vorlagen & Neuer Antrag -->
-            <div class="proc-toolbar-actions">
-                <?php if (\App\Core\Session::hasPermission('procurement.reporting') || \App\Core\Session::get('role_slug') === 'admin'): ?>
-                    <a href="/app-procurement/reporting" class="btn btn-outline btn-sm" title="Frist- &amp; Prozessauswertung">
-                        <?= svg_icon('pie-chart') ?> Auswertung
-                    </a>
-                <?php endif; ?>
-                <?php if ($canManageBlueprints): ?>
-                    <a href="/admin/app-procurement/blueprints" class="btn btn-outline btn-sm" title="Prozessvorlagen verwalten" aria-label="Prozessvorlagen verwalten">
-                        <?= svg_icon('sliders') ?>
-                    </a>
-                <?php endif; ?>
-                <?php if (\App\Core\Session::hasPermission('procurement.create') || \App\Core\Session::get('role_slug') === 'admin'): ?>
-                    <a href="/app-procurement/create" class="btn btn-primary btn-sm">
-                        <?= svg_icon('plus') ?> Neue Anwendung beantragen
-                    </a>
-                <?php endif; ?>
-            </div>
-        </div>
+            <a href="/app-procurement?tab=mine<?= $selectedStatus !== '' ? '&status=' . urlencode($selectedStatus) : '' ?><?= $searchQuery !== '' ? '&q=' . urlencode($searchQuery) : '' ?>"
+               class="proc-tab-link <?= $activeTab === 'mine' ? 'is-active' : '' ?>">
+                Nur meine Anträge
+            </a>
+        </nav>
     </div>
+
+    <div class="page-toolbar-right action-group">
+        <?php if (\App\Core\Session::hasPermission('procurement.reporting') || \App\Core\Session::get('role_slug') === 'admin'): ?>
+            <a href="/app-procurement/reporting" class="btn btn-outline btn-sm" title="Frist- &amp; Prozessauswertung">
+                <?= svg_icon('pie-chart') ?> Auswertung
+            </a>
+        <?php endif; ?>
+        <?php if ($canManageBlueprints): ?>
+            <a href="/admin/app-procurement/blueprints" class="btn btn-outline btn-sm" title="Prozessvorlagen verwalten" aria-label="Prozessvorlagen verwalten">
+                <?= svg_icon('sliders') ?> Vorlagen
+            </a>
+        <?php endif; ?>
+        <?php if (\App\Core\Session::hasPermission('procurement.create') || \App\Core\Session::get('role_slug') === 'admin'): ?>
+            <a href="/app-procurement/create" class="btn btn-primary btn-sm">
+                <?= svg_icon('plus') ?> Neue Anwendung beantragen
+            </a>
+        <?php endif; ?>
+    </div>
+</div>
+
+<!-- 2. Einheitliche Such- & Filterleiste -->
+<div class="card filter-card mb-lg">
+    <form method="get" action="/app-procurement" class="filter-bar">
+        <input type="hidden" name="tab" value="<?= e($activeTab) ?>">
+
+        <div class="form-group filter-field-search">
+            <label for="f_q">Suche</label>
+            <input type="text" id="f_q" name="q" class="form-control form-control-sm"
+                   placeholder="z. B. APP-2026, Office …"
+                   value="<?= e($searchQuery) ?>">
+        </div>
+
+        <div class="form-group filter-field">
+            <label for="f_status">Status</label>
+            <select id="f_status" name="status" class="form-control form-control-sm" data-submit-on-change="true">
+                <option value="">– Alle Status –</option>
+                <?php foreach ($statuses as $st): ?>
+                    <option value="<?= e($st->value) ?>" <?= $selectedStatus === $st->value ? 'selected' : '' ?>>
+                        <?= e($st->label()) ?>
+                    </option>
+                <?php endforeach; ?>
+            </select>
+        </div>
+
+        <div class="filter-actions">
+            <button type="submit" class="btn btn-secondary btn-sm">
+                <?= svg_icon('search') ?> Filtern
+            </button>
+            <?php if ($selectedStatus !== '' || $searchQuery !== '' || ($activeTab !== 'all' && $activeTab !== '')): ?>
+                <a href="/app-procurement" class="btn btn-outline btn-sm">Zurücksetzen</a>
+            <?php endif; ?>
+        </div>
+    </form>
 </div>
 
 <!-- Verfahrenstabelle -->

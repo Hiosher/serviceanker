@@ -17,62 +17,64 @@ if (!empty($typeTemplates)) {
 }
 $templatesJson = json_encode($typeTemplatesData, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP);
 ?>
-<div class="card mb-lg">
-    <div class="card-header flex-between justify-content-end">
-        <div class="action-group">
-            <a href="/cmdb" class="btn btn-secondary btn-sm">Inventar (CMDB)</a>
-            <a href="/cmdb/baselines" class="btn btn-outline btn-sm">Baselines</a>
-            <a href="/cmdb/drifts" class="btn btn-outline btn-sm">Abweichungen (Drifts)</a>
-            <a href="/cmdb/health" class="btn btn-outline btn-sm">Prüfregeln (Health)</a>
-            <?php if (\App\Core\Session::hasPermission('cmdb.manage') || \App\Core\Session::hasPermission('system.settings')): ?>
-                <a href="/admin/cmdb/templates" class="btn btn-outline btn-sm">Attribut-Vorlagen</a>
-                <a href="/admin/cmdb/api-keys" class="btn btn-outline btn-sm">API-Schlüssel</a>
-            <?php endif; ?>
-            <?php if (\App\Core\Session::hasPermission('system.settings') || \App\Core\Session::hasPermission('ticket.work') || \App\Core\Session::hasPermission('cmdb.manage')): ?>
-                <button type="button" class="btn btn-primary btn-sm" data-modal-open="modal-create-ci">
-                    <?= svg_icon('plus') ?> Neues Gerät anlegen
-                </button>
+<div class="page-toolbar">
+    <div class="page-toolbar-left">
+        <span class="badge badge-neutral"><?= (int) count($cis) ?> Geräte</span>
+    </div>
+    <div class="page-toolbar-right action-group">
+        <a href="/cmdb/baselines" class="btn btn-outline btn-sm">Baselines</a>
+        <a href="/cmdb/drifts" class="btn btn-outline btn-sm">Abweichungen (Drifts)</a>
+        <a href="/cmdb/health" class="btn btn-outline btn-sm">Prüfregeln (Health)</a>
+        <?php if (\App\Core\Session::hasPermission('cmdb.manage') || \App\Core\Session::hasPermission('system.settings')): ?>
+            <a href="/admin/cmdb/templates" class="btn btn-outline btn-sm">Attribut-Vorlagen</a>
+            <a href="/admin/cmdb/api-keys" class="btn btn-outline btn-sm">API-Schlüssel</a>
+        <?php endif; ?>
+        <?php if (\App\Core\Session::hasPermission('system.settings') || \App\Core\Session::hasPermission('ticket.work') || \App\Core\Session::hasPermission('cmdb.manage')): ?>
+            <button type="button" class="btn btn-primary btn-sm" data-modal-open="modal-create-ci">
+                <?= svg_icon('plus') ?> Neues Gerät anlegen
+            </button>
+        <?php endif; ?>
+    </div>
+</div>
+
+<div class="card filter-card mb-lg">
+    <form method="get" action="/cmdb" class="filter-bar">
+        <div class="form-group filter-field-search">
+            <label for="filter-q">Suche</label>
+            <input type="text" id="filter-q" name="q" value="<?= e($search) ?>" class="form-control form-control-sm" placeholder="Name, Nummer, IP oder Standort…">
+        </div>
+
+        <div class="form-group filter-field">
+            <label for="filter-type">Gerätetyp</label>
+            <select id="filter-type" name="type" class="form-control form-control-sm" data-submit-on-change="true">
+                <option value="">Alle Typen</option>
+                <?php foreach ($ciTypes as $t): ?>
+                    <option value="<?= e($t->value) ?>" <?= $selectedType === $t->value ? 'selected' : '' ?>>
+                        <?= e($t->label()) ?>
+                    </option>
+                <?php endforeach; ?>
+            </select>
+        </div>
+
+        <div class="form-group filter-field">
+            <label for="filter-status">Status</label>
+            <select id="filter-status" name="status" class="form-control form-control-sm" data-submit-on-change="true">
+                <option value="">Alle Status</option>
+                <?php foreach ($ciStatuses as $s): ?>
+                    <option value="<?= e($s->value) ?>" <?= $selectedStatus === $s->value ? 'selected' : '' ?>>
+                        <?= e($s->label()) ?>
+                    </option>
+                <?php endforeach; ?>
+            </select>
+        </div>
+
+        <div class="filter-actions">
+            <button type="submit" class="btn btn-secondary btn-sm"><?= svg_icon('search') ?> Filtern</button>
+            <?php if ($selectedType !== '' || $selectedStatus !== '' || $search !== ''): ?>
+                <a href="/cmdb" class="btn btn-outline btn-sm">Zurücksetzen</a>
             <?php endif; ?>
         </div>
-    </div>
-
-    <div class="card-body">
-        <form method="get" action="/cmdb" class="filter-bar">
-            <div class="form-group">
-                <label for="filter-type">Gerätetyp</label>
-                <select id="filter-type" name="type" class="form-control form-control-sm" data-submit-on-change="true">
-                    <option value="">Alle Typen</option>
-                    <?php foreach ($ciTypes as $t): ?>
-                        <option value="<?= e($t->value) ?>" <?= $selectedType === $t->value ? 'selected' : '' ?>>
-                            <?= e($t->label()) ?>
-                        </option>
-                    <?php endforeach; ?>
-                </select>
-            </div>
-
-            <div class="form-group">
-                <label for="filter-status">Status</label>
-                <select id="filter-status" name="status" class="form-control form-control-sm" data-submit-on-change="true">
-                    <option value="">Alle Status</option>
-                    <?php foreach ($ciStatuses as $s): ?>
-                        <option value="<?= e($s->value) ?>" <?= $selectedStatus === $s->value ? 'selected' : '' ?>>
-                            <?= e($s->label()) ?>
-                        </option>
-                    <?php endforeach; ?>
-                </select>
-            </div>
-
-            <div class="form-group">
-                <label for="filter-q">Suche</label>
-                <input type="text" id="filter-q" name="q" value="<?= e($search) ?>" class="form-control form-control-sm" placeholder="Name, Nummer, IP oder Standort…">
-            </div>
-
-            <div class="filter-actions">
-                <button type="submit" class="btn btn-secondary btn-sm">Filtern</button>
-                <a href="/cmdb" class="btn btn-outline btn-sm">Zurücksetzen</a>
-            </div>
-        </form>
-    </div>
+    </form>
 </div>
 
 <div class="card">

@@ -7,24 +7,29 @@
  * @var bool $canManageKb
  */
 ?>
-<div class="card mb-lg">
+<div class="page-toolbar">
+    <div class="page-toolbar-left">
+        <span class="badge badge-neutral"><?= (int) count($articles) ?> Artikel</span>
+    </div>
     <?php if ($canManageKb): ?>
-        <div class="card-header flex-between justify-content-end">
+        <div class="page-toolbar-right action-group">
             <button type="button" class="btn btn-primary btn-sm" data-modal-open="modal-create-article">
                 <?= svg_icon('plus') ?> Neuer Artikel
             </button>
         </div>
     <?php endif; ?>
+</div>
 
+<div class="card filter-card mb-lg">
     <form method="get" action="/kb" class="filter-bar">
-        <div class="form-group">
+        <div class="form-group filter-field-search">
             <label for="q">Suche</label>
-            <input type="text" id="q" name="q" value="<?= e($search) ?>" class="form-control" placeholder="Suchbegriff...">
+            <input type="text" id="q" name="q" value="<?= e($search) ?>" class="form-control form-control-sm" placeholder="Suchbegriff…">
         </div>
 
-        <div class="form-group">
+        <div class="form-group filter-field">
             <label for="category">Kategorie</label>
-            <select id="category" name="category" class="form-control">
+            <select id="category" name="category" class="form-control form-control-sm" data-submit-on-change="true">
                 <option value="">Alle Kategorien</option>
                 <?php foreach (['Netzwerk & VPN', 'Arbeitsplatz & Hardware', 'E-Mail & Collaboration', 'Software & Lizenzen', 'Sicherheit & Identität'] as $c): ?>
                     <option value="<?= e($c) ?>" <?= $selectedCategory === $c ? 'selected' : '' ?>><?= e($c) ?></option>
@@ -33,8 +38,10 @@
         </div>
 
         <div class="filter-actions">
-            <button type="submit" class="btn btn-secondary">Suchen</button>
-            <a href="/kb" class="btn btn-outline">Zurücksetzen</a>
+            <button type="submit" class="btn btn-secondary btn-sm"><?= svg_icon('search') ?> Filtern</button>
+            <?php if ($search !== '' || $selectedCategory !== ''): ?>
+                <a href="/kb" class="btn btn-outline btn-sm">Zurücksetzen</a>
+            <?php endif; ?>
         </div>
     </form>
 </div>

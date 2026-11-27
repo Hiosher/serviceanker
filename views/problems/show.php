@@ -8,22 +8,15 @@ $canLinkIncident = \App\Core\Session::hasPermission('problem.link_incident') || 
 $canDelete = \App\Core\Session::hasPermission('problem.delete') || $roleSlug === 'admin';
 ?>
 <!-- Kopfzeile mit Metadaten -->
-<div class="content-header mb-md">
-    <div class="flex-between" style="align-items:flex-start;gap:1rem;flex-wrap:wrap;">
-        <div>
-            <div style="display:flex;align-items:center;gap:0.75rem;margin-bottom:0.35rem;">
-                <a href="/problems" class="btn btn-outline btn-xs">&larr; Übersicht</a>
-                <span class="text-mono" style="font-weight:700;font-size:1.15rem;"><?= e($problem->problemNumber) ?></span>
-                <span class="badge <?= e($problem->status->badgeClass()) ?>"><?= e($problem->status->label()) ?></span>
-                <span class="badge <?= e($problem->priority->badgeClass()) ?>"><?= e($problem->priority->label()) ?></span>
-                <span class="badge badge-neutral"><?= e($problem->serviceCenterName ?? 'Service-Center') ?></span>
-            </div>
-            <h2 class="page-title" style="margin:0;font-size:1.25rem;">
-                <?= e($problem->title) ?>
-            </h2>
-        </div>
-
-        <div style="display:flex;gap:0.5rem;align-items:center;flex-wrap:wrap;">
+<div class="page-toolbar">
+    <div class="page-toolbar-left">
+        <a href="/problems" class="btn btn-outline btn-sm"><?= svg_icon('arrow-left') ?> Zurück zur Übersicht</a>
+        <span class="text-mono fw-bold"><?= e($problem->problemNumber) ?></span>
+        <span class="badge <?= e($problem->status->badgeClass()) ?>"><?= e($problem->status->label()) ?></span>
+        <span class="badge <?= e($problem->priority->badgeClass()) ?>"><?= e($problem->priority->label()) ?></span>
+        <span class="badge badge-neutral"><?= e($problem->serviceCenterName ?? 'Service-Center') ?></span>
+    </div>
+    <div class="page-toolbar-right action-group">
             <?php if ($canEdit && !$problem->status->isClosed()): ?>
                 <div style="display:inline-flex;gap:0.3rem;">
                     <!-- Schneller Statuswechsel -->
@@ -50,7 +43,6 @@ $canDelete = \App\Core\Session::hasPermission('problem.delete') || $roleSlug ===
                 </form>
             <?php endif; ?>
         </div>
-    </div>
 </div>
 
 <!-- Schnelle Infoleiste -->

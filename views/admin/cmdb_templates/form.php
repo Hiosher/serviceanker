@@ -19,10 +19,12 @@ $initialFields = $template->fields;
 $initialSchemaJson = (string) json_encode($template->toSchemaArray(), JSON_UNESCAPED_UNICODE);
 ?>
 <div id="cmdb-type-template-root" data-admin-integrations="true">
-    <div class="adm-int-toolbar justify-content-end">
-        <a href="/admin/cmdb/templates" class="btn btn-outline btn-sm">
-            <?= svg_icon('arrow-left') ?> Zurück zur Übersicht
-        </a>
+    <div class="page-toolbar">
+        <div class="page-toolbar-left">
+            <a href="/admin/cmdb/templates" class="btn btn-outline btn-sm">
+                <?= svg_icon('arrow-left') ?> Zurück zur Übersicht
+            </a>
+        </div>
     </div>
 
     <div class="card">

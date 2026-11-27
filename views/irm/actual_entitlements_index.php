@@ -8,16 +8,18 @@
 $canManage = \App\Core\Session::hasPermission('irm.target_systems.import')
     || \App\Core\Session::hasPermission('irm.admin');
 ?>
-<div class="irm-page-toolbar">
-    <nav class="data-tabs-nav mb-0" aria-label="Zielsystem-Importe">
-        <a href="/irm/actual-entitlements" class="data-tab-link active">
-            <?= svg_icon('database') ?> Ist-Stand-Aufnahmen (Snapshots) (<?= (int) count($snapshots) ?>)
-        </a>
-        <a href="/irm/actual-entitlements/templates" class="data-tab-link">
-            <?= svg_icon('file-text') ?> Import-Vorlagen (<?= (int) count($templates) ?>)
-        </a>
-    </nav>
-    <div class="action-group">
+<div class="page-toolbar">
+    <div class="page-toolbar-left">
+        <nav class="data-tabs-nav mb-0" aria-label="Zielsystem-Importe">
+            <a href="/irm/actual-entitlements" class="data-tab-link active">
+                <?= svg_icon('database') ?> Ist-Stand-Aufnahmen (Snapshots) (<?= (int) count($snapshots) ?>)
+            </a>
+            <a href="/irm/actual-entitlements/templates" class="data-tab-link">
+                <?= svg_icon('file-text') ?> Import-Vorlagen (<?= (int) count($templates) ?>)
+            </a>
+        </nav>
+    </div>
+    <div class="page-toolbar-right action-group">
         <a href="/irm/certification" class="btn btn-sm btn-outline">Rezertifizierungen</a>
         <a href="/irm/entitlements" class="btn btn-sm btn-outline">Sollkonzepte</a>
     </div>

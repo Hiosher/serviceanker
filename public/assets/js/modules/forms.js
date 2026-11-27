@@ -58,9 +58,38 @@ export function initRequiredLabels() {
  * - [data-dismiss-alert]: Schließt umgebendes .alert-Element
  * - [data-modal-open="id"]: Öffnet ein modales Overlay (#id)
  * - [data-modal-close="id"]: Schließt ein modales Overlay (#id oder nächstes .modal)
+ * - [data-modal-auto-open="true"]: Öffnet ein modales Overlay beim Laden der Seite (z. B. Edit-Modus)
+ * - [data-modal-close-url]: Navigiert beim Schließen zu dieser URL (z. B. zum Zurücksetzen von ?edit=)
  * - [data-print-page]: Öffnet den nativen Druckdialog
  */
 export function initDeclarativeUiActions() {
+    const closeModalElement = (modalEl) => {
+        if (!(modalEl instanceof HTMLElement)) {
+            return;
+        }
+        const closeUrl = modalEl.getAttribute('data-modal-close-url');
+        if (closeUrl) {
+            window.location.href = closeUrl;
+            return;
+        }
+        modalEl.style.display = 'none';
+    };
+
+    const openModalElement = (modalEl) => {
+        if (!(modalEl instanceof HTMLElement)) {
+            return;
+        }
+        modalEl.style.display = modalEl.getAttribute('data-modal-display') || 'flex';
+        const firstInput = modalEl.querySelector('input:not([type="hidden"]), select, textarea');
+        if (firstInput instanceof HTMLElement) {
+            firstInput.focus();
+        }
+    };
+
+    document.querySelectorAll('[data-modal-auto-open="true"]').forEach((modalEl) => {
+        openModalElement(modalEl);
+    });
+
     document.addEventListener('click', (event) => {
         const dismissBtn = event.target.closest('[data-dismiss-alert]');
         if (dismissBtn) {
@@ -78,11 +107,7 @@ export function initDeclarativeUiActions() {
             const targetId = openModalBtn.getAttribute('data-modal-open');
             const modalEl = targetId ? document.getElementById(targetId) : null;
             if (modalEl) {
-                modalEl.style.display = modalEl.getAttribute('data-modal-display') || 'flex';
-                const firstInput = modalEl.querySelector('input:not([type="hidden"]), select, textarea');
-                if (firstInput) {
-                    firstInput.focus();
-                }
+                openModalElement(modalEl);
             }
             return;
         }
@@ -95,8 +120,13 @@ export function initDeclarativeUiActions() {
                 ? document.getElementById(targetId)
                 : closeModalBtn.closest('.modal, [data-modal-overlay]');
             if (modalEl) {
-                modalEl.style.display = 'none';
+                closeModalElement(modalEl);
             }
+            return;
+        }
+
+        if (event.target instanceof HTMLElement && event.target.matches('.app-modal-overlay[data-modal-overlay]')) {
+            closeModalElement(event.target);
             return;
         }
 
@@ -187,7 +217,7 @@ export function initDeclarativeUiActions() {
         if (event.key === 'Escape') {
             document.querySelectorAll('.modal, [data-modal-overlay]').forEach((modalEl) => {
                 if (modalEl instanceof HTMLElement && modalEl.style.display !== 'none' && modalEl.style.display !== '') {
-                    modalEl.style.display = 'none';
+                    closeModalElement(modalEl);
                 }
             });
         }

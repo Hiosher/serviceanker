@@ -13,14 +13,17 @@ $canManage = isset($canManage)
 ?>
 
 <div class="adm-mail-root" data-admin-mail-root>
-    <div class="adm-mail-page-header justify-content-end">
-        <div class="action-group">
-            <?php if ($canManage): ?>
-                <a href="/admin/mail-accounts/create" class="btn btn-primary">
+    <div class="page-toolbar">
+        <div class="page-toolbar-left">
+            <span class="badge badge-neutral"><?= (int) count($accounts) ?> Postfächer</span>
+        </div>
+        <?php if ($canManage): ?>
+            <div class="page-toolbar-right action-group">
+                <a href="/admin/mail-accounts/create" class="btn btn-primary btn-sm">
                     <?= svg_icon('plus') ?> Neues Postfach anlegen
                 </a>
-            <?php endif; ?>
-        </div>
+            </div>
+        <?php endif; ?>
     </div>
 
     <?php $ticketingEnabled = is_module_enabled(\App\Enums\SystemModule::TICKETING); ?>

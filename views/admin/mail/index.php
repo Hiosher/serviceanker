@@ -34,20 +34,20 @@ declare(strict_types=1);
 ?>
 
 <div class="adm-mail-root" data-admin-mail-root>
-    <div class="card adm-mail-card-shell mb-lg">
-        <div class="adm-mail-hub-header justify-content-end">
-            <div class="action-group">
-                <?php if ($canManageAccounts): ?>
-                    <a href="/admin/mail-accounts/create" class="btn btn-primary btn-sm">
-                        <?= svg_icon('plus') ?> Neues Postfach
-                    </a>
-                <?php endif; ?>
-                <a href="/admin/mail?tab=<?= e($activeTab) ?>" id="adm-mail-refresh-btn" class="btn btn-outline btn-sm">
-                    <?= svg_icon('rotate-ccw') ?> Aktualisieren
+    <div class="page-toolbar">
+        <div class="page-toolbar-right action-group">
+            <a href="/admin/mail?tab=<?= e($activeTab) ?>" id="adm-mail-refresh-btn" class="btn btn-outline btn-sm">
+                <?= svg_icon('rotate-ccw') ?> Aktualisieren
+            </a>
+            <?php if ($canManageAccounts): ?>
+                <a href="/admin/mail-accounts/create" class="btn btn-primary btn-sm">
+                    <?= svg_icon('plus') ?> Neues Postfach
                 </a>
-            </div>
+            <?php endif; ?>
         </div>
+    </div>
 
+    <div class="card adm-mail-card-shell mb-lg">
         <div class="adm-mail-tab-nav">
             <button type="button" class="adm-mail-tab-btn<?= $activeTab === 'overview' ? ' active' : '' ?>" data-mail-tab="tab-overview">
                 <?= svg_icon('grid') ?> Übersicht
@@ -438,20 +438,23 @@ declare(strict_types=1);
                     </div>
                 </div>
 
-                <div class="card adm-mail-filter-card">
-                    <form method="GET" action="/admin/mail" class="adm-mail-filter-form">
+                <?php
+                $hasMailFilters = !empty($search) || $serviceCenterId !== null || $rawStatus !== '' || $actionTaken !== '';
+                ?>
+                <div class="card filter-card mb-lg">
+                    <form method="GET" action="/admin/mail" class="filter-bar">
                         <input type="hidden" name="tab" value="queue">
                         <input type="hidden" name="subtab" value="<?= e($queueSubtab) ?>">
 
-                        <div class="form-group adm-mail-filter-grow">
+                        <div class="form-group filter-field-search">
                             <label for="search">Suche (Empfänger, Absender, Betreff)</label>
-                            <input type="text" name="search" id="search" class="form-control" placeholder="Suchbegriff eingeben..."
+                            <input type="text" name="search" id="search" class="form-control form-control-sm" placeholder="Suchbegriff eingeben…"
                                    value="<?= e($search ?? '') ?>">
                         </div>
 
-                        <div class="form-group adm-mail-filter-field">
+                        <div class="form-group filter-field">
                             <label for="service_center_id">Service-Center</label>
-                            <select name="service_center_id" id="service_center_id" class="form-control">
+                            <select name="service_center_id" id="service_center_id" class="form-control form-control-sm" data-submit-on-change="true">
                                 <option value="">Alle Service-Center</option>
                                 <?php foreach ($allowedCenters as $center): ?>
                                     <option value="<?= (int) $center->id ?>" <?= ($serviceCenterId === $center->id) ? 'selected' : '' ?>>
@@ -462,9 +465,9 @@ declare(strict_types=1);
                         </div>
 
                         <?php if ($queueSubtab === 'queue'): ?>
-                            <div class="form-group adm-mail-filter-field">
+                            <div class="form-group filter-field">
                                 <label for="status">Status</label>
-                                <select name="status" id="status" class="form-control">
+                                <select name="status" id="status" class="form-control form-control-sm" data-submit-on-change="true">
                                     <option value="">Alle Status</option>
                                     <?php foreach (\App\Enums\MailQueueStatus::cases() as $st): ?>
                                         <option value="<?= e($st->value) ?>" <?= ($rawStatus === $st->value) ? 'selected' : '' ?>>
@@ -474,9 +477,9 @@ declare(strict_types=1);
                                 </select>
                             </div>
                         <?php else: ?>
-                            <div class="form-group adm-mail-filter-field">
+                            <div class="form-group filter-field">
                                 <label for="action">Aktion</label>
-                                <select name="action" id="action" class="form-control">
+                                <select name="action" id="action" class="form-control form-control-sm" data-submit-on-change="true">
                                     <option value="">Alle Aktionen</option>
                                     <option value="ticket_created" <?= ($actionTaken === 'ticket_created') ? 'selected' : '' ?>>Ticket erstellt</option>
                                     <option value="comment_added" <?= ($actionTaken === 'comment_added') ? 'selected' : '' ?>>Kommentar ergänzt</option>
@@ -488,9 +491,11 @@ declare(strict_types=1);
                             </div>
                         <?php endif; ?>
 
-                        <div class="adm-mail-filter-actions">
-                            <button type="submit" class="btn btn-secondary">Filtern</button>
-                            <a href="/admin/mail?tab=queue&amp;subtab=<?= e($queueSubtab) ?>" class="btn btn-outline">Zurücksetzen</a>
+                        <div class="filter-actions">
+                            <button type="submit" class="btn btn-secondary btn-sm"><?= svg_icon('search') ?> Filtern</button>
+                            <?php if ($hasMailFilters): ?>
+                                <a href="/admin/mail?tab=queue&amp;subtab=<?= e($queueSubtab) ?>" class="btn btn-outline btn-sm">Zurücksetzen</a>
+                            <?php endif; ?>
                         </div>
                     </form>
                 </div>

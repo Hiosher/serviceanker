@@ -14,8 +14,10 @@ use App\Middleware\CsrfMiddleware;
 
 $newScimToken = Session::getFlash('new_scim_token');
 ?>
-<div class="adm-scim-toolbar justify-content-end">
-    <a href="/admin/settings" class="btn btn-outline btn-sm"><?= svg_icon('arrow-left') ?> Zurück zu den Einstellungen</a>
+<div class="page-toolbar">
+    <div class="page-toolbar-left">
+        <a href="/admin/settings" class="btn btn-outline btn-sm"><?= svg_icon('arrow-left') ?> Zurück zu den Einstellungen</a>
+    </div>
 </div>
 
 <?php if ($newScimToken): ?>
@@ -78,13 +80,17 @@ $newScimToken = Session::getFlash('new_scim_token');
     </div>
 </div>
 
-<div class="adm-scim-split-grid">
-    <!-- Tokens -->
-    <div class="card">
-        <div class="card-header flex-between">
-            <h2>SCIM API-Tokens</h2>
+<!-- Tokens -->
+<div class="card mb-lg">
+    <div class="card-header flex-between">
+        <h2>SCIM API-Tokens</h2>
+        <div class="action-group">
             <span class="badge badge-neutral"><?= count($tokens) ?> Tokens</span>
+            <button type="button" class="btn btn-primary btn-sm" data-modal-open="modal-create-scim-token">
+                <?= svg_icon('plus') ?> Neues Token
+            </button>
         </div>
+    </div>
         <div class="table-responsive">
             <table class="table table-hover mb-0">
                 <thead>
@@ -149,41 +155,17 @@ $newScimToken = Session::getFlash('new_scim_token');
         </div>
     </div>
 
-    <!-- Token generieren Formular -->
-    <div class="card">
-        <div class="card-header">
-            <h2>Neues SCIM-Token erzeugen</h2>
-        </div>
-        <form action="/admin/scim/tokens" method="POST" class="form-stack">
-            <?= CsrfMiddleware::field() ?>
-            <div class="form-group">
-                <label for="token_name">Name / System *</label>
-                <input type="text" id="token_name" name="name" class="form-control" required placeholder="z. B. Entra ID Provisioning Agent" maxlength="100">
-            </div>
-            <div class="form-group">
-                <label for="expires_days">Gültigkeitsdauer</label>
-                <select id="expires_days" name="expires_days" class="form-control">
-                    <option value="30">30 Tage</option>
-                    <option value="90" selected>90 Tage (Empfohlen)</option>
-                    <option value="180">180 Tage</option>
-                    <option value="365">1 Jahr (365 Tage)</option>
-                    <option value="0">Unbegrenzt (Nicht empfohlen)</option>
-                </select>
-            </div>
-            <button type="submit" class="btn btn-primary btn-block">
-                <?= svg_icon('key') ?> Token generieren
-            </button>
-        </form>
-    </div>
-</div>
-
-<div class="adm-scim-split-grid">
-    <!-- Mappings Liste -->
-    <div class="card">
-        <div class="card-header flex-between">
-            <h2>Gruppen- &amp; Rollen-Mappings</h2>
+<!-- Mappings Liste -->
+<div class="card">
+    <div class="card-header flex-between">
+        <h2>Gruppen- &amp; Rollen-Mappings</h2>
+        <div class="action-group">
             <span class="badge badge-neutral"><?= count($mappings) ?> Mappings</span>
+            <button type="button" class="btn btn-secondary btn-sm" data-modal-open="modal-create-scim-mapping">
+                <?= svg_icon('plus') ?> Neues Mapping
+            </button>
         </div>
+    </div>
         <div class="table-responsive">
             <table class="table table-hover mb-0">
                 <thead>
@@ -224,22 +206,59 @@ $newScimToken = Session::getFlash('new_scim_token');
                     <?php endif; ?>
                 </tbody>
             </table>
-        </div>
     </div>
+</div>
 
-    <!-- Mapping anlegen Formular -->
-    <div class="card">
-        <div class="card-header">
-            <h2>Neues Mapping anlegen</h2>
+<!-- Modal: Neues SCIM-Token erzeugen -->
+<div id="modal-create-scim-token" class="app-modal-overlay" data-modal-overlay="true" role="dialog" aria-modal="true" aria-labelledby="createScimTokenModalTitle">
+    <div class="app-modal-dialog">
+        <div class="flex-between mb-lg">
+            <h3 id="createScimTokenModalTitle" class="mt-0 mb-0">Neues SCIM-Token erzeugen</h3>
+            <button type="button" class="btn btn-ghost btn-sm" data-modal-close="modal-create-scim-token" aria-label="Schließen"><?= svg_icon('x') ?></button>
         </div>
+
+        <form action="/admin/scim/tokens" method="POST" class="form-stack">
+            <?= CsrfMiddleware::field() ?>
+            <div class="form-group mb-0">
+                <label for="token_name">Name / System *</label>
+                <input type="text" id="token_name" name="name" class="form-control" required placeholder="z. B. Entra ID Provisioning Agent" maxlength="100">
+            </div>
+            <div class="form-group mb-0">
+                <label for="expires_days">Gültigkeitsdauer</label>
+                <select id="expires_days" name="expires_days" class="form-control">
+                    <option value="30">30 Tage</option>
+                    <option value="90" selected>90 Tage (Empfohlen)</option>
+                    <option value="180">180 Tage</option>
+                    <option value="365">1 Jahr (365 Tage)</option>
+                    <option value="0">Unbegrenzt (Nicht empfohlen)</option>
+                </select>
+            </div>
+            <div class="form-actions-end">
+                <button type="button" class="btn btn-outline" data-modal-close="modal-create-scim-token">Abbrechen</button>
+                <button type="submit" class="btn btn-primary">
+                    <?= svg_icon('key') ?> Token generieren
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Modal: Neues Mapping anlegen -->
+<div id="modal-create-scim-mapping" class="app-modal-overlay" data-modal-overlay="true" role="dialog" aria-modal="true" aria-labelledby="createScimMappingModalTitle">
+    <div class="app-modal-dialog">
+        <div class="flex-between mb-lg">
+            <h3 id="createScimMappingModalTitle" class="mt-0 mb-0">Neues Mapping anlegen</h3>
+            <button type="button" class="btn btn-ghost btn-sm" data-modal-close="modal-create-scim-mapping" aria-label="Schließen"><?= svg_icon('x') ?></button>
+        </div>
+
         <form action="/admin/scim/mappings" method="POST" class="form-stack">
             <?= CsrfMiddleware::field() ?>
-            <div class="form-group">
+            <div class="form-group mb-0">
                 <label for="scim_group_name">IdP-Gruppenname *</label>
                 <input type="text" id="scim_group_name" name="scim_group_name" class="form-control" required placeholder="z. B. SG-ServiceDesk-Agents oder Entra-Admins" maxlength="150">
                 <small class="text-muted">Exakter Gruppenname wie im Identity Provider übermittelt.</small>
             </div>
-            <div class="form-group">
+            <div class="form-group mb-0">
                 <label for="target_role_id">Ziel-Rolle (ServiceAnker) *</label>
                 <select id="target_role_id" name="target_role_id" class="form-control" required>
                     <option value="">– Bitte Rolle wählen –</option>
@@ -248,7 +267,7 @@ $newScimToken = Session::getFlash('new_scim_token');
                     <?php endforeach; ?>
                 </select>
             </div>
-            <div class="form-group">
+            <div class="form-group mb-0">
                 <label for="target_service_center_id">Ziel-Service-Center (Optional)</label>
                 <select id="target_service_center_id" name="target_service_center_id" class="form-control">
                     <option value="">– Kein Service-Center zuweisen –</option>
@@ -257,9 +276,12 @@ $newScimToken = Session::getFlash('new_scim_token');
                     <?php endforeach; ?>
                 </select>
             </div>
-            <button type="submit" class="btn btn-secondary btn-block">
-                <?= svg_icon('plus') ?> Mapping speichern
-            </button>
+            <div class="form-actions-end">
+                <button type="button" class="btn btn-outline" data-modal-close="modal-create-scim-mapping">Abbrechen</button>
+                <button type="submit" class="btn btn-primary">
+                    <?= svg_icon('plus') ?> Mapping speichern
+                </button>
+            </div>
         </form>
     </div>
 </div>

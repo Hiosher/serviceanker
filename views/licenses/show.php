@@ -17,19 +17,21 @@ $fillClass = $license->isOverbooked()
     ? 'utilization-fill-danger'
     : ($license->getUtilizationPercentage() >= 90 ? 'utilization-fill-warning' : '');
 ?>
-<div class="mb-lg flex-between">
-    <a href="/licenses" class="btn btn-outline btn-sm"><?= svg_icon('arrow-left') ?> Zurück zur Lizenzverwaltung (SAM)</a>
-    <div class="action-group">
+<div class="page-toolbar">
+    <div class="page-toolbar-left">
+        <a href="/licenses" class="btn btn-outline btn-sm"><?= svg_icon('arrow-left') ?> Zurück zur Lizenzverwaltung (SAM)</a>
+    </div>
+    <div class="page-toolbar-right action-group">
         <?php if (\App\Core\Session::hasPermission('license.manage')): ?>
-            <a href="/licenses/<?= (int) $license->id ?>/edit" class="btn btn-primary btn-sm">
-                <?= svg_icon('edit') ?> Bearbeiten
-            </a>
             <form method="post" action="/licenses/<?= (int) $license->id ?>/delete" data-confirm="Möchtest du diesen Lizenzpool wirklich löschen? Alle Zuweisungen werden aufgehoben." data-confirm-title="Lizenzpool löschen" class="inline-form">
                 <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                 <button type="submit" class="btn btn-outline text-danger btn-sm">
                     <?= svg_icon('trash') ?> Löschen
                 </button>
             </form>
+            <a href="/licenses/<?= (int) $license->id ?>/edit" class="btn btn-primary btn-sm">
+                <?= svg_icon('edit') ?> Bearbeiten
+            </a>
         <?php endif; ?>
     </div>
 </div>

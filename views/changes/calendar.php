@@ -44,32 +44,31 @@ $monthNames = [
 ];
 $monthLabel = ($monthNames[(int) $firstOfMonth->format('n')] ?? $firstOfMonth->format('F')) . ' ' . $firstOfMonth->format('Y');
 ?>
-<div class="card mb-lg">
-    <div class="card-header flex-between">
-        <div style="display:flex;align-items:center;gap:0.75rem;">
-            <h2><?= e($monthLabel) ?></h2>
-        </div>
-        <div class="actions" style="display:flex;gap:0.5rem;align-items:center;flex-wrap:wrap;">
-            <a href="/changes/calendar?month=<?= e($prevMonth) ?>" class="btn btn-outline btn-sm">
-                <?= svg_icon('chevron-left') ?> Vorheriger Monat
-            </a>
-            <a href="/changes/calendar" class="btn btn-ghost btn-sm">Aktueller Monat</a>
-            <a href="/changes/calendar?month=<?= e($nextMonth) ?>" class="btn btn-outline btn-sm">
-                Nächster Monat <?= svg_icon('chevron-right') ?>
-            </a>
-            <a href="/changes" class="btn btn-outline btn-sm">Listenansicht</a>
-            <a href="/changes/create" class="btn btn-primary btn-sm">
-                <?= svg_icon('plus') ?> Änderung planen
-            </a>
-        </div>
+<div class="page-toolbar">
+    <div class="page-toolbar-left action-group">
+        <a href="/changes/calendar?month=<?= e($prevMonth) ?>" class="btn btn-outline btn-sm">
+            <?= svg_icon('chevron-left') ?> Vorheriger Monat
+        </a>
+        <a href="/changes/calendar" class="btn btn-ghost btn-sm"><?= e($monthLabel) ?></a>
+        <a href="/changes/calendar?month=<?= e($nextMonth) ?>" class="btn btn-outline btn-sm">
+            Nächster Monat <?= svg_icon('chevron-right') ?>
+        </a>
     </div>
+    <div class="page-toolbar-right action-group">
+        <a href="/changes" class="btn btn-outline btn-sm">Listenansicht</a>
+        <a href="/changes/create" class="btn btn-primary btn-sm">
+            <?= svg_icon('plus') ?> Änderung planen
+        </a>
+    </div>
+</div>
 
-    <!-- Filter -->
-    <form method="get" action="/changes/calendar" style="display:flex;gap:0.75rem;align-items:flex-end;flex-wrap:wrap;margin-bottom:1rem;">
+<!-- Einheitliche Filterleiste -->
+<div class="card filter-card mb-lg">
+    <form method="get" action="/changes/calendar" class="filter-bar">
         <input type="hidden" name="month" value="<?= e($currentMonth) ?>">
-        <div class="form-group mb-0" style="min-width:170px;">
-            <label for="cal_cat" style="font-size:0.85rem;font-weight:600;">Änderungsart (Change-Art)</label>
-            <select id="cal_cat" name="category" class="form-control form-control-sm">
+        <div class="form-group filter-field">
+            <label for="cal_cat">Änderungsart (Change-Art)</label>
+            <select id="cal_cat" name="category" class="form-control form-control-sm" data-submit-on-change="true">
                 <option value="">– Alle Arten –</option>
                 <?php foreach (ChangeCategory::cases() as $cc): ?>
                     <option value="<?= e($cc->value) ?>" <?= $selectedCategory === $cc ? 'selected' : '' ?>>
@@ -79,9 +78,9 @@ $monthLabel = ($monthNames[(int) $firstOfMonth->format('n')] ?? $firstOfMonth->f
             </select>
         </div>
 
-        <div class="form-group mb-0" style="min-width:170px;">
-            <label for="cal_phase" style="font-size:0.85rem;font-weight:600;">Phase</label>
-            <select id="cal_phase" name="phase" class="form-control form-control-sm">
+        <div class="form-group filter-field">
+            <label for="cal_phase">Phase</label>
+            <select id="cal_phase" name="phase" class="form-control form-control-sm" data-submit-on-change="true">
                 <option value="">– Alle Phasen –</option>
                 <?php foreach (ChangePhase::cases() as $cp): ?>
                     <option value="<?= e($cp->value) ?>" <?= $selectedPhase === $cp ? 'selected' : '' ?>>
@@ -91,8 +90,17 @@ $monthLabel = ($monthNames[(int) $firstOfMonth->format('n')] ?? $firstOfMonth->f
             </select>
         </div>
 
-        <button type="submit" class="btn btn-sm btn-outline">Filtern</button>
+        <div class="filter-actions">
+            <button type="submit" class="btn btn-secondary btn-sm"><?= svg_icon('search') ?> Filtern</button>
+            <?php if ($selectedCategory !== null || $selectedPhase !== null): ?>
+                <a href="/changes/calendar?month=<?= e($currentMonth) ?>" class="btn btn-outline btn-sm">Zurücksetzen</a>
+            <?php endif; ?>
+        </div>
     </form>
+</div>
+
+<div class="card mb-lg">
+    <div class="card-body">
 
     <!-- Monatsraster -->
     <div class="change-calendar-grid">
@@ -146,6 +154,7 @@ $monthLabel = ($monthNames[(int) $firstOfMonth->format('n')] ?? $firstOfMonth->f
                 <?php endforeach; ?>
             </div>
         <?php endfor; ?>
+    </div>
     </div>
 </div>
 

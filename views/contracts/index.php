@@ -8,59 +8,60 @@
  * @var list<\App\Enums\ContractType> $contractTypes
  */
 ?>
-<div class="card mb-lg">
-    <div class="card-header flex-between justify-content-end">
-        <div class="action-group">
-            <a href="/licenses" class="btn btn-outline btn-sm">
-                <?= svg_icon('shield') ?> Lizenzverwaltung (SAM)
+<div class="page-toolbar">
+    <div class="page-toolbar-left">
+        <span class="badge badge-neutral"><?= (int) count($contracts) ?> Verträge</span>
+    </div>
+    <div class="page-toolbar-right action-group">
+        <a href="/licenses" class="btn btn-outline btn-sm">
+            <?= svg_icon('shield') ?> Lizenzverwaltung (SAM)
+        </a>
+        <?php if (\App\Core\Session::hasPermission('contract.create')): ?>
+            <a href="/contracts/create" class="btn btn-primary btn-sm">
+                <?= svg_icon('plus') ?> Neuer Vertrag
             </a>
-            <?php if (\App\Core\Session::hasPermission('contract.create')): ?>
-                <a href="/contracts/create" class="btn btn-primary btn-sm">
-                    <?= svg_icon('plus') ?> Neuer Vertrag
-                </a>
+        <?php endif; ?>
+    </div>
+</div>
+
+<div class="card filter-card mb-lg">
+    <form method="get" action="/contracts" class="filter-bar">
+        <div class="form-group filter-field-search">
+            <label for="filter-q">Suche</label>
+            <input type="text" id="filter-q" name="q" class="form-control form-control-sm" placeholder="Vertragsnummer, Titel, Lieferant…" value="<?= e($searchQuery) ?>">
+        </div>
+
+        <div class="form-group filter-field">
+            <label for="filter-status">Status</label>
+            <select id="filter-status" name="status" class="form-control form-control-sm" data-submit-on-change="true">
+                <option value="">– Alle Status –</option>
+                <?php foreach ($contractStatuses as $st): ?>
+                    <option value="<?= e($st->value) ?>" <?= $selectedStatus === $st->value ? 'selected' : '' ?>>
+                        <?= e($st->label()) ?>
+                    </option>
+                <?php endforeach; ?>
+            </select>
+        </div>
+
+        <div class="form-group filter-field">
+            <label for="filter-type">Vertragstyp</label>
+            <select id="filter-type" name="type" class="form-control form-control-sm" data-submit-on-change="true">
+                <option value="">– Alle Typen –</option>
+                <?php foreach ($contractTypes as $tp): ?>
+                    <option value="<?= e($tp->value) ?>" <?= $selectedType === $tp->value ? 'selected' : '' ?>>
+                        <?= e($tp->label()) ?>
+                    </option>
+                <?php endforeach; ?>
+            </select>
+        </div>
+
+        <div class="filter-actions">
+            <button type="submit" class="btn btn-secondary btn-sm"><?= svg_icon('search') ?> Filtern</button>
+            <?php if ($selectedStatus !== '' || $selectedType !== '' || $searchQuery !== ''): ?>
+                <a href="/contracts" class="btn btn-outline btn-sm">Zurücksetzen</a>
             <?php endif; ?>
         </div>
-    </div>
-
-    <div class="card-body">
-        <form method="get" action="/contracts" class="filter-bar">
-            <div class="form-group">
-                <label for="filter-status">Status</label>
-                <select id="filter-status" name="status" class="form-control form-control-sm" data-submit-on-change="true">
-                    <option value="">– Alle Status –</option>
-                    <?php foreach ($contractStatuses as $st): ?>
-                        <option value="<?= e($st->value) ?>" <?= $selectedStatus === $st->value ? 'selected' : '' ?>>
-                            <?= e($st->label()) ?>
-                        </option>
-                    <?php endforeach; ?>
-                </select>
-            </div>
-
-            <div class="form-group">
-                <label for="filter-type">Vertragstyp</label>
-                <select id="filter-type" name="type" class="form-control form-control-sm" data-submit-on-change="true">
-                    <option value="">– Alle Typen –</option>
-                    <?php foreach ($contractTypes as $tp): ?>
-                        <option value="<?= e($tp->value) ?>" <?= $selectedType === $tp->value ? 'selected' : '' ?>>
-                            <?= e($tp->label()) ?>
-                        </option>
-                    <?php endforeach; ?>
-                </select>
-            </div>
-
-            <div class="form-group">
-                <label for="filter-q">Suche</label>
-                <input type="text" id="filter-q" name="q" class="form-control form-control-sm" placeholder="Vertragsnummer, Titel, Lieferant…" value="<?= e($searchQuery) ?>">
-            </div>
-
-            <div class="filter-actions">
-                <button type="submit" class="btn btn-secondary btn-sm">Filtern</button>
-                <?php if ($selectedStatus !== '' || $selectedType !== '' || $searchQuery !== ''): ?>
-                    <a href="/contracts" class="btn btn-outline btn-sm">Zurücksetzen</a>
-                <?php endif; ?>
-            </div>
-        </form>
-    </div>
+    </form>
 </div>
 
 <div class="card">

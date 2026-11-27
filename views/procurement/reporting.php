@@ -21,26 +21,41 @@ $drilldownQuery = http_build_query(array_filter([
 ], static fn(string $val): bool => $val !== ''));
 $drilldownSuffix = $drilldownQuery !== '' ? ('?' . $drilldownQuery) : '';
 ?>
-<div class="proc-toolbar">
-    <a href="/app-procurement" class="btn btn-outline btn-sm">
-        <?= svg_icon('arrow-left') ?> Zurück zur Übersicht
-    </a>
-    <a href="/app-procurement/reporting/export?<?= e($exportQuery) ?>" class="btn btn-outline btn-sm">
-        <?= svg_icon('download') ?> CSV-Export herunterladen
-    </a>
+<?php
+$hasActiveFilters = $filter->dateFrom !== null
+    || $filter->dateTo !== null
+    || $filter->blueprintId !== null
+    || $filter->serviceCenterId !== null;
+?>
+<div class="page-toolbar">
+    <div class="page-toolbar-left">
+        <a href="/app-procurement" class="btn btn-outline btn-sm">
+            <?= svg_icon('arrow-left') ?> Zurück zur Übersicht
+        </a>
+    </div>
+    <div class="page-toolbar-right action-group">
+        <a href="/app-procurement/reporting/export?<?= e($exportQuery) ?>" class="btn btn-outline btn-sm">
+            <?= svg_icon('download') ?> CSV-Export herunterladen
+        </a>
+    </div>
 </div>
 
-<!-- Filterleiste -->
-<div class="card mb-4">
-    <div class="card-body">
-        <form method="get" action="/app-procurement/reporting" class="proc-toolbar-actions">
-            <label for="rep_date_from" class="small text-muted" style="margin: 0;">Von</label>
-            <input type="date" id="rep_date_from" name="date_from" class="form-control form-control-sm" value="<?= e($filter->dateFrom?->format('Y-m-d') ?? '') ?>" style="width: auto;">
+<!-- Einheitliche Such- & Filterleiste -->
+<div class="card filter-card mb-lg">
+    <form method="get" action="/app-procurement/reporting" class="filter-bar">
+        <div class="form-group filter-field">
+            <label for="rep_date_from">Von</label>
+            <input type="date" id="rep_date_from" name="date_from" class="form-control form-control-sm" value="<?= e($filter->dateFrom?->format('Y-m-d') ?? '') ?>">
+        </div>
 
-            <label for="rep_date_to" class="small text-muted" style="margin: 0;">Bis</label>
-            <input type="date" id="rep_date_to" name="date_to" class="form-control form-control-sm" value="<?= e($filter->dateTo?->format('Y-m-d') ?? '') ?>" style="width: auto;">
+        <div class="form-group filter-field">
+            <label for="rep_date_to">Bis</label>
+            <input type="date" id="rep_date_to" name="date_to" class="form-control form-control-sm" value="<?= e($filter->dateTo?->format('Y-m-d') ?? '') ?>">
+        </div>
 
-            <select name="blueprint_id" class="form-control form-control-sm" aria-label="Prozessvorlage filtern" style="width: auto;">
+        <div class="form-group filter-field">
+            <label for="rep_blueprint">Prozessvorlage</label>
+            <select id="rep_blueprint" name="blueprint_id" class="form-control form-control-sm" data-submit-on-change="true">
                 <option value="">– Alle Prozessvorlagen –</option>
                 <?php foreach ($blueprints as $bp): ?>
                     <option value="<?= e((string) $bp->id) ?>" <?= $filter->blueprintId === $bp->id ? 'selected' : '' ?>>
@@ -48,8 +63,11 @@ $drilldownSuffix = $drilldownQuery !== '' ? ('?' . $drilldownQuery) : '';
                     </option>
                 <?php endforeach; ?>
             </select>
+        </div>
 
-            <select name="service_center_id" class="form-control form-control-sm" aria-label="Service-Center filtern" style="width: auto;">
+        <div class="form-group filter-field">
+            <label for="rep_sc">Service-Center</label>
+            <select id="rep_sc" name="service_center_id" class="form-control form-control-sm" data-submit-on-change="true">
                 <option value="">– Alle Service-Center –</option>
                 <?php foreach ($serviceCenters as $sc): ?>
                     <option value="<?= e((string) $sc->id) ?>" <?= $filter->serviceCenterId === $sc->id ? 'selected' : '' ?>>
@@ -57,15 +75,17 @@ $drilldownSuffix = $drilldownQuery !== '' ? ('?' . $drilldownQuery) : '';
                     </option>
                 <?php endforeach; ?>
             </select>
+        </div>
 
-            <button type="submit" class="btn btn-primary btn-sm">
-                <?= svg_icon('filter') ?> Filtern
+        <div class="filter-actions">
+            <button type="submit" class="btn btn-secondary btn-sm">
+                <?= svg_icon('search') ?> Filtern
             </button>
-            <a href="/app-procurement/reporting" class="btn btn-outline btn-sm" title="Filter zurücksetzen">
-                <?= svg_icon('rotate-ccw') ?> Zurücksetzen
-            </a>
-        </form>
-    </div>
+            <?php if ($hasActiveFilters): ?>
+                <a href="/app-procurement/reporting" class="btn btn-outline btn-sm">Zurücksetzen</a>
+            <?php endif; ?>
+        </div>
+    </form>
 </div>
 
 <!-- Kennzahlen-Karten -->

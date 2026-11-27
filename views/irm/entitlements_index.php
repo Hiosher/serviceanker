@@ -10,19 +10,21 @@ $canManage = \App\Core\Session::hasPermission('irm.entitlements.manage')
     || \App\Core\Session::hasPermission('irm.ci.manage_entitlements')
     || \App\Core\Session::hasPermission('irm.admin');
 ?>
-<div class="card">
-    <div class="card-header flex-between">
+<div class="page-toolbar">
+    <div class="page-toolbar-left">
         <span class="badge badge-neutral"><?= (int) count($entitlements) ?> Berechtigungen</span>
-        <div class="action-group">
-            <a href="/irm/positions" class="btn btn-sm btn-outline">Organisatorische Stellen</a>
-            <a href="/irm/queue" class="btn btn-sm btn-outline">Bereitstellungs-Warteschlange</a>
-        </div>
     </div>
+    <div class="page-toolbar-right action-group">
+        <a href="/irm/positions" class="btn btn-sm btn-outline">Organisatorische Stellen</a>
+        <a href="/irm/queue" class="btn btn-sm btn-outline">Bereitstellungs-Warteschlange</a>
+    </div>
+</div>
 
-    <div class="irm-filter-strip">
-        <form method="GET" action="/irm/entitlements" class="irm-filter-inline">
-            <label for="ci_filter" class="irm-filter-label">Anwendung / System (CI) filtern:</label>
-            <select id="ci_filter" name="ci_id" class="form-control irm-select-compact" data-submit-on-change="true">
+<div class="card filter-card mb-lg">
+    <form method="GET" action="/irm/entitlements" class="filter-bar">
+        <div class="form-group filter-field-search">
+            <label for="ci_filter">Anwendung / System (CI)</label>
+            <select id="ci_filter" name="ci_id" class="form-control form-control-sm" data-submit-on-change="true">
                 <option value="">-- Alle Systeme (CIs) anzeigen --</option>
                 <?php foreach ($cis as $ci): ?>
                     <option value="<?= (int) $ci->id ?>" <?= $selectedCiId === $ci->id ? 'selected' : '' ?>>
@@ -30,11 +32,17 @@ $canManage = \App\Core\Session::hasPermission('irm.entitlements.manage')
                     </option>
                 <?php endforeach; ?>
             </select>
+        </div>
+        <div class="filter-actions">
+            <button type="submit" class="btn btn-secondary btn-sm"><?= svg_icon('search') ?> Filtern</button>
             <?php if ($selectedCiId !== null): ?>
-                <a href="/irm/entitlements" class="btn btn-xs btn-outline">Filter aufheben</a>
+                <a href="/irm/entitlements" class="btn btn-sm btn-outline">Zurücksetzen</a>
             <?php endif; ?>
-        </form>
-    </div>
+        </div>
+    </form>
+</div>
+
+<div class="card">
 
     <?php if ($canManage): ?>
     <div class="irm-card-section-surface">

@@ -4,13 +4,13 @@
  * @var list<\App\Models\IrmTargetSystemSnapshotItem> $items
  */
 ?>
-<div class="irm-page-toolbar">
-    <div>
+<div class="page-toolbar">
+    <div class="page-toolbar-left">
         <a href="/irm/actual-entitlements" class="btn btn-sm btn-outline">
             <?= svg_icon('arrow-left') ?> Zurück zur Übersicht
         </a>
     </div>
-    <div class="action-group">
+    <div class="page-toolbar-right action-group">
         <span class="text-muted">Stichtag: <strong><?= e($snapshot->snapshotDate) ?></strong></span>
         <a href="/irm/certification?ci_id=<?= (int) $snapshot->ciId ?>&amp;snapshot_id=<?= (int) $snapshot->id ?>&amp;type=soll_ist" class="btn btn-sm btn-primary">
             <?= svg_icon('check-circle') ?> Soll-Ist-Rezertifizierung starten

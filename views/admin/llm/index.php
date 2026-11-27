@@ -23,13 +23,15 @@ use App\Core\Session;
 $csrfToken = Session::getCsrfToken();
 ?>
 <div id="llm-admin-root" data-admin-integrations="true">
-    <div class="adm-int-toolbar justify-content-end">
-        <div class="action-group">
-            <a href="/admin/modules" class="btn btn-outline btn-sm">
-                <?= svg_icon('sliders') ?> Modulverwaltung
-            </a>
+    <div class="page-toolbar">
+        <div class="page-toolbar-left">
             <a href="/admin/settings" class="btn btn-outline btn-sm">
                 <?= svg_icon('arrow-left') ?> Systemeinstellungen
+            </a>
+        </div>
+        <div class="page-toolbar-right action-group">
+            <a href="/admin/modules" class="btn btn-outline btn-sm">
+                <?= svg_icon('sliders') ?> Modulverwaltung
             </a>
         </div>
     </div>

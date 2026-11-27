@@ -15,10 +15,12 @@
  */
 $govSchema = $governanceSchema ?? ($activeBlueprint !== null ? $activeBlueprint->governanceFormSchema : []);
 ?>
-<div class="proc-toolbar">
-    <a href="/app-procurement" class="btn btn-outline btn-sm">
-        <?= svg_icon('arrow-left') ?> Zurück zur Übersicht
-    </a>
+<div class="page-toolbar">
+    <div class="page-toolbar-left">
+        <a href="/app-procurement" class="btn btn-outline btn-sm">
+            <?= svg_icon('arrow-left') ?> Zurück zur Übersicht
+        </a>
+    </div>
 </div>
 
 <div class="card mb-4">

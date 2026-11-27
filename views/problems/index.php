@@ -1,95 +1,97 @@
 <?php
 $roleSlug = (string) \App\Core\Session::get('role_slug', 'requester');
+$hasActiveFilters = ($statusFilter !== 'open' && $statusFilter !== '') || $prioFilter !== '' || $scFilter > 0 || $searchQuery !== '';
 ?>
-<?php if (\App\Core\Session::hasPermission('problem.create') && $roleSlug !== 'revisor'): ?>
-<div class="content-header flex-between justify-content-end mb-md">
-    <div>
-        <a href="/problems/create" class="btn btn-primary" style="display:inline-flex;align-items:center;gap:0.4rem;">
-            <?= svg_icon('plus') ?> Problem erfassen
-        </a>
+<div class="page-toolbar">
+    <div class="page-toolbar-left">
+        <span class="badge badge-neutral"><?= e($totalCount) ?> Probleme</span>
     </div>
+    <?php if (\App\Core\Session::hasPermission('problem.create') && $roleSlug !== 'revisor'): ?>
+        <div class="page-toolbar-right action-group">
+            <a href="/problems/create" class="btn btn-primary btn-sm">
+                <?= svg_icon('plus') ?> Problem erfassen
+            </a>
+        </div>
+    <?php endif; ?>
 </div>
-<?php endif; ?>
 
 <!-- KPI Status-Karten -->
-<div class="kpi-grid mb-md" style="display:grid;grid-template-columns:repeat(auto-fit, minmax(200px, 1fr));gap:1rem;">
-    <a href="/problems?status=open" class="card card-kpi kpi-card-link kpi-accent-primary" style="padding:1rem;">
-        <div class="text-muted" style="font-size:0.8rem;font-weight:600;">Offene Probleme</div>
+<div class="grid-stats mb-lg">
+    <a href="/problems?status=open" class="card card-kpi kpi-card-link kpi-accent-primary">
+        <div class="stat-label">Offene Probleme</div>
         <div class="kpi-stat-value"><?= e($statusCounts['open_total']) ?></div>
-        <div class="text-muted" style="font-size:0.75rem;">In Analyse &amp; Behebung</div>
+        <div class="stat-meta">In Analyse &amp; Behebung</div>
     </a>
-    <a href="/problems?status=workaround_found" class="card card-kpi kpi-card-link kpi-accent-warning" style="padding:1rem;">
-        <div class="text-muted" style="font-size:0.8rem;font-weight:600;">Übergangslösung (Workaround)</div>
+    <a href="/problems?status=workaround_found" class="card card-kpi kpi-card-link kpi-accent-warning">
+        <div class="stat-label">Übergangslösung (Workaround)</div>
         <div class="kpi-stat-value text-warning"><?= e($statusCounts['workaround_found']) ?></div>
-        <div class="text-muted" style="font-size:0.75rem;">Umgehungslösung aktiv</div>
+        <div class="stat-meta">Umgehungslösung aktiv</div>
     </a>
-    <a href="/problems?status=known_error" class="card card-kpi kpi-card-link kpi-accent-primary" style="padding:1rem;">
-        <div class="text-muted" style="font-size:0.8rem;font-weight:600;">Bekannte Fehler (KEDB)</div>
+    <a href="/problems?status=known_error" class="card card-kpi kpi-card-link kpi-accent-primary">
+        <div class="stat-label">Bekannte Fehler (KEDB)</div>
         <div class="kpi-stat-value text-primary"><?= e($statusCounts['known_error']) ?></div>
-        <div class="text-muted" style="font-size:0.75rem;">In Wissensdatenbank erfasst</div>
+        <div class="stat-meta">In Wissensdatenbank erfasst</div>
     </a>
-    <a href="/problems?status=resolved" class="card card-kpi kpi-card-link kpi-accent-success" style="padding:1rem;">
-        <div class="text-muted" style="font-size:0.8rem;font-weight:600;">Gelöst / Geschlossen</div>
+    <a href="/problems?status=resolved" class="card card-kpi kpi-card-link kpi-accent-success">
+        <div class="stat-label">Gelöst / Geschlossen</div>
         <div class="kpi-stat-value text-success"><?= e($statusCounts['resolved'] + $statusCounts['closed']) ?></div>
-        <div class="text-muted" style="font-size:0.75rem;">Dauerhaft behoben</div>
+        <div class="stat-meta">Dauerhaft behoben</div>
     </a>
 </div>
 
-<!-- Filter-Leiste -->
-<div class="card mb-md">
-    <div class="card-body">
-        <form method="get" action="/problems" style="display:grid;grid-template-columns:repeat(auto-fit, minmax(160px, 1fr)) auto;gap:0.75rem;align-items:end;">
-            <div class="form-group" style="margin:0;">
-                <label for="filter-status" style="font-size:0.8rem;font-weight:600;">Status</label>
-                <select id="filter-status" name="status" class="form-control form-control-sm">
-                    <option value="open" <?= $statusFilter === 'open' ? 'selected' : '' ?>>Alle offenen Probleme</option>
-                    <option value="all" <?= $statusFilter === 'all' ? 'selected' : '' ?>>Alle (inkl. geschlossen)</option>
-                    <option value="draft" <?= $statusFilter === 'draft' ? 'selected' : '' ?>>Entwurf</option>
-                    <option value="under_investigation" <?= $statusFilter === 'under_investigation' ? 'selected' : '' ?>>In Untersuchung</option>
-                    <option value="workaround_found" <?= $statusFilter === 'workaround_found' ? 'selected' : '' ?>>Workaround gefunden</option>
-                    <option value="known_error" <?= $statusFilter === 'known_error' ? 'selected' : '' ?>>Bekannter Fehler (KEDB)</option>
-                    <option value="resolved" <?= $statusFilter === 'resolved' ? 'selected' : '' ?>>Gelöst</option>
-                    <option value="closed" <?= $statusFilter === 'closed' ? 'selected' : '' ?>>Geschlossen</option>
-                </select>
-            </div>
+<!-- Einheitliche Such- & Filterleiste -->
+<div class="card filter-card mb-lg">
+    <form method="get" action="/problems" class="filter-bar">
+        <div class="form-group filter-field-search">
+            <label for="filter-search">Suche</label>
+            <input type="text" id="filter-search" name="q" class="form-control form-control-sm" placeholder="Nummer, Titel, Ursache…" value="<?= e($searchQuery) ?>">
+        </div>
 
-            <div class="form-group" style="margin:0;">
-                <label for="filter-priority" style="font-size:0.8rem;font-weight:600;">Priorität</label>
-                <select id="filter-priority" name="priority" class="form-control form-control-sm">
-                    <option value="">– Alle Prioritäten –</option>
-                    <?php foreach ($priorities as $prio): ?>
-                        <option value="<?= e($prio->value) ?>" <?= $prioFilter === $prio->value ? 'selected' : '' ?>>
-                            <?= e($prio->label()) ?>
-                        </option>
-                    <?php endforeach; ?>
-                </select>
-            </div>
+        <div class="form-group filter-field">
+            <label for="filter-status">Status</label>
+            <select id="filter-status" name="status" class="form-control form-control-sm" data-submit-on-change="true">
+                <option value="open" <?= $statusFilter === 'open' ? 'selected' : '' ?>>Alle offenen Probleme</option>
+                <option value="all" <?= $statusFilter === 'all' ? 'selected' : '' ?>>Alle (inkl. geschlossen)</option>
+                <option value="draft" <?= $statusFilter === 'draft' ? 'selected' : '' ?>>Entwurf</option>
+                <option value="under_investigation" <?= $statusFilter === 'under_investigation' ? 'selected' : '' ?>>In Untersuchung</option>
+                <option value="workaround_found" <?= $statusFilter === 'workaround_found' ? 'selected' : '' ?>>Workaround gefunden</option>
+                <option value="known_error" <?= $statusFilter === 'known_error' ? 'selected' : '' ?>>Bekannter Fehler (KEDB)</option>
+                <option value="resolved" <?= $statusFilter === 'resolved' ? 'selected' : '' ?>>Gelöst</option>
+                <option value="closed" <?= $statusFilter === 'closed' ? 'selected' : '' ?>>Geschlossen</option>
+            </select>
+        </div>
 
-            <div class="form-group" style="margin:0;">
-                <label for="filter-sc" style="font-size:0.8rem;font-weight:600;">Service-Center</label>
-                <select id="filter-sc" name="service_center_id" class="form-control form-control-sm">
-                    <option value="0">– Alle Center –</option>
-                    <?php foreach ($serviceCenters as $sc): ?>
-                        <option value="<?= e($sc->id) ?>" <?= $scFilter === $sc->id ? 'selected' : '' ?>>
-                            <?= e($sc->name) ?>
-                        </option>
-                    <?php endforeach; ?>
-                </select>
-            </div>
+        <div class="form-group filter-field">
+            <label for="filter-priority">Priorität</label>
+            <select id="filter-priority" name="priority" class="form-control form-control-sm" data-submit-on-change="true">
+                <option value="">– Alle Prioritäten –</option>
+                <?php foreach ($priorities as $prio): ?>
+                    <option value="<?= e($prio->value) ?>" <?= $prioFilter === $prio->value ? 'selected' : '' ?>>
+                        <?= e($prio->label()) ?>
+                    </option>
+                <?php endforeach; ?>
+            </select>
+        </div>
 
-            <div class="form-group" style="margin:0;">
-                <label for="filter-search" style="font-size:0.8rem;font-weight:600;">Suche</label>
-                <input type="text" id="filter-search" name="q" class="form-control form-control-sm" placeholder="Nummer, Titel, Ursache..." value="<?= e($searchQuery) ?>">
-            </div>
+        <div class="form-group filter-field">
+            <label for="filter-sc">Service-Center</label>
+            <select id="filter-sc" name="service_center_id" class="form-control form-control-sm" data-submit-on-change="true">
+                <option value="0">– Alle Center –</option>
+                <?php foreach ($serviceCenters as $sc): ?>
+                    <option value="<?= e($sc->id) ?>" <?= $scFilter === $sc->id ? 'selected' : '' ?>>
+                        <?= e($sc->name) ?>
+                    </option>
+                <?php endforeach; ?>
+            </select>
+        </div>
 
-            <div style="display:flex;gap:0.4rem;">
-                <button type="submit" class="btn btn-secondary btn-sm" style="display:inline-flex;align-items:center;gap:0.3rem;">
-                    <?= svg_icon('search') ?> Filtern
-                </button>
+        <div class="filter-actions">
+            <button type="submit" class="btn btn-secondary btn-sm"><?= svg_icon('search') ?> Filtern</button>
+            <?php if ($hasActiveFilters): ?>
                 <a href="/problems" class="btn btn-outline btn-sm">Zurücksetzen</a>
-            </div>
-        </form>
-    </div>
+            <?php endif; ?>
+        </div>
+    </form>
 </div>
 
 <!-- Tabellenübersicht -->

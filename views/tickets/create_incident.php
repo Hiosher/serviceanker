@@ -27,11 +27,13 @@ $incidentTemplatesJson = json_encode(array_map(fn($t) => [
     'default_service_center_id'    => $t->defaultServiceCenterId,
 ], $templates), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE);
 ?>
-<div class="card">
-    <div class="card-header flex-between justify-content-end">
-        <a href="/tickets" class="btn btn-outline btn-sm">&larr; Zurück</a>
+<div class="page-toolbar">
+    <div class="page-toolbar-left">
+        <a href="/tickets" class="btn btn-outline btn-sm"><?= svg_icon('arrow-left') ?> Zurück zur Übersicht</a>
     </div>
+</div>
 
+<div class="card">
     <?php require dirname(__DIR__) . '/partials/broadcast_banner.php'; ?>
 
     <form method="post" action="/tickets/incident" enctype="multipart/form-data" class="form-stack"

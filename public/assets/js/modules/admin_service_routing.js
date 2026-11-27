@@ -105,6 +105,18 @@ function initServiceCenterDialogs() {
 function initServicesAndBroadcasts() {
     const broadcastForm = document.getElementById('broadcast-form');
     const serviceForm = document.getElementById('service-form');
+    const broadcastModal = document.getElementById('modal-broadcast-form');
+    const serviceModal = document.getElementById('modal-service-form');
+
+    const showAppModal = (modalEl, focusEl = null) => {
+        if (!(modalEl instanceof HTMLElement)) {
+            return;
+        }
+        modalEl.style.display = 'flex';
+        if (focusEl instanceof HTMLElement) {
+            focusEl.focus();
+        }
+    };
 
     if (broadcastForm instanceof HTMLFormElement) {
         const titleText = document.getElementById('broadcast-form-title-text');
@@ -118,8 +130,29 @@ function initServicesAndBroadcasts() {
         const bcPauseSla = document.getElementById('bc_pause_sla');
         const bcShowBanner = document.getElementById('bc_show_banner');
         const bcSubmitBtn = document.getElementById('bc_submit_btn');
-        const bcCancelBtn = document.getElementById('bc_cancel_btn');
-        const bcCard = document.getElementById('card-broadcast-form');
+
+        const resetBroadcastForm = () => {
+            broadcastForm.action = '/admin/services/broadcast';
+            broadcastForm.reset();
+            syncFormSelects(broadcastForm);
+            if (titleText) {
+                titleText.textContent = 'Neue Meldung';
+            }
+            if (bcSubmitBtn) {
+                bcSubmitBtn.textContent = 'Meldung veröffentlichen';
+            }
+        };
+
+        document.querySelectorAll('[data-create-broadcast]').forEach((btn) => {
+            if (btn.dataset.bcCreateBound === 'true') {
+                return;
+            }
+            btn.dataset.bcCreateBound = 'true';
+            btn.addEventListener('click', () => {
+                resetBroadcastForm();
+                showAppModal(broadcastModal, bcTitle);
+            });
+        });
 
         document.querySelectorAll('[data-edit-broadcast]').forEach((btn) => {
             if (btn.dataset.bcBound === 'true') {
@@ -175,30 +208,9 @@ function initServicesAndBroadcasts() {
                 if (bcSubmitBtn) {
                     bcSubmitBtn.textContent = 'Änderungen speichern';
                 }
-                if (bcCancelBtn) {
-                    bcCancelBtn.classList.remove('d-none');
-                }
-                if (bcCard) {
-                    bcCard.scrollIntoView({ behavior: 'smooth' });
-                }
+                showAppModal(broadcastModal, bcTitle);
             });
         });
-
-        if (bcCancelBtn && bcCancelBtn.dataset.bcResetBound !== 'true') {
-            bcCancelBtn.dataset.bcResetBound = 'true';
-            bcCancelBtn.addEventListener('click', () => {
-                broadcastForm.action = '/admin/services/broadcast';
-                broadcastForm.reset();
-                syncFormSelects(broadcastForm);
-                if (titleText) {
-                    titleText.textContent = 'Neue Meldung';
-                }
-                if (bcSubmitBtn) {
-                    bcSubmitBtn.textContent = 'Meldung veröffentlichen';
-                }
-                bcCancelBtn.classList.add('d-none');
-            });
-        }
     }
 
     if (serviceForm instanceof HTMLFormElement) {
@@ -211,8 +223,29 @@ function initServicesAndBroadcasts() {
         const srvOrder = document.getElementById('srv_display_order');
         const srvVisible = document.getElementById('srv_is_visible_public');
         const srvSubmitBtn = document.getElementById('srv_submit_btn');
-        const srvCancelBtn = document.getElementById('srv_cancel_btn');
-        const srvCard = document.getElementById('card-service-form');
+
+        const resetServiceForm = () => {
+            serviceForm.action = '/admin/services';
+            serviceForm.reset();
+            syncFormSelects(serviceForm);
+            if (srvTitleText) {
+                srvTitleText.textContent = 'Dienst anlegen';
+            }
+            if (srvSubmitBtn) {
+                srvSubmitBtn.textContent = 'Dienst speichern';
+            }
+        };
+
+        document.querySelectorAll('[data-create-service]').forEach((btn) => {
+            if (btn.dataset.srvCreateBound === 'true') {
+                return;
+            }
+            btn.dataset.srvCreateBound = 'true';
+            btn.addEventListener('click', () => {
+                resetServiceForm();
+                showAppModal(serviceModal, srvName);
+            });
+        });
 
         document.querySelectorAll('[data-edit-service]').forEach((btn) => {
             if (btn.dataset.srvBound === 'true') {
@@ -262,30 +295,9 @@ function initServicesAndBroadcasts() {
                 if (srvSubmitBtn) {
                     srvSubmitBtn.textContent = 'Änderungen speichern';
                 }
-                if (srvCancelBtn) {
-                    srvCancelBtn.classList.remove('d-none');
-                }
-                if (srvCard) {
-                    srvCard.scrollIntoView({ behavior: 'smooth' });
-                }
+                showAppModal(serviceModal, srvName);
             });
         });
-
-        if (srvCancelBtn && srvCancelBtn.dataset.srvResetBound !== 'true') {
-            srvCancelBtn.dataset.srvResetBound = 'true';
-            srvCancelBtn.addEventListener('click', () => {
-                serviceForm.action = '/admin/services';
-                serviceForm.reset();
-                syncFormSelects(serviceForm);
-                if (srvTitleText) {
-                    srvTitleText.textContent = 'Dienst anlegen';
-                }
-                if (srvSubmitBtn) {
-                    srvSubmitBtn.textContent = 'Dienst speichern';
-                }
-                srvCancelBtn.classList.add('d-none');
-            });
-        }
     }
 }
 

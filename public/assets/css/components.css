@@ -449,20 +449,109 @@ textarea.input {
     gap: 1.15rem;
 }
 
+/* ==========================================================================
+   Einheitliche Seiten-Aktionsleiste, Filterleiste & Aktionsgruppen (F-069)
+   ========================================================================== */
+.page-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.75rem 1rem;
+    margin-bottom: 1.25rem;
+}
+
+.page-toolbar-left {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    min-width: 0;
+}
+
+.page-toolbar-right {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-left: auto;
+}
+
+.filter-card {
+    padding: 0.9rem 1.15rem;
+    overflow: visible;
+}
+
+.filter-card > .card-body {
+    padding: 0;
+}
+
 .filter-bar {
     display: flex;
     flex-wrap: wrap;
-    gap: 1rem;
+    gap: 0.75rem 1rem;
     align-items: flex-end;
 }
 
 .filter-bar .form-group {
     margin-bottom: 0;
+    min-width: 0;
+}
+
+.filter-bar .form-group label {
+    display: block;
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    margin-bottom: 0.25rem;
+}
+
+.filter-field-search {
+    flex: 1 1 240px;
+    min-width: 200px;
+}
+
+.filter-field {
+    flex: 0 1 190px;
+    min-width: 150px;
 }
 
 .filter-actions {
     display: flex;
+    align-items: center;
     gap: 0.5rem;
+    margin-left: auto;
+    flex-shrink: 0;
+}
+
+.table-actions {
+    text-align: right !important;
+    white-space: nowrap;
+}
+
+.table-actions .action-group {
+    justify-content: flex-end;
+}
+
+@media (max-width: 768px) {
+    .page-toolbar-right {
+        width: 100%;
+        justify-content: flex-start;
+        margin-left: 0;
+    }
+
+    .filter-field-search,
+    .filter-field {
+        flex: 1 1 100%;
+        min-width: 0;
+    }
+
+    .filter-actions {
+        width: 100%;
+        justify-content: flex-end;
+        margin-left: 0;
+    }
 }
 
 .btn {
@@ -5601,6 +5690,7 @@ details.broadcast-accordion-item[open] summary .accordion-chevron {
     flex-wrap: wrap;
 }
 
+.form-actions,
 .form-actions-end {
     display: flex;
     align-items: center;

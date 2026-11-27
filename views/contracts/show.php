@@ -9,14 +9,11 @@ $daysLeft = $contract->getDaysUntilCancellationDeadline();
 $light = $contract->getTrafficLightStatus();
 $deadline = $contract->getCancellationDeadline();
 ?>
-<div class="mb-lg flex-between">
-    <a href="/contracts" class="btn btn-outline btn-sm"><?= svg_icon('arrow-left') ?> Zurück zur Übersicht</a>
-    <div class="action-group">
-        <?php if (\App\Core\Session::hasPermission('contract.edit')): ?>
-            <a href="/contracts/<?= (int) $contract->id ?>/edit" class="btn btn-primary btn-sm">
-                <?= svg_icon('edit') ?> Bearbeiten
-            </a>
-        <?php endif; ?>
+<div class="page-toolbar">
+    <div class="page-toolbar-left">
+        <a href="/contracts" class="btn btn-outline btn-sm"><?= svg_icon('arrow-left') ?> Zurück zur Übersicht</a>
+    </div>
+    <div class="page-toolbar-right action-group">
         <?php if (\App\Core\Session::hasPermission('contract.delete')): ?>
             <form method="post" action="/contracts/<?= (int) $contract->id ?>/delete" data-confirm="Möchtest du diesen Vertrag wirklich unwiderruflich löschen?" data-confirm-title="Vertrag löschen" class="inline-form">
                 <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
@@ -24,6 +21,11 @@ $deadline = $contract->getCancellationDeadline();
                     <?= svg_icon('trash') ?> Löschen
                 </button>
             </form>
+        <?php endif; ?>
+        <?php if (\App\Core\Session::hasPermission('contract.edit')): ?>
+            <a href="/contracts/<?= (int) $contract->id ?>/edit" class="btn btn-primary btn-sm">
+                <?= svg_icon('edit') ?> Bearbeiten
+            </a>
         <?php endif; ?>
     </div>
 </div>

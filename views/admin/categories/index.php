@@ -18,22 +18,32 @@ $canManage = \App\Core\Session::hasPermission('category.manage')
     && \App\Core\Session::get('role_slug') !== 'revisor';
 $csrfToken = \App\Core\Session::getCsrfToken();
 ?>
-<div class="card">
-    <div class="card-header flex-between">
+<?php
+$hasActiveFilters = $selectedCenterId !== null || $selectedScope !== null || $selectedStatus !== '' || $searchQuery !== '';
+?>
+<div class="page-toolbar">
+    <div class="page-toolbar-left">
         <span class="badge badge-neutral"><?= (int) count($categories) ?> Kategorien</span>
-        <?php if ($canManage): ?>
-            <div class="action-group">
-                <a href="/admin/categories/create" class="btn btn-primary btn-sm">
-                    <?= svg_icon('plus') ?> Neue Kategorie
-                </a>
-            </div>
-        <?php endif; ?>
     </div>
+    <?php if ($canManage): ?>
+        <div class="page-toolbar-right action-group">
+            <a href="/admin/categories/create" class="btn btn-primary btn-sm">
+                <?= svg_icon('plus') ?> Neue Kategorie
+            </a>
+        </div>
+    <?php endif; ?>
+</div>
 
-    <form method="get" action="/admin/categories" class="adm-cat-filter-bar mb-lg">
-        <div class="form-group mb-0 adm-cat-filter-field">
+<div class="card filter-card mb-lg">
+    <form method="get" action="/admin/categories" class="filter-bar">
+        <div class="form-group filter-field-search">
+            <label for="filter_q">Suche</label>
+            <input type="text" id="filter_q" name="q" class="form-control form-control-sm" placeholder="Kategoriename, Slug, Beschreibung…" value="<?= e((string) $searchQuery) ?>">
+        </div>
+
+        <div class="form-group filter-field">
             <label for="filter_sc">Service-Center</label>
-            <select id="filter_sc" name="service_center_id" class="form-control form-control-sm">
+            <select id="filter_sc" name="service_center_id" class="form-control form-control-sm" data-submit-on-change="true">
                 <option value="">– Alle Service-Center –</option>
                 <?php foreach ($serviceCenters as $sc): ?>
                     <option value="<?= (int) $sc->id ?>" <?= ($selectedCenterId === $sc->id) ? 'selected' : '' ?>>
@@ -43,35 +53,34 @@ $csrfToken = \App\Core\Session::getCsrfToken();
             </select>
         </div>
 
-        <div class="form-group mb-0 adm-cat-filter-field">
+        <div class="form-group filter-field">
             <label for="filter_scope">Bereich</label>
-            <select id="filter_scope" name="scope" class="form-control form-control-sm">
+            <select id="filter_scope" name="scope" class="form-control form-control-sm" data-submit-on-change="true">
                 <option value="">– Alle Bereiche –</option>
                 <option value="tickets" <?= ($selectedScope === 'tickets') ? 'selected' : '' ?>>Tickets (Störungen &amp; Anfragen)</option>
                 <option value="kb" <?= ($selectedScope === 'kb') ? 'selected' : '' ?>>Wissensdatenbank (KB)</option>
             </select>
         </div>
 
-        <div class="form-group mb-0 adm-cat-filter-status">
+        <div class="form-group filter-field">
             <label for="filter_status">Status</label>
-            <select id="filter_status" name="status" class="form-control form-control-sm">
+            <select id="filter_status" name="status" class="form-control form-control-sm" data-submit-on-change="true">
                 <option value="">– Alle –</option>
                 <option value="active" <?= ($selectedStatus === 'active') ? 'selected' : '' ?>>Aktiv</option>
                 <option value="inactive" <?= ($selectedStatus === 'inactive') ? 'selected' : '' ?>>Deaktiviert</option>
             </select>
         </div>
 
-        <div class="form-group mb-0 adm-cat-filter-search">
-            <label for="filter_q">Suche</label>
-            <input type="text" id="filter_q" name="q" class="form-control form-control-sm" placeholder="Kategoriename, Slug, Beschreibung..." value="<?= e((string) $searchQuery) ?>">
-        </div>
-
-        <div class="action-group">
-            <button type="submit" class="btn btn-secondary btn-sm"><?= svg_icon('filter') ?> Filtern</button>
-            <a href="/admin/categories" class="btn btn-outline btn-sm">Zurücksetzen</a>
+        <div class="filter-actions">
+            <button type="submit" class="btn btn-secondary btn-sm"><?= svg_icon('search') ?> Filtern</button>
+            <?php if ($hasActiveFilters): ?>
+                <a href="/admin/categories" class="btn btn-outline btn-sm">Zurücksetzen</a>
+            <?php endif; ?>
         </div>
     </form>
+</div>
 
+<div class="card">
     <div class="table-responsive">
         <table class="table table-hover mb-0">
             <thead>

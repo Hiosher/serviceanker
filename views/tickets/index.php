@@ -36,7 +36,20 @@ $drillRequestsUrl = '/tickets?' . http_build_query(array_merge($baseCenterParams
 $drillPendingUrl = '/tickets?' . http_build_query(array_merge($baseCenterParams, ['activity' => 'waiting_on_others']));
 ?>
 
-<!-- 1. Einzeilige Kennzahlen-Leiste mit direktem 1-Klick-Drilldown -->
+<!-- 1. Einheitliche Seiten-Aktionsleiste -->
+<div class="page-toolbar">
+    <div class="page-toolbar-left">
+        <span class="badge badge-neutral"><?= e($stats['total']) ?> Tickets</span>
+    </div>
+    <?php if (\App\Core\Session::hasPermission('ticket.create')): ?>
+        <div class="page-toolbar-right action-group">
+            <a href="/tickets/create-request" class="btn btn-outline btn-sm">Anfrage stellen</a>
+            <a href="/tickets/create-incident" class="btn btn-primary btn-sm"><?= svg_icon('plus') ?> Störung melden</a>
+        </div>
+    <?php endif; ?>
+</div>
+
+<!-- 2. Einzeilige Kennzahlen-Leiste mit direktem 1-Klick-Drilldown -->
 <div class="card stat-bar mb-md">
     <a href="<?= e($drillAllUrl) ?>" class="stat-bar-item <?= (empty($filter->type) && empty($filter->activityFilter) && empty($filter->status)) ? 'active' : '' ?>" title="Alle Tickets anzeigen (Filter aufheben)">
         <span class="stat-bar-label">Tickets gesamt</span>
@@ -71,112 +84,89 @@ $drillPendingUrl = '/tickets?' . http_build_query(array_merge($baseCenterParams,
     </a>
 </div>
 
-<!-- 2. Einklappbare Filter & Suche (standardmäßig eingeklappt) -->
-<details class="card card-collapsible mb-md" id="ticket-filter-details">
-    <summary class="card-header cursor-pointer flex-between">
-        <div class="card-summary-left">
-            <span class="collapse-chevron"><?= svg_icon('chevron-right', ['style' => 'width:16px;height:16px;']) ?></span>
-            <span style="font-weight:600;font-size:0.95rem;">Filter &amp; Suche</span>
+<!-- 3. Einheitliche Such- & Filterleiste -->
+<div class="card filter-card mb-md">
+    <form method="get" action="/tickets" class="filter-bar">
+        <div class="form-group filter-field-search">
+            <label for="filter-q">Suche</label>
+            <input type="text" id="filter-q" name="q" class="form-control form-control-sm"
+                   value="<?= e($filter->searchQuery ?? '') ?>"
+                   placeholder="Suchbegriff oder Nummer…">
+        </div>
+
+        <?php if (!empty($userCenters) && count($userCenters) > 1): ?>
+            <div class="form-group filter-field">
+                <label for="filter-center">Service-Center</label>
+                <select id="filter-center" name="center_id" class="form-control form-control-sm" data-submit-on-change="true">
+                    <option value="">Alle meine Center</option>
+                    <?php foreach ($userCenters as $uc): ?>
+                        <option value="<?= e($uc->id) ?>" <?= ($selectedCenterId === $uc->id) ? 'selected' : '' ?>>
+                            <?= e($uc->name) ?> (<?= e($uc->codePrefix) ?>)<?= $uc->isConfidential ? ' (Vertraulich)' : '' ?>
+                        </option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+        <?php endif; ?>
+
+        <div class="form-group filter-field">
+            <label for="filter-type">Typ</label>
+            <select id="filter-type" name="type" class="form-control form-control-sm" data-submit-on-change="true">
+                <option value="">Alle Typen</option>
+                <?php foreach ([TicketType::INCIDENT, TicketType::SERVICE_REQUEST] as $t): ?>
+                    <option value="<?= e($t->value) ?>" <?= $filter->type === $t ? 'selected' : '' ?>>
+                        <?= e($t->label()) ?>
+                    </option>
+                <?php endforeach; ?>
+            </select>
+        </div>
+
+        <div class="form-group filter-field">
+            <label for="filter-status">Status</label>
+            <select id="filter-status" name="status" class="form-control form-control-sm" data-submit-on-change="true">
+                <option value="">Alle Status</option>
+                <?php foreach (TicketStatus::cases() as $s): ?>
+                    <option value="<?= e($s->value) ?>" <?= $filter->status === $s ? 'selected' : '' ?>>
+                        <?= e($s->label()) ?>
+                    </option>
+                <?php endforeach; ?>
+            </select>
+        </div>
+
+        <div class="form-group filter-field">
+            <label for="filter-priority">Priorität</label>
+            <select id="filter-priority" name="priority" class="form-control form-control-sm" data-submit-on-change="true">
+                <option value="">Alle Prioritäten</option>
+                <?php foreach (Priority::cases() as $p): ?>
+                    <option value="<?= e($p->value) ?>" <?= $filter->priority === $p ? 'selected' : '' ?>>
+                        <?= e($p->label()) ?>
+                    </option>
+                <?php endforeach; ?>
+            </select>
+        </div>
+
+        <div class="form-group filter-field">
+            <label for="filter-sort">Sortierung</label>
+            <select id="filter-sort" name="sort_by" class="form-control form-control-sm" data-submit-on-change="true">
+                <option value="updated_at" <?= ($filter->sortBy ?? 'updated_at') === 'updated_at' ? 'selected' : '' ?>>Zuletzt aktualisiert</option>
+                <option value="created_at" <?= ($filter->sortBy ?? '') === 'created_at' ? 'selected' : '' ?>>Erstelldatum</option>
+                <option value="priority" <?= ($filter->sortBy ?? '') === 'priority' ? 'selected' : '' ?>>Priorität</option>
+                <option value="due_date" <?= ($filter->sortBy ?? '') === 'due_date' ? 'selected' : '' ?>>Lösungsfrist</option>
+                <option value="number" <?= ($filter->sortBy ?? '') === 'number' ? 'selected' : '' ?>>Ticketnummer</option>
+            </select>
+        </div>
+
+        <?php if (!empty($filter->activityFilter)): ?>
+            <input type="hidden" name="activity" value="<?= e($filter->activityFilter) ?>">
+        <?php endif; ?>
+
+        <div class="filter-actions">
+            <button type="submit" class="btn btn-secondary btn-sm"><?= svg_icon('search') ?> Filtern</button>
             <?php if ($hasActiveFilters): ?>
-                <span class="badge badge-primary" style="font-size:0.72rem;padding:0.15rem 0.5rem;font-weight:600;">
-                    <?= e($activeFiltersCount) ?> aktiv
-                </span>
+                <a href="/tickets?reset=1" class="btn btn-outline btn-sm">Zurücksetzen</a>
             <?php endif; ?>
         </div>
-        <div class="card-summary-right" data-stop-propagation="true">
-            <?php if ($hasActiveFilters): ?>
-                <a href="/tickets?reset=1" class="btn btn-outline btn-sm" style="font-size:0.8rem;margin-right:0.5rem;" title="Alle Filter zurücksetzen">Filter zurücksetzen</a>
-            <?php endif; ?>
-            <?php if (\App\Core\Session::hasPermission('ticket.create')): ?>
-                <div class="filter-actions" style="display:inline-flex;gap:0.5rem;">
-                    <a href="/tickets/create-incident" class="btn btn-primary btn-sm">Störung melden</a>
-                    <a href="/tickets/create-request" class="btn btn-outline btn-sm">Anfrage stellen</a>
-                </div>
-            <?php endif; ?>
-        </div>
-    </summary>
-
-    <div class="card-collapsible-content">
-        <form method="get" action="/tickets" class="filter-bar">
-            <?php if (!empty($userCenters) && count($userCenters) > 1): ?>
-                <div class="form-group">
-                    <label for="filter-center">Service-Center</label>
-                    <select id="filter-center" name="center_id" class="form-control">
-                        <option value="">Alle meine Center</option>
-                        <?php foreach ($userCenters as $uc): ?>
-                            <option value="<?= e($uc->id) ?>" <?= ($selectedCenterId === $uc->id) ? 'selected' : '' ?>>
-                                <?= e($uc->name) ?> (<?= e($uc->codePrefix) ?>)<?= $uc->isConfidential ? ' (Vertraulich)' : '' ?>
-                            </option>
-                        <?php endforeach; ?>
-                    </select>
-                </div>
-            <?php endif; ?>
-
-            <div class="form-group">
-                <label for="filter-type">Typ</label>
-                <select id="filter-type" name="type" class="form-control">
-                    <option value="">Alle Typen</option>
-                    <?php foreach ([TicketType::INCIDENT, TicketType::SERVICE_REQUEST] as $t): ?>
-                        <option value="<?= e($t->value) ?>" <?= $filter->type === $t ? 'selected' : '' ?>>
-                            <?= e($t->label()) ?>
-                        </option>
-                    <?php endforeach; ?>
-                </select>
-            </div>
-
-            <div class="form-group">
-                <label for="filter-status">Status</label>
-                <select id="filter-status" name="status" class="form-control">
-                    <option value="">Alle Status</option>
-                    <?php foreach (TicketStatus::cases() as $s): ?>
-                        <option value="<?= e($s->value) ?>" <?= $filter->status === $s ? 'selected' : '' ?>>
-                            <?= e($s->label()) ?>
-                        </option>
-                    <?php endforeach; ?>
-                </select>
-            </div>
-
-            <div class="form-group">
-                <label for="filter-priority">Priorität</label>
-                <select id="filter-priority" name="priority" class="form-control">
-                    <option value="">Alle Prioritäten</option>
-                    <?php foreach (Priority::cases() as $p): ?>
-                        <option value="<?= e($p->value) ?>" <?= $filter->priority === $p ? 'selected' : '' ?>>
-                            <?= e($p->label()) ?>
-                        </option>
-                    <?php endforeach; ?>
-                </select>
-            </div>
-
-            <div class="form-group" style="flex:1;min-width:220px;">
-                <label for="filter-q">Suche</label>
-                <input type="text" id="filter-q" name="q" class="form-control"
-                       value="<?= e($filter->searchQuery ?? '') ?>"
-                       placeholder="Suchbegriff oder Nummer...">
-            </div>
-
-            <div class="form-group">
-                <label for="filter-sort">Sortierung</label>
-                <select id="filter-sort" name="sort_by" class="form-control">
-                    <option value="updated_at" <?= ($filter->sortBy ?? 'updated_at') === 'updated_at' ? 'selected' : '' ?>>Zuletzt aktualisiert</option>
-                    <option value="created_at" <?= ($filter->sortBy ?? '') === 'created_at' ? 'selected' : '' ?>>Erstelldatum</option>
-                    <option value="priority" <?= ($filter->sortBy ?? '') === 'priority' ? 'selected' : '' ?>>Priorität</option>
-                    <option value="due_date" <?= ($filter->sortBy ?? '') === 'due_date' ? 'selected' : '' ?>>Lösungsfrist</option>
-                    <option value="number" <?= ($filter->sortBy ?? '') === 'number' ? 'selected' : '' ?>>Ticketnummer</option>
-                </select>
-            </div>
-
-            <?php if (!empty($filter->activityFilter)): ?>
-                <input type="hidden" name="activity" value="<?= e($filter->activityFilter) ?>">
-            <?php endif; ?>
-
-            <div class="filter-actions">
-                <button type="submit" class="btn btn-primary">Filtern</button>
-                <a href="/tickets?reset=1" class="btn btn-outline">Zurücksetzen</a>
-            </div>
-        </form>
-    </div>
-</details>
+    </form>
+</div>
 
 <?php
 $currentParams = [];

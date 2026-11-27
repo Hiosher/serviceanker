@@ -27,8 +27,11 @@ $baseQuery = [
 ];
 ?>
 <div id="admin-csat-root">
-    <div class="adm-int-toolbar justify-content-end">
-        <div class="action-group">
+    <div class="page-toolbar">
+        <div class="page-toolbar-left">
+            <span class="badge badge-neutral"><?= (int) $totalFeedbacks ?> Bewertungen</span>
+        </div>
+        <div class="page-toolbar-right action-group">
             <?php if ($canManage): ?>
                 <a href="/admin/settings" class="btn btn-outline btn-sm">
                     <?= svg_icon('edit') ?> Systemeinstellungen

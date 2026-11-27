@@ -7,13 +7,17 @@ declare(strict_types=1);
 
 $csrfToken = \App\Core\Session::getCsrfToken();
 ?>
-<div class="proc-toolbar">
-    <a href="/app-procurement" class="btn btn-outline btn-sm">
-        <?= svg_icon('arrow-left') ?> Zu den Beschaffungsverfahren
-    </a>
-    <a href="/admin/app-procurement/blueprints/create" class="btn btn-primary btn-sm">
-        <?= svg_icon('plus') ?> Neue Prozessvorlage
-    </a>
+<div class="page-toolbar">
+    <div class="page-toolbar-left">
+        <a href="/app-procurement" class="btn btn-outline btn-sm">
+            <?= svg_icon('arrow-left') ?> Zu den Beschaffungsverfahren
+        </a>
+    </div>
+    <div class="page-toolbar-right action-group">
+        <a href="/admin/app-procurement/blueprints/create" class="btn btn-primary btn-sm">
+            <?= svg_icon('plus') ?> Neue Prozessvorlage
+        </a>
+    </div>
 </div>
 
 <div class="card">

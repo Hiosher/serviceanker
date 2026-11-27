@@ -24,6 +24,30 @@ $canManageChange = (
     || \App\Core\Session::hasPermission('template.manage')
 ) && \App\Core\Session::get('role_slug') !== 'revisor';
 ?>
+<div class="page-toolbar">
+    <div class="page-toolbar-left">
+        <span class="badge badge-neutral"><?= (int) count($changes) ?> Änderungen</span>
+    </div>
+    <div class="page-toolbar-right action-group">
+        <a href="/changes/calendar" class="btn btn-outline btn-sm">
+            <?= svg_icon('calendar') ?> Änderungskalender (Change-Kalender)
+        </a>
+        <?php if ($canManageChange): ?>
+            <a href="/admin/change-deployment-types" class="btn btn-outline btn-sm">
+                <?= svg_icon('layers') ?> Ausbringungstypen
+            </a>
+            <a href="/admin/templates?type=change" class="btn btn-outline btn-sm">
+                <?= svg_icon('settings') ?> Änderungsvorlagen
+            </a>
+        <?php endif; ?>
+        <?php if ($canCreateChange): ?>
+            <a href="/changes/create" class="btn btn-primary btn-sm">
+                <?= svg_icon('plus') ?> Änderung planen
+            </a>
+        <?php endif; ?>
+    </div>
+</div>
+
 <!-- KPI-Karten -->
 <div class="grid-stats mb-lg">
     <div class="card stat-card">
@@ -44,34 +68,18 @@ $canManageChange = (
     </div>
 </div>
 
-<div class="card">
-    <div class="card-header flex-between">
-        <span class="badge badge-neutral"><?= (int) count($changes) ?> Änderungen</span>
-        <div class="actions" style="display:flex;gap:0.5rem;flex-wrap:wrap;">
-            <a href="/changes/calendar" class="btn btn-outline btn-sm">
-                <?= svg_icon('calendar') ?> Änderungskalender (Change-Kalender)
-            </a>
-            <?php if ($canManageChange): ?>
-                <a href="/admin/change-deployment-types" class="btn btn-outline btn-sm">
-                    <?= svg_icon('layers') ?> Ausbringungstypen
-                </a>
-                <a href="/admin/templates?type=change" class="btn btn-outline btn-sm">
-                    <?= svg_icon('settings') ?> Änderungsvorlagen
-                </a>
-            <?php endif; ?>
-            <?php if ($canCreateChange): ?>
-                <a href="/changes/create" class="btn btn-primary btn-sm">
-                    <?= svg_icon('plus') ?> Änderung planen
-                </a>
-            <?php endif; ?>
+<!-- Einheitliche Such- & Filterleiste -->
+<div class="card filter-card mb-lg">
+    <form method="get" action="/changes" class="filter-bar">
+        <div class="form-group filter-field-search">
+            <label for="f_q">Suche</label>
+            <input type="text" id="f_q" name="q" class="form-control form-control-sm"
+                   value="<?= e($searchQuery) ?>" placeholder="CHG-Nummer oder Titel…">
         </div>
-    </div>
 
-    <!-- Filterleiste -->
-    <form method="get" action="/changes" class="filter-bar change-filter-bar mb-lg">
-        <div class="form-group mb-0" style="min-width:160px;">
-            <label for="f_category" style="font-size:0.85rem;font-weight:600;">Änderungsart (Change-Art)</label>
-            <select id="f_category" name="category" class="form-control form-control-sm">
+        <div class="form-group filter-field">
+            <label for="f_category">Änderungsart (Change-Art)</label>
+            <select id="f_category" name="category" class="form-control form-control-sm" data-submit-on-change="true">
                 <option value="">– Alle Arten –</option>
                 <?php foreach (ChangeCategory::cases() as $cc): ?>
                     <option value="<?= e($cc->value) ?>" <?= $selectedCategory === $cc ? 'selected' : '' ?>>
@@ -81,9 +89,9 @@ $canManageChange = (
             </select>
         </div>
 
-        <div class="form-group mb-0" style="min-width:170px;">
-            <label for="f_phase" style="font-size:0.85rem;font-weight:600;">Phase</label>
-            <select id="f_phase" name="phase" class="form-control form-control-sm">
+        <div class="form-group filter-field">
+            <label for="f_phase">Phase</label>
+            <select id="f_phase" name="phase" class="form-control form-control-sm" data-submit-on-change="true">
                 <option value="">– Alle Phasen –</option>
                 <?php foreach (ChangePhase::cases() as $cp): ?>
                     <option value="<?= e($cp->value) ?>" <?= $selectedPhase === $cp ? 'selected' : '' ?>>
@@ -93,9 +101,9 @@ $canManageChange = (
             </select>
         </div>
 
-        <div class="form-group mb-0" style="min-width:150px;">
-            <label for="f_risk" style="font-size:0.85rem;font-weight:600;">Risiko</label>
-            <select id="f_risk" name="risk" class="form-control form-control-sm">
+        <div class="form-group filter-field">
+            <label for="f_risk">Risiko</label>
+            <select id="f_risk" name="risk" class="form-control form-control-sm" data-submit-on-change="true">
                 <option value="">– Alle Risiken –</option>
                 <?php foreach (ChangeRiskLevel::cases() as $rl): ?>
                     <option value="<?= e($rl->value) ?>" <?= $selectedRisk === $rl ? 'selected' : '' ?>>
@@ -105,9 +113,9 @@ $canManageChange = (
             </select>
         </div>
 
-        <div class="form-group mb-0" style="min-width:170px;">
-            <label for="f_target" style="font-size:0.85rem;font-weight:600;">Zielzuordnung</label>
-            <select id="f_target" name="target" class="form-control form-control-sm">
+        <div class="form-group filter-field">
+            <label for="f_target">Zielzuordnung</label>
+            <select id="f_target" name="target" class="form-control form-control-sm" data-submit-on-change="true">
                 <option value="">– Alle Ziele –</option>
                 <?php foreach (ChangeTargetType::cases() as $tt): ?>
                     <option value="<?= e($tt->value) ?>" <?= $selectedTargetType === $tt ? 'selected' : '' ?>>
@@ -117,19 +125,16 @@ $canManageChange = (
             </select>
         </div>
 
-        <div class="form-group mb-0" style="flex:1;min-width:180px;">
-            <label for="f_q" style="font-size:0.85rem;font-weight:600;">Suche</label>
-            <input type="text" id="f_q" name="q" class="form-control form-control-sm"
-                   value="<?= e($searchQuery) ?>" placeholder="CHG-Nummer oder Titel...">
-        </div>
-
-        <div class="filter-actions mb-0">
-            <button type="submit" class="btn btn-sm btn-outline">Filtern</button>
+        <div class="filter-actions">
+            <button type="submit" class="btn btn-secondary btn-sm"><?= svg_icon('search') ?> Filtern</button>
             <?php if ($selectedCategory !== null || $selectedPhase !== null || $selectedRisk !== null || $selectedTargetType !== null || $searchQuery !== ''): ?>
-                <a href="/changes" class="btn btn-sm btn-ghost">Zurücksetzen</a>
+                <a href="/changes" class="btn btn-outline btn-sm">Zurücksetzen</a>
             <?php endif; ?>
         </div>
     </form>
+</div>
+
+<div class="card">
 
     <div class="table-responsive">
         <table class="table table-hover">

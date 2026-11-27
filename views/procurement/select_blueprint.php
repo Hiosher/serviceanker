@@ -3,10 +3,12 @@
  * @var list<\App\Models\AppProcurementBlueprint> $blueprints
  */
 ?>
-<div class="proc-toolbar">
-    <a href="/app-procurement" class="btn btn-outline btn-sm">
-        <?= svg_icon('arrow-left') ?> Zurück zur Übersicht
-    </a>
+<div class="page-toolbar">
+    <div class="page-toolbar-left">
+        <a href="/app-procurement" class="btn btn-outline btn-sm">
+            <?= svg_icon('arrow-left') ?> Zurück zur Übersicht
+        </a>
+    </div>
 </div>
 
 <div class="proc-blueprint-grid">

@@ -7,22 +7,24 @@
  * @var int $totalOpen
  */
 ?>
-<div class="card mb-lg">
-    <div class="card-header flex-between justify-content-end">
-        <div class="action-group">
-            <a href="/cmdb" class="btn btn-outline btn-sm">Inventar (CMDB)</a>
-            <a href="/cmdb/baselines" class="btn btn-outline btn-sm">Baselines</a>
-            <a href="/cmdb/drifts" class="btn btn-outline btn-sm">Abweichungen (Drifts)</a>
-            <a href="/cmdb/health" class="btn btn-secondary btn-sm">Prüfregeln (Health)</a>
-            <?php if (\App\Core\Session::hasPermission('cmdb.policy_manage') || \App\Core\Session::hasPermission('cmdb.manage')): ?>
-                <form method="post" action="/cmdb/health/run" class="inline-form">
-                    <?= \App\Core\Csrf::tokenField() ?>
-                    <button type="submit" class="btn btn-primary btn-sm"><?= svg_icon('play') ?> Prüfung ausführen</button>
-                </form>
-            <?php endif; ?>
-        </div>
+<div class="page-toolbar">
+    <div class="page-toolbar-left">
+        <span class="badge badge-neutral"><?= (int) $totalOpen ?> offene Verstöße</span>
     </div>
+    <div class="page-toolbar-right action-group">
+        <a href="/cmdb" class="btn btn-outline btn-sm">Inventar (CMDB)</a>
+        <a href="/cmdb/baselines" class="btn btn-outline btn-sm">Baselines</a>
+        <a href="/cmdb/drifts" class="btn btn-outline btn-sm">Abweichungen (Drifts)</a>
+        <?php if (\App\Core\Session::hasPermission('cmdb.policy_manage') || \App\Core\Session::hasPermission('cmdb.manage')): ?>
+            <form method="post" action="/cmdb/health/run" class="inline-form">
+                <?= \App\Core\Csrf::tokenField() ?>
+                <button type="submit" class="btn btn-primary btn-sm"><?= svg_icon('play') ?> Prüfung ausführen</button>
+            </form>
+        <?php endif; ?>
+    </div>
+</div>
 
+<div class="card mb-lg">
     <div class="card-body">
         <div class="cmdb-kpi-grid mt-0">
             <div class="cmdb-kpi-box">

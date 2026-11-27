@@ -10,16 +10,19 @@ $canManage = \App\Core\Session::hasPermission('irm.positions.manage')
     || \App\Core\Session::hasPermission('irm.admin')
     || \App\Core\Session::hasPermission('system.settings');
 ?>
-<div class="card">
-    <div class="card-header flex-between">
+<div class="page-toolbar">
+    <div class="page-toolbar-left">
         <span class="badge badge-neutral"><?= (int) count($positions) ?> Stellen</span>
-        <?php if ($isIrmEnabled): ?>
-        <div class="action-group">
+    </div>
+    <?php if ($isIrmEnabled): ?>
+        <div class="page-toolbar-right action-group">
             <a href="/irm/entitlements" class="btn btn-sm btn-outline">Sollkonzepte &amp; Systeme (CIs)</a>
             <a href="/irm/certification" class="btn btn-sm btn-outline">Rezertifizierung</a>
         </div>
-        <?php endif; ?>
-    </div>
+    <?php endif; ?>
+</div>
+
+<div class="card">
 
     <?php if ($canManage): ?>
     <div class="irm-card-section">

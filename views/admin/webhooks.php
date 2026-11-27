@@ -16,10 +16,12 @@ $csrfToken = Session::getCsrfToken();
 $activeTab = $queueFilter !== '' ? 'queue-tab' : 'sub-tab';
 ?>
 <div id="webhooks-admin-root" data-admin-integrations="true" data-initial-tab="<?= e($activeTab) ?>">
-    <div class="adm-int-toolbar justify-content-end">
-        <a href="/admin/webhooks" class="btn btn-outline btn-sm">
-            <?= svg_icon('refresh') ?> Aktualisieren
-        </a>
+    <div class="page-toolbar">
+        <div class="page-toolbar-right action-group">
+            <a href="/admin/webhooks" class="btn btn-outline btn-sm">
+                <?= svg_icon('refresh') ?> Aktualisieren
+            </a>
+        </div>
     </div>
 
     <?php if ($newMonitoringToken): ?>
@@ -69,12 +71,18 @@ $activeTab = $queueFilter !== '' ? 'queue-tab' : 'sub-tab';
 
     <!-- Tab 1: Ausgehende Webhook-Abonnements -->
     <div id="sub-tab" class="adm-wh-tab-pane<?= $activeTab === 'sub-tab' ? '' : ' d-none' ?>">
-        <div class="grid-two-col mb-lg">
-            <div class="card">
-                <div class="card-header flex-between">
-                    <h3>Abonnements</h3>
+        <div class="card mb-lg">
+            <div class="card-header flex-between">
+                <h3>Abonnements</h3>
+                <div class="action-group">
                     <span class="badge badge-neutral"><?= (int) count($subscriptions) ?></span>
+                    <?php if ($canManage): ?>
+                        <button type="button" class="btn btn-primary btn-sm" data-modal-open="modal-create-webhook">
+                            <?= svg_icon('plus') ?> Neuer Webhook
+                        </button>
+                    <?php endif; ?>
                 </div>
+            </div>
                 <div class="card-body p-0">
                     <div class="table-responsive">
                         <table class="table table-hover mb-0">
@@ -157,97 +165,24 @@ $activeTab = $queueFilter !== '' ? 'queue-tab' : 'sub-tab';
                             </tbody>
                         </table>
                     </div>
-                </div>
             </div>
-
-            <?php if ($canManage): ?>
-                <div class="card">
-                    <div class="card-header">
-                        <h3>Neuer Webhook</h3>
-                    </div>
-                    <div class="card-body">
-                        <form method="post" action="/admin/webhooks" class="form-stack">
-                            <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
-
-                            <div class="form-group mb-0">
-                                <label for="sub_name">Name *</label>
-                                <input type="text" id="sub_name" name="name" class="form-control" placeholder="z. B. Teams IT-Notfallrunde P1" required>
-                            </div>
-
-                            <div class="form-group mb-0">
-                                <label for="sub_url">Ziel-URL *</label>
-                                <input type="url" id="sub_url" name="target_url" class="form-control text-mono" placeholder="https://outlook.office.com/webhook/..." required>
-                            </div>
-
-                            <div class="form-group mb-0">
-                                <label for="payload_format">Format *</label>
-                                <select id="payload_format" name="payload_format" class="form-control">
-                                    <option value="ms_teams">Microsoft Teams</option>
-                                    <option value="slack">Slack / Mattermost</option>
-                                    <option value="generic_json" selected>JSON</option>
-                                </select>
-                            </div>
-
-                            <div class="form-group mb-0">
-                                <label for="secret_token">Geheimer Schlüssel (HMAC, optional)</label>
-                                <input type="text" id="secret_token" name="secret_token" class="form-control text-mono" placeholder="Optionales Secret für X-ServiceAnker-Signature">
-                            </div>
-
-                            <div class="form-group mb-0">
-                                <label for="filter_center">Service-Center (optional)</label>
-                                <select id="filter_center" name="filter_service_center_id" class="form-control">
-                                    <option value="">Alle Service-Center</option>
-                                    <?php foreach ($serviceCenters as $sc): ?>
-                                        <option value="<?= (int) $sc->id ?>"><?= e($sc->name) ?></option>
-                                    <?php endforeach; ?>
-                                </select>
-                            </div>
-
-                            <div class="form-group mb-0">
-                                <label>Ereignisse</label>
-                                <div class="adm-wh-events-grid">
-                                    <label class="radio-inline-label text-mono">
-                                        <input type="checkbox" name="subscribed_events[]" value="ticket.created" checked>
-                                        <span>ticket.created</span>
-                                    </label>
-                                    <label class="radio-inline-label text-mono">
-                                        <input type="checkbox" name="subscribed_events[]" value="ticket.status_changed" checked>
-                                        <span>ticket.status_changed</span>
-                                    </label>
-                                    <label class="radio-inline-label text-mono">
-                                        <input type="checkbox" name="subscribed_events[]" value="ticket.transferred">
-                                        <span>ticket.transferred</span>
-                                    </label>
-                                    <label class="radio-inline-label text-mono">
-                                        <input type="checkbox" name="subscribed_events[]" value="sla.breached" checked>
-                                        <span>sla.breached</span>
-                                    </label>
-                                    <label class="radio-inline-label text-mono">
-                                        <input type="checkbox" name="subscribed_events[]" value="approval.requested">
-                                        <span>approval.requested</span>
-                                    </label>
-                                    <label class="radio-inline-label">
-                                        <input type="checkbox" name="subscribed_events[]" value="*">
-                                        <span>Alle Ereignisse (*)</span>
-                                    </label>
-                                </div>
-                            </div>
-
-                            <button type="submit" class="btn btn-primary btn-block">Webhook speichern</button>
-                        </form>
-                    </div>
-                </div>
-            <?php endif; ?>
         </div>
     </div>
 
     <!-- Tab 2: Eingehende Monitoring-Trigger & REST-Tokens -->
     <div id="token-tab" class="adm-wh-tab-pane d-none">
-        <div class="grid-two-col mb-lg">
+        <div class="form-stack mb-lg">
             <div class="card">
                 <div class="card-header flex-between">
                     <h3>Monitoring-Tokens</h3>
-                    <span class="badge badge-neutral"><?= (int) count($tokens) ?></span>
+                    <div class="action-group">
+                        <span class="badge badge-neutral"><?= (int) count($tokens) ?></span>
+                        <?php if ($canManage): ?>
+                            <button type="button" class="btn btn-primary btn-sm" data-modal-open="modal-create-monitoring-token">
+                                <?= svg_icon('plus') ?> Neuer Monitoring-Token
+                            </button>
+                        <?php endif; ?>
+                    </div>
                 </div>
                 <div class="card-body p-0">
                     <div class="table-responsive">
@@ -314,51 +249,18 @@ $activeTab = $queueFilter !== '' ? 'queue-tab' : 'sub-tab';
                 </div>
             </div>
 
-            <div class="adm-wh-side-stack">
-                <?php if ($canManage): ?>
-                    <div class="card">
-                        <div class="card-header">
-                            <h3>Neuer Monitoring-Token</h3>
-                        </div>
-                        <div class="card-body">
-                            <form method="post" action="/admin/webhooks/tokens" class="form-stack">
-                                <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
-
-                                <div class="form-group mb-0">
-                                    <label for="tok_name">System *</label>
-                                    <input type="text" id="tok_name" name="name" class="form-control" placeholder="z. B. Zabbix Prod, Checkmk Cluster" required>
-                                </div>
-
-                                <div class="form-group mb-0">
-                                    <label for="tok_center">Service-Center</label>
-                                    <select id="tok_center" name="default_service_center_id" class="form-control">
-                                        <option value="">Standard (Center 1)</option>
-                                        <?php foreach ($serviceCenters as $sc): ?>
-                                            <option value="<?= (int) $sc->id ?>"><?= e($sc->name) ?></option>
-                                        <?php endforeach; ?>
-                                    </select>
-                                </div>
-
-                                <button type="submit" class="btn btn-secondary btn-block">
-                                    <?= svg_icon('key') ?> Token erstellen
-                                </button>
-                            </form>
-                        </div>
-                    </div>
-                <?php endif; ?>
-
-                <div class="card">
-                    <div class="card-header">
-                        <h3>Schnittstelle (REST API)</h3>
-                    </div>
-                    <div class="card-body">
-                        <p class="mt-0 text-muted adm-int-subtext">
-                            HTTP-POST an den Monitoring-Endpunkt zur automatischen Ticketerstellung:
-                        </p>
-                        <pre class="adm-wh-code-block text-mono">POST /api/v1/inbound/monitoring-alert
+            <div class="card">
+                <div class="card-header">
+                    <h3>Schnittstelle (REST API)</h3>
+                </div>
+                <div class="card-body">
+                    <p class="mt-0 text-muted adm-int-subtext">
+                        HTTP-POST an den Monitoring-Endpunkt zur automatischen Ticketerstellung:
+                    </p>
+                    <pre class="adm-wh-code-block text-mono">POST /api/v1/inbound/monitoring-alert
 Headers: X-API-Key: &lt;TOKEN&gt; | Content-Type: application/json</pre>
-                        <strong class="adm-int-subtext">Beispiel (JSON):</strong>
-                        <pre class="adm-wh-code-block text-mono">{
+                    <strong class="adm-int-subtext">Beispiel (JSON):</strong>
+                    <pre class="adm-wh-code-block text-mono">{
   "alert_id": "ZBX-102934",
   "title": "CPU-Auslastung &gt; 95%",
   "description": "Server SRV-DB-01 meldet 98% CPU-Last seit 5 Minuten.",
@@ -366,7 +268,6 @@ Headers: X-API-Key: &lt;TOKEN&gt; | Content-Type: application/json</pre>
   "host": "srv-db-01",
   "status": "problem"
 }</pre>
-                    </div>
                 </div>
             </div>
         </div>
@@ -463,4 +364,127 @@ Headers: X-API-Key: &lt;TOKEN&gt; | Content-Type: application/json</pre>
             </div>
         </div>
     </div>
+
+    <?php if ($canManage): ?>
+        <!-- Modal: Neuer Webhook -->
+        <div id="modal-create-webhook" class="app-modal-overlay" data-modal-overlay="true" role="dialog" aria-modal="true" aria-labelledby="createWebhookModalTitle">
+            <div class="app-modal-dialog app-modal-dialog-lg">
+                <div class="flex-between mb-lg">
+                    <h3 id="createWebhookModalTitle" class="mt-0 mb-0">Neuer Webhook</h3>
+                    <button type="button" class="btn btn-ghost btn-sm" data-modal-close="modal-create-webhook" aria-label="Schließen"><?= svg_icon('x') ?></button>
+                </div>
+
+                <form method="post" action="/admin/webhooks" class="form-stack">
+                    <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
+
+                    <div class="form-group mb-0">
+                        <label for="sub_name">Name *</label>
+                        <input type="text" id="sub_name" name="name" class="form-control" placeholder="z. B. Teams IT-Notfallrunde P1" required>
+                    </div>
+
+                    <div class="form-group mb-0">
+                        <label for="sub_url">Ziel-URL *</label>
+                        <input type="url" id="sub_url" name="target_url" class="form-control text-mono" placeholder="https://outlook.office.com/webhook/..." required>
+                    </div>
+
+                    <div class="grid-two-col">
+                        <div class="form-group mb-0">
+                            <label for="payload_format">Format *</label>
+                            <select id="payload_format" name="payload_format" class="form-control">
+                                <option value="ms_teams">Microsoft Teams</option>
+                                <option value="slack">Slack / Mattermost</option>
+                                <option value="generic_json" selected>JSON</option>
+                            </select>
+                        </div>
+
+                        <div class="form-group mb-0">
+                            <label for="filter_center">Service-Center (optional)</label>
+                            <select id="filter_center" name="filter_service_center_id" class="form-control">
+                                <option value="">Alle Service-Center</option>
+                                <?php foreach ($serviceCenters as $sc): ?>
+                                    <option value="<?= (int) $sc->id ?>"><?= e($sc->name) ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="form-group mb-0">
+                        <label for="secret_token">Geheimer Schlüssel (HMAC, optional)</label>
+                        <input type="text" id="secret_token" name="secret_token" class="form-control text-mono" placeholder="Optionales Secret für X-ServiceAnker-Signature">
+                    </div>
+
+                    <div class="form-group mb-0">
+                        <label>Ereignisse</label>
+                        <div class="adm-wh-events-grid">
+                            <label class="radio-inline-label text-mono">
+                                <input type="checkbox" name="subscribed_events[]" value="ticket.created" checked>
+                                <span>ticket.created</span>
+                            </label>
+                            <label class="radio-inline-label text-mono">
+                                <input type="checkbox" name="subscribed_events[]" value="ticket.status_changed" checked>
+                                <span>ticket.status_changed</span>
+                            </label>
+                            <label class="radio-inline-label text-mono">
+                                <input type="checkbox" name="subscribed_events[]" value="ticket.transferred">
+                                <span>ticket.transferred</span>
+                            </label>
+                            <label class="radio-inline-label text-mono">
+                                <input type="checkbox" name="subscribed_events[]" value="sla.breached" checked>
+                                <span>sla.breached</span>
+                            </label>
+                            <label class="radio-inline-label text-mono">
+                                <input type="checkbox" name="subscribed_events[]" value="approval.requested">
+                                <span>approval.requested</span>
+                            </label>
+                            <label class="radio-inline-label">
+                                <input type="checkbox" name="subscribed_events[]" value="*">
+                                <span>Alle Ereignisse (*)</span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="form-actions-end">
+                        <button type="button" class="btn btn-outline" data-modal-close="modal-create-webhook">Abbrechen</button>
+                        <button type="submit" class="btn btn-primary">Webhook speichern</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Modal: Neuer Monitoring-Token -->
+        <div id="modal-create-monitoring-token" class="app-modal-overlay" data-modal-overlay="true" role="dialog" aria-modal="true" aria-labelledby="createMonitoringTokenModalTitle">
+            <div class="app-modal-dialog">
+                <div class="flex-between mb-lg">
+                    <h3 id="createMonitoringTokenModalTitle" class="mt-0 mb-0">Neuer Monitoring-Token</h3>
+                    <button type="button" class="btn btn-ghost btn-sm" data-modal-close="modal-create-monitoring-token" aria-label="Schließen"><?= svg_icon('x') ?></button>
+                </div>
+
+                <form method="post" action="/admin/webhooks/tokens" class="form-stack">
+                    <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
+
+                    <div class="form-group mb-0">
+                        <label for="tok_name">System *</label>
+                        <input type="text" id="tok_name" name="name" class="form-control" placeholder="z. B. Zabbix Prod, Checkmk Cluster" required>
+                    </div>
+
+                    <div class="form-group mb-0">
+                        <label for="tok_center">Service-Center</label>
+                        <select id="tok_center" name="default_service_center_id" class="form-control">
+                            <option value="">Standard (Center 1)</option>
+                            <?php foreach ($serviceCenters as $sc): ?>
+                                <option value="<?= (int) $sc->id ?>"><?= e($sc->name) ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+
+                    <div class="form-actions-end">
+                        <button type="button" class="btn btn-outline" data-modal-close="modal-create-monitoring-token">Abbrechen</button>
+                        <button type="submit" class="btn btn-primary">
+                            <?= svg_icon('key') ?> Token erstellen
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    <?php endif; ?>
 </div>

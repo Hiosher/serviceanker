@@ -20,13 +20,13 @@ $canManage = \App\Core\Session::hasPermission('irm.positions.manage')
 
 $sollIds = array_map(static fn($e) => $e->id, $sollEntitlements);
 ?>
-<div class="irm-page-toolbar">
-    <div>
+<div class="page-toolbar">
+    <div class="page-toolbar-left">
         <a href="<?= e($listUrl) ?>" class="btn btn-sm btn-outline">
             <?= svg_icon('arrow-left') ?> <?= $isIrmEnabled ? 'Zurück zur Stellenübersicht' : 'Zurück zu den Systemeinstellungen' ?>
         </a>
     </div>
-    <div class="action-group">
+    <div class="page-toolbar-right action-group">
         <span class="badge <?= $position->isActive ? 'badge-success' : 'badge-neutral' ?>">
             <?= $position->isActive ? 'Stelle aktiv' : 'Stelle inaktiv' ?>
         </span>

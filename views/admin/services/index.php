@@ -17,15 +17,20 @@ $cis = $cis ?? [];
 $csrfToken = \App\Core\Session::getCsrfToken();
 ?>
 
-<div class="grid-admin-users" data-admin-service-routing="services">
-    <!-- Linke Spalte: Meldungen & Überwachte Dienste -->
-    <div class="form-stack">
-        <!-- 1. Meldungen & Wartungsfenster -->
-        <section class="card">
-            <div class="card-header flex-between">
-                <h2><?= svg_icon('megaphone') ?> Meldungen &amp; Wartungsfenster (<?= count($broadcasts) ?>)</h2>
+<div class="form-stack" data-admin-service-routing="services">
+    <!-- 1. Meldungen & Wartungsfenster -->
+    <section class="card">
+        <div class="card-header flex-between">
+            <h2><?= svg_icon('megaphone') ?> Meldungen &amp; Wartungsfenster (<?= count($broadcasts) ?>)</h2>
+            <div class="action-group">
                 <a href="/status" target="_blank" rel="noopener" class="btn btn-sm btn-outline"><?= svg_icon('globe') ?> Zum Systemstatus</a>
+                <?php if ($canManage): ?>
+                    <button type="button" class="btn btn-primary btn-sm" data-create-broadcast="true">
+                        <?= svg_icon('plus') ?> Neue Meldung
+                    </button>
+                <?php endif; ?>
             </div>
+        </div>
 
             <div class="table-responsive">
                 <table class="table table-hover mb-0">
@@ -169,6 +174,11 @@ $csrfToken = \App\Core\Session::getCsrfToken();
         <section class="card">
             <div class="card-header flex-between">
                 <h2><?= svg_icon('server') ?> Überwachte Dienste (<?= count($services) ?>)</h2>
+                <?php if ($canManage): ?>
+                    <button type="button" class="btn btn-secondary btn-sm" data-create-service="true">
+                        <?= svg_icon('plus') ?> Neuer Dienst
+                    </button>
+                <?php endif; ?>
             </div>
 
             <div class="table-responsive">
@@ -268,27 +278,26 @@ $csrfToken = \App\Core\Session::getCsrfToken();
                 </table>
             </div>
         </section>
-    </div>
 
-    <!-- Rechte Spalte: Formulare zum Anlegen / Bearbeiten -->
     <?php if ($canManage): ?>
-        <div class="form-stack">
-            <!-- Formular 1: Meldung schalten / Wartungsfenster -->
-            <section class="card" id="card-broadcast-form">
-                <div class="card-header">
-                    <h2 id="broadcast-form-title"><?= svg_icon('megaphone') ?> <span id="broadcast-form-title-text">Neue Meldung</span></h2>
+        <!-- Modal 1: Meldung schalten / Wartungsfenster -->
+        <div id="modal-broadcast-form" class="app-modal-overlay" data-modal-overlay="true" role="dialog" aria-modal="true" aria-labelledby="broadcast-form-title">
+            <div class="app-modal-dialog app-modal-dialog-lg">
+                <div class="flex-between mb-lg">
+                    <h3 id="broadcast-form-title" class="mt-0 mb-0"><?= svg_icon('megaphone') ?> <span id="broadcast-form-title-text">Neue Meldung</span></h3>
+                    <button type="button" class="btn btn-ghost btn-sm" data-modal-close="modal-broadcast-form" aria-label="Schließen"><?= svg_icon('x') ?></button>
                 </div>
 
                 <form id="broadcast-form" method="post" action="/admin/services/broadcast" class="form-stack">
                     <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
 
-                    <div class="form-group">
+                    <div class="form-group mb-0">
                         <label for="bc_title">Titel *</label>
                         <input type="text" id="bc_title" name="title" class="form-control" required minlength="5" maxlength="200"
                                placeholder="z. B. Wartungsfenster E-Mail oder Störung ERP">
                     </div>
 
-                    <div class="form-group">
+                    <div class="form-group mb-0">
                         <label for="bc_service_id">Betroffener Dienst</label>
                         <select id="bc_service_id" name="service_id" class="form-control">
                             <option value="">– Allgemein –</option>
@@ -299,7 +308,7 @@ $csrfToken = \App\Core\Session::getCsrfToken();
                     </div>
 
                     <div class="grid-two-col">
-                        <div class="form-group">
+                        <div class="form-group mb-0">
                             <label for="bc_severity">Schweregrad *</label>
                             <select id="bc_severity" name="severity" class="form-control" required>
                                 <?php foreach (BroadcastSeverity::cases() as $sev): ?>
@@ -310,7 +319,7 @@ $csrfToken = \App\Core\Session::getCsrfToken();
                             </select>
                         </div>
 
-                        <div class="form-group">
+                        <div class="form-group mb-0">
                             <label for="bc_status">Status *</label>
                             <select id="bc_status" name="status" class="form-control" required>
                                 <?php foreach (BroadcastStatus::cases() as $st): ?>
@@ -323,19 +332,19 @@ $csrfToken = \App\Core\Session::getCsrfToken();
                     </div>
 
                     <div class="grid-two-col">
-                        <div class="form-group">
+                        <div class="form-group mb-0">
                             <label for="bc_start_time">Beginn *</label>
                             <input type="datetime-local" id="bc_start_time" name="start_time" class="form-control"
                                    value="<?= e(format_local(new \DateTimeImmutable('now'), 'Y-m-d\TH:i')) ?>">
                         </div>
 
-                        <div class="form-group">
+                        <div class="form-group mb-0">
                             <label for="bc_end_time">Geplantes Ende</label>
                             <input type="datetime-local" id="bc_end_time" name="end_time" class="form-control">
                         </div>
                     </div>
 
-                    <div class="form-group">
+                    <div class="form-group mb-0">
                         <label for="bc_message">Beschreibung *</label>
                         <textarea id="bc_message" name="message" rows="3" class="form-control" required minlength="5"
                                   placeholder="Informationen über Ursache, Auswirkungen und Behebung…"></textarea>
@@ -353,29 +362,32 @@ $csrfToken = \App\Core\Session::getCsrfToken();
                         </label>
                     </div>
 
-                    <div class="adm-svc-form-actions">
-                        <button type="submit" id="bc_submit_btn" class="btn btn-primary btn-block">Meldung veröffentlichen</button>
-                        <button type="button" id="bc_cancel_btn" class="btn btn-outline btn-block d-none">Abbrechen</button>
+                    <div class="form-actions-end">
+                        <button type="button" class="btn btn-outline" data-modal-close="modal-broadcast-form">Abbrechen</button>
+                        <button type="submit" id="bc_submit_btn" class="btn btn-primary">Meldung veröffentlichen</button>
                     </div>
                 </form>
-            </section>
+            </div>
+        </div>
 
-            <!-- Formular 2: Dienst anlegen / bearbeiten -->
-            <section class="card" id="card-service-form">
-                <div class="card-header">
-                    <h2 id="service-form-title"><?= svg_icon('server') ?> <span id="service-form-title-text">Dienst anlegen</span></h2>
+        <!-- Modal 2: Dienst anlegen / bearbeiten -->
+        <div id="modal-service-form" class="app-modal-overlay" data-modal-overlay="true" role="dialog" aria-modal="true" aria-labelledby="service-form-title">
+            <div class="app-modal-dialog app-modal-dialog-lg">
+                <div class="flex-between mb-lg">
+                    <h3 id="service-form-title" class="mt-0 mb-0"><?= svg_icon('server') ?> <span id="service-form-title-text">Dienst anlegen</span></h3>
+                    <button type="button" class="btn btn-ghost btn-sm" data-modal-close="modal-service-form" aria-label="Schließen"><?= svg_icon('x') ?></button>
                 </div>
 
                 <form id="service-form" method="post" action="/admin/services" class="form-stack">
                     <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
 
-                    <div class="form-group">
+                    <div class="form-group mb-0">
                         <label for="srv_name">Name des Dienstes *</label>
                         <input type="text" id="srv_name" name="name" class="form-control" required minlength="2" maxlength="120"
                                placeholder="z. B. ERP-System, E-Mail, VPN Gateway">
                     </div>
 
-                    <div class="form-group">
+                    <div class="form-group mb-0">
                         <label for="srv_service_center_id">Service-Center *</label>
                         <select id="srv_service_center_id" name="service_center_id" class="form-control" required>
                             <?php foreach ($serviceCenters as $sc): ?>
@@ -384,13 +396,13 @@ $csrfToken = \App\Core\Session::getCsrfToken();
                         </select>
                     </div>
 
-                    <div class="form-group">
+                    <div class="form-group mb-0">
                         <label for="srv_description">Kurzbeschreibung</label>
                         <input type="text" id="srv_description" name="description" class="form-control" maxlength="255">
                     </div>
 
                     <div class="grid-two-col">
-                        <div class="form-group">
+                        <div class="form-group mb-0">
                             <label for="srv_current_status">Aktueller Status *</label>
                             <select id="srv_current_status" name="current_status" class="form-control" required>
                                 <?php foreach (ServiceHealthStatus::cases() as $st): ?>
@@ -399,7 +411,7 @@ $csrfToken = \App\Core\Session::getCsrfToken();
                             </select>
                         </div>
 
-                        <div class="form-group">
+                        <div class="form-group mb-0">
                             <label for="srv_ci_id">Gerät (Inventar)</label>
                             <select id="srv_ci_id" name="ci_id" class="form-control">
                                 <option value="">– Kein Gerät –</option>
@@ -411,12 +423,12 @@ $csrfToken = \App\Core\Session::getCsrfToken();
                     </div>
 
                     <div class="grid-two-col">
-                        <div class="form-group">
+                        <div class="form-group mb-0">
                             <label for="srv_display_order">Sortierreihenfolge</label>
                             <input type="number" id="srv_display_order" name="display_order" class="form-control" value="10" min="0">
                         </div>
 
-                        <div class="form-group adm-svc-visibility-group">
+                        <div class="form-group mb-0 adm-svc-visibility-group">
                             <label class="adm-svc-check-inline">
                                 <input type="checkbox" id="srv_is_visible_public" name="is_visible_public" value="1" checked>
                                 <span>Öffentlich sichtbar</span>
@@ -424,12 +436,12 @@ $csrfToken = \App\Core\Session::getCsrfToken();
                         </div>
                     </div>
 
-                    <div class="adm-svc-form-actions">
-                        <button type="submit" id="srv_submit_btn" class="btn btn-secondary btn-block">Dienst speichern</button>
-                        <button type="button" id="srv_cancel_btn" class="btn btn-outline btn-block d-none">Abbrechen</button>
+                    <div class="form-actions-end">
+                        <button type="button" class="btn btn-outline" data-modal-close="modal-service-form">Abbrechen</button>
+                        <button type="submit" id="srv_submit_btn" class="btn btn-primary">Dienst speichern</button>
                     </div>
                 </form>
-            </section>
+            </div>
         </div>
     <?php endif; ?>
 </div>

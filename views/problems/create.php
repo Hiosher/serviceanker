@@ -1,5 +1,7 @@
-<div class="content-header mb-md">
-    <a href="/problems" class="btn btn-outline btn-sm">&larr; Zurück</a>
+<div class="page-toolbar">
+    <div class="page-toolbar-left">
+        <a href="/problems" class="btn btn-outline btn-sm"><?= svg_icon('arrow-left') ?> Zurück zur Übersicht</a>
+    </div>
 </div>
 
 <?php if ($prefilledIncident !== null): ?>

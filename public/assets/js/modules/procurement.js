@@ -26,13 +26,7 @@ function getCsrfToken() {
 }
 
 function initAutoSubmitFilters() {
-    document.querySelectorAll('select[data-auto-submit="true"]').forEach((sel) => {
-        sel.addEventListener('change', () => {
-            if (sel.form) {
-                sel.form.submit();
-            }
-        });
-    });
+    // Auto-Submit für Filter-Selects läuft zentral über forms.js ([data-submit-on-change])
 }
 
 function openDialogModal(modalEl) {

@@ -4,8 +4,10 @@
  * @var list<\App\Enums\LicenseModel> $licenseModels
  */
 ?>
-<div class="mb-lg flex-between">
-    <a href="/licenses" class="btn btn-outline btn-sm"><?= svg_icon('arrow-left') ?> Zurück zur Lizenzverwaltung (SAM)</a>
+<div class="page-toolbar">
+    <div class="page-toolbar-left">
+        <a href="/licenses" class="btn btn-outline btn-sm"><?= svg_icon('arrow-left') ?> Zurück zur Lizenzverwaltung (SAM)</a>
+    </div>
 </div>
 
 <div class="card form-card-narrow">

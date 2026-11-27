@@ -19,26 +19,40 @@ $exportQuery = http_build_query([
     'blueprint_id'      => $detail->blueprintId,
 ]);
 ?>
-<div class="proc-toolbar">
-    <a href="<?= e($backUrl) ?>" class="btn btn-outline btn-sm">
-        <?= svg_icon('arrow-left') ?> Zurück zum Gesamt-Reporting
-    </a>
-    <a href="/app-procurement/reporting/export?<?= e($exportQuery) ?>" class="btn btn-outline btn-sm">
-        <?= svg_icon('download') ?> CSV-Export dieser Vorlage
-    </a>
+<?php
+$hasActiveFilters = $filter->dateFrom !== null
+    || $filter->dateTo !== null
+    || $filter->serviceCenterId !== null;
+?>
+<div class="page-toolbar">
+    <div class="page-toolbar-left">
+        <a href="<?= e($backUrl) ?>" class="btn btn-outline btn-sm">
+            <?= svg_icon('arrow-left') ?> Zurück zum Gesamt-Reporting
+        </a>
+    </div>
+    <div class="page-toolbar-right action-group">
+        <a href="/app-procurement/reporting/export?<?= e($exportQuery) ?>" class="btn btn-outline btn-sm">
+            <?= svg_icon('download') ?> CSV-Export dieser Vorlage
+        </a>
+    </div>
 </div>
 
-<!-- Filterleiste -->
-<div class="card mb-4">
-    <div class="card-body">
-        <form method="get" action="/app-procurement/reporting/blueprint/<?= e((string) $detail->blueprintId) ?>" class="proc-toolbar-actions">
-            <label for="bp_rep_date_from" class="small text-muted" style="margin: 0;">Von</label>
-            <input type="date" id="bp_rep_date_from" name="date_from" class="form-control form-control-sm" value="<?= e($filter->dateFrom?->format('Y-m-d') ?? '') ?>" style="width: auto;">
+<!-- Einheitliche Such- & Filterleiste -->
+<div class="card filter-card mb-lg">
+    <form method="get" action="/app-procurement/reporting/blueprint/<?= e((string) $detail->blueprintId) ?>" class="filter-bar">
+        <div class="form-group filter-field">
+            <label for="bp_rep_date_from">Von</label>
+            <input type="date" id="bp_rep_date_from" name="date_from" class="form-control form-control-sm" value="<?= e($filter->dateFrom?->format('Y-m-d') ?? '') ?>">
+        </div>
 
-            <label for="bp_rep_date_to" class="small text-muted" style="margin: 0;">Bis</label>
-            <input type="date" id="bp_rep_date_to" name="date_to" class="form-control form-control-sm" value="<?= e($filter->dateTo?->format('Y-m-d') ?? '') ?>" style="width: auto;">
+        <div class="form-group filter-field">
+            <label for="bp_rep_date_to">Bis</label>
+            <input type="date" id="bp_rep_date_to" name="date_to" class="form-control form-control-sm" value="<?= e($filter->dateTo?->format('Y-m-d') ?? '') ?>">
+        </div>
 
-            <select name="service_center_id" class="form-control form-control-sm" aria-label="Service-Center filtern" style="width: auto;">
+        <div class="form-group filter-field">
+            <label for="bp_rep_sc">Service-Center</label>
+            <select id="bp_rep_sc" name="service_center_id" class="form-control form-control-sm" data-submit-on-change="true">
                 <option value="">– Alle Service-Center –</option>
                 <?php foreach ($serviceCenters as $sc): ?>
                     <option value="<?= e((string) $sc->id) ?>" <?= $filter->serviceCenterId === $sc->id ? 'selected' : '' ?>>
@@ -46,15 +60,17 @@ $exportQuery = http_build_query([
                     </option>
                 <?php endforeach; ?>
             </select>
+        </div>
 
-            <button type="submit" class="btn btn-primary btn-sm">
-                <?= svg_icon('filter') ?> Filtern
+        <div class="filter-actions">
+            <button type="submit" class="btn btn-secondary btn-sm">
+                <?= svg_icon('search') ?> Filtern
             </button>
-            <a href="/app-procurement/reporting/blueprint/<?= e((string) $detail->blueprintId) ?>" class="btn btn-outline btn-sm" title="Filter zurücksetzen">
-                <?= svg_icon('rotate-ccw') ?> Zurücksetzen
-            </a>
-        </form>
-    </div>
+            <?php if ($hasActiveFilters): ?>
+                <a href="/app-procurement/reporting/blueprint/<?= e((string) $detail->blueprintId) ?>" class="btn btn-outline btn-sm">Zurücksetzen</a>
+            <?php endif; ?>
+        </div>
+    </form>
 </div>
 
 <!-- Chronologische Prüfschritt-Analyse -->

@@ -164,6 +164,31 @@ Abstände zwischen Komponenten folgen festen Werten:
 * **`<= 1200px`:** Mehrspaltige Admin- und Detail-Layouts (`.grid-admin-users`, `.grid-ticket-detail`) brechen in eine einspaltige Ansicht (`minmax(0, 1fr)`) um.
 * **`<= 768px`:** Sidebar wird eingeklappt (Off-Canvas-Menü mit Hamburger-Button), Tabellen erhalten horizontales Scrolling (`overflow-x: auto`), Formulare laufen einspaltig.
 
+### 4.6 Einheitliche Seiten-Architektur & Seiten-Aktionsleiste (`.page-toolbar`, `F-069`)
+Jede Arbeitsansicht (Listen-, Detail-, Formular- und Administrationsansicht) folgt einer **verbindlichen vertikalen Reihenfolge**, sodass Aktions-Buttons und Filter auf jeder Seite an exakt demselben visuellen Ankerpunkt liegen:
+
+1. **Seiten-Aktionsleiste (`.page-toolbar`):** Steht **immer ganz oben** direkt über allen Karten.
+   * **Listen-Ansichten:** Links optional Schnellansichts-Tabs oder kompakter Zähler-Badge (`.badge-neutral`); rechts `.action-group` mit Sekundäraktionen und genau einem `.btn-primary` ganz außen rechts.
+   * **Detail- & Formular-Ansichten:** Links der `← Zurück`-Button (`.btn-outline.btn-sm`); rechts `.action-group` mit kontextuellen Aktionen (destruktive Aktionen links in der Gruppe, Hauptaktion `.btn-primary` ganz außen rechts).
+2. **Optionale KPI-/Kennzahlen-Leiste:** `.stat-bar` oder `.grid-stats` direkt unterhalb der `.page-toolbar`.
+3. **Optionale Such- & Filterleiste (`.card.filter-card`):** Immer offen sichtbar direkt oberhalb der Tabelle/Liste.
+4. **Hauptinhalt:** Tabellen-Karte (`.card`), Detail-Grid oder Formular-Karte.
+
+```html
+<!-- Standard-Kopf einer Listen-Ansicht -->
+<div class="page-toolbar">
+    <div class="page-toolbar-left">
+        <span class="badge badge-neutral">42 Einträge</span>
+    </div>
+    <div class="page-toolbar-right action-group">
+        <a href="/modul/export" class="btn btn-outline btn-sm">Exportieren</a>
+        <a href="/modul/create" class="btn btn-primary btn-sm"><?= svg_icon('plus') ?> Neuer Eintrag</a>
+    </div>
+</div>
+```
+
+Modul-spezifische Duplikat-Klassen für Seitenköpfe (`proc-toolbar`, `irm-page-toolbar`, `adm-cr-header`, `adm-macro-header`, `adm-int-toolbar`, `adm-scim-toolbar`, `adm-mail-page-header`, `adm-mail-hub-header`, `content-header`) sind untersagt und werden automatisiert durch `bin/verify_docs.php` blockiert.
+
 ---
 
 ## 5. Komponenten-Standards
@@ -243,17 +268,50 @@ Um das Auswählen bei umfangreichen Datenbeständen (z. B. Inventar/Geräte, Ben
     window.ServiceAnker.initSearchableSelect(modalElement);
     ```
 
-### 5.3 Buttons & Interaktionen
+### 5.3 Buttons, Such-/Filterleisten & Formular-Footer (`F-069`)
 * **Hierarchie:**
-  * `.btn-primary`: Hauptaktion der Seite (z. B. „Speichern“, „Störung melden“). Maximal **ein** Primärbutton pro Formular oder Arbeitsbereich.
-  * `.btn-secondary`: Abbrechen, Zurück, Filter zurücksetzen sowie sekundäre Arbeitsaktionen.
+  * `.btn-primary`: Hauptaktion der Seite (z. B. „Speichern“, „Störung melden“). Maximal **ein** Primärbutton pro Formular oder Arbeitsbereich, stets **ganz außen rechts** in seiner Aktionsgruppe.
+  * `.btn-secondary`: Filter-Bestätigung („Filtern“) sowie sekundäre Arbeitsaktionen.
   * `.btn-danger`: Unumkehrbare Aktionen (z. B. „Löschen“, „Sperren“).
-  * `.btn-outline`: Dezente Sekundär- oder Tabellenaktionen mit Rahmen; bei destruktiven Nebenaktionen kombinierbar als `.btn-outline.text-danger`.
+  * `.btn-outline`: Dezente Sekundär-, Navigations- („← Zurück“, „Abbrechen“, „Zurücksetzen“) oder Tabellenaktionen mit Rahmen; bei destruktiven Nebenaktionen kombinierbar als `.btn-outline.text-danger`.
 * **Größen- & Text-Varianten:**
-  * `.btn-sm` / `.btn-xs`: Kompakte Buttons für Filterleisten, Tabellenzeilen und Inline-Aktionen.
+  * `.btn-sm` / `.btn-xs`: Kompakte Buttons für Seiten-Toolbars, Filterleisten, Tabellenzeilen und Inline-Aktionen.
   * `.btn-ghost` / `.btn-link`: Rahmenlose Icon- bzw. Inline-Text-Buttons (keine Bootstrap-Farbklassen wie `.btn-success`, `.btn-warning` oder `.btn-info`).
 * **Beschriftung:** Kurz, prägnant, Verb + Objekt (1–3 Wörter). Keine Füllwörter.
 * **Ladezustand:** Bei Klick auf asynchrone Aktionen (z. B. Verbindungstest) wird der Button sofort `disabled = true` geschaltet und erhält einen Ladehinweis („Verbindung wird geprüft...“).
+
+#### 5.3.1 Einheitliche Such- & Filterleiste (`.card.filter-card` & `.filter-bar`)
+Such- und Filterleisten folgen in allen Listen- und Admin-Views exakt demselben Aufbau:
+* **Container:** Immer offen sichtbare, kompakte Karte `<div class="card filter-card mb-lg">` **ohne** eigenen `<h2>Filter & Suche</h2>`-Header und **nicht** als einklappbares `<details>`.
+* **Feldreihenfolge:** Suchfeld immer **links** (`.filter-field-search`, flexibel breit), danach die Dropdown-Filter (`.filter-field`), ganz **rechts** `.filter-actions`.
+* **Kompakte Maße & Labels:** Durchgängig `.form-control-sm` (32px) und `.btn-sm` mit kurzen `<label>`-Elementen direkt über jedem Feld.
+* **Interaktion:** Alle Filter-Dropdowns nutzen einheitlich `data-submit-on-change="true"` (sofortige Filterung bei Auswahl; das veraltete `data-auto-submit` ist untersagt). Rechts stehen `Filtern` (`.btn-secondary.btn-sm`) sowie – **ausschließlich bei mindestens einem aktiven Filter** – `Zurücksetzen` (`.btn-outline.btn-sm`).
+
+```html
+<div class="card filter-card mb-lg">
+    <form method="get" action="/modul" class="filter-bar">
+        <div class="form-group filter-field-search">
+            <label for="filter-q">Suche</label>
+            <input type="text" id="filter-q" name="q" class="form-control form-control-sm" placeholder="Suchen…" value="<?= e($q) ?>">
+        </div>
+        <div class="form-group filter-field">
+            <label for="filter-status">Status</label>
+            <select id="filter-status" name="status" class="form-control form-control-sm" data-submit-on-change="true">
+                <option value="">Alle Status</option>
+            </select>
+        </div>
+        <div class="filter-actions">
+            <button type="submit" class="btn btn-secondary btn-sm"><?= svg_icon('search') ?> Filtern</button>
+            <?php if ($hasActiveFilters): ?>
+                <a href="/modul" class="btn btn-outline btn-sm">Zurücksetzen</a>
+            <?php endif; ?>
+        </div>
+    </form>
+</div>
+```
+
+#### 5.3.2 Einheitlicher Formular-Footer (`.form-actions`)
+* Formular- und Modal-Abschlussaktionen liegen immer **rechtsbündig** in `.form-actions` (`justify-content: flex-end`): zuerst `Abbrechen` (`.btn-outline`), ganz außen rechts die Hauptaktion `Speichern` / `Anlegen` (`.btn-primary`).
 
 ### 5.4 Tabellen (`.table`)
 * Tabellenzeilen nutzen `.table-hover` für optische Führung.
@@ -262,7 +320,8 @@ Um das Auswählen bei umfangreichen Datenbeständen (z. B. Inventar/Geräte, Ben
   * Text und Namen: **linksbündig**.
   * IDs, Asset-Tags, Datumsangaben: **linksbündig** in Schriftart Monospace.
   * Beträge und Kennzahlen: **rechtsbündig**.
-  * Status-Badges und Aktionen: **zentriert**.
+  * Status-Badges: **zentriert**.
+  * Tabellenzeilen-Aktionen (Spalte „Aktionen“): **rechtsbündig** (`<th class="text-right">` / `<td class="table-actions">`) mit kompakten `.btn-sm` / `.btn-outline`; destruktive Aktionen (`.text-danger`) stehen stets ganz rechts in der Zeile.
 * **Leere Zustände:** Ist eine Liste leer, wird kein leeres Tabellengerüst angezeigt, sondern eine saubere Hinweiszelle:
   ```html
   <tr>
@@ -436,5 +495,5 @@ Die Benutzeroberfläche spricht konsequent **klares, verständliches Deutsch** i
    * `echo $wert;` ohne Maskierung ist im gesamten Projekt verboten.
 3. **Strikte Trennung von HTML, CSS und JavaScript (Automatisierte Verifikation):**
    * In PHP-Views unter `views/` gelten **Null `<script>`-Tags**, **Null `<style>`-Tags**, **Null `style="..."`-Attribute** und **Null Inline-Event-Handler** (`onclick=`, `onchange=`, `onsubmit=`, `oninput=` etc.).
-   * Interaktivität wird ausschließlich über modulare ES6-Dateien unter `public/assets/js/modules/` gesteuert und über `data-*`-Attribute (u. a. `data-confirm`, `data-modal-open`, `data-modal-close`, `data-dismiss-alert`, `data-print-page`, `data-reload-page`, `data-copy-text`, `data-copy-target`) mit dem DOM verknüpft; globale Basis-Module werden über `public/assets/js/app.js` initialisiert, fachspezifische Module bei Bedarf dynamisch per `import()` anhand von DOM-Markern nachgeladen.
+   * Interaktivität wird ausschließlich über modulare ES6-Dateien unter `public/assets/js/modules/` gesteuert und über `data-*`-Attribute (u. a. `data-confirm`, `data-modal-open`, `data-modal-close`, `data-modal-auto-open`, `data-modal-close-url`, `data-dismiss-alert`, `data-print-page`, `data-reload-page`, `data-copy-text`, `data-copy-target`) mit dem DOM verknüpft; globale Basis-Module werden über `public/assets/js/app.js` initialisiert, fachspezifische Module bei Bedarf dynamisch per `import()` anhand von DOM-Markern nachgeladen.
    * Die Einhaltung sämtlicher GUI- und View-Richtlinien über alle PHP-Views, CSS- und JS-Dateien wird durch **Prüfung 11** in `php bin/verify_docs.php` sowie `DocumentationIntegrityTest::testAllViewsComplyWithGuiGuidelines()` automatisiert durchgesetzt.

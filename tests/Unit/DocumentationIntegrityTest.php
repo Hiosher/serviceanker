@@ -456,6 +456,12 @@ final class DocumentationIntegrityTest
             if (preg_match('/class=["\']badge["\']|\bbadge-secondary\b|\bbtn-(?:warning|info|success)\b/', $viewContent, $mBadge)) {
                 throw new RuntimeException("GUI-Richtlinienverstoß (§ 5.3/5.5) in '$relView': Undefinierte Klasse '{$mBadge[0]}'.");
             }
+            if (preg_match('/\b(adm-cr-header|adm-macro-header|adm-int-toolbar|adm-scim-toolbar|adm-mail-page-header|adm-mail-hub-header|adm-cr-filter-bar|adm-cat-filter-bar|adm-mail-filter-form|adm-macro-filter-form|data-filter-bar|irm-page-toolbar|content-header)\b/', $viewContent, $mLayout)) {
+                throw new RuntimeException("GUI-Richtlinienverstoß (§ 4.6/5.3.1, F-069) in '$relView': Veraltete Toolbar-/Filter-Klasse '{$mLayout[1]}'.");
+            }
+            if (preg_match('/\bdata-auto-submit\s*=/', $viewContent)) {
+                throw new RuntimeException("GUI-Richtlinienverstoß (§ 5.3.1, F-069) in '$relView': Veraltetes Attribut 'data-auto-submit' statt 'data-submit-on-change=\"true\"'.");
+            }
             if (preg_match('/\b(?:alert|confirm|prompt)\s*\(/', $viewContent, $mDlg)) {
                 throw new RuntimeException("GUI-Richtlinienverstoß (§ 5.9) in '$relView': Nativer Browser-Dialog '{$mDlg[0]}'.");
             }

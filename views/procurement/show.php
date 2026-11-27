@@ -232,11 +232,13 @@ $isTerminalRejected = in_array($procurement->status, [\App\Enums\ProcurementStat
     </button>
 </div>
 
-<div class="proc-toolbar proc-top-toolbar">
-    <a href="/app-procurement" class="btn btn-outline btn-sm">
-        <?= svg_icon('arrow-left') ?> Zurück zur Übersicht
-    </a>
-    <div class="proc-toolbar-actions">
+<div class="page-toolbar proc-top-toolbar">
+    <div class="page-toolbar-left">
+        <a href="/app-procurement" class="btn btn-outline btn-sm">
+            <?= svg_icon('arrow-left') ?> Zurück zur Übersicht
+        </a>
+    </div>
+    <div class="page-toolbar-right action-group">
         <?php if (!empty($canAdhoc) && !$procurement->status->isTerminal()): ?>
             <button type="button" class="btn btn-outline btn-sm" data-modal-open="modal-adhoc-gate">
                 <?= svg_icon('plus') ?> Ad-hoc-Prüfschritt einfügen

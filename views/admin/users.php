@@ -10,29 +10,45 @@ declare(strict_types=1);
 $canManageUsers = \App\Core\Session::hasPermission('user.manage')
     && \App\Core\Session::get('role_slug') !== 'revisor';
 ?>
+<?php
+$hasActiveFilters = $filters['q'] !== '' || $filters['is_active'] !== '' || $filters['role_id'] !== '' || $filters['auth_source'] !== '';
+?>
 <div data-admin-users-rbac="true">
-    <div class="card mb-lg">
-        <div class="card-header">
-            <h2>Filter &amp; Suche</h2>
+    <div class="page-toolbar">
+        <div class="page-toolbar-left">
+            <span class="badge badge-neutral"><?= count($users) ?> Benutzer</span>
         </div>
+        <div class="page-toolbar-right action-group">
+            <?php if (\App\Core\Session::hasPermission('user.view')): ?>
+                <a href="/admin/roles" class="btn btn-sm btn-outline"><?= svg_icon('shield') ?> Rollen &amp; Berechtigungen</a>
+            <?php endif; ?>
+            <?php if ($canManageUsers): ?>
+                <button type="button" class="btn btn-primary btn-sm" data-modal-open="modal-create-user">
+                    <?= svg_icon('plus') ?> Neuer Benutzer
+                </button>
+            <?php endif; ?>
+        </div>
+    </div>
+
+    <div class="card filter-card mb-lg">
         <form method="get" action="/admin/users" class="filter-bar">
-            <div class="form-group adm-usr-filter-grow">
+            <div class="form-group filter-field-search">
                 <label for="filter-q">Suchbegriff</label>
-                <input type="text" id="filter-q" name="q" class="form-control" placeholder="Name, E-Mail, Abteilung..." value="<?= e((string) $filters['q']) ?>">
+                <input type="text" id="filter-q" name="q" class="form-control form-control-sm" placeholder="Name, E-Mail, Abteilung…" value="<?= e((string) $filters['q']) ?>">
             </div>
 
-            <div class="form-group adm-usr-filter-field">
+            <div class="form-group filter-field">
                 <label for="filter-status">Status</label>
-                <select id="filter-status" name="is_active" class="form-control">
+                <select id="filter-status" name="is_active" class="form-control form-control-sm" data-submit-on-change="true">
                     <option value="">Alle Status</option>
                     <option value="1" <?= $filters['is_active'] === '1' ? 'selected' : '' ?>>Nur Aktive</option>
                     <option value="0" <?= $filters['is_active'] === '0' ? 'selected' : '' ?>>Nur Deaktivierte</option>
                 </select>
             </div>
 
-            <div class="form-group adm-usr-filter-field">
+            <div class="form-group filter-field">
                 <label for="filter-role">Rolle</label>
-                <select id="filter-role" name="role_id" class="form-control">
+                <select id="filter-role" name="role_id" class="form-control form-control-sm" data-submit-on-change="true">
                     <option value="">Alle Rollen</option>
                     <?php foreach ($roles as $r): ?>
                         <option value="<?= (int) $r->id ?>" <?= $filters['role_id'] === (string) $r->id ? 'selected' : '' ?>>
@@ -42,9 +58,9 @@ $canManageUsers = \App\Core\Session::hasPermission('user.manage')
                 </select>
             </div>
 
-            <div class="form-group adm-usr-filter-field">
+            <div class="form-group filter-field">
                 <label for="filter-auth">Authentifizierung</label>
-                <select id="filter-auth" name="auth_source" class="form-control">
+                <select id="filter-auth" name="auth_source" class="form-control form-control-sm" data-submit-on-change="true">
                     <option value="">Alle Quellen</option>
                     <option value="local" <?= $filters['auth_source'] === 'local' ? 'selected' : '' ?>>Lokal</option>
                     <option value="ldap" <?= $filters['auth_source'] === 'ldap' ? 'selected' : '' ?>>LDAP</option>
@@ -52,21 +68,15 @@ $canManageUsers = \App\Core\Session::hasPermission('user.manage')
             </div>
 
             <div class="filter-actions">
-                <button type="submit" class="btn btn-secondary">Filtern</button>
-                <a href="/admin/users" class="btn btn-outline">Zurücksetzen</a>
+                <button type="submit" class="btn btn-secondary btn-sm"><?= svg_icon('search') ?> Filtern</button>
+                <?php if ($hasActiveFilters): ?>
+                    <a href="/admin/users" class="btn btn-outline btn-sm">Zurücksetzen</a>
+                <?php endif; ?>
             </div>
         </form>
     </div>
 
-    <div class="grid-admin-users">
-        <section class="card">
-            <div class="card-header flex-between">
-                <h2>Benutzer (<?= count($users) ?>)</h2>
-                <?php if (\App\Core\Session::hasPermission('user.view')): ?>
-                    <a href="/admin/roles" class="btn btn-sm btn-outline"><?= svg_icon('shield') ?> Rollen &amp; Berechtigungen</a>
-                <?php endif; ?>
-            </div>
-
+    <section class="card">
             <div class="table-responsive">
                 <table class="table table-hover">
                     <thead>
@@ -180,71 +190,79 @@ $canManageUsers = \App\Core\Session::hasPermission('user.manage')
                         <?php endforeach; ?>
                     </tbody>
                 </table>
+        </div>
+    </section>
+</div>
+
+<?php if ($canManageUsers): ?>
+<!-- Neuanlage-Dialog (Modal) -->
+<div id="modal-create-user" class="app-modal-overlay" data-modal-overlay="true" role="dialog" aria-modal="true" aria-labelledby="createUserModalTitle">
+    <div class="app-modal-dialog">
+        <div class="flex-between mb-lg">
+            <h3 id="createUserModalTitle" class="mt-0 mb-0">Neuen Benutzer anlegen</h3>
+            <button type="button" class="btn btn-ghost btn-sm" data-modal-close="modal-create-user" aria-label="Schließen"><?= svg_icon('x') ?></button>
+        </div>
+
+        <form method="post" action="/admin/users" class="form-stack">
+            <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+
+            <div class="form-group mb-0">
+                <label for="username">Benutzername *</label>
+                <input type="text" id="username" name="username" class="form-control" required minlength="3" maxlength="50" placeholder="z. B. max.mustermann">
             </div>
-        </section>
 
-        <?php if ($canManageUsers): ?>
-        <section class="card">
-            <div class="card-header">
-                <h2>Neuen Benutzer anlegen</h2>
+            <div class="form-group mb-0">
+                <label for="email">E-Mail-Adresse *</label>
+                <input type="email" id="email" name="email" class="form-control" required placeholder="max.mustermann@firma.de">
             </div>
 
-            <form method="post" action="/admin/users" class="form-stack">
-                <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
-
-                <div class="form-group">
-                    <label for="username">Benutzername *</label>
-                    <input type="text" id="username" name="username" class="form-control" required minlength="3" maxlength="50" placeholder="z. B. max.mustermann">
+            <div class="grid-two-col">
+                <div class="form-group mb-0">
+                    <label for="first_name">Vorname *</label>
+                    <input type="text" id="first_name" name="first_name" class="form-control" required>
                 </div>
-
-                <div class="form-group">
-                    <label for="email">E-Mail-Adresse *</label>
-                    <input type="email" id="email" name="email" class="form-control" required placeholder="max.mustermann@firma.de">
+                <div class="form-group mb-0">
+                    <label for="last_name">Nachname *</label>
+                    <input type="text" id="last_name" name="last_name" class="form-control" required>
                 </div>
+            </div>
 
-                <div class="grid-two-col">
-                    <div class="form-group">
-                        <label for="first_name">Vorname *</label>
-                        <input type="text" id="first_name" name="first_name" class="form-control" required>
-                    </div>
-                    <div class="form-group">
-                        <label for="last_name">Nachname *</label>
-                        <input type="text" id="last_name" name="last_name" class="form-control" required>
-                    </div>
-                </div>
+            <div class="form-group mb-0">
+                <label for="role_id">Rolle *</label>
+                <select id="role_id" name="role_id" class="form-control" required>
+                    <?php foreach ($roles as $r): ?>
+                        <option value="<?= (int) $r->id ?>">
+                            <?= e((string) $r->name) ?>
+                        </option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
 
-                <div class="form-group">
-                    <label for="role_id">Rolle *</label>
-                    <select id="role_id" name="role_id" class="form-control" required>
-                        <?php foreach ($roles as $r): ?>
-                            <option value="<?= (int) $r->id ?>">
-                                <?= e((string) $r->name) ?>
-                            </option>
-                        <?php endforeach; ?>
-                    </select>
-                </div>
-
-                <div class="form-group">
+            <div class="grid-two-col">
+                <div class="form-group mb-0">
                     <label for="department">Abteilung / Kostenstelle</label>
                     <input type="text" id="department" name="department" class="form-control" placeholder="z. B. IT Service Desk">
                 </div>
 
-                <div class="form-group">
+                <div class="form-group mb-0">
                     <label for="phone">Telefon</label>
                     <input type="text" id="phone" name="phone" class="form-control" placeholder="Optional">
                 </div>
+            </div>
 
-                <div class="form-group">
-                    <label for="password">Passwort (mind. 8 Zeichen) *</label>
-                    <input type="password" id="password" name="password" class="form-control" required minlength="8">
-                </div>
+            <div class="form-group mb-0">
+                <label for="password">Passwort (mind. 8 Zeichen) *</label>
+                <input type="password" id="password" name="password" class="form-control" required minlength="8">
+            </div>
 
-                <button type="submit" class="btn btn-primary btn-block">Benutzer anlegen</button>
-            </form>
-        </section>
-        <?php endif; ?>
+            <div class="form-actions-end">
+                <button type="button" class="btn btn-outline" data-modal-close="modal-create-user">Abbrechen</button>
+                <button type="submit" class="btn btn-primary">Benutzer anlegen</button>
+            </div>
+        </form>
     </div>
 </div>
+<?php endif; ?>
 
 <!-- Deaktivierungs-Dialog (Modal) -->
 <div id="deactivateDialog" class="adm-usr-modal-overlay" role="dialog" aria-modal="true" aria-labelledby="deactivateModalTitle">

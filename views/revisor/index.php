@@ -8,16 +8,20 @@
  */
 $canViewIp = \App\Core\Session::hasPermission('audit.view_ip');
 ?>
-<div class="card mb-lg">
-    <div class="card-header flex-between justify-content-end">
-        <div class="action-group">
-            <a href="/reports/export?type=audit_compliance&format=csv" class="btn btn-primary btn-sm">
-                <?= svg_icon('download') ?> CSV exportieren
-            </a>
-            <a href="/reports/export?type=audit_compliance&format=pdf" target="_blank" class="btn btn-outline btn-sm">
-                <?= svg_icon('printer') ?> Drucken / PDF
-            </a>
-        </div>
+<?php
+$hasActiveFilters = !empty($filter->entityType) || !empty($filter->action) || ($filter->limit !== 100 && $filter->limit !== 50);
+?>
+<div class="page-toolbar">
+    <div class="page-toolbar-left">
+        <span class="badge badge-neutral"><?= e($totalCount) ?> Protokolleinträge</span>
+    </div>
+    <div class="page-toolbar-right action-group">
+        <a href="/reports/export?type=audit_compliance&format=pdf" target="_blank" class="btn btn-outline btn-sm">
+            <?= svg_icon('printer') ?> Drucken / PDF
+        </a>
+        <a href="/reports/export?type=audit_compliance&format=csv" class="btn btn-primary btn-sm">
+            <?= svg_icon('download') ?> CSV exportieren
+        </a>
     </div>
 </div>
 
@@ -39,14 +43,11 @@ $canViewIp = \App\Core\Session::hasPermission('audit.view_ip');
     </div>
 </div>
 
-<section class="card mb-lg">
-    <div class="card-header">
-        <h3>Filter</h3>
-    </div>
+<section class="card filter-card mb-lg">
     <form method="get" action="/revisor" class="filter-bar">
-        <div class="form-group">
+        <div class="form-group filter-field">
             <label for="entity_type">Objekt (Entität)</label>
-            <select name="entity_type" id="entity_type" class="form-control">
+            <select name="entity_type" id="entity_type" class="form-control form-control-sm" data-submit-on-change="true">
                 <option value="">Alle Objekte</option>
                 <?php foreach ($entityTypes as $type): ?>
                     <option value="<?= e($type) ?>" <?= $filter->entityType === $type ? 'selected' : '' ?>>
@@ -56,9 +57,9 @@ $canViewIp = \App\Core\Session::hasPermission('audit.view_ip');
             </select>
         </div>
 
-        <div class="form-group">
+        <div class="form-group filter-field">
             <label for="action">Aktion</label>
-            <select name="action" id="action" class="form-control">
+            <select name="action" id="action" class="form-control form-control-sm" data-submit-on-change="true">
                 <option value="">Alle Aktionen</option>
                 <?php foreach ($actions as $act): ?>
                     <option value="<?= e($act) ?>" <?= $filter->action === $act ? 'selected' : '' ?>>
@@ -68,9 +69,9 @@ $canViewIp = \App\Core\Session::hasPermission('audit.view_ip');
             </select>
         </div>
 
-        <div class="form-group">
+        <div class="form-group filter-field">
             <label for="limit">Anzahl</label>
-            <select name="limit" id="limit" class="form-control">
+            <select name="limit" id="limit" class="form-control form-control-sm" data-submit-on-change="true">
                 <?php foreach ([50, 100, 250, 500] as $lim): ?>
                     <option value="<?= e($lim) ?>" <?= $filter->limit === $lim ? 'selected' : '' ?>>
                         <?= e($lim) ?>
@@ -80,8 +81,10 @@ $canViewIp = \App\Core\Session::hasPermission('audit.view_ip');
         </div>
 
         <div class="filter-actions">
-            <button type="submit" class="btn btn-secondary">Filtern</button>
-            <a href="/revisor" class="btn btn-outline">Zurücksetzen</a>
+            <button type="submit" class="btn btn-secondary btn-sm"><?= svg_icon('search') ?> Filtern</button>
+            <?php if ($hasActiveFilters): ?>
+                <a href="/revisor" class="btn btn-outline btn-sm">Zurücksetzen</a>
+            <?php endif; ?>
         </div>
     </form>
 </section>

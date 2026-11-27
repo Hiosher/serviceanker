@@ -1174,6 +1174,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 066-hybrid-error-modal-and-layout-error-page.md
 │   │   ├── 067-configurable-user-manual-visibility.md
 │   │   ├── 068-editable-system-email-templates.md
+│   │   ├── 069-unified-view-layout-and-filter-standards.md
 │   │   └── _template.md
 │   ├── FolderTree.md                       # Automatisierte Projekt- und Verzeichnisstruktur
 │   ├── gui_guidelines.md                   # GUI Design- & Gestaltungsrichtlinien
@@ -1294,8 +1295,9 @@ serviceanker/                       # Repository-Root
 │   │   └── .gitkeep
 │   ├── ssl/
 │   │   └── .gitkeep
-│   └── templates/
-│       └── .gitkeep
+│   ├── templates/
+│   │   └── .gitkeep
+│   └── uploads/
 ├── tests/                                  # Automatisierte Tests
 │   └── Unit/                               # Unit-Tests für ITIL-Logik & Dokumentationsintegrität
 │       ├── AiDomainIntegrationAndAssistantsTest.php

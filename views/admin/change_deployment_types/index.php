@@ -16,12 +16,18 @@ $canManage = (
 ) && \App\Core\Session::get('role_slug') !== 'revisor';
 $csrfToken = \App\Core\Session::getCsrfToken();
 ?>
-<div class="grid-two-col adm-dep-layout">
-    <div class="card">
-        <div class="card-header flex-between">
-            <h2>Ausbringungstypen (<?= (int) count($deploymentTypes) ?>)</h2>
+<div class="card">
+    <div class="card-header flex-between">
+        <span class="badge badge-neutral"><?= (int) count($deploymentTypes) ?> Ausbringungstypen</span>
+        <div class="action-group">
             <a href="/changes" class="btn btn-outline btn-sm">Zur Änderungsübersicht</a>
+            <?php if ($canManage): ?>
+                <button type="button" class="btn btn-primary btn-sm" data-modal-open="modal-deployment-type">
+                    <?= svg_icon('plus') ?> Neuer Ausbringungstyp
+                </button>
+            <?php endif; ?>
         </div>
+    </div>
 
         <div class="table-responsive">
             <table class="table table-hover mb-0">
@@ -101,16 +107,20 @@ $csrfToken = \App\Core\Session::getCsrfToken();
                     <?php endif; ?>
                 </tbody>
             </table>
-        </div>
     </div>
+</div>
 
-    <?php if ($canManage): ?>
-        <div class="card">
-            <div class="card-header flex-between">
-                <h2><?= $editItem !== null ? 'Ausbringungstyp bearbeiten' : 'Neuer Ausbringungstyp' ?></h2>
-                <?php if ($editItem !== null): ?>
-                    <a href="/admin/change-deployment-types" class="btn btn-ghost btn-sm">Abbrechen</a>
-                <?php endif; ?>
+<?php if ($canManage): ?>
+    <div id="modal-deployment-type"
+         class="app-modal-overlay"
+         data-modal-overlay="true"<?= $editItem !== null ? ' data-modal-auto-open="true" data-modal-close-url="/admin/change-deployment-types"' : '' ?>
+         role="dialog"
+         aria-modal="true"
+         aria-labelledby="deploymentTypeModalTitle">
+        <div class="app-modal-dialog app-modal-dialog-lg">
+            <div class="flex-between mb-lg">
+                <h3 id="deploymentTypeModalTitle" class="mt-0 mb-0"><?= $editItem !== null ? 'Ausbringungstyp bearbeiten' : 'Neuer Ausbringungstyp' ?></h3>
+                <button type="button" class="btn btn-ghost btn-sm" data-modal-close="modal-deployment-type" aria-label="Schließen"><?= svg_icon('x') ?></button>
             </div>
 
             <form method="post"
@@ -184,12 +194,13 @@ $csrfToken = \App\Core\Session::getCsrfToken();
                     </label>
                 </div>
 
-                <div class="adm-dep-form-actions">
+                <div class="form-actions-end">
+                    <button type="button" class="btn btn-outline" data-modal-close="modal-deployment-type">Abbrechen</button>
                     <button type="submit" class="btn btn-primary">
                         <?= svg_icon('check') ?> <?= $editItem !== null ? 'Änderungen speichern' : 'Ausbringungstyp anlegen' ?>
                     </button>
                 </div>
             </form>
         </div>
-    <?php endif; ?>
-</div>
+    </div>
+<?php endif; ?>

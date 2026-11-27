@@ -38,8 +38,8 @@ if ($isSollIst) {
     }
 }
 ?>
-<div class="irm-page-toolbar">
-    <div>
+<div class="page-toolbar">
+    <div class="page-toolbar-left">
         <a href="/irm/certification" class="btn btn-sm btn-outline">
             <?= svg_icon('arrow-left') ?> Zurück zur Kampagnenübersicht
         </a>

@@ -14,9 +14,9 @@ $providerType = $account?->providerType ?? \App\Enums\MailProviderType::MS_GRAPH
 ?>
 
 <div class="adm-mail-root" data-admin-mail-root>
-    <div class="adm-mail-page-header">
-        <div class="adm-mail-page-title-group">
-            <a href="/admin/mail?tab=accounts" class="adm-mail-back-link">
+    <div class="page-toolbar">
+        <div class="page-toolbar-left">
+            <a href="/admin/mail?tab=accounts" class="btn btn-outline btn-sm">
                 <?= svg_icon('arrow-left') ?> Zurück
             </a>
         </div>

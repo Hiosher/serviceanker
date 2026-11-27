@@ -91,15 +91,19 @@ $canManageRoles = \App\Core\Session::hasPermission('role.manage')
     </section>
 <?php endif; ?>
 
-<div class="grid-admin-users">
-    <section class="card">
-        <div class="card-header flex-between">
-            <h2>Rollen &amp; Berechtigungen (<?= count($roles) ?>)</h2>
-            <div class="action-group">
-                <a href="/admin/roles/dual-control" class="btn btn-sm btn-outline"><?= svg_icon('shield') ?> 4-Augen-Prinzip verwalten</a>
-                <a href="/admin/users" class="btn btn-sm btn-outline"><?= svg_icon('users') ?> Benutzerverwaltung</a>
-            </div>
+<section class="card">
+    <div class="card-header flex-between">
+        <span class="badge badge-neutral"><?= count($roles) ?> Rollen</span>
+        <div class="action-group">
+            <a href="/admin/roles/dual-control" class="btn btn-sm btn-outline"><?= svg_icon('shield') ?> 4-Augen-Prinzip verwalten</a>
+            <a href="/admin/users" class="btn btn-sm btn-outline"><?= svg_icon('users') ?> Benutzerverwaltung</a>
+            <?php if ($canManageRoles): ?>
+                <button type="button" class="btn btn-primary btn-sm" data-modal-open="modal-create-role">
+                    <?= svg_icon('plus') ?> Neue Rolle
+                </button>
+            <?php endif; ?>
         </div>
+    </div>
 
         <div class="table-responsive">
             <table class="table table-hover">
@@ -185,35 +189,37 @@ $canManageRoles = \App\Core\Session::hasPermission('role.manage')
                     <?php endforeach; ?>
                 </tbody>
             </table>
-        </div>
-    </section>
+    </div>
+</section>
 
-    <?php if ($canManageRoles): ?>
-    <section class="card">
-        <div class="card-header">
-            <h2>Neue Rolle anlegen</h2>
+<?php if ($canManageRoles): ?>
+<div id="modal-create-role" class="app-modal-overlay" data-modal-overlay="true" role="dialog" aria-modal="true" aria-labelledby="createRoleModalTitle">
+    <div class="app-modal-dialog">
+        <div class="flex-between mb-lg">
+            <h3 id="createRoleModalTitle" class="mt-0 mb-0">Neue Rolle anlegen</h3>
+            <button type="button" class="btn btn-ghost btn-sm" data-modal-close="modal-create-role" aria-label="Schließen"><?= svg_icon('x') ?></button>
         </div>
 
         <form method="post" action="/admin/roles" class="form-stack">
             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
 
-            <div class="form-group">
+            <div class="form-group mb-0">
                 <label for="slug">Kennung *</label>
                 <input type="text" id="slug" name="slug" class="form-control" required minlength="2" maxlength="50" pattern="^[a-z0-9_-]+$" placeholder="z. B. facility_manager">
                 <small class="text-muted">Nur Kleinbuchstaben, Ziffern, Unterstrich und Bindestrich.</small>
             </div>
 
-            <div class="form-group">
+            <div class="form-group mb-0">
                 <label for="name">Name *</label>
                 <input type="text" id="name" name="name" class="form-control" required maxlength="100" placeholder="z. B. Facility Manager">
             </div>
 
-            <div class="form-group">
+            <div class="form-group mb-0">
                 <label for="description">Beschreibung</label>
                 <textarea id="description" name="description" class="form-control" rows="2"></textarea>
             </div>
 
-            <div class="form-group">
+            <div class="form-group mb-0">
                 <label for="base_role">Basistyp *</label>
                 <select id="base_role" name="base_role" class="form-control" required>
                     <?php foreach ($baseRoles as $bRole): ?>
@@ -224,8 +230,11 @@ $canManageRoles = \App\Core\Session::hasPermission('role.manage')
                 </select>
             </div>
 
-            <button type="submit" class="btn btn-primary btn-block">Rolle anlegen</button>
+            <div class="form-actions-end">
+                <button type="button" class="btn btn-outline" data-modal-close="modal-create-role">Abbrechen</button>
+                <button type="submit" class="btn btn-primary">Rolle anlegen</button>
+            </div>
         </form>
-    </section>
-    <?php endif; ?>
+    </div>
 </div>
+<?php endif; ?>

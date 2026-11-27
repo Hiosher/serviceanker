@@ -11,10 +11,12 @@ use App\Core\Session;
 $newApiKey = Session::getFlash('new_api_key');
 $csrfToken = Session::getCsrfToken();
 ?>
-<div class="adm-int-toolbar justify-content-end">
-    <a href="/cmdb" class="btn btn-outline btn-sm">
-        <?= svg_icon('arrow-left') ?> Zurück zum Inventar
-    </a>
+<div class="page-toolbar">
+    <div class="page-toolbar-left">
+        <a href="/cmdb" class="btn btn-outline btn-sm">
+            <?= svg_icon('arrow-left') ?> Zurück zum Inventar
+        </a>
+    </div>
 </div>
 
 <?php if ($newApiKey): ?>
@@ -35,12 +37,13 @@ $csrfToken = Session::getCsrfToken();
     </div>
 <?php endif; ?>
 
-<div class="grid-two-col mb-lg">
-    <div class="card">
-        <div class="card-header flex-between">
-            <h3>API-Schlüssel</h3>
-            <span class="badge badge-neutral"><?= (int) count($keys) ?> Schlüssel</span>
-        </div>
+<div class="card mb-lg">
+    <div class="card-header flex-between">
+        <span class="badge badge-neutral"><?= (int) count($keys) ?> Schlüssel</span>
+        <button type="button" class="btn btn-primary btn-sm" data-modal-open="modal-create-api-key">
+            <?= svg_icon('plus') ?> Neuer Schlüssel
+        </button>
+    </div>
         <div class="card-body p-0">
             <div class="table-responsive">
                 <table class="table table-hover mb-0">
@@ -108,44 +111,49 @@ $csrfToken = Session::getCsrfToken();
                         <?php endif; ?>
                     </tbody>
                 </table>
-            </div>
         </div>
     </div>
-
-    <div class="card">
-        <div class="card-header">
-            <h3>Neuen Schlüssel erstellen</h3>
+    <div class="card-footer">
+        <div class="adm-int-endpoint-meta text-muted mt-0">
+            <strong>Schnittstelle:</strong> <code class="adm-int-code-chip text-mono">POST /api/v1/cmdb/ingest</code>
+            &middot; Header: <code class="adm-int-code-chip text-mono">X-API-Key: sa_disc_...</code> &middot; Format: JSON
         </div>
-        <div class="card-body">
-            <form method="post" action="/admin/cmdb/api-keys" class="form-stack">
-                <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
+    </div>
+</div>
 
-                <div class="form-group mb-0">
-                    <label for="name">Bezeichnung *</label>
-                    <input type="text" id="name" name="name" class="form-control" required placeholder="z. B. Intune Sync Agent, Lansweeper DC1">
+<div id="modal-create-api-key" class="app-modal-overlay" data-modal-overlay="true" role="dialog" aria-modal="true" aria-labelledby="createApiKeyModalTitle">
+    <div class="app-modal-dialog">
+        <div class="flex-between mb-lg">
+            <h3 id="createApiKeyModalTitle" class="mt-0 mb-0">Neuen Schlüssel erstellen</h3>
+            <button type="button" class="btn btn-ghost btn-sm" data-modal-close="modal-create-api-key" aria-label="Schließen"><?= svg_icon('x') ?></button>
+        </div>
+
+        <form method="post" action="/admin/cmdb/api-keys" class="form-stack">
+            <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
+
+            <div class="form-group mb-0">
+                <label for="name">Bezeichnung *</label>
+                <input type="text" id="name" name="name" class="form-control" required placeholder="z. B. Intune Sync Agent, Lansweeper DC1">
+            </div>
+
+            <div class="form-group mb-0">
+                <label>Erlaubte Gerätetypen (optional)</label>
+                <div class="adm-int-check-pills">
+                    <?php foreach ($ciTypes as $ct): ?>
+                        <label class="adm-int-check-pill">
+                            <input type="checkbox" name="allowed_ci_types[]" value="<?= e($ct->value) ?>">
+                            <span><?= e($ct->label()) ?></span>
+                        </label>
+                    <?php endforeach; ?>
                 </div>
+            </div>
 
-                <div class="form-group mb-0">
-                    <label>Erlaubte Gerätetypen (optional)</label>
-                    <div class="adm-int-check-pills">
-                        <?php foreach ($ciTypes as $ct): ?>
-                            <label class="adm-int-check-pill">
-                                <input type="checkbox" name="allowed_ci_types[]" value="<?= e($ct->value) ?>">
-                                <span><?= e($ct->label()) ?></span>
-                            </label>
-                        <?php endforeach; ?>
-                    </div>
-                </div>
-
-                <button type="submit" class="btn btn-primary btn-block">
+            <div class="form-actions-end">
+                <button type="button" class="btn btn-outline" data-modal-close="modal-create-api-key">Abbrechen</button>
+                <button type="submit" class="btn btn-primary">
                     <?= svg_icon('key') ?> Schlüssel erstellen
                 </button>
-            </form>
-
-            <div class="adm-int-endpoint-meta text-muted">
-                <strong>Schnittstelle:</strong> <code class="adm-int-code-chip text-mono">POST /api/v1/cmdb/ingest</code><br>
-                Header: <code class="adm-int-code-chip text-mono">X-API-Key: sa_disc_...</code> · Format: JSON
             </div>
-        </div>
+        </form>
     </div>
 </div>

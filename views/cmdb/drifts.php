@@ -6,36 +6,37 @@
  * @var list<\App\Models\ConfigurationItem> $allCis
  */
 ?>
-<div class="card mb-lg">
-    <div class="card-header flex-between justify-content-end">
-        <div class="action-group">
-            <a href="/cmdb" class="btn btn-outline btn-sm">Inventar (CMDB)</a>
-            <a href="/cmdb/baselines" class="btn btn-outline btn-sm">Baselines</a>
-            <a href="/cmdb/drifts" class="btn btn-secondary btn-sm">Abweichungen (Drifts)</a>
-            <a href="/cmdb/health" class="btn btn-outline btn-sm">Prüfregeln (Health)</a>
-        </div>
+<div class="page-toolbar">
+    <div class="page-toolbar-left">
+        <span class="badge badge-neutral"><?= (int) count($drifts) ?> Abweichungen</span>
     </div>
+    <div class="page-toolbar-right action-group">
+        <a href="/cmdb" class="btn btn-outline btn-sm">Inventar (CMDB)</a>
+        <a href="/cmdb/baselines" class="btn btn-outline btn-sm">Baselines</a>
+        <a href="/cmdb/health" class="btn btn-outline btn-sm">Prüfregeln (Health)</a>
+    </div>
+</div>
 
-    <div class="card-body">
-        <form method="get" action="/cmdb/drifts" class="filter-bar">
-            <div class="form-group">
-                <label for="filter-ci">Nach Inventarobjekt (CI) filtern</label>
-                <select id="filter-ci" name="ci_id" class="form-control form-control-sm" data-submit-on-change="true">
-                    <option value="">Alle Objekte mit Abweichung anzeigen</option>
-                    <?php foreach ($allCis as $c): ?>
-                        <option value="<?= (int) $c->id ?>" <?= $selectedCiId === $c->id ? 'selected' : '' ?>>
-                            <?= e($c->ciNumber) ?> – <?= e($c->name) ?>
-                        </option>
-                    <?php endforeach; ?>
-                </select>
-            </div>
+<div class="card filter-card mb-lg">
+    <form method="get" action="/cmdb/drifts" class="filter-bar">
+        <div class="form-group filter-field-search">
+            <label for="filter-ci">Nach Inventarobjekt (CI) filtern</label>
+            <select id="filter-ci" name="ci_id" class="form-control form-control-sm" data-submit-on-change="true">
+                <option value="">Alle Objekte mit Abweichung anzeigen</option>
+                <?php foreach ($allCis as $c): ?>
+                    <option value="<?= (int) $c->id ?>" <?= $selectedCiId === $c->id ? 'selected' : '' ?>>
+                        <?= e($c->ciNumber) ?> – <?= e($c->name) ?>
+                    </option>
+                <?php endforeach; ?>
+            </select>
+        </div>
+        <div class="filter-actions">
+            <button type="submit" class="btn btn-secondary btn-sm"><?= svg_icon('search') ?> Filtern</button>
             <?php if ($selectedCiId !== null): ?>
-                <div class="filter-actions">
-                    <a href="/cmdb/drifts" class="btn btn-outline btn-sm">Zurücksetzen</a>
-                </div>
+                <a href="/cmdb/drifts" class="btn btn-outline btn-sm">Zurücksetzen</a>
             <?php endif; ?>
-        </form>
-    </div>
+        </div>
+    </form>
 </div>
 
 <div class="card">

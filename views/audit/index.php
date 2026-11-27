@@ -8,11 +8,20 @@
  */
 $canViewIp = \App\Core\Session::hasPermission('audit.view_ip');
 ?>
-<section class="card mb-lg">
+<?php
+$hasActiveFilters = !empty($filter->entityType) || !empty($filter->action) || ($filter->limit !== 100 && $filter->limit !== 50);
+?>
+<div class="page-toolbar">
+    <div class="page-toolbar-left">
+        <span class="badge badge-neutral"><?= e($totalCount) ?> Protokolleinträge</span>
+    </div>
+</div>
+
+<section class="card filter-card mb-lg">
     <form method="get" action="/audit" class="filter-bar">
-        <div class="form-group">
+        <div class="form-group filter-field">
             <label for="entity_type">Objekt (Entität)</label>
-            <select name="entity_type" id="entity_type" class="form-control">
+            <select name="entity_type" id="entity_type" class="form-control form-control-sm" data-submit-on-change="true">
                 <option value="">Alle Objekte</option>
                 <?php foreach ($entityTypes as $type): ?>
                     <option value="<?= e($type) ?>" <?= $filter->entityType === $type ? 'selected' : '' ?>>
@@ -22,9 +31,9 @@ $canViewIp = \App\Core\Session::hasPermission('audit.view_ip');
             </select>
         </div>
 
-        <div class="form-group">
+        <div class="form-group filter-field">
             <label for="action">Aktion</label>
-            <select name="action" id="action" class="form-control">
+            <select name="action" id="action" class="form-control form-control-sm" data-submit-on-change="true">
                 <option value="">Alle Aktionen</option>
                 <?php foreach ($actions as $act): ?>
                     <option value="<?= e($act) ?>" <?= $filter->action === $act ? 'selected' : '' ?>>
@@ -34,9 +43,9 @@ $canViewIp = \App\Core\Session::hasPermission('audit.view_ip');
             </select>
         </div>
 
-        <div class="form-group">
+        <div class="form-group filter-field">
             <label for="limit">Anzahl</label>
-            <select name="limit" id="limit" class="form-control">
+            <select name="limit" id="limit" class="form-control form-control-sm" data-submit-on-change="true">
                 <?php foreach ([50, 100, 250, 500] as $lim): ?>
                     <option value="<?= e($lim) ?>" <?= $filter->limit === $lim ? 'selected' : '' ?>>
                         <?= e($lim) ?>
@@ -46,8 +55,10 @@ $canViewIp = \App\Core\Session::hasPermission('audit.view_ip');
         </div>
 
         <div class="filter-actions">
-            <button type="submit" class="btn btn-primary">Filtern</button>
-            <a href="/audit" class="btn btn-outline">Zurücksetzen</a>
+            <button type="submit" class="btn btn-secondary btn-sm"><?= svg_icon('search') ?> Filtern</button>
+            <?php if ($hasActiveFilters): ?>
+                <a href="/audit" class="btn btn-outline btn-sm">Zurücksetzen</a>
+            <?php endif; ?>
         </div>
     </form>
 </section>

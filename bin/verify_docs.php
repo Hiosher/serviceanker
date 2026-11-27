@@ -467,6 +467,14 @@ foreach ($viewFiles as $viewPath) {
         $guiViolations[] = "$relView: Nicht-standardisierte Badge-/Button-Klasse '{$mBadge[0]}' gefunden (§ 5.3 / § 5.5)";
     }
 
+    if (preg_match('/\b(adm-cr-header|adm-macro-header|adm-int-toolbar|adm-scim-toolbar|adm-mail-page-header|adm-mail-hub-header|adm-cr-filter-bar|adm-cat-filter-bar|adm-mail-filter-form|adm-macro-filter-form|data-filter-bar|irm-page-toolbar|content-header)\b/', $viewContent, $mLayout)) {
+        $guiViolations[] = "$relView: Veraltete modul-spezifische Toolbar-/Filter-Klasse '{$mLayout[1]}' gefunden – bitte .page-toolbar / .filter-card / .filter-bar verwenden (§ 4.6 / § 5.3.1, F-069)";
+    }
+
+    if (preg_match('/\bdata-auto-submit\s*=/', $viewContent)) {
+        $guiViolations[] = "$relView: Veraltetes Attribut 'data-auto-submit' gefunden – bitte einheitlich 'data-submit-on-change=\"true\"' verwenden (§ 5.3.1, F-069)";
+    }
+
     if (preg_match('/\b(?:alert|confirm|prompt)\s*\(/', $viewContent, $mDlg)) {
         $guiViolations[] = "$relView: Nativer Browser-Dialog '{$mDlg[0]}' gefunden (§ 5.9)";
     }

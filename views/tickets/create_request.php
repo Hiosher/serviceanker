@@ -21,12 +21,14 @@ $selectedCategory = $selectedCategory ?? '';
 ?>
 
 <?php if ($activeItem === null): ?>
+    <div class="page-toolbar">
+        <div class="page-toolbar-left">
+            <a href="/tickets" class="btn btn-outline btn-sm"><?= svg_icon('arrow-left') ?> Zurück zur Übersicht</a>
+        </div>
+    </div>
+
     <!-- Katalog-Übersicht mit Such- und Filterfunktion -->
     <section class="card">
-        <div class="card-header flex-between justify-content-end">
-            <a href="/tickets" class="btn btn-outline btn-sm">&larr; Zurück</a>
-        </div>
-
         <?php if ($catalogItems === []): ?>
             <div class="alert alert-error">Es sind aktuell keine Leistungen im Servicekatalog hinterlegt.</div>
         <?php else: ?>

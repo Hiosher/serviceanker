@@ -81,7 +81,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (
         window.location.pathname.startsWith('/app-procurement') ||
         window.location.pathname.startsWith('/procurement') ||
-        document.querySelector('select[data-auto-submit="true"], #proc-wizard-form, #procurement-dossier-root, .proc-test-matrix')
+        document.querySelector('#proc-wizard-form, #procurement-dossier-root, .proc-test-matrix')
     ) {
         importModule('./modules/procurement.js').then((m) => m.initProcurement());
     }

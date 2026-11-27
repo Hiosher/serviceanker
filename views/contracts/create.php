@@ -7,8 +7,10 @@
  */
 $currentUserId = (int) \App\Core\Session::get('user_id', 0);
 ?>
-<div class="mb-lg flex-between">
-    <a href="/contracts" class="btn btn-outline btn-sm"><?= svg_icon('arrow-left') ?> Zurück zur Übersicht</a>
+<div class="page-toolbar">
+    <div class="page-toolbar-left">
+        <a href="/contracts" class="btn btn-outline btn-sm"><?= svg_icon('arrow-left') ?> Zurück zur Übersicht</a>
+    </div>
 </div>
 
 <div class="card form-card-medium">

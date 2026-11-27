@@ -17,65 +17,69 @@ $canManage = Session::hasPermission('template.manage')
     && Session::get('role_slug') !== 'revisor';
 $csrfToken = Session::getCsrfToken();
 ?>
-<div class="card">
-    <div class="card-header flex-between">
+<div class="page-toolbar">
+    <div class="page-toolbar-left">
         <span class="badge badge-neutral"><?= (int) count($templates) ?> Vorlagen</span>
-        <?php if ($canManage): ?>
-            <div class="action-group">
-                <a href="/admin/templates/create?type=incident" class="btn btn-outline btn-sm">
-                    <?= svg_icon('plus') ?> Neue Störungsvorlage
-                </a>
-                <a href="/admin/templates/create?type=service_request" class="btn btn-outline btn-sm">
-                    <?= svg_icon('plus') ?> Neue Anfragenvorlage
-                </a>
-                <a href="/admin/templates/create?type=change" class="btn btn-primary btn-sm">
-                    <?= svg_icon('plus') ?> Neue Änderungsvorlage
-                </a>
-            </div>
-        <?php endif; ?>
     </div>
+    <?php if ($canManage): ?>
+        <div class="page-toolbar-right action-group">
+            <a href="/admin/templates/create?type=incident" class="btn btn-outline btn-sm">
+                <?= svg_icon('plus') ?> Neue Störungsvorlage
+            </a>
+            <a href="/admin/templates/create?type=service_request" class="btn btn-outline btn-sm">
+                <?= svg_icon('plus') ?> Neue Anfragenvorlage
+            </a>
+            <a href="/admin/templates/create?type=change" class="btn btn-primary btn-sm">
+                <?= svg_icon('plus') ?> Neue Änderungsvorlage
+            </a>
+        </div>
+    <?php endif; ?>
+</div>
 
+<div class="card filter-card mb-lg">
+    <form method="get" action="/admin/templates" class="filter-bar">
+        <div class="form-group filter-field">
+            <label for="filter_type">Vorlagentyp</label>
+            <select id="filter_type" name="type" class="form-control form-control-sm" data-submit-on-change="true">
+                <option value="">– Alle Typen –</option>
+                <option value="incident" <?= ($selectedType === TicketType::INCIDENT) ? 'selected' : '' ?>>Störungen</option>
+                <option value="service_request" <?= ($selectedType === TicketType::SERVICE_REQUEST) ? 'selected' : '' ?>>Anfragen</option>
+                <option value="change" <?= ($selectedType === TicketType::CHANGE) ? 'selected' : '' ?>>Änderungen (RFC)</option>
+            </select>
+        </div>
+
+        <div class="form-group filter-field">
+            <label for="filter_status">Status</label>
+            <select id="filter_status" name="status" class="form-control form-control-sm" data-submit-on-change="true">
+                <option value="">– Alle –</option>
+                <option value="active" <?= ($selectedStatus === 'active') ? 'selected' : '' ?>>Aktiv</option>
+                <option value="inactive" <?= ($selectedStatus === 'inactive') ? 'selected' : '' ?>>Deaktiviert</option>
+            </select>
+        </div>
+
+        <div class="form-group filter-field">
+            <label for="filter_category">Kategorie</label>
+            <select id="filter_category" name="category" class="form-control form-control-sm" data-submit-on-change="true">
+                <option value="">– Alle Kategorien –</option>
+                <?php foreach ($categories as $cat): ?>
+                    <option value="<?= e((string) $cat) ?>" <?= ($selectedCategory === $cat) ? 'selected' : '' ?>><?= e((string) $cat) ?></option>
+                <?php endforeach; ?>
+            </select>
+        </div>
+
+        <div class="filter-actions">
+            <button type="submit" class="btn btn-sm btn-secondary">
+                <?= svg_icon('search') ?> Filtern
+            </button>
+            <?php if ($selectedType !== null || $selectedStatus !== '' || $selectedCategory !== ''): ?>
+                <a href="/admin/templates" class="btn btn-sm btn-outline">Zurücksetzen</a>
+            <?php endif; ?>
+        </div>
+    </form>
+</div>
+
+<div class="card">
     <div class="card-body">
-        <form method="get" action="/admin/templates" class="filter-bar adm-tpl-filter-bar mb-lg">
-            <div class="form-group mb-0 adm-tpl-filter-field">
-                <label for="filter_type">Vorlagentyp</label>
-                <select id="filter_type" name="type" class="form-control form-control-sm">
-                    <option value="">– Alle Typen –</option>
-                    <option value="incident" <?= ($selectedType === TicketType::INCIDENT) ? 'selected' : '' ?>>Störungen</option>
-                    <option value="service_request" <?= ($selectedType === TicketType::SERVICE_REQUEST) ? 'selected' : '' ?>>Anfragen</option>
-                    <option value="change" <?= ($selectedType === TicketType::CHANGE) ? 'selected' : '' ?>>Änderungen (RFC)</option>
-                </select>
-            </div>
-
-            <div class="form-group mb-0 adm-tpl-filter-field">
-                <label for="filter_status">Status</label>
-                <select id="filter_status" name="status" class="form-control form-control-sm">
-                    <option value="">– Alle –</option>
-                    <option value="active" <?= ($selectedStatus === 'active') ? 'selected' : '' ?>>Aktiv</option>
-                    <option value="inactive" <?= ($selectedStatus === 'inactive') ? 'selected' : '' ?>>Deaktiviert</option>
-                </select>
-            </div>
-
-            <div class="form-group mb-0 adm-tpl-filter-field">
-                <label for="filter_category">Kategorie</label>
-                <select id="filter_category" name="category" class="form-control form-control-sm">
-                    <option value="">– Alle Kategorien –</option>
-                    <?php foreach ($categories as $cat): ?>
-                        <option value="<?= e((string) $cat) ?>" <?= ($selectedCategory === $cat) ? 'selected' : '' ?>><?= e((string) $cat) ?></option>
-                    <?php endforeach; ?>
-                </select>
-            </div>
-
-            <div class="action-group">
-                <button type="submit" class="btn btn-sm btn-secondary">
-                    <?= svg_icon('filter') ?> Filtern
-                </button>
-                <?php if ($selectedType !== null || $selectedStatus !== '' || $selectedCategory !== ''): ?>
-                    <a href="/admin/templates" class="btn btn-sm btn-outline">Zurücksetzen</a>
-                <?php endif; ?>
-            </div>
-        </form>
-
         <div class="table-responsive">
             <table class="table table-hover mb-0">
                 <thead>

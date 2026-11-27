@@ -25,11 +25,10 @@ $csrfToken = \App\Core\Session::getCsrfToken();
     </div>
 <?php endif; ?>
 
-<div class="grid-admin-users" data-admin-service-routing="service-centers">
-    <!-- Linke Spalte: Bestehende Service-Center -->
+<div data-admin-service-routing="service-centers">
     <section class="card">
         <div class="card-header flex-between">
-            <h2>Service-Center (<?= count($centers) ?>)</h2>
+            <span class="badge badge-neutral"><?= count($centers) ?> Service-Center</span>
             <div class="action-group">
                 <?php if ($canManage): ?>
                     <button type="button" class="btn btn-sm btn-secondary" data-sc-dialog-open="dialog-manage-groups">
@@ -37,6 +36,11 @@ $csrfToken = \App\Core\Session::getCsrfToken();
                     </button>
                 <?php endif; ?>
                 <a href="/tickets" class="btn btn-sm btn-outline"><?= svg_icon('ticket') ?> Tickets</a>
+                <?php if ($canManage): ?>
+                    <button type="button" class="btn btn-primary btn-sm" data-modal-open="modal-create-service-center">
+                        <?= svg_icon('plus') ?> Neues Service-Center
+                    </button>
+                <?php endif; ?>
             </div>
         </div>
 
@@ -176,132 +180,142 @@ $csrfToken = \App\Core\Session::getCsrfToken();
         </div>
     </section>
 
-    <!-- Rechte Spalte: Neues Service-Center anlegen -->
+    <!-- Modal: Neues Service-Center anlegen -->
     <?php if ($canManage): ?>
-        <section class="card">
-            <div class="card-header">
-                <h2>Neues Service-Center</h2>
-            </div>
-
-            <form method="post" action="/admin/service-centers" class="form-stack">
-                <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
-
-                <div class="form-group">
-                    <label for="slug">Kennung *</label>
-                    <input type="text" id="slug" name="slug" class="form-control" required minlength="2" maxlength="50"
-                           pattern="^[a-z0-9_-]+$" placeholder="z. B. hr, facility, finance">
+        <div id="modal-create-service-center" class="app-modal-overlay" data-modal-overlay="true" role="dialog" aria-modal="true" aria-labelledby="createServiceCenterModalTitle">
+            <div class="app-modal-dialog app-modal-dialog-lg">
+                <div class="flex-between mb-lg">
+                    <h3 id="createServiceCenterModalTitle" class="mt-0 mb-0">Neues Service-Center anlegen</h3>
+                    <button type="button" class="btn btn-ghost btn-sm" data-modal-close="modal-create-service-center" aria-label="Schließen"><?= svg_icon('x') ?></button>
                 </div>
 
-                <div class="form-group">
-                    <label for="code_prefix">Kürzel (Ticket-Nummern) *</label>
-                    <input type="text" id="code_prefix" name="code_prefix" class="form-control adm-sc-uppercase" required minlength="2" maxlength="10"
-                           placeholder="z. B. HR, FAC, ORGA, IT">
-                </div>
+                <form method="post" action="/admin/service-centers" class="form-stack">
+                    <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
 
-                <div class="form-group">
-                    <label for="name">Name *</label>
-                    <input type="text" id="name" name="name" class="form-control" required minlength="2" maxlength="100"
-                           placeholder="z. B. Personalwesen &amp; HR">
-                </div>
+                    <div class="grid-two-col">
+                        <div class="form-group mb-0">
+                            <label for="slug">Kennung *</label>
+                            <input type="text" id="slug" name="slug" class="form-control" required minlength="2" maxlength="50"
+                                   pattern="^[a-z0-9_-]+$" placeholder="z. B. hr, facility, finance">
+                        </div>
 
-                <div class="form-group">
-                    <label for="description">Beschreibung</label>
-                    <textarea id="description" name="description" rows="2" class="form-control"></textarea>
-                </div>
-
-                <div class="form-group">
-                    <label for="contact_email">Kontakt-E-Mail</label>
-                    <input type="email" id="contact_email" name="contact_email" class="form-control"
-                           placeholder="z. B. hr-service@unternehmen.local">
-                </div>
-
-                <div class="form-group">
-                    <label class="adm-sc-check-item">
-                        <input type="checkbox" name="is_confidential" value="1">
-                        <span>
-                            <strong><?= svg_icon('lock') ?> Vertraulich</strong>
-                            <span class="d-block adm-sc-check-hint">
-                                Nur zugewiesene Bearbeiter und Gruppen haben Zugriff auf Tickets.
-                            </span>
-                        </span>
-                    </label>
-                </div>
-
-                <div class="form-group">
-                    <label class="radio-inline-label">
-                        <input type="checkbox" name="is_active" value="1" checked>
-                        <span>Aktivieren</span>
-                    </label>
-                </div>
-
-                <div class="form-group">
-                    <label class="adm-sc-check-item">
-                        <input type="checkbox" name="is_csat_enabled" value="1">
-                        <span>
-                            <strong><?= svg_icon('star') ?> Zufriedenheitsumfrage (CSAT) aktivieren</strong>
-                            <span class="d-block adm-sc-check-hint">
-                                Sendet nach Lösung eine Zufriedenheitsumfrage an den Melder.
-                            </span>
-                        </span>
-                    </label>
-                </div>
-
-                <div class="form-group">
-                    <label class="adm-sc-check-item">
-                        <input type="checkbox" name="ai_enabled" value="1" checked>
-                        <span>
-                            <strong><?= svg_icon('sparkles') ?> KI-Assistenten für dieses Center erlauben</strong>
-                            <span class="d-block adm-sc-check-hint">
-                                Ermöglicht Antwortvorschläge, Zusammenfassungen und Triage. Für sensible Bereiche (z. B. HR) abwählbar.
-                            </span>
-                        </span>
-                    </label>
-                </div>
-
-                <?php if ($customGroups !== []): ?>
-                    <div class="form-group">
-                        <label for="create_custom_group_ids">Benutzerdefinierte Gruppen als Bearbeiter</label>
-                        <select id="create_custom_group_ids" name="custom_group_ids[]" class="form-control" multiple data-searchable="true" data-placeholder="– Gruppen auswählen –">
-                            <?php foreach ($customGroups as $cg): ?>
-                                <option value="<?= (int) $cg->id ?>" data-badge="<?= e($cg->name) ?>">
-                                    <?= e($cg->name) ?> (<?= (int) $cg->memberCount ?> <?= $cg->memberCount === 1 ? 'Mitglied' : 'Mitglieder' ?>)
-                                </option>
-                            <?php endforeach; ?>
-                        </select>
-                    </div>
-                <?php endif; ?>
-
-                <?php if ($knownLdapGroups !== []): ?>
-                    <div class="form-group">
-                        <label for="create_ldap_groups">LDAP-Gruppen als Bearbeiter</label>
-                        <select id="create_ldap_groups" name="ldap_groups[]" class="form-control" multiple data-searchable="true" data-placeholder="– LDAP-Gruppen auswählen –">
-                            <?php foreach ($knownLdapGroups as $lgName): ?>
-                                <option value="<?= e($lgName) ?>" data-badge="<?= e($lgName) ?>">
-                                    <?= e($lgName) ?>
-                                </option>
-                            <?php endforeach; ?>
-                        </select>
-                        <div class="adm-sc-ldap-extra">
-                            <input type="text" name="new_ldap_group" class="form-control form-control-sm"
-                                   placeholder="Weitere LDAP-Gruppe hinzufügen (optional)">
+                        <div class="form-group mb-0">
+                            <label for="code_prefix">Kürzel (Ticket-Nummern) *</label>
+                            <input type="text" id="code_prefix" name="code_prefix" class="form-control adm-sc-uppercase" required minlength="2" maxlength="10"
+                                   placeholder="z. B. HR, FAC, ORGA, IT">
                         </div>
                     </div>
-                <?php endif; ?>
 
-                <div class="form-group">
-                    <label for="create_agent_user_ids">Einzelne Bearbeiter zuweisen</label>
-                    <select id="create_agent_user_ids" name="agent_user_ids[]" class="form-control" multiple data-searchable="true" data-placeholder="– Bearbeiter auswählen –">
-                        <?php foreach ($staffUsers as $staff): ?>
-                            <option value="<?= (int) $staff->id ?>" data-badge="<?= e($staff->fullName()) ?>">
-                                <?= e($staff->fullName()) ?> (<?= e($staff->role->value) ?>, <?= e($staff->email) ?>)
-                            </option>
-                        <?php endforeach; ?>
-                    </select>
-                </div>
+                    <div class="grid-two-col">
+                        <div class="form-group mb-0">
+                            <label for="name">Name *</label>
+                            <input type="text" id="name" name="name" class="form-control" required minlength="2" maxlength="100"
+                                   placeholder="z. B. Personalwesen &amp; HR">
+                        </div>
 
-                <button type="submit" class="btn btn-primary btn-block">Service-Center anlegen</button>
-            </form>
-        </section>
+                        <div class="form-group mb-0">
+                            <label for="contact_email">Kontakt-E-Mail</label>
+                            <input type="email" id="contact_email" name="contact_email" class="form-control"
+                                   placeholder="z. B. hr-service@unternehmen.local">
+                        </div>
+                    </div>
+
+                    <div class="form-group mb-0">
+                        <label for="description">Beschreibung</label>
+                        <textarea id="description" name="description" rows="2" class="form-control"></textarea>
+                    </div>
+
+                    <div class="form-group mb-0">
+                        <label class="adm-sc-check-item">
+                            <input type="checkbox" name="is_confidential" value="1">
+                            <span>
+                                <strong><?= svg_icon('lock') ?> Vertraulich</strong>
+                                <span class="d-block adm-sc-check-hint">
+                                    Nur zugewiesene Bearbeiter und Gruppen haben Zugriff auf Tickets.
+                                </span>
+                            </span>
+                        </label>
+                    </div>
+
+                    <div class="form-group mb-0">
+                        <label class="radio-inline-label">
+                            <input type="checkbox" name="is_active" value="1" checked>
+                            <span>Aktivieren</span>
+                        </label>
+                    </div>
+
+                    <div class="form-group mb-0">
+                        <label class="adm-sc-check-item">
+                            <input type="checkbox" name="is_csat_enabled" value="1">
+                            <span>
+                                <strong><?= svg_icon('star') ?> Zufriedenheitsumfrage (CSAT) aktivieren</strong>
+                                <span class="d-block adm-sc-check-hint">
+                                    Sendet nach Lösung eine Zufriedenheitsumfrage an den Melder.
+                                </span>
+                            </span>
+                        </label>
+                    </div>
+
+                    <div class="form-group mb-0">
+                        <label class="adm-sc-check-item">
+                            <input type="checkbox" name="ai_enabled" value="1" checked>
+                            <span>
+                                <strong><?= svg_icon('sparkles') ?> KI-Assistenten für dieses Center erlauben</strong>
+                                <span class="d-block adm-sc-check-hint">
+                                    Ermöglicht Antwortvorschläge, Zusammenfassungen und Triage. Für sensible Bereiche (z. B. HR) abwählbar.
+                                </span>
+                            </span>
+                        </label>
+                    </div>
+
+                    <?php if ($customGroups !== []): ?>
+                        <div class="form-group mb-0">
+                            <label for="create_custom_group_ids">Benutzerdefinierte Gruppen als Bearbeiter</label>
+                            <select id="create_custom_group_ids" name="custom_group_ids[]" class="form-control" multiple data-searchable="true" data-placeholder="– Gruppen auswählen –">
+                                <?php foreach ($customGroups as $cg): ?>
+                                    <option value="<?= (int) $cg->id ?>" data-badge="<?= e($cg->name) ?>">
+                                        <?= e($cg->name) ?> (<?= (int) $cg->memberCount ?> <?= $cg->memberCount === 1 ? 'Mitglied' : 'Mitglieder' ?>)
+                                    </option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+                    <?php endif; ?>
+
+                    <?php if ($knownLdapGroups !== []): ?>
+                        <div class="form-group mb-0">
+                            <label for="create_ldap_groups">LDAP-Gruppen als Bearbeiter</label>
+                            <select id="create_ldap_groups" name="ldap_groups[]" class="form-control" multiple data-searchable="true" data-placeholder="– LDAP-Gruppen auswählen –">
+                                <?php foreach ($knownLdapGroups as $lgName): ?>
+                                    <option value="<?= e($lgName) ?>" data-badge="<?= e($lgName) ?>">
+                                        <?= e($lgName) ?>
+                                    </option>
+                                <?php endforeach; ?>
+                            </select>
+                            <div class="adm-sc-ldap-extra">
+                                <input type="text" name="new_ldap_group" class="form-control form-control-sm"
+                                       placeholder="Weitere LDAP-Gruppe hinzufügen (optional)">
+                            </div>
+                        </div>
+                    <?php endif; ?>
+
+                    <div class="form-group mb-0">
+                        <label for="create_agent_user_ids">Einzelne Bearbeiter zuweisen</label>
+                        <select id="create_agent_user_ids" name="agent_user_ids[]" class="form-control" multiple data-searchable="true" data-placeholder="– Bearbeiter auswählen –">
+                            <?php foreach ($staffUsers as $staff): ?>
+                                <option value="<?= (int) $staff->id ?>" data-badge="<?= e($staff->fullName()) ?>">
+                                    <?= e($staff->fullName()) ?> (<?= e($staff->role->value) ?>, <?= e($staff->email) ?>)
+                                </option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+
+                    <div class="form-actions-end">
+                        <button type="button" class="btn btn-outline" data-modal-close="modal-create-service-center">Abbrechen</button>
+                        <button type="submit" class="btn btn-primary">Service-Center anlegen</button>
+                    </div>
+                </form>
+            </div>
+        </div>
     <?php endif; ?>
 </div>
 
