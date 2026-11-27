@@ -307,6 +307,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── RequestEntitlementDto.php
 │   │   ├── RequestPermissionGrantDto.php
 │   │   ├── RequestRoleAssignmentGrantDto.php
+│   │   ├── ResetFailedLoginAttemptsDto.php
 │   │   ├── ResolveCiDriftDto.php
 │   │   ├── ResolveConflictDto.php
 │   │   ├── SaveAppearanceSettingsDto.php

@@ -418,6 +418,7 @@ Unter **Administration → Einstellungen → Beschaffung & Compliance-PDF** (`/a
 Unter **Administration → Benutzer** (`/admin/users`) verwaltest du lokale Benutzerkonten:
 
 * **Benutzer anlegen:** Pflichtangaben sind Benutzername, E-Mail-Adresse, Vor- und Nachname sowie die primäre Rolle. Ein Initialpasswort kann vergeben oder direkt per E-Mail-Einladung angefordert werden.
+* **Fehlbedienungszähler zurücksetzen & Konto entsperren:** Sobald für ein Benutzerkonto fehlgeschlagene Anmelde- oder MFA-Versuche erfasst sind (`failed_login_attempts > 0`) oder das Konto vorübergehend gesperrt ist (`locked_until`), kannst du den Zähler in der Benutzerliste (`/admin/users`) sowie in der Bearbeitungsansicht (`/admin/users/{id}/edit`) über die Schaltfläche **„Fehlversuche zurücksetzen“** (`POST /admin/users/{id}/reset-failed-logins`, Berechtigung `can:user.manage`) wieder auf `0` setzen und eine aktive temporäre Kontosperre sofort aufheben. Die Aktion wird atomar im Audit-Log (`action: 'failed_logins_reset'`) protokolliert.
 * **Konto deaktivieren:** Deaktivierte Benutzer können sich nicht mehr anmelden und erhalten keine Benachrichtigungen. Bestehende Ticket-Zuweisungen bleiben zu Revisionszwecken erhalten.
 
 ### 3.2 Die 7 ITIL-Standardrollen & benutzerdefinierte Rollen

@@ -193,6 +193,9 @@ Gemäß **Architekturregel 3, 5, 6 & 7**:
       * Setzt `is_active = 0`, `deactivated_at = now()`, `deactivated_by_user_id = actorUserId`.
       * **Ticket-Übergabe:** Falls `$reassignTicketsToUserId` angegeben ist, werden alle offenen Tickets des Benutzers auf den Ziel-Agenten umgeschrieben. Andernfalls wird die Zuweisung gelöst (`assigned_agent_id = NULL`), damit die Tickets wieder im Gruppen-Pool landen.
     * Schreibt atomar `audit_logs` (`action: 'deactivated'` bzw. `'reactivated'`).
+  * **`resetFailedLoginAttempts(ResetFailedLoginAttemptsDto $dto): User`**:
+    * Setzt den Fehlbedienungszähler (`failed_login_attempts = 0`) sowie eine ggf. aktive temporäre Kontosperre (`locked_until = NULL`) atomar in einer Transaktion zurück (`POST /admin/users/{id}/reset-failed-logins`).
+    * Arbeitet idempotent (kein Update/Audit-Eintrag, wenn Zähler bereits `0` und keine Sperre gesetzt ist) und schreibt atomar `audit_logs` (`entity_type: 'user'`, `action: 'failed_logins_reset'`).
 
 ### 2. `App\Services\RoleService`
 * Kapselt Rollen- und Berechtigungs-Workflows:

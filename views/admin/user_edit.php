@@ -5,7 +5,10 @@ declare(strict_types=1);
  * @var \App\Models\User $user
  * @var list<\App\Models\Role> $roles
  * @var list<string>|null $dualControlSlugs
+ * @var \DateTimeImmutable|null $nowUtc
  */
+$currentUtc = $nowUtc ?? new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
+$isLocked = $user->isLocked($currentUtc);
 ?>
 <div class="adm-usr-toolbar">
     <a href="/admin/users" class="btn btn-sm btn-outline"><?= svg_icon('arrow-left') ?> Zurück</a>
@@ -26,6 +29,10 @@ declare(strict_types=1);
 
             <?php if (!$user->isActive): ?>
                 <span class="badge badge-danger">Deaktiviert</span>
+            <?php elseif ($isLocked): ?>
+                <span class="badge badge-danger">Gesperrt (<?= (int) $user->failedLoginAttempts ?> Fehlversuche)</span>
+            <?php elseif ($user->failedLoginAttempts > 0): ?>
+                <span class="badge badge-warning">Aktiv (<?= (int) $user->failedLoginAttempts ?> Fehlversuche)</span>
             <?php else: ?>
                 <span class="badge badge-success">Aktiv</span>
             <?php endif; ?>
@@ -133,6 +140,24 @@ declare(strict_types=1);
             <?php endif; ?>
         </fieldset>
 
+        <?php if ($user->failedLoginAttempts > 0 || $user->lockedUntil !== null): ?>
+            <fieldset class="adm-usr-fieldset">
+                <legend class="adm-usr-legend">Anmeldesicherheit &amp; Fehlbedienungszähler</legend>
+
+                <div class="adm-usr-reset-panel">
+                    <div>
+                        <strong class="adm-usr-reset-title">Fehlbedienungszähler zurücksetzen</strong>
+                        <span class="adm-usr-reset-desc">
+                            Aktuell erfasste Fehlversuche: <strong><?= (int) $user->failedLoginAttempts ?></strong><?php if ($isLocked && $user->lockedUntil !== null): ?> – Konto vorübergehend gesperrt bis <strong><?= e(\App\Core\View::formatLocal($user->lockedUntil, 'd.m.Y H:i')) ?></strong><?php endif; ?>.
+                        </span>
+                    </div>
+                    <button type="submit" form="form-reset-failed-logins" class="btn btn-outline btn-sm text-warning" data-confirm="Möchtest du den Fehlbedienungszähler für <?= e((string) $user->username) ?> wirklich auf 0 zurücksetzen und eine eventuelle Kontosperre aufheben?" data-confirm-title="Fehlversuche zurücksetzen" data-confirm-type="warning" data-confirm-btn="Zurücksetzen">
+                        <?= svg_icon('unlock') ?> Fehlversuche zurücksetzen
+                    </button>
+                </div>
+            </fieldset>
+        <?php endif; ?>
+
         <div class="form-actions-end">
             <a href="/admin/users" class="btn btn-secondary">Abbrechen</a>
             <button type="submit" class="btn btn-primary">Änderungen speichern</button>
@@ -141,6 +166,12 @@ declare(strict_types=1);
 
     <?php if (!$user->isManagedExternally() && $user->isActive): ?>
         <form id="form-reset-password-mail" method="post" action="/admin/users/<?= (int) $user->id ?>/send-password-reset" class="d-none">
+            <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+        </form>
+    <?php endif; ?>
+
+    <?php if ($user->failedLoginAttempts > 0 || $user->lockedUntil !== null): ?>
+        <form id="form-reset-failed-logins" method="post" action="/admin/users/<?= (int) $user->id ?>/reset-failed-logins" class="d-none">
             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
         </form>
     <?php endif; ?>

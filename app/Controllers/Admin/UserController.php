@@ -9,6 +9,7 @@ use App\Core\Session;
 use App\Core\View;
 use App\DTOs\CreateUserRequestDto;
 use App\DTOs\DeactivateUserDto;
+use App\DTOs\ResetFailedLoginAttemptsDto;
 use App\DTOs\UpdateUserDto;
 use App\Enums\UserRole;
 use App\Exceptions\ValidationException;
@@ -18,6 +19,8 @@ use App\Repositories\UserRepository;
 use App\Services\AuthService;
 use App\Services\PasswordResetService;
 use App\Services\UserService;
+use DateTimeImmutable;
+use DateTimeZone;
 
 final readonly class UserController
 {
@@ -53,6 +56,7 @@ final readonly class UserController
             'users'           => $users,
             'roles'           => $this->roleRepository->findAll(),
             'assignableStaff' => $this->userRepository->findAssignableStaff(),
+            'nowUtc'          => new DateTimeImmutable('now', new DateTimeZone('UTC')),
             'filters'         => [
                 'is_active'   => $isActiveRaw !== null && $isActiveRaw !== '' ? (string) $isActiveRaw : '',
                 'role_id'     => $roleId !== null ? (string) $roleId : '',
@@ -130,6 +134,7 @@ final readonly class UserController
             'user'             => $user,
             'roles'            => $this->roleRepository->findAll(),
             'dualControlSlugs' => $dualControlSlugs,
+            'nowUtc'           => new DateTimeImmutable('now', new DateTimeZone('UTC')),
         ]);
     }
 
@@ -227,6 +232,35 @@ final readonly class UserController
             Session::flash(
                 'success',
                 "Kennwort-Reset-E-Mail wurde erfolgreich an '{$email}' in die Versand-Warteschlange eingereiht."
+            );
+        } catch (ValidationException $e) {
+            Session::flash('error', $e->getMessage());
+        }
+
+        $referer = (string) $request->server('HTTP_REFERER', '');
+        if ($referer !== '' && str_contains($referer, "/admin/users/{$userId}/edit")) {
+            Response::redirect("/admin/users/{$userId}/edit");
+        }
+
+        Response::redirect('/admin/users');
+    }
+
+    public function resetFailedLogins(Request $request, string $id): void
+    {
+        $userId = (int) $id;
+
+        $dto = new ResetFailedLoginAttemptsDto(
+            userId:      $userId,
+            actorUserId: (int) Session::get('user_id', 0),
+            ipAddress:   $request->ip(),
+            userAgent:   $request->userAgent(),
+        );
+
+        try {
+            $updated = $this->userService->resetFailedLoginAttempts($dto);
+            Session::flash(
+                'success',
+                "Fehlbedienungszähler für Benutzer '{$updated->username}' wurde zurückgesetzt und eine eventuelle Kontosperre aufgehoben."
             );
         } catch (ValidationException $e) {
             Session::flash('error', $e->getMessage());

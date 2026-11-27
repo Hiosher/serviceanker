@@ -512,6 +512,24 @@ class UserRepository
         ]);
     }
 
+    public function resetFailedLoginAttempts(int $userId, DateTimeImmutable $nowUtc): void
+    {
+        $timestamp = $nowUtc->setTimezone($this->utc)->format('Y-m-d H:i:s');
+
+        $stmt = $this->pdo->prepare("
+            UPDATE `users`
+            SET `failed_login_attempts` = 0,
+                `locked_until` = NULL,
+                `updated_at` = :updated_at
+            WHERE `id` = :id
+        ");
+
+        $stmt->execute([
+            ':updated_at' => $timestamp,
+            ':id'         => $userId,
+        ]);
+    }
+
     public function recordSuccessfulLogin(int $userId, DateTimeImmutable $loginAtUtc): void
     {
         $stmt = $this->pdo->prepare("

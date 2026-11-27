@@ -92,7 +92,7 @@ Die **Anwendungs-Basis** umfasst die zentrale Systemverwaltung, das Rollen- und 
 ## 5. Betrieb, Audit-Logging & Troubleshooting
 
 * **Audit-Trail-Härtung (`audit_logs`):** Alle schreibenden Operationen in der Anwendungs-Basis erzeugen atomar innerhalb derselben PDO-Transaktion einen `audit_logs`-Eintrag. Bei aktiver DB-Privilegientrennung (`F-030`) besitzt der Laufzeit-Datenbankbenutzer auf `audit_logs` ausschließlich `INSERT`- und `SELECT`-Rechte (kein `UPDATE`/`DELETE`).
-* **Troubleshooting – Administrator ausgesperrt / MFA verloren:**  
-  ServiceAnker schützt das letzte aktive Admin-Konto vor Deaktivierung (*Admin-Lockout-Prevention*). Bei verlorenem Zweitfaktor kann ein zweiter Administrator unter `/admin/users` das MFA-Secret des betroffenen Kontos zurücksetzen.
+* **Troubleshooting – Administrator ausgesperrt / Konto gesperrt / MFA verloren:**  
+  ServiceAnker schützt das letzte aktive Admin-Konto vor Deaktivierung (*Admin-Lockout-Prevention*). Bei fehlgeschlagenen Anmeldeversuchen oder einer vorübergehenden Brute-Force-Sperre kann ein Administrator unter `/admin/users` (oder `/admin/users/{id}/edit`) über **„Fehlversuche zurücksetzen“** (`POST /admin/users/{id}/reset-failed-logins`) den Fehlbedienungszähler auf `0` zurücksetzen und die Sperre sofort aufheben. Bei verlorenem Zweitfaktor kann ein zweiter Administrator unter `/admin/users` das MFA-Secret des betroffenen Kontos zurücksetzen.
 * **Troubleshooting – Worker-Status zeigt „Verzögert“ in `/admin/settings`:**  
   Prüfe, ob der Container `serviceanker_worker` bzw. unter Bare-Metal der Systemd-Service (`serviceanker-worker.service`) oder die Windows-Aufgabenplanung (`serviceanker-windows-worker-tasks.ps1`) aktiv läuft.

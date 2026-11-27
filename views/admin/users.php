@@ -5,10 +5,12 @@ declare(strict_types=1);
  * @var list<\App\Models\User> $users
  * @var list<\App\Models\Role> $roles
  * @var list<\App\Models\User> $assignableStaff
+ * @var \DateTimeImmutable|null $nowUtc
  * @var array{is_active: string, role_id: string, auth_source: string, q: string} $filters
  */
 $canManageUsers = \App\Core\Session::hasPermission('user.manage')
     && \App\Core\Session::get('role_slug') !== 'revisor';
+$currentUtc = $nowUtc ?? new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
 ?>
 <?php
 $hasActiveFilters = $filters['q'] !== '' || $filters['is_active'] !== '' || $filters['role_id'] !== '' || $filters['auth_source'] !== '';
@@ -132,6 +134,13 @@ $hasActiveFilters = $filters['q'] !== '' || $filters['is_active'] !== '' || $fil
                                                 <?= e(\App\Core\View::formatLocal($u->deactivatedAt, 'd.m.Y')) ?>
                                             </div>
                                         <?php endif; ?>
+                                    <?php elseif ($u->isLocked($currentUtc)): ?>
+                                        <span class="badge badge-danger">Gesperrt (<?= (int) $u->failedLoginAttempts ?> Fehlversuche)</span>
+                                        <?php if ($u->lockedUntil !== null): ?>
+                                            <div class="adm-usr-subtext">
+                                                bis <?= e(\App\Core\View::formatLocal($u->lockedUntil, 'd.m.Y H:i')) ?>
+                                            </div>
+                                        <?php endif; ?>
                                     <?php elseif ($u->failedLoginAttempts > 0): ?>
                                         <span class="badge badge-warning">Aktiv (<?= (int) $u->failedLoginAttempts ?> Fehlversuche)</span>
                                     <?php else: ?>
@@ -159,6 +168,14 @@ $hasActiveFilters = $filters['q'] !== '' || $filters['is_active'] !== '' || $fil
                                                     <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                                                     <button type="submit" class="btn btn-sm btn-outline" title="Kennwortreset per Mail anstoßen" data-confirm="Möchtest du wirklich eine Kennwort-Reset-E-Mail an <?= e((string) $u->email) ?> senden?" data-confirm-title="Kennwortreset anfordern" data-confirm-type="primary" data-confirm-btn="E-Mail senden">
                                                         <?= svg_icon('key') ?> Reset-Mail
+                                                    </button>
+                                                </form>
+                                            <?php endif; ?>
+                                            <?php if ($u->failedLoginAttempts > 0 || $u->lockedUntil !== null): ?>
+                                                <form method="post" action="/admin/users/<?= (int) $u->id ?>/reset-failed-logins" class="inline-form">
+                                                    <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                                                    <button type="submit" class="btn btn-sm btn-outline text-warning" title="Fehlbedienungszähler zurücksetzen und Kontosperre aufheben" data-confirm="Möchtest du den Fehlbedienungszähler für <?= e((string) $u->username) ?> wirklich auf 0 zurücksetzen und eine eventuelle Kontosperre aufheben?" data-confirm-title="Fehlversuche zurücksetzen" data-confirm-type="warning" data-confirm-btn="Zurücksetzen">
+                                                        <?= svg_icon('unlock') ?> Fehlversuche zurücksetzen
                                                     </button>
                                                 </form>
                                             <?php endif; ?>

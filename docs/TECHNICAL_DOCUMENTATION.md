@@ -799,7 +799,7 @@ Zur Sicherstellung der Wartbarkeit und Dokumentationsintegrität listet die folg
 | `TicketTransferService` | Übergabe von Tickets zwischen Teams & Service-Centern | `TicketRepository`, `AuditLogRepository` |
 | `TotpService` | RFC 6238 TOTP Multi-Faktor-Authentifizierung, lokale SVG QR-Code-Generierung & Notfall-Wiederherstellungscodes | `UserRepository`, `AuditLoggerService`, `AssetLabelService` |
 | `UserDeputyService` | Verwaltung persönlicher und zeitlich befristeter Stellvertreter-Regelungen für Genehmigungen und Freigaben (F-039) | `UserDeputyRepository`, `UserRepository`, `AuditLoggerService` |
-| `UserService` | Benutzerverwaltung, Selbstsperrenschutz & Profilpflege | `UserRepository`, `User` |
+| `UserService` | Benutzerverwaltung, Selbstsperrenschutz, Zurücksetzen des Fehlbedienungszählers (`resetFailedLoginAttempts`) & Profilpflege | `UserRepository`, `User`, `ResetFailedLoginAttemptsDto` |
 | `UserQuickLinkService` | Verwaltung benutzerspezifischer Schnellzugriffe (Quick-Links / Pins) in der Topbar, URL-Sicherheitsvalidierung, Sortierung und Audit-Logging (F-040) | `UserQuickLinkRepository`, `AuditLoggerService`, `UserQuickLink` |
 | `WebhookQueueService` | SSRF-gesicherter asynchroner Versand von Webhook-Ereignissen | `WebhookRepository`, `WebhookQueueItem` |
 

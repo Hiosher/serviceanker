@@ -284,6 +284,7 @@ $router->get('/admin/users/{id}/edit', [UserController::class, 'edit'], [AuthMid
 $router->post('/admin/users/{id}/edit', [UserController::class, 'update'], [AuthMiddleware::class, 'can:user.manage']);
 $router->post('/admin/users/{id}/toggle-active', [UserController::class, 'toggleActive'], [AuthMiddleware::class, 'can:user.manage']);
 $router->post('/admin/users/{id}/send-password-reset', [UserController::class, 'sendPasswordResetMail'], [AuthMiddleware::class, 'can:user.manage']);
+$router->post('/admin/users/{id}/reset-failed-logins', [UserController::class, 'resetFailedLogins'], [AuthMiddleware::class, 'can:user.manage']);
 $router->post('/admin/users/{id}/reset-mfa', [OidcSecurityController::class, 'resetUserMfa'], [AuthMiddleware::class, 'can:auth_security.manage']);
 
 // F-007: OIDC Single Sign-On & MFA-Richtlinien

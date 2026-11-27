@@ -8,6 +8,7 @@ use App\Core\ClockInterface;
 use App\DTOs\CreateRoleDto;
 use App\DTOs\DeactivateUserDto;
 use App\DTOs\RecordAuditLogDto;
+use App\DTOs\ResetFailedLoginAttemptsDto;
 use App\DTOs\UpdateRoleDto;
 use App\DTOs\UpdateRolePermissionsDto;
 use App\DTOs\UpdateUserDto;
@@ -75,6 +76,9 @@ final class UserRoleManagementTest
         $this->testUserServiceDeactivationReassignsOpenTickets();
         $this->testUserServiceDeactivationUnassignsTicketsWhenTargetIsNull();
         $this->testUserServiceReactivatesUser();
+        $this->testUserServiceResetsFailedLoginAttemptsAndRecordsAuditLog();
+        $this->testUserServiceResetFailedLoginAttemptsIsIdempotentWhenAlreadyZero();
+        $this->testUserServiceResetFailedLoginAttemptsThrowsWhenUserNotFound();
         $this->testRoleServiceCreatesCustomRoleWithAuditLog();
         $this->testRoleServiceValidatesSlugFormatAndUniqueness();
         $this->testRoleServiceProtectsSystemRolesFromDeletion();
@@ -92,6 +96,7 @@ final class UserRoleManagementTest
         $dtos = [
             UpdateUserDto::class,
             DeactivateUserDto::class,
+            ResetFailedLoginAttemptsDto::class,
             CreateRoleDto::class,
             UpdateRoleDto::class,
             UpdateRolePermissionsDto::class,
@@ -776,6 +781,172 @@ final class UserRoleManagementTest
         $this->assertTrue($statusSet['active'] ?? false, 'Benutzer muss wieder aktiv gesetzt sein.');
         $this->assertSame(1, count($recordedAudits), 'Reaktivierung muss auditiert werden.');
         $this->assertSame('reactivated', $recordedAudits[0]->action, 'Action muss reactivated sein.');
+    }
+
+    private function testUserServiceResetsFailedLoginAttemptsAndRecordsAuditLog(): void
+    {
+        $now = $this->clock->now();
+        $lockedUntil = $now->modify('+15 minutes');
+        $recordedAudits = [];
+        $auditLogger = $this->createCapturingAuditLogger($recordedAudits);
+
+        $lockedUser = new User(
+            id: 21,
+            roleId: 2,
+            role: UserRole::AGENT,
+            roleName: 'Agent',
+            username: 'locked.agent',
+            email: 'locked@company.com',
+            passwordHash: 'hash',
+            firstName: 'Locked',
+            lastName: 'Agent',
+            department: 'IT',
+            phone: null,
+            isActive: true,
+            isAnonymized: false,
+            anonymizedAt: null,
+            failedLoginAttempts: 5,
+            lockedUntil: $lockedUntil,
+            lastLoginAt: null,
+            createdAt: $now,
+            updatedAt: $now,
+            authSource: 'local'
+        );
+
+        $resetCalled = false;
+        $userRepo = new class($this->pdo, $lockedUser, $resetCalled) extends UserRepository {
+            public User $user;
+            public function __construct(PDO $pdo, User $u, public bool &$resetRef) {
+                parent::__construct($pdo);
+                $this->user = $u;
+            }
+            public function findById(int $id): ?User { return $this->user; }
+            public function resetFailedLoginAttempts(int $userId, DateTimeImmutable $nowUtc): void {
+                $this->resetRef = true;
+                $this->user = new User(
+                    id: $this->user->id,
+                    roleId: $this->user->roleId,
+                    role: $this->user->role,
+                    roleName: $this->user->roleName,
+                    username: $this->user->username,
+                    email: $this->user->email,
+                    passwordHash: $this->user->passwordHash,
+                    firstName: $this->user->firstName,
+                    lastName: $this->user->lastName,
+                    department: $this->user->department,
+                    phone: $this->user->phone,
+                    isActive: $this->user->isActive,
+                    isAnonymized: $this->user->isAnonymized,
+                    anonymizedAt: $this->user->anonymizedAt,
+                    failedLoginAttempts: 0,
+                    lockedUntil: null,
+                    lastLoginAt: $this->user->lastLoginAt,
+                    createdAt: $this->user->createdAt,
+                    updatedAt: $nowUtc,
+                    authSource: $this->user->authSource
+                );
+            }
+        };
+
+        $roleRepo = new class($this->pdo) extends RoleRepository {};
+        $service = new UserService($this->pdo, $userRepo, $roleRepo, $auditLogger, $this->clock);
+
+        $dto = new ResetFailedLoginAttemptsDto(
+            userId: 21,
+            actorUserId: 1,
+            ipAddress: '127.0.0.1',
+            userAgent: 'Test'
+        );
+
+        $updated = $service->resetFailedLoginAttempts($dto);
+
+        $this->assertTrue($resetCalled, 'resetFailedLoginAttempts muss am Repository aufgerufen worden sein.');
+        $this->assertSame(0, $updated->failedLoginAttempts, 'failedLoginAttempts muss auf 0 zurückgesetzt sein.');
+        $this->assertSame(null, $updated->lockedUntil, 'lockedUntil muss auf null zurückgesetzt sein.');
+        $this->assertSame(1, count($recordedAudits), 'Audit-Log muss geschrieben worden sein.');
+        $this->assertSame('user', $recordedAudits[0]->entityType, 'Audit entityType muss user sein.');
+        $this->assertSame('failed_logins_reset', $recordedAudits[0]->action, 'Audit action muss failed_logins_reset sein.');
+        $this->assertSame(5, $recordedAudits[0]->oldValues['failed_login_attempts'] ?? null, 'Alter Zählerstand muss protokolliert sein.');
+        $this->assertSame(0, $recordedAudits[0]->newValues['failed_login_attempts'] ?? null, 'Neuer Zählerstand 0 muss protokolliert sein.');
+    }
+
+    private function testUserServiceResetFailedLoginAttemptsIsIdempotentWhenAlreadyZero(): void
+    {
+        $now = $this->clock->now();
+        $recordedAudits = [];
+        $auditLogger = $this->createCapturingAuditLogger($recordedAudits);
+
+        $cleanUser = new User(
+            id: 22,
+            roleId: 2,
+            role: UserRole::REQUESTER,
+            roleName: 'Melder',
+            username: 'clean.user',
+            email: 'clean@company.com',
+            passwordHash: 'hash',
+            firstName: 'Clean',
+            lastName: 'User',
+            department: null,
+            phone: null,
+            isActive: true,
+            isAnonymized: false,
+            anonymizedAt: null,
+            failedLoginAttempts: 0,
+            lockedUntil: null,
+            lastLoginAt: null,
+            createdAt: $now,
+            updatedAt: $now,
+            authSource: 'local'
+        );
+
+        $resetCalled = false;
+        $userRepo = new class($this->pdo, $cleanUser, $resetCalled) extends UserRepository {
+            public function __construct(PDO $pdo, private User $user, public bool &$resetRef) { parent::__construct($pdo); }
+            public function findById(int $id): ?User { return $this->user; }
+            public function resetFailedLoginAttempts(int $userId, DateTimeImmutable $nowUtc): void {
+                $this->resetRef = true;
+            }
+        };
+
+        $roleRepo = new class($this->pdo) extends RoleRepository {};
+        $service = new UserService($this->pdo, $userRepo, $roleRepo, $auditLogger, $this->clock);
+
+        $dto = new ResetFailedLoginAttemptsDto(
+            userId: 22,
+            actorUserId: 1,
+            ipAddress: '127.0.0.1',
+            userAgent: 'Test'
+        );
+
+        $result = $service->resetFailedLoginAttempts($dto);
+
+        $this->assertFalse($resetCalled, 'Bei 0 Fehlversuchen und ohne Sperre darf kein unnötiges Update erfolgen.');
+        $this->assertSame(0, count($recordedAudits), 'Bei idempotentem Aufruf darf kein Audit-Log geschrieben werden.');
+        $this->assertSame(22, $result->id, 'Bestehender Benutzer muss zurückgegeben werden.');
+    }
+
+    private function testUserServiceResetFailedLoginAttemptsThrowsWhenUserNotFound(): void
+    {
+        $auditLogger = $this->createMockAuditLogger();
+        $userRepo = new class($this->pdo) extends UserRepository {
+            public function findById(int $id): ?User { return null; }
+        };
+        $roleRepo = new class($this->pdo) extends RoleRepository {};
+        $service = new UserService($this->pdo, $userRepo, $roleRepo, $auditLogger, $this->clock);
+
+        $caught = false;
+        try {
+            $service->resetFailedLoginAttempts(new ResetFailedLoginAttemptsDto(
+                userId: 9999,
+                actorUserId: 1,
+                ipAddress: '127.0.0.1',
+                userAgent: 'Test'
+            ));
+        } catch (ValidationException) {
+            $caught = true;
+        }
+
+        $this->assertTrue($caught, 'Nicht existierender Benutzer muss ValidationException werfen.');
     }
 
     private function testRoleServiceCreatesCustomRoleWithAuditLog(): void

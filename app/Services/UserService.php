@@ -8,6 +8,7 @@ use App\DTOs\ChangePasswordDto;
 use App\DTOs\DeactivateUserDto;
 use App\DTOs\RecordAuditLogDto;
 use App\DTOs\RequestRoleAssignmentGrantDto;
+use App\DTOs\ResetFailedLoginAttemptsDto;
 use App\DTOs\UpdateUserDto;
 use App\Enums\PermissionGrantType;
 use App\Enums\UserRole;
@@ -434,5 +435,59 @@ final class UserService
             }
             throw $e;
         }
+    }
+
+    /**
+     * Setzt den Fehlbedienungszähler (`failed_login_attempts`) sowie eine ggf. aktive
+     * temporäre Kontosperre (`locked_until`) atomar und revisionssicher zurück.
+     */
+    public function resetFailedLoginAttempts(ResetFailedLoginAttemptsDto $dto): User
+    {
+        $user = $this->userRepository->findById($dto->userId);
+        if ($user === null) {
+            throw new ValidationException('Benutzer nicht gefunden.');
+        }
+
+        if ($user->failedLoginAttempts === 0 && $user->lockedUntil === null) {
+            return $user;
+        }
+
+        $now = $this->clock->now();
+
+        $this->pdo->beginTransaction();
+        try {
+            $this->userRepository->resetFailedLoginAttempts($user->id, $now);
+
+            $this->auditLogger->record(new RecordAuditLogDto(
+                actorUserId: $dto->actorUserId,
+                entityType:  'user',
+                entityId:    $user->id,
+                action:      'failed_logins_reset',
+                oldValues:   [
+                    'failed_login_attempts' => $user->failedLoginAttempts,
+                    'locked_until'          => $user->lockedUntil?->format('Y-m-d H:i:s'),
+                ],
+                newValues:   [
+                    'failed_login_attempts' => 0,
+                    'locked_until'          => null,
+                ],
+                ipAddress:   $dto->ipAddress,
+                userAgent:   $dto->userAgent,
+            ));
+
+            $this->pdo->commit();
+        } catch (Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+
+        $updated = $this->userRepository->findById($dto->userId);
+        if ($updated === null) {
+            throw new RuntimeException('Aktualisierter Benutzer konnte nicht geladen werden.');
+        }
+
+        return $updated;
     }
 }
