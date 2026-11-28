@@ -26,33 +26,8 @@ final readonly class DeploymentTypeController
     public function index(Request $request): void
     {
         $editId = (int) $request->input('edit', 0);
-        $editItem = null;
-        if ($editId > 0) {
-            try {
-                $editItem = $this->changeService->getDeploymentTypeById($editId);
-            } catch (NotFoundException) {
-                $editItem = null;
-            }
-        }
-
-        View::render('admin/change_deployment_types/index', [
-            'pageTitle'       => 'Ausbringungstypen verwalten – ServiceAnker',
-            'deploymentTypes' => $this->changeService->listDeploymentTypes(onlyActive: false),
-            'editItem'        => $editItem,
-            'riskLevels'      => ChangeRiskLevel::cases(),
-            'availableIcons'  => [
-                'package'    => 'Paket / Software',
-                'sliders'    => 'Richtlinien / Konfiguration',
-                'cloud'      => 'Cloud / Tenant',
-                'git-branch' => 'CI/CD Pipeline',
-                'network'    => 'Netzwerk / Infrastruktur',
-                'server'     => 'Server / Rechenzentrum',
-                'database'   => 'Datenbank',
-                'shield'     => 'IT-Sicherheit',
-                'tool'       => 'Vor-Ort / Wartung',
-                'layers'     => 'Allgemein / Plattform',
-            ],
-        ]);
+        $target = '/admin/change-templates?tab=deployment-types' . ($editId > 0 ? ('&edit=' . $editId) : '');
+        Response::redirect($target);
     }
 
     public function store(Request $request): void
@@ -73,7 +48,7 @@ final readonly class DeploymentTypeController
             Session::flash('error', $e->getMessage());
         }
 
-        Response::redirect('/admin/change-deployment-types');
+        Response::redirect('/admin/change-templates?tab=deployment-types');
     }
 
     public function update(Request $request, string|int $id): void
@@ -96,7 +71,7 @@ final readonly class DeploymentTypeController
             Session::flash('error', $e->getMessage());
         }
 
-        Response::redirect('/admin/change-deployment-types');
+        Response::redirect('/admin/change-templates?tab=deployment-types');
     }
 
     public function toggle(Request $request, string|int $id): void
@@ -118,7 +93,7 @@ final readonly class DeploymentTypeController
             Session::flash('error', $e->getMessage());
         }
 
-        Response::redirect('/admin/change-deployment-types');
+        Response::redirect('/admin/change-templates?tab=deployment-types');
     }
 
     private function parseDto(Request $request): SaveDeploymentTypeDto

@@ -507,6 +507,30 @@ final class EnterpriseChangeManagementTest
             false, 0, 'Standard-Update', 'Rollback', templateId: $publicTpl->id
         ));
         $this->assert($reqChange->id > 0 && $reqChange->requesterId === 4, 'Endanwender kann öffentlichen Change anlegen');
+
+        // Vorrangregel: Vorautorisierte Vorlage schlägt CAB-Pflicht des Ausbringungstyps
+        $cabDep = $service->createDeploymentType(
+            new SaveDeploymentTypeDto('gpo', 'GPO', 'AD GPO', 'sliders', ChangeRiskLevel::HIGH, true, 20, true),
+            1
+        );
+        $stdOnCabDep = $service->createChange(new CreateChangeRequestDto(
+            2, 'agent', 'Standard-GPO-Änderung', 'Vorautorisiert', ChangeCategory::UPDATE,
+            ChangeTargetType::DEPLOYMENT_TYPE, [], $cabDep->id, ChangeRiskLevel::LOW, Impact::LOW, Urgency::LOW,
+            new DateTimeImmutable('2026-11-28 20:00:00', new DateTimeZone('UTC')),
+            new DateTimeImmutable('2026-11-28 22:00:00', new DateTimeZone('UTC')),
+            false, 0, 'Standard-Plan', 'Rollback', templateId: $publicTpl->id
+        ));
+        $this->assert($stdOnCabDep->changePhase === ChangePhase::SCHEDULED, 'Vorautorisierte Vorlage überspringt CAB trotz CAB-Ausbringungstyp');
+
+        // Fallback: Freier Change ohne Vorlage auf demselben Ausbringungstyp geht in CAB_REVIEW
+        $freeOnCabDep = $service->createChange(new CreateChangeRequestDto(
+            2, 'agent', 'Freie GPO-Änderung', 'Ohne Vorlage', ChangeCategory::UPDATE,
+            ChangeTargetType::DEPLOYMENT_TYPE, [], $cabDep->id, ChangeRiskLevel::LOW, Impact::LOW, Urgency::LOW,
+            new DateTimeImmutable('2026-11-28 20:00:00', new DateTimeZone('UTC')),
+            new DateTimeImmutable('2026-11-28 22:00:00', new DateTimeZone('UTC')),
+            false, 0, 'Freier Plan', 'Rollback', templateId: null
+        ));
+        $this->assert($freeOnCabDep->changePhase === ChangePhase::CAB_REVIEW, 'Freier Change ohne Vorlage nutzt CAB-Fallback des Ausbringungstyps');
     }
 
     private function testBidirectionalChangeEmailMatching(): void

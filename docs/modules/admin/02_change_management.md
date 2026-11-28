@@ -22,16 +22,11 @@ Das Modul **Enterprise Change Management (`change_management`)** stellt die Infr
 
 ## 2. Admin-GUI & Modul-Konfiguration
 
-### 2.1 Ausbringungstypen verwalten (`/admin/deployment-types`)
-Nicht jede Änderung betrifft nur ein einzelnes physisches Server-CI; oft werden Änderungen über zentrale Verteilmechanismen ausgerollt. Unter `/admin/deployment-types` pflegst du diese standardisierten **Ausbringungstypen**:
-1. Klicke auf **Neuer Ausbringungstyp**.
-2. Vergib Name (z. B. *Microsoft Intune Client-Rollout*, *Active Directory Gruppenrichtlinie (GPO)*, *Kubernetes / Helm Pipeline*, *Firewall-Regelwerk*), ein passendes Icon sowie die Standard-Risikoklasse.
-3. Lege fest, ob für diesen Ausbringungstyp ein Pflicht-Wartungsfenster oder eine Mindestvorlaufzeit (*Lead Time*) gilt.
-
-### 2.2 Eigenständige Change-Vorlagen & Standard-Changes definieren (`/admin/change-templates`)
-1. Erstelle unter `/admin/change-templates` (`ChangeTemplateController`) eine Change-Vorlage völlig unabhängig vom Ticket-Servicekatalog.
-2. **Standard Changes (Vorab genehmigt):** Deaktiviere *„Genehmigungspflichtig (CAB / Workflow)“* für risikoarme Routine-Änderungen. Changes auf Basis dieser Vorlage wechseln direkt auf `scheduled`.
-3. **Normal Changes mit CAB-Workflow & Endanwender-Freigabe:** Hinterlege Zusatzfelder (JSON-Schema), mehrstufige DAG-Workflows sowie Standard-Rückfall-/Testpläne. Über die Option **„Für Endanwender (Requester) freigegeben“** steuerst du gezielt, welche Vorlagen auch für Endanwender nutzbar sind.
+### 2.1 Gemeinsame Change-Konfiguration (`/admin/change-templates`)
+Change-Vorlagen und Ausbringungstypen werden zentral unter **Service-Konfiguration → Change-Konfiguration** (`/admin/change-templates`) über zwei Reiter gepflegt:
+1. **Reiter „Change-Vorlagen“ (`?tab=templates`, `ChangeTemplateController`):** Hier definierst du wiederverwendbare Change-Vorlagen mit Standard-Änderungsart, Risikostufe, optionalem Ausbringungstyp, vorbefüllten Rückfall-/Testplänen, Zusatzfeldern (JSON-Schema), mehrstufigen DAG-Workflows sowie der Option **„Für Endanwender (Requester) freigegeben“**.
+2. **Reiter „Ausbringungstypen“ (`?tab=deployment-types`, `DeploymentTypeController`, automatische Weiterleitung von `/admin/change-deployment-types`):** Hier pflegst du technische Verteilkanäle (z. B. *Microsoft Intune*, *Active Directory GPO*, *Cloud / M365*, *CI/CD Pipeline*) als Ziel- und Konflikt-Ressource für den Change-Kalender.
+3. **Vorrangregel bei Risiko & CAB-Pflicht:** Wird ein Change über eine Vorlage angelegt, gelten ausschließlich Risiko, Genehmigungspflicht und Workflow der Vorlage (vorautorisierte Standard-Changes bleiben genehmigungsfrei). Die Fallback-Werte des Ausbringungstyps greifen gezielt bei freien Changes ohne Vorlage.
 
 ### 2.3 Automatische Kopplung an Status-Page & SACM
 * **Status-Page-Wartungsfenster:** Ist das Modul `status_page` aktiv, können eingeplante Changes automatisch ein angekündigtes Wartungsfenster auf `/status` erzeugen, das für die Dauer des Changes auch die Ticket-SLAs der verknüpften Assets pausiert.

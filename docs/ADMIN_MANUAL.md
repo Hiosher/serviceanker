@@ -576,9 +576,7 @@ Unter **Administration → CMDB → Typ-Vorlagen** (`/admin/cmdb/templates`) def
   * Datenbank: DB-Engine, Version, Port, Backup-Vorhaltezeit.
 
 ### 5.4 Deployment-Typen für Change Management
-Unter **Administration → Deployment-Typen** (`/admin/change-deployment-types`, `DeploymentTypeController`) konfigurierst du standardisierte Rollout-Verfahren für Changes (z. B. *Automatisiert via CI/CD*, *Manuelles DB-Patching*, *Hardware-Tausch*).
-
-Unter **Administration → Change-Vorlagen** (`/admin/change-templates`, `ChangeTemplateController`) pflegst du eigenständige Change-Vorlagen völlig unabhängig vom Ticket-Servicekatalog. Du kannst dort Standard-Änderungsarten, Risikostufen, Ausbringungstypen, vorbefüllte Rückfall- und Testpläne, Zusatzfelder (JSON-Schema) sowie mehrstufige CAB-/Workflow-Definitionen festlegen und einzelne Vorlagen gezielt für Endanwender freigeben.
+Unter **Administration → Change-Konfiguration** (`/admin/change-templates`, `ChangeTemplateController` & `DeploymentTypeController`) pflegst du in einer gemeinsamen Oberfläche mit zwei Reitern sowohl **Change-Vorlagen** (`?tab=templates`) als auch **Ausbringungstypen** (`?tab=deployment-types`, Weiterleitung von `/admin/change-deployment-types`). Bei Changes auf Basis einer Vorlage gelten vorrangig Risiko, Genehmigungspflicht und Workflow der Vorlage (vorautorisierte Standard-Changes bleiben genehmigungsfrei); die Risiko- und CAB-Werte eines Ausbringungstyps greifen als Fallback für freie Changes ohne Vorlage.
 
 ### 5.5 Standardisiertes ITIL-Ticketnummern-Schema
 Die Nummernvergabe für alle Vorgänge in ServiceAnker erfolgt tagesaktuell und atomar nach einem einheitlichen Schema (`PREFIX#YYYY-MM-DD-lfd.Nummer`):

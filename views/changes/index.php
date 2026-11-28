@@ -31,11 +31,8 @@ $canManageChange = \App\Core\Session::hasPermission('change.manage')
             <?= svg_icon('calendar') ?> Änderungskalender (Change-Kalender)
         </a>
         <?php if ($canManageChange): ?>
-            <a href="/admin/change-deployment-types" class="btn btn-outline btn-sm">
-                <?= svg_icon('layers') ?> Ausbringungstypen
-            </a>
             <a href="/admin/change-templates" class="btn btn-outline btn-sm">
-                <?= svg_icon('settings') ?> Änderungsvorlagen
+                <?= svg_icon('settings') ?> Change-Konfiguration
             </a>
         <?php endif; ?>
         <?php if ($canCreateChange): ?>

@@ -27,11 +27,40 @@ final readonly class ChangeTemplateController
         private ChangeManagementService $changeService,
     ) {}
 
-    public function index(): void
+    public function index(Request $request): void
     {
+        $rawTab = trim((string) $request->input('tab', 'templates'));
+        $activeTab = $rawTab === 'deployment-types' ? 'deployment-types' : 'templates';
+
+        $editDeploymentType = null;
+        $editId = (int) $request->input('edit', 0);
+        if ($activeTab === 'deployment-types' && $editId > 0) {
+            try {
+                $editDeploymentType = $this->changeService->getDeploymentTypeById($editId);
+            } catch (Throwable) {
+                $editDeploymentType = null;
+            }
+        }
+
         View::render('admin/change_templates/index', [
-            'pageTitle' => 'Change-Vorlagen verwalten – ServiceAnker',
-            'templates' => $this->templateService->listTemplates(onlyActive: false, onlyPublic: false),
+            'pageTitle'          => 'Change-Konfiguration – ServiceAnker',
+            'activeTab'          => $activeTab,
+            'templates'          => $this->templateService->listTemplates(onlyActive: false, onlyPublic: false),
+            'deploymentTypes'    => $this->changeService->listDeploymentTypes(onlyActive: false),
+            'editDeploymentType' => $editDeploymentType,
+            'riskLevels'         => ChangeRiskLevel::cases(),
+            'availableIcons'     => [
+                'package'    => 'Paket / Software',
+                'sliders'    => 'Richtlinien / Konfiguration',
+                'cloud'      => 'Cloud / Tenant',
+                'git-branch' => 'CI/CD Pipeline',
+                'network'    => 'Netzwerk / Infrastruktur',
+                'server'     => 'Server / Rechenzentrum',
+                'database'   => 'Datenbank',
+                'shield'     => 'IT-Sicherheit',
+                'tool'       => 'Vor-Ort / Wartung',
+                'layers'     => 'Allgemein / Plattform',
+            ],
         ]);
     }
 

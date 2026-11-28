@@ -298,8 +298,11 @@ final class NavigationService
                 $items[] = new NavigationItemDto('Ticket-Vorlagen', '/admin/templates', str_starts_with($path, '/admin/templates'));
             }
             if ($change && ($isAdmin || $this->can('change.manage'))) {
-                $items[] = new NavigationItemDto('Change-Vorlagen', '/admin/change-templates', str_starts_with($path, '/admin/change-templates'));
-                $items[] = new NavigationItemDto('Ausbringungstypen', '/admin/change-deployment-types', str_starts_with($path, '/admin/change-deployment-types'));
+                $items[] = new NavigationItemDto(
+                    'Change-Konfiguration',
+                    '/admin/change-templates',
+                    str_starts_with($path, '/admin/change-templates') || str_starts_with($path, '/admin/change-deployment-types')
+                );
             }
             if ($procurement && ($isAdmin || $this->can('procurement.blueprint.manage', 'system.settings'))) {
                 $items[] = new NavigationItemDto('Beschaffungs-Blueprints', '/admin/app-procurement/blueprints', str_starts_with($path, '/admin/app-procurement/blueprints'));

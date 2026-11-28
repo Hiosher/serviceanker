@@ -110,12 +110,33 @@ final readonly class ChangeWorkflowService
             return false;
         }
 
-        // 2. Vorautorisierter Standard-Change ohne Genehmigungspflicht
-        if ($template !== null && !$template->requiresApproval && !$requiresCabByDeploymentType && !$change->isEmergencyFastTrack) {
-            return false;
+        // 2. Vorlagen-Vorgabe hat Vorrang vor Ausbringungstyp (F-071):
+        //    Vorautorisierte Standard-Change-Vorlagen (requiresApproval = false) überspringen CAB auch dann,
+        //    wenn der zugeordnete Ausbringungstyp standardmäßig CAB-Pflicht hätte.
+        if ($template !== null) {
+            if (!$template->requiresApproval && !$change->isEmergencyFastTrack) {
+                return false;
+            }
+            if ($change->isEmergencyFastTrack) {
+                $this->workflowRepository->insertApproval(
+                    changeId:          $change->id,
+                    stepOrder:         1,
+                    stepName:          'Eil- / Nachtragsfreigabe Notfallpatch (ECAB)',
+                    approverRole:      'approver',
+                    approverId:        null,
+                    approverSource:    'role',
+                    approverSourceRef: 'approver',
+                    deputyUserId:      null,
+                    status:            ApprovalStatus::PENDING,
+                    now:               $now
+                );
+                return false;
+            }
+            $this->insertDefaultCabStages($change, $now);
+            return true;
         }
 
-        // 3. Notfallpatch (Fast-Track): Eil-Freigabe oder nachträgliche CAB-Bestätigung
+        // 3. Freier Change ohne Vorlage – Notfallpatch (Fast-Track)
         if ($change->isEmergencyFastTrack) {
             $this->workflowRepository->insertApproval(
                 changeId:          $change->id,
@@ -132,7 +153,7 @@ final readonly class ChangeWorkflowService
             return false; // Fast-Track startet direkt in SCHEDULED/IMPLEMENTING, Genehmigung läuft parallel
         }
 
-        // 4. Standard-CAB-Fallback anhand Risiko / Ausbringungstyp
+        // 4. Freier Change ohne Vorlage – Fallback auf Ausbringungstyp & Risikostufe
         $needsCab = $requiresCabByDeploymentType
             || in_array($change->riskLevel, [ChangeRiskLevel::MEDIUM, ChangeRiskLevel::HIGH, ChangeRiskLevel::CRITICAL], true);
 
@@ -140,6 +161,13 @@ final readonly class ChangeWorkflowService
             return false;
         }
 
+        $this->insertDefaultCabStages($change, $now);
+
+        return true;
+    }
+
+    private function insertDefaultCabStages(ChangeRequest $change, DateTimeImmutable $now): void
+    {
         $this->workflowRepository->insertApproval(
             changeId:          $change->id,
             stepOrder:         1,
@@ -167,8 +195,6 @@ final readonly class ChangeWorkflowService
                 now:               $now
             );
         }
-
-        return true;
     }
 
     /**
