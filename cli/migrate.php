@@ -40,17 +40,19 @@ if (file_exists($envFile)) {
 }
 
 // CLI Argumente parsen
-$options = getopt('', ['status', 'driver:', 'help']);
+$options = getopt('', ['status', 'driver:', 'sync-grants', 'help']);
 if (isset($options['help'])) {
     echo "Verwendung: php cli/migrate.php [Optionen]\n";
     echo "Optionen:\n";
     echo "  --status          Zeigt den aktuellen Migrationsstatus an\n";
     echo "  --driver=<name>   Treiber übersteuern (mysql, sqlsrv, pgsql)\n";
+    echo "  --sync-grants     Aktualisiert MySQL UPDATE/DELETE-Rechte für den Runtime-User (außer audit_logs)\n";
     echo "  --help            Zeigt diese Hilfe an\n";
     exit(0);
 }
 
 $isStatusOnly = isset($options['status']);
+$forceSyncGrants = isset($options['sync-grants']);
 $driverOverride = $options['driver'] ?? null;
 
 $driver = strtolower((string) ($driverOverride ?: \App\Core\Env::get('DB_DRIVER', 'mysql')));
@@ -173,4 +175,60 @@ if ($count === 0) {
     echo "✨ Datenbank ({$driver}) ist bereits auf dem neuesten Stand." . PHP_EOL;
 } else {
     echo "🚀 {$count} Migration(en) erfolgreich für Treiber '{$driver}' ausgeführt." . PHP_EOL;
+}
+
+// 5. MySQL Least-Privilege Grant-Nachführung für neu angelegte Tabellen (außer audit_logs)
+if ($driver === 'mysql' && ($count > 0 || $forceSyncGrants)) {
+    $runtimeUser = trim((string) \App\Core\Env::get('DB_USERNAME', ''));
+    if ($runtimeUser !== '' && ($runtimeUser !== $user || $forceSyncGrants)) {
+        echo "🔐 Prüfe MySQL UPDATE/DELETE-Rechte für Runtime-User '{$runtimeUser}' (audit_logs bleibt Append-Only) ... ";
+        try {
+            $hosts = [];
+            try {
+                $hostStmt = $pdo->prepare("SELECT `Host` FROM `mysql`.`user` WHERE `User` = :u");
+                $hostStmt->execute([':u' => $runtimeUser]);
+                $hosts = array_values(array_filter(array_map('strval', $hostStmt->fetchAll(PDO::FETCH_COLUMN) ?: [])));
+            } catch (Throwable) {
+                // Kein Lesezugriff auf mysql.user -> Fallback auf '%' bzw. DB_GRANT_HOST
+            }
+            if ($hosts === []) {
+                $fallbackHost = trim((string) \App\Core\Env::get('DB_GRANT_HOST', '%'));
+                $hosts = [$fallbackHost !== '' ? $fallbackHost : '%'];
+            }
+
+            $tblStmt = $pdo->prepare("
+                SELECT `table_name`
+                FROM `information_schema`.`tables`
+                WHERE `table_schema` = :db
+                  AND `table_type` = 'BASE TABLE'
+                  AND `table_name` <> 'audit_logs'
+                ORDER BY `table_name` ASC
+            ");
+            $tblStmt->execute([':db' => $db]);
+            $tables = $tblStmt->fetchAll(PDO::FETCH_COLUMN) ?: [];
+
+            $escapedDb = str_replace('`', '``', $db);
+            $granted = 0;
+            foreach ($hosts as $grantHost) {
+                $quotedUser = $pdo->quote($runtimeUser);
+                $quotedHost = $pdo->quote($grantHost);
+                foreach ($tables as $tbl) {
+                    $tblName = (string) $tbl;
+                    if ($tblName === '' || $tblName === 'audit_logs') {
+                        continue;
+                    }
+                    $escapedTbl = str_replace('`', '``', $tblName);
+                    $pdo->exec("GRANT UPDATE, DELETE ON `{$escapedDb}`.`{$escapedTbl}` TO {$quotedUser}@{$quotedHost}");
+                    $granted++;
+                }
+            }
+            if ($granted > 0) {
+                $pdo->exec("FLUSH PRIVILEGES");
+            }
+            echo "✅ OK ({$granted} Tabellen-Grants aktualisiert)." . PHP_EOL;
+        } catch (Throwable $grantErr) {
+            echo "⚠️  Übersprungen (Migrations-User besitzt keine GRANT-Berechtigung)." . PHP_EOL;
+            echo "   Hinweis: Falls neue Tabellen erstellt wurden, aktualisiere die Rechte einmalig als root via 'php cli/generate_db_grants.php'." . PHP_EOL;
+        }
+    }
 }
