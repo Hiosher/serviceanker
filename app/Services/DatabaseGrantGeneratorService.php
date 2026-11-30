@@ -127,7 +127,7 @@ final class DatabaseGrantGeneratorService
         if (!$this->isPlaceholderPassword($migratorPassword)) {
             $out[] = "ALTER USER '{$cleanMigUser}'@'{$cleanHost}' IDENTIFIED BY '{$cleanMigPass}';";
         }
-        $out[] = "GRANT ALL PRIVILEGES ON `{$cleanDb}`.* TO '{$cleanMigUser}'@'{$cleanHost}';";
+        $out[] = "GRANT ALL PRIVILEGES ON `{$cleanDb}`.* TO '{$cleanMigUser}'@'{$cleanHost}' WITH GRANT OPTION;";
         $out[] = "";
         $out[] = "-- 2. Runtime- / App-User (Least Privilege DML für Web & Worker)";
         $out[] = "CREATE USER IF NOT EXISTS '{$cleanAppUser}'@'{$cleanHost}' IDENTIFIED BY '{$cleanAppPass}';";

@@ -185,7 +185,7 @@ final class DatabasePrivilegeHardeningTest
 
         $this->assertStringContains("USE `test_sa_db`;", $sql);
         $this->assertStringContains("CREATE USER IF NOT EXISTS 'test_mig'@'%' IDENTIFIED BY 'MigSecret123!';", $sql);
-        $this->assertStringContains("GRANT ALL PRIVILEGES ON `test_sa_db`.* TO 'test_mig'@'%';", $sql);
+        $this->assertStringContains("GRANT ALL PRIVILEGES ON `test_sa_db`.* TO 'test_mig'@'%' WITH GRANT OPTION;", $sql);
         $this->assertStringContains("CREATE USER IF NOT EXISTS 'test_app'@'%' IDENTIFIED BY 'AppSecret123!';", $sql);
         $this->assertStringContains("REVOKE ALL PRIVILEGES, GRANT OPTION FROM 'test_app'@'%';", $sql);
         $this->assertStringContains("GRANT SELECT, INSERT, EXECUTE ON `test_sa_db`.* TO 'test_app'@'%';", $sql);
