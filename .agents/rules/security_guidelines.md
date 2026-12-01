@@ -26,5 +26,5 @@ Jede Änderung oder Neuerstellung von Code, Konfigurationen, Routen, Controllern
    - Dynamische `href`-Attribute in Views nutzen `safe_href(...)` (einfach escaped); JavaScript-Escaping maskiert auch Apostrophe (`'`); jede CSP-Konfiguration setzt `script-src 'self'` ohne `'unsafe-inline'`.
 
 6. **CLI-Guards, SQL- & CSV-Sicherheit:**
-   - Alle Skripte in `cli/` und `bin/` beginnen mit striktem `if (PHP_SAPI !== 'cli')` (oder binden `cli/bootstrap_cli.php` ein) – ohne Abschwächung auf `isset($_SERVER['REMOTE_ADDR'])`.
+   - Alle Skripte in `cli/` und `bin/` nutzen zu Beginn `App\Core\CliGuard::assertCli()` (oder binden `cli/bootstrap_cli.php` ein), um Web-SAPIs und HTTP-getriggerte CGI-Aufrufe abzuweisen und gleichzeitig Shared-Webhosting-SSH-/Cron-Ausführungen (`cgi`/`cgi-fcgi` ohne HTTP-Kontext) zu unterstützen.
    - `LIKE`-Suchen escapen `%`/`_`/`\`; alle `fgetcsv()`/`fputcsv()`-Aufrufe setzen explizit `escape: ''`; Exportzellen durchlaufen `App\Core\CsvSafetyHelper::sanitizeCell()`.

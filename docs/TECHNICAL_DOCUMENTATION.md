@@ -596,6 +596,7 @@ Der Supervisor `bin/worker.php` steuert im Container die periodische Ausführung
 | `cli/generate_db_grants.php` | Einmalig / On-Demand | Generiert RDBMS-spezifische Least-Privilege- & Audit-Hardening SQL-Grants (F-030). |
 
 ### 8.2 Prozesssicherheit & Schutzmechanismen
+* **Zentraler CLI-SAPI-Schutz (`App\Core\CliGuard`):** Alle CLI-Skripte und Wrapper prüfen zu Beginn `CliGuard::assertCli()`. Reine Web-SAPIs (`fpm-fcgi`, `apache2handler`, `litespeed`, `cli-server`) sowie HTTP-/CGI-Aufrufe werden mit `HTTP 403` blockiert, während Shared-Webhosting-SSH-/Cron-Aufrufe über `cgi-fcgi`/`cgi` ohne HTTP-Kontextvariablen weiterhin unterstützt werden.
 * **Exklusives File-Locking (`flock`):** Jeder CLI-Worker sichert sich beim Start eine exklusive Sperrdatei (`storage/locks/cron_*.lock`). Läuft bereits eine Instanz, bricht der neue Prozess sofort ab.
 * **Drain-Guard / Wartungsschutz:** Über `cli/bootstrap_cli.php` prüfen alle Worker, ob `storage/maintenance.flag` gesetzt ist. Ist dies der Fall, werden keine neuen Durchläufe gestartet.
 * **Idempotenz:** Alle Worker-Routinen sind fehlertolerant und erzeugen bei wiederholter Ausführung nach Netzwerk-Unterbrechungen keine Duplikate.

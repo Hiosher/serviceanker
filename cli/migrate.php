@@ -22,10 +22,8 @@ if (!defined('STDIN')) {
     call_user_func('define', 'STDIN', fopen('php://stdin', 'r'));
 }
 
-if (PHP_SAPI !== 'cli') {
-    http_response_code(403);
-    exit('Dieses Skript darf ausschließlich über die Kommandozeile (CLI) ausgeführt werden.' . PHP_EOL);
-}
+require_once dirname(__DIR__) . '/app/Core/CliGuard.php';
+\App\Core\CliGuard::assertCli();
 
 // 1. .env laden
 $baseDir = dirname(__DIR__);

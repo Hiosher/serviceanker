@@ -530,8 +530,10 @@ final class DocumentationIntegrityTest
                     "/require(?:_once)?\s+[^;]*(?:bootstrap_cli\.php|database\/seeds\/seed\.php|cli\/migrate\.php|cli\/generate_db_grants\.php)/",
                     $cliContent
                 );
-                if (!$delegatesToGuarded && !str_contains($cliContent, "PHP_SAPI !== 'cli'")) {
-                    throw new RuntimeException("Security-Verstoß in '$relCli': Fehlender CLI-SAPI-Guard.");
+                $hasCliGuard = str_contains($cliContent, 'CliGuard::assertCli()')
+                    || str_contains($cliContent, "PHP_SAPI !== 'cli'");
+                if (!$delegatesToGuarded && !$hasCliGuard) {
+                    throw new RuntimeException("Security-Verstoß in '$relCli': Fehlender CLI-SAPI-Guard (CliGuard::assertCli()).");
                 }
                 if (str_contains($cliContent, "PHP_SAPI !== 'cli' && isset(\$_SERVER['REMOTE_ADDR'])")) {
                     throw new RuntimeException("Security-Verstoß in '$relCli': Auf REMOTE_ADDR abgeschwächter CLI-Guard.");

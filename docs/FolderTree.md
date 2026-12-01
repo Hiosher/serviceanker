@@ -119,6 +119,7 @@ serviceanker/                       # Repository-Root
 │   │   └── UserQuickLinkController.php
 │   ├── Core/                               # Mini-Framework / Infrastruktur (Container, Router, View, DB)
 │   │   ├── Autoloader.php
+│   │   ├── CliGuard.php
 │   │   ├── ClockInterface.php
 │   │   ├── Container.php
 │   │   ├── Crypto.php

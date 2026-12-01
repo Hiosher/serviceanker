@@ -42,10 +42,8 @@ if (!defined('STDOUT')) {
     call_user_func('define', 'STDOUT', fopen('php://stdout', 'w') ?: fopen('php://output', 'w'));
 }
 
-if (PHP_SAPI !== 'cli') {
-    http_response_code(403);
-    exit('Dieses Skript darf ausschließlich über die Kommandozeile (CLI) ausgeführt werden.' . PHP_EOL);
-}
+require_once dirname(__DIR__) . '/app/Core/CliGuard.php';
+\App\Core\CliGuard::assertCli();
 
 // .env laden, falls vorhanden
 $envFile = $baseDir . '/.env';

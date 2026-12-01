@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Tests\Unit;
 
 use App\Core\Autoloader;
+use App\Core\CliGuard;
 use App\Core\Crypto;
 use App\Core\CsvSafetyHelper;
 use App\Core\MarkdownHelper;
@@ -37,6 +38,7 @@ final class SecurityAuditRemediationTest
         $this->testTotpRecoveryCodesEntropyAndHmac();
         $this->testDatabaseMigrationBlocksSqliteAndGrantGeneratorHardening();
         $this->testPdfExtractorSafeStreamHandling();
+        $this->testCliGuardAllowsNativeAndShellCgiBlocksWebSapis();
         $this->testStrictCspAndControllerHardeningStaticAssertions();
 
         echo "✅ [OK] SecurityAuditRemediationTest: Alle {$this->assertions} Assertions erfolgreich bestanden.\n";
@@ -239,6 +241,41 @@ final class SecurityAuditRemediationTest
         $extractor = new ProcurementDocumentExtractorService();
         $out = $extractor->extractFromPdfBytes("%PDF-1.4\nstream\nnot-compressed-data\nendstream");
         $this->assertSame('', $out, 'Ungültiger PDF-Stream wird sicher verworfen');
+    }
+
+    private function testCliGuardAllowsNativeAndShellCgiBlocksWebSapis(): void
+    {
+        $this->assertTrue(CliGuard::isCliExecution('cli', []), 'CliGuard erlaubt cli-SAPI');
+        $this->assertTrue(CliGuard::isCliExecution('phpdbg', []), 'CliGuard erlaubt phpdbg-SAPI');
+
+        $this->assertTrue(CliGuard::isCliExecution('cgi-fcgi', []), 'CliGuard erlaubt Shared-Hosting cgi-fcgi ohne HTTP-Kontext');
+        $this->assertTrue(CliGuard::isCliExecution('cgi', []), 'CliGuard erlaubt Shared-Hosting cgi ohne HTTP-Kontext');
+
+        foreach ([
+            'REMOTE_ADDR' => '203.0.113.10',
+            'REQUEST_METHOD' => 'GET',
+            'HTTP_HOST' => 'example.org',
+            'SERVER_PROTOCOL' => 'HTTP/1.1',
+            'REQUEST_URI' => '/cli/migrate.php',
+            'GATEWAY_INTERFACE' => 'CGI/1.1',
+            'SERVER_SOFTWARE' => 'Apache/2.4',
+        ] as $key => $val) {
+            $this->assertTrue(
+                !CliGuard::isCliExecution('cgi-fcgi', [$key => $val]),
+                "CliGuard blockiert cgi-fcgi bei gesetztem Web-Indikator {$key}"
+            );
+            $this->assertTrue(
+                !CliGuard::isCliExecution('cgi', [$key => $val]),
+                "CliGuard blockiert cgi bei gesetztem Web-Indikator {$key}"
+            );
+        }
+
+        foreach (['apache2handler', 'fpm-fcgi', 'litespeed', 'cli-server', 'embed'] as $webSapi) {
+            $this->assertTrue(
+                !CliGuard::isCliExecution($webSapi, []),
+                "CliGuard blockiert Web-/Embed-SAPI {$webSapi} auch ohne $_SERVER"
+            );
+        }
     }
 
     private function testStrictCspAndControllerHardeningStaticAssertions(): void

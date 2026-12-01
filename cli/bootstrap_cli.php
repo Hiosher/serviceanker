@@ -12,11 +12,9 @@ if (!defined('STDIN')) {
     call_user_func('define', 'STDIN', fopen('php://stdin', 'r'));
 }
 
-// Zugriff über Webserver/CGI strikt unterbinden – Ausführung ausschließlich über CLI erlauben
-if (PHP_SAPI !== 'cli') {
-    http_response_code(403);
-    exit('Dieses Skript darf ausschließlich über die Kommandozeile (CLI) ausgeführt werden.' . PHP_EOL);
-}
+// Zugriff über Webserver/HTTP-CGI strikt unterbinden, Terminal/SSH-Aufrufe (inkl. php-cgi ohne Web-Kontext) erlauben
+require_once dirname(__DIR__) . '/app/Core/CliGuard.php';
+\App\Core\CliGuard::assertCli();
 
 // Wartungsmodus-Schutz (Drain-Guard): Wenn /storage/maintenance.flag gesetzt ist,
 // starten Hintergrund-Worker (cron_*, ldap_sync, worker.php) keine neuen Läufe mehr.

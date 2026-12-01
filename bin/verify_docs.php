@@ -29,10 +29,8 @@ declare(strict_types=1);
  */
 
 $rootDir = dirname(__DIR__);
-if (PHP_SAPI !== 'cli') {
-    http_response_code(403);
-    exit("Forbidden: CLI access only.\n");
-}
+require_once $rootDir . '/app/Core/CliGuard.php';
+\App\Core\CliGuard::assertCli();
 $techDocPath  = $rootDir . '/docs/TECHNICAL_DOCUMENTATION.md';
 $adminDocPath = $rootDir . '/docs/ADMIN_MANUAL.md';
 $userDocPath  = $rootDir . '/docs/USER_MANUAL.md';
@@ -562,8 +560,10 @@ foreach (['cli', 'bin'] as $cliSubdir) {
             "/require(?:_once)?\s+[^;]*(?:bootstrap_cli\.php|database\/seeds\/seed\.php|cli\/migrate\.php|cli\/generate_db_grants\.php)/",
             $cliContent
         );
-        if (!$delegatesToGuarded && !str_contains($cliContent, "PHP_SAPI !== 'cli'")) {
-            $securityViolations[] = "$relCli: Fehlender 'PHP_SAPI !== \"cli\"' Guard";
+        $hasCliGuard = str_contains($cliContent, 'CliGuard::assertCli()')
+            || str_contains($cliContent, "PHP_SAPI !== 'cli'");
+        if (!$delegatesToGuarded && !$hasCliGuard) {
+            $securityViolations[] = "$relCli: Fehlender CLI-SAPI-Guard (CliGuard::assertCli())";
         }
         if (str_contains($cliContent, "PHP_SAPI !== 'cli' && isset(\$_SERVER['REMOTE_ADDR'])")) {
             $securityViolations[] = "$relCli: Veralteter, auf REMOTE_ADDR abgeschwächter CLI-Guard";

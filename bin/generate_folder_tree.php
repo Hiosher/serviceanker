@@ -13,10 +13,8 @@ declare(strict_types=1);
  *   php bin/generate_folder_tree.php --print  # Gibt den generierten Baum auf stdout aus
  */
 
-if (PHP_SAPI !== 'cli') {
-    http_response_code(403);
-    exit("Forbidden: CLI access only.\n");
-}
+require_once dirname(__DIR__) . '/app/Core/CliGuard.php';
+\App\Core\CliGuard::assertCli();
 
 final class FolderTreeGenerator
 {
