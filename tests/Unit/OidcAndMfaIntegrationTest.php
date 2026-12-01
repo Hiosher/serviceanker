@@ -232,7 +232,7 @@ final class OidcAndMfaIntegrationTest
         $codes = $totp->generateRecoveryCodes(8);
         $this->assert(count($codes) === 8, '8 Notfall-Codes generiert.');
         foreach ($codes as $c) {
-            $this->assert(preg_match('/^[a-f0-9]{4}-[a-f0-9]{4}$/', $c) === 1, "Code '{$c}' hat das Format xxxx-xxxx.");
+            $this->assert(preg_match('/^[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}$/', $c) === 1, "Code '{$c}' hat das Format xxxx-xxxx-xxxx-xxxx.");
         }
 
         $code = $codes[0];

@@ -46,6 +46,7 @@ final readonly class ChangeEmailService
         private ClockInterface $clock,
         private ?MailCenterProfileRepository $mailCenterProfileRepository = null,
         private ?MailAccountRepository $mailAccountRepository = null,
+        private ?\App\Repositories\ServiceCenterRepository $serviceCenterRepository = null,
     ) {
         $this->utc = new DateTimeZone('UTC');
     }
@@ -188,6 +189,39 @@ final readonly class ChangeEmailService
         $change = $this->changeRepository->findById($changeId);
         if ($change === null) {
             return null;
+        }
+
+        // Vertrauliche Service-Center dürfen nicht allein über erratenen Betreff-Tag [CHG#...] von beliebigen Dritten kommentiert werden
+        if ($change->serviceCenterId !== null && $change->serviceCenterId > 0 && $this->serviceCenterRepository !== null) {
+            try {
+                $sc = $this->serviceCenterRepository->findById($change->serviceCenterId);
+                if ($sc !== null && $sc->isConfidential) {
+                    $matchedViaHeader = ($inReplyTo !== null && trim($inReplyTo) !== '' && $this->changeEmailRepository->findChangeIdByMessageId(trim($inReplyTo)) === $change->id);
+                    if (!$matchedViaHeader && $referencesHeader !== null && trim($referencesHeader) !== '') {
+                        foreach (preg_split('/\s+/', trim($referencesHeader)) ?: [] as $ref) {
+                            if ($this->changeEmailRepository->findChangeIdByMessageId($ref) === $change->id) {
+                                $matchedViaHeader = true;
+                                break;
+                            }
+                        }
+                    }
+                    if (!$matchedViaHeader) {
+                        $senderLower = strtolower(trim($fromEmail));
+                        $isKnownParticipant = false;
+                        foreach ($this->changeEmailRepository->findByChangeId($change->id) as $prevEmail) {
+                            if (strtolower(trim($prevEmail->toEmail)) === $senderLower || strtolower(trim($prevEmail->fromEmail)) === $senderLower) {
+                                $isKnownParticipant = true;
+                                break;
+                            }
+                        }
+                        if (!$isKnownParticipant) {
+                            return null;
+                        }
+                    }
+                }
+            } catch (Throwable) {
+                // In Minimaltests ohne service_centers-Tabelle fortfahren
+            }
         }
 
         $now = $this->clock->now()->setTimezone($this->utc);

@@ -519,6 +519,9 @@ final readonly class StatusPageService
         if ($broadcast === null) {
             throw new NotFoundException("Die Störungsmeldung mit der ID #{$dto->broadcastId} existiert nicht.");
         }
+        if ($dto->userId === null && !$broadcast->isPublic) {
+            throw new ValidationException('Diese interne Statusmeldung kann nur von angemeldeten Benutzern abonniert werden.');
+        }
 
         $now = $this->clock->now();
         $this->repository->addSubscriber($dto->broadcastId, $dto->userId, $email, $now);

@@ -1026,7 +1026,7 @@ class UserRepository
                 r.`is_system`
             FROM `users` u
             INNER JOIN `roles` r ON r.`id` = u.`role_id`
-            WHERE u.`is_anonymized` = 0
+            WHERE u.`is_anonymized` = 0 AND u.`auth_source` = 'scim'
         ";
         $params = [];
 
@@ -1059,7 +1059,7 @@ class UserRepository
         $sql = "
             SELECT COUNT(*)
             FROM `users` u
-            WHERE u.`is_anonymized` = 0
+            WHERE u.`is_anonymized` = 0 AND u.`auth_source` = 'scim'
         ";
         $params = [];
 
@@ -1104,7 +1104,7 @@ class UserRepository
         $this->updateTotp($userId, null, false, null);
     }
 
-    public function consumeRecoveryCode(int $userId, string $codeHash): bool
+    public function consumeRecoveryCode(int $userId, string $codeHash, ?string $legacyHash = null): bool
     {
         $startedTx = false;
         if (!$this->pdo->inTransaction()) {
@@ -1131,15 +1131,24 @@ class UserRepository
                 return false;
             }
 
-            $key = array_search($codeHash, $codes, true);
-            if ($key === false) {
+            $matchedKey = null;
+            foreach ($codes as $idx => $storedHash) {
+                if (!is_string($storedHash)) {
+                    continue;
+                }
+                if (hash_equals($storedHash, $codeHash) || ($legacyHash !== null && hash_equals($storedHash, $legacyHash))) {
+                    $matchedKey = $idx;
+                    break;
+                }
+            }
+            if ($matchedKey === null) {
                 if ($startedTx) {
                     $this->pdo->rollBack();
                 }
                 return false;
             }
 
-            unset($codes[$key]);
+            unset($codes[$matchedKey]);
             $newJson = json_encode(array_values($codes), JSON_THROW_ON_ERROR);
 
             // Optimistische Compare-and-Swap-Entwertung gegen parallele Mehrfachverwendung

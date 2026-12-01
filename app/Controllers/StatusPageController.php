@@ -38,6 +38,12 @@ final readonly class StatusPageController
 
     public function subscribe(Request $request): void
     {
+        if (!Session::verifyCsrfToken((string) $request->input('_csrf_token', ''))) {
+            Session::flash('error', 'Ungültiges Sicherheitstoken (CSRF). Bitte versuche es erneut.');
+            Response::redirect('/status');
+            return;
+        }
+
         $broadcastId = (int) $request->input('broadcast_id', 0);
         $email = trim((string) $request->input('email', ''));
         $userId = Session::has('user_id') ? (int) Session::get('user_id') : null;

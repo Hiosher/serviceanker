@@ -126,9 +126,39 @@ final readonly class AiConfigurationService
 
         $existing = $this->globalRepository->findConfig();
 
+        \App\Core\UrlSafetyValidator::assertSafeOutgoingUrl(
+            url: trim($dto->apiUrl),
+            allowPrivate: $dto->provider === \App\Enums\LlmProvider::OLLAMA,
+            resolveDns: true,
+            contextLabel: 'KI API-URL',
+        );
+
+        $effectiveApiKey = ($dto->apiKey !== null && trim($dto->apiKey) !== '') ? trim($dto->apiKey) : null;
+        if ($effectiveApiKey === null && $existing !== null && $existing->apiKey !== null && $existing->apiKey !== '') {
+            $oldUrl = parse_url($existing->apiUrl);
+            $newUrl = parse_url(trim($dto->apiUrl));
+            $sameEndpoint = strtolower((string) ($oldUrl['host'] ?? '')) === strtolower((string) ($newUrl['host'] ?? ''))
+                && (int) ($oldUrl['port'] ?? 0) === (int) ($newUrl['port'] ?? 0)
+                && !(strtolower((string) ($oldUrl['scheme'] ?? '')) === 'https' && strtolower((string) ($newUrl['scheme'] ?? '')) !== 'https');
+            if (!$sameEndpoint) {
+                throw new ValidationException('Bei Änderung der API-Adresse (Host/Port/Protokoll) muss ein API-Schlüssel aus Sicherheitsgründen neu eingegeben werden.');
+            }
+            $effectiveApiKey = $existing->apiKey;
+        }
+        $saveDto = new UpdateLlmConfigDto(
+            isEnabled:      $dto->isEnabled,
+            provider:       $dto->provider,
+            apiUrl:         trim($dto->apiUrl),
+            modelName:      trim($dto->modelName),
+            apiKey:         $effectiveApiKey,
+            timeoutSeconds: $dto->timeoutSeconds,
+            temperature:    $dto->temperature,
+            systemPrompt:   $dto->systemPrompt,
+        );
+
         $this->pdo->beginTransaction();
         try {
-            $this->globalRepository->save($dto, 1);
+            $this->globalRepository->save($saveDto, 1);
 
             $this->auditLogger->record(new RecordAuditLogDto(
                 actorUserId: $actorUserId,

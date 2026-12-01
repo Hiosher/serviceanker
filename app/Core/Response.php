@@ -11,6 +11,10 @@ final class Response
             header('X-Frame-Options: SAMEORIGIN');
             header('X-Content-Type-Options: nosniff');
             header('Referrer-Policy: strict-origin-when-cross-origin');
+            header("Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'");
+            header('Cross-Origin-Opener-Policy: same-origin');
+            header('Cross-Origin-Resource-Policy: same-origin');
+            header('Permissions-Policy: geolocation=(), microphone=(), camera=(), payment=(), usb=()');
         }
     }
 
@@ -51,6 +55,10 @@ final class Response
         self::sendSecurityHeaders();
         http_response_code($statusCode);
         header('Content-Type: application/scim+json; charset=utf-8');
+        if (!headers_sent()) {
+            header('Cache-Control: no-store, no-cache, must-revalidate, private');
+            header('Pragma: no-cache');
+        }
         foreach ($headers as $name => $value) {
             $safeName = str_replace(["\r", "\n", "\0", ':'], '', (string) $name);
             $safeValue = str_replace(["\r", "\n", "\0"], '', (string) $value);
@@ -85,6 +93,10 @@ final class Response
         self::sendSecurityHeaders();
         http_response_code($statusCode);
         header('Content-Type: application/json; charset=utf-8');
+        if (!headers_sent()) {
+            header('Cache-Control: no-store, no-cache, must-revalidate, private');
+            header('Pragma: no-cache');
+        }
         echo json_encode($data, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
         exit;
     }
@@ -126,13 +138,16 @@ final class Response
      */
     public static function download(string $filePath, string $originalFilename, string $mimeType, int $sizeBytes): never
     {
-        $safeFilename = preg_replace('/[^a-zA-Z0-9._-]/', '_', basename($originalFilename)) ?: 'attachment.bin';
+        $cleanOriginal = str_replace(["\r", "\n", "\0", '"', '\\', '/'], '_', basename($originalFilename));
+        $safeFilename = preg_replace('/[^a-zA-Z0-9._-]/', '_', $cleanOriginal) ?: 'attachment.bin';
         $cleanMime = trim(str_replace(["\r", "\n", "\0"], '', $mimeType));
         if (!preg_match('/^[a-zA-Z0-9.+-]+\/[a-zA-Z0-9.+-]+$/', $cleanMime)) {
             $cleanMime = 'application/octet-stream';
         }
 
+        self::sendSecurityHeaders();
         http_response_code(200);
+        header('Content-Security-Policy: sandbox');
         header('Content-Type: ' . $cleanMime);
         header('Content-Disposition: attachment; filename="' . $safeFilename . '"');
         header('X-Content-Type-Options: nosniff');

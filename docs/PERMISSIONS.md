@@ -89,7 +89,7 @@ Berechtigungen werden auf vier aufeinander abgestimmten Schichten geprüft:
 2. **Unentziehbare Kernberechtigungen (`Lockout-Schutz`):**  
    Der Systemrolle `admin` können die drei Kernberechtigungen **`user.manage`**, **`role.manage`** und **`system.settings`** (`RoleService::CORE_ADMIN_PERMISSIONS`) weder über die WebGUI noch über manipulierte POST-Requests entzogen werden. Zudem verhindert [`UserService`](../app/Services/UserService.php), dass das letzte aktive Administratorkonto deaktiviert oder einer Nicht-Admin-Rolle zugewiesen wird.
 3. **Technisches Vier-Augen-Prinzip (`Dual Control`):**  
-   Hochsensible Berechtigungen wie **`audit.view_ip`** (`RoleService::DUAL_CONTROL_PERMISSIONS`) werden beim Anwählen in der Berechtigungs-Matrix (`/admin/roles/{id}/permissions`) **nicht sofort aktiv**, sondern erzeugen einen Freigabeantrag in der Tabelle `permission_grant_requests` (`status = 'pending'`). Erst wenn ein **zweiter, personenverschiedener Administrator** (`reviewer_user_id !== requested_by_user_id`) den Antrag unter `/admin/roles` prüft und freigibt, wird die Berechtigung scharfgeschaltet. Analog unterliegt **`system.modules.manage`** beim Ein-/Ausschalten von Systemmodulen dem technischen Vier-Augen-Prinzip.
+   Hochsensible Berechtigungen wie **`audit.view_ip`** sowie sicherheitskritische Administrationsrechte (`user.manage`, `role.manage`, `system.settings`, `auth_security.manage`, `ldap.manage`, `scim.manage`, `admin.database.manage`, `mail_account.manage`, `webhook.manage`, `cmdb.external.manage`, `system.modules.manage`) sind standardmäßig dem Vier-Augen-Prinzip unterworfen (`requires_dual_control = 1`). Beim Zuweisen in der Berechtigungs-Matrix (`/admin/roles/{id}/permissions`) oder beim Entfernen der 4AP-Pflicht unter `/admin/roles/dual-control` erzeugen Änderungen einen Freigabeantrag in `permission_grant_requests` (`status = 'pending'`). Erst wenn ein **zweiter, personenverschiedener Administrator** (`reviewer_user_id !== requested_by_user_id`) den Antrag unter `/admin/roles` prüft und freigibt, wird die Änderung wirksam. Analog unterliegt **`system.modules.manage`** beim Ein-/Ausschalten von Systemmodulen dem technischen Vier-Augen-Prinzip.
 
 ---
 
@@ -493,12 +493,12 @@ Die folgende Matrix zeigt für alle **133 aktiven Berechtigungen** die ausgelief
 
 | Nr. | Berechtigungs-Slug | Modul | `requester` | `agent` | `teamlead` | `approver` | `revisor` (Read-Only) | `asset_manager` | `admin` |
 | :---: | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| 1 | `admin.database.manage` | `admin` | – | – | – | – | – | – | ✅ |
+| 1 | `admin.database.manage` | `admin` | – | – | – | – | – | – | ✅ 👁️‍🗨️ |
 | 2 | `approval.decide` | `approval` | – | – | – | ✅ | ✅ | – | ✅ |
 | 3 | `asset.dispose` | `contract_and_license_management` | – | ✅ | ✅ | – | – | – | ✅ |
 | 4 | `audit.view` | `audit` | – | – | – | – | 📖 | – | ✅ |
 | 5 | `audit.view_ip` | `audit` | – | – | – | – | – | – | ✅ 👁️‍🗨️ |
-| 6 | `auth_security.manage` | `auth_security` | – | – | – | – | – | – | ✅ |
+| 6 | `auth_security.manage` | `auth_security` | – | – | – | – | – | – | ✅ 👁️‍🗨️ |
 | 7 | `auth_security.view` | `auth_security` | – | – | – | – | 📖 | – | ✅ |
 | 8 | `canned_response.manage` | `canned_responses_macros` | – | – | ✅ | – | – | – | ✅ |
 | 9 | `canned_response.use` | `canned_responses_macros` | – | ✅ | ✅ | – | – | – | ✅ |
@@ -516,7 +516,7 @@ Die folgende Matrix zeigt für alle **133 aktiven Berechtigungen** die ausgelief
 | 19 | `cmdb.baseline_manage` | `cmdb` | – | – | ✅ | ✅ | – | – | ✅ |
 | 20 | `cmdb.drift_manage` | `cmdb` | – | – | – | – | – | – | ✅ |
 | 21 | `cmdb.drift_view` | `cmdb` | – | ✅ | ✅ | – | 📖 | – | ✅ |
-| 22 | `cmdb.external.manage` | `cmdb` | – | – | – | – | – | – | ✅ |
+| 22 | `cmdb.external.manage` | `cmdb` | – | – | – | – | – | – | ✅ 👁️‍🗨️ |
 | 23 | `cmdb.external.resolve_conflicts` | `cmdb` | – | – | ✅ | – | – | – | ✅ |
 | 24 | `cmdb.external.sync` | `cmdb` | – | – | ✅ | – | – | – | ✅ |
 | 25 | `cmdb.manage` | `cmdb` | – | ✅ | ✅ | – | – | ✅ | ✅ |
@@ -553,7 +553,7 @@ Die folgende Matrix zeigt für alle **133 aktiven Berechtigungen** die ausgelief
 | 56 | `irm.team.view_rights` | `irm` | – | – | ✅ | – | – | – | ✅ |
 | 57 | `kb.manage` | `kb` | – | ✅ | ✅ | – | – | – | ✅ |
 | 58 | `kb.view` | `kb` | ✅ | ✅ | ✅ | ✅ | 📖 | – | ✅ |
-| 59 | `ldap.manage` | `admin` | – | – | – | – | – | – | ✅ |
+| 59 | `ldap.manage` | `admin` | – | – | – | – | – | – | ✅ 👁️‍🗨️ |
 | 60 | `ldap.sync` | `admin` | – | – | – | – | – | – | ✅ |
 | 61 | `ldap.view` | `admin` | – | – | – | – | 📖 | – | ✅ |
 | 62 | `license.assign` | `contract_and_license_management` | – | – | ✅ | – | – | – | ✅ |
@@ -565,7 +565,7 @@ Die folgende Matrix zeigt für alle **133 aktiven Berechtigungen** die ausgelief
 | 68 | `macro.use` | `canned_responses_macros` | – | ✅ | ✅ | – | – | – | ✅ |
 | 69 | `macro.view` | `canned_responses_macros` | – | ✅ | ✅ | – | 📖 | – | ✅ |
 | 70 | `mail.manage` | `admin` | – | – | – | – | – | – | ✅ |
-| 71 | `mail_account.manage` | `admin` | – | – | – | – | – | – | ✅ |
+| 71 | `mail_account.manage` | `admin` | – | – | – | – | – | – | ✅ 👁️‍🗨️ |
 | 72 | `mail_account.view` | `audit` | – | – | – | – | 📖 | – | ✅ |
 | 73 | `mail_monitor.view` | `admin` | – | – | ✅ | – | 📖 | – | ✅ |
 | 74 | `mail_queue.manage` | `admin` | – | – | – | – | – | – | ✅ |
@@ -598,7 +598,7 @@ Die folgende Matrix zeigt für alle **133 aktiven Berechtigungen** die ausgelief
 | 101 | `report.export` | `report` | – | – | ✅ | – | 📖 | – | ✅ |
 | 102 | `report.view` | `report` | – | – | ✅ | – | 📖 | – | ✅ |
 | 103 | `role.manage` | `admin` | – | – | – | – | – | – | 🔒 |
-| 104 | `scim.manage` | `scim` | – | – | – | – | – | – | ✅ |
+| 104 | `scim.manage` | `scim` | – | – | – | – | – | – | ✅ 👁️‍🗨️ |
 | 105 | `scim.view` | `scim` | – | – | – | – | 📖 | – | ✅ |
 | 106 | `search.global` | `admin` | ✅ | ✅ | ✅ | ✅ | 📖 | – | ✅ |
 | 107 | `service_center.manage` | `admin` | – | – | – | – | – | – | ✅ |
@@ -626,7 +626,7 @@ Die folgende Matrix zeigt für alle **133 aktiven Berechtigungen** die ausgelief
 | 129 | `user.deputies.manage` | `admin` | ✅ | ✅ | ✅ | ✅ | 📖 | – | ✅ |
 | 130 | `user.self_mfa` | `auth_security` | ✅ | ✅ | ✅ | ✅ | 📖 | – | ✅ |
 | 131 | `user.view` | `admin` | – | – | ✅ | – | 📖 | – | ✅ |
-| 132 | `webhook.manage` | `webhooks` | – | – | – | – | – | – | ✅ |
+| 132 | `webhook.manage` | `webhooks` | – | – | – | – | – | – | ✅ 👁️‍🗨️ |
 | 133 | `webhook.view` | `webhooks` | – | – | ✅ | – | 📖 | – | ✅ |
 
 ---

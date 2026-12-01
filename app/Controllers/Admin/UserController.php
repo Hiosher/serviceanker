@@ -12,6 +12,7 @@ use App\DTOs\DeactivateUserDto;
 use App\DTOs\ResetFailedLoginAttemptsDto;
 use App\DTOs\UpdateUserDto;
 use App\Enums\UserRole;
+use App\Exceptions\AuthorizationException;
 use App\Exceptions\ValidationException;
 use App\Repositories\PermissionRepository;
 use App\Repositories\RoleRepository;
@@ -82,18 +83,20 @@ final readonly class UserController
         }
 
         $dto = new CreateUserRequestDto(
-            username:      (string) $request->input('username', ''),
-            email:         (string) $request->input('email', ''),
-            plainPassword: (string) $request->input('password', ''),
-            firstName:     (string) $request->input('first_name', ''),
-            lastName:      (string) $request->input('last_name', ''),
-            role:          $role,
-            department:    (string) $request->input('department', ''),
-            phone:         (string) $request->input('phone', ''),
-            actorUserId:   (int) Session::get('user_id', 0),
-            ipAddress:     $request->ip(),
-            userAgent:     $request->userAgent(),
-            roleId:        $roleId > 0 ? $roleId : null,
+            username:         (string) $request->input('username', ''),
+            email:            (string) $request->input('email', ''),
+            plainPassword:    (string) $request->input('password', ''),
+            firstName:        (string) $request->input('first_name', ''),
+            lastName:         (string) $request->input('last_name', ''),
+            role:             $role,
+            department:       (string) $request->input('department', ''),
+            phone:            (string) $request->input('phone', ''),
+            actorUserId:      (int) Session::get('user_id', 0),
+            ipAddress:        $request->ip(),
+            userAgent:        $request->userAgent(),
+            roleId:           $roleId > 0 ? $roleId : null,
+            actorBaseRole:    $this->resolveActorBaseRole(),
+            actorPermissions: $this->resolveActorPermissions(),
         );
 
         try {
@@ -109,6 +112,8 @@ final readonly class UserController
                     "Benutzer '{$created->username}' ({$created->roleName}) wurde erfolgreich angelegt und im Audit-Log protokolliert."
                 );
             }
+        } catch (AuthorizationException $e) {
+            Response::abort($request, 403, $e->getMessage());
         } catch (ValidationException $e) {
             Session::flash('error', $e->getMessage());
         }
@@ -157,6 +162,8 @@ final readonly class UserController
             actorUserId:         (int) Session::get('user_id', 0),
             ipAddress:           $request->ip(),
             userAgent:           $request->userAgent(),
+            actorBaseRole:       $this->resolveActorBaseRole(),
+            actorPermissions:    $this->resolveActorPermissions(),
         );
 
         try {
@@ -175,6 +182,8 @@ final readonly class UserController
                 );
             }
             Response::redirect('/admin/users');
+        } catch (AuthorizationException $e) {
+            Response::abort($request, 403, $e->getMessage());
         } catch (ValidationException $e) {
             Session::flash('error', $e->getMessage());
             Response::redirect("/admin/users/{$userId}/edit");
@@ -198,6 +207,8 @@ final readonly class UserController
             actorUserId:             (int) Session::get('user_id', 0),
             ipAddress:               $request->ip(),
             userAgent:               $request->userAgent(),
+            actorBaseRole:           $this->resolveActorBaseRole(),
+            actorPermissions:        $this->resolveActorPermissions(),
         );
 
         try {
@@ -206,6 +217,8 @@ final readonly class UserController
                 ? 'Benutzerkonto wurde erfolgreich deaktiviert und zugewiesene Tickets verarbeitet.'
                 : 'Benutzerkonto wurde erfolgreich reaktiviert.';
             Session::flash('success', $msg);
+        } catch (AuthorizationException $e) {
+            Response::abort($request, 403, $e->getMessage());
         } catch (ValidationException $e) {
             Session::flash('error', $e->getMessage());
         }
@@ -217,14 +230,16 @@ final readonly class UserController
     {
         $userId = (int) $id;
         $actorUserId = (int) Session::get('user_id', 0);
+        $actorBaseRole = $this->resolveActorBaseRole();
 
         try {
             $resetService = $this->passwordResetService ?? \App\Core\Container::getInstance()->get(PasswordResetService::class);
             $resetService->sendResetMail(
-                userId:      $userId,
-                actorUserId: $actorUserId > 0 ? $actorUserId : null,
-                ipAddress:   $request->ip(),
-                userAgent:   $request->userAgent(),
+                userId:        $userId,
+                actorUserId:   $actorUserId > 0 ? $actorUserId : null,
+                ipAddress:     $request->ip(),
+                userAgent:     $request->userAgent(),
+                actorBaseRole: $actorBaseRole,
             );
 
             $targetUser = $this->userRepository->findById($userId);
@@ -233,6 +248,8 @@ final readonly class UserController
                 'success',
                 "Kennwort-Reset-E-Mail wurde erfolgreich an '{$email}' in die Versand-Warteschlange eingereiht."
             );
+        } catch (AuthorizationException $e) {
+            Response::abort($request, 403, $e->getMessage());
         } catch (ValidationException $e) {
             Session::flash('error', $e->getMessage());
         }
@@ -272,5 +289,20 @@ final readonly class UserController
         }
 
         Response::redirect('/admin/users');
+    }
+
+    private function resolveActorBaseRole(): UserRole
+    {
+        $base = (string) Session::get('base_role', '');
+        $slug = (string) Session::get('role_slug', '');
+        return UserRole::tryFrom($base) ?? UserRole::tryFrom($slug) ?? UserRole::REQUESTER;
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function resolveActorPermissions(): array
+    {
+        return array_values(array_map('strval', (array) Session::get('permissions', [])));
     }
 }

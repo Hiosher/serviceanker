@@ -246,11 +246,21 @@ final class DatabaseGrantGeneratorService
         $cleanDb       = $this->quotePgIdent($database);
         $cleanSchema   = $this->quotePgIdent($schema);
         $cleanMigUser  = $this->quotePgIdent($migratorUser);
-        $cleanMigPass  = str_replace("'", "''", $migratorPassword);
-        $rawMigUser    = str_replace("'", "''", $migratorUser);
+        $cleanMigPass  = str_replace(["'", "\0", "\r", "\n"], ["''", '', '', ''], $migratorPassword);
+        $rawMigUser    = str_replace(["'", "\0", "\r", "\n"], ["''", '', '', ''], $migratorUser);
         $cleanAppUser  = $this->quotePgIdent($appUser);
-        $cleanAppPass  = str_replace("'", "''", $appPassword);
-        $rawAppUser    = str_replace("'", "''", $appUser);
+        $cleanAppPass  = str_replace(["'", "\0", "\r", "\n"], ["''", '', '', ''], $appPassword);
+        $rawAppUser    = str_replace(["'", "\0", "\r", "\n"], ["''", '', '', ''], $appUser);
+        $dollarTag     = $this->buildSafePgDollarTag([
+            $database,
+            $schema,
+            $appUser,
+            $appPassword,
+            $migratorUser,
+            $migratorPassword,
+            (string) $auditorUser,
+            (string) $auditorPassword,
+        ]);
 
         $out = [];
         $out[] = "-- ==============================================================================";
@@ -263,7 +273,7 @@ final class DatabaseGrantGeneratorService
         $out[] = "-- ==============================================================================";
         $out[] = "";
         $out[] = "-- 1. Migration-User (Schema-Owner / Migrationen via bin/migrate.php)";
-        $out[] = "DO $$";
+        $out[] = "DO {$dollarTag}";
         $out[] = "BEGIN";
         $out[] = "    IF NOT EXISTS (SELECT FROM pg_catalog.pg_roles WHERE rolname = '{$rawMigUser}') THEN";
         $out[] = "        CREATE USER {$cleanMigUser} WITH PASSWORD '{$cleanMigPass}';";
@@ -273,7 +283,7 @@ final class DatabaseGrantGeneratorService
         }
         $out[] = "    END IF;";
         $out[] = "END";
-        $out[] = "$$;";
+        $out[] = "{$dollarTag};";
         $out[] = "GRANT ALL PRIVILEGES ON DATABASE {$cleanDb} TO {$cleanMigUser};";
         $out[] = "GRANT ALL PRIVILEGES ON SCHEMA {$cleanSchema} TO {$cleanMigUser};";
         $out[] = "GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA {$cleanSchema} TO {$cleanMigUser};";
@@ -282,7 +292,7 @@ final class DatabaseGrantGeneratorService
         $out[] = "ALTER DEFAULT PRIVILEGES IN SCHEMA {$cleanSchema} GRANT ALL ON SEQUENCES TO {$cleanMigUser};";
         $out[] = "";
         $out[] = "-- 2. Runtime- / App-User (Least Privilege DML für Web & Worker)";
-        $out[] = "DO $$";
+        $out[] = "DO {$dollarTag}";
         $out[] = "BEGIN";
         $out[] = "    IF NOT EXISTS (SELECT FROM pg_catalog.pg_roles WHERE rolname = '{$rawAppUser}') THEN";
         $out[] = "        CREATE USER {$cleanAppUser} WITH PASSWORD '{$cleanAppPass}';";
@@ -292,7 +302,7 @@ final class DatabaseGrantGeneratorService
         }
         $out[] = "    END IF;";
         $out[] = "END";
-        $out[] = "$$;";
+        $out[] = "{$dollarTag};";
         $out[] = "GRANT CONNECT ON DATABASE {$cleanDb} TO {$cleanAppUser};";
         $out[] = "GRANT USAGE ON SCHEMA {$cleanSchema} TO {$cleanAppUser};";
         $out[] = "GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA {$cleanSchema} TO {$cleanAppUser};";
@@ -306,10 +316,10 @@ final class DatabaseGrantGeneratorService
 
         if (!empty($auditorUser)) {
             $cleanAudUser = $this->quotePgIdent($auditorUser);
-            $cleanAudPass = str_replace("'", "''", (string) $auditorPassword);
-            $rawAudUser   = str_replace("'", "''", $auditorUser);
+            $cleanAudPass = str_replace(["'", "\0", "\r", "\n"], ["''", '', '', ''], (string) $auditorPassword);
+            $rawAudUser   = str_replace(["'", "\0", "\r", "\n"], ["''", '', '', ''], $auditorUser);
             $out[] = "-- 3. Optionaler Revisor / Compliance Read-Only User (SIEM, Auditoren)";
-            $out[] = "DO $$";
+            $out[] = "DO {$dollarTag}";
             $out[] = "BEGIN";
             $out[] = "    IF NOT EXISTS (SELECT FROM pg_catalog.pg_roles WHERE rolname = '{$rawAudUser}') THEN";
             $out[] = "        CREATE USER {$cleanAudUser} WITH PASSWORD '{$cleanAudPass}';";
@@ -319,7 +329,7 @@ final class DatabaseGrantGeneratorService
             }
             $out[] = "    END IF;";
             $out[] = "END";
-            $out[] = "$$;";
+            $out[] = "{$dollarTag};";
             $out[] = "GRANT CONNECT ON DATABASE {$cleanDb} TO {$cleanAudUser};";
             $out[] = "GRANT USAGE ON SCHEMA {$cleanSchema} TO {$cleanAudUser};";
             $out[] = "GRANT SELECT ON TABLE {$cleanSchema}.audit_logs TO {$cleanAudUser};";
@@ -343,14 +353,14 @@ final class DatabaseGrantGeneratorService
         string $schema = 'dbo',
         ?DeploymentEnvironment $environment = null
     ): string {
-        $cleanDb       = str_replace(']', ']]', $database);
-        $cleanSchema   = str_replace(']', ']]', $schema === '' ? 'dbo' : $schema);
-        $cleanMigUser  = str_replace(']', ']]', $migratorUser);
-        $rawMigUser    = str_replace("'", "''", $migratorUser);
-        $cleanMigPass  = str_replace("'", "''", $migratorPassword);
-        $cleanAppUser  = str_replace(']', ']]', $appUser);
-        $rawAppUser    = str_replace("'", "''", $appUser);
-        $cleanAppPass  = str_replace("'", "''", $appPassword);
+        $cleanDb       = $this->escapeSqlsrvIdent($database);
+        $cleanSchema   = $this->escapeSqlsrvIdent($schema === '' ? 'dbo' : $schema);
+        $cleanMigUser  = $this->escapeSqlsrvIdent($migratorUser);
+        $rawMigUser    = $this->escapeSqlsrvString($migratorUser);
+        $cleanMigPass  = $this->escapeSqlsrvString($migratorPassword);
+        $cleanAppUser  = $this->escapeSqlsrvIdent($appUser);
+        $rawAppUser    = $this->escapeSqlsrvString($appUser);
+        $cleanAppPass  = $this->escapeSqlsrvString($appPassword);
 
         $out = [];
         $out[] = "-- ==============================================================================";
@@ -413,9 +423,9 @@ final class DatabaseGrantGeneratorService
         $out[] = "";
 
         if (!empty($auditorUser)) {
-            $cleanAudUser = str_replace(']', ']]', $auditorUser);
-            $rawAudUser   = str_replace("'", "''", $auditorUser);
-            $cleanAudPass = str_replace("'", "''", (string) $auditorPassword);
+            $cleanAudUser = $this->escapeSqlsrvIdent($auditorUser);
+            $rawAudUser   = $this->escapeSqlsrvString($auditorUser);
+            $cleanAudPass = $this->escapeSqlsrvString((string) $auditorPassword);
             $out[] = "-- 3. Optionaler Revisor / Compliance Read-Only User (SIEM, Auditoren)";
             $out[] = "IF NOT EXISTS (SELECT * FROM sys.server_principals WHERE name = N'{$rawAudUser}')";
             $out[] = "BEGIN";
@@ -472,6 +482,35 @@ final class DatabaseGrantGeneratorService
             return $ident;
         }
         return '"' . str_replace('"', '""', $ident) . '"';
+    }
+
+    /**
+     * Erzeugt ein kollisionsfreies PostgreSQL Dollar-Quote-Tag ($sa_...$), das in keinem übergebenen Wert vorkommt.
+     *
+     * @param list<string> $values
+     */
+    private function buildSafePgDollarTag(array $values): string
+    {
+        $haystack = implode("\n", $values);
+        $candidate = '$sa_grant$';
+        $counter = 0;
+        while (str_contains($haystack, $candidate)) {
+            $counter++;
+            $candidate = '$sa_grant_' . $counter . '$';
+        }
+        return $candidate;
+    }
+
+    private function escapeSqlsrvIdent(string $ident): string
+    {
+        $sanitized = preg_replace('/^\s*GO\b.*$/im', '', str_replace(["\0", "\r", "\n", '--', '/*', '*/'], '', trim($ident))) ?? '';
+        return str_replace(']', ']]', $sanitized);
+    }
+
+    private function escapeSqlsrvString(string $value): string
+    {
+        $sanitized = str_replace(["\0", "\r", "\n"], '', $value);
+        return str_replace("'", "''", $sanitized);
     }
 
     // =========================================================================

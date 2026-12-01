@@ -60,7 +60,15 @@ final readonly class CertificationController
         }
 
         $items = $this->irmRepository->findCertificationItems($campaignId);
-        $currentUserId = (int) Session::get('user_id', 1);
+        $currentUserId = (int) Session::get('user_id', 0);
+        $baseRole = (string) Session::get('base_role', Session::get('role_slug', 'requester'));
+        $canViewAny = in_array($baseRole, ['admin', 'revisor'], true)
+            || Session::hasPermission('irm.audit.view')
+            || Session::hasPermission('irm.audit.manage');
+        if ($currentUserId <= 0 || (!$canViewAny && $campaign->reviewerId !== $currentUserId)) {
+            Response::abort($request, 403, 'Du bist für diese Rezertifizierungs-Kampagne nicht berechtigt.');
+            return;
+        }
 
         View::render('irm/certification_show', [
             'campaign'      => $campaign,
@@ -85,7 +93,11 @@ final readonly class CertificationController
             ? (int) $snapshotIdRaw
             : null;
 
-        $actorUserId = (int) Session::get('user_id', 1);
+        $actorUserId = (int) Session::get('user_id', 0);
+        if ($actorUserId <= 0) {
+            Response::abort($request, 403, 'Fehlende Anmeldung.');
+            return;
+        }
 
         $dto = new CreateCertificationCampaignDto(
             name:             $name,
@@ -119,7 +131,11 @@ final readonly class CertificationController
         $itemId = (int) $request->input('item_id', 0);
         $decisionRaw = (string) $request->input('decision', '');
         $comment = $request->input('comment') ? (string) $request->input('comment') : null;
-        $currentUserId = (int) Session::get('user_id', 1);
+        $currentUserId = (int) Session::get('user_id', 0);
+        if ($currentUserId <= 0) {
+            Response::abort($request, 403, 'Fehlende Anmeldung.');
+            return;
+        }
 
         $decision = IrmDecision::tryFrom($decisionRaw);
         if ($decision === null) {
@@ -161,7 +177,11 @@ final readonly class CertificationController
             $validUntil = null;
         }
         $justification = trim((string) $request->input('justification', ''));
-        $currentUserId = (int) Session::get('user_id', 1);
+        $currentUserId = (int) Session::get('user_id', 0);
+        if ($currentUserId <= 0) {
+            Response::abort($request, 403, 'Fehlende Anmeldung.');
+            return;
+        }
 
         $dto = new RegularizeCertificationItemDto(
             campaignId:    $campaignId,

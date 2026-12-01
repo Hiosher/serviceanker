@@ -13,15 +13,24 @@ tests/
 .phpunit.result.cache
 .phpunit.cache/
 
-# Lokale Konfiguration & Laufzeitdaten
+# Lokale Konfiguration & Laufzeitdaten (Secrets, Dumps, Keys, Uploads nicht in Image backen)
 .env
 .env.*
 !.env.example
+*.sql
+*.key
+*.pem
 serviceanker_grants.sql
 storage/attachments/*
 !storage/attachments/.gitkeep
 storage/exports/*
 !storage/exports/.gitkeep
+storage/imports/*
+!storage/imports/.gitkeep
+storage/ssl/*
+!storage/ssl/.gitkeep
+storage/uploads/*
+!storage/uploads/.gitkeep
 storage/logs/*
 !storage/logs/.gitkeep
 storage/*.lock

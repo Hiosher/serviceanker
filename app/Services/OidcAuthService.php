@@ -291,7 +291,12 @@ final class OidcAuthService
 
         $mapping = $config->claimMapping;
         $emailClaimKey = $mapping['email'] ?? 'email';
-        $email = (string) ($claims[$emailClaimKey] ?? $claims['preferred_username'] ?? $claims['upn'] ?? '');
+        $explicitEmail = isset($claims[$emailClaimKey]) && is_string($claims[$emailClaimKey]) && trim($claims[$emailClaimKey]) !== ''
+            ? trim($claims[$emailClaimKey])
+            : '';
+        $email = $explicitEmail !== ''
+            ? $explicitEmail
+            : (string) ($claims['preferred_username'] ?? $claims['upn'] ?? '');
 
         if ($email === '' || filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
             throw new ValidationException('Vom Identity-Provider konnte keine gültige E-Mail-Adresse ermittelt werden.');
@@ -323,11 +328,33 @@ final class OidcAuthService
         $idpRoles = (array) ($claims[$roleClaimKey] ?? $claims['groups'] ?? []);
 
         if (!empty($idpRoles)) {
+            $dualControlSlugs = RoleService::DUAL_CONTROL_PERMISSIONS;
+            try {
+                $dcStmt = $this->pdo->query("SELECT `slug` FROM `permissions` WHERE `requires_dual_control` = 1");
+                if ($dcStmt !== false) {
+                    $dbDual = array_values(array_map('strval', $dcStmt->fetchAll(PDO::FETCH_COLUMN) ?: []));
+                    if ($dbDual !== []) {
+                        $dualControlSlugs = $dbDual;
+                    }
+                }
+            } catch (Throwable) {
+                // In Tests ohne Live-PDO Fallback nutzen
+            }
+
             $allRoles = $this->roleRepository->findAll();
             foreach ($allRoles as $r) {
                 $slugStr = is_string($r->slug) ? $r->slug : (isset($r->slug->value) ? $r->slug->value : '');
+                $rolePerms = $r->permissionSlugs;
+                if ($rolePerms === []) {
+                    try {
+                        $rolePerms = $this->roleRepository->findPermissionSlugsByRoleId($r->id);
+                    } catch (Throwable) {
+                        $rolePerms = [];
+                    }
+                }
                 $isPrivilegedRole = in_array($slugStr, ['admin', 'revisor'], true)
-                    || in_array($r->baseRole->value, ['admin', 'revisor'], true);
+                    || in_array($r->baseRole->value, ['admin', 'revisor'], true)
+                    || array_intersect($rolePerms, $dualControlSlugs) !== [];
                 if ($isPrivilegedRole) {
                     continue;
                 }
@@ -347,17 +374,20 @@ final class OidcAuthService
             $user = $this->userRepository->findByOidcSub($oidcSub);
 
             if ($user === null) {
-                // Bestehenden Account nur bei explizit verifizierter E-Mail-Adresse verknüpfen (Anti-Takeover)
+                // Bestehenden Account nur bei explizit verifiziertem E-Mail-Claim verknüpfen (Anti-Takeover)
                 $existingByIdentifier = $this->userRepository->findByIdentifier($email);
                 if ($existingByIdentifier !== null) {
-                    if (!$emailVerified) {
-                        throw new ValidationException('Konto-Verknüpfung per E-Mail abgelehnt: Der Identity-Provider hat email_verified nicht bestätigt.');
+                    if ($explicitEmail === '' || !$emailVerified) {
+                        throw new ValidationException('Konto-Verknüpfung per E-Mail abgelehnt: Der Identity-Provider hat keinen verifizierten E-Mail-Claim geliefert.');
+                    }
+                    if ($existingByIdentifier->oidcSub !== null && $existingByIdentifier->oidcSub !== '') {
+                        throw new ValidationException('Dieses Benutzerkonto ist bereits mit einem anderen SSO-Identifikator verknüpft.');
                     }
                     if ($existingByIdentifier->isAnonymized || !$existingByIdentifier->isActive) {
                         throw new ValidationException('Dieses Benutzerkonto ist deaktiviert oder anonymisiert.');
                     }
-                    if ($existingByIdentifier->authSource === 'local' && in_array($existingByIdentifier->role->value, ['admin', 'revisor'], true)) {
-                        throw new ValidationException('Lokale Administrator- oder Prüferkonten dürfen aus Sicherheitsgründen nicht automatisch per OIDC-E-Mail verknüpft werden.');
+                    if (in_array($existingByIdentifier->role->value, ['admin', 'revisor'], true)) {
+                        throw new ValidationException('Administrator- oder Prüferkonten dürfen aus Sicherheitsgründen nicht automatisch per OIDC-E-Mail verknüpft werden.');
                     }
                     $this->userRepository->updateOidcSub($existingByIdentifier->id, $oidcSub);
                     $user = $existingByIdentifier;
@@ -401,8 +431,16 @@ final class OidcAuthService
                 throw new ValidationException('Dieses Benutzerkonto ist deaktiviert oder gesperrt.');
             }
 
-            // Erfolgreichen Login erfassen
-            $this->userRepository->recordSuccessfulLogin($user->id, $now);
+            if ($user->isLocked($now)) {
+                throw new ValidationException('Dieses Benutzerkonto ist wegen zu vieler Fehlversuche vorübergehend gesperrt.');
+            }
+
+            $willRequireMfa = $user->totpEnabled || in_array($user->role->value, $config->enforceMfaRoles, true);
+
+            // Erfolgreichen Login erst abschließen, wenn keine MFA-Challenge mehr folgt (Lockout-Schutz)
+            if (!$willRequireMfa) {
+                $this->userRepository->recordSuccessfulLogin($user->id, $now);
+            }
 
             $this->auditLogger->record(new RecordAuditLogDto(
                 actorUserId: $user->id,
@@ -733,7 +771,7 @@ final class OidcAuthService
             return ($this->httpTransport)($url, $method, $headers, $body);
         }
 
-        $validatedUrl = \App\Core\UrlSafetyValidator::assertSafeOutgoingUrl($url, allowPrivate: false, resolveDns: true, contextLabel: 'OIDC Endpunkt-URL');
+        $validatedUrl = \App\Core\UrlSafetyValidator::assertSafeOutgoingUrl($url, allowPrivate: false, resolveDns: true, contextLabel: 'OIDC Endpunkt-URL', requireDnsResolution: true);
 
         $ch = curl_init($url);
         if ($ch === false) {

@@ -1347,18 +1347,28 @@ final readonly class AppProcurementController
             return;
         }
 
+        $baseReal = realpath($this->procurementService->getStorageBaseDir());
+        $fileReal = realpath($att->storagePath);
+        if ($baseReal === false || $fileReal === false || !str_starts_with($fileReal, $baseReal . DIRECTORY_SEPARATOR)) {
+            Response::abort($request, 403, 'Ungültiger Speicherpfad für Dateianhang.');
+            return;
+        }
+
         // Aktive Inhalte wie SVG/HTML niemals inline ausliefern (Stored-XSS-Schutz)
         $mimeLower = strtolower($att->mimeType);
         $safeInlineMimes = ['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'application/pdf'];
         $isInline = ($request->input('inline') === '1' || str_starts_with($mimeLower, 'image/'))
             && in_array($mimeLower, $safeInlineMimes, true);
         $disposition = $isInline ? 'inline' : 'attachment';
+        $safeFilename = str_replace(["\r", "\n", '"', '/', '\\'], '', basename($att->originalFilename)) ?: 'download';
 
         header('Content-Type: ' . ($isInline ? $att->mimeType : 'application/octet-stream'));
-        header('Content-Disposition: ' . $disposition . '; filename="' . addslashes(basename($att->originalFilename)) . '"');
+        header('Content-Disposition: ' . $disposition . '; filename="' . $safeFilename . '"');
         header('X-Content-Type-Options: nosniff');
-        header('Content-Length: ' . (string) filesize($att->storagePath));
-        readfile($att->storagePath);
+        header("Content-Security-Policy: sandbox");
+        header('Cache-Control: no-store, no-cache, must-revalidate, private');
+        header('Content-Length: ' . (string) filesize($fileReal));
+        readfile($fileReal);
         exit;
     }
 

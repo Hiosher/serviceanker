@@ -206,13 +206,15 @@ final readonly class TicketService
             throw new NotFoundException("Ticket #{$ticketId} wurde nicht gefunden.");
         }
 
+        $hasStaffCenterAccess = $this->hasConfidentialStaffAccess($ticket, $viewerUserId);
         if (!$canViewAll && $ticket->requesterId !== $viewerUserId) {
             throw new AuthorizationException('Du bist nur berechtigt, deine eigenen gemeldeten Tickets einzusehen.');
         }
 
         $this->assertConfidentialAccess($ticket, $viewerUserId);
 
-        $canSeeInternal = $viewerRole->isStaff() || $viewerRole === UserRole::REVISOR;
+        $canSeeInternal = $hasStaffCenterAccess && ($viewerRole->isStaff() || $viewerRole === UserRole::REVISOR);
+        $effectiveRole = (!$hasStaffCenterAccess && $viewerRole->isStaff()) ? UserRole::REQUESTER : $viewerRole;
 
         $catalogItem = $ticket->catalogItemId !== null
             ? $this->ticketRepository->findCatalogItemById($ticket->catalogItemId)
@@ -227,7 +229,7 @@ final readonly class TicketService
             'catalogItem'         => $catalogItem,
             'comments'            => $this->ticketRepository->findCommentsByTicketId($ticket->id, $canSeeInternal),
             'attachments'         => $this->ticketRepository->findAttachmentsByTicketId($ticket->id, $canSeeInternal),
-            'allowedNextStatuses' => $this->stateMachine->allowedNextStatuses($ticket->status, $viewerRole),
+            'allowedNextStatuses' => $this->stateMachine->allowedNextStatuses($ticket->status, $effectiveRole),
             'slaMetrics'          => $slaMetrics,
             'slaPauses'           => $slaPauses,
             'subtasks'            => $subtasks,
@@ -535,14 +537,18 @@ final readonly class TicketService
         $ticket = $this->requireTicketById($dto->ticketId);
         $this->assertConfidentialAccess($ticket, $dto->actorUserId);
 
-        if (!$dto->actorRole->isStaff() && $ticket->requesterId !== $dto->actorUserId) {
+        $hasStaffCenterAccess = $this->hasConfidentialStaffAccess($ticket, $dto->actorUserId);
+        if ((!$dto->actorRole->isStaff() || !$hasStaffCenterAccess) && $ticket->requesterId !== $dto->actorUserId) {
             throw new AuthorizationException('Du bist nicht berechtigt, den Status dieses Tickets zu ändern.');
         }
+
+        // Staff-Benutzer ohne Mitgliedschaft im vertraulichen Center dürfen ihr eigenes Ticket nur mit Requester-Rechten bedienen
+        $effectiveRole = (!$hasStaffCenterAccess && $dto->actorRole->isStaff()) ? UserRole::REQUESTER : $dto->actorRole;
 
         $this->stateMachine->assertTransitionAllowed(
             from:                      $ticket->status,
             to:                        $dto->targetStatus,
-            role:                      $dto->actorRole,
+            role:                      $effectiveRole,
             resolutionSummary:         $dto->resolutionSummary,
             comment:                   $dto->comment,
             existingResolutionSummary: $ticket->resolutionSummary,
@@ -965,16 +971,17 @@ final readonly class TicketService
     {
         $ticket = $this->requireTicketById($dto->ticketId);
 
+        $hasStaffCenterAccess = $dto->isEmail ? true : $this->hasConfidentialStaffAccess($ticket, $dto->authorId);
         if (!$dto->isEmail) {
             $this->assertConfidentialAccess($ticket, $dto->authorId);
         }
 
-        if (!$dto->isEmail && !$dto->authorRole->isStaff() && $ticket->requesterId !== $dto->authorId) {
+        if (!$dto->isEmail && (!$dto->authorRole->isStaff() || !$hasStaffCenterAccess) && $ticket->requesterId !== $dto->authorId) {
             throw new AuthorizationException('Du bist nicht berechtigt, dieses Ticket zu kommentieren.');
         }
 
-        if ($dto->isInternal && !$dto->authorRole->isStaff()) {
-            throw new AuthorizationException('Nur IT-Support-Bearbeiter dürfen interne Agenten-Notizen verfassen.');
+        if ($dto->isInternal && (!$dto->authorRole->isStaff() || !$hasStaffCenterAccess)) {
+            throw new AuthorizationException('Nur IT-Support-Bearbeiter mit Center-Berechtigung dürfen interne Agenten-Notizen verfassen.');
         }
 
         $body = trim($dto->body);
@@ -1147,7 +1154,8 @@ final readonly class TicketService
             throw new NotFoundException('Dateianhang wurde nicht gefunden.');
         }
 
-        $canSeeInternal = $viewerRole->isStaff() || $viewerRole === UserRole::REVISOR;
+        $canSeeInternal = $this->hasConfidentialStaffAccess($ticket, $viewerUserId)
+            && ($viewerRole->isStaff() || $viewerRole === UserRole::REVISOR);
         if ($attachment->isInternal && !$canSeeInternal) {
             throw new AuthorizationException('Zugriff verweigert: Dieser Dateianhang gehört zu einer internen Agenten-Notiz.');
         }
@@ -1380,34 +1388,41 @@ final readonly class TicketService
         ));
     }
 
+    private function hasConfidentialStaffAccess(Ticket $ticket, int $actorUserId): bool
+    {
+        if ($this->serviceCenterRepository === null || $ticket->serviceCenterId <= 0) {
+            return true;
+        }
+
+        $center = $this->serviceCenterRepository->findById($ticket->serviceCenterId);
+        if ($center === null || !$center->isConfidential) {
+            return true;
+        }
+
+        if ($actorUserId <= 0) {
+            return false;
+        }
+
+        $user = $this->userRepository->findById($actorUserId);
+        if ($user !== null && $user->isActive) {
+            if ($user->role === UserRole::ADMIN || $user->role === UserRole::REVISOR) {
+                return true;
+            }
+            $perms = $this->userRepository->findPermissionSlugsByRoleId($user->roleId);
+            if (in_array('service_center.view_all', $perms, true)) {
+                return true;
+            }
+        }
+
+        return $this->serviceCenterRepository->isUserAssignedToCenter($ticket->serviceCenterId, $actorUserId);
+    }
+
     private function assertConfidentialAccess(Ticket $ticket, int $actorUserId, bool $requireStaffCenterMembership = false): void
     {
         if (!$requireStaffCenterMembership && $ticket->requesterId === $actorUserId) {
             return;
         }
-        if ($this->serviceCenterRepository === null || $ticket->serviceCenterId <= 0) {
-            return;
-        }
-
-        $center = $this->serviceCenterRepository->findById($ticket->serviceCenterId);
-        if ($center === null || !$center->isConfidential) {
-            return;
-        }
-
-        $hasGlobalView = false;
-        if ($actorUserId > 0) {
-            $user = $this->userRepository->findById($actorUserId);
-            if ($user !== null && $user->isActive) {
-                if ($user->role === UserRole::ADMIN || $user->role === UserRole::REVISOR) {
-                    $hasGlobalView = true;
-                } else {
-                    $perms = $this->userRepository->findPermissionSlugsByRoleId($user->roleId);
-                    $hasGlobalView = in_array('service_center.view_all', $perms, true);
-                }
-            }
-        }
-
-        if (!$hasGlobalView && ($actorUserId <= 0 || !$this->serviceCenterRepository->isUserAssignedToCenter($ticket->serviceCenterId, $actorUserId))) {
+        if (!$this->hasConfidentialStaffAccess($ticket, $actorUserId)) {
             throw new AuthorizationException('Du besitzt keine Berechtigung für vertrauliche Tickets dieses Service-Centers.');
         }
     }

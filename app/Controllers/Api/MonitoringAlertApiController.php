@@ -76,8 +76,8 @@ final readonly class MonitoringAlertApiController
             Response::jsonError($e->getMessage(), $code);
         } catch (ValidationException $e) {
             Response::jsonError($e->getMessage(), 422, $e->getErrors());
-        } catch (Throwable $e) {
-            Response::jsonError('Fehler bei der Alarmverarbeitung: ' . $e->getMessage(), 500);
+        } catch (Throwable) {
+            Response::jsonError('Interner Verarbeitungsfehler bei der Alarmverarbeitung.', 500);
         }
     }
 }

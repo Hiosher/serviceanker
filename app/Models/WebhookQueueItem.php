@@ -47,7 +47,12 @@ final readonly class WebhookQueueItem
             createdAt:        new DateTimeImmutable((string) ($data['created_at'] ?? 'now')),
             subscriptionName: isset($data['subscription_name']) ? (string) $data['subscription_name'] : null,
             targetUrl:        isset($data['target_url']) ? (string) $data['target_url'] : null,
-            secretToken:      isset($data['secret_token']) && $data['secret_token'] !== '' ? (string) $data['secret_token'] : null,
+            secretToken:      (static function (mixed $raw): ?string {
+                if (!is_string($raw) || $raw === '') {
+                    return null;
+                }
+                return \App\Core\Crypto::decrypt($raw) ?? $raw;
+            })($data['secret_token'] ?? null),
             httpMethod:       isset($data['http_method']) && $data['http_method'] !== '' ? strtoupper((string) $data['http_method']) : 'POST',
         );
     }

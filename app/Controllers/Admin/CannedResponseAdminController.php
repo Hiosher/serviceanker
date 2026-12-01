@@ -73,14 +73,14 @@ final readonly class CannedResponseAdminController
             'selectedCenterId'   => $serviceCenterId,
             'selectedCategory'   => $categoryFilter,
             'searchQuery'        => $searchQuery,
-            'canManage'          => Session::hasPermission('canned_response.manage') || Session::get('role_slug') === 'admin',
+            'canManage'          => Session::hasPermission('canned_response.manage') || Session::get('base_role', Session::get('role_slug')) === 'admin',
         ]);
     }
 
     public function store(Request $request): void
     {
         $actorUserId = (int) Session::get('user_id', 0);
-        $actorRole   = UserRole::tryFrom((string) Session::get('role_slug', 'admin')) ?? UserRole::ADMIN;
+        $actorRole   = UserRole::tryFrom((string) Session::get('base_role', Session::get('role_slug', 'requester'))) ?? UserRole::REQUESTER;
 
         $scRaw = $request->input('service_center_id');
         $serviceCenterId = ($scRaw !== null && is_numeric($scRaw) && (int) $scRaw > 0)
@@ -120,7 +120,7 @@ final readonly class CannedResponseAdminController
     {
         $itemId      = (int) $id;
         $actorUserId = (int) Session::get('user_id', 0);
-        $actorRole   = UserRole::tryFrom((string) Session::get('role_slug', 'admin')) ?? UserRole::ADMIN;
+        $actorRole   = UserRole::tryFrom((string) Session::get('base_role', Session::get('role_slug', 'requester'))) ?? UserRole::REQUESTER;
 
         $scRaw = $request->input('service_center_id');
         $serviceCenterId = ($scRaw !== null && is_numeric($scRaw) && (int) $scRaw > 0)

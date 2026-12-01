@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace App\Controllers;
 
 use App\Core\Crypto;
+use App\Core\Env;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
@@ -12,6 +13,7 @@ use App\DTOs\LoginRequestDto;
 use App\DTOs\OidcCallbackDto;
 use App\Exceptions\ValidationException;
 use App\Middleware\AuthMiddleware;
+use App\Models\User;
 use App\Repositories\OidcConfigRepository;
 use App\Repositories\UserRepository;
 use App\Services\AuthService;
@@ -67,24 +69,12 @@ final readonly class AuthController
             $user   = $result['user'];
 
             if (!empty($result['mfa_required'])) {
+                Session::regenerate();
                 Session::set('mfa_pending_user_id', $user->id);
                 Response::redirect('/auth/mfa');
             }
 
-            Session::regenerate();
-            Session::set('user_id', $user->id);
-            Session::set('role_slug', $user->role->value);
-            Session::set('base_role', $user->role->value);
-            Session::set('permissions', $result['permissions']);
-            Session::set('user', [
-                'id'         => $user->id,
-                'username'   => $user->username,
-                'email'      => $user->email,
-                'full_name'  => $user->fullName(),
-                'role_slug'  => $user->role->value,
-                'role_label' => $user->role->label(),
-                'department' => $user->department,
-            ]);
+            $this->establishAuthenticatedSession($user, $result['permissions']);
 
             if ($user->mustChangePassword) {
                 Session::flash('warning', "Willkommen, {$user->fullName()}! Für dein Benutzerkonto ist eine Kennwortänderung erforderlich. Bitte vergib ein neues Kennwort.");
@@ -182,21 +172,9 @@ final readonly class AuthController
             }
 
             $this->userRepository->recordSuccessfulLogin($user->id, $nowUtc);
-            Session::regenerate();
             Session::remove('mfa_pending_user_id');
-            Session::set('user_id', $user->id);
-            Session::set('role_slug', $user->role->value);
-            Session::set('base_role', $user->role->value);
-            Session::set('permissions', $this->userRepository->findPermissionSlugsByRoleId($user->roleId));
-            Session::set('user', [
-                'id'         => $user->id,
-                'username'   => $user->username,
-                'email'      => $user->email,
-                'full_name'  => $user->fullName(),
-                'role_slug'  => $user->role->value,
-                'role_label' => $user->role->label(),
-                'department' => $user->department,
-            ]);
+            $permissions = $this->userRepository->findPermissionSlugsByRoleId($user->roleId);
+            $this->establishAuthenticatedSession($user, $permissions);
 
             if ($user->mustChangePassword) {
                 Session::flash('warning', "Willkommen, {$user->fullName()}! Für dein Benutzerkonto ist eine Kennwortänderung erforderlich. Bitte vergib ein neues Kennwort.");
@@ -224,22 +202,10 @@ final readonly class AuthController
             );
 
             $this->userRepository->recordSuccessfulLogin($user->id, $nowUtc);
-            Session::regenerate();
             Session::remove('mfa_pending_user_id');
             Session::remove('temp_mfa_secret');
-            Session::set('user_id', $user->id);
-            Session::set('role_slug', $user->role->value);
-            Session::set('base_role', $user->role->value);
-            Session::set('permissions', $this->userRepository->findPermissionSlugsByRoleId($user->roleId));
-            Session::set('user', [
-                'id'         => $user->id,
-                'username'   => $user->username,
-                'email'      => $user->email,
-                'full_name'  => $user->fullName(),
-                'role_slug'  => $user->role->value,
-                'role_label' => $user->role->label(),
-                'department' => $user->department,
-            ]);
+            $permissions = $this->userRepository->findPermissionSlugsByRoleId($user->roleId);
+            $this->establishAuthenticatedSession($user, $permissions);
             Session::set('new_recovery_codes', $recoveryCodes);
             Session::flash('success', 'Zwei-Faktor-Authentifizierung wurde erfolgreich aktiviert!');
             Response::redirect('/profile/mfa');
@@ -363,20 +329,7 @@ final readonly class AuthController
                 Response::redirect('/auth/mfa');
             }
 
-            Session::regenerate();
-            Session::set('user_id', $user->id);
-            Session::set('role_slug', $user->role->value);
-            Session::set('base_role', $user->role->value);
-            Session::set('permissions', $result['permissions']);
-            Session::set('user', [
-                'id'         => $user->id,
-                'username'   => $user->username,
-                'email'      => $user->email,
-                'full_name'  => $user->fullName(),
-                'role_slug'  => $user->role->value,
-                'role_label' => $user->role->label(),
-                'department' => $user->department,
-            ]);
+            $this->establishAuthenticatedSession($user, $result['permissions']);
 
             if ($user->mustChangePassword) {
                 Session::flash('warning', "Willkommen, {$user->fullName()}! Für dein Benutzerkonto ist eine Kennwortänderung erforderlich. Bitte vergib ein neues Kennwort.");
@@ -481,8 +434,34 @@ final readonly class AuthController
         Response::redirect('/login');
     }
 
+    private function establishAuthenticatedSession(User $user, array $permissions): void
+    {
+        Session::regenerate();
+        Session::set('user_id', $user->id);
+        Session::set('role_id', $user->roleId);
+        Session::set('role_slug', $user->role->value);
+        Session::set('base_role', $user->role->value);
+        Session::set('permissions', $permissions);
+        Session::set('must_change_password', $user->mustChangePassword);
+        Session::set('auth_password_sig', hash('sha256', $user->passwordHash));
+        Session::set('user', [
+            'id'         => $user->id,
+            'username'   => $user->username,
+            'email'      => $user->email,
+            'full_name'  => $user->fullName(),
+            'role_slug'  => $user->role->value,
+            'role_label' => $user->role->label(),
+            'department' => $user->department,
+        ]);
+    }
+
     private function resolveRedirectUri(Request $request): string
     {
+        $appUrl = rtrim((string) Env::get('APP_URL', ''), '/');
+        if ($appUrl !== '' && preg_match('#^https?://#i', $appUrl) === 1) {
+            return $appUrl . '/auth/oidc/callback';
+        }
+
         $scheme = $request->scheme();
         $host   = $request->host();
         return "{$scheme}://{$host}/auth/oidc/callback";

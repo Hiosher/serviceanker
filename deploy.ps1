@@ -458,8 +458,10 @@ if ($script:PasswordChanged -and ($dbChoice -eq "1")) {
         $syncOk = $false
         foreach ($rPw in @($script:OldRootPassword, "root_secret", "$($script:OldDbPassword)_root", "$($script:NewDbPassword)_root")) {
             if (-not [string]::IsNullOrWhiteSpace($rPw)) {
-                $syncSql = "ALTER USER '$checkUser'@'%' IDENTIFIED BY '$($script:NewDbPassword)'; ALTER USER 'root'@'%' IDENTIFIED BY '$($script:NewDbPassword)_root'; ALTER USER 'root'@'localhost' IDENTIFIED BY '$($script:NewDbPassword)_root'; FLUSH PRIVILEGES;"
-                $res = docker compose exec -T db mysql -u root "-p$rPw" -e $syncSql 2>&1
+                $safeUser = $checkUser.Replace('\', '\\').Replace("'", "''")
+                $safeNewPw = $script:NewDbPassword.Replace('\', '\\').Replace("'", "''")
+                $syncSql = "ALTER USER '$safeUser'@'%' IDENTIFIED BY '$safeNewPw'; ALTER USER 'root'@'%' IDENTIFIED BY '${safeNewPw}_root'; ALTER USER 'root'@'localhost' IDENTIFIED BY '${safeNewPw}_root'; FLUSH PRIVILEGES;"
+                $res = docker compose exec -T -e "MYSQL_PWD=$rPw" db mysql -u root -e $syncSql 2>&1
                 if ($LASTEXITCODE -eq 0) {
                     $syncOk = $true
                     Write-Host "[OK] Datenbank-Passwörter im bestehenden MySQL-Volumen erfolgreich synchronisiert." -ForegroundColor Green

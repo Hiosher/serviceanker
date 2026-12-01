@@ -14,6 +14,7 @@ use App\DTOs\UpdateRolePermissionsDto;
 use App\Enums\PermissionGrantStatus;
 use App\Enums\PermissionGrantType;
 use App\Enums\UserRole;
+use App\Exceptions\AuthorizationException;
 use App\Exceptions\ValidationException;
 use App\Repositories\PermissionRepository;
 use App\Repositories\RoleRepository;
@@ -62,14 +63,16 @@ final readonly class RoleController
         }
 
         $dto = new CreateRoleDto(
-            slug:            (string) $request->input('slug', ''),
-            name:            (string) $request->input('name', ''),
-            description:     (string) $request->input('description', ''),
-            baseRole:        $baseRole,
-            permissionSlugs: $cleanPermissions,
-            actorUserId:     (int) Session::get('user_id', 0),
-            ipAddress:       $request->ip(),
-            userAgent:       $request->userAgent(),
+            slug:             (string) $request->input('slug', ''),
+            name:             (string) $request->input('name', ''),
+            description:      (string) $request->input('description', ''),
+            baseRole:         $baseRole,
+            permissionSlugs:  $cleanPermissions,
+            actorUserId:      (int) Session::get('user_id', 0),
+            ipAddress:        $request->ip(),
+            userAgent:        $request->userAgent(),
+            actorBaseRole:    $this->resolveActorBaseRole(),
+            actorPermissions: $this->resolveActorPermissions(),
         );
 
         try {
@@ -78,6 +81,8 @@ final readonly class RoleController
                 'success',
                 "Die neue Custom-Rolle '{$created->name}' ({$created->slug}) wurde erfolgreich erstellt und im Audit-Log vermerkt."
             );
+        } catch (AuthorizationException $e) {
+            Response::abort($request, 403, $e->getMessage());
         } catch (ValidationException $e) {
             Session::flash('error', $e->getMessage());
         }
@@ -117,11 +122,13 @@ final readonly class RoleController
         }
 
         $dto = new UpdateRolePermissionsDto(
-            roleId:          $roleId,
-            permissionSlugs: $cleanPermissions,
-            actorUserId:     (int) Session::get('user_id', 0),
-            ipAddress:       $request->ip(),
-            userAgent:       $request->userAgent(),
+            roleId:           $roleId,
+            permissionSlugs:  $cleanPermissions,
+            actorUserId:      (int) Session::get('user_id', 0),
+            ipAddress:        $request->ip(),
+            userAgent:        $request->userAgent(),
+            actorBaseRole:    $this->resolveActorBaseRole(),
+            actorPermissions: $this->resolveActorPermissions(),
         );
 
         try {
@@ -135,6 +142,8 @@ final readonly class RoleController
             } else {
                 Session::flash('success', 'Berechtigungen erfolgreich aktualisiert.');
             }
+        } catch (AuthorizationException $e) {
+            Response::abort($request, 403, $e->getMessage());
         } catch (ValidationException $e) {
             Session::flash('error', $e->getMessage());
         }
@@ -154,6 +163,10 @@ final readonly class RoleController
 
     public function updateDualControlSettings(Request $request): void
     {
+        if ($this->resolveActorBaseRole() !== UserRole::ADMIN) {
+            Response::abort($request, 403, 'Zugriff verweigert: Nur Administratoren dürfen das Vier-Augen-Prinzip konfigurieren.');
+        }
+
         $selectedSlugs = (array) $request->input('dual_control_slugs', []);
         $cleanSlugs = [];
         foreach ($selectedSlugs as $slug) {
@@ -267,6 +280,14 @@ final readonly class RoleController
     public function delete(Request $request, string $id): void
     {
         $roleId = (int) $id;
+        $targetRole = $this->roleRepository->findById($roleId);
+        if (
+            $targetRole !== null
+            && $this->resolveActorBaseRole() !== UserRole::ADMIN
+            && ($targetRole->baseRole === UserRole::ADMIN || $targetRole->baseRole === UserRole::REVISOR)
+        ) {
+            Response::abort($request, 403, 'Zugriff verweigert: Nur Administratoren dürfen privilegierte Rollen löschen.');
+        }
 
         try {
             $this->roleService->deleteRole(
@@ -281,5 +302,20 @@ final readonly class RoleController
         }
 
         Response::redirect('/admin/roles');
+    }
+
+    private function resolveActorBaseRole(): UserRole
+    {
+        $base = (string) Session::get('base_role', '');
+        $slug = (string) Session::get('role_slug', '');
+        return UserRole::tryFrom($base) ?? UserRole::tryFrom($slug) ?? UserRole::REQUESTER;
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function resolveActorPermissions(): array
+    {
+        return array_values(array_map('strval', (array) Session::get('permissions', [])));
     }
 }

@@ -212,11 +212,12 @@ final readonly class ScimApiController
 
     private function getBaseUrl(Request $request): string
     {
-        $scheme = $request->server('HTTPS') === 'on' || $request->server('HTTP_X_FORWARDED_PROTO') === 'https'
-            ? 'https'
-            : 'http';
-        $host = (string) ($request->server('HTTP_HOST') ?? 'localhost');
-        return "{$scheme}://{$host}";
+        $configured = rtrim((string) \App\Core\Env::get('APP_URL', ''), '/');
+        if ($configured !== '') {
+            return $configured;
+        }
+
+        return $request->scheme() . '://' . $request->host();
     }
 
     /**

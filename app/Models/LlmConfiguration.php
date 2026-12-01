@@ -48,7 +48,12 @@ final readonly class LlmConfiguration
             provider:          $provider,
             apiUrl:            (string) ($data['api_url'] ?? 'http://localhost:11434'),
             modelName:         (string) ($data['model_name'] ?? 'llama3.2'),
-            apiKey:            isset($data['api_key']) && $data['api_key'] !== '' ? (string) $data['api_key'] : null,
+            apiKey:            (static function (mixed $raw): ?string {
+                if (!is_string($raw) || $raw === '') {
+                    return null;
+                }
+                return \App\Core\Crypto::decrypt($raw) ?? $raw;
+            })($data['api_key'] ?? null),
             timeoutSeconds:    (int) ($data['timeout_seconds'] ?? 2),
             temperature:       (float) ($data['temperature'] ?? 0.10),
             systemPrompt:      isset($data['system_prompt']) ? (string) $data['system_prompt'] : null,

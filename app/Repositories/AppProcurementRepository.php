@@ -649,9 +649,14 @@ class AppProcurementRepository
      *
      * @return array{cmdb_matches: list<array<string, mixed>>, procurement_matches: list<array<string, mixed>>}
      */
-    public function findSimilarApplications(string $query): array
+    /**
+     * @param list<int>|null $allowedServiceCenterIds
+     * @return array{cmdb_matches: list<array<string, mixed>>, procurement_matches: list<array<string, mixed>>}
+     */
+    public function findSimilarApplications(string $query, ?array $allowedServiceCenterIds = null): array
     {
-        $q = '%' . trim($query) . '%';
+        $escaped = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], trim($query));
+        $q = '%' . $escaped . '%';
         $cmdbMatches = [];
         try {
             $stmtCi = $this->pdo->prepare(
@@ -669,10 +674,17 @@ class AppProcurementRepository
         }
 
         $procMatches = [];
+        $scClause = '';
+        if ($allowedServiceCenterIds !== null) {
+            $ids = array_values(array_unique(array_filter(array_map('intval', $allowedServiceCenterIds), static fn(int $id): bool => $id > 0)));
+            $scClause = $ids === []
+                ? ' AND 1 = 0'
+                : ' AND (service_center_id IS NULL OR service_center_id IN (' . implode(',', $ids) . '))';
+        }
         $stmtProc = $this->pdo->prepare(
-            'SELECT id, request_number, title, application_name, vendor_name, status, deployment_model
+            'SELECT id, request_number, application_name, vendor_name, status, deployment_model
              FROM app_procurement_requests
-             WHERE application_name LIKE :q1 OR title LIKE :q2
+             WHERE (application_name LIKE :q1 OR title LIKE :q2)' . $scClause . '
              ORDER BY id DESC LIMIT 5'
         );
         $stmtProc->execute([':q1' => $q, ':q2' => $q]);

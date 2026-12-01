@@ -266,9 +266,20 @@ final readonly class ChangeController
 
             $uploadedFile = null;
             $rawFile = $request->file('attachment');
-            if (is_array($rawFile) && ($rawFile['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {
+            if ($rawFile instanceof \App\DTOs\UploadedFileDto && !$rawFile->isEmptyUpload()) {
+                $uploadedFile = $rawFile;
+            } elseif (is_array($rawFile) && ($rawFile['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {
                 $uploadedFile = $rawFile;
             }
+
+            $baseRole = (string) Session::get('base_role', $roleSlug);
+            $canPublishMaintenance = in_array($baseRole, ['admin'], true)
+                || Session::hasPermission('change.manage')
+                || Session::hasPermission('service_status.manage');
+            $canEmergencyFastTrack = in_array($baseRole, ['admin'], true)
+                || Session::hasPermission('change.approve_emergency')
+                || Session::hasPermission('change.manage')
+                || Session::hasPermission('change.edit');
 
             $dto = new CreateChangeRequestDto(
                 requesterId:              $userId,
@@ -290,9 +301,9 @@ final readonly class ChangeController
                 rollbackPlan:             (string) $request->input('rollback_plan', ''),
                 testPlan:                 (string) $request->input('test_plan', ''),
                 communicationPlan:        (string) $request->input('communication_plan', ''),
-                isEmergencyFastTrack:     !empty($request->input('is_emergency_fast_track')),
+                isEmergencyFastTrack:     $canEmergencyFastTrack && !empty($request->input('is_emergency_fast_track')),
                 emergencyJustification:   (string) $request->input('emergency_justification', ''),
-                publishMaintenanceWindow: !empty($request->input('publish_maintenance_window')),
+                publishMaintenanceWindow: $canPublishMaintenance && !empty($request->input('publish_maintenance_window')),
                 monitoredServiceId:       $serviceId > 0 ? $serviceId : null,
                 relatedProblemId:         $problemId > 0 ? $problemId : null,
                 relatedKnownErrorId:      $keId > 0 ? $keId : null,
@@ -308,8 +319,11 @@ final readonly class ChangeController
 
             $change = $this->changeService->createChange($dto);
 
-            // Falls Change aus einem Problem heraus erstellt wurde, Problem verknüpfen
-            if ($problemId > 0 && $this->problemRepository !== null) {
+            // Falls Change aus einem Problem heraus erstellt wurde, Problem verknüpfen (nur bei Problem-Berechtigung)
+            $canLinkProblem = in_array($baseRole, ['admin'], true)
+                || Session::hasPermission('problem.edit')
+                || Session::hasPermission('problem.create');
+            if ($problemId > 0 && $canLinkProblem && $this->problemRepository !== null) {
                 try {
                     $this->problemRepository->update($problemId, ['change_id' => $change->id], new DateTimeImmutable('now', $utc));
                 } catch (Throwable) {
@@ -346,6 +360,10 @@ final readonly class ChangeController
         if ($isRequesterOnly && $change->requesterId !== $userId) {
             Session::flash('error', 'Du hast keine Berechtigung, diese Änderung einzusehen.');
             Response::redirect('/changes');
+            return;
+        }
+        if (!$this->canAccessChangeServiceCenter($change->serviceCenterId, $userId)) {
+            Response::abort($request, 403, 'Zugriff verweigert: Vertrauliches Service-Center.');
             return;
         }
 
@@ -470,10 +488,14 @@ final readonly class ChangeController
         }
 
         try {
+            $approval = $this->workflowRepository->findApprovalById($approvalId);
+            if ($approval === null || $approval->changeId !== $changeId) {
+                throw new NotFoundException('Die angeforderte Genehmigungsstufe gehört nicht zu diesem Change.');
+            }
             $this->workflowService->decideApproval(new DecideChangeApprovalDto(
                 approvalId:    $approvalId,
                 actorUserId:   (int) Session::get('user_id', 0),
-                actorRoleSlug: (string) Session::get('role_slug', 'approver'),
+                actorRoleSlug: (string) Session::get('base_role', Session::get('role_slug', 'requester')),
                 decision:      $decision,
                 comment:       (string) $request->input('comment', ''),
                 ipAddress:     $request->ip(),
@@ -521,10 +543,19 @@ final readonly class ChangeController
     {
         $changeId = (int) $id;
         $userId   = (int) Session::get('user_id', 0);
+        $roleSlug = (string) Session::get('base_role', Session::get('role_slug', 'requester'));
         $file     = $request->file('attachment');
 
         try {
-            if (!is_array($file)) {
+            $change = $this->changeService->getById($changeId);
+            if ($this->isRequesterOnly($roleSlug) && $change->requesterId !== $userId) {
+                throw new AuthorizationException('Keine Berechtigung.');
+            }
+            if (!$this->canAccessChangeServiceCenter($change->serviceCenterId, $userId)) {
+                throw new AuthorizationException('Zugriff verweigert: Vertrauliches Service-Center.');
+            }
+            $isValidDto = $file instanceof \App\DTOs\UploadedFileDto && $file->isValidUpload();
+            if (!$isValidDto && !is_array($file)) {
                 throw new ValidationException('Bitte wähle eine Datei aus.');
             }
             $this->changeService->uploadAttachment($changeId, $userId, $file, $request->ip(), $request->userAgent());
@@ -541,23 +572,35 @@ final readonly class ChangeController
         $changeId     = (int) $id;
         $attachmentId = (int) $attachmentId;
         $userId       = (int) Session::get('user_id', 0);
-        $roleSlug     = (string) Session::get('role_slug', 'requester');
+        $roleSlug     = (string) Session::get('base_role', Session::get('role_slug', 'requester'));
 
         try {
             $change = $this->changeService->getById($changeId);
             if ($this->isRequesterOnly($roleSlug) && $change->requesterId !== $userId) {
                 throw new AuthorizationException('Keine Berechtigung.');
             }
+            if (!$this->canAccessChangeServiceCenter($change->serviceCenterId, $userId)) {
+                throw new AuthorizationException('Zugriff verweigert: Vertrauliches Service-Center.');
+            }
 
             $fileData = $this->changeService->getAttachmentForDownload($changeId, $attachmentId);
             $att = $fileData['attachment'];
             $path = $fileData['path'];
 
-            header('Content-Type: ' . $att->mimeType);
-            header('Content-Disposition: attachment; filename="' . str_replace('"', '', $att->originalFilename) . '"');
-            header('Content-Length: ' . (string) filesize($path));
+            $baseReal = realpath($this->changeService->getAttachmentStorageDir());
+            $fileReal = realpath($path);
+            if ($baseReal === false || $fileReal === false || !str_starts_with($fileReal, $baseReal . DIRECTORY_SEPARATOR)) {
+                throw new AuthorizationException('Ungültiger Speicherpfad für Dateianhang.');
+            }
+
+            $safeFilename = str_replace(["\r", "\n", '"', '/', '\\'], '', basename($att->originalFilename)) ?: 'download';
+            header('Content-Type: application/octet-stream');
+            header('Content-Disposition: attachment; filename="' . $safeFilename . '"');
+            header('Content-Length: ' . (string) filesize($fileReal));
             header('X-Content-Type-Options: nosniff');
-            readfile($path);
+            header('Content-Security-Policy: sandbox');
+            header('Cache-Control: no-store, no-cache, must-revalidate, private');
+            readfile($fileReal);
             exit;
         } catch (Throwable $e) {
             Session::flash('error', $e->getMessage());
@@ -706,9 +749,26 @@ final readonly class ChangeController
         Response::redirect('/changes/create');
     }
 
+    private function canAccessChangeServiceCenter(?int $serviceCenterId, int $userId): bool
+    {
+        if ($serviceCenterId === null || $serviceCenterId <= 0 || $this->serviceCenterRepository === null) {
+            return true;
+        }
+        $baseRole = (string) Session::get('base_role', Session::get('role_slug', 'requester'));
+        if (in_array($baseRole, ['admin', 'revisor'], true) || Session::hasPermission('service_center.view_all')) {
+            return true;
+        }
+        $sc = $this->serviceCenterRepository->findById($serviceCenterId);
+        if ($sc === null || !$sc->isConfidential) {
+            return true;
+        }
+        return $userId > 0 && $this->serviceCenterRepository->isUserAssignedToCenter($sc->id, $userId);
+    }
+
     private function isRequesterOnly(string $roleSlug): bool
     {
-        return $roleSlug === 'requester'
+        $baseRole = (string) Session::get('base_role', $roleSlug);
+        return !in_array($baseRole, ['admin', 'revisor'], true)
             && !Session::hasPermission('change.view')
             && !Session::hasPermission('change.edit')
             && !Session::hasPermission('change.manage');

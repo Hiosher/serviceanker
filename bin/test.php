@@ -7,6 +7,16 @@ declare(strict_types=1);
  * Findet und führt alle Test-Suiten unter tests/Unit/*Test.php isoliert aus.
  */
 
+if (PHP_SAPI !== 'cli') {
+    http_response_code(403);
+    exit('CLI only');
+}
+
+if (getenv('APP_ENV') === false && !isset($_ENV['APP_ENV'])) {
+    putenv('APP_ENV=testing');
+    $_ENV['APP_ENV'] = 'testing';
+}
+
 $rootDir = dirname(__DIR__);
 $testFiles = glob($rootDir . '/tests/Unit/*Test.php');
 

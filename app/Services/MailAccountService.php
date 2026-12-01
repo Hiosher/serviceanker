@@ -80,18 +80,33 @@ final class MailAccountService
 
         $existingSecrets = $existingId !== null ? $this->mailAccountRepository->findRawSecretsById($existingId) : null;
 
-        // 1. Secrets verschlüsseln oder bestehende beibehalten
-        $encryptedClientSecret = $existingSecrets['client_secret_encrypted'] ?? null;
+        // 1. Secrets verschlüsseln oder bestehende beibehalten (nur wenn Endpunkt/TLS unverändert, Anti-Credential-Rebinding)
+        $oauthEndpointChanged = $existing !== null && (
+            ($existing->tenantId ?? '') !== ($dto->tenantId ?? '')
+            || ($existing->clientId ?? '') !== ($dto->clientId ?? '')
+        );
+        $imapEndpointChanged = $existing !== null && (
+            strtolower((string) ($existing->imapHost ?? '')) !== strtolower((string) ($dto->imapHost ?? ''))
+            || (int) ($existing->imapPort ?? 0) !== (int) ($dto->imapPort ?? 0)
+            || (($existing->imapEncryption ?? '') !== '' && strtolower((string) $existing->imapEncryption) !== 'none' && strtolower((string) ($dto->imapEncryption ?? '')) === 'none')
+        );
+        $smtpEndpointChanged = $existing !== null && (
+            strtolower((string) ($existing->smtpHost ?? '')) !== strtolower((string) ($dto->smtpHost ?? ''))
+            || (int) ($existing->smtpPort ?? 0) !== (int) ($dto->smtpPort ?? 0)
+            || (($existing->smtpEncryption ?? '') !== '' && strtolower((string) $existing->smtpEncryption) !== 'none' && strtolower((string) ($dto->smtpEncryption ?? '')) === 'none')
+        );
+
+        $encryptedClientSecret = $oauthEndpointChanged ? null : ($existingSecrets['client_secret_encrypted'] ?? null);
         if (!empty($dto->clientSecret)) {
             $encryptedClientSecret = Crypto::encrypt($dto->clientSecret);
         }
 
-        $encryptedImapPass = $existingSecrets['imap_password_encrypted'] ?? null;
+        $encryptedImapPass = $imapEndpointChanged ? null : ($existingSecrets['imap_password_encrypted'] ?? null);
         if (!empty($dto->imapPassword)) {
             $encryptedImapPass = Crypto::encrypt($dto->imapPassword);
         }
 
-        $encryptedSmtpPass = $existingSecrets['smtp_password_encrypted'] ?? null;
+        $encryptedSmtpPass = $smtpEndpointChanged ? null : ($existingSecrets['smtp_password_encrypted'] ?? null);
         if (!empty($dto->smtpPassword)) {
             $encryptedSmtpPass = Crypto::encrypt($dto->smtpPassword);
         }
@@ -255,6 +270,10 @@ final class MailAccountService
                     $mailboxUpn = $account->getEffectiveMailboxUpn();
                 }
                 if (empty($clientSecret)) {
+                    $sameOauthTarget = ($tenantId === (string) ($account->tenantId ?? '') && $clientId === (string) ($account->clientId ?? ''));
+                    if (!$sameOauthTarget) {
+                        throw new ValidationException('Bei geänderter Tenant- oder Client-ID muss das Client-Secret aus Sicherheitsgründen neu eingegeben werden.');
+                    }
                     $secrets = $this->mailAccountRepository->findRawSecretsById($dto->accountId);
                     if (!empty($secrets['client_secret_encrypted'])) {
                         $clientSecret = Crypto::decrypt($secrets['client_secret_encrypted']);

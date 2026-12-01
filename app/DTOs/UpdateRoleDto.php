@@ -7,6 +7,9 @@ use App\Enums\UserRole;
 
 final readonly class UpdateRoleDto
 {
+    /**
+     * @param list<string>|null $actorPermissions
+     */
     public function __construct(
         public int $roleId,
         public string $name,
@@ -15,5 +18,7 @@ final readonly class UpdateRoleDto
         public int $actorUserId,
         public string $ipAddress,
         public string $userAgent,
+        public ?UserRole $actorBaseRole = null,
+        public ?array $actorPermissions = null,
     ) {}
 }

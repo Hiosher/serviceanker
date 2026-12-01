@@ -26,9 +26,15 @@ final class CsvSafetyHelper
             return '';
         }
 
+        // NUL-Bytes entfernen (verhindert Parser-/Präfix-Bypasses)
+        $str = str_replace("\0", '', $str);
+        if ($str === '') {
+            return '';
+        }
+
         if (
             in_array($str[0], self::FORMULA_PREFIX_CHARS, true)
-            || preg_match('/^\s+[=+\-@]/', $str) === 1
+            || preg_match('/^[\p{Z}\p{C}\s]*[=+\-@\t\r\n]/u', $str) === 1
         ) {
             return "'" . $str;
         }

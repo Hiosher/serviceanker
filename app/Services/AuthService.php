@@ -10,6 +10,7 @@ use App\DTOs\RecordAuditLogDto;
 use App\DTOs\RequestRoleAssignmentGrantDto;
 use App\Enums\PermissionGrantType;
 use App\Enums\UserRole;
+use App\Exceptions\AuthorizationException;
 use App\Exceptions\ValidationException;
 use App\Models\User;
 use App\Repositories\OidcConfigRepository;
@@ -68,7 +69,8 @@ final readonly class AuthService
                     $identifier,
                     $dto->password,
                     $dto->ipAddress,
-                    $dto->userAgent
+                    $dto->userAgent,
+                    deferLoginRecord: true
                 );
                 if ($ldapResult !== null) {
                     if ($this->requiresMfa($ldapResult['user'])) {
@@ -78,6 +80,7 @@ final readonly class AuthService
                             'mfa_required' => true,
                         ];
                     }
+                    $this->userRepository->recordSuccessfulLogin($ldapResult['user']->id, $now);
                     return $ldapResult;
                 }
             }
@@ -121,7 +124,8 @@ final readonly class AuthService
                 $user->username,
                 $dto->password,
                 $dto->ipAddress,
-                $dto->userAgent
+                $dto->userAgent,
+                deferLoginRecord: true
             );
             if ($ldapResult !== null) {
                 if ($this->requiresMfa($ldapResult['user'])) {
@@ -131,6 +135,7 @@ final readonly class AuthService
                         'mfa_required' => true,
                     ];
                 }
+                $this->userRepository->recordSuccessfulLogin($ldapResult['user']->id, $now);
                 return $ldapResult;
             }
         } else {
@@ -291,6 +296,12 @@ final readonly class AuthService
                 if (array_intersect($targetPerms, $dualControlSlugs) !== []) {
                     $requiresDualControl = true;
                 }
+            }
+
+            if ($dto->actorBaseRole !== null && $dto->actorBaseRole !== UserRole::ADMIN && $requiresDualControl) {
+                throw new AuthorizationException(
+                    'Zugriff verweigert: Nur Administratoren dürfen Benutzer mit privilegierten Zielrollen anlegen.'
+                );
             }
 
             if ($requiresDualControl) {

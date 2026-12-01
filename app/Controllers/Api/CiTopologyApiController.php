@@ -61,7 +61,7 @@ final readonly class CiTopologyApiController
     public function blastRadius(Request $request, string|int|array $params): void
     {
         $id = is_array($params) ? (int) ($params['id'] ?? 0) : (int) $params;
-        $distance = (int) ($request->input('distance', 4));
+        $distance = max(1, min(10, (int) ($request->input('distance', 4))));
 
         try {
             $result = $this->topologyService->calculateBlastRadius($id, $distance);

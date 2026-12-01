@@ -8,6 +8,8 @@ use App\Core\Env;
 use App\DTOs\EnqueueMailDto;
 use App\Enums\SystemEmailTemplate;
 use App\DTOs\RecordAuditLogDto;
+use App\Enums\UserRole;
+use App\Exceptions\AuthorizationException;
 use App\Exceptions\ValidationException;
 use App\Models\PasswordReset;
 use App\Models\User;
@@ -49,11 +51,30 @@ class PasswordResetService
         int $userId,
         ?int $actorUserId = null,
         ?string $ipAddress = null,
-        ?string $userAgent = null
+        ?string $userAgent = null,
+        ?UserRole $actorBaseRole = null
     ): string {
         $user = $this->userRepository->findById($userId);
         if ($user === null) {
             throw new ValidationException('Der angeforderte Benutzer wurde nicht gefunden.');
+        }
+
+        if ($actorUserId !== null && $actorBaseRole !== null && $actorBaseRole !== UserRole::ADMIN) {
+            if ($user->role === UserRole::ADMIN || $user->role === UserRole::REVISOR) {
+                throw new AuthorizationException(
+                    'Zugriff verweigert: Nur Administratoren dürfen einen Kennwort-Reset für privilegierte Konten auslösen.'
+                );
+            }
+            $perms = $this->userRepository->findPermissionSlugsByRoleId($user->roleId);
+            $dcStmt = $this->pdo->query("SELECT `slug` FROM `permissions` WHERE `requires_dual_control` = 1");
+            $dualControlSlugs = $dcStmt !== false
+                ? array_values(array_map('strval', $dcStmt->fetchAll(PDO::FETCH_COLUMN) ?: []))
+                : RoleService::DUAL_CONTROL_PERMISSIONS;
+            if (array_intersect($perms, $dualControlSlugs) !== []) {
+                throw new AuthorizationException(
+                    'Zugriff verweigert: Nur Administratoren dürfen einen Kennwort-Reset für privilegierte Konten auslösen.'
+                );
+            }
         }
 
         if (!$user->isActive) {

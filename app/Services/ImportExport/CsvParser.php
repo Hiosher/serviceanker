@@ -51,7 +51,7 @@ class CsvParser
         }
 
         // 2. Kopfzeile einlesen
-        $rawHeaders = fgetcsv($handle, 0, $delimiter);
+        $rawHeaders = fgetcsv($handle, 0, $delimiter, '"', '');
         if ($rawHeaders === false || empty($rawHeaders)) {
             fclose($handle);
             return ['headers' => [], 'rows' => []];
@@ -69,7 +69,7 @@ class CsvParser
         $rows = [];
         $headerCount = count($headers);
 
-        while (($data = fgetcsv($handle, 0, $delimiter)) !== false) {
+        while (($data = fgetcsv($handle, 0, $delimiter, '"', '')) !== false) {
             // Leerzeilen ignorieren
             if (count($data) === 1 && ($data[0] === null || trim((string) $data[0]) === '')) {
                 continue;

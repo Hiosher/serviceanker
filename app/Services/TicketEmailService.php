@@ -13,6 +13,7 @@ use App\DTOs\SendTicketEmailDto;
 use App\Enums\EmailDirection;
 use App\Enums\EmailRecipientType;
 use App\Enums\TicketStatus;
+use App\Enums\UserRole;
 use App\Events\TicketEmailSentEvent;
 use App\Exceptions\AuthorizationException;
 use App\Exceptions\NotFoundException;
@@ -182,7 +183,7 @@ final readonly class TicketEmailService
             throw new NotFoundException("Ticket mit ID {$dto->ticketId} nicht gefunden.");
         }
 
-        if ($ticket->requesterId !== $dto->authorId && $this->serviceCenterRepository !== null) {
+        if ($this->serviceCenterRepository !== null) {
             $center = $this->serviceCenterRepository->findById($ticket->serviceCenterId);
             if ($center !== null && $center->isConfidential) {
                 $hasGlobalView = in_array($dto->authorRole, [UserRole::ADMIN, UserRole::REVISOR], true)

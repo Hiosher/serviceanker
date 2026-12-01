@@ -5,18 +5,22 @@ declare(strict_types=1);
 namespace App\Controllers\Admin;
 
 use App\Core\Crypto;
+use App\Core\Env;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
 use App\Core\View;
 use App\DTOs\RecordAuditLogDto;
 use App\DTOs\SaveOidcConfigDto;
+use App\Enums\UserRole;
 use App\Exceptions\ValidationException;
 use App\Repositories\OidcConfigRepository;
+use App\Repositories\PermissionRepository;
 use App\Repositories\RoleRepository;
 use App\Repositories\UserRepository;
 use App\Services\AuditLoggerService;
 use App\Services\OidcAuthService;
+use App\Services\RoleService;
 use App\Services\TotpService;
 use Throwable;
 
@@ -29,13 +33,17 @@ final readonly class OidcSecurityController
         private OidcAuthService $oidcAuthService,
         private TotpService $totpService,
         private AuditLoggerService $auditLogger,
+        private ?PermissionRepository $permissionRepository = null,
     ) {}
 
     public function index(Request $request): void
     {
         $config = $this->oidcConfigRepository->get();
         $roles  = $this->roleRepository->findAll();
-        $redirectUri = $request->scheme() . '://' . $request->host() . '/auth/oidc/callback';
+        $appUrl = rtrim((string) Env::get('APP_URL', ''), '/');
+        $redirectUri = ($appUrl !== '' && preg_match('#^https?://#i', $appUrl) === 1)
+            ? $appUrl . '/auth/oidc/callback'
+            : $request->scheme() . '://' . $request->host() . '/auth/oidc/callback';
 
         View::render('admin/security/sso', [
             'pageTitle'   => 'SSO & Multi-Faktor-Authentifizierung – ServiceAnker',
@@ -89,6 +97,30 @@ final readonly class OidcSecurityController
             $encryptedSecret = Crypto::encrypt($clientSecret);
         }
 
+        $effectiveDefaultRoleId = $defaultRoleId > 0 ? $defaultRoleId : 1;
+        $defaultRole = $this->roleRepository->findById($effectiveDefaultRoleId);
+        if ($defaultRole === null) {
+            Session::flash('error', 'Die ausgewählte OIDC-Standardrolle existiert nicht.');
+            Response::redirect('/admin/security/sso');
+        }
+        $dualControlSlugs = RoleService::DUAL_CONTROL_PERMISSIONS;
+        if ($this->permissionRepository !== null) {
+            $dbDual = $this->permissionRepository->findDualControlSlugs();
+            if ($dbDual !== []) {
+                $dualControlSlugs = $dbDual;
+            }
+        }
+        $defaultRolePerms = $this->roleRepository->findPermissionSlugsByRoleId($defaultRole->id);
+        if (
+            $defaultRole->baseRole === UserRole::ADMIN
+            || $defaultRole->baseRole === UserRole::REVISOR
+            || in_array($defaultRole->slug, ['admin', 'revisor'], true)
+            || array_intersect($defaultRolePerms, $dualControlSlugs) !== []
+        ) {
+            Session::flash('error', 'Privilegierte Rollen (Admin, Revisor oder Rollen mit 4AP-Rechten) dürfen aus Sicherheitsgründen nicht als OIDC-Standardrolle konfiguriert werden.');
+            Response::redirect('/admin/security/sso');
+        }
+
         $userId = (int) Session::get('user_id', 0);
 
         $dto = new SaveOidcConfigDto(
@@ -99,7 +131,7 @@ final readonly class OidcSecurityController
             clientSecret:     $clientSecret !== '' ? $clientSecret : null,
             scopes:           $scopes !== '' ? $scopes : 'openid profile email',
             claimMapping:     $claimMapping,
-            defaultRoleId:    $defaultRoleId > 0 ? $defaultRoleId : 1,
+            defaultRoleId:    $effectiveDefaultRoleId,
             enforceMfaRoles:  $enforceMfaRoles,
             actorUserId:      $userId,
             ipAddress:        $request->ip(),

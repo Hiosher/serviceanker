@@ -5,6 +5,7 @@ namespace App\Controllers\Api;
 
 use App\Core\Request;
 use App\Core\Response;
+use App\Core\Session;
 use App\Services\ChangeManagementService;
 use App\Services\ChangeTemplateService;
 use DateTimeImmutable;
@@ -75,6 +76,16 @@ final readonly class ChangeApiController
         $id = (int) $id;
         try {
             $tpl = $this->templateService->getById($id);
+            $baseRole = (string) Session::get('base_role', Session::get('role_slug', 'requester'));
+            $isManager = in_array($baseRole, ['admin', 'revisor'], true) || Session::hasPermission('change.manage');
+            if (!$tpl->isActive && !$isManager) {
+                Response::jsonError('Change-Vorlage ist deaktiviert.', 403);
+                return;
+            }
+            if (!$tpl->isPublic && !Session::hasPermission('change.create') && !$isManager) {
+                Response::jsonError('Keine Berechtigung für interne Change-Vorlage.', 403);
+                return;
+            }
             Response::jsonSuccess([
                 'id'                         => $tpl->id,
                 'name'                       => $tpl->name,

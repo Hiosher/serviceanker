@@ -7,6 +7,9 @@ use App\Enums\UserRole;
 
 final readonly class CreateUserRequestDto
 {
+    /**
+     * @param list<string>|null $actorPermissions
+     */
     public function __construct(
         public string $username,
         public string $email,
@@ -20,5 +23,7 @@ final readonly class CreateUserRequestDto
         public string $ipAddress = '',
         public string $userAgent = '',
         public ?int $roleId = null,
+        public ?UserRole $actorBaseRole = null,
+        public ?array $actorPermissions = null,
     ) {}
 }

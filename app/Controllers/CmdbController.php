@@ -75,6 +75,10 @@ final readonly class CmdbController
             Response::redirect('/cmdb');
             return;
         }
+        if (!$this->canAccessCi($ci)) {
+            Response::abort($request, 403, 'Du besitzt keine Berechtigung, dieses Configuration Item einzusehen.');
+            return;
+        }
 
         $relationships = $this->cmdbService->getCiRelationships($id);
         $allCis        = $this->cmdbService->getAllCis();
@@ -371,12 +375,15 @@ final readonly class CmdbController
             Response::redirect('/cmdb');
             return;
         }
+        if (!$this->canAccessCi($ci)) {
+            Response::abort($request, 403, 'Du besitzt keine Berechtigung für dieses Asset-Etikett.');
+            return;
+        }
 
         $labelService = $this->assetLabelService ?? new AssetLabelService();
 
-        $scheme = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on') ? 'https' : 'http';
-        $host = $_SERVER['HTTP_HOST'] ?? 'localhost';
-        $baseUrl = "{$scheme}://{$host}";
+        $configuredBase = rtrim((string) \App\Core\Env::get('APP_URL', ''), '/');
+        $baseUrl = $configuredBase !== '' ? $configuredBase : ($request->scheme() . '://' . $request->host());
 
         $labelSvg = $labelService->generateAssetLabelSvg($ci, $baseUrl);
         $scanUrl = $labelService->getScanUrl($ci, $baseUrl);
@@ -385,8 +392,11 @@ final readonly class CmdbController
         $barcodeSvg = $labelService->generateBarcodeSvg($barcodeVal, height: 36, barWidth: 2);
 
         if ($request->input('format') === 'svg') {
+            $safeCiNumber = preg_replace('/[^a-zA-Z0-9._-]/', '_', $ci->ciNumber) ?: 'label';
             header('Content-Type: image/svg+xml; charset=utf-8');
-            header('Content-Disposition: inline; filename="asset-label-' . $ci->ciNumber . '.svg"');
+            header('Content-Disposition: inline; filename="asset-label-' . $safeCiNumber . '.svg"');
+            header('X-Content-Type-Options: nosniff');
+            header('Content-Security-Policy: sandbox');
             echo $labelSvg;
             exit;
         }
@@ -482,5 +492,18 @@ final readonly class CmdbController
             'asset_tag'                      => $ci->assetTag,
             'attributes'                     => $ci->attributes,
         ]);
+    }
+
+    private function canAccessCi(\App\Models\ConfigurationItem $ci): bool
+    {
+        $baseRole = (string) Session::get('base_role', Session::get('role_slug', 'requester'));
+        if (in_array($baseRole, ['admin', 'revisor'], true)) {
+            return true;
+        }
+        if (Session::hasPermission('cmdb.view') || Session::hasPermission('cmdb.manage') || Session::hasPermission('ticket.work')) {
+            return true;
+        }
+        $userId = (int) Session::get('user_id', 0);
+        return $userId > 0 && $ci->ownerId === $userId;
     }
 }

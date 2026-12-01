@@ -9,6 +9,8 @@ use App\Core\Session;
 use App\DTOs\MajorIncident\AddTimelineEntryDto;
 use App\Enums\MajorIncidentEventType;
 use App\Models\MajorIncidentTimelineEntry;
+use App\Repositories\ServiceCenterRepository;
+use App\Repositories\TicketRepository;
 use App\Services\MajorIncidentService;
 use Throwable;
 
@@ -16,17 +18,19 @@ final readonly class MajorIncidentApiController
 {
     public function __construct(
         private MajorIncidentService $majorIncidentService,
+        private ?TicketRepository $ticketRepository = null,
+        private ?ServiceCenterRepository $serviceCenterRepository = null,
     ) {}
 
     public function timeline(Request $request, string $id): void
     {
         $miId = (int) $id;
         $userId = (int) Session::get('user_id', 0);
-        $roleSlug = (string) Session::get('role_slug', 'requester');
+        $roleSlug = (string) Session::get('base_role', Session::get('role_slug', 'requester'));
         $hasGlobalView = Session::hasPermission('major_incident.view') || $roleSlug === 'admin';
         $isResponder = $this->majorIncidentService->isUserResponderInIncident($miId, $userId);
 
-        if (!$hasGlobalView && !$isResponder) {
+        if ((!$hasGlobalView && !$isResponder) || !$this->canAccessMajorIncidentCenter($miId, $userId)) {
             Response::json(['success' => false, 'error' => 'Zugriff verweigert.'], 403);
             return;
         }
@@ -60,11 +64,11 @@ final readonly class MajorIncidentApiController
     {
         $miId = (int) $id;
         $actorUserId = (int) Session::get('user_id', 0);
-        $roleSlug = (string) Session::get('role_slug', 'requester');
+        $roleSlug = (string) Session::get('base_role', Session::get('role_slug', 'requester'));
         $hasContribute = Session::hasPermission('major_incident.contribute') || $roleSlug === 'admin';
         $isResponder = $this->majorIncidentService->isUserResponderInIncident($miId, $actorUserId);
 
-        if (!$hasContribute && !$isResponder) {
+        if ((!$hasContribute && !$isResponder) || !$this->canAccessMajorIncidentCenter($miId, $actorUserId)) {
             Response::json(['success' => false, 'error' => 'Zugriff verweigert: Du bist nicht berechtigt, im War-Room-Protokoll zu schreiben.'], 403);
             return;
         }
@@ -72,7 +76,8 @@ final readonly class MajorIncidentApiController
         $message = trim((string) $request->input('message', ''));
         $eventTypeStr = (string) $request->input('event_type', MajorIncidentEventType::STATUS_UPDATE->value);
         $eventType = MajorIncidentEventType::tryFrom($eventTypeStr) ?? MajorIncidentEventType::STATUS_UPDATE;
-        $isPinned = (bool) $request->input('is_pinned', false);
+        $canPin = Session::hasPermission('major_incident.manage') || $roleSlug === 'admin';
+        $isPinned = $canPin && (bool) $request->input('is_pinned', false);
 
         if ($message === '') {
             Response::json([
@@ -118,5 +123,26 @@ final readonly class MajorIncidentApiController
                 'error'   => $e->getMessage(),
             ], 500);
         }
+    }
+
+    private function canAccessMajorIncidentCenter(int $miId, int $userId): bool
+    {
+        $baseRole = (string) Session::get('base_role', Session::get('role_slug', 'requester'));
+        if (in_array($baseRole, ['admin', 'revisor'], true) || Session::hasPermission('service_center.view_all')) {
+            return true;
+        }
+        $mi = $this->majorIncidentService->getMajorIncident($miId);
+        if ($mi === null || $this->ticketRepository === null || $this->serviceCenterRepository === null) {
+            return true;
+        }
+        $ticket = $this->ticketRepository->findById($mi->ticketId);
+        if ($ticket === null || $ticket->serviceCenterId <= 0) {
+            return true;
+        }
+        $sc = $this->serviceCenterRepository->findById($ticket->serviceCenterId);
+        if ($sc === null || !$sc->isConfidential) {
+            return true;
+        }
+        return $userId > 0 && $this->serviceCenterRepository->isUserAssignedToCenter($sc->id, $userId);
     }
 }

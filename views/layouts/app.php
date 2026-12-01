@@ -75,7 +75,7 @@ $isCurrentPinned = (bool) ($isCurrentPinned ?? false);
 
                 <nav class="topbar-quick-links" id="topbar-quick-links-nav" aria-label="Persönliche Schnellzugriffe">
                     <?php foreach ($quickLinks as $link): ?>
-                        <a href="<?= e($link->url) ?>" class="quick-link-chip<?= $currentPath === $link->url ? ' active' : '' ?>" title="<?= e($link->title) ?>">
+                        <a href="<?= safe_href($link->url) ?>" class="quick-link-chip<?= $currentPath === $link->url ? ' active' : '' ?>" title="<?= e($link->title) ?>">
                             <span class="chip-icon"><?= svg_icon($link->icon ?: 'bookmark') ?></span>
                             <span class="chip-title"><?= e($link->title) ?></span>
                         </a>

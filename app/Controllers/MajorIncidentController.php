@@ -20,6 +20,7 @@ use App\Exceptions\NotFoundException;
 use App\Exceptions\ValidationException;
 use App\Models\MajorIncident;
 use App\Repositories\MajorIncidentRepository;
+use App\Repositories\ServiceCenterRepository;
 use App\Repositories\TicketRepository;
 use App\Repositories\UserRepository;
 use App\Services\MajorIncidentService;
@@ -32,12 +33,13 @@ final readonly class MajorIncidentController
         private MajorIncidentRepository $majorIncidentRepository,
         private ?TicketRepository $ticketRepository = null,
         private ?UserRepository $userRepository = null,
+        private ?ServiceCenterRepository $serviceCenterRepository = null,
     ) {}
 
     public function index(Request $request): void
     {
         $userId = (int) Session::get('user_id', 0);
-        $roleSlug = (string) Session::get('role_slug', 'requester');
+        $roleSlug = (string) Session::get('base_role', Session::get('role_slug', 'requester'));
         $hasGlobalView = Session::hasPermission('major_incident.view') || $roleSlug === 'admin';
         $isResponder = $this->majorIncidentRepository->isUserResponderInAnyMajorIncident($userId);
 
@@ -61,11 +63,16 @@ final readonly class MajorIncidentController
             status: $statusFilter !== '' ? $statusFilter : null
         );
 
-        if (!$hasGlobalView) {
-            $incidents = array_values(array_filter(
-                $incidents,
-                fn(MajorIncident $mi) => $this->majorIncidentRepository->findResponder($mi->id, $userId) !== null
-            ));
+        $incidents = array_values(array_filter(
+            $incidents,
+            function (MajorIncident $mi) use ($hasGlobalView, $userId): bool {
+                if (!$hasGlobalView && $this->majorIncidentRepository->findResponder($mi->id, $userId) === null) {
+                    return false;
+                }
+                return $this->canAccessTicketCenter($mi->ticketId, $userId);
+            }
+        ));
+        if (!$hasGlobalView || count($incidents) < $totalCount) {
             $totalCount = count($incidents);
         }
 
@@ -88,6 +95,10 @@ final readonly class MajorIncidentController
     {
         $ticketId = (int) $id;
         $actorUserId = (int) Session::get('user_id', 0);
+        if (!$this->canAccessTicketCenter($ticketId, $actorUserId)) {
+            Response::abort($request, 403, 'Zugriff verweigert: Vertrauliches Service-Center.');
+            return;
+        }
 
         $businessImpact = trim((string) $request->input('business_impact', ''));
         $bridgeUrl = trim((string) $request->input('bridge_url', ''));
@@ -136,7 +147,7 @@ final readonly class MajorIncidentController
     {
         $miId = (int) $id;
         $userId = (int) Session::get('user_id', 0);
-        $roleSlug = (string) Session::get('role_slug', 'requester');
+        $roleSlug = (string) Session::get('base_role', Session::get('role_slug', 'requester'));
         $hasGlobalView = Session::hasPermission('major_incident.view') || $roleSlug === 'admin';
         $isResponder = $this->majorIncidentRepository->findResponder($miId, $userId) !== null;
 
@@ -150,6 +161,10 @@ final readonly class MajorIncidentController
         if ($incident === null) {
             Session::flash('error', "Major Incident #{$miId} nicht gefunden.");
             Response::redirect('/major-incidents');
+            return;
+        }
+        if (!$this->canAccessTicketCenter($incident->ticketId, $userId)) {
+            Response::abort($request, 403, 'Zugriff verweigert: Vertrauliches Service-Center.');
             return;
         }
 
@@ -182,7 +197,7 @@ final readonly class MajorIncidentController
     {
         $miId = (int) $id;
         $actorUserId = (int) Session::get('user_id', 0);
-        $roleSlug = (string) Session::get('role_slug', 'requester');
+        $roleSlug = (string) Session::get('base_role', Session::get('role_slug', 'requester'));
         $hasContribute = Session::hasPermission('major_incident.contribute') || $roleSlug === 'admin';
         $isResponder = $this->majorIncidentRepository->findResponder($miId, $actorUserId) !== null;
 
@@ -191,11 +206,16 @@ final readonly class MajorIncidentController
             Response::redirect("/major-incidents/{$miId}/war-room");
             return;
         }
+        if (!$this->canAccessMajorIncident($miId, $actorUserId)) {
+            Response::abort($request, 403, 'Zugriff verweigert: Vertrauliches Service-Center.');
+            return;
+        }
 
         $message = trim((string) $request->input('message', ''));
         $eventTypeStr = (string) $request->input('event_type', MajorIncidentEventType::STATUS_UPDATE->value);
         $eventType = MajorIncidentEventType::tryFrom($eventTypeStr) ?? MajorIncidentEventType::STATUS_UPDATE;
-        $isPinned = $request->input('is_pinned') !== null;
+        $canPin = Session::hasPermission('major_incident.manage') || $roleSlug === 'admin';
+        $isPinned = $canPin && $request->input('is_pinned') !== null;
 
         try {
             $dto = new AddTimelineEntryDto(
@@ -225,6 +245,10 @@ final readonly class MajorIncidentController
         $miId = (int) $id;
         $entryIdx = (int) $entryId;
         $actorUserId = (int) Session::get('user_id', 0);
+        if (!$this->canAccessMajorIncident($miId, $actorUserId)) {
+            Response::abort($request, 403, 'Zugriff verweigert: Vertrauliches Service-Center.');
+            return;
+        }
         $isPinned = (bool) $request->input('is_pinned', false);
 
         try {
@@ -248,6 +272,10 @@ final readonly class MajorIncidentController
     {
         $miId = (int) $id;
         $actorUserId = (int) Session::get('user_id', 0);
+        if (!$this->canAccessMajorIncident($miId, $actorUserId)) {
+            Response::abort($request, 403, 'Zugriff verweigert: Vertrauliches Service-Center.');
+            return;
+        }
         $message = trim((string) $request->input('message', ''));
         $interval = (int) $request->input('next_broadcast_minutes', 30);
         $statusStr = (string) $request->input('status_update', '');
@@ -284,6 +312,10 @@ final readonly class MajorIncidentController
     {
         $miId = (int) $id;
         $actorUserId = (int) Session::get('user_id', 0);
+        if (!$this->canAccessMajorIncident($miId, $actorUserId)) {
+            Response::abort($request, 403, 'Zugriff verweigert: Vertrauliches Service-Center.');
+            return;
+        }
         $newStatusStr = (string) $request->input('status', '');
         $newStatus = MajorIncidentStatus::tryFrom($newStatusStr);
         $note = trim((string) $request->input('note', ''));
@@ -319,6 +351,10 @@ final readonly class MajorIncidentController
     {
         $miId = (int) $id;
         $actorUserId = (int) Session::get('user_id', 0);
+        if (!$this->canAccessMajorIncident($miId, $actorUserId)) {
+            Response::abort($request, 403, 'Zugriff verweigert: Vertrauliches Service-Center.');
+            return;
+        }
         $userId = (int) $request->input('user_id', 0);
         $roleStr = (string) $request->input('role', MIMResponderRole::TECH_LEAD->value);
         $role = MIMResponderRole::tryFrom($roleStr) ?? MIMResponderRole::TECH_LEAD;
@@ -355,6 +391,10 @@ final readonly class MajorIncidentController
         $miId = (int) $id;
         $uId = (int) $userId;
         $actorUserId = (int) Session::get('user_id', 0);
+        if (!$this->canAccessMajorIncident($miId, $actorUserId)) {
+            Response::abort($request, 403, 'Zugriff verweigert: Vertrauliches Service-Center.');
+            return;
+        }
 
         try {
             $this->majorIncidentService->removeResponder(
@@ -376,6 +416,11 @@ final readonly class MajorIncidentController
     public function pir(Request $request, string $id): void
     {
         $miId = (int) $id;
+        $userId = (int) Session::get('user_id', 0);
+        if (!$this->canAccessMajorIncident($miId, $userId)) {
+            Response::abort($request, 403, 'Zugriff verweigert: Vertrauliches Service-Center.');
+            return;
+        }
 
         try {
             $report = $this->majorIncidentService->generatePirReport($miId);
@@ -394,6 +439,10 @@ final readonly class MajorIncidentController
     {
         $miId = (int) $id;
         $actorUserId = (int) Session::get('user_id', 0);
+        if (!$this->canAccessMajorIncident($miId, $actorUserId)) {
+            Response::abort($request, 403, 'Zugriff verweigert: Vertrauliches Service-Center.');
+            return;
+        }
         $pirSummary = trim((string) $request->input('pir_summary', ''));
         $closeBasisTicket = $request->input('close_basis_ticket') !== null;
 
@@ -417,5 +466,34 @@ final readonly class MajorIncidentController
             Session::flash('error', 'Fehler beim Abschließen: ' . $e->getMessage());
             Response::redirect("/major-incidents/{$miId}/pir");
         }
+    }
+
+    private function canAccessMajorIncident(int $miId, int $userId): bool
+    {
+        $mi = $this->majorIncidentService->getMajorIncident($miId);
+        if ($mi === null) {
+            return true;
+        }
+        return $this->canAccessTicketCenter($mi->ticketId, $userId);
+    }
+
+    private function canAccessTicketCenter(int $ticketId, int $userId): bool
+    {
+        $baseRole = (string) Session::get('base_role', Session::get('role_slug', 'requester'));
+        if (in_array($baseRole, ['admin', 'revisor'], true) || Session::hasPermission('service_center.view_all')) {
+            return true;
+        }
+        if ($this->ticketRepository === null || $this->serviceCenterRepository === null) {
+            return true;
+        }
+        $ticket = $this->ticketRepository->findById($ticketId);
+        if ($ticket === null || $ticket->serviceCenterId <= 0) {
+            return true;
+        }
+        $sc = $this->serviceCenterRepository->findById($ticket->serviceCenterId);
+        if ($sc === null || !$sc->isConfidential) {
+            return true;
+        }
+        return $userId > 0 && $this->serviceCenterRepository->isUserAssignedToCenter($sc->id, $userId);
     }
 }

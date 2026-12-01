@@ -51,6 +51,12 @@ final readonly class ProfileController
 
         try {
             $this->userService->changePassword($dto);
+            Session::regenerate();
+            Session::set('must_change_password', false);
+            $reloaded = $this->userRepository->findById($userId);
+            if ($reloaded !== null) {
+                Session::set('auth_password_sig', hash('sha256', $reloaded->passwordHash));
+            }
             Session::flash('success', 'Dein Kennwort wurde erfolgreich aktualisiert.');
             Response::redirect(AuthMiddleware::consumeIntendedUrl('/profile'));
         } catch (ValidationException $e) {

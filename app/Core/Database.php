@@ -17,6 +17,11 @@ final class Database
 
     private function __construct() {}
 
+    public static function hasConnection(): bool
+    {
+        return self::$instance !== null;
+    }
+
     /**
      * Gibt die Standardkonfiguration der Datenbank basierend auf Umgebungsvariablen zurück.
      *
@@ -218,16 +223,34 @@ final class Database
      */
     public static function buildDsnAndOptions(array $config): array
     {
-        $driver   = strtolower((string) ($config['driver'] ?? 'mysql'));
+        $driver   = strtolower(trim((string) ($config['driver'] ?? 'mysql')));
         if ($driver === 'mariadb') {
             $driver = 'mysql';
         }
+        if (!in_array($driver, ['mysql', 'pgsql', 'sqlsrv', 'sqlite'], true)) {
+            throw new RuntimeException('Nicht unterstützter Datenbanktreiber.');
+        }
+
         $host     = (string) ($config['host'] ?? '127.0.0.1');
         $port     = $config['port'] ?? null;
         $database = (string) ($config['database'] ?? 'serviceanker');
         $user     = isset($config['username']) ? (string) $config['username'] : null;
         $pass     = isset($config['password']) ? (string) $config['password'] : null;
         $socket   = $config['socket'] ?? null;
+        $sslMode  = (string) ($config['ssl_mode'] ?? 'prefer');
+
+        if ($driver !== 'sqlite') {
+            foreach (['host' => $host, 'database' => $database, 'ssl_mode' => $sslMode] as $field => $val) {
+                if ($val !== '' && strpbrk($val, ";\0\r\n") !== false) {
+                    throw new RuntimeException("Ungültige Zeichen im Datenbank-Parameter '{$field}'.");
+                }
+            }
+            if ($socket !== null && $socket !== '' && strpbrk((string) $socket, ";\0\r\n") !== false) {
+                throw new RuntimeException("Ungültige Zeichen im Datenbank-Parameter 'socket'.");
+            }
+        } elseif ($database === '' || strpbrk($database, "\0\r\n") !== false) {
+            throw new RuntimeException("Ungültiger SQLite-Datenbankpfad.");
+        }
 
         $options = [
             PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
@@ -237,7 +260,7 @@ final class Database
 
         switch ($driver) {
             case 'sqlsrv':
-                $portPart = (!empty($port) && (string) $port !== '0') ? ",{$port}" : '';
+                $portPart = (!empty($port) && (string) $port !== '0') ? ',' . (int) $port : '';
                 $dsn = "sqlsrv:Server={$host}{$portPart};Database={$database}";
 
                 $trustCert = $config['trust_server_certificate'] ?? true;
@@ -257,10 +280,9 @@ final class Database
                 $options[PDO::ATTR_TIMEOUT] = 5;
                 $dsn = "pgsql:host={$host};dbname={$database}";
                 if (!empty($port) && (string) $port !== '0') {
-                    $dsn .= ";port={$port}";
+                    $dsn .= ';port=' . (int) $port;
                 }
-                $sslMode = (string) ($config['ssl_mode'] ?? 'prefer');
-                if (!empty($sslMode)) {
+                if ($sslMode !== '') {
                     $dsn .= ";sslmode={$sslMode}";
                 }
                 break;
@@ -274,12 +296,15 @@ final class Database
             case 'mysql':
             default:
                 $options[PDO::ATTR_TIMEOUT] = 5;
+                if (defined('PDO::MYSQL_ATTR_LOCAL_INFILE')) {
+                    $options[PDO::MYSQL_ATTR_LOCAL_INFILE] = false;
+                }
                 if (!empty($socket)) {
                     $dsn = "mysql:unix_socket={$socket};dbname={$database};charset=utf8mb4";
                 } else {
                     $dsn = "mysql:host={$host};dbname={$database};charset=utf8mb4";
                     if (!empty($port) && (string) $port !== '0') {
-                        $dsn .= ";port={$port}";
+                        $dsn .= ';port=' . (int) $port;
                     }
                 }
                 break;

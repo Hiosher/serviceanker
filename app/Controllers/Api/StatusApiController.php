@@ -90,8 +90,8 @@ final readonly class StatusApiController
         $broadcastId = (int) $request->input('broadcast_id', 0);
         $actorUserId = (int) Session::get('user_id', 0);
 
-        if ($broadcastId <= 0) {
-            Response::jsonError('Ungültige Störungsmeldungs-ID.', 422);
+        if ($ticketId <= 0 || $broadcastId <= 0) {
+            Response::jsonError('Ungültige Ticket- oder Störungsmeldungs-ID.', 422);
             return;
         }
 

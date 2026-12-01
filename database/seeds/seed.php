@@ -41,7 +41,7 @@ if (!defined('STDIN')) {
     call_user_func('define', 'STDIN', fopen('php://stdin', 'r'));
 }
 
-if (PHP_SAPI !== 'cli' && isset($_SERVER['REMOTE_ADDR'])) {
+if (PHP_SAPI !== 'cli') {
     http_response_code(403);
     exit('Dieses Skript darf nur über die Kommandozeile (CLI) ausgeführt werden.' . PHP_EOL);
 }

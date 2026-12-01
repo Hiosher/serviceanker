@@ -124,9 +124,20 @@ final readonly class WebhookQueueService
 
         $this->validateTargetUrl($url);
         $httpMethod = $this->normalizeHttpMethod($dto->httpMethod);
-        $preservedSecret = ($dto->secretToken !== null && $dto->secretToken !== '')
-            ? $dto->secretToken
-            : $sub->secretToken;
+        $preservedSecret = null;
+        if ($dto->secretToken !== null && $dto->secretToken !== '') {
+            $preservedSecret = $dto->secretToken;
+        } elseif ($sub->secretToken !== null && $sub->secretToken !== '') {
+            $oldUrl = parse_url($sub->targetUrl);
+            $newUrl = parse_url($url);
+            $sameEndpoint = strtolower((string) ($oldUrl['host'] ?? '')) === strtolower((string) ($newUrl['host'] ?? ''))
+                && (int) ($oldUrl['port'] ?? 0) === (int) ($newUrl['port'] ?? 0)
+                && !(strtolower((string) ($oldUrl['scheme'] ?? '')) === 'https' && strtolower((string) ($newUrl['scheme'] ?? '')) !== 'https');
+            if (!$sameEndpoint) {
+                throw new ValidationException('Bei Änderung der Ziel-URL (Host/Port/Protokoll) muss das Webhook-Secret aus Sicherheitsgründen neu eingegeben werden.');
+            }
+            $preservedSecret = $sub->secretToken;
+        }
 
         $events = !empty($dto->subscribedEvents) ? $dto->subscribedEvents : ['*'];
 

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Core\Crypto;
+use App\Core\UrlSafetyValidator;
 use App\DTOs\TestLdapBindDto;
 use App\DTOs\TestLdapConnectionDto;
 use App\Enums\LdapEncryption;
@@ -50,10 +51,9 @@ class LdapClientService implements LdapClientInterface
             ];
         }
 
+        $safeHost = UrlSafetyValidator::assertSafeHost($dto->host, allowPrivate: true, contextLabel: 'LDAP-Host');
         $scheme = $dto->encryption === LdapEncryption::LDAPS ? 'ldaps://' : 'ldap://';
-        $uri = "{$scheme}{$dto->host}:{$dto->port}";
-
-        $this->configureTls($dto->verifyCert, $dto->caCertPath);
+        $uri = "{$scheme}{$safeHost}:{$dto->port}";
 
         $conn = @ldap_connect($uri);
         if ($conn === false) {
@@ -66,6 +66,7 @@ class LdapClientService implements LdapClientInterface
         ldap_set_option($conn, LDAP_OPT_PROTOCOL_VERSION, 3);
         ldap_set_option($conn, LDAP_OPT_REFERRALS, 0);
         ldap_set_option($conn, LDAP_OPT_NETWORK_TIMEOUT, $dto->timeout);
+        $this->configureTls($conn, $dto->verifyCert, $dto->caCertPath);
 
         if ($dto->encryption === LdapEncryption::STARTTLS) {
             $tlsSuccess = @ldap_start_tls($conn);
@@ -103,10 +104,9 @@ class LdapClientService implements LdapClientInterface
             ];
         }
 
+        $safeHost = UrlSafetyValidator::assertSafeHost($dto->host, allowPrivate: true, contextLabel: 'LDAP-Host');
         $scheme = $dto->encryption === LdapEncryption::LDAPS ? 'ldaps://' : 'ldap://';
-        $uri = "{$scheme}{$dto->host}:{$dto->port}";
-
-        $this->configureTls($dto->verifyCert, $dto->caCertPath);
+        $uri = "{$scheme}{$safeHost}:{$dto->port}";
 
         $conn = @ldap_connect($uri);
         if ($conn === false) {
@@ -119,6 +119,7 @@ class LdapClientService implements LdapClientInterface
         ldap_set_option($conn, LDAP_OPT_PROTOCOL_VERSION, 3);
         ldap_set_option($conn, LDAP_OPT_REFERRALS, 0);
         ldap_set_option($conn, LDAP_OPT_NETWORK_TIMEOUT, $dto->timeout);
+        $this->configureTls($conn, $dto->verifyCert, $dto->caCertPath);
 
         if ($dto->encryption === LdapEncryption::STARTTLS) {
             if (!@ldap_start_tls($conn)) {
@@ -164,10 +165,9 @@ class LdapClientService implements LdapClientInterface
             return false;
         }
 
+        $safeHost = UrlSafetyValidator::assertSafeHost($config->host, allowPrivate: true, contextLabel: 'LDAP-Host');
         $scheme = $config->encryption === LdapEncryption::LDAPS ? 'ldaps://' : 'ldap://';
-        $uri = "{$scheme}{$config->host}:{$config->port}";
-
-        $this->configureTls($config->verifyCert, $config->caCertPath);
+        $uri = "{$scheme}{$safeHost}:{$config->port}";
 
         $conn = @ldap_connect($uri);
         if ($conn === false) {
@@ -177,6 +177,7 @@ class LdapClientService implements LdapClientInterface
         ldap_set_option($conn, LDAP_OPT_PROTOCOL_VERSION, 3);
         ldap_set_option($conn, LDAP_OPT_REFERRALS, 0);
         ldap_set_option($conn, LDAP_OPT_NETWORK_TIMEOUT, 5);
+        $this->configureTls($conn, $config->verifyCert, $config->caCertPath);
 
         if ($config->encryption === LdapEncryption::STARTTLS) {
             if (!@ldap_start_tls($conn)) {
@@ -217,12 +218,12 @@ class LdapClientService implements LdapClientInterface
         }
 
         if (!function_exists('ldap_connect')) {
-            return [];
+            throw new \RuntimeException('PHP LDAP Erweiterung (ext-ldap) ist nicht installiert.');
         }
 
         $conn = $this->connectAndBindServiceAccount($config);
         if ($conn === null) {
-            return [];
+            throw new \RuntimeException('Verbindung oder Service-Account-Bind zum LDAP-Server fehlgeschlagen.');
         }
 
         $filter = $customFilter ?? $config->userSyncFilter;
@@ -244,15 +245,16 @@ class LdapClientService implements LdapClientInterface
 
         $search = @ldap_search($conn, $config->baseDn, $filter, $attributes);
         if ($search === false) {
+            $err = @ldap_error($conn);
             @ldap_unbind($conn);
-            return [];
+            throw new \RuntimeException('LDAP-Benutzersuche fehlgeschlagen: ' . ($err ?: 'Unbekannter Fehler'));
         }
 
         $entries = @ldap_get_entries($conn, $search);
         @ldap_unbind($conn);
 
         if ($entries === false || !isset($entries['count'])) {
-            return [];
+            throw new \RuntimeException('LDAP-Ergebnisse konnten nicht ausgelesen werden.');
         }
 
         $records = [];
@@ -277,12 +279,12 @@ class LdapClientService implements LdapClientInterface
         }
 
         if (!function_exists('ldap_connect')) {
-            return [];
+            throw new \RuntimeException('PHP LDAP Erweiterung (ext-ldap) ist nicht installiert.');
         }
 
         $conn = $this->connectAndBindServiceAccount($config);
         if ($conn === null) {
-            return [];
+            throw new \RuntimeException('Verbindung oder Service-Account-Bind zum LDAP-Server fehlgeschlagen.');
         }
 
         $baseDn = !empty($config->groupBaseDn) ? $config->groupBaseDn : $config->baseDn;
@@ -378,10 +380,9 @@ class LdapClientService implements LdapClientInterface
      */
     private function connectAndBindServiceAccount(LdapConfig $config): mixed
     {
+        $safeHost = UrlSafetyValidator::assertSafeHost($config->host, allowPrivate: true, contextLabel: 'LDAP-Host');
         $scheme = $config->encryption === LdapEncryption::LDAPS ? 'ldaps://' : 'ldap://';
-        $uri = "{$scheme}{$config->host}:{$config->port}";
-
-        $this->configureTls($config->verifyCert, $config->caCertPath);
+        $uri = "{$scheme}{$safeHost}:{$config->port}";
 
         $conn = @ldap_connect($uri);
         if ($conn === false) {
@@ -391,6 +392,7 @@ class LdapClientService implements LdapClientInterface
         ldap_set_option($conn, LDAP_OPT_PROTOCOL_VERSION, 3);
         ldap_set_option($conn, LDAP_OPT_REFERRALS, 0);
         ldap_set_option($conn, LDAP_OPT_NETWORK_TIMEOUT, 5);
+        $this->configureTls($conn, $config->verifyCert, $config->caCertPath);
 
         if ($config->encryption === LdapEncryption::STARTTLS) {
             if (!@ldap_start_tls($conn)) {
@@ -531,27 +533,42 @@ class LdapClientService implements LdapClientInterface
         );
     }
 
-    private function configureTls(bool $verifyCert, ?string $caCertPath): void
+    private function configureTls(mixed $conn, bool $verifyCert, ?string $caCertPath): void
     {
-        if (!$verifyCert) {
-            putenv('LDAPTLS_REQCERT=never');
-            if (defined('LDAP_OPT_X_TLS_REQUIRE_CERT') && defined('LDAP_OPT_X_TLS_NEVER')) {
-                @ldap_set_option(null, LDAP_OPT_X_TLS_REQUIRE_CERT, LDAP_OPT_X_TLS_NEVER);
+        $reqCertOpt = $verifyCert
+            ? (defined('LDAP_OPT_X_TLS_DEMAND') ? LDAP_OPT_X_TLS_DEMAND : 2)
+            : (defined('LDAP_OPT_X_TLS_NEVER') ? LDAP_OPT_X_TLS_NEVER : 0);
+
+        if (defined('LDAP_OPT_X_TLS_REQUIRE_CERT')) {
+            @ldap_set_option($conn, LDAP_OPT_X_TLS_REQUIRE_CERT, $reqCertOpt);
+        }
+
+        if (!empty($caCertPath) && strpbrk($caCertPath, "\r\n\0") === false) {
+            $resolvedCa = realpath($caCertPath);
+            $allowedRoots = array_filter([
+                realpath(dirname(__DIR__, 2) . '/storage/ssl'),
+                realpath('/etc/ssl/certs'),
+                realpath('/etc/pki/tls/certs'),
+            ], static fn(string|false $p): bool => is_string($p) && $p !== '');
+
+            $isAllowedPath = false;
+            if ($resolvedCa !== false && is_file($resolvedCa)) {
+                foreach ($allowedRoots as $root) {
+                    if ($resolvedCa === $root || str_starts_with($resolvedCa, rtrim($root, '/') . '/')) {
+                        $isAllowedPath = true;
+                        break;
+                    }
+                }
             }
-        } else {
-            putenv('LDAPTLS_REQCERT=demand');
-            if (defined('LDAP_OPT_X_TLS_REQUIRE_CERT') && defined('LDAP_OPT_X_TLS_DEMAND')) {
-                @ldap_set_option(null, LDAP_OPT_X_TLS_REQUIRE_CERT, LDAP_OPT_X_TLS_DEMAND);
+
+            if ($isAllowedPath && defined('LDAP_OPT_X_TLS_CACERTFILE')) {
+                @ldap_set_option($conn, LDAP_OPT_X_TLS_CACERTFILE, $resolvedCa);
             }
         }
 
-        if (!empty($caCertPath) && strpbrk($caCertPath, "\r\n\0") === false && is_file($caCertPath)) {
-            putenv('LDAPTLS_CACERT=' . $caCertPath);
-            if (defined('LDAP_OPT_X_TLS_CACERTFILE')) {
-                @ldap_set_option(null, LDAP_OPT_X_TLS_CACERTFILE, $caCertPath);
-            }
-        } else {
-            putenv('LDAPTLS_CACERT');
+        // TLS-Kontext pro Verbindung aktivieren, ohne globale Prozess-Umgebungsvariablen zu überschreiben
+        if ($conn !== null && defined('LDAP_OPT_X_TLS_NEWCTX')) {
+            @ldap_set_option($conn, LDAP_OPT_X_TLS_NEWCTX, 0);
         }
     }
 

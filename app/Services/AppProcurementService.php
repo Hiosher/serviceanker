@@ -827,6 +827,26 @@ class AppProcurementService
         ?string $ua = null
     ): AppProcurementRequest {
         $req = $this->getRequestById($dto->procurementId);
+        if (in_array($req->status, [
+            ProcurementStatus::DRAFT,
+            ProcurementStatus::COMPLETED,
+            ProcurementStatus::REJECTED,
+            ProcurementStatus::CANCELLED,
+        ], true)) {
+            throw new ValidationException('In diesem Antragsstatus können keine Gate-Entscheidungen getroffen werden.');
+        }
+
+        $allowedDecisions = [
+            ProcurementGateStatus::APPROVED,
+            ProcurementGateStatus::APPROVED_WITH_CONDITIONS,
+            ProcurementGateStatus::REJECTED,
+            ProcurementGateStatus::CLARIFICATION_REQUESTED,
+            ProcurementGateStatus::IN_PROGRESS,
+        ];
+        if (!in_array($dto->decisionStatus, $allowedDecisions, true)) {
+            throw new ValidationException('Ungültiger Entscheidungsstatus für ein Prüf-Gate.');
+        }
+
         $gate = $this->gateRepository->findById($dto->gateInstanceId);
         if ($gate === null || $gate->procurementId !== $req->id) {
             throw new NotFoundException("Prüf-Gate #{$dto->gateInstanceId} wurde in dieser Beschaffungsakte nicht gefunden.");
@@ -834,6 +854,17 @@ class AppProcurementService
 
         if ($gate->status === ProcurementGateStatus::LOCKED) {
             throw new ValidationException('Dieses Prüf-Gate wartet noch auf den Abschluss vorgeschalteter Gates.');
+        }
+        if (!$gate->isActionable()) {
+            throw new ValidationException('Dieses Prüf-Gate ist bereits abgeschlossen oder übersprungen.');
+        }
+
+        if (
+            $gate->requiredApprovalsCount > 1
+            && in_array($dto->decisionStatus, [ProcurementGateStatus::APPROVED, ProcurementGateStatus::APPROVED_WITH_CONDITIONS], true)
+            && !$gate->isQuorumSatisfied()
+        ) {
+            throw new ValidationException('Dieses Prüf-Gate erfordert eine Quorum-Abstimmung durch mehrere Prüfer.');
         }
 
         if ($dto->onBehalfOfUserId !== null) {
@@ -849,6 +880,12 @@ class AppProcurementService
             $this->validateRequiredDocumentsForGate($req, $gate);
             if ($this->testService->isTestGate($gate->gateKey, $gate->id)) {
                 $this->testService->validateGateForApproval($gate->id, $gate->gateTitle);
+            }
+            if ($dto->actorUserId === $req->requesterUserId && $gate->assigneeType !== 'requester') {
+                throw new ValidationException('Selbstfreigabe nicht zulässig: Als Antragsteller kannst du dein eigenes Beschaffungsverfahren nicht freigeben.', ['actor_user_id' => 'Selbstfreigabe unzulässig']);
+            }
+            if ($dto->onBehalfOfUserId !== null && $dto->onBehalfOfUserId === $req->requesterUserId && $gate->assigneeType !== 'requester') {
+                throw new ValidationException('Selbstfreigabe durch Vertretung nicht zulässig.', ['on_behalf_of_user_id' => 'Selbstfreigabe unzulässig']);
             }
             foreach ($gate->formSchema as $fieldDef) {
                 $isReq = (bool) ($fieldDef['required'] ?? false);
@@ -982,12 +1019,21 @@ class AppProcurementService
         ?string $ua = null
     ): AppProcurementRequest {
         $req  = $this->getRequestById($dto->procurementId);
+        if (in_array($req->status, [
+            ProcurementStatus::DRAFT,
+            ProcurementStatus::COMPLETED,
+            ProcurementStatus::REJECTED,
+            ProcurementStatus::CANCELLED,
+        ], true)) {
+            throw new ValidationException('In diesem Antragsstatus können keine Stimmen abgegeben werden.');
+        }
+
         $gate = $this->gateRepository->findById($dto->gateInstanceId);
         if ($gate === null || $gate->procurementId !== $req->id) {
             throw new NotFoundException("Prüf-Gate #{$dto->gateInstanceId} wurde in dieser Beschaffungsakte nicht gefunden.");
         }
 
-        if (in_array($gate->status, [ProcurementGateStatus::LOCKED, ProcurementGateStatus::SKIPPED_BY_CONDITION], true)) {
+        if (!$gate->isActionable()) {
             throw new ValidationException('Für dieses Prüf-Gate kann aktuell keine Stimme abgegeben werden.');
         }
 
@@ -1958,6 +2004,11 @@ class AppProcurementService
      * Speichert eine hochgeladene Herstellerunterlage (z. B. Produktblatt, Angebot, TOMs, AVV, Zertifikat),
      * berechnet den SHA-256-Hash und extrahiert lokal den Text für die KI- und Gate-Prüfung.
      */
+    public function getStorageBaseDir(): string
+    {
+        return $this->storageBaseDir;
+    }
+
     public function uploadAttachment(
         UploadProcurementAttachmentDto $dto,
         ?string $ip = null,
@@ -1968,20 +2019,46 @@ class AppProcurementService
             throw new ValidationException('Hochgeladene Datei konnte nicht gelesen werden.');
         }
 
+        $actualSize = (int) (@filesize($dto->tmpFilePath) ?: $dto->fileSizeBytes);
+        if ($actualSize <= 0 || $actualSize > 25 * 1024 * 1024) {
+            throw new ValidationException('Dateigröße ungültig oder maximal zulässige Größe von 25 MB überschritten.');
+        }
+
         if (!is_dir($this->storageBaseDir)) {
-            @mkdir($this->storageBaseDir, 0775, true);
+            @mkdir($this->storageBaseDir, 0750, true);
         }
 
         $safeExt = preg_replace('/[^a-z0-9]/', '', strtolower(pathinfo($dto->originalFilename, PATHINFO_EXTENSION))) ?: 'bin';
+        $blockedExts = ['php', 'phtml', 'php3', 'php4', 'php5', 'php7', 'php8', 'phar', 'html', 'htm', 'svg', 'js', 'mjs', 'sh', 'bash', 'bat', 'cmd', 'ps1', 'exe', 'dll', 'com', 'msi'];
+        if (in_array($safeExt, $blockedExts, true)) {
+            throw new ValidationException("Dateityp '.{$safeExt}' ist aus Sicherheitsgründen nicht zulässig.");
+        }
+
+        $detectedMime = $dto->mimeType;
+        if (class_exists(\finfo::class)) {
+            $finfo = new \finfo(FILEINFO_MIME_TYPE);
+            $probe = $finfo->file($dto->tmpFilePath);
+            if (is_string($probe) && $probe !== '') {
+                $detectedMime = $probe;
+            }
+        }
+        $blockedMimeFragments = ['application/x-php', 'text/x-php', 'application/x-httpd-php', 'text/html', 'image/svg+xml', 'application/javascript', 'text/javascript'];
+        foreach ($blockedMimeFragments as $blockedMime) {
+            if (str_contains(strtolower($detectedMime), $blockedMime)) {
+                throw new ValidationException('Dieser MIME-Typ ist aus Sicherheitsgründen nicht zulässig.');
+            }
+        }
+
         $storedFilename = sprintf('proc_%d_%s.%s', $req->id, bin2hex(random_bytes(8)), $safeExt);
-        $targetPath = $this->storageBaseDir . '/' . $storedFilename;
+        $targetPath = rtrim($this->storageBaseDir, '/') . '/' . $storedFilename;
 
         if (!@copy($dto->tmpFilePath, $targetPath)) {
             throw new \RuntimeException('Datei konnte nicht im Attachment-Storage gespeichert werden.');
         }
+        @chmod($targetPath, 0640);
 
         $sha256 = (string) hash_file('sha256', $targetPath);
-        $extracted = $this->extractorService->extractFromFile($targetPath, $dto->mimeType, $dto->originalFilename);
+        $extracted = $this->extractorService->extractFromFile($targetPath, $detectedMime, $dto->originalFilename);
         $this->procurementRepository->ensureEnterpriseGovernanceSchema();
         $nowStr = $this->clock->now()->format('Y-m-d H:i:s.v');
 
@@ -1998,8 +2075,8 @@ class AppProcurementService
                 category:         $dto->documentCategory,
                 originalFilename: $dto->originalFilename,
                 storagePath:      $targetPath,
-                mimeType:         $dto->mimeType,
-                fileSizeBytes:    $dto->fileSizeBytes,
+                mimeType:         $detectedMime,
+                fileSizeBytes:    $actualSize,
                 sha256Hash:       $sha256,
                 extractedText:    $extracted['text'] !== '' ? $extracted['text'] : null,
                 extractionStatus: $extracted['status'],

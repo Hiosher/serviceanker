@@ -497,14 +497,14 @@ final class ScimProvisioningTest
                 return new Role(
                     id: 1, slug: 'requester', name: 'Requester',
                     description: null, isSystem: true, baseRole: UserRole::REQUESTER,
-                    createdAt: new DateTimeImmutable(), permissions: []
+                    createdAt: new DateTimeImmutable(), permissionSlugs: []
                 );
             }
             public function findById(int $id): ?Role {
                 return new Role(
                     id: $id, slug: 'agent', name: 'Agent',
                     description: null, isSystem: true, baseRole: UserRole::AGENT,
-                    createdAt: new DateTimeImmutable(), permissions: []
+                    createdAt: new DateTimeImmutable(), permissionSlugs: []
                 );
             }
         };

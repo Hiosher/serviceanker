@@ -95,12 +95,18 @@ final class Crypto
         return hash_equals($expected, $signature);
     }
 
+    public static function derivePurposeKey(string $purpose): string
+    {
+        return hash_hmac('sha256', $purpose, self::resolveKey(null), true);
+    }
+
     private static function resolveKey(?string $key): string
     {
         if ($key === null || $key === '') {
             $key = (string) Env::get('APP_KEY', '');
             if ($key === '') {
-                if (Env::get('APP_ENV') === 'production') {
+                $appEnv = strtolower(trim((string) Env::get('APP_ENV', 'production')));
+                if (!in_array($appEnv, ['local', 'development', 'testing'], true)) {
                     throw new \RuntimeException(
                         'Kritischer Sicherheitsfehler: APP_KEY ist nicht in der Konfiguration definiert. Bitte einen 32-Byte-Schlüssel in der .env-Datei setzen.'
                     );

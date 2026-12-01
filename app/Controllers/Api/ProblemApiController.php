@@ -5,14 +5,17 @@ namespace App\Controllers\Api;
 
 use App\Core\Request;
 use App\Core\Response;
+use App\Core\Session;
 use App\Repositories\ProblemLinkRepository;
 use App\Repositories\ProblemRepository;
+use App\Repositories\ServiceCenterRepository;
 
 final readonly class ProblemApiController
 {
     public function __construct(
         private ProblemRepository $problemRepository,
         private ProblemLinkRepository $problemLinkRepository,
+        private ?ServiceCenterRepository $serviceCenterRepository = null,
     ) {}
 
     public function search(Request $request): void
@@ -20,7 +23,7 @@ final readonly class ProblemApiController
         $query = trim((string) $request->input('q', ''));
         $limit = max(1, min(50, (int) $request->input('limit', 10)));
 
-        $results = $this->problemLinkRepository->searchProblems($query, $limit);
+        $results = $this->problemLinkRepository->searchProblems($query, $limit, $this->resolveAllowedCenterIds());
         Response::json([
             'success' => true,
             'count'   => count($results),
@@ -33,11 +36,34 @@ final readonly class ProblemApiController
         $query = trim((string) $request->input('q', ''));
         $limit = max(1, min(50, (int) $request->input('limit', 10)));
 
-        $results = $this->problemLinkRepository->searchIncidentsForProblem($query, $limit);
+        $results = $this->problemLinkRepository->searchIncidentsForProblem($query, $limit, $this->resolveAllowedCenterIds());
         Response::json([
             'success' => true,
             'count'   => count($results),
             'data'    => $results,
         ]);
+    }
+
+    /**
+     * @return list<int>|null
+     */
+    private function resolveAllowedCenterIds(): ?array
+    {
+        $baseRole = (string) Session::get('base_role', Session::get('role_slug', 'requester'));
+        if (in_array($baseRole, ['admin', 'revisor'], true) || Session::hasPermission('service_center.view_all')) {
+            return null;
+        }
+        if ($this->serviceCenterRepository === null) {
+            return null;
+        }
+
+        $userId = (int) Session::get('user_id', 0);
+        $allowed = [];
+        foreach ($this->serviceCenterRepository->findAllActive() as $sc) {
+            if (!$sc->isConfidential || ($userId > 0 && $this->serviceCenterRepository->isUserAssignedToCenter($sc->id, $userId))) {
+                $allowed[] = $sc->id;
+            }
+        }
+        return $allowed;
     }
 }

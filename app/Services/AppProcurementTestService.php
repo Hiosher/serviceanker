@@ -198,7 +198,7 @@ class AppProcurementTestService
                 ));
             } else {
                 $existing = $this->testCaseRepository->findById($dto->id);
-                if ($existing === null || $existing->procurementId !== $dto->procurementId) {
+                if ($existing === null || $existing->procurementId !== $dto->procurementId || $existing->gateInstanceId !== $dto->gateInstanceId) {
                     throw new NotFoundException("Testfall #{$dto->id} wurde nicht gefunden.");
                 }
 
@@ -446,6 +446,12 @@ class AppProcurementTestService
         $gate = $this->gateRepository->findById($dto->gateInstanceId);
         if ($gate === null || $gate->procurementId !== $dto->procurementId) {
             throw new NotFoundException("Prüf-Gate #{$dto->gateInstanceId} wurde in dieser Beschaffungsakte nicht gefunden.");
+        }
+        if (!$this->isTestGate($gate->gateKey, $gate->id)) {
+            throw new ValidationException('Nur konfigurierte Test-Gates dürfen delegiert werden.');
+        }
+        if (!$gate->isActionable()) {
+            throw new ValidationException('Ein bereits abgeschlossenes oder gesperrtes Test-Gate kann nicht delegiert werden.');
         }
 
         $type = trim($dto->assigneeType);

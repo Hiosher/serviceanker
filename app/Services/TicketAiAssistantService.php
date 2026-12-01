@@ -139,6 +139,9 @@ final readonly class TicketAiAssistantService
         // 3. Telefonnummern maskieren (deutsche und internationale Muster)
         $text = preg_replace('/(?:\+49|0049|0)[\s\/\-]?[1-9][0-9\s\/\-]{4,14}[0-9]/', '[Telefonnummer maskiert]', $text) ?? $text;
 
+        // 3b. IBAN-Nummern maskieren
+        $text = preg_replace('/\b[A-Z]{2}\d{2}(?:[\s\-]?[A-Z0-9]{4}){2,7}(?:[\s\-]?[A-Z0-9]{1,4})?\b/', '[IBAN maskiert]', $text) ?? $text;
+
         // 4. XML-/Prompt-Delimiter-Tags neutralisieren (Schutz vor Prompt-Injection, Leitplanke 4)
         $text = preg_replace('/<\/?[a-zA-Z0-9_\-:]+(?:\s[^>]*)?>/', '', $text) ?? $text;
         $text = str_replace(['<', '>'], '', $text);

@@ -102,6 +102,24 @@ class CiChangeExecutionService
      */
     public function applyPlannedChangeAttributes(int $changeId, int $userId): int
     {
+        if ($changeId <= 0 || $userId <= 0) {
+            throw new ValidationException('Ungültige Change- oder Benutzer-ID.');
+        }
+
+        try {
+            $chgStmt = $this->pdo->prepare("SELECT `change_phase` FROM `changes` WHERE `id` = :id");
+            if ($chgStmt !== false && $chgStmt->execute([':id' => $changeId])) {
+                $phase = $chgStmt->fetchColumn();
+                if (is_string($phase) && !in_array($phase, ['scheduled', 'implementing', 'pir_review', 'completed'], true)) {
+                    throw new ValidationException('Geplante CMDB-Attribute dürfen erst nach Freigabe des Changes (Scheduled/Implementing) übernommen werden.');
+                }
+            }
+        } catch (ValidationException $ve) {
+            throw $ve;
+        } catch (\Throwable) {
+            // In isolierten Unit-Tests ohne `changes`-Tabelle fortfahren
+        }
+
         $pending = $this->changeAttributeRepository->findPendingByChangeId($changeId);
         if (empty($pending)) {
             return 0;

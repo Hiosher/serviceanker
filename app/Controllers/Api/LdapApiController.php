@@ -81,6 +81,16 @@ final readonly class LdapApiController
         $bindPassword = (string) $request->input('bind_password', '');
 
         if ($bindPassword === '' && $existing !== null && !empty($existing->bindPasswordEncrypted)) {
+            $hostMatches = strcasecmp($host, $existing->host) === 0;
+            $portMatches = $port === $existing->port;
+            $encSafe = ($encryption === $existing->encryption)
+                || (!$existing->encryption->isSecure() && $encryption->isSecure());
+            if (!$hostMatches || !$portMatches || !$encSafe) {
+                Response::jsonError(
+                    'Aus Sicherheitsgründen muss das Bind-Passwort neu eingegeben werden, wenn Server, Port oder Verschlüsselung von der gespeicherten Konfiguration abweichen.',
+                    422
+                );
+            }
             $decrypted = Crypto::decrypt($existing->bindPasswordEncrypted);
             if ($decrypted !== null) {
                 $bindPassword = $decrypted;

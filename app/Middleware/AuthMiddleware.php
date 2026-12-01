@@ -3,13 +3,26 @@ declare(strict_types=1);
 
 namespace App\Middleware;
 
+use App\Core\Database;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
+use App\Repositories\UserRepository;
+use Throwable;
 
 final class AuthMiddleware implements MiddlewareInterface
 {
     public const INTENDED_URL_SESSION_KEY = 'intended_url';
+
+    private const MUST_CHANGE_PASSWORD_ALLOWED_PATHS = [
+        '/profile',
+        '/profile/password',
+        '/logout',
+    ];
+
+    public function __construct(
+        private readonly ?UserRepository $userRepository = null
+    ) {}
 
     public function handle(Request $request, callable $next): mixed
     {
@@ -20,6 +33,59 @@ final class AuthMiddleware implements MiddlewareInterface
 
             self::rememberIntendedUrl($request);
             Response::redirect('/login');
+        }
+
+        // Live-Session-Revalidierung gegen Datenbank (sofortige Sperrung, Passwort-Invalidierung & RBAC-Sync)
+        $userRepo = $this->userRepository;
+        if ($userRepo === null && Database::hasConnection()) {
+            try {
+                $userRepo = new UserRepository(Database::getConnection());
+            } catch (Throwable) {
+                $userRepo = null;
+            }
+        }
+
+        if ($userRepo !== null) {
+            $userId = (int) Session::get('user_id');
+            $user = $userRepo->findById($userId);
+            if ($user === null || !$user->isActive || $user->isAnonymized) {
+                Session::destroy();
+                if ($request->wantsJson()) {
+                    Response::abort($request, 401, 'Benutzerkonto ist deaktiviert oder nicht mehr gültig.');
+                }
+                Response::redirect('/login');
+            }
+
+            $storedPwdSig = Session::get('auth_password_sig');
+            if (is_string($storedPwdSig) && $storedPwdSig !== '') {
+                $currentPwdSig = hash('sha256', $user->passwordHash);
+                if (!hash_equals($storedPwdSig, $currentPwdSig)) {
+                    Session::destroy();
+                    if ($request->wantsJson()) {
+                        Response::abort($request, 401, 'Passwort wurde geändert. Bitte erneut anmelden.');
+                    }
+                    Response::redirect('/login');
+                }
+            }
+
+            // Aktuelle Rolle und Berechtigungen synchronisieren
+            Session::set('role_id', $user->roleId);
+            Session::set('role_slug', $user->roleSlug ?? $user->role->value);
+            Session::set('role_name', $user->roleName);
+            Session::set('base_role', $user->role->value);
+            Session::set('permissions', $userRepo->findPermissionSlugsByRoleId($user->roleId));
+            Session::set('must_change_password', $user->mustChangePassword);
+        }
+
+        if ((bool) Session::get('must_change_password', false) === true) {
+            $path = $request->path();
+            if (!in_array($path, self::MUST_CHANGE_PASSWORD_ALLOWED_PATHS, true)) {
+                if ($request->wantsJson()) {
+                    Response::abort($request, 403, 'Bitte ändere zuerst dein Initial-Passwort im Profilbereich.');
+                }
+                Session::flash('warning', 'Bitte ändere zuerst dein Passwort, bevor du weitere Bereiche nutzt.');
+                Response::redirect('/profile');
+            }
         }
 
         return $next($request);
@@ -68,8 +134,8 @@ final class AuthMiddleware implements MiddlewareInterface
             return false;
         }
 
-        // Header Injection / CR-LF Splitting Schutz
-        if (strpbrk($url, "\r\n\0") !== false) {
+        // Header Injection / CR-LF Splitting / Control-Character Schutz (inkl. Tab/VT/FF)
+        if (preg_match('/[\x00-\x1F\x7F]/', $url) === 1) {
             return false;
         }
 

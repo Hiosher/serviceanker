@@ -241,15 +241,23 @@ class ProblemLinkRepository
     }
 
     /**
+     * @param list<int>|null $allowedServiceCenterIds
      * @return list<array{id: int, ticket_number: string, title: string, status: string, priority: string}>
      */
-    public function searchIncidentsForProblem(string $query, int $limit = 10): array
+    public function searchIncidentsForProblem(string $query, int $limit = 10, ?array $allowedServiceCenterIds = null): array
     {
-        $search = '%' . trim($query) . '%';
+        $escaped = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], trim($query));
+        $search = '%' . $escaped . '%';
+        $scCondition = '';
+        if ($allowedServiceCenterIds !== null) {
+            $ids = array_values(array_unique(array_filter(array_map('intval', $allowedServiceCenterIds), static fn(int $id): bool => $id > 0)));
+            $scCondition = $ids === [] ? ' AND 1 = 0 ' : ' AND `service_center_id` IN (' . implode(',', $ids) . ') ';
+        }
         $stmt = $this->pdo->prepare("
             SELECT id, ticket_number, title, status, priority
             FROM `tickets`
             WHERE `type` = 'incident'
+              {$scCondition}
               AND (`ticket_number` LIKE :s1 OR `title` LIKE :s2)
             ORDER BY id DESC
             LIMIT " . (int) $limit);
@@ -259,15 +267,23 @@ class ProblemLinkRepository
     }
 
     /**
+     * @param list<int>|null $allowedServiceCenterIds
      * @return list<array{id: int, problem_number: string, title: string, status: string, priority: string}>
      */
-    public function searchProblems(string $query, int $limit = 10): array
+    public function searchProblems(string $query, int $limit = 10, ?array $allowedServiceCenterIds = null): array
     {
-        $search = '%' . trim($query) . '%';
+        $escaped = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], trim($query));
+        $search = '%' . $escaped . '%';
+        $scCondition = '';
+        if ($allowedServiceCenterIds !== null) {
+            $ids = array_values(array_unique(array_filter(array_map('intval', $allowedServiceCenterIds), static fn(int $id): bool => $id > 0)));
+            $scCondition = $ids === [] ? ' AND 1 = 0 ' : ' AND `service_center_id` IN (' . implode(',', $ids) . ') ';
+        }
         $stmt = $this->pdo->prepare("
             SELECT id, problem_number, title, status, priority
             FROM `problems`
-            WHERE `problem_number` LIKE :s1 OR `title` LIKE :s2
+            WHERE (`problem_number` LIKE :s1 OR `title` LIKE :s2)
+              {$scCondition}
             ORDER BY id DESC
             LIMIT " . (int) $limit);
 

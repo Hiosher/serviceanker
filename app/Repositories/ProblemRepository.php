@@ -336,9 +336,13 @@ class ProblemRepository
         }
 
         if (!empty($filters['search'])) {
-            $search = '%' . trim((string) $filters['search']) . '%';
-            $conditions[] = "(p.`problem_number` LIKE :search OR p.`title` LIKE :search OR p.`description` LIKE :search OR p.`root_cause` LIKE :search)";
-            $params[':search'] = $search;
+            $escaped = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], trim((string) $filters['search']));
+            $search = '%' . $escaped . '%';
+            $conditions[] = "(p.`problem_number` LIKE :search1 OR p.`title` LIKE :search2 OR p.`description` LIKE :search3 OR p.`root_cause` LIKE :search4)";
+            $params[':search1'] = $search;
+            $params[':search2'] = $search;
+            $params[':search3'] = $search;
+            $params[':search4'] = $search;
         }
 
         $whereSql = !empty($conditions) ? 'WHERE ' . implode(' AND ', $conditions) : '';

@@ -6,9 +6,11 @@ namespace App\Controllers\Api;
 use App\Core\Database;
 use App\Core\Request;
 use App\Core\Response;
+use App\Core\Session;
 use App\DTOs\Procurement\AnalyzeProcurementDocumentsRequestDto;
 use App\Repositories\AppProcurementGateRepository;
 use App\Repositories\AppProcurementRepository;
+use App\Repositories\ServiceCenterRepository;
 use App\Services\AppProcurementAccessService;
 use App\Services\AppProcurementAiAssistantService;
 use App\Services\AppProcurementBlueprintService;
@@ -24,6 +26,7 @@ final readonly class AppProcurementApiController
     private AppProcurementAiAssistantService $aiAssistantService;
     private ProcurementDocumentExtractorService $extractorService;
     private AppProcurementAccessService $accessService;
+    private ?ServiceCenterRepository $serviceCenterRepository;
 
     public function __construct(
         ?AppProcurementRepository $procurementRepository = null,
@@ -32,6 +35,7 @@ final readonly class AppProcurementApiController
         ?AppProcurementAiAssistantService $aiAssistantService = null,
         ?ProcurementDocumentExtractorService $extractorService = null,
         ?AppProcurementAccessService $accessService = null,
+        ?ServiceCenterRepository $serviceCenterRepository = null,
     ) {
         $pdo = null;
         try {
@@ -40,12 +44,13 @@ final readonly class AppProcurementApiController
             $pdo = new class extends PDO { public function __construct() {} };
         }
 
-        $this->procurementRepository = $procurementRepository ?? new AppProcurementRepository($pdo);
-        $this->gateRepository        = $gateRepository ?? new AppProcurementGateRepository($pdo);
-        $this->blueprintService      = $blueprintService ?? new AppProcurementBlueprintService($pdo);
-        $this->aiAssistantService    = $aiAssistantService ?? new AppProcurementAiAssistantService($pdo);
-        $this->extractorService      = $extractorService ?? new ProcurementDocumentExtractorService();
-        $this->accessService         = $accessService ?? new AppProcurementAccessService($pdo);
+        $this->procurementRepository   = $procurementRepository ?? new AppProcurementRepository($pdo);
+        $this->gateRepository          = $gateRepository ?? new AppProcurementGateRepository($pdo);
+        $this->blueprintService        = $blueprintService ?? new AppProcurementBlueprintService($pdo);
+        $this->aiAssistantService      = $aiAssistantService ?? new AppProcurementAiAssistantService($pdo);
+        $this->extractorService        = $extractorService ?? new ProcurementDocumentExtractorService();
+        $this->accessService           = $accessService ?? new AppProcurementAccessService($pdo);
+        $this->serviceCenterRepository = $serviceCenterRepository ?? new ServiceCenterRepository($pdo);
     }
 
     /**
@@ -64,7 +69,24 @@ final readonly class AppProcurementApiController
             return;
         }
 
-        $matches = $this->procurementRepository->findSimilarApplications($q);
+        $allowedCenterIds = null;
+        $baseRole = (string) Session::get('base_role', Session::get('role_slug', 'requester'));
+        $hasGlobalView = in_array($baseRole, ['admin', 'revisor'], true) || Session::hasPermission('service_center.view_all');
+        if (!$hasGlobalView && $this->serviceCenterRepository !== null) {
+            try {
+                $userId = (int) Session::get('user_id', 0);
+                $allowedCenterIds = [];
+                foreach ($this->serviceCenterRepository->findAllActive() as $sc) {
+                    if (!$sc->isConfidential || ($userId > 0 && $this->serviceCenterRepository->isUserAssignedToCenter($sc->id, $userId))) {
+                        $allowedCenterIds[] = $sc->id;
+                    }
+                }
+            } catch (Throwable) {
+                $allowedCenterIds = null;
+            }
+        }
+
+        $matches = $this->procurementRepository->findSimilarApplications($q, $allowedCenterIds);
         Response::json([
             'success' => true,
             'data'    => $matches,

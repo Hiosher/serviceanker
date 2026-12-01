@@ -399,6 +399,19 @@ class ReportingRepository
 
     public function anonymizeUser(int $userId): void
     {
+        $oldEmail = null;
+        try {
+            $emailStmt = $this->pdo->prepare("SELECT `email` FROM `users` WHERE `id` = :id LIMIT 1");
+            if ($emailStmt !== false && $emailStmt->execute([':id' => $userId])) {
+                $fetched = $emailStmt->fetchColumn();
+                if (is_string($fetched) && $fetched !== '') {
+                    $oldEmail = $fetched;
+                }
+            }
+        } catch (\Throwable) {
+            // Ignorieren falls Minimalschema
+        }
+
         $pseudonym = "anonymized-user-{$userId}";
         $pseudoEmail = "{$pseudonym}@dsgvo-geloescht.local";
 
@@ -424,6 +437,34 @@ class ReportingRepository
             ':email'    => $pseudoEmail,
             ':id'       => $userId,
         ]);
+
+        // Externe Identitäts-IDs (OIDC/LDAP/SCIM) bereinigen (tolerant falls älteres Testschema)
+        try {
+            $this->pdo->prepare("
+                UPDATE `users`
+                SET `oidc_sub` = NULL,
+                    `ldap_dn` = NULL,
+                    `ldap_guid` = NULL,
+                    `scim_external_id` = NULL
+                WHERE `id` = :id
+            ")->execute([':id' => $userId]);
+        } catch (\Throwable) {
+            // Optionales Feld-Scrubbing
+        }
+
+        if ($oldEmail !== null) {
+            foreach ([
+                "UPDATE `ticket_emails` SET `sender_email` = :pseudo WHERE `sender_email` = :old_email",
+                "UPDATE `mail_queue` SET `recipient_email` = :pseudo WHERE `recipient_email` = :old_email",
+                "UPDATE `mail_ingest_logs` SET `sender_email` = :pseudo WHERE `sender_email` = :old_email",
+            ] as $sql) {
+                try {
+                    $this->pdo->prepare($sql)->execute([':pseudo' => $pseudoEmail, ':old_email' => $oldEmail]);
+                } catch (\Throwable) {
+                    // Tolerant falls Tabelle im Minimaltest nicht existiert
+                }
+            }
+        }
     }
 
     /**
@@ -449,7 +490,8 @@ class ReportingRepository
     {
         $stmt = $this->pdo->prepare("
             UPDATE `tickets`
-            SET `description` = '[DSGVO-Bereinigt]: Personenbezogene Daten nach Ablauf der Aufbewahrungsfrist bereinigt.',
+            SET `title` = '[DSGVO-Bereinigt]',
+                `description` = '[DSGVO-Bereinigt]: Personenbezogene Daten nach Ablauf der Aufbewahrungsfrist bereinigt.',
                 `resolution_summary` = '[DSGVO-Bereinigt]',
                 `custom_fields` = NULL
             WHERE `id` = :id
@@ -462,6 +504,21 @@ class ReportingRepository
             SET `body` = '[DSGVO-Bereinigt]'
             WHERE `ticket_id` = :id
         ")->execute([':id' => $ticketId]);
+
+        // Ticket-E-Mails scrubben
+        try {
+            $this->pdo->prepare("
+                UPDATE `ticket_emails`
+                SET `subject` = '[DSGVO-Bereinigt]',
+                    `body_text` = '[DSGVO-Bereinigt]',
+                    `body_html` = NULL,
+                    `sender_email` = 'dsgvo-bereinigt@dsgvo-geloescht.local',
+                    `recipient_email` = 'dsgvo-bereinigt@dsgvo-geloescht.local'
+                WHERE `ticket_id` = :id
+            ")->execute([':id' => $ticketId]);
+        } catch (\Throwable) {
+            // Tolerant falls Tabelle im Minimaltest fehlt
+        }
 
         // Auch CSAT-Kundenfeedback des Tickets pseudonymisieren (Freitextkommentar & IP entfernen, Bewertung bleibt für Metriken erhalten)
         $this->pdo->prepare("

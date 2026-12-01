@@ -37,11 +37,8 @@ final readonly class ScimAdminController
         $centers  = $this->serviceCenterRepository->findAllActive();
         $status   = $this->moduleService->getModuleStatus(SystemModule::SCIM);
 
-        $scheme = $request->server('HTTPS') === 'on' || $request->server('HTTP_X_FORWARDED_PROTO') === 'https'
-            ? 'https'
-            : 'http';
-        $host = (string) ($request->server('HTTP_HOST') ?? 'localhost');
-        $scimBaseUrl = "{$scheme}://{$host}/api/scim/v2";
+        $configuredBase = rtrim((string) \App\Core\Env::get('APP_URL', ''), '/');
+        $scimBaseUrl = ($configuredBase !== '' ? $configuredBase : ($request->scheme() . '://' . $request->host())) . '/api/scim/v2';
 
         View::render('admin/scim/index', [
             'pageTitle'   => 'SCIM 2.0 Identity Provisioning – ServiceAnker',

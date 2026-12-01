@@ -204,10 +204,10 @@ $router->get('/cmdb', [CmdbController::class, 'index'], [AuthMiddleware::class, 
 $router->post('/cmdb', [CmdbController::class, 'store'], [AuthMiddleware::class, 'can:ticket.work', 'module:cmdb']);
 
 // F-043: Service Configuration Management (SACM) – Spezifische Routen vor Wildcard /cmdb/{id}
-$router->get('/cmdb/baselines', [SacmController::class, 'baselines'], [AuthMiddleware::class, 'module:cmdb']);
+$router->get('/cmdb/baselines', [SacmController::class, 'baselines'], [AuthMiddleware::class, 'can:cmdb.view,cmdb.baseline_manage', 'module:cmdb']);
 $router->post('/cmdb/baselines', [SacmController::class, 'createBaseline'], [AuthMiddleware::class, 'can:cmdb.baseline_manage', 'module:cmdb']);
-$router->get('/cmdb/baselines/{id}', [SacmController::class, 'showBaseline'], [AuthMiddleware::class, 'module:cmdb']);
-$router->get('/cmdb/baselines/{id}/diff', [SacmController::class, 'diffBaseline'], [AuthMiddleware::class, 'module:cmdb']);
+$router->get('/cmdb/baselines/{id}', [SacmController::class, 'showBaseline'], [AuthMiddleware::class, 'can:cmdb.view,cmdb.baseline_manage', 'module:cmdb']);
+$router->get('/cmdb/baselines/{id}/diff', [SacmController::class, 'diffBaseline'], [AuthMiddleware::class, 'can:cmdb.view,cmdb.baseline_manage', 'module:cmdb']);
 $router->post('/cmdb/baselines/{id}/approve', [SacmController::class, 'approveBaseline'], [AuthMiddleware::class, 'can:cmdb.baseline_manage', 'module:cmdb']);
 $router->get('/cmdb/drifts', [SacmController::class, 'drifts'], [AuthMiddleware::class, 'can:cmdb.drift_view', 'module:cmdb']);
 $router->post('/cmdb/drifts/{id}/resolve', [SacmController::class, 'resolveDrift'], [AuthMiddleware::class, 'can:cmdb.drift_manage', 'module:cmdb']);
@@ -217,13 +217,13 @@ $router->get('/cmdb/{id}/topology', [SacmController::class, 'topology'], [AuthMi
 $router->post('/cmdb/changes/{id}/apply-attributes', [SacmController::class, 'applyChangeAttributes'], [AuthMiddleware::class, 'can:change.edit', 'module:change_management']);
 
 // F-043 API: Topologie & Blast-Radius
-$router->get('/api/v1/cmdb/{id}/topology', [CiTopologyApiController::class, 'graph'], [AuthMiddleware::class, 'can:cmdb.topology_view']);
-$router->get('/api/v1/cmdb/{id}/blast-radius', [CiTopologyApiController::class, 'blastRadius'], [AuthMiddleware::class, 'can:cmdb.topology_view']);
+$router->get('/api/v1/cmdb/{id}/topology', [CiTopologyApiController::class, 'graph'], [AuthMiddleware::class, 'can:cmdb.topology_view', 'module:cmdb']);
+$router->get('/api/v1/cmdb/{id}/blast-radius', [CiTopologyApiController::class, 'blastRadius'], [AuthMiddleware::class, 'can:cmdb.topology_view', 'module:cmdb']);
 
 // F-010: Automatisches Asset- & CMDB-Lifecycle-Tracking (Barcode/QR & Discovery)
-$router->get('/admin/cmdb/{id}/label', [CmdbController::class, 'showLabel'], [AuthMiddleware::class, 'can:cmdb.view']);
-$router->get('/cmdb/{id}/label', [CmdbController::class, 'showLabel'], [AuthMiddleware::class, 'can:cmdb.view']);
-$router->get('/cmdb/scan/{assetTag}', [CmdbController::class, 'mobileScan'], [AuthMiddleware::class, 'can:cmdb.view']);
+$router->get('/admin/cmdb/{id}/label', [CmdbController::class, 'showLabel'], [AuthMiddleware::class, 'can:cmdb.view', 'module:cmdb']);
+$router->get('/cmdb/{id}/label', [CmdbController::class, 'showLabel'], [AuthMiddleware::class, 'can:cmdb.view', 'module:cmdb']);
+$router->get('/cmdb/scan/{assetTag}', [CmdbController::class, 'mobileScan'], [AuthMiddleware::class, 'can:cmdb.view', 'module:cmdb']);
 
 // F-010: CMDB Discovery API-Keys Verwaltung
 $router->get('/admin/cmdb/api-keys', [CmdbApiKeyController::class, 'index'], [AuthMiddleware::class, 'can:cmdb.manage']);
@@ -242,8 +242,8 @@ $router->post('/admin/cmdb/templates/{type}', [CmdbTemplateController::class, 'u
 $router->post('/api/v1/cmdb/ingest', [CmdbDiscoveryApiController::class, 'ingest']);
 
 // F-015: CMDB Options & Attributes API für dynamische Formulare
-$router->get('/api/cmdb/options', [CmdbController::class, 'options'], [AuthMiddleware::class]);
-$router->get('/api/cmdb/{id}/attributes', [CmdbController::class, 'attributes'], [AuthMiddleware::class]);
+$router->get('/api/cmdb/options', [CmdbController::class, 'options'], [AuthMiddleware::class, 'can:cmdb.view,ticket.create,ticket.work', 'module:cmdb']);
+$router->get('/api/cmdb/{id}/attributes', [CmdbController::class, 'attributes'], [AuthMiddleware::class, 'can:cmdb.view,ticket.work', 'module:cmdb']);
 
 // CI-Detailansichten & Modifikationen (Wildcard /cmdb/{id} muss nach allen spezifischen /cmdb/* Routen stehen)
 $router->get('/cmdb/{id}/edit', [CmdbController::class, 'edit'], [AuthMiddleware::class, 'can:ticket.work', 'module:cmdb']);
@@ -275,8 +275,8 @@ $router->get('/admin/gdpr', [GdprController::class, 'index'], [AuthMiddleware::c
 $router->post('/admin/gdpr/run', [GdprController::class, 'run'], [AuthMiddleware::class, 'can:system.settings']);
 
 // Asynchrone API-Endpunkte (Fetch API / JSON-Envelope)
-$router->post('/api/tickets/{id}/heartbeat', [CollisionController::class, 'heartbeat'], [AuthMiddleware::class]);
-$router->get('/api/tickets/{id}/heartbeat', [CollisionController::class, 'heartbeat'], [AuthMiddleware::class]);
+$router->post('/api/tickets/{id}/heartbeat', [CollisionController::class, 'heartbeat'], [AuthMiddleware::class, 'can:ticket.work', 'module:ticketing']);
+$router->get('/api/tickets/{id}/heartbeat', [CollisionController::class, 'heartbeat'], [AuthMiddleware::class, 'can:ticket.work', 'module:ticketing']);
 $router->get('/api/deflection', [DeflectionController::class, 'suggest'], [AuthMiddleware::class]);
 $router->get('/api/kpi', [KpiController::class, 'getMetrics'], [AuthMiddleware::class, 'can:audit.view']);
 
@@ -398,7 +398,7 @@ $router->post('/admin/service-centers/groups/{id}', [ServiceCenterController::cl
 $router->post('/admin/service-centers/groups/{id}/delete', [ServiceCenterController::class, 'deleteGroup'], [AuthMiddleware::class, 'can:service_center.manage']);
 
 // F-002 API: Asynchrone Ticket-Übergabe an anderes Service-Center (Transfer)
-$router->post('/api/tickets/{id}/transfer-center', [TicketApiController::class, 'transferCenter'], [AuthMiddleware::class, 'can:ticket.transfer_center']);
+$router->post('/api/tickets/{id}/transfer-center', [TicketApiController::class, 'transferCenter'], [AuthMiddleware::class, 'can:ticket.transfer_center', 'module:ticketing']);
 
 // F-005: Multi-Account & MS Graph E-Mail-Integration
 $router->get('/admin/mail-accounts', [\App\Controllers\Admin\MailAccountController::class, 'index'], [AuthMiddleware::class, 'can:mail_account.view']);
@@ -449,9 +449,9 @@ $router->post('/admin/services/broadcast/{id}/delete', [\App\Controllers\Admin\S
 $router->post('/admin/services/broadcast/{id}/link-ticket', [\App\Controllers\Admin\StatusController::class, 'linkTicket'], [AuthMiddleware::class, 'can:ticket.work', 'module:status_page']);
 
 // F-009 API: Asynchrone Broadcast-Aktionen & Deflection
-$router->post('/api/broadcasts/{id}/subscribe', [\App\Controllers\Api\StatusApiController::class, 'subscribe']);
-$router->get('/api/broadcasts/active', [\App\Controllers\Api\StatusApiController::class, 'activeBanners']);
-$router->post('/api/tickets/{id}/link-broadcast', [\App\Controllers\Api\StatusApiController::class, 'linkTicket'], [AuthMiddleware::class, 'can:ticket.work']);
+$router->post('/api/broadcasts/{id}/subscribe', [\App\Controllers\Api\StatusApiController::class, 'subscribe'], ['module:status_page']);
+$router->get('/api/broadcasts/active', [\App\Controllers\Api\StatusApiController::class, 'activeBanners'], ['module:status_page']);
+$router->post('/api/tickets/{id}/link-broadcast', [\App\Controllers\Api\StatusApiController::class, 'linkTicket'], [AuthMiddleware::class, 'can:ticket.work', 'module:status_page']);
 
 // F-011: Webhook- & Event-Automation-Engine
 $router->get('/admin/webhooks', [\App\Controllers\Admin\WebhookController::class, 'index'], [AuthMiddleware::class, 'can:webhook.view']);
@@ -483,11 +483,11 @@ $router->get('/api/admin/llm/models', [\App\Controllers\Api\LlmApiController::cl
 $router->post('/api/admin/llm/test-task', [\App\Controllers\Api\LlmApiController::class, 'testTask'], [AuthMiddleware::class, 'can:system.settings']);
 
 // F-028: Aufgabenspezifische KI-Assistenten in ITSM-Fachbereichen
-$router->post('/api/tickets/{id}/ai/suggest-reply', [\App\Controllers\Api\TicketAiApiController::class, 'suggestReply'], [AuthMiddleware::class, 'can:ticket.email.send', 'module:ticketing']);
-$router->post('/api/tickets/{id}/ai/summarize', [\App\Controllers\Api\TicketAiApiController::class, 'summarize'], [AuthMiddleware::class, 'can:ticket.work', 'module:ticketing']);
-$router->post('/api/tickets/{id}/ai/triage', [\App\Controllers\Api\TicketAiApiController::class, 'suggestTriage'], [AuthMiddleware::class, 'can:ticket.work', 'module:ticketing']);
-$router->post('/api/tickets/{id}/ai/apply-triage', [\App\Controllers\Api\TicketAiApiController::class, 'applyTriage'], [AuthMiddleware::class, 'can:ticket.work', 'module:ticketing']);
-$router->post('/api/tickets/{id}/ai/generate-kb-draft', [\App\Controllers\Api\TicketAiApiController::class, 'generateKbDraft'], [AuthMiddleware::class, 'can:ticket.work', 'module:ticketing']);
+$router->post('/api/tickets/{id}/ai/suggest-reply', [\App\Controllers\Api\TicketAiApiController::class, 'suggestReply'], [AuthMiddleware::class, 'can:ticket.email.send', 'module:ticketing', 'module:ai_assistant']);
+$router->post('/api/tickets/{id}/ai/summarize', [\App\Controllers\Api\TicketAiApiController::class, 'summarize'], [AuthMiddleware::class, 'can:ticket.work', 'module:ticketing', 'module:ai_assistant']);
+$router->post('/api/tickets/{id}/ai/triage', [\App\Controllers\Api\TicketAiApiController::class, 'suggestTriage'], [AuthMiddleware::class, 'can:ticket.work', 'module:ticketing', 'module:ai_assistant']);
+$router->post('/api/tickets/{id}/ai/apply-triage', [\App\Controllers\Api\TicketAiApiController::class, 'applyTriage'], [AuthMiddleware::class, 'can:ticket.work', 'module:ticketing', 'module:ai_assistant']);
+$router->post('/api/tickets/{id}/ai/generate-kb-draft', [\App\Controllers\Api\TicketAiApiController::class, 'generateKbDraft'], [AuthMiddleware::class, 'can:ticket.work', 'module:ticketing', 'module:ai_assistant']);
 
 // F-008: Customer Satisfaction (CSAT) & Service-Feedback-Loop
 $router->get('/feedback/{token}', [FeedbackController::class, 'show']);

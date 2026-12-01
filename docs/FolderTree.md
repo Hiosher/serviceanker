@@ -912,6 +912,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 066_add_email_notification_templates.sql
 │   │   ├── 067_harden_dual_control_defaults_and_removal.sql
 │   │   ├── 068_decouple_change_management.sql
+│   │   ├── 069_harden_security_dual_control_permissions.sql
 │   │   ├── mysql/
 │   │   │   ├── 001_init_core_rbac_audit.sql
 │   │   │   ├── 002_create_tickets_and_comments.sql
@@ -979,7 +980,8 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── 065_add_webhook_secret_to_cmdb_connectors.sql
 │   │   │   ├── 066_add_email_notification_templates.sql
 │   │   │   ├── 067_harden_dual_control_defaults_and_removal.sql
-│   │   │   └── 068_decouple_change_management.sql
+│   │   │   ├── 068_decouple_change_management.sql
+│   │   │   └── 069_harden_security_dual_control_permissions.sql
 │   │   ├── pgsql/
 │   │   │   ├── 001_init_core_rbac_audit.sql
 │   │   │   ├── 002_create_tickets_and_comments.sql
@@ -1047,7 +1049,8 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── 065_add_webhook_secret_to_cmdb_connectors.sql
 │   │   │   ├── 066_add_email_notification_templates.sql
 │   │   │   ├── 067_harden_dual_control_defaults_and_removal.sql
-│   │   │   └── 068_decouple_change_management.sql
+│   │   │   ├── 068_decouple_change_management.sql
+│   │   │   └── 069_harden_security_dual_control_permissions.sql
 │   │   └── sqlsrv/
 │   │       ├── 001_init_core_rbac_audit.sql
 │   │       ├── 002_create_tickets_and_comments.sql
@@ -1115,7 +1118,8 @@ serviceanker/                       # Repository-Root
 │   │       ├── 065_add_webhook_secret_to_cmdb_connectors.sql
 │   │       ├── 066_add_email_notification_templates.sql
 │   │       ├── 067_harden_dual_control_defaults_and_removal.sql
-│   │       └── 068_decouple_change_management.sql
+│   │       ├── 068_decouple_change_management.sql
+│   │       └── 069_harden_security_dual_control_permissions.sql
 │   └── seeds/                              # Initiale Stammdaten & Entwicklungs-Testdaten
 │       ├── .gitkeep
 │       ├── DatabaseSeeder.php
@@ -1395,6 +1399,7 @@ serviceanker/                       # Repository-Root
 │       ├── SacmServiceTest.php
 │       ├── ScimProvisioningTest.php
 │       ├── SecurityAndPortabilityRegressionTest.php
+│       ├── SecurityAuditRemediationTest.php
 │       ├── SecurityHardeningTest.php
 │       ├── SelectiveSeedingTest.php
 │       ├── ServiceCatalogViewAndSearchTest.php

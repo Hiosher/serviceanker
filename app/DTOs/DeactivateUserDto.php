@@ -3,8 +3,13 @@ declare(strict_types=1);
 
 namespace App\DTOs;
 
+use App\Enums\UserRole;
+
 final readonly class DeactivateUserDto
 {
+    /**
+     * @param list<string>|null $actorPermissions
+     */
     public function __construct(
         public int $userId,
         public bool $deactivate,
@@ -12,5 +17,7 @@ final readonly class DeactivateUserDto
         public int $actorUserId,
         public string $ipAddress,
         public string $userAgent,
+        public ?UserRole $actorBaseRole = null,
+        public ?array $actorPermissions = null,
     ) {}
 }

@@ -246,6 +246,23 @@ class SslCertificateService
             throw new ValidationException("Das Zertifikat ist ungültig: Es ist bereits am {$expiryDate} abgelaufen.");
         }
 
+        // 4b. Kryptografische Mindeststärke prüfen (RSA/DSA >= 2048 Bit, EC >= 256 Bit, keine SHA1/MD5-Signaturen)
+        $sigAlg = strtolower((string) ($parsed['signatureTypeLN'] ?? $parsed['signatureTypeSN'] ?? ''));
+        if (str_contains($sigAlg, 'sha1') || str_contains($sigAlg, 'md5')) {
+            throw new ValidationException('Unsicherer Signaturalgorithmus im Zertifikat erkannt (SHA-1/MD5 nicht zulässig; mindestens SHA-256 erforderlich).');
+        }
+        $keyDetails = @openssl_pkey_get_details($pkey);
+        if (is_array($keyDetails)) {
+            $bits = (int) ($keyDetails['bits'] ?? 0);
+            $type = (int) ($keyDetails['type'] ?? -1);
+            if ($type === OPENSSL_KEYTYPE_EC && $bits < 256) {
+                throw new ValidationException("Zu schwacher Elliptic-Curve-Schlüssel ({$bits} Bit; mindestens 256 Bit erforderlich).");
+            }
+            if (in_array($type, [OPENSSL_KEYTYPE_RSA, OPENSSL_KEYTYPE_DSA], true) && $bits < 2048) {
+                throw new ValidationException("Zu schwacher RSA/DSA-Schlüssel ({$bits} Bit; mindestens 2048 Bit erforderlich).");
+            }
+        }
+
         // 5. Optionale Zertifikatskette prüfen
         if ($chainPem !== null) {
             if (!str_contains($chainPem, '-----BEGIN CERTIFICATE-----')) {
@@ -457,9 +474,21 @@ class SslCertificateService
         file_put_contents($certPath, $certPem . "\n");
         @chmod($certPath, 0644);
 
-        // Privater Schlüssel: Streng gehärtete Zugriffsrechte 0600
-        file_put_contents($keyPath, $keyPem . "\n");
-        @chmod($keyPath, 0600);
+        // Privater Schlüssel: Atomar mit streng gehärteten Zugriffsrechten 0600 schreiben (ohne Race-Condition-Fenster)
+        $tmpKeyPath = $keyPath . '.tmp.' . bin2hex(random_bytes(6));
+        if (@touch($tmpKeyPath)) {
+            @chmod($tmpKeyPath, 0600);
+            @file_put_contents($tmpKeyPath, $keyPem . "\n");
+            @chmod($tmpKeyPath, 0600);
+            if (!@rename($tmpKeyPath, $keyPath)) {
+                @unlink($tmpKeyPath);
+                file_put_contents($keyPath, $keyPem . "\n");
+                @chmod($keyPath, 0600);
+            }
+        } else {
+            file_put_contents($keyPath, $keyPem . "\n");
+            @chmod($keyPath, 0600);
+        }
 
         if ($chainPem !== null && trim($chainPem) !== '') {
             file_put_contents($chainPath, $chainPem . "\n");

@@ -293,7 +293,11 @@ final readonly class SacmController
     public function applyChangeAttributes(Request $request, string|int|array $params): void
     {
         $changeId = is_array($params) ? (int) ($params['id'] ?? 0) : (int) $params;
-        $userId = (int) Session::get('user_id', 1);
+        $userId = (int) Session::get('user_id', 0);
+        if ($userId <= 0 || $changeId <= 0) {
+            Response::abort($request, 403, 'Ungültige Anfrage oder fehlende Anmeldung.');
+            return;
+        }
 
         try {
             $count = $this->changeExecutionService->applyPlannedChangeAttributes($changeId, $userId);

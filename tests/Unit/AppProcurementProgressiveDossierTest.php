@@ -132,7 +132,7 @@ class AppProcurementProgressiveDossierTest
         $this->service->submitGateDecision(new SubmitGateDecisionDto(
             procurementId:  $req->id,
             gateInstanceId: $triageGate->id,
-            actorUserId:    10,
+            actorUserId:    11,
             decisionStatus: ProcurementGateStatus::APPROVED,
             decisionComment:'SC Triage freigegeben',
             formData:       ['triage_assessment' => 'Vollständig und plausibel']
@@ -145,7 +145,7 @@ class AppProcurementProgressiveDossierTest
                 $this->service->submitGateDecision(new SubmitGateDecisionDto(
                     procurementId:  $req->id,
                     gateInstanceId: $fg->id,
-                    actorUserId:    10,
+                    actorUserId:    11,
                     decisionStatus: ProcurementGateStatus::APPROVED,
                     decisionComment:'Rollen-Zustimmung erteilt'
                 ));
@@ -268,7 +268,7 @@ class AppProcurementProgressiveDossierTest
         $this->service->submitGateDecision(new SubmitGateDecisionDto(
             procurementId:  $req->id,
             gateInstanceId: $triageGate->id,
-            actorUserId:    10,
+            actorUserId:    11,
             decisionStatus: ProcurementGateStatus::APPROVED,
             decisionComment:'SC Triage freigegeben',
             formData:       ['triage_assessment' => 'Vollständig und plausibel']
@@ -280,7 +280,7 @@ class AppProcurementProgressiveDossierTest
                 $this->service->submitGateDecision(new SubmitGateDecisionDto(
                     procurementId:  $req->id,
                     gateInstanceId: $fg->id,
-                    actorUserId:    10,
+                    actorUserId:    11,
                     decisionStatus: ProcurementGateStatus::APPROVED
                 ));
             }

@@ -39,8 +39,8 @@ final readonly class CmdbDiscoveryApiController
             Response::jsonError($e->getMessage(), $code);
         } catch (ValidationException $e) {
             Response::jsonError($e->getMessage(), 422, $e->getErrors());
-        } catch (Throwable $e) {
-            Response::jsonError('Fehler bei der Verarbeitung der Discovery-Daten: ' . $e->getMessage(), 500);
+        } catch (Throwable) {
+            Response::jsonError('Interner Verarbeitungsfehler bei der Discovery-Aufnahme.', 500);
         }
     }
 }

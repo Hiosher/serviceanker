@@ -171,6 +171,28 @@ final class DatabaseMigrationService
      */
     public function testConnection(array $config): array
     {
+        $driver = strtolower(trim((string) ($config['driver'] ?? '')));
+        if (!in_array($driver, ['mysql', 'pgsql', 'sqlsrv'], true)) {
+            return [
+                'success'        => false,
+                'message'        => 'Ungültiger oder blockierter Datenbank-Treiber. Erlaubt sind ausschließlich mysql, pgsql und sqlsrv.',
+                'server_version' => null,
+                'driver'         => $driver,
+            ];
+        }
+        $host = trim((string) ($config['host'] ?? ''));
+        if ($host !== '') {
+            try {
+                \App\Core\UrlSafetyValidator::assertSafeHost($host, allowPrivate: true, contextLabel: 'Datenbank-Host');
+            } catch (\Throwable $e) {
+                return [
+                    'success'        => false,
+                    'message'        => $e->getMessage(),
+                    'server_version' => null,
+                    'driver'         => $driver,
+                ];
+            }
+        }
         return Database::testConnection($config);
     }
 
@@ -769,12 +791,21 @@ final class DatabaseMigrationService
             return false;
         }
 
-        $driver   = strtolower((string) ($newConfig['driver'] ?? 'mysql'));
+        $driver   = strtolower(trim((string) ($newConfig['driver'] ?? 'mysql')));
+        if (!in_array($driver, ['mysql', 'pgsql', 'sqlsrv'], true)) {
+            return false;
+        }
         $host     = (string) ($newConfig['host'] ?? '127.0.0.1');
         $port     = (string) ($newConfig['port'] ?? ($driver === 'sqlsrv' ? '1433' : ($driver === 'pgsql' ? '5432' : '3306')));
         $database = (string) ($newConfig['database'] ?? 'serviceanker');
         $username = (string) ($newConfig['username'] ?? '');
         $password = (string) ($newConfig['password'] ?? '');
+
+        foreach ([$host, $port, $database, $username, $password] as $val) {
+            if (preg_match('/[\r\n\0]/', $val) === 1) {
+                return false;
+            }
+        }
 
         // Compose-Profile anpassen: Externe DB schaltet 'local-db' ab
         $isExternal = ($driver !== 'mysql') || ($host !== 'db' && $host !== '127.0.0.1' && $host !== 'localhost');
@@ -782,7 +813,7 @@ final class DatabaseMigrationService
         $updates = [
             'DB_DRIVER'   => $driver,
             'DB_HOST'     => $host,
-            'DB_PORT'     => $port,
+            'DB_PORT'     => (string) max(1, min(65535, (int) $port)),
             'DB_DATABASE' => $database,
             'DB_USERNAME' => $username,
             'DB_PASSWORD' => $password,
@@ -795,7 +826,10 @@ final class DatabaseMigrationService
             $updates['DB_ENCRYPT'] = ($newConfig['encrypt'] === true || $newConfig['encrypt'] === 'true') ? 'true' : 'false';
         }
         if (isset($newConfig['ssl_mode'])) {
-            $updates['DB_SSL_MODE'] = (string) $newConfig['ssl_mode'];
+            $sslMode = (string) $newConfig['ssl_mode'];
+            if (preg_match('/[\r\n\0]/', $sslMode) !== 1) {
+                $updates['DB_SSL_MODE'] = $sslMode;
+            }
         }
 
         $lines = file_exists($envPath) ? (file($envPath, FILE_IGNORE_NEW_LINES) ?: []) : [];
@@ -834,10 +868,21 @@ final class DatabaseMigrationService
             }
         }
 
-        $written = @file_put_contents($envPath, implode("\n", $newLines) . "\n");
+        $envContent = implode("\n", $newLines) . "\n";
+        $tmpEnvPath = $envPath . '.tmp.' . bin2hex(random_bytes(6));
+        $written = @file_put_contents($tmpEnvPath, $envContent);
         if ($written === false) {
             return false;
         }
+        @chmod($tmpEnvPath, 0600);
+        if (!@rename($tmpEnvPath, $envPath)) {
+            @unlink($tmpEnvPath);
+            $written = @file_put_contents($envPath, $envContent);
+            if ($written === false) {
+                return false;
+            }
+        }
+        @chmod($envPath, 0600);
 
         // Umgebung im aktuellen Laufzeit-Prozess aktualisieren
         foreach ($updates as $k => $v) {

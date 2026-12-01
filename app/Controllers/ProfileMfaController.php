@@ -108,6 +108,12 @@ final readonly class ProfileMfaController
             Response::redirect('/profile/mfa');
         }
 
+        $nowUtc = new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
+        if ($user->isLocked($nowUtc)) {
+            Session::flash('error', 'Dein Konto ist wegen zu vieler Fehlversuche vorübergehend gesperrt.');
+            Response::redirect('/profile/mfa');
+        }
+
         // Rollenbasierte MFA-Pflicht darf nicht durch den Benutzer deaktiviert werden
         $oidcConfig = $this->oidcConfigRepository?->get();
         if ($oidcConfig !== null && in_array($user->role->value, $oidcConfig->enforceMfaRoles, true)) {
@@ -117,12 +123,20 @@ final readonly class ProfileMfaController
 
         $password = (string) $request->input('password', '');
         if ($user->authSource === 'local' && !password_verify($password, $user->passwordHash)) {
+            $this->totpService->recordFailedMfaAttempt($user, $request->ip(), $request->userAgent());
             Session::flash('error', 'Das eingegebene Kennwort ist ungültig.');
             Response::redirect('/profile/mfa');
         }
 
         $code = trim((string) $request->input('code', ''));
         if ($code === '' || !$this->totpService->verifyLoginTotp($user, $code, $request->ip(), $request->userAgent())) {
+            $locked = $this->totpService->recordFailedMfaAttempt($user, $request->ip(), $request->userAgent());
+            if ($locked) {
+                Session::destroy();
+                Session::start();
+                Session::flash('error', 'Zu viele ungültige MFA-Versuche. Das Konto wurde vorübergehend gesperrt.');
+                Response::redirect('/login');
+            }
             Session::flash('error', 'Ungültiger Authenticator- oder Notfall-Code zur Bestätigung.');
             Response::redirect('/profile/mfa');
         }
@@ -148,15 +162,28 @@ final readonly class ProfileMfaController
             Response::redirect('/profile/mfa');
         }
 
+        $nowUtc = new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
+        if ($user->isLocked($nowUtc)) {
+            Session::flash('error', 'Dein Konto ist wegen zu vieler Fehlversuche vorübergehend gesperrt.');
+            Response::redirect('/profile/mfa');
+        }
+
         $password = (string) $request->input('password', '');
         if ($user->authSource === 'local' && !password_verify($password, $user->passwordHash)) {
+            $this->totpService->recordFailedMfaAttempt($user, $request->ip(), $request->userAgent());
             Session::flash('error', 'Das eingegebene Kennwort ist ungültig.');
             Response::redirect('/profile/mfa');
         }
 
         $code = trim((string) $request->input('code', ''));
-        $secret = \App\Core\Crypto::decrypt($user->totpSecretEncrypted);
-        if ($code === '' || $secret === null || !$this->totpService->verifyCode($secret, $code)) {
+        if ($code === '' || !$this->totpService->verifyLoginTotp($user, $code, $request->ip(), $request->userAgent())) {
+            $locked = $this->totpService->recordFailedMfaAttempt($user, $request->ip(), $request->userAgent());
+            if ($locked) {
+                Session::destroy();
+                Session::start();
+                Session::flash('error', 'Zu viele ungültige MFA-Versuche. Das Konto wurde vorübergehend gesperrt.');
+                Response::redirect('/login');
+            }
             Session::flash('error', 'Ungültiger 6-stelliger Bestätigungscode.');
             Response::redirect('/profile/mfa');
         }

@@ -142,10 +142,10 @@ final readonly class ReportingService
 
         if (!empty($rows)) {
             // Header-Zeile aus den Schlüsseln der ersten Zeile
-            fputcsv($fp, \App\Core\CsvSafetyHelper::sanitizeRow(array_keys($rows[0])), ';');
+            fputcsv($fp, \App\Core\CsvSafetyHelper::sanitizeRow(array_keys($rows[0])), ';', '"', '');
 
             foreach ($rows as $row) {
-                fputcsv($fp, \App\Core\CsvSafetyHelper::sanitizeRow($row), ';');
+                fputcsv($fp, \App\Core\CsvSafetyHelper::sanitizeRow($row), ';', '"', '');
             }
         }
 

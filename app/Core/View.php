@@ -68,6 +68,39 @@ final class View
     }
 
     /**
+     * Validiert und escapet URLs für HTML-`href`-Attribute (verhindert javascript:/data:/vbscript: und Protocol-Relative Redirects).
+     */
+    public static function safeHref(?string $url, string $fallback = '#'): string
+    {
+        if ($url === null) {
+            return htmlspecialchars($fallback, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        }
+
+        $trimmed = trim(html_entity_decode($url, ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+        if ($trimmed === '' || preg_match('/[\x00-\x1F\x7F]/', $trimmed) === 1 || str_starts_with($trimmed, '//')) {
+            return htmlspecialchars($fallback, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        }
+
+        $compactLower = preg_replace('/\s+/', '', strtolower($trimmed)) ?? '';
+        if (str_starts_with($compactLower, 'http://') || str_starts_with($compactLower, 'https://')) {
+            $parsed = parse_url($trimmed);
+            if (is_array($parsed) && !empty($parsed['host']) && filter_var($trimmed, FILTER_VALIDATE_URL) !== false) {
+                return htmlspecialchars($trimmed, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+            }
+            return htmlspecialchars($fallback, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        }
+
+        if (str_starts_with($compactLower, 'mailto:') || str_starts_with($trimmed, '/') || str_starts_with($trimmed, '#')) {
+            if (preg_match('/^(?:javascript|vbscript|data|file):/i', $compactLower) === 1) {
+                return htmlspecialchars($fallback, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+            }
+            return htmlspecialchars($trimmed, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        }
+
+        return htmlspecialchars($fallback, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+    }
+
+    /**
      * Formatiert einen UTC-DateTimeImmutable-Zeitstempel in die lokale Anzeige-Zeitzone (Architekturregel 6)
      */
     public static function formatLocal(?\DateTimeImmutable $utcDate, string $format = 'd.m.Y H:i:s', string $default = ''): string
@@ -176,6 +209,13 @@ namespace {
         function e(mixed $value): string
         {
             return \App\Core\View::e($value);
+        }
+    }
+
+    if (!function_exists('safe_href')) {
+        function safe_href(?string $url, string $fallback = '#'): string
+        {
+            return \App\Core\View::safeHref($url, $fallback);
         }
     }
 

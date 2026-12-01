@@ -76,10 +76,10 @@ final class ExportService
             fwrite($fp, pack('H*', 'EFBBBF')); // Excel-kompatibles UTF-8 BOM
 
             // Header
-            fputcsv($fp, \App\Core\CsvSafetyHelper::sanitizeRow(array_values($headerColumns)), ';');
+            fputcsv($fp, \App\Core\CsvSafetyHelper::sanitizeRow(array_values($headerColumns)), ';', '"', '');
 
             foreach ($mappedRows as $row) {
-                fputcsv($fp, \App\Core\CsvSafetyHelper::sanitizeRow(array_values($row)), ';');
+                fputcsv($fp, \App\Core\CsvSafetyHelper::sanitizeRow(array_values($row)), ';', '"', '');
             }
 
             rewind($fp);

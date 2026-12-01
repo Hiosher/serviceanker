@@ -53,7 +53,7 @@ $canBroadcast = \App\Core\Session::hasPermission('major_incident.broadcast')
             <!-- Header Quick Actions -->
             <div style="display:flex;gap:0.6rem;align-items:center;flex-wrap:wrap;">
                 <?php if (!empty($incident->bridgeUrl) && \App\Core\UrlSafetyValidator::isSafeHttpUrl($incident->bridgeUrl)): ?>
-                    <a href="<?= e($incident->bridgeUrl) ?>" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm" style="font-weight:600;display:inline-flex;align-items:center;gap:0.4rem;">
+                    <a href="<?= safe_href($incident->bridgeUrl) ?>" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm" style="font-weight:600;display:inline-flex;align-items:center;gap:0.4rem;">
                         <?= svg_icon('megaphone') ?> Konferenz-Bridge öffnen
                     </a>
                 <?php endif; ?>

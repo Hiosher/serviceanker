@@ -71,7 +71,7 @@ final class ImportService
 
         foreach ($dirs as $dir) {
             if (!is_dir($dir)) {
-                @mkdir($dir, 0775, true);
+                @mkdir($dir, 0750, true);
             }
         }
     }
@@ -87,6 +87,20 @@ final class ImportService
             throw new RuntimeException("Die hochgeladene Datei konnte nicht gelesen werden.");
         }
 
+        $fileSize = (int) (@filesize($dto->uploadedTmpPath) ?: 0);
+        if ($fileSize <= 0 || $fileSize > 25 * 1024 * 1024) {
+            throw new InvalidArgumentException('Import-Datei ist leer oder überschreitet das Limit von 25 MB.');
+        }
+
+        // Abgelaufene Staging-Artefakte (> 2 Stunden) bereinigen
+        $stagingDir = $this->storageBasePath . '/staging';
+        $cutoff = time() - 7200;
+        foreach (glob($stagingDir . '/*') ?: [] as $staleFile) {
+            if (is_file($staleFile) && (@filemtime($staleFile) ?: 0) < $cutoff) {
+                @unlink($staleFile);
+            }
+        }
+
         // Staging-Token erzeugen & Datei ins Staging-Verzeichnis kopieren
         $stagingToken = bin2hex(random_bytes(16));
         $ext = strtolower(pathinfo($dto->originalFilename, PATHINFO_EXTENSION));
@@ -94,13 +108,14 @@ final class ImportService
             $ext = $template->format->fileExtension();
         }
 
-        $stagingFile = $this->storageBasePath . '/staging/' . $stagingToken . '.' . $ext;
+        $stagingFile = $stagingDir . '/' . $stagingToken . '.' . $ext;
         if (!copy($dto->uploadedTmpPath, $stagingFile)) {
             throw new RuntimeException("Konnte Datei nicht im Staging-Verzeichnis zwischenspeichern.");
         }
+        @chmod($stagingFile, 0640);
 
         // Metadaten für Token sichern
-        $metaFile = $this->storageBasePath . '/staging/' . $stagingToken . '.meta.json';
+        $metaFile = $stagingDir . '/' . $stagingToken . '.meta.json';
         file_put_contents($metaFile, json_encode([
             'template_id'       => $template->id,
             'original_filename' => $dto->originalFilename,
@@ -108,11 +123,17 @@ final class ImportService
             'user_id'           => $dto->userId,
             'created_at'        => $this->clock->now()->format('Y-m-d H:i:s'),
         ], JSON_THROW_ON_ERROR));
+        @chmod($metaFile, 0640);
 
         // Datei parsen
         $parsed = $this->parseFile($stagingFile, $template->format);
         $headers = $parsed['headers'];
         $rawRows = $parsed['rows'];
+        if (count($rawRows) > 25000) {
+            @unlink($stagingFile);
+            @unlink($metaFile);
+            throw new InvalidArgumentException('Die Import-Datei überschreitet das Zeilenlimit von 25.000 Datensätzen.');
+        }
 
         $handler = $this->registry->getHandler($template->domain);
 
@@ -481,14 +502,14 @@ final class ImportService
                 // BOM für Excel
                 fwrite($fp, pack('H*', 'EFBBBF'));
                 $firstRowDataKeys = !empty($failedRowsData[0]['data']) ? array_keys($failedRowsData[0]['data']) : [];
-                fputcsv($fp, \App\Core\CsvSafetyHelper::sanitizeRow(array_merge(['Zeile', 'Fehlermeldung'], $firstRowDataKeys)), ';');
+                fputcsv($fp, \App\Core\CsvSafetyHelper::sanitizeRow(array_merge(['Zeile', 'Fehlermeldung'], $firstRowDataKeys)), ';', '"', '');
 
                 foreach ($failedRowsData as $item) {
                     $line = [$item['row'], $item['errors']];
                     foreach ($firstRowDataKeys as $k) {
                         $line[] = $item['data'][$k] ?? '';
                     }
-                    fputcsv($fp, \App\Core\CsvSafetyHelper::sanitizeRow($line), ';');
+                    fputcsv($fp, \App\Core\CsvSafetyHelper::sanitizeRow($line), ';', '"', '');
                 }
                 fclose($fp);
             }

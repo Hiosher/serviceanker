@@ -246,6 +246,10 @@ final readonly class DataManagementController
         );
 
         try {
+            $template = $this->templateService->getTemplateById($templateId);
+            if ($template !== null) {
+                $this->assertDomainPermission($request, $template->domain, 'import');
+            }
             $previewResult = $this->importService->preview($dto);
             $templates = $this->templateService->listTemplates(null, ImportExportType::IMPORT);
 
@@ -283,6 +287,10 @@ final readonly class DataManagementController
         );
 
         try {
+            $template = $this->templateService->getTemplateById($templateId);
+            if ($template !== null) {
+                $this->assertDomainPermission($request, $template->domain, 'import');
+            }
             $result = $this->importService->execute($dto);
             Session::flash('info', $result->message ?? 'Import-Auftrag verarbeitet.');
             Response::redirect("/data/history");
@@ -321,12 +329,19 @@ final readonly class DataManagementController
         );
 
         try {
+            $template = $this->templateService->getTemplateById($templateId);
+            if ($template !== null) {
+                $this->assertDomainPermission($request, $template->domain, 'export');
+            }
             $doc = $this->exportService->generateExport($dto);
 
+            $safeFilename = str_replace(["\r", "\n", '"', '/', '\\'], '', basename($doc->filename)) ?: 'export.csv';
             header('Content-Type: ' . $doc->mimeType);
-            header('Content-Disposition: attachment; filename="' . $doc->filename . '"');
+            header('Content-Disposition: attachment; filename="' . $safeFilename . '"');
             header('Content-Length: ' . $doc->sizeBytes);
-            header('Cache-Control: no-cache, no-store, must-revalidate');
+            header('X-Content-Type-Options: nosniff');
+            header('Content-Security-Policy: sandbox');
+            header('Cache-Control: no-cache, no-store, must-revalidate, private');
             header('Pragma: no-cache');
             header('Expires: 0');
 
@@ -397,5 +412,20 @@ final readonly class DataManagementController
         }
 
         Response::download($fullPath, "errors_job_{$id}.csv", 'text/csv; charset=UTF-8', filesize($fullPath));
+    }
+
+    private function assertDomainPermission(Request $request, ImportExportDomain $domain, string $action): void
+    {
+        $baseRole = (string) Session::get('base_role', Session::get('role_slug', 'requester'));
+        if (in_array($baseRole, ['admin'], true)) {
+            return;
+        }
+        $requiredPerm = match ($domain) {
+            ImportExportDomain::IRM => "data.irm.{$action}",
+            default => "data.cmdb.{$action}",
+        };
+        if (!Session::hasPermission($requiredPerm)) {
+            Response::abort($request, 403, "Fehlende Berechtigung ({$requiredPerm}) für diesen Datenbereich.");
+        }
     }
 }

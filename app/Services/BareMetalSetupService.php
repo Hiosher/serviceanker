@@ -403,7 +403,7 @@ LOGROTATE;
                 <add name="Permissions-Policy" value="camera=(), microphone=(), geolocation=()" />
                 <add name="Cross-Origin-Opener-Policy" value="same-origin" />
                 <add name="Cross-Origin-Resource-Policy" value="same-origin" />
-                <add name="Content-Security-Policy" value="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'" />
+                <add name="Content-Security-Policy" value="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'" />
             </customHeaders>
         </httpProtocol>
     </system.webServer>
@@ -572,7 +572,7 @@ Write-Host "=========================================================" -Foregrou
 \$CycleAction   = New-ScheduledTaskAction -Execute \$PhpCliPath -Argument "`"\$WorkerPath`" run-all" -WorkingDirectory \$BasePath
 \$CycleTrigger  = New-ScheduledTaskTrigger -Once -At (Get-Date).Date -RepetitionInterval (New-TimeSpan -Minutes 1) -RepetitionDuration ([TimeSpan]::MaxValue)
 \$CycleSettings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Minutes 10)
-\$Principal     = New-ScheduledTaskPrincipal -UserId \$ServiceUser -LogonType ServiceAccount -RunLevel Highest
+\$Principal     = New-ScheduledTaskPrincipal -UserId \$ServiceUser -LogonType ServiceAccount -RunLevel Limited
 
 Register-ScheduledTask -TaskName \$CycleTaskName -Action \$CycleAction -Trigger \$CycleTrigger -Settings \$CycleSettings -Principal \$Principal -Description "ServiceAnker ITIL Hintergrund-Worker (SLA, Mail, Webhooks, IRM, CMDB, SACM)" -Force | Out-Null
 Write-Host "[OK] Geplante Aufgabe '\$CycleTaskName' (1-Minuten-Intervall) registriert." -ForegroundColor Green
@@ -608,7 +608,7 @@ allow_url_include = Off
 allow_url_fopen = Off
 
 ; Shell-/Prozessfunktionen deaktivieren (Hinweis: für den CLI-Worker ggf. separate php-cli.ini ohne disable_functions=exec nutzen)
-disable_functions = passthru,shell_exec,system,proc_open,popen,show_source,highlight_file,dl
+disable_functions = exec,passthru,shell_exec,system,proc_open,popen,show_source,highlight_file,dl
 
 ; Dateizugriffe auf Anwendung und Windows-Temp beschränken
 open_basedir = "{$winBase};C:\Windows\Temp"

@@ -12,6 +12,7 @@ use App\DTOs\ResetFailedLoginAttemptsDto;
 use App\DTOs\UpdateUserDto;
 use App\Enums\PermissionGrantType;
 use App\Enums\UserRole;
+use App\Exceptions\AuthorizationException;
 use App\Exceptions\ValidationException;
 use App\Models\User;
 use App\Repositories\PermissionGrantRequestRepository;
@@ -92,6 +93,21 @@ final class UserService
             throw new ValidationException('Die ausgewählte Rolle existiert nicht.');
         }
 
+        // Privilege-Escalation-Schutz: Nicht-Administratoren mit `user.manage` dürfen weder privilegierte Konten bearbeiten noch privilegierte Rollen vergeben
+        $dualControlSlugs = $this->resolveDualControlSlugs();
+        if ($dto->actorBaseRole !== null && $dto->actorBaseRole !== UserRole::ADMIN) {
+            if ($this->isPrivilegedAccount($existingUser, $dualControlSlugs)) {
+                throw new AuthorizationException(
+                    'Zugriff verweigert: Nur Administratoren dürfen privilegierte Benutzerkonten (Admin/Revisor/4AP) bearbeiten oder Kennwörter ändern.'
+                );
+            }
+            if ($this->isPrivilegedRole($targetRole, $dualControlSlugs)) {
+                throw new AuthorizationException(
+                    'Zugriff verweigert: Nur Administratoren dürfen Zuweisungen zu privilegierten Rollen beantragen.'
+                );
+            }
+        }
+
         // LDAP-Schutz: Bei extern synchronisierten Konten darf das Passwort nicht lokal geändert werden
         if ($existingUser->isManagedExternally() && $dto->newPassword !== null && $dto->newPassword !== '') {
             throw new ValidationException(
@@ -129,21 +145,11 @@ final class UserService
         $roleAssignmentRequested = false;
 
         if ($existingUser->roleId !== $dto->roleId) {
-            $dualControlSlugs = [];
-            try {
-                $dualControlSlugs = $this->permissionRepository->findDualControlSlugs();
-            } catch (Throwable) {
-                $dualControlSlugs = [];
-            }
-            if ($dualControlSlugs === []) {
-                $dualControlSlugs = RoleService::DUAL_CONTROL_PERMISSIONS;
-            }
-
             $targetRolePerms = $targetRole->permissionSlugs !== []
                 ? $targetRole->permissionSlugs
                 : $this->roleRepository->findPermissionSlugsByRoleId($targetRole->id);
 
-            if ($targetRole->baseRole === \App\Enums\UserRole::ADMIN || $targetRole->baseRole === \App\Enums\UserRole::REVISOR) {
+            if ($targetRole->baseRole === UserRole::ADMIN || $targetRole->baseRole === UserRole::REVISOR) {
                 $roleAssignmentRequested = true;
                 $effectiveRoleId = $existingUser->roleId;
             } else {
@@ -269,6 +275,14 @@ final class UserService
         $user = $this->userRepository->findById($dto->userId);
         if ($user === null) {
             throw new ValidationException('Benutzer nicht gefunden.');
+        }
+
+        if ($dto->actorBaseRole !== null && $dto->actorBaseRole !== UserRole::ADMIN) {
+            if ($this->isPrivilegedAccount($user, $this->resolveDualControlSlugs())) {
+                throw new AuthorizationException(
+                    'Zugriff verweigert: Nur Administratoren dürfen privilegierte Benutzerkonten (Admin/Revisor/4AP) aktivieren oder deaktivieren.'
+                );
+            }
         }
 
         if ($dto->deactivate) {
@@ -489,5 +503,58 @@ final class UserService
         }
 
         return $updated;
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function resolveDualControlSlugs(): array
+    {
+        $dualControlSlugs = [];
+        try {
+            $dualControlSlugs = $this->permissionRepository->findDualControlSlugs();
+        } catch (Throwable) {
+            $dualControlSlugs = [];
+        }
+
+        return $dualControlSlugs !== [] ? $dualControlSlugs : RoleService::DUAL_CONTROL_PERMISSIONS;
+    }
+
+    /**
+     * @param list<string> $dualControlSlugs
+     */
+    private function isPrivilegedAccount(User $user, array $dualControlSlugs): bool
+    {
+        if ($user->role === UserRole::ADMIN || $user->role === UserRole::REVISOR) {
+            return true;
+        }
+
+        try {
+            $perms = $this->roleRepository->findPermissionSlugsByRoleId($user->roleId);
+            return array_intersect($perms, $dualControlSlugs) !== [];
+        } catch (Throwable) {
+            return false;
+        }
+    }
+
+    /**
+     * @param list<string> $dualControlSlugs
+     */
+    private function isPrivilegedRole(\App\Models\Role $role, array $dualControlSlugs): bool
+    {
+        if ($role->baseRole === UserRole::ADMIN || $role->baseRole === UserRole::REVISOR || $role->slug === 'admin' || $role->slug === 'revisor') {
+            return true;
+        }
+
+        $perms = $role->permissionSlugs;
+        if ($perms === []) {
+            try {
+                $perms = $this->roleRepository->findPermissionSlugsByRoleId($role->id);
+            } catch (Throwable) {
+                $perms = [];
+            }
+        }
+
+        return array_intersect($perms, $dualControlSlugs) !== [];
     }
 }

@@ -46,7 +46,7 @@ $attributesJson = json_encode($ciAttributes, JSON_UNESCAPED_UNICODE | JSON_HEX_T
             <?= svg_icon('smartphone') ?> Mobile Ansicht
         </a>
         <?php if (!empty($ci->externalUrl)): ?>
-            <a href="<?= e($ci->externalUrl) ?>" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm">
+            <a href="<?= safe_href($ci->externalUrl) ?>" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm">
                 <?= svg_icon('link') ?> Im Quellsystem öffnen
             </a>
         <?php endif; ?>

@@ -194,7 +194,7 @@ final class TotpService
     }
 
     /**
-     * Generiert eine Liste von 8 zufälligen Notfall-Wiederherstellungscodes (z. B. "a1b2-c3d4").
+     * Generiert eine Liste von 8 zufälligen Notfall-Wiederherstellungscodes mit 64-Bit Entropie (z. B. "a1b2-c3d4-e5f6-0718").
      *
      * @return list<string>
      */
@@ -202,17 +202,22 @@ final class TotpService
     {
         $codes = [];
         for ($i = 0; $i < $count; $i++) {
-            $bytes = bin2hex(random_bytes(4));
-            $formatted = substr($bytes, 0, 4) . '-' . substr($bytes, 4, 4);
-            $codes[] = $formatted;
+            $hex = bin2hex(random_bytes(8));
+            $codes[] = implode('-', str_split($hex, 4));
         }
         return $codes;
     }
 
     /**
-     * Erzeugt den SHA-256 Hash eines normalisierten Notfall-Codes.
+     * Erzeugt einen mit APP_KEY abgeleiteten, deterministischen HMAC-SHA256-Hash des Notfall-Codes.
      */
     public function hashRecoveryCode(string $code): string
+    {
+        $normalized = strtolower(trim(str_replace([' ', '-'], '', $code)));
+        return hash_hmac('sha256', 'sa-mfa-rc:' . $normalized, Crypto::derivePurposeKey('mfa_recovery'));
+    }
+
+    private function hashLegacyRecoveryCode(string $code): string
     {
         $normalized = strtolower(trim(str_replace([' ', '-'], '', $code)));
         return hash('sha256', $normalized);
@@ -481,9 +486,10 @@ final class TotpService
             return false;
         }
 
-        // 2. Prüfung auf Notfall-Recovery-Code
+        // 2. Prüfung auf Notfall-Recovery-Code (mit Abwärtskompatibilität für Legacy-SHA-256-Hashes)
         $hash = $this->hashRecoveryCode($cleaned);
-        $consumed = $this->userRepository->consumeRecoveryCode($user->id, $hash);
+        $legacyHash = $this->hashLegacyRecoveryCode($cleaned);
+        $consumed = $this->userRepository->consumeRecoveryCode($user->id, $hash, $legacyHash);
 
         if ($consumed) {
             $this->auditLogger->record(new RecordAuditLogDto(

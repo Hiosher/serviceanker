@@ -678,7 +678,7 @@ final readonly class AppProcurementReportingService
         fputs($output, "\xEF\xBB\xBF");
 
         // Header
-        fputcsv($output, [
+        fputcsv($output, \App\Core\CsvSafetyHelper::sanitizeRow([
             'Antragsnummer',
             'Titel',
             'Anwendung',
@@ -696,7 +696,7 @@ final readonly class AppProcurementReportingService
             '3-Jahres-TCO (EUR)',
             'Eingereicht am',
             'Abgeschlossen am',
-        ], ';');
+        ]), ';', '"', '');
 
         $params = [];
         $where = ["r.status != 'draft'"];
@@ -784,7 +784,7 @@ final readonly class AppProcurementReportingService
                 number_format($tco, 2, ',', '.'),
                 $row['submitted_at'] ?? '–',
                 $row['completed_at'] ?? '–',
-            ]), ';');
+            ]), ';', '"', '');
         }
 
         rewind($output);

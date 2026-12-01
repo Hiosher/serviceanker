@@ -75,14 +75,14 @@ final readonly class MacroAdminController
             'placeholders'     => $this->cannedResponseService->getSupportedPlaceholders(),
             'editMacro'        => $editMacro,
             'selectedCenterId' => $serviceCenterId,
-            'canManage'        => Session::hasPermission('macro.manage') || Session::get('role_slug') === 'admin',
+            'canManage'        => Session::hasPermission('macro.manage') || Session::get('base_role', Session::get('role_slug')) === 'admin',
         ]);
     }
 
     public function store(Request $request): void
     {
         $actorUserId = (int) Session::get('user_id', 0);
-        $actorRole   = UserRole::tryFrom((string) Session::get('role_slug', 'admin')) ?? UserRole::ADMIN;
+        $actorRole   = UserRole::tryFrom((string) Session::get('base_role', Session::get('role_slug', 'requester'))) ?? UserRole::REQUESTER;
 
         $scRaw = $request->input('service_center_id');
         $serviceCenterId = ($scRaw !== null && is_numeric($scRaw) && (int) $scRaw > 0)
@@ -120,7 +120,7 @@ final readonly class MacroAdminController
     {
         $macroId     = (int) $id;
         $actorUserId = (int) Session::get('user_id', 0);
-        $actorRole   = UserRole::tryFrom((string) Session::get('role_slug', 'admin')) ?? UserRole::ADMIN;
+        $actorRole   = UserRole::tryFrom((string) Session::get('base_role', Session::get('role_slug', 'requester'))) ?? UserRole::REQUESTER;
 
         $scRaw = $request->input('service_center_id');
         $serviceCenterId = ($scRaw !== null && is_numeric($scRaw) && (int) $scRaw > 0)

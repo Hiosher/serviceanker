@@ -11,6 +11,7 @@ use App\Core\View;
 use App\DTOs\SaveLdapConfigDto;
 use App\DTOs\SaveLdapGroupMappingDto;
 use App\Enums\LdapEncryption;
+use App\Enums\UserRole;
 use App\Exceptions\ValidationException;
 use App\Repositories\LdapConfigRepository;
 use App\Repositories\LdapGroupMappingRepository;
@@ -60,6 +61,12 @@ final readonly class LdapController
 
         if (!empty($errors)) {
             Session::flash('error', implode(' ', $errors));
+            Response::redirect('/admin/ldap');
+            return;
+        }
+
+        if ($this->isPrivilegedLdapTargetRole($defaultRoleId)) {
+            Session::flash('error', 'Privilegierte Rollen (Admin, Revisor oder Rollen mit 4AP-Rechten) dürfen nicht als LDAP-Standardrolle konfiguriert werden.');
             Response::redirect('/admin/ldap');
             return;
         }
@@ -142,6 +149,12 @@ final readonly class LdapController
             return;
         }
 
+        if ($this->isPrivilegedLdapTargetRole($targetRoleId)) {
+            Session::flash('error', 'Privilegierte Rollen (Admin, Revisor oder Rollen mit 4AP-Rechten) dürfen nicht über LDAP-Gruppen-Mappings vergeben werden.');
+            Response::redirect('/admin/ldap#tab-mappings');
+            return;
+        }
+
         $dto = new SaveLdapGroupMappingDto(
             ldapConfigId:          $config->id,
             groupDn:               $groupDn,
@@ -178,5 +191,18 @@ final readonly class LdapController
         }
 
         Response::redirect('/admin/ldap#tab-mappings');
+    }
+
+    private function isPrivilegedLdapTargetRole(int $roleId): bool
+    {
+        $role = $this->roleRepository->findById($roleId);
+        if ($role === null) {
+            return false;
+        }
+        if ($role->baseRole === UserRole::ADMIN || $role->baseRole === UserRole::REVISOR || in_array($role->slug, ['admin', 'revisor'], true)) {
+            return true;
+        }
+        $perms = $this->roleRepository->findPermissionSlugsByRoleId($role->id);
+        return array_intersect($perms, \App\Services\RoleService::DUAL_CONTROL_PERMISSIONS) !== [];
     }
 }

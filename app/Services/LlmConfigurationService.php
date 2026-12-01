@@ -83,9 +83,20 @@ final readonly class LlmConfigurationService
         }
 
         $existing = $this->repository->findConfig();
-        $effectiveApiKey = ($dto->apiKey !== null && trim($dto->apiKey) !== '')
-            ? trim($dto->apiKey)
-            : $existing?->apiKey;
+        $effectiveApiKey = null;
+        if ($dto->apiKey !== null && trim($dto->apiKey) !== '') {
+            $effectiveApiKey = trim($dto->apiKey);
+        } elseif ($existing !== null && $existing->apiKey !== null && $existing->apiKey !== '') {
+            $oldUrl = parse_url($existing->apiUrl);
+            $newUrl = parse_url(trim($dto->apiUrl));
+            $sameEndpoint = strtolower((string) ($oldUrl['host'] ?? '')) === strtolower((string) ($newUrl['host'] ?? ''))
+                && (int) ($oldUrl['port'] ?? 0) === (int) ($newUrl['port'] ?? 0)
+                && !(strtolower((string) ($oldUrl['scheme'] ?? '')) === 'https' && strtolower((string) ($newUrl['scheme'] ?? '')) !== 'https');
+            if (!$sameEndpoint) {
+                throw new ValidationException('Bei Änderung der API-URL (Host/Port/Protokoll) muss ein vorhandener API-Schlüssel aus Sicherheitsgründen neu eingegeben werden.');
+            }
+            $effectiveApiKey = $existing->apiKey;
+        }
 
         $effectiveDto = new UpdateLlmConfigDto(
             isEnabled:      $dto->isEnabled,

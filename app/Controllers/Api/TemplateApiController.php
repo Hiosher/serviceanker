@@ -5,7 +5,9 @@ namespace App\Controllers\Api;
 
 use App\Core\Request;
 use App\Core\Response;
+use App\Core\Session;
 use App\Exceptions\NotFoundException;
+use App\Repositories\ServiceCenterRepository;
 use App\Services\TemplateManagementService;
 use Throwable;
 
@@ -17,6 +19,7 @@ final readonly class TemplateApiController
 {
     public function __construct(
         private TemplateManagementService $templateService,
+        private ?ServiceCenterRepository $serviceCenterRepository = null,
     ) {}
 
     public function show(Request $request, string|int $id): void
@@ -28,6 +31,38 @@ final readonly class TemplateApiController
 
         try {
             $template = $this->templateService->getTemplateById($templateId);
+
+            $baseRole = (string) Session::get('base_role', Session::get('role_slug', 'requester'));
+            $isAdminOrTemplateMgr = in_array($baseRole, ['admin', 'revisor'], true)
+                || Session::hasPermission('template.view')
+                || Session::hasPermission('template.manage');
+
+            if (!$template->isActive && !$isAdminOrTemplateMgr) {
+                Response::jsonError('Vorlage ist nicht verfügbar.', 403);
+                return;
+            }
+
+            if (!$template->isPublic && !Session::hasPermission('ticket.work') && !$isAdminOrTemplateMgr) {
+                Response::jsonError('Keine Berechtigung für interne Vorlage.', 403);
+                return;
+            }
+
+            if (
+                $template->defaultServiceCenterId !== null
+                && $template->defaultServiceCenterId > 0
+                && $this->serviceCenterRepository !== null
+                && !in_array($baseRole, ['admin', 'revisor'], true)
+                && !Session::hasPermission('service_center.view_all')
+            ) {
+                $sc = $this->serviceCenterRepository->findById($template->defaultServiceCenterId);
+                if ($sc !== null && $sc->isConfidential) {
+                    $userId = (int) Session::get('user_id', 0);
+                    if ($userId <= 0 || !$this->serviceCenterRepository->isUserAssignedToCenter($sc->id, $userId)) {
+                        Response::jsonError('Keine Berechtigung für Vorlagen dieses vertraulichen Service-Centers.', 403);
+                        return;
+                    }
+                }
+            }
 
             Response::jsonSuccess([
                 'id'                           => $template->id,

@@ -83,7 +83,7 @@ final readonly class ExternalCmdbController
             if ($name === '' || $apiUrl === '') {
                 throw new ValidationException('Name und API-URL sind Pflichtfelder.');
             }
-            \App\Core\UrlSafetyValidator::assertSafeOutgoingUrl($apiUrl, allowPrivate: false, resolveDns: false, contextLabel: 'External-CMDB API-URL');
+            \App\Core\UrlSafetyValidator::assertSafeOutgoingUrl($apiUrl, allowPrivate: false, resolveDns: true, contextLabel: 'External-CMDB API-URL');
 
             $provider = CmdbProviderType::tryFrom($providerVal) ?? CmdbProviderType::IDOIT;
             $syncMode = CmdbSyncMode::tryFrom($syncModeVal) ?? CmdbSyncMode::BIDIRECTIONAL;
@@ -142,6 +142,11 @@ final readonly class ExternalCmdbController
         }
 
         try {
+            $existingConnector = $this->connectorRepository->findById($id);
+            if ($existingConnector === null) {
+                throw new ValidationException("Connector #{$id} nicht gefunden.");
+            }
+
             $name = trim((string) $request->input('name', ''));
             $providerVal = trim((string) $request->input('provider', 'idoit'));
             $apiUrl = trim((string) $request->input('api_url', ''));
@@ -155,7 +160,17 @@ final readonly class ExternalCmdbController
             if ($name === '' || $apiUrl === '') {
                 throw new ValidationException('Name und API-URL sind Pflichtfelder.');
             }
-            \App\Core\UrlSafetyValidator::assertSafeOutgoingUrl($apiUrl, allowPrivate: false, resolveDns: false, contextLabel: 'External-CMDB API-URL');
+            \App\Core\UrlSafetyValidator::assertSafeOutgoingUrl($apiUrl, allowPrivate: false, resolveDns: true, contextLabel: 'External-CMDB API-URL');
+
+            $oldParts = parse_url($existingConnector->apiUrl);
+            $newParts = parse_url($apiUrl);
+            $endpointChanged = strtolower((string) ($oldParts['host'] ?? '')) !== strtolower((string) ($newParts['host'] ?? ''))
+                || (int) ($oldParts['port'] ?? 0) !== (int) ($newParts['port'] ?? 0)
+                || (strtolower((string) ($oldParts['scheme'] ?? '')) === 'https' && strtolower((string) ($newParts['scheme'] ?? '')) !== 'https');
+
+            if ($endpointChanged && $apiKey === '') {
+                throw new ValidationException('Bei Änderung der API-URL (Host/Port) oder Herabstufung von HTTPS muss der API-Schlüssel aus Sicherheitsgründen neu eingegeben werden.');
+            }
 
             $provider = CmdbProviderType::tryFrom($providerVal) ?? CmdbProviderType::IDOIT;
             $syncMode = CmdbSyncMode::tryFrom($syncModeVal) ?? CmdbSyncMode::BIDIRECTIONAL;

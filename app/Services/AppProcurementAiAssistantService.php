@@ -566,6 +566,9 @@ class AppProcurementAiAssistantService
     {
         $text = preg_replace('/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/', '[E-Mail maskiert]', $text) ?? $text;
         $text = preg_replace('/\b(?:\d{1,3}\.){3}\d{1,3}\b/', '[IP maskiert]', $text) ?? $text;
-        return $text;
+        $text = preg_replace('/(?:\+49|0049|0)[\s\/\-]?[1-9][0-9\s\/\-]{4,14}[0-9]/', '[Telefonnummer maskiert]', $text) ?? $text;
+        $text = preg_replace('/\b[A-Z]{2}\d{2}(?:[\s\-]?[A-Z0-9]{4}){2,7}(?:[\s\-]?[A-Z0-9]{1,4})?\b/', '[IBAN maskiert]', $text) ?? $text;
+        $text = preg_replace('/<\/?[a-zA-Z0-9_\-:]+(?:\s[^>]*)?>/', '', $text) ?? $text;
+        return str_replace(['<', '>'], '', $text);
     }
 }

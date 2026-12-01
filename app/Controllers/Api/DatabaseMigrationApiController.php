@@ -232,8 +232,13 @@ final class DatabaseMigrationApiController
             $src = $request->all();
         }
 
+        $driver = strtolower(trim((string) ($src['driver'] ?? 'mysql')));
+        if (!in_array($driver, ['mysql', 'pgsql', 'sqlsrv'], true)) {
+            Response::jsonError('Nicht unterstützter Datenbank-Treiber. Erlaubt sind ausschließlich mysql, pgsql und sqlsrv.', 400);
+        }
+
         return [
-            'driver'                   => (string) ($src['driver'] ?? 'mysql'),
+            'driver'                   => $driver,
             'host'                     => (string) ($src['host'] ?? '127.0.0.1'),
             'port'                     => !empty($src['port']) ? (int) $src['port'] : null,
             'database'                 => (string) ($src['database'] ?? 'serviceanker'),

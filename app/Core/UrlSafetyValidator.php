@@ -43,7 +43,8 @@ final class UrlSafetyValidator
         string $url,
         bool $allowPrivate = false,
         bool $resolveDns = true,
-        string $contextLabel = 'Ziel-URL'
+        string $contextLabel = 'Ziel-URL',
+        bool $requireDnsResolution = false
     ): array {
         $url = trim($url);
         if ($url === '' || strpbrk($url, "\r\n\0") !== false) {
@@ -69,8 +70,8 @@ final class UrlSafetyValidator
         }
 
         $host = trim((string) ($parsed['host'] ?? ''), '[]');
-        $lowerHost = strtolower($host);
-        if ($lowerHost === '' || strpbrk($lowerHost, " \t\r\n\0/\\@") !== false) {
+        $normalizedHost = rtrim(strtolower($host), '.');
+        if ($normalizedHost === '' || strpbrk($normalizedHost, " \t\r\n\0/\\@") !== false) {
             throw new ValidationException("Die angegebene {$contextLabel} enthält keinen gültigen Hostnamen.");
         }
 
@@ -79,7 +80,7 @@ final class UrlSafetyValidator
             throw new ValidationException("Der Port der {$contextLabel} ist ungültig.");
         }
 
-        if (in_array($lowerHost, self::BLOCKED_METADATA_HOSTS, true)) {
+        if (in_array($normalizedHost, self::BLOCKED_METADATA_HOSTS, true)) {
             throw new ValidationException('Zugriff auf Cloud-Metadaten-Endpunkte ist aus Sicherheitsgründen untersagt.');
         }
 
@@ -87,9 +88,9 @@ final class UrlSafetyValidator
         $effectiveAllowPrivate = $allowPrivate || $envAllowPrivate;
 
         // Numerische/oktale/hexadezimale IPv4-Notationen (z. B. 2130706433, 0177.0.0.1, 0x7f000001) normalisieren
-        $normalizedLiteralIp = self::normalizeIpLiteral($host);
+        $normalizedLiteralIp = self::normalizeIpLiteral(rtrim($host, '.'));
         if ($normalizedLiteralIp !== null) {
-            self::assertIpAllowed($normalizedLiteralIp, $host, $effectiveAllowPrivate);
+            self::assertIpAllowed($normalizedLiteralIp, $normalizedHost, $effectiveAllowPrivate);
             return [
                 'url'          => $url,
                 'scheme'       => $scheme,
@@ -99,18 +100,23 @@ final class UrlSafetyValidator
             ];
         }
 
-        // Bekannte Loopback-Hostnamen vor DNS-Lookup prüfen
-        if (in_array($lowerHost, self::LOOPBACK_HOSTNAMES, true) || str_ends_with($lowerHost, '.localhost')) {
-            if (!$effectiveAllowPrivate && !self::isHostAllowlisted($lowerHost)) {
+        // Bekannte Loopback-Hostnamen vor DNS-Lookup prüfen (inkl. FQDN mit abschließendem Punkt wie localhost.)
+        if (in_array($normalizedHost, self::LOOPBACK_HOSTNAMES, true) || str_ends_with($normalizedHost, '.localhost')) {
+            if (!$effectiveAllowPrivate && !self::isHostAllowlisted($normalizedHost)) {
                 throw new ValidationException('Zugriff auf lokale Loopback-Endpunkte (localhost) ist ohne explizite Freigabe untersagt.');
             }
         }
 
         $resolvedIps = [];
         if ($resolveDns) {
-            $resolvedIps = self::resolveHostIps($host);
+            $resolvedIps = self::resolveHostIps($normalizedHost);
+            if ($requireDnsResolution && $resolvedIps === []) {
+                throw new ValidationException(
+                    "Der Hostname '{$host}' der {$contextLabel} konnte nicht über DNS aufgelöst werden."
+                );
+            }
             foreach ($resolvedIps as $ip) {
-                self::assertIpAllowed($ip, $host, $effectiveAllowPrivate);
+                self::assertIpAllowed($ip, $normalizedHost, $effectiveAllowPrivate);
             }
         }
 
@@ -121,6 +127,39 @@ final class UrlSafetyValidator
             'port'         => $port,
             'resolved_ips' => $resolvedIps,
         ];
+    }
+
+    /**
+     * Validiert einen Hostnamen oder eine IP-Adresse für Nicht-HTTP-Verbindungen (z. B. LDAP, SMTP, IMAP).
+     */
+    public static function assertSafeHost(string $host, bool $allowPrivate = true, string $contextLabel = 'Host'): string
+    {
+        $clean = trim($host);
+        $unbracketed = trim($clean, '[]');
+        $normalized = rtrim(strtolower($unbracketed), '.');
+
+        if (
+            $normalized === ''
+            || str_contains($normalized, '://')
+            || strpbrk($normalized, " \t\r\n\0/\\@") !== false
+        ) {
+            throw new ValidationException("Der angegebene {$contextLabel} ist ungültig.");
+        }
+
+        if (in_array($normalized, self::BLOCKED_METADATA_HOSTS, true)) {
+            throw new ValidationException('Zugriff auf Cloud-Metadaten-Endpunkte ist aus Sicherheitsgründen untersagt.');
+        }
+
+        $literalIp = self::normalizeIpLiteral($normalized);
+        if ($literalIp !== null) {
+            self::assertIpAllowed($literalIp, $normalized, $allowPrivate);
+        } elseif (in_array($normalized, self::LOOPBACK_HOSTNAMES, true) || str_ends_with($normalized, '.localhost')) {
+            if (!$allowPrivate && !self::isHostAllowlisted($normalized)) {
+                throw new ValidationException("Zugriff auf lokale Loopback-Endpunkte ({$contextLabel}) ist untersagt.");
+            }
+        }
+
+        return $clean;
     }
 
     /**
@@ -250,11 +289,11 @@ final class UrlSafetyValidator
 
     private static function assertIpAllowed(string $ip, string $host, bool $allowPrivate): void
     {
-        // IPv4-mapped IPv6 (::ffff:127.0.0.1 / ::ffff:169.254.169.254) auf zugrundeliegende IPv4 zurückführen
+        // IPv4-mapped / Übergangs-IPv6 (::ffff:..., ::/96, NAT64, 6to4, Teredo) auf zugrundeliegende IPv4 zurückführen
         $effectiveIp = self::unwrapMappedIpv4($ip) ?? $ip;
 
         // Unspezifizierte Adressen immer blockieren
-        if ($effectiveIp === '0.0.0.0' || $effectiveIp === '::' || self::ipInCidrOrEqual($effectiveIp, '0.0.0.0/8')) {
+        if ($effectiveIp === '0.0.0.0' || $effectiveIp === '::' || self::ipInCidrOrEqual($effectiveIp, '0.0.0.0/8') || self::ipInCidrOrEqual($ip, '::')) {
             throw new ValidationException('Zugriff auf unspezifizierte Netzwerkadressen (0.0.0.0 / ::) ist aus Sicherheitsgründen untersagt.');
         }
 
@@ -262,13 +301,19 @@ final class UrlSafetyValidator
         if (
             self::ipInCidrOrEqual($effectiveIp, '169.254.0.0/16')
             || self::ipInCidrOrEqual($effectiveIp, 'fe80::/10')
-            || strtolower($effectiveIp) === 'fd00:ec2::254'
+            || self::ipInCidrOrEqual($effectiveIp, 'fd00:ec2::254')
+            || self::ipInCidrOrEqual($ip, 'fe80::/10')
+            || self::ipInCidrOrEqual($ip, 'fd00:ec2::254')
         ) {
             throw new ValidationException('Zugriff auf Cloud-Metadaten- oder Link-Local-Endpunkte ist aus Sicherheitsgründen untersagt.');
         }
 
         // Multicast immer blockieren
-        if (self::ipInCidrOrEqual($effectiveIp, '224.0.0.0/4') || self::ipInCidrOrEqual($effectiveIp, 'ff00::/8')) {
+        if (
+            self::ipInCidrOrEqual($effectiveIp, '224.0.0.0/4')
+            || self::ipInCidrOrEqual($effectiveIp, 'ff00::/8')
+            || self::ipInCidrOrEqual($ip, 'ff00::/8')
+        ) {
             throw new ValidationException('Zugriff auf Multicast-Adressen ist aus Sicherheitsgründen untersagt.');
         }
 
@@ -276,7 +321,7 @@ final class UrlSafetyValidator
             return;
         }
 
-        // Private, Loopback-, CGNAT- und ULA-Netze blockieren, sofern nicht freigegeben
+        // Private, Loopback-, CGNAT-, ULA-, Reservierte & IPv6-Übergangsnetze blockieren
         $restrictedRanges = [
             '127.0.0.0/8',
             '10.0.0.0/8',
@@ -285,12 +330,20 @@ final class UrlSafetyValidator
             '100.64.0.0/10',
             '192.0.0.0/24',
             '198.18.0.0/15',
+            '240.0.0.0/4',
             '::1/128',
+            '::/96',
+            '::ffff:0:0/96',
+            '64:ff9b::/96',
+            '64:ff9b:1::/48',
+            '2001::/32',
+            '2002::/16',
             'fc00::/7',
+            'fec0::/10',
         ];
 
         foreach ($restrictedRanges as $cidr) {
-            if (self::ipInCidrOrEqual($effectiveIp, $cidr)) {
+            if (self::ipInCidrOrEqual($effectiveIp, $cidr) || self::ipInCidrOrEqual($ip, $cidr)) {
                 throw new ValidationException(
                     "Zugriff auf interne oder private Netzwerkadressen ({$effectiveIp}) ist ohne explizite Allowlist-Freigabe untersagt."
                 );
@@ -308,9 +361,9 @@ final class UrlSafetyValidator
             return false;
         }
 
-        $lowerHost = strtolower(trim($host, '[]'));
+        $lowerHost = rtrim(strtolower(trim($host, '[]')), '.');
         foreach (explode(',', $raw) as $entry) {
-            $entry = strtolower(trim($entry));
+            $entry = rtrim(strtolower(trim($entry)), '.');
             if ($entry === '') {
                 continue;
             }
@@ -341,10 +394,12 @@ final class UrlSafetyValidator
             $nums = [];
             foreach ($parts as $part) {
                 if (preg_match('/^0x([0-9a-f]+)$/i', $part, $m) === 1) {
-                    if (strlen($m[1]) > 8) {
+                    $hex = ltrim($m[1], '0');
+                    $hex = $hex === '' ? '0' : $hex;
+                    if (strlen($hex) > 8) {
                         return null;
                     }
-                    $val = (int) hexdec($m[1]);
+                    $val = (int) hexdec($hex);
                 } elseif (preg_match('/^0([0-7]+)$/', $part, $m) === 1) {
                     $oct = octdec($m[1]);
                     if (!is_int($oct) || $oct > 0xFFFFFFFF) {
@@ -352,10 +407,12 @@ final class UrlSafetyValidator
                     }
                     $val = $oct;
                 } else {
-                    if (strlen($part) > 10 || (int) $part > 0xFFFFFFFF) {
+                    $dec = ltrim($part, '0');
+                    $dec = $dec === '' ? '0' : $dec;
+                    if (strlen($dec) > 10 || (int) $dec > 0xFFFFFFFF) {
                         return null;
                     }
-                    $val = (int) $part;
+                    $val = (int) $dec;
                 }
                 $nums[] = $val;
             }
@@ -385,9 +442,34 @@ final class UrlSafetyValidator
             return null;
         }
 
-        // ::ffff:0:0/96
+        // ::ffff:0:0/96 (IPv4-mapped IPv6)
         if (substr($packed, 0, 12) === str_repeat("\x00", 10) . "\xff\xff") {
             return inet_ntop(substr($packed, 12)) ?: null;
+        }
+
+        // ::/96 (IPv4-kompatibles IPv6, außer :: und ::1)
+        if (substr($packed, 0, 12) === str_repeat("\x00", 12)) {
+            $tail = substr($packed, 12);
+            if ($tail !== "\x00\x00\x00\x00" && $tail !== "\x00\x00\x00\x01") {
+                return inet_ntop($tail) ?: null;
+            }
+        }
+
+        // NAT64: 64:ff9b::/96 und 64:ff9b:1::/48
+        if (substr($packed, 0, 12) === "\x00\x64\xff\x9b" . str_repeat("\x00", 8)
+            || substr($packed, 0, 6) === "\x00\x64\xff\x9b\x00\x01"
+        ) {
+            return inet_ntop(substr($packed, 12)) ?: null;
+        }
+
+        // 6to4: 2002::/16 (eingebettetes IPv4 in Byte 2..5)
+        if (substr($packed, 0, 2) === "\x20\x02") {
+            return inet_ntop(substr($packed, 2, 4)) ?: null;
+        }
+
+        // Teredo: 2001::/32 (eingebettetes IPv4 XOR 0xFFFFFFFF in den letzten 4 Bytes)
+        if (substr($packed, 0, 4) === "\x20\x01\x00\x00") {
+            return inet_ntop(substr($packed, 12) ^ "\xff\xff\xff\xff") ?: null;
         }
 
         return null;

@@ -41,7 +41,7 @@ final class SmtpClient
         int $connectTimeoutSeconds = self::DEFAULT_CONNECT_TIMEOUT_SECONDS,
         int $ioTimeoutSeconds = self::DEFAULT_IO_TIMEOUT_SECONDS,
     ): void {
-        $cleanHost       = $this->sanitizeHeader($host);
+        $cleanHost       = UrlSafetyValidator::assertSafeHost($this->sanitizeHeader($host), allowPrivate: true, contextLabel: 'SMTP-Host');
         $cleanEncryption = $this->normalizeEncryption($encryption);
         $cleanFrom       = $this->sanitizeEmailAddress($fromAddress, 'Absender-Adresse');
         $cleanTo         = $this->sanitizeEmailAddress($toEmail, 'Empfänger-Adresse');
@@ -198,8 +198,13 @@ final class SmtpClient
             return true;
         });
 
+        $cryptoMethod = STREAM_CRYPTO_METHOD_TLSv1_2_CLIENT;
+        if (defined('STREAM_CRYPTO_METHOD_TLSv1_3_CLIENT')) {
+            $cryptoMethod |= STREAM_CRYPTO_METHOD_TLSv1_3_CLIENT;
+        }
+
         try {
-            $enabled = stream_socket_enable_crypto($socket, true, STREAM_CRYPTO_METHOD_TLS_CLIENT);
+            $enabled = stream_socket_enable_crypto($socket, true, $cryptoMethod);
         } finally {
             restore_error_handler();
         }

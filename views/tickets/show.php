@@ -107,7 +107,7 @@ if ($catalogItem !== null) {
                         Status: <strong><?= e($majorIncident->currentStatus->label()) ?></strong> |
                         Krisenleitung: <strong><?= e($majorIncident->commanderName ?? 'User #' . $majorIncident->commanderUserId) ?></strong>
                         <?php if (!empty($majorIncident->bridgeUrl) && \App\Core\UrlSafetyValidator::isSafeHttpUrl($majorIncident->bridgeUrl)): ?>
-                            | <a href="<?= e($majorIncident->bridgeUrl) ?>" target="_blank" rel="noopener noreferrer" class="major-incident-bridge-link">Zur Konferenz-Bridge &rarr;</a>
+                            | <a href="<?= safe_href($majorIncident->bridgeUrl) ?>" target="_blank" rel="noopener noreferrer" class="major-incident-bridge-link">Zur Konferenz-Bridge &rarr;</a>
                         <?php endif; ?>
                     </div>
                 </div>

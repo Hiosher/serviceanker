@@ -32,6 +32,7 @@ use App\Models\MajorIncidentTimelineEntry;
 use App\Repositories\AuditLogRepository;
 use App\Repositories\MajorIncidentRepository;
 use App\Repositories\MajorIncidentTimelineRepository;
+use App\Repositories\ServiceCenterRepository;
 use App\Repositories\TicketRepository;
 use DateTimeImmutable;
 use DateTimeZone;
@@ -54,6 +55,7 @@ class MajorIncidentService
     private MajorIncidentTimelineRepository $timelineRepository;
     private AuditLogRepository $auditLogRepository;
     private TicketRepository $ticketRepository;
+    private ?ServiceCenterRepository $serviceCenterRepository;
     private ?StatusPageService $statusPageService;
     private ?WebhookQueueService $webhookQueueService;
     private ClockInterface $clock;
@@ -68,6 +70,7 @@ class MajorIncidentService
         ?StatusPageService $statusPageService = null,
         ?WebhookQueueService $webhookQueueService = null,
         ?ClockInterface $clock = null,
+        ?ServiceCenterRepository $serviceCenterRepository = null,
     ) {
         $resolvedPdo = $pdo;
         if ($resolvedPdo === null) {
@@ -82,6 +85,7 @@ class MajorIncidentService
         $this->timelineRepository      = $timelineRepository ?? new MajorIncidentTimelineRepository($this->pdo);
         $this->auditLogRepository      = $auditLogRepository ?? new AuditLogRepository($this->pdo);
         $this->ticketRepository        = $ticketRepository ?? new TicketRepository($this->pdo);
+        $this->serviceCenterRepository = $serviceCenterRepository ?? new ServiceCenterRepository($this->pdo);
         $this->statusPageService       = $statusPageService;
         $this->webhookQueueService     = $webhookQueueService;
         $this->clock                   = $clock ?? new SystemClock();
@@ -284,8 +288,9 @@ class MajorIncidentService
             throw $e;
         }
 
-        // Externe Benachrichtigungen nach erfolgreichem Commit (Resilienz)
-        if ($dto->syncStatusPage && $this->statusPageService !== null) {
+        // Externe Benachrichtigungen nach erfolgreichem Commit (vertrauliche Center niemals auf öffentliche Status-Page syncen)
+        $isConfidential = $this->isTicketInConfidentialCenter($ticket->serviceCenterId);
+        if ($dto->syncStatusPage && !$isConfidential && $this->statusPageService !== null) {
             try {
                 $broadcast = $this->statusPageService->createBroadcast(new SaveBroadcastDto(
                     id: null,
@@ -500,8 +505,10 @@ class MajorIncidentService
             throw $e;
         }
 
-        // Status-Page Broadcast synchronisieren
-        if ($dto->syncStatusPage && $this->statusPageService !== null) {
+        // Status-Page Broadcast synchronisieren (vertrauliche Center niemals öffentlich publizieren)
+        $baseTicket = $this->ticketRepository->findById($mi->ticketId);
+        $isConfidential = $baseTicket !== null && $this->isTicketInConfidentialCenter($baseTicket->serviceCenterId);
+        if ($dto->syncStatusPage && !$isConfidential && $this->statusPageService !== null) {
             try {
                 $statusPageStatus = match ($dto->statusUpdate ?? $mi->currentStatus) {
                     MajorIncidentStatus::ACTIVE     => BroadcastStatus::INVESTIGATING,
@@ -866,6 +873,19 @@ class MajorIncidentService
 
         return $this->majorIncidentRepository->findById($dto->majorIncidentId)
             ?? throw new NotFoundException("Major Incident #{$dto->majorIncidentId} nicht gefunden.");
+    }
+
+    private function isTicketInConfidentialCenter(int $serviceCenterId): bool
+    {
+        if ($serviceCenterId <= 0 || $this->serviceCenterRepository === null) {
+            return false;
+        }
+        try {
+            $center = $this->serviceCenterRepository->findById($serviceCenterId);
+            return $center !== null && $center->isConfidential;
+        } catch (Throwable) {
+            return false;
+        }
     }
 
     /**

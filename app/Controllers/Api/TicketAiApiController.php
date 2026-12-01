@@ -123,6 +123,14 @@ final readonly class TicketAiApiController
         $type = !empty($typeRaw) ? TicketType::tryFrom((string) $typeRaw) : null;
         $priority = !empty($priorityRaw) ? Priority::tryFrom((string) $priorityRaw) : null;
 
+        if ($priority !== null) {
+            $baseRole = (string) Session::get('base_role', Session::get('role_slug', 'requester'));
+            if ($baseRole !== 'admin' && !Session::hasPermission('sla.override')) {
+                Response::jsonError('Fehlende Berechtigung (sla.override) zum Überschreiben der Ticket-Priorität.', 403);
+                return;
+            }
+        }
+
         try {
             $this->aiAssistantService->applyTriage(
                 ticketId:        $ticketId,

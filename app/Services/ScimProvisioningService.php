@@ -230,6 +230,13 @@ class ScimProvisioningService
             throw new ValidationException('Die ausgewählte Zielrolle existiert nicht.');
         }
 
+        if (
+            in_array($role->baseRole, [UserRole::ADMIN, UserRole::REVISOR], true)
+            || in_array($role->slug, ['admin', 'revisor'], true)
+        ) {
+            throw new ValidationException('Privilegierte Systemrollen (Administrator/Revisor) dürfen nicht über SCIM-Gruppenmappings zugewiesen werden.');
+        }
+
         $mapping = $this->scimMappingRepository->create($dto);
 
         $this->auditLogger->record(new RecordAuditLogDto(
@@ -625,6 +632,16 @@ class ScimProvisioningService
             ? $this->resolveTargetRoleId($payload)
             : $user->roleId;
         $targetScId   = $this->resolveTargetServiceCenterId($payload);
+
+        // 4AP- & Lockout-Schutz auch bei Rollenherabstufung eines Admins via SCIM
+        if ($user->isActive && $user->role === UserRole::ADMIN && $targetRoleId !== $user->roleId) {
+            $newRole = $this->roleRepository->findById($targetRoleId);
+            if ($newRole === null || $newRole->baseRole !== UserRole::ADMIN) {
+                if ($this->userRepository->countActiveAdmins() <= UserService::MIN_ACTIVE_ADMINS) {
+                    throw new ScimException('Es müssen stets mindestens zwei aktive Systemadministratoren vorhanden sein (4-Augen-Prinzip).', 400);
+                }
+            }
+        }
 
         $now = $this->clock->now();
 
@@ -1092,7 +1109,7 @@ class ScimProvisioningService
             $stmt = $this->pdo->prepare("
                 SELECT `id`, `username`, `first_name`, `last_name`
                 FROM `users`
-                WHERE `role_id` = :role_id AND `is_active` = 1 AND `is_anonymized` = 0
+                WHERE `role_id` = :role_id AND `is_active` = 1 AND `is_anonymized` = 0 AND `auth_source` = 'scim'
                 ORDER BY `id` ASC
                 LIMIT 100
             ");
@@ -1195,15 +1212,25 @@ class ScimProvisioningService
                 if ($groupName !== null && is_string($groupName)) {
                     $mapping = $this->scimMappingRepository->findByGroupName($groupName);
                     if ($mapping !== null) {
-                        return $mapping->targetRoleId;
+                        $mappedRole = $this->roleRepository->findById($mapping->targetRoleId);
+                        if (
+                            $mappedRole !== null
+                            && !in_array($mappedRole->baseRole, [UserRole::ADMIN, UserRole::REVISOR], true)
+                            && !in_array($mappedRole->slug, ['admin', 'revisor'], true)
+                        ) {
+                            return $mapping->targetRoleId;
+                        }
                     }
                 }
             }
         }
 
-        // 2. Fallback: Requester-Rolle
+        // 2. Fallback: Requester-Rolle (Fail-Closed, falls nicht vorhanden)
         $requesterRole = $this->roleRepository->findBySlug('requester');
-        return $requesterRole?->id ?? 1;
+        if ($requesterRole === null) {
+            throw new ScimException('Standardrolle "requester" nicht gefunden.', 500);
+        }
+        return $requesterRole->id;
     }
 
     private function resolveTargetServiceCenterId(array $payload): ?int

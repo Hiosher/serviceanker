@@ -20,11 +20,13 @@ if [ ! -f "$ENV_FILE" ]; then
     if [ -f "$ENV_EXAMPLE" ]; then
         echo "📄 Erstelle .env aus .env.example..."
         cp "$ENV_EXAMPLE" "$ENV_FILE"
+        chmod 600 "$ENV_FILE" 2>/dev/null || true
     else
         echo "❌ Fehler: Weder .env noch .env.example gefunden!"
         exit 1
     fi
 fi
+chmod 600 "$ENV_FILE" 2>/dev/null || true
 
 # Hilfsfunktion: Wert in .env setzen / aktualisieren
 set_env_var() {
@@ -406,11 +408,15 @@ if [ "$PASSWORD_CHANGED" = "true" ] && [ "${db_choice:-1}" = "1" ]; then
 
     # Prüfen ob MySQL das neue Passwort akzeptiert oder noch das alte hat
     CHECK_USER=$(get_env_var "DB_USERNAME" "serviceanker_user")
-    if ! docker compose exec -T db mysql -u "$CHECK_USER" -p"$NEW_DB_PASSWORD" -e "SELECT 1;" >/dev/null 2>&1; then
+    SAFE_SQL_USER=${CHECK_USER//\\/\\\\}
+    SAFE_SQL_USER=${SAFE_SQL_USER//\'/\'\'}
+    SAFE_SQL_PW=${NEW_DB_PASSWORD//\\/\\\\}
+    SAFE_SQL_PW=${SAFE_SQL_PW//\'/\'\'}
+    if ! docker compose exec -T -e MYSQL_PWD="$NEW_DB_PASSWORD" db mysql -u "$CHECK_USER" -e "SELECT 1;" >/dev/null 2>&1; then
         echo "🔄 Bestehendes MySQL-Datenvolumen erkannt. Synchronisiere Benutzer-Passwort..."
         SYNC_OK=false
         for r_pw in "${OLD_ROOT_PASSWORD}" "root_secret" "${OLD_DB_PASSWORD}_root" "${NEW_DB_PASSWORD}_root"; do
-            if [ -n "$r_pw" ] && docker compose exec -T db mysql -u root -p"$r_pw" -e "ALTER USER '${CHECK_USER}'@'%' IDENTIFIED BY '${NEW_DB_PASSWORD}'; ALTER USER 'root'@'%' IDENTIFIED BY '${NEW_DB_PASSWORD}_root'; ALTER USER 'root'@'localhost' IDENTIFIED BY '${NEW_DB_PASSWORD}_root'; FLUSH PRIVILEGES;" >/dev/null 2>&1; then
+            if [ -n "$r_pw" ] && docker compose exec -T -e MYSQL_PWD="$r_pw" db mysql -u root -e "ALTER USER '${SAFE_SQL_USER}'@'%' IDENTIFIED BY '${SAFE_SQL_PW}'; ALTER USER 'root'@'%' IDENTIFIED BY '${SAFE_SQL_PW}_root'; ALTER USER 'root'@'localhost' IDENTIFIED BY '${SAFE_SQL_PW}_root'; FLUSH PRIVILEGES;" >/dev/null 2>&1; then
                 SYNC_OK=true
                 echo "✅ Datenbank-Passwörter im bestehenden MySQL-Volumen erfolgreich synchronisiert."
                 break

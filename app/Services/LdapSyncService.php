@@ -5,16 +5,20 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Core\ClockInterface;
+use App\Core\UrlSafetyValidator;
 use App\DTOs\LdapSyncResultDto;
 use App\DTOs\RecordAuditLogDto;
 use App\DTOs\SaveLdapConfigDto;
 use App\DTOs\SaveLdapGroupMappingDto;
 use App\Enums\LdapSyncStatus;
+use App\Enums\UserRole;
+use App\Exceptions\ValidationException;
 use App\Models\LdapConfig;
 use App\Models\LdapGroupMapping;
 use App\Models\LdapUserRecord;
 use App\Repositories\LdapConfigRepository;
 use App\Repositories\LdapGroupMappingRepository;
+use App\Repositories\RoleRepository;
 use App\Repositories\UserRepository;
 use App\Services\Contracts\LdapClientInterface;
 use PDO;
@@ -38,10 +42,14 @@ class LdapSyncService
         private AuditLoggerService $auditLogger,
         private LdapClientInterface $ldapClient,
         private ClockInterface $clock,
+        private ?RoleRepository $roleRepository = null,
     ) {}
 
     public function saveConfig(SaveLdapConfigDto $dto, ?int $existingId = null, ?int $actorUserId = null): LdapConfig
     {
+        UrlSafetyValidator::assertSafeHost($dto->host, allowPrivate: true, contextLabel: 'LDAP-Host');
+        $this->assertNonPrivilegedRoleId($dto->defaultRoleId, 'LDAP-Standardrolle');
+
         $this->pdo->beginTransaction();
         try {
             $config = $this->configRepository->save($dto, $existingId);
@@ -86,6 +94,8 @@ class LdapSyncService
 
     public function saveMapping(SaveLdapGroupMappingDto $dto, ?int $existingId = null, ?int $actorUserId = null): LdapGroupMapping
     {
+        $this->assertNonPrivilegedRoleId($dto->targetRoleId, 'LDAP-Gruppen-Mapping');
+
         $this->pdo->beginTransaction();
         try {
             $mapping = $this->groupMappingRepository->save($dto, $existingId);
@@ -341,32 +351,52 @@ class LdapSyncService
             }
         }
 
-        // Deactivate missing users if configured
+        // Deactivate missing users if configured (mit Mass-Deactivation Guard)
         if ($config->deactivateMissingUsers) {
-            foreach ($existingLdapUsers as $eu) {
-                if ($eu->isActive && !empty($eu->ldapGuid) && !isset($seenGuids[$eu->ldapGuid])) {
-                    if ($eu->role->value === 'admin' && $this->userRepository->countActiveAdmins() <= UserService::MIN_ACTIVE_ADMINS) {
-                        $warnings[] = "Systemadministrator '{$eu->username}' wird trotz Abwesenheit im LDAP nicht deaktiviert (mindestens zwei aktive Administratoren für 4AP erforderlich).";
-                        continue;
+            $activeLdapUsers = array_values(array_filter($existingLdapUsers, static fn($eu): bool => $eu->isActive));
+            $activeCount = count($activeLdapUsers);
+
+            if ($ldapUsers === [] && $activeCount > 0) {
+                $warnings[] = 'Massen-Deaktivierung abgebrochen: Verzeichnisdienst lieferte 0 Einträge zurück.';
+            } else {
+                $candidatesToDeactivate = [];
+                foreach ($activeLdapUsers as $eu) {
+                    if (!empty($eu->ldapGuid) && !isset($seenGuids[$eu->ldapGuid])) {
+                        $candidatesToDeactivate[] = $eu;
                     }
-                    $this->pdo->beginTransaction();
-                    try {
-                        $this->userRepository->deactivateUser($eu->id, $now);
-                        $this->auditLogger->record(new RecordAuditLogDto(
-                            actorUserId: $actorUserId,
-                            entityType:  'user',
-                            entityId:    $eu->id,
-                            action:      'deactivated',
-                            oldValues:   ['is_active' => 1],
-                            newValues:   ['is_active' => 0, 'reason' => 'missing_in_ldap'],
-                        ));
-                        $this->pdo->commit();
-                        $deactivated++;
-                    } catch (Throwable $e) {
-                        if ($this->pdo->inTransaction()) {
-                            $this->pdo->rollBack();
+                }
+
+                if ($activeCount >= 5 && count($candidatesToDeactivate) > ($activeCount / 2)) {
+                    $warnings[] = sprintf(
+                        'Massen-Deaktivierung abgebrochen (%d von %d aktiven LDAP-Konten würden deaktiviert).',
+                        count($candidatesToDeactivate),
+                        $activeCount
+                    );
+                } else {
+                    foreach ($candidatesToDeactivate as $eu) {
+                        if ($eu->role->value === 'admin' && $this->userRepository->countActiveAdmins() <= UserService::MIN_ACTIVE_ADMINS) {
+                            $warnings[] = "Systemadministrator '{$eu->username}' wird trotz Abwesenheit im LDAP nicht deaktiviert (mindestens zwei aktive Administratoren für 4AP erforderlich).";
+                            continue;
                         }
-                        $errors[] = "Fehler beim Deaktivieren des entfallenen Benutzers '{$eu->username}': " . $e->getMessage();
+                        $this->pdo->beginTransaction();
+                        try {
+                            $this->userRepository->deactivateUser($eu->id, $now);
+                            $this->auditLogger->record(new RecordAuditLogDto(
+                                actorUserId: $actorUserId,
+                                entityType:  'user',
+                                entityId:    $eu->id,
+                                action:      'deactivated',
+                                oldValues:   ['is_active' => 1],
+                                newValues:   ['is_active' => 0, 'reason' => 'missing_in_ldap'],
+                            ));
+                            $this->pdo->commit();
+                            $deactivated++;
+                        } catch (Throwable $e) {
+                            if ($this->pdo->inTransaction()) {
+                                $this->pdo->rollBack();
+                            }
+                            $errors[] = "Fehler beim Deaktivieren des entfallenen Benutzers '{$eu->username}': " . $e->getMessage();
+                        }
                     }
                 }
             }
@@ -439,20 +469,48 @@ class LdapSyncService
             return $config->defaultRoleId;
         }
 
-        $userGroupsLower = array_map('strtolower', $record->groups);
+        $userGroupsLower = array_map('strtolower', array_map('trim', $record->groups));
 
         foreach ($mappings as $mapping) {
-            $mappingDnLower = strtolower($mapping->groupDn);
-            $mappingNameLower = strtolower($mapping->groupName);
+            $mappingDnLower = strtolower(trim($mapping->groupDn));
+            $mappingNameLower = strtolower(trim($mapping->groupName));
 
             foreach ($userGroupsLower as $ug) {
+                if ($mappingDnLower !== '') {
+                    if ($ug === $mappingDnLower) {
+                        return $mapping->targetRoleId;
+                    }
+                    continue;
+                }
                 $cnPattern = '/(?:^|,)cn=' . preg_quote($mappingNameLower, '/') . '(?:,|$)/i';
-                if ($ug === $mappingDnLower || $ug === $mappingNameLower || preg_match($cnPattern, $ug) === 1) {
+                if ($ug === $mappingNameLower || preg_match($cnPattern, $ug) === 1) {
                     return $mapping->targetRoleId;
                 }
             }
         }
 
         return $config->defaultRoleId;
+    }
+
+    private function assertNonPrivilegedRoleId(int $roleId, string $context): void
+    {
+        try {
+            $repo = $this->roleRepository ?? new RoleRepository($this->pdo);
+            $role = $repo->findById($roleId);
+            if ($role === null) {
+                return;
+            }
+            if ($role->baseRole === UserRole::ADMIN || $role->baseRole === UserRole::REVISOR || in_array($role->slug, ['admin', 'revisor'], true)) {
+                throw new ValidationException("Privilegierte Rollen dürfen nicht als {$context} verwendet werden.");
+            }
+            $perms = $role->permissionSlugs !== [] ? $role->permissionSlugs : $repo->findPermissionSlugsByRoleId($role->id);
+            if (array_intersect($perms, RoleService::DUAL_CONTROL_PERMISSIONS) !== []) {
+                throw new ValidationException("Rollen mit 4AP-Berechtigungen dürfen nicht als {$context} verwendet werden.");
+            }
+        } catch (ValidationException $e) {
+            throw $e;
+        } catch (Throwable) {
+            // In isolierten Tests mit Mock-PDO ohne roles-Tabelle tolerieren
+        }
     }
 }

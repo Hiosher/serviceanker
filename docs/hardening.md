@@ -43,7 +43,7 @@ Gesetzt in `public/.htaccess`, `docker/apache-security.conf` und `app/Core/Respo
 | `Permissions-Policy` | `camera=(), microphone=(), geolocation=()` |
 | `Cross-Origin-Opener-Policy` | `same-origin` (`public/.htaccess`, `docker/apache-security.conf`) |
 | `Cross-Origin-Resource-Policy` | `same-origin` (`public/.htaccess`, `docker/apache-security.conf`) |
-| `Content-Security-Policy` | `default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'` (`public/.htaccess`, `docker/apache-security.conf`) |
+| `Content-Security-Policy` | `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'` (`public/.htaccess`, `docker/apache-security.conf`, `public/web.config`, `app/Core/Response.php`, `BareMetalSetupService`) |
 | `Strict-Transport-Security` | Setzt `HttpsEnforcementMiddleware` (nur bei HTTPS, konfigurierbar) |
 
 > [!NOTE]
@@ -178,7 +178,9 @@ DB_AUDIT_READONLY_PASSWORD=StarkesAuditorPasswort123!
 
 ## 6. Betrieb & Checkliste
 
-- [ ] `.env` mit eigenen, starken Werten für `DB_PASSWORD`, `DB_ROOT_PASSWORD` und `APP_KEY` (`openssl rand -hex 32`) sowie Dateirechten `0600` anlegen (`BareMetalSetupService` setzt `0600` automatisch). Die Werte aus `.env.example` sind nur Platzhalter; bleibt `ADMIN_INITIAL_PASSWORD` beim Erst-Seeding leer, generiert `DatabaseSeeder` ein zufälliges Einmalpasswort (`must_change_password = 1`).
+- [ ] `.env` mit eigenen, starken Werten für `DB_PASSWORD`, `DB_ROOT_PASSWORD` und `APP_KEY` (`openssl rand -hex 32`) sowie Dateirechten `0600` anlegen (`BareMetalSetupService`, `DatabaseMigrationService` und `deploy.sh` setzen `0600` automatisch). In `APP_ENV=production` und jeder anderen Umgebung außerhalb expliziter Dev-/Test-Modi (`local`, `dev`, `development`, `testing`) verweigern `Crypto`, `Database`, Entrypoint und Seeder unsichere Defaults bzw. fehlenden `APP_KEY` strikt (Fail-Closed).
+- [ ] **Geheimnisschutz at-rest & SSRF-Schutz:** Sämtliche Integrations-Secrets (u. a. Webhooks, LLM-API-Keys, LDAP/Mail/SCIM/CMDB) werden AES-256-GCM-verschlüsselt mit zweckgebundener Schlüsselableitung (`Crypto::derivePurposeKey`) gespeichert; ausgehende Verbindungen und Host-Prüfungen durchlaufen `UrlSafetyValidator` (inkl. IPv4-mapped/NAT64/Teredo/6to4-IPv6-Filterung und DNS-Pinning via `CURLOPT_RESOLVE`).
+- [ ] **Downloads & Links:** Unvertrauenswürdige Anhänge und SVG-Outputs werden mit `Content-Security-Policy: sandbox` und `X-Content-Type-Options: nosniff` ausgeliefert; dynamische UI-Links durchlaufen `View::safeHref()`.
 - [ ] RDBMS-Privilegientrennung (F-030) über `php bin/generate_db_grants.php` generieren und in der Datenbank ausführen.
 - [ ] `DB_MIGRATION_USERNAME` und `DB_MIGRATION_PASSWORD` in `.env` hinterlegen und `bin/migrate.php` testen.
 - [ ] `APP_ENV=production`, `APP_DEBUG=false`, `DISPLAY_ERRORS=Off`, `COMPOSE_PROFILES` leer.

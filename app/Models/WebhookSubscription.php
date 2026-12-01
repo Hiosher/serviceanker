@@ -48,7 +48,12 @@ final readonly class WebhookSubscription
             name:                  (string) $data['name'],
             targetUrl:             (string) $data['target_url'],
             httpMethod:            (string) ($data['http_method'] ?? 'POST'),
-            secretToken:           isset($data['secret_token']) && $data['secret_token'] !== '' ? (string) $data['secret_token'] : null,
+            secretToken:           (static function (mixed $raw): ?string {
+                if (!is_string($raw) || $raw === '') {
+                    return null;
+                }
+                return \App\Core\Crypto::decrypt($raw) ?? $raw;
+            })($data['secret_token'] ?? null),
             subscribedEvents:      $events,
             filterServiceCenterId: isset($data['filter_service_center_id']) ? (int) $data['filter_service_center_id'] : null,
             payloadFormat:         $format,

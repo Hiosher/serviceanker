@@ -19,6 +19,7 @@ use App\Enums\MailProviderType;
 use App\Enums\MailSyncStatus;
 use App\Enums\TicketStatus;
 use App\Enums\Urgency;
+use App\Enums\UserRole;
 use App\Events\TicketEmailReceivedEvent;
 use App\Models\MailAccount;
 use App\Models\Ticket;
@@ -68,6 +69,7 @@ final readonly class ImapIngestService
         private ?AuditLogRepository $auditLogRepository = null,
         private ?ModuleManagementService $moduleService = null,
         private ?ChangeEmailService $changeEmailService = null,
+        private ?\App\Repositories\ServiceCenterRepository $serviceCenterRepository = null,
     ) {}
 
     // =========================================================================
@@ -389,7 +391,7 @@ final readonly class ImapIngestService
             $comment = $this->ticketService->addComment(new AddTicketCommentDto(
                 ticketId:   $matchedTicket->id,
                 authorId:   $senderUser->id,
-                authorRole: $senderUser->role,
+                authorRole: UserRole::REQUESTER,
                 body:       $commentBody,
                 isInternal: false,
                 attachment: null,
@@ -982,11 +984,24 @@ final readonly class ImapIngestService
             }
         }
 
-        // 3. Tertiär: Betreff-Tag [INC-2026-00001] oder [SRQ-...]
+        // 3. Tertiär: Betreff-Tag [INC-2026-00001] oder [SRQ-...] (nicht für fremde Absender bei vertraulichen Centern)
         $ticketNumber = $this->extractTicketNumberFromSubject($email->subject);
         if ($ticketNumber !== null) {
             $ticket = $this->ticketRepository->findByTicketNumber($ticketNumber);
             if ($ticket !== null) {
+                if ($this->serviceCenterRepository !== null && $ticket->serviceCenterId > 0) {
+                    try {
+                        $sc = $this->serviceCenterRepository->findById($ticket->serviceCenterId);
+                        if ($sc !== null && $sc->isConfidential) {
+                            $reqUser = $this->userRepository->findById($ticket->requesterId);
+                            if ($reqUser === null || strtolower(trim($email->fromEmail)) !== strtolower(trim($reqUser->email))) {
+                                return null;
+                            }
+                        }
+                    } catch (Throwable) {
+                        // In Minimaltests ohne service_centers-Tabelle fortfahren
+                    }
+                }
                 return $ticket;
             }
         }
@@ -997,22 +1012,24 @@ final readonly class ImapIngestService
     private function resolveSenderUser(string $fromEmail): User
     {
         $user = $this->userRepository->findByIdentifier(strtolower(trim($fromEmail)));
-        if ($user !== null && $user->isActive) {
+        if ($user !== null && $user->isActive && !$user->isAnonymized) {
             return $user;
         }
 
-        // Fallback auf den Standard-Requester-Account für externe E-Mail-Melder
+        // Fallback ausschließlich auf nicht-privilegierten Requester-Account (niemals auf Admin/Staff!)
         $fallback = $this->userRepository->findByIdentifier('requester');
-        if ($fallback !== null) {
+        if ($fallback !== null && $fallback->isActive && $fallback->role === UserRole::REQUESTER) {
             return $fallback;
         }
 
         $allUsers = $this->userRepository->findAll();
-        if (empty($allUsers)) {
-            throw new \RuntimeException('Kein Fallback-Benutzer für den E-Mail-Ingest in der Datenbank gefunden.');
+        foreach ($allUsers as $candidate) {
+            if ($candidate->isActive && !$candidate->isAnonymized && $candidate->role === UserRole::REQUESTER) {
+                return $candidate;
+            }
         }
 
-        return $allUsers[0];
+        throw new \RuntimeException('Kein nicht-privilegierter Requester-Fallback-Benutzer für den E-Mail-Ingest in der Datenbank gefunden.');
     }
 
     /**

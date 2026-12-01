@@ -25,7 +25,11 @@ final readonly class AccessRequestController
 
     public function index(Request $request): void
     {
-        $currentUserId = (int) Session::get('user_id', 1);
+        $currentUserId = (int) Session::get('user_id', 0);
+        if ($currentUserId <= 0) {
+            Response::abort($request, 403, 'Fehlende Anmeldung.');
+            return;
+        }
         $userPositions = $this->irmRepository->findUserPositions($currentUserId, onlyActive: true);
         $allPositions = $this->irmRepository->findAllPositions(onlyActive: true);
         $cis = $this->cmdbRepository->findAll();
@@ -47,7 +51,11 @@ final readonly class AccessRequestController
 
     public function store(Request $request): void
     {
-        $currentUserId = (int) Session::get('user_id', 1);
+        $currentUserId = (int) Session::get('user_id', 0);
+        if ($currentUserId <= 0) {
+            Response::abort($request, 403, 'Fehlende Anmeldung.');
+            return;
+        }
         $recipientType = (string) $request->input('recipient_type', 'position');
         $ciId = (int) $request->input('ci_id', 0);
         $entitlementId = (int) $request->input('entitlement_id', 0);
@@ -128,7 +136,11 @@ final readonly class AccessRequestController
 
     public function myAccess(Request $request): void
     {
-        $currentUserId = (int) Session::get('user_id', 1);
+        $currentUserId = (int) Session::get('user_id', 0);
+        if ($currentUserId <= 0) {
+            Response::abort($request, 403, 'Fehlende Anmeldung.');
+            return;
+        }
         $userPositions = $this->irmRepository->findUserPositions($currentUserId, onlyActive: false);
         $userEntitlements = $this->irmRepository->findUserEntitlements($currentUserId);
 
@@ -155,7 +167,11 @@ final readonly class AccessRequestController
 
     public function teamAccess(Request $request): void
     {
-        $currentUserId = (int) Session::get('user_id', 1);
+        $currentUserId = (int) Session::get('user_id', 0);
+        if ($currentUserId <= 0) {
+            Response::abort($request, 403, 'Fehlende Anmeldung.');
+            return;
+        }
         // Ermitteln welche Stellen der aktuelle User führt
         $positions = $this->irmRepository->findAllPositions(onlyActive: true);
         $supervisedPositionIds = [];

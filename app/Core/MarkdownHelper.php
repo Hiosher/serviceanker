@@ -36,13 +36,17 @@ final class MarkdownHelper
             $text = str_replace('https://itsm.ihre-domain.de', $appUrl, $text);
         }
 
-        // 3. Fenced Code Blocks & Mermaid schützen
+        // 3. Fenced Code Blocks & Mermaid schützen (kryptografisches Nonce verhindert Platzhalter-Injektion)
+        $tokenNonce = bin2hex(random_bytes(8));
+        $codeBlockPrefix = '___CODEBLOCK_' . $tokenNonce . '_';
+        $inlineCodePrefix = '___INLINECODE_' . $tokenNonce . '_';
+
         $codeBlocks = [];
-        $text = preg_replace_callback('/```([a-zA-Z0-9_-]*)\n(.*?)```/s', function ($matches) use (&$codeBlocks): string {
+        $text = preg_replace_callback('/```([a-zA-Z0-9_-]*)\n(.*?)```/s', function ($matches) use (&$codeBlocks, $codeBlockPrefix): string {
             $rawLang = trim($matches[1]);
             $lang = htmlspecialchars($rawLang, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
             $code = htmlspecialchars($matches[2], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-            $key = '___CODEBLOCK_' . count($codeBlocks) . '___';
+            $key = $codeBlockPrefix . count($codeBlocks) . '___';
 
             if (strtolower($rawLang) === 'mermaid') {
                 $codeBlocks[$key] = NativeDiagramRenderer::render($matches[2]);
@@ -60,9 +64,9 @@ final class MarkdownHelper
 
         // 4. Inline Code schützen
         $inlineCodes = [];
-        $text = preg_replace_callback('/`([^`]+)`/', function ($matches) use (&$inlineCodes): string {
+        $text = preg_replace_callback('/`([^`]+)`/', function ($matches) use (&$inlineCodes, $inlineCodePrefix): string {
             $code = htmlspecialchars($matches[1], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-            $key = '___INLINECODE_' . count($inlineCodes) . '___';
+            $key = $inlineCodePrefix . count($inlineCodes) . '___';
             $inlineCodes[$key] = '<code class="bg-light px-1 py-0 rounded text-danger" style="font-size:0.9em;">' . $code . '</code>';
             return $key;
         }, $text) ?? $text;
@@ -216,14 +220,9 @@ final class MarkdownHelper
         }, $text) ?? $text;
 
         // 10.5 Vorhandene HTML <a href="..."> Tags ebenfalls standardisieren und Event-Handler entfernen
-        $text = preg_replace_callback('/<a\s+([^>]*?)href=["\']([^"\']+)["\']([^>]*)>/i', function ($matches) use ($docBasePath, $currentDoc): string {
-            $before = self::stripDangerousHtmlAttributes($matches[1]);
-            $rawUrl = $matches[2];
-            $after = self::stripDangerousHtmlAttributes($matches[3]);
-
-            $normalized = self::normalizeDocLink($rawUrl, $docBasePath, $currentDoc);
-            $escaped = htmlspecialchars($normalized, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-            return "<a {$before}href=\"{$escaped}\"{$after}>";
+        $text = preg_replace_callback('/<a\b((?:[^>"\']|"[^"]*"|\'[^\']*\')*?)>/i', function ($matches) use ($docBasePath, $currentDoc): string {
+            $sanitizedTag = self::sanitizeHtmlTag('<a' . $matches[1] . '>', $docBasePath, $currentDoc);
+            return $sanitizedTag;
         }, $text) ?? $text;
 
         // 11. Fettdruck (**Text**)
@@ -244,7 +243,7 @@ final class MarkdownHelper
                 continue;
             }
             // Wenn der Block bereits mit HTML-Tags beginnt, nicht in <p> kapseln
-            if (preg_match('/^<(h[1-6]|div|table|ul|ol|pre|blockquote|hr)/i', $p) || str_starts_with($p, '___CODEBLOCK_')) {
+            if (preg_match('/^<(h[1-6]|div|table|ul|ol|pre|blockquote|hr)/i', $p) || str_starts_with($p, $codeBlockPrefix)) {
                 $finalParts[] = $p;
             } else {
                 $finalParts[] = '<p class="mb-3" style="line-height:1.7;">' . nl2br($p) . '</p>';
@@ -266,36 +265,107 @@ final class MarkdownHelper
     }
 
     /**
-     * Entfernt gefährliche HTML-Tags und Inline-Event-Handler aus Markdown-Text,
-     * bevor vertrauenswürdige HTML-Strukturen erzeugt werden.
+     * Entfernt gefährliche HTML-Tags und Inline-Event-Handler aus Markdown-Text über mehrere Pässe
+     * und einen quote-bewussten Tag-/Attribut-Sanitizer (Schutz gegen verschachtelte Tags, gequotetes '>' und Slash-Separatoren).
      */
     private static function sanitizeRawHtml(string $text): string
     {
-        // Script/Style/Iframe/Object/Embed/SVG/Math inkl. Inhalt oder öffnend/schließend entschärfen
-        $text = preg_replace(
-            '#<\s*(script|style|iframe|object|embed|svg|math|form|meta|link|base)\b[^>]*>.*?</\s*\1\s*>#is',
-            '',
-            $text
-        ) ?? $text;
-        $text = preg_replace(
-            '#</?\s*(script|style|iframe|object|embed|svg|math|form|input|button|textarea|select|meta|link|base)\b[^>]*>#is',
-            '',
-            $text
-        ) ?? $text;
+        $dangerousPairPattern = '#<\s*(script|style|iframe|object|embed|svg|math|form|applet|frameset)\b(?:[^>"\']|"[^"]*"|\'[^\']*\')*>.*?</\s*\1\s*>#is';
+        $dangerousSinglePattern = '#</?\s*(script|style|iframe|object|embed|svg|math|form|input|button|textarea|select|meta|link|base|applet|frame|frameset)\b(?:[^>"\']|"[^"]*"|\'[^\']*\')*>#is';
 
-        // Inline Event-Handler (onclick=, onerror=, onload= etc.) und javascript: Attribute aus übrigen Roh-HTML-Tags entfernen
-        $text = preg_replace_callback('/<[a-zA-Z][^>]*>/', static function (array $m): string {
-            return self::stripDangerousHtmlAttributes($m[0]);
+        for ($pass = 0; $pass < 5; $pass++) {
+            $prev = $text;
+            $text = preg_replace($dangerousPairPattern, '', $text) ?? $text;
+            $text = preg_replace($dangerousSinglePattern, '', $text) ?? $text;
+            if ($text === $prev) {
+                break;
+            }
+        }
+
+        // Alle verbliebenen HTML-Tags strikt per Allowlist und quote-bewusstem Attribut-Parser bereinigen
+        $text = preg_replace_callback('#</?[a-zA-Z][a-zA-Z0-9-]*(?:\s|/)(?:[^>"\']|"[^"]*"|\'[^\']*\')*>|</?[a-zA-Z][a-zA-Z0-9-]*\s*/?>#', static function (array $m): string {
+            return self::sanitizeHtmlTag($m[0]);
         }, $text) ?? $text;
 
         return $text;
     }
 
-    private static function stripDangerousHtmlAttributes(string $fragment): string
+    private static function sanitizeHtmlTag(string $tagFragment, ?string $docBasePath = null, ?string $currentDoc = null): string
     {
-        $clean = preg_replace('/\s+on[a-z]+\s*=\s*(?:"[^"]*"|\'[^\']*\'|[^\s>]+)/i', '', $fragment) ?? $fragment;
-        $clean = preg_replace('/\s+(?:href|src|action|formaction|xlink:href)\s*=\s*(?:"\s*(?:javascript|vbscript|data)\s*:[^"]*"|\'\s*(?:javascript|vbscript|data)\s*:[^\']*\'|(?:javascript|vbscript|data)\s*:[^\s>]+)/i', ' href="#"', $clean) ?? $clean;
-        return $clean;
+        if (preg_match('#^<\s*(/?)\s*([a-zA-Z][a-zA-Z0-9-]*)(.*?)(/?)\s*>$#s', $tagFragment, $m) !== 1) {
+            return htmlspecialchars($tagFragment, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        }
+
+        $isClosing = $m[1] === '/';
+        $tagName = strtolower($m[2]);
+        $attrPart = $m[3];
+        $selfClose = $m[4] === '/' ? ' /' : '';
+
+        $allowedTags = [
+            'p', 'br', 'strong', 'b', 'em', 'i', 'u', 's', 'del', 'code', 'pre',
+            'blockquote', 'ul', 'ol', 'li', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
+            'hr', 'table', 'thead', 'tbody', 'tr', 'th', 'td', 'a', 'img', 'span',
+            'div', 'details', 'summary', 'sup', 'sub', 'kbd', 'mark',
+        ];
+        if (!in_array($tagName, $allowedTags, true)) {
+            return '';
+        }
+        if ($isClosing) {
+            return "</{$tagName}>";
+        }
+
+        $allowedAttrs = [
+            'href', 'src', 'alt', 'title', 'class', 'id', 'colspan', 'rowspan',
+            'align', 'width', 'height', 'open', 'target', 'rel', 'data-section',
+        ];
+
+        $attrsOut = [];
+        // Attribute mit Leerzeichen oder '/' als Trenner erkennen (z. B. <img/src=x/onerror=...>)
+        if (preg_match_all('#(?:^|[\s/]+)([a-zA-Z][a-zA-Z0-9:-]*)(?:\s*=\s*(?:"([^"]*)"|\'([^\']*)\'|([^\s/>]+)))?#', $attrPart, $attrMatches, PREG_SET_ORDER)) {
+            foreach ($attrMatches as $am) {
+                $attrName = strtolower($am[1]);
+                if (str_starts_with($attrName, 'on') || !in_array($attrName, $allowedAttrs, true)) {
+                    continue;
+                }
+                $rawVal = $am[2] !== '' ? $am[2] : ($am[3] !== '' ? $am[3] : ($am[4] ?? ''));
+
+                if ($attrName === 'href' || $attrName === 'src') {
+                    if ($attrName === 'href' && $docBasePath !== null) {
+                        $safeVal = self::normalizeDocLink($rawVal, $docBasePath, $currentDoc);
+                    } else {
+                        $safeVal = self::sanitizeUrlAttribute($rawVal);
+                    }
+                    $attrsOut[$attrName] = htmlspecialchars($safeVal, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+                } elseif ($attrName === 'target') {
+                    $cleanTarget = strtolower(trim($rawVal));
+                    if (in_array($cleanTarget, ['_blank', '_self'], true)) {
+                        $attrsOut['target'] = $cleanTarget;
+                        if ($cleanTarget === '_blank') {
+                            $attrsOut['rel'] = 'noopener noreferrer';
+                        }
+                    }
+                } else {
+                    $attrsOut[$attrName] = htmlspecialchars($rawVal, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+                }
+            }
+        }
+
+        $renderedAttrs = '';
+        foreach ($attrsOut as $k => $v) {
+            $renderedAttrs .= ($k === 'open' && $v === '') ? ' open' : " {$k}=\"{$v}\"";
+        }
+
+        return "<{$tagName}{$renderedAttrs}{$selfClose}>";
+    }
+
+    private static function sanitizeUrlAttribute(string $rawUrl): string
+    {
+        $decoded = trim(html_entity_decode($rawUrl, ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+        $schemeCheck = preg_replace('/[\x00-\x20]+/', '', strtolower($decoded)) ?? '';
+        if (preg_match('/^(?:javascript|vbscript|data|file):/i', $schemeCheck) === 1) {
+            return '#';
+        }
+        return $decoded === '' ? '#' : $decoded;
     }
 
     /**
@@ -376,6 +446,12 @@ final class MarkdownHelper
 
             $clean = ltrim((string) $clean, '/');
             return $docBasePath . '?doc=' . $clean . $hash;
+        }
+
+        // Schema-Prüfung zwingend ERST NACH Entfernung aller Pfad-/Host-Präfixe (/admin/, localhost:8080 etc.) wiederholen
+        $finalSchemeCheck = preg_replace('/[\x00-\x20]+/', '', strtolower(html_entity_decode($url, ENT_QUOTES | ENT_HTML5, 'UTF-8'))) ?? '';
+        if (preg_match('/^(?:javascript|vbscript|data|file):/i', $finalSchemeCheck) === 1 || str_starts_with($url, '//')) {
+            return '#';
         }
 
         return $url . $hash;
@@ -560,7 +636,7 @@ final class MarkdownHelper
             } else {
                 if ($lastIdx >= 0) {
                     $trimmed = trim($line);
-                    if (str_starts_with($trimmed, '___CODEBLOCK_')) {
+                    if (preg_match('/^___CODEBLOCK_[a-f0-9]+_\d+___/', $trimmed) === 1) {
                         $items[$lastIdx]['content'] .= "\n" . $trimmed;
                     } else {
                         $items[$lastIdx]['content'] .= ' ' . $trimmed;

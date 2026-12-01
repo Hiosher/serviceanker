@@ -418,7 +418,11 @@ final class IconHelper
         }
 
         foreach ($attributes as $key => $val) {
-            $k = htmlspecialchars((string) $key, ENT_QUOTES, 'UTF-8');
+            $keyStr = trim((string) $key);
+            if ($keyStr === '' || stripos($keyStr, 'on') === 0 || preg_match('/^[a-zA-Z_:][a-zA-Z0-9_.:-]*$/', $keyStr) !== 1) {
+                continue;
+            }
+            $k = htmlspecialchars($keyStr, ENT_QUOTES, 'UTF-8');
             $v = htmlspecialchars((string) $val, ENT_QUOTES, 'UTF-8');
             $attrStrings[] = "{$k}=\"{$v}\"";
         }

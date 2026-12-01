@@ -16,6 +16,7 @@ use App\DTOs\UpdateRolePermissionsDto;
 use App\Enums\PermissionGrantStatus;
 use App\Enums\PermissionGrantType;
 use App\Enums\UserRole;
+use App\Exceptions\AuthorizationException;
 use App\Exceptions\ValidationException;
 use App\Models\PermissionGrantRequest;
 use App\Models\Role;
@@ -90,6 +91,24 @@ final class RoleService
 
         if ($this->roleRepository->findBySlug($slug) !== null) {
             throw new ValidationException("Eine Rolle mit dem Slug '{$slug}' existiert bereits.");
+        }
+
+        // Privilege-Ceiling & Schutz privilegierter Basisrollen bei Rollenerstellung
+        if ($dto->actorBaseRole !== null && $dto->actorBaseRole !== UserRole::ADMIN) {
+            if ($dto->baseRole === UserRole::ADMIN || $dto->baseRole === UserRole::REVISOR) {
+                throw new AuthorizationException(
+                    'Zugriff verweigert: Nur Administratoren dürfen Rollen mit Basisrolle Admin oder Revisor anlegen.'
+                );
+            }
+            if ($dto->actorPermissions !== null) {
+                foreach ($dto->permissionSlugs as $permSlug) {
+                    if (!in_array($permSlug, $dto->actorPermissions, true)) {
+                        throw new AuthorizationException(
+                            "Zugriff verweigert: Du kannst keine Berechtigung ('{$permSlug}') vergeben, die du selbst nicht besitzt."
+                        );
+                    }
+                }
+            }
         }
 
         $dualControlPerms = $this->getDualControlPermissionSlugs();
@@ -201,6 +220,33 @@ final class RoleService
         }
 
         $baseRole = $role->isSystem ? $role->baseRole : $dto->baseRole;
+
+        if ($dto->actorBaseRole !== null && $dto->actorBaseRole !== UserRole::ADMIN) {
+            $oldPerms = $this->roleRepository->findPermissionSlugsByRoleId($role->id);
+            $dcPerms = $this->getDualControlPermissionSlugs();
+            if (
+                $role->baseRole === UserRole::ADMIN
+                || $role->baseRole === UserRole::REVISOR
+                || $baseRole === UserRole::ADMIN
+                || $baseRole === UserRole::REVISOR
+                || array_intersect($oldPerms, $dcPerms) !== []
+            ) {
+                throw new AuthorizationException(
+                    'Zugriff verweigert: Nur Administratoren dürfen privilegierte Rollen bearbeiten.'
+                );
+            }
+        }
+
+        if (
+            !$role->isSystem
+            && $role->baseRole !== $baseRole
+            && ($baseRole === UserRole::ADMIN || $baseRole === UserRole::REVISOR)
+            && $this->roleRepository->countAssignedUsers($role->id) > 0
+        ) {
+            throw new ValidationException(
+                'Eine Rolle mit bereits zugewiesenen Benutzern darf nicht nachträglich zur privilegierten Basisrolle hochgestuft werden (4-Augen-Prinzip).'
+            );
+        }
 
         $this->pdo->beginTransaction();
         try {
@@ -442,12 +488,32 @@ final class RoleService
         $oldPermissions = $this->roleRepository->findPermissionSlugsByRoleId($role->id);
         $dualControlPerms = $this->getDualControlPermissionSlugs();
 
-        // Prüfen, ob die Rolle bereits mindestens eine 4AP-Berechtigung besitzt
-        $isRoleAlreadyPrivileged = false;
-        foreach ($oldPermissions as $p) {
-            if (in_array($p, $dualControlPerms, true)) {
-                $isRoleAlreadyPrivileged = true;
-                break;
+        // Prüfen, ob die Rolle bereits privilegiert ist (Basisrolle Admin/Revisor ODER mindestens ein 4AP-Recht)
+        $isRoleAlreadyPrivileged = ($role->baseRole === UserRole::ADMIN || $role->baseRole === UserRole::REVISOR || $role->slug === 'admin' || $role->slug === 'revisor');
+        if (!$isRoleAlreadyPrivileged) {
+            foreach ($oldPermissions as $p) {
+                if (in_array($p, $dualControlPerms, true)) {
+                    $isRoleAlreadyPrivileged = true;
+                    break;
+                }
+            }
+        }
+
+        // Privilege-Ceiling für Nicht-Administratoren mit `role.manage`
+        if ($dto->actorBaseRole !== null && $dto->actorBaseRole !== UserRole::ADMIN) {
+            if ($isRoleAlreadyPrivileged) {
+                throw new AuthorizationException(
+                    'Zugriff verweigert: Nur Administratoren dürfen Berechtigungen privilegierter Rollen ändern.'
+                );
+            }
+            if ($dto->actorPermissions !== null) {
+                foreach ($dto->permissionSlugs as $slug) {
+                    if (!in_array($slug, $oldPermissions, true) && !in_array($slug, $dto->actorPermissions, true)) {
+                        throw new AuthorizationException(
+                            "Zugriff verweigert: Du kannst keine Berechtigung ('{$slug}') vergeben, die du selbst nicht besitzt."
+                        );
+                    }
+                }
             }
         }
 

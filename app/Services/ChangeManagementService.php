@@ -552,6 +552,17 @@ final readonly class ChangeManagementService
 
         $this->assertValidPhaseTransition($change->changePhase, $targetPhase);
 
+        // CAB-/Workflow-Pflicht: Ohne abgeschlossene Genehmigungen kein direkter Übergang in SCHEDULED/IMPLEMENTING (außer Emergency Fast-Track)
+        if (
+            !$change->isEmergencyFastTrack
+            && in_array($change->changePhase, [ChangePhase::SUBMITTED, ChangePhase::CAB_REVIEW], true)
+            && in_array($targetPhase, [ChangePhase::SCHEDULED, ChangePhase::IMPLEMENTING], true)
+            && $this->workflowService !== null
+            && $this->workflowService->hasUnresolvedApprovals($change->id)
+        ) {
+            throw new ValidationException('Dieses Change-Vorhaben erfordert vor der Durchführung den positiven Abschluss aller offenen Genehmigungsstufen.');
+        }
+
         $actualStart = $change->actualStartAt;
         $actualEnd   = $change->actualEndAt;
         $outcome     = $change->outcome;
@@ -736,6 +747,11 @@ final readonly class ChangeManagementService
             }
             throw $e;
         }
+    }
+
+    public function getAttachmentStorageDir(): string
+    {
+        return $this->attachmentStorageDir;
     }
 
     public function getAttachmentForDownload(int $changeId, int $attachmentId): array
@@ -1149,11 +1165,15 @@ final readonly class ChangeManagementService
         }
 
         if (!is_dir($this->attachmentStorageDir)) {
-            mkdir($this->attachmentStorageDir, 0770, true);
+            mkdir($this->attachmentStorageDir, 0750, true);
         }
 
         $safeOrig = basename($origName);
         $ext = strtolower(pathinfo($safeOrig, PATHINFO_EXTENSION));
+        $blockedExts = ['php', 'phtml', 'php3', 'php4', 'php5', 'php7', 'php8', 'phar', 'html', 'htm', 'svg', 'js', 'mjs', 'sh', 'bash', 'bat', 'cmd', 'ps1', 'exe', 'dll', 'com', 'msi'];
+        if ($ext !== '' && in_array($ext, $blockedExts, true)) {
+            throw new ValidationException("Dateityp '.{$ext}' ist aus Sicherheitsgründen nicht zulässig.");
+        }
         $storedName = bin2hex(random_bytes(16)) . ($ext !== '' ? '.' . preg_replace('/[^a-z0-9]/', '', $ext) : '');
         $targetPath = rtrim($this->attachmentStorageDir, '/') . '/' . $storedName;
 
@@ -1162,9 +1182,25 @@ final readonly class ChangeManagementService
             throw new ValidationException('Die hochgeladene Datei konnte nicht gelesen werden.');
         }
         file_put_contents($targetPath, $content);
+        @chmod($targetPath, 0640);
 
         $sha256 = hash('sha256', $content);
-        $mime = function_exists('mime_content_type') ? ((string) (mime_content_type($targetPath) ?: 'application/octet-stream')) : 'application/octet-stream';
+        $mime = 'application/octet-stream';
+        if (class_exists(\finfo::class)) {
+            $finfo = new \finfo(FILEINFO_MIME_TYPE);
+            $probe = $finfo->file($targetPath);
+            if (is_string($probe) && $probe !== '') {
+                $mime = $probe;
+            }
+        } elseif (function_exists('mime_content_type')) {
+            $mime = (string) (mime_content_type($targetPath) ?: 'application/octet-stream');
+        }
+        foreach (['application/x-php', 'text/x-php', 'application/x-httpd-php', 'text/html', 'image/svg+xml', 'application/javascript', 'text/javascript'] as $blockedMime) {
+            if (str_contains(strtolower($mime), $blockedMime)) {
+                @unlink($targetPath);
+                throw new ValidationException('Dieser MIME-Typ ist aus Sicherheitsgründen nicht zulässig.');
+            }
+        }
 
         return $this->changeRepository->insertAttachment(
             changeId:         $changeId,

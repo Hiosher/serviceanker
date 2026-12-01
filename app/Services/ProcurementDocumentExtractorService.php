@@ -104,11 +104,11 @@ class ProcurementDocumentExtractorService
             foreach ($matches[1] as $streamData) {
                 $decoded = $streamData;
                 if (function_exists('gzuncompress')) {
-                    $inflated = @gzuncompress($streamData);
+                    $inflated = @gzuncompress($streamData, 10485760);
                     if (is_string($inflated) && $inflated !== '') {
                         $decoded = $inflated;
                     } else {
-                        $inflatedRaw = @gzinflate($streamData);
+                        $inflatedRaw = @gzinflate($streamData, 10485760);
                         if (is_string($inflatedRaw) && $inflatedRaw !== '') {
                             $decoded = $inflatedRaw;
                         }

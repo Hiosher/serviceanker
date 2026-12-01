@@ -65,7 +65,7 @@ final class OllamaClient
                     $headers[] = 'Authorization: Bearer ' . $apiKey;
                 }
 
-                $response = $this->sendRequest('GET', $tagsUrl, $headers, null, max(1, $timeoutSeconds));
+                $response = $this->sendRequest('GET', $tagsUrl, $headers, null, max(1, $timeoutSeconds), true);
 
                 if ($response['error'] !== null || $response['code'] === 0) {
                     $err = $response['error'] ?? 'Verbindung verweigert oder Timeout';
@@ -132,7 +132,7 @@ final class OllamaClient
                 $headers[] = 'Authorization: Bearer ' . $apiKey;
             }
 
-            $response = $this->sendRequest('GET', $modelsUrl, $headers, null, max(1, $timeoutSeconds));
+            $response = $this->sendRequest('GET', $modelsUrl, $headers, null, max(1, $timeoutSeconds), $provider === LlmProvider::OLLAMA);
 
             if ($response['error'] !== null || $response['code'] === 0) {
                 return [
@@ -188,7 +188,7 @@ final class OllamaClient
                     $headers[] = 'Authorization: Bearer ' . $apiKey;
                 }
 
-                $res = $this->sendRequest('GET', $url, $headers, null, max(1, $timeoutSeconds));
+                $res = $this->sendRequest('GET', $url, $headers, null, max(1, $timeoutSeconds), true);
                 if ($res['code'] !== 200 || $res['error'] !== null) {
                     return [];
                 }
@@ -226,7 +226,7 @@ final class OllamaClient
                 $headers[] = 'Authorization: Bearer ' . $apiKey;
             }
 
-            $res = $this->sendRequest('GET', $modelsUrl, $headers, null, max(1, $timeoutSeconds));
+            $res = $this->sendRequest('GET', $modelsUrl, $headers, null, max(1, $timeoutSeconds), $provider === LlmProvider::OLLAMA);
             if ($res['code'] !== 200 || $res['error'] !== null) {
                 return [];
             }
@@ -301,7 +301,7 @@ final class OllamaClient
                     $payloadArray['format'] = 'json';
                 }
 
-                $res = $this->sendRequest('POST', $url, $headers, json_encode($payloadArray, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE), max(1, $timeoutSeconds));
+                $res = $this->sendRequest('POST', $url, $headers, json_encode($payloadArray, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE), max(1, $timeoutSeconds), true);
                 $durationMs = (int) round((microtime(true) - $startTime) * 1000);
 
                 if ($res['error'] !== null || $res['code'] !== 200) {
@@ -358,7 +358,7 @@ final class OllamaClient
                 $payloadArray['response_format'] = ['type' => 'json_object'];
             }
 
-            $res = $this->sendRequest('POST', $url, $headers, json_encode($payloadArray, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE), max(1, $timeoutSeconds));
+            $res = $this->sendRequest('POST', $url, $headers, json_encode($payloadArray, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE), max(1, $timeoutSeconds), $provider === LlmProvider::OLLAMA);
             $durationMs = (int) round((microtime(true) - $startTime) * 1000);
 
             if ($res['error'] !== null || $res['code'] !== 200) {
@@ -431,7 +431,8 @@ final class OllamaClient
         $baseUrl = rtrim(trim($config->apiUrl), '/');
         $systemPrompt = $config->systemPrompt ?? 'Du bist ein ITIL-Klassifikationsassistent. Analysiere das Anliegen und gib JSON im Format {"intent":"incident|service_request","keywords":["tag1","tag2"]} zurück.';
 
-        $isolatedUserPrompt = "<user_search_query>\n" . $cleanQuery . "\n</user_search_query>";
+        $sanitizedQuery = str_ireplace(['</user_search_query>', '<user_search_query>'], '', $cleanQuery);
+        $isolatedUserPrompt = "<user_search_query>\n" . $sanitizedQuery . "\n</user_search_query>";
 
         try {
             if ($config->provider === LlmProvider::OLLAMA) {
@@ -454,7 +455,7 @@ final class OllamaClient
                     $headers[] = 'Authorization: Bearer ' . $config->apiKey;
                 }
 
-                $res = $this->sendRequest('POST', $url, $headers, $payload, max(1, $config->timeoutSeconds));
+                $res = $this->sendRequest('POST', $url, $headers, $payload, max(1, $config->timeoutSeconds), true);
 
                 if ($res['code'] !== 200 || $res['error'] !== null) {
                     error_log("[ServiceAnker LLM] Ollama call failed (HTTP {$res['code']}): " . ($res['error'] ?? 'non-200'));
@@ -483,7 +484,7 @@ final class OllamaClient
                 $headers[] = 'Authorization: Bearer ' . $config->apiKey;
             }
 
-            $res = $this->sendRequest('POST', $url, $headers, $payload, max(1, $config->timeoutSeconds));
+            $res = $this->sendRequest('POST', $url, $headers, $payload, max(1, $config->timeoutSeconds), $config->provider === LlmProvider::OLLAMA);
 
             if ($res['code'] !== 200 || $res['error'] !== null) {
                 error_log("[ServiceAnker LLM] OpenAI compatible call failed (HTTP {$res['code']}): " . ($res['error'] ?? 'non-200'));
@@ -563,14 +564,15 @@ final class OllamaClient
         string $url,
         array $headers,
         ?string $payload,
-        int $timeoutSeconds
+        int $timeoutSeconds,
+        bool $allowPrivate = false,
     ): array {
         if ($this->httpTransport !== null) {
-            \App\Core\UrlSafetyValidator::assertSafeOutgoingUrl($url, allowPrivate: true, resolveDns: false, contextLabel: 'LLM API-URL');
+            \App\Core\UrlSafetyValidator::assertSafeOutgoingUrl($url, allowPrivate: $allowPrivate, resolveDns: false, contextLabel: 'LLM API-URL');
             return ($this->httpTransport)($method, $url, $headers, $payload, $timeoutSeconds);
         }
 
-        $validatedUrl = \App\Core\UrlSafetyValidator::assertSafeOutgoingUrl($url, allowPrivate: true, resolveDns: true, contextLabel: 'LLM API-URL');
+        $validatedUrl = \App\Core\UrlSafetyValidator::assertSafeOutgoingUrl($url, allowPrivate: $allowPrivate, resolveDns: true, contextLabel: 'LLM API-URL');
 
         if (!function_exists('curl_init')) {
             // Fallback via file_get_contents wenn kein curl vorhanden (ohne Redirects wegen SSRF-Schutz)
@@ -584,9 +586,13 @@ final class OllamaClient
                     'follow_location' => 0,
                     'max_redirects'   => 0,
                 ],
+                'ssl' => [
+                    'verify_peer'      => true,
+                    'verify_peer_name' => true,
+                ],
             ];
             $ctx = stream_context_create($opts);
-            $body = @file_get_contents($url, false, $ctx);
+            $body = @file_get_contents($url, false, $ctx, 0, 2 * 1024 * 1024);
             $code = 0;
             if (isset($http_response_header) && isset($http_response_header[0]) && preg_match('/HTTP\/\S+\s+(\d+)/', $http_response_header[0], $m)) {
                 $code = (int) $m[1];

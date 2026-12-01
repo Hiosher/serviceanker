@@ -9,6 +9,7 @@ final readonly class CreateRoleDto
 {
     /**
      * @param list<string> $permissionSlugs
+     * @param list<string>|null $actorPermissions
      */
     public function __construct(
         public string $slug,
@@ -19,5 +20,7 @@ final readonly class CreateRoleDto
         public int $actorUserId,
         public string $ipAddress,
         public string $userAgent,
+        public ?UserRole $actorBaseRole = null,
+        public ?array $actorPermissions = null,
     ) {}
 }

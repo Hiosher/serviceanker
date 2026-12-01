@@ -40,7 +40,7 @@ final readonly class LdapAuthService
     /**
      * @return array{user: User, permissions: list<string>}|null
      */
-    public function attemptLdapLogin(string $username, string $password, string $ipAddress, string $userAgent): ?array
+    public function attemptLdapLogin(string $username, string $password, string $ipAddress, string $userAgent, bool $deferLoginRecord = false): ?array
     {
         $config = $this->configRepository->findConfig();
         if ($config === null || !$config->isEnabled) {
@@ -70,9 +70,12 @@ final readonly class LdapAuthService
             ?? $this->userRepository->findByUsername($ldapUser->username)
             ?? $this->userRepository->findByIdentifier($ldapUser->email);
 
-        if ($user !== null && $user->authSource !== 'ldap') {
-            if (in_array($user->role->value, ['admin', 'revisor'], true)) {
+        if ($user !== null) {
+            if ($user->authSource !== 'ldap' && in_array($user->role->value, ['admin', 'revisor'], true)) {
                 throw new ValidationException('Lokale Administrator- oder Prüferkonten können nicht durch LDAP-Logins übernommen werden.');
+            }
+            if ($user->isLocked($now)) {
+                throw new ValidationException('Dieses Benutzerkonto ist wegen zu vieler Fehlversuche vorübergehend gesperrt.');
             }
         }
 
@@ -114,7 +117,9 @@ final readonly class LdapAuthService
                     userAgent:   $userAgent,
                 ));
 
-                $this->userRepository->recordSuccessfulLogin($newUserId, $now);
+                if (!$deferLoginRecord) {
+                    $this->userRepository->recordSuccessfulLogin($newUserId, $now);
+                }
 
                 $this->auditLogger->record(new RecordAuditLogDto(
                     actorUserId: $newUserId,
@@ -159,7 +164,9 @@ final readonly class LdapAuthService
                     );
                 }
 
-                $this->userRepository->recordSuccessfulLogin($user->id, $now);
+                if (!$deferLoginRecord) {
+                    $this->userRepository->recordSuccessfulLogin($user->id, $now);
+                }
 
                 $this->auditLogger->record(new RecordAuditLogDto(
                     actorUserId: $user->id,
@@ -205,15 +212,21 @@ final readonly class LdapAuthService
             return $config->defaultRoleId;
         }
 
-        $userGroupsLower = array_map('strtolower', $userRecord->groups);
+        $userGroupsLower = array_map('strtolower', array_map('trim', $userRecord->groups));
 
         foreach ($mappings as $mapping) {
-            $mappingDnLower = strtolower($mapping->groupDn);
-            $mappingNameLower = strtolower($mapping->groupName);
+            $mappingDnLower = strtolower(trim($mapping->groupDn));
+            $mappingNameLower = strtolower(trim($mapping->groupName));
 
             foreach ($userGroupsLower as $ug) {
+                if ($mappingDnLower !== '') {
+                    if ($ug === $mappingDnLower) {
+                        return $mapping->targetRoleId;
+                    }
+                    continue;
+                }
                 $cnPattern = '/(?:^|,)cn=' . preg_quote($mappingNameLower, '/') . '(?:,|$)/i';
-                if ($ug === $mappingDnLower || $ug === $mappingNameLower || preg_match($cnPattern, $ug) === 1) {
+                if ($ug === $mappingNameLower || preg_match($cnPattern, $ug) === 1) {
                     return $mapping->targetRoleId;
                 }
             }

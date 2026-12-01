@@ -223,6 +223,10 @@ final readonly class ChangeWorkflowService
             throw new AuthorizationException('Du bist für diese Change-Freigabe nicht berechtigt.');
         }
 
+        if ($dto->decision === ApprovalStatus::APPROVED && $change->requesterId === $dto->actorUserId) {
+            throw new AuthorizationException('Selbstfreigabe nicht zulässig: Als Change-Antragsteller kannst du deinen eigenen Change nicht freigeben (4-Augen-Prinzip).');
+        }
+
         $now = $this->clock->now()->setTimezone($this->utc);
         $comment = $dto->comment !== null && trim($dto->comment) !== '' ? trim($dto->comment) : null;
 
@@ -360,6 +364,17 @@ final readonly class ChangeWorkflowService
         }
 
         return $roleSlug === 'approver';
+    }
+
+    public function hasUnresolvedApprovals(int $changeId): bool
+    {
+        $approvals = $this->workflowRepository->findApprovalsByChangeId($changeId);
+        foreach ($approvals as $approval) {
+            if ($approval->status !== ApprovalStatus::APPROVED) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

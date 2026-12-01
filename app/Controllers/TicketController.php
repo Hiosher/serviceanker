@@ -1114,7 +1114,7 @@ final readonly class TicketController
 
     private function currentUserRole(): UserRole
     {
-        $slug = (string) Session::get('role_slug', UserRole::REQUESTER->value);
+        $slug = (string) Session::get('base_role', Session::get('role_slug', UserRole::REQUESTER->value));
         return UserRole::tryFrom($slug) ?? UserRole::REQUESTER;
     }
 }

@@ -46,8 +46,12 @@ class MailMonitorRepository
         }
 
         if ($search !== null && trim($search) !== '') {
-            $where[] = "(mq.`recipient_email` LIKE :search OR mq.`subject` LIKE :search OR mq.`message_id_header` LIKE :search)";
-            $params[':search'] = '%' . trim($search) . '%';
+            $escaped = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], trim($search));
+            $term = '%' . $escaped . '%';
+            $where[] = "(mq.`recipient_email` LIKE :search1 OR mq.`subject` LIKE :search2 OR mq.`message_id_header` LIKE :search3)";
+            $params[':search1'] = $term;
+            $params[':search2'] = $term;
+            $params[':search3'] = $term;
         }
 
         $whereClause = $where !== [] ? 'WHERE ' . implode(' AND ', $where) : '';
@@ -101,8 +105,12 @@ class MailMonitorRepository
         }
 
         if ($search !== null && trim($search) !== '') {
-            $where[] = "(mq.`recipient_email` LIKE :search OR mq.`subject` LIKE :search OR mq.`message_id_header` LIKE :search)";
-            $params[':search'] = '%' . trim($search) . '%';
+            $escaped = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], trim($search));
+            $term = '%' . $escaped . '%';
+            $where[] = "(mq.`recipient_email` LIKE :search1 OR mq.`subject` LIKE :search2 OR mq.`message_id_header` LIKE :search3)";
+            $params[':search1'] = $term;
+            $params[':search2'] = $term;
+            $params[':search3'] = $term;
         }
 
         $whereClause = $where !== [] ? 'WHERE ' . implode(' AND ', $where) : '';
@@ -243,8 +251,12 @@ class MailMonitorRepository
         }
 
         if ($search !== null && trim($search) !== '') {
-            $where[] = "(mil.`sender_email` LIKE :search OR mil.`subject` LIKE :search OR mil.`message_id` LIKE :search)";
-            $params[':search'] = '%' . trim($search) . '%';
+            $escaped = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], trim($search));
+            $term = '%' . $escaped . '%';
+            $where[] = "(mil.`sender_email` LIKE :search1 OR mil.`subject` LIKE :search2 OR mil.`message_id` LIKE :search3)";
+            $params[':search1'] = $term;
+            $params[':search2'] = $term;
+            $params[':search3'] = $term;
         }
 
         $whereClause = $where !== [] ? 'WHERE ' . implode(' AND ', $where) : '';
@@ -302,8 +314,12 @@ class MailMonitorRepository
         }
 
         if ($search !== null && trim($search) !== '') {
-            $where[] = "(mil.`sender_email` LIKE :search OR mil.`subject` LIKE :search OR mil.`message_id` LIKE :search)";
-            $params[':search'] = '%' . trim($search) . '%';
+            $escaped = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], trim($search));
+            $term = '%' . $escaped . '%';
+            $where[] = "(mil.`sender_email` LIKE :search1 OR mil.`subject` LIKE :search2 OR mil.`message_id` LIKE :search3)";
+            $params[':search1'] = $term;
+            $params[':search2'] = $term;
+            $params[':search3'] = $term;
         }
 
         $whereClause = $where !== [] ? 'WHERE ' . implode(' AND ', $where) : '';

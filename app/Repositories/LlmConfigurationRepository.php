@@ -49,7 +49,8 @@ class LlmConfigurationRepository
     public function save(UpdateLlmConfigDto $dto, int $id = 1): void
     {
         $nowStr = (new \DateTimeImmutable('now', new \DateTimeZone('UTC')))->format('Y-m-d H:i:s');
-        $apiKey = $dto->apiKey !== null && $dto->apiKey !== '' ? $dto->apiKey : null;
+        $rawApiKey = $dto->apiKey !== null && $dto->apiKey !== '' ? $dto->apiKey : null;
+        $apiKey = $rawApiKey !== null ? (\App\Core\Crypto::encrypt($rawApiKey) ?? $rawApiKey) : null;
 
         $checkStmt = $this->pdo->prepare("SELECT COUNT(*) FROM `llm_configurations` WHERE `id` = :id");
         $checkStmt->execute([':id' => $id]);
