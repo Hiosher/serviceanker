@@ -65,7 +65,11 @@ final readonly class EntitlementController
             isActive:            (bool) $request->input('is_active', true),
         );
 
-        $actorUserId = (int) Session::get('user_id', 1);
+        $actorUserId = (int) Session::get('user_id', 0);
+        if ($actorUserId <= 0) {
+            Response::abort(403, 'Nicht authentifiziert.');
+            return;
+        }
 
         try {
             $created = $this->irmService->createEntitlement(
@@ -101,7 +105,11 @@ final readonly class EntitlementController
             isActive:            (bool) $request->input('is_active', 0),
         );
 
-        $actorUserId = (int) Session::get('user_id', 1);
+        $actorUserId = (int) Session::get('user_id', 0);
+        if ($actorUserId <= 0) {
+            Response::abort(403, 'Nicht authentifiziert.');
+            return;
+        }
 
         try {
             $updated = $this->irmService->updateEntitlement(

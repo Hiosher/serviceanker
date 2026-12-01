@@ -22,7 +22,7 @@ if (!defined('STDOUT')) {
     call_user_func('define', 'STDOUT', fopen('php://stdout', 'w') ?: fopen('php://output', 'w'));
 }
 
-if (PHP_SAPI !== 'cli' && isset($_SERVER['REMOTE_ADDR'])) {
+if (PHP_SAPI !== 'cli') {
     http_response_code(403);
     exit('Dieses Skript darf ausschließlich über die Kommandozeile (CLI) ausgeführt werden.' . PHP_EOL);
 }

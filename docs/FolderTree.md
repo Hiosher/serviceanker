@@ -9,8 +9,9 @@ serviceanker/                       # Repository-Root
 │
 ├── .agents/                                # Regeln und Definitionen für KI-Coding-Agenten
 │   └── rules/                              # Verbindliche Richtlinien für LLM-Agenten
-│       ├── documentation_maintenance.md
-│       └── gui_guidelines.md
+│       ├── documentation_maintenance.md    # Synchronisations- & Documentation-as-Code-Regel
+│       ├── gui_guidelines.md               # Verbindliche GUI-, View- & Link-Escaping-Richtlinie
+│       └── security_guidelines.md          # Verbindliche Security- & Hardening-Invarianten
 ├── .dockerignore                           # Ausschlussregeln für Docker-Build-Kontexte
 ├── .env.example                            # Vorlage für Umgebungsvariablen (im Git)
 ├── .gitattributes                          # Git-Attribute (Line-Endings, Diff-Verhalten)
@@ -1304,6 +1305,7 @@ serviceanker/                       # Repository-Root
 │   ├── index.php                           # Front-Controller (Einstiegspunkt für HTTP-Requests)
 │   └── web.config
 ├── README.md                               # Projektüberblick & Schnellstartanleitung
+├── SECURITY.md                             # Sicherheitsrichtlinie & Responsible-Disclosure-Prozess
 ├── storage/                                # Dateispeicher (außerhalb des Document Roots)
 │   ├── .gitkeep
 │   ├── attachments/                        # Sichere Ticket-Dateianhänge (nicht öffentlich)

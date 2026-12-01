@@ -490,10 +490,12 @@ Die Benutzeroberfläche spricht konsequent **klares, verständliches Deutsch** i
 1. **Logikfreie View-Templates:**
    * In Views unter `views/` befinden sich keine SQL-Queries, keine Repository-Aufrufe und keine Geschäftslogik.
    * Views enthalten nur Kontrollstrukturen (`if`, `foreach`, `switch`) zur reinen Ausgabe.
-2. **Konsequenter XSS-Schutz durch `e(...)`:**
-   * Jede dynamische Variable **muss** mit `<?= e($wert) ?>` maskiert werden.
+2. **Konsequenter XSS-Schutz durch `e(...)` und `safe_href(...)`:**
+   * Jede dynamische Textausgabe in HTML-Kontexten **muss** mit `<?= e($wert) ?>` maskiert werden.
+   * Jede dynamische URL in `href="..."`-Attributen (z. B. Bridge-Links, externe CI-URLs, benutzerdefinierte Quick-Links) **muss** mit `<?= safe_href($url) ?>` (`App\Core\View::safeHref()`) abgesichert werden, um `javascript:`-, `data:`-, `vbscript:`- und protokollrelative `//`-Injektionen zu blockieren. `safe_href()` escaped das Ergebnis bereits HTML-sicher und darf **nicht** zusätzlich mit `e(...)` umschlossen werden.
+   * Escaping-Hilfsfunktionen in ES6-Modulen (`public/assets/js/modules/`) müssen bei HTML- und Attribut-Interpolationen ausnahmslos alle fünf Zeichen (`&`, `<`, `>`, `"` und `'`) maskieren.
    * `echo $wert;` ohne Maskierung ist im gesamten Projekt verboten.
 3. **Strikte Trennung von HTML, CSS und JavaScript (Automatisierte Verifikation):**
-   * In PHP-Views unter `views/` gelten **Null `<script>`-Tags**, **Null `<style>`-Tags**, **Null `style="..."`-Attribute** und **Null Inline-Event-Handler** (`onclick=`, `onchange=`, `onsubmit=`, `oninput=` etc.).
+   * In PHP-Views unter `views/` gelten **Null `<script>`-Tags**, **Null `<style>`-Tags** und **Null Inline-Event-Handler** (`onclick=`, `onerror=`, `onload=`, `onchange=`, `onsubmit=`, `oninput=` etc.) – als verbindliche Basis für die strikte Content-Security-Policy (`script-src 'self'` ohne `'unsafe-inline'`). Neue Inline-`style="..."`-Attribute sind ebenfalls untersagt; bestehende Legacy-Attribute werden schrittweise in CSS-Klassen überführt.
    * Interaktivität wird ausschließlich über modulare ES6-Dateien unter `public/assets/js/modules/` gesteuert und über `data-*`-Attribute (u. a. `data-confirm`, `data-modal-open`, `data-modal-close`, `data-modal-auto-open`, `data-modal-close-url`, `data-dismiss-alert`, `data-print-page`, `data-reload-page`, `data-copy-text`, `data-copy-target`) mit dem DOM verknüpft; globale Basis-Module werden über `public/assets/js/app.js` initialisiert, fachspezifische Module bei Bedarf dynamisch per `import()` anhand von DOM-Markern nachgeladen.
-   * Die Einhaltung sämtlicher GUI- und View-Richtlinien über alle PHP-Views, CSS- und JS-Dateien wird durch **Prüfung 11** in `php bin/verify_docs.php` sowie `DocumentationIntegrityTest::testAllViewsComplyWithGuiGuidelines()` automatisiert durchgesetzt.
+   * Die Einhaltung sämtlicher GUI-, View- und Security-Richtlinien wird durch **Prüfungen 11 & 12** in `php bin/verify_docs.php` sowie `DocumentationIntegrityTest` automatisiert durchgesetzt.

@@ -115,7 +115,11 @@ final readonly class PositionController
             isActive:             (bool) $request->input('is_active', true),
         );
 
-        $actorUserId = (int) Session::get('user_id', 1);
+        $actorUserId = (int) Session::get('user_id', 0);
+        if ($actorUserId <= 0) {
+            Response::abort(403, 'Nicht authentifiziert.');
+            return;
+        }
 
         try {
             $created = $this->irmService->createPosition(
@@ -153,7 +157,11 @@ final readonly class PositionController
             isActive:             (bool) $request->input('is_active', 0),
         );
 
-        $actorUserId = (int) Session::get('user_id', 1);
+        $actorUserId = (int) Session::get('user_id', 0);
+        if ($actorUserId <= 0) {
+            Response::abort(403, 'Nicht authentifiziert.');
+            return;
+        }
 
         try {
             $updated = $this->irmService->updatePosition(
@@ -174,7 +182,11 @@ final readonly class PositionController
     {
         $positionId = (int) $id;
         $isIrmEnabled = $this->isIrmEnabled();
-        $actorUserId = (int) Session::get('user_id', 1);
+        $actorUserId = (int) Session::get('user_id', 0);
+        if ($actorUserId <= 0) {
+            Response::abort(403, 'Nicht authentifiziert.');
+            return;
+        }
 
         try {
             $this->irmService->deletePosition($positionId, $actorUserId, $request->ip(), $request->userAgent());
@@ -197,7 +209,11 @@ final readonly class PositionController
         $validFrom = (string) $request->input('valid_from', '');
         $validUntil = $request->input('valid_until') ? (string) $request->input('valid_until') : null;
 
-        $actorUserId = (int) Session::get('user_id', 1);
+        $actorUserId = (int) Session::get('user_id', 0);
+        if ($actorUserId <= 0) {
+            Response::abort(403, 'Nicht authentifiziert.');
+            return;
+        }
 
         $dto = new AssignUserPositionDto(
             userId:     $userId,
@@ -235,7 +251,11 @@ final readonly class PositionController
         $positionId = (int) $id;
         $entitlementIdsRaw = (array) $request->input('entitlement_ids', []);
         $entitlementIds = array_map('intval', $entitlementIdsRaw);
-        $actorUserId = (int) Session::get('user_id', 1);
+        $actorUserId = (int) Session::get('user_id', 0);
+        if ($actorUserId <= 0) {
+            Response::abort(403, 'Nicht authentifiziert.');
+            return;
+        }
 
         try {
             $this->irmService->syncPositionEntitlements(

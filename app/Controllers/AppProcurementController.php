@@ -349,7 +349,11 @@ final readonly class AppProcurementController
                 }
             }
 
-            $actorId = (int) Session::get('user_id', 1);
+            $actorId = (int) Session::get('user_id', 0);
+            if ($actorId <= 0) {
+                Response::abort(403, 'Nicht authentifiziert.');
+                return;
+            }
 
             $dto = new CreateProcurementRequestDto(
                 blueprintId:           $blueprint->id,
@@ -624,7 +628,11 @@ final readonly class AppProcurementController
                 }
             }
 
-            $actorId = (int) Session::get('user_id', 1);
+            $actorId = (int) Session::get('user_id', 0);
+            if ($actorId <= 0) {
+                Response::abort(403, 'Nicht authentifiziert.');
+                return;
+            }
 
             $dto = new UpdateProcurementRequestDto(
                 id:                    $procId,

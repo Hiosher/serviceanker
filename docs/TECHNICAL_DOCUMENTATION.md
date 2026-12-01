@@ -857,8 +857,8 @@ Die technische Dokumentation ist integraler Bestandteil des Quellcodes (**Docume
 > **Verbindliche Regel für Entwickler und KI-Assistenten:**  
 > Bei jeder Code-Änderung an Controllern, Services, Repositories, Modellen, Migrationen, CLI-Skripten oder Umgebungsvariablen **muss** die vorliegende Dokumentation (`docs/TECHNICAL_DOCUMENTATION.md`) im selben Commit bzw. Turn aktualisiert werden!
 
-#### Automatisierte Verifikation der Dokumentations- & GUI-Integrität
-Das Skript `bin/verify_docs.php` prüft automatisiert über 11 Kriterien, ob alle Klassen, CLI-Worker, Migrationen, Konfigurationsparameter, Handbücher, Features, RBAC-Berechtigungen, die Projektstruktur (`docs/FolderTree.md`) sowie die GUI- & View-Richtlinien (`docs/gui_guidelines.md`) über sämtliche PHP-Views synchron und regelkonform gehalten sind:
+#### Automatisierte Verifikation der Dokumentations-, GUI- & Security-Integrität
+Das Skript `bin/verify_docs.php` prüft automatisiert über 12 Kriterien, ob alle Klassen, CLI-Worker, Migrationen, Konfigurationsparameter, Handbücher, Features, RBAC-Berechtigungen, die Projektstruktur (`docs/FolderTree.md`), die GUI- & View-Richtlinien (`docs/gui_guidelines.md`) sowie die zentralen Security- & Hardening-Invarianten (CLI-SAPI-Guards, Fail-Closed-Session, TLS-Prüfung, strikte CSP) synchron und regelkonform gehalten sind:
 ```bash
 php bin/verify_docs.php
 ```

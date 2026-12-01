@@ -50,7 +50,7 @@ Die **Anwendungs-Basis** umfasst die zentrale Systemverwaltung, das Rollen- und 
 
 ### 2.2 Rollen, Berechtigungen & Dynamisches Vier-Augen-Prinzip (`/admin/roles`)
 * Unter `/admin/roles` werden Systemrollen und benutzerdefinierte Rollen (Custom Groups) verwaltet.
-* Unter `/admin/roles/dual-control` (auch direkt aus der Berechtigungs-Matrix jeder Rolle unter `/admin/roles/{id}/permissions` erreichbar) legst du für jede Berechtigung fest, ob deren Zuweisung an eine Rolle dem **Vier-Augen-Prinzip (4AP)** unterliegt. Kritische Admin-Rechte (`user.manage`, `role.manage`, `system.settings`) und `audit.view_ip` sind standardmäßig mit 4AP vorbelegt; das Aufheben einer 4AP-Pflicht erfordert selbst eine Zweitprüfung durch einen zweiten Administrator. Rollen, die mindestens eine 4AP-geschützte Berechtigung besitzen, gelten automatisch als **privilegierte Rollen** – dadurch erfordert auch die Zuweisung eines Benutzers zu dieser Rolle die Bestätigung eines zweiten Administrators.
+* Unter `/admin/roles/dual-control` (auch direkt aus der Berechtigungs-Matrix jeder Rolle unter `/admin/roles/{id}/permissions` erreichbar) legst du für jede Berechtigung fest, ob deren Zuweisung an eine Rolle dem **Vier-Augen-Prinzip (4AP)** unterliegt. Neben `audit.view_ip` sind sicherheitskritische Administrations-, Authentifizierungs- und Integrationsrechte (`user.manage`, `role.manage`, `system.settings`, `auth_security.manage`, `ldap.manage`, `scim.manage`, `admin.database.manage`, `mail_account.manage`, `webhook.manage`, `cmdb.external.manage`, `system.modules.manage`) standardmäßig mit 4AP vorbelegt; das Aufheben einer 4AP-Pflicht erfordert selbst eine Zweitprüfung durch einen zweiten Administrator. Rollen, die mindestens eine 4AP-geschützte Berechtigung besitzen, gelten automatisch als **privilegierte Rollen** – dadurch erfordert auch die Zuweisung eines Benutzers zu dieser Rolle die Bestätigung eines zweiten Administrators.
 
 ### 2.3 Authentifizierung: LDAP (`/admin/ldap`) & OIDC/MFA (`/admin/oidc`)
 * **LDAP/LDAPS:** Konfiguration von Host, Port (389/636), Bind-DN, Base-DN, Suchfilter und Gruppen-zu-Rollen/Service-Center-Mapping inkl. Live-Verbindungstest.
@@ -62,15 +62,18 @@ Die **Anwendungs-Basis** umfasst die zentrale Systemverwaltung, das Rollen- und 
 
 | Permission-Slug | Beschreibung | Standard-Rollen | 4AP-Empfehlung |
 | :--- | :--- | :--- | :--- |
-| `system.settings` | Vollzugriff auf Systemeinstellungen, Module, SSL, Wartung & DB | `admin` | **Ja (Kritisch)** |
-| `users.manage` | Benutzerkonten anlegen, bearbeiten, deaktivieren & Rollen zuweisen | `admin` | **Ja (Kritisch)** |
-| `roles.manage` | Rollen, Berechtigungs-Matrizen und 4AP-Konfiguration verwalten | `admin` | **Ja (Kritisch)** |
-| `service_centers.manage` | Service-Center (Mandanten) und Agent-Zuordnungen pflegen | `admin` | Optional |
-| `categories.manage` | Globale und Center-spezifische Kategorien verwalten | `admin`, `teamlead` | Nein |
-| `audit.view` / `audit.view_ip` | Revisionssicheres Audit-Log (inkl. IP-Adressen) einsehen & exportieren | `admin`, `revisor` | Optional |
+| `system.settings` | Vollzugriff auf Systemeinstellungen, Module, SSL, Wartung & DB | `admin` | **Ja (Kritisch, 4AP-Vorbelegung)** |
+| `user.manage` | Benutzerkonten anlegen, bearbeiten, deaktivieren & Rollen zuweisen | `admin` | **Ja (Kritisch, 4AP-Vorbelegung)** |
+| `role.manage` | Rollen, Berechtigungs-Matrizen und 4AP-Konfiguration verwalten | `admin` | **Ja (Kritisch, 4AP-Vorbelegung)** |
+| `system.modules.manage` | Module und Funktionsbereiche im Vier-Augen-Prinzip verwalten | `admin` | **Ja (4AP-Vorbelegung)** |
+| `auth_security.manage` / `ldap.manage` / `scim.manage` | OIDC/MFA-Richtlinien, LDAP/LDAPS-Anbindung und SCIM-Provisioning steuern | `admin` | **Ja (4AP-Vorbelegung)** |
+| `admin.database.manage` | Externe Datenbank anbinden & chunk-basierte Live-Migration steuern | `admin` | **Ja (4AP-Vorbelegung)** |
+| `mail_account.manage` / `webhook.manage` | E-Mail-Postfächer, Outbound-Webhooks & Monitoring-Tokens konfigurieren | `admin` | **Ja (4AP-Vorbelegung)** |
+| `service_center.manage` | Service-Center (Mandanten) und Agent-Zuordnungen pflegen | `admin` | Optional |
+| `category.manage` | Globale und Center-spezifische Kategorien verwalten | `admin`, `teamlead` | Nein |
+| `audit.view` / `audit.view_ip` | Revisionssicheres Audit-Log (inkl. IP-Adressen) einsehen & exportieren | `admin`, `revisor` | **Ja (`audit.view_ip` fixiert)** |
 | `data.import` / `data.export` | Geführten Daten-Import (Dry-Run) und Daten-Export ausführen | `admin`, `teamlead`, `asset_manager` | Optional |
-| `webhooks.manage` | Outbound Webhooks und Monitoring-Ingest-Tokens konfigurieren | `admin` | Optional |
-| `gdpr.manage` | DSGVO-Aufbewahrungsfristen und Pseudonymisierungslauf steuern | `admin` | **Ja** |
+| `gdpr.execute` | DSGVO-Pseudonymisierungslauf für Altdaten ausführen | `admin` | **Ja** |
 
 ---
 

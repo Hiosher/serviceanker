@@ -1,4 +1,4 @@
-name: Documentation Integrity Check
+name: Documentation & Security Integrity Check
 
 on:
   push:
@@ -6,9 +6,12 @@ on:
   pull_request:
     branches: [ main, master, develop ]
 
+permissions:
+  contents: read
+
 jobs:
-  verify-docs:
-    name: Verify Documentation-as-Code
+  verify-docs-and-security:
+    name: Verify Documentation-as-Code & Security Suite
     runs-on: ubuntu-latest
 
     steps:
@@ -19,10 +22,10 @@ jobs:
         uses: shivammathur/setup-php@v2
         with:
           php-version: '8.4'
-          extensions: mbstring, json, pdo
+          extensions: mbstring, json, pdo, pdo_sqlite, sqlite3, openssl, curl, fileinfo
 
-      - name: Run Documentation Integrity Verification
+      - name: Run Documentation & Security Verification
         run: php bin/verify_docs.php
 
-      - name: Run Unit Tests including DocumentationIntegrityTest
-        run: php -r "require 'tests/Unit/DocumentationIntegrityTest.php'; (new \Tests\Unit\DocumentationIntegrityTest())->runAll();"
+      - name: Run Full Unit & Security Test Suite
+        run: php bin/test.php

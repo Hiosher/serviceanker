@@ -90,7 +90,11 @@ final readonly class SacmController
 
     public function createBaseline(Request $request): void
     {
-        $userId = (int) Session::get('user_id', 1);
+        $userId = (int) Session::get('user_id', 0);
+        if ($userId <= 0) {
+            Response::abort(403, 'Nicht authentifiziert.');
+            return;
+        }
 
         $name = trim((string) $request->input('name', ''));
         $desc = trim((string) $request->input('description', ''));
@@ -167,7 +171,11 @@ final readonly class SacmController
     public function approveBaseline(Request $request, string|int|array $params): void
     {
         $id = is_array($params) ? (int) ($params['id'] ?? 0) : (int) $params;
-        $userId = (int) Session::get('user_id', 1);
+        $userId = (int) Session::get('user_id', 0);
+        if ($userId <= 0) {
+            Response::abort(403, 'Nicht authentifiziert.');
+            return;
+        }
 
         try {
             $this->baselineService->approveBaseline($id, $userId);
@@ -202,7 +210,11 @@ final readonly class SacmController
     public function resolveDrift(Request $request, string|int|array $params): void
     {
         $id = is_array($params) ? (int) ($params['id'] ?? 0) : (int) $params;
-        $userId = (int) Session::get('user_id', 1);
+        $userId = (int) Session::get('user_id', 0);
+        if ($userId <= 0) {
+            Response::abort(403, 'Nicht authentifiziert.');
+            return;
+        }
 
         $actionRaw = (string) $request->input('action', 'acknowledged');
         $notes = trim((string) $request->input('notes', ''));

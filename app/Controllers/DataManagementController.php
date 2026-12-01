@@ -161,6 +161,12 @@ final readonly class DataManagementController
             }
         }
 
+        $actorUserId = (int) Session::get('user_id', 0);
+        if ($actorUserId <= 0) {
+            Response::abort(403, 'Nicht authentifiziert.');
+            return;
+        }
+
         $dto = new SaveImportExportTemplateDto(
             id: $id,
             name: $name,
@@ -172,7 +178,7 @@ final readonly class DataManagementController
             fieldMappings: $mappings,
             filterCriteria: null,
             description: $description,
-            createdBy: (int) Session::get('user_id', 1)
+            createdBy: $actorUserId
         );
 
         try {

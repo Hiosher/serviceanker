@@ -106,7 +106,11 @@ final readonly class TargetSystemImportController
             validUntilColumn:        $validUntilCol,
         );
 
-        $actorUserId = (int) Session::get('user_id', 1);
+        $actorUserId = (int) Session::get('user_id', 0);
+        if ($actorUserId <= 0) {
+            Response::abort(403, 'Nicht authentifiziert.');
+            return;
+        }
 
         try {
             $this->targetSystemService->createTemplate(
@@ -162,7 +166,11 @@ final readonly class TargetSystemImportController
             validUntilColumn:        $validUntilCol,
         );
 
-        $actorUserId = (int) Session::get('user_id', 1);
+        $actorUserId = (int) Session::get('user_id', 0);
+        if ($actorUserId <= 0) {
+            Response::abort(403, 'Nicht authentifiziert.');
+            return;
+        }
 
         try {
             $this->targetSystemService->updateTemplate(
@@ -183,7 +191,11 @@ final readonly class TargetSystemImportController
     public function deleteTemplate(Request $request, string $id): void
     {
         $templateId = (int) $id;
-        $actorUserId = (int) Session::get('user_id', 1);
+        $actorUserId = (int) Session::get('user_id', 0);
+        if ($actorUserId <= 0) {
+            Response::abort(403, 'Nicht authentifiziert.');
+            return;
+        }
 
         try {
             $this->targetSystemService->deleteTemplate(
@@ -217,7 +229,11 @@ final readonly class TargetSystemImportController
             return;
         }
 
-        $actorUserId = (int) Session::get('user_id', 1);
+        $actorUserId = (int) Session::get('user_id', 0);
+        if ($actorUserId <= 0) {
+            Response::abort(403, 'Nicht authentifiziert.');
+            return;
+        }
 
         try {
             $snapshot = $this->targetSystemService->importSnapshotFromCsv(

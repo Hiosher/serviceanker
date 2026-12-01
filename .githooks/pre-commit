@@ -23,12 +23,27 @@ if echo "$CHANGED_FILES" | grep -qE '^(app/|database/|cli/|views/|public/|docs/|
     if ! php bin/verify_docs.php; then
         echo ""
         echo "=========================================================================="
-        echo " [ABBRUCH] Commit verweigert: Die Dokumentation ist nicht synchron!"
-        echo " Bitte aktualisieren Sie die Dokumente gemäß Prüfprotokoll."
+        echo " [ABBRUCH] Commit verweigert: Die Dokumentation/Security-Prüfung schlug fehl!"
+        echo " Bitte aktualisieren Sie die Dokumente oder beheben Sie die Verstöße."
         echo "=========================================================================="
         exit 1
     fi
+
+    # Syntax-Check für alle gestagten PHP-Dateien
+    while IFS= read -r phpFile; do
+        if [ -f "$phpFile" ]; then
+            php -l "$phpFile" >/dev/null
+        fi
+    done < <(echo "$CHANGED_FILES" | grep -E '\.php$' || true)
+
+    # Schnelle Security-Regressions-Tests bei Code-/Infrastruktur-Änderungen
+    if echo "$CHANGED_FILES" | grep -qE '^(app/|views/|public/|cli/|bin/|docker/|database/)'; then
+        echo "==> Führe schnelle Sicherheits-Regressionstests aus..."
+        APP_ENV=testing php tests/Unit/SecurityHardeningTest.php
+        APP_ENV=testing php tests/Unit/SecurityAuditRemediationTest.php
+        APP_ENV=testing php tests/Unit/SecurityAndPortabilityRegressionTest.php
+    fi
 fi
 
-echo "==> [Pre-Commit] Dokumentationsprüfung erfolgreich!"
+echo "==> [Pre-Commit] Dokumentations- und Sicherheitsprüfung erfolgreich!"
 exit 0

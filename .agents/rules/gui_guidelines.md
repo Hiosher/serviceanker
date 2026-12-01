@@ -3,8 +3,8 @@
 Jede Änderung oder Neuerstellung von PHP-Views (`views/`), CSS-Dateien (`public/assets/css/`) und JavaScript-Modulen (`public/assets/js/`) in ServiceAnker **muss** ausnahmslos die Vorgaben aus [`docs/gui_guidelines.md`](docs/gui_guidelines.md) einhalten:
 
 1. **Strikte Trennung von HTML, CSS & JavaScript (§ 2, § 7.3):**
-   - **Null `<script>`-Tags** und **Null `<style>`-Tags** in PHP-Views (Ausnahme: Modul-Loader `<script type="module" src="...">` in `views/layouts/` und dedizierte Print-/PDF-Export-Layouts).
-   - **Null Inline-Event-Handler** (`onclick=`, `onchange=`, `onsubmit=`, `oninput=`, `onkeyup=` etc.) und **Null Inline-`style="..."`-Attribute** in Views.
+   - **Null `<script>`-Tags** und **Null `<style>`-Tags** in PHP-Views (Ausnahme: Modul-Loader `<script type="module" src="...">` in `views/layouts/` und dedizierte Print-/PDF-Export-Layouts) – Grundlage für die strikte CSP (`script-src 'self'` ohne `'unsafe-inline'`).
+   - **Null Inline-Event-Handler** (`onclick=`, `onerror=`, `onload=`, `onchange=`, `onsubmit=`, `oninput=` etc.) und **keine neuen Inline-`style="..."`-Attribute** in Views (bestehende Inline-Styles werden sukzessive abgebaut).
    - Interaktionen werden über deklarative `data-*`-Attribute (`forms.js`, `modal.js`) oder dedizierte ES6-Module unter `public/assets/js/modules/` (bedarfsgesteuert geladen in `public/assets/js/app.js`) realisiert.
 
 2. **Farbpalette & Design-Tokens (§ 2.1):**
@@ -25,4 +25,4 @@ Jede Änderung oder Neuerstellung von PHP-Views (`views/`), CSS-Dateien (`public
 5. **Sprache, Tonalität & Glossar (§ 6) sowie View-Sicherheit (§ 7.1, § 7.2):**
    - Durchgängig informelle **„Du“-Ansprache** (`du`, `dir`, `dein/deine` – niemals formelles `Sie`, `Ihnen`, `Ihr/Ihre`).
    - Klare deutsche Leitbegriffe, im Fach- und Admin-Kontext mit etablierten ITIL-/Fachbegriffen in Klammern (z. B. `Störung (Incident)`, `Großstörung (Major Incident)`, `Frist (SLA)`, `Inventar (CMDB)`, `Inventarobjekt (CI)`, `Änderungsgremium (CAB)`, `Kundenzufriedenheit (CSAT)`).
-   - **Logikfreie Views & XSS-Schutz:** Keine direkten `Service`- oder `Repository`-Aufrufe in Views; jede dynamische Ausgabe über `e($val)` bzw. `(int)` maskieren.
+   - **Logikfreie Views & XSS-Schutz:** Keine direkten `Service`- oder `Repository`-Aufrufe in Views; jede dynamische Ausgabe über `e($val)` bzw. `(int)` maskieren; alle dynamischen URLs in `href="..."` zwingend über `safe_href($url)` statt `e($url)` (und niemals doppelt `e(safe_href(...))`) absichern; HTML-Escaping-Helper in JS müssen `&`, `<`, `>`, `"` und `'` maskieren.

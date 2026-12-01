@@ -40,6 +40,7 @@ final class DocumentationIntegrityTest
         $this->testPermissionsDocExistsAndCoversAllDefinedPermissions();
         $this->testFolderTreeIsUpToDate();
         $this->testAllViewsComplyWithGuiGuidelines();
+        $this->testCoreSecurityInvariants();
 
         echo "[OK] DocumentationIntegrityTest: Alle {$this->assertions} Assertions erfolgreich bestanden." . PHP_EOL;
     }
@@ -467,8 +468,8 @@ final class DocumentationIntegrityTest
             if (!isset($standaloneH1Allowed[$relView]) && stripos($viewContent, '<h1') !== false) {
                 throw new RuntimeException("GUI-Richtlinienverstoß (§ 3.2) in '$relView': Doppeltes <h1>-Tag.");
             }
-            if (preg_match('/\bon(?:click|change|submit|input|keyup|keydown|keypress)\s*=/i', $viewContent, $mEv)) {
-                throw new RuntimeException("GUI-Richtlinienverstoß (§ 7.3) in '$relView': Inline-Event-Handler '{$mEv[0]}'.");
+            if (preg_match('/[\s\/]on[a-z]{2,}\s*=/i', $viewContent, $mEv)) {
+                throw new RuntimeException("GUI-Richtlinienverstoß (§ 7.3) in '$relView': Inline-Event-Handler '" . trim($mEv[0]) . "'.");
             }
             if ($relView !== 'views/procurement/export_dossier.php' && $relView !== 'views/layouts/app.php') {
                 if (preg_match_all('/(?<!&)#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})\b/', $viewContent, $hexMatches, PREG_OFFSET_CAPTURE)) {
@@ -513,6 +514,60 @@ final class DocumentationIntegrityTest
                 if (preg_match('/(Repository|Service::|TicketStateMachine::|new\s+[A-Za-z0-9_\\\\]*Service)/', $trimmedLine, $mSvc)) {
                     throw new RuntimeException("GUI-Richtlinienverstoß (§ 7.1) in '$relView': Direkter Service-/Repository-Aufruf '{$mSvc[1]}'.");
                 }
+            }
+            $this->assertions++;
+        }
+    }
+
+    private function testCoreSecurityInvariants(): void
+    {
+        foreach (['cli', 'bin'] as $cliSubdir) {
+            $cliFiles = glob($this->rootDir . '/' . $cliSubdir . '/*.php') ?: [];
+            foreach ($cliFiles as $cliPath) {
+                $relCli = str_replace('\\', '/', substr($cliPath, strlen($this->rootDir) + 1));
+                $cliContent = (string) file_get_contents($cliPath);
+                $delegatesToGuarded = (bool) preg_match(
+                    "/require(?:_once)?\s+[^;]*(?:bootstrap_cli\.php|database\/seeds\/seed\.php|cli\/migrate\.php|cli\/generate_db_grants\.php)/",
+                    $cliContent
+                );
+                if (!$delegatesToGuarded && !str_contains($cliContent, "PHP_SAPI !== 'cli'")) {
+                    throw new RuntimeException("Security-Verstoß in '$relCli': Fehlender CLI-SAPI-Guard.");
+                }
+                if (str_contains($cliContent, "PHP_SAPI !== 'cli' && isset(\$_SERVER['REMOTE_ADDR'])")) {
+                    throw new RuntimeException("Security-Verstoß in '$relCli': Auf REMOTE_ADDR abgeschwächter CLI-Guard.");
+                }
+                $this->assertions++;
+            }
+        }
+
+        $appIter = new \RecursiveIteratorIterator(
+            new \RecursiveDirectoryIterator($this->rootDir . '/app', \FilesystemIterator::SKIP_DOTS)
+        );
+        foreach ($appIter as $appFile) {
+            if (!$appFile instanceof \SplFileInfo || $appFile->getExtension() !== 'php') {
+                continue;
+            }
+            $relApp = str_replace('\\', '/', substr($appFile->getPathname(), strlen($this->rootDir) + 1));
+            $appContent = (string) file_get_contents($appFile->getPathname());
+            if (preg_match("/Session::get\(\s*['\"]user_id['\"]\s*,\s*1\s*\)/", $appContent)) {
+                throw new RuntimeException("Security-Verstoß in '$relApp': Fail-open Fallback Session::get('user_id', 1).");
+            }
+            if (preg_match('/CURLOPT_SSL_VERIFYPEER\s*=>\s*(?:false|0)|CURLOPT_SSL_VERIFYHOST\s*=>\s*(?:false|0)\b/i', $appContent)) {
+                throw new RuntimeException("Security-Verstoß in '$relApp': Deaktivierte TLS-Verifikation gefunden.");
+            }
+            $this->assertions++;
+        }
+
+        foreach ([
+            'app/Core/Response.php',
+            'docker/apache-security.conf',
+            'public/.htaccess',
+            'public/web.config',
+            'app/Services/BareMetalSetupService.php',
+        ] as $cspRel) {
+            $cspContent = (string) file_get_contents($this->rootDir . '/' . $cspRel);
+            if (preg_match("/script-src[^;\n]*unsafe-inline/", $cspContent)) {
+                throw new RuntimeException("Security-Verstoß in '$cspRel': Unerlaubtes 'unsafe-inline' in script-src.");
             }
             $this->assertions++;
         }

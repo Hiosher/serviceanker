@@ -21,6 +21,7 @@ declare(strict_types=1);
  * 9. Konsistenz & Aktualität der Verzeichnisstruktur (docs/FolderTree.md) via bin/generate_folder_tree.php
  * 10. Existenz & vollständige Erfassung aller RBAC-Berechtigungen in docs/PERMISSIONS.md
  * 11. Einhaltung der GUI- & View-Richtlinien (docs/gui_guidelines.md) über alle PHP-Views unter views/
+ * 12. Einhaltung zentraler Security- & Code-Hardening-Invarianten (CLI-Guards, Fail-Closed-Session, TLS-Verifikation, Strikte CSP)
  *
  * Exit-Codes:
  * 0 = Alle Prüfungen erfolgreich bestanden
@@ -480,8 +481,8 @@ foreach ($viewFiles as $viewPath) {
         $guiViolations[] = "$relView: Doppeltes <h1>-Tag in App-Layout-View gefunden (§ 3.2)";
     }
 
-    if (preg_match('/\bon(?:click|change|submit|input|keyup|keydown|keypress)\s*=/i', $viewContent, $mEv)) {
-        $guiViolations[] = "$relView: Inline-Event-Handler '{$mEv[0]}' gefunden (§ 7.3)";
+    if (preg_match('/[\s\/]on[a-z]{2,}\s*=/i', $viewContent, $mEv)) {
+        $guiViolations[] = "$relView: Inline-Event-Handler '" . trim($mEv[0]) . "' gefunden (§ 7.3)";
     }
 
     if ($relView !== 'views/procurement/export_dossier.php' && $relView !== 'views/layouts/app.php') {
@@ -544,6 +545,68 @@ if (!empty($guiViolations)) {
     $errors[] = "Verstöße gegen docs/gui_guidelines.md in PHP-Views festgestellt:\n  - " . implode("\n  - ", array_slice($guiViolations, 0, 25));
 } else {
     echo "[OK] GUI- & View-Richtlinien (docs/gui_guidelines.md) über alle " . count($viewFiles) . " PHP-Views verifiziert (0 Verstöße)." . PHP_EOL;
+    $checksPassed++;
+}
+
+// 12. Prüfe zentrale Security- & Code-Hardening-Invarianten
+$securityViolations = [];
+
+// 12a. CLI-SAPI-Guards in allen Skripten unter cli/ und bin/
+foreach (['cli', 'bin'] as $cliSubdir) {
+    $cliFiles = glob($rootDir . '/' . $cliSubdir . '/*.php') ?: [];
+    sort($cliFiles);
+    foreach ($cliFiles as $cliPath) {
+        $relCli = str_replace('\\', '/', substr($cliPath, strlen($rootDir) + 1));
+        $cliContent = (string) file_get_contents($cliPath);
+        $delegatesToGuarded = (bool) preg_match(
+            "/require(?:_once)?\s+[^;]*(?:bootstrap_cli\.php|database\/seeds\/seed\.php|cli\/migrate\.php|cli\/generate_db_grants\.php)/",
+            $cliContent
+        );
+        if (!$delegatesToGuarded && !str_contains($cliContent, "PHP_SAPI !== 'cli'")) {
+            $securityViolations[] = "$relCli: Fehlender 'PHP_SAPI !== \"cli\"' Guard";
+        }
+        if (str_contains($cliContent, "PHP_SAPI !== 'cli' && isset(\$_SERVER['REMOTE_ADDR'])")) {
+            $securityViolations[] = "$relCli: Veralteter, auf REMOTE_ADDR abgeschwächter CLI-Guard";
+        }
+    }
+}
+
+// 12b. Keine fail-open Session::get('user_id', 1) Fallbacks und keine deaktivierte TLS-Prüfung unter app/
+$appIter = new RecursiveIteratorIterator(
+    new RecursiveDirectoryIterator($rootDir . '/app', FilesystemIterator::SKIP_DOTS)
+);
+foreach ($appIter as $appFile) {
+    if (!$appFile instanceof SplFileInfo || $appFile->getExtension() !== 'php') {
+        continue;
+    }
+    $relApp = str_replace('\\', '/', substr($appFile->getPathname(), strlen($rootDir) + 1));
+    $appContent = (string) file_get_contents($appFile->getPathname());
+    if (preg_match("/Session::get\(\s*['\"]user_id['\"]\s*,\s*1\s*\)/", $appContent)) {
+        $securityViolations[] = "$relApp: Fail-open Fallback Session::get('user_id', 1) gefunden";
+    }
+    if (preg_match('/CURLOPT_SSL_VERIFYPEER\s*=>\s*(?:false|0)|CURLOPT_SSL_VERIFYHOST\s*=>\s*(?:false|0)\b/i', $appContent)) {
+        $securityViolations[] = "$relApp: Deaktivierte cURL TLS-Verifikation (VERIFYPEER/VERIFYHOST) gefunden";
+    }
+}
+
+// 12c. Strikte CSP ohne 'unsafe-inline' in script-src
+foreach ([
+    'app/Core/Response.php',
+    'docker/apache-security.conf',
+    'public/.htaccess',
+    'public/web.config',
+    'app/Services/BareMetalSetupService.php',
+] as $cspRel) {
+    $cspContent = (string) file_get_contents($rootDir . '/' . $cspRel);
+    if (preg_match("/script-src[^;\n]*unsafe-inline/", $cspContent)) {
+        $securityViolations[] = "$cspRel: Unerlaubtes 'unsafe-inline' in script-src Direktive";
+    }
+}
+
+if (!empty($securityViolations)) {
+    $errors[] = "Verstöße gegen Security- & Code-Hardening-Invarianten:\n  - " . implode("\n  - ", array_slice($securityViolations, 0, 25));
+} else {
+    echo "[OK] Security- & Code-Hardening-Invarianten (CLI-Guards, Fail-Closed-Session, TLS, Strikte CSP) verifiziert (0 Verstöße)." . PHP_EOL;
     $checksPassed++;
 }
 

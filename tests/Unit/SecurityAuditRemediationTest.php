@@ -246,21 +246,27 @@ final class SecurityAuditRemediationTest
         $root = dirname(__DIR__, 2);
 
         $apacheConf = (string) file_get_contents($root . '/docker/apache-security.conf');
+        $htaccess = (string) file_get_contents($root . '/public/.htaccess');
         $webConfig = (string) file_get_contents($root . '/public/web.config');
         $responsePhp = (string) file_get_contents($root . '/app/Core/Response.php');
         $bareMetal = (string) file_get_contents($root . '/app/Services/BareMetalSetupService.php');
 
         foreach ([
             'docker/apache-security.conf' => $apacheConf,
+            'public/.htaccess' => $htaccess,
             'public/web.config' => $webConfig,
             'app/Core/Response.php' => $responsePhp,
             'app/Services/BareMetalSetupService.php' => $bareMetal,
         ] as $name => $content) {
             $this->assertTrue(
-                !preg_match("/script-src[^;'\n]*'unsafe-inline'/", $content),
+                !preg_match("/script-src[^;\n]*unsafe-inline/", $content),
                 "{$name}: Keine 'unsafe-inline' Direktive in script-src"
             );
         }
+
+        $this->assertTrue(str_contains($htaccess, 'Content-Security-Policy'), 'public/.htaccess setzt Content-Security-Policy');
+        $this->assertTrue(str_contains($htaccess, 'Cross-Origin-Opener-Policy'), 'public/.htaccess setzt Cross-Origin-Opener-Policy');
+        $this->assertTrue(str_contains($htaccess, 'Cross-Origin-Resource-Policy'), 'public/.htaccess setzt Cross-Origin-Resource-Policy');
 
         $cannedCtrl = (string) file_get_contents($root . '/app/Controllers/Admin/CannedResponseAdminController.php');
         $macroCtrl = (string) file_get_contents($root . '/app/Controllers/Admin/MacroAdminController.php');

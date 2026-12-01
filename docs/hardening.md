@@ -47,7 +47,7 @@ Gesetzt in `public/.htaccess`, `docker/apache-security.conf` und `app/Core/Respo
 | `Strict-Transport-Security` | Setzt `HttpsEnforcementMiddleware` (nur bei HTTPS, konfigurierbar) |
 
 > [!NOTE]
-> Sämtliche 126 PHP-Views unter `views/` sind vollständig frei von `<script>`-Tags, `<style>`-Tags, `style="..."`-Attributen und Inline-Event-Handlern (`onclick=`, `onchange=`, `onsubmit=` etc.) – dies wird durch Check 11 in `bin/verify_docs.php` erzwungen. Externe Ressourcen, Framing und Plugins sind über die CSP gesperrt.
+> Sämtliche PHP-Views unter `views/` sind vollständig frei von `<script>`-Tags, `<style>`-Tags und Inline-Event-Handlern (`onclick=`, `onerror=`, `onload=`, `onchange=`, `onsubmit=` etc.), dynamische Link-Ziele werden über `safe_href()` bereinigt – dies wird durch Prüfungen 11 & 12 in `bin/verify_docs.php` erzwungen. Neue Inline-`style="..."`-Attribute sind untersagt (bestehende Legacy-Attribute werden schrittweise migriert). Externe Ressourcen, Framing und Plugins sind über die strikte CSP (`script-src 'self'`) gesperrt.
 
 ---
 
@@ -228,7 +228,7 @@ Für den nativen Betrieb unter Microsoft Windows Server (2019 / 2022 / 2025) mit
 
 ## 8. Offene Punkte & Roadmap
 
-- [x] **Eliminierung von Inline-JS & Inline-Styles in allen Views:** Vollständig umgesetzt über alle 126 PHP-Views (`0` `<script>`, `0` `<style>`, `0` `style=`, `0` `on*=`-Handler; automatisiert geprüft durch Check 11 in `bin/verify_docs.php`).
+- [x] **Eliminierung von Inline-JS & Strikte Script-CSP:** Vollständig umgesetzt über alle PHP-Views (`0` `<script>`, `0` `<style>`, `0` `on*=`-Handler; automatisiert geprüft durch Check 11 & 12 in `bin/verify_docs.php`). Bestehende Legacy-`style="..."`-Attribute werden sukzessive abgebaut, bis `style-src 'unsafe-inline'` ebenfalls entfallen kann.
 - **Web Application Firewall (WAF):** ModSecurity / OWASP Core Rule Set bzw. Coraza WAF sollte am **Reverse Proxy** (Caddy/Nginx) implementiert werden, um den Anwendungscontainer schlank zu halten.
 - [x] **Container als Nicht-Root betreiben:** Vollständig umgesetzt (`USER www-data`, Apache `Listen 8080`, `cap_drop: ALL`).
 - [x] **Mailpit-Image auf feste Version pinnen:** Umgesetzt (`axllent/mailpit:v1.22`).

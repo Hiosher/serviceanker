@@ -13,8 +13,10 @@ Dieses Projekt implementiert ein ITSM/CMDB-System mit Fokus auf **Sicherheit**, 
   👉 **[`docs/ADMIN_MANUAL.md`](docs/ADMIN_MANUAL.md)**
 * **Benutzer-Handbuch:** Ausführliche Anleitung für Endanwender (Störungen, Serviceanfragen, CSAT), Bearbeiter (Tickets, SLAs, CIs), Genehmigende (CAB, Anträge) und Revisoren:  
   👉 **[`docs/USER_MANUAL.md`](docs/USER_MANUAL.md)**
-* **Documentation-as-Code Validierung:**  
-  Das Repository erzwingt, dass Gesamtdokumentation, Administrator-Handbuch und Benutzer-Handbuch bei Code-Änderungen stets aktuell gehalten werden:
+* **Sicherheits- & Härtungsleitfaden:** Produktionshärtung (Docker, Apache/IIS, RDBMS Least-Privilege, SSRF, CSP, TLS) und Meldung von Sicherheitslücken:  
+  👉 **[`docs/hardening.md`](docs/hardening.md)** & **[`SECURITY.md`](SECURITY.md)**
+* **Documentation-as-Code & Security-Validierung:**  
+  Das Repository erzwingt, dass Gesamtdokumentation, Handbücher, GUI-Richtlinien und zentrale Sicherheits-Invarianten bei Code-Änderungen stets aktuell gehalten werden:
   ```bash
   # Dokumentations-Integrität validieren (prüft Tech-Doku, Admin-Handbuch & Benutzer-Handbuch)
   php bin/verify_docs.php
@@ -87,7 +89,7 @@ Beim Start erledigt der Container-Entrypoint automatisch:
 1. Warten auf den MySQL-Healthcheck (`service_healthy`).
 2. Setzen der Schreibberechtigungen für `storage/attachments`, `storage/exports` und `storage/logs`.
 3. Ausführen aller neuen SQL-Migrationen (`cli/migrate.php`, gesteuert über `AUTO_MIGRATE=true`).
-4. Synchronisieren der 6 ITIL-Standardrollen, Berechtigungen und Test-Benutzer (`cli/seed.php`, gesteuert über `AUTO_SEED=true`).
+4. Synchronisieren der 7 ITIL-Standardrollen, Berechtigungen und optionalen Test-Benutzer (`cli/seed.php`, gesteuert über `AUTO_SEED=true` und `SEED_TEST_DATA`).
 5. Starten des Hintergrund-Workers (`serviceanker_worker`) für SLA-Überwachung, IMAP-Ingest, SMTP-Queue und DSGVO-Bereinigung.
 
 ---
@@ -99,9 +101,12 @@ Beim Start erledigt der Container-Entrypoint automatisch:
 * **MySQL (extern z. B. via DBeaver / TablePlus / DataGrip):**
   * **Host:** `127.0.0.1` | **Port:** `3306`
   * **Datenbank:** `serviceanker`
-  * **User:** `serviceanker_user` | **Passwort:** `secret_password`
+  * **User:** `serviceanker_user` | **Dev-Passwort:** `secret_password`
 
-### Standard-Testkonten (Passwort für alle: `Password123!`)
+> [!WARNING]
+> **Nur für lokale Entwicklung (`APP_ENV=local` & `SEED_TEST_DATA=true`):** Die Werte `secret_password`, `root_secret` und `Password123!` sind reine Entwicklungs-Defaults. Im Produktivbetrieb (`APP_ENV=production`) verweigern Container-Entrypoint, Datenbankverbindung und Seeder den Start mit Standard-Passwörtern oder fehlendem `APP_KEY` strikt (`docs/hardening.md`). Ohne gesetztes `ADMIN_INITIAL_PASSWORD` generiert das Seeding automatisch ein zufälliges Einmalpasswort.
+
+### Standard-Testkonten (nur aktiv bei `SEED_TEST_DATA=true`, Dev-Passwort: `Password123!`)
 | Rolle | Benutzername | E-Mail |
 | :--- | :--- | :--- |
 | **Admin** | `admin` | `admin@serviceanker.local` |

@@ -12,8 +12,8 @@ if (!defined('STDIN')) {
     call_user_func('define', 'STDIN', fopen('php://stdin', 'r'));
 }
 
-// Zugriff über Browser unterbinden, Terminal/SSH-Aufrufe (auch als CGI-Binary) erlauben
-if (PHP_SAPI !== 'cli' && isset($_SERVER['REMOTE_ADDR'])) {
+// Zugriff über Webserver/CGI strikt unterbinden – Ausführung ausschließlich über CLI erlauben
+if (PHP_SAPI !== 'cli') {
     http_response_code(403);
     exit('Dieses Skript darf ausschließlich über die Kommandozeile (CLI) ausgeführt werden.' . PHP_EOL);
 }

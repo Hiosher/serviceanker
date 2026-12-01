@@ -28,8 +28,12 @@ final readonly class OrderController
         $isIrmEnabled       = $moduleService->isEnabled(SystemModule::IRM);
         $isChangeEnabled    = $moduleService->isEnabled(SystemModule::CHANGE_MANAGEMENT);
 
-        $userId    = (int) Session::get('user_id', 1);
-        $roleSlug  = (string) Session::get('role_slug', 'requester');
+        $userId    = (int) Session::get('user_id', 0);
+        if ($userId <= 0) {
+            Response::abort(403, 'Nicht authentifiziert.');
+            return;
+        }
+        $roleSlug  = (string) Session::get('base_role', Session::get('role_slug', 'requester'));
         $activeTab = (string) $request->query('tab', 'my-orders');
 
         $userEntitlements      = [];

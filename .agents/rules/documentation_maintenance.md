@@ -17,12 +17,12 @@ Bei jeder Änderung an Code- oder Konfigurationsdateien in ServiceAnker gilt:
 3. **Verzeichnisstruktur-Synchronisation:**
    Bei neuen oder gelöschten Dateien/Verzeichnissen muss `docs/FolderTree.md` über `php bin/generate_folder_tree.php` aktualisiert werden.
 
-4. **Automatisierte Verifikation (Dokumentation & GUI-Richtlinien):**
+4. **Automatisierte Verifikation (Dokumentation, GUI- & Security-Richtlinien):**
    Führe vor Beendigung der Arbeit den Verifikations-Befehl aus:
    ```bash
    php bin/verify_docs.php
    ```
-   Dieser Befehl prüft, ob alle Migrationen, CLI-Skripte, Services, Umgebungsvariablen, Admin-Controller, Fach-Controller, Feature-Dokumente, die Verzeichnisstruktur, alle RBAC-Berechtigungen sowie die **GUI- und View-Richtlinien (`docs/gui_guidelines.md`)** synchronisiert und eingehalten sind.
+   Dieser Befehl prüft, ob alle Migrationen, CLI-Skripte, Services, Umgebungsvariablen, Admin-Controller, Fach-Controller, Feature-Dokumente, die Verzeichnisstruktur, alle RBAC-Berechtigungen, die **GUI- und View-Richtlinien (`docs/gui_guidelines.md`)** sowie zentrale **Security- & Hardening-Invarianten (`.agents/rules/security_guidelines.md`)** synchronisiert und eingehalten sind.
 
 5. **Akzeptanzkriterium:**
-   Der Task ist erst abgeschlossen, wenn `php bin/verify_docs.php` mit Exit-Code 0 und `[ERFOLG] Alle 11 Prüfungen bestanden!` terminiert.
+   Der Task ist erst abgeschlossen, wenn `php bin/verify_docs.php` mit Exit-Code 0 und `[ERFOLG] Alle 12 Prüfungen bestanden!` terminiert.

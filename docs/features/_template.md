@@ -83,7 +83,18 @@ Gemäß **Architekturregel 4 & 8** (Trennung Web vs. API, einheitliches JSON-Env
 
 ---
 
-## 7. Abnahmekriterien & Testfälle
+## 7. Sicherheits- & Datenschutzbewertung (Security by Design)
+
+Gemäß [`.agents/rules/security_guidelines.md`](../../.agents/rules/security_guidelines.md) und [`docs/architecture_decisions.md`](../architecture_decisions.md):
+
+- [ ] **Fail-Closed Auth & RBAC:** Keine `user_id = 1`- oder `ADMIN`-Fallbacks; neue Endpunkte durch `AuthMiddleware::can:*` / `module:*` geschützt.
+- [ ] **Vertrauliche Service-Center & 4AP:** Listen, Suchen, Exporte und APIs isolieren `allowedServiceCenterIds`; kritische Admin-Rechte/Freigaben prüfen 4-Augen-Prinzip inkl. Selbstfreigabesperre.
+- [ ] **SSRF, Secrets & Anti-Credential-Rebinding:** Ausgehende Requests nutzen `UrlSafetyValidator` inkl. TLS-Verifikation; neue Secrets werden mit `Crypto::encrypt()` verschlüsselt und bei Zieländerung nicht übernommen.
+- [ ] **Uploads, Downloads & XSS:** Uploads prüfen `finfo`-MIME, Endungs-Sperrliste & Größenlimit; Downloads nutzen `realpath()`-Containment + `Content-Security-Policy: sandbox`; dynamische Links nutzen `safe_href(...)`.
+
+---
+
+## 8. Abnahmekriterien & Testfälle
 
 - [ ] Strikte Typisierung (`declare(strict_types=1);`) in allen neuen PHP-Klassen.
 - [ ] Keine Superglobals außerhalb der Controller-Schicht.

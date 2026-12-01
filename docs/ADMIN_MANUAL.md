@@ -455,7 +455,7 @@ Für hochsensible Berechtigungen erzwingt ServiceAnker ein striktes technisches 
 
 1. **Dynamische Konfiguration (`/admin/roles/dual-control`):**
    * Unter **Administration → Rollen → 4-Augen-Prinzip verwalten** (sowie über den Direktlink **„4-Augen-Prinzip verwalten“** in jeder Rollen-Berechtigungs-Matrix `/admin/roles/{id}/permissions`) kannst du für jede Berechtigung einzeln festlegen, ob deren Vergabe dem Vier-Augen-Prinzip unterliegt (`permissions.requires_dual_control`).
-   * **Standard-Vorbelegung:** Kritische Administrationsrechte (`user.manage`, `role.manage`, `system.settings`) sowie das fest geschützte `audit.view_ip` sind ab Werk mit 4AP vorbelegt.
+   * **Standard-Vorbelegung:** Neben dem fest geschützten `audit.view_ip` sind die zentralen Administrations- und Infrastrukturrechte (`user.manage`, `role.manage`, `system.settings`, `auth_security.manage`, `ldap.manage`, `scim.manage`, `admin.database.manage`, `mail_account.manage`, `webhook.manage`, `cmdb.external.manage` und `system.modules.manage`) ab Werk mit 4AP vorbelegt.
    * **4AP-geschützte Aufhebung:** Das Hinzufügen neuer 4AP-Rechte greift sofort. Das **Entfernen** einer bestehenden 4AP-Pflicht erfordert hingegen selbst eine Zweitprüfung (`grant_type = 'dual_control_removal'`) durch einen zweiten Administrator – bis zur Freigabe bleibt der 4AP-Schutz aktiv.
    * Die Konfiguration ist mit einer Live-Suche und ein-/ausklappbaren Modul-Karten ausgestattet; Änderungen werden atomar im Audit-Log historisiert.
 
@@ -1113,13 +1113,13 @@ Unter **Änderungsprotokoll / Audit-Log** (`/audit`, `AuditLogController`):
 * Revisionsprüfer (Rolle `revisor`) haben unbeschränkten Lesezugriff, können Daten jedoch weder verändern noch löschen.
 
 ### 17.4 Notfall-Routinen, Backup & Restore
-* **Datenbank-Backup erstellen:**
+* **Datenbank-Backup erstellen (ohne Klartext-Passwort in Prozess-/Shell-Argumenten):**
   ```bash
-  docker compose exec mysql mysqldump -u serviceanker_user -psecret_password serviceanker > backup_$(date +%Y%m%d).sql
+  docker compose exec -T db sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" exec mysqldump --single-transaction -u "$MYSQL_USER" "$MYSQL_DATABASE"' > backup_$(date +%Y%m%d).sql
   ```
 * **Dateianhänge sichern:**
-  Sichere das Verzeichnis `storage/attachments/` sowie deine Konfigurationsdatei `.env`.
+  Sichere das Verzeichnis `storage/attachments/` sowie deine geschützte Konfigurationsdatei `.env` (Rechte `0600`).
 * **Wiederherstellung (Restore):**
   ```bash
-  docker compose exec -T mysql mysql -u serviceanker_user -psecret_password serviceanker < backup_20261025.sql
+  docker compose exec -T db sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" exec mysql -u "$MYSQL_USER" "$MYSQL_DATABASE"' < backup_20261025.sql
   ```
