@@ -13,6 +13,7 @@ use App\Enums\ProcurementGateStatus;
 use App\Enums\ProcurementStatus;
 use App\Enums\ProcurementTestStatus;
 use App\Models\AppProcurementAttachment;
+use App\Models\AppProcurementEmail;
 use App\Models\AppProcurementGateInstance;
 use App\Models\AppProcurementRequest;
 use App\Models\AppProcurementTestCase;
@@ -221,6 +222,16 @@ class AppProcurementPdfService
      * @param list<AppProcurementTestCase> $testCases
      * @param list<AuditLog> $auditLogs
      */
+    /**
+     * @param list<AppProcurementGateInstance> $gates
+     * @param list<AppProcurementAttachment> $attachments
+     * @param list<\App\Models\AppProcurementGateVote> $votes
+     * @param list<\App\Models\AppProcurementClarification> $clarifications
+     * @param array<string, array<int|string, string>> $assigneeLookups
+     * @param list<AppProcurementTestCase> $testCases
+     * @param list<AuditLog> $auditLogs
+     * @param list<AppProcurementEmail> $emails
+     */
     public function generateDossierPdf(
         AppProcurementRequest $request,
         array $gates = [],
@@ -229,7 +240,8 @@ class AppProcurementPdfService
         array $clarifications = [],
         array $assigneeLookups = [],
         array $testCases = [],
-        array $auditLogs = []
+        array $auditLogs = [],
+        array $emails = []
     ): string {
         $this->pages           = [];
         $this->currentStream   = '';
@@ -254,6 +266,15 @@ class AppProcurementPdfService
                 $attachments = $procRepo->findAttachmentsByProcurementId($request->id);
             } catch (Throwable) {
                 $attachments = [];
+            }
+        }
+
+        if ($emails === [] && $this->pdo !== null) {
+            try {
+                $emailRepo = new \App\Repositories\AppProcurementEmailRepository($this->pdo);
+                $emails = $emailRepo->findByProcurementId($request->id);
+            } catch (Throwable) {
+                $emails = [];
             }
         }
 
@@ -347,6 +368,9 @@ class AppProcurementPdfService
         $this->kvRowIndex = 0;
         $this->drawKeyValueRow('Vorgangsnummer:', $request->requestNumber, 'Status:', $request->status->label(), $request);
         $this->drawKeyValueRow('Anwendung / Lösung:', $request->applicationName, 'Hersteller / Anbieter:', $request->vendorName, $request);
+        if ($request->vendorContactName !== null || $request->vendorContactEmail !== null) {
+            $this->drawKeyValueRow('Hersteller-Kontakt:', $request->vendorContactName ?? '–', 'Hersteller-E-Mail:', $request->vendorContactEmail ?? '–', $request);
+        }
         $this->drawKeyValueRow('Ziel-Version / Edition:', $request->targetVersion ?? 'Standard / Aktuell', 'Betriebsmodell:', $request->deploymentModel->label(), $request);
         $this->drawKeyValueRow('Prozess-Blueprint:', $request->blueprintName ?? 'Standard', 'Service-Center:', $request->serviceCenterName ?? 'Zentrale IT', $request);
 
@@ -717,6 +741,9 @@ class AppProcurementPdfService
 
         // 9. Chronologie & Audit-Trail der Statuswechsel
         $this->drawAuditLogSection($auditLogs, $request);
+
+        // 10. Kompakte Übersicht der E-Mail-Korrespondenz (Hersteller & Beteiligte, F-072)
+        $this->drawEmailCorrespondenceSection($emails, $attachments, $request);
 
         // Kryptografisches Integritätssiegel im Revisions-Kartenstil (docs/gui_guidelines.md --revisor)
         $sealPayload = $request->requestNumber . '|' . $request->applicationName . '|' . $request->status->value . '|' . count($gates);
@@ -1795,10 +1822,112 @@ class AppProcurementPdfService
             'procurement.clarification.requested' => 'Klärungsschleife / Rückfrage eingeleitet (Netto-SLA pausiert)',
             'procurement.clarification.answered'  => 'Rückfrage beantwortet (Netto-SLA fortgesetzt)',
             'procurement.adhoc_gate.added'        => 'Zusätzliches Ad-hoc-Gate ergänzt',
-            'procurement.test_case.created'       => 'QS-Testfall dokumentiert',
-            'procurement.test_case.executed'      => 'QS-Testergebnis protokolliert',
-            default                               => 'Ereignis: ' . $action,
+            'procurement.test_case.created'        => 'QS-Testfall dokumentiert',
+            'procurement.test_case.executed'       => 'QS-Testergebnis protokolliert',
+            'procurement.email.sent'               => 'Ausgehende E-Mail versendet' . (!empty($log->newValues['to_email']) ? ' an ' . (string) $log->newValues['to_email'] : ''),
+            'procurement.email.received'           => 'Eingehende E-Mail empfangen' . (!empty($log->newValues['from_email']) ? ' von ' . (string) $log->newValues['from_email'] : ''),
+            'procurement.sla.vendor_pause_started' => 'Netto-SLA pausiert (Warten auf Herstellerantwort)',
+            'procurement.sla.vendor_pause_resumed' => 'Netto-SLA nach Hersteller-Wartezeit fortgesetzt',
+            'procurement.vendor_contact.updated'   => 'Hersteller-Kontaktdaten aktualisiert',
+            default                                => 'Ereignis: ' . $action,
         };
+    }
+
+    /**
+     * Kompakte Übersichtstabelle der E-Mail-Korrespondenz (Metadaten ohne Volltexte, F-072).
+     *
+     * @param list<AppProcurementEmail> $emails
+     * @param list<AppProcurementAttachment> $attachments
+     */
+    private function drawEmailCorrespondenceSection(array $emails, array $attachments, AppProcurementRequest $request): void
+    {
+        $this->ensureSpace(65.0, $request);
+        $this->drawSectionHeading('10. Übersicht der E-Mail-Korrespondenz (Hersteller & Beteiligte)', $request);
+
+        if ($emails === []) {
+            $this->drawParagraph('Keine E-Mail-Korrespondenz über die Beschaffungsakte geführt.', false, $request);
+            $this->addVerticalSpace(8);
+            return;
+        }
+
+        $attCountsByEmailId = [];
+        foreach ($attachments as $att) {
+            if ($att->procurementEmailId !== null) {
+                $attCountsByEmailId[$att->procurementEmailId] = ($attCountsByEmailId[$att->procurementEmailId] ?? 0) + 1;
+            }
+        }
+
+        // Tabellenkopf (Spaltenbreiten innerhalb PAGE_LEFT=40 .. PAGE_RIGHT=555 = 515pt)
+        $cols = [
+            ['x' => 42.0,  'w' => 76.0,  'label' => 'Datum (UTC)'],
+            ['x' => 118.0, 'w' => 56.0,  'label' => 'Richtung'],
+            ['x' => 174.0, 'w' => 126.0, 'label' => 'Absender / Empfänger'],
+            ['x' => 300.0, 'w' => 145.0, 'label' => 'Betreff'],
+            ['x' => 445.0, 'w' => 72.0,  'label' => 'Prüf-Gate'],
+            ['x' => 517.0, 'w' => 36.0,  'label' => 'Anh.'],
+        ];
+
+        $drawHeader = function () use ($cols): void {
+            $headerY = $this->cursorY;
+            $this->currentStream .= sprintf("%s rg %.1f %.1f %.1f %.1f re f\n", self::COLOR_BG_BODY, self::PAGE_LEFT, $headerY - 14.0, self::CONTENT_WIDTH, 16.0);
+            $this->currentStream .= sprintf("%s RG 0.5 w %.1f %.1f m %.1f %.1f l S\n", self::COLOR_BORDER_DARK, self::PAGE_LEFT, $headerY - 14.0, self::PAGE_RIGHT, $headerY - 14.0);
+            $this->currentStream .= self::COLOR_TEXT_MAIN . " rg\n";
+            foreach ($cols as $c) {
+                $this->currentStream .= sprintf("BT /F2 7.5 Tf %.1f %.1f Td (%s) Tj ET\n", $c['x'], $headerY - 10.0, $this->encodePdfText($c['label']));
+            }
+            $this->cursorY -= 16.0;
+        };
+
+        $drawHeader();
+
+        foreach ($emails as $idx => $em) {
+            if ($this->cursorY < self::PAGE_BOTTOM_LIMIT + 26.0) {
+                $this->startNewPage($request);
+                $drawHeader();
+            }
+
+            $rowHeight = 16.0;
+            $rowTop    = $this->cursorY;
+            if ($idx % 2 === 1) {
+                $this->currentStream .= sprintf("%s rg %.1f %.1f %.1f %.1f re f\n", self::COLOR_BG_SUBTLE, self::PAGE_LEFT, $rowTop - $rowHeight, self::CONTENT_WIDTH, $rowHeight);
+            }
+
+            $dtStr    = $em->createdAt->setTimezone($this->utc)->format('d.m.Y H:i');
+            $dirLabel = $em->actionLabel();
+            $party    = $em->direction === \App\Enums\EmailDirection::INBOUND
+                ? 'Von: ' . $em->fromEmail
+                : 'An: ' . $em->toEmail;
+            $gateStr  = $em->gateTitle ?? '–';
+            $attCount = (string) ($attCountsByEmailId[$em->id] ?? 0);
+
+            $displaySubject = trim((string) str_ireplace('[' . $request->requestNumber . ']', '', $em->subject));
+            if ($displaySubject === '') {
+                $displaySubject = $em->subject;
+            }
+
+            $values = [
+                $this->truncate($dtStr, 16),
+                $this->truncate($dirLabel, 13),
+                $this->truncate($party, 30),
+                $this->truncate($displaySubject, 36),
+                $this->truncate($gateStr, 16),
+                $attCount,
+            ];
+
+            $this->currentStream .= self::COLOR_TEXT_MAIN . " rg\n";
+            foreach ($cols as $cIdx => $c) {
+                $this->currentStream .= sprintf(
+                    "BT /F1 7.3 Tf %.1f %.1f Td (%s) Tj ET\n",
+                    $c['x'],
+                    $rowTop - 11.0,
+                    $this->encodePdfText($values[$cIdx])
+                );
+            }
+            $this->currentStream .= sprintf("%s RG 0.3 w %.1f %.1f m %.1f %.1f l S\n", self::COLOR_BORDER, self::PAGE_LEFT, $rowTop - $rowHeight, self::PAGE_RIGHT, $rowTop - $rowHeight);
+            $this->cursorY -= $rowHeight;
+        }
+
+        $this->addVerticalSpace(10);
     }
 
     private function compilePdfDocument(string $title, string $requestNumber): string

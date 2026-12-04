@@ -275,9 +275,15 @@ class AppProcurementRepository
         if (!array_key_exists(':replaces_procurement_id', $data)) {
             $data[':replaces_procurement_id'] = null;
         }
+        if (!array_key_exists(':vendor_contact_name', $data)) {
+            $data[':vendor_contact_name'] = null;
+        }
+        if (!array_key_exists(':vendor_contact_email', $data)) {
+            $data[':vendor_contact_email'] = null;
+        }
 
         $sql = 'INSERT INTO app_procurement_requests
-                (request_number, blueprint_id, title, application_name, vendor_name, target_version, deployment_model, target_ci_type,
+                (request_number, blueprint_id, title, application_name, vendor_name, vendor_contact_name, vendor_contact_email, target_version, deployment_model, target_ci_type,
                  replaces_procurement_id,
                  status, current_stage_key, requester_user_id, business_owner_user_id, technical_owner_user_id,
                  business_owner_type, business_owner_value, functional_admin_user_id, functional_admin_type, functional_admin_value, technical_owner_type, technical_owner_value,
@@ -285,7 +291,7 @@ class AppProcurementRepository
                  currency, intake_data_json, blueprint_snapshot_json, completion_recipients_json, sla_profile_id,
                  submitted_at, created_at, updated_at)
              VALUES
-                (:request_number, :blueprint_id, :title, :application_name, :vendor_name, :target_version, :deployment_model, :target_ci_type,
+                (:request_number, :blueprint_id, :title, :application_name, :vendor_name, :vendor_contact_name, :vendor_contact_email, :target_version, :deployment_model, :target_ci_type,
                  :replaces_procurement_id,
                  :status, :current_stage_key, :requester_user_id, :business_owner_user_id, :technical_owner_user_id,
                  :business_owner_type, :business_owner_value, :functional_admin_user_id, :functional_admin_type, :functional_admin_value, :technical_owner_type, :technical_owner_value,
@@ -298,7 +304,8 @@ class AppProcurementRepository
             $stmt->execute($data);
             return (int) $this->pdo->lastInsertId();
         } catch (\PDOException $e) {
-            if ((string) $e->getCode() === '42S22' || str_contains($e->getMessage(), '1054') || str_contains($e->getMessage(), 'completion_recipients_json') || str_contains($e->getMessage(), 'business_owner_type') || str_contains($e->getMessage(), 'target_ci_type') || str_contains($e->getMessage(), 'replaces_procurement_id')) {
+            if ((string) $e->getCode() === '42S22' || str_contains($e->getMessage(), '1054') || str_contains($e->getMessage(), 'no such column') || str_contains($e->getMessage(), 'completion_recipients_json') || str_contains($e->getMessage(), 'business_owner_type') || str_contains($e->getMessage(), 'target_ci_type') || str_contains($e->getMessage(), 'replaces_procurement_id') || str_contains($e->getMessage(), 'vendor_contact_')) {
+                self::$enterpriseSchemaEnsured = false;
                 $this->ensureEnterpriseGovernanceSchema();
                 $stmt = $this->pdo->prepare($sql);
                 $stmt->execute($data);
@@ -313,10 +320,19 @@ class AppProcurementRepository
      */
     public function updateDraft(int $id, array $data): void
     {
+        if (!array_key_exists(':vendor_contact_name', $data)) {
+            $data[':vendor_contact_name'] = null;
+        }
+        if (!array_key_exists(':vendor_contact_email', $data)) {
+            $data[':vendor_contact_email'] = null;
+        }
+
         $sql = 'UPDATE app_procurement_requests
                 SET title = :title,
                     application_name = :application_name,
                     vendor_name = :vendor_name,
+                    vendor_contact_name = :vendor_contact_name,
+                    vendor_contact_email = :vendor_contact_email,
                     target_version = :target_version,
                     deployment_model = :deployment_model,
                     target_ci_type = :target_ci_type,
@@ -345,10 +361,40 @@ class AppProcurementRepository
             $stmt = $this->pdo->prepare($sql);
             $stmt->execute(array_merge([':id' => $id], $data));
         } catch (\PDOException $e) {
-            if ((string) $e->getCode() === '42S22' || str_contains($e->getMessage(), '1054') || str_contains($e->getMessage(), 'business_owner_type') || str_contains($e->getMessage(), 'target_ci_type')) {
+            if ((string) $e->getCode() === '42S22' || str_contains($e->getMessage(), '1054') || str_contains($e->getMessage(), 'no such column') || str_contains($e->getMessage(), 'business_owner_type') || str_contains($e->getMessage(), 'target_ci_type') || str_contains($e->getMessage(), 'vendor_contact_')) {
+                self::$enterpriseSchemaEnsured = false;
                 $this->ensureEnterpriseGovernanceSchema();
                 $stmt = $this->pdo->prepare($sql);
                 $stmt->execute(array_merge([':id' => $id], $data));
+                return;
+            }
+            throw $e;
+        }
+    }
+
+    public function updateVendorContact(int $id, ?string $vendorContactName, ?string $vendorContactEmail, string $updatedAt): void
+    {
+        $sql = 'UPDATE app_procurement_requests
+                SET vendor_contact_name = :vcn,
+                    vendor_contact_email = :vce,
+                    updated_at = :updated_at
+                WHERE id = :id';
+        $params = [
+            ':id'         => $id,
+            ':vcn'        => $vendorContactName !== null && trim($vendorContactName) !== '' ? trim($vendorContactName) : null,
+            ':vce'        => $vendorContactEmail !== null && trim($vendorContactEmail) !== '' ? trim($vendorContactEmail) : null,
+            ':updated_at' => $updatedAt,
+        ];
+
+        try {
+            $stmt = $this->pdo->prepare($sql);
+            $stmt->execute($params);
+        } catch (\PDOException $e) {
+            if ((string) $e->getCode() === '42S22' || str_contains($e->getMessage(), '1054') || str_contains($e->getMessage(), 'no such column') || str_contains($e->getMessage(), 'vendor_contact_')) {
+                self::$enterpriseSchemaEnsured = false;
+                $this->ensureEnterpriseGovernanceSchema();
+                $stmt = $this->pdo->prepare($sql);
+                $stmt->execute($params);
                 return;
             }
             throw $e;
@@ -382,6 +428,9 @@ class AppProcurementRepository
                 'ALTER TABLE "app_procurement_requests" ADD COLUMN IF NOT EXISTS "technical_owner_value" VARCHAR(150) NOT NULL DEFAULT \'\'',
                 'ALTER TABLE "app_procurement_requests" ADD COLUMN IF NOT EXISTS "target_ci_type" VARCHAR(50) NOT NULL DEFAULT \'software\'',
                 'ALTER TABLE "app_procurement_requests" ADD COLUMN IF NOT EXISTS "replaces_procurement_id" INTEGER NULL',
+                'ALTER TABLE "app_procurement_requests" ADD COLUMN IF NOT EXISTS "vendor_contact_name" VARCHAR(255) NULL',
+                'ALTER TABLE "app_procurement_requests" ADD COLUMN IF NOT EXISTS "vendor_contact_email" VARCHAR(255) NULL',
+                'ALTER TABLE "app_procurement_attachments" ADD COLUMN IF NOT EXISTS "procurement_email_id" INTEGER NULL',
                 'ALTER TABLE "app_procurement_requests" ADD COLUMN IF NOT EXISTS "completion_recipients_json" TEXT NULL',
                 'ALTER TABLE "app_procurement_requests" ADD COLUMN IF NOT EXISTS "sla_profile_id" INTEGER NULL',
                 'ALTER TABLE "app_procurement_requests" ADD COLUMN IF NOT EXISTS "sla_paused_at" TIMESTAMP(3) WITHOUT TIME ZONE NULL',
@@ -436,6 +485,9 @@ class AppProcurementRepository
                 "IF COL_LENGTH('app_procurement_requests', 'technical_owner_value') IS NULL ALTER TABLE app_procurement_requests ADD technical_owner_value NVARCHAR(150) NOT NULL DEFAULT ''",
                 "IF COL_LENGTH('app_procurement_requests', 'target_ci_type') IS NULL ALTER TABLE app_procurement_requests ADD target_ci_type NVARCHAR(50) NOT NULL DEFAULT 'software'",
                 "IF COL_LENGTH('app_procurement_requests', 'replaces_procurement_id') IS NULL ALTER TABLE app_procurement_requests ADD replaces_procurement_id INT NULL",
+                "IF COL_LENGTH('app_procurement_requests', 'vendor_contact_name') IS NULL ALTER TABLE app_procurement_requests ADD vendor_contact_name NVARCHAR(255) NULL",
+                "IF COL_LENGTH('app_procurement_requests', 'vendor_contact_email') IS NULL ALTER TABLE app_procurement_requests ADD vendor_contact_email NVARCHAR(255) NULL",
+                "IF COL_LENGTH('app_procurement_attachments', 'procurement_email_id') IS NULL ALTER TABLE app_procurement_attachments ADD procurement_email_id INT NULL",
                 "IF COL_LENGTH('app_procurement_requests', 'completion_recipients_json') IS NULL ALTER TABLE app_procurement_requests ADD completion_recipients_json NVARCHAR(MAX) NULL",
                 "IF COL_LENGTH('app_procurement_requests', 'sla_profile_id') IS NULL ALTER TABLE app_procurement_requests ADD sla_profile_id INT NULL",
                 "IF COL_LENGTH('app_procurement_requests', 'sla_paused_at') IS NULL ALTER TABLE app_procurement_requests ADD sla_paused_at DATETIME2 NULL",
@@ -461,6 +513,9 @@ class AppProcurementRepository
                 'ALTER TABLE `app_procurement_requests` ADD COLUMN `technical_owner_value` VARCHAR(150) NOT NULL DEFAULT \'\'',
                 'ALTER TABLE `app_procurement_requests` ADD COLUMN `target_ci_type` VARCHAR(50) NOT NULL DEFAULT \'software\'',
                 'ALTER TABLE `app_procurement_requests` ADD COLUMN `replaces_procurement_id` INT UNSIGNED NULL',
+                'ALTER TABLE `app_procurement_requests` ADD COLUMN `vendor_contact_name` VARCHAR(255) NULL',
+                'ALTER TABLE `app_procurement_requests` ADD COLUMN `vendor_contact_email` VARCHAR(255) NULL',
+                'ALTER TABLE `app_procurement_attachments` ADD COLUMN `procurement_email_id` INT UNSIGNED NULL',
                 'ALTER TABLE `app_procurement_requests` ADD COLUMN `completion_recipients_json` TEXT NULL',
                 'ALTER TABLE `app_procurement_requests` ADD COLUMN `sla_profile_id` INT UNSIGNED NULL',
                 'ALTER TABLE `app_procurement_requests` ADD COLUMN `sla_paused_at` DATETIME(3) NULL',
@@ -810,18 +865,18 @@ class AppProcurementRepository
         ?string $extractedText,
         string $extractionStatus,
         string $createdAt,
-        ?int $testCaseId = null
+        ?int $testCaseId = null,
+        ?int $procurementEmailId = null
     ): int {
-        $stmt = $this->pdo->prepare(
-            'INSERT INTO app_procurement_attachments
-                (procurement_id, gate_instance_id, test_case_id, uploaded_by_user_id, document_category, original_filename,
+        $sql = 'INSERT INTO app_procurement_attachments
+                (procurement_id, gate_instance_id, procurement_email_id, test_case_id, uploaded_by_user_id, document_category, original_filename,
                  storage_path, mime_type, file_size_bytes, sha256_hash, extracted_text, extraction_status, created_at)
              VALUES
-                (:pid, :gid, :tcid, :uid, :cat, :orig, :path, :mime, :size, :sha, :text, :status, :created_at)'
-        );
-        $stmt->execute([
+                (:pid, :gid, :peid, :tcid, :uid, :cat, :orig, :path, :mime, :size, :sha, :text, :status, :created_at)';
+        $params = [
             ':pid'        => $procurementId,
             ':gid'        => $gateInstanceId,
+            ':peid'       => $procurementEmailId,
             ':tcid'       => $testCaseId,
             ':uid'        => $uploadedByUserId,
             ':cat'        => $category->value,
@@ -833,9 +888,22 @@ class AppProcurementRepository
             ':text'       => $extractedText,
             ':status'     => $extractionStatus,
             ':created_at' => $createdAt,
-        ]);
+        ];
 
-        return (int) $this->pdo->lastInsertId();
+        try {
+            $stmt = $this->pdo->prepare($sql);
+            $stmt->execute($params);
+            return (int) $this->pdo->lastInsertId();
+        } catch (\PDOException $e) {
+            if ((string) $e->getCode() === '42S22' || str_contains($e->getMessage(), '1054') || str_contains($e->getMessage(), 'no such column') || str_contains($e->getMessage(), 'procurement_email_id')) {
+                self::$enterpriseSchemaEnsured = false;
+                $this->ensureEnterpriseGovernanceSchema();
+                $stmt = $this->pdo->prepare($sql);
+                $stmt->execute($params);
+                return (int) $this->pdo->lastInsertId();
+            }
+            throw $e;
+        }
     }
 
     private function resolvePositionLabel(string $posVal): string
@@ -964,6 +1032,8 @@ class AppProcurementRepository
             technicalOwnerName:    $toName !== '' ? $toName : null,
             serviceCenterName:     isset($row['service_center_name']) ? (string) $row['service_center_name'] : null,
             replacesRequestNumber: isset($row['replaces_request_number']) && $row['replaces_request_number'] !== '' ? (string) $row['replaces_request_number'] : null,
+            vendorContactName:     isset($row['vendor_contact_name']) && $row['vendor_contact_name'] !== '' ? (string) $row['vendor_contact_name'] : null,
+            vendorContactEmail:    isset($row['vendor_contact_email']) && $row['vendor_contact_email'] !== '' ? (string) $row['vendor_contact_email'] : null,
         );
     }
 
@@ -989,8 +1059,9 @@ class AppProcurementRepository
             extractionStatus: (string) ($row['extraction_status'] ?? 'none'),
             createdAt:        new DateTimeImmutable((string) ($row['created_at'] ?? 'now'), $this->utc),
             uploadedByName:   $uploader !== '' ? $uploader : null,
-            gateTitle:        isset($row['gate_title']) ? (string) $row['gate_title'] : null,
-            testCaseId:       isset($row['test_case_id']) && $row['test_case_id'] !== null ? (int) $row['test_case_id'] : null,
+            gateTitle:          isset($row['gate_title']) ? (string) $row['gate_title'] : null,
+            testCaseId:         isset($row['test_case_id']) && $row['test_case_id'] !== null ? (int) $row['test_case_id'] : null,
+            procurementEmailId: isset($row['procurement_email_id']) && $row['procurement_email_id'] !== null ? (int) $row['procurement_email_id'] : null,
         );
     }
 }

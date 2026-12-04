@@ -312,6 +312,210 @@ final readonly class AppProcurementSlaService
         $this->slaRepository->updateRequestSlaData($request->id, null, $newApplicantWait);
     }
 
+    /**
+     * Startet eine Netto-SLA-Pause wegen Warten auf eine Hersteller-/Drittanbieter-Antwort (F-072).
+     * Idempotent pro (procurement_id, gate_instance_id).
+     */
+    public function startVendorWaitPause(
+        int $procurementId,
+        ?int $gateInstanceId = null,
+        ?int $actorUserId = null,
+        ?string $ip = null,
+        ?string $ua = null
+    ): bool {
+        $request = $this->procurementRepository->findById($procurementId);
+        if ($request === null || $request->status === ProcurementStatus::DRAFT || $request->status->isTerminal()) {
+            return false;
+        }
+
+        if ($this->slaRepository->hasOpenVendorPause($procurementId, $gateInstanceId)) {
+            return false;
+        }
+
+        $nowUtc = $this->clock->now()->setTimezone($this->utc);
+        $inTx   = $this->pdo->inTransaction();
+        if (!$inTx) {
+            $this->pdo->beginTransaction();
+        }
+
+        try {
+            $pauseId = $this->slaRepository->insertPause(
+                procurementId:   $procurementId,
+                gateInstanceId:  $gateInstanceId,
+                pauseReason:     'waiting_for_vendor',
+                clarificationId: null,
+                startedAt:       $nowUtc,
+            );
+
+            $effectivePausedAt = $request->slaPausedAt ?? $nowUtc;
+            $this->slaRepository->updateRequestVendorPauseState(
+                requestId:            $request->id,
+                slaPausedAt:          $effectivePausedAt,
+                totalSlaPauseMinutes: $request->totalSlaPauseMinutes,
+            );
+
+            if ($this->auditLogRepository !== null) {
+                $this->auditLogRepository->insert(
+                    new RecordAuditLogDto(
+                        actorUserId: $actorUserId,
+                        entityType:  'app_procurement_request',
+                        entityId:    $request->id,
+                        action:      'procurement.sla.vendor_pause_started',
+                        oldValues:   null,
+                        newValues:   [
+                            'pause_id'         => $pauseId,
+                            'gate_instance_id' => $gateInstanceId,
+                            'pause_reason'     => 'waiting_for_vendor',
+                        ],
+                        ipAddress:   $ip,
+                        userAgent:   $ua,
+                    ),
+                    $nowUtc
+                );
+            }
+
+            if (!$inTx && $this->pdo->inTransaction()) {
+                $this->pdo->commit();
+            }
+
+            return true;
+        } catch (Throwable $e) {
+            if (!$inTx && $this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    /**
+     * Beendet offene „Warten auf Hersteller“-SLA-Pausen (automatisch bei E-Mail-Eingang oder manuell)
+     * und verschiebt aktive Gate- und Antragsfristen um die angefallene Netto-Wartezeit (F-072).
+     */
+    public function resumeVendorWaitPauses(
+        int $procurementId,
+        ?int $gateInstanceId = null,
+        ?int $actorUserId = null,
+        string $reason = 'inbound_email',
+        ?string $ip = null,
+        ?string $ua = null
+    ): int {
+        $openPauses = $this->slaRepository->findOpenVendorPausesByProcurementId($procurementId, $gateInstanceId);
+        if ($openPauses === []) {
+            return 0;
+        }
+
+        $request = $this->procurementRepository->findById($procurementId);
+        if ($request === null) {
+            return 0;
+        }
+
+        $blueprint = $this->blueprintRepository->findById($request->blueprintId);
+        $profile   = $this->resolveProfileForBlueprint($blueprint, $request);
+        $holidays  = $this->coreSlaRepository?->findHolidaysByCalendar($profile->calendarCode) ?? [];
+
+        $nowUtc = $this->clock->now()->setTimezone($this->utc);
+        $inTx   = $this->pdo->inTransaction();
+        if (!$inTx) {
+            $this->pdo->beginTransaction();
+        }
+
+        try {
+            $maxNetSeconds = 0;
+            $closedIds     = [];
+
+            foreach ($openPauses as $pause) {
+                $netSeconds = $this->slaCalculator->calculateNetBusinessSecondsBetween(
+                    fromUtc:  $pause->startedAt,
+                    toUtc:    $nowUtc,
+                    profile:  $profile,
+                    holidays: $holidays,
+                );
+                $netMinutes = (int) max(0, round($netSeconds / 60));
+                if ($netSeconds > $maxNetSeconds) {
+                    $maxNetSeconds = $netSeconds;
+                }
+
+                $this->slaRepository->closePause($pause->id, $nowUtc, $netMinutes);
+                $closedIds[] = $pause->id;
+
+                if ($pause->gateInstanceId !== null) {
+                    $gate = $this->gateRepository->findById($pause->gateInstanceId);
+                    if ($gate !== null && in_array($gate->status, [ProcurementGateStatus::PENDING, ProcurementGateStatus::IN_PROGRESS, ProcurementGateStatus::CLARIFICATION_REQUESTED], true)) {
+                        $newGateDue = $gate->slaDueAt !== null
+                            ? $this->slaCalculator->addNetBusinessSeconds($gate->slaDueAt, $netSeconds, $profile, $holidays)
+                            : null;
+                        $this->slaRepository->updateGateSlaData(
+                            gateId:       $gate->id,
+                            netMinutes:   $gate->netProcessingMinutes,
+                            pauseMinutes: $gate->slaPauseMinutes + $netMinutes,
+                            slaDueAt:     $newGateDue,
+                        );
+                    }
+                }
+            }
+
+            // Prüfen, ob noch weitere offene Pausen (z. B. offene Rückfragen oder andere Gates) existieren
+            $remainingOpenPauses = array_values(array_filter(
+                $this->slaRepository->findPausesByProcurementId($request->id),
+                static fn(AppProcurementSlaPause $p): bool => $p->isActive()
+            ));
+
+            $nextPausedAt = $remainingOpenPauses !== [] ? $remainingOpenPauses[0]->startedAt : null;
+            $addedMinutes = (int) max(0, round($maxNetSeconds / 60));
+            $newTotalPause = $request->totalSlaPauseMinutes + $addedMinutes;
+            $newReqDueAt = ($request->slaDueAt !== null && $maxNetSeconds > 0)
+                ? $this->slaCalculator->addNetBusinessSeconds($request->slaDueAt, $maxNetSeconds, $profile, $holidays)
+                : null;
+
+            $this->slaRepository->updateRequestVendorPauseState(
+                requestId:            $request->id,
+                slaPausedAt:          $nextPausedAt,
+                totalSlaPauseMinutes: $newTotalPause,
+                slaDueAt:             $newReqDueAt,
+            );
+
+            if ($this->auditLogRepository !== null) {
+                $this->auditLogRepository->insert(
+                    new RecordAuditLogDto(
+                        actorUserId: $actorUserId,
+                        entityType:  'app_procurement_request',
+                        entityId:    $request->id,
+                        action:      'procurement.sla.vendor_pause_resumed',
+                        oldValues:   null,
+                        newValues:   [
+                            'closed_pause_ids' => $closedIds,
+                            'added_minutes'    => $addedMinutes,
+                            'reason'           => $reason,
+                            'gate_instance_id' => $gateInstanceId,
+                        ],
+                        ipAddress:   $ip,
+                        userAgent:   $ua,
+                    ),
+                    $nowUtc
+                );
+            }
+
+            if (!$inTx && $this->pdo->inTransaction()) {
+                $this->pdo->commit();
+            }
+
+            return count($closedIds);
+        } catch (Throwable $e) {
+            if (!$inTx && $this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    /**
+     * @return list<AppProcurementSlaPause>
+     */
+    public function getOpenVendorPauses(int $procurementId): array
+    {
+        return $this->slaRepository->findOpenVendorPausesByProcurementId($procurementId);
+    }
+
     // =========================================================================
     // 3. Netto-Metrik-Berechnung & 3-stufige Eskalations-Engine
     // =========================================================================

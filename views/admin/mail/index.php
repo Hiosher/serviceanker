@@ -86,12 +86,24 @@ declare(strict_types=1);
         </div>
 
         <div id="tab-overview" class="adm-mail-tab-content<?= $activeTab === 'overview' ? ' active' : '' ?>">
-            <?php $ticketingEnabled = is_module_enabled(\App\Enums\SystemModule::TICKETING); ?>
-            <?php if (!$ticketingEnabled): ?>
+            <?php
+            $ticketingEnabled    = is_module_enabled(\App\Enums\SystemModule::TICKETING);
+            $changeEnabled       = is_module_enabled(\App\Enums\SystemModule::CHANGE_MANAGEMENT);
+            $procurementEnabled  = is_module_enabled(\App\Enums\SystemModule::APP_PROCUREMENT);
+            $ingestEnabled       = $ticketingEnabled || $changeEnabled || $procurementEnabled;
+            ?>
+            <?php if (!$ingestEnabled): ?>
                 <div class="alert alert-warning adm-mail-alert-banner">
                     <?= svg_icon('alert-triangle') ?>
                     <div>
-                        <strong>Modul Ticketing ist deaktiviert:</strong> Der E-Mail-Abruf und die Ticket-Nachverarbeitung sind pausiert. Der ausgehende E-Mail-Versand für alle anderen Module läuft unverändert weiter.
+                        <strong>E-Mail-Abruf pausiert:</strong> Weder Ticketing, Change Management noch Anwendungsbeschaffung sind aktiv. Der ausgehende E-Mail-Versand für alle anderen Module läuft unverändert weiter.
+                    </div>
+                </div>
+            <?php elseif (!$ticketingEnabled): ?>
+                <div class="alert alert-warning adm-mail-alert-banner">
+                    <?= svg_icon('alert-triangle') ?>
+                    <div>
+                        <strong>Modul Ticketing ist deaktiviert:</strong> Es werden keine neuen Tickets erstellt und die Ticket-Nachverarbeitung ist pausiert. Eingehende Antworten für aktive Module (z. B. Change Management / Anwendungsbeschaffung) sowie der ausgehende E-Mail-Versand laufen unverändert weiter.
                     </div>
                 </div>
             <?php endif; ?>
@@ -299,7 +311,7 @@ declare(strict_types=1);
                                         <td class="adm-mail-actions-cell">
                                             <?php if ($canManageAccounts): ?>
                                                 <div class="action-group">
-                                                    <button type="button" class="btn btn-sm btn-outline btn-poll-now" data-account-id="<?= (int) $acc->id ?>" title="<?= $ticketingEnabled ? 'Sofort abrufen' : 'E-Mail-Abruf pausiert (Modul Ticketing deaktiviert)' ?>"<?= !$ticketingEnabled ? ' disabled' : '' ?>>
+                                                    <button type="button" class="btn btn-sm btn-outline btn-poll-now" data-account-id="<?= (int) $acc->id ?>" title="<?= $ingestEnabled ? 'Sofort abrufen' : 'E-Mail-Abruf pausiert (kein empfangsfähiges Modul aktiv)' ?>"<?= !$ingestEnabled ? ' disabled' : '' ?>>
                                                         Abrufen
                                                     </button>
                                                     <button type="button" class="btn btn-sm btn-outline btn-send-test" data-account-id="<?= (int) $acc->id ?>" data-account-name="<?= e($acc->name) ?>" title="Test-E-Mail senden">
@@ -483,6 +495,8 @@ declare(strict_types=1);
                                     <option value="">Alle Aktionen</option>
                                     <option value="ticket_created" <?= ($actionTaken === 'ticket_created') ? 'selected' : '' ?>>Ticket erstellt</option>
                                     <option value="comment_added" <?= ($actionTaken === 'comment_added') ? 'selected' : '' ?>>Kommentar ergänzt</option>
+                                    <option value="commented_change" <?= ($actionTaken === 'commented_change') ? 'selected' : '' ?>>Change zugeordnet</option>
+                                    <option value="commented_procurement" <?= ($actionTaken === 'commented_procurement') ? 'selected' : '' ?>>Beschaffung zugeordnet</option>
                                     <option value="suppressed_loop" <?= ($actionTaken === 'suppressed_loop') ? 'selected' : '' ?>>Schleifenschutz</option>
                                     <option value="suppressed_rate_limit" <?= ($actionTaken === 'suppressed_rate_limit') ? 'selected' : '' ?>>Limit erreicht</option>
                                     <option value="reprocessed" <?= ($actionTaken === 'reprocessed') ? 'selected' : '' ?>>Freigegeben</option>
@@ -663,6 +677,10 @@ declare(strict_types=1);
                                                     <span class="badge badge-success">Ticket erstellt</span>
                                                 <?php elseif ($log->actionTaken === 'comment_added'): ?>
                                                     <span class="badge badge-info">Kommentar ergänzt</span>
+                                                <?php elseif ($log->actionTaken === 'commented_change'): ?>
+                                                    <span class="badge badge-info">Change zugeordnet</span>
+                                                <?php elseif ($log->actionTaken === 'commented_procurement'): ?>
+                                                    <span class="badge badge-info">Beschaffung zugeordnet</span>
                                                 <?php elseif ($log->actionTaken === 'reprocessed'): ?>
                                                     <span class="badge badge-primary">Freigegeben</span>
                                                 <?php elseif (str_starts_with($log->actionTaken, 'suppressed_')): ?>

@@ -227,6 +227,7 @@ final class DatabaseSeeder
                 ['slug' => 'procurement.clarification.request', 'module' => 'app_procurement', 'description' => 'Rückfragen und Nachbesserungs-Schleifen an Antragsteller stellen'],
                 ['slug' => 'procurement.transition',       'module' => 'app_procurement', 'description' => '1-Klick Go-Live Transition (CMDB-CI, SAM-Vertrag, Lizenzpool & Rollout-Change) auslösen'],
                 ['slug' => 'procurement.pdf.export',       'module' => 'app_procurement', 'description' => 'Vollständiges Beschaffungs- und Compliance-Dossier als PDF herunterladen'],
+                ['slug' => 'procurement.email.send',       'module' => 'app_procurement', 'description' => 'E-Mails direkt aus Beschaffungsakten versenden, beantworten, weiterleiten und Hersteller-SLA-Pausen verwalten'],
             ];
 
             $stmtCheckPerm = $pdo->prepare("SELECT `id` FROM `permissions` WHERE `slug` = :slug LIMIT 1");
@@ -266,7 +267,7 @@ final class DatabaseSeeder
                     'problem.view', 'problem.create', 'problem.edit', 'problem.broadcast', 'problem.link_incident',
                     'user.quick_links.manage', 'search.global',
                     'procurement.create', 'procurement.view.all', 'procurement.gate.decide', 'procurement.pdf.export',
-                    'procurement.clarification.request',
+                    'procurement.clarification.request', 'procurement.email.send',
                 ],
                 'teamlead' => [
                     'ticket.create', 'ticket.view.own', 'ticket.view.all', 'ticket.work',
@@ -284,7 +285,7 @@ final class DatabaseSeeder
                     'problem.view', 'problem.create', 'problem.edit', 'problem.broadcast', 'problem.link_incident', 'problem.close',
                     'user.quick_links.manage', 'search.global',
                     'procurement.create', 'procurement.view.all', 'procurement.gate.decide', 'procurement.manage', 'procurement.transition', 'procurement.pdf.export',
-                    'procurement.gate.reopen', 'procurement.gate.adhoc', 'procurement.clarification.request',
+                    'procurement.gate.reopen', 'procurement.gate.adhoc', 'procurement.clarification.request', 'procurement.email.send',
                 ],
                 'approver' => [
                     'ticket.create', 'ticket.view.own', 'ticket.view.all', 'approval.decide',
@@ -293,7 +294,7 @@ final class DatabaseSeeder
                     'user.self_mfa', 'user.notifications.manage',
                     'user.quick_links.manage', 'search.global',
                     'procurement.create', 'procurement.view.all', 'procurement.gate.decide', 'procurement.pdf.export',
-                    'procurement.clarification.request',
+                    'procurement.clarification.request', 'procurement.email.send',
                 ],
                 'revisor' => [
                     'ticket.create', 'ticket.view.own', 'ticket.view.all',

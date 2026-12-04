@@ -75,6 +75,8 @@ final readonly class AppProcurementRequest
         public ?string $technicalOwnerName = null,
         public ?string $serviceCenterName = null,
         public ?string $replacesRequestNumber = null,
+        public ?string $vendorContactName = null,
+        public ?string $vendorContactEmail = null,
     ) {}
 
     public function getTotalFirstYearCost(): float

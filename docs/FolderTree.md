@@ -299,6 +299,7 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── SaveProcurementBlueprintDto.php
 │   │   │   ├── SaveProcurementPdfSettingsDto.php
 │   │   │   ├── SaveProcurementTestCaseDto.php
+│   │   │   ├── SendProcurementEmailDto.php
 │   │   │   ├── SubmitGateDecisionDto.php
 │   │   │   ├── SubmitGateVoteDto.php
 │   │   │   ├── UpdateProcurementRequestDto.php
@@ -491,6 +492,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── ProcurementClarificationAnsweredEvent.php
 │   │   ├── ProcurementClarificationRequestedEvent.php
 │   │   ├── ProcurementCompletedEvent.php
+│   │   ├── ProcurementEmailReceivedEvent.php
 │   │   ├── ProcurementGateAssignedEvent.php
 │   │   ├── ProcurementRejectedEvent.php
 │   │   ├── SlaBreachedEvent.php
@@ -525,6 +527,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── AppProcurementBlueprint.php
 │   │   ├── AppProcurementClarification.php
 │   │   ├── AppProcurementComment.php
+│   │   ├── AppProcurementEmail.php
 │   │   ├── AppProcurementGateInstance.php
 │   │   ├── AppProcurementGateVote.php
 │   │   ├── AppProcurementRequest.php
@@ -632,6 +635,7 @@ serviceanker/                       # Repository-Root
 │   ├── Repositories/                       # PDO-Persistenzschicht (Prepared Statements, kein SQL in Controllern)
 │   │   ├── AiTaskConfigurationRepository.php
 │   │   ├── AppProcurementBlueprintRepository.php
+│   │   ├── AppProcurementEmailRepository.php
 │   │   ├── AppProcurementGateRepository.php
 │   │   ├── AppProcurementRepository.php
 │   │   ├── AppProcurementSlaRepository.php
@@ -791,6 +795,7 @@ serviceanker/                       # Repository-Root
 │       ├── PriorityMatrixService.php
 │       ├── ProblemService.php
 │       ├── ProcurementDocumentExtractorService.php
+│       ├── ProcurementEmailService.php
 │       ├── ReportingService.php
 │       ├── RoleService.php
 │       ├── RoutingRuleService.php
@@ -916,6 +921,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 068_decouple_change_management.sql
 │   │   ├── 069_harden_security_dual_control_permissions.sql
 │   │   ├── 070_cleanup_legacy_change_tickets.sql
+│   │   ├── 071_add_procurement_email_communication.sql
 │   │   ├── mysql/
 │   │   │   ├── 001_init_core_rbac_audit.sql
 │   │   │   ├── 002_create_tickets_and_comments.sql
@@ -985,7 +991,8 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── 067_harden_dual_control_defaults_and_removal.sql
 │   │   │   ├── 068_decouple_change_management.sql
 │   │   │   ├── 069_harden_security_dual_control_permissions.sql
-│   │   │   └── 070_cleanup_legacy_change_tickets.sql
+│   │   │   ├── 070_cleanup_legacy_change_tickets.sql
+│   │   │   └── 071_add_procurement_email_communication.sql
 │   │   ├── pgsql/
 │   │   │   ├── 001_init_core_rbac_audit.sql
 │   │   │   ├── 002_create_tickets_and_comments.sql
@@ -1055,7 +1062,8 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── 067_harden_dual_control_defaults_and_removal.sql
 │   │   │   ├── 068_decouple_change_management.sql
 │   │   │   ├── 069_harden_security_dual_control_permissions.sql
-│   │   │   └── 070_cleanup_legacy_change_tickets.sql
+│   │   │   ├── 070_cleanup_legacy_change_tickets.sql
+│   │   │   └── 071_add_procurement_email_communication.sql
 │   │   └── sqlsrv/
 │   │       ├── 001_init_core_rbac_audit.sql
 │   │       ├── 002_create_tickets_and_comments.sql
@@ -1125,7 +1133,8 @@ serviceanker/                       # Repository-Root
 │   │       ├── 067_harden_dual_control_defaults_and_removal.sql
 │   │       ├── 068_decouple_change_management.sql
 │   │       ├── 069_harden_security_dual_control_permissions.sql
-│   │       └── 070_cleanup_legacy_change_tickets.sql
+│   │       ├── 070_cleanup_legacy_change_tickets.sql
+│   │       └── 071_add_procurement_email_communication.sql
 │   └── seeds/                              # Initiale Stammdaten & Entwicklungs-Testdaten
 │       ├── .gitkeep
 │       ├── DatabaseSeeder.php
@@ -1216,6 +1225,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 069-unified-view-layout-and-filter-standards.md
 │   │   ├── 070-dual-control-hardening-and-role-matrix-link.md
 │   │   ├── 071-decouple-change-management.md
+│   │   ├── 072-procurement-email-communication.md
 │   │   └── _template.md
 │   ├── FolderTree.md                       # Automatisierte Projekt- und Verzeichnisstruktur
 │   ├── gui_guidelines.md                   # GUI Design- & Gestaltungsrichtlinien
@@ -1297,6 +1307,7 @@ serviceanker/                       # Repository-Root
 │   │       │   ├── portal_profile.js
 │   │       │   ├── procurement.js
 │   │       │   ├── procurement_blueprint_designer.js
+│   │       │   ├── procurement_email.js
 │   │       │   ├── searchable_select.js
 │   │       │   ├── sidebar.js
 │   │       │   ├── smart_search.js
@@ -1396,6 +1407,7 @@ serviceanker/                       # Repository-Root
 │       ├── PasswordResetTest.php
 │       ├── PriorityMatrixTest.php
 │       ├── ProblemManagementTest.php
+│       ├── ProcurementEmailCommunicationTest.php
 │       ├── ProcurementSlaAndReportingTest.php
 │       ├── ProcurementStandardizedDossierPdfTest.php
 │       ├── ProcurementWorkflowNotificationsTest.php

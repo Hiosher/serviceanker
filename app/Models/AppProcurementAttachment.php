@@ -25,6 +25,7 @@ final readonly class AppProcurementAttachment
         public ?string $uploadedByName = null,
         public ?string $gateTitle = null,
         public ?int $testCaseId = null,
+        public ?int $procurementEmailId = null,
     ) {}
 
     public function hasExtractedText(): bool

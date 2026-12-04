@@ -352,10 +352,18 @@ class AppProcurementService
             $newStatus = $dto->submitImmediately ? ProcurementStatus::IN_REVIEW : null;
             $submittedAt = $dto->submitImmediately ? $nowStr : null;
 
+            $vendorContactName  = $dto->vendorContactName !== null && trim($dto->vendorContactName) !== '' ? trim($dto->vendorContactName) : null;
+            $vendorContactEmail = $dto->vendorContactEmail !== null && trim($dto->vendorContactEmail) !== '' ? trim($dto->vendorContactEmail) : null;
+            if ($vendorContactEmail !== null && filter_var($vendorContactEmail, FILTER_VALIDATE_EMAIL) === false) {
+                throw new ValidationException('Die Hersteller-E-Mail-Adresse ist ungültig.', ['vendor_contact_email' => 'Ungültige E-Mail-Adresse']);
+            }
+
             $this->procurementRepository->updateDraft($req->id, [
                 ':title'                     => $title,
                 ':application_name'          => $appName,
                 ':vendor_name'               => $vendorName,
+                ':vendor_contact_name'       => $vendorContactName,
+                ':vendor_contact_email'      => $vendorContactEmail,
                 ':target_version'            => $dto->targetVersion,
                 ':deployment_model'          => $dto->deploymentModel->value,
                 ':target_ci_type'            => $dto->targetCiType !== '' ? $dto->targetCiType : $req->targetCiType,
@@ -615,12 +623,20 @@ class AppProcurementService
                 ? $dto->completionRecipients
                 : (is_array($blueprint->pdfConfig['completion_recipients'] ?? null) ? $blueprint->pdfConfig['completion_recipients'] : []);
 
+            $vendorContactName  = $dto->vendorContactName !== null && trim($dto->vendorContactName) !== '' ? trim($dto->vendorContactName) : null;
+            $vendorContactEmail = $dto->vendorContactEmail !== null && trim($dto->vendorContactEmail) !== '' ? trim($dto->vendorContactEmail) : null;
+            if ($vendorContactEmail !== null && filter_var($vendorContactEmail, FILTER_VALIDATE_EMAIL) === false) {
+                throw new ValidationException('Die Hersteller-E-Mail-Adresse ist ungültig.', ['vendor_contact_email' => 'Ungültige E-Mail-Adresse']);
+            }
+
             $procurementId = $this->procurementRepository->insert([
                 ':request_number'            => $requestNumber,
                 ':blueprint_id'              => $blueprint->id,
                 ':title'                     => $title,
                 ':application_name'          => $appName,
                 ':vendor_name'               => $vendorName,
+                ':vendor_contact_name'       => $vendorContactName,
+                ':vendor_contact_email'      => $vendorContactEmail,
                 ':target_version'            => $dto->targetVersion,
                 ':deployment_model'          => $dto->deploymentModel->value,
                 ':target_ci_type'            => $targetCiType,
@@ -1927,6 +1943,65 @@ class AppProcurementService
     /**
      * Fügt einen Kommentar oder eine Rückfrage-Antwort zur Beschaffungsakte hinzu.
      */
+    public function updateVendorContact(
+        int $procurementId,
+        ?string $vendorContactName,
+        ?string $vendorContactEmail,
+        int $actorUserId,
+        ?string $ip = null,
+        ?string $ua = null
+    ): AppProcurementRequest {
+        $req = $this->getRequestById($procurementId);
+        $cleanName  = $vendorContactName !== null && trim($vendorContactName) !== '' ? trim($vendorContactName) : null;
+        $cleanEmail = $vendorContactEmail !== null && trim($vendorContactEmail) !== '' ? trim($vendorContactEmail) : null;
+
+        if ($cleanEmail !== null && filter_var($cleanEmail, FILTER_VALIDATE_EMAIL) === false) {
+            throw new ValidationException('Bitte gib eine gültige Hersteller-E-Mail-Adresse an.', ['vendor_contact_email' => 'Ungültige E-Mail-Adresse']);
+        }
+
+        $nowStr = $this->clock->now()->format('Y-m-d H:i:s.v');
+        $inTx   = $this->pdo->inTransaction();
+        if (!$inTx) {
+            $this->pdo->beginTransaction();
+        }
+
+        try {
+            $this->procurementRepository->updateVendorContact($req->id, $cleanName, $cleanEmail, $nowStr);
+
+            $this->auditLogRepository->record(new RecordAuditLogDto(
+                actorUserId: $actorUserId,
+                entityType:  'app_procurement_request',
+                entityId:    $req->id,
+                action:      'procurement.vendor_contact.updated',
+                oldValues:   [
+                    'vendor_contact_name'  => $req->vendorContactName,
+                    'vendor_contact_email' => $req->vendorContactEmail,
+                ],
+                newValues:   [
+                    'vendor_contact_name'  => $cleanName,
+                    'vendor_contact_email' => $cleanEmail,
+                ],
+                ipAddress:   $ip,
+                userAgent:   $ua,
+            ));
+
+            if (!$inTx && $this->pdo->inTransaction()) {
+                $this->pdo->commit();
+            }
+
+            return $this->getRequestById($req->id);
+        } catch (Throwable $e) {
+            if (!$inTx && $this->pdo->inTransaction()) {
+                try {
+                    $this->pdo->rollBack();
+                } catch (\Throwable) {
+                    // Ignorieren
+                }
+            }
+            throw $e;
+        }
+    }
+
     public function addComment(
         AddProcurementCommentDto $dto,
         ?string $ip = null,
@@ -2965,6 +3040,8 @@ class AppProcurementService
             technicalOwnerValue:   $source->technicalOwnerValue,
             targetCiType:          $source->targetCiType,
             replacesProcurementId: $source->id,
+            vendorContactName:     $source->vendorContactName,
+            vendorContactEmail:    $source->vendorContactEmail,
         );
 
         $inTx = $this->pdo->inTransaction();

@@ -85,6 +85,9 @@ document.addEventListener('DOMContentLoaded', () => {
     ) {
         importModule('./modules/procurement.js').then((m) => m.initProcurement());
     }
+    if (document.getElementById('procurement-emails')) {
+        importModule('./modules/procurement_email.js').then((m) => m.initProcurementEmail());
+    }
     if (document.getElementById('blueprint-designer-form')) {
         importModule('./modules/procurement_blueprint_designer.js').then((m) => m.initProcurementBlueprintDesigner());
     }

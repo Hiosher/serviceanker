@@ -477,6 +477,7 @@ Steuert das Modul für die Neueinführung von Anwendungen und Cloud-/SaaS-Lösun
 | **`procurement.transition`** | 1-Klick Go-Live Transition (CMDB-CI, SAM-Vertrag, Lizenzpool & Rollout-Change) ausführen | Berechtigt nach vollständiger Freigabe eines Beschaffungsantrags dazu, über `POST /app-procurement/{id}/transition` atomar das neue CMDB-Configuration-Item (`CI#`), den SAM-Vertrag (`CTR#`), den Software-Lizenzpool sowie den Rollout-Change (`CHG#`) zu erzeugen. | `teamlead`, `asset_manager`, `admin` |
 | **`procurement.pdf.export`** | Vollständiges PDF-Prüf- und Freigabe-Dossier einer Anwendungsbeschaffung generieren und herunterladen | Erlaubt über `GET /app-procurement/{id}/pdf` das Generieren und Herunterladen des mehrseitigen, revisionssicheren PDF-Freigabedossiers inklusive Management Summary, allen Fach-Gate-Checklisten, Auflagenregister und SHA-256-Integritätssiegel. | `requester`, `agent`, `teamlead`, `approver`, `revisor`, `admin` |
 | **`procurement.reporting`** | Beschaffungs- & Prozess-Reporting einsehen, SLA-Kennzahlen analysieren und Exporte durchführen | Erlaubt den Zugriff auf das Beschaffungs- und Prozess-Reporting (`GET /app-procurement/reporting`), die Analyse aggregierter Kennzahlen, Durchlaufzeiten und Engpässe sowie den CSV-Export (`GET /app-procurement/reporting/export`, F-053). | `teamlead`, `admin` |
+| **`procurement.email.send`** | E-Mails direkt aus Beschaffungsakten versenden, beantworten, weiterleiten und Hersteller-SLA-Pausen verwalten | Erlaubt beteiligten Prüfern und Bearbeitern (`POST /app-procurement/{id}/emails/send`, `POST /app-procurement/{id}/sla/resume-vendor-pause`, `POST /app-procurement/{id}/vendor-contact`), direkt aus zugänglichen Beschaffungsakten (`APP#`) E-Mails an Hersteller oder Beteiligte zu versenden, auf eingehende Antworten zu reagieren, Hersteller-Kontaktdaten zu pflegen und optionale „Warten auf Hersteller“-SLA-Pausen zu steuern (F-072). | `agent`, `teamlead`, `approver`, `admin` |
 
 ---
 
@@ -595,6 +596,7 @@ Die folgende Matrix zeigt für alle **133 aktiven Berechtigungen** die ausgelief
 | 98 | `procurement.transition` | `app_procurement` | – | – | ✅ | – | – | ✅ | ✅ |
 | 99 | `procurement.view.all` | `app_procurement` | – | ✅ | ✅ | ✅ | 📖 | – | ✅ |
 | 100 | `procurement.reporting` | `app_procurement` | – | – | ✅ | – | 📖 | – | ✅ |
+| 100a | `procurement.email.send` | `app_procurement` | – | ✅ | ✅ | ✅ | – | – | ✅ |
 | 101 | `report.export` | `report` | – | – | ✅ | – | 📖 | – | ✅ |
 | 102 | `report.view` | `report` | – | – | ✅ | – | 📖 | – | ✅ |
 | 103 | `role.manage` | `admin` | – | – | – | – | – | – | 🔒 |

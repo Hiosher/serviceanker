@@ -12207,3 +12207,155 @@ details.broadcast-accordion-item[open] summary .accordion-chevron {
     }
 }
 
+/* ============================================================================
+   Anwendungsbeschaffung: Bidirektionale E-Mail-Kommunikation (F-072)
+   ============================================================================ */
+.proc-email-stream {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    margin-bottom: 1.25rem;
+}
+
+.proc-email-item {
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    background: var(--bg-surface);
+    overflow: hidden;
+}
+
+.proc-email-item-inbound {
+    border-left: 4px solid var(--success);
+}
+
+.proc-email-item-outbound {
+    border-left: 4px solid var(--primary);
+}
+
+.proc-email-summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 0.75rem;
+    padding: 0.7rem 0.95rem;
+    cursor: pointer;
+    list-style: none;
+    background: var(--bg-body);
+}
+
+.proc-email-summary::-webkit-details-marker {
+    display: none;
+}
+
+.proc-email-summary-left {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.45rem;
+    min-width: 0;
+}
+
+.proc-email-summary-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.82rem;
+    color: var(--text-muted);
+}
+
+.proc-email-body-wrap {
+    padding: 0.9rem 1rem;
+    border-top: 1px solid var(--border-color);
+}
+
+.proc-email-headers {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+    font-size: 0.84rem;
+    color: var(--text-muted);
+    padding-bottom: 0.65rem;
+    margin-bottom: 0.75rem;
+    border-bottom: 1px solid var(--border-color);
+}
+
+.proc-email-body-text {
+    white-space: pre-wrap;
+    word-break: break-word;
+    font-size: 0.92rem;
+    line-height: 1.55;
+    color: var(--text-main);
+}
+
+.proc-email-attachments {
+    margin-top: 0.8rem;
+    padding-top: 0.65rem;
+    border-top: 1px dashed var(--border-color);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.45rem;
+}
+
+.proc-email-item-actions {
+    margin-top: 0.8rem;
+    padding-top: 0.65rem;
+    border-top: 1px solid var(--border-color);
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0.45rem;
+}
+
+.proc-email-composer {
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    padding: 1rem;
+    background: var(--bg-body);
+}
+
+.proc-email-presets {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.45rem;
+    margin-bottom: 0.85rem;
+}
+
+.proc-email-preset-btn.is-active {
+    border-color: var(--primary);
+    color: var(--primary);
+    background: var(--bg-surface);
+    font-weight: 600;
+}
+
+.proc-email-action-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.55rem 0.85rem;
+    margin-bottom: 0.85rem;
+    border: 1px solid var(--primary);
+    border-radius: var(--radius-sm);
+    background: var(--bg-surface);
+    font-size: 0.86rem;
+}
+
+.proc-email-sender-hint {
+    font-size: 0.82rem;
+    color: var(--text-muted);
+    margin-bottom: 0.75rem;
+}
+
+.proc-email-checkbox-row {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.88rem;
+    cursor: pointer;
+}
+
+

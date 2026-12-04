@@ -17,6 +17,7 @@ use App\Events\Listeners\StartSlaTimerListener;
 use App\Events\ProcurementClarificationAnsweredEvent;
 use App\Events\ProcurementClarificationRequestedEvent;
 use App\Events\ProcurementCompletedEvent;
+use App\Events\ProcurementEmailReceivedEvent;
 use App\Events\ProcurementGateAssignedEvent;
 use App\Events\ProcurementRejectedEvent;
 use App\Events\SlaBreachedEvent;
@@ -75,6 +76,7 @@ final class EventDispatcher
         $dispatcher->listen(ProcurementClarificationAnsweredEvent::class, QueueProcurementNotificationMailListener::class);
         $dispatcher->listen(ProcurementCompletedEvent::class, QueueProcurementNotificationMailListener::class);
         $dispatcher->listen(ProcurementRejectedEvent::class, QueueProcurementNotificationMailListener::class);
+        $dispatcher->listen(ProcurementEmailReceivedEvent::class, QueueProcurementNotificationMailListener::class);
 
         return $dispatcher;
     }

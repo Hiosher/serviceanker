@@ -12,6 +12,12 @@
  * @var list<\App\Models\AppProcurementAttachment> $attachments
  * @var list<\App\Models\AppProcurementGateVote> $votes
  * @var list<\App\Models\AppProcurementClarification> $clarifications
+ * @var list<\App\Models\AppProcurementEmail> $emails
+ * @var array<int, list<\App\Models\AppProcurementAttachment>> $emailAttachmentsMap
+ * @var list<\App\Models\AppProcurementSlaPause> $openVendorPauses
+ * @var ?string $requesterEmail
+ * @var array{email: string, name: ?string, accountId: ?int, signatureText: ?string, serviceCenterName: string} $senderContext
+ * @var bool $canSendEmail
  * @var array<int, list<\App\Models\AppProcurementTestCase>> $testCasesByGate
  * @var array<int, bool> $testGateMap
  * @var array<int, \App\DTOs\Procurement\ProcurementTestSummaryDto> $testSummariesByGate
@@ -1205,6 +1211,251 @@ $isTerminalRejected = in_array($procurement->status, [\App\Enums\ProcurementStat
     </div>
 <?php endif; ?>
 
+<!-- F-072: Bidirektionale E-Mail-Kommunikation (Hersteller & Beteiligte) -->
+<?php
+$emailsList          = $emails ?? [];
+$emailAttachmentsMap = $emailAttachmentsMap ?? [];
+$openVendorPauses    = $openVendorPauses ?? [];
+$canSendEmail        = (bool) ($canSendEmail ?? false);
+$senderContext       = $senderContext ?? ['email' => 'servicedesk@serviceanker.local', 'name' => null, 'accountId' => null, 'signatureText' => null, 'serviceCenterName' => 'Service-Center'];
+$defaultEmailSubject = '[' . $procurement->requestNumber . '] ' . $procurement->applicationName . ' – ' . $procurement->title;
+$emailTotalCount     = count($emailsList);
+?>
+<div class="card mb-lg" id="procurement-emails">
+    <div class="card-header">
+        <h2 class="h5 mb-0">
+            <?= svg_icon('mail') ?>
+            <span>E-Mail-Kommunikation</span>
+        </h2>
+        <div class="action-group">
+            <?php if ($openVendorPauses !== []): ?>
+                <span class="badge badge-warning"><?= svg_icon('pause') ?> Warten auf Hersteller (Frist pausiert)</span>
+            <?php endif; ?>
+            <span class="badge badge-neutral"><?= (int) $emailTotalCount ?> Nachrichten</span>
+        </div>
+    </div>
+    <div class="card-body">
+        <?php if ($openVendorPauses !== []): ?>
+            <div class="proc-banner proc-banner-warning mb-md">
+                <div class="proc-toolbar">
+                    <div>
+                        <strong>Bearbeitungsfrist pausiert (Warten auf Herstellerantwort)</strong>
+                        <div class="text-sm text-muted">
+                            Aktiv seit <?= e(\App\Core\View::formatLocal($openVendorPauses[0]->startedAt, 'd.m.Y H:i')) ?> – läuft bei Eingang einer Antwort automatisch weiter.
+                        </div>
+                    </div>
+                    <?php if ($canSendEmail): ?>
+                        <form method="post" action="/app-procurement/<?= e((string) $procurement->id) ?>/sla/resume-vendor-pause">
+                            <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                            <button type="submit" class="btn btn-outline btn-sm">
+                                <?= svg_icon('play') ?> Frist jetzt fortsetzen
+                            </button>
+                        </form>
+                    <?php endif; ?>
+                </div>
+            </div>
+        <?php endif; ?>
+
+        <?php if ($emailsList !== []): ?>
+            <div class="proc-email-stream">
+                <?php foreach ($emailsList as $emailIdx => $em): ?>
+                    <?php
+                    $isInbound = $em->direction === \App\Enums\EmailDirection::INBOUND;
+                    $isRecent  = $emailIdx >= max(0, $emailTotalCount - 2);
+                    $emAtts    = $emailAttachmentsMap[$em->id] ?? [];
+                    $emDateStr = \App\Core\View::formatLocal($em->createdAt, 'd.m.Y H:i');
+                    ?>
+                    <details class="proc-email-item <?= $isInbound ? 'proc-email-item-inbound' : 'proc-email-item-outbound' ?>"
+                             data-email-id="<?= (int) $em->id ?>"
+                             data-direction="<?= e($em->direction->value) ?>"
+                             data-recipient-type="<?= e($em->recipientType->value) ?>"
+                             data-from-email="<?= e($em->fromEmail) ?>"
+                             data-from-name="<?= e((string) ($em->fromName ?? '')) ?>"
+                             data-to-email="<?= e($em->toEmail) ?>"
+                             data-to-name="<?= e((string) ($em->toName ?? '')) ?>"
+                             data-subject="<?= e($em->subject) ?>"
+                             data-created-at="<?= e($emDateStr) ?>"
+                             data-gate-id="<?= e((string) ($em->gateInstanceId ?? '')) ?>"<?= $isRecent ? ' open' : '' ?>>
+                        <summary class="proc-email-summary">
+                            <div class="proc-email-summary-left">
+                                <span class="badge <?= $isInbound ? 'badge-success' : 'badge-info' ?>"><?= e($em->actionLabel()) ?></span>
+                                <strong><?= e($em->subject) ?></strong>
+                                <?php if ($em->gateTitle !== null): ?>
+                                    <span class="badge badge-neutral"><?= e($em->gateTitle) ?></span>
+                                <?php endif; ?>
+                                <?php if ($emAtts !== []): ?>
+                                    <span class="badge badge-neutral"><?= svg_icon('paperclip') ?> <?= (int) count($emAtts) ?></span>
+                                <?php endif; ?>
+                            </div>
+                            <div class="proc-email-summary-meta">
+                                <span><?= $isInbound ? 'Von: ' . e($em->formattedSender()) : 'An: ' . e($em->formattedRecipient()) ?></span>
+                                <span class="text-mono"><?= e($emDateStr) ?></span>
+                            </div>
+                        </summary>
+                        <div class="proc-email-body-wrap">
+                            <div class="proc-email-headers">
+                                <div><strong>Von:</strong> <?= e($em->formattedSender()) ?><?php if ($em->sentByUserName !== null): ?> (gesendet von <?= e($em->sentByUserName) ?>)<?php endif; ?></div>
+                                <div><strong>An:</strong> <?= e($em->formattedRecipient()) ?></div>
+                                <?php if ($em->ccEmails !== null): ?>
+                                    <div><strong>CC:</strong> <?= e($em->ccEmails) ?></div>
+                                <?php endif; ?>
+                            </div>
+                            <div class="proc-email-body-text proc-email-raw-body"><?= e($em->bodyText) ?></div>
+
+                            <?php if ($emAtts !== []): ?>
+                                <div class="proc-email-attachments">
+                                    <span class="text-sm text-muted"><?= svg_icon('paperclip') ?> Importierte Anhänge:</span>
+                                    <?php foreach ($emAtts as $eAtt): ?>
+                                        <a href="/app-procurement/<?= e((string) $procurement->id) ?>/attachments/<?= e((string) $eAtt->id) ?>/download" class="btn btn-outline btn-sm">
+                                            <?= svg_icon('download') ?> <?= e($eAtt->originalFilename) ?> (<?= (int) max(1, round($eAtt->fileSizeBytes / 1024)) ?> KB)
+                                        </a>
+                                    <?php endforeach; ?>
+                                </div>
+                            <?php endif; ?>
+
+                            <?php if ($canSendEmail): ?>
+                                <div class="proc-email-item-actions">
+                                    <button type="button" class="btn btn-outline btn-sm" data-proc-email-reply="1">
+                                        <?= svg_icon('reply') ?> Antworten
+                                    </button>
+                                    <button type="button" class="btn btn-outline btn-sm" data-proc-email-forward="1">
+                                        <?= svg_icon('forward') ?> Weiterleiten
+                                    </button>
+                                </div>
+                            <?php endif; ?>
+                        </div>
+                    </details>
+                <?php endforeach; ?>
+            </div>
+        <?php else: ?>
+            <p class="text-muted text-sm mb-md">Noch keine E-Mail-Korrespondenz zu diesem Beschaffungsvorgang erfasst. Antworten auf <code class="text-mono">[<?= e($procurement->requestNumber) ?>]</code> werden hier automatisch zugeordnet.</p>
+        <?php endif; ?>
+
+        <?php if ($canSendEmail): ?>
+            <?php
+            $initialToEmail = (string) ($procurement->vendorContactEmail ?? '');
+            $initialToName  = (string) ($procurement->vendorContactName ?? '');
+            $initialPreset  = $initialToEmail !== '' ? 'vendor' : 'external';
+            ?>
+            <form method="post"
+                  action="/app-procurement/<?= e((string) $procurement->id) ?>/emails/send"
+                  id="procurement-email-form"
+                  class="proc-email-composer"
+                  data-request-number="<?= e($procurement->requestNumber) ?>"
+                  data-default-subject="<?= e($defaultEmailSubject) ?>">
+                <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                <input type="hidden" name="recipient_type" id="proc_email_recipient_type" value="third_party">
+                <input type="hidden" name="reply_to_email_id" id="proc_email_reply_to_id" value="">
+                <input type="hidden" name="action_type" id="proc_email_action_type" value="compose">
+
+                <div class="proc-email-sender-hint">
+                    Absenderpostfach (Service-Center): <strong class="text-mono"><?= e((string) $senderContext['email']) ?></strong> · Betreff-Zuordnung: <code class="text-mono">[<?= e($procurement->requestNumber) ?>]</code>
+                </div>
+
+                <div id="proc-email-action-banner" class="proc-email-action-banner d-none">
+                    <span id="proc-email-action-banner-text"></span>
+                    <button type="button" id="proc-email-reset-action" class="btn btn-outline btn-sm">
+                        <?= svg_icon('x') ?> Zurücksetzen
+                    </button>
+                </div>
+
+                <div class="proc-email-presets">
+                    <span class="text-sm text-muted">Empfänger-Vorbelegung:</span>
+                    <?php if ($procurement->vendorContactEmail !== null): ?>
+                        <button type="button"
+                                class="btn btn-outline btn-sm proc-email-preset-btn<?= $initialPreset === 'vendor' ? ' is-active' : '' ?>"
+                                data-proc-email-preset="vendor"
+                                data-recipient-type="third_party"
+                                data-email="<?= e($procurement->vendorContactEmail) ?>"
+                                data-name="<?= e((string) ($procurement->vendorContactName ?? $procurement->vendorName)) ?>">
+                            <?= svg_icon('building') ?> Hersteller (<?= e($procurement->vendorContactName ?? $procurement->vendorName) ?>)
+                        </button>
+                    <?php endif; ?>
+                    <?php if (!empty($requesterEmail)): ?>
+                        <button type="button"
+                                class="btn btn-outline btn-sm proc-email-preset-btn"
+                                data-proc-email-preset="requester"
+                                data-recipient-type="requester"
+                                data-email="<?= e((string) $requesterEmail) ?>"
+                                data-name="<?= e((string) ($procurement->requesterName ?? '')) ?>">
+                            <?= svg_icon('user') ?> Antragsteller (<?= e((string) ($procurement->requesterName ?? $requesterEmail)) ?>)
+                        </button>
+                    <?php endif; ?>
+                    <button type="button"
+                            class="btn btn-outline btn-sm proc-email-preset-btn<?= $initialPreset === 'external' ? ' is-active' : '' ?>"
+                            data-proc-email-preset="external"
+                            data-recipient-type="third_party"
+                            data-email=""
+                            data-name="">
+                        <?= svg_icon('mail') ?> Externer Empfänger
+                    </button>
+                </div>
+
+                <div class="grid-two-col">
+                    <div class="form-group">
+                        <label for="proc_email_to">Empfänger (E-Mail) *</label>
+                        <input type="email" id="proc_email_to" name="to_email" class="form-control form-control-sm"
+                               value="<?= e($initialToEmail) ?>" required placeholder="z. B. vertrieb@hersteller.example">
+                    </div>
+                    <div class="form-group">
+                        <label for="proc_email_to_name">Empfänger-Name (optional)</label>
+                        <input type="text" id="proc_email_to_name" name="to_name" class="form-control form-control-sm"
+                               value="<?= e($initialToName) ?>" placeholder="z. B. Account Management">
+                    </div>
+                </div>
+
+                <div class="grid-two-col">
+                    <div class="form-group">
+                        <label for="proc_email_cc">CC (optional, kommagetrennt)</label>
+                        <input type="text" id="proc_email_cc" name="cc_emails" class="form-control form-control-sm"
+                               placeholder="a@example.org, b@example.org">
+                    </div>
+                    <div class="form-group">
+                        <label for="proc_email_gate">Zugeordnetes Prüf-Gate (optional)</label>
+                        <select id="proc_email_gate" name="gate_instance_id" class="form-control form-control-sm">
+                            <option value="">Allgemeine Verfahrenskommunikation</option>
+                            <?php foreach ($gates as $emGate): ?>
+                                <?php if ($emGate->status !== \App\Enums\ProcurementGateStatus::SKIPPED_BY_CONDITION): ?>
+                                    <option value="<?= (int) $emGate->id ?>">
+                                        <?= e($emGate->stageTitle) ?> – <?= e($emGate->gateTitle) ?>
+                                    </option>
+                                <?php endif; ?>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="proc_email_subject">Betreff *</label>
+                    <input type="text" id="proc_email_subject" name="subject" class="form-control form-control-sm"
+                           value="<?= e($defaultEmailSubject) ?>" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="proc_email_body">Nachricht *</label>
+                    <textarea id="proc_email_body" name="body_text" class="form-control form-control-sm" rows="4" required
+                              placeholder="Rückfrage an den Hersteller (z. B. Anforderung von Angebot, TOMs, AVV oder Sicherheitszertifikat)..."></textarea>
+                </div>
+
+                <?php if ($procurement->status !== \App\Enums\ProcurementStatus::DRAFT && !$procurement->status->isTerminal()): ?>
+                    <div class="form-group">
+                        <label class="proc-email-checkbox-row">
+                            <input type="checkbox" name="pause_sla_for_vendor" value="1">
+                            <span>Bearbeitungsfrist (Netto-SLA) bis zur Antwort pausieren (Warten auf Hersteller)</span>
+                        </label>
+                    </div>
+                <?php endif; ?>
+
+                <div class="form-actions">
+                    <button type="submit" class="btn btn-secondary btn-sm">
+                        <?= svg_icon('send') ?> E-Mail senden
+                    </button>
+                </div>
+            </form>
+        <?php endif; ?>
+    </div>
+</div>
+
 <!-- F-055: Konsolidierter Kommunikationsbereich -->
 <div class="card mb-4">
     <div class="card-header">
@@ -1345,6 +1596,38 @@ $isTerminalRejected = in_array($procurement->status, [\App\Enums\ProcurementStat
                     <span class="text-muted">Hersteller:</span>
                     <strong><?= e($procurement->vendorName) ?></strong>
                 </div>
+                <div class="small mb-1">
+                    <span class="text-muted">Hersteller-Kontakt:</span>
+                    <?php if ($procurement->vendorContactName !== null || $procurement->vendorContactEmail !== null): ?>
+                        <strong><?= e((string) ($procurement->vendorContactName ?? '–')) ?></strong>
+                        <?php if ($procurement->vendorContactEmail !== null): ?>
+                            <span class="text-mono">(<?= e($procurement->vendorContactEmail) ?>)</span>
+                        <?php endif; ?>
+                    <?php else: ?>
+                        <span class="text-muted">Nicht hinterlegt</span>
+                    <?php endif; ?>
+                </div>
+                <?php if ($canSendEmail): ?>
+                    <details class="mt-sm">
+                        <summary class="text-sm text-muted"><?= svg_icon('edit') ?> Hersteller-Kontakt bearbeiten</summary>
+                        <form method="post" action="/app-procurement/<?= e((string) $procurement->id) ?>/vendor-contact" class="mt-sm">
+                            <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                            <div class="form-group">
+                                <label for="sidebar_vendor_contact_name">Ansprechpartner</label>
+                                <input type="text" id="sidebar_vendor_contact_name" name="vendor_contact_name" class="form-control form-control-sm"
+                                       value="<?= e((string) ($procurement->vendorContactName ?? '')) ?>" placeholder="Name / Team">
+                            </div>
+                            <div class="form-group">
+                                <label for="sidebar_vendor_contact_email">E-Mail-Adresse</label>
+                                <input type="email" id="sidebar_vendor_contact_email" name="vendor_contact_email" class="form-control form-control-sm"
+                                       value="<?= e((string) ($procurement->vendorContactEmail ?? '')) ?>" placeholder="vertrieb@hersteller.example">
+                            </div>
+                            <div class="form-actions">
+                                <button type="submit" class="btn btn-secondary btn-sm"><?= svg_icon('save') ?> Speichern</button>
+                            </div>
+                        </form>
+                    </details>
+                <?php endif; ?>
                 <div class="small mb-1">
                     <span class="text-muted">Betriebsmodell:</span>
                     <strong><?= e($procurement->deploymentModel->label()) ?></strong>

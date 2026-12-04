@@ -40,6 +40,7 @@ enum NotificationEvent: string
     case PROCUREMENT_CLARIFICATION_ANSWERED   = 'procurement.clarification_answered';
     case PROCUREMENT_COMPLETED                = 'procurement.completed';
     case PROCUREMENT_REJECTED                 = 'procurement.rejected';
+    case PROCUREMENT_EMAIL_RECEIVED           = 'procurement.email_received';
 
     // Pflicht-Systembenachrichtigungen (nicht deaktivierbar)
     case AUTH_PASSWORD_RESET    = 'auth.password_reset';
@@ -65,6 +66,7 @@ enum NotificationEvent: string
             self::PROCUREMENT_CLARIFICATION_ANSWERED => 'Rückfrage beantwortet',
             self::PROCUREMENT_COMPLETED => 'Beschaffungsantrag vollständig genehmigt',
             self::PROCUREMENT_REJECTED => 'Beschaffungsantrag abgelehnt',
+            self::PROCUREMENT_EMAIL_RECEIVED => 'Eingehende E-Mail-Antwort in Beschaffungsakte',
             self::AUTH_PASSWORD_RESET    => 'Kennwort-Zurücksetzung & Sicherheitslinks',
         };
     }
@@ -95,7 +97,8 @@ enum NotificationEvent: string
             self::PROCUREMENT_CLARIFICATION_REQUESTED,
             self::PROCUREMENT_CLARIFICATION_ANSWERED,
             self::PROCUREMENT_COMPLETED,
-            self::PROCUREMENT_REJECTED   => 'procurement',
+            self::PROCUREMENT_REJECTED,
+            self::PROCUREMENT_EMAIL_RECEIVED => 'procurement',
 
             self::AUTH_PASSWORD_RESET    => 'security',
         };
@@ -137,6 +140,7 @@ enum NotificationEvent: string
             self::PROCUREMENT_CLARIFICATION_ANSWERED => 'Informiert den zuständigen Prüfer, sobald der Antragsteller die offene Rückfrage beantwortet hat.',
             self::PROCUREMENT_COMPLETED => 'Benachrichtigt Antragsteller, Prüfer und hinterlegte Verteiler über die Freigabe und Auflagen.',
             self::PROCUREMENT_REJECTED => 'Informiert den Antragsteller über die Ablehnung des Beschaffungsverfahrens inklusive Begründung.',
+            self::PROCUREMENT_EMAIL_RECEIVED => 'Informiert den ursprünglichen Absender bzw. zuständige Fachprüfer, sobald eine E-Mail-Antwort (z. B. vom Hersteller) in der Beschaffungsakte eingeht.',
             self::AUTH_PASSWORD_RESET    => 'Transaktionale Sicherheitsnachricht bei Kennwort-Rücksetzungen (nicht abwählbar).',
         };
     }
@@ -175,7 +179,8 @@ enum NotificationEvent: string
             self::PROCUREMENT_CLARIFICATION_REQUESTED,
             self::PROCUREMENT_CLARIFICATION_ANSWERED,
             self::PROCUREMENT_COMPLETED,
-            self::PROCUREMENT_REJECTED          => SystemModule::APP_PROCUREMENT,
+            self::PROCUREMENT_REJECTED,
+            self::PROCUREMENT_EMAIL_RECEIVED    => SystemModule::APP_PROCUREMENT,
 
             self::APPROVAL_REQUESTED,
             self::APPROVAL_DECIDED,

@@ -9,6 +9,7 @@ use App\Core\Env;
 use App\Core\EventDispatcher;
 use App\DTOs\AddTicketCommentDto;
 use App\DTOs\CreateIncidentDto;
+use App\DTOs\InboundEmailAttachmentDto;
 use App\DTOs\InboundEmailDto;
 use App\DTOs\RecordAuditLogDto;
 use App\Enums\EmailDirection;
@@ -70,6 +71,7 @@ final readonly class ImapIngestService
         private ?ModuleManagementService $moduleService = null,
         private ?ChangeEmailService $changeEmailService = null,
         private ?\App\Repositories\ServiceCenterRepository $serviceCenterRepository = null,
+        private ?ProcurementEmailService $procurementEmailService = null,
     ) {}
 
     // =========================================================================
@@ -313,9 +315,50 @@ final readonly class ImapIngestService
             }
         }
 
+        // 4c. Anwendungsbeschaffung-Antworten ([APP#...] / In-Reply-To / References) inkl. Anhängen auch bei deaktiviertem Ticketing zuordnen (F-072)
+        if ($moduleService->isEnabled(\App\Enums\SystemModule::APP_PROCUREMENT) && $this->procurementEmailService !== null) {
+            $matchedProc = $this->procurementEmailService->ingestInboundReply(
+                fromEmail:            $email->fromEmail,
+                toEmail:              (string) ($email->headers['to'] ?? 'procurement@serviceanker.local'),
+                subject:              $email->subject,
+                bodyText:             $email->bodyText,
+                fromName:             $email->fromName,
+                messageId:            $messageId,
+                inReplyTo:            $email->inReplyTo,
+                referencesHeader:     $email->references,
+                ccEmails:             !empty($email->headers['cc']) ? trim((string) $email->headers['cc']) : null,
+                mailAccountId:        $email->mailAccountId,
+                fallbackAuthorUserId: $senderUser->id,
+                attachments:          $email->attachments,
+            );
+            if ($matchedProc !== null) {
+                $attNote = $matchedProc['attachmentsImported'] > 0
+                    ? sprintf(' (%d Anhänge importiert)', $matchedProc['attachmentsImported'])
+                    : '';
+                $this->slaRepository->insertIngestLog(
+                    messageId:         $messageId,
+                    inReplyTo:         $email->inReplyTo,
+                    senderEmail:       $email->fromEmail,
+                    subject:           $email->subject,
+                    ticketId:          null,
+                    actionTaken:       'commented_procurement',
+                    suppressionReason: "Beschaffung #{$matchedProc['procurementId']} zugeordnet{$attNote}",
+                    processedAtUtc:    $nowUtc,
+                    mailAccountId:     $email->mailAccountId,
+                    serviceCenterId:   $email->targetServiceCenterId,
+                    rawHeaders:        $rawHeaders,
+                );
+                return [
+                    'action'   => 'commented_procurement',
+                    'ticketId' => null,
+                    'reason'   => null,
+                ];
+            }
+        }
+
         // Falls Ticketing deaktiviert ist, werden keine neuen Tickets erstellt
         if (!$moduleService->isEnabled(\App\Enums\SystemModule::TICKETING)) {
-            $reason = 'Modul Ticketing ist deaktiviert und keine passende Change-Nummer gefunden.';
+            $reason = 'Modul Ticketing ist deaktiviert und keine passende Change- oder Beschaffungsnummer gefunden.';
             $this->slaRepository->insertIngestLog(
                 messageId:         $messageId,
                 inReplyTo:         $email->inReplyTo,
@@ -580,6 +623,7 @@ final readonly class ImapIngestService
         if (
             !$moduleService->isEnabled(\App\Enums\SystemModule::TICKETING)
             && !$moduleService->isEnabled(\App\Enums\SystemModule::CHANGE_MANAGEMENT)
+            && !$moduleService->isEnabled(\App\Enums\SystemModule::APP_PROCUREMENT)
         ) {
             return $totals;
         }
@@ -613,14 +657,15 @@ final readonly class ImapIngestService
      */
     public function pollAccount(MailAccount $account): array
     {
-        // F-065 / F-071: Abruf nur sperren, wenn weder Ticketing noch Change Management aktiv ist.
+        // F-065 / F-071 / F-072: Abruf nur sperren, wenn keines der empfangsfähigen Module aktiv ist.
         $moduleService = $this->moduleService ?? new ModuleManagementService();
         if (
             !$moduleService->isEnabled(\App\Enums\SystemModule::TICKETING)
             && !$moduleService->isEnabled(\App\Enums\SystemModule::CHANGE_MANAGEMENT)
+            && !$moduleService->isEnabled(\App\Enums\SystemModule::APP_PROCUREMENT)
         ) {
             throw new \App\Exceptions\ValidationException(
-                'Der E-Mail-Abruf ist pausiert, solange weder „Ticketing“ noch „Change Management“ aktiv ist.'
+                'Der E-Mail-Abruf ist pausiert, solange weder „Ticketing“, „Change Management“ noch „Anwendungsbeschaffung“ aktiv ist.'
             );
         }
 
@@ -670,7 +715,7 @@ final readonly class ImapIngestService
 
                 if ($result['action'] === 'ticket_created') {
                     $stats['created']++;
-                } elseif ($result['action'] === 'comment_added') {
+                } elseif (in_array($result['action'], ['comment_added', 'commented_change', 'commented_procurement'], true)) {
                     $stats['commented']++;
                 } else {
                     $stats['suppressed']++;
@@ -779,7 +824,7 @@ final readonly class ImapIngestService
                 $stats['polled']++;
                 $rawHeaders = (string) imap_fetchheader($inbox, (int) $msgNum);
                 $overview   = imap_headerinfo($inbox, (int) $msgNum);
-                $body       = (string) imap_fetchbody($inbox, (int) $msgNum, '1');
+                $extracted  = $this->extractImapBodyAndAttachments($inbox, (int) $msgNum, $account->importAttachments);
 
                 $parsedHeaders = $this->parseRawHeaderLines($rawHeaders);
                 $fromEmail     = isset($overview->from[0]->mailbox, $overview->from[0]->host)
@@ -802,16 +847,17 @@ final readonly class ImapIngestService
                     fromEmail:             $fromEmail,
                     fromName:              $fromName,
                     subject:               $subject,
-                    bodyText:              quoted_printable_decode($body),
+                    bodyText:              $extracted['bodyText'],
                     headers:               $parsedHeaders,
                     mailAccountId:         $account->id,
                     targetServiceCenterId: $account->targetServiceCenterId,
                     defaultCategory:       $account->defaultCategory,
+                    attachments:           $extracted['attachments'],
                 ));
 
                 if ($result['action'] === 'ticket_created') {
                     $stats['created']++;
-                } elseif ($result['action'] === 'comment_added') {
+                } elseif (in_array($result['action'], ['comment_added', 'commented_change', 'commented_procurement'], true)) {
                     $stats['commented']++;
                 } else {
                     $stats['suppressed']++;
@@ -874,7 +920,7 @@ final readonly class ImapIngestService
                 $polled++;
                 $rawHeaders = (string) imap_fetchheader($inbox, (int) $msgNum);
                 $overview   = imap_headerinfo($inbox, (int) $msgNum);
-                $body       = (string) imap_fetchbody($inbox, (int) $msgNum, '1');
+                $extracted  = $this->extractImapBodyAndAttachments($inbox, (int) $msgNum, true);
 
                 $parsedHeaders = $this->parseRawHeaderLines($rawHeaders);
                 $fromEmail     = isset($overview->from[0]->mailbox, $overview->from[0]->host)
@@ -891,19 +937,20 @@ final readonly class ImapIngestService
                 $references    = isset($overview->references) ? (string) $overview->references : null;
 
                 $result = $this->processInboundEmail(new InboundEmailDto(
-                    messageId:  $messageId,
-                    inReplyTo:  $inReplyTo,
-                    references: $references,
-                    fromEmail:  $fromEmail,
-                    fromName:   $fromName,
-                    subject:    $subject,
-                    bodyText:   quoted_printable_decode($body),
-                    headers:    $parsedHeaders,
+                    messageId:   $messageId,
+                    inReplyTo:   $inReplyTo,
+                    references:  $references,
+                    fromEmail:   $fromEmail,
+                    fromName:    $fromName,
+                    subject:     $subject,
+                    bodyText:    $extracted['bodyText'],
+                    headers:     $parsedHeaders,
+                    attachments: $extracted['attachments'],
                 ));
 
                 if ($result['action'] === 'ticket_created') {
                     $created++;
-                } elseif ($result['action'] === 'comment_added') {
+                } elseif (in_array($result['action'], ['comment_added', 'commented_change', 'commented_procurement'], true)) {
                     $commented++;
                 } else {
                     $suppressed++;
@@ -1048,5 +1095,210 @@ final readonly class ImapIngestService
             }
         }
         return $headers;
+    }
+
+    /**
+     * Extrahiert Textkörper (text/plain bevorzugt, Fallback text/html) und MIME-Dateianhänge aus einer IMAP-Nachricht (F-072).
+     *
+     * @param mixed $inbox IMAP-Connection-Resource/Objekt
+     * @return array{bodyText: string, attachments: list<InboundEmailAttachmentDto>}
+     */
+    private function extractImapBodyAndAttachments(mixed $inbox, int $msgNum, bool $importAttachments): array
+    {
+        $structure = function_exists('imap_fetchstructure') ? @imap_fetchstructure($inbox, $msgNum) : false;
+        if (!is_object($structure)) {
+            $rawBody = (string) @imap_fetchbody($inbox, $msgNum, '1');
+            return [
+                'bodyText'    => quoted_printable_decode($rawBody),
+                'attachments' => [],
+            ];
+        }
+
+        $plainParts  = [];
+        $htmlParts   = [];
+        $attachments = [];
+
+        if (empty($structure->parts)) {
+            $raw = (string) @imap_body($inbox, $msgNum);
+            $decoded = $this->decodeImapPayload($raw, (int) ($structure->encoding ?? 0), $this->extractImapCharset($structure));
+            $subtype = strtoupper((string) ($structure->subtype ?? 'PLAIN'));
+            if ($subtype === 'HTML') {
+                $htmlParts[] = $decoded;
+            } else {
+                $plainParts[] = $decoded;
+            }
+        } else {
+            $this->collectImapMimeParts(
+                inbox:             $inbox,
+                msgNum:            $msgNum,
+                parts:             $structure->parts,
+                prefix:            '',
+                importAttachments: $importAttachments,
+                plainParts:        $plainParts,
+                htmlParts:         $htmlParts,
+                attachments:       $attachments,
+            );
+        }
+
+        $bodyText = trim(implode("\n\n", array_filter($plainParts, static fn(string $s): bool => trim($s) !== '')));
+        if ($bodyText === '' && $htmlParts !== []) {
+            $htmlJoined = implode("\n", $htmlParts);
+            $htmlJoined = preg_replace('/<(br|\/p|\/div|\/li)[^>]*>/i', "\n", $htmlJoined) ?? $htmlJoined;
+            $bodyText   = trim(html_entity_decode(strip_tags($htmlJoined), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+        }
+
+        return [
+            'bodyText'    => $bodyText,
+            'attachments' => $attachments,
+        ];
+    }
+
+    /**
+     * @param array<int, object> $parts
+     * @param list<string> $plainParts
+     * @param list<string> $htmlParts
+     * @param list<InboundEmailAttachmentDto> $attachments
+     */
+    private function collectImapMimeParts(
+        mixed $inbox,
+        int $msgNum,
+        array $parts,
+        string $prefix,
+        bool $importAttachments,
+        array &$plainParts,
+        array &$htmlParts,
+        array &$attachments
+    ): void {
+        foreach ($parts as $idx => $part) {
+            $partNumber = $prefix === '' ? (string) ($idx + 1) : $prefix . '.' . ($idx + 1);
+
+            if (!empty($part->parts) && is_array($part->parts)) {
+                $this->collectImapMimeParts(
+                    inbox:             $inbox,
+                    msgNum:            $msgNum,
+                    parts:             $part->parts,
+                    prefix:            $partNumber,
+                    importAttachments: $importAttachments,
+                    plainParts:        $plainParts,
+                    htmlParts:         $htmlParts,
+                    attachments:       $attachments,
+                );
+                continue;
+            }
+
+            $fileName    = $this->extractImapPartFilename($part);
+            $disposition = strtolower((string) ($part->disposition ?? ''));
+            $isAttachment = ($disposition === 'attachment') || ($fileName !== null && ($disposition === 'inline' || (int) ($part->type ?? 0) !== 0));
+
+            if ($isAttachment) {
+                if (!$importAttachments) {
+                    continue;
+                }
+                $rawBytes = (string) @imap_fetchbody($inbox, $msgNum, $partNumber);
+                $bytes    = $this->decodeImapBinary($rawBytes, (int) ($part->encoding ?? 0));
+                if ($bytes !== '') {
+                    $attachments[] = new InboundEmailAttachmentDto(
+                        fileName:     $fileName ?? ('anhang_' . str_replace('.', '_', $partNumber) . '.bin'),
+                        mimeType:     $this->resolveImapMimeType($part),
+                        contentBytes: $bytes,
+                        sizeBytes:    strlen($bytes),
+                        isInline:     $disposition === 'inline',
+                    );
+                }
+                continue;
+            }
+
+            // Text-Teile (Typ 0 = TYPETEXT)
+            if ((int) ($part->type ?? -1) === 0) {
+                $rawText = (string) @imap_fetchbody($inbox, $msgNum, $partNumber);
+                $decoded = $this->decodeImapPayload($rawText, (int) ($part->encoding ?? 0), $this->extractImapCharset($part));
+                $subtype = strtoupper((string) ($part->subtype ?? 'PLAIN'));
+                if ($subtype === 'PLAIN') {
+                    $plainParts[] = $decoded;
+                } elseif ($subtype === 'HTML') {
+                    $htmlParts[] = $decoded;
+                }
+            }
+        }
+    }
+
+    private function extractImapPartFilename(object $part): ?string
+    {
+        if (!empty($part->ifdparameters) && !empty($part->dparameters) && is_array($part->dparameters)) {
+            foreach ($part->dparameters as $param) {
+                if (strtolower((string) ($param->attribute ?? '')) === 'filename' && !empty($param->value)) {
+                    return $this->decodeImapMimeHeader((string) $param->value);
+                }
+            }
+        }
+        if (!empty($part->ifparameters) && !empty($part->parameters) && is_array($part->parameters)) {
+            foreach ($part->parameters as $param) {
+                if (strtolower((string) ($param->attribute ?? '')) === 'name' && !empty($param->value)) {
+                    return $this->decodeImapMimeHeader((string) $param->value);
+                }
+            }
+        }
+        return null;
+    }
+
+    private function extractImapCharset(object $part): string
+    {
+        if (!empty($part->ifparameters) && !empty($part->parameters) && is_array($part->parameters)) {
+            foreach ($part->parameters as $param) {
+                if (strtolower((string) ($param->attribute ?? '')) === 'charset' && !empty($param->value)) {
+                    return strtoupper(trim((string) $param->value));
+                }
+            }
+        }
+        return 'UTF-8';
+    }
+
+    private function decodeImapBinary(string $raw, int $encoding): string
+    {
+        return match ($encoding) {
+            3 => base64_decode($raw, true) ?: '',
+            4 => quoted_printable_decode($raw),
+            default => $raw,
+        };
+    }
+
+    private function decodeImapPayload(string $raw, int $encoding, string $charset): string
+    {
+        $decoded = $this->decodeImapBinary($raw, $encoding);
+        if ($charset !== '' && $charset !== 'UTF-8' && $charset !== 'US-ASCII' && function_exists('mb_convert_encoding')) {
+            try {
+                $converted = @mb_convert_encoding($decoded, 'UTF-8', $charset);
+                if (is_string($converted) && $converted !== '') {
+                    return $converted;
+                }
+            } catch (Throwable) {
+                // Original beibehalten
+            }
+        }
+        return $decoded;
+    }
+
+    private function decodeImapMimeHeader(string $value): string
+    {
+        if (function_exists('imap_utf8')) {
+            return trim(imap_utf8($value));
+        }
+        return trim($value);
+    }
+
+    private function resolveImapMimeType(object $part): string
+    {
+        $primary = match ((int) ($part->type ?? 3)) {
+            0 => 'text',
+            1 => 'multipart',
+            2 => 'message',
+            3 => 'application',
+            4 => 'audio',
+            5 => 'image',
+            6 => 'video',
+            default => 'application',
+        };
+        $sub = strtolower(trim((string) ($part->subtype ?? 'octet-stream')));
+        return $primary . '/' . ($sub !== '' ? $sub : 'octet-stream');
     }
 }

@@ -26,6 +26,7 @@ enum SystemEmailTemplate: string
     case PROCUREMENT_COMPLETED_DISTRIBUTION  = 'procurement.completed_distribution';
     case PROCUREMENT_REJECTED                = 'procurement.rejected';
     case PROCUREMENT_SLA_ESCALATION          = 'procurement.sla.escalation';
+    case PROCUREMENT_EMAIL_RECEIVED          = 'procurement.email_received';
 
     // Statusseite (F-009)
     case BROADCAST_RESOLVED = 'broadcast.resolved';
@@ -50,6 +51,7 @@ enum SystemEmailTemplate: string
             self::PROCUREMENT_COMPLETED_DISTRIBUTION  => 'Beschaffung: Freigabedossier (Verteiler)',
             self::PROCUREMENT_REJECTED                => 'Beschaffung: Antrag abgelehnt',
             self::PROCUREMENT_SLA_ESCALATION          => 'Beschaffung: SLA-Eskalation',
+            self::PROCUREMENT_EMAIL_RECEIVED          => 'Beschaffung: Eingehende E-Mail-Antwort',
             self::BROADCAST_RESOLVED                  => 'Statusseite: Störung behoben (Entwarnung)',
             self::AUTH_PASSWORD_RESET                 => 'Kennwort zurücksetzen (Sicherheitslink)',
         };
@@ -72,6 +74,7 @@ enum SystemEmailTemplate: string
             self::PROCUREMENT_COMPLETED_DISTRIBUTION  => 'Informiert hinterlegte Abschluss-Verteiler (z. B. Einkauf, Controlling) über das Freigabedossier.',
             self::PROCUREMENT_REJECTED                => 'Informiert den Antragsteller über die Ablehnung des Beschaffungsantrags.',
             self::PROCUREMENT_SLA_ESCALATION          => 'Mehrstufige Eskalations-E-Mail bei Überschreitung von Beschaffungs-SLA-Fristen.',
+            self::PROCUREMENT_EMAIL_RECEIVED          => 'Informiert beteiligte Prüfer bzw. den Absender, sobald eine externe E-Mail-Antwort (z. B. vom Hersteller) in der Beschaffungsakte eingeht.',
             self::BROADCAST_RESOLVED                  => 'Entwarnungs-E-Mail an Abonnenten einer Störungsmeldung auf der Statusseite.',
             self::AUTH_PASSWORD_RESET                 => 'Sicherheits-E-Mail mit Einmal-Link zum Zurücksetzen des Kennworts (nicht deaktivierbar).',
         };
@@ -95,7 +98,8 @@ enum SystemEmailTemplate: string
             self::PROCUREMENT_COMPLETED,
             self::PROCUREMENT_COMPLETED_DISTRIBUTION,
             self::PROCUREMENT_REJECTED,
-            self::PROCUREMENT_SLA_ESCALATION => 'procurement',
+            self::PROCUREMENT_SLA_ESCALATION,
+            self::PROCUREMENT_EMAIL_RECEIVED => 'procurement',
 
             self::BROADCAST_RESOLVED => 'status_page',
 
@@ -132,7 +136,8 @@ enum SystemEmailTemplate: string
             self::PROCUREMENT_COMPLETED,
             self::PROCUREMENT_COMPLETED_DISTRIBUTION,
             self::PROCUREMENT_REJECTED,
-            self::PROCUREMENT_SLA_ESCALATION => SystemModule::APP_PROCUREMENT,
+            self::PROCUREMENT_SLA_ESCALATION,
+            self::PROCUREMENT_EMAIL_RECEIVED => SystemModule::APP_PROCUREMENT,
 
             self::BROADCAST_RESOLVED => SystemModule::STATUS_PAGE,
 
@@ -171,6 +176,7 @@ enum SystemEmailTemplate: string
             self::PROCUREMENT_COMPLETED_DISTRIBUTION  => '[{request_number}] Freigabedossier Anwendungsbeschaffung: {application_name} ({vendor_name})',
             self::PROCUREMENT_REJECTED                => '[{request_number}] Beschaffungsantrag abgelehnt: {application_name}',
             self::PROCUREMENT_SLA_ESCALATION          => '[{request_number}] {level_title} – Gate: {gate_title}',
+            self::PROCUREMENT_EMAIL_RECEIVED          => '[{request_number}] Neue E-Mail-Antwort von {sender_email}: {application_name}',
             self::BROADCAST_RESOLVED                  => '[Entwarnung] Störung behoben: {broadcast_title}',
             self::AUTH_PASSWORD_RESET                 => '[ServiceAnker] Zurücksetzen deines Kennworts',
         };
@@ -434,6 +440,29 @@ enum SystemEmailTemplate: string
                 '{signature}',
             ]),
 
+            self::PROCUREMENT_EMAIL_RECEIVED => implode("\n", [
+                'Hallo {recipient_name},',
+                '',
+                'zu dem Beschaffungsvorgang {request_number} ({application_name} – {vendor_name}) ist eine neue E-Mail-Antwort eingegangen:',
+                '',
+                'Absender:  {sender_display}',
+                'Betreff:   {email_subject}',
+                '{#gate_title}',
+                'Prüf-Gate: {gate_title}',
+                '{/gate_title}',
+                '{#attachments_info}',
+                'Anhänge:   {attachments_info}',
+                '{/attachments_info}',
+                '',
+                'Nachrichtenauszug:',
+                '{email_excerpt}',
+                '',
+                'Du kannst die vollständige E-Mail inklusive ggf. importierter Herstellerunterlagen direkt in der Beschaffungsakte einsehen und beantworten:',
+                '{procurement_url}',
+                '',
+                '{signature}',
+            ]),
+
             self::BROADCAST_RESOLVED => implode("\n", [
                 'Hallo,',
                 '',
@@ -597,6 +626,19 @@ enum SystemEmailTemplate: string
                 ['key' => 'remaining_time', 'token' => '{remaining_time}', 'label' => 'Verbleibende Zeit', 'isBlock' => false],
                 ['key' => 'due_at', 'token' => '{due_at}', 'label' => 'Fristablauf', 'isBlock' => false],
                 ['key' => 'procurement_url', 'token' => '{procurement_url}', 'label' => 'Direktlink zum Vorgang', 'isBlock' => false],
+            ],
+            self::PROCUREMENT_EMAIL_RECEIVED => [
+                ['key' => 'recipient_name', 'token' => '{recipient_name}', 'label' => 'Name des Empfängers', 'isBlock' => false],
+                ['key' => 'request_number', 'token' => '{request_number}', 'label' => 'Vorgangsnummer (APP#...)', 'isBlock' => false],
+                ['key' => 'application_name', 'token' => '{application_name}', 'label' => 'Name der Anwendung', 'isBlock' => false],
+                ['key' => 'vendor_name', 'token' => '{vendor_name}', 'label' => 'Hersteller / Anbieter', 'isBlock' => false],
+                ['key' => 'sender_email', 'token' => '{sender_email}', 'label' => 'Absender-E-Mail-Adresse', 'isBlock' => false],
+                ['key' => 'sender_display', 'token' => '{sender_display}', 'label' => 'Absender (Name & E-Mail)', 'isBlock' => false],
+                ['key' => 'email_subject', 'token' => '{email_subject}', 'label' => 'Betreff der eingegangenen E-Mail', 'isBlock' => false],
+                ['key' => 'email_excerpt', 'token' => '{email_excerpt}', 'label' => 'Auszug der E-Mail-Nachricht', 'isBlock' => false],
+                ['key' => 'gate_title', 'token' => "{#gate_title}\nPrüf-Gate: {gate_title}\n{/gate_title}", 'label' => 'Bedingungsblock: verknüpftes Prüf-Gate', 'isBlock' => true],
+                ['key' => 'attachments_info', 'token' => "{#attachments_info}\nAnhänge: {attachments_info}\n{/attachments_info}", 'label' => 'Bedingungsblock: importierte Dateianhänge', 'isBlock' => true],
+                ['key' => 'procurement_url', 'token' => '{procurement_url}', 'label' => 'Direktlink zur Beschaffungsakte', 'isBlock' => false],
             ],
             self::BROADCAST_RESOLVED => [
                 ['key' => 'broadcast_title', 'token' => '{broadcast_title}', 'label' => 'Titel der Störung / Wartung', 'isBlock' => false],

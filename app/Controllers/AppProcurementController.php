@@ -17,6 +17,7 @@ use App\DTOs\Procurement\ReassignProcurementGateDto;
 use App\DTOs\Procurement\ReopenGateDto;
 use App\DTOs\Procurement\RequestClarificationDto;
 use App\DTOs\Procurement\RestartProcurementFromRejectedDto;
+use App\DTOs\Procurement\SendProcurementEmailDto;
 use App\DTOs\Procurement\SubmitGateDecisionDto;
 use App\DTOs\Procurement\DelegateProcurementTestGateDto;
 use App\DTOs\Procurement\SaveProcurementTestCaseDto;
@@ -24,6 +25,7 @@ use App\DTOs\Procurement\SubmitGateVoteDto;
 use App\DTOs\Procurement\UpdateProcurementRequestDto;
 use App\DTOs\Procurement\UploadProcurementAttachmentDto;
 use App\Enums\ApplicationDeploymentModel;
+use App\Enums\EmailRecipientType;
 use App\Enums\ProcurementDocumentCategory;
 use App\Enums\ProcurementGateStatus;
 use App\Enums\ProcurementStatus;
@@ -33,10 +35,16 @@ use App\Exceptions\NotFoundException;
 use App\Exceptions\ValidationException;
 use App\Models\AppProcurementGateInstance;
 use App\Models\AppProcurementRequest;
+use App\Repositories\AppProcurementEmailRepository;
+use App\Repositories\AppProcurementGateRepository;
 use App\Repositories\AppProcurementRepository;
+use App\Repositories\AuditLogRepository;
 use App\Repositories\IrmRepository;
+use App\Repositories\MailAccountRepository;
+use App\Repositories\MailCenterProfileRepository;
 use App\Repositories\RoleRepository;
 use App\Repositories\ServiceCenterRepository;
+use App\Repositories\SlaRepository;
 use App\Repositories\UserRepository;
 use App\Services\AppProcurementAccessService;
 use App\Services\AppProcurementAiAssistantService;
@@ -45,6 +53,8 @@ use App\Services\AppProcurementPdfService;
 use App\Services\AppProcurementService;
 use App\Services\AppProcurementTestService;
 use App\Services\ModuleManagementService;
+use App\Services\ProcurementEmailService;
+use App\Services\SmtpQueueService;
 use PDO;
 use Throwable;
 
@@ -62,6 +72,7 @@ final readonly class AppProcurementController
     private RoleRepository $roleRepository;
     private ModuleManagementService $moduleManagementService;
     private AppProcurementAccessService $accessService;
+    private ProcurementEmailService $emailService;
 
     public function __construct(
         ?AppProcurementService $procurementService = null,
@@ -76,6 +87,7 @@ final readonly class AppProcurementController
         ?RoleRepository $roleRepository = null,
         ?ModuleManagementService $moduleManagementService = null,
         ?AppProcurementAccessService $accessService = null,
+        ?ProcurementEmailService $emailService = null,
     ) {
         $pdo = null;
         try {
@@ -101,6 +113,20 @@ final readonly class AppProcurementController
             $this->roleRepository,
             $this->serviceCenterRepository,
             $this->irmRepository,
+        );
+        $this->emailService            = $emailService ?? new ProcurementEmailService(
+            pdo:                         $pdo,
+            procurementRepository:       $this->procurementRepository,
+            gateRepository:              new AppProcurementGateRepository($pdo),
+            emailRepository:             new AppProcurementEmailRepository($pdo),
+            auditLogRepository:          new AuditLogRepository($pdo),
+            smtpQueueService:            new SmtpQueueService(new SlaRepository($pdo), new \App\Core\SystemClock(), new MailAccountRepository($pdo)),
+            clock:                       new \App\Core\SystemClock(),
+            mailCenterProfileRepository: new MailCenterProfileRepository($pdo),
+            mailAccountRepository:       new MailAccountRepository($pdo),
+            serviceCenterRepository:     $this->serviceCenterRepository,
+            userRepository:              $this->userRepository,
+            slaService:                  $this->procurementService->getSlaService(),
         );
     }
 
@@ -381,6 +407,8 @@ final readonly class AppProcurementController
                 technicalOwnerType:    $toType,
                 technicalOwnerValue:  $toValue,
                 targetCiType:         $targetCiType,
+                vendorContactName:    trim((string) $request->input('vendor_contact_name', '')) ?: null,
+                vendorContactEmail:   trim((string) $request->input('vendor_contact_email', '')) ?: null,
             );
 
             $created = $this->procurementService->createRequest($dto, $request->ip(), $request->userAgent());
@@ -660,6 +688,8 @@ final readonly class AppProcurementController
                 technicalOwnerType:    $toType,
                 technicalOwnerValue:   $toValue,
                 targetCiType:          $targetCiType,
+                vendorContactName:     trim((string) $request->input('vendor_contact_name', '')) ?: null,
+                vendorContactEmail:    trim((string) $request->input('vendor_contact_email', '')) ?: null,
             );
 
             $updated = $this->procurementService->updateDraft($dto, $request->ip(), $request->userAgent());
@@ -784,6 +814,32 @@ final readonly class AppProcurementController
                 $gateSlaMetrics[$g->id] = $this->procurementService->getSlaService()->getMetricsForGate($g, $proc);
             }
 
+            $emails = [];
+            try {
+                $emails = $this->emailService->listEmailsForProcurement($proc->id);
+            } catch (Throwable) {
+                $emails = [];
+            }
+
+            $emailAttachmentsMap = [];
+            foreach ($attachments as $att) {
+                if ($att->procurementEmailId !== null) {
+                    $emailAttachmentsMap[$att->procurementEmailId][] = $att;
+                }
+            }
+
+            $openVendorPauses = [];
+            try {
+                $openVendorPauses = $this->procurementService->getSlaService()->getOpenVendorPauses($proc->id);
+            } catch (Throwable) {
+                $openVendorPauses = [];
+            }
+
+            $requesterUser  = $this->userRepository->findById($proc->requesterUserId);
+            $requesterEmail = $requesterUser?->email;
+            $senderContext  = $this->emailService->resolveSenderContext($proc);
+            $canSendEmail   = $roleSlug !== 'revisor' && ($accessCtx->isAdmin || Session::hasPermission('procurement.email.send'));
+
             View::render('procurement/show', [
                 'pageTitle'          => $proc->requestNumber . ' – ' . $proc->applicationName . ' – ServiceAnker',
                 'procurement'        => $proc,
@@ -799,6 +855,12 @@ final readonly class AppProcurementController
                 'attachments'        => $attachments,
                 'votes'              => $votes,
                 'clarifications'     => $clarifications,
+                'emails'             => $emails,
+                'emailAttachmentsMap'=> $emailAttachmentsMap,
+                'openVendorPauses'   => $openVendorPauses,
+                'requesterEmail'     => $requesterEmail,
+                'senderContext'      => $senderContext,
+                'canSendEmail'       => $canSendEmail,
                 'testCasesByGate'    => $testCasesByGate,
                 'testGateMap'        => $testGateMap,
                 'testSummariesByGate'=> $testSummariesByGate,
@@ -1243,6 +1305,149 @@ final readonly class AppProcurementController
         Response::redirect('/app-procurement/' . (int) $id);
     }
 
+    public function sendEmail(Request $request, string $id): void
+    {
+        $procId = (int) $id;
+        try {
+            $accessCtx = $this->accessService->buildContextFromSession();
+            if ($accessCtx->userId <= 0) {
+                Response::abort($request, 403, 'Nicht authentifiziert.');
+                return;
+            }
+            if ($accessCtx->roleSlug === 'revisor' || (!$accessCtx->isAdmin && !Session::hasPermission('procurement.email.send'))) {
+                Response::abort($request, 403, 'Du besitzt keine Berechtigung, E-Mails aus Beschaffungsakten zu versenden.');
+                return;
+            }
+
+            $proc  = $this->procurementService->getRequestById($procId);
+            $gates = $this->procurementService->getGatesForRequest($proc->id);
+            if (!$this->accessService->canViewProcurement($proc, $gates, $accessCtx)) {
+                Response::abort($request, 403, 'Du hast keinen Zugriff auf diese Beschaffungsakte.');
+                return;
+            }
+
+            $recipientTypeRaw = trim((string) $request->input('recipient_type', 'third_party'));
+            $recipientType    = EmailRecipientType::tryFrom($recipientTypeRaw) ?? EmailRecipientType::THIRD_PARTY;
+            $gateRaw          = trim((string) $request->input('gate_instance_id', ''));
+            $gateId           = $gateRaw !== '' && (int) $gateRaw > 0 ? (int) $gateRaw : null;
+            $replyToRaw       = trim((string) $request->input('reply_to_email_id', ''));
+            $replyToId        = $replyToRaw !== '' && (int) $replyToRaw > 0 ? (int) $replyToRaw : null;
+            $actionType       = trim((string) $request->input('action_type', 'compose'));
+            $pauseSla         = (string) $request->input('pause_sla_for_vendor', '0') === '1';
+
+            $sent = $this->emailService->sendEmail(new SendProcurementEmailDto(
+                procurementId:     $proc->id,
+                actorUserId:       $accessCtx->userId,
+                toEmail:           (string) $request->input('to_email', ''),
+                subject:           (string) $request->input('subject', ''),
+                bodyText:          (string) $request->input('body_text', ''),
+                toName:            trim((string) $request->input('to_name', '')) ?: null,
+                ccEmails:          trim((string) $request->input('cc_emails', '')) ?: null,
+                recipientType:     $recipientType,
+                gateInstanceId:    $gateId,
+                replyToEmailId:    $replyToId,
+                actionType:        $actionType,
+                pauseSlaForVendor: $pauseSla,
+                ipAddress:         $request->ip(),
+                userAgent:         $request->userAgent(),
+            ));
+
+            $msg = sprintf('E-Mail an %s wurde in die Versandwarteschlange eingereiht.', $sent->toEmail);
+            if ($pauseSla) {
+                $msg .= ' Die Bearbeitungsfrist (Netto-SLA) wurde bis zur Antwort pausiert.';
+            }
+            Session::flash('success', $msg);
+        } catch (ValidationException|NotFoundException $e) {
+            Session::flash('error', $e->getMessage());
+        } catch (Throwable $e) {
+            Session::flash('error', 'E-Mail konnte nicht versendet werden: ' . $e->getMessage());
+        }
+
+        Response::redirect('/app-procurement/' . $procId . '#procurement-emails');
+    }
+
+    public function resumeVendorPause(Request $request, string $id): void
+    {
+        $procId = (int) $id;
+        try {
+            $accessCtx = $this->accessService->buildContextFromSession();
+            if ($accessCtx->userId <= 0) {
+                Response::abort($request, 403, 'Nicht authentifiziert.');
+                return;
+            }
+            if ($accessCtx->roleSlug === 'revisor' || (!$accessCtx->isAdmin && !Session::hasPermission('procurement.email.send'))) {
+                Response::abort($request, 403, 'Du besitzt keine Berechtigung, Hersteller-SLA-Pausen zu beenden.');
+                return;
+            }
+
+            $proc  = $this->procurementService->getRequestById($procId);
+            $gates = $this->procurementService->getGatesForRequest($proc->id);
+            if (!$this->accessService->canViewProcurement($proc, $gates, $accessCtx)) {
+                Response::abort($request, 403, 'Du hast keinen Zugriff auf diese Beschaffungsakte.');
+                return;
+            }
+
+            $closed = $this->procurementService->getSlaService()->resumeVendorWaitPauses(
+                procurementId:  $proc->id,
+                gateInstanceId: null,
+                actorUserId:    $accessCtx->userId,
+                reason:         'manual_resume',
+                ip:             $request->ip(),
+                ua:             $request->userAgent(),
+            );
+
+            if ($closed > 0) {
+                Session::flash('success', 'Die Hersteller-Wartepause wurde beendet und die Bearbeitungsfrist (Netto-SLA) läuft wieder weiter.');
+            } else {
+                Session::flash('info', 'Es war keine aktive Hersteller-Wartepause vorhanden.');
+            }
+        } catch (Throwable $e) {
+            Session::flash('error', 'SLA-Pause konnte nicht beendet werden: ' . $e->getMessage());
+        }
+
+        Response::redirect('/app-procurement/' . $procId . '#procurement-emails');
+    }
+
+    public function updateVendorContact(Request $request, string $id): void
+    {
+        $procId = (int) $id;
+        try {
+            $accessCtx = $this->accessService->buildContextFromSession();
+            if ($accessCtx->userId <= 0) {
+                Response::abort($request, 403, 'Nicht authentifiziert.');
+                return;
+            }
+            if ($accessCtx->roleSlug === 'revisor' || (!$accessCtx->isAdmin && !Session::hasPermission('procurement.email.send'))) {
+                Response::abort($request, 403, 'Du besitzt keine Berechtigung, die Hersteller-Kontaktdaten zu bearbeiten.');
+                return;
+            }
+
+            $proc  = $this->procurementService->getRequestById($procId);
+            $gates = $this->procurementService->getGatesForRequest($proc->id);
+            if (!$this->accessService->canViewProcurement($proc, $gates, $accessCtx)) {
+                Response::abort($request, 403, 'Du hast keinen Zugriff auf diese Beschaffungsakte.');
+                return;
+            }
+
+            $this->procurementService->updateVendorContact(
+                procurementId:      $proc->id,
+                vendorContactName:  trim((string) $request->input('vendor_contact_name', '')) ?: null,
+                vendorContactEmail: trim((string) $request->input('vendor_contact_email', '')) ?: null,
+                actorUserId:        $accessCtx->userId,
+                ip:                 $request->ip(),
+                ua:                 $request->userAgent(),
+            );
+
+            Session::flash('success', 'Hersteller-Kontaktdaten wurden gespeichert.');
+        } catch (ValidationException|NotFoundException $e) {
+            Session::flash('error', $e->getMessage());
+        } catch (Throwable $e) {
+            Session::flash('error', 'Hersteller-Kontaktdaten konnten nicht gespeichert werden: ' . $e->getMessage());
+        }
+
+        Response::redirect('/app-procurement/' . $procId . '#procurement-emails');
+    }
+
     public function addComment(Request $request, string $id): void
     {
         try {
@@ -1456,7 +1661,13 @@ final readonly class AppProcurementController
             ];
 
             $testCases = $this->testService->getTestCasesForProcurement($proc->id);
-            $pdfBytes  = $this->pdfService->generateDossierPdf($proc, $gates, $attachments, $votes, $clarifications, $assigneeLookups, $testCases);
+            $emails    = [];
+            try {
+                $emails = $this->emailService->listEmailsForProcurement($proc->id);
+            } catch (Throwable) {
+                $emails = [];
+            }
+            $pdfBytes  = $this->pdfService->generateDossierPdf($proc, $gates, $attachments, $votes, $clarifications, $assigneeLookups, $testCases, [], $emails);
             $safeNum   = preg_replace('/[^A-Za-z0-9\-_]/', '_', $proc->requestNumber) ?: 'Dossier';
             $filename  = "Beschaffungsdossier_{$safeNum}.pdf";
 

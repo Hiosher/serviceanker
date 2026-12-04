@@ -854,7 +854,8 @@ if (!class_exists('Tests\Unit\InMemoryProcurementRepo')) {
             ?string $extractedText,
             string $extractionStatus,
             string $createdAt,
-            ?int $testCaseId = null
+            ?int $testCaseId = null,
+            ?int $procurementEmailId = null
         ): int {
             $id = $this->nextAttId++;
             $this->attachments[$id] = new AppProcurementAttachment(

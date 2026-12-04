@@ -219,6 +219,102 @@ class AppProcurementSlaRepository
     }
 
     /**
+     * @return list<AppProcurementSlaPause>
+     */
+    public function findOpenVendorPausesByProcurementId(int $procurementId, ?int $gateInstanceId = null): array
+    {
+        $sql = 'SELECT * FROM app_procurement_sla_pauses
+                WHERE procurement_id = :proc_id
+                  AND pause_reason = :reason
+                  AND ended_at IS NULL';
+        $params = [
+            ':proc_id' => $procurementId,
+            ':reason'  => 'waiting_for_vendor',
+        ];
+
+        if ($gateInstanceId !== null) {
+            $sql .= ' AND (gate_instance_id = :gate_id OR gate_instance_id IS NULL)';
+            $params[':gate_id'] = $gateInstanceId;
+        }
+
+        $sql .= ' ORDER BY started_at ASC, id ASC';
+
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->execute($params);
+
+        $items = [];
+        while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
+            $items[] = $this->hydratePause($row);
+        }
+
+        return $items;
+    }
+
+    public function hasOpenVendorPause(int $procurementId, ?int $gateInstanceId = null): bool
+    {
+        if ($gateInstanceId !== null) {
+            $stmt = $this->pdo->prepare(
+                'SELECT 1 FROM app_procurement_sla_pauses
+                 WHERE procurement_id = :proc_id
+                   AND gate_instance_id = :gate_id
+                   AND pause_reason = :reason
+                   AND ended_at IS NULL
+                 LIMIT 1'
+            );
+            $stmt->execute([
+                ':proc_id' => $procurementId,
+                ':gate_id' => $gateInstanceId,
+                ':reason'  => 'waiting_for_vendor',
+            ]);
+            return $stmt->fetchColumn() !== false;
+        }
+
+        $stmt = $this->pdo->prepare(
+            'SELECT 1 FROM app_procurement_sla_pauses
+             WHERE procurement_id = :proc_id
+               AND gate_instance_id IS NULL
+               AND pause_reason = :reason
+               AND ended_at IS NULL
+             LIMIT 1'
+        );
+        $stmt->execute([
+            ':proc_id' => $procurementId,
+            ':reason'  => 'waiting_for_vendor',
+        ]);
+        return $stmt->fetchColumn() !== false;
+    }
+
+    public function updateRequestVendorPauseState(
+        int $requestId,
+        ?DateTimeImmutable $slaPausedAt,
+        int $totalSlaPauseMinutes,
+        ?DateTimeImmutable $slaDueAt = null
+    ): void {
+        $nowStr    = (new DateTimeImmutable('now', $this->utc))->format('Y-m-d H:i:s');
+        $pausedStr = $slaPausedAt?->setTimezone($this->utc)->format('Y-m-d H:i:s');
+
+        $sql = 'UPDATE app_procurement_requests
+                SET sla_paused_at = :paused_at,
+                    total_sla_pause_minutes = :total_pause';
+        $params = [
+            ':req_id'      => $requestId,
+            ':paused_at'   => $pausedStr,
+            ':total_pause' => max(0, $totalSlaPauseMinutes),
+        ];
+
+        if ($slaDueAt !== null) {
+            $sql .= ', sla_due_at = :sla_due_at';
+            $params[':sla_due_at'] = $slaDueAt->setTimezone($this->utc)->format('Y-m-d H:i:s');
+        }
+
+        $sql .= ', updated_at = :now WHERE id = :req_id';
+        $params[':now'] = $nowStr;
+
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->execute($params);
+    }
+
+    /**
      * @param array<string, mixed> $row
      */
     private function hydratePause(array $row): AppProcurementSlaPause

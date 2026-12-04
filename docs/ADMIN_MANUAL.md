@@ -785,14 +785,14 @@ Die E-Mail-Funktionen sind in der Sidebar unter **Administration → E-Mail** (`
 * **Postfächer:** Verwaltung und Anbindung von Microsoft Graph- und IMAP/SMTP-Konten (`MailAccountController`).
 * **Service-Center:** Matrix zur Zuordnung von Eingangs- und Ausgangspostfächern, Absendernamen und E-Mail-Signaturen je Service-Center.
 * **Warteschlange & Ingest:** Asynchrone SMTP-Queue überwachen, Batch-Retry für fehlgeschlagene E-Mails und Audit-Logs eingehender E-Mails (`MailMonitorController`).
-* **Vorlagen (System-E-Mail-Vorlagen):** Zentrale Bearbeitung aller automatisch versendeten System-Mails (Ticketing, SLA, CSAT, Anwendungsbeschaffung, Statusseite, Kennwort-Reset – gefiltert nach aktivierten Modulen). Unterstützt globale Vorlagen, optionale Überschreibungen pro Service-Center (Fallback auf Global), Aktiv-/Inaktiv-Schalter (mit Sperre für Sicherheits-Pflicht-Mails wie `auth.password_reset`), klickbare Platzhalter-Chips inkl. `{signature}` und optionalen Bedingungsblöcken (`{#key}...{/key}`) sowie Zurücksetzen auf Systemstandard bzw. Entfernen von Center-Überschreibungen (`MailAdministrationController`).
+* **Vorlagen (System-E-Mail-Vorlagen):** Zentrale Bearbeitung aller automatisch versendeten System-Mails (Ticketing, SLA, CSAT, Anwendungsbeschaffung inkl. Benachrichtigung über eingehende Hersteller-E-Mails, Statusseite, Kennwort-Reset – gefiltert nach aktivierten Modulen). Unterstützt globale Vorlagen, optionale Überschreibungen pro Service-Center (Fallback auf Global), Aktiv-/Inaktiv-Schalter (mit Sperre für Sicherheits-Pflicht-Mails wie `auth.password_reset`), klickbare Platzhalter-Chips inkl. `{signature}` und optionalen Bedingungsblöcken (`{#key}...{/key}`) sowie Zurücksetzen auf Systemstandard bzw. Entfernen von Center-Überschreibungen (`MailAdministrationController`).
 * **Einstellungen:** Globale Schleifenschutz-Parameter, Rate-Limits, Dateianhangsbeschränkungen und Fallback-Absender (`MailAdministrationController`).
 
 ### 10.1 IMAP- & POP3-Postfächer anbinden
 Im Tab **Postfächer** (`/admin/mail?tab=accounts`) richtest du Postfächer für den automatischen Ticket-Import ein:
 * Serveradresse, Port (993 für IMAP-SSL), Verschlüsselung und Zugangsdaten.
 * Zugeordnetes Service-Center und Standard-Priorität für importierte E-Mails.
-* Postfach-Polling wird durch den CLI-Worker `cron_mail_ingest.php` gesteuert (oder manuell über die Schaltfläche *„Abrufen“* ausgelöst).
+* Postfach-Polling wird durch den CLI-Worker `cron_mail_ingest.php` gesteuert (oder manuell über die Schaltfläche *„Abrufen“* ausgelöst). Der Abruf verarbeitet neben Tickets auch eingehende Antworten zu Change Requests (`[CHG#...]`) sowie Beschaffungsakten (`[APP#...]`, inkl. automatischem Import angehängter Herstellerunterlagen via Microsoft Graph und IMAP) – auch bei deaktiviertem Modul Ticketing.
 
 ### 10.2 Microsoft 365 / MS Graph API (OAuth2)
 Für moderne Cloud-Postfächer ohne unsicheres Basic-Auth:

@@ -26,12 +26,24 @@ $canManage = isset($canManage)
         <?php endif; ?>
     </div>
 
-    <?php $ticketingEnabled = is_module_enabled(\App\Enums\SystemModule::TICKETING); ?>
-    <?php if (!$ticketingEnabled): ?>
+    <?php
+    $ticketingEnabled   = is_module_enabled(\App\Enums\SystemModule::TICKETING);
+    $changeEnabled      = is_module_enabled(\App\Enums\SystemModule::CHANGE_MANAGEMENT);
+    $procurementEnabled = is_module_enabled(\App\Enums\SystemModule::APP_PROCUREMENT);
+    $ingestEnabled      = $ticketingEnabled || $changeEnabled || $procurementEnabled;
+    ?>
+    <?php if (!$ingestEnabled): ?>
         <div class="alert alert-warning adm-mail-alert-banner">
             <?= svg_icon('alert-triangle') ?>
             <div>
-                <strong>Modul Ticketing ist deaktiviert:</strong> Der E-Mail-Abruf zur Ticket-Erstellung ist pausiert. Der ausgehende E-Mail-Versand für alle anderen Module läuft unverändert weiter.
+                <strong>E-Mail-Abruf pausiert:</strong> Weder Ticketing, Change Management noch Anwendungsbeschaffung sind aktiv. Der ausgehende E-Mail-Versand für alle anderen Module läuft unverändert weiter.
+            </div>
+        </div>
+    <?php elseif (!$ticketingEnabled): ?>
+        <div class="alert alert-warning adm-mail-alert-banner">
+            <?= svg_icon('alert-triangle') ?>
+            <div>
+                <strong>Modul Ticketing ist deaktiviert:</strong> Der E-Mail-Abruf verarbeitet ausschließlich Antworten zu aktiven Modulen (z. B. Change Management / Anwendungsbeschaffung). Der ausgehende E-Mail-Versand läuft unverändert weiter.
             </div>
         </div>
     <?php endif; ?>
@@ -128,7 +140,7 @@ $canManage = isset($canManage)
                                 <td class="adm-mail-actions-cell">
                                     <?php if ($canManage): ?>
                                         <div class="action-group">
-                                            <button type="button" class="btn btn-sm btn-outline btn-poll-now" data-account-id="<?= (int) $acc->id ?>" title="<?= $ticketingEnabled ? 'Sofort abrufen' : 'E-Mail-Abruf pausiert (Modul Ticketing deaktiviert)' ?>"<?= !$ticketingEnabled ? ' disabled' : '' ?>>
+                                            <button type="button" class="btn btn-sm btn-outline btn-poll-now" data-account-id="<?= (int) $acc->id ?>" title="<?= $ingestEnabled ? 'Sofort abrufen' : 'E-Mail-Abruf pausiert (kein empfangsfähiges Modul aktiv)' ?>"<?= !$ingestEnabled ? ' disabled' : '' ?>>
                                                 Abrufen
                                             </button>
                                             <button type="button" class="btn btn-sm btn-outline btn-send-test" data-account-id="<?= (int) $acc->id ?>" data-account-name="<?= e($acc->name) ?>" title="Test-E-Mail senden">

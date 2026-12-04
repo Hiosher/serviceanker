@@ -566,7 +566,8 @@ class InMemoryRestartProcurementRepo extends AppProcurementRepository
         ?string $extractedText,
         string $extractionStatus,
         string $createdAt,
-        ?int $testCaseId = null
+        ?int $testCaseId = null,
+        ?int $procurementEmailId = null
     ): int {
         $this->attSeq++;
         $utc = new DateTimeZone('UTC');

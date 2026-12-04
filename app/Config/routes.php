@@ -682,6 +682,9 @@ $router->post('/app-procurement/{id}/test-cases/{caseId}/delete', [\App\Controll
 $router->post('/app-procurement/{id}/test-cases/{caseId}/screenshots', [\App\Controllers\AppProcurementController::class, 'uploadTestScreenshot'], [AuthMiddleware::class, 'module:app_procurement']);
 $router->post('/app-procurement/{id}/adhoc-gate', [\App\Controllers\AppProcurementController::class, 'insertAdhocGate'], [AuthMiddleware::class, 'can:procurement.gate.adhoc,procurement.manage', 'module:app_procurement']);
 $router->post('/app-procurement/{id}/comments', [\App\Controllers\AppProcurementController::class, 'addComment'], [AuthMiddleware::class, 'module:app_procurement']);
+$router->post('/app-procurement/{id}/emails/send', [\App\Controllers\AppProcurementController::class, 'sendEmail'], [AuthMiddleware::class, 'can:procurement.email.send', 'module:app_procurement']);
+$router->post('/app-procurement/{id}/sla/resume-vendor-pause', [\App\Controllers\AppProcurementController::class, 'resumeVendorPause'], [AuthMiddleware::class, 'can:procurement.email.send', 'module:app_procurement']);
+$router->post('/app-procurement/{id}/vendor-contact', [\App\Controllers\AppProcurementController::class, 'updateVendorContact'], [AuthMiddleware::class, 'can:procurement.email.send', 'module:app_procurement']);
 $router->post('/app-procurement/{id}/attachments', [\App\Controllers\AppProcurementController::class, 'uploadAttachment'], [AuthMiddleware::class, 'module:app_procurement']);
 $router->get('/app-procurement/{id}/attachments/{attachmentId}/download', [\App\Controllers\AppProcurementController::class, 'downloadAttachment'], [AuthMiddleware::class, 'module:app_procurement']);
 $router->post('/app-procurement/{id}/transition', [\App\Controllers\AppProcurementController::class, 'executeTransition'], [AuthMiddleware::class, 'can:procurement.transition,procurement.manage', 'module:app_procurement']);

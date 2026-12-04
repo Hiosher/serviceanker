@@ -39,5 +39,7 @@ final readonly class UpdateProcurementRequestDto
         public string $technicalOwnerType = 'role',
         public string $technicalOwnerValue = '',
         public string $targetCiType = 'software',
+        public ?string $vendorContactName = null,
+        public ?string $vendorContactEmail = null,
     ) {}
 }

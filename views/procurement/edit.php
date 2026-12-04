@@ -146,6 +146,21 @@ $selectedMap = [
 
                 <div class="grid-two-col">
                     <div class="form-group">
+                        <label for="vendor_contact_name">Hersteller-Ansprechpartner (optional)</label>
+                        <input type="text" id="vendor_contact_name" name="vendor_contact_name" class="form-control"
+                               value="<?= e((string) ($procurement->vendorContactName ?? '')) ?>"
+                               placeholder="z. B. Max Mustermann (Account Management)">
+                    </div>
+                    <div class="form-group">
+                        <label for="vendor_contact_email">Hersteller-E-Mail (optional)</label>
+                        <input type="email" id="vendor_contact_email" name="vendor_contact_email" class="form-control"
+                               value="<?= e((string) ($procurement->vendorContactEmail ?? '')) ?>"
+                               placeholder="z. B. vertrieb@hersteller.example">
+                    </div>
+                </div>
+
+                <div class="grid-two-col">
+                    <div class="form-group">
                         <label for="title">Kurztitel des Vorhabens</label>
                         <input type="text" id="title" name="title" class="form-control"
                                value="<?= e($procurement->title) ?>"

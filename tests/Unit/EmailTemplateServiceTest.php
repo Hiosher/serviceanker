@@ -182,7 +182,7 @@ final class EmailTemplateServiceTest
     private function testEnumDefinitions(): void
     {
         $cases = SystemEmailTemplate::cases();
-        $this->assert(count($cases) === 16, 'Alle 16 System-E-Mail-Vorlagen sind im Enum definiert.');
+        $this->assert(count($cases) === 17, 'Alle 17 System-E-Mail-Vorlagen sind im Enum definiert.');
         $this->assert(SystemEmailTemplate::AUTH_PASSWORD_RESET->isMandatory(), 'auth.password_reset ist eine Pflicht-Mail.');
         $this->assert(!SystemEmailTemplate::TICKET_ASSIGNED->isMandatory(), 'ticket.assigned ist keine Pflicht-Mail.');
         $this->assert(!SystemEmailTemplate::AUTH_PASSWORD_RESET->supportsServiceCenterOverride(), 'auth.password_reset unterstützt kein SC-Override.');

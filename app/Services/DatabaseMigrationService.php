@@ -145,6 +145,7 @@ final class DatabaseMigrationService
         'app_procurement_gate_votes',
         'app_procurement_clarifications',
         'app_procurement_comments',
+        'app_procurement_emails',
         'app_procurement_attachments',
         'app_procurement_test_cases',
         'app_procurement_sla_pauses',

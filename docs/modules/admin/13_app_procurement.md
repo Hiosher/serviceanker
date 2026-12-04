@@ -44,7 +44,10 @@ Unter `/admin/procurement-blueprints` verwaltest du beliebig viele Prozess-Bluep
    * Steuere pro Blueprint, welche Zielobjekte beim Go-Live erzeugt werden dürfen bzw. standardmäßig angehakt sind (*CMDB-CI anlegen*, *Vertrag/SAM-Pool anlegen*, *IRM-Berechtigungen anlegen*, *Change Request erstellen*).
 
 ### 2.2 Zentralisierte PDF-Dossier-Governance (`/admin/settings?tab=procurement`)
-Unter `/admin/settings?tab=procurement` legst du systemweit einheitlich den **Dokumenttitel**, **Untertitel / Organisationseinheit** und **Fußzeilentext** für das generierte PDF-Compliance-Dossier fest. Das Dossier enthält stets lückenlos alle 10 Prüf- und QS-Kapitel inkl. SHA-256-Integritätssiegel.
+Unter `/admin/settings?tab=procurement` legst du systemweit einheitlich den **Dokumenttitel**, **Untertitel / Organisationseinheit** und **Fußzeilentext** für das generierte PDF-Compliance-Dossier fest. Das Dossier enthält stets lückenlos alle 10 Prüf-, QS- und Korrespondenz-Kapitel (inkl. kompakter E-Mail-Übersicht und SHA-256-Integritätssiegel).
+
+### 2.3 E-Mail-Integration & Vorlage für Hersteller-Antworten (`/admin/mail`)
+Ausgehende E-Mails aus Beschaffungsakten nutzen automatisch das konfigurierte Service-Center-Postfach (`MailCenterProfile` / `MailAccount`). Eingehende Antworten auf `[APP#YYYY-MM-DD-XXXX]` (oder per `In-Reply-To`/`References`) werden über `cli/cron_mail_ingest.php` (Microsoft Graph und IMAP) automatisch zugeordnet – auch bei deaktiviertem Ticketing-Modul. Im Reiter **Vorlagen** unter `/admin/mail` lässt sich zudem die Benachrichtigungs-E-Mail bei eingehenden Beschaffungs-E-Mails (`procurement.email_received`) global oder je Service-Center anpassen. Bei vertraulichen Service-Centern greift eine zusätzliche Absender- und Thread-Prüfung gegen Fremdzugriffe.
 
 ---
 
@@ -56,6 +59,7 @@ Unter `/admin/settings?tab=procurement` legst du systemweit einheitlich den **Do
 | `procurement.triage` | Stufe-0-Triage durchführen und Governance-Rollen festlegen | `agent`, `teamlead`, `admin` |
 | `procurement.gate.review` | Zugewiesene Fach- und Test-Gates prüfen, Rückfragen stellen & abstimmen | `approver`, `agent`, `teamlead`, `admin` |
 | `procurement.gate.assign` | Prüfer in Gates zuweisen oder Ad-hoc-Gates zur Laufzeit ergänzen | `teamlead`, `admin` |
+| `procurement.email.send` | E-Mails direkt aus Beschaffungsakten versenden, beantworten, weiterleiten, Herstellerkontakt pflegen und Hersteller-SLA-Pausen steuern | `agent`, `approver`, `teamlead`, `admin` |
 | `procurement.transition` | 1-Klick Go-Live Transition (CMDB, SAM, IRM, Change) ausführen | `asset_manager`, `teamlead`, `admin` |
 | `procurement.reporting` | Prozessmanagement- & SLA-Dashboard (`/app-procurement/reporting`) inkl. Prüfer-Detailzeiten und CSV-Export nutzen | `teamlead`, `revisor`, `admin` |
 | `procurement.blueprints.manage` | Prozess-Blueprints unter `/admin/procurement-blueprints` gestalten | `admin` |
@@ -67,7 +71,8 @@ Unter `/admin/settings?tab=procurement` legst du systemweit einheitlich den **Do
 | CLI-Skript | Empfohlenes Intervall | Aufgabe & Funktionsweise |
 | :--- | :--- | :--- |
 | `cli/cron_procurement_sla_check.php` | Alle 15 Minuten | Berechnet die Netto-Geschäftszeiten-SLAs aller aktiven Prüf-Gates (exklusive pausierter Klärungszeiten `clarification_needed`) und versendet zweistufige Eskalationsmails (Vorwarnung & SLA-Überschreitung). |
-| `cli/cron_mail_queue.php` | Jede Minute | Versendet Gate-Aktivierungen, Rückfrage-Benachrichtigungen, Freigabe-/Ablehnungsbescheide und Abschluss-Verteilermails. |
+| `cli/cron_mail_queue.php` | Jede Minute | Versendet Gate-Aktivierungen, Rückfrage-Benachrichtigungen, direkte Hersteller-E-Mails, Freigabe-/Ablehnungsbescheide und Abschluss-Verteilermails. |
+| `cli/cron_mail_ingest.php` | Alle 1–5 Minuten | Ruft konfigurierte Postfächer (Microsoft Graph & IMAP) ab, ordnet Antworten mit `[APP#YYYY-MM-DD-XXXX]` oder Thread-Headern der Beschaffungsakte zu, importiert Anhänge als Herstellerunterlagen und beendet aktive Hersteller-SLA-Pausen automatisch. |
 
 ---
 

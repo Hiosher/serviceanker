@@ -98,6 +98,7 @@ final class MailTicketingDecouplingTest
     {
         $_ENV['MODULE_TICKETING_ENABLED'] = 'false';
         $_ENV['MODULE_CHANGE_MANAGEMENT_ENABLED'] = 'false';
+        $_ENV['MODULE_APP_PROCUREMENT_ENABLED'] = 'false';
         ModuleManagementService::clearCache();
 
         try {
@@ -127,7 +128,7 @@ final class MailTicketingDecouplingTest
 
             $this->assert(!in_array('/admin/mail', $hrefsNoMail, true), '/admin/mail bleibt ohne Mail-Berechtigung ausgeblendet.');
         } finally {
-            unset($_ENV['MODULE_TICKETING_ENABLED'], $_ENV['MODULE_CHANGE_MANAGEMENT_ENABLED']);
+            unset($_ENV['MODULE_TICKETING_ENABLED'], $_ENV['MODULE_CHANGE_MANAGEMENT_ENABLED'], $_ENV['MODULE_APP_PROCUREMENT_ENABLED']);
             ModuleManagementService::clearCache();
         }
     }
@@ -136,6 +137,7 @@ final class MailTicketingDecouplingTest
     {
         $_ENV['MODULE_TICKETING_ENABLED'] = 'false';
         $_ENV['MODULE_CHANGE_MANAGEMENT_ENABLED'] = 'false';
+        $_ENV['MODULE_APP_PROCUREMENT_ENABLED'] = 'false';
         ModuleManagementService::clearCache();
 
         try {
@@ -196,7 +198,7 @@ final class MailTicketingDecouplingTest
 
             $this->assert($thrown, 'ImapIngestService::pollAccount() wirft ValidationException bei deaktiviertem Ticketing.');
         } finally {
-            unset($_ENV['MODULE_TICKETING_ENABLED'], $_ENV['MODULE_CHANGE_MANAGEMENT_ENABLED']);
+            unset($_ENV['MODULE_TICKETING_ENABLED'], $_ENV['MODULE_CHANGE_MANAGEMENT_ENABLED'], $_ENV['MODULE_APP_PROCUREMENT_ENABLED']);
             ModuleManagementService::clearCache();
         }
     }
@@ -205,6 +207,7 @@ final class MailTicketingDecouplingTest
     {
         $_ENV['MODULE_TICKETING_ENABLED'] = 'false';
         $_ENV['MODULE_CHANGE_MANAGEMENT_ENABLED'] = 'false';
+        $_ENV['MODULE_APP_PROCUREMENT_ENABLED'] = 'false';
         ModuleManagementService::clearCache();
 
         try {
@@ -258,7 +261,7 @@ final class MailTicketingDecouplingTest
 
             $this->assert($thrown, 'MailMonitorService::reprocessSuppressedMail() blockiert bei deaktiviertem Ticketing.');
         } finally {
-            unset($_ENV['MODULE_TICKETING_ENABLED'], $_ENV['MODULE_CHANGE_MANAGEMENT_ENABLED']);
+            unset($_ENV['MODULE_TICKETING_ENABLED'], $_ENV['MODULE_CHANGE_MANAGEMENT_ENABLED'], $_ENV['MODULE_APP_PROCUREMENT_ENABLED']);
             ModuleManagementService::clearCache();
         }
     }
@@ -405,9 +408,9 @@ final class MailTicketingDecouplingTest
         $mailView      = (string) file_get_contents($rootDir . '/views/admin/mail/index.php');
         $accountsView  = (string) file_get_contents($rootDir . '/views/admin/mail_accounts/index.php');
 
-        $this->assert(str_contains($mailView, "btn-poll-now") && str_contains($mailView, "!\$ticketingEnabled ? ' disabled' : ''"), 'views/admin/mail/index.php deaktiviert btn-poll-now bei inaktivem Ticketing.');
+        $this->assert(str_contains($mailView, "btn-poll-now") && str_contains($mailView, "!\$ingestEnabled ? ' disabled' : ''"), 'views/admin/mail/index.php deaktiviert btn-poll-now wenn kein empfangsfähiges Modul aktiv ist.');
         $this->assert(str_contains($mailView, "action-reprocess-ingest") && str_contains($mailView, "Ticket-Freigabe pausiert"), 'views/admin/mail/index.php deaktiviert action-reprocess-ingest bei inaktivem Ticketing.');
-        $this->assert(str_contains($accountsView, "btn-poll-now") && str_contains($accountsView, "!\$ticketingEnabled ? ' disabled' : ''"), 'views/admin/mail_accounts/index.php deaktiviert btn-poll-now bei inaktivem Ticketing.');
+        $this->assert(str_contains($accountsView, "btn-poll-now") && str_contains($accountsView, "!\$ingestEnabled ? ' disabled' : ''"), 'views/admin/mail_accounts/index.php deaktiviert btn-poll-now wenn kein empfangsfähiges Modul aktiv ist.');
     }
 }
 
