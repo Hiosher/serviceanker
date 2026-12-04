@@ -915,6 +915,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 067_harden_dual_control_defaults_and_removal.sql
 │   │   ├── 068_decouple_change_management.sql
 │   │   ├── 069_harden_security_dual_control_permissions.sql
+│   │   ├── 070_cleanup_legacy_change_tickets.sql
 │   │   ├── mysql/
 │   │   │   ├── 001_init_core_rbac_audit.sql
 │   │   │   ├── 002_create_tickets_and_comments.sql
@@ -983,7 +984,8 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── 066_add_email_notification_templates.sql
 │   │   │   ├── 067_harden_dual_control_defaults_and_removal.sql
 │   │   │   ├── 068_decouple_change_management.sql
-│   │   │   └── 069_harden_security_dual_control_permissions.sql
+│   │   │   ├── 069_harden_security_dual_control_permissions.sql
+│   │   │   └── 070_cleanup_legacy_change_tickets.sql
 │   │   ├── pgsql/
 │   │   │   ├── 001_init_core_rbac_audit.sql
 │   │   │   ├── 002_create_tickets_and_comments.sql
@@ -1052,7 +1054,8 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── 066_add_email_notification_templates.sql
 │   │   │   ├── 067_harden_dual_control_defaults_and_removal.sql
 │   │   │   ├── 068_decouple_change_management.sql
-│   │   │   └── 069_harden_security_dual_control_permissions.sql
+│   │   │   ├── 069_harden_security_dual_control_permissions.sql
+│   │   │   └── 070_cleanup_legacy_change_tickets.sql
 │   │   └── sqlsrv/
 │   │       ├── 001_init_core_rbac_audit.sql
 │   │       ├── 002_create_tickets_and_comments.sql
@@ -1121,7 +1124,8 @@ serviceanker/                       # Repository-Root
 │   │       ├── 066_add_email_notification_templates.sql
 │   │       ├── 067_harden_dual_control_defaults_and_removal.sql
 │   │       ├── 068_decouple_change_management.sql
-│   │       └── 069_harden_security_dual_control_permissions.sql
+│   │       ├── 069_harden_security_dual_control_permissions.sql
+│   │       └── 070_cleanup_legacy_change_tickets.sql
 │   └── seeds/                              # Initiale Stammdaten & Entwicklungs-Testdaten
 │       ├── .gitkeep
 │       ├── DatabaseSeeder.php

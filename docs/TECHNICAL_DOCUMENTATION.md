@@ -150,7 +150,7 @@ Alle Domänen-Zustände, Klassifizierungen und Rollen sind als native Backed Enu
 * `Priority`: `low`, `medium`, `high`, `critical`
 * `Impact`: `low`, `medium`, `high`
 * `Urgency`: `low`, `medium`, `high`
-* `TicketType`: `incident`, `service_request`, `change`, `problem`
+* `TicketType`: `incident`, `service_request`, `problem` (Change Management ist seit F-071 eine eigenständige Domäne in `changes`)
 * `UserRole`: `admin`, `revisor`, `teamlead`, `agent`, `approver`, `asset_manager`, `requester`
 * `ChangeCategory`: `release`, `update`, `maintenance`, `emergency_patch` (ergänzt durch `ChangeRiskLevel`, `ChangeTargetType`, `ChangeOutcome`)
 * `ChangePhase`: `submitted`, `cab_review`, `scheduled`, `implementing`, `pir_review`, `completed`, `rejected`, `cancelled`
@@ -332,6 +332,7 @@ ServiceAnker unterstützt **MySQL**, **PostgreSQL** und **Microsoft SQL Server**
 | `067_harden_dual_control_defaults_and_removal.sql` | Härtung des 4-Augen-Prinzips: Standard-Vorbelegung `requires_dual_control = 1` für `user.manage`, `role.manage` und `system.settings` sowie `NULL`-Fähigkeit von `permission_grant_requests.role_id` für globale 4AP-Aufhebungsanträge (`grant_type = 'dual_control_removal'`, F-070) |
 | `068_decouple_change_management.sql` | Vollständige Herauslösung des Change Managements aus dem Ticketing: eigenständige Tabellen `changes`, `change_templates`, `change_asset_links`, `change_ticket_links`, `change_comments`, `change_attachments`, `change_subtasks`, `change_approvals`, `change_workflow_steps`, `change_emails`, Umstellung aller Modul-FKs (`problems`, `app_procurement_requests`, `ci_drifts`, `ci_change_attributes`), Bereinigung von `change_request_details` sowie neue Rechte `change.edit` und `change.approve` (F-071) |
 | `069_harden_security_dual_control_permissions.sql` | Erweiterung des technischen Vier-Augen-Prinzips (`requires_dual_control = 1`) auf sicherheitskritische Infrastruktur- und Integrationsrechte (`auth_security.manage`, `ldap.manage`, `scim.manage`, `admin.database.manage`, `mail_account.manage`, `webhook.manage`, `cmdb.external.manage`, `system.modules.manage`) |
+| `070_cleanup_legacy_change_tickets.sql` | Clean-Cut-Nachbereinigung zu F-071: löst Abhängigkeiten und entfernt verwaiste Legacy-Change-Einträge (`type = 'change'`) aus `tickets` (MySQL/MariaDB, PostgreSQL, MS SQL Server), ohne die Append-Only-Tabelle `audit_logs` anzutasten |
 
 ---
 
@@ -339,7 +340,7 @@ ServiceAnker unterstützt **MySQL**, **PostgreSQL** und **Microsoft SQL Server**
 
 ### 6.1 Ticketing-Kern & State Machine
 Das Ticket-Modul (`App\Services\TicketService`, `App\Services\TicketStateMachine`) implementiert den ITIL-v4-Lebenszyklus:
-* **Ticket-Typen:** `incident` (Störung), `service_request` (Serviceanfrage), `change` (Änderung), `problem` (Problem).
+* **Ticket-Typen:** `incident` (Störung), `service_request` (Serviceanfrage), `problem` (Problem); Änderungen (Changes) werden seit F-071 eigenständig in der Domäne `changes` geführt. `TicketRepository` filtert Ticket-Abfragen zusätzlich strikt auf gültige `TicketType`-Enum-Werte, um HTTP 500 durch etwaige Altlasten vor Anwendung von Migration `070` auszuschließen.
 * **State Machine (`App\Services\TicketStateMachine`, `App\Enums\StateMachineMode`, `App\DTOs\TicketStateMachineConfigDto`, F-036):** Kontrolliert erlaubte Statusübergänge rollenbasiert und unterstützt zwei in den Systemeinstellungen (`/admin/settings?tab=transitions`) umschaltbare Modi:
   * **Striktes ITIL-v4-Regelwerk (`StateMachineMode::ITIL` – Standard):** Phasenweises Übergangsmodell (ein Ticket in `new` muss zuerst nach `assigned` oder `in_progress` wechseln, bevor `pending_customer`, `pending_vendor` oder `closed` erlaubt sind; `closed` ist Endstatus).
   * **Individuelles Übergangsmodell (`StateMachineMode::CUSTOM`):** Frei konfigurierbare Übergangs-Matrix in `system_settings` (`ticket.state_machine.*`) für IT-Personal (`agent`, `teamlead`, `asset_manager`, `admin`) sowie für Melder (`requester`) inkl. 1-Klick-Presets (*Praxis / KMU (Flexibel)* via `getFlexibleDefaultStaffTransitions()` und *ITIL-Standard* via `getItilDefaultStaffTransitions()`). Die Rolle `revisor` bleibt als Sicherheitsinvariante in jedem Modus strikt schreibgeschützt (`allowedNextStatuses` liefert `[]`).

@@ -63,6 +63,7 @@ Migration **`068_decouple_change_management.sql`** (synchron für `database/migr
   - `ci_drifts.change_id` → FK umgestellt auf `changes.id` (`ON DELETE SET NULL`).
   - `ci_change_attributes.change_id` → FK umgestellt auf `changes.id` (`ON DELETE CASCADE`).
   - Bereinigung von `change_request_details` (Drop) sowie Bereinigung von `service_catalog_items` (`template_type = 'change'`).
+- **Nachgelagerte Clean-Cut-Bereinigung (`070_cleanup_legacy_change_tickets.sql`):** Entfernt auf Bestandsinstallationen verbliebene Legacy-Datensätze mit `type = 'change'` aus `tickets` inkl. abhängiger Detailzeilen über alle drei Dialekte (`mysql/`, `pgsql/`, `sqlsrv/`), ohne `audit_logs` anzutasten. Zusätzlich filtert `TicketRepository` Abfragen defensiv auf gültige `TicketType`-Werte (`incident`, `service_request`, `problem`).
 - **Neue Berechtigungen:** `change.edit` und `change.approve` inkl. Rollenzuweisung.
 
 ---

@@ -15,6 +15,7 @@ use App\DTOs\DecideChangeApprovalDto;
 use App\DTOs\RecordAuditLogDto;
 use App\DTOs\SaveChangeTemplateDto;
 use App\DTOs\SaveDeploymentTypeDto;
+use App\DTOs\TicketFilterDto;
 use App\Enums\ApprovalStatus;
 use App\Enums\ChangeCategory;
 use App\Enums\ChangeOutcome;
@@ -42,6 +43,7 @@ use App\Repositories\ChangeManagementRepository;
 use App\Repositories\ChangeTemplateRepository;
 use App\Repositories\ChangeWorkflowRepository;
 use App\Repositories\CmdbRepository;
+use App\Repositories\TicketRepository;
 use App\Services\ChangeEmailService;
 use App\Services\ChangeManagementService;
 use App\Services\ChangeTemplateService;
@@ -69,6 +71,7 @@ final class EnterpriseChangeManagementTest
         $this->testChangeTemplatesAndRequesterIsolation();
         $this->testBidirectionalChangeEmailMatching();
         $this->testMigrationsExistForAllDialects();
+        $this->testTicketRepositoryIgnoresLegacyChangeTickets();
 
         echo "✅ [OK] EnterpriseChangeManagementTest: Alle {$this->assertions} Assertions erfolgreich bestanden." . PHP_EOL;
     }
@@ -579,5 +582,145 @@ final class EnterpriseChangeManagementTest
         $this->assert(is_file($base . '/mysql/068_decouple_change_management.sql'), 'MySQL-Migration 068 existiert');
         $this->assert(is_file($base . '/pgsql/068_decouple_change_management.sql'), 'PostgreSQL-Migration 068 existiert');
         $this->assert(is_file($base . '/sqlsrv/068_decouple_change_management.sql'), 'SQL-Server-Migration 068 existiert');
+
+        foreach ([
+            $base . '/070_cleanup_legacy_change_tickets.sql',
+            $base . '/mysql/070_cleanup_legacy_change_tickets.sql',
+            $base . '/pgsql/070_cleanup_legacy_change_tickets.sql',
+            $base . '/sqlsrv/070_cleanup_legacy_change_tickets.sql',
+        ] as $mig070) {
+            $this->assert(is_file($mig070), 'Bereinigungsmigration 070 existiert: ' . basename(dirname($mig070)) . '/' . basename($mig070));
+            $sql = (string) file_get_contents($mig070);
+            $this->assert(str_contains($sql, "'change'"), 'Migration 070 bereinigt Legacy-Tickets mit type=change');
+            $this->assert(!preg_match('/\b(DELETE|UPDATE)\b[^;]*audit_logs/i', $sql), 'Migration 070 lässt audit_logs (Append-Only) unangetastet');
+        }
+    }
+
+    private function testTicketRepositoryIgnoresLegacyChangeTickets(): void
+    {
+        $now = '2026-12-04 12:00:00';
+        $legacyChangeRow = [
+            'id' => 501,
+            'ticket_number' => 'CHG#2026-11-10-0001',
+            'type' => 'change',
+            'catalog_item_id' => null,
+            'catalog_item_name' => null,
+            'requester_id' => 1,
+            'requester_name' => 'Max Mustermann',
+            'requester_department' => 'IT',
+            'assigned_agent_id' => null,
+            'assigned_agent_name' => null,
+            'master_ticket_id' => null,
+            'title' => 'Alter Change-Eintrag',
+            'description' => 'Altlast aus der Zeit vor F-071',
+            'category' => 'Infrastruktur',
+            'status' => 'new',
+            'impact' => 'medium',
+            'urgency' => 'medium',
+            'priority' => 'p3_medium',
+            'custom_fields' => null,
+            'resolution_summary' => null,
+            'version' => 1,
+            'resolved_at' => null,
+            'closed_at' => null,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ];
+        $validIncidentRow = array_merge($legacyChangeRow, [
+            'id' => 502,
+            'ticket_number' => 'INC#2026-12-04-0001',
+            'type' => 'incident',
+            'title' => 'Gültige Störung',
+        ]);
+
+        $makeMockPdo = static function (array $rows): PDO {
+            return new class($rows) extends PDO {
+                public string $lastSql = '';
+                /** @var list<array<string, mixed>> */
+                private array $rows;
+
+                /** @param list<array<string, mixed>> $rows */
+                public function __construct(array $rows)
+                {
+                    $this->rows = $rows;
+                }
+
+                public function prepare(string $query, array $options = []): \PDOStatement|false
+                {
+                    $this->lastSql = $query;
+                    return $this->makeStmt($this->rows);
+                }
+
+                public function query(string $query, ?int $fetchMode = null, mixed ...$fetchModeArgs): \PDOStatement|false
+                {
+                    $this->lastSql = $query;
+                    return $this->makeStmt($this->rows);
+                }
+
+                /** @param list<array<string, mixed>> $rows */
+                private function makeStmt(array $rows): \PDOStatement
+                {
+                    return new class($rows) extends \PDOStatement {
+                        private int $idx = 0;
+                        /** @var list<array<string, mixed>> */
+                        private array $rows;
+
+                        /** @param list<array<string, mixed>> $rows */
+                        public function __construct(array $rows)
+                        {
+                            $this->rows = $rows;
+                        }
+
+                        public function execute(?array $params = null): bool
+                        {
+                            $this->idx = 0;
+                            return true;
+                        }
+
+                        public function fetch(int $mode = PDO::FETCH_DEFAULT, int $cursorOrientation = PDO::FETCH_ORI_NEXT, int $cursorOffset = 0): mixed
+                        {
+                            if ($this->idx >= count($this->rows)) {
+                                return false;
+                            }
+                            return $this->rows[$this->idx++];
+                        }
+                    };
+                }
+            };
+        };
+
+        // 1. findByFilter filtert im SQL auf gültige Typen und überspringt defensive Altlasten ohne ValueError
+        $pdoList = $makeMockPdo([$legacyChangeRow, $validIncidentRow]);
+        $repoList = new TicketRepository($pdoList);
+        $tickets = $repoList->findByFilter(new TicketFilterDto());
+        $this->assert(str_contains($pdoList->lastSql, "t.`type` IN ('incident', 'service_request', 'problem')"), 'findByFilter schränkt SQL auf gültige TicketType-Werte ein');
+        $this->assert(count($tickets) === 1 && $tickets[0]->id === 502 && $tickets[0]->type === TicketType::INCIDENT, 'findByFilter überspringt Legacy-Change-Zeile ohne HTTP 500');
+
+        // 2. findById & findByTicketNumber liefern null statt ValueError bei Legacy-Change
+        $pdoSingle = $makeMockPdo([$legacyChangeRow]);
+        $repoSingle = new TicketRepository($pdoSingle);
+        $this->assert($repoSingle->findById(501) === null, 'findById liefert null für Legacy-Change-Datensatz');
+        $this->assert(str_contains($pdoSingle->lastSql, "t.`type` IN ('incident', 'service_request', 'problem')"), 'findById filtert SQL auf gültige TicketType-Werte');
+        $this->assert($repoSingle->findByTicketNumber('CHG#2026-11-10-0001') === null, 'findByTicketNumber liefert null für Legacy-Change-Datensatz');
+        $this->assert(str_contains($pdoSingle->lastSql, "t.`type` IN ('incident', 'service_request', 'problem')"), 'findByTicketNumber filtert SQL auf gültige TicketType-Werte');
+
+        // 3. SLA-Check, Child-Tickets & External-Alarm-Lookup sind ebenfalls gegen Legacy-Change abgesichert
+        $slaTickets = $repoList->findOpenTicketsForSlaCheck();
+        $this->assert(str_contains($pdoList->lastSql, "t.`type` IN ('incident', 'service_request', 'problem')"), 'findOpenTicketsForSlaCheck filtert SQL auf gültige TicketType-Werte');
+        $this->assert(count($slaTickets) === 1 && $slaTickets[0]->id === 502, 'findOpenTicketsForSlaCheck überspringt Legacy-Change-Zeile');
+
+        $childTickets = $repoList->findOpenChildTickets(99);
+        $this->assert(str_contains($pdoList->lastSql, "t.`type` IN ('incident', 'service_request', 'problem')"), 'findOpenChildTickets filtert SQL auf gültige TicketType-Werte');
+        $this->assert(count($childTickets) === 1 && $childTickets[0]->id === 502, 'findOpenChildTickets überspringt Legacy-Change-Zeile');
+
+        $this->assert($repoSingle->findOpenByExternalAlarmId('ALM-1') === null, 'findOpenByExternalAlarmId liefert null für Legacy-Change');
+        $this->assert(str_contains($pdoSingle->lastSql, "t.`type` IN ('incident', 'service_request', 'problem')"), 'findOpenByExternalAlarmId filtert SQL auf gültige TicketType-Werte');
+
+        // 4. getSummaryStats filtert SQL auf gültige TicketType-Werte
+        $pdoStats = $makeMockPdo([['total' => 1, 'open_incidents' => 1, 'open_requests' => 0, 'pending' => 0]]);
+        $repoStats = new TicketRepository($pdoStats);
+        $stats = $repoStats->getSummaryStats();
+        $this->assert(str_contains($pdoStats->lastSql, "`type` IN ('incident', 'service_request', 'problem')"), 'getSummaryStats schließt Legacy-Change-Datensätze aus');
+        $this->assert($stats['total'] === 1, 'getSummaryStats liefert erwartete Gesamtanzahl');
     }
 }

@@ -90,20 +90,26 @@ class TicketRepository
 
     public function findById(int $id): ?Ticket
     {
-        $stmt = $this->pdo->prepare($this->baseTicketSelectSql() . " WHERE t.`id` = :id LIMIT 1");
+        $stmt = $this->pdo->prepare(
+            $this->baseTicketSelectSql()
+            . " WHERE t.`id` = :id AND t.`type` IN (" . $this->validTicketTypesSql() . ") LIMIT 1"
+        );
         $stmt->execute([':id' => $id]);
 
         $row = $stmt->fetch(PDO::FETCH_ASSOC);
-        return is_array($row) ? $this->hydrateTicket($row) : null;
+        return is_array($row) ? $this->tryHydrateTicket($row) : null;
     }
 
     public function findByTicketNumber(string $ticketNumber): ?Ticket
     {
-        $stmt = $this->pdo->prepare($this->baseTicketSelectSql() . " WHERE t.`ticket_number` = :ticket_number LIMIT 1");
+        $stmt = $this->pdo->prepare(
+            $this->baseTicketSelectSql()
+            . " WHERE t.`ticket_number` = :ticket_number AND t.`type` IN (" . $this->validTicketTypesSql() . ") LIMIT 1"
+        );
         $stmt->execute([':ticket_number' => $ticketNumber]);
 
         $row = $stmt->fetch(PDO::FETCH_ASSOC);
-        return is_array($row) ? $this->hydrateTicket($row) : null;
+        return is_array($row) ? $this->tryHydrateTicket($row) : null;
     }
 
     /**
@@ -111,7 +117,9 @@ class TicketRepository
      */
     public function findByFilter(TicketFilterDto $filter): array
     {
-        $sql = $this->baseTicketSelectSql($filter->viewerUserId) . " WHERE 1 = 1";
+        // F-071: Verwaiste Legacy-Einträge (z. B. type = 'change') vor/ohne Bereinigungsmigration 070 ausschließen
+        $sql = $this->baseTicketSelectSql($filter->viewerUserId)
+            . " WHERE t.`type` IN (" . $this->validTicketTypesSql() . ")";
         $params = [];
 
         if ($filter->viewerUserId !== null) {
@@ -201,7 +209,10 @@ class TicketRepository
 
         $tickets = [];
         while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
-            $tickets[] = $this->hydrateTicket($row);
+            $ticket = $this->tryHydrateTicket($row);
+            if ($ticket !== null) {
+                $tickets[] = $ticket;
+            }
         }
 
         return $tickets;
@@ -855,8 +866,12 @@ class TicketRepository
      */
     public function getSummaryStats(?int $requesterId = null): array
     {
-        $where = $requesterId !== null ? " WHERE `requester_id` = :requester_id" : "";
-        $params = $requesterId !== null ? [':requester_id' => $requesterId] : [];
+        $where = " WHERE `type` IN (" . $this->validTicketTypesSql() . ")";
+        $params = [];
+        if ($requesterId !== null) {
+            $where .= " AND `requester_id` = :requester_id";
+            $params[':requester_id'] = $requesterId;
+        }
 
         $stmt = $this->pdo->prepare("
             SELECT
@@ -1063,12 +1078,15 @@ class TicketRepository
     {
         $stmt = $this->pdo->query(
             $this->baseTicketSelectSql()
-            . " WHERE t.`status` NOT IN ('resolved', 'closed') AND t.`is_sla_exempt` = 0 AND t.`sla_profile_id` IS NOT NULL ORDER BY t.`resolution_due_at` ASC, t.`id` ASC"
+            . " WHERE t.`type` IN (" . $this->validTicketTypesSql() . ") AND t.`status` NOT IN ('resolved', 'closed') AND t.`is_sla_exempt` = 0 AND t.`sla_profile_id` IS NOT NULL ORDER BY t.`resolution_due_at` ASC, t.`id` ASC"
         );
 
         $tickets = [];
         while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
-            $tickets[] = $this->hydrateTicket($row);
+            $ticket = $this->tryHydrateTicket($row);
+            if ($ticket !== null) {
+                $tickets[] = $ticket;
+            }
         }
 
         return $tickets;
@@ -1083,13 +1101,16 @@ class TicketRepository
     {
         $stmt = $this->pdo->prepare(
             $this->baseTicketSelectSql()
-            . " WHERE t.`master_ticket_id` = :master_id AND t.`status` NOT IN ('resolved', 'closed') ORDER BY t.`id` ASC"
+            . " WHERE t.`master_ticket_id` = :master_id AND t.`type` IN (" . $this->validTicketTypesSql() . ") AND t.`status` NOT IN ('resolved', 'closed') ORDER BY t.`id` ASC"
         );
         $stmt->execute([':master_id' => $masterTicketId]);
 
         $children = [];
         while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
-            $children[] = $this->hydrateTicket($row);
+            $child = $this->tryHydrateTicket($row);
+            if ($child !== null) {
+                $children[] = $child;
+            }
         }
 
         return $children;
@@ -1112,6 +1133,7 @@ class TicketRepository
     {
         $stmt = $this->pdo->prepare($this->baseTicketSelectSql() . "
             WHERE t.`external_alarm_id` = :alarm_id
+              AND t.`type` IN (" . $this->validTicketTypesSql() . ")
               AND t.`status` NOT IN ('resolved', 'closed')
             ORDER BY t.`id` DESC
             LIMIT 1
@@ -1119,7 +1141,7 @@ class TicketRepository
         $stmt->execute([':alarm_id' => $externalAlarmId]);
         $row = $stmt->fetch(PDO::FETCH_ASSOC);
 
-        return $row ? $this->hydrateTicket($row) : null;
+        return is_array($row) ? $this->tryHydrateTicket($row) : null;
     }
 
     private function baseTicketSelectSql(?int $viewerUserId = null): string
@@ -1221,6 +1243,36 @@ class TicketRepository
             subtaskTemplates:           is_array($subtaskTemplates) ? $subtaskTemplates : [],
             isSlaEnabled:               isset($row['is_sla_enabled']) ? (bool) $row['is_sla_enabled'] : true,
         );
+    }
+
+    /**
+     * Liefert alle aktuell gültigen TicketType-Enum-Werte als SQL-IN-Liste.
+     * Verhindert Hydration-Abstürze durch verwaiste Legacy-Typen (z. B. 'change' aus der Zeit vor F-071).
+     */
+    private function validTicketTypesSql(): string
+    {
+        return implode(
+            ', ',
+            array_map(
+                static fn(TicketType $type): string => "'" . $type->value . "'",
+                TicketType::cases()
+            )
+        );
+    }
+
+    /**
+     * Defensiver Wrapper um hydrateTicket(), der Datensätze mit nicht mehr unterstütztem
+     * Ticket-Typ (z. B. Legacy-'change' vor Migration 070) ignoriert statt HTTP 500 auszulösen.
+     *
+     * @param array<string, mixed> $row
+     */
+    private function tryHydrateTicket(array $row): ?Ticket
+    {
+        if (TicketType::tryFrom((string) ($row['type'] ?? '')) === null) {
+            return null;
+        }
+
+        return $this->hydrateTicket($row);
     }
 
     /**
