@@ -346,11 +346,8 @@ final readonly class ChangeWorkflowService
             // Persönliche Stellvertretung prüfen (F-039)
             if ($this->deputyRepository !== null) {
                 try {
-                    $deputies = $this->deputyRepository->findActiveDeputiesForUser($approval->approverId, $this->clock->now());
-                    foreach ($deputies as $dep) {
-                        if ($dep->deputyUserId === $userId) {
-                            return true;
-                        }
+                    if ($this->deputyRepository->isDeputyFor($approval->approverId, $userId, $this->clock->now())) {
+                        return true;
                     }
                 } catch (Throwable) {
                     // Fallback auf direkte Zuweisung

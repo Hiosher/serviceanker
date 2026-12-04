@@ -9,14 +9,18 @@ require_once dirname(__DIR__, 2) . '/app/Core/Autoloader.php';
 use App\Core\ClockInterface;
 use App\DTOs\AddChangeCommentDto;
 use App\DTOs\AdvanceChangePhaseDto;
+use App\DTOs\AuditLogFilterDto;
 use App\DTOs\CreateChangeRequestDto;
 use App\DTOs\CreateChangeSubtaskDto;
 use App\DTOs\DecideChangeApprovalDto;
 use App\DTOs\RecordAuditLogDto;
+use App\DTOs\SaveBroadcastDto;
 use App\DTOs\SaveChangeTemplateDto;
 use App\DTOs\SaveDeploymentTypeDto;
 use App\DTOs\TicketFilterDto;
 use App\Enums\ApprovalStatus;
+use App\Enums\BroadcastSeverity;
+use App\Enums\BroadcastStatus;
 use App\Enums\ChangeCategory;
 use App\Enums\ChangeOutcome;
 use App\Enums\ChangePhase;
@@ -43,7 +47,10 @@ use App\Repositories\ChangeManagementRepository;
 use App\Repositories\ChangeTemplateRepository;
 use App\Repositories\ChangeWorkflowRepository;
 use App\Repositories\CmdbRepository;
+use App\Repositories\StatusPageRepository;
 use App\Repositories\TicketRepository;
+use App\Repositories\UserDeputyRepository;
+use App\Repositories\UserRepository;
 use App\Services\ChangeEmailService;
 use App\Services\ChangeManagementService;
 use App\Services\ChangeTemplateService;
@@ -72,6 +79,8 @@ final class EnterpriseChangeManagementTest
         $this->testBidirectionalChangeEmailMatching();
         $this->testMigrationsExistForAllDialects();
         $this->testTicketRepositoryIgnoresLegacyChangeTickets();
+        $this->testFindLinkedAssetsMatchesCmdbSchema();
+        $this->testChangeDetailDependenciesAndIntegrations();
 
         echo "✅ [OK] EnterpriseChangeManagementTest: Alle {$this->assertions} Assertions erfolgreich bestanden." . PHP_EOL;
     }
@@ -722,5 +731,205 @@ final class EnterpriseChangeManagementTest
         $stats = $repoStats->getSummaryStats();
         $this->assert(str_contains($pdoStats->lastSql, "`type` IN ('incident', 'service_request', 'problem')"), 'getSummaryStats schließt Legacy-Change-Datensätze aus');
         $this->assert($stats['total'] === 1, 'getSummaryStats liefert erwartete Gesamtanzahl');
+    }
+
+    private function testFindLinkedAssetsMatchesCmdbSchema(): void
+    {
+        $rows = [
+            [
+                'id'            => 11,
+                'ci_number'     => 'CI-APP-002',
+                'asset_tag'     => null,
+                'name'          => 'ERP-Core',
+                'ci_type'       => 'software',
+                'status'        => 'maintenance',
+                'owner_user_id' => null,
+            ],
+            [
+                'id'            => 10,
+                'ci_number'     => 'CI-SRV-001',
+                'asset_tag'     => 'AT-001',
+                'name'          => 'Mail-Relay-01',
+                'ci_type'       => 'server',
+                'status'        => 'operational',
+                'owner_user_id' => 42,
+            ],
+        ];
+
+        $mockPdo = new class($rows) extends PDO {
+            public string $lastSql = '';
+            /** @var list<array<string, mixed>> */
+            private array $rows;
+
+            /** @param list<array<string, mixed>> $rows */
+            public function __construct(array $rows)
+            {
+                $this->rows = $rows;
+            }
+
+            public function prepare(string $query, array $options = []): \PDOStatement|false
+            {
+                $this->lastSql = $query;
+                return new class($this->rows) extends \PDOStatement {
+                    private int $idx = 0;
+                    /** @var list<array<string, mixed>> */
+                    private array $rows;
+
+                    /** @param list<array<string, mixed>> $rows */
+                    public function __construct(array $rows)
+                    {
+                        $this->rows = $rows;
+                    }
+
+                    public function execute(?array $params = null): bool
+                    {
+                        $this->idx = 0;
+                        return true;
+                    }
+
+                    public function fetch(int $mode = PDO::FETCH_DEFAULT, int $cursorOrientation = PDO::FETCH_ORI_NEXT, int $cursorOffset = 0): mixed
+                    {
+                        if ($this->idx >= count($this->rows)) {
+                            return false;
+                        }
+                        return $this->rows[$this->idx++];
+                    }
+                };
+            }
+        };
+
+        $repo = new ChangeManagementRepository($mockPdo);
+        $linked = $repo->findLinkedAssets(1);
+
+        $this->assert(str_contains($mockPdo->lastSql, 'ci.`type` AS ci_type'), 'findLinkedAssets liest ci.type statt nicht existierender Spalte ci.ci_type');
+        $this->assert(str_contains($mockPdo->lastSql, 'ci.`owner_id` AS owner_user_id'), 'findLinkedAssets liest ci.owner_id statt nicht existierender Spalte ci.owner_user_id');
+        $this->assert(!str_contains($mockPdo->lastSql, 'ci.`ci_type`'), 'SQL enthält kein ungültiges ci.ci_type');
+        $this->assert(!str_contains($mockPdo->lastSql, 'ci.`owner_user_id`'), 'SQL enthält kein ungültiges ci.owner_user_id');
+        $this->assert(count($linked) === 2, 'findLinkedAssets lädt beide verknüpften CIs aus configuration_items');
+        $this->assert($linked[0]['name'] === 'ERP-Core' && $linked[0]['asset_tag'] === 'CI-APP-002', 'Fehlendes asset_tag fällt sauber auf ci_number zurück');
+        $this->assert($linked[0]['ci_type'] === 'software' && $linked[0]['owner_user_id'] === null, 'type und NULL owner_id werden korrekt gemappt');
+        $this->assert($linked[1]['name'] === 'Mail-Relay-01' && $linked[1]['asset_tag'] === 'AT-001', 'Vorhandenes asset_tag wird bevorzugt');
+        $this->assert($linked[1]['ci_type'] === 'server' && $linked[1]['owner_user_id'] === 42, 'ci.type -> ci_type und ci.owner_id -> owner_user_id werden korrekt hydriert');
+    }
+
+    private function testChangeDetailDependenciesAndIntegrations(): void
+    {
+        // 1. ChangeController darf nur real existierende Repository-Methoden aufrufen
+        $this->assert(method_exists(AuditLogRepository::class, 'findByFilter'), 'AuditLogRepository::findByFilter existiert');
+        $this->assert(method_exists(UserRepository::class, 'findAssignableStaff'), 'UserRepository::findAssignableStaff existiert');
+        $controllerSrc = (string) file_get_contents(dirname(__DIR__, 2) . '/app/Controllers/ChangeController.php');
+        $this->assert(!str_contains($controllerSrc, 'findByEntity('), 'ChangeController ruft kein nicht existierendes AuditLogRepository::findByEntity() auf');
+        $this->assert(!str_contains($controllerSrc, 'findAssignableAgents('), 'ChangeController ruft kein nicht existierendes UserRepository::findAssignableAgents() auf');
+        $this->assert(str_contains($controllerSrc, 'new AuditLogFilterDto('), 'ChangeController nutzt AuditLogFilterDto mit findByFilter()');
+        $this->assert(str_contains($controllerSrc, '->findAssignableStaff()'), 'ChangeController nutzt UserRepository::findAssignableStaff()');
+        $this->assert(str_contains($controllerSrc, '$asset->ciItemId'), 'ChangeController übernimmt bei Problem-Vorbelegung die echte ciItemId statt der Link-ID');
+
+        // 2. Status-Page Wartungsfenster-Broadcast nutzt insertBroadcast + SaveBroadcastDto korrekt
+        $s = $this->createInMemoryStack();
+        $clock = $this->createClock();
+        $capturedBroadcasts = new \ArrayObject();
+        $statusRepo = new class($s['pdo'], $capturedBroadcasts) extends StatusPageRepository {
+            public function __construct(PDO $p, private \ArrayObject $captured) { parent::__construct($p); }
+            public function insertBroadcast(SaveBroadcastDto $dto, DateTimeImmutable $now): int
+            {
+                $this->captured->append($dto);
+                return 777;
+            }
+        };
+        $changeRepoWithBroadcast = new class($s['pdo']) extends ChangeManagementRepository {
+            public ?int $savedBroadcastId = null;
+            private ?ChangeRequest $stored = null;
+            public function __construct(PDO $p) { parent::__construct($p); }
+            public function nextChangeNumber(DateTimeImmutable $now): string { return 'CHG#2026-11-27-0001'; }
+            public function insertChange(ChangeRequest $change): int
+            {
+                $this->stored = new ChangeRequest(
+                    id: 1, changeNumber: $change->changeNumber, templateId: $change->templateId, serviceCenterId: $change->serviceCenterId,
+                    requesterId: $change->requesterId, assignedUserId: $change->assignedUserId, title: $change->title, description: $change->description,
+                    changeCategory: $change->changeCategory, targetType: $change->targetType, deploymentTypeId: $change->deploymentTypeId,
+                    riskLevel: $change->riskLevel, impact: $change->impact, urgency: $change->urgency, priority: $change->priority,
+                    changePhase: $change->changePhase, isEmergencyFastTrack: $change->isEmergencyFastTrack, emergencyJustification: $change->emergencyJustification,
+                    plannedStartAt: $change->plannedStartAt, plannedEndAt: $change->plannedEndAt, actualStartAt: $change->actualStartAt, actualEndAt: $change->actualEndAt,
+                    requiresDowntime: $change->requiresDowntime, estimatedDowntimeMinutes: $change->estimatedDowntimeMinutes,
+                    implementationPlan: $change->implementationPlan, rollbackPlan: $change->rollbackPlan, testPlan: $change->testPlan,
+                    communicationPlan: $change->communicationPlan, customFields: $change->customFields, publishMaintenanceWindow: $change->publishMaintenanceWindow,
+                    monitoredServiceId: $change->monitoredServiceId, broadcastId: $change->broadcastId, relatedProblemId: $change->relatedProblemId,
+                    relatedKnownErrorId: $change->relatedKnownErrorId, pirSummary: $change->pirSummary, outcome: $change->outcome,
+                    pirCompletedByUserId: $change->pirCompletedByUserId, pirCompletedAt: $change->pirCompletedAt,
+                    createdAt: $change->createdAt, updatedAt: $change->updatedAt,
+                );
+                return 1;
+            }
+            public function syncAssetLinks(int $changeId, array $ciIds): void {}
+            public function findById(int $changeId): ?ChangeRequest { return $this->stored; }
+            public function updatePhaseAndExecution(
+                int $changeId, ChangePhase $phase, ?DateTimeImmutable $actualStartAt, ?DateTimeImmutable $actualEndAt,
+                ?ChangeOutcome $outcome, ?string $pirSummary, ?int $pirCompletedByUserId, ?DateTimeImmutable $pirCompletedAt, DateTimeImmutable $now
+            ): void {}
+            public function setBroadcastId(int $changeId, ?int $broadcastId, DateTimeImmutable $now): void
+            {
+                $this->savedBroadcastId = $broadcastId;
+            }
+        };
+
+        $wfService = new ChangeWorkflowService($s['pdo'], $s['wfRepo'], $changeRepoWithBroadcast, $s['auditRepo'], $clock);
+        $service = new ChangeManagementService(
+            pdo:                  $s['pdo'],
+            changeRepository:     $changeRepoWithBroadcast,
+            cmdbRepository:       $s['cmdbRepo'],
+            auditLogRepository:   $s['auditRepo'],
+            priorityMatrix:       (new ReflectionClass(PriorityMatrixService::class))->newInstanceWithoutConstructor(),
+            clock:                $clock,
+            templateRepository:   $s['tplRepo'],
+            workflowService:      $wfService,
+            statusPageRepository: $statusRepo,
+        );
+
+        $service->createChange(new CreateChangeRequestDto(
+            requesterId:              2,
+            requesterRoleSlug:        'agent',
+            title:                    'Wartung Portal-Cluster',
+            description:              'Geplantes Minor-Update',
+            changeCategory:           ChangeCategory::MAINTENANCE,
+            targetType:               ChangeTargetType::CMDB_ASSETS,
+            affectedCiIds:            [10],
+            deploymentTypeId:         null,
+            riskLevel:                ChangeRiskLevel::LOW,
+            impact:                   Impact::LOW,
+            urgency:                  Urgency::LOW,
+            plannedStartAt:           new DateTimeImmutable('2026-11-28 20:00:00', new DateTimeZone('UTC')),
+            plannedEndAt:             new DateTimeImmutable('2026-11-28 22:00:00', new DateTimeZone('UTC')),
+            requiresDowntime:         true,
+            estimatedDowntimeMinutes: 10,
+            implementationPlan:       'Patch einspielen',
+            rollbackPlan:             'Snapshot zurückspielen',
+            publishMaintenanceWindow: true,
+            monitoredServiceId:       5,
+        ));
+
+        $this->assert($capturedBroadcasts->count() === 1, 'Geplantes Wartungsfenster ruft StatusPageRepository::insertBroadcast() auf');
+        /** @var SaveBroadcastDto $bDto */
+        $bDto = $capturedBroadcasts[0];
+        $this->assert($bDto->serviceId === 5 && $bDto->severity === BroadcastSeverity::INFO && $bDto->status === BroadcastStatus::SCHEDULED && $bDto->pauseSla === true, 'SaveBroadcastDto enthält korrekte Wartungsfenster-Daten');
+        $this->assert($changeRepoWithBroadcast->savedBroadcastId === 777, 'Erzeugte broadcast_id wird am Change gespeichert');
+
+        // 3. Persönliche Stellvertretung in ChangeWorkflowService nutzt UserDeputyRepository::isDeputyFor()
+        $deputyRepo = new class($s['pdo']) extends UserDeputyRepository {
+            public function __construct(PDO $p) { parent::__construct($p); }
+            public function isDeputyFor(int $principalUserId, int $deputyUserId, ?DateTimeImmutable $date = null): bool
+            {
+                return $principalUserId === 20 && $deputyUserId === 21;
+            }
+        };
+        $wfWithDeputy = new ChangeWorkflowService($s['pdo'], $s['wfRepo'], $s['changeRepo'], $s['auditRepo'], $clock, deputyRepository: $deputyRepo);
+        $approval = new ChangeApproval(
+            id: 1, changeId: 1, stepOrder: 1, stepName: 'CI-Owner Freigabe',
+            approverRole: null, approverId: 20, approverName: 'Owner', approverSource: 'ci_owner',
+            approverSourceRef: '10', deputyUserId: null, deputyName: null,
+            status: ApprovalStatus::PENDING, decisionComment: null, decidedByUserId: null,
+            decidedByName: null, decidedAt: null, createdAt: $clock->now()
+        );
+        $this->assert($wfWithDeputy->canUserDecideApproval($approval, 21, 'agent'), 'Aktiver persönlicher Stellvertreter darf Change-Freigabe entscheiden');
+        $this->assert(!$wfWithDeputy->canUserDecideApproval($approval, 22, 'agent'), 'Nicht bevollmächtigter Benutzer darf personenbezogene Change-Freigabe nicht entscheiden');
     }
 }

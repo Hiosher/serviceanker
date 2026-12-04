@@ -189,7 +189,7 @@ $defUrgency   = $selectedTemplate?->defaultUrgency ?? Urgency::MEDIUM;
                         <select id="chg_assets" name="affected_ci_ids[]" class="form-control" multiple size="5">
                             <?php foreach ($assets as $asset): ?>
                                 <option value="<?= e($asset->id) ?>" <?= in_array($asset->id, $prefilledAssetIds, true) ? 'selected' : '' ?>>
-                                    <?= e($asset->name) ?> (<?= e($asset->assetTag) ?>)
+                                    <?= e($asset->name) ?> (<?= e(($asset->assetTag !== null && $asset->assetTag !== '') ? $asset->assetTag : $asset->ciNumber) ?>)
                                 </option>
                             <?php endforeach; ?>
                         </select>

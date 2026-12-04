@@ -670,7 +670,7 @@ class ChangeManagementRepository
     public function findLinkedAssets(int $changeId): array
     {
         $stmt = $this->pdo->prepare("
-            SELECT ci.`id`, ci.`asset_tag`, ci.`name`, ci.`ci_type`, ci.`status`, ci.`owner_user_id`
+            SELECT ci.`id`, ci.`ci_number`, ci.`asset_tag`, ci.`name`, ci.`type` AS ci_type, ci.`status`, ci.`owner_id` AS owner_user_id
             FROM `change_asset_links` cal
             INNER JOIN `configuration_items` ci ON ci.`id` = cal.`ci_id`
             WHERE cal.`change_id` = :cid
@@ -680,9 +680,14 @@ class ChangeManagementRepository
 
         $assets = [];
         while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
+            $assetTag = trim((string) ($row['asset_tag'] ?? ''));
+            if ($assetTag === '') {
+                $assetTag = (string) ($row['ci_number'] ?? '');
+            }
+
             $assets[] = [
                 'id'            => (int) $row['id'],
-                'asset_tag'     => (string) ($row['asset_tag'] ?? ''),
+                'asset_tag'     => $assetTag,
                 'name'          => (string) $row['name'],
                 'ci_type'       => (string) ($row['ci_type'] ?? ''),
                 'status'        => (string) ($row['status'] ?? ''),

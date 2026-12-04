@@ -9,6 +9,7 @@ use App\Core\Session;
 use App\Core\View;
 use App\DTOs\AddChangeCommentDto;
 use App\DTOs\AdvanceChangePhaseDto;
+use App\DTOs\AuditLogFilterDto;
 use App\DTOs\CreateChangeRequestDto;
 use App\DTOs\CreateChangeSubtaskDto;
 use App\DTOs\DecideChangeApprovalDto;
@@ -202,7 +203,7 @@ final readonly class ChangeController
         $prefilledAssetIds = [];
         if ($prefilledProblem !== null && $this->problemLinkRepository !== null) {
             foreach ($this->problemLinkRepository->getLinkedAssets($prefilledProblem->id) as $asset) {
-                $prefilledAssetIds[] = $asset->id;
+                $prefilledAssetIds[] = $asset->ciItemId;
             }
         }
 
@@ -383,10 +384,14 @@ final readonly class ChangeController
             : [];
 
         $auditLogs = !$isRequesterOnly
-            ? $this->auditLogRepository->findByEntity('change', $change->id, 50)
+            ? $this->auditLogRepository->findByFilter(new AuditLogFilterDto(
+                entityType: 'change',
+                entityId:   $change->id,
+                limit:      50,
+            ))
             : [];
 
-        $agents = !$isRequesterOnly ? $this->userRepository->findAssignableAgents() : [];
+        $agents = !$isRequesterOnly ? $this->userRepository->findAssignableStaff() : [];
 
         $decidableApprovalIds = [];
         foreach ($approvals as $appr) {

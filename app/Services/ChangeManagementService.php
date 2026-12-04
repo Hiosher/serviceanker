@@ -628,11 +628,11 @@ final readonly class ChangeManagementService
                 $assetIds = $this->changeRepository->findLinkedAssetIds($change->id);
                 if ($targetPhase === ChangePhase::IMPLEMENTING) {
                     foreach ($assetIds as $ciId) {
-                        $this->cmdbRepository->updateStatus($ciId, CiStatus::MAINTENANCE, $now);
+                        $this->cmdbRepository->updateStatus($ciId, CiStatus::MAINTENANCE);
                     }
                 } elseif (in_array($targetPhase, [ChangePhase::PIR_REVIEW, ChangePhase::COMPLETED, ChangePhase::CANCELLED], true)) {
                     foreach ($assetIds as $ciId) {
-                        $this->cmdbRepository->updateStatus($ciId, CiStatus::OPERATIONAL, $now);
+                        $this->cmdbRepository->updateStatus($ciId, CiStatus::OPERATIONAL);
                     }
                 }
             }
@@ -1125,19 +1125,20 @@ final readonly class ChangeManagementService
             return;
         }
         try {
-            $broadcastId = $this->statusPageRepository->createBroadcast(
+            $broadcastId = $this->statusPageRepository->insertBroadcast(
                 new SaveBroadcastDto(
+                    id:                 null,
+                    serviceId:          $change->monitoredServiceId,
                     title:              "Geplante Wartung ({$change->changeNumber}): {$change->title}",
                     message:            $change->communicationPlan ?? $change->description,
-                    severity:           BroadcastSeverity::MAINTENANCE,
+                    severity:           BroadcastSeverity::INFO,
                     status:             BroadcastStatus::SCHEDULED,
-                    monitoredServiceId: $change->monitoredServiceId,
-                    scheduledStartAt:   $change->plannedStartAt,
-                    scheduledEndAt:     $change->plannedEndAt,
+                    startTime:          $change->plannedStartAt,
+                    endTime:            $change->plannedEndAt,
                     pauseSla:           $change->requiresDowntime,
-                    isPublic:           true,
+                    showBannerInPortal: true,
+                    userId:             $actorUserId,
                 ),
-                $actorUserId,
                 $now
             );
             $this->changeRepository->setBroadcastId($change->id, $broadcastId, $now);
