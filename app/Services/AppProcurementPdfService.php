@@ -714,7 +714,7 @@ class AppProcurementPdfService
             'Lizenzbestand (SAM):',
             $request->linkedLicenseId !== null ? 'Lizenzpool-ID #' . $request->linkedLicenseId : 'Noch nicht angelegt',
             'Einführungs-Änderung:',
-            $request->linkedChangeTicketId !== null ? 'Ticket-ID #' . $request->linkedChangeTicketId : 'Noch nicht angelegt',
+            $request->linkedChangeTicketId !== null ? 'Change-ID #' . $request->linkedChangeTicketId : 'Noch nicht angelegt',
             $request
         );
         $this->addVerticalSpace(8);

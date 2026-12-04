@@ -276,6 +276,10 @@ class ProcurementStandardizedDossierPdfTest
         // Kein Signaturblock
         $this->assertStringNotContains('Datum / Unterschrift / Freigabe', $pdfBytes);
 
+        // Verknüpfte Betriebs-Artefakte müssen eigenständige Change-ID statt Legacy-Ticket-ID ausweisen
+        $this->assertStringContains('Change-ID #401', $pdfBytes);
+        $this->assertStringNotContains('Ticket-ID #401', $pdfBytes);
+
         // Kryptografisches Siegel vorhanden
         $this->assertStringContains('Kryptografischer Dossier-Pr', $pdfBytes);
     }

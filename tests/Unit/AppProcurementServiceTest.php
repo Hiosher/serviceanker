@@ -1353,6 +1353,9 @@ final class AppProcurementServiceTest
         $this->setUp();
         $this->testThreeApplicationRolesInBlueprintAndProcurementDossier();
 
+        $this->setUp();
+        $this->testTransitionArtifactLinksPointToDecoupledChangeAndLicenseRoutes();
+
         echo "AppProcurementServiceTest: Alle Tests erfolgreich bestanden." . PHP_EOL;
     }
 
@@ -1887,7 +1890,17 @@ final class AppProcurementServiceTest
         $this->assertTrue(str_starts_with($pdfBytes, '%PDF-1.4'));
         $this->assertTrue(str_contains($pdfBytes, 'CollabBoard Enterprise'));
         $this->assertTrue(str_contains($pdfBytes, 'SAML-2.0 IdP'));
+        $this->assertTrue(str_contains($pdfBytes, 'Change-ID #' . $transitioned->linkedChangeTicketId));
         $this->assertTrue(str_contains($pdfBytes, '%%EOF'));
+
+        $transitionAudit = null;
+        foreach ($this->auditRepo->logs as $rec) {
+            if ($rec->action === 'procurement.transition.executed') {
+                $transitionAudit = $rec;
+            }
+        }
+        $this->assertNotNull($transitionAudit);
+        $this->assertSame($transitioned->linkedChangeTicketId, $transitionAudit->newValues['linked_change_id'] ?? null);
     }
 
     public function testQuorumVotingMultipleApproversRequired(): void
@@ -3481,6 +3494,26 @@ final class AppProcurementServiceTest
         $this->assertSame(
             ['gate_acceptance_business_owner', 'gate_acceptance_functional_admin', 'gate_acceptance_technical_owner'],
             $secGate->dependsOnGateKeys
+        );
+    }
+
+    private function testTransitionArtifactLinksPointToDecoupledChangeAndLicenseRoutes(): void
+    {
+        $viewPath = dirname(__DIR__, 2) . '/views/procurement/show.php';
+        $content  = file_get_contents($viewPath);
+        $this->assertTrue(is_string($content) && $content !== '', 'Procurement-Detailview muss lesbar sein.');
+
+        $this->assertTrue(
+            str_contains($content, 'href="/changes/<?= e((string) $procurement->linkedChangeTicketId) ?>"'),
+            'Betriebsartefakt Einführungs-Änderung muss auf /changes/{id} verlinken.'
+        );
+        $this->assertFalse(
+            str_contains($content, 'href="/tickets/<?= e((string) $procurement->linkedChangeTicketId) ?>"'),
+            'Betriebsartefakt Einführungs-Änderung darf nicht mehr auf Legacy-/tickets/{id} verlinken.'
+        );
+        $this->assertTrue(
+            str_contains($content, 'href="/licenses/<?= e((string) $procurement->linkedLicenseId) ?>"'),
+            'Betriebsartefakt Lizenzbestand muss direkt auf /licenses/{id} verlinken.'
         );
     }
 }

@@ -534,12 +534,12 @@ $isTerminalRejected = in_array($procurement->status, [\App\Enums\ProcurementStat
                         </a>
                     <?php endif; ?>
                     <?php if ($procurement->linkedLicenseId !== null): ?>
-                        <a href="/licenses" class="badge badge-success">
+                        <a href="/licenses/<?= e((string) $procurement->linkedLicenseId) ?>" class="badge badge-success">
                             Lizenzbestand #<?= e((string) $procurement->linkedLicenseId) ?>
                         </a>
                     <?php endif; ?>
                     <?php if ($procurement->linkedChangeTicketId !== null): ?>
-                        <a href="/tickets/<?= e((string) $procurement->linkedChangeTicketId) ?>" class="badge badge-info">
+                        <a href="/changes/<?= e((string) $procurement->linkedChangeTicketId) ?>" class="badge badge-info">
                             Einführungs-Änderung #<?= e((string) $procurement->linkedChangeTicketId) ?>
                         </a>
                     <?php endif; ?>
