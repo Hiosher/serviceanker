@@ -331,6 +331,20 @@ if ($dbChoice -eq "2") {
     Set-EnvVar "DB_PASSWORD" $extPassPlain
 
     if ($targetDriver -eq "sqlsrv") {
+        Write-Host ""
+        Write-Host "[INFO] Der Microsoft ODBC Driver 18 (msodbcsql18) ist proprietaer und im Standard-Docker-Image deaktiviert." -ForegroundColor Yellow
+        Write-Host "       Lizenzbedingungen: https://learn.microsoft.com/sql/connect/odbc/linux-mac/installing-the-microsoft-odbc-driver-for-sql-server" -ForegroundColor Gray
+        $acceptMssqlEula = Read-Host "Microsoft ODBC EULA akzeptieren und Treiber im Docker-Build installieren? [j/N]"
+        if ($acceptMssqlEula -match "^[jJyY]") {
+            Set-EnvVar "INSTALL_MSSQL" "true"
+            Set-EnvVar "ACCEPT_MSSQL_EULA" "Y"
+        } else {
+            Set-EnvVar "INSTALL_MSSQL" "false"
+            Set-EnvVar "ACCEPT_MSSQL_EULA" "N"
+            Write-Host "[FEHLER] Ohne Zustimmung zur Microsoft ODBC EULA kann der sqlsrv-Treiber im Docker-Container nicht installiert werden." -ForegroundColor Red
+            exit 1
+        }
+
         $trustCert = Read-Host "Server-Zertifikat vertrauen (Self-Signed / Internal CA)? [J/n]"
         if ([string]::IsNullOrWhiteSpace($trustCert) -or $trustCert -match "^[jJyY]") {
             Set-EnvVar "DB_TRUST_SERVER_CERTIFICATE" "true"
@@ -339,7 +353,12 @@ if ($dbChoice -eq "2") {
         }
         Set-EnvVar "DB_ENCRYPT" "true"
     } elseif ($targetDriver -eq "pgsql") {
+        Set-EnvVar "INSTALL_MSSQL" "false"
+        Set-EnvVar "ACCEPT_MSSQL_EULA" "N"
         Set-EnvVar "DB_SSL_MODE" "prefer"
+    } else {
+        Set-EnvVar "INSTALL_MSSQL" "false"
+        Set-EnvVar "ACCEPT_MSSQL_EULA" "N"
     }
 
     if ($isDev) {
@@ -354,6 +373,8 @@ if ($dbChoice -eq "2") {
     Set-EnvVar "DB_DRIVER" "mysql"
     Set-EnvVar "DB_HOST" "db"
     Set-EnvVar "DB_PORT" "3306"
+    Set-EnvVar "INSTALL_MSSQL" "false"
+    Set-EnvVar "ACCEPT_MSSQL_EULA" "N"
 
     if ($isDev) {
         Set-EnvVar "COMPOSE_PROFILES" "local-db,dev"

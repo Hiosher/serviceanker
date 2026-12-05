@@ -33,6 +33,8 @@ $userId = (int) ($currentUser['id'] ?? \App\Core\Session::get('user_id', 0));
 $currentPath = (string) ($currentPath ?? (parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/'));
 $quickLinks = $quickLinks ?? [];
 $isCurrentPinned = (bool) ($isCurrentPinned ?? false);
+$appSourceUrl = trim((string) \App\Core\Env::get('APP_SOURCE_URL', 'https://github.com/Hiosher/serviceanker'));
+$safeSourceUrl = safe_href($appSourceUrl, '#');
 ?>
 <!DOCTYPE html>
 <html lang="de" data-theme="<?= e($currentTheme) ?>" data-color-scheme="<?= e($activeColorScheme) ?>">
@@ -158,6 +160,15 @@ $isCurrentPinned = (bool) ($isCurrentPinned ?? false);
                 <?php require dirname(__DIR__) . '/partials/flash_messages.php'; ?>
                 <?= $content ?>
             </main>
+            <footer class="app-legal-footer" aria-label="Lizenz- und Quellcode-Hinweis">
+                <span>ServiceAnker</span>
+                <span class="app-legal-sep" aria-hidden="true">&middot;</span>
+                <span>Freie Software unter <a href="https://www.gnu.org/licenses/agpl-3.0.html" target="_blank" rel="noopener noreferrer">GNU AGPL-3.0-or-later</a></span>
+                <?php if ($safeSourceUrl !== '#'): ?>
+                    <span class="app-legal-sep" aria-hidden="true">&middot;</span>
+                    <a href="<?= $safeSourceUrl ?>" target="_blank" rel="noopener noreferrer">Quellcode</a>
+                <?php endif; ?>
+            </footer>
         </div>
     </div>
 

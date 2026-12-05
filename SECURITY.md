@@ -2,21 +2,37 @@
 
 ## Unterstützte Versionen
 
-Sicherheitsaktualisierungen und Härtungsmaßnahmen werden fortlaufend auf dem Hauptzweig (`main`) bereitgestellt. Produktivsysteme sollten stets auf den aktuellen Stand inkl. aller SQL-Migrationen (`cli/migrate.php`) aktualisiert werden.
+Sicherheitsaktualisierungen und Härtungsmaßnahmen werden fortlaufend auf dem Hauptzweig (`main`) sowie für das jeweils aktuelle Release (`v1.x`) bereitgestellt. Produktivsysteme sollten stets zeitnah auf den aktuellen Stand inklusive aller SQL-Migrationen (`cli/migrate.php`) aktualisiert werden.
+
+| Version | Sicherheitsupdates |
+| :--- | :--- |
+| `main` / aktuelles `v1.x`-Release | Unterstützt |
+| Ältere Stände | Bitte auf das aktuelle Release aktualisieren |
+
+---
 
 ## Meldung von Sicherheitslücken (Responsible Disclosure)
 
-Bitte melde vermutete Sicherheitslücken **nicht** über öffentliche GitHub-Issues oder Pull Requests, sondern vertraulich über das interne Sicherheits- bzw. Administrationsteam oder den privaten Security-Kontakt des Repository-Betreibers.
+Bitte melde vermutete Sicherheitslücken **nicht** über öffentliche GitHub-Issues, Diskussionen oder Pull Requests.
 
-Hilfreiche Angaben für eine schnelle Analyse:
-- Betroffene Komponente, Route oder Datei
-- Erforderliche Rolle / Berechtigung und Konfigurationskontext (`APP_ENV`, Module)
-- Schritt-für-Schritt-Reproduktion oder Proof-of-Concept ohne destruktive Datenzugriffe
+Nutze stattdessen ausschließlich das vertrauliche **GitHub Private Vulnerability Reporting (Security Advisories)** dieses Repositories:
+
+- **Vertrauliche Meldung erstellen:** https://github.com/Hiosher/serviceanker/security/advisories/new
+
+### Hilfreiche Angaben für eine schnelle Analyse
+- Betroffene Komponente, Route, Datei oder CLI-Skript
+- Erforderliche Rolle / Berechtigung und Konfigurationskontext (`APP_ENV`, aktive Module, `DB_DRIVER`)
+- Schritt-für-Schritt-Reproduktion oder minimaler Proof-of-Concept ohne destruktive Datenzugriffe
 - Einschätzung zu Auswirkung und möglichem Schutzmechanismus
+
+### Umgang & Reaktionszeit
+ServiceAnker wird als Open-Source-Projekt auf Best-Effort-Basis gepflegt. Wir bemühen uns, vertrauliche Meldungen zügig zu bestätigen, gemeinsam zu bewerten und vor einer öffentlichen Offenlegung (Coordinated Disclosure) einen Fix bereitzustellen. Bitte gib uns eine angemessene Frist zur Behebung, bevor Details veröffentlicht werden.
+
+---
 
 ## Verifizierte Sicherheitsarchitektur & Härtung
 
-- Verbindliche Produktionshärtung (Docker, Apache, IIS, PHP, RDBMS Least-Privilege, SSRF, CSP, TLS): [`docs/hardening.md`](docs/hardening.md)
+- Verbindliche Produktionshärtung (Docker, Apache, Nginx, IIS, PHP, RDBMS Least-Privilege, SSRF, CSP, TLS): [`docs/hardening.md`](docs/hardening.md)
 - Architektur- & Kryptografie-Vorgaben: [`docs/architecture_decisions.md`](docs/architecture_decisions.md)
 - Verbindliche Code- & Agent-Regeln: [`.agents/rules/security_guidelines.md`](.agents/rules/security_guidelines.md)
 - Automatisierte Verifikation: `php bin/verify_docs.php` (12 Prüfungen inkl. GUI- und Security-Invarianten) und `php bin/test.php` (inkl. `SecurityHardeningTest`, `SecurityAuditRemediationTest` und `SecurityAndPortabilityRegressionTest`)

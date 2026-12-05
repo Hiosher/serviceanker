@@ -1,0 +1,61 @@
+name: Funktionsvorschlag (Feature Request)
+description: Schlage eine neue Funktion oder Verbesserung vor (bitte vor größeren PRs hier abstimmen)
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Bitte nutze dieses Formular, um neue Features oder architektonische Erweiterungen **vor Beginn der Implementierung** abzustimmen (siehe [`CONTRIBUTING.md`](../../CONTRIBUTING.md)).
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Fachlicher Anwendungsfall / Problemstellung
+      description: Welches konkrete Problem im IT-Service-Management oder Betrieb soll gelöst werden?
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Lösungsvorschlag
+      description: Wie stellst du dir den Ablauf, die UI oder die API vor?
+    validations:
+      required: true
+
+  - type: dropdown
+    id: module
+    attributes:
+      label: Betroffener Bereich / Modul
+      options:
+        - Core / Sicherheit / Authentifizierung / RBAC
+        - Ticketing / Service-Katalog / SLA
+        - Change / Problem / Major Incident Management
+        - CMDB / SACM / Externe Connectors
+        - Identity & Rights Management (IRM)
+        - IT-Vertragsmanagement & Lizenz-Compliance (SAM)
+        - Anwendungsbeschaffung & Governance
+        - Wissensdatenbank / KI-Assistenz (LLM)
+        - E-Mail / Webhooks / API / SCIM
+        - Deployment / Multi-DBMS / Dokumentation
+    validations:
+      required: true
+
+  - type: textarea
+    id: constraints
+    attributes:
+      label: Hinweise zu Architektur, Sicherheit & Multi-DBMS (optional)
+      description: Gibt es besondere Anforderungen bzgl. Rollen/Berechtigungen, Audit-Log, Datenschutz oder MySQL/PostgreSQL/MS-SQL?
+    validations:
+      required: false
+
+  - type: dropdown
+    id: contribution
+    attributes:
+      label: Eigene Mitarbeit
+      options:
+        - Ich möchte das Feature nach Abstimmung gern selbst als Pull Request umsetzen
+        - Nur als Idee / Wunsch eingereicht (kein eigener PR geplant)
+    validations:
+      required: true

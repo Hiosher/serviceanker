@@ -1,8 +1,14 @@
 FROM php:8.4-apache-bookworm
 
-# 1. System-Pakete und PHP-Erweiterungen (inkl. Multi-DB: MySQL, MS-SQL & PostgreSQL sowie Intl, Zip, Opcache & IMAP)
+# Optionaler proprietärer MS-SQL-Treiber (msodbcsql18): Standardmäßig deaktiviert, damit das
+# Basis-Image zu 100 % aus freier Software (MySQL, PostgreSQL, SQLite) besteht.
+# Aktivierung für eigene Builds nur mit expliziter Zustimmung zur Microsoft ODBC EULA:
+#   docker compose build --build-arg INSTALL_MSSQL=true --build-arg ACCEPT_MSSQL_EULA=Y
+ARG INSTALL_MSSQL=false
+ARG ACCEPT_MSSQL_EULA=N
+
+# 1. System-Pakete und PHP-Erweiterungen (Standard-FOSS: MySQL, PostgreSQL, Intl, Zip, Opcache & IMAP; MS-SQL optional)
 RUN apt-get update && apt-get install -y --no-install-recommends \
-        gnupg2 \
         curl \
         ca-certificates \
         libicu-dev \
@@ -10,12 +16,6 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         libc-client-dev \
         libkrb5-dev \
         libpq-dev \
-        unixodbc \
-        unixodbc-dev \
-    && curl -fsSL https://packages.microsoft.com/keys/microsoft.asc | gpg --dearmor -o /usr/share/keyrings/microsoft-prod.gpg \
-    && curl -fsSL https://packages.microsoft.com/config/debian/12/prod.list > /etc/apt/sources.list.d/mssql-release.list \
-    && apt-get update \
-    && ACCEPT_EULA=Y apt-get install -y --no-install-recommends msodbcsql18 \
     && docker-php-ext-install -j"$(nproc)" \
         pdo \
         pdo_mysql \
@@ -23,8 +23,24 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         intl \
         zip \
         opcache \
-    && pecl install imap sqlsrv pdo_sqlsrv \
-    && docker-php-ext-enable imap sqlsrv pdo_sqlsrv \
+    && pecl install imap \
+    && docker-php-ext-enable imap \
+    && if [ "$INSTALL_MSSQL" = "true" ]; then \
+        if [ "$ACCEPT_MSSQL_EULA" != "Y" ]; then \
+            echo "FEHLER: Für INSTALL_MSSQL=true muss ACCEPT_MSSQL_EULA=Y explizit gesetzt werden (Microsoft ODBC Driver 18 EULA)." >&2; \
+            exit 1; \
+        fi; \
+        apt-get install -y --no-install-recommends \
+            gnupg2 \
+            unixodbc \
+            unixodbc-dev \
+        && curl -fsSL https://packages.microsoft.com/keys/microsoft.asc | gpg --dearmor -o /usr/share/keyrings/microsoft-prod.gpg \
+        && curl -fsSL https://packages.microsoft.com/config/debian/12/prod.list > /etc/apt/sources.list.d/mssql-release.list \
+        && apt-get update \
+        && ACCEPT_EULA=Y apt-get install -y --no-install-recommends msodbcsql18 \
+        && pecl install sqlsrv pdo_sqlsrv \
+        && docker-php-ext-enable sqlsrv pdo_sqlsrv; \
+    fi \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/*
 

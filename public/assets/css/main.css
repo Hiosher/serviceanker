@@ -548,6 +548,28 @@ body {
     max-width: 440px;
 }
 
+.guest-legal-footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem;
+    margin-top: 1.25rem;
+    font-size: 0.78rem;
+    color: var(--text-sidebar-muted);
+    text-align: center;
+}
+
+.guest-legal-footer a {
+    color: var(--text-sidebar-muted);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
+
+.guest-legal-footer a:hover {
+    color: var(--text-sidebar-main);
+}
+
 /* App Layout */
 .layout-app {
     display: grid;
@@ -1135,6 +1157,33 @@ body {
     box-sizing: border-box;
 }
 
+.app-legal-footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.4rem;
+    padding: 0.65rem 1.75rem 1rem;
+    border-top: 1px solid var(--border-color);
+    font-size: 0.78rem;
+    color: var(--text-muted);
+    flex-shrink: 0;
+}
+
+.app-legal-footer a {
+    color: var(--text-secondary);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
+
+.app-legal-footer a:hover {
+    color: var(--primary);
+}
+
+.app-legal-sep {
+    opacity: 0.6;
+}
+
 /* Grids & Utilities */
 .grid-stats {
     display: grid;
@@ -1290,5 +1339,10 @@ body {
         overflow-x: visible !important;
         padding: 0 !important;
         margin: 0 !important;
+    }
+
+    .app-legal-footer,
+    .guest-legal-footer {
+        display: none !important;
     }
 }

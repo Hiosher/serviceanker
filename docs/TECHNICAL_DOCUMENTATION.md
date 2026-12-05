@@ -659,6 +659,7 @@ Die Konfiguration des Systems erfolgt über standardisierte Umgebungsvariablen b
 | **COMPOSE_PROFILES** | string | `local-db` | Docker-Compose Profile: `local-db` (integriertes MySQL-Image), leer lassen bei externer DB, `dev` für Mailpit. |
 | **APP_URL** | string | `http://localhost:8080` | Vollständige Basis-URL der Webanwendung (wichtig für E-Mail-Links, CSAT-Tokens und Redirects). |
 | **APP_PORT** | int | `8080` | Host-Port für den Web-Container. Wird von den Deployment-Skripten bei Konflikten automatisch angepasst. |
+| **APP_SOURCE_URL** | string | `https://github.com/Hiosher/serviceanker` | Öffentliche Quellcode-URL für den AGPL-3.0-Hinweis im App- und Login-Footer (Abschnitt 13 AGPL-3.0: bei modifiziertem Netzwerkbetrieb auf das eigene Quellcode-Repository setzen). |
 | **APP_TIMEZONE** | string | `UTC` | Zeitzone des PHP-Backends und der Datenbank. Gemäß Architekturregel 6 strikt `UTC`. |
 | **APP_DISPLAY_TIMEZONE**| string | `Europe/Berlin` | Lokale Zeitzone zur formatierten Darstellung von Datums- und Uhrzeitwerten in den Views. |
 | **APP_KEY** | string | *(leer)* | 32-Byte kryptografischer Schlüssel für AES-256-GCM (`openssl rand -hex 32`). Verpflichtend in Produktion! |
@@ -681,6 +682,8 @@ Die Konfiguration des Systems erfolgt über standardisierte Umgebungsvariablen b
 | **DB_MIGRATION_PASSWORD** | string | *(leer)* | Passwort für den Migrations-Benutzer. |
 | **DB_AUDIT_READONLY_USERNAME** | string | *(leer)* | Optionaler Revisor-Benutzer mit alleinigem Lesezugriff auf `audit_logs` (SIEM/Auditoren). |
 | **DB_AUDIT_READONLY_PASSWORD** | string | *(leer)* | Passwort für den Read-Only Audit-Benutzer. |
+| **INSTALL_MSSQL** | bool | `false` | Opt-in Docker-Build-Argument für Microsoft SQL Server (`sqlsrv`/`pdo_sqlsrv` + `msodbcsql18`). Standardmäßig `false`, damit das Basis-Image 100 % FOSS bleibt. |
+| **ACCEPT_MSSQL_EULA** | string | `N` | Explizite Zustimmung (`Y`) zur proprietären Microsoft ODBC Driver 18 EULA beim Docker-Build; zwingend erforderlich, sobald `INSTALL_MSSQL=true` gesetzt ist. |
 | **DB_TRUST_SERVER_CERTIFICATE** | bool | `true` | Spezifisch für `sqlsrv`: Server-Zertifikatsvalidierung bei verschlüsselter TLS-Verbindung. |
 | **DB_ENCRYPT** | bool | `true` | Spezifisch für `sqlsrv`: Erzwingt TLS-Verschlüsselung der Datenbankverbindung. |
 | **DB_SSL_MODE** | string | `prefer` | Spezifisch für `pgsql`: SSL-Verbindungsmodus (`disable`, `prefer`, `require`, `verify-ca`, `verify-full`). |

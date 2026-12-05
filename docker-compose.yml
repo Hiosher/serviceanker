@@ -4,6 +4,9 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+      args:
+        INSTALL_MSSQL: ${INSTALL_MSSQL:-false}
+        ACCEPT_MSSQL_EULA: ${ACCEPT_MSSQL_EULA:-N}
     container_name: serviceanker_app
     restart: unless-stopped
     ports:
@@ -21,6 +24,7 @@ services:
       APP_ENV: ${APP_ENV:-production}
       APP_DEBUG: ${APP_DEBUG:-false}
       DISPLAY_ERRORS: ${DISPLAY_ERRORS:-Off}
+      APP_SOURCE_URL: ${APP_SOURCE_URL:-https://github.com/Hiosher/serviceanker}
       AUTO_MIGRATE: ${AUTO_MIGRATE:-true}
       AUTO_SEED: ${AUTO_SEED:-true}
       SEED_TEST_DATA: ${SEED_TEST_DATA:-false}
@@ -52,6 +56,9 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+      args:
+        INSTALL_MSSQL: ${INSTALL_MSSQL:-false}
+        ACCEPT_MSSQL_EULA: ${ACCEPT_MSSQL_EULA:-N}
     container_name: serviceanker_worker
     restart: unless-stopped
     cap_drop:

@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Sicherheitslücke vertraulich melden (Security Advisory)
+    url: https://github.com/Hiosher/serviceanker/security/advisories/new
+    about: Melde vermutete Sicherheitslücken bitte niemals öffentlich, sondern vertraulich über GitHub Private Vulnerability Reporting.
+  - name: Dokumentation & Handbücher
+    url: https://github.com/Hiosher/serviceanker/tree/main/docs
+    about: Technische Gesamtdokumentation, Administrator-Handbuch, Benutzer-Handbuch und Härtungsleitfaden.

@@ -305,6 +305,21 @@ if [ "$db_choice" = "2" ]; then
         set_env_var "DB_PASSWORD" "$ext_pass"
 
         if [ "$TARGET_DRIVER" = "sqlsrv" ]; then
+            echo ""
+            echo "ℹ️  Hinweis (MS SQL Server): Der Microsoft ODBC Driver 18 (msodbcsql18) ist proprietär"
+            echo "   und im Standard-Docker-Image aus Lizenzgründen deaktiviert."
+            echo "   Lizenzbedingungen: https://learn.microsoft.com/sql/connect/odbc/linux-mac/installing-the-microsoft-odbc-driver-for-sql-server"
+            read -r -p "Microsoft ODBC EULA akzeptieren und Treiber im Docker-Build installieren? [j/N]: " accept_mssql_eula
+            if [[ "$accept_mssql_eula" =~ ^[jJyY] ]]; then
+                set_env_var "INSTALL_MSSQL" "true"
+                set_env_var "ACCEPT_MSSQL_EULA" "Y"
+            else
+                set_env_var "INSTALL_MSSQL" "false"
+                set_env_var "ACCEPT_MSSQL_EULA" "N"
+                echo "❌ Abbruch: Ohne Zustimmung zur Microsoft ODBC EULA kann der sqlsrv-Treiber im Docker-Container nicht installiert werden."
+                exit 1
+            fi
+
             read -r -p "Server-Zertifikat vertrauen (Self-Signed / Internal CA)? [J/n]: " trust_cert
             trust_cert="${trust_cert:-J}"
             if [[ "$trust_cert" =~ ^[jJyY] ]]; then
@@ -314,7 +329,12 @@ if [ "$db_choice" = "2" ]; then
             fi
             set_env_var "DB_ENCRYPT" "true"
         elif [ "$TARGET_DRIVER" = "pgsql" ]; then
+            set_env_var "INSTALL_MSSQL" "false"
+            set_env_var "ACCEPT_MSSQL_EULA" "N"
             set_env_var "DB_SSL_MODE" "prefer"
+        else
+            set_env_var "INSTALL_MSSQL" "false"
+            set_env_var "ACCEPT_MSSQL_EULA" "N"
         fi
     fi
 
@@ -331,6 +351,8 @@ else
     set_env_var "DB_DRIVER" "mysql"
     set_env_var "DB_HOST" "db"
     set_env_var "DB_PORT" "3306"
+    set_env_var "INSTALL_MSSQL" "false"
+    set_env_var "ACCEPT_MSSQL_EULA" "N"
 
     if [ "$IS_DEV" = "true" ]; then
         set_env_var "COMPOSE_PROFILES" "local-db,dev"

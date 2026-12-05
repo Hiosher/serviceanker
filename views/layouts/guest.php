@@ -17,6 +17,8 @@ if ($resolvedScheme === '' && is_file($guestBaseDir . '/storage/appearance.json'
 $activeColorScheme = in_array($resolvedScheme, $allowedColorSchemes, true) ? $resolvedScheme : 'blue';
 $customSchemeCssPath = $guestBaseDir . '/public/assets/css/custom-scheme.css';
 $customSchemeCssVersion = (string) ($customSchemeCssVersion ?? (file_exists($customSchemeCssPath) ? filemtime($customSchemeCssPath) : '1'));
+$appSourceUrl = trim((string) \App\Core\Env::get('APP_SOURCE_URL', 'https://github.com/Hiosher/serviceanker'));
+$safeSourceUrl = safe_href($appSourceUrl, '#');
 ?>
 <!DOCTYPE html>
 <html lang="de" data-theme="<?= e($currentTheme) ?>" data-color-scheme="<?= e($activeColorScheme) ?>">
@@ -34,6 +36,15 @@ $customSchemeCssVersion = (string) ($customSchemeCssVersion ?? (file_exists($cus
     <main class="guest-container">
         <?php require dirname(__DIR__) . '/partials/flash_messages.php'; ?>
         <?= $content ?>
+        <footer class="guest-legal-footer" aria-label="Lizenz- und Quellcode-Hinweis">
+            <span>ServiceAnker</span>
+            <span aria-hidden="true">&middot;</span>
+            <a href="https://www.gnu.org/licenses/agpl-3.0.html" target="_blank" rel="noopener noreferrer">GNU AGPL-3.0-or-later</a>
+            <?php if ($safeSourceUrl !== '#'): ?>
+                <span aria-hidden="true">&middot;</span>
+                <a href="<?= $safeSourceUrl ?>" target="_blank" rel="noopener noreferrer">Quellcode</a>
+            <?php endif; ?>
+        </footer>
     </main>
     <script type="module" src="/assets/js/app.js?v=<?= file_exists(dirname(__DIR__, 2) . '/public/assets/js/app.js') ? filemtime(dirname(__DIR__, 2) . '/public/assets/js/app.js') : '1' ?>"></script>
 </body>

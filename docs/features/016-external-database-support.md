@@ -92,19 +92,19 @@ flowchart TD
 ## 4. Technische Spezifikation
 
 ### 4.1. PHP-Runtime & Dockerfile
-Im [Dockerfile](Dockerfile) werden die Treiber für alle drei gängigen RDBMS integriert:
-* **MySQL / MariaDB:** `pdo_mysql` (bereits aktiv).
-* **Microsoft SQL Server:** Installation des offiziellen Microsoft ODBC Treibers 18 (`msodbcsql18`), `unixodbc`, `unixodbc-dev` und Kompilierung von `sqlsrv` und `pdo_sqlsrv` via PECL.
-* **PostgreSQL:** Installation von `libpq-dev` und `docker-php-ext-install pdo_pgsql`.
+Im [`Dockerfile`](../../Dockerfile) werden die freien Treiber für MySQL/MariaDB und PostgreSQL standardmäßig integriert; der proprietäre MS-SQL-Treiber ist als explizites Opt-in ausgelegt (100 % FOSS-Basis-Image):
+* **MySQL / MariaDB:** `pdo_mysql` (standardmäßig aktiv).
+* **PostgreSQL:** Installation von `libpq-dev` und `docker-php-ext-install pdo_pgsql` (standardmäßig aktiv).
+* **Microsoft SQL Server (Opt-in):** Nur wenn beim eigenen Build explizit `INSTALL_MSSQL=true` und `ACCEPT_MSSQL_EULA=Y` übergeben werden (Zustimmung zur Microsoft ODBC Driver 18 EULA), werden `msodbcsql18`, `unixodbc`, `unixodbc-dev` sowie `sqlsrv` und `pdo_sqlsrv` via PECL installiert.
 
 ### 4.2. Docker Compose & Profiles
-In [docker-compose.yml](docker-compose.yml):
+In [`docker-compose.yml`](../../docker-compose.yml):
 * Der Dienst `db` wird mit `profiles: ["local-db"]` versehen.
-* Standardmäßig ist in [.env.example](.env.example) `COMPOSE_PROFILES=local-db` gesetzt.
+* Standardmäßig ist in [`.env.example`](../../.env.example) `COMPOSE_PROFILES=local-db` gesetzt.
 * Bei Verwendung einer externen Datenbank wird `COMPOSE_PROFILES=` geleert; Docker startet den MySQL-Container gar nicht erst.
 * `depends_on` in `app` und `worker` wird so angepasst, dass die Abhängigkeit an das Profil gebunden ist oder der Entrypoint einen TCP-Socket-Check auf den konfigurierten `DB_HOST:DB_PORT` durchführt.
 
-### 4.3. Umgebungsvariablen ([`.env.example`](.env.example))
+### 4.3. Umgebungsvariablen ([`.env.example`](../../.env.example))
 ```dotenv
 # Datenbank-Verbindung
 # Gültige Treiber: 'mysql' (Standard), 'sqlsrv' (MS-SQL), 'pgsql' (PostgreSQL)
@@ -116,6 +116,8 @@ DB_USERNAME=serviceanker_user
 DB_PASSWORD=secret_password
 
 # Spezifische Optionen für Microsoft SQL Server (sqlsrv)
+INSTALL_MSSQL=false
+ACCEPT_MSSQL_EULA=N
 DB_TRUST_SERVER_CERTIFICATE=true
 DB_ENCRYPT=true
 
@@ -129,7 +131,7 @@ Vollständige Trennung nativer DDL-Dateien in Unterverzeichnissen:
 * `database/migrations/sqlsrv/*.sql` (T-SQL für SQL Server 2017+)
 * `database/migrations/pgsql/*.sql` (PostgreSQL 14+)
 
-Der Migration-Runner [`cli/migrate.php`](cli/migrate.php) wählt anhand von `DB_DRIVER` automatisch das korrekte Verzeichnis. Die Tabelle `schema_migrations` wird dialektspezifisch angelegt.
+Der Migration-Runner [`cli/migrate.php`](../../cli/migrate.php) wählt anhand von `DB_DRIVER` automatisch das korrekte Verzeichnis. Die Tabelle `schema_migrations` wird dialektspezifisch angelegt.
 
 ### 4.5. ANSI-SQL Standardisierung in Repositories
 Um Quellcode-Duplizierung in Repositories zu vermeiden, nutzen alle Abfragen standardkonforme SQL-Syntax:
@@ -168,7 +170,7 @@ Unter *Administration $\rightarrow$ Systemeinstellungen $\rightarrow$ Datenbank*
 
 ---
 
-## 6. Deployment-Skripte ([`deploy.sh`](deploy.sh) & [`deploy.ps1`](deploy.ps1))
+## 6. Deployment-Skripte ([`deploy.sh`](../../deploy.sh) & [`deploy.ps1`](../../deploy.ps1))
 
 Erweiterung des interaktiven Pre-Flight-Checks:
 ```text
@@ -197,9 +199,9 @@ Server-Zertifikat vertrauen (Self-Signed / Internal CA)? [J/n]: J
 
 ## 7. Abnahmekriterien & Testfälle
 
-- [x] **Dockerfile:** Multi-Treiber-Build baut erfolgreich (`pdo_mysql`, `pdo_sqlsrv`, `pdo_pgsql` sind in `php -m` geladen).
-- [x] **Verbindungs-Factory:** [`App\Core\Database::getConnection()`](app/Core/Database.php) baut erfolgreich Verbindungen zu MySQL, MS-SQL und PostgreSQL auf.
-- [x] **Migrations-Runner:** [`cli/migrate.php`](cli/migrate.php) führt DDLs dialektabhängig fehlerfrei aus.
+- [x] **Dockerfile:** Multi-Treiber-Build baut erfolgreich (`pdo_mysql` und `pdo_pgsql` standardmäßig; `pdo_sqlsrv` bei Opt-in mit `INSTALL_MSSQL=true` und `ACCEPT_MSSQL_EULA=Y`).
+- [x] **Verbindungs-Factory:** [`App\Core\Database::getConnection()`](../../app/Core/Database.php) baut erfolgreich Verbindungen zu MySQL, MS-SQL und PostgreSQL auf.
+- [x] **Migrations-Runner:** [`cli/migrate.php`](../../cli/migrate.php) führt DDLs dialektabhängig fehlerfrei aus.
 - [x] **ANSI-Pagination:** Pagination in Ticket-, Audit- und CMDB-Listen funktioniert auf allen drei Datenbanksystemen.
 - [x] **WebGUI-Verbindungstest:** Validiert Zugangsdaten und gibt präzise Fehlermeldungen bei Verbindungsproblemen zurück.
 - [x] **ETL-Migrationsassistent:** Überträgt einen vollen Datensatz verlustfrei von Quell-DB nach Ziel-DB inklusive Fremdschlüssel-Integrität.

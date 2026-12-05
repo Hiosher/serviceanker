@@ -17,9 +17,15 @@ serviceanker/                       # Repository-Root
 ├── .gitattributes                          # Git-Attribute (Line-Endings, Diff-Verhalten)
 ├── .githooks/                              # Automatisierte Git-Hooks (Pre-Commit-Validierung)
 │   └── pre-commit                          # Pre-Commit-Hook: Prüft und synchronisiert Dokumentation
-├── .github/                                # GitHub-Workflows und CI/CD-Pipelines
-│   └── workflows/                          # CI-Automatisierungen (Testing, Doku-Prüfung)
-│       └── documentation-check.yml
+├── .github/                                # GitHub-Workflows, Templates und CI/CD-Pipelines
+│   ├── ISSUE_TEMPLATE/                     # Strukturierte GitHub-Issue-Formulare (Bug-Report, Feature-Vorschlag)
+│   │   ├── bug_report.yml
+│   │   ├── config.yml
+│   │   └── feature_request.yml
+│   ├── PULL_REQUEST_TEMPLATE.md            # Verbindliche Pull-Request-Vorlage inkl. DCO- & CI-Checkliste
+│   └── workflows/                          # CI-Automatisierungen (Testing, Doku-Prüfung, DCO)
+│       ├── dco-check.yml                   # CI-Prüfung auf Developer Certificate of Origin (Signed-off-by)
+│       └── documentation-check.yml         # CI-Prüfung für Documentation-as-Code, GUI- & Security-Tests
 ├── .gitignore                              # Ausschlussregeln für Git (Secrets, Runtime-Logs)
 ├── AGENTS.md                               # Richtlinien für KI-Agenten & Entwickler
 ├── app/                                    # Gesamter PHP-Anwendungscode (Namespace: App\)
@@ -828,6 +834,7 @@ serviceanker/                       # Repository-Root
 │   ├── test.php                            # CLI-Test-Runner für PHP-Unit-Tests
 │   ├── verify_docs.php                     # Documentation-as-Code Integritätsprüfer
 │   └── worker.php                          # Hintergrund-Worker für asynchrone Tasks
+├── CHANGELOG.md                            # Chronologische Release- & Änderungshistorie (Keep a Changelog)
 ├── cli/                                    # Konsolenskripte & Cronjob-Worker (CLI-Ausführung)
 │   ├── bootstrap_cli.php
 │   ├── cron_contract_monitor.php
@@ -849,6 +856,8 @@ serviceanker/                       # Repository-Root
 │   ├── seed_irm.php
 │   ├── setup_baremetal.php
 │   └── worker_cmdb_sync_queue.php
+├── CODE_OF_CONDUCT.md                      # Verhaltenskodex für die Community (Contributor Covenant)
+├── CONTRIBUTING.md                         # Leitfaden für Community-Beiträge, DCO & Qualitäts-Checks
 ├── database/                               # Datenbank-Versionierung & Seeds
 │   ├── migrations/                         # Chronologisch nummerierte SQL-Migrationen
 │   │   ├── .gitkeep
@@ -1148,7 +1157,7 @@ serviceanker/                       # Repository-Root
 │   └── php-security.ini
 ├── docker-compose.prod.yml                 # Produktions-Compose-Setup mit Härtung
 ├── docker-compose.yml                      # Lokale Entwicklungsumgebung (App, MySQL 8.4, Mailpit)
-├── Dockerfile                              # Multi-Stage Container-Build (PHP 8.4, Apache, Extensions)
+├── Dockerfile                              # Container-Build (PHP 8.4, Apache, FOSS-Basis & optionales MS-SQL-Opt-in)
 ├── docs/                                   # Projektdokumentation im Repository
 │   ├── ADMIN_MANUAL.md                     # Administrator-Handbuch für Betrieb & Konfiguration
 │   ├── ai_guidelines.md                    # KI- & LLM-Governance-Leitplanken
@@ -1275,6 +1284,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 03_approver_guide.md            # Leitfaden für Freigabeberechtigte & Manager (Approver / CAB)
 │   │   └── 04_itil_specialist_guide.md     # Handbuch für ITIL-Spezialisten & Revisoren (ECM, MIM, Problem, CMDB & SAM)
 │   └── USER_MANUAL.md                      # Benutzer-Handbuch (Gesamtreferenz & Modul-Übersicht)
+├── LICENSE                                 # GNU Affero General Public License v3.0 or later (AGPL-3.0-or-later)
 ├── public/                                 # DOCUMENT ROOT des Webservers (einziger öffentlich erreichbarer Ordner)
 │   ├── .htaccess                           # Apache URL-Rewriting auf index.php
 │   ├── assets/                             # Statische Web-Assets (CSS, JS, Icons)
@@ -1320,8 +1330,8 @@ serviceanker/                       # Repository-Root
 │   ├── favicon.svg
 │   ├── index.php                           # Front-Controller (Einstiegspunkt für HTTP-Requests)
 │   └── web.config
-├── README.md                               # Projektüberblick & Schnellstartanleitung
-├── SECURITY.md                             # Sicherheitsrichtlinie & Responsible-Disclosure-Prozess
+├── README.md                               # Open-Source-Projektüberblick, Schnellstart & Lizenzhinweise
+├── SECURITY.md                             # Sicherheitsrichtlinie & Responsible Disclosure (GitHub Advisories)
 ├── storage/                                # Dateispeicher (außerhalb des Document Roots)
 │   ├── .gitkeep
 │   ├── attachments/                        # Sichere Ticket-Dateianhänge (nicht öffentlich)
@@ -1441,6 +1451,7 @@ serviceanker/                       # Repository-Root
 │       ├── UserRoleManagementTest.php
 │       ├── ViewTimezoneFormatTest.php
 │       └── WebhookEventAutomationTest.php
+├── THIRD_PARTY_NOTICES.md                  # Drittanbieter-Attribution (SVG-Icons) & Hinweise zu optionalen Komponenten
 └── views/                                  # Serverseitige HTML-Templates (PHP Views)
     ├── admin/                              # Admin-Oberflächen & Verwaltungstemplates
     │   ├── canned_responses/

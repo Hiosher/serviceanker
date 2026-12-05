@@ -1,0 +1,92 @@
+name: Fehlerbericht (Bug Report)
+description: Melde einen reproduzierbaren Fehler in ServiceAnker (keine Sicherheitslücken!)
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Danke für deine Rückmeldung!
+        **Wichtig:** Bitte melde **Sicherheitslücken niemals hier**, sondern vertraulich über [GitHub Security Advisories](https://github.com/Hiosher/serviceanker/security/advisories/new).
+        Achte außerdem darauf, **keine echten Passwörter, API-Keys oder personenbezogenen Daten** in Logs oder Screenshots zu posten.
+
+  - type: textarea
+    id: description
+    attributes:
+      label: Beschreibung des Fehlers
+      description: Was ist passiert und welches Modul / welche Route ist betroffen?
+      placeholder: Kurze, präzise Beschreibung des beobachteten Fehlers...
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Schritte zur Reproduktion
+      description: Wie lässt sich der Fehler zuverlässig nachstellen?
+      placeholder: |
+        1. Anmelden mit Rolle ...
+        2. Öffnen von `/...`
+        3. Aktion ... ausführen
+        4. Beobachteter Fehler: ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Erwartetes Verhalten
+      description: Was hätte stattdessen passieren sollen?
+    validations:
+      required: true
+
+  - type: dropdown
+    id: deployment
+    attributes:
+      label: Betriebsart
+      options:
+        - Docker / Docker Compose (lokale MySQL)
+        - Docker / Docker Compose (externe Datenbank)
+        - Bare-Metal (Apache / Nginx / IIS)
+        - Lokale Entwicklung / Testsuite
+    validations:
+      required: true
+
+  - type: dropdown
+    id: db_driver
+    attributes:
+      label: Datenbank-Treiber (DB_DRIVER)
+      options:
+        - mysql (MySQL / MariaDB)
+        - pgsql (PostgreSQL)
+        - sqlsrv (Microsoft SQL Server)
+        - sqlite (Tests)
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: Version / Commit-Hash & PHP-Version
+      placeholder: "z. B. v1.0.0 / main (abc1234), PHP 8.4"
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevante Fehlermeldungen / Logs (anonymisiert)
+      render: text
+      placeholder: Relevante Zeilen aus storage/logs/ oder Container-Logs (ohne Secrets/PII)...
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Vorab-Prüfung
+      options:
+        - label: Ich bestätige, dass es sich um **keine** sicherheitskritische Schwachstelle handelt.
+          required: true
+        - label: Alle geposteten Logs und Angaben sind frei von Zugangsdaten, Keys und personenbezogenen Daten.
+          required: true

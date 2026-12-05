@@ -1,78 +1,116 @@
-# ServiceAnker – Schnellstart & Deployment (Docker)
+# ServiceAnker
 
-#### Projektübersicht  
-Dieses Projekt implementiert ein ITSM/CMDB-System mit Fokus auf **Sicherheit**, **Offenheit** und **Skalierbarkeit**. Es basiert auf einer strikten Architektur, die im Detail in der [Vollständigen Technischen Dokumentation](docs/TECHNICAL_DOCUMENTATION.md), den [Spezifikationen](docs/specifications_v3.md) sowie den [Architekturregeln](docs/architecture_decisions.md) definiert ist.
+[![License: AGPL v3](https://img.shields.io/badge/License-AGPL--3.0--or--later-blue.svg)](LICENSE)
+[![PHP Version](https://img.shields.io/badge/PHP-8.2%2B%20%7C%20Docker%208.4-777BB4.svg)](#technische-architektur)
+[![Zero Dependencies](https://img.shields.io/badge/Core-Zero%20Dependencies-16a34a.svg)](#warum-serviceanker)
+[![Multi-DBMS](https://img.shields.io/badge/DB-MySQL%20%7C%20PostgreSQL%20%7C%20MS%20SQL-0f172a.svg)](#technische-architektur)
+[![Documentation & Security CI](https://github.com/Hiosher/serviceanker/actions/workflows/documentation-check.yml/badge.svg)](.github/workflows/documentation-check.yml)
 
----
+**Sicheres, modulares Enterprise-ITSM-, CMDB-, IRM- & IT-Governance-System nach ITIL v4 – komplett ohne externe Framework-Abhängigkeiten.**
 
-## 📚 Technische Dokumentation & Entwickler-Tools
-
-* **Gesamtdokumentation:** Die vollständige Architektur, Datenmodelle, APIs, Sicherheitskonzepte und CLI-Worker sind dokumentiert in:  
-  👉 **[`docs/TECHNICAL_DOCUMENTATION.md`](docs/TECHNICAL_DOCUMENTATION.md)**
-* **Administrator-Handbuch:** Ein umfassender Leitfaden zur Konfiguration, Benutzer- und Rollenverwaltung, ESM, IRM, CMDB, E-Mail und Systemwartung:  
-  👉 **[`docs/ADMIN_MANUAL.md`](docs/ADMIN_MANUAL.md)**
-* **Benutzer-Handbuch:** Ausführliche Anleitung für Endanwender (Störungen, Serviceanfragen, CSAT), Bearbeiter (Tickets, SLAs, CIs), Genehmigende (CAB, Anträge) und Revisoren:  
-  👉 **[`docs/USER_MANUAL.md`](docs/USER_MANUAL.md)**
-* **Sicherheits- & Härtungsleitfaden:** Produktionshärtung (Docker, Apache/IIS, RDBMS Least-Privilege, SSRF, CSP, TLS) und Meldung von Sicherheitslücken:  
-  👉 **[`docs/hardening.md`](docs/hardening.md)** & **[`SECURITY.md`](SECURITY.md)**
-* **Documentation-as-Code & Security-Validierung:**  
-  Das Repository erzwingt, dass Gesamtdokumentation, Handbücher, GUI-Richtlinien und zentrale Sicherheits-Invarianten bei Code-Änderungen stets aktuell gehalten werden:
-  ```bash
-  # Dokumentations-Integrität validieren (prüft Tech-Doku, Admin-Handbuch & Benutzer-Handbuch)
-  php bin/verify_docs.php
-
-  # Gesamte Test-Suite ausführen
-  php bin/test.php
-
-  # Git-Hooks aktivieren (verhindert undokumentierte Commits)
-  git config core.hooksPath .githooks
-  ```
+> **Overview (English):** ServiceAnker is a self-hosted, zero-dependency PHP 8.2+ (Docker PHP 8.4) ITSM, CMDB, Identity & Rights Management (IRM), Software Asset Management (SAM), and Application Procurement platform designed around ITIL v4, GDPR/DSGVO, BSI IT-Grundschutz, and audit-proof governance. It supports MySQL/MariaDB, PostgreSQL, and Microsoft SQL Server out of one portable codebase, uses zero Composer/npm/CDN dependencies, and is released as Free Software under the **GNU AGPL-3.0-or-later**. The UI and user manuals are currently German-first (targeted at DACH enterprises and public-sector organizations).
 
 ---
 
-## 1. Systemvoraussetzungen
+## Inhaltsverzeichnis
 
-Bevor Sie das Deployment starten, stellen Sie sicher, dass die Voraussetzungen für Ihr Betriebssystem erfüllt sind:
+1. [Leistungsüberblick & Module](#1-leistungsüberblick--module)
+2. [Warum ServiceAnker?](#2-warum-serviceanker)
+3. [Dokumentation & Handbücher](#3-dokumentation--handbücher)
+4. [Systemvoraussetzungen](#4-systemvoraussetzungen)
+5. [Schnellstart & Deployment](#5-schnellstart--deployment)
+6. [Erreichbarkeit & Dev-Testkonten](#6-erreichbarkeit--dev-testkonten)
+7. [Qualitätssicherung & Mitwirken](#7-qualitätssicherung--mitwirken)
+8. [Lizenz, Drittanbieter & Namenshinweis](#8-lizenz-drittanbieter--namenshinweis)
 
-### Allgemeine Voraussetzungen
-* **Docker & Docker Compose:** Docker Engine 24+ oder Docker Desktop 4.20+ mit Docker Compose v2 (`docker compose`).
-* **Hardware-Ressourcen:** Mind. 2 GB freier RAM (4 GB empfohlen) sowie ca. 2 GB freier Festplattenspeicher für Container-Images & Datenbank-Volumes.
-* **Netzwerk:** Standardmäßig `8080` (Web-App), `3306` (MySQL) sowie `8025`/`1025` (Mailpit). *(Eventuelle Port-Konflikte werden von den Deployment-Skripten automatisch abgefangen).*
+---
 
-### Plattformspezifische Voraussetzungen
+## 1. Leistungsüberblick & Module
+
+Alle Funktionsbereiche sind modular über Feature-Toggles (Admin-UI oder `.env`) einzeln aktivier- oder deaktivierbar:
+
+| Bereich | Kernfunktionen |
+| :--- | :--- |
+| **Service Desk & Ticketing** | Strikte Trennung Störung (Incident) vs. Serviceanfrage, dynamischer Service-Katalog, Self-Service-Aufträge, Netto-SLA (Geschäftszeiten & Feiertage), Sub-Tasks, Textbausteine/Makros, Echtzeit-Kollisionsschutz, Service-Center-Mandantentrennung inkl. Vertraulichkeitssperren |
+| **Change, Problem & Major Incident** | Mehrstufige CAB-Genehmigungen, Risikomatrix, Change-Kalender, Root Cause Analysis (RCA), Known Error Database (KEDB), Major-Incident-War-Room & Statusseite mit Wartungsfenstern |
+| **CMDB, SACM & Verträge (SAM)** | Dynamische CI-Typ-Vorlagen, Topologie-Visualisierung, QR-/Barcode-Etiketten, Discovery-API, SACM-Drift-Audits, bidirektionaler i-doit-Connector, IT-Vertragsmanagement (90/60/30-Tage-Fristen), Lizenzpools & DIN-66399-Ausmusterung |
+| **Identity & Rights Management (IRM)** | Organigramm, Stellenprofile, Soll-/Ist-Abgleich (Delta- & Wildwuchs-Erkennung), Berechtigungs-Lifecycle, Rezertifizierung & SCIM 2.0 |
+| **Anwendungsbeschaffung & Governance** | Flexibler DAG-Blueprint-Designer, parallele/bedingte Fachprüf-Gates (ISB, DSB, Personalrat, IT), QS-Testprotokolle, Hersteller-E-Mail-Kommunikation, 1-Klick Go-Live Transition & Zero-Dependency Native PDF-Dossier (ISO 32000-1) mit SHA-256-Siegel |
+| **Wissen, Kommunikation & On-Premise KI** | Wissensdatenbank mit Ticket-Deflection, Multi-Postfach-IMAP/MS-Graph-Ingest, asynchrone SMTP-Queue, Webhooks, CSAT-Umfragen & optionale On-Premise-LLM-Assistenz (Ollama-First, Human-in-the-Loop) |
+| **Sicherheit, Audit & Compliance** | 7 Standardrollen (inkl. Read-Only-Revisor), feingranulares RBAC, Append-Only Audit-Trail (`TIMESTAMP(3)`), 4-Augen-Prinzip mit Selbstfreigabesperre, LDAP/AD, OIDC-SSO, TOTP-MFA & DSGVO-Pseudonymisierung |
+
+---
+
+## 2. Warum ServiceAnker?
+
+- **Zero-Dependency Core:** Keine externen PHP-Frameworks, kein `vendor/`, kein `node_modules/`, keine externen Icon-Fonts oder CDNs – 100 % offline- und air-gapped-fähig sowie DSGVO-konform.
+- **Saubere Architektur:** PHP 8.2+ (Docker-Standard PHP 8.4) mit `declare(strict_types=1)`, typisierten `readonly`-DTOs, PHP-Enums, strikter Trennung in Models, Repositories und Services sowie Vanilla ES6-JavaScript und CSS Custom Properties.
+- **Multi-DBMS-Portabilität:** Einheitliche Codebasis für **MySQL 8.4 / MariaDB**, **PostgreSQL 14+** und **Microsoft SQL Server** inkl. Live-Migrationsassistent und Least-Privilege-Datenbankrollen.
+- **Security by Design:** Fail-Closed-Authentifizierung & Produktions-Secrets, AES-256-GCM Secrets-at-Rest, zentraler SSRF-Schutz (`UrlSafetyValidator`), strikte CSP (`script-src 'self'` ohne `'unsafe-inline'`), `safe_href()`-Escaping und Dateispeicherung außerhalb von `public/` via UUID.
+- **Documentation-as-Code:** Automatisierte CI-Prüfung (`php bin/verify_docs.php`) stellt sicher, dass Architektur-, Admin-, Benutzer-, Berechtigungs-, GUI- und Sicherheitsdokumentation stets mit dem Code synchron bleiben.
+
+---
+
+## 3. Dokumentation & Handbücher
+
+- **Technische Gesamtdokumentation:** Architektur, Datenmodelle, Services, Migrationen, CLI-Worker und Umgebungsvariablen – [`docs/TECHNICAL_DOCUMENTATION.md`](docs/TECHNICAL_DOCUMENTATION.md)
+- **Administrator-Handbuch:** Einrichtung, RBAC, Module, Mail, CMDB, IRM, Beschaffung und Wartung – [`docs/ADMIN_MANUAL.md`](docs/ADMIN_MANUAL.md)
+- **Benutzer-Handbuch:** Leitfäden für Endanwender, Bearbeiter, Genehmigende und Revisoren – [`docs/USER_MANUAL.md`](docs/USER_MANUAL.md)
+- **Berechtigungsreferenz (RBAC):** Vollständige Rollen- und Permission-Matrix – [`docs/PERMISSIONS.md`](docs/PERMISSIONS.md)
+- **Produktionshärtung & Security Policy:** Härtungsleitfaden (Docker, Apache, Nginx, IIS, RDBMS, TLS, CSP) und Responsible Disclosure – [`docs/hardening.md`](docs/hardening.md) & [`SECURITY.md`](SECURITY.md)
+- **Architektur- & KI-Richtlinien:** [`docs/architecture_decisions.md`](docs/architecture_decisions.md), [`docs/gui_guidelines.md`](docs/gui_guidelines.md), [`docs/ai_guidelines.md`](docs/ai_guidelines.md), [`docs/roadmap.md`](docs/roadmap.md) & [`CHANGELOG.md`](CHANGELOG.md)
+
+---
+
+## 4. Systemvoraussetzungen
+
+### Allgemeine Voraussetzungen (Docker)
+- **Docker & Docker Compose:** Docker Engine 24+ oder Docker Desktop 4.20+ mit Docker Compose v2 (`docker compose`).
+- **Hardware-Ressourcen:** Mind. 2 GB freier RAM (4 GB empfohlen) sowie ca. 2 GB freier Festplattenspeicher für Container-Images und Datenbank-Volumes.
+- **Netzwerk:** Standardmäßig `8080` (Web-App), `3306` (MySQL) sowie im Dev-Profil `8025`/`1025` (Mailpit). Port-Konflikte fangen die Deployment-Skripte automatisch ab.
+
+### Plattformspezifische Hinweise
 | Plattform | Voraussetzungen & Besonderheiten |
 | :--- | :--- |
-| **Linux** (Ubuntu, Debian, Fedora, Arch etc.) | • Docker Engine & Docker Compose Plugin installiert (`docker compose version`)<br>• Benutzer in der Docker-Gruppe (`sudo usermod -aG docker $USER`), um Befehle ohne `sudo` auszuführen<br>• `bash` und gesetzte Ausführungsrechte (`chmod +x deploy.sh`) |
-| **macOS** (Intel & Apple Silicon M1/M2/M3/M4) | • **Docker Desktop für Mac** installiert und gestartet<br>• Standard-Terminal (`zsh` oder `bash`) |
-| **Windows** (Windows 10 ab Build 19041 / Windows 11) | • **Docker Desktop für Windows** installiert und gestartet<br>• Windows-Features: WSL 2 (empfohlen) oder Hyper-V aktiviert<br>• PowerShell 5.1 oder 7+ (auf Windows 10/11 standardmäßig vorinstalliert)<br>• Keine Admin-Rechte für `deploy.bat` erforderlich |
-| **WSL 2** (Windows Subsystem for Linux) | • Linux-Distribution (z. B. Ubuntu 22.04 / 24.04 LTS)<br>• In Docker Desktop aktiviert: *Settings → Resources → WSL Integration → [x] Enable integration with default / distro*<br>• Ausführung erfolgt transparent wie unter nativem Linux |
+| **Linux** (Debian, Ubuntu, RHEL/Rocky, Fedora, Arch) | Docker Engine & Compose Plugin (`docker compose version`), Benutzer in der Gruppe `docker`, `bash` und `chmod +x deploy.sh` |
+| **macOS** (Intel & Apple Silicon) | Docker Desktop für Mac gestartet, Standard-Terminal (`zsh` oder `bash`) |
+| **Windows 10/11** | Docker Desktop für Windows mit WSL 2 (empfohlen) oder Hyper-V, PowerShell 5.1 oder 7+ (`deploy.bat` / `deploy.ps1` ohne Admin-Rechte ausführbar) |
+| **WSL 2** | Linux-Distribution mit aktivierter Docker-Desktop-WSL-Integration – Ausführung wie unter nativem Linux |
 
 ---
 
-## 2. One-Command-Start (Zero-Touch Deployment)
+## 5. Schnellstart & Deployment
 
-### Linux / macOS / WSL2:
+### One-Command-Start mit Docker (Zero-Touch Deployment)
+
+**Linux / macOS / WSL2:**
 ```bash
 ./deploy.sh
 ```
 
-### Windows (Eingabeaufforderung / PowerShell / Explorer):
-* **Per Doppelklick:** Einfach `deploy.bat` im Datei-Explorer doppelklicken.
-* **Oder im Terminal:**
-  ```powershell
-  .\deploy.ps1
-  ```
----
+**Windows (Explorer oder PowerShell):**
+- Per Doppelklick auf `deploy.bat`, oder im Terminal:
+```powershell
+.\deploy.ps1
+```
 
-Die Deployment-Skripte führen vorab automatische Pre-Flight-Checks durch:
-* **Port-Konflikt-Prüfung:** Erkennt belegte Host-Ports (Web-App, MySQL, Mailpit) und schlägt automatisch freie Ausweich-Ports vor.
-* **Sicherheits-Setup:** Ermöglicht die interaktive Vergabe eines individuellen Datenbank-Passworts oder das Beibehalten der Standard-Vorgaben.
-* **Automatisierter Start:** Startet anschließend `docker compose up -d --build`.
+Die Deployment-Skripte prüfen vorab belegte Host-Ports, richten Datenbank-Zugangsdaten sowie einen sicheren `APP_KEY` ein und starten anschließend `docker compose up -d --build`.
 
-*(Alternativ weiterhin manuell startbar via `docker compose up -d --build`)*
+### Produktivbetrieb (gehärtetes Compose-Override)
+Für Produktivsysteme hinter einem TLS-terminierenden Reverse Proxy (Caddy, Traefik, Nginx) existiert ein gehärtetes Produktions-Override ohne Quellcode-Bind-Mount und mit `read_only`-Container-Dateisystem:
+```bash
+docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+```
+Siehe dazu verbindlich [`docs/hardening.md`](docs/hardening.md).
+
+### Hinweis zu Microsoft SQL Server (`sqlsrv`) im Docker-Build
+Das Standard-Docker-Image besteht zu **100 % aus freier Software** und unterstützt out-of-the-box **MySQL/MariaDB**, **PostgreSQL** und **SQLite**. Der proprietäre Microsoft ODBC Driver 18 (`msodbcsql18`) ist standardmäßig deaktiviert. Wenn du ServiceAnker im Docker-Container gegen Microsoft SQL Server betreiben möchtest, aktiviere den Treiber im eigenen Build explizit (in `.env` oder über `deploy.sh` / `deploy.ps1` mit Zustimmung zur Microsoft ODBC EULA):
+```bash
+INSTALL_MSSQL=true ACCEPT_MSSQL_EULA=Y docker compose build
+```
 
 ### Native / Bare-Metal Installation (ohne Docker)
-Für den nativen Betrieb auf Linux-Servern oder VMs ohne Docker (Debian, Ubuntu, RHEL/Rocky Linux):
+Für den nativen Betrieb auf Linux-Servern oder VMs (Debian, Ubuntu, RHEL/Rocky Linux):
 ```bash
 # Geführter interaktiver Setup-Assistent:
 ./deploy.sh --bare-metal
@@ -80,46 +118,12 @@ Für den nativen Betrieb auf Linux-Servern oder VMs ohne Docker (Debian, Ubuntu,
 # Oder direkt via CLI:
 php cli/setup_baremetal.php
 
-# Pre-Flight-Systemprüfung ohne Änderungen ausführen:
+# Pre-Flight-Systemprüfung ohne Änderungen:
 php cli/setup_baremetal.php --check
 ```
-Der Assistent validiert die PHP-Laufzeit (mind. PHP 8.2), prüft alle Datenbanktreiber & Extensions, testet die Datenbankverbindung, führt Migrationen durch und generiert gehärtete VirtualHost-Dateien für Apache 2.4, Nginx sowie Systemd-Worker-Units in `storage/install/`.
+Der Assistent validiert PHP (mind. 8.2), Datenbanktreiber und Extensions, führt Migrationen aus und generiert gehärtete Konfigurationen für Apache 2.4, Nginx sowie Systemd-Worker-Units in `storage/install/`.
 
-Beim Start erledigt der Container-Entrypoint automatisch:
-1. Warten auf den MySQL-Healthcheck (`service_healthy`).
-2. Setzen der Schreibberechtigungen für `storage/attachments`, `storage/exports` und `storage/logs`.
-3. Ausführen aller neuen SQL-Migrationen (`cli/migrate.php`, gesteuert über `AUTO_MIGRATE=true`).
-4. Synchronisieren der 7 ITIL-Standardrollen, Berechtigungen und optionalen Test-Benutzer (`cli/seed.php`, gesteuert über `AUTO_SEED=true` und `SEED_TEST_DATA`).
-5. Starten des Hintergrund-Workers (`serviceanker_worker`) für SLA-Überwachung, IMAP-Ingest, SMTP-Queue und DSGVO-Bereinigung.
-
----
-
-## 3. Erreichbarkeit & Zugangsdaten
-
-* **ServiceAnker Web-App:** [http://localhost:8080](http://localhost:8080)
-* **Mailpit (Webmail-Testoberfläche):** [http://localhost:8025](http://localhost:8025)
-* **MySQL (extern z. B. via DBeaver / TablePlus / DataGrip):**
-  * **Host:** `127.0.0.1` | **Port:** `3306`
-  * **Datenbank:** `serviceanker`
-  * **User:** `serviceanker_user` | **Dev-Passwort:** `secret_password`
-
-> [!WARNING]
-> **Nur für lokale Entwicklung (`APP_ENV=local` & `SEED_TEST_DATA=true`):** Die Werte `secret_password`, `root_secret` und `Password123!` sind reine Entwicklungs-Defaults. Im Produktivbetrieb (`APP_ENV=production`) verweigern Container-Entrypoint, Datenbankverbindung und Seeder den Start mit Standard-Passwörtern oder fehlendem `APP_KEY` strikt (`docs/hardening.md`). Ohne gesetztes `ADMIN_INITIAL_PASSWORD` generiert das Seeding automatisch ein zufälliges Einmalpasswort.
-
-### Standard-Testkonten (nur aktiv bei `SEED_TEST_DATA=true`, Dev-Passwort: `Password123!`)
-| Rolle | Benutzername | E-Mail |
-| :--- | :--- | :--- |
-| **Admin** | `admin` | `admin@serviceanker.local` |
-| **Revisor (Read-Only)** | `revisor` | `revisor@serviceanker.local` |
-| **Teamlead** | `teamlead` | `teamlead@serviceanker.local` |
-| **Agent** | `agent` | `agent@serviceanker.local` |
-| **Approver / CAB** | `approver` | `approver@serviceanker.local` |
-| **Requester** | `requester` | `requester@serviceanker.local` |
-
----
-
-## 4. Nützliche CLI-Befehle (optional)
-
+### Nützliche CLI-Befehle
 ```bash
 # Logs von Web-App und Hintergrund-Worker verfolgen
 docker compose logs -f app worker
@@ -131,28 +135,51 @@ docker compose exec app php cli/seed.php
 
 ---
 
-#### Technische Architektur  
-- **Backend:** PHP 8.4 (Docker-Standard) / PHP 8.2+ mit strikter Typisierung, PSR-Standards und einer MVC-Architektur mit eigenständigem Service-Layer.  
-- **Datenbank:** MySQL 8.4 LTS (InnoDB-Engine, JSON-Spalten für flexible Formulare, Fulltext-Indizes).  
-- **Frontend:** HTML5, CSS (Custom Properties), Vanilla JS (ES6+) und Fetch API für Echtzeit-Interaktionen.  
-- **Infrastruktur:** CLI-basierte PHP-Worker für SLA-Überwachung, E-Mail-Ingest (IMAP) und asynchronen E-Mail-Versand über eine SMTP-Queue.  
+## 6. Erreichbarkeit & Dev-Testkonten
+
+- **ServiceAnker Web-App:** http://localhost:8080
+- **Mailpit (Webmail-Testoberfläche bei `COMPOSE_PROFILES=dev`):** http://localhost:8025
+- **MySQL (lokal via DBeaver / TablePlus / DataGrip bei `COMPOSE_PROFILES=local-db`):** `127.0.0.1:3306`, Datenbank `serviceanker`, User `serviceanker_user`
+
+> [!WARNING]
+> **Nur für lokale Entwicklung (`APP_ENV=local` & `SEED_TEST_DATA=true`):** Die Werte `secret_password`, `root_secret` und `Password123!` sind reine Entwicklungs-Platzhalter. Im Produktivbetrieb (`APP_ENV=production`) verweigern Container-Entrypoint, Datenbankverbindung und Seeder den Start mit Standard-Passwörtern oder fehlendem `APP_KEY` strikt ([`docs/hardening.md`](docs/hardening.md)). Ohne gesetztes `ADMIN_INITIAL_PASSWORD` erzeugt das Seeding automatisch ein zufälliges Einmalpasswort.
+
+| Rolle | Benutzername | E-Mail (Dev-Testdaten) |
+| :--- | :--- | :--- |
+| **Admin** | `admin` | `admin@serviceanker.local` |
+| **Revisor (Read-Only)** | `revisor` | `revisor@serviceanker.local` |
+| **Teamlead** | `teamlead` | `teamlead@serviceanker.local` |
+| **Agent** | `agent` | `agent@serviceanker.local` |
+| **Approver / CAB** | `approver` | `approver@serviceanker.local` |
+| **Requester** | `requester` | `requester@serviceanker.local` |
 
 ---
 
-#### Sicherheitskonzepte  
-- **Dateispeicherung:** Dateien werden außerhalb des `public/`-Webroots unter einem zufälligen UUID-Dateinamen gespeichert. Der Original-Name wird nur in der Datenbank gehalten.  
-- **Controller-basierte Abrufe:** Dateien werden über authentifizierte Controller-Endpoints mit sicheren Headern (`Content-Disposition`, `X-Content-Type-Options: nosniff`) abgerufen.  
-- **XSS-Schutz:** Dynamische Ausgaben in HTML-Templates werden zentral über `e($value)` escaped (`htmlspecialchars`). Für JavaScript-Kontext wird `json_encode` mit Flags verwendet.  
-- **DSGVO-Konformität:** Automatisierte Pseudonymisierungs-Routinen für Altdaten.  
+## 7. Qualitätssicherung & Mitwirken
+
+Beiträge aus der Community sind herzlich willkommen! Details zum Ablauf, zum verpflichtenden **Developer Certificate of Origin (`git commit -s`)** und zu unseren Architekturstandards findest du in [`CONTRIBUTING.md`](CONTRIBUTING.md) und [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md).
+
+```bash
+# Git-Pre-Commit-Hook aktivieren (verhindert unsynchronisierte Commits)
+git config core.hooksPath .githooks
+
+# Alle 12 Dokumentations-, GUI- und Security-Prüfungen ausführen
+php bin/verify_docs.php
+
+# Gesamte Unit- & Security-Testsuite ausführen
+php bin/test.php
+```
+
+- **Bugfixes & Doku-Korrekturen:** Direkt als Pull Request (mit DCO-Signatur `git commit -s`).
+- **Größere neue Features:** Bitte vorab per [Feature-Issue](.github/ISSUE_TEMPLATE/feature_request.yml) abstimmen.
+- **Sicherheitslücken:** Ausschließlich vertraulich über [GitHub Security Advisories](https://github.com/Hiosher/serviceanker/security/advisories/new) gemäß [`SECURITY.md`](SECURITY.md).
 
 ---
 
-#### Meilensteine & Features  
-- **Compliance-Basis:** Relationales MySQL-Schema (3NF), Authentifizierung, RBAC-Rollenmodell (*Requester, Agent, Admin*) und zentraler Router.  
-- **Enterprise-Funktionen:** Echtzeit-KPI-Dashboards (MTTR, SLA-Erfüllungsgrad), Revisor-Ansicht (Read-Only) und Berichte in PDF/CSV.  
-- **Architektur:** Strikte Trennung von Models, Repositories und Services.  
+## 8. Lizenz, Drittanbieter & Namenshinweis
 
----
-
-#### Hinweise  
-- **Zukünftige Erweiterungen:** Durch die modulare Architektur und den Einsatz von PHP-Workers ist Skalierbarkeit gewährleistet.  
+- **Lizenz:** Copyright © 2026 Hiosher and ServiceAnker Contributors. ServiceAnker ist Freie Software unter der **GNU Affero General Public License v3.0 or later (`AGPL-3.0-or-later`)** – vollständiger Lizenztext in [`LICENSE`](LICENSE).
+- **Netzwerkbetrieb modifizierter Instanzen (AGPL § 13):** Wenn du eine modifizierte Version von ServiceAnker über ein Netzwerk bereitstellst, musst du den Nutzern Zugang zum entsprechenden Quellcode bieten. Über die Umgebungsvariable `APP_SOURCE_URL` in `.env` lässt sich der Quellcode-Link im Anwendungs- und Login-Footer direkt auf dein eigenes Repository setzen.
+- **Drittanbieter-Hinweise:** Attributionen für eingebettete SVG-Icons (Lucide / Feather) sowie Hinweise zu optionalen externen Komponenten stehen in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
+- **Namens- & Fork-Hinweis:** Der Projektname **„ServiceAnker“** bezeichnet das offizielle Originalprojekt dieses Repositories. Wenn du einen modifizierten Fork veröffentlichst oder als eigenen Dienst betreibst, mach deine Änderungen und die eigenständige Herkunft bitte deutlich kenntlich und erwecke nicht den Eindruck eines offiziellen ServiceAnker-Angebots.
+- **Gewährleistung:** Die Software wird gemäß Abschnitten 15 und 16 der AGPL-3.0 ohne jegliche Gewährleistung („AS IS“) bereitgestellt.
