@@ -1358,9 +1358,8 @@ serviceanker/                       # Repository-Root
 │   │   └── .gitkeep
 │   ├── ssl/
 │   │   └── .gitkeep
-│   ├── templates/
-│   │   └── .gitkeep
-│   └── uploads/
+│   └── templates/
+│       └── .gitkeep
 ├── tests/                                  # Automatisierte Tests
 │   └── Unit/                               # Unit-Tests für ITIL-Logik & Dokumentationsintegrität
 │       ├── AiDomainIntegrationAndAssistantsTest.php

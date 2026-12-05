@@ -209,9 +209,17 @@ final class FolderTreeGenerator
                 continue;
             }
 
-            // In storage nur Verzeichnisse und .gitkeep auflisten, keine Runtime-Logs/Locks/Uploads
-            if ($isStorageSubdir && !is_dir($dir . '/' . $entry) && $entry !== '.gitkeep') {
-                continue;
+            // In storage nur getrackte Struktur-Verzeichnisse (mit .gitkeep) und .gitkeep auflisten,
+            // damit lokal durch Docker/Runtime erzeugte Ordner (z. B. storage/uploads/changes) nicht mit CI divergieren
+            if ($isStorageSubdir) {
+                $candidatePath = $dir . '/' . $entry;
+                if (is_dir($candidatePath)) {
+                    if (!$this->directoryContainsGitkeep($candidatePath)) {
+                        continue;
+                    }
+                } elseif ($entry !== '.gitkeep') {
+                    continue;
+                }
             }
 
             $items[] = $entry;
@@ -254,6 +262,30 @@ final class FolderTreeGenerator
         }
 
         return $result;
+    }
+
+    private function directoryContainsGitkeep(string $dir): bool
+    {
+        if (is_file($dir . '/.gitkeep')) {
+            return true;
+        }
+
+        $entries = @scandir($dir);
+        if ($entries === false) {
+            return false;
+        }
+
+        foreach ($entries as $entry) {
+            if ($entry === '.' || $entry === '..') {
+                continue;
+            }
+            $child = $dir . '/' . $entry;
+            if (is_dir($child) && $this->directoryContainsGitkeep($child)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private function padWithComment(string $line, string $comment): string
