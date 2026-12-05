@@ -2,7 +2,7 @@
  * ServiceAnker – Admin-Integrationen (Teilpaket 6D)
  * Steuert Interaktionen für CMDB-Typ-Vorlagen, KI/LLM-Konfiguration & Diagnose sowie Webhooks.
  */
-import { initRequiredLabels } from './forms.js';
+import { buildSafeInternalUrl, initRequiredLabels } from './forms.js';
 import { confirm, toast } from './modal.js';
 
 function getCsrfToken() {
@@ -49,7 +49,10 @@ function initCmdbTypeTemplateBuilder() {
         typeSelect.addEventListener('change', () => {
             const baseUrl = typeSelect.getAttribute('data-template-type-redirect');
             if (baseUrl) {
-                window.location.href = baseUrl + encodeURIComponent(typeSelect.value);
+                const safeUrl = buildSafeInternalUrl(baseUrl + encodeURIComponent(typeSelect.value));
+                if (safeUrl) {
+                    window.location.assign(safeUrl);
+                }
             }
         });
     }

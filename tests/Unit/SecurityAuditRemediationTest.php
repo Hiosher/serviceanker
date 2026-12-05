@@ -40,6 +40,7 @@ final class SecurityAuditRemediationTest
         $this->testPdfExtractorSafeStreamHandling();
         $this->testCliGuardAllowsNativeAndShellCgiBlocksWebSapis();
         $this->testStrictCspAndControllerHardeningStaticAssertions();
+        $this->testFrontendDomXssHardeningStaticAssertions();
 
         echo "✅ [OK] SecurityAuditRemediationTest: Alle {$this->assertions} Assertions erfolgreich bestanden.\n";
     }
@@ -314,6 +315,50 @@ final class SecurityAuditRemediationTest
         $this->assertTrue(
             !str_contains($macroCtrl, 'UserRole::ADMIN'),
             'MacroAdminController enthält keinen fail-open UserRole::ADMIN-Fallback'
+        );
+    }
+
+    private function testFrontendDomXssHardeningStaticAssertions(): void
+    {
+        $root = dirname(__DIR__, 2);
+
+        $formsJs = (string) file_get_contents($root . '/public/assets/js/modules/forms.js');
+        $adminIntJs = (string) file_get_contents($root . '/public/assets/js/modules/admin_integrations.js');
+        $cmdbAssetsJs = (string) file_get_contents($root . '/public/assets/js/modules/cmdb_assets.js');
+        $procJs = (string) file_get_contents($root . '/public/assets/js/modules/procurement.js');
+        $bpDesignerJs = (string) file_get_contents($root . '/public/assets/js/modules/procurement_blueprint_designer.js');
+
+        $this->assertTrue(
+            str_contains($formsJs, 'export function buildSafeInternalUrl('),
+            'forms.js exportiert zentralen Same-Origin-URL-Sanitizer buildSafeInternalUrl()'
+        );
+        $this->assertTrue(
+            !str_contains($formsJs, 'window.location.href = closeUrl'),
+            'forms.js weist data-modal-close-url nicht ungeprüft an window.location.href zu'
+        );
+        $this->assertTrue(
+            str_contains($adminIntJs, 'buildSafeInternalUrl(') && !str_contains($adminIntJs, 'window.location.href = baseUrl'),
+            'admin_integrations.js validiert Weiterleitungs-URLs über buildSafeInternalUrl()'
+        );
+        $this->assertTrue(
+            str_contains($cmdbAssetsJs, 'buildSafeInternalUrl(') && !str_contains($cmdbAssetsJs, 'window.location.href = baseUrl'),
+            'cmdb_assets.js validiert Domain-Weiterleitungs-URLs über buildSafeInternalUrl()'
+        );
+        $this->assertTrue(
+            !str_contains($procJs, "form.action = '/app-procurement/' + procId + '/gates/' + gateId + '/reassign'"),
+            'procurement.js setzt form.action nicht mit rohen data-Attributen zusammen'
+        );
+        $this->assertTrue(
+            str_contains($procJs, 'Number.isInteger(procId)') && str_contains($procJs, 'encodeURIComponent(String(procId))'),
+            'procurement.js prüft procId/gateId strikt numerisch und URI-kodiert sie für form.action'
+        );
+        $this->assertTrue(
+            !str_contains($bpDesignerJs, 'valCont.innerHTML = renderValueInputHtml('),
+            'procurement_blueprint_designer.js rendert Bedingungs-Eingabefelder ohne innerHTML-Sink'
+        );
+        $this->assertTrue(
+            str_contains($bpDesignerJs, 'buildValueInputElement(') && str_contains($bpDesignerJs, 'valCont.replaceChildren('),
+            'procurement_blueprint_designer.js nutzt sichere DOM-API (buildValueInputElement + replaceChildren)'
         );
     }
 

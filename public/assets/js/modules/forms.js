@@ -54,6 +54,72 @@ export function initRequiredLabels() {
 }
 
 /**
+ * Validiert eine interne Same-Origin-Ziel-URL und rekonstruiert Pfad, Query und Hash
+ * ausschließlich aus URI-kodierten Einzelbestandteilen mit sicherem führendem Slash.
+ * Verhindert DOM-XSS (javascript:/data:-Schemas) sowie Open-Redirects (//host).
+ *
+ * @param {string | null | undefined} rawUrl
+ * @returns {string | null}
+ */
+export function buildSafeInternalUrl(rawUrl) {
+    if (typeof rawUrl !== 'string') {
+        return null;
+    }
+    const trimmed = rawUrl.trim();
+    if (
+        trimmed === '' ||
+        !trimmed.startsWith('/') ||
+        trimmed.startsWith('//') ||
+        trimmed.startsWith('/\\') ||
+        /[\u0000-\u001F\u007F]/.test(trimmed)
+    ) {
+        return null;
+    }
+
+    let parsed;
+    try {
+        parsed = new URL(trimmed, window.location.origin);
+    } catch {
+        return null;
+    }
+
+    if (
+        parsed.origin !== window.location.origin ||
+        (parsed.protocol !== 'http:' && parsed.protocol !== 'https:')
+    ) {
+        return null;
+    }
+
+    const decodeSafe = (value) => {
+        try {
+            return decodeURIComponent(value);
+        } catch {
+            return value;
+        }
+    };
+
+    const encodedSegments = [];
+    for (const segment of parsed.pathname.split('/')) {
+        if (segment !== '') {
+            encodedSegments.push(encodeURIComponent(decodeSafe(segment)));
+        }
+    }
+
+    const hasTrailingSlash = parsed.pathname.length > 1 && parsed.pathname.endsWith('/');
+    const safePath = '/' + encodedSegments.join('/') + (hasTrailingSlash ? '/' : '');
+
+    const encodedQueryParts = [];
+    parsed.searchParams.forEach((value, key) => {
+        encodedQueryParts.push(encodeURIComponent(key) + '=' + encodeURIComponent(value));
+    });
+    const safeQuery = encodedQueryParts.length > 0 ? '?' + encodedQueryParts.join('&') : '';
+
+    const safeHash = parsed.hash ? '#' + encodeURIComponent(decodeSafe(parsed.hash.slice(1))) : '';
+
+    return safePath + safeQuery + safeHash;
+}
+
+/**
  * Deklarative Standard-Interaktionen ohne Inline-JavaScript:
  * - [data-dismiss-alert]: Schließt umgebendes .alert-Element
  * - [data-modal-open="id"]: Öffnet ein modales Overlay (#id)
@@ -69,8 +135,11 @@ export function initDeclarativeUiActions() {
         }
         const closeUrl = modalEl.getAttribute('data-modal-close-url');
         if (closeUrl) {
-            window.location.href = closeUrl;
-            return;
+            const safeCloseUrl = buildSafeInternalUrl(closeUrl);
+            if (safeCloseUrl) {
+                window.location.assign(safeCloseUrl);
+                return;
+            }
         }
         modalEl.style.display = 'none';
     };

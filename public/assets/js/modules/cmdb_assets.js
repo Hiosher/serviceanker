@@ -3,6 +3,8 @@
  * und Datenaustausch-Vorlagen (Spalten-Zuordnung).
  */
 
+import { buildSafeInternalUrl } from './forms.js';
+
 function parseJsonAttr(el, attrName, fallback) {
     if (!el) return fallback;
     const raw = el.getAttribute(attrName);
@@ -368,7 +370,10 @@ export function initDataTemplateMapping() {
         domainSelect.addEventListener('change', () => {
             const baseUrl = domainSelect.getAttribute('data-create-domain-url') || '';
             if (baseUrl) {
-                window.location.href = baseUrl + encodeURIComponent(domainSelect.value);
+                const safeUrl = buildSafeInternalUrl(baseUrl + encodeURIComponent(domainSelect.value));
+                if (safeUrl) {
+                    window.location.assign(safeUrl);
+                }
             }
         });
     }

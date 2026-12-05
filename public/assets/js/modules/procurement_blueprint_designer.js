@@ -380,8 +380,11 @@ export function initProcurementBlueprintDesigner() {
     }
 
     function renderValueInputHtml(contextType, idx1, idx2, fieldDef, opKey, currentVal) {
+        const safeContext = contextType === 'gate' ? 'gate' : 'intake';
         const dataAttr =
-            contextType === 'gate' ? 'data-sidx="' + idx1 + '" data-gidx="' + idx2 + '"' : 'data-idx="' + idx1 + '"';
+            safeContext === 'gate'
+                ? 'data-sidx="' + esc(idx1) + '" data-gidx="' + esc(idx2) + '"'
+                : 'data-idx="' + esc(idx1) + '"';
         const isNoValue = opKey === 'is_not_empty' || opKey === 'is_empty' || opKey === 'not_empty' || opKey === 'empty';
         if (isNoValue) return '';
 
@@ -391,7 +394,7 @@ export function initProcurementBlueprintDesigner() {
         if (hasOptions && !isListOp) {
             let optsHtml =
                 '<select class="form-control form-control-sm ' +
-                contextType +
+                safeContext +
                 '-cond-val-select" ' +
                 dataAttr +
                 '><option value="">– Wert auswählen –</option>';
@@ -407,7 +410,7 @@ export function initProcurementBlueprintDesigner() {
         const placeholder = isListOp ? 'z. B. saas|hybrid' : 'z. B. yes, saas, 100';
         return (
             '<input type="text" class="form-control form-control-sm ' +
-            contextType +
+            safeContext +
             '-cond-val-text" ' +
             dataAttr +
             ' placeholder="' +
@@ -416,6 +419,55 @@ export function initProcurementBlueprintDesigner() {
             esc(currentVal) +
             '">'
         );
+    }
+
+    function buildValueInputElement(contextType, idx1, idx2, fieldDef, opKey, currentVal) {
+        const isNoValue = opKey === 'is_not_empty' || opKey === 'is_empty' || opKey === 'not_empty' || opKey === 'empty';
+        if (isNoValue) return null;
+
+        const safeContext = contextType === 'gate' ? 'gate' : 'intake';
+        const hasOptions = fieldDef && Array.isArray(fieldDef.options) && fieldDef.options.length > 0;
+        const isListOp = opKey === 'in' || opKey === 'not_in';
+
+        const applyDataIndices = (el) => {
+            if (safeContext === 'gate') {
+                el.setAttribute('data-sidx', String(idx1 ?? ''));
+                el.setAttribute('data-gidx', String(idx2 ?? ''));
+            } else {
+                el.setAttribute('data-idx', String(idx1 ?? ''));
+            }
+        };
+
+        if (hasOptions && !isListOp) {
+            const selectEl = document.createElement('select');
+            selectEl.className = 'form-control form-control-sm ' + safeContext + '-cond-val-select';
+            applyDataIndices(selectEl);
+
+            const emptyOpt = document.createElement('option');
+            emptyOpt.value = '';
+            emptyOpt.textContent = '– Wert auswählen –';
+            selectEl.appendChild(emptyOpt);
+
+            fieldDef.options.forEach((opt) => {
+                const optEl = document.createElement('option');
+                optEl.value = String(opt.value ?? '');
+                optEl.textContent = String(opt.label || opt.value || '');
+                if (String(opt.value) === String(currentVal)) {
+                    optEl.selected = true;
+                }
+                selectEl.appendChild(optEl);
+            });
+
+            return selectEl;
+        }
+
+        const inputEl = document.createElement('input');
+        inputEl.type = 'text';
+        inputEl.className = 'form-control form-control-sm ' + safeContext + '-cond-val-text';
+        applyDataIndices(inputEl);
+        inputEl.placeholder = isListOp ? 'z. B. saas|hybrid' : 'z. B. yes, saas, 100';
+        inputEl.value = String(currentVal ?? '');
+        return inputEl;
     }
 
     function getConditionSentence(fieldKey, opKey, val, contextType, currentFieldKey) {
@@ -844,10 +896,10 @@ export function initProcurementBlueprintDesigner() {
         if (!isEnabled) {
             if (builder) builder.style.display = 'none';
             if (badge) {
-                badge.innerHTML =
-                    '<span class="badge badge-success">' +
-                    (contextType === 'gate' ? 'Immer aktiv (Pflichtprüfung)' : 'Immer sichtbar') +
-                    '</span>';
+                const statusBadge = document.createElement('span');
+                statusBadge.className = 'badge badge-success';
+                statusBadge.textContent = contextType === 'gate' ? 'Immer aktiv (Pflichtprüfung)' : 'Immer sichtbar';
+                badge.replaceChildren(statusBadge);
             }
             if (summary) summary.textContent = contextType === 'gate' ? 'Immer aktiv (Pflichtprüfung)' : 'Frage immer sichtbar';
             return;
@@ -869,7 +921,11 @@ export function initProcurementBlueprintDesigner() {
 
         const sentence = getConditionSentence(fVal, opVal, valVal, contextType, currentFieldKey);
         if (badge) {
-            badge.innerHTML = '<span class="badge badge-info" title="' + esc(sentence) + '">' + esc(sentence) + '</span>';
+            const previewBadge = document.createElement('span');
+            previewBadge.className = 'badge badge-info';
+            previewBadge.title = sentence;
+            previewBadge.textContent = sentence;
+            badge.replaceChildren(previewBadge);
         }
         if (summary) {
             summary.textContent = sentence;
@@ -900,7 +956,9 @@ export function initProcurementBlueprintDesigner() {
             if (!valHelp) {
                 valHelp = document.createElement('div');
                 valHelp.className = 'small text-muted pt-1 cond-no-val-help';
-                valHelp.innerHTML = '<em>Kein Vergleichswert erforderlich</em>';
+                const em = document.createElement('em');
+                em.textContent = 'Kein Vergleichswert erforderlich';
+                valHelp.appendChild(em);
                 valCont.parentNode.appendChild(valHelp);
             }
             valHelp.style.display = 'block';
@@ -909,16 +967,20 @@ export function initProcurementBlueprintDesigner() {
         }
 
         if (!isNoValue) {
+            const parseIndexAttr = (attrName) => {
+                const raw = (boxEl.getAttribute(attrName) || '').trim();
+                return /^\d+$/.test(raw) ? String(Number.parseInt(raw, 10)) : '';
+            };
             const fieldDef = findConditionFieldDef(fieldKey, contextType, currentFieldKey);
-            const sIdx = boxEl.getAttribute('data-sidx');
-            const gIdx = boxEl.getAttribute('data-gidx');
-            const idx = boxEl.getAttribute('data-idx');
+            const sIdx = parseIndexAttr('data-sidx');
+            const gIdx = parseIndexAttr('data-gidx');
+            const idx = parseIndexAttr('data-idx');
             const curValEl =
                 boxEl.querySelector('.' + contextType + '-cond-val-select') ||
                 boxEl.querySelector('.' + contextType + '-cond-val-text');
             const curVal = curValEl ? curValEl.value : '';
 
-            valCont.innerHTML = renderValueInputHtml(
+            const valueInputEl = buildValueInputElement(
                 contextType,
                 contextType === 'gate' ? sIdx : idx,
                 gIdx,
@@ -926,6 +988,11 @@ export function initProcurementBlueprintDesigner() {
                 opKey,
                 curVal
             );
+            if (valueInputEl) {
+                valCont.replaceChildren(valueInputEl);
+            } else {
+                valCont.replaceChildren();
+            }
         }
 
         updateConditionLivePreview(boxEl, contextType, currentFieldKey);

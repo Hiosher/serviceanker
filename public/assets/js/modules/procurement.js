@@ -556,15 +556,22 @@ function initDossierInteractions() {
 
     document.querySelectorAll('[data-open-reassign]').forEach((btn) => {
         btn.addEventListener('click', () => {
-            const procId = btn.getAttribute('data-proc-id');
-            const gateId = btn.getAttribute('data-gate-id');
+            const rawProcId = (btn.getAttribute('data-proc-id') || '').trim();
+            const rawGateId = (btn.getAttribute('data-gate-id') || '').trim();
+            const procId = /^\d+$/.test(rawProcId) ? Number.parseInt(rawProcId, 10) : NaN;
+            const gateId = /^\d+$/.test(rawGateId) ? Number.parseInt(rawGateId, 10) : NaN;
             const gateTitle = btn.getAttribute('data-gate-title') || '';
             const currentType = btn.getAttribute('data-assignee-type') || 'role';
             const currentVal = btn.getAttribute('data-assignee-value') || '';
 
             const form = document.getElementById('reassign-gate-form');
-            if (form && procId && gateId) {
-                form.action = '/app-procurement/' + procId + '/gates/' + gateId + '/reassign';
+            if (form && Number.isInteger(procId) && procId > 0 && Number.isInteger(gateId) && gateId > 0) {
+                form.action =
+                    '/app-procurement/' +
+                    encodeURIComponent(String(procId)) +
+                    '/gates/' +
+                    encodeURIComponent(String(gateId)) +
+                    '/reassign';
             }
             const titleEl = document.getElementById('reassign-modal-title');
             if (titleEl) {
