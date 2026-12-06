@@ -514,6 +514,10 @@ final class MaintenanceModeService
      */
     public function checkCliProcesses(): array
     {
+        if (\App\Core\DemoMode::isEnabled()) {
+            return ['active_count' => 0, 'items' => []];
+        }
+
         if ($this->processScanner !== null) {
             $customItems = ($this->processScanner)();
             return [
@@ -633,6 +637,15 @@ final class MaintenanceModeService
      */
     public function checkDatabaseActivity(): array
     {
+        if (\App\Core\DemoMode::isEnabled()) {
+            return [
+                'active_count'      => 0,
+                'open_transactions' => 0,
+                'active_queries'    => 0,
+                'items'             => [],
+            ];
+        }
+
         $pdo = $this->getPdo();
         if ($pdo === null) {
             return [

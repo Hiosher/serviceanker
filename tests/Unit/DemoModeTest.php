@@ -432,6 +432,11 @@ final class DemoModeTest
         $this->assertSame('serviceanker_demo', $dbInfo['database'], 'Aktive DB-Info verbirgt echten DB-Namen im Demo-Modus');
         $this->assertSame('serviceanker_demo_user', $dbInfo['username'], 'Aktive DB-Info verbirgt echten DB-Benutzer im Demo-Modus');
         $this->assertFalse((bool) $dbInfo['env_writable'], 'Aktive DB-Info markiert .env im Demo-Modus als nicht beschreibbar');
+
+        // MaintenanceModeService liest im Demo-Modus weder Host-Prozesse noch PROCESSLIST aus
+        $maintService = new MaintenanceModeService(new MockDemoPdo(), null, sys_get_temp_dir());
+        $this->assertSame(0, $maintService->checkCliProcesses()['active_count'], 'checkCliProcesses liefert im Demo-Modus keine Host-Prozesse');
+        $this->assertSame(0, $maintService->checkDatabaseActivity()['active_count'], 'checkDatabaseActivity liest im Demo-Modus keine PROCESSLIST aus');
     }
 
     private function testFooterAndPortalUrlHelpers(): void

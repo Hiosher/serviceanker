@@ -431,7 +431,7 @@ $activeEncryption = $config?->encryption ?? \App\Enums\LdapEncryption::LDAPS;
                 <div class="adm-ldap-cron-box">
                     <h3 class="adm-ldap-cron-title">Automatischer Hintergrundabgleich (Cronjob)</h3>
                     <code class="adm-ldap-cron-code text-mono">
-                        0 * * * * php <?= e((string) (defined('BASE_PATH') ? BASE_PATH : '/var/www/serviceanker')) ?>/cli/ldap_sync.php &gt;&gt; /var/log/serviceanker/ldap_sync.log 2&gt;&amp;1
+                        0 * * * * php <?= e((string) (!\App\Core\DemoMode::isEnabled() && defined('BASE_PATH') ? BASE_PATH : '/var/www/serviceanker')) ?>/cli/ldap_sync.php &gt;&gt; /var/log/serviceanker/ldap_sync.log 2&gt;&amp;1
                     </code>
                 </div>
             </div>

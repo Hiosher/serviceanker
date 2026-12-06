@@ -580,7 +580,13 @@ $canDelete = \App\Core\Session::hasPermission('problem.delete') || $roleSlug ===
                                             –
                                         <?php endif; ?>
                                     </td>
-                                    <td class="text-mono" style="font-size:0.8rem;"><?= e($log->ipAddress ?? '–') ?></td>
+                                    <td class="text-mono">
+                                        <?php if (\App\Core\Session::hasPermission('audit.view_ip')): ?>
+                                            <?= e($log->ipAddress ?? '–') ?>
+                                        <?php else: ?>
+                                            <span class="text-muted" title="Recht 'audit.view_ip' (Vier-Augen-Prinzip) erforderlich">[Verborgen]</span>
+                                        <?php endif; ?>
+                                    </td>
                                 </tr>
                             <?php endforeach; ?>
                         </tbody>

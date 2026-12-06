@@ -85,7 +85,9 @@ final class SystemHealthService
             'storage'        => $storageInfo,
             'workers'        => $workersInfo,
             'queues'         => $queuesInfo,
-            'webserver'      => $_SERVER['SERVER_SOFTWARE'] ?? 'Apache / PHP SAPI (' . PHP_SAPI . ')',
+            'webserver'      => \App\Core\DemoMode::isEnabled()
+                ? 'Demo-Webserver (verborgen)'
+                : ($_SERVER['SERVER_SOFTWARE'] ?? 'Apache / PHP SAPI (' . PHP_SAPI . ')'),
             'checked_at'     => gmdate('d.m.Y H:i:s') . ' UTC',
         ];
     }
