@@ -312,18 +312,20 @@ final class DatabaseMigrationService
             composeProfiles: (string) Env::get('COMPOSE_PROFILES', ''),
         );
 
+        $isDemo = \App\Core\DemoMode::isEnabled();
+
         return [
             'driver'            => $driver,
-            'host'              => self::maskHost((string) Env::get('DB_HOST', '127.0.0.1')),
+            'host'              => $isDemo ? 'demo-db.internal' : self::maskHost((string) Env::get('DB_HOST', '127.0.0.1')),
             'port'              => (string) Env::get('DB_PORT', '3306'),
-            'database'          => self::maskIdentifier((string) Env::get('DB_DATABASE', 'serviceanker')),
-            'username'          => self::maskIdentifier((string) Env::get('DB_USERNAME', 'serviceanker_user')),
+            'database'          => $isDemo ? 'serviceanker_demo' : self::maskIdentifier((string) Env::get('DB_DATABASE', 'serviceanker')),
+            'username'          => $isDemo ? 'serviceanker_demo_user' : self::maskIdentifier((string) Env::get('DB_USERNAME', 'serviceanker_user')),
             'maintenance_mode'  => $this->isMaintenanceMode(),
             'tables'            => $this->getTableTransferOrder(),
             'environment'       => $env->value,
             'environment_label' => $env->shortLabel(),
             'is_docker'         => $env->isDocker(),
-            'env_writable'      => $this->isEnvFileWritable(),
+            'env_writable'      => $isDemo ? false : $this->isEnvFileWritable(),
         ];
     }
 

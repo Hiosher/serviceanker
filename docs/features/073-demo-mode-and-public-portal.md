@@ -71,7 +71,7 @@ Gemäß **Architekturregel 3, 5, 6 & 7**:
   * `App\Services\SmtpQueueService`, `App\Services\WebhookQueueService`, `App\Services\ImapIngestService`, `App\Services\LdapClientService`, `App\Services\MsGraphClientService`, `App\Services\OidcAuthService`, `App\Services\ExternalCmdbSyncService`: Blockieren Outbound-Versand/Verbindungen im Demo-Modus.
   * `App\Services\UserService`, `App\Services\TotpService`, `App\Services\PasswordResetService`, `App\Controllers\Admin\UserController`: Schützen alle Seed-Demo-Konten gegen Bearbeitung, Passwortänderung, MFA-Aktivierung/-Deaktivierung, Rollenänderung, Umbenennung und Deaktivierung (inkl. Schreibschutz in `views/admin/users.php`).
   * `App\Services\RoleService`, `App\Core\Session`, `Database\Seeds\DatabaseSeeder`: Sperren die Bearbeitung und Berechtigungsänderung aller Standard-/Systemrollen im Demo-Modus (inkl. Leseansicht in `views/admin/roles.php` und `views/admin/role_permissions.php`) und verhindern die Vergabe sowie Laufzeit-Auswertung von `audit.view_ip` für alle Rollen (inkl. Bereinigung bei Reset & Seeding zum Datenschutz fremder Besucher-IPs).
-  * `App\Services\MaintenanceModeService` & `App\Services\DatabaseMigrationService`: Sperren Wartungsmodus und Live-Datenbank-Migration im Demo-Modus.
+  * `App\Services\MaintenanceModeService`, `App\Services\DatabaseMigrationService`, `App\Services\DatabaseGrantGeneratorService` & `App\Controllers\Api\DatabaseMigrationApiController`: Sperren Wartungsmodus, Live-Datenbank-Migration sowie Live-DDL-Härtungsproben im Demo-Modus und ersetzen reale DB-Hosts, -Namen und -Benutzer durch neutrale Demo-Platzhalter (`demo-db.internal`, `serviceanker_demo`, `serviceanker_demo_user`).
 
 ---
 

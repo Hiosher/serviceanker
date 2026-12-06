@@ -15,6 +15,7 @@ use App\Middleware\CsrfMiddleware;
 use App\Middleware\RevisorReadOnlyMiddleware;
 use App\Repositories\AuditLogRepository;
 use App\Repositories\UserRepository;
+use App\Services\DatabaseGrantGeneratorService;
 use App\Services\DatabaseMigrationService;
 use App\Services\DemoModeService;
 use App\Services\MaintenanceModeService;
@@ -184,6 +185,11 @@ final class DemoModeTest
         'APP_HOMEPAGE_URL',
         'APP_IMPRINT_URL',
         'APP_PRIVACY_URL',
+        'DB_HOST',
+        'DB_DATABASE',
+        'DB_USERNAME',
+        'DB_MIGRATION_USERNAME',
+        'DB_AUDIT_READONLY_USERNAME',
     ];
 
     public function runAll(): void
@@ -197,6 +203,7 @@ final class DemoModeTest
             $this->testOutboundAndSystemGuardsInDemoMode();
             $this->testProtectedDemoAccounts();
             $this->testProtectedDemoRolesAndForbiddenAuditIpPermission();
+            $this->testDatabaseMetadataRedactionInDemoMode();
             $this->testFooterAndPortalUrlHelpers();
             $this->testDemoRoleAuthenticationAndAuditTrail();
             $this->testMiddlewareDemoExceptions();
@@ -396,6 +403,35 @@ final class DemoModeTest
         Session::remove('user_id');
         Session::remove('role_slug');
         Session::remove('permissions');
+    }
+
+    private function testDatabaseMetadataRedactionInDemoMode(): void
+    {
+        $this->setEnv('APP_DEMO_MODE', 'true');
+        $this->setEnv('DB_HOST', 'database-50123456.webspace-host.internal');
+        $this->setEnv('DB_DATABASE', 'dbs99887766');
+        $this->setEnv('DB_USERNAME', 'dbu11223344');
+        $this->setEnv('DB_MIGRATION_USERNAME', 'dbu_mig_secret');
+        $this->setEnv('DB_AUDIT_READONLY_USERNAME', 'dbu_aud_secret');
+
+        $grantService = new DatabaseGrantGeneratorService();
+        $hardening = $grantService->getHardeningStatus();
+        $this->assertSame('serviceanker_demo', $hardening->database, 'Grant-Generator gibt im Demo-Modus neutralen DB-Namen zurück');
+        $this->assertSame('serviceanker_demo_user', $hardening->runtimeUser, 'Grant-Generator gibt im Demo-Modus neutralen Runtime-User zurück');
+        $this->assertSame('serviceanker_migrator', $hardening->migrationUser, 'Grant-Generator gibt im Demo-Modus neutralen Migrations-User zurück');
+        $this->assertSame('serviceanker_auditor', $hardening->auditorUser, 'Grant-Generator gibt im Demo-Modus neutralen Auditor-User zurück');
+
+        $verified = $grantService->verifyHardening();
+        $this->assertSame('serviceanker_demo_user', $verified->runtimeUser, 'verifyHardening verbirgt echten DB-User im Demo-Modus');
+        $this->assertSame(1, count($verified->checks), 'verifyHardening liefert im Demo-Modus nur den Demo-Hinweis statt Live-DDL-Proben');
+        $this->assertSame('demo_mode_notice', $verified->checks[0]->key, 'verifyHardening meldet demo_mode_notice');
+
+        $migService = new DatabaseMigrationService(null, sys_get_temp_dir());
+        $dbInfo = $migService->getMaskedActiveDatabaseInfo();
+        $this->assertSame('demo-db.internal', $dbInfo['host'], 'Aktive DB-Info verbirgt echten DB-Host im Demo-Modus');
+        $this->assertSame('serviceanker_demo', $dbInfo['database'], 'Aktive DB-Info verbirgt echten DB-Namen im Demo-Modus');
+        $this->assertSame('serviceanker_demo_user', $dbInfo['username'], 'Aktive DB-Info verbirgt echten DB-Benutzer im Demo-Modus');
+        $this->assertFalse((bool) $dbInfo['env_writable'], 'Aktive DB-Info markiert .env im Demo-Modus als nicht beschreibbar');
     }
 
     private function testFooterAndPortalUrlHelpers(): void

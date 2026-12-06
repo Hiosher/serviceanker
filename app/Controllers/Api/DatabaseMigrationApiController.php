@@ -131,10 +131,12 @@ final class DatabaseMigrationApiController
      */
     public function status(Request $request): never
     {
+        $isDemo = \App\Core\DemoMode::isEnabled();
+
         Response::jsonSuccess([
             'active_driver'    => Database::getDriver(),
-            'host'             => DatabaseMigrationService::maskHost((string) Env::get('DB_HOST', '127.0.0.1')),
-            'database'         => DatabaseMigrationService::maskIdentifier((string) Env::get('DB_DATABASE', 'serviceanker')),
+            'host'             => $isDemo ? 'demo-db.internal' : DatabaseMigrationService::maskHost((string) Env::get('DB_HOST', '127.0.0.1')),
+            'database'         => $isDemo ? 'serviceanker_demo' : DatabaseMigrationService::maskIdentifier((string) Env::get('DB_DATABASE', 'serviceanker')),
             'maintenance_mode' => $this->migrationService->isMaintenanceMode(),
             'maintenance_info' => $this->migrationService->getMaintenanceDetails(),
             'transfer_tables'  => $this->migrationService->getTableTransferOrder(),
@@ -146,14 +148,19 @@ final class DatabaseMigrationApiController
      */
     public function generateGrants(Request $request): never
     {
+        $isDemo      = \App\Core\DemoMode::isEnabled();
         $tier        = (string) $request->input('tier', 'b');
         $driver      = (string) $request->input('driver', Database::getDriver());
-        $database    = (string) $request->input('database', (string) Env::get('DB_DATABASE', 'serviceanker'));
-        $appUser     = (string) $request->input('app_user', (string) Env::get('DB_USERNAME', 'serviceanker_app'));
+        $defaultDb   = $isDemo ? 'serviceanker_demo' : (string) Env::get('DB_DATABASE', 'serviceanker');
+        $defaultApp  = $isDemo ? 'serviceanker_app' : (string) Env::get('DB_USERNAME', 'serviceanker_app');
+        $defaultMig  = $isDemo ? 'serviceanker_migrator' : (string) (Env::get('DB_MIGRATION_USERNAME') ?: 'serviceanker_migrator');
+        $defaultAud  = $isDemo ? 'serviceanker_auditor' : (string) (Env::get('DB_AUDIT_READONLY_USERNAME') ?: 'serviceanker_auditor');
+        $database    = (string) $request->input('database', $defaultDb);
+        $appUser     = (string) $request->input('app_user', $defaultApp);
         $appPass     = (string) $request->input('app_pass', '');
-        $migUser     = (string) $request->input('migrator_user', (string) (Env::get('DB_MIGRATION_USERNAME') ?: 'serviceanker_migrator'));
+        $migUser     = (string) $request->input('migrator_user', $defaultMig);
         $migPass     = (string) $request->input('migrator_pass', '');
-        $audUser     = (string) $request->input('auditor_user', (string) (Env::get('DB_AUDIT_READONLY_USERNAME') ?: 'serviceanker_auditor'));
+        $audUser     = (string) $request->input('auditor_user', $defaultAud);
         $audPass     = (string) $request->input('auditor_pass', '');
         $host        = (string) $request->input('host', '%');
         $schema      = (string) $request->input('schema', $driver === 'sqlsrv' ? 'dbo' : 'public');

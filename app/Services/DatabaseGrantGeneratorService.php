@@ -1040,13 +1040,17 @@ final class DatabaseGrantGeneratorService
     public function getHardeningStatus(): DatabaseHardeningStatusDto
     {
         $driver   = Database::getDriver();
-        $database = (string) Env::get('DB_DATABASE', 'serviceanker');
-        $runtime  = (string) Env::get('DB_USERNAME', 'serviceanker_user');
+        $isDemo   = \App\Core\DemoMode::isEnabled();
+        $database = $isDemo ? 'serviceanker_demo' : (string) Env::get('DB_DATABASE', 'serviceanker');
+        $runtime  = $isDemo ? 'serviceanker_demo_user' : (string) Env::get('DB_USERNAME', 'serviceanker_user');
         $migUser  = Env::get('DB_MIGRATION_USERNAME');
         $audUser  = Env::get('DB_AUDIT_READONLY_USERNAME');
 
         $hasMig = !empty($migUser) && trim((string) $migUser) !== '';
         $hasAud = !empty($audUser) && trim((string) $audUser) !== '';
+
+        $effectiveMigUser = $hasMig ? ($isDemo ? 'serviceanker_migrator' : (string) $migUser) : null;
+        $effectiveAudUser = $hasAud ? ($isDemo ? 'serviceanker_auditor' : (string) $audUser) : null;
 
         if ($hasMig && $hasAud) {
             $tier       = 'c';
@@ -1068,8 +1072,8 @@ final class DatabaseGrantGeneratorService
             driver:           $driver,
             database:         $database,
             runtimeUser:      $runtime,
-            migrationUser:    $hasMig ? (string) $migUser : null,
-            auditorUser:      $hasAud ? (string) $audUser : null,
+            migrationUser:    $effectiveMigUser,
+            auditorUser:      $effectiveAudUser,
             hasMigrationUser: $hasMig,
             hasAuditorUser:   $hasAud,
             isHardened:       $isHardened,
@@ -1083,6 +1087,30 @@ final class DatabaseGrantGeneratorService
     public function verifyHardening(?PDO $pdo = null): DatabaseHardeningStatusDto
     {
         $baseStatus = $this->getHardeningStatus();
+
+        if (\App\Core\DemoMode::isEnabled()) {
+            return new DatabaseHardeningStatusDto(
+                activeTier:       $baseStatus->activeTier,
+                activeTierLabel:  $baseStatus->activeTierLabel,
+                driver:           $baseStatus->driver,
+                database:         $baseStatus->database,
+                runtimeUser:      $baseStatus->runtimeUser,
+                migrationUser:    $baseStatus->migrationUser,
+                auditorUser:      $baseStatus->auditorUser,
+                hasMigrationUser: $baseStatus->hasMigrationUser,
+                hasAuditorUser:   $baseStatus->hasAuditorUser,
+                isHardened:       $baseStatus->isHardened,
+                checks:           [
+                    new DatabaseHardeningCheckItemDto(
+                        key:     'demo_mode_notice',
+                        title:   'Live-RDBMS-Diagnose im Demo-Modus deaktiviert',
+                        status:  'info',
+                        message: 'Im öffentlichen Demo-Modus werden reale Datenbanknamen, Benutzerkonten und Live-DDL-Proben zum Schutz der Hosting-Infrastruktur verborgen.'
+                    ),
+                ]
+            );
+        }
+
         $checks     = [];
         $pdoConn    = $pdo;
 
