@@ -527,6 +527,7 @@ serviceanker/                       # Repository-Root
 │   ├── Middleware/                         # HTTP-Middleware (Auth, Csrf, Rbac, Maintenance)
 │   │   ├── AuthMiddleware.php
 │   │   ├── CsrfMiddleware.php
+│   │   ├── DemoModeRestrictionMiddleware.php
 │   │   ├── HttpsEnforcementMiddleware.php
 │   │   ├── MaintenanceModeMiddleware.php
 │   │   ├── MiddlewareInterface.php

@@ -49,6 +49,52 @@ final class DemoMode
         'audit.view_ip',
     ];
 
+    /** @var list<string> Admin-Schnittstellen-, Webhook- & Verzeichnisdienst-Bereiche mit Schreibschutz im Demo-Modus */
+    private const READ_ONLY_INTEGRATION_PREFIXES = [
+        '/admin/ldap',
+        '/admin/security/sso',
+        '/admin/scim',
+        '/admin/webhooks',
+        '/admin/cmdb/external',
+        '/admin/cmdb/api-keys',
+        '/admin/mail-accounts',
+        '/admin/mail',
+        '/admin/llm',
+        '/admin/settings/ai',
+        '/admin/gdpr',
+    ];
+
+    /** @var list<string> Zusätzliche schreibende Infrastruktur-/Integrations-Endpunkte (POST/PUT/PATCH/DELETE gesperrt) */
+    private const BLOCKED_WRITE_PREFIXES = [
+        '/api/ldap',
+        '/api/scim',
+        '/api/cmdb/external',
+        '/api/v1/cmdb/ingest',
+        '/api/v1/inbound/monitoring-alert',
+        '/api/admin/mail-accounts',
+        '/api/admin/mail',
+        '/api/admin/llm',
+        '/admin/settings/ssl',
+        '/admin/settings/https',
+        '/admin/settings/maintenance',
+        '/api/admin/maintenance/enable',
+        '/api/admin/maintenance/disable',
+        '/api/admin/database/test-connection',
+        '/api/admin/database/start-migration',
+        '/api/admin/database/migrate-schema',
+        '/api/admin/database/transfer-chunk',
+        '/api/admin/database/finalize',
+        '/api/admin/database/cancel',
+    ];
+
+    /** @var list<string> Externe/Outbound-Endpunkte, die im Demo-Modus auch bei GET blockiert sind */
+    private const BLOCKED_ANY_METHOD_PREFIXES = [
+        '/auth/oidc',
+        '/api/ldap/browse-groups',
+        '/api/admin/llm/models',
+        '/api/scim',
+    ];
+
     /**
      * Gibt zurück, ob der öffentliche Demo-Modus explizit per `APP_DEMO_MODE=true` aktiviert ist.
      */
@@ -242,6 +288,57 @@ final class DemoMode
             $permissions,
             static fn(string $slug): bool => !in_array(strtolower(trim($slug)), self::FORBIDDEN_DEMO_PERMISSIONS, true)
         ));
+    }
+
+    /**
+     * Prüft, ob ein Web-Pfad zu den im Demo-Modus schreibgeschützten Schnittstellen-,
+     * Webhook- oder Verzeichnisdienst-Bereichen gehört (für Hinweis-Banner & Middleware).
+     */
+    public static function isReadOnlyIntegrationPath(string $path): bool
+    {
+        return self::matchesAnyPrefix($path, self::READ_ONLY_INTEGRATION_PREFIXES);
+    }
+
+    /**
+     * Prüft, ob ein HTTP-Request im öffentlichen Demo-Modus durch die Schnittstellen-/Integrationssperre
+     * blockiert werden muss.
+     */
+    public static function isBlockedIntegrationRequest(string $method, string $path): bool
+    {
+        if (!self::isEnabled()) {
+            return false;
+        }
+
+        if (self::matchesAnyPrefix($path, self::BLOCKED_ANY_METHOD_PREFIXES)) {
+            return true;
+        }
+
+        $upperMethod = strtoupper(trim($method));
+        if (in_array($upperMethod, ['GET', 'HEAD', 'OPTIONS'], true)) {
+            return false;
+        }
+
+        return self::matchesAnyPrefix($path, self::READ_ONLY_INTEGRATION_PREFIXES)
+            || self::matchesAnyPrefix($path, self::BLOCKED_WRITE_PREFIXES);
+    }
+
+    /**
+     * @param list<string> $prefixes
+     */
+    private static function matchesAnyPrefix(string $path, array $prefixes): bool
+    {
+        $normalized = '/' . ltrim(trim($path), '/');
+        if ($normalized !== '/') {
+            $normalized = rtrim($normalized, '/');
+        }
+
+        foreach ($prefixes as $prefix) {
+            if ($normalized === $prefix || str_starts_with($normalized, $prefix . '/')) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public static function resetScheduleLabel(): string

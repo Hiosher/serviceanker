@@ -78,6 +78,7 @@ $router->addGlobalMiddleware(HttpsEnforcementMiddleware::class);
 $router->addGlobalMiddleware(\App\Middleware\MaintenanceModeMiddleware::class);
 $router->addGlobalMiddleware(CsrfMiddleware::class);
 $router->addGlobalMiddleware(RevisorReadOnlyMiddleware::class);
+$router->addGlobalMiddleware(\App\Middleware\DemoModeRestrictionMiddleware::class);
 
 // 6. Routen aus app/Config/routes.php laden
 $routesFile = BASE_PATH . '/app/Config/routes.php';

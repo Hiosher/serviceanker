@@ -12,6 +12,7 @@ use App\Core\UrlSafetyValidator;
 use App\DTOs\DemoLoginRequestDto;
 use App\Exceptions\ValidationException;
 use App\Middleware\CsrfMiddleware;
+use App\Middleware\DemoModeRestrictionMiddleware;
 use App\Middleware\RevisorReadOnlyMiddleware;
 use App\Repositories\AuditLogRepository;
 use App\Repositories\UserRepository;
@@ -207,6 +208,7 @@ final class DemoModeTest
             $this->testFooterAndPortalUrlHelpers();
             $this->testDemoRoleAuthenticationAndAuditTrail();
             $this->testMiddlewareDemoExceptions();
+            $this->testIntegrationWebhookDirectoryRestrictions();
         } finally {
             $this->restoreEnv();
         }
@@ -570,6 +572,70 @@ final class DemoModeTest
         $this->assertTrue($passedSwitch, 'RevisorReadOnlyMiddleware erlaubt /demo/switch-role im Demo-Modus');
         Session::remove('role_slug');
         Session::remove('base_role');
+    }
+
+    private function testIntegrationWebhookDirectoryRestrictions(): void
+    {
+        // Im Normalbetrieb (APP_DEMO_MODE=false) blockiert nichts
+        $this->setEnv('APP_DEMO_MODE', 'false');
+        $this->assertFalse(DemoMode::isBlockedIntegrationRequest('POST', '/admin/webhooks'), 'Webhooks im Normalbetrieb nicht blockiert');
+        $this->assertFalse(DemoMode::isBlockedIntegrationRequest('POST', '/admin/ldap'), 'LDAP im Normalbetrieb nicht blockiert');
+
+        $mw = new DemoModeRestrictionMiddleware();
+        $normalReq = new Request('POST', '/admin/webhooks', [], [], [], '127.0.0.1', 'test');
+        $passedNormal = false;
+        $mw->handle($normalReq, static function () use (&$passedNormal): bool {
+            $passedNormal = true;
+            return true;
+        });
+        $this->assertTrue($passedNormal, 'DemoModeRestrictionMiddleware ist bei APP_DEMO_MODE=false ein No-Op');
+
+        // Im Demo-Modus (APP_DEMO_MODE=true): Leseansichten (GET) bleiben sichtbar, Schreib-/Trigger-Requests sind gesperrt
+        $this->setEnv('APP_DEMO_MODE', 'true');
+
+        foreach (['/admin/ldap', '/admin/webhooks', '/admin/security/sso', '/admin/scim', '/admin/cmdb/external', '/admin/cmdb/api-keys', '/admin/mail-accounts', '/admin/mail', '/admin/llm'] as $readPath) {
+            $this->assertTrue(DemoMode::isReadOnlyIntegrationPath($readPath), "Pfad '{$readPath}' zeigt Demo-Leseansicht-Banner");
+            $this->assertFalse(DemoMode::isBlockedIntegrationRequest('GET', $readPath), "GET '{$readPath}' bleibt im Demo-Modus als Leseansicht erreichbar");
+            $this->assertTrue(DemoMode::isBlockedIntegrationRequest('POST', $readPath), "POST '{$readPath}' ist im Demo-Modus blockiert");
+        }
+
+        // Auch Subpfade, Webhook-/API-Endpunkte & Outbound-GETs sind blockiert
+        $blockedCases = [
+            ['POST', '/admin/webhooks/5/test'],
+            ['POST', '/admin/webhooks/tokens'],
+            ['POST', '/admin/ldap/mappings'],
+            ['POST', '/api/ldap/test-connection'],
+            ['GET',  '/api/ldap/browse-groups'],
+            ['POST', '/admin/scim/tokens'],
+            ['GET',  '/api/scim/v2/Users'],
+            ['POST', '/api/scim/v2/Users'],
+            ['GET',  '/auth/oidc/redirect'],
+            ['POST', '/admin/cmdb/external/1/sync-now'],
+            ['POST', '/api/v1/cmdb/ingest'],
+            ['POST', '/api/v1/inbound/monitoring-alert'],
+            ['POST', '/admin/mail-accounts/1/toggle'],
+            ['POST', '/api/admin/mail-accounts/1/send-test'],
+            ['POST', '/admin/llm'],
+            ['GET',  '/api/admin/llm/models'],
+            ['POST', '/admin/settings/ssl'],
+            ['POST', '/admin/settings/https'],
+            ['POST', '/admin/settings/maintenance'],
+            ['POST', '/admin/gdpr/run'],
+            ['POST', '/api/admin/database/start-migration'],
+        ];
+        foreach ($blockedCases as [$method, $path]) {
+            $this->assertTrue(DemoMode::isBlockedIntegrationRequest($method, $path), "{$method} {$path} wird im Demo-Modus gesperrt");
+        }
+
+        // Reguläre Fachfunktionen (Tickets, CMDB, Changes, Grant-Generator) bleiben im Demo-Modus schreibbar
+        foreach ([
+            ['POST', '/tickets'],
+            ['POST', '/changes'],
+            ['POST', '/cmdb'],
+            ['POST', '/api/admin/database/generate-grants'],
+        ] as [$method, $path]) {
+            $this->assertFalse(DemoMode::isBlockedIntegrationRequest($method, $path), "{$method} {$path} bleibt im Demo-Modus testbar");
+        }
     }
 
     private function createService(PDO $pdo): DemoModeService

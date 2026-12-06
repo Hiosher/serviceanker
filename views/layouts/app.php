@@ -203,6 +203,12 @@ $currentUsername = (string) ($currentUser['username'] ?? '');
         <div class="app-scroll-area">
             <main class="app-content">
                 <?php require dirname(__DIR__) . '/partials/flash_messages.php'; ?>
+                <?php if ($isDemoModeActive && \App\Core\DemoMode::isReadOnlyIntegrationPath($currentPath)): ?>
+                    <div class="alert alert-warning mb-lg" role="status">
+                        <?= svg_icon('lock') ?>
+                        <strong>Demo-Schreibschutz aktiv:</strong> Schnittstellen, Webhooks, Verzeichnisdienste (LDAP/SSO/SCIM), E-Mail-Postfächer und externe Integrationen stehen in der öffentlichen Live-Demo ausschließlich als Leseansicht zur Verfügung.
+                    </div>
+                <?php endif; ?>
                 <?= $content ?>
             </main>
             <footer class="app-legal-footer" aria-label="Lizenz- und Quellcode-Hinweis">
