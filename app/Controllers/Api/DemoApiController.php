@@ -43,6 +43,10 @@ final readonly class DemoApiController
             return;
         }
 
+        if (function_exists('set_time_limit')) {
+            @set_time_limit(180);
+        }
+
         try {
             $result = $this->demoModeService->resetDemoInstance(
                 triggerSource: 'api_webhook',

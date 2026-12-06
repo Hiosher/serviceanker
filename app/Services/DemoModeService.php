@@ -368,7 +368,8 @@ final class DemoModeService
                  failed_login_attempts = 0,
                  locked_until = NULL,
                  totp_enabled = 0,
-                 totp_secret_enc = NULL,
+                 totp_secret_encrypted = NULL,
+                 totp_recovery_codes_hash = NULL,
                  is_active = 1
              WHERE username = :username"
         );
