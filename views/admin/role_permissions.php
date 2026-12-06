@@ -8,8 +8,11 @@ declare(strict_types=1);
  * @var list<\App\Models\PermissionGrantRequest>|null $rolePendingGrants
  * @var list<string>|null $dualControlSlugs
  */
+$isDemoProtectedRole = \App\Core\DemoMode::isEnabled()
+    && \App\Core\DemoMode::isProtectedRole($role->isSystem, (string) $role->slug);
 $canManageRoles = \App\Core\Session::hasPermission('role.manage')
-    && \App\Core\Session::get('role_slug') !== 'revisor';
+    && \App\Core\Session::get('role_slug') !== 'revisor'
+    && !$isDemoProtectedRole;
 
 $coreAdminPermissions = ['user.manage', 'role.manage', 'system.settings'];
 $dualControlPerms = $dualControlSlugs ?? [];
@@ -71,7 +74,11 @@ $moduleLabels = [
             </div>
         <?php endif; ?>
 
-        <?php if (!$canManageRoles): ?>
+        <?php if ($isDemoProtectedRole): ?>
+            <div class="alert alert-warning mb-lg">
+                Demo-Schutz aktiv: Standard-Rollen sind im öffentlichen Demo-Modus schreibgeschützt und können nur eingesehen werden.
+            </div>
+        <?php elseif (!$canManageRoles): ?>
             <div class="alert alert-warning mb-lg">
                 Leseansicht: Du hast keine Bearbeitungsrechte für Rollenberechtigungen.
             </div>
@@ -106,6 +113,9 @@ $moduleLabels = [
                 $totalInModule = count($permissions);
                 $activeInModule = 0;
                 foreach ($permissions as $p) {
+                    if (\App\Core\DemoMode::isPermissionForbiddenInDemo((string) $p->slug)) {
+                        continue;
+                    }
                     if (in_array($p->slug, $rolePermissions, true) || isset($pendingByPerm[$p->slug])) {
                         $activeInModule++;
                     }
@@ -136,12 +146,13 @@ $moduleLabels = [
                         <div class="adm-rbac-perm-grid">
                             <?php foreach ($permissions as $perm): ?>
                                 <?php
-                                $isChecked = in_array($perm->slug, $rolePermissions, true);
+                                $isDemoForbiddenPerm = \App\Core\DemoMode::isPermissionForbiddenInDemo((string) $perm->slug);
+                                $isChecked = !$isDemoForbiddenPerm && in_array($perm->slug, $rolePermissions, true);
                                 $isCoreLocked = ($role->slug === 'admin' && in_array($perm->slug, $coreAdminPermissions, true));
                                 $isDualControl = $perm->requiresDualControl || in_array($perm->slug, $dualControlPerms, true);
-                                $pendingGrant = $pendingByPerm[$perm->slug] ?? null;
+                                $pendingGrant = $isDemoForbiddenPerm ? null : ($pendingByPerm[$perm->slug] ?? null);
                                 $itemClasses = 'adm-rbac-perm-item';
-                                if (!$canManageRoles || $isCoreLocked) {
+                                if (!$canManageRoles || $isCoreLocked || $isDemoForbiddenPerm) {
                                     $itemClasses .= ' is-readonly';
                                 }
                                 if ($pendingGrant !== null) {
@@ -149,7 +160,9 @@ $moduleLabels = [
                                 }
                                 ?>
                                 <label class="<?= $itemClasses ?>">
-                                    <?php if ($isCoreLocked): ?>
+                                    <?php if ($isDemoForbiddenPerm): ?>
+                                        <input type="checkbox" disabled class="adm-rbac-perm-check">
+                                    <?php elseif ($isCoreLocked): ?>
                                         <input type="hidden" name="permissions[]" value="<?= e((string) $perm->slug) ?>" data-perm-locked="<?= e((string) $module) ?>">
                                         <input type="checkbox" checked disabled class="adm-rbac-perm-check">
                                     <?php else: ?>
@@ -160,6 +173,9 @@ $moduleLabels = [
                                         <div class="adm-rbac-perm-header">
                                             <strong class="adm-rbac-perm-slug"><?= e((string) $perm->slug) ?></strong>
                                             <div class="adm-rbac-perm-badges">
+                                                <?php if ($isDemoForbiddenPerm): ?>
+                                                    <span class="badge badge-danger" title="Aus Datenschutzgründen im öffentlichen Demo-Modus dauerhaft deaktiviert">In Demo gesperrt</span>
+                                                <?php endif; ?>
                                                 <?php if ($isCoreLocked): ?>
                                                     <span class="badge badge-warning">Fixiert</span>
                                                 <?php endif; ?>

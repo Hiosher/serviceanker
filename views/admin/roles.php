@@ -172,9 +172,15 @@ $canManageRoles = \App\Core\Session::hasPermission('role.manage')
                                 </span>
                             </td>
                             <td class="adm-rbac-actions-cell">
+                                <?php $isDemoLockedRole = \App\Core\DemoMode::isEnabled() && \App\Core\DemoMode::isProtectedRole($r->isSystem, (string) $r->slug); ?>
                                 <div class="action-group">
+                                    <?php if ($isDemoLockedRole): ?>
+                                        <span class="badge badge-neutral" title="Standard-Rollen sind im öffentlichen Demo-Modus schreibgeschützt">
+                                            <?= svg_icon('lock') ?> Demo-geschützt
+                                        </span>
+                                    <?php endif; ?>
                                     <a href="/admin/roles/<?= (int) $r->id ?>/permissions" class="btn btn-sm btn-outline">
-                                        Berechtigungen
+                                        <?= $isDemoLockedRole ? 'Berechtigungen ansehen' : 'Berechtigungen' ?>
                                     </a>
 
                                     <?php if ($canManageRoles && !$r->isSystem): ?>

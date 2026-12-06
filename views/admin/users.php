@@ -158,8 +158,14 @@ $hasActiveFilters = $filters['q'] !== '' || $filters['is_active'] !== '' || $fil
                                         : '<span class="text-muted">Nie</span>' ?>
                                 </td>
                                 <?php if ($canManageUsers): ?>
+                                    <?php $isDemoLockedUser = \App\Core\DemoMode::isEnabled() && \App\Core\DemoMode::isProtectedUsername((string) $u->username); ?>
                                     <td class="adm-usr-actions-cell">
                                         <div class="action-group">
+                                            <?php if ($isDemoLockedUser): ?>
+                                                <span class="badge badge-neutral" title="Standard-Benutzer sind im öffentlichen Demo-Modus schreibgeschützt">
+                                                    <?= svg_icon('lock') ?> Demo-Standardkonto
+                                                </span>
+                                            <?php else: ?>
                                             <a href="/admin/users/<?= (int) $u->id ?>/edit" class="btn btn-sm btn-outline">
                                                 <?= svg_icon('edit') ?> Bearbeiten
                                             </a>
@@ -199,6 +205,7 @@ $hasActiveFilters = $filters['q'] !== '' || $filters['is_active'] !== '' || $fil
                                                         <?= svg_icon('check') ?> Reaktivieren
                                                     </button>
                                                 </form>
+                                            <?php endif; ?>
                                             <?php endif; ?>
                                         </div>
                                     </td>

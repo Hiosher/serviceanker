@@ -33,6 +33,22 @@ final class DemoMode
         'revisor',
     ];
 
+    /** @var list<string> Standard-Rollen-Slugs, die im Demo-Modus nicht verändert werden dürfen */
+    private const PROTECTED_ROLE_SLUGS = [
+        'admin',
+        'teamlead',
+        'agent',
+        'approver',
+        'requester',
+        'revisor',
+        'asset_manager',
+    ];
+
+    /** @var list<string> Berechtigungen, die im öffentlichen Demo-Modus niemals vergeben oder aktiv sein dürfen */
+    private const FORBIDDEN_DEMO_PERMISSIONS = [
+        'audit.view_ip',
+    ];
+
     /**
      * Gibt zurück, ob der öffentliche Demo-Modus explizit per `APP_DEMO_MODE=true` aktiviert ist.
      */
@@ -156,6 +172,76 @@ final class DemoMode
                 "Im öffentlichen Demo-Modus ist {$actionLabel} für das geschützte Demo-Konto '{$username}' deaktiviert."
             );
         }
+    }
+
+    /**
+     * Prüft, ob es sich um eine geschützte Standard- bzw. Systemrolle handelt.
+     */
+    public static function isProtectedRole(bool $isSystem, string $slug = ''): bool
+    {
+        if ($isSystem) {
+            return true;
+        }
+        return in_array(strtolower(trim($slug)), self::PROTECTED_ROLE_SLUGS, true);
+    }
+
+    /**
+     * Verhindert das Bearbeiten oder Ändern von Standard-/Systemrollen im öffentlichen Demo-Modus.
+     */
+    public static function assertDemoRoleMutable(bool $isSystem, string $slug, string $actionLabel = 'Diese Rollenänderung'): void
+    {
+        if (self::isEnabled() && self::isProtectedRole($isSystem, $slug)) {
+            throw new ValidationException(
+                "Im öffentlichen Demo-Modus ist {$actionLabel} für die Standard-Rolle '{$slug}' deaktiviert."
+            );
+        }
+    }
+
+    /**
+     * @return list<string>
+     */
+    public static function forbiddenPermissions(): array
+    {
+        return self::FORBIDDEN_DEMO_PERMISSIONS;
+    }
+
+    /**
+     * Gibt true zurück, wenn eine Berechtigung im öffentlichen Demo-Modus strikt verboten ist (z. B. audit.view_ip).
+     */
+    public static function isPermissionForbiddenInDemo(string $permissionSlug): bool
+    {
+        return self::isEnabled()
+            && in_array(strtolower(trim($permissionSlug)), self::FORBIDDEN_DEMO_PERMISSIONS, true);
+    }
+
+    /**
+     * Blockiert die Vergabe oder Beantragung im Demo-Modus verbotener Berechtigungen.
+     */
+    public static function assertPermissionAllowedInDemo(string $permissionSlug): void
+    {
+        if (self::isPermissionForbiddenInDemo($permissionSlug)) {
+            throw new ValidationException(
+                "Im öffentlichen Demo-Modus darf die Berechtigung '{$permissionSlug}' aus Datenschutzgründen niemals vergeben werden."
+            );
+        }
+    }
+
+    /**
+     * Filtert im Demo-Modus strikt verbotene Berechtigungen aus einer Laufzeit-Permission-Liste heraus.
+     *
+     * @param list<string> $permissions
+     * @return list<string>
+     */
+    public static function filterRuntimePermissions(array $permissions): array
+    {
+        if (!self::isEnabled()) {
+            return $permissions;
+        }
+
+        return array_values(array_filter(
+            $permissions,
+            static fn(string $slug): bool => !in_array(strtolower(trim($slug)), self::FORBIDDEN_DEMO_PERMISSIONS, true)
+        ));
     }
 
     public static function resetScheduleLabel(): string

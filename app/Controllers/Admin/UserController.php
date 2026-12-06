@@ -131,6 +131,14 @@ final readonly class UserController
             Response::redirect('/admin/users');
         }
 
+        if (\App\Core\DemoMode::isEnabled() && \App\Core\DemoMode::isProtectedUsername($user->username)) {
+            Session::flash(
+                'warning',
+                "Im öffentlichen Demo-Modus ist das Standard-Benutzerkonto '{$user->username}' schreibgeschützt und kann nicht bearbeitet werden."
+            );
+            Response::redirect('/admin/users');
+        }
+
         $permRepo = $this->permissionRepository ?? \App\Core\Container::getInstance()->get(PermissionRepository::class);
         $dualControlSlugs = $permRepo->findDualControlSlugs();
 

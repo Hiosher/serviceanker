@@ -213,7 +213,9 @@ final readonly class AuthService
             throw $e;
         }
 
-        $permissions = $this->userRepository->findPermissionSlugsByRoleId($user->roleId);
+        $permissions = \App\Core\DemoMode::filterRuntimePermissions(
+            $this->userRepository->findPermissionSlugsByRoleId($user->roleId)
+        );
         $updatedUser = $this->userRepository->findById($user->id) ?? $user;
 
         return [

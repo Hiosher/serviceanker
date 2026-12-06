@@ -126,6 +126,11 @@ final class Session
             return false;
         }
 
+        // Im öffentlichen Demo-Modus (F-073) sind sensible Datenschutz-Rechte (audit.view_ip) strikt gesperrt
+        if (DemoMode::isPermissionForbiddenInDemo($permissionSlug)) {
+            return false;
+        }
+
         $roleSlug = self::get('role_slug') ?? (self::get('user')['role_slug'] ?? '');
         if ($roleSlug === 'admin' && !in_array($permissionSlug, self::STRICT_PERMISSIONS, true)) {
             return true;

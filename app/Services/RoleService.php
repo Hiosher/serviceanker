@@ -93,6 +93,10 @@ final class RoleService
             throw new ValidationException("Eine Rolle mit dem Slug '{$slug}' existiert bereits.");
         }
 
+        foreach ($dto->permissionSlugs as $permSlug) {
+            \App\Core\DemoMode::assertPermissionAllowedInDemo($permSlug);
+        }
+
         // Privilege-Ceiling & Schutz privilegierter Basisrollen bei Rollenerstellung
         if ($dto->actorBaseRole !== null && $dto->actorBaseRole !== UserRole::ADMIN) {
             if ($dto->baseRole === UserRole::ADMIN || $dto->baseRole === UserRole::REVISOR) {
@@ -213,6 +217,8 @@ final class RoleService
         if ($role === null) {
             throw new ValidationException('Rolle nicht gefunden.');
         }
+
+        \App\Core\DemoMode::assertDemoRoleMutable($role->isSystem, $role->slug, 'die Bearbeitung');
 
         $name = trim($dto->name);
         if ($name === '') {
@@ -420,6 +426,8 @@ final class RoleService
             throw new ValidationException('Benutzer nicht gefunden.');
         }
 
+        \App\Core\DemoMode::assertDemoAccountMutable($targetUser->username, 'die Rollenzuweisung');
+
         $existing = $this->permissionGrantRepo->findPendingRoleAssignmentByRoleAndUser($role->id, $targetUser->id);
         if ($existing !== null) {
             return $existing->id;
@@ -471,6 +479,12 @@ final class RoleService
         $role = $this->roleRepository->findById($dto->roleId);
         if ($role === null) {
             throw new ValidationException('Rolle nicht gefunden.');
+        }
+
+        \App\Core\DemoMode::assertDemoRoleMutable($role->isSystem, $role->slug, 'die Bearbeitung der Berechtigungen');
+
+        foreach ($dto->permissionSlugs as $permSlug) {
+            \App\Core\DemoMode::assertPermissionAllowedInDemo($permSlug);
         }
 
         // Schutz der Kernberechtigungen für die Administrator-Rolle
@@ -685,6 +699,9 @@ final class RoleService
                 } elseif ($request->grantType === PermissionGrantType::ROLE_ASSIGNMENT && $request->targetUserId !== null && $request->roleId !== null) {
                     // 4AP- & Lockout-Schutz: Mindestens zwei aktive Admins müssen erhalten bleiben
                     $targetUser = $this->userRepository->findById($request->targetUserId);
+                    if ($targetUser !== null) {
+                        \App\Core\DemoMode::assertDemoAccountMutable($targetUser->username, 'die Rollenzuweisung');
+                    }
                     $targetRole = $this->roleRepository->findById($request->roleId);
                     if (
                         $targetUser !== null
@@ -721,6 +738,15 @@ final class RoleService
                     ));
                 } else {
                     // Berechtigung der Rolle zuweisen
+                    if ($request->permissionSlug !== null && $request->permissionSlug !== '') {
+                        \App\Core\DemoMode::assertPermissionAllowedInDemo($request->permissionSlug);
+                    }
+                    if (\App\Core\DemoMode::isEnabled() && $request->roleId !== null) {
+                        $targetRole = $this->roleRepository->findById($request->roleId);
+                        if ($targetRole !== null) {
+                            \App\Core\DemoMode::assertDemoRoleMutable($targetRole->isSystem, $targetRole->slug, 'die Zuweisung von Berechtigungen');
+                        }
+                    }
                     if ($request->roleId !== null && $request->permissionSlug !== null && $request->permissionSlug !== '') {
                         $permIds = $this->permissionRepository->findIdsBySlugs([$request->permissionSlug]);
                         if (isset($permIds[0])) {
@@ -826,6 +852,8 @@ final class RoleService
         if ($role === null) {
             throw new ValidationException('Rolle nicht gefunden.');
         }
+
+        \App\Core\DemoMode::assertDemoRoleMutable($role->isSystem, $role->slug, 'das Löschen');
 
         if ($role->isSystem) {
             throw new ValidationException('Systemrollen können nicht gelöscht werden.');

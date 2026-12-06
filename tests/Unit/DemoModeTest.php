@@ -196,6 +196,7 @@ final class DemoModeTest
             $this->testResetTokenValidation();
             $this->testOutboundAndSystemGuardsInDemoMode();
             $this->testProtectedDemoAccounts();
+            $this->testProtectedDemoRolesAndForbiddenAuditIpPermission();
             $this->testFooterAndPortalUrlHelpers();
             $this->testDemoRoleAuthenticationAndAuditTrail();
             $this->testMiddlewareDemoExceptions();
@@ -344,6 +345,59 @@ final class DemoModeTest
         $this->assertions++;
     }
 
+    private function testProtectedDemoRolesAndForbiddenAuditIpPermission(): void
+    {
+        // Im Normalbetrieb (APP_DEMO_MODE=false) sind Standard-Rollen und audit.view_ip nicht durch DemoMode blockiert
+        $this->setEnv('APP_DEMO_MODE', 'false');
+        $this->assertFalse(DemoMode::isPermissionForbiddenInDemo('audit.view_ip'), 'audit.view_ip ist außerhalb des Demo-Modus nicht verboten');
+        $this->assertSame(['ticket.work', 'audit.view_ip'], DemoMode::filterRuntimePermissions(['ticket.work', 'audit.view_ip']), 'filterRuntimePermissions verändert Rechte außerhalb des Demo-Modus nicht');
+
+        // Im Demo-Modus (APP_DEMO_MODE=true)
+        $this->setEnv('APP_DEMO_MODE', 'true');
+
+        // 1. Standard-/Systemrollen sind schreibgeschützt
+        foreach (['admin', 'teamlead', 'agent', 'approver', 'requester', 'revisor'] as $sysSlug) {
+            $this->assertTrue(DemoMode::isProtectedRole(true, $sysSlug), "Systemrolle '{$sysSlug}' ist geschützt");
+            $blocked = false;
+            try {
+                DemoMode::assertDemoRoleMutable(true, $sysSlug, 'die Bearbeitung');
+            } catch (ValidationException) {
+                $blocked = true;
+            }
+            $this->assertTrue($blocked, "Änderungen an der Standard-Rolle '{$sysSlug}' werden im Demo-Modus blockiert");
+        }
+
+        // Eigene Custom-Rollen bleiben bearbeitbar
+        $this->assertFalse(DemoMode::isProtectedRole(false, 'custom_facility'), 'Custom-Rolle ist nicht geschützt');
+        DemoMode::assertDemoRoleMutable(false, 'custom_facility', 'die Bearbeitung');
+        $this->assertions++;
+
+        // 2. audit.view_ip ist im Demo-Modus strikt verboten
+        $this->assertTrue(DemoMode::isPermissionForbiddenInDemo('audit.view_ip'), 'audit.view_ip ist im Demo-Modus verboten');
+        $this->assertFalse(DemoMode::isPermissionForbiddenInDemo('audit.view'), 'audit.view bleibt im Demo-Modus erlaubt');
+
+        $ipPermBlocked = false;
+        try {
+            DemoMode::assertPermissionAllowedInDemo('audit.view_ip');
+        } catch (ValidationException) {
+            $ipPermBlocked = true;
+        }
+        $this->assertTrue($ipPermBlocked, 'Vergabe von audit.view_ip wirft im Demo-Modus eine ValidationException');
+
+        $filtered = DemoMode::filterRuntimePermissions(['audit.view', 'audit.view_ip', 'ticket.work']);
+        $this->assertSame(['audit.view', 'ticket.work'], $filtered, 'filterRuntimePermissions entfernt audit.view_ip zuverlässig');
+
+        // 3. Session::hasPermission('audit.view_ip') liefert im Demo-Modus selbst für Admin mit Recht in Session false
+        Session::set('user_id', 1);
+        Session::set('role_slug', 'admin');
+        Session::set('permissions', ['audit.view', 'audit.view_ip']);
+        $this->assertFalse(Session::hasPermission('audit.view_ip'), 'Session::hasPermission(audit.view_ip) ist im Demo-Modus immer false');
+        $this->assertTrue(Session::hasPermission('audit.view'), 'Session::hasPermission(audit.view) bleibt für Admin true');
+        Session::remove('user_id');
+        Session::remove('role_slug');
+        Session::remove('permissions');
+    }
+
     private function testFooterAndPortalUrlHelpers(): void
     {
         $this->setEnv('APP_HOMEPAGE_URL', 'https://serviceanker.org');
@@ -404,8 +458,8 @@ final class DemoModeTest
             'first_name' => 'Rita',
             'last_name'  => 'Revisor',
         ]);
-        $pdo->rolePermissions[2] = ['ticket.work', 'cmdb.view'];
-        $pdo->rolePermissions[5] = ['audit.view'];
+        $pdo->rolePermissions[2] = ['ticket.work', 'cmdb.view', 'audit.view_ip'];
+        $pdo->rolePermissions[5] = ['audit.view', 'audit.view_ip'];
 
         $service = $this->createService($pdo);
 
@@ -419,6 +473,7 @@ final class DemoModeTest
         ));
         $this->assertSame('agent', $loginRes['user']->username, '1-Klick-Login liefert Demo-Agent');
         $this->assertTrue(in_array('ticket.work', $loginRes['permissions'], true), 'Berechtigungen der Demo-Rolle geladen');
+        $this->assertFalse(in_array('audit.view_ip', $loginRes['permissions'], true), 'audit.view_ip wird beim Demo-Login herausgefiltert');
 
         // Rollenwechsel zu Revisor
         $switchRes = $service->authenticateDemoRole(new DemoLoginRequestDto(

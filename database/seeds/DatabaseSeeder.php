@@ -312,7 +312,9 @@ final class DatabaseSeeder
                     'procurement.view.all', 'procurement.gate.decide', 'procurement.pdf.export',
                     'procurement.clarification.request',
                 ],
-                'admin' => array_keys($permMap),
+                'admin' => \App\Core\DemoMode::isEnabled()
+                    ? array_values(array_diff(array_keys($permMap), \App\Core\DemoMode::forbiddenPermissions()))
+                    : array_keys($permMap),
             ];
 
             $stmtCheckRp = $pdo->prepare("SELECT 1 FROM `role_permissions` WHERE `role_id` = :role_id AND `permission_id` = :permission_id LIMIT 1");

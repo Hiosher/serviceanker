@@ -118,7 +118,9 @@ final class DemoModeService
             throw $e;
         }
 
-        $permissions = $this->userRepository->findPermissionSlugsByRoleId($user->roleId);
+        $permissions = DemoMode::filterRuntimePermissions(
+            $this->userRepository->findPermissionSlugsByRoleId($user->roleId)
+        );
 
         return [
             'user'        => $user,
@@ -176,6 +178,9 @@ final class DemoModeService
 
         // 4. Für alle Demo-Seed-Konten Kennwortwechsel-Zwang und etwaige Lockouts zurücksetzen
         $this->normalizeDemoSeedAccounts();
+
+        // 4b. Datenschutz im öffentlichen Demo-Modus: Verbotene Rechte (z. B. audit.view_ip) aus allen Rollen entfernen
+        $this->revokeForbiddenDemoPermissions();
 
         // 5. Reset revisionssicher im frischen Audit-Log festhalten
         $nowUtc = $this->clock->now();
@@ -376,6 +381,35 @@ final class DemoModeService
 
         foreach ($usernames as $username) {
             $stmt->execute([':username' => $username]);
+        }
+    }
+
+    /**
+     * Entfernt im Demo-Modus strikt verbotene Berechtigungen (z. B. `audit.view_ip`)
+     * aus allen Rollenzuordnungen und etwaigen Freigabeanträgen.
+     */
+    private function revokeForbiddenDemoPermissions(): void
+    {
+        $forbiddenSlugs = DemoMode::forbiddenPermissions();
+        if ($forbiddenSlugs === []) {
+            return;
+        }
+
+        $stmtFindPerm = $this->pdo->prepare('SELECT id FROM permissions WHERE slug = :slug');
+        $stmtDeleteRp = $this->pdo->prepare('DELETE FROM role_permissions WHERE permission_id = :permission_id');
+        $stmtDeleteGrant = $this->pdo->prepare('DELETE FROM permission_grant_requests WHERE permission_slug = :slug');
+
+        foreach ($forbiddenSlugs as $slug) {
+            $stmtFindPerm->execute([':slug' => $slug]);
+            $permId = $stmtFindPerm->fetchColumn();
+            if ($permId !== false && (int) $permId > 0) {
+                $stmtDeleteRp->execute([':permission_id' => (int) $permId]);
+            }
+            try {
+                $stmtDeleteGrant->execute([':slug' => $slug]);
+            } catch (Throwable) {
+                // Tabelle ggf. in älterem/minimalem Test-Schema nicht vorhanden
+            }
         }
     }
 }

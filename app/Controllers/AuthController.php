@@ -508,12 +508,14 @@ final readonly class AuthController
 
     private function establishAuthenticatedSession(User $user, array $permissions): void
     {
+        $effectivePermissions = DemoMode::filterRuntimePermissions($permissions);
+
         Session::regenerate();
         Session::set('user_id', $user->id);
         Session::set('role_id', $user->roleId);
         Session::set('role_slug', $user->role->value);
         Session::set('base_role', $user->role->value);
-        Session::set('permissions', $permissions);
+        Session::set('permissions', $effectivePermissions);
         Session::set('must_change_password', $user->mustChangePassword);
         Session::set('auth_password_sig', hash('sha256', $user->passwordHash));
         Session::set('user', [
