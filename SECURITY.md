@@ -17,7 +17,7 @@ Bitte melde vermutete Sicherheitslücken **nicht** über öffentliche GitHub-Iss
 
 Nutze stattdessen ausschließlich das vertrauliche **GitHub Private Vulnerability Reporting (Security Advisories)** dieses Repositories:
 
-- **Vertrauliche Meldung erstellen:** https://github.com/Hiosher/serviceanker/security/advisories/new
+- **Vertrauliche Meldung erstellen:** [https://github.com/Hiosher/serviceanker/security/advisories/new](https://github.com/Hiosher/serviceanker/security/advisories/new)
 
 ### Hilfreiche Angaben für eine schnelle Analyse
 - Betroffene Komponente, Route, Datei oder CLI-Skript

@@ -10,7 +10,7 @@ Deutschland
 
 ## Kontakt
 
-* **E-Mail:** kontakt@serviceanker.org
+* **E-Mail:** [kontakt@serviceanker.org](mailto:kontakt@serviceanker.org)
 * **GitHub-Projekt:** [https://github.com/Hiosher/serviceanker](https://github.com/Hiosher/serviceanker)
 
 ## Verantwortlich für den Inhalt nach § 18 Abs. 2 MStV
@@ -22,8 +22,8 @@ Anschrift wie oben.
 
 Dieses Impressum gilt für folgende Angebote:
 
-* Projekt- und Dokumentationsportal: **https://serviceanker.org**
-* Öffentliche Live-Demo-Instanz: **https://demo.serviceanker.org**
+* Projekt- und Dokumentationsportal: **[https://serviceanker.org](https://serviceanker.org)**
+* Öffentliche Live-Demo-Instanz: **[https://demo.serviceanker.org](https://demo.serviceanker.org)**
 
 ## Lizenz- & Quellcode-Hinweis (GNU AGPL-3.0)
 

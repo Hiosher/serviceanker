@@ -62,6 +62,7 @@ markdown_extensions:
   - tables
   - toc:
       permalink: true
+      slugify: !!python/name:markdown.extensions.toc.slugify_unicode
   - pymdownx.details
   - pymdownx.superfences
   - pymdownx.highlight:
@@ -133,6 +134,7 @@ nav:
       - Produkt-Roadmap: technik/roadmap.md
   - Projekt & Rechtliches:
       - Mitwirken (Contributing): projekt/CONTRIBUTING.md
+      - Verhaltenskodex (Code of Conduct): projekt/CODE_OF_CONDUCT.md
       - Sicherheitsrichtlinie (Security): projekt/SECURITY.md
       - Änderungshistorie (Changelog): projekt/CHANGELOG.md
       - Lizenz (GNU AGPL-3.0): projekt/LICENSE.md

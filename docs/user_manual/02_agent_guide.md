@@ -78,7 +78,7 @@ In der Ticket-Übersicht (`/tickets`, `TicketController`) haben Bearbeiter stets
 
 ## 3. Der ITIL-Ticket-Lebenszyklus, Statusübergänge & Rollenberechtigungen
 
-ServiceAnker steuert den Ticket-Lebenszyklus über die [`TicketStateMachine`](../app/Services/TicketStateMachine.php). In den **Systemeinstellungen (`/admin/settings?tab=transitions`)** kann der Administrator festlegen, ob das System dem **strikten ITIL-v4-Regelwerk (`itil`)** folgt oder **individuell steuerbare Statusübergänge (`custom`)** (z. B. das *Praxis-/KMU-Preset*) nutzt.
+ServiceAnker steuert den Ticket-Lebenszyklus über die [`TicketStateMachine`](../../app/Services/TicketStateMachine.php). In den **Systemeinstellungen (`/admin/settings?tab=transitions`)** kann der Administrator festlegen, ob das System dem **strikten ITIL-v4-Regelwerk (`itil`)** folgt oder **individuell steuerbare Statusübergänge (`custom`)** (z. B. das *Praxis-/KMU-Preset*) nutzt.
 
 ### 3.1 Status-Übergangsdiagramm
 
@@ -100,7 +100,7 @@ stateDiagram-v2
 
 ### 3.2 Erlaubte Statusübergänge je Rolle und Modus (ITIL vs. Praxis / Individuell)
 
-Die [`TicketStateMachine`](../app/Services/TicketStateMachine.php) unterscheidet bei Statusübergängen nach vier Rollengruppen. Wichtig: Im operativen Ticketbetrieb teilen sich **Agent (`agent`)**, **Teamleiter (`teamlead`)**, **Asset-Manager (`asset_manager`)** und **Administrator (`admin`)** dieselbe Bearbeiter-Übergangsmatrix (IT-Staff).
+Die [`TicketStateMachine`](../../app/Services/TicketStateMachine.php) unterscheidet bei Statusübergängen nach vier Rollengruppen. Wichtig: Im operativen Ticketbetrieb teilen sich **Agent (`agent`)**, **Teamleiter (`teamlead`)**, **Asset-Manager (`asset_manager`)** und **Administrator (`admin`)** dieselbe Bearbeiter-Übergangsmatrix (IT-Staff).
 
 | Aktueller Status | IT-Personal (`agent`, `teamlead`, `asset_manager`, `admin`)<br>**Modus: Striktes ITIL-Regelwerk (`itil`)** | IT-Personal (`agent`, `teamlead`, `asset_manager`, `admin`)<br>**Modus: Praxis / KMU-Preset (`custom`)** | Melder / Endanwender (`requester`)<br>*(nur eigene Tickets)* | Freigeber (`approver`) & Prüfer (`revisor`) |
 | :--- | :--- | :--- | :--- | :--- |
@@ -114,7 +114,7 @@ Die [`TicketStateMachine`](../app/Services/TicketStateMachine.php) unterscheidet
 
 ### 3.3 Pflichtfelder & Bedingungen bei Statuswechseln
 
-Je nach Zielstatus prüft die [`TicketStateMachine`](../app/Services/TicketStateMachine.php) fachliche Pflichtangaben:
+Je nach Zielstatus prüft die [`TicketStateMachine`](../../app/Services/TicketStateMachine.php) fachliche Pflichtangaben:
 
 | Ziel-Status / Übergang | Bedingung / Pflichtfeld im Standard | Hintergrund |
 | :--- | :--- | :--- |

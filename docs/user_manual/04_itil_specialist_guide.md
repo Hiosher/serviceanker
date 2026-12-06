@@ -24,7 +24,7 @@
    - 3.1 [Krisen-Cockpit (/major-incidents)](#31-krisen-cockpit-major-incidents)
    - 3.2 [Major Incident deklarieren](#32-major-incident-deklarieren)
    - 3.3 [Der Live-War-Room (/major-incidents/{id}/war-room)](#33-der-live-war-room-major-incidentsidwar-room)
-   - 3.4 [Post-Incident Review (PIR) & Lessons Learned](#34-post-incident-review-pir--lessons-learned)
+   - 3.4 [Post-Incident Review (PIR) & Lessons Learned (`/major-incidents/{id}/pir`)](#34-post-incident-review-pir--lessons-learned-major-incidentsidpir)
 4. [CMDB & Asset-Verwaltung im Alltag](#4-cmdb--asset-verwaltung-im-alltag)
    - 4.1 [Assets suchen & Detailansicht verstehen](#41-assets-suchen--detailansicht-verstehen)
    - 4.2 [Assets mit Tickets verknüpfen](#42-assets-mit-tickets-verknüpfen)
@@ -243,7 +243,7 @@ Benutzer mit der Rolle `revisor` unterliegen strikten Kontrollen:
 ### 6.1 Das Read-Only- und Self-Service-Verhalten des Systems
 * Revisoren besitzen systemweiten Lesezugriff auf alle Tickets, Changes, Assets, Verträge, Lizenzen, IRM-Strukturen und Audit-Logs.
 * Als Mitarbeiter können Revisoren eigene Störungen melden (`ticket.create`), eigene Anträge verfolgen (`ticket.view.own`) sowie als disziplinarische Vorgesetzte Genehmigungen erteilen (`approval.decide`).
-* Operative Bearbeiterfunktionen (z. B. Statuswechsel an fremden Tickets, Zuweisungen, Change-Umsetzungen, Stammdatenänderungen) sind ausgeblendet und werden auf HTTP-Ebene durch die [`RevisorReadOnlyMiddleware`](../app/Middleware/RevisorReadOnlyMiddleware.php) mit `HTTP 403 Forbidden` abgewiesen.
+* Operative Bearbeiterfunktionen (z. B. Statuswechsel an fremden Tickets, Zuweisungen, Change-Umsetzungen, Stammdatenänderungen) sind ausgeblendet und werden auf HTTP-Ebene durch die [`RevisorReadOnlyMiddleware`](../../app/Middleware/RevisorReadOnlyMiddleware.php) mit `HTTP 403 Forbidden` abgewiesen.
 
 ### 6.2 Revisionssicheres Audit-Log durchsuchen & filtern
 Unter **Änderungsprotokoll / Audit-Log** (`AuditLogController`, `/audit`):

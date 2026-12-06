@@ -9,7 +9,7 @@ c/o IP-Management #10668
 Ludwig-Erhard-Straße 18  
 20459 Hamburg  
 Deutschland  
-E-Mail: kontakt@serviceanker.org
+E-Mail: [kontakt@serviceanker.org](mailto:kontakt@serviceanker.org)
 
 ## 2. Grundsatz: Datensparsamkeit & kein Tracking
 
