@@ -246,6 +246,8 @@ final class TotpService
             throw new ValidationException('Benutzer nicht gefunden.');
         }
 
+        \App\Core\DemoMode::assertDemoAccountMutable($user->username, 'die MFA-Aktivierung');
+
         $plainRecoveryCodes = $this->generateRecoveryCodes();
         $hashedCodes = array_map(fn(string $c): string => $this->hashRecoveryCode($c), $plainRecoveryCodes);
 
@@ -290,6 +292,11 @@ final class TotpService
      */
     public function disableTotp(int $userId, int $actorUserId, string $ipAddress, string $userAgent): void
     {
+        $user = $this->userRepository->findById($userId);
+        if ($user !== null) {
+            \App\Core\DemoMode::assertDemoAccountMutable($user->username, 'die MFA-Deaktivierung');
+        }
+
         $this->pdo->beginTransaction();
         try {
             $this->userRepository->updateTotp($userId, null, false, null);
@@ -319,6 +326,11 @@ final class TotpService
      */
     public function resetTotpByAdmin(int $targetUserId, int $adminUserId, string $ipAddress, string $userAgent): void
     {
+        $user = $this->userRepository->findById($targetUserId);
+        if ($user !== null) {
+            \App\Core\DemoMode::assertDemoAccountMutable($user->username, 'der MFA-Reset');
+        }
+
         $this->pdo->beginTransaction();
         try {
             $this->userRepository->resetTotp($targetUserId);
@@ -358,6 +370,8 @@ final class TotpService
         if ($user === null || !$user->totpEnabled || empty($user->totpSecretEncrypted)) {
             throw new ValidationException('TOTP ist für dieses Konto nicht aktiviert.');
         }
+
+        \App\Core\DemoMode::assertDemoAccountMutable($user->username, 'die Erneuerung von Wiederherstellungscodes');
 
         $plainRecoveryCodes = $this->generateRecoveryCodes();
         $hashedCodes = array_map(fn(string $c): string => $this->hashRecoveryCode($c), $plainRecoveryCodes);

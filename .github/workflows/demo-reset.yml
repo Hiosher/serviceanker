@@ -1,0 +1,45 @@
+name: Scheduled Demo Reset
+
+on:
+  schedule:
+    # Täglich um 02:00 UTC (03:00 MEZ / 04:00 MESZ)
+    - cron: '0 2 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: demo-reset
+  cancel-in-progress: false
+
+jobs:
+  reset-demo:
+    name: Reset demo.serviceanker.org
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger token-protected demo reset endpoint
+        env:
+          DEMO_RESET_URL: ${{ secrets.DEMO_RESET_URL }}
+          DEMO_RESET_TOKEN: ${{ secrets.DEMO_RESET_TOKEN }}
+        run: |
+          if [ -z "$DEMO_RESET_URL" ] || [ -z "$DEMO_RESET_TOKEN" ]; then
+            echo "DEMO_RESET_URL oder DEMO_RESET_TOKEN ist nicht als Repository-Secret hinterlegt – Schritt wird übersprungen."
+            exit 0
+          fi
+
+          HTTP_STATUS=$(curl -sS -o /tmp/demo_reset_response.json -w "%{http_code}" \
+            --max-time 180 \
+            -X POST "$DEMO_RESET_URL" \
+            -H "Authorization: Bearer ${DEMO_RESET_TOKEN}" \
+            -H "X-Demo-Reset-Token: ${DEMO_RESET_TOKEN}" \
+            -H "Accept: application/json")
+
+          echo "HTTP Status: ${HTTP_STATUS}"
+          cat /tmp/demo_reset_response.json || true
+          echo ""
+
+          if [ "$HTTP_STATUS" -ne 200 ]; then
+            echo "Demo-Reset fehlgeschlagen (HTTP ${HTTP_STATUS})."
+            exit 1
+          fi

@@ -25,7 +25,9 @@ serviceanker/                       # Repository-Root
 │   ├── PULL_REQUEST_TEMPLATE.md            # Verbindliche Pull-Request-Vorlage inkl. DCO- & CI-Checkliste
 │   └── workflows/                          # CI-Automatisierungen (Testing, Doku-Prüfung, DCO)
 │       ├── dco-check.yml                   # CI-Prüfung auf Developer Certificate of Origin (Signed-off-by)
-│       └── documentation-check.yml         # CI-Prüfung für Documentation-as-Code, GUI- & Security-Tests
+│       ├── demo-reset.yml                  # Geplanter täglicher Demo-Reset via Token-Endpunkt (demo.serviceanker.org)
+│       ├── documentation-check.yml         # CI-Prüfung für Documentation-as-Code, GUI- & Security-Tests
+│       └── pages.yml                       # GitHub-Pages-Build & -Deployment für serviceanker.org (MkDocs Material)
 ├── .gitignore                              # Ausschlussregeln für Git (Secrets, Runtime-Logs)
 ├── AGENTS.md                               # Richtlinien für KI-Agenten & Entwickler
 ├── app/                                    # Gesamter PHP-Anwendungscode (Namespace: App\)
@@ -72,6 +74,7 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── DatabaseMigrationApiController.php
 │   │   │   ├── DataManagementApiController.php
 │   │   │   ├── DeflectionController.php
+│   │   │   ├── DemoApiController.php
 │   │   │   ├── ExternalCmdbApiController.php
 │   │   │   ├── KpiController.php
 │   │   │   ├── LdapApiController.php
@@ -133,6 +136,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── CsvSafetyHelper.php
 │   │   ├── Database.php
 │   │   ├── DatabaseConnection.php
+│   │   ├── DemoMode.php
 │   │   ├── Env.php
 │   │   ├── EventDispatcher.php
 │   │   ├── IconHelper.php
@@ -217,6 +221,8 @@ serviceanker/                       # Repository-Root
 │   │   ├── DecidePermissionGrantDto.php
 │   │   ├── DecommissionServiceCenterDto.php
 │   │   ├── DeflectionSuggestionDto.php
+│   │   ├── DemoLoginRequestDto.php
+│   │   ├── DemoResetResultDto.php
 │   │   ├── Documentation/
 │   │   │   ├── DocumentationVisibilityItemDto.php
 │   │   │   └── SaveDocumentationVisibilityDto.php
@@ -754,6 +760,7 @@ serviceanker/                       # Repository-Root
 │       ├── CustomGroupService.php
 │       ├── DatabaseGrantGeneratorService.php
 │       ├── DatabaseMigrationService.php
+│       ├── DemoModeService.php
 │       ├── DocumentationVisibilityService.php
 │       ├── EmailTemplateService.php
 │       ├── ExportService.php
@@ -852,6 +859,7 @@ serviceanker/                       # Repository-Root
 │   ├── generate_install_report.php
 │   ├── ldap_sync.php
 │   ├── migrate.php                         # Führt neue SQL-Migrationen transaktional aus
+│   ├── reset_demo.php
 │   ├── seed.php                            # Spielt Basis-Rollen und Test-User ein
 │   ├── seed_irm.php
 │   ├── setup_baremetal.php
@@ -1235,6 +1243,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 070-dual-control-hardening-and-role-matrix-link.md
 │   │   ├── 071-decouple-change-management.md
 │   │   ├── 072-procurement-email-communication.md
+│   │   ├── 073-demo-mode-and-public-portal.md
 │   │   └── _template.md
 │   ├── FolderTree.md                       # Automatisierte Projekt- und Verzeichnisstruktur
 │   ├── gui_guidelines.md                   # GUI Design- & Gestaltungsrichtlinien
@@ -1285,6 +1294,7 @@ serviceanker/                       # Repository-Root
 │   │   └── 04_itil_specialist_guide.md     # Handbuch für ITIL-Spezialisten & Revisoren (ECM, MIM, Problem, CMDB & SAM)
 │   └── USER_MANUAL.md                      # Benutzer-Handbuch (Gesamtreferenz & Modul-Übersicht)
 ├── LICENSE                                 # GNU Affero General Public License v3.0 or later (AGPL-3.0-or-later)
+├── mkdocs.yml                              # MkDocs-Material-Konfiguration für das Projektportal (serviceanker.org)
 ├── public/                                 # DOCUMENT ROOT des Webservers (einziger öffentlich erreichbarer Ordner)
 │   ├── .htaccess                           # Apache URL-Rewriting auf index.php
 │   ├── assets/                             # Statische Web-Assets (CSS, JS, Icons)
@@ -1385,6 +1395,7 @@ serviceanker/                       # Repository-Root
 │       ├── CsatFeedbackLoopTest.php
 │       ├── DatabasePrivilegeHardeningTest.php
 │       ├── DeepLinkPostLoginRedirectTest.php
+│       ├── DemoModeTest.php
 │       ├── DocumentationIntegrityTest.php
 │       ├── DocumentationVisibilityServiceTest.php
 │       ├── DynamicDualControlAndPrivilegedRolesTest.php
@@ -1451,181 +1462,191 @@ serviceanker/                       # Repository-Root
 │       ├── ViewTimezoneFormatTest.php
 │       └── WebhookEventAutomationTest.php
 ├── THIRD_PARTY_NOTICES.md                  # Drittanbieter-Attribution (SVG-Icons) & Hinweise zu optionalen Komponenten
-└── views/                                  # Serverseitige HTML-Templates (PHP Views)
-    ├── admin/                              # Admin-Oberflächen & Verwaltungstemplates
-    │   ├── canned_responses/
-    │   │   └── index.php
-    │   ├── categories/
-    │   │   ├── form.php
-    │   │   └── index.php
-    │   ├── change_deployment_types/
-    │   │   └── index.php
-    │   ├── change_templates/
-    │   │   ├── form.php
-    │   │   └── index.php
-    │   ├── cmdb_api_keys.php
-    │   ├── cmdb_external/
-    │   │   ├── conflicts.php
-    │   │   ├── form.php
-    │   │   └── index.php
-    │   ├── cmdb_templates/
-    │   │   ├── form.php
-    │   │   └── index.php
-    │   ├── csat/
-    │   │   └── index.php
-    │   ├── gdpr.php
-    │   ├── ldap.php
-    │   ├── llm/
-    │   │   └── index.php
-    │   ├── macros/
-    │   │   └── index.php
-    │   ├── mail/
-    │   │   ├── center_profile_edit.php
-    │   │   ├── index.php
-    │   │   └── template_edit.php
-    │   ├── mail_accounts/
-    │   │   ├── form.php
-    │   │   └── index.php
-    │   ├── procurement_blueprints/
-    │   │   ├── form.php
-    │   │   └── index.php
-    │   ├── roles.php
-    │   ├── role_dual_control.php
-    │   ├── role_permissions.php
-    │   ├── routing_rules.php
-    │   ├── scim/
-    │   │   └── index.php
-    │   ├── security/
-    │   │   └── sso.php
-    │   ├── services/
-    │   │   └── index.php
-    │   ├── service_centers/
-    │   │   └── index.php
-    │   ├── settings/
-    │   │   ├── documentation.php
-    │   │   └── index.php
-    │   ├── sla_profiles.php
-    │   ├── templates/
-    │   │   ├── form.php
-    │   │   └── index.php
-    │   ├── users.php
-    │   ├── user_edit.php
-    │   └── webhooks.php
-    ├── audit/
-    │   └── index.php
-    ├── auth/
-    │   ├── forgot_password.php
-    │   ├── login.php
-    │   ├── mfa.php
-    │   ├── reset_invalid.php
-    │   └── reset_password.php
-    ├── changes/
-    │   ├── calendar.php
-    │   ├── create.php
-    │   ├── index.php
-    │   └── show.php
-    ├── cmdb/
-    │   ├── baselines.php
-    │   ├── baseline_detail.php
-    │   ├── baseline_diff.php
-    │   ├── drifts.php
-    │   ├── edit.php
-    │   ├── health.php
-    │   ├── index.php
-    │   ├── label.php
-    │   ├── mobile_scan.php
-    │   ├── show.php
-    │   └── topology.php
-    ├── contracts/
-    │   ├── create.php
-    │   ├── edit.php
-    │   ├── index.php
-    │   └── show.php
-    ├── dashboard/
-    │   ├── index.php
-    │   └── partials/
-    │       └── navigation_tiles.php
-    ├── data/
-    │   ├── export_index.php
-    │   ├── history.php
-    │   ├── import_wizard.php
-    │   ├── partials/
-    │   │   └── tabs.php
-    │   ├── templates_export.php
-    │   ├── templates_import.php
-    │   └── template_form.php
-    ├── errors/
-    │   ├── http_error.php
-    │   └── module_disabled.php
-    ├── feedback/
-    │   ├── invalid.php
-    │   ├── show.php
-    │   └── success.php
-    ├── irm/
-    │   ├── actual_entitlements_index.php
-    │   ├── actual_entitlements_show.php
-    │   ├── actual_entitlements_templates.php
-    │   ├── certification_index.php
-    │   ├── certification_show.php
-    │   ├── entitlements_index.php
-    │   ├── my_access.php
-    │   ├── positions_index.php
-    │   ├── positions_show.php
-    │   ├── queue_index.php
-    │   ├── request_index.php
-    │   └── team_access.php
-    ├── kb/
-    │   ├── index.php
-    │   └── show.php
-    ├── layouts/                            # Basis-Layouts (App, Guest, Portal)
-    │   ├── app.php
-    │   └── guest.php
-    ├── licenses/
-    │   ├── create.php
-    │   ├── edit.php
-    │   ├── index.php
-    │   └── show.php
-    ├── maintenance.php
-    ├── major_incidents/
-    │   ├── index.php
-    │   ├── pir.php
-    │   └── war_room.php
-    ├── orders/
-    │   └── index.php
-    ├── partials/                           # Wiederverwendbare UI-Komponenten & Partials
-    │   ├── broadcast_banner.php
-    │   ├── flash_messages.php
-    │   ├── sidebar.php
-    │   └── status_badge.php
-    ├── problems/
-    │   ├── create.php
-    │   ├── index.php
-    │   └── show.php
-    ├── procurement/
-    │   ├── create.php
-    │   ├── edit.php
-    │   ├── index.php
-    │   ├── reporting.php
-    │   ├── reporting_blueprint.php
-    │   ├── select_blueprint.php
-    │   ├── show.php
-    │   └── _test_matrix.php
-    ├── profile/
-    │   ├── deputies.php
-    │   ├── index.php
-    │   ├── mfa.php
-    │   └── notifications.php
-    ├── reports/
-    │   └── index.php
-    ├── requester/
-    │   └── dashboard.php
-    ├── revisor/
-    │   └── index.php
-    ├── status/
-    │   └── index.php
-    └── tickets/
-        ├── create_incident.php
-        ├── create_request.php
-        ├── index.php
-        └── show.php
+├── views/                                  # Serverseitige HTML-Templates (PHP Views)
+│   ├── admin/                              # Admin-Oberflächen & Verwaltungstemplates
+│   │   ├── canned_responses/
+│   │   │   └── index.php
+│   │   ├── categories/
+│   │   │   ├── form.php
+│   │   │   └── index.php
+│   │   ├── change_deployment_types/
+│   │   │   └── index.php
+│   │   ├── change_templates/
+│   │   │   ├── form.php
+│   │   │   └── index.php
+│   │   ├── cmdb_api_keys.php
+│   │   ├── cmdb_external/
+│   │   │   ├── conflicts.php
+│   │   │   ├── form.php
+│   │   │   └── index.php
+│   │   ├── cmdb_templates/
+│   │   │   ├── form.php
+│   │   │   └── index.php
+│   │   ├── csat/
+│   │   │   └── index.php
+│   │   ├── gdpr.php
+│   │   ├── ldap.php
+│   │   ├── llm/
+│   │   │   └── index.php
+│   │   ├── macros/
+│   │   │   └── index.php
+│   │   ├── mail/
+│   │   │   ├── center_profile_edit.php
+│   │   │   ├── index.php
+│   │   │   └── template_edit.php
+│   │   ├── mail_accounts/
+│   │   │   ├── form.php
+│   │   │   └── index.php
+│   │   ├── procurement_blueprints/
+│   │   │   ├── form.php
+│   │   │   └── index.php
+│   │   ├── roles.php
+│   │   ├── role_dual_control.php
+│   │   ├── role_permissions.php
+│   │   ├── routing_rules.php
+│   │   ├── scim/
+│   │   │   └── index.php
+│   │   ├── security/
+│   │   │   └── sso.php
+│   │   ├── services/
+│   │   │   └── index.php
+│   │   ├── service_centers/
+│   │   │   └── index.php
+│   │   ├── settings/
+│   │   │   ├── documentation.php
+│   │   │   └── index.php
+│   │   ├── sla_profiles.php
+│   │   ├── templates/
+│   │   │   ├── form.php
+│   │   │   └── index.php
+│   │   ├── users.php
+│   │   ├── user_edit.php
+│   │   └── webhooks.php
+│   ├── audit/
+│   │   └── index.php
+│   ├── auth/
+│   │   ├── forgot_password.php
+│   │   ├── login.php
+│   │   ├── mfa.php
+│   │   ├── reset_invalid.php
+│   │   └── reset_password.php
+│   ├── changes/
+│   │   ├── calendar.php
+│   │   ├── create.php
+│   │   ├── index.php
+│   │   └── show.php
+│   ├── cmdb/
+│   │   ├── baselines.php
+│   │   ├── baseline_detail.php
+│   │   ├── baseline_diff.php
+│   │   ├── drifts.php
+│   │   ├── edit.php
+│   │   ├── health.php
+│   │   ├── index.php
+│   │   ├── label.php
+│   │   ├── mobile_scan.php
+│   │   ├── show.php
+│   │   └── topology.php
+│   ├── contracts/
+│   │   ├── create.php
+│   │   ├── edit.php
+│   │   ├── index.php
+│   │   └── show.php
+│   ├── dashboard/
+│   │   ├── index.php
+│   │   └── partials/
+│   │       └── navigation_tiles.php
+│   ├── data/
+│   │   ├── export_index.php
+│   │   ├── history.php
+│   │   ├── import_wizard.php
+│   │   ├── partials/
+│   │   │   └── tabs.php
+│   │   ├── templates_export.php
+│   │   ├── templates_import.php
+│   │   └── template_form.php
+│   ├── errors/
+│   │   ├── http_error.php
+│   │   └── module_disabled.php
+│   ├── feedback/
+│   │   ├── invalid.php
+│   │   ├── show.php
+│   │   └── success.php
+│   ├── irm/
+│   │   ├── actual_entitlements_index.php
+│   │   ├── actual_entitlements_show.php
+│   │   ├── actual_entitlements_templates.php
+│   │   ├── certification_index.php
+│   │   ├── certification_show.php
+│   │   ├── entitlements_index.php
+│   │   ├── my_access.php
+│   │   ├── positions_index.php
+│   │   ├── positions_show.php
+│   │   ├── queue_index.php
+│   │   ├── request_index.php
+│   │   └── team_access.php
+│   ├── kb/
+│   │   ├── index.php
+│   │   └── show.php
+│   ├── layouts/                            # Basis-Layouts (App, Guest, Portal)
+│   │   ├── app.php
+│   │   └── guest.php
+│   ├── licenses/
+│   │   ├── create.php
+│   │   ├── edit.php
+│   │   ├── index.php
+│   │   └── show.php
+│   ├── maintenance.php
+│   ├── major_incidents/
+│   │   ├── index.php
+│   │   ├── pir.php
+│   │   └── war_room.php
+│   ├── orders/
+│   │   └── index.php
+│   ├── partials/                           # Wiederverwendbare UI-Komponenten & Partials
+│   │   ├── broadcast_banner.php
+│   │   ├── flash_messages.php
+│   │   ├── sidebar.php
+│   │   └── status_badge.php
+│   ├── problems/
+│   │   ├── create.php
+│   │   ├── index.php
+│   │   └── show.php
+│   ├── procurement/
+│   │   ├── create.php
+│   │   ├── edit.php
+│   │   ├── index.php
+│   │   ├── reporting.php
+│   │   ├── reporting_blueprint.php
+│   │   ├── select_blueprint.php
+│   │   ├── show.php
+│   │   └── _test_matrix.php
+│   ├── profile/
+│   │   ├── deputies.php
+│   │   ├── index.php
+│   │   ├── mfa.php
+│   │   └── notifications.php
+│   ├── reports/
+│   │   └── index.php
+│   ├── requester/
+│   │   └── dashboard.php
+│   ├── revisor/
+│   │   └── index.php
+│   ├── status/
+│   │   └── index.php
+│   └── tickets/
+│       ├── create_incident.php
+│       ├── create_request.php
+│       ├── index.php
+│       └── show.php
+└── website/                                # Projekt-Website & GitHub-Pages-Quellen (DE/EN-Landingpage, Impressum, Datenschutz)
+    ├── assets/
+    │   ├── extra.css
+    │   └── favicon.svg
+    ├── datenschutz.md
+    ├── en/
+    │   └── index.md
+    ├── impressum.md
+    ├── index.md
+    └── prepare_docs.py                     # Staging-Skript zur Bündelung von Website & kuratierten Handbüchern für MkDocs
 ```

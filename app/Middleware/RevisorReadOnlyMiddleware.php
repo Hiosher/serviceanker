@@ -45,6 +45,11 @@ final class RevisorReadOnlyMiddleware implements MiddlewareInterface
             return $next($request);
         }
 
+        // Im öffentlichen Demo-Modus (F-073) darf der Revisor über den Demo-Banner die Demo-Rolle wechseln
+        if ($path === '/demo/switch-role' && \App\Core\DemoMode::isEnabled()) {
+            return $next($request);
+        }
+
         // Erlaube dynamische Mitarbeiter- und Genehmigungspfade (Kommentare zu Tickets, Freigaben, Feedback, Stellvertreter)
         if (
             preg_match('#^/tickets/\d+/comments$#', $path) === 1

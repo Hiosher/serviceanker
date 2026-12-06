@@ -172,6 +172,15 @@ final class DatabaseMigrationService
      */
     public function testConnection(array $config): array
     {
+        if (\App\Core\DemoMode::isEnabled()) {
+            return [
+                'success'        => false,
+                'message'        => 'Im öffentlichen Demo-Modus ist die Live-Datenbank-Migration deaktiviert.',
+                'server_version' => null,
+                'driver'         => strtolower(trim((string) ($config['driver'] ?? ''))),
+            ];
+        }
+
         $driver = strtolower(trim((string) ($config['driver'] ?? '')));
         if (!in_array($driver, ['mysql', 'pgsql', 'sqlsrv'], true)) {
             return [
@@ -370,6 +379,8 @@ final class DatabaseMigrationService
      */
     public function setMaintenanceMode(bool $active, ?string $reason = null, ?int $actorUserId = null): void
     {
+        \App\Core\DemoMode::assertNotDemoMode('Wartungsmodus über die Datenbank-Migration umschalten');
+
         if ($active) {
             $storageDir = dirname($this->flagFile);
             if (!is_dir($storageDir)) {
@@ -421,6 +432,8 @@ final class DatabaseMigrationService
      */
     public function migrateSchema(array $targetConfig): array
     {
+        \App\Core\DemoMode::assertNotDemoMode('Live-Datenbank-Migration (Schema-Migration)');
+
         $driver = strtolower((string) ($targetConfig['driver'] ?? 'mysql'));
         if ($driver === 'mariadb') {
             $driver = 'mysql';
@@ -783,6 +796,8 @@ final class DatabaseMigrationService
      */
     public function updateEnvFile(array $newConfig): bool
     {
+        \App\Core\DemoMode::assertNotDemoMode('Live-Datenbank-Migration (.env-Umschaltung)');
+
         $envPath = $this->basePath . '/.env';
         if (!file_exists($envPath) && file_exists($this->basePath . '/.env.serviceanker')) {
             $envPath = $this->basePath . '/.env.serviceanker';

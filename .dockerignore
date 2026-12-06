@@ -4,8 +4,12 @@
 .gitattributes
 .dockerignore
 
-# Dokumentation & interne Richtlinien
+# Dokumentation, Website & interne Richtlinien
 docs/
+website/
+site/
+site_src/
+mkdocs.yml
 GEMINI.md
 
 # Tests & Dev-Tooling

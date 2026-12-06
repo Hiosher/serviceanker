@@ -55,6 +55,9 @@ use App\Middleware\AuthMiddleware;
 // Öffentliche Routen (Login & Kennwortreset)
 $router->get('/login', [AuthController::class, 'showLogin']);
 $router->post('/login', [AuthController::class, 'login']);
+$router->post('/demo/login', [AuthController::class, 'demoLogin']);
+$router->post('/demo/switch-role', [AuthController::class, 'switchDemoRole'], [AuthMiddleware::class]);
+$router->post('/api/demo/reset', [\App\Controllers\Api\DemoApiController::class, 'reset']);
 $router->post('/logout', [AuthController::class, 'logout'], [AuthMiddleware::class]);
 $router->get('/auth/mfa', [AuthController::class, 'showMfaChallenge']);
 $router->post('/auth/mfa', [AuthController::class, 'verifyMfaChallenge']);

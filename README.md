@@ -1,12 +1,17 @@
 # ServiceAnker
 
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPL--3.0--or--later-blue.svg)](LICENSE)
+[![Website & Docs](https://img.shields.io/badge/Website%20%26%20Doku-serviceanker.org-2563eb.svg)](https://serviceanker.org)
+[![Live Demo](https://img.shields.io/badge/Live--Demo-demo.serviceanker.org-16a34a.svg)](https://demo.serviceanker.org)
 [![PHP Version](https://img.shields.io/badge/PHP-8.2%2B%20%7C%20Docker%208.4-777BB4.svg)](#technische-architektur)
 [![Zero Dependencies](https://img.shields.io/badge/Core-Zero%20Dependencies-16a34a.svg)](#warum-serviceanker)
 [![Multi-DBMS](https://img.shields.io/badge/DB-MySQL%20%7C%20PostgreSQL%20%7C%20MS%20SQL-0f172a.svg)](#technische-architektur)
 [![Documentation & Security CI](https://github.com/Hiosher/serviceanker/actions/workflows/documentation-check.yml/badge.svg)](.github/workflows/documentation-check.yml)
 
 **Sicheres, modulares Enterprise-ITSM-, CMDB-, IRM- & IT-Governance-System nach ITIL v4 – komplett ohne externe Framework-Abhängigkeiten.**
+
+* **Projekt-Website & Online-Dokumentation:** [https://serviceanker.org](https://serviceanker.org) *(durchsuchbare Handbücher, Architektur & Schnellstart)*
+* **Öffentliche Live-Demo:** [https://demo.serviceanker.org](https://demo.serviceanker.org) *(1-Klick-Rollen-Login für alle 6 ITIL-Rollen, täglicher automatischer Reset um 03:00 Uhr)*
 
 > **Overview (English):** ServiceAnker is a self-hosted, zero-dependency PHP 8.2+ (Docker PHP 8.4) ITSM, CMDB, Identity & Rights Management (IRM), Software Asset Management (SAM), and Application Procurement platform designed around ITIL v4, GDPR/DSGVO, BSI IT-Grundschutz, and audit-proof governance. It supports MySQL/MariaDB, PostgreSQL, and Microsoft SQL Server out of one portable codebase, uses zero Composer/npm/CDN dependencies, and is released as Free Software under the **GNU AGPL-3.0-or-later**. The UI and user manuals are currently German-first (targeted at DACH enterprises and public-sector organizations).
 
@@ -52,6 +57,8 @@ Alle Funktionsbereiche sind modular über Feature-Toggles (Admin-UI oder `.env`)
 ---
 
 ## 3. Dokumentation & Handbücher
+
+Alle Handbücher sind direkt durchsuchbar online unter **[serviceanker.org](https://serviceanker.org)** sowie als Markdown-Dateien im Repository verfügbar:
 
 - **Technische Gesamtdokumentation:** Architektur, Datenmodelle, Services, Migrationen, CLI-Worker und Umgebungsvariablen – [`docs/TECHNICAL_DOCUMENTATION.md`](docs/TECHNICAL_DOCUMENTATION.md)
 - **Administrator-Handbuch:** Einrichtung, RBAC, Module, Mail, CMDB, IRM, Beschaffung und Wartung – [`docs/ADMIN_MANUAL.md`](docs/ADMIN_MANUAL.md)
@@ -179,7 +186,7 @@ php bin/test.php
 ## 8. Lizenz, Drittanbieter & Namenshinweis
 
 - **Lizenz:** Copyright © 2026 Hiosher and ServiceAnker Contributors. ServiceAnker ist Freie Software unter der **GNU Affero General Public License v3.0 or later (`AGPL-3.0-or-later`)** – vollständiger Lizenztext in [`LICENSE`](LICENSE).
-- **Netzwerkbetrieb modifizierter Instanzen (AGPL § 13):** Wenn du eine modifizierte Version von ServiceAnker über ein Netzwerk bereitstellst, musst du den Nutzern Zugang zum entsprechenden Quellcode bieten. Über die Umgebungsvariable `APP_SOURCE_URL` in `.env` lässt sich der Quellcode-Link im Anwendungs- und Login-Footer direkt auf dein eigenes Repository setzen.
+- **Netzwerkbetrieb modifizierter Instanzen (AGPL § 13):** Wenn du eine modifizierte Version von ServiceAnker über ein Netzwerk bereitstellst, musst du den Nutzern Zugang zum entsprechenden Quellcode bieten. Über die Umgebungsvariable `APP_SOURCE_URL` in `.env` lässt sich der Quellcode-Link im Anwendungs- und Login-Footer direkt auf dein eigenes Repository setzen (ergänzbar um `APP_HOMEPAGE_URL`, `APP_IMPRINT_URL` und `APP_PRIVACY_URL`).
 - **Drittanbieter-Hinweise:** Attributionen für eingebettete SVG-Icons (Lucide / Feather) sowie Hinweise zu optionalen externen Komponenten stehen in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
 - **Namens- & Fork-Hinweis:** Der Projektname **„ServiceAnker“** bezeichnet das offizielle Originalprojekt dieses Repositories. Wenn du einen modifizierten Fork veröffentlichst oder als eigenen Dienst betreibst, mach deine Änderungen und die eigenständige Herkunft bitte deutlich kenntlich und erwecke nicht den Eindruck eines offiziellen ServiceAnker-Angebots.
 - **Gewährleistung:** Die Software wird gemäß Abschnitten 15 und 16 der AGPL-3.0 ohne jegliche Gewährleistung („AS IS“) bereitgestellt.

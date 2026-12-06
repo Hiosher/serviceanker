@@ -657,6 +657,8 @@ final readonly class ImapIngestService
      */
     public function pollAccount(MailAccount $account): array
     {
+        \App\Core\DemoMode::assertOutboundAllowed('E-Mail-Abruf (IMAP/MS Graph)');
+
         // F-065 / F-071 / F-072: Abruf nur sperren, wenn keines der empfangsfähigen Module aktiv ist.
         $moduleService = $this->moduleService ?? new ModuleManagementService();
         if (
@@ -893,6 +895,8 @@ final readonly class ImapIngestService
      */
     public function pollMailbox(): array
     {
+        \App\Core\DemoMode::assertOutboundAllowed('IMAP-Postfachabruf');
+
         $imapHost = trim((string) Env::get('IMAP_HOST', ''));
         $imapUser = trim((string) Env::get('IMAP_USERNAME', ''));
         $imapPass = (string) Env::get('IMAP_PASSWORD', '');

@@ -1,0 +1,167 @@
+/* ServiceAnker Projektportal (serviceanker.org) – Design Tokens & Landingpage */
+:root {
+    --sa-primary: #2563eb;
+    --sa-primary-hover: #1d4ed8;
+    --sa-navy: #0f172a;
+    --sa-slate: #1e293b;
+    --sa-border: rgba(148, 163, 184, 0.28);
+    --sa-card-bg: var(--md-default-bg-color);
+    --md-primary-fg-color: #2563eb;
+    --md-primary-fg-color--light: #3b82f6;
+    --md-primary-fg-color--dark: #1d4ed8;
+    --md-accent-fg-color: #2563eb;
+    --md-text-font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, Cantarell, "Helvetica Neue", sans-serif;
+    --md-code-font: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+}
+
+[data-md-color-scheme="slate"] {
+    --md-primary-fg-color: #1e293b;
+    --md-primary-fg-color--light: #334155;
+    --md-primary-fg-color--dark: #0f172a;
+    --md-accent-fg-color: #60a5fa;
+    --sa-card-bg: rgba(30, 41, 59, 0.55);
+}
+
+.sa-hero {
+    background: linear-gradient(135deg, #0f172a 0%, #1e293b 55%, #1d4ed8 100%);
+    color: #f8fafc;
+    border-radius: 14px;
+    padding: 2.5rem 2.25rem;
+    margin: 0.5rem 0 2rem 0;
+    box-shadow: 0 12px 28px rgba(15, 23, 42, 0.18);
+}
+
+.sa-hero-badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-bottom: 1rem;
+}
+
+.sa-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.22rem 0.65rem;
+    border-radius: 999px;
+    font-size: 0.74rem;
+    font-weight: 600;
+    background: rgba(255, 255, 255, 0.14);
+    color: #f8fafc;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.sa-hero h1 {
+    color: #ffffff;
+    margin: 0 0 0.75rem 0;
+    font-size: 2.15rem;
+    line-height: 1.2;
+    font-weight: 800;
+}
+
+.sa-hero p {
+    color: #e2e8f0;
+    font-size: 1.05rem;
+    line-height: 1.6;
+    max-width: 52rem;
+    margin: 0 0 1.5rem 0;
+}
+
+.sa-hero-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    align-items: center;
+}
+
+.sa-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.65rem 1.2rem;
+    border-radius: 8px;
+    font-weight: 600;
+    font-size: 0.92rem;
+    text-decoration: none !important;
+    transition: transform 0.12s ease, opacity 0.15s ease, background-color 0.15s ease;
+}
+
+.sa-btn:hover {
+    transform: translateY(-1px);
+}
+
+.sa-btn-primary {
+    background: #2563eb;
+    color: #ffffff !important;
+    border: 1px solid #3b82f6;
+}
+
+.sa-btn-primary:hover {
+    background: #1d4ed8;
+}
+
+.sa-btn-secondary {
+    background: rgba(255, 255, 255, 0.12);
+    color: #ffffff !important;
+    border: 1px solid rgba(255, 255, 255, 0.3);
+}
+
+.sa-btn-secondary:hover {
+    background: rgba(255, 255, 255, 0.2);
+}
+
+.sa-btn-ghost {
+    background: transparent;
+    color: #cbd5e1 !important;
+    border: 1px solid rgba(255, 255, 255, 0.22);
+}
+
+.sa-btn-ghost:hover {
+    color: #ffffff !important;
+    border-color: rgba(255, 255, 255, 0.45);
+}
+
+.sa-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+    gap: 1rem;
+    margin: 1.25rem 0 2rem 0;
+}
+
+.sa-card {
+    border: 1px solid var(--sa-border);
+    border-radius: 10px;
+    padding: 1.2rem 1.25rem;
+    background: var(--sa-card-bg);
+}
+
+.sa-card h3 {
+    margin: 0 0 0.45rem 0;
+    font-size: 1rem;
+    font-weight: 700;
+}
+
+.sa-card p {
+    margin: 0;
+    font-size: 0.88rem;
+    line-height: 1.55;
+    opacity: 0.9;
+}
+
+.sa-demo-box {
+    border: 1px solid rgba(37, 99, 235, 0.35);
+    border-left: 4px solid #2563eb;
+    border-radius: 10px;
+    padding: 1.25rem 1.4rem;
+    margin: 1.5rem 0;
+    background: rgba(37, 99, 235, 0.06);
+}
+
+@media (max-width: 640px) {
+    .sa-hero {
+        padding: 1.65rem 1.25rem;
+    }
+
+    .sa-hero h1 {
+        font-size: 1.65rem;
+    }
+}

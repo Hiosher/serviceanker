@@ -46,6 +46,8 @@ final class UrlSafetyValidator
         string $contextLabel = 'Ziel-URL',
         bool $requireDnsResolution = false
     ): array {
+        DemoMode::assertOutboundAllowed($contextLabel);
+
         $url = trim($url);
         if ($url === '' || strpbrk($url, "\r\n\0") !== false) {
             throw new ValidationException("Die angegebene {$contextLabel} ist ungültig.");
@@ -134,6 +136,8 @@ final class UrlSafetyValidator
      */
     public static function assertSafeHost(string $host, bool $allowPrivate = true, string $contextLabel = 'Host'): string
     {
+        DemoMode::assertOutboundAllowed($contextLabel);
+
         $clean = trim($host);
         $unbracketed = trim($clean, '[]');
         $normalized = rtrim(strtolower($unbracketed), '.');
@@ -213,6 +217,8 @@ final class UrlSafetyValidator
      */
     public static function applyCurlOptions(\CurlHandle $ch, string $host, int $port, array $resolvedIps = []): void
     {
+        DemoMode::assertOutboundAllowed("HTTP-Verbindung ({$host})");
+
         curl_setopt($ch, CURLOPT_FOLLOWLOCATION, false);
         curl_setopt($ch, CURLOPT_MAXREDIRS, 0);
         curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, true);

@@ -50,6 +50,10 @@ maintenance.flag
 .phpunit.cache/
 /vendor/
 
+# MkDocs Projektportal-Build (GitHub Pages)
+/site/
+/site_src/
+
 # IDE & Betriebssystem-Dateien
 .idea/
 .vscode/

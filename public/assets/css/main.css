@@ -548,6 +548,10 @@ body {
     max-width: 440px;
 }
 
+.guest-container-demo {
+    max-width: 600px;
+}
+
 .guest-legal-footer {
     display: flex;
     flex-wrap: wrap;
@@ -1293,6 +1297,7 @@ body {
     .sidebar,
     .sidebar-backdrop,
     .app-topbar,
+    #global-demo-banner,
     #global-maintenance-banner,
     .no-print,
     .btn,

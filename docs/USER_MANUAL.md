@@ -958,3 +958,6 @@ Das Modul **Anwendungsbeschaffung & Software-Onboarding** (`SystemModule::APP_PR
 
 ### 11.5 Wo finde ich meine bisher geschlossenen Tickets?
 **Antwort:** Gehe auf **Tickets** (`/tickets`), öffne den Filter **Status** und wähle *„Geschlossen“* oder *„Alle Status“* aus.
+
+### 11.6 Wie funktioniert die öffentliche Live-Demo?
+**Antwort:** Wenn eine ServiceAnker-Instanz im öffentlichen Demo-Modus läuft, siehst du auf der Anmeldeseite eine 1-Klick-Auswahl für alle sechs ITIL-Standardrollen (Melder, Bearbeiter, Teamleitung, Genehmiger, IT-Revisor, Administrator). Nach der Anmeldung kannst du über den Demo-Banner am oberen Seitenrand jederzeit direkt zwischen den Rollen wechseln, um komplette Abläufe (z. B. Störung melden, bearbeiten, freigeben und im Änderungsprotokoll prüfen) ohne erneutes Abmelden auszuprobieren. Ausgehende E-Mails, externe Schnittstellen sowie Kennwort-/MFA-Änderungen an den Demo-Konten sind dabei zum Schutz der Demo deaktiviert, und der Datenbestand wird automatisch zurückgesetzt.

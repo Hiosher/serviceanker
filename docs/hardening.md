@@ -226,7 +226,22 @@ Für den nativen Betrieb unter Microsoft Windows Server (2019 / 2022 / 2025) mit
 
 ---
 
-## 8. Offene Punkte & Roadmap
+## 8. Betrieb einer öffentlichen Demo-Instanz (F-073)
+
+Wenn ServiceAnker öffentlich als Evaluierungs- oder Demo-Instanz (z. B. `demo.serviceanker.org`, auch auf Shared Webhosting ohne Hintergrundworker) bereitgestellt wird, gelten folgende Härtungsmaßnahmen:
+
+| Maßnahme | Umsetzung & Sicherheitswirkung |
+|---|---|
+| `APP_ENV=production` + `APP_DEMO_MODE=true` | Behält Fail-Closed-Sicherheitsstandards (`APP_KEY`, gehärtete Cookies, CSP) bei und aktiviert gleichzeitig die Demo-Sandbox |
+| Automatische Outbound-Sperre | `UrlSafetyValidator`, `SmtpQueueService` und `ImapIngestService` blockieren im Demo-Modus sämtliche ausgehenden HTTP-, SMTP-, IMAP-, MS-Graph-, LDAP-, OIDC-, Webhook-, i-doit- und KI-Verbindungen (Schutz vor Spam-Relaying & SSRF) |
+| Geschützte Demo-Seed-Konten | Kennwortänderungen, MFA-Aktivierung/-Reset, Rollenwechsel und Deaktivierungen für `admin`, `admin2`, `teamlead`, `agent`, `approver`, `requester` und `revisor` sind serverseitig blockiert (keine Aussperrung anderer Besucher) |
+| System-Schutzsperren | Wartungsmodus (`MaintenanceModeService`) und Live-Datenbank-Migration (`DatabaseMigrationService`) sind im Demo-Modus gesperrt |
+| Automatisierter Reset | Tägliche Bereinigung über `php cli/reset_demo.php` oder optional per `POST /api/demo/reset` mit starkem `DEMO_RESET_TOKEN` (`openssl rand -hex 32`, mindestens 32 Zeichen, zeitkonstanter Vergleich via `hash_equals()`) |
+| Rechtliche Transparenz | `APP_SOURCE_URL` (AGPL-3.0 § 13), `APP_HOMEPAGE_URL`, `APP_IMPRINT_URL` und `APP_PRIVACY_URL` im Footer verlinken |
+
+---
+
+## 9. Offene Punkte & Roadmap
 
 - [x] **Eliminierung von Inline-JS & Strikte Script-CSP:** Vollständig umgesetzt über alle PHP-Views (`0` `<script>`, `0` `<style>`, `0` `on*=`-Handler; automatisiert geprüft durch Check 11 & 12 in `bin/verify_docs.php`). Bestehende Legacy-`style="..."`-Attribute werden sukzessive abgebaut, bis `style-src 'unsafe-inline'` ebenfalls entfallen kann.
 - **Web Application Firewall (WAF):** ModSecurity / OWASP Core Rule Set bzw. Coraza WAF sollte am **Reverse Proxy** (Caddy/Nginx) implementiert werden, um den Anwendungscontainer schlank zu halten.

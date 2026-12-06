@@ -1123,3 +1123,14 @@ Unter **Änderungsprotokoll / Audit-Log** (`/audit`, `AuditLogController`):
   ```bash
   docker compose exec -T db sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" exec mysql -u "$MYSQL_USER" "$MYSQL_DATABASE"' < backup_20261025.sql
   ```
+
+### 17.5 Rechtliche Footer-Links & öffentlicher Demo-Modus
+Für öffentlich erreichbare Instanzen im DACH-Raum lassen sich in `.env` ergänzend zum AGPL-3.0-Quellcode-Link (`APP_SOURCE_URL`) optionale Footer-Links konfigurieren:
+* `APP_HOMEPAGE_URL` – Link zur Projekt- oder Dokumentationsseite (Standard: `https://serviceanker.org`, leer lassen zum Ausblenden)
+* `APP_IMPRINT_URL` – Link zum Impressum (im App- und Login-Footer)
+* `APP_PRIVACY_URL` – Link zur Datenschutzerklärung (im App- und Login-Footer)
+
+Für dedizierte Evaluierungs- oder öffentliche Demo-Instanzen steht zudem ein opt-in **Demo-Modus** (`APP_DEMO_MODE=true`) zur Verfügung (im regulären Produktivbetrieb strikt auf `false` belassen):
+* **1-Klick-Anmeldung & Rollenwechsel:** Besucher können auf der Login-Seite direkt eine der 6 Standardrollen (Melder, Bearbeiter, Teamleitung, Genehmiger, IT-Revisor, Administrator) wählen und über den Demo-Banner im Betrieb jederzeit die Rolle wechseln.
+* **Eingebaute Schutzsperren:** Sämtliche ausgehenden Netzwerkverbindungen (SMTP, Webhooks, IMAP/MS Graph, LDAP, OIDC, externe CMDB, KI-Endpunkte), Änderungen an den geschützten Demo-Seed-Konten (Kennwort, MFA, Rolle, Deaktivierung) sowie Wartungsmodus und Live-Datenbank-Migration sind automatisch blockiert.
+* **Automatisierter Reset:** Über `php cli/reset_demo.php` (Cronjob/SSH) oder – bei Shared Webhosting ohne Hintergrundworker – über den optionalen, per `DEMO_RESET_TOKEN` (mind. 32 Zeichen) geschützten Endpunkt `POST /api/demo/reset` lässt sich die Demo-Instanz regelmäßig (z. B. täglich nachts) komplett zurücksetzen.

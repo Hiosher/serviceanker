@@ -19,6 +19,13 @@ $customSchemeCssPath = $guestBaseDir . '/public/assets/css/custom-scheme.css';
 $customSchemeCssVersion = (string) ($customSchemeCssVersion ?? (file_exists($customSchemeCssPath) ? filemtime($customSchemeCssPath) : '1'));
 $appSourceUrl = trim((string) \App\Core\Env::get('APP_SOURCE_URL', 'https://github.com/Hiosher/serviceanker'));
 $safeSourceUrl = safe_href($appSourceUrl, '#');
+$appHomepageUrl = \App\Core\DemoMode::homepageUrl();
+$safeHomepageUrl = $appHomepageUrl !== '' ? safe_href($appHomepageUrl, '#') : '#';
+$appImprintUrl = \App\Core\DemoMode::imprintUrl();
+$safeImprintUrl = $appImprintUrl !== '' ? safe_href($appImprintUrl, '#') : '#';
+$appPrivacyUrl = \App\Core\DemoMode::privacyUrl();
+$safePrivacyUrl = $appPrivacyUrl !== '' ? safe_href($appPrivacyUrl, '#') : '#';
+$isDemoModeGuest = \App\Core\DemoMode::isEnabled();
 ?>
 <!DOCTYPE html>
 <html lang="de" data-theme="<?= e($currentTheme) ?>" data-color-scheme="<?= e($activeColorScheme) ?>">
@@ -33,16 +40,28 @@ $safeSourceUrl = safe_href($appSourceUrl, '#');
     <link rel="stylesheet" href="/assets/css/custom-scheme.css?v=<?= e($customSchemeCssVersion) ?>">
 </head>
 <body class="layout-guest">
-    <main class="guest-container">
+    <main class="guest-container<?= $isDemoModeGuest ? ' guest-container-demo' : '' ?>">
         <?php require dirname(__DIR__) . '/partials/flash_messages.php'; ?>
         <?= $content ?>
         <footer class="guest-legal-footer" aria-label="Lizenz- und Quellcode-Hinweis">
             <span>ServiceAnker</span>
             <span aria-hidden="true">&middot;</span>
             <a href="https://www.gnu.org/licenses/agpl-3.0.html" target="_blank" rel="noopener noreferrer">GNU AGPL-3.0-or-later</a>
+            <?php if ($safeHomepageUrl !== '#'): ?>
+                <span aria-hidden="true">&middot;</span>
+                <a href="<?= $safeHomepageUrl ?>" target="_blank" rel="noopener noreferrer">Projektseite</a>
+            <?php endif; ?>
             <?php if ($safeSourceUrl !== '#'): ?>
                 <span aria-hidden="true">&middot;</span>
                 <a href="<?= $safeSourceUrl ?>" target="_blank" rel="noopener noreferrer">Quellcode</a>
+            <?php endif; ?>
+            <?php if ($safeImprintUrl !== '#'): ?>
+                <span aria-hidden="true">&middot;</span>
+                <a href="<?= $safeImprintUrl ?>" target="_blank" rel="noopener noreferrer">Impressum</a>
+            <?php endif; ?>
+            <?php if ($safePrivacyUrl !== '#'): ?>
+                <span aria-hidden="true">&middot;</span>
+                <a href="<?= $safePrivacyUrl ?>" target="_blank" rel="noopener noreferrer">Datenschutz</a>
             <?php endif; ?>
         </footer>
     </main>

@@ -59,6 +59,9 @@ class PasswordResetService
             throw new ValidationException('Der angeforderte Benutzer wurde nicht gefunden.');
         }
 
+        \App\Core\DemoMode::assertDemoAccountMutable($user->username, 'der Kennwort-Reset');
+        \App\Core\DemoMode::assertOutboundAllowed('Kennwort-Reset-E-Mails');
+
         if ($actorUserId !== null && $actorBaseRole !== null && $actorBaseRole !== UserRole::ADMIN) {
             if ($user->role === UserRole::ADMIN || $user->role === UserRole::REVISOR) {
                 throw new AuthorizationException(

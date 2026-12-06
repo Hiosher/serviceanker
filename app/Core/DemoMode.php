@@ -1,0 +1,205 @@
+<?php
+declare(strict_types=1);
+
+namespace App\Core;
+
+use App\Exceptions\ValidationException;
+
+/**
+ * Zentraler Konfigurations- und Guard-Helper für den öffentlichen Demo-Modus (F-073)
+ * sowie konfigurierbare rechtliche Footer-Links (Impressum, Datenschutz, Projekt-Homepage).
+ *
+ * Sicherheits-Invarianten:
+ * - Fail-Closed: Der Demo-Modus ist standardmäßig deaktiviert (`APP_DEMO_MODE=false`)
+ *   und hat im regulären Produktivbetrieb keinerlei Auswirkungen.
+ * - Bei aktivem Demo-Modus werden geschützte Seed-Konten vor Übernahme/Aussperrung bewahrt,
+ *   ausgehende Netzwerkverbindungen (SMTP, Webhooks, LDAP, OIDC, IMAP/Graph, i-doit, LLM)
+ *   unterbunden und destruktive Systemaktionen (Wartungsmodus, Live-DB-Migration) gesperrt.
+ * - Der optionale HTTP-Reset-Endpunkt erfordert zusätzlich ein starkes Secret (`>= 32` Zeichen)
+ *   und zeitkonstanten Vergleich via `hash_equals()`.
+ */
+final class DemoMode
+{
+    public const MIN_RESET_TOKEN_LENGTH = 32;
+
+    /** @var list<string> Alle geschützten Seed-Benutzernamen im Demo-Modus */
+    private const PROTECTED_USERNAMES = [
+        'admin',
+        'admin2',
+        'teamlead',
+        'agent',
+        'approver',
+        'requester',
+        'revisor',
+    ];
+
+    /**
+     * Gibt zurück, ob der öffentliche Demo-Modus explizit per `APP_DEMO_MODE=true` aktiviert ist.
+     */
+    public static function isEnabled(): bool
+    {
+        return filter_var(Env::get('APP_DEMO_MODE', 'false'), FILTER_VALIDATE_BOOL);
+    }
+
+    /**
+     * Gibt zurück, ob eine lokale Entwicklungs- oder Testumgebung vorliegt.
+     */
+    public static function isLocalDevEnvironment(): bool
+    {
+        $env = strtolower(trim((string) Env::get('APP_ENV', 'production')));
+        return in_array($env, ['local', 'dev', 'development', 'testing'], true);
+    }
+
+    /**
+     * Alle im Demo-Modus per 1-Klick anwählbaren ITIL-Standardrollen.
+     *
+     * @return array<string, array{username: string, role_slug: string, label: string, short_label: string, description: string, badge_class: string}>
+     */
+    public static function demoRoleAccounts(): array
+    {
+        return [
+            'requester' => [
+                'username'    => 'requester',
+                'role_slug'   => 'requester',
+                'label'       => 'Melder (Requester)',
+                'short_label' => 'Melder',
+                'description' => 'Self-Service-Portal, Katalog & eigene Aufträge',
+                'badge_class' => 'badge-neutral',
+            ],
+            'agent' => [
+                'username'    => 'agent',
+                'role_slug'   => 'agent',
+                'label'       => 'Bearbeiter (Agent)',
+                'short_label' => 'Bearbeiter',
+                'description' => 'Tickets, CMDB-Assets, Changes & Wissen',
+                'badge_class' => 'badge-info',
+            ],
+            'teamlead' => [
+                'username'    => 'teamlead',
+                'role_slug'   => 'teamlead',
+                'label'       => 'Teamleitung',
+                'short_label' => 'Teamleitung',
+                'description' => 'Queues, SLA-Steuerung, Eskalationen & KPIs',
+                'badge_class' => 'badge-primary',
+            ],
+            'approver' => [
+                'username'    => 'approver',
+                'role_slug'   => 'approver',
+                'label'       => 'Genehmiger (CAB)',
+                'short_label' => 'Genehmiger',
+                'description' => 'Freigaben für Changes, Workflows & Beschaffung',
+                'badge_class' => 'badge-warning',
+            ],
+            'revisor' => [
+                'username'    => 'revisor',
+                'role_slug'   => 'revisor',
+                'label'       => 'IT-Revisor (nur Lesen)',
+                'short_label' => 'Revisor',
+                'description' => 'Prüfmodus mit vollständigem Audit-Trail',
+                'badge_class' => 'badge-revisor',
+            ],
+            'admin' => [
+                'username'    => 'admin',
+                'role_slug'   => 'admin',
+                'label'       => 'Administrator',
+                'short_label' => 'Admin',
+                'description' => 'Module, Vorlagen, Governance & Einstellungen',
+                'badge_class' => 'badge-danger',
+            ],
+        ];
+    }
+
+    /**
+     * @return list<string>
+     */
+    public static function protectedUsernames(): array
+    {
+        return self::PROTECTED_USERNAMES;
+    }
+
+    public static function isProtectedUsername(string $username): bool
+    {
+        return in_array(strtolower(trim($username)), self::PROTECTED_USERNAMES, true);
+    }
+
+    /**
+     * Verhindert das Ausführen kritischer Systemaktionen im öffentlichen Demo-Modus.
+     */
+    public static function assertNotDemoMode(string $actionLabel): void
+    {
+        if (self::isEnabled()) {
+            throw new ValidationException(
+                "Im öffentlichen Demo-Modus ist diese Aktion deaktiviert: {$actionLabel}."
+            );
+        }
+    }
+
+    /**
+     * Blockiert sämtliche ausgehenden Netzwerkverbindungen im Demo-Modus (Anti-Spam / Anti-SSRF).
+     */
+    public static function assertOutboundAllowed(string $contextLabel = 'Externe Verbindungen'): void
+    {
+        if (self::isEnabled()) {
+            throw new ValidationException(
+                "Im öffentlichen Demo-Modus sind ausgehende Netzwerkverbindungen deaktiviert ({$contextLabel})."
+            );
+        }
+    }
+
+    /**
+     * Schützt Seed-Demo-Benutzerkonten gegen Passwort-, MFA-, Rollen- oder Statusänderungen.
+     */
+    public static function assertDemoAccountMutable(string $username, string $actionLabel = 'Diese Kontoänderung'): void
+    {
+        if (self::isEnabled() && self::isProtectedUsername($username)) {
+            throw new ValidationException(
+                "Im öffentlichen Demo-Modus ist {$actionLabel} für das geschützte Demo-Konto '{$username}' deaktiviert."
+            );
+        }
+    }
+
+    public static function resetScheduleLabel(): string
+    {
+        $label = trim((string) Env::get('DEMO_RESET_SCHEDULE_LABEL', 'täglich um 03:00 Uhr'));
+        return $label !== '' ? $label : 'täglich um 03:00 Uhr';
+    }
+
+    public static function homepageUrl(): string
+    {
+        return trim((string) Env::get('APP_HOMEPAGE_URL', 'https://serviceanker.org'));
+    }
+
+    public static function imprintUrl(): string
+    {
+        return trim((string) Env::get('APP_IMPRINT_URL', ''));
+    }
+
+    public static function privacyUrl(): string
+    {
+        return trim((string) Env::get('APP_PRIVACY_URL', ''));
+    }
+
+    public static function isResetTokenConfigured(): bool
+    {
+        $token = trim((string) Env::get('DEMO_RESET_TOKEN', ''));
+        return strlen($token) >= self::MIN_RESET_TOKEN_LENGTH;
+    }
+
+    /**
+     * Validiert das per HTTP-Header übergebene Reset-Token strikt fail-closed.
+     */
+    public static function verifyResetToken(string $submittedToken): bool
+    {
+        if (!self::isEnabled() || !self::isResetTokenConfigured()) {
+            return false;
+        }
+
+        $expected = trim((string) Env::get('DEMO_RESET_TOKEN', ''));
+        $submitted = trim($submittedToken);
+        if ($submitted === '') {
+            return false;
+        }
+
+        return hash_equals($expected, $submitted);
+    }
+}

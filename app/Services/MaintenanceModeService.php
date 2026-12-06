@@ -106,6 +106,8 @@ final class MaintenanceModeService
         ?string $ipAddress = null,
         ?string $userAgent = null
     ): array {
+        \App\Core\DemoMode::assertNotDemoMode('Wartungsmodus aktivieren');
+
         $storageDir = dirname($this->flagFile);
         if (!is_dir($storageDir) && !@mkdir($storageDir, 0775, true) && !is_dir($storageDir)) {
             throw new \RuntimeException(
@@ -157,6 +159,8 @@ final class MaintenanceModeService
         ?string $ipAddress = null,
         ?string $userAgent = null
     ): void {
+        \App\Core\DemoMode::assertNotDemoMode('Wartungsmodus deaktivieren');
+
         if (file_exists($this->flagFile) && !@unlink($this->flagFile)) {
             throw new \RuntimeException(
                 "Das Wartungs-Flag ({$this->flagFile}) konnte nicht entfernt werden. Bitte prüfe die Schreibrechte auf /storage."

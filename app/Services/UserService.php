@@ -82,6 +82,8 @@ final class UserService
             throw new ValidationException('Der zu bearbeitende Benutzer wurde nicht gefunden.');
         }
 
+        \App\Core\DemoMode::assertDemoAccountMutable($existingUser->username, 'die Bearbeitung');
+
         if ($this->userRepository->existsByUsernameOrEmailExceptUser($username, $email, $dto->userId)) {
             throw new ValidationException('Benutzername oder E-Mail-Adresse ist bereits vergeben.', [
                 'username' => 'Bereits vergeben',
@@ -277,6 +279,8 @@ final class UserService
             throw new ValidationException('Benutzer nicht gefunden.');
         }
 
+        \App\Core\DemoMode::assertDemoAccountMutable($user->username, 'die Aktivierung/Deaktivierung');
+
         if ($dto->actorBaseRole !== null && $dto->actorBaseRole !== UserRole::ADMIN) {
             if ($this->isPrivilegedAccount($user, $this->resolveDualControlSlugs())) {
                 throw new AuthorizationException(
@@ -381,6 +385,8 @@ final class UserService
         if ($existingUser === null) {
             throw new ValidationException('Benutzerkonto nicht gefunden.');
         }
+
+        \App\Core\DemoMode::assertDemoAccountMutable($existingUser->username, 'die Kennwortänderung');
 
         if ($existingUser->isManagedExternally()) {
             throw new ValidationException(

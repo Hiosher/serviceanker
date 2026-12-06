@@ -22,6 +22,7 @@ final class CsrfMiddleware implements MiddlewareInterface
             str_starts_with($request->path(), '/api/v1/')
             || str_starts_with($request->path(), '/api/scim/')
             || $request->path() === '/api/cmdb/external/webhook'
+            || $request->path() === '/api/demo/reset'
         ) {
             return $next($request);
         }

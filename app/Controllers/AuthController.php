@@ -4,11 +4,13 @@ declare(strict_types=1);
 namespace App\Controllers;
 
 use App\Core\Crypto;
+use App\Core\DemoMode;
 use App\Core\Env;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
 use App\Core\View;
+use App\DTOs\DemoLoginRequestDto;
 use App\DTOs\LoginRequestDto;
 use App\DTOs\OidcCallbackDto;
 use App\Exceptions\ValidationException;
@@ -17,6 +19,7 @@ use App\Models\User;
 use App\Repositories\OidcConfigRepository;
 use App\Repositories\UserRepository;
 use App\Services\AuthService;
+use App\Services\DemoModeService;
 use App\Services\OidcAuthService;
 use App\Services\TotpService;
 use DateTimeImmutable;
@@ -31,6 +34,7 @@ final readonly class AuthController
         private ?TotpService $totpService = null,
         private ?OidcAuthService $oidcAuthService = null,
         private ?OidcConfigRepository $oidcConfigRepository = null,
+        private ?DemoModeService $demoModeService = null,
     ) {}
 
     public function showLogin(Request $request): void
@@ -44,14 +48,19 @@ final readonly class AuthController
             Session::set(AuthMiddleware::INTENDED_URL_SESSION_KEY, $returnTo);
         }
 
+        $demoModeEnabled = DemoMode::isEnabled();
         $oidcConfig = $this->oidcConfigRepository?->get();
-        $oidcEnabled = $oidcConfig !== null && $oidcConfig->isEnabled;
+        $oidcEnabled = !$demoModeEnabled && $oidcConfig !== null && $oidcConfig->isEnabled;
         $oidcProviderName = $oidcConfig?->providerName ?? 'Enterprise SSO';
 
         View::render('auth/login', [
-            'pageTitle'        => 'Anmeldung – ServiceAnker',
-            'oidcEnabled'      => $oidcEnabled,
-            'oidcProviderName' => $oidcProviderName,
+            'pageTitle'         => 'Anmeldung – ServiceAnker',
+            'oidcEnabled'       => $oidcEnabled,
+            'oidcProviderName'  => $oidcProviderName,
+            'demoModeEnabled'   => $demoModeEnabled,
+            'demoRoles'         => $demoModeEnabled ? DemoMode::demoRoleAccounts() : [],
+            'demoResetSchedule' => DemoMode::resetScheduleLabel(),
+            'showLocalDevHint'  => !$demoModeEnabled && DemoMode::isLocalDevEnvironment(),
         ], 'layouts/guest');
     }
 
@@ -432,6 +441,69 @@ final readonly class AuthController
         Session::start();
         Session::flash('info', 'Du wurdest erfolgreich abgemeldet.');
         Response::redirect('/login');
+    }
+
+    /**
+     * 1-Klick-Demo-Anmeldung für vordefinierte ITIL-Rollen (nur aktiv bei APP_DEMO_MODE=true).
+     */
+    public function demoLogin(Request $request): void
+    {
+        if (!DemoMode::isEnabled() || $this->demoModeService === null) {
+            Response::abort($request, 404, 'Der Demo-Modus ist für diese Instanz deaktiviert.');
+        }
+
+        $role = trim((string) $request->input('role', ''));
+
+        try {
+            $result = $this->demoModeService->authenticateDemoRole(new DemoLoginRequestDto(
+                roleUsername: $role,
+                actorUserId:  null,
+                ipAddress:    $request->ip(),
+                userAgent:    $request->userAgent(),
+                isRoleSwitch: false,
+            ));
+
+            $user = $result['user'];
+            $this->establishAuthenticatedSession($user, $result['permissions']);
+            Session::flash('success', "Demo-Anmeldung aktiv: Du testest ServiceAnker als {$user->role->label()}.");
+            Response::redirect(AuthMiddleware::consumeIntendedUrl('/'));
+        } catch (ValidationException $e) {
+            Session::flash('error', $e->getMessage());
+            Response::redirect('/login');
+        }
+    }
+
+    /**
+     * Schneller Rollenwechsel im Demo-Banner ohne Abmeldung (nur aktiv bei APP_DEMO_MODE=true).
+     */
+    public function switchDemoRole(Request $request): void
+    {
+        if (!DemoMode::isEnabled() || $this->demoModeService === null) {
+            Response::abort($request, 404, 'Der Demo-Modus ist für diese Instanz deaktiviert.');
+        }
+
+        $role = trim((string) $request->input('role', ''));
+        $currentUserId = Session::get('user_id');
+        $returnTo = trim((string) $request->input('return_to', '/'));
+        $redirectTarget = AuthMiddleware::isSafeRedirectUrl($returnTo) ? $returnTo : '/';
+
+        try {
+            $result = $this->demoModeService->authenticateDemoRole(new DemoLoginRequestDto(
+                roleUsername: $role,
+                actorUserId:  is_int($currentUserId) ? $currentUserId : null,
+                ipAddress:    $request->ip(),
+                userAgent:    $request->userAgent(),
+                isRoleSwitch: true,
+            ));
+
+            $user = $result['user'];
+            $this->establishAuthenticatedSession($user, $result['permissions']);
+            Session::flash('info', "Demo-Rolle gewechselt: Du bist jetzt als {$user->role->label()} angemeldet.");
+            Response::redirect($redirectTarget);
+        } catch (ValidationException $e) {
+            Session::flash('error', $e->getMessage());
+            Response::redirect($redirectTarget);
+        }
     }
 
     private function establishAuthenticatedSession(User $user, array $permissions): void

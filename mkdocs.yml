@@ -1,0 +1,141 @@
+site_name: ServiceAnker
+site_url: https://serviceanker.org/
+site_description: >-
+  Freie Enterprise-ITSM-, CMDB-, IRM-, SAM- & IT-Governance-Plattform nach ITIL v4 –
+  Zero-Dependency PHP, Multi-DBMS, DSGVO- & BSI-konform unter GNU AGPL-3.0-or-later.
+repo_name: Hiosher/serviceanker
+repo_url: https://github.com/Hiosher/serviceanker
+copyright: >-
+  Copyright &copy; 2026 Hiosher and ServiceAnker Contributors &middot;
+  Freie Software unter <a href="https://www.gnu.org/licenses/agpl-3.0.html" target="_blank" rel="noopener noreferrer">GNU AGPL-3.0-or-later</a> &middot;
+  <a href="/impressum/">Impressum</a> &middot;
+  <a href="/datenschutz/">Datenschutz</a>
+
+docs_dir: site_src
+site_dir: site
+
+theme:
+  name: material
+  language: de
+  font: false
+  favicon: assets/favicon.svg
+  logo: assets/favicon.svg
+  features:
+    - navigation.tabs
+    - navigation.tabs.sticky
+    - navigation.sections
+    - navigation.top
+    - navigation.indexes
+    - search.suggest
+    - search.highlight
+    - content.code.copy
+    - toc.follow
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: custom
+      accent: custom
+      toggle:
+        icon: material/brightness-7
+        name: In den dunklen Modus wechseln
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: custom
+      accent: custom
+      toggle:
+        icon: material/brightness-4
+        name: In den hellen Modus wechseln
+
+extra_css:
+  - assets/extra.css
+
+plugins:
+  - search:
+      lang:
+        - de
+        - en
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - md_in_html
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.details
+  - pymdownx.superfences
+  - pymdownx.highlight:
+      anchor_linenums: true
+  - pymdownx.inlinehilite
+  - pymdownx.tabbed:
+      alternate_style: true
+
+extra:
+  generator: false
+  social:
+    - icon: fontawesome/brands/github
+      link: https://github.com/Hiosher/serviceanker
+      name: ServiceAnker auf GitHub
+
+nav:
+  - Startseite: index.md
+  - English: en/index.md
+  - Benutzer-Handbuch:
+      - Gesamtüberblick: handbuch/benutzer/USER_MANUAL.md
+      - Rollen-Leitfäden:
+          - Melder (Requester): handbuch/benutzer/rollen/01_requester_guide.md
+          - Bearbeiter (Agent): handbuch/benutzer/rollen/02_agent_guide.md
+          - Genehmiger (Approver / CAB): handbuch/benutzer/rollen/03_approver_guide.md
+          - ITIL-Spezialist & Revisor: handbuch/benutzer/rollen/04_itil_specialist_guide.md
+      - Modul-Handbücher (Anwender):
+          - Anwendungs-Basis: handbuch/benutzer/module/00_base.md
+          - Ticketing & Service Desk: handbuch/benutzer/module/01_ticketing.md
+          - Change Management: handbuch/benutzer/module/02_change_management.md
+          - CMDB & SACM: handbuch/benutzer/module/03_cmdb.md
+          - Identity & Rights Management (IRM): handbuch/benutzer/module/04_irm.md
+          - Wissensdatenbank (KB): handbuch/benutzer/module/05_knowledge_base.md
+          - Reporting & CSAT: handbuch/benutzer/module/06_reporting_csat.md
+          - Statusseite & Wartungsfenster: handbuch/benutzer/module/07_status_page.md
+          - On-Premise KI-Assistenz: handbuch/benutzer/module/08_ai_assistant.md
+          - Problem Management & RCA: handbuch/benutzer/module/09_problem_management.md
+          - Major Incident Management: handbuch/benutzer/module/10_major_incidents.md
+          - Textbausteine & Makros: handbuch/benutzer/module/11_canned_responses_macros.md
+          - Verträge & Lizenzen (SAM): handbuch/benutzer/module/12_contract_and_license_management.md
+          - Anwendungsbeschaffung: handbuch/benutzer/module/13_app_procurement.md
+          - SCIM 2.0 Provisioning: handbuch/benutzer/module/14_scim.md
+          - Self-Service-Aufträge: handbuch/benutzer/module/15_self_service_orders.md
+  - Admin-Handbuch:
+      - Gesamtüberblick: handbuch/admin/ADMIN_MANUAL.md
+      - Modul-Handbücher (Administration):
+          - Anwendungs-Basis: handbuch/admin/module/00_base.md
+          - Ticketing & Service Desk: handbuch/admin/module/01_ticketing.md
+          - Change Management: handbuch/admin/module/02_change_management.md
+          - CMDB & SACM: handbuch/admin/module/03_cmdb.md
+          - Identity & Rights Management (IRM): handbuch/admin/module/04_irm.md
+          - Wissensdatenbank (KB): handbuch/admin/module/05_knowledge_base.md
+          - Reporting & CSAT: handbuch/admin/module/06_reporting_csat.md
+          - Statusseite & Wartungsfenster: handbuch/admin/module/07_status_page.md
+          - On-Premise KI-Assistenz: handbuch/admin/module/08_ai_assistant.md
+          - Problem Management & RCA: handbuch/admin/module/09_problem_management.md
+          - Major Incident Management: handbuch/admin/module/10_major_incidents.md
+          - Textbausteine & Makros: handbuch/admin/module/11_canned_responses_macros.md
+          - Verträge & Lizenzen (SAM): handbuch/admin/module/12_contract_and_license_management.md
+          - Anwendungsbeschaffung: handbuch/admin/module/13_app_procurement.md
+          - SCIM 2.0 Provisioning: handbuch/admin/module/14_scim.md
+          - Self-Service-Aufträge: handbuch/admin/module/15_self_service_orders.md
+  - Technik & Betrieb:
+      - Technische Gesamtdokumentation: technik/TECHNICAL_DOCUMENTATION.md
+      - Produktionshärtung (Hardening): technik/hardening.md
+      - Berechtigungsreferenz (RBAC): technik/PERMISSIONS.md
+      - Architektur-Entscheidungen (ADR): technik/architecture_decisions.md
+      - KI-Leitplanken: technik/ai_guidelines.md
+      - GUI- & Design-Richtlinien: technik/gui_guidelines.md
+      - Produkt-Roadmap: technik/roadmap.md
+  - Projekt & Rechtliches:
+      - Mitwirken (Contributing): projekt/CONTRIBUTING.md
+      - Sicherheitsrichtlinie (Security): projekt/SECURITY.md
+      - Änderungshistorie (Changelog): projekt/CHANGELOG.md
+      - Lizenz (GNU AGPL-3.0): projekt/LICENSE.md
+      - Drittanbieter-Hinweise: projekt/THIRD_PARTY_NOTICES.md
+      - Impressum: impressum.md
+      - Datenschutz: datenschutz.md

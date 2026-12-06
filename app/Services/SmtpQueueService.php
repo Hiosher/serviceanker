@@ -104,6 +104,8 @@ final readonly class SmtpQueueService
      */
     public function sendQueueItem(MailQueueItem $item): void
     {
+        \App\Core\DemoMode::assertOutboundAllowed('E-Mail-Versand (SMTP/MS Graph)');
+
         $account = $this->resolveOutboundAccount($item);
 
         if ($account !== null) {

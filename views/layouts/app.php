@@ -35,6 +35,16 @@ $quickLinks = $quickLinks ?? [];
 $isCurrentPinned = (bool) ($isCurrentPinned ?? false);
 $appSourceUrl = trim((string) \App\Core\Env::get('APP_SOURCE_URL', 'https://github.com/Hiosher/serviceanker'));
 $safeSourceUrl = safe_href($appSourceUrl, '#');
+$appHomepageUrl = \App\Core\DemoMode::homepageUrl();
+$safeHomepageUrl = $appHomepageUrl !== '' ? safe_href($appHomepageUrl, '#') : '#';
+$appImprintUrl = \App\Core\DemoMode::imprintUrl();
+$safeImprintUrl = $appImprintUrl !== '' ? safe_href($appImprintUrl, '#') : '#';
+$appPrivacyUrl = \App\Core\DemoMode::privacyUrl();
+$safePrivacyUrl = $appPrivacyUrl !== '' ? safe_href($appPrivacyUrl, '#') : '#';
+$isDemoModeActive = \App\Core\DemoMode::isEnabled();
+$demoRoleAccounts = $isDemoModeActive ? \App\Core\DemoMode::demoRoleAccounts() : [];
+$demoResetSchedule = $isDemoModeActive ? \App\Core\DemoMode::resetScheduleLabel() : '';
+$currentUsername = (string) ($currentUser['username'] ?? '');
 ?>
 <!DOCTYPE html>
 <html lang="de" data-theme="<?= e($currentTheme) ?>" data-color-scheme="<?= e($activeColorScheme) ?>">
@@ -141,6 +151,41 @@ $safeSourceUrl = safe_href($appSourceUrl, '#');
             </div>
         </header>
 
+        <?php if ($isDemoModeActive): ?>
+            <div id="global-demo-banner" class="demo-mode-banner" role="region" aria-label="Hinweis zum öffentlichen Demo-Modus">
+                <div class="demo-mode-banner-info">
+                    <span class="badge badge-info"><?= svg_icon('globe') ?> Live-Demo</span>
+                    <span>
+                        Reset <?= e($demoResetSchedule) ?> &middot; Ausgehende Verbindungen &amp; Kontoschutz aktiv
+                    </span>
+                </div>
+                <div class="demo-mode-banner-actions">
+                    <form method="post" action="/demo/switch-role" class="demo-role-switch-form">
+                        <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                        <input type="hidden" name="return_to" value="<?= e($currentPath) ?>">
+                        <label for="demo-role-switcher" class="demo-role-switch-label">Rolle wechseln:</label>
+                        <select id="demo-role-switcher" name="role" class="form-control demo-role-select" data-submit-on-change="true">
+                            <?php foreach ($demoRoleAccounts as $demoKey => $demoRoleInfo): ?>
+                                <option value="<?= e((string) $demoKey) ?>"<?= $currentUsername === $demoRoleInfo['username'] ? ' selected' : '' ?>>
+                                    <?= e((string) $demoRoleInfo['label']) ?>
+                                </option>
+                            <?php endforeach; ?>
+                        </select>
+                    </form>
+                    <?php if ($safeHomepageUrl !== '#'): ?>
+                        <a href="<?= $safeHomepageUrl ?>" class="demo-banner-link" target="_blank" rel="noopener noreferrer">
+                            <?= svg_icon('book-open') ?> Doku &amp; Infos
+                        </a>
+                    <?php endif; ?>
+                    <?php if ($safeSourceUrl !== '#'): ?>
+                        <a href="<?= $safeSourceUrl ?>" class="demo-banner-link" target="_blank" rel="noopener noreferrer">
+                            <?= svg_icon('code') ?> GitHub
+                        </a>
+                    <?php endif; ?>
+                </div>
+            </div>
+        <?php endif; ?>
+
         <?php if ($isMaintenanceActive): ?>
             <div id="global-maintenance-banner" class="maintenance-banner">
                 <div class="maintenance-banner-info">
@@ -164,9 +209,21 @@ $safeSourceUrl = safe_href($appSourceUrl, '#');
                 <span>ServiceAnker</span>
                 <span class="app-legal-sep" aria-hidden="true">&middot;</span>
                 <span>Freie Software unter <a href="https://www.gnu.org/licenses/agpl-3.0.html" target="_blank" rel="noopener noreferrer">GNU AGPL-3.0-or-later</a></span>
+                <?php if ($safeHomepageUrl !== '#'): ?>
+                    <span class="app-legal-sep" aria-hidden="true">&middot;</span>
+                    <a href="<?= $safeHomepageUrl ?>" target="_blank" rel="noopener noreferrer">Projektseite</a>
+                <?php endif; ?>
                 <?php if ($safeSourceUrl !== '#'): ?>
                     <span class="app-legal-sep" aria-hidden="true">&middot;</span>
                     <a href="<?= $safeSourceUrl ?>" target="_blank" rel="noopener noreferrer">Quellcode</a>
+                <?php endif; ?>
+                <?php if ($safeImprintUrl !== '#'): ?>
+                    <span class="app-legal-sep" aria-hidden="true">&middot;</span>
+                    <a href="<?= $safeImprintUrl ?>" target="_blank" rel="noopener noreferrer">Impressum</a>
+                <?php endif; ?>
+                <?php if ($safePrivacyUrl !== '#'): ?>
+                    <span class="app-legal-sep" aria-hidden="true">&middot;</span>
+                    <a href="<?= $safePrivacyUrl ?>" target="_blank" rel="noopener noreferrer">Datenschutz</a>
                 <?php endif; ?>
             </footer>
         </div>
