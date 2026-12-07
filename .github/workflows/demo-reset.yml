@@ -28,18 +28,24 @@ jobs:
             exit 0
           fi
 
+          set +e
           HTTP_STATUS=$(curl -sS -o /tmp/demo_reset_response.json -w "%{http_code}" \
+            --connect-timeout 15 \
             --max-time 180 \
             -X POST "$DEMO_RESET_URL" \
             -H "Authorization: Bearer ${DEMO_RESET_TOKEN}" \
             -H "X-Demo-Reset-Token: ${DEMO_RESET_TOKEN}" \
             -H "Accept: application/json")
+          CURL_EXIT=$?
+          set -e
 
-          echo "HTTP Status: ${HTTP_STATUS}"
-          cat /tmp/demo_reset_response.json || true
-          echo ""
+          echo "cURL Exit: ${CURL_EXIT} | HTTP Status: ${HTTP_STATUS}"
+          if [ -f /tmp/demo_reset_response.json ]; then
+            cat /tmp/demo_reset_response.json
+            echo ""
+          fi
 
-          if [ "$HTTP_STATUS" -ne 200 ]; then
-            echo "Demo-Reset fehlgeschlagen (HTTP ${HTTP_STATUS})."
+          if [ "$CURL_EXIT" -ne 0 ] || [ "$HTTP_STATUS" -ne 200 ]; then
+            echo "Demo-Reset fehlgeschlagen (cURL Exit ${CURL_EXIT}, HTTP ${HTTP_STATUS})."
             exit 1
           fi

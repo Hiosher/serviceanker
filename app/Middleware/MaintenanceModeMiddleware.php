@@ -51,6 +51,11 @@ final class MaintenanceModeMiddleware implements MiddlewareInterface
             return true;
         }
 
+        // Im öffentlichen Demo-Modus muss der Token-geschützte Demo-Reset auch bei gesetztem Flag erreichbar bleiben (Self-Healing)
+        if ($path === '/api/demo/reset' && \App\Core\DemoMode::isEnabled()) {
+            return true;
+        }
+
         if (
             str_starts_with($path, '/api/admin/database')
             || str_starts_with($path, '/api/admin/maintenance')

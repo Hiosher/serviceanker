@@ -42,8 +42,13 @@ final class SelectiveSeedingTest
 
         // 1. Rollen & Berechtigungen
         $this->assertSame(6, count($mockPdo->roles), 'Core-Modus: Exakt 6 ITIL-Rollen');
-        $this->assertTrue(count($mockPdo->permissions) >= 50, 'Core-Modus: Alle Berechtigungen synchronisiert');
-        $this->assertTrue(count($mockPdo->rolePermissions) >= 50, 'Core-Modus: Rollen-Berechtigungs-Matrix verknüpft');
+        $this->assertSame(1, $mockPdo->roles['admin']['is_system'] ?? 0, 'Core-Modus: admin ist Systemrolle (is_system=1)');
+        $this->assertSame('admin', $mockPdo->roles['admin']['base_role'] ?? '', 'Core-Modus: admin base_role synchronisiert');
+        $this->assertSame('revisor', $mockPdo->roles['revisor']['base_role'] ?? '', 'Core-Modus: revisor base_role synchronisiert');
+        $this->assertSame(136, count($mockPdo->permissions), 'Core-Modus: Alle 136 Berechtigungen synchronisiert');
+        $this->assertSame(1, $mockPdo->permissions['user.manage']['requires_dual_control'] ?? 0, 'Core-Modus: user.manage 4AP-Flag aktiv');
+        $this->assertSame(1, $mockPdo->permissions['system.settings']['requires_dual_control'] ?? 0, 'Core-Modus: system.settings 4AP-Flag aktiv');
+        $this->assertTrue(count($mockPdo->rolePermissions) >= 150, 'Core-Modus: Vollständige Rollen-Berechtigungs-Matrix verknüpft');
 
         // 2. Benutzer: Zwei Admin-Konten ('admin' & 'admin2' für das 4-Augen-Prinzip)
         $this->assertSame(2, count($mockPdo->users), 'Core-Modus: Genau 2 Admin-Benutzer angelegt');
@@ -268,6 +273,20 @@ if (!class_exists('Tests\Unit\MockSeederPdo')) {
                 $this->lastInsertId = $this->nextId;
                 return;
             }
+            if (str_contains($sql, 'UPDATE `roles` SET `is_system` = 1')) {
+                $slug = (string) $this->p($params, 'slug');
+                if (isset($this->roles[$slug])) {
+                    $this->roles[$slug]['is_system'] = 1;
+                    $this->roles[$slug]['base_role'] = (string) $this->p($params, 'base_role');
+                }
+                return;
+            }
+            if (str_contains($sql, 'UPDATE `roles` SET `base_role` = \'asset_manager\'')) {
+                if (isset($this->roles['asset_manager'])) {
+                    $this->roles['asset_manager']['base_role'] = 'asset_manager';
+                }
+                return;
+            }
             if (str_contains($sql, 'UPDATE `roles` SET')) {
                 $slug = (string) $this->p($params, 'slug');
                 if (isset($this->roles[$slug])) {
@@ -301,6 +320,13 @@ if (!class_exists('Tests\Unit\MockSeederPdo')) {
                     'description' => (string) $this->p($params, 'description'),
                 ];
                 $this->lastInsertId = $this->nextId;
+                return;
+            }
+            if (str_contains($sql, 'UPDATE `permissions` SET `requires_dual_control` = 1')) {
+                $slug = (string) $this->p($params, 'slug');
+                if (isset($this->permissions[$slug])) {
+                    $this->permissions[$slug]['requires_dual_control'] = 1;
+                }
                 return;
             }
             if (str_contains($sql, 'UPDATE `permissions` SET')) {

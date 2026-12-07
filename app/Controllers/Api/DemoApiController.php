@@ -3,9 +3,15 @@ declare(strict_types=1);
 
 namespace App\Controllers\Api;
 
+use App\Core\Database;
 use App\Core\DemoMode;
+use App\Core\Env;
 use App\Core\Request;
 use App\Core\Response;
+use App\Core\SystemClock;
+use App\Exceptions\ValidationException;
+use App\Repositories\AuditLogRepository;
+use App\Repositories\UserRepository;
 use App\Services\DemoModeService;
 use Throwable;
 
@@ -14,14 +20,17 @@ use Throwable;
  *
  * Sicherheits-Invarianten:
  * - Fail-Closed: Lehnt Anfragen mit HTTP 404 ab, solange `APP_DEMO_MODE` nicht `true` ist
- *   oder kein starkes `DEMO_RESET_TOKEN` (>= 32 Zeichen) konfiguriert wurde.
+ *   oder kein starkes `DEMO_RESET_TOKEN` (>= 32 Zeichen) konfiguriert wurde (ohne DB-Verbindung).
  * - Authentifizierung ausschließlich über zeitkonstanten Vergleich (`hash_equals`) via
  *   `Authorization: Bearer <token>` oder `X-Demo-Reset-Token` (Shared-Hosting-Kompatibilität).
+ * - Nutzt nach erfolgreicher Authentifizierung `Database::getMigrationConnection()` (DDL-User
+ *   bei aktivierter Least-Privilege-Trennung gemäß F-030) sowie `ignore_user_abort(true)`,
+ *   damit Gateway-/Proxy-Timeouts den Reset nicht mitten in einer Migration abbrechen.
  */
 final readonly class DemoApiController
 {
     public function __construct(
-        private DemoModeService $demoModeService,
+        private ?DemoModeService $demoModeService = null,
     ) {}
 
     public function reset(Request $request): void
@@ -31,7 +40,6 @@ final readonly class DemoApiController
                 'status' => 'error',
                 'error'  => 'Der Demo-Reset-Endpunkt ist für diese Instanz deaktiviert.',
             ], 404);
-            return;
         }
 
         $token = $this->extractToken($request);
@@ -40,30 +48,62 @@ final readonly class DemoApiController
                 'status' => 'error',
                 'error'  => 'Ungültiges oder fehlendes Demo-Reset-Token.',
             ], 403);
-            return;
         }
 
+        if (function_exists('ignore_user_abort')) {
+            @ignore_user_abort(true);
+        }
         if (function_exists('set_time_limit')) {
             @set_time_limit(180);
         }
 
         try {
-            $result = $this->demoModeService->resetDemoInstance(
+            $service = $this->demoModeService ?? $this->createMigrationDemoModeService();
+            $result = $service->resetDemoInstance(
                 triggerSource: 'api_webhook',
                 ipAddress:     $request->ip(),
                 userAgent:     $request->userAgent(),
             );
-
+        } catch (ValidationException $e) {
+            $statusCode = str_contains($e->getMessage(), 'läuft bereits') ? 409 : 400;
             Response::json([
-                'status' => 'ok',
-                'data'   => $result->toArray(),
-            ], 200);
+                'status' => 'error',
+                'error'  => $e->getMessage(),
+            ], $statusCode);
         } catch (Throwable $e) {
+            error_log(
+                '[Demo-Reset API Error] ' . $e->getMessage()
+                . ' in ' . $e->getFile() . ':' . $e->getLine()
+            );
             Response::json([
                 'status' => 'error',
                 'error'  => 'Demo-Reset fehlgeschlagen: ' . $e->getMessage(),
             ], 500);
         }
+
+        Response::json([
+            'status' => 'ok',
+            'data'   => $result->toArray(),
+        ], 200);
+    }
+
+    private function createMigrationDemoModeService(): DemoModeService
+    {
+        $driver = strtolower((string) Env::get('DB_DRIVER', 'mysql'));
+        if ($driver === 'mariadb') {
+            $driver = 'mysql';
+        }
+
+        $dbConfig = Database::getMigrationConfig($driver);
+        $pdo = Database::getMigrationConnection($dbConfig);
+
+        return new DemoModeService(
+            pdo:                $pdo,
+            userRepository:     new UserRepository($pdo),
+            auditLogRepository: new AuditLogRepository($pdo),
+            clock:              new SystemClock(),
+            baseDir:            dirname(__DIR__, 3),
+        );
     }
 
     private function extractToken(Request $request): string

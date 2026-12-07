@@ -62,6 +62,11 @@ $container->singleton(
         ]);
     }
 );
+// DemoApiController öffnet erst nach Token-Prüfung die Migrations-DB-Verbindung (DDL-Rechte, F-030/F-073)
+$container->bind(
+    \App\Controllers\Api\DemoApiController::class,
+    static fn(): \App\Controllers\Api\DemoApiController => new \App\Controllers\Api\DemoApiController()
+);
 
 // 4. Gehärtete Session starten & initiales CSRF-Token sicherstellen
 Session::start();

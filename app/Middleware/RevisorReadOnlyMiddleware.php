@@ -46,8 +46,9 @@ final class RevisorReadOnlyMiddleware implements MiddlewareInterface
             return $next($request);
         }
 
-        // Im öffentlichen Demo-Modus (F-073) darf der Revisor über den Demo-Banner die Demo-Rolle wechseln
-        if ($path === '/demo/switch-role' && \App\Core\DemoMode::isEnabled()) {
+        // Im öffentlichen Demo-Modus (F-073) darf der Revisor über den Demo-Banner die Demo-Rolle wechseln;
+        // zudem bleibt der Token-geschützte Demo-Reset-Endpunkt unabhängig von einer etwaigen Revisor-Session erreichbar.
+        if (($path === '/demo/switch-role' || $path === '/api/demo/reset') && \App\Core\DemoMode::isEnabled()) {
             return $next($request);
         }
 

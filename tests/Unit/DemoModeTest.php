@@ -3,16 +3,19 @@ declare(strict_types=1);
 
 namespace Tests\Unit;
 
+use App\Controllers\Api\DemoApiController;
 use App\Core\Autoloader;
 use App\Core\ClockInterface;
 use App\Core\DemoMode;
 use App\Core\Request;
+use App\Core\Response;
 use App\Core\Session;
 use App\Core\UrlSafetyValidator;
 use App\DTOs\DemoLoginRequestDto;
 use App\Exceptions\ValidationException;
 use App\Middleware\CsrfMiddleware;
 use App\Middleware\DemoModeRestrictionMiddleware;
+use App\Middleware\MaintenanceModeMiddleware;
 use App\Middleware\RevisorReadOnlyMiddleware;
 use App\Repositories\AuditLogRepository;
 use App\Repositories\UserRepository;
@@ -68,6 +71,22 @@ final class MockDemoStmt extends PDOStatement
                 $this->rows
             ));
         }
+        if ($mode === PDO::FETCH_NUM) {
+            return array_values(array_map(
+                static fn(array $r): array => array_values($r),
+                $this->rows
+            ));
+        }
+        if ($mode === PDO::FETCH_KEY_PAIR) {
+            $map = [];
+            foreach ($this->rows as $r) {
+                $vals = array_values($r);
+                if (count($vals) >= 2) {
+                    $map[(string) $vals[0]] = $vals[1];
+                }
+            }
+            return $map;
+        }
         return $this->rows;
     }
 
@@ -83,6 +102,358 @@ final class MockDemoStmt extends PDOStatement
     public function rowCount(): int
     {
         return count($this->rows);
+    }
+
+    public function columnCount(): int
+    {
+        if ($this->rows === []) {
+            return 0;
+        }
+        return count($this->rows[0]);
+    }
+
+    public function nextRowset(): bool
+    {
+        return false;
+    }
+
+    public function closeCursor(): bool
+    {
+        return true;
+    }
+}
+
+final class MockDemoResetPdo extends PDO
+{
+    private bool $inTx = false;
+    private int $nextId = 1;
+    private int $lastId = 0;
+    public string $driver = 'mysql';
+
+    /** @var list<string> */
+    public array $execLog = [];
+
+    /** @var list<string> */
+    public array $queryLog = [];
+
+    /** @var list<string> */
+    public array $executedMigrations = [];
+
+    /** @var array<string, array<string, mixed>> */
+    public array $roles = [];
+
+    /** @var array<string, array<string, mixed>> */
+    public array $permissions = [];
+
+    /** @var array<string, true> */
+    public array $rolePermissions = [];
+
+    /** @var array<string, array<string, mixed>> */
+    public array $users = [];
+
+    /** @var list<array<string, mixed>> */
+    public array $auditLogs = [];
+
+    /** @var list<string> */
+    public array $normalizedUsernames = [];
+
+    /** @var list<string> */
+    public array $localeResetUsernames = [];
+
+    /** @var list<string> */
+    public array $revokedGrantSlugs = [];
+
+    /** @var ?callable(): void */
+    public $onTableDrop = null;
+
+    public bool $maintenanceFlagWasActiveDuringDrop = false;
+
+    /** @var list<string> */
+    public array $sqliteTables = [
+        'schema_migrations',
+        'system_settings',
+        'ai_task_configurations',
+        'change_templates',
+        'roles',
+        'permissions',
+        'role_permissions',
+        'users',
+        'tickets',
+        'audit_logs',
+    ];
+
+    public function __construct(string $driver = 'mysql')
+    {
+        $this->driver = $driver;
+    }
+
+    public function beginTransaction(): bool { $this->inTx = true; return true; }
+    public function commit(): bool { $this->inTx = false; return true; }
+    public function rollBack(): bool { $this->inTx = false; return true; }
+    public function inTransaction(): bool { return $this->inTx; }
+
+    public function lastInsertId(?string $name = null): string
+    {
+        return (string) $this->lastId;
+    }
+
+    public function getAttribute(int $attribute): mixed
+    {
+        if ($attribute === PDO::ATTR_DRIVER_NAME) {
+            return $this->driver;
+        }
+        return null;
+    }
+
+    public function exec(string $statement): int|false
+    {
+        $this->execLog[] = trim($statement);
+        if (str_starts_with(strtoupper(trim($statement)), 'DROP TABLE') && $this->onTableDrop !== null) {
+            ($this->onTableDrop)();
+        }
+        return 0;
+    }
+
+    public function query(string $query, ?int $fetchMode = null, mixed ...$fetchModeArgs): PDOStatement|false
+    {
+        $trimmed = trim($query);
+        $this->queryLog[] = $trimmed;
+        $norm = strtolower(str_replace('`', '', preg_replace('/\s+/', ' ', $trimmed) ?? ''));
+
+        if ($norm === 'show full tables') {
+            return new MockDemoStmt([
+                ['v_demo_view', 'VIEW'],
+                ['users', 'BASE TABLE'],
+                ['tickets', 'BASE TABLE'],
+            ]);
+        }
+
+        if (str_contains($norm, 'from sqlite_master') && str_contains($norm, "name = 'sqlite_sequence'")) {
+            return new MockDemoStmt([['cnt' => 1]]);
+        }
+
+        if (str_contains($norm, 'from sqlite_master')) {
+            return new MockDemoStmt(array_map(static fn(string $t): array => ['name' => $t], $this->sqliteTables));
+        }
+
+        if (str_starts_with($norm, 'select 1 from ') && str_contains($norm, 'where 1 = 0')) {
+            // Für kompakten Reset-Test nur Kerntabellen aktivieren (keine IRM-Seed-Tabellen erforderlich)
+            if (preg_match('/from\s+([a-z0-9_]+)/', $norm, $m)) {
+                $allowed = ['service_centers', 'service_center_users', 'service_catalog_items', 'tickets', 'ticket_comments', 'sla_profiles', 'sla_pauses', 'ticket_subtasks', 'configuration_items', 'ci_relationships', 'known_errors', 'kb_articles'];
+                if (in_array($m[1], $allowed, true)) {
+                    return new MockDemoStmt([['1' => 1]]);
+                }
+            }
+            return false;
+        }
+
+        if (str_contains($norm, 'select slug, id from roles')) {
+            $rows = [];
+            foreach ($this->roles as $slug => $r) {
+                $rows[] = [$slug, $r['id']];
+            }
+            return new MockDemoStmt($rows);
+        }
+
+        if (str_contains($norm, 'select slug, id from permissions')) {
+            $rows = [];
+            foreach ($this->permissions as $slug => $p) {
+                $rows[] = [$slug, $p['id']];
+            }
+            return new MockDemoStmt($rows);
+        }
+
+        if (str_contains($norm, 'select username, id from users')) {
+            $rows = [];
+            foreach ($this->users as $u => $d) {
+                $rows[] = [$u, $d['id']];
+            }
+            return new MockDemoStmt($rows);
+        }
+
+        if (str_contains($norm, 'select count(*)')) {
+            return new MockDemoStmt([['c' => 0]]);
+        }
+
+        // Multi-Statement-Migration unter MySQL (inkl. simuliertem SELECT-1-Rowset)
+        if ($this->driver === 'mysql' && str_contains($norm, 'create table')) {
+            return new MockDemoStmt([['1' => 1]]);
+        }
+
+        return new MockDemoStmt([]);
+    }
+
+    public function prepare(string $query, array $options = []): PDOStatement|false
+    {
+        $self = $this;
+        $norm = strtolower(str_replace('`', '', preg_replace('/\s+/', ' ', trim($query)) ?? ''));
+
+        if (str_starts_with($norm, 'insert into schema_migrations')) {
+            return new MockDemoStmt([], static function (array $p) use ($self): array {
+                $self->executedMigrations[] = (string) ($p[':version'] ?? $p['version'] ?? '');
+                return [];
+            });
+        }
+
+        if (str_starts_with($norm, 'delete from sqlite_sequence')) {
+            return new MockDemoStmt([], static function (array $p) use ($self): array {
+                $self->execLog[] = 'DELETE_SEQ:' . (string) ($p[':name'] ?? '');
+                return [];
+            });
+        }
+
+        if (str_contains($norm, 'select id from roles where slug =')) {
+            return new MockDemoStmt([], static function (array $p) use ($self): array {
+                $slug = (string) ($p[':slug'] ?? $p['slug'] ?? '');
+                return isset($self->roles[$slug]) ? [['id' => $self->roles[$slug]['id']]] : [];
+            });
+        }
+
+        if (str_starts_with($norm, 'insert into roles')) {
+            return new MockDemoStmt([], static function (array $p) use ($self): array {
+                $slug = (string) ($p[':slug'] ?? $p['slug'] ?? '');
+                $id = ++$self->nextId;
+                $self->lastId = $id;
+                $self->roles[$slug] = [
+                    'id'          => $id,
+                    'slug'        => $slug,
+                    'name'        => (string) ($p[':name'] ?? $p['name'] ?? ''),
+                    'description' => (string) ($p[':description'] ?? $p['description'] ?? ''),
+                    'is_system'   => 0,
+                    'base_role'   => 'requester',
+                ];
+                return [];
+            });
+        }
+
+        if (str_starts_with($norm, 'update roles set is_system = 1')) {
+            return new MockDemoStmt([], static function (array $p) use ($self): array {
+                $slug = (string) ($p[':slug'] ?? $p['slug'] ?? '');
+                if (isset($self->roles[$slug])) {
+                    $self->roles[$slug]['is_system'] = 1;
+                    $self->roles[$slug]['base_role'] = (string) ($p[':base_role'] ?? $p['base_role'] ?? '');
+                }
+                return [];
+            });
+        }
+
+        if (str_contains($norm, 'select id from permissions where slug =')) {
+            return new MockDemoStmt([], static function (array $p) use ($self): array {
+                $slug = (string) ($p[':slug'] ?? $p['slug'] ?? '');
+                return isset($self->permissions[$slug]) ? [['id' => $self->permissions[$slug]['id']]] : [];
+            });
+        }
+
+        if (str_starts_with($norm, 'insert into permissions')) {
+            return new MockDemoStmt([], static function (array $p) use ($self): array {
+                $slug = (string) ($p[':slug'] ?? $p['slug'] ?? '');
+                $id = ++$self->nextId;
+                $self->lastId = $id;
+                $self->permissions[$slug] = [
+                    'id'                    => $id,
+                    'slug'                  => $slug,
+                    'module'                => (string) ($p[':module'] ?? $p['module'] ?? ''),
+                    'description'           => (string) ($p[':description'] ?? $p['description'] ?? ''),
+                    'requires_dual_control' => 0,
+                ];
+                return [];
+            });
+        }
+
+        if (str_starts_with($norm, 'update permissions set requires_dual_control = 1')) {
+            return new MockDemoStmt([], static function (array $p) use ($self): array {
+                $slug = (string) ($p[':slug'] ?? $p['slug'] ?? '');
+                if (isset($self->permissions[$slug])) {
+                    $self->permissions[$slug]['requires_dual_control'] = 1;
+                }
+                return [];
+            });
+        }
+
+        if (str_contains($norm, 'select 1 from role_permissions')) {
+            return new MockDemoStmt([], static function (array $p) use ($self): array {
+                $k = ((string) ($p[':role_id'] ?? '')) . ':' . ((string) ($p[':permission_id'] ?? ''));
+                return isset($self->rolePermissions[$k]) ? [['1' => 1]] : [];
+            });
+        }
+
+        if (str_starts_with($norm, 'insert into role_permissions')) {
+            return new MockDemoStmt([], static function (array $p) use ($self): array {
+                $k = ((string) ($p[':role_id'] ?? '')) . ':' . ((string) ($p[':permission_id'] ?? ''));
+                $self->rolePermissions[$k] = true;
+                return [];
+            });
+        }
+
+        if (str_starts_with($norm, 'delete from role_permissions where permission_id =')) {
+            return new MockDemoStmt([], static function (array $p) use ($self): array {
+                $targetPid = (string) ($p[':permission_id'] ?? '');
+                foreach (array_keys($self->rolePermissions) as $k) {
+                    if (str_ends_with($k, ':' . $targetPid)) {
+                        unset($self->rolePermissions[$k]);
+                    }
+                }
+                return [];
+            });
+        }
+
+        if (str_starts_with($norm, 'delete from permission_grant_requests')) {
+            return new MockDemoStmt([], static function (array $p) use ($self): array {
+                $self->revokedGrantSlugs[] = (string) ($p[':slug'] ?? '');
+                return [];
+            });
+        }
+
+        if (str_contains($norm, 'select id from users where username =')) {
+            return new MockDemoStmt([], static function (array $p) use ($self): array {
+                $u = (string) ($p[':username'] ?? '');
+                return isset($self->users[$u]) ? [['id' => $self->users[$u]['id']]] : [];
+            });
+        }
+
+        if (str_starts_with($norm, 'insert into users')) {
+            return new MockDemoStmt([], static function (array $p) use ($self): array {
+                $u = (string) ($p[':username'] ?? '');
+                $id = ++$self->nextId;
+                $self->lastId = $id;
+                $self->users[$u] = [
+                    'id'            => $id,
+                    'username'      => $u,
+                    'password_hash' => (string) ($p[':password_hash'] ?? ''),
+                    'role_id'       => (int) ($p[':role_id'] ?? 0),
+                ];
+                return [];
+            });
+        }
+
+        if (str_starts_with($norm, 'update users set must_change_password = 0')) {
+            return new MockDemoStmt([], static function (array $p) use ($self): array {
+                $u = (string) ($p[':username'] ?? '');
+                $self->normalizedUsernames[] = $u;
+                if (isset($self->users[$u])) {
+                    $self->users[$u]['must_change_password'] = 0;
+                    $self->users[$u]['totp_enabled'] = 0;
+                }
+                return [];
+            });
+        }
+
+        if (str_starts_with($norm, 'update users set locale = null')) {
+            return new MockDemoStmt([], static function (array $p) use ($self): array {
+                $u = (string) ($p[':username'] ?? '');
+                $self->localeResetUsernames[] = $u;
+                return [];
+            });
+        }
+
+        if (str_starts_with($norm, 'insert into audit_logs')) {
+            return new MockDemoStmt([], static function (array $p) use ($self): array {
+                $self->auditLogs[] = $p;
+                return [];
+            });
+        }
+
+        return new MockDemoStmt([]);
     }
 }
 
@@ -209,6 +580,9 @@ final class DemoModeTest
             $this->testDemoRoleAuthenticationAndAuditTrail();
             $this->testMiddlewareDemoExceptions();
             $this->testIntegrationWebhookDirectoryRestrictions();
+            $this->testDemoResetExecutionCleanupLockAndCredentials();
+            $this->testDemoResetSqlitePreservesMigrationSeedTables();
+            $this->testDemoApiControllerResponses();
         } finally {
             $this->restoreEnv();
         }
@@ -547,48 +921,94 @@ final class DemoModeTest
 
     private function testMiddlewareDemoExceptions(): void
     {
-        // CSRF-Befreiung für /api/demo/reset prüfen
-        $csrf = new CsrfMiddleware();
-        $req = new Request('POST', '/api/demo/reset', [], [], ['HTTP_AUTHORIZATION' => 'Bearer test'], '127.0.0.1', 'test');
-        $passedCsrf = false;
-        $csrf->handle($req, static function () use (&$passedCsrf): bool {
-            $passedCsrf = true;
-            return true;
-        });
-        $this->assertTrue($passedCsrf, 'CsrfMiddleware lässt Bearer-geschützten Endpunkt /api/demo/reset passieren');
+        $savedServer = $_SERVER;
+        $tmpFlagDir = sys_get_temp_dir() . '/sa_demo_mw_test_' . uniqid();
+        @mkdir($tmpFlagDir . '/storage', 0775, true);
+        $flagPath = $tmpFlagDir . '/storage/maintenance.flag';
+        file_put_contents($flagPath, '{"reason":"test"}');
 
-        // RevisorReadOnlyMiddleware erlaubt /demo/switch-role bei APP_DEMO_MODE=true
-        $this->setEnv('APP_DEMO_MODE', 'true');
-        Session::set('role_slug', 'revisor');
-        Session::set('base_role', 'revisor');
+        try {
+            // 1. CSRF-Befreiung für POST /api/demo/reset (echter POST-Request via $_SERVER!)
+            $_SERVER['REQUEST_METHOD'] = 'POST';
+            $_SERVER['REQUEST_URI'] = '/api/demo/reset';
+            $_SERVER['HTTP_AUTHORIZATION'] = 'Bearer test';
+            $csrf = new CsrfMiddleware();
+            $req = new Request();
+            $this->assertSame('POST', $req->method(), 'Test-Request für CSRF ist tatsächlich POST');
+            $this->assertSame('/api/demo/reset', $req->path(), 'Test-Request für CSRF zeigt tatsächlich auf /api/demo/reset');
 
-        $revisorMw = new RevisorReadOnlyMiddleware();
-        $switchReq = new Request('POST', '/demo/switch-role', [], ['role' => 'agent'], [], '127.0.0.1', 'test');
-        $passedSwitch = false;
-        $revisorMw->handle($switchReq, static function () use (&$passedSwitch): bool {
-            $passedSwitch = true;
-            return true;
-        });
-        $this->assertTrue($passedSwitch, 'RevisorReadOnlyMiddleware erlaubt /demo/switch-role im Demo-Modus');
-        Session::remove('role_slug');
-        Session::remove('base_role');
+            $passedCsrf = false;
+            $csrf->handle($req, static function () use (&$passedCsrf): bool {
+                $passedCsrf = true;
+                return true;
+            });
+            $this->assertTrue($passedCsrf, 'CsrfMiddleware lässt Bearer-geschützten Endpunkt POST /api/demo/reset passieren');
+
+            // 2. MaintenanceModeMiddleware lässt /api/demo/reset im Demo-Modus trotz aktivem Wartungs-Flag passieren
+            $maintMw = new MaintenanceModeMiddleware($flagPath);
+            $this->setEnv('APP_DEMO_MODE', 'false');
+            $this->assertFalse($maintMw->isAllowed($req), 'MaintenanceModeMiddleware blockiert /api/demo/reset bei APP_DEMO_MODE=false');
+
+            $this->setEnv('APP_DEMO_MODE', 'true');
+            $this->assertTrue($maintMw->isAllowed($req), 'MaintenanceModeMiddleware erlaubt /api/demo/reset bei APP_DEMO_MODE=true (Self-Healing)');
+
+            // 3. RevisorReadOnlyMiddleware erlaubt POST /demo/switch-role und POST /api/demo/reset bei APP_DEMO_MODE=true
+            Session::set('role_slug', 'revisor');
+            Session::set('base_role', 'revisor');
+
+            $revisorMw = new RevisorReadOnlyMiddleware();
+            $_SERVER['REQUEST_METHOD'] = 'POST';
+            $_SERVER['REQUEST_URI'] = '/demo/switch-role';
+            $switchReq = new Request();
+            $this->assertSame('POST', $switchReq->method(), 'Test-Request für Rollenwechsel ist tatsächlich POST');
+            $this->assertSame('/demo/switch-role', $switchReq->path(), 'Test-Request zeigt auf /demo/switch-role');
+
+            $passedSwitch = false;
+            $revisorMw->handle($switchReq, static function () use (&$passedSwitch): bool {
+                $passedSwitch = true;
+                return true;
+            });
+            $this->assertTrue($passedSwitch, 'RevisorReadOnlyMiddleware erlaubt POST /demo/switch-role im Demo-Modus');
+
+            $_SERVER['REQUEST_METHOD'] = 'POST';
+            $_SERVER['REQUEST_URI'] = '/api/demo/reset';
+            $resetReq = new Request();
+            $passedReset = false;
+            $revisorMw->handle($resetReq, static function () use (&$passedReset): bool {
+                $passedReset = true;
+                return true;
+            });
+            $this->assertTrue($passedReset, 'RevisorReadOnlyMiddleware erlaubt POST /api/demo/reset im Demo-Modus');
+        } finally {
+            Session::remove('role_slug');
+            Session::remove('base_role');
+            $_SERVER = $savedServer;
+            $this->removeDirectoryRecursive($tmpFlagDir);
+        }
     }
 
     private function testIntegrationWebhookDirectoryRestrictions(): void
     {
-        // Im Normalbetrieb (APP_DEMO_MODE=false) blockiert nichts
-        $this->setEnv('APP_DEMO_MODE', 'false');
-        $this->assertFalse(DemoMode::isBlockedIntegrationRequest('POST', '/admin/webhooks'), 'Webhooks im Normalbetrieb nicht blockiert');
-        $this->assertFalse(DemoMode::isBlockedIntegrationRequest('POST', '/admin/ldap'), 'LDAP im Normalbetrieb nicht blockiert');
+        $savedServer = $_SERVER;
+        try {
+            // Im Normalbetrieb (APP_DEMO_MODE=false) blockiert nichts
+            $this->setEnv('APP_DEMO_MODE', 'false');
+            $this->assertFalse(DemoMode::isBlockedIntegrationRequest('POST', '/admin/webhooks'), 'Webhooks im Normalbetrieb nicht blockiert');
+            $this->assertFalse(DemoMode::isBlockedIntegrationRequest('POST', '/admin/ldap'), 'LDAP im Normalbetrieb nicht blockiert');
 
-        $mw = new DemoModeRestrictionMiddleware();
-        $normalReq = new Request('POST', '/admin/webhooks', [], [], [], '127.0.0.1', 'test');
-        $passedNormal = false;
-        $mw->handle($normalReq, static function () use (&$passedNormal): bool {
-            $passedNormal = true;
-            return true;
-        });
-        $this->assertTrue($passedNormal, 'DemoModeRestrictionMiddleware ist bei APP_DEMO_MODE=false ein No-Op');
+            $_SERVER['REQUEST_METHOD'] = 'POST';
+            $_SERVER['REQUEST_URI'] = '/admin/webhooks';
+            $mw = new DemoModeRestrictionMiddleware();
+            $normalReq = new Request();
+            $passedNormal = false;
+            $mw->handle($normalReq, static function () use (&$passedNormal): bool {
+                $passedNormal = true;
+                return true;
+            });
+            $this->assertTrue($passedNormal, 'DemoModeRestrictionMiddleware ist bei APP_DEMO_MODE=false ein No-Op');
+        } finally {
+            $_SERVER = $savedServer;
+        }
 
         // Im Demo-Modus (APP_DEMO_MODE=true): Leseansichten (GET) bleiben sichtbar, Schreib-/Trigger-Requests sind gesperrt
         $this->setEnv('APP_DEMO_MODE', 'true');
@@ -638,7 +1058,244 @@ final class DemoModeTest
         }
     }
 
-    private function createService(PDO $pdo): DemoModeService
+    private function testDemoResetExecutionCleanupLockAndCredentials(): void
+    {
+        $this->setEnv('APP_DEMO_MODE', 'true');
+        $tmpDir = $this->createTemporaryDemoWorkspace();
+
+        try {
+            $pdo = new MockDemoResetPdo('mysql');
+            $pdo->onTableDrop = static function () use ($pdo, $tmpDir): void {
+                if (is_file($tmpDir . '/storage/maintenance.flag')) {
+                    $pdo->maintenanceFlagWasActiveDuringDrop = true;
+                }
+            };
+
+            $service = $this->createService($pdo, $tmpDir);
+            $result = $service->resetDemoInstance('unit_test', '127.0.0.1', 'DemoModeTest');
+
+            // 1. Storage-, Procurement-Attachments-, Maintenance-Flag- und custom-scheme.css-Bereinigung
+            $this->assertFalse(is_file($tmpDir . '/storage/attachments/demo.txt'), 'Demo-Reset bereinigt storage/attachments/');
+            $this->assertFalse(is_file($tmpDir . '/storage/uploads/changes/plan.pdf'), 'Demo-Reset bereinigt storage/uploads/');
+            $this->assertFalse(is_file($tmpDir . '/storage/procurement_attachments/screenshot.png'), 'Demo-Reset bereinigt storage/procurement_attachments/');
+            $this->assertTrue(is_file($tmpDir . '/storage/procurement_attachments/.gitkeep'), 'Demo-Reset bewahrt .gitkeep in storage/-Ordnern');
+            $this->assertFalse(is_file($tmpDir . '/storage/appearance.json'), 'Demo-Reset bereinigt storage/appearance.json');
+            $this->assertFalse(is_file($tmpDir . '/storage/maintenance.flag'), 'Demo-Reset entfernt temporäres storage/maintenance.flag nach Abschluss');
+            $this->assertFalse(is_file($tmpDir . '/app/storage/maintenance.flag'), 'Demo-Reset entfernt alternatives app/storage/maintenance.flag');
+            $this->assertTrue($pdo->maintenanceFlagWasActiveDuringDrop, 'Temporäres Wartungs-Flag war während des DB-Drops aktiv');
+
+            $resetCss = (string) file_get_contents($tmpDir . '/public/assets/css/custom-scheme.css');
+            $this->assertFalse(str_contains($resetCss, '#ff00aa'), 'custom-scheme.css enthält nach Reset keine Besucher-Farbe mehr');
+            $this->assertTrue(str_contains($resetCss, '#2563eb'), 'custom-scheme.css wurde auf ServiceAnker-Standardblau zurückgesetzt');
+
+            // 2. DDL-Drop (Views + Base Tables + FOREIGN_KEY_CHECKS) & Migrationen aus database/migrations/mysql/
+            $this->assertTrue(in_array('SET FOREIGN_KEY_CHECKS = 0', $pdo->execLog, true), 'MySQL deaktiviert FOREIGN_KEY_CHECKS für Drop');
+            $this->assertTrue(in_array('SET FOREIGN_KEY_CHECKS = 1', $pdo->execLog, true), 'MySQL reaktiviert FOREIGN_KEY_CHECKS zuverlässig');
+            $this->assertTrue(in_array('DROP VIEW IF EXISTS `v_demo_view`', $pdo->execLog, true), 'MySQL droppt vorhandene Views sauber');
+            $this->assertTrue(in_array('DROP TABLE IF EXISTS `users`', $pdo->execLog, true), 'MySQL droppt Basistabellen');
+            $this->assertSame(['001_mysql_test.sql', '002_mysql_test.sql'], $pdo->executedMigrations, 'MySQL-Reset bevorzugt database/migrations/mysql/');
+            $this->assertSame(2, $result->migrationsExecuted, 'DemoResetResultDto zählt ausgeführte Migrationen');
+            $this->assertSame(2, $result->tablesCleared, 'DemoResetResultDto zählt bereinigte Basistabellen');
+
+            // 3. Rollen-Metadaten, vollständige Berechtigungen, 4AP-Flags & Datenschutz-Sperre (audit.view_ip)
+            $this->assertSame(1, $pdo->roles['admin']['is_system'] ?? 0, 'Nach Demo-Reset ist admin is_system=1');
+            $this->assertSame('admin', $pdo->roles['admin']['base_role'] ?? '', 'Nach Demo-Reset ist admin base_role=admin');
+            $this->assertSame('approver', $pdo->roles['approver']['base_role'] ?? '', 'Nach Demo-Reset ist approver base_role=approver');
+            $this->assertSame(136, count($pdo->permissions), 'Nach Demo-Reset sind alle 136 Berechtigungen vorhanden');
+            $this->assertSame(1, $pdo->permissions['user.manage']['requires_dual_control'] ?? 0, 'Nach Demo-Reset hat user.manage requires_dual_control=1');
+            $this->assertSame(1, $pdo->permissions['system.settings']['requires_dual_control'] ?? 0, 'Nach Demo-Reset hat system.settings requires_dual_control=1');
+
+            $approverRoleId = (string) $pdo->roles['approver']['id'];
+            $changeApprovePermId = (string) $pdo->permissions['change.approve']['id'];
+            $this->assertTrue(isset($pdo->rolePermissions[$approverRoleId . ':' . $changeApprovePermId]), 'Nach Demo-Reset besitzt approver wieder change.approve');
+
+            $teamleadRoleId = (string) $pdo->roles['teamlead']['id'];
+            $majorIncPermId = (string) $pdo->permissions['major_incident.manage']['id'];
+            $this->assertTrue(isset($pdo->rolePermissions[$teamleadRoleId . ':' . $majorIncPermId]), 'Nach Demo-Reset besitzt teamlead wieder major_incident.manage');
+
+            $adminRoleId = (string) $pdo->roles['admin']['id'];
+            $auditIpPermId = (string) $pdo->permissions['audit.view_ip']['id'];
+            $this->assertFalse(isset($pdo->rolePermissions[$adminRoleId . ':' . $auditIpPermId]), 'Nach Demo-Reset besitzt admin niemals audit.view_ip');
+            $this->assertTrue(in_array('audit.view_ip', $pdo->revokedGrantSlugs, true), 'audit.view_ip Freigabeanträge wurden bereinigt');
+
+            // 4. Keine schwachen Standardpasswörter ('Password123!') auf allen 7 Demo-Konten
+            $this->assertSame(7, count($pdo->users), 'Alle 7 Demo-Konten wurden neu geseedet');
+            foreach (['admin', 'admin2', 'revisor', 'teamlead', 'agent', 'approver', 'requester'] as $u) {
+                $hash = (string) ($pdo->users[$u]['password_hash'] ?? '');
+                $this->assertFalse(password_verify('Password123!', $hash), "Demo-Konto '{$u}' verwendet nach Reset nicht mehr Password123!");
+                $this->assertTrue(in_array($u, $pdo->normalizedUsernames, true), "Demo-Konto '{$u}' wurde normalisiert");
+                $this->assertTrue(in_array($u, $pdo->localeResetUsernames, true), "Demo-Konto '{$u}' locale wurde zurückgesetzt");
+            }
+
+            // 5. Audit-Log dokumentiert demo.reset
+            $actions = array_map(static fn(array $row): string => (string) ($row[':action'] ?? $row['action'] ?? ''), $pdo->auditLogs);
+            $this->assertTrue(in_array('demo.reset', $actions, true), 'Audit-Log enthält Eintrag demo.reset');
+
+            // 6. Exklusiver Datei-Lock verhindert parallelen zweiten Demo-Reset
+            $lockHandle = fopen($tmpDir . '/storage/locks/demo_reset.lock', 'c+');
+            $this->assertTrue(is_resource($lockHandle), 'Lock-Datei konnte geöffnet werden');
+            $this->assertTrue(flock($lockHandle, LOCK_EX | LOCK_NB), 'Externer Test-Lock konnte erworben werden');
+
+            $blockedByLock = false;
+            try {
+                $service->resetDemoInstance('concurrent_test');
+            } catch (ValidationException $e) {
+                $blockedByLock = str_contains($e->getMessage(), 'läuft bereits');
+            } finally {
+                flock($lockHandle, LOCK_UN);
+                fclose($lockHandle);
+            }
+            $this->assertTrue($blockedByLock, 'Paralleler Demo-Reset wird per flock mit ValidationException abgewiesen');
+        } finally {
+            $this->removeDirectoryRecursive($tmpDir);
+        }
+    }
+
+    private function testDemoResetSqlitePreservesMigrationSeedTables(): void
+    {
+        $this->setEnv('APP_DEMO_MODE', 'true');
+        $tmpDir = $this->createTemporaryDemoWorkspace();
+
+        try {
+            $pdo = new MockDemoResetPdo('sqlite');
+            $service = $this->createService($pdo, $tmpDir);
+            $service->resetDemoInstance('sqlite_test');
+
+            $execJoined = implode("\n", $pdo->execLog);
+            $this->assertTrue(str_contains($execJoined, 'PRAGMA foreign_keys = OFF'), 'SQLite deaktiviert FK-Prüfung für Truncate');
+            $this->assertTrue(str_contains($execJoined, 'PRAGMA foreign_keys = ON'), 'SQLite reaktiviert FK-Prüfung im finally-Block');
+            $this->assertTrue(str_contains($execJoined, 'DELETE FROM "tickets"'), 'SQLite leert Bewegungsdaten (tickets)');
+            $this->assertFalse(str_contains($execJoined, 'DELETE FROM "ai_task_configurations"'), 'SQLite bewahrt Migrations-Stammdaten (ai_task_configurations)');
+            $this->assertFalse(str_contains($execJoined, 'DELETE FROM "change_templates"'), 'SQLite bewahrt Migrations-Stammdaten (change_templates)');
+            $this->assertTrue(str_contains($execJoined, "DELETE FROM \"system_settings\" WHERE \"setting_key\" LIKE 'appearance.%'"), 'SQLite entfernt nur Demo-Overrides in system_settings');
+        } finally {
+            $this->removeDirectoryRecursive($tmpDir);
+        }
+    }
+
+    private function testDemoApiControllerResponses(): void
+    {
+        $savedServer = $_SERVER;
+        $tmpDir = $this->createTemporaryDemoWorkspace();
+
+        $captureJson = static function (callable $fn): array {
+            $captured = ['status' => 0, 'payload' => []];
+            Response::$jsonHandler = static function (array $data, int $status) use (&$captured): never {
+                $captured = ['status' => $status, 'payload' => $data];
+                throw new RuntimeException('__JSON_CAPTURED__');
+            };
+            try {
+                $fn();
+            } catch (RuntimeException $e) {
+                if ($e->getMessage() !== '__JSON_CAPTURED__') {
+                    throw $e;
+                }
+            } finally {
+                Response::$jsonHandler = null;
+            }
+            return $captured;
+        };
+
+        try {
+            $strongToken = '0123456789abcdef0123456789abcdef01234567';
+
+            // 1. Deaktivierter Demo-Modus -> HTTP 404 (ohne DB-Zugriff)
+            $this->setEnv('APP_DEMO_MODE', 'false');
+            $this->setEnv('DEMO_RESET_TOKEN', $strongToken);
+            $_SERVER['REQUEST_METHOD'] = 'POST';
+            $_SERVER['REQUEST_URI'] = '/api/demo/reset';
+            $_SERVER['HTTP_AUTHORIZATION'] = 'Bearer ' . $strongToken;
+            unset($_SERVER['HTTP_X_DEMO_RESET_TOKEN']);
+
+            $controllerNoDb = new DemoApiController();
+            $res404 = $captureJson(static fn() => $controllerNoDb->reset(new Request()));
+            $this->assertSame(404, $res404['status'], 'DemoApiController liefert 404 bei APP_DEMO_MODE=false');
+
+            // 2. Falscher Token -> HTTP 403
+            $this->setEnv('APP_DEMO_MODE', 'true');
+            $_SERVER['HTTP_AUTHORIZATION'] = 'Bearer wrong-token-value-12345678901234567890';
+            $res403 = $captureJson(static fn() => $controllerNoDb->reset(new Request()));
+            $this->assertSame(403, $res403['status'], 'DemoApiController liefert 403 bei ungültigem Token');
+
+            // 3. Gültiger X-Demo-Reset-Token (Shared Hosting ohne Authorization-Header) -> HTTP 200
+            unset($_SERVER['HTTP_AUTHORIZATION']);
+            $_SERVER['HTTP_X_DEMO_RESET_TOKEN'] = $strongToken;
+            $pdo = new MockDemoResetPdo('mysql');
+            $service = $this->createService($pdo, $tmpDir);
+            $controller = new DemoApiController($service);
+
+            $res200 = $captureJson(static fn() => $controller->reset(new Request()));
+            $this->assertSame(200, $res200['status'], 'DemoApiController liefert 200 bei gültigem X-Demo-Reset-Token');
+            $this->assertSame('ok', $res200['payload']['status'] ?? '', 'DemoApiController liefert status=ok');
+
+            // 4. Laufender Reset (Lock aktiv) -> HTTP 409 Conflict
+            $lockHandle = fopen($tmpDir . '/storage/locks/demo_reset.lock', 'c+');
+            $this->assertTrue(is_resource($lockHandle) && flock($lockHandle, LOCK_EX | LOCK_NB), 'Test-Lock aktiv');
+            try {
+                $res409 = $captureJson(static fn() => $controller->reset(new Request()));
+                $this->assertSame(409, $res409['status'], 'DemoApiController liefert 409 Conflict bei parallelem Reset');
+            } finally {
+                flock($lockHandle, LOCK_UN);
+                fclose($lockHandle);
+            }
+        } finally {
+            Response::$jsonHandler = null;
+            $_SERVER = $savedServer;
+            $this->removeDirectoryRecursive($tmpDir);
+        }
+    }
+
+    private function createTemporaryDemoWorkspace(): string
+    {
+        $tmpDir = sys_get_temp_dir() . '/sa_demo_reset_test_' . uniqid('', true);
+        @mkdir($tmpDir . '/storage/attachments', 0775, true);
+        @mkdir($tmpDir . '/storage/uploads/changes', 0775, true);
+        @mkdir($tmpDir . '/storage/procurement_attachments', 0775, true);
+        @mkdir($tmpDir . '/storage/locks', 0775, true);
+        @mkdir($tmpDir . '/app/storage', 0775, true);
+        @mkdir($tmpDir . '/public/assets/css', 0775, true);
+        @mkdir($tmpDir . '/database/migrations/mysql', 0775, true);
+        @mkdir($tmpDir . '/database/seeds', 0775, true);
+
+        file_put_contents($tmpDir . '/storage/attachments/demo.txt', 'demo attachment');
+        file_put_contents($tmpDir . '/storage/uploads/changes/plan.pdf', 'demo change upload');
+        file_put_contents($tmpDir . '/storage/procurement_attachments/screenshot.png', 'png-bytes');
+        file_put_contents($tmpDir . '/storage/procurement_attachments/.gitkeep', '');
+        file_put_contents($tmpDir . '/storage/appearance.json', '{"color_scheme":"custom"}');
+        file_put_contents($tmpDir . '/storage/maintenance.flag', '{"reason":"stale"}');
+        file_put_contents($tmpDir . '/app/storage/maintenance.flag', '{"reason":"stale_alt"}');
+        file_put_contents($tmpDir . '/public/assets/css/custom-scheme.css', ':root { --swatch-custom-primary: #ff00aa; }');
+        file_put_contents($tmpDir . '/database/migrations/mysql/001_mysql_test.sql', "CREATE TABLE `t1` (`id` INT);");
+        file_put_contents($tmpDir . '/database/migrations/mysql/002_mysql_test.sql', "CREATE TABLE `t2` (`id` INT);");
+        $realSeeder = dirname(__DIR__, 2) . '/database/seeds/DatabaseSeeder.php';
+        file_put_contents($tmpDir . '/database/seeds/DatabaseSeeder.php', "<?php\nrequire_once " . var_export($realSeeder, true) . ";\n");
+
+        return $tmpDir;
+    }
+
+    private function removeDirectoryRecursive(string $dir): void
+    {
+        if (!is_dir($dir)) {
+            return;
+        }
+        $entries = @scandir($dir);
+        if (is_array($entries)) {
+            foreach ($entries as $entry) {
+                if ($entry === '.' || $entry === '..') {
+                    continue;
+                }
+                $path = $dir . '/' . $entry;
+                if (is_dir($path) && !is_link($path)) {
+                    $this->removeDirectoryRecursive($path);
+                } else {
+                    @unlink($path);
+                }
+            }
+        }
+        @rmdir($dir);
+    }
+
+    private function createService(PDO $pdo, ?string $baseDir = null): DemoModeService
     {
         $fixedClock = new class implements ClockInterface {
             public function now(): DateTimeImmutable
@@ -657,6 +1314,7 @@ final class DemoModeTest
             userRepository:     new UserRepository($pdo),
             auditLogRepository: new AuditLogRepository($pdo),
             clock:              $fixedClock,
+            baseDir:            $baseDir,
         );
     }
 

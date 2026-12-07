@@ -65,7 +65,7 @@ Gemäß **Architekturregel 3, 5, 6 & 7**:
 * **Neue Services (`App\Services\*`):**
   * `App\Services\DemoModeService`:
     * `authenticateDemoRole(DemoLoginRequestDto $dto)`: Fail-Closed-Prüfung (`DemoMode::isEnabled()`), Auswahl des zugehörigen Demo-Seed-Benutzers, Laden der Berechtigungen und Revisionsprotokollierung (`demo.login` / `demo.role_switch`) in `audit_logs`.
-    * `resetDemoInstance(string $triggerSource, string $ipAddress, string $userAgent)`: Fail-Closed-Prüfung (`DemoMode::isEnabled()`), Bereinigung aller Demo-Tabellen (MySQL/PostgreSQL/SQLite-kompatibel), Bereinigung temporärer Demo-Uploads/Cache-Dateien unter `storage/`, erneute Ausführung aller Migrationen sowie Seeding mit `--with-test-data` und fixierten Demo-Konten (ohne erzwungenen Passwortwechsel).
+    * `resetDemoInstance(string $triggerSource, string $ipAddress, string $userAgent)`: Fail-Closed-Prüfung (`DemoMode::isEnabled()`), exklusiver `flock`-Lock (`storage/locks/demo_reset.lock`), temporäres Wartungs-Flag während des DDL-Fensters, Bereinigung aller Demo-Tabellen und Views (MySQL/MariaDB inkl. Resultset-Draining, PostgreSQL, MS SQL Server, SQLite unter Erhalt von Migrations-Stammdaten), Bereinigung temporärer Demo-Uploads/Anhänge unter `storage/` (inkl. `procurement_attachments/` und `appearance.json`) sowie Rücksetzen von `public/assets/css/custom-scheme.css`, erneute Ausführung aller Migrationen sowie Seeding mit `--with-test-data`, vollständiger RBAC-/Systemrollen-/4AP-Synchronisation und ephemeren Zufallspasswörtern auf allen 7 geschützten Demo-Konten (ohne Kennwortwechsel-Zwang).
 * **Demo-Schutzsperren in bestehenden Kern- & Fachservices (nur aktiv bei `APP_DEMO_MODE=true`):**
   * `App\Core\UrlSafetyValidator`: `assertSafeOutgoingUrl()`, `assertSafeHost()`, `applyCurlOptions()` blockieren ausgehende Verbindungen im Demo-Modus.
   * `App\Services\SmtpQueueService`, `App\Services\WebhookQueueService`, `App\Services\ImapIngestService`, `App\Services\LdapClientService`, `App\Services\MsGraphClientService`, `App\Services\OidcAuthService`, `App\Services\ExternalCmdbSyncService`: Blockieren Outbound-Versand/Verbindungen im Demo-Modus.
@@ -87,7 +87,7 @@ Gemäß **Architekturregel 4 & 8** (Trennung Web vs. API, einheitliches JSON-Env
   * `views/layouts/app.php`: Kompakter Demo-Banner unterhalb der Topbar (Rollenwechsel-Formular mit `data-submit-on-change="true"`, Reset-Hinweis, Links zu Projekt-Website & GitHub) sowie optionale Footer-Links (`APP_IMPRINT_URL`, `APP_PRIVACY_URL`).
   * `views/layouts/guest.php`: Optionale Footer-Links (`APP_IMPRINT_URL`, `APP_PRIVACY_URL`) neben dem AGPL-3.0- und Quellcode-Link.
 * **API-Controller (`App\Controllers\Api\DemoApiController`):**
-  * `POST /api/demo/reset` – Optionaler, per Bearer-Token (`DEMO_RESET_TOKEN`, mind. 32 Zeichen, `hash_equals()`) geschützter Reset-Endpunkt für automatisierte Resets auf Shared Webhosting (Fail-Closed: 404/403, wenn `APP_DEMO_MODE=false` oder kein gültiger Token konfiguriert ist).
+  * `POST /api/demo/reset` – Optionaler, per Bearer-/`X-Demo-Reset-Token` (`DEMO_RESET_TOKEN`, mind. 32 Zeichen, `hash_equals()`) geschützter Reset-Endpunkt für automatisierte Resets auf Shared Webhosting (Fail-Closed: 404/403 ohne DB-Verbindung, 409 bei aktivem Lock, `ignore_user_abort(true)`, DDL-Ausführung via `Database::getMigrationConnection()`, Self-Healing-Ausnahme in `MaintenanceModeMiddleware` & `RevisorReadOnlyMiddleware`).
 * **CLI-Skript (`cli/reset_demo.php`):**
   * `php cli/reset_demo.php` – Führt `DemoModeService::resetDemoInstance()` via CLI (Cronjob / SSH) aus; geschützt über `CliGuard::assertCli()` und striktes `APP_DEMO_MODE=true`.
 * **Projekt-Website & Automatisierung:**
@@ -111,5 +111,5 @@ Gemäß [`.agents/rules/security_guidelines.md`](../../.agents/rules/security_gu
 - [x] Strikte Typisierung (`declare(strict_types=1);`) in allen neuen PHP-Klassen.
 - [x] Keine Superglobals außerhalb der Controller-Schicht.
 - [x] Demo-Login und Rollenwechsel erzeugen einen `audit_logs`-Eintrag.
-- [x] Unit-/Security-Tests unter `tests/DemoModeTest.php` prüfen Fail-Closed-Verhalten bei `APP_DEMO_MODE=false`, alle Schutzsperren (Outbound, Seed-Konten, MFA, Wartungsmodus, DB-Migration), Rollenwechsel inkl. Revisor-Ausnahme, Token-Validierung sowie Demo-Reset.
-- [x] `php bin/verify_docs.php` (alle 12 Prüfungen) und `php bin/test.php` (0 Fehler) bestanden.
+- [x] Unit-/Security-Tests unter `tests/Unit/DemoModeTest.php` prüfen Fail-Closed-Verhalten bei `APP_DEMO_MODE=false`, alle Schutzsperren (Outbound, Seed-Konten, MFA, Wartungsmodus, DB-Migration), Rollenwechsel inkl. Revisor-/Wartungs-Ausnahmen, Token-Validierung, kompletten Demo-Reset (Storage/`procurement_attachments`/`custom-scheme.css`, `flock`, temporäres Wartungs-Flag, vollständige RBAC-/4AP-Wiederherstellung, ephemere Passwörter, SQLite-Stammdatenerhalt) sowie `DemoApiController` (404/403/409/200).
+- [x] `php bin/verify_docs.php` (alle 13 Prüfungen) und `php bin/test.php` (0 Fehler) bestanden.

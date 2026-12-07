@@ -28,20 +28,38 @@ use Throwable;
  */
 final class DatabaseSeeder
 {
+    /** @var list<string> Berechtigungen mit gehärtetem Vier-Augen-Prinzip-Standard (049, 067, 069) */
+    private const DUAL_CONTROL_DEFAULT_PERMISSIONS = [
+        'audit.view_ip',
+        'user.manage',
+        'role.manage',
+        'system.settings',
+        'auth_security.manage',
+        'ldap.manage',
+        'scim.manage',
+        'admin.database.manage',
+        'mail_account.manage',
+        'webhook.manage',
+        'cmdb.external.manage',
+        'system.modules.manage',
+    ];
+
     /**
      * Führt das Seeding durch.
      *
      * @param PDO $pdo
      * @param bool $withTestData Ob zusätzliche Testdaten bereitgestellt werden sollen
-     * @param string|null $adminPassword Optionales Initialpasswort für das Admin-Konto (Standard: 'Password123!')
+     * @param string|null $adminPassword Optionales Initialpasswort für das Admin-Konto (Standard: zufälliges Einmalpasswort)
      * @param (callable(string): void)|null $logger
+     * @param string|null $testUserPassword Optionales Initialpasswort für Test-Accounts (im Demo-Modus stets zufällig)
      * @return array<string, int>
      */
     public static function run(
         PDO $pdo,
         bool $withTestData = false,
         ?string $adminPassword = null,
-        ?callable $logger = null
+        ?callable $logger = null,
+        ?string $testUserPassword = null
     ): array {
         $log = $logger ?? static function (string $msg): void {
             echo $msg . PHP_EOL;
@@ -121,6 +139,25 @@ final class DatabaseSeeder
                 }
                 $stats['roles']++;
             }
+
+            // Systemrollen-Flags & ITIL-Basistyp nach Migration 009 explizit synchronisieren,
+            // da Migration 009 bei Neuinstallationen / Demo-Resets auf einer noch leeren roles-Tabelle läuft.
+            try {
+                $stmtSyncSystemRole = $pdo->prepare(
+                    "UPDATE `roles` SET `is_system` = 1, `base_role` = :base_role WHERE `slug` = :slug"
+                );
+                foreach ($roles as $role) {
+                    $stmtSyncSystemRole->execute([
+                        ':base_role' => $role['slug'],
+                        ':slug'      => $role['slug'],
+                    ]);
+                }
+                $pdo->prepare("UPDATE `roles` SET `base_role` = 'asset_manager' WHERE `slug` = 'asset_manager' AND (`base_role` IS NULL OR `base_role` = '' OR `base_role` = 'requester')")
+                    ->execute();
+            } catch (Throwable) {
+                // Tolerieren falls Minimal-/Mock-Schema is_system/base_role noch nicht abbildet
+            }
+
             $log("[OK] " . count($roles) . " ITIL-Standardrollen synchronisiert.");
 
             $roleMap = $pdo->query("SELECT `slug`, `id` FROM `roles`")->fetchAll(PDO::FETCH_KEY_PAIR);
@@ -228,11 +265,69 @@ final class DatabaseSeeder
                 ['slug' => 'procurement.transition',       'module' => 'app_procurement', 'description' => '1-Klick Go-Live Transition (CMDB-CI, SAM-Vertrag, Lizenzpool & Rollout-Change) auslösen'],
                 ['slug' => 'procurement.pdf.export',       'module' => 'app_procurement', 'description' => 'Vollständiges Beschaffungs- und Compliance-Dossier als PDF herunterladen'],
                 ['slug' => 'procurement.email.send',       'module' => 'app_procurement', 'description' => 'E-Mails direkt aus Beschaffungsakten versenden, beantworten, weiterleiten und Hersteller-SLA-Pausen verwalten'],
+                ['slug' => 'procurement.gate.assign',      'module' => 'app_procurement', 'description' => 'Prüf-Gates in Anwendungsbeschaffungsverfahren beliebigen Stellen, Rollen, Service-Centern oder Benutzern zuweisen oder umhängen'],
+                ['slug' => 'procurement.reporting',        'module' => 'app_procurement', 'description' => 'Beschaffungs- & Prozess-Reporting einsehen, SLA-Kennzahlen analysieren und Exporte durchführen'],
+                // Verzeichnisdienst (LDAP), Status-Page, Discovery, Webhooks, SSL, DB & Module
+                ['slug' => 'ldap.manage',                  'module' => 'admin',           'description' => 'LDAP-Konfiguration und Gruppen-Mappings verwalten'],
+                ['slug' => 'ldap.sync',                    'module' => 'admin',           'description' => 'LDAP-Synchronisation manuell starten'],
+                ['slug' => 'ldap.view',                    'module' => 'admin',           'description' => 'LDAP-Konfiguration, Gruppen-Mappings und Sync-Historie einsehen'],
+                ['slug' => 'service_status.manage',        'module' => 'admin',           'description' => 'Wartungsfenster, Status-Services und Broadcasts verwalten'],
+                ['slug' => 'service_status.view',          'module' => 'service_status',  'description' => 'Status-Page, Wartungen und Störungen einsehen'],
+                ['slug' => 'cmdb.api_ingest',              'module' => 'cmdb',            'description' => 'CMDB Ingest-API für Discovery-Scanner nutzen'],
+                ['slug' => 'webhook.manage',               'module' => 'webhooks',        'description' => 'Webhook-Abonnements pflegen, Inbound-API-Tokens verwalten, Webhook-Queue überwachen'],
+                ['slug' => 'webhook.view',                 'module' => 'webhooks',        'description' => 'Webhook-Konfigurationen, Logs und Queue-Status einsehen'],
+                ['slug' => 'ssl.manage',                   'module' => 'admin',           'description' => 'SSL/TLS-Zertifikate und HTTPS-Erzwingung verwalten'],
+                ['slug' => 'admin.database.manage',        'module' => 'admin',           'description' => 'Externe Unternehmens-Datenbanken anbinden, Verbindungstests durchführen & Live-Migration starten'],
+                ['slug' => 'system.modules.manage',        'module' => 'admin',           'description' => 'Module und Funktionsbereiche im Vier-Augen-Prinzip verwalten'],
+                ['slug' => 'irm.target_systems.import',    'module' => 'irm',             'description' => 'Zielsystem-Ist-Berechtigungen importieren und Vorlagen verwalten'],
+                // Change Management (F-023 / F-071)
+                ['slug' => 'change.view',                  'module' => 'change',          'description' => 'Zugriff auf Change-Übersicht, Change-Kalender und Change-Details'],
+                ['slug' => 'change.create',                'module' => 'change',          'description' => 'Erstellen und Einreichen von Change Requests (RfC)'],
+                ['slug' => 'change.edit',                  'module' => 'change',          'description' => 'Bearbeiten von Change Requests, Zuweisungen, Kommentaren, Anhängen, Teilaufgaben und E-Mails'],
+                ['slug' => 'change.approve',               'module' => 'change',          'description' => 'Genehmigen und Ablehnen von Change Requests im CAB- und Workflow-Freigabeprozess'],
+                ['slug' => 'change.implement',             'module' => 'change',          'description' => 'Durchführung, Phasenwechsel und Post-Implementation Review (PIR) von Changes'],
+                ['slug' => 'change.manage',                'module' => 'change',          'description' => 'Verwaltung von Ausbringungstypen, Change-Vorlagen und Notfall-Eskalationen'],
+                ['slug' => 'change.approve_emergency',     'module' => 'change',          'description' => 'Eil- und Nachtrags-Freigabe für Notfallpatches (Emergency Patches)'],
+                // Problem Management (F-031) & Major Incidents (F-032)
+                ['slug' => 'problem.view',                 'module' => 'problem',         'description' => 'Problem-Tickets und Ursachenanalysen einsehen'],
+                ['slug' => 'problem.create',               'module' => 'problem',         'description' => 'Neue Problem-Tickets erstellen'],
+                ['slug' => 'problem.edit',                 'module' => 'problem',         'description' => 'Problem-Tickets und RCA bearbeiten'],
+                ['slug' => 'problem.broadcast',            'module' => 'problem',         'description' => 'Workaround an verknüpfte Incidents verteilen'],
+                ['slug' => 'problem.link_incident',        'module' => 'problem',         'description' => 'Incidents mit Problems verknüpfen und lösen'],
+                ['slug' => 'problem.close',                'module' => 'problem',         'description' => 'Problem-Tickets schließen'],
+                ['slug' => 'problem.delete',               'module' => 'problem',         'description' => 'Problem-Tickets unwiderruflich löschen'],
+                ['slug' => 'problem.manage',               'module' => 'problem',         'description' => 'Problem-Management vollumfänglich verwalten'],
+                ['slug' => 'major_incident.view',          'module' => 'major_incidents', 'description' => 'Major Incidents und War-Rooms einsehen'],
+                ['slug' => 'major_incident.declare',       'module' => 'major_incidents', 'description' => 'Incidents zu Major Incidents hochstufen'],
+                ['slug' => 'major_incident.contribute',    'module' => 'major_incidents', 'description' => 'Im War-Room mitwirken und Timeline-Einträge verfassen'],
+                ['slug' => 'major_incident.broadcast',     'module' => 'major_incidents', 'description' => 'Stakeholder-Broadcasts versenden'],
+                ['slug' => 'major_incident.manage',        'module' => 'major_incidents', 'description' => 'Major Incident Management und Swarm-Teams koordinieren'],
+                ['slug' => 'major_incident.close',         'module' => 'major_incidents', 'description' => 'Major Incidents beenden und PIR freigeben'],
+                // Textbausteine, Makros & Stellvertretungen (F-033, F-039)
+                ['slug' => 'canned_response.view',         'module' => 'canned_responses_macros', 'description' => 'Textbausteine (Canned Responses) einsehen'],
+                ['slug' => 'canned_response.use',          'module' => 'canned_responses_macros', 'description' => 'Textbausteine im Ticket-Editor und E-Mail-Composer verwenden'],
+                ['slug' => 'canned_response.manage',       'module' => 'canned_responses_macros', 'description' => 'Textbausteine erstellen, bearbeiten und löschen'],
+                ['slug' => 'macro.view',                   'module' => 'canned_responses_macros', 'description' => '1-Klick-Aktions-Makros und deren Aktionsketten einsehen'],
+                ['slug' => 'macro.use',                    'module' => 'canned_responses_macros', 'description' => '1-Klick-Aktions-Makros auf Tickets ausführen'],
+                ['slug' => 'macro.manage',                 'module' => 'canned_responses_macros', 'description' => '1-Klick-Aktions-Makros erstellen, bearbeiten und löschen'],
+                ['slug' => 'user.deputies.manage',         'module' => 'ticketing',       'description' => 'Eigene Stellvertreter für Freigaben und Genehmigungsworkflows verwalten'],
+                // SACM, Kategorien & Externe CMDB-Connectoren (F-043, F-044, F-045)
+                ['slug' => 'cmdb.baseline_manage',         'module' => 'cmdb',            'description' => 'Konfigurations-Baselines anlegen, einfrieren, freigeben und vergleichen'],
+                ['slug' => 'cmdb.drift_view',              'module' => 'cmdb',            'description' => 'Erkannte Configuration Drifts und Abweichungen einsehen'],
+                ['slug' => 'cmdb.drift_manage',            'module' => 'cmdb',            'description' => 'Erkannte Configuration Drifts auflösen, akzeptieren oder korrigieren'],
+                ['slug' => 'cmdb.policy_manage',           'module' => 'cmdb',            'description' => 'Configuration Health & Policy-Regeln verwalten und manuell ausführen'],
+                ['slug' => 'cmdb.topology_view',           'module' => 'cmdb',            'description' => 'Interaktive Topologie- und Blast-Radius-Karten einsehen'],
+                ['slug' => 'category.view',                'module' => 'ticket',          'description' => 'Kategorien und Service-Center-Zuordnungen einsehen'],
+                ['slug' => 'category.manage',              'module' => 'admin',           'description' => 'Kategorien zentral verwalten, Service-Center zuweisen und sortieren'],
+                ['slug' => 'cmdb.external.manage',         'module' => 'cmdb',            'description' => 'Externe CMDB-Connectors verwalten und Credentials pflegen'],
+                ['slug' => 'cmdb.external.sync',           'module' => 'cmdb',            'description' => 'Manuelle CMDB-Synchronisation auslösen und Status prüfen'],
+                ['slug' => 'cmdb.external.resolve_conflicts', 'module' => 'cmdb',         'description' => 'CMDB-Attributkonflikte einsehen und auflösen'],
             ];
 
             $stmtCheckPerm = $pdo->prepare("SELECT `id` FROM `permissions` WHERE `slug` = :slug LIMIT 1");
             $stmtInsertPerm = $pdo->prepare("INSERT INTO `permissions` (`slug`, `module`, `description`) VALUES (:slug, :module, :description)");
             $stmtUpdatePerm = $pdo->prepare("UPDATE `permissions` SET `module` = :module, `description` = :description WHERE `slug` = :slug");
+            $newlyInsertedPerms = [];
 
             foreach ($permissions as $perm) {
                 $stmtCheckPerm->execute([':slug' => $perm['slug']]);
@@ -240,8 +335,23 @@ final class DatabaseSeeder
                     $stmtUpdatePerm->execute($perm);
                 } else {
                     $stmtInsertPerm->execute($perm);
+                    $newlyInsertedPerms[] = $perm['slug'];
                 }
                 $stats['permissions']++;
+            }
+
+            // 4AP-Standardflags für neu angelegte kritische Rechte (z. B. user.manage, system.settings) setzen,
+            // ohne bewusste spätere 4AP-Aufhebungen auf Bestandsinstanzen zu überschreiben.
+            $newlyInsertedDualControl = array_values(array_intersect($newlyInsertedPerms, self::DUAL_CONTROL_DEFAULT_PERMISSIONS));
+            if ($newlyInsertedDualControl !== []) {
+                try {
+                    $stmtSetDc = $pdo->prepare("UPDATE `permissions` SET `requires_dual_control` = 1 WHERE `slug` = :slug");
+                    foreach ($newlyInsertedDualControl as $dcSlug) {
+                        $stmtSetDc->execute([':slug' => $dcSlug]);
+                    }
+                } catch (Throwable) {
+                    // Tolerieren falls Minimal-/Mock-Schema requires_dual_control nicht abbildet
+                }
             }
             $log("[OK] " . count($permissions) . " Berechtigungen synchronisiert.");
 
@@ -254,17 +364,24 @@ final class DatabaseSeeder
                 'requester' => [
                     'ticket.create', 'ticket.view.own', 'kb.view', 'deflection.use',
                     'irm.catalog.request', 'user.self_mfa', 'user.notifications.manage',
-                    'user.quick_links.manage', 'search.global',
+                    'user.deputies.manage', 'user.quick_links.manage', 'search.global',
+                    'change.create',
                     'procurement.create', 'procurement.pdf.export',
                 ],
                 'agent' => [
                     'ticket.create', 'ticket.view.own', 'ticket.view.all', 'ticket.work',
                     'ticket.assign', 'ticket.link_master', 'cmdb.view', 'cmdb.manage',
+                    'cmdb.drift_view', 'cmdb.topology_view', 'category.view',
                     'kb.view', 'kb.manage', 'template.use', 'template.view',
                     'ticket.transfer_center', 'ticket.email.send', 'deflection.use',
+                    'service_status.view',
                     'irm.fulfillment.process', 'irm.catalog.request',
-                    'contract.view', 'contract.create', 'contract.edit', 'license.view', 'asset.dispose', 'user.self_mfa', 'user.notifications.manage',
+                    'contract.view', 'contract.create', 'contract.edit', 'license.view', 'asset.dispose',
+                    'user.self_mfa', 'user.notifications.manage', 'user.deputies.manage',
+                    'change.view', 'change.create', 'change.edit', 'change.implement',
                     'problem.view', 'problem.create', 'problem.edit', 'problem.broadcast', 'problem.link_incident',
+                    'major_incident.view', 'major_incident.contribute',
+                    'canned_response.view', 'canned_response.use', 'macro.view', 'macro.use',
                     'user.quick_links.manage', 'search.global',
                     'procurement.create', 'procurement.view.all', 'procurement.gate.decide', 'procurement.pdf.export',
                     'procurement.clarification.request', 'procurement.email.send',
@@ -272,26 +389,39 @@ final class DatabaseSeeder
                 'teamlead' => [
                     'ticket.create', 'ticket.view.own', 'ticket.view.all', 'ticket.work',
                     'ticket.assign', 'ticket.link_master', 'cmdb.view', 'cmdb.manage',
+                    'cmdb.baseline_manage', 'cmdb.drift_view', 'cmdb.topology_view',
+                    'cmdb.external.sync', 'cmdb.external.resolve_conflicts', 'category.view',
                     'kb.view', 'kb.manage', 'sla.override', 'report.view', 'report.export',
                     'user.view', 'template.manage', 'template.use', 'template.view',
                     'ticket.transfer_center', 'mail_monitor.view', 'ticket.email.send',
+                    'service_status.view', 'service_status.manage', 'webhook.view', 'csat.view',
                     'llm_config.view', 'deflection.view', 'deflection.use',
                     'irm.team.view_rights', 'irm.requests.approve_supervisor',
                     'irm.ci.manage_entitlements', 'irm.certification.review', 'irm.catalog.request',
+                    'irm.target_systems.import',
                     'data.history.view', 'data.cmdb.export', 'data.irm.export',
                     'contract.view', 'contract.create', 'contract.edit', 'contract.manage',
                     'license.view', 'license.assign', 'license.manage', 'asset.dispose',
-                    'user.self_mfa', 'user.notifications.manage',
+                    'user.self_mfa', 'user.notifications.manage', 'user.deputies.manage',
+                    'change.view', 'change.create', 'change.edit', 'change.approve',
+                    'change.implement', 'change.manage', 'change.approve_emergency',
                     'problem.view', 'problem.create', 'problem.edit', 'problem.broadcast', 'problem.link_incident', 'problem.close',
+                    'major_incident.view', 'major_incident.declare', 'major_incident.contribute',
+                    'major_incident.broadcast', 'major_incident.manage', 'major_incident.close',
+                    'canned_response.view', 'canned_response.use', 'canned_response.manage',
+                    'macro.view', 'macro.use', 'macro.manage',
                     'user.quick_links.manage', 'search.global',
-                    'procurement.create', 'procurement.view.all', 'procurement.gate.decide', 'procurement.manage', 'procurement.transition', 'procurement.pdf.export',
+                    'procurement.create', 'procurement.view.all', 'procurement.gate.decide', 'procurement.manage',
+                    'procurement.gate.assign', 'procurement.reporting', 'procurement.transition', 'procurement.pdf.export',
                     'procurement.gate.reopen', 'procurement.gate.adhoc', 'procurement.clarification.request', 'procurement.email.send',
                 ],
                 'approver' => [
                     'ticket.create', 'ticket.view.own', 'ticket.view.all', 'approval.decide',
-                    'cmdb.view', 'kb.view', 'deflection.use',
+                    'cmdb.view', 'cmdb.baseline_manage', 'cmdb.topology_view', 'category.view',
+                    'kb.view', 'deflection.use',
+                    'change.view', 'change.approve', 'change.approve_emergency',
                     'irm.requests.approve_supervisor', 'irm.certification.review', 'irm.catalog.request',
-                    'user.self_mfa', 'user.notifications.manage',
+                    'user.self_mfa', 'user.notifications.manage', 'user.deputies.manage',
                     'user.quick_links.manage', 'search.global',
                     'procurement.create', 'procurement.view.all', 'procurement.gate.decide', 'procurement.pdf.export',
                     'procurement.clarification.request', 'procurement.email.send',
@@ -299,18 +429,25 @@ final class DatabaseSeeder
                 'revisor' => [
                     'ticket.create', 'ticket.view.own', 'ticket.view.all',
                     'approval.decide',
-                    'cmdb.view', 'kb.view', 'report.view',
+                    'cmdb.view', 'cmdb.drift_view', 'cmdb.topology_view', 'category.view',
+                    'kb.view', 'report.view',
                     'report.export', 'audit.view', 'user.view', 'template.view',
-                    'service_center.view_all', 'mail_account.view', 'mail_monitor.view',
+                    'service_center.view_all', 'ldap.view', 'mail_account.view', 'mail_monitor.view',
+                    'service_status.view', 'webhook.view', 'csat.view',
                     'llm_config.view', 'deflection.view', 'deflection.use',
                     'irm.catalog.request', 'irm.requests.approve_supervisor',
                     'irm.audit.view', 'irm.reports.export', 'irm.certification.review',
                     'data.history.view',
-                    'contract.view', 'license.view', 'auth_security.view', 'scim.view', 'user.self_mfa', 'user.notifications.manage',
-                    'problem.view',
+                    'contract.view', 'license.view', 'auth_security.view', 'scim.view',
+                    'user.self_mfa', 'user.notifications.manage', 'user.deputies.manage',
+                    'change.view', 'problem.view', 'major_incident.view',
+                    'canned_response.view', 'macro.view',
                     'user.quick_links.manage', 'search.global',
                     'procurement.view.all', 'procurement.gate.decide', 'procurement.pdf.export',
                     'procurement.clarification.request',
+                ],
+                'asset_manager' => [
+                    'cmdb.view', 'cmdb.manage', 'cmdb.api_ingest', 'deflection.use',
                 ],
                 'admin' => \App\Core\DemoMode::isEnabled()
                     ? array_values(array_diff(array_keys($permMap), \App\Core\DemoMode::forbiddenPermissions()))
@@ -345,36 +482,43 @@ final class DatabaseSeeder
             // Core: Zwei Administratoren ('admin' & 'admin2' für das 4-Augen-Prinzip)
             // Testdaten: Zusätzlich 'revisor', 'teamlead', 'agent', 'approver', 'requester'
             // ------------------------------------------------------------------------
+            $isDemoMode = \App\Core\DemoMode::isEnabled();
             $envAdminPassword = getenv('ADMIN_INITIAL_PASSWORD');
             $generatedAdminPassword = null;
             if (!empty($adminPassword)) {
                 $defaultPassword = $adminPassword;
-            } elseif ($envAdminPassword !== false && $envAdminPassword !== '') {
+            } elseif (!$isDemoMode && $envAdminPassword !== false && $envAdminPassword !== '') {
                 $defaultPassword = $envAdminPassword;
             } else {
                 $generatedAdminPassword = bin2hex(\random_bytes(12));
                 $defaultPassword = $generatedAdminPassword;
             }
-            $mustChangeAdminPassword = ($generatedAdminPassword !== null);
+            $mustChangeAdminPassword = !$isDemoMode && ($generatedAdminPassword !== null);
 
             $envAdmin2Password = getenv('ADMIN2_INITIAL_PASSWORD');
             $generatedAdmin2Password = null;
-            if ($envAdmin2Password !== false && $envAdmin2Password !== '') {
+            if (!$isDemoMode && $envAdmin2Password !== false && $envAdmin2Password !== '') {
                 $defaultPassword2 = $envAdmin2Password;
             } elseif (!empty($adminPassword)) {
                 $defaultPassword2 = $adminPassword;
-            } elseif ($envAdminPassword !== false && $envAdminPassword !== '') {
+            } elseif (!$isDemoMode && $envAdminPassword !== false && $envAdminPassword !== '') {
                 $defaultPassword2 = $envAdminPassword;
             } else {
                 $generatedAdmin2Password = bin2hex(\random_bytes(12));
                 $defaultPassword2 = $generatedAdmin2Password;
             }
-            $mustChangeAdmin2Password = ($generatedAdmin2Password !== null);
+            $mustChangeAdmin2Password = !$isDemoMode && ($generatedAdmin2Password !== null);
+
+            $effectiveTestPassword = ($testUserPassword !== null && $testUserPassword !== '')
+                ? $testUserPassword
+                : ($isDemoMode ? 'Demo!' . bin2hex(\random_bytes(16)) : 'Password123!');
 
             $algo = defined('PASSWORD_ARGON2ID') ? PASSWORD_ARGON2ID : PASSWORD_BCRYPT;
             $adminPasswordHash = password_hash($defaultPassword, $algo);
-            $admin2PasswordHash = password_hash($defaultPassword2, $algo);
-            $testPasswordHash = password_hash('Password123!', $algo);
+            $admin2PasswordHash = ($defaultPassword2 === $defaultPassword)
+                ? $adminPasswordHash
+                : password_hash($defaultPassword2, $algo);
+            $testPasswordHash = password_hash($effectiveTestPassword, $algo);
 
             $adminUser = [
                 'role_slug'     => 'admin',
@@ -580,6 +724,19 @@ final class DatabaseSeeder
                     }
                     $stats['service_centers']++;
                 }
+
+                // PostgreSQL-Sequenz nach expliziten ID-Inserts (1, 2, 3) nachführen,
+                // damit nachfolgende INSERTs keine Unique-Violation erzeugen.
+                if (self::detectDriver($pdo) === 'pgsql') {
+                    try {
+                        $pdo->exec(
+                            "SELECT setval(pg_get_serial_sequence('service_centers', 'id'), COALESCE((SELECT MAX(id) FROM service_centers), 1), true)"
+                        );
+                    } catch (Throwable) {
+                        // Nicht-blockierend falls keine Sequenz existiert
+                    }
+                }
+
                 $log("[OK] " . count($serviceCenters) . " Standard-Service-Center synchronisiert.");
 
                 // Service-Center-Benutzerzuweisung
@@ -1176,23 +1333,36 @@ final class DatabaseSeeder
                 if ($withTestData) {
                     $slaMap = $pdo->query("SELECT `priority`, `id` FROM `sla_profiles`")->fetchAll(PDO::FETCH_KEY_PAIR);
                     if (isset($slaMap['p2_high'], $slaMap['p3_medium'])) {
-                        $pdo->prepare("
-                            UPDATE `tickets`
-                            SET `sla_profile_id`        = :sla_id,
-                                `first_response_due_at` = DATE_ADD(`created_at`, INTERVAL 30 MINUTE),
-                                `first_responded_at`    = DATE_ADD(`created_at`, INTERVAL 12 MINUTE),
-                                `resolution_due_at`     = DATE_ADD(`created_at`, INTERVAL 4 HOUR)
-                            WHERE `ticket_number` = 'INC-2026-00001' AND `sla_profile_id` IS NULL
-                        ")->execute([':sla_id' => (int) $slaMap['p2_high']]);
+                        $nowUtc = new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
+                        $nowUtcStr = $nowUtc->format('Y-m-d H:i:s');
 
                         $pdo->prepare("
                             UPDATE `tickets`
                             SET `sla_profile_id`        = :sla_id,
-                                `first_response_due_at` = DATE_ADD(`created_at`, INTERVAL 2 HOUR),
-                                `first_responded_at`    = DATE_ADD(`created_at`, INTERVAL 25 MINUTE),
-                                `resolution_due_at`     = DATE_ADD(`created_at`, INTERVAL 24 HOUR)
+                                `first_response_due_at` = :first_response_due_at,
+                                `first_responded_at`    = :first_responded_at,
+                                `resolution_due_at`     = :resolution_due_at
+                            WHERE `ticket_number` = 'INC-2026-00001' AND `sla_profile_id` IS NULL
+                        ")->execute([
+                            ':sla_id'                => (int) $slaMap['p2_high'],
+                            ':first_response_due_at' => $nowUtc->modify('+30 minutes')->format('Y-m-d H:i:s'),
+                            ':first_responded_at'    => $nowUtc->modify('+12 minutes')->format('Y-m-d H:i:s'),
+                            ':resolution_due_at'     => $nowUtc->modify('+4 hours')->format('Y-m-d H:i:s'),
+                        ]);
+
+                        $pdo->prepare("
+                            UPDATE `tickets`
+                            SET `sla_profile_id`        = :sla_id,
+                                `first_response_due_at` = :first_response_due_at,
+                                `first_responded_at`    = :first_responded_at,
+                                `resolution_due_at`     = :resolution_due_at
                             WHERE `ticket_number` = 'SRQ-2026-00002' AND `sla_profile_id` IS NULL
-                        ")->execute([':sla_id' => (int) $slaMap['p3_medium']]);
+                        ")->execute([
+                            ':sla_id'                => (int) $slaMap['p3_medium'],
+                            ':first_response_due_at' => $nowUtc->modify('+2 hours')->format('Y-m-d H:i:s'),
+                            ':first_responded_at'    => $nowUtc->modify('+25 minutes')->format('Y-m-d H:i:s'),
+                            ':resolution_due_at'     => $nowUtc->modify('+24 hours')->format('Y-m-d H:i:s'),
+                        ]);
 
                         $srqTicketId = (int) $pdo->query("SELECT `id` FROM `tickets` WHERE `ticket_number` = 'SRQ-2026-00002' LIMIT 1")->fetchColumn();
                         if ($srqTicketId > 0) {
@@ -1204,10 +1374,11 @@ final class DatabaseSeeder
 
                                     $pdo->prepare("
                                         INSERT INTO `sla_pauses` (`ticket_id`, `pause_status`, `reason`, `started_at`, `ended_at`, `net_paused_seconds`, `created_by_user_id`)
-                                        VALUES (:ticket_id, 'pending_customer', 'Rückfrage an Melderin bezüglich Seriennummer des Dienst-Notebooks', UTC_TIMESTAMP(), NULL, 0, :user_id)
+                                        VALUES (:ticket_id, 'pending_customer', 'Rückfrage an Melderin bezüglich Seriennummer des Dienst-Notebooks', :started_at, NULL, 0, :user_id)
                                     ")->execute([
-                                        ':ticket_id' => $srqTicketId,
-                                        ':user_id'   => $agentId,
+                                        ':ticket_id'  => $srqTicketId,
+                                        ':started_at' => $nowUtcStr,
+                                        ':user_id'    => $agentId,
                                     ]);
                                 }
                             }
@@ -1243,6 +1414,8 @@ final class DatabaseSeeder
             // TESTDATEN: Wird nur ausgeführt, wenn $withTestData === true
             // ------------------------------------------------------------------------
             if ($withTestData) {
+                $seedNowUtc = (new \DateTimeImmutable('now', new \DateTimeZone('UTC')))->format('Y-m-d H:i:s');
+
                 if (self::tableExists($pdo, 'configuration_items')) {
                     $ciCount = (int) $pdo->query("SELECT COUNT(*) FROM `configuration_items`")->fetchColumn();
                     if ($ciCount === 0) {
@@ -1252,7 +1425,7 @@ final class DatabaseSeeder
 
                         $stmtCi = $pdo->prepare("
                             INSERT INTO `configuration_items` (`ci_number`, `name`, `type`, `status`, `owner_id`, `location`, `ip_address`, `attributes`, `created_at`)
-                            VALUES (:ci_number, :name, :type, :status, :owner_id, :location, :ip_address, :attributes, UTC_TIMESTAMP())
+                            VALUES (:ci_number, :name, :type, :status, :owner_id, :location, :ip_address, :attributes, :created_at)
                         ");
 
                         $stmtCi->execute([
@@ -1264,6 +1437,7 @@ final class DatabaseSeeder
                             ':location'   => 'RZ-Frankfurt-1 / Rack 12',
                             ':ip_address' => '10.100.1.15',
                             ':attributes' => json_encode(['os' => 'Ubuntu 24.04 LTS', 'cores' => 16, 'ram_gb' => 64]),
+                            ':created_at' => $seedNowUtc,
                         ]);
                         $srvId = (int) $pdo->lastInsertId();
                         $stats['cmdb_cis']++;
@@ -1277,6 +1451,7 @@ final class DatabaseSeeder
                             ':location'   => 'RZ-Frankfurt-1 / Rack 14',
                             ':ip_address' => '10.100.2.10',
                             ':attributes' => json_encode(['engine' => 'PostgreSQL 16', 'storage_tb' => 4]),
+                            ':created_at' => $seedNowUtc,
                         ]);
                         $dbId = (int) $pdo->lastInsertId();
                         $stats['cmdb_cis']++;
@@ -1290,6 +1465,7 @@ final class DatabaseSeeder
                             ':location'   => 'RZ-Frankfurt-1 / Core Rack',
                             ':ip_address' => '10.100.0.1',
                             ':attributes' => json_encode(['model' => 'Cisco Nexus 9300', 'ports' => 48]),
+                            ':created_at' => $seedNowUtc,
                         ]);
                         $netId = (int) $pdo->lastInsertId();
                         $stats['cmdb_cis']++;
@@ -1303,16 +1479,17 @@ final class DatabaseSeeder
                             ':location'   => 'DMZ Frankfurt',
                             ':ip_address' => '203.0.113.10',
                             ':attributes' => json_encode(['firmware' => 'v9.4.2', 'max_tunnels' => 500]),
+                            ':created_at' => $seedNowUtc,
                         ]);
                         $stats['cmdb_cis']++;
 
                         if (self::tableExists($pdo, 'ci_relationships')) {
                             $stmtRel = $pdo->prepare("
                                 INSERT INTO `ci_relationships` (`parent_ci_id`, `child_ci_id`, `relation_type`, `created_at`)
-                                VALUES (:parent, :child, :rel, UTC_TIMESTAMP())
+                                VALUES (:parent, :child, :rel, :created_at)
                             ");
-                            $stmtRel->execute([':parent' => $srvId, ':child' => $dbId, ':rel' => 'depends_on']);
-                            $stmtRel->execute([':parent' => $srvId, ':child' => $netId, ':rel' => 'connects_to']);
+                            $stmtRel->execute([':parent' => $srvId, ':child' => $dbId, ':rel' => 'depends_on', ':created_at' => $seedNowUtc]);
+                            $stmtRel->execute([':parent' => $srvId, ':child' => $netId, ':rel' => 'connects_to', ':created_at' => $seedNowUtc]);
                         }
 
                         $log("[OK] 4 CMDB-Assets & Topologie-Beziehungen angelegt.");
@@ -1327,7 +1504,7 @@ final class DatabaseSeeder
 
                         $stmtKedb = $pdo->prepare("
                             INSERT INTO `known_errors` (`kedb_number`, `problem_ticket_id`, `title`, `root_cause`, `workaround`, `status`, `created_by`, `created_at`)
-                            VALUES (:num, NULL, :title, :cause, :workaround, :status, :author, UTC_TIMESTAMP())
+                            VALUES (:num, NULL, :title, :cause, :workaround, :status, :author, :created_at)
                         ");
                         $stmtKedb->execute([
                             ':num'        => 'KEDB-2026-0001',
@@ -1336,6 +1513,7 @@ final class DatabaseSeeder
                             ':workaround' => 'MTU auf dem Client-Interface per PowerShell / Terminal fest auf 1380 Bytes konfigurieren.',
                             ':status'     => 'workaround_available',
                             ':author'     => $agentId,
+                            ':created_at' => $seedNowUtc,
                         ]);
                         $log("[OK] KEDB Known-Error-Eintrag angelegt.");
                     }
@@ -1350,29 +1528,31 @@ final class DatabaseSeeder
 
                         $stmtKb = $pdo->prepare("
                             INSERT INTO `kb_articles` (`title`, `slug`, `category`, `content`, `solution`, `is_public`, `author_id`, `view_count`, `helpful_count`, `created_at`)
-                            VALUES (:title, :slug, :cat, :content, :sol, :public, :author, :views, :helpful, UTC_TIMESTAMP())
+                            VALUES (:title, :slug, :cat, :content, :sol, :public, :author, :views, :helpful, :created_at)
                         ");
                         $stmtKb->execute([
-                            ':title'   => 'VPN-Verbindung bricht ab oder schlägt fehl',
-                            ':slug'    => 'vpn-verbindung-bricht-ab',
-                            ':cat'     => 'Netzwerk & Remote Access',
-                            ':content' => 'Bei der Einwahl ins Firmennetzwerk über den VPN Client bricht die Authentifizierung mit einem Timeout ab oder die Verbindung wird nach wenigen Minuten getrennt.',
-                            ':sol'     => "1. Prüfe, ob deine Internetverbindung stabil ist.\n2. Öffne die VPN-Client Einstellungen und stelle die MTU auf 1380 ein.\n3. Führe einen Re-Connect durch und bestätige die MFA-Aufforderung innerhalb von 30 Sekunden.",
-                            ':public'  => 1,
-                            ':author'  => $agentId,
-                            ':views'   => 45,
-                            ':helpful' => 41,
+                            ':title'      => 'VPN-Verbindung bricht ab oder schlägt fehl',
+                            ':slug'       => 'vpn-verbindung-bricht-ab',
+                            ':cat'        => 'Netzwerk & Remote Access',
+                            ':content'    => 'Bei der Einwahl ins Firmennetzwerk über den VPN Client bricht die Authentifizierung mit einem Timeout ab oder die Verbindung wird nach wenigen Minuten getrennt.',
+                            ':sol'        => "1. Prüfe, ob deine Internetverbindung stabil ist.\n2. Öffne die VPN-Client Einstellungen und stelle die MTU auf 1380 ein.\n3. Führe einen Re-Connect durch und bestätige die MFA-Aufforderung innerhalb von 30 Sekunden.",
+                            ':public'     => 1,
+                            ':author'     => $agentId,
+                            ':views'      => 45,
+                            ':helpful'    => 41,
+                            ':created_at' => $seedNowUtc,
                         ]);
                         $stmtKb->execute([
-                            ':title'   => 'Passwort-Reset und Self-Service-Entsperrung',
-                            ':slug'    => 'passwort-reset-self-service',
-                            ':cat'     => 'Benutzerkonto & Zugriff',
-                            ':content' => 'Dein Domain-Benutzerkonto ist nach mehrfacher Falscheingabe gesperrt oder das Kennwort ist abgelaufen.',
-                            ':sol'     => "1. Rufe das Identitätsportal https://idm.serviceanker.local auf.\n2. Wähle 'Passwort vergessen / entsperren'.\n3. Gib den per SMS oder Authenticator-App übermittelten Einmalcode ein und vergib ein neues Kennwort nach Richtlinie.",
-                            ':public'  => 1,
-                            ':author'  => $adminId,
-                            ':views'   => 88,
-                            ':helpful' => 82,
+                            ':title'      => 'Passwort-Reset und Self-Service-Entsperrung',
+                            ':slug'       => 'passwort-reset-self-service',
+                            ':cat'        => 'Benutzerkonto & Zugriff',
+                            ':content'    => 'Dein Domain-Benutzerkonto ist nach mehrfacher Falscheingabe gesperrt oder das Kennwort ist abgelaufen.',
+                            ':sol'        => "1. Rufe das Identitätsportal https://idm.serviceanker.local auf.\n2. Wähle 'Passwort vergessen / entsperren'.\n3. Gib den per SMS oder Authenticator-App übermittelten Einmalcode ein und vergib ein neues Kennwort nach Richtlinie.",
+                            ':public'     => 1,
+                            ':author'     => $adminId,
+                            ':views'      => 88,
+                            ':helpful'    => 82,
+                            ':created_at' => $seedNowUtc,
                         ]);
                         $log("[OK] Wissensdatenbank-Artikel (KB) angelegt.");
                     }
@@ -1402,7 +1582,11 @@ final class DatabaseSeeder
             $log("-------------------------------------------------------------");
             if ($withTestData) {
                 $log("[ERFOLG] Vollständiges Seeding (inkl. Testdaten) abgeschlossen!");
-                $log("Standard-Passwort für Test-Accounts: Password123!");
+                if ($isDemoMode || ($testUserPassword !== null && $testUserPassword !== '')) {
+                    $log("Demo-/Custom-Passwortmodus aktiv: Test-Accounts wurden ohne Standardpasswort initialisiert.");
+                } else {
+                    $log("Standard-Passwort für Test-Accounts: Password123!");
+                }
             } else {
                 $log("[ERFOLG] Basis-Seeding (Core) erfolgreich abgeschlossen!");
                 $log("Administrator-Konto: admin ({$adminUser['email']})");
@@ -1421,10 +1605,35 @@ final class DatabaseSeeder
     }
 
     /**
-     * Prüft datenbankunabhängig, ob eine Tabelle existiert.
+     * Ermittelt den PDO-Treiber fehlertolerant (auch für Mock-PDOs ohne parent::__construct()).
+     */
+    private static function detectDriver(PDO $pdo): string
+    {
+        try {
+            $driver = strtolower((string) $pdo->getAttribute(PDO::ATTR_DRIVER_NAME));
+            return $driver === 'mariadb' ? 'mysql' : $driver;
+        } catch (Throwable) {
+            return '';
+        }
+    }
+
+    /**
+     * Prüft datenbankunabhängig, ob eine Tabelle existiert, ohne PostgreSQL-Transaktionen abzubrechen.
      */
     private static function tableExists(PDO $pdo, string $tableName): bool
     {
+        if (self::detectDriver($pdo) === 'pgsql') {
+            try {
+                $stmt = $pdo->prepare(
+                    "SELECT 1 FROM information_schema.tables WHERE table_schema = current_schema() AND table_name = :table_name LIMIT 1"
+                );
+                $stmt->execute([':table_name' => $tableName]);
+                return $stmt->fetchColumn() !== false;
+            } catch (Throwable) {
+                return false;
+            }
+        }
+
         try {
             $stmt = $pdo->query("SELECT 1 FROM `{$tableName}` WHERE 1 = 0");
             return $stmt !== false;

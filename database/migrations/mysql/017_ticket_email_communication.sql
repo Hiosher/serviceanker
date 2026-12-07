@@ -55,7 +55,7 @@ SET @sql_tc_is_email = IF(
      ADD COLUMN `is_email` TINYINT(1) NOT NULL DEFAULT 0 AFTER `is_internal`,
      ADD COLUMN `email_id` BIGINT UNSIGNED NULL AFTER `is_email`,
      ADD CONSTRAINT `fk_tc_email` FOREIGN KEY (`email_id`) REFERENCES `ticket_emails` (`id`) ON DELETE SET NULL ON UPDATE CASCADE;',
-    'SELECT "Spalte is_email existiert bereits";'
+    'SELECT 1;'
 );
 PREPARE stmt_tc_is_email FROM @sql_tc_is_email;
 EXECUTE stmt_tc_is_email;
