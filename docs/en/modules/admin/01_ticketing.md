@@ -1,0 +1,92 @@
+# Module Manual (Administration): 01. Incident & Request Management (Ticketing)
+
+> **System Module:** `SystemModule::TICKETING` (`ticketing`)  
+> **Module Switch:** `module.ticketing.enabled` · `.env`: `MODULE_TICKETING_ENABLED`  
+> **Target Audience:** System Administrators (`admin`), Service Desk Managers (`teamlead`), Auditors (`revisor`)  
+> **Corresponding User Manual:** [`docs/en/modules/user/01_ticketing.md`](../user/01_ticketing.md)  
+> **Master References:** [`docs/en/ADMIN_MANUAL.md`](../../ADMIN_MANUAL.md) · [`docs/en/TECHNICAL_DOCUMENTATION.md`](../../TECHNICAL_DOCUMENTATION.md)
+
+---
+
+## 1. Architecture, Module Switches & Dependencies
+
+The **Incident & Request Management (`ticketing`)** module controls the entire template, form, and workflow engine, net SLA calculation (including business hours and holiday calendars), the rule-based inbound routing engine, the configurable ticket state machine, and multi-account email integration (Microsoft Graph API OAuth 2.0 & IMAP/SMTP).
+
+| Administration Area | URL Path | Responsible Admin Controller | Core Services & Tables |
+| :--- | :--- | :--- | :--- |
+| **Incident & Service Catalog Templates (DAG Workflows)** | `/admin/templates` | `TemplateController`, `TemplateApiController` | `TemplateManagementService`, `ServiceCatalogValidator` (`service_catalog_items`) |
+| **SLA Profiles, Business Hours & Holidays** | `/admin/sla` | `SlaProfileController` | `SlaCalculatorService`, `PriorityMatrixService` (`sla_profiles`, `holidays`) |
+| **Automated Routing Rules** | `/admin/routing-rules` | `RoutingRuleController` | `RoutingRuleService` (`routing_rules`) |
+| **Ticket State Machine (ITIL vs. Custom)** | `/admin/settings?tab=transitions` | `SystemSettingsController` | `TicketStateMachine` (`system_settings`) |
+| **Service Centers & Category Mapping** | `/admin/service-centers`, `/admin/categories` | `ServiceCenterController`, `CategoryController` | `ServiceCenterService`, `CategoryService` |
+| **Email Accounts (MS Graph & IMAP/SMTP)** | `/admin/mail-accounts` | `MailAccountController`, `MailAccountApiController` | `MailAccountService`, `MsGraphClientService` (`mail_accounts`) |
+| **Central Email Administration & Signatures** | `/admin/mail` | `MailAdministrationController` | `TicketEmailService`, `SmtpQueueService` |
+| **Interactive Mail Monitor (Ingest & Queue)** | `/admin/mail-monitor` | `MailMonitorController`, `MailMonitorApiController` | `MailIngestService`, `SmtpQueueService` (`mail_queue`, `mail_ingest_logs`) |
+
+### Behavior When Disabled (`MODULE_TICKETING_ENABLED=false`)
+When `ticketing` is disabled, automatic and manual email ingest (`cron_mail_ingest.php`, on-demand fetch) as well as ticket post-processing (*“Release as Ticket”*) pause automatically. Email administration (`/admin/mail`, `/admin/mail-accounts`) and outbound email dispatch (`cron_mail_queue.php`) remain fully operational as module-independent core infrastructure for all other modules. Provided `self_service_orders` is active, `NavigationService` seamlessly replaces the Tickets menu with streamlined order management (`/orders`).
+
+---
+
+## 2. Admin GUI & Module Configuration
+
+### 2.1 Dynamic Templates & Parallel DAG Workflows (`/admin/templates`)
+1. **Define Template Type & Service Center:**
+   * Create templates for **Incidents** or **Service Requests** and assign them to a Service Center and a category.
+   * **SLA-Exempt Templates (`is_sla_exempt`):** Disable the *“SLA & Deadline Calculation Active”* toggle when needed for templates without fixed turnaround times (e.g., long-term procurements).
+2. **Dynamic Form Designer (`form_schema`):**
+   * Define input fields (`text`, `textarea`, `select`, `checkbox`, `date`, `number`, `cmdb_ci`).
+   * **Conditional Fields (`depends_on`):** Display follow-up fields only when a parent field matches a specific value.
+   * **CMDB Auto-Fill (`cmdb_ci`):** Automatically links the selected asset to the ticket and can expose attributes (such as the Data Owner) directly to approval steps.
+3. **Parallel Workflow Engine (Directed Acyclic Graph – DAG):**
+   * Model multi-stage or parallel process steps with fork-join synchronization:
+     * `approval` (approval by supervisor, specific user, IRM position, Custom Group, or LDAP group including deputy substitution),
+     * `subtask` (review or work task within the ticket),
+     * `sub_request` (automatic child ticket in another Service Center),
+     * `webhook` (callout to an external system).
+
+### 2.2 Configurable Ticket Status Transitions (`/admin/settings?tab=transitions`)
+* **Strict ITIL Standard Mode (`itil`):** Strictly enforces ITIL lifecycle phases (for example, a new ticket must first be accepted into `in_progress` before requesting clarification via `pending_customer` or resolving the ticket).
+* **Custom Mode (`custom` / Practical SMB Preset):** Allows free configuration of the transition matrix via a checkbox grid (e.g., direct customer inquiry or immediate resolution from status `new`) as well as control over mandatory field rules (*Resolution text on Resolved*, *Comment on Waiting on Customer*, *Justification on Reopen*).
+
+### 2.3 SLA Matrix (`/admin/sla`) & Routing Rules (`/admin/routing-rules`)
+* **SLA Profiles:** Define response and resolution targets for `P1` through `P4`, business hours per weekday (e.g., Mon–Fri 08:00–17:00), and regional public holidays.
+* **Routing Rules:** Automatically route incoming tickets to the appropriate Service Center or team based on category, keywords, email sender domain, or priority.
+
+### 2.4 Email Integration & Mail Monitor (`/admin/mail*`)
+* **Mailboxes (`/admin/mail-accounts`):** Integration via **Microsoft Graph API** (Tenant ID, Client ID, Client Secret) or **IMAP/SMTP**.
+* **Email Administration (`/admin/mail`):** Assignment of sender addresses, HTML/plain-text signatures, and auto-reply templates per Service Center.
+* **Mail Monitor (`/admin/mail-monitor`):** Real-time monitoring of `mail_queue` (outbound) and `mail_ingest_logs` (inbound including loop detection) with 1-click actions for **Retry**, **Cancel**, and **Reprocess**.
+
+---
+
+## 3. RBAC Permission Matrix
+
+| Permission Slug | Description | Default Roles |
+| :--- | :--- | :--- |
+| `tickets.create` | Create own Incidents and Service Requests | All roles |
+| `tickets.view_all` / `tickets.edit` | View and edit tickets in assigned Service Centers | `agent`, `teamlead`, `admin` (`revisor` view only) |
+| `tickets.assign` / `tickets.transfer` | Assign tickets and transfer them between Service Centers | `agent`, `teamlead`, `admin` |
+| `tickets.approve` | Decide on approval steps in Service Requests | `approver`, `teamlead`, `admin` |
+| `templates.manage` | Manage templates, form schemas, and DAG workflows | `admin`, `teamlead` |
+| `sla.manage` / `routing.manage` | Configure SLA profiles, holidays, and routing rules | `admin` |
+| `mail.manage` | Manage email accounts, signatures, and the Mail Monitor | `admin` |
+
+---
+
+## 4. CLI Workers, Cron Jobs & Automation
+
+| CLI Script | Recommended Interval | Task & Functionality |
+| :--- | :--- | :--- |
+| `cli/cron_mail_ingest.php` | Every 1–2 minutes | Fetches incoming emails via MS Graph / IMAP, evaluates thread headers (`In-Reply-To`, ticket number in subject), and creates new tickets or comments. |
+| `cli/cron_mail_queue.php` | Every minute | Processes outbound emails from `mail_queue` using the mail account assigned to the respective Service Center. |
+| `cli/cron_sla_check.php` | Every 5 minutes | Calculates remaining net SLA times accounting for business hours/pauses and sends pre-warnings (80%) as well as SLA breach escalations. |
+
+---
+
+## 5. Operations, Audit Logging & Troubleshooting
+
+* **Incoming email was flagged as “Loop / Ignored”:**  
+  `MailIngestService` protects against infinite auto-responder loops by inspecting headers such as `Auto-Submitted` and `X-Loop` as well as high-frequency messages from the same sender address. In the **Mail Monitor (`/admin/mail-monitor`)**, a falsely rejected email can be processed manually using **Reprocess**.
+* **SLA deadlines keep ticking overnight:**  
+  Check under `/admin/sla` whether the Service Center is assigned an SLA profile with configured business hours (instead of 24/7).

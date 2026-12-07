@@ -196,8 +196,15 @@ return [
         'doc_forbidden'       => "Access denied: The document '{doc}' is not enabled for your role.",
         'dir_load_error'      => 'Documentation directory could not be loaded.',
         'doc_not_found'       => 'The requested documentation was not found.',
-        'to_admin_manual'     => 'Open admin manual for this module',
-        'to_user_manual'      => 'Open user manual for this module',
+        'to_admin_manual'      => 'Open admin manual for this module',
+        'to_user_manual'       => 'Open user manual for this module',
+        'alert_note'           => 'Note',
+        'alert_important'      => 'Important',
+        'alert_tip'            => 'Tip',
+        'alert_warning'        => 'Warning',
+        'alert_caution'        => 'Caution',
+        'alert_info'           => 'Information',
+        'heading_anchor_title' => 'Direct link to this section',
     ],
 
     'ticket_api' => [

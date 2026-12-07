@@ -1,0 +1,100 @@
+# Module Manual (User): 04. Identity & Rights Management (IRM / IGA)
+
+> **System Module:** `SystemModule::IRM` (`irm`)  
+> **Target Audience:** Requester, Approver (Managers & Business Owners), Agent, Teamlead, Auditor (Revisor), Administrator  
+> **Corresponding Admin Manual:** [`docs/en/modules/admin/04_irm.md`](../admin/04_irm.md)  
+> **Full Reference:** [`docs/en/USER_MANUAL.md`](../../USER_MANUAL.md)
+
+---
+
+## 1. Module Overview & Routes
+
+The **Identity & Rights Management (`irm`)** module provides a full-featured Identity Governance & Administration (IGA) system inside ServiceAnker. It links **organizational positions** to **application-specific target permission blueprints**, orchestrates the multi-stage request and approval workflow (`IRM#`), automates JML (*Joiner, Mover, Leaver*) lifecycle processes, reconciles real target-system exports (target-vs-actual reconciliation), and supports regular **recertification campaigns** compliant with ISO 27001 / BAIT / VAIT.
+
+| Functional Area | URL Path | Responsible Controller | Primary Target Audience |
+| :--- | :--- | :--- | :--- |
+| **Request Permissions (Self-Service)** | `/irm/request` | `AccessRequestController` | Requester, Agent, Teamlead |
+| **My Active Permissions & Requests** | `/irm/my-access` | `AccessRequestController` | All Users |
+| **Team Permissions (Managers)** | `/irm/team-access` | `AccessRequestController` | Approver (Managers), Teamlead |
+| **Entitlement Catalog & Target Blueprints** | `/irm/entitlements` | `EntitlementController` | Agent, Teamlead, Approver, Auditor (Revisor) |
+| **Organizational Positions & Hierarchy** | `/irm/positions` | `PositionController` | Teamlead, Approver, Auditor (Revisor), Admin |
+| **Target System Import & Reconciliation** | `/irm/actual-entitlements` | `TargetSystemImportController` | Agent, Teamlead, Auditor (Revisor), Admin |
+| **Recertification Campaigns (Access Review)** | `/irm/certification` | `CertificationController` | Approver, Teamlead, Auditor (Revisor), Admin |
+| **Provisioning Queue (Fulfillment)** | `/irm/queue` | `ProvisioningQueueController` | Agent, Teamlead, Admin |
+
+---
+
+## 2. Concepts, Data Model & Status Lifecycle
+
+### 2.1 Position-Based Target Blueprint vs. Individual Request
+* **Organizational Position (`OrgPosition`):** Every position in the org chart (e.g., *Senior Accounts Payable Specialist*) has a reporting manager position and a defined **Target Permission Profile** (baseline rights automatically granted to every holder of that position).
+* **Application Entitlement (`Entitlement`):** An individual permission within a target system / CMDB application CI (e.g., *SAP FI – Release Payment Run*) with a criticality rating (*Low*, *Medium*, *High*, *Critical*) and optional Dual Control (4-Eyes Principle) / SoD (*Segregation of Duties*) flag.
+* **Permission Origin:**
+  * `role_based` (Derived from the target blueprint of the assigned organizational position)
+  * `direct_request` (Individually requested and approved additional permission `IRM#YYYY-MM-DD-SeqNo`).
+
+### 2.2 The 2-Stage Approval & Provisioning Workflow
+
+```mermaid
+stateDiagram-v2
+    [*] --> pending_manager : Request submitted (IRM#)
+    pending_manager --> pending_owner : Stage 1 (Line Manager) approved
+    pending_manager --> rejected : Manager rejected
+    pending_owner --> approved : Stage 2 (Business Owner / Data Owner) approved
+    pending_owner --> rejected : Business Owner rejected
+    approved --> provisioning : Queued for provisioning
+    provisioning --> active : Provisioned automatically (LDAP/SCIM) or manually
+    active --> revoked : Revoked (Position change / Expiration / Recertification)
+```
+
+---
+
+## 3. Step-by-Step Workflows by Role
+
+### 3.1 For End Users (Requesters): Viewing & Requesting Permissions
+1. **Review Your Own Access (`/irm/my-access`):**
+   * View all permissions currently assigned to you with full transparency (separated into position-based target blueprints and individual requests) along with their expiration dates.
+2. **Request a New Permission (`/irm/request`):**
+   * Select the target application and the desired entitlement from the catalog.
+   * Enter a business **Justification** and optionally specify an **Expiration Date** (*Time-limited permission until*).
+   * Click **Submit Request**. You receive a tracking number in the format `IRM#YYYY-MM-DD-SeqNo`.
+
+### 3.2 For Managers & Business Owners (Approvers): Reviewing Requests & Recertifying Access
+1. **Two-Stage Request Approval (`/irm/team-access` or `/orders`):**
+   * **Stage 1 (Line Manager):** Verifies organizational necessity for the employee.
+   * **Stage 2 (Application Business Owner / Data Owner):** Reviews criticality, license availability, and any potential Segregation of Duties (SoD) conflicts.
+2. **Use the Team Overview (`/irm/team-access`):**
+   * As a manager, you see at a glance which team members hold which permissions and can revoke permissions that are no longer needed at any time by clicking **Request Revocation**.
+3. **Complete a Recertification Campaign (`/irm/certification`):**
+   * Open an active campaign (e.g., *"Semi-Annual Review – Critical Financial Systems"*).
+   * Decide on each listed entitlement with one click: **Confirm (Still Required)** or **Revoke (Remove Access)** with a mandatory comment.
+   * Upon revocation, ServiceAnker automatically generates a deprovisioning task in the queue.
+
+### 3.3 For Access Managers & IT Agents: Provisioning & Target-Actual Reconciliation
+1. **Work Through the Provisioning Queue (`/irm/queue`):**
+   * While LDAP / Active Directory groups are provisioned fully automatically by the background worker, manual target-system tasks (access *Grant* or *Revoke*) land in `/irm/queue`.
+   * Perform the change in the target system and confirm the task by clicking **Mark as Completed**.
+2. **Import & Reconcile Actual Target System Data (`/irm/actual-entitlements`):**
+   * Upload a current permission export (CSV) from the target system.
+   * ServiceAnker immediately computes the **Delta between Target (IRM) and Actual (Target System)**:
+     * **Shadow Permissions (Orphaned / Unapproved):** Present in the target system without a valid IRM approval → create a revocation task in 1 click or retroactively document authorization.
+     * **Missing Permissions (Missing in Target):** Approved in IRM but not yet configured in the target system → trigger follow-up provisioning.
+
+---
+
+## 4. Module Integrations, SLAs & Notifications
+
+* **Self-Service Orders & Requests (`15_self_service_orders`):** All IRM requests, pending approvals, and provisioning tasks are also consolidated in the streamlined orders view under `/orders`.
+* **CMDB (`03_cmdb`) & Application Procurement (`13_app_procurement`):** Every entitlement is linked to its corresponding application CI in the CMDB. When a newly procured application goes live, initial entitlements can be created directly in IRM.
+* **Automated JML Lifecycle (`cron_irm_lifecycle.php`):** When an employee moves to a different organizational position (*Mover*), ServiceAnker automatically revokes the old position's permissions and provisions the rights for the new position. Expired time-limited permissions are revoked right on schedule.
+
+---
+
+## 5. Best Practices & Frequently Asked Questions (FAQ)
+
+* **Why should I maintain permissions in position target blueprints rather than via individual requests?**  
+  Permissions defined in a position's target blueprint (`/irm/positions`) are automatically granted upon onboarding or department transfers and automatically revoked when changing positions — eliminating manual individual requests and preventing *Privilege Creep*.
+* **What happens if the IRM module is disabled, yet organizational positions are still needed for Application Procurement?**  
+  In that case, ServiceAnker automatically provides a lightweight fallback management view for organizational positions under `/admin/settings?tab=positions`.
+* **Can I approve my own access request if I am also the Data Owner?**  
+  No. The technical Dual Control (4-Eyes Principle) blocks any self-approval; in this case, your deputy or the next higher authority must make the decision.

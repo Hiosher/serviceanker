@@ -15,13 +15,14 @@ declare(strict_types=1);
  * 3. Vollständige Erfassung aller CLI-Worker & Cronjobs (cli/*.php)
  * 4. Vollständige Erfassung aller Services (app/Services/*.php)
  * 5. Vollständige Erfassung aller Umgebungsvariablen (.env.example)
- * 6. Existenz & vollständige Erfassung aller Admin-Controller in docs/ADMIN_MANUAL.md
- * 7. Existenz & vollständige Erfassung aller Fach-Controller in docs/USER_MANUAL.md
+ * 6. Existenz & vollständige Erfassung aller Admin-Controller in docs/ADMIN_MANUAL.md & docs/en/ADMIN_MANUAL.md
+ * 7. Existenz & vollständige Erfassung aller Fach-Controller in docs/USER_MANUAL.md & docs/en/USER_MANUAL.md
  * 8. Vollständige Erfassung aller Feature-Spezifikationen (docs/features/*.md) in docs/roadmap.md
  * 9. Konsistenz & Aktualität der Verzeichnisstruktur (docs/FolderTree.md) via bin/generate_folder_tree.php
- * 10. Existenz & vollständige Erfassung aller RBAC-Berechtigungen in docs/PERMISSIONS.md
+ * 10. Existenz & vollständige Erfassung aller RBAC-Berechtigungen in docs/PERMISSIONS.md & docs/en/PERMISSIONS.md
  * 11. Einhaltung der GUI- & View-Richtlinien (docs/gui_guidelines.md) über alle PHP-Views unter views/
  * 12. Einhaltung zentraler Security- & Code-Hardening-Invarianten (CLI-Guards, Fail-Closed-Session, TLS-Verifikation, Strikte CSP)
+ * 13. Integrität der i18n-Sprachpakete (lang/{locale}/) sowie der lokalisierten Kerndokumentation (docs/en/)
  *
  * Exit-Codes:
  * 0 = Alle Prüfungen erfolgreich bestanden
@@ -188,7 +189,7 @@ if (!file_exists($adminDocPath)) {
             }
         }
 
-        // Interne Entwicklungs-IDs (F-0XX, ADR-0XX, features/XXX-...) sind in Leser-Handbüchern unzulässig
+        // Interne Entwicklungs-IDs (F-0XX, ADR-0XX, features/XXX-...) sind in Leser-Handbüchern unzulässig (DE & EN)
         $internalRefPattern = '/\b(?:F-\d{2,3}|ADR-\d{2,3})\b|features\/\d{3}-/';
         $adminManualInternalRefs = [];
         $adminManualFilesToScan = array_merge(
@@ -198,6 +199,44 @@ if (!file_exists($adminDocPath)) {
                 array_map(static fn (string $b): string => file_exists($rootDir . '/docs/modules/admin/' . $b) ? (string) file_get_contents($rootDir . '/docs/modules/admin/' . $b) : '', $expectedModuleBasenames)
             )
         );
+
+        // Englische Admin-Handbücher (docs/en/ADMIN_MANUAL.md & docs/en/modules/admin/*.md) prüfen (F-075)
+        $enAdminDocPath = $rootDir . '/docs/en/ADMIN_MANUAL.md';
+        $enAdminErrors = [];
+        if (!file_exists($enAdminDocPath) || (filesize($enAdminDocPath) ?: 0) < 5000) {
+            $enAdminErrors[] = 'docs/en/ADMIN_MANUAL.md fehlt oder ist < 5.000 Bytes';
+        } else {
+            $enAdminDocContent = (string) file_get_contents($enAdminDocPath);
+            $adminManualFilesToScan['docs/en/ADMIN_MANUAL.md'] = $enAdminDocContent;
+            foreach ($adminControllers as $ctrlFile) {
+                $ctrlName = basename($ctrlFile, '.php');
+                if (strpos($enAdminDocContent, $ctrlName) === false) {
+                    $enAdminErrors[] = "Controller '$ctrlName' fehlt in docs/en/ADMIN_MANUAL.md";
+                }
+            }
+            $allEnAdminModContent = '';
+            foreach ($expectedModuleBasenames as $modBase) {
+                $relEnModPath = 'docs/en/modules/admin/' . $modBase;
+                $absEnModPath = $rootDir . '/' . $relEnModPath;
+                if (!file_exists($absEnModPath) || (filesize($absEnModPath) ?: 0) < 1500) {
+                    $enAdminErrors[] = $relEnModPath . ' (fehlt oder < 1.500 Bytes)';
+                } else {
+                    $enModText = (string) file_get_contents($absEnModPath);
+                    $allEnAdminModContent .= "\n" . $enModText;
+                    $adminManualFilesToScan[$relEnModPath] = $enModText;
+                }
+                if (strpos($enAdminDocContent, 'modules/admin/' . $modBase) === false) {
+                    $enAdminErrors[] = $relEnModPath . ' (nicht in docs/en/ADMIN_MANUAL.md verlinkt)';
+                }
+            }
+            foreach ($adminControllers as $ctrlFile) {
+                $ctrlName = basename($ctrlFile, '.php');
+                if (strpos($allEnAdminModContent, $ctrlName) === false) {
+                    $enAdminErrors[] = "Controller '$ctrlName' fehlt in docs/en/modules/admin/*.md";
+                }
+            }
+        }
+
         foreach ($adminManualFilesToScan as $relPath => $content) {
             if (preg_match_all($internalRefPattern, $content, $refMatches)) {
                 $samples = array_slice(array_values(array_unique($refMatches[0])), 0, 5);
@@ -211,10 +250,12 @@ if (!file_exists($adminDocPath)) {
             $errors[] = "Fehlende oder unvollständige Admin-Modulhandbücher (docs/modules/admin/):\n  - " . implode("\n  - ", $missingAdminModManuals);
         } elseif (!empty($missingCtrlInAdminModManuals)) {
             $errors[] = "Fehlende Dokumentation in den Admin-Modulhandbüchern (docs/modules/admin/*.md) für folgende Admin-/IRM-Controller:\n  - " . implode("\n  - ", $missingCtrlInAdminModManuals);
+        } elseif (!empty($enAdminErrors)) {
+            $errors[] = "Fehlende oder unvollständige englische Admin-Handbücher (docs/en/):\n  - " . implode("\n  - ", array_slice($enAdminErrors, 0, 25));
         } elseif (!empty($adminManualInternalRefs)) {
-            $errors[] = "Interne Entwicklungs-Referenzen (F-0XX, ADR-0XX, features/XXX-...) in Admin-Handbüchern gefunden (für Leser verwirrend; bitte entfernen):\n  - " . implode("\n  - ", $adminManualInternalRefs);
+            $errors[] = "Interne Entwicklungs-Referenzen (F-0XX, ADR-0XX, features/XXX-...) in Admin-Handbüchern (DE/EN) gefunden (für Leser verwirrend; bitte entfernen):\n  - " . implode("\n  - ", $adminManualInternalRefs);
         } else {
-            echo "[OK] Administrator-Handbuch vorhanden (" . number_format(strlen($adminDocContent), 0, ',', '.') . " Bytes), 16 Admin-Modulhandbücher verifiziert, frei von internen F-/ADR-IDs und alle " . count($adminControllers) . " Admin- & IRM-Controller sind dokumentiert." . PHP_EOL;
+            echo "[OK] Administrator-Handbuch DE & EN vorhanden (" . number_format(strlen($adminDocContent), 0, ',', '.') . " Bytes DE), 32 Admin-Modulhandbücher (DE/EN) verifiziert, frei von internen F-/ADR-IDs und alle " . count($adminControllers) . " Admin- & IRM-Controller sind dokumentiert." . PHP_EOL;
             $checksPassed++;
         }
     }
@@ -292,7 +333,7 @@ if (!file_exists($userDocPath)) {
             }
         }
 
-        // Interne Entwicklungs-IDs (F-0XX, ADR-0XX, features/XXX-...) sind in Leser-Handbüchern unzulässig
+        // Interne Entwicklungs-IDs (F-0XX, ADR-0XX, features/XXX-...) sind in Leser-Handbüchern unzulässig (DE & EN)
         $internalRefPattern = '/\b(?:F-\d{2,3}|ADR-\d{2,3})\b|features\/\d{3}-/';
         $userManualInternalRefs = [];
         $userManualFilesToScan = ['docs/USER_MANUAL.md' => $userDocContent];
@@ -305,6 +346,62 @@ if (!file_exists($userDocPath)) {
             $absModPath = $rootDir . '/' . $relModPath;
             $userManualFilesToScan[$relModPath] = file_exists($absModPath) ? (string) file_get_contents($absModPath) : '';
         }
+
+        // Englische Benutzer-Handbücher (docs/en/USER_MANUAL.md, 4 Rollen-Guides, 16 Modulhandbücher) prüfen (F-075)
+        $enUserDocPath = $rootDir . '/docs/en/USER_MANUAL.md';
+        $enUserErrors = [];
+        if (!file_exists($enUserDocPath) || (filesize($enUserDocPath) ?: 0) < 5000) {
+            $enUserErrors[] = 'docs/en/USER_MANUAL.md fehlt oder ist < 5.000 Bytes';
+        } else {
+            $enUserDocContent = (string) file_get_contents($enUserDocPath);
+            $userManualFilesToScan['docs/en/USER_MANUAL.md'] = $enUserDocContent;
+            foreach ($coreControllers as $ctrlFile) {
+                $ctrlName = basename($ctrlFile, '.php');
+                if (strpos($enUserDocContent, $ctrlName) === false) {
+                    $enUserErrors[] = "Controller '$ctrlName' fehlt in docs/en/USER_MANUAL.md";
+                }
+            }
+            $allEnSubContent = '';
+            foreach (array_keys($requiredSubManuals) as $relSubPath) {
+                $enRelSub = 'docs/en/' . substr($relSubPath, strlen('docs/'));
+                $absEnSub = $rootDir . '/' . $enRelSub;
+                if (!file_exists($absEnSub) || (filesize($absEnSub) ?: 0) < 2000) {
+                    $enUserErrors[] = $enRelSub . ' (fehlt oder < 2.000 Bytes)';
+                } else {
+                    $enSubText = (string) file_get_contents($absEnSub);
+                    $allEnSubContent .= "\n" . $enSubText;
+                    $userManualFilesToScan[$enRelSub] = $enSubText;
+                }
+            }
+            foreach ($coreControllers as $ctrlFile) {
+                $ctrlName = basename($ctrlFile, '.php');
+                if (strpos($allEnSubContent, $ctrlName) === false) {
+                    $enUserErrors[] = "Controller '$ctrlName' fehlt in docs/en/user_manual/*.md";
+                }
+            }
+            $allEnUserModContent = '';
+            foreach ($expectedModuleBasenames as $modBase) {
+                $relEnModPath = 'docs/en/modules/user/' . $modBase;
+                $absEnModPath = $rootDir . '/' . $relEnModPath;
+                if (!file_exists($absEnModPath) || (filesize($absEnModPath) ?: 0) < 1500) {
+                    $enUserErrors[] = $relEnModPath . ' (fehlt oder < 1.500 Bytes)';
+                } else {
+                    $enModText = (string) file_get_contents($absEnModPath);
+                    $allEnUserModContent .= "\n" . $enModText;
+                    $userManualFilesToScan[$relEnModPath] = $enModText;
+                }
+                if (strpos($enUserDocContent, 'modules/user/' . $modBase) === false) {
+                    $enUserErrors[] = $relEnModPath . ' (nicht in docs/en/USER_MANUAL.md verlinkt)';
+                }
+            }
+            foreach ($coreControllers as $ctrlFile) {
+                $ctrlName = basename($ctrlFile, '.php');
+                if (strpos($allEnUserModContent, $ctrlName) === false) {
+                    $enUserErrors[] = "Controller '$ctrlName' fehlt in docs/en/modules/user/*.md";
+                }
+            }
+        }
+
         foreach ($userManualFilesToScan as $relPath => $content) {
             if (preg_match_all($internalRefPattern, $content, $refMatches)) {
                 $samples = array_slice(array_values(array_unique($refMatches[0])), 0, 5);
@@ -322,10 +419,12 @@ if (!file_exists($userDocPath)) {
             $errors[] = "Fehlende oder unvollständige Benutzer-Modulhandbücher (docs/modules/user/):\n  - " . implode("\n  - ", $missingUserModManuals);
         } elseif (!empty($missingCtrlInUserModManuals)) {
             $errors[] = "Fehlende Dokumentation in den Benutzer-Modulhandbüchern (docs/modules/user/*.md) für folgende Fach-Controller:\n  - " . implode("\n  - ", $missingCtrlInUserModManuals);
+        } elseif (!empty($enUserErrors)) {
+            $errors[] = "Fehlende oder unvollständige englische Benutzer-Handbücher (docs/en/):\n  - " . implode("\n  - ", array_slice($enUserErrors, 0, 25));
         } elseif (!empty($userManualInternalRefs)) {
-            $errors[] = "Interne Entwicklungs-Referenzen (F-0XX, ADR-0XX, features/XXX-...) in Benutzer-Handbüchern gefunden (für Leser verwirrend; bitte entfernen):\n  - " . implode("\n  - ", $userManualInternalRefs);
+            $errors[] = "Interne Entwicklungs-Referenzen (F-0XX, ADR-0XX, features/XXX-...) in Benutzer-Handbüchern (DE/EN) gefunden (für Leser verwirrend; bitte entfernen):\n  - " . implode("\n  - ", $userManualInternalRefs);
         } else {
-            echo "[OK] Benutzer-Handbuch vorhanden (" . number_format(strlen($userDocContent), 0, ',', '.') . " Bytes), 4 Rollen-Handbücher & 16 Benutzer-Modulhandbücher verifiziert, frei von internen F-/ADR-IDs und alle " . count($coreControllers ?: []) . " Fach-Controller sind vollständig dokumentiert." . PHP_EOL;
+            echo "[OK] Benutzer-Handbuch DE & EN vorhanden (" . number_format(strlen($userDocContent), 0, ',', '.') . " Bytes DE), 8 Rollen- & 32 Benutzer-Modulhandbücher (DE/EN) verifiziert, frei von internen F-/ADR-IDs und alle " . count($coreControllers ?: []) . " Fach-Controller sind vollständig dokumentiert." . PHP_EOL;
             $checksPassed++;
         }
     }
@@ -412,10 +511,26 @@ if (!file_exists($permDocPath)) {
                 $missingPerms[] = $permSlug;
             }
         }
+
+        $enPermDocPath = $rootDir . '/docs/en/PERMISSIONS.md';
+        $enPermErrors = [];
+        if (!file_exists($enPermDocPath) || (filesize($enPermDocPath) ?: 0) < 5000) {
+            $enPermErrors[] = 'docs/en/PERMISSIONS.md fehlt oder ist < 5.000 Bytes';
+        } else {
+            $enPermDocContent = (string) file_get_contents($enPermDocPath);
+            foreach (array_keys($definedPermissions) as $permSlug) {
+                if (!str_contains($enPermDocContent, $permSlug)) {
+                    $enPermErrors[] = "Berechtigung '$permSlug' fehlt in docs/en/PERMISSIONS.md";
+                }
+            }
+        }
+
         if (!empty($missingPerms)) {
             $errors[] = "Fehlende Dokumentation in docs/PERMISSIONS.md für folgende Berechtigungs-Slugs:\n  - " . implode("\n  - ", $missingPerms);
+        } elseif (!empty($enPermErrors)) {
+            $errors[] = "Fehlende oder unvollständige englische Berechtigungs-Referenz (docs/en/PERMISSIONS.md):\n  - " . implode("\n  - ", array_slice($enPermErrors, 0, 25));
         } else {
-            echo "[OK] Berechtigungs-Referenz (docs/PERMISSIONS.md) vorhanden (" . number_format(strlen($permDocContent), 0, ',', '.') . " Bytes) und alle " . count($definedPermissions) . " RBAC-Berechtigungen sind dokumentiert." . PHP_EOL;
+            echo "[OK] Berechtigungs-Referenz DE & EN vorhanden (" . number_format(strlen($permDocContent), 0, ',', '.') . " Bytes DE) und alle " . count($definedPermissions) . " RBAC-Berechtigungen sind dokumentiert." . PHP_EOL;
             $checksPassed++;
         }
     }
@@ -697,10 +812,25 @@ if (!isset($installedLocales['de'])) {
         }
     }
 
+    // 13b. Prüfe Vollständigkeit der englischen Kerndokumentation (docs/en/, F-075)
+    $expectedEnDocs = \App\Services\DocumentationLocaleService::getExpectedTranslatedPaths()['all'];
+    foreach ($expectedEnDocs as $canonicalRel) {
+        $absEnDoc = $rootDir . '/docs/en/' . $canonicalRel;
+        $minBytes = match (true) {
+            $canonicalRel === 'TECHNICAL_DOCUMENTATION.md' => 10000,
+            in_array($canonicalRel, ['USER_MANUAL.md', 'ADMIN_MANUAL.md', 'PERMISSIONS.md', 'hardening.md'], true) => 5000,
+            str_starts_with($canonicalRel, 'user_manual/') => 2000,
+            default => 1500,
+        };
+        if (!is_file($absEnDoc) || (filesize($absEnDoc) ?: 0) < $minBytes) {
+            $i18nViolations[] = "docs/en/{$canonicalRel}: Fehlt oder unterschreitet Mindestgröße (< {$minBytes} Bytes)";
+        }
+    }
+
     if (!empty($i18nViolations)) {
-        $errors[] = "Verstöße gegen i18n-Sprachpaket-Integrität (F-074):\n  - " . implode("\n  - ", array_slice($i18nViolations, 0, 25));
+        $errors[] = "Verstöße gegen i18n-Sprachpaket- & Dokumentations-Integrität (F-074/F-075):\n  - " . implode("\n  - ", array_slice($i18nViolations, 0, 25));
     } else {
-        echo "[OK] i18n-Sprachpakete (" . implode(', ', $strictCheckedLocales) . ") mit " . count($refFlat) . " Schlüsseln verifiziert (100 % Parität, ICU & Du-Tonalität OK)." . PHP_EOL;
+        echo "[OK] i18n-Sprachpakete (" . implode(', ', $strictCheckedLocales) . ") mit " . count($refFlat) . " Schlüsseln sowie " . count($expectedEnDocs) . " englische Dokumentationsdateien (docs/en/) verifiziert (100 % Parität, ICU & Du-Tonalität OK)." . PHP_EOL;
         $checksPassed++;
     }
 }

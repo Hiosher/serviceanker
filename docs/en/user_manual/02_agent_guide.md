@@ -1,0 +1,311 @@
+# ServiceAnker – Ticket Agent & Support Team Guide (Desk & Agents)
+
+> **Version:** 1.0 Enterprise Edition  
+> **Target Audience:** First- & Second-Level Support (Agents), Service Desk Dispatchers, Teamleads & IT Staff  
+> **Scope:** Ticket Processing, Assignment & Status Management, SLA Management, Communication, Macros & AI Assistance
+
+---
+
+## Table of Contents
+
+1. [Ticket Queues, Activity Tracking & Ticket Overview Ergonomics](#1-ticket-queues-activity-tracking--ticket-overview-ergonomics)
+2. [Claiming Tickets & Managing Assignments](#2-claiming-tickets--managing-assignments)
+3. [The ITIL Ticket Lifecycle, Status Transitions & Role Permissions](#3-the-itil-ticket-lifecycle-status-transitions--role-permissions)
+   - 3.1 [Status Transition Diagram](#31-status-transition-diagram)
+   - 3.2 [Allowed Status Transitions by Role and Mode (ITIL vs. Pragmatic / Custom)](#32-allowed-status-transitions-by-role-and-mode-itil-vs-pragmatic--custom)
+   - 3.3 [Required Fields & Conditions for Status Changes](#33-required-fields--conditions-for-status-changes)
+   - 3.4 [Automatic Status Transitions Triggered by Side Actions](#34-automatic-status-transitions-triggered-by-side-actions)
+   - 3.5 [Complete Ticket Permission Matrix by Role (RBAC)](#35-complete-ticket-permission-matrix-by-role-rbac)
+4. [Ergonomic Sticky Action Bar & Collapsible Sidebar](#4-ergonomic-sticky-action-bar--collapsible-sidebar)
+5. [Net SLA Deadlines & Automatic Pausing](#5-net-sla-deadlines--automatic-pausing)
+6. [Public Comments vs. Internal Notes](#6-public-comments-vs-internal-notes)
+7. [Timeline Ergonomics: Collapsible Entries & Focus on the Latest Message](#7-timeline-ergonomics-collapsible-entries--focus-on-the-latest-message)
+8. [Sending, Replying to & Forwarding Emails Directly from a Ticket](#8-sending-replying-to--forwarding-emails-directly-from-a-ticket)
+9. [Agent Collision Detection](#9-agent-collision-detection)
+10. [Completing & Managing Subtasks](#10-completing--managing-subtasks)
+11. [Linking Master/Child Tickets & Workarounds](#11-linking-masterchild-tickets--workarounds)
+12. [Transferring Tickets Between Service Centers](#12-transferring-tickets-between-service-centers)
+13. [Canned Responses & 1-Click Action Macros](#13-canned-responses--1-click-action-macros)
+14. [Authoring Knowledge Base Articles & Known Errors](#14-authoring-knowledge-base-articles--known-errors)
+15. [AI Assistance Features in Daily Agent Workflows (Human-in-the-Loop)](#15-ai-assistance-features-in-daily-agent-workflows-human-in-the-loop)
+16. [Frequently Asked Questions & Troubleshooting for Agents](#16-frequently-asked-questions--troubleshooting-for-agents)
+
+---
+
+## 1. Ticket Queues, Activity Tracking & Ticket Overview Ergonomics
+
+In the ticket overview (`/tickets`, `TicketController`), agents always have full transparency into current activity and pending responses:
+
+* **Single-Row KPI Bar with Direct Drill-Down:**
+  * Compact metrics (*Total Tickets*, *Open Incidents*, *Open Service Requests*, *SLA Paused*) along the top bar.
+  * Each metric is directly clickable and immediately filters the table to the corresponding records (1-click drill-down).
+* **Table-First Layout & Collapsible Filters:**
+  * The detailed filter card is collapsed by default so the ticket table is immediately visible above the fold without scrolling.
+  * Active filters are indicated directly in the header via a badge (e.g., *"2 active"*) and a *"Reset Filters"* link.
+* **Inline Quick Search Above the Table (with Search History & Session Persistence):**
+  * The quick-search input next to the view buttons lets you filter instantly by ticket number or subject.
+  * **Session Persistence:** The last entered search term is remembered throughout your working session (e.g., when opening a ticket and returning to the list).
+  * **History & Suggestions:** Recent search queries are stored in the browser and automatically suggested when clicking the search box.
+  * **Quick Reset:** Clicking the `×` button inside the search field or *"Reset Filters"* clears the search immediately.
+  * Keyboard shortcut: Pressing `/` or `Ctrl+K` automatically focuses the search input.
+* **Sortable Column Headers (Click-to-Sort):**
+  * Column headers (*Number & Center*, *Priority*, *Status & Activity*, *Deadline*, *Updated*) can be sorted ascending or descending with a single click.
+* **Full-Row Click Target & Visual SLA Urgency Strip:**
+  * Clicking anywhere on a table row opens the ticket directly (accessible via keyboard navigation).
+  * A 3.5px color indicator strip along the left edge of each row immediately signals urgency (Red = SLA breached / Emergency, Yellow/Orange = SLA warning / Paused).
+* **Default Sorting by Latest Activity (`updated_at`):** Tickets with recent changes, new customer replies, or internal updates automatically appear at the top.
+* **Activity Quick Filters (View Buttons with Session Persistence):**
+  * **Persistent View Selection:** Your chosen view (*All Tickets*, *Action Required*, *Waiting for Response*, *Unread*) persists throughout your working session—for example, when you open and work on a ticket and then return to the list via navigation or the browser Back button.
+  * **All Tickets:** Complete backlog of your Service Center (clears any view filter).
+  * **Action Required:** Highlights all tickets with a new customer response or unread updates.
+  * **Waiting for Response:** Shows tickets in *"Pending Customer"* or *"Pending Vendor"* status where the ball is currently with the requester or third party.
+  * **Unread:** Filters for tickets with updates you have not yet viewed since your last visit.
+* **Visual Reply & Unread Indicators:**
+  * **Blue dot:** Marks tickets with new activity you have not yet opened.
+  * **`Customer Reply` badge:** Immediately signals that the requester has responded to a follow-up question—ideal for spotting which paused tickets have new information.
+  * **`Waiting for Reply` badge:** Signals that the ticket is waiting for input from the requester.
+* **Advanced Filters:** Filter by status, priority (P1–P4), Service Center, type, and sort by creation date or priority.
+
+---
+
+## 2. Claiming Tickets & Managing Assignments
+
+* **Claim a ticket:** In the sticky quick-action bar at the bottom of the screen, one click on **"Assign to Me"** atomically assigns the ticket to your user account.
+* **Reassign:** In the footer under *Assignment*, select the desired colleague and click **"Assign"**.
+* **Switch Service Center:** Clicking **"Switch Center ▾"** in the footer opens the transfer panel. After selecting the target Service Center and entering a justification, the ticket is handed off to the responsible department.
+
+---
+
+## 3. The ITIL Ticket Lifecycle, Status Transitions & Role Permissions
+
+ServiceAnker enforces the ticket lifecycle via [`TicketStateMachine`](../../../app/Services/TicketStateMachine.php). In **System Settings (`/admin/settings?tab=transitions`)**, administrators can configure whether the system enforces the **strict ITIL v4 ruleset (`itil`)** or uses **customizable status transitions (`custom`)** (such as the *Pragmatic / SMB preset*).
+
+### 3.1 Status Transition Diagram
+
+```mermaid
+stateDiagram-v2
+    [*] --> New: Ticket created
+    New --> Assigned: Assigned to agent/group
+    New --> InProgress: Direct work started
+    Assigned --> InProgress: Work started
+    InProgress --> PendingCustomer: Pending customer response (SLA paused)
+    PendingCustomer --> InProgress: Customer replies
+    InProgress --> PendingVendor: Pending vendor (SLA paused)
+    PendingVendor --> InProgress: Vendor delivers
+    InProgress --> Resolved: Resolution documented (required field!)
+    Resolved --> Closed: Customer confirms / Auto-Close
+    Resolved --> InProgress: Customer reopens
+    Closed --> [*]
+```
+
+### 3.2 Allowed Status Transitions by Role and Mode (ITIL vs. Pragmatic / Custom)
+
+[`TicketStateMachine`](../../../app/Services/TicketStateMachine.php) distinguishes four role groups for status transitions. Important: in day-to-day ticket operations, **Agent (`agent`)**, **Teamlead (`teamlead`)**, **Asset Manager (`asset_manager`)**, and **Administrator (`admin`)** share the same operational staff transition matrix (IT Staff).
+
+| Current Status | IT Staff (`agent`, `teamlead`, `asset_manager`, `admin`)<br>**Mode: Strict ITIL Ruleset (`itil`)** | IT Staff (`agent`, `teamlead`, `asset_manager`, `admin`)<br>**Mode: Pragmatic / SMB Preset (`custom`)** | Requester / End User (`requester`)<br>*(own tickets only)* | Approver (`approver`) & Auditor (`revisor`) |
+| :--- | :--- | :--- | :--- | :--- |
+| **New (`new`)** | &rarr; `Assigned`<br>&rarr; `In Progress`<br>&rarr; `Resolved`<br>*(No direct transition to "Pending Customer" or "Closed")* | &rarr; `Assigned`<br>&rarr; `In Progress`<br>&rarr; `Pending Customer`<br>&rarr; `Pending Vendor`<br>&rarr; `Resolved`<br>&rarr; `Closed` | *No status change allowed* | *No status change allowed* |
+| **Assigned (`assigned`)** | &rarr; `In Progress`<br>&rarr; `Pending Customer`<br>&rarr; `Pending Vendor`<br>&rarr; `Resolved` | &rarr; `New`<br>&rarr; `In Progress`<br>&rarr; `Pending Customer`<br>&rarr; `Pending Vendor`<br>&rarr; `Resolved`<br>&rarr; `Closed` | *No status change allowed* | *No status change allowed* |
+| **In Progress (`in_progress`)** | &rarr; `Assigned`<br>&rarr; `Pending Customer`<br>&rarr; `Pending Vendor`<br>&rarr; `Resolved` | &rarr; `New`<br>&rarr; `Assigned`<br>&rarr; `Pending Customer`<br>&rarr; `Pending Vendor`<br>&rarr; `Resolved`<br>&rarr; `Closed` | *No status change allowed* | *No status change allowed* |
+| **Pending Customer (`pending_customer`)** | &rarr; `In Progress`<br>&rarr; `Resolved`<br>&rarr; `Closed` *(e.g., after timeout)* | &rarr; `Assigned`<br>&rarr; `In Progress`<br>&rarr; `Pending Vendor`<br>&rarr; `Resolved`<br>&rarr; `Closed` | &rarr; `In Progress`<br>*(via response/reply)* | *No status change allowed* |
+| **Pending Vendor (`pending_vendor`)** | &rarr; `In Progress`<br>&rarr; `Pending Customer`<br>&rarr; `Resolved` | &rarr; `Assigned`<br>&rarr; `In Progress`<br>&rarr; `Pending Customer`<br>&rarr; `Resolved`<br>&rarr; `Closed` | *No status change allowed* | *No status change allowed* |
+| **Resolved (`resolved`)** | &rarr; `In Progress` *(Reopen)*<br>&rarr; `Closed` | &rarr; `In Progress` *(Reopen)*<br>&rarr; `Pending Customer`<br>&rarr; `Closed` | &rarr; `Closed` *(Confirm resolution)*<br>&rarr; `In Progress` *(Reopen)* | *No status change allowed* |
+| **Closed (`closed`)** | **Final status** *(no further changes allowed)* | &rarr; `In Progress` *(reopening by IT Staff allowed)* | **Final status** *(optionally unlockable in custom mode)* | *No status change allowed* |
+
+### 3.3 Required Fields & Conditions for Status Changes
+
+Depending on the target status, [`TicketStateMachine`](../../../app/Services/TicketStateMachine.php) validates domain-specific required fields:
+
+| Target Status / Transition | Default Condition / Required Field | Rationale |
+| :--- | :--- | :--- |
+| &rarr; **Resolved (`resolved`)** or **Closed (`closed`)** | **Resolution Summary (`resolution_summary`) is required** *(Exception: `resolved` &rarr; `closed`, since the resolution summary was already recorded)*. | Traceable documentation of the fix for requesters, the Knowledge Base, and auditors. |
+| &rarr; **Pending Customer (`pending_customer`)** or **Pending Vendor (`pending_vendor`)** | **Comment / Follow-Up Question (`comment`) is required** | Explains what input or reply is being awaited, as the net SLA clock pauses in this status. |
+| **Resolved (`resolved`) / Closed (`closed`)** &rarr; **Open Status (Reopen)** | **Comment (`comment`) is required** | Explains why the provided solution has not resolved the issue. In addition, `resolved_at` and `closed_at` are automatically cleared. |
+
+> [!IMPORTANT]
+> **Required Field on Resolution:**  
+> Changing status to **Resolved** strictly requires filling in the **Resolution Summary** field by default. When you select *Resolved* in the sticky quick-action bar, the action drawer automatically opens so you can enter the resolution. In addition, all mandatory subtasks must be completed!
+
+### 3.4 Automatic Status Transitions Triggered by Side Actions
+
+To eliminate redundant manual work, ServiceAnker performs automatic status transitions during specific user interactions:
+* **Requester reply:** When a ticket is in `pending_customer` (Pending Customer) status and the requester posts a new comment or replies by email, the ticket **automatically transitions back to `in_progress`** (In Progress). The SLA pause ends and the support team is notified.
+* **Initial assignment of a new ticket:** When a ticket in `new` status is assigned to an agent for the first time (e.g., via the *"Assign to Me"* button), its status automatically changes to `assigned` in strict ITIL mode (or directly to `in_progress` in pragmatic mode).
+
+### 3.5 Complete Ticket Permission Matrix by Role (RBAC)
+
+Authorization in ticket operations is governed by fine-grained permissions (a full reference of all **133 system permissions** across all 22 modules is available in [`docs/en/PERMISSIONS.md`](../PERMISSIONS.md)):
+
+| Capability / Permission | Permission Key | Requester (`requester`) | Approver (`approver`) | Agent (`agent`) | Teamlead (`teamlead`) | Auditor (`revisor`) | Administrator (`admin`) |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| **View own tickets** | `ticket.view.own` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| **View all tickets in Service Center / system** | `ticket.view.all` | ❌ | ✅ *(read-only)* | ✅ | ✅ | ✅ *(Read-Only)* | ✅ |
+| **Report Incident / submit Service Request** | `ticket.create` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| **Work on ticket & change status** | `ticket.work` | ⚠️ *(own reply / confirmation / reopen only)* | ❌ | ✅ | ✅ | ❌ | ✅ |
+| **Post public comment** | *(Requester or `ticket.work`)* | ✅ *(own)* | ❌ | ✅ | ✅ | ❌ | ✅ |
+| **Read & write internal notes** | `ticket.internal_note` | ❌ | ❌ | ✅ | ✅ | ✅ *(read-only)* | ✅ |
+| **Send emails directly from ticket** | `ticket.email.send` | ❌ | ❌ | ✅ | ✅ | ❌ | ✅ |
+| **Self-assign ticket ("Assign to Me")** | `ticket.work` | ❌ | ❌ | ✅ | ✅ | ❌ | ✅ |
+| **Assign ticket to any agent** | `ticket.assign` | ❌ | ❌ | ❌ *(self-assignment only)* | ✅ | ❌ | ✅ |
+| **Transfer ticket to another Service Center** | `ticket.transfer_center` | ❌ | ❌ | ✅ | ✅ | ❌ | ✅ |
+| **Manually override priority / SLA** | `sla.override` | ❌ | ❌ | ❌ | ✅ | ❌ | ✅ |
+| **Declare / manage Major Incident** | `major_incident.declare` / `.manage` | ❌ | ❌ | ✅ *(contribute)* | ✅ | ❌ | ✅ |
+| **Use Canned Responses & 1-Click Macros** | `canned_response.use` / `macro.use` | ❌ | ❌ | ✅ | ✅ | ❌ | ✅ |
+| **Decide approvals (Approvals / CAB)** | `approval.decide` | ❌ | ✅ | ❌ | ✅ | ❌ | ✅ |
+| **Configure status transition rules** | `system.settings` | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ |
+
+---
+
+## 4. Ergonomic Sticky Action Bar & Collapsible Sidebar
+
+To prevent excessive scrolling in long ticket timelines:
+* **Persistent Quick-Action Footer (Sticky Action Bar):** Remains anchored to the bottom of the viewport while scrolling. Provides immediate access to **status changes**, **assignment** including the 1-click **"Assign to Me"** button, and **Service Center transfer**.
+* **Action Drawer for Follow-Up Details:** Clicking *"Details ▾"*—or automatically on status transitions with required fields (e.g., resolution summary for *Resolved* or pause justification)—opens a compact drawer above the footer for extended input and internal note options.
+* **Collapsible Sidebar Cards:** Information cards in the right-hand sidebar (*Deadlines / SLA*, *Subtasks*, *Classification*, *Major Incidents*, *Attachments*) are collapsed by default. Compact badges in each card header (e.g., SLA consumption in %, count of open subtasks or attachments) provide instant orientation; clicking expands the card.
+
+---
+
+## 5. Net SLA Deadlines & Automatic Pausing
+
+* The system calculates deadlines strictly according to the business hours defined in the SLA profile (e.g., Mon–Fri 08:00–17:00).
+* **Automatic Pausing:** Setting the status to `pending_customer` or `pending_vendor` **stops** the SLA clock. The deadline is automatically extended by the duration of the pause.
+* **Resumption:** As soon as the customer replies or you switch the status back to `in_progress`, the SLA clock resumes running.
+* **SLA-Exempt Records:** If a ticket was created from a template with deadlines disabled, the record is **SLA-exempt** (`is_sla_exempt`). The Deadlines card in the sidebar neutrally displays *"No deadline agreed"*, and the ticket list shows a neutral dash `–` in the deadline column. No escalations or SLA warnings are triggered.
+* **Optional SLA Reactivation on Priority Change:** Agents holding the `sla.override` permission can check *"Enable deadlines & SLA for this ticket"* during a manual priority adjustment to assign a regular SLA profile to the record if needed.
+
+---
+
+## 6. Public Comments vs. Internal Notes
+
+When adding a comment, you can choose its visibility mode:
+* **Public Comment:** Visible to the customer in the portal and sent to the customer via email.
+* **Internal Note (highlighted in yellow):** **Visible to support staff only!** Use internal notes for technical coordination with colleagues, vendor ticket references, or documenting intermediate troubleshooting steps.
+
+---
+
+## 7. Timeline Ergonomics: Collapsible Entries & Focus on the Latest Message
+
+For maximum clarity in long conversation threads, the ticket timeline is built as a smart accordion:
+* **Default View:** When opening a ticket, older timeline entries are collapsed by default. Only the **latest (most recent) entry** is expanded automatically so you can immediately see what was discussed last.
+* **Compact Text Preview (Snippet):** Collapsed cards display a subtly truncated preview snippet of the message right in the header next to the sender, role, badge (*Public*, *Internal*, or *Email*), and timestamp.
+* **Individual Expand & Collapse:** Clicking the header of any entry expands or collapses it.
+* **Global "Expand All" / "Collapse All" Toggle:** Whenever there is more than one entry, a button in the timeline header lets you expand or minimize the entire thread with a single click.
+* **Action Safety:** Clicking quick actions such as *Reply* or *Forward* directly triggers the corresponding email action without unintentionally toggling the card's collapsed state.
+
+---
+
+## 8. Sending, Replying to & Forwarding Emails Directly from a Ticket
+
+Via the **"Email"** tab or the quick actions in the ticket timeline (`/tickets/{id}`):
+* **Compose general email:** Send emails to the requester or external vendors from the authorized sender address of the responsible Service Center.
+* **Reply to inbound emails:**
+  * Click **"Reply"** on an inbound email in the timeline or in the initial ticket request box.
+  * The system automatically switches to the email form, selects the appropriate recipient (requester or external third party), prepends `Re:` to the subject (preserving the ticket tag such as `[INC#2026-10-27-0001]`), and cleanly quotes the original email text with sender and timestamp header.
+  * The cursor is placed right at the top of the message body, and RFC 5322 threading headers (`In-Reply-To`, `References`) seamlessly thread your reply in the recipient's email client.
+* **Forward inbound emails:**
+  * Click **"Forward"** to forward an email to colleagues or external partners (e.g., 2nd-level support, vendor technicians).
+  * The system switches recipient mode to *External Recipient*, clears the address field so you can enter the target email address, prepends `Fwd:` to the subject, and inserts the full forwarding header.
+* **Context Banner & Reset:** A notice banner above the form displays the active reply or forward context. Click *"Reset"* at any time to return the form to standard mode.
+* **Sender Attribution in the Timeline:** Replies from the requester appear under their name with the `Requester` badge. If the inbound email address differs from the requester's (e.g., a reply from an external third party or vendor), the timeline entry is automatically labeled with the sender's display name (or email address) and the `External` badge. Outbound replies and forwards are logged explicitly in the timeline as `[Email Reply to ...]` and `[Email Forward to ...]`.
+
+---
+
+## 9. Agent Collision Detection
+
+If two agents open the same ticket simultaneously in their browsers, a warning notice appears:
+> *"Attention: Colleague John Doe is also currently viewing/editing this ticket."*
+This prevents agents from accidentally duplicating work on the same incident or overwriting each other's changes.
+
+---
+
+## 10. Completing & Managing Subtasks
+
+Complex tickets can include structured subtasks:
+* Check off completed steps using the checkboxes.
+* The ticket cannot be set to Resolved until all mandatory subtasks are completed.
+
+---
+
+## 11. Linking Master/Child Tickets & Workarounds
+
+During major outages (e.g., a corporate network outage generating 50 identical user tickets):
+1. Designate the primary ticket as the **Master Ticket**.
+2. Link the remaining tickets as **Child Tickets**.
+3. **Resolution Inheritance:** When the Master Ticket is resolved, all linked Child Tickets are automatically closed with the same resolution summary.
+4. **Workarounds:** If a temporary workaround exists, it can be applied to all linked incidents with a single click.
+
+---
+
+## 12. Transferring Tickets Between Service Centers
+
+If a ticket was submitted to the wrong Service Center (e.g., IT instead of Facility Management):
+* Use the **"Transfer Ticket to Another Service Center"** function.
+* Select the target Service Center and enter a transfer justification. The ticket is reassigned and recorded in the Audit Log.
+
+---
+
+## 13. Canned Responses & 1-Click Action Macros
+
+When the **Canned Responses & Action Macros** module is enabled, agents have two ergonomic productivity tools right inside the ticket detail view:
+* **Inserting Canned Responses in the Comment & Email Editor:**
+  * Use the **"+ Insert canned response..."** dropdown above the comment or email textarea, or type a forward slash `/` directly in the textarea (e.g., `/pwdreset`, `/asklogs`) to pick a matching reply template.
+  * All included placeholders (`{{requester.name}}`, `{{ticket.number}}`, `{{agent.name}}`, etc.) are resolved automatically with live ticket and agent data upon insertion and can be edited freely before sending.
+* **1-Click Action Macros in the Sticky Action Bar:**
+  * In the sticky footer at the bottom of the screen, agents can pick a preconfigured action bundle in the **Macro** section and execute it by clicking **"Run Macro"** (`/tickets/{id}/apply-macro`).
+  * The macro executes all configured steps (e.g., claim ticket + set status to *Pending Customer* + send follow-up comment/email) in a single, atomic operation.
+
+---
+
+## 14. Authoring Knowledge Base Articles & Known Errors
+
+Once you have worked out a reusable solution:
+* In the resolved ticket, click **"Convert to Knowledge Article"**.
+* The system copies the title and resolution summary into a draft under `/kb`.
+
+---
+
+## 15. AI Assistance Features in Daily Agent Workflows (Human-in-the-Loop)
+
+ServiceAnker provides agents with specialized AI assistants. In accordance with the binding AI guidelines, the **Human-in-the-Loop principle** always applies: the AI **never** executes autonomous actions, status changes, or outbound emails, serving strictly as an intelligent drafting and analysis assistant.
+
+> [!NOTE]
+> **Service Center Governance:**  
+> If an administrator has disabled *"Enable AI Assistance"* for a specific Service Center (e.g., sensitive departments such as HR or Legal), all AI features are automatically hidden for tickets in that Service Center.
+
+* **15.1 Intelligent 3-Point Ticket Summary (`ticket_summary`):**
+  * Above the ticket timeline, you will find the **"AI Summary"** card.
+  * Clicking **"Summarize"** generates a concise 3-point overview (1. Core issue/request, 2. Current status/actions taken, 3. Next open step).
+  * The summary is cached on the ticket. If new messages or comments arrive after generation, an *"Outdated"* badge signals that you can refresh the summary with one click.
+
+* **15.2 Writing Assistant & Reply Suggestions (`ticket_reply`):**
+  * In the **"Email"** tab, the **"AI Writing Assistant"** bar offers intent presets:
+    * *Explain Solution* (explains the fix clearly for the requester)
+    * *Ask Follow-Up Question* (drafts focused, polite questions for missing details)
+    * *Provide Status Update* (informs the requester factually about ongoing analysis)
+  * Clicking a preset populates the draft directly into the message box. You can edit or refine the text freely before sending.
+  * Upon sending, the Audit Log records that the reply was AI-assisted (`ai_assisted: true`).
+
+* **15.3 Triage & Classification Recommendations (`ticket_triage`):**
+  * In the right-hand sidebar under **"Classification"**, click **"Request Suggestion"** to request an AI analysis of the ticket.
+  * The AI evaluates the title, initial message, and Service Center and recommends record type, priority, category, and rationale.
+  * Clicking **"Apply"** applies the recommended values with one click.
+
+* **15.4 Drafting Knowledge Articles from Resolved Tickets (`kb_draft`):**
+  * For tickets in *Resolved* or *Closed* status, the resolution drawer provides the **"Draft Knowledge Article (AI)"** action.
+  * The system extracts the problem description and resolution summary, redacts personal data (PII filter), and generates a structured Knowledge Base draft.
+
+---
+
+## 16. Frequently Asked Questions & Troubleshooting for Agents
+
+### Why can a ticket not be set to "Resolved"?
+**Answer:** 
+1. Is the **Resolution Summary** field filled in?
+2. Are all mandatory subtasks completed?
+3. Is the ticket still in *New* status while the system enforces the strict ITIL profile? In that case, it must first be assigned or moved to *In Progress*.
+
+### Why is the SLA clock not advancing on some tickets?
+**Answer:** The ticket is in `pending_customer` or `pending_vendor` status (net SLA paused), or the ticket was created from an SLA-exempt template (`is_sla_exempt`).
+
+### Why does a collision warning appear?
+**Answer:** A colleague is viewing or editing the same ticket at the same time. Coordinate with them to avoid overwriting each other's changes.

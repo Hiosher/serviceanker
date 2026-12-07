@@ -3,12 +3,16 @@ declare(strict_types=1);
 
 namespace App\Controllers;
 
+use App\Core\LocaleContext;
+use App\Core\LocaleRegistry;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
 use App\Core\Translator;
 use App\Core\View;
 use App\Core\MarkdownHelper;
+use App\DTOs\Documentation\ResolvedDocumentationFileDto;
+use App\Services\DocumentationLocaleService;
 use App\Services\DocumentationVisibilityService;
 
 /**
@@ -22,15 +26,24 @@ use App\Services\DocumentationVisibilityService;
 final class DocumentationController
 {
     private ?DocumentationVisibilityService $visibilityService = null;
+    private ?DocumentationLocaleService $docLocaleService = null;
 
-    public function __construct(?DocumentationVisibilityService $visibilityService = null)
-    {
+    public function __construct(
+        ?DocumentationVisibilityService $visibilityService = null,
+        ?DocumentationLocaleService $docLocaleService = null,
+    ) {
         $this->visibilityService = $visibilityService;
+        $this->docLocaleService  = $docLocaleService;
     }
 
     private function visibilityService(): DocumentationVisibilityService
     {
         return $this->visibilityService ??= new DocumentationVisibilityService();
+    }
+
+    private function docLocaleService(): DocumentationLocaleService
+    {
+        return $this->docLocaleService ??= new DocumentationLocaleService();
     }
 
     /**
@@ -183,6 +196,7 @@ final class DocumentationController
                 'isAdminArea'      => $isAdminArea,
                 'roleSlug'         => $roleSlug,
                 'counterpartDoc'   => null,
+                'resolvedDoc'      => null,
                 'isEmptyState'     => true,
             ]);
             return;
@@ -194,11 +208,18 @@ final class DocumentationController
             $effectiveDefaultDoc = $allowedDocs[0];
         }
 
+        $requestedDoc = trim($requestedDoc);
         if ($requestedDoc === '') {
             $requestedDoc = $effectiveDefaultDoc;
+        } else {
+            // Sprachpräfixe (z. B. en/USER_MANUAL.md) vor der Whitelist-Prüfung kanonisieren (F-075)
+            $normalizedReq = $this->docLocaleService()->normalizeCanonicalPath($requestedDoc);
+            if ($normalizedReq !== null) {
+                $requestedDoc = $normalizedReq;
+            }
         }
 
-        // Prüfung: Darf diese Rolle das angeforderte Dokument sehen?
+        // Prüfung: Darf diese Rolle das angeforderte Dokument sehen? (Whitelist gilt stets für den kanonischen Pfad)
         if ($allowedDocs !== null && !in_array($requestedDoc, $allowedDocs, true)) {
             if ($requestedDoc !== $defaultDoc) {
                 Session::flash('error', Translator::trans('common.documentation.doc_forbidden', ['doc' => $requestedDoc]));
@@ -214,37 +235,48 @@ final class DocumentationController
             return;
         }
 
-        [$selectedDoc, $targetPath, $rawMarkdown, $selectedDocTitle] = $this->resolveDocPath($docsDir, $requestedDoc, $effectiveDefaultDoc);
+        $activeLocale = LocaleContext::current();
+        $resolvedDoc = $this->docLocaleService()->resolveFileOrDefault($requestedDoc, $effectiveDefaultDoc, $activeLocale);
 
-        if (!file_exists($targetPath)) {
+        if ($resolvedDoc === null || !file_exists($resolvedDoc->absoluteFilePath)) {
             Session::flash('error', Translator::trans('common.documentation.doc_not_found'));
             Response::redirect($docBasePath . '?doc=' . urlencode($effectiveDefaultDoc));
             return;
         }
+
+        $selectedDoc = $resolvedDoc->canonicalPath;
+        $rawMarkdown = (string) file_get_contents($resolvedDoc->absoluteFilePath);
+        $selectedDocTitle = $this->docLocaleService()->extractTitle($resolvedDoc->absoluteFilePath, basename($selectedDoc, '.md'));
 
         // Benutzerhandbuch im Anwenderbereich dynamisch nach aktivierten & freigegebenen Modulen filtern
         if ($selectedDoc === 'USER_MANUAL.md' && !$isAdminArea) {
             $rawMarkdown = $this->filterUserManualByEnabledModules($rawMarkdown);
         }
 
-        // Dynamische Link-Transformation: Alle .md-Links werden auf $docBasePath ausgerichtet
+        // Dynamische Link-Transformation: Alle .md-Links werden kanonisch auf $docBasePath ausgerichtet
         $htmlContent = MarkdownHelper::render($rawMarkdown, $docBasePath, $selectedDoc);
-        $docCatalog = $this->getFilteredCatalog($docsDir, $allowedDocs);
+        $docCatalog = $this->getFilteredCatalog($docsDir, $allowedDocs, $activeLocale);
         $counterpartDoc = $this->resolveCounterpartDoc($selectedDoc, $allowedDocs);
 
+        $requestedManifest = LocaleRegistry::get($resolvedDoc->requestedLocale);
+        $resolvedManifest  = LocaleRegistry::get($resolvedDoc->resolvedLocale);
+
         View::render('admin/settings/documentation', [
-            'pageTitle'        => Translator::trans('common.documentation.doc_page_title', ['title' => $selectedDocTitle]),
-            'htmlContent'      => $htmlContent,
-            'rawMarkdown'      => $rawMarkdown,
-            'docSize'          => strlen($rawMarkdown),
-            'docCatalog'       => $docCatalog,
-            'selectedDoc'      => $selectedDoc,
-            'selectedDocTitle' => $selectedDocTitle,
-            'docBasePath'      => $docBasePath,
-            'isAdminArea'      => $isAdminArea,
-            'roleSlug'         => $roleSlug,
-            'counterpartDoc'   => $counterpartDoc,
-            'isEmptyState'     => false,
+            'pageTitle'           => Translator::trans('common.documentation.doc_page_title', ['title' => $selectedDocTitle]),
+            'htmlContent'         => $htmlContent,
+            'rawMarkdown'         => $rawMarkdown,
+            'docSize'             => strlen($rawMarkdown),
+            'docCatalog'          => $docCatalog,
+            'selectedDoc'         => $selectedDoc,
+            'selectedDocTitle'    => $selectedDocTitle,
+            'docBasePath'         => $docBasePath,
+            'isAdminArea'         => $isAdminArea,
+            'roleSlug'            => $roleSlug,
+            'counterpartDoc'      => $counterpartDoc,
+            'resolvedDoc'         => $resolvedDoc,
+            'requestedLocaleName' => $requestedManifest?->nativeName ?? strtoupper($resolvedDoc->requestedLocale),
+            'resolvedLocaleName'  => $resolvedManifest?->nativeName ?? strtoupper($resolvedDoc->resolvedLocale),
+            'isEmptyState'        => false,
         ]);
     }
 
@@ -296,13 +328,16 @@ final class DocumentationController
     }
 
     /**
-     * Filtert den Dokumentenkatalog anhand der für die Rolle erlaubten Whitelist.
+     * Filtert den Dokumentenkatalog anhand der für die Rolle erlaubten Whitelist und löst Titel/Größe sprachabhängig auf.
      *
      * @param list<string>|null $allowedDocs
      * @return array<string, array<int, array{path: string, filename: string, title: string, size: int}>>
      */
-    private function getFilteredCatalog(string $docsDir, ?array $allowedDocs): array
+    private function getFilteredCatalog(string $docsDir, ?array $allowedDocs, ?string $locale = null): array
     {
+        $docLocaleService = $this->docLocaleService();
+        $activeLocale = $locale ?? LocaleContext::current();
+
         $masterDocs = [
             'USER_MANUAL.md',
             'ADMIN_MANUAL.md',
@@ -336,18 +371,26 @@ final class DocumentationController
             'features'             => [],
         ];
 
+        $buildEntry = static function (string $canonicalFile, bool $useBasename) use ($docLocaleService, $activeLocale): ?array {
+            $resolved = $docLocaleService->resolveFile($canonicalFile, $activeLocale);
+            if ($resolved === null) {
+                return null;
+            }
+            return [
+                'path'     => $canonicalFile,
+                'filename' => $useBasename ? basename($canonicalFile) : $canonicalFile,
+                'title'    => $docLocaleService->extractTitle($resolved->absoluteFilePath, basename($canonicalFile, '.md')),
+                'size'     => filesize($resolved->absoluteFilePath) ?: 0,
+            ];
+        };
+
         foreach ($masterDocs as $file) {
             if ($allowedDocs !== null && !in_array($file, $allowedDocs, true)) {
                 continue;
             }
-            $path = $docsDir . '/' . $file;
-            if (file_exists($path)) {
-                $catalog['master'][] = [
-                    'path'     => $file,
-                    'filename' => $file,
-                    'title'    => $this->extractDocTitle($path),
-                    'size'     => filesize($path) ?: 0,
-                ];
+            $entry = $buildEntry($file, false);
+            if ($entry !== null) {
+                $catalog['master'][] = $entry;
             }
         }
 
@@ -355,14 +398,9 @@ final class DocumentationController
             if ($allowedDocs !== null && !in_array($file, $allowedDocs, true)) {
                 continue;
             }
-            $path = $docsDir . '/' . $file;
-            if (file_exists($path)) {
-                $catalog['user_manuals'][] = [
-                    'path'     => $file,
-                    'filename' => basename($file),
-                    'title'    => $this->extractDocTitle($path),
-                    'size'     => filesize($path) ?: 0,
-                ];
+            $entry = $buildEntry($file, true);
+            if ($entry !== null) {
+                $catalog['user_manuals'][] = $entry;
             }
         }
 
@@ -370,14 +408,9 @@ final class DocumentationController
             if ($allowedDocs !== null && !in_array($file, $allowedDocs, true)) {
                 continue;
             }
-            $path = $docsDir . '/' . $file;
-            if (file_exists($path)) {
-                $catalog['module_user_manuals'][] = [
-                    'path'     => $file,
-                    'filename' => basename($file),
-                    'title'    => $this->extractDocTitle($path),
-                    'size'     => filesize($path) ?: 0,
-                ];
+            $entry = $buildEntry($file, true);
+            if ($entry !== null) {
+                $catalog['module_user_manuals'][] = $entry;
             }
         }
 
@@ -385,14 +418,9 @@ final class DocumentationController
             if ($allowedDocs !== null && !in_array($file, $allowedDocs, true)) {
                 continue;
             }
-            $path = $docsDir . '/' . $file;
-            if (file_exists($path)) {
-                $catalog['module_admin_manuals'][] = [
-                    'path'     => $file,
-                    'filename' => basename($file),
-                    'title'    => $this->extractDocTitle($path),
-                    'size'     => filesize($path) ?: 0,
-                ];
+            $entry = $buildEntry($file, true);
+            if ($entry !== null) {
+                $catalog['module_admin_manuals'][] = $entry;
             }
         }
 
@@ -400,18 +428,13 @@ final class DocumentationController
             if ($allowedDocs !== null && !in_array($file, $allowedDocs, true)) {
                 continue;
             }
-            $path = $docsDir . '/' . $file;
-            if (file_exists($path)) {
-                $catalog['architecture'][] = [
-                    'path'     => $file,
-                    'filename' => $file,
-                    'title'    => $this->extractDocTitle($path),
-                    'size'     => filesize($path) ?: 0,
-                ];
+            $entry = $buildEntry($file, false);
+            if ($entry !== null) {
+                $catalog['architecture'][] = $entry;
             }
         }
 
-        // Features sind nur für Vollzugriff (Admin) sichtbar
+        // Features sind nur für Vollzugriff (Admin) sichtbar (historisch DE)
         if ($allowedDocs === null) {
             $featureFiles = glob($docsDir . '/features/*.md') ?: [];
             sort($featureFiles);
@@ -424,7 +447,7 @@ final class DocumentationController
                 $catalog['features'][] = [
                     'path'     => $relPath,
                     'filename' => $filename,
-                    'title'    => $this->extractDocTitle($filePath),
+                    'title'    => $docLocaleService->extractTitle($filePath, basename($filename, '.md')),
                     'size'     => filesize($filePath) ?: 0,
                 ];
             }
@@ -433,52 +456,18 @@ final class DocumentationController
         return $catalog;
     }
 
-    private function extractDocTitle(string $filepath): string
-    {
-        $content = (string) @file_get_contents($filepath);
-        if (preg_match('/^#\s+(.+)$/m', $content, $m)) {
-            $title = trim(strip_tags($m[1]));
-            return preg_replace('/^ServiceAnker\s*–\s*/u', '', $title) ?: $title;
-        }
-        return basename($filepath, '.md');
-    }
-
-    /**
-     * @return array{0: string, 1: string, 2: string, 3: string}
-     */
-    private function resolveDocPath(string $docsDir, string $requestedDoc, string $defaultDoc): array
-    {
-        $cleanDoc = str_replace(["\0", '..'], '', trim($requestedDoc));
-        if ($cleanDoc === '') {
-            $cleanDoc = $defaultDoc;
-        }
-
-        $targetPath = $docsDir . '/' . ltrim($cleanDoc, '/');
-        $realTarget = realpath($targetPath);
-
-        if ($realTarget === false || !str_starts_with($realTarget, $docsDir . DIRECTORY_SEPARATOR) || !str_ends_with($realTarget, '.md')) {
-            $realTarget = $docsDir . '/' . $defaultDoc;
-            $cleanDoc = $defaultDoc;
-        }
-
-        $content = file_exists($realTarget) ? (string) file_get_contents($realTarget) : '';
-        $title = $this->extractDocTitle($realTarget);
-
-        return [$cleanDoc, $realTarget, $content, $title];
-    }
-
     /**
      * Filtert das Benutzer-Handbuch dynamisch nach den im System aktivierten und durch Administratoren
-     * für Benutzer freigegebenen Modulen (F-067).
+     * für Benutzer freigegebenen Modulen (F-067 / F-075, sprachunabhängig für DE und EN via Kapitelnummern).
      * Abschnitte und Inhaltsverzeichniseinträge deaktivierter oder ausgeblendeter Module werden entfernt.
      */
     private function filterUserManualByEnabledModules(string $markdown): string
     {
         $moduleFilters = [
             \App\Enums\SystemModule::CHANGE_MANAGEMENT->value => [
-                'headers' => [
-                    '## 5. Enterprise Change Management (ECM)',
-                    '### 4.2 Change Advisory Board (CAB): Änderungen freigeben',
+                'header_patterns' => [
+                    ['pattern' => '/^## 5\. /m', 'level' => 2],
+                    ['pattern' => '/^### 4\.2 /m', 'level' => 3],
                 ],
                 'toc' => [
                     '/^5\. \[.*?\n/m',
@@ -487,8 +476,8 @@ final class DocumentationController
                 ],
             ],
             \App\Enums\SystemModule::PROBLEM_MANAGEMENT->value => [
-                'headers' => [
-                    '## 6. Problem Management & Ursachenanalyse (RCA / KEDB)',
+                'header_patterns' => [
+                    ['pattern' => '/^## 6\. /m', 'level' => 2],
                 ],
                 'toc' => [
                     '/^6\. \[.*?\n/m',
@@ -496,8 +485,8 @@ final class DocumentationController
                 ],
             ],
             \App\Enums\SystemModule::MAJOR_INCIDENTS->value => [
-                'headers' => [
-                    '## 7. Major Incident Management (MIM) & Live-War-Room (F-033)',
+                'header_patterns' => [
+                    ['pattern' => '/^## 7\. /m', 'level' => 2],
                 ],
                 'toc' => [
                     '/^7\. \[.*?\n/m',
@@ -505,16 +494,16 @@ final class DocumentationController
                 ],
             ],
             \App\Enums\SystemModule::CANNED_RESPONSES_MACROS->value => [
-                'headers' => [
-                    '### 7.5 Textbausteine (Canned Responses) & 1-Klick-Aktions-Makros in der Ticketbearbeitung (F-032)',
+                'header_patterns' => [
+                    ['pattern' => '/^### 7\.5 /m', 'level' => 3],
                 ],
                 'toc' => [
                     '/^[ \t]*- 7\.5 \[.*?\n/m',
                 ],
             ],
             \App\Enums\SystemModule::CMDB->value => [
-                'headers' => [
-                    '## 8. CMDB & Asset-Verwaltung im Alltag',
+                'header_patterns' => [
+                    ['pattern' => '/^## 8\. /m', 'level' => 2],
                 ],
                 'toc' => [
                     '/^8\. \[.*?\n/m',
@@ -522,17 +511,17 @@ final class DocumentationController
                 ],
             ],
             \App\Enums\SystemModule::CONTRACT_AND_LICENSE_MANAGEMENT->value => [
-                'headers' => [
-                    '## 10.3 IT-Vertragsmanagement & Software-Lizenz-Compliance (SAM, F-035)',
+                'header_patterns' => [
+                    ['pattern' => '/^#{2,3} 10\.3 /m', 'level' => 3],
                 ],
                 'toc' => [
                     '/^[ \t]*- 10\.3(?:\.[0-9]+)? \[.*?\n/m',
                 ],
             ],
             \App\Enums\SystemModule::IRM->value => [
-                'headers' => [
-                    '### 2.10 Neue Berechtigungen beantragen (IRM)',
-                    '### 4.3 Rezertifizierung von Berechtigungen (IRM Kampagnen)',
+                'header_patterns' => [
+                    ['pattern' => '/^### 2\.10 /m', 'level' => 3],
+                    ['pattern' => '/^### 4\.3 /m', 'level' => 3],
                 ],
                 'toc' => [
                     '/^[ \t]*- 2\.10 \[.*?\n/m',
@@ -540,16 +529,16 @@ final class DocumentationController
                 ],
             ],
             \App\Enums\SystemModule::STATUS_PAGE->value => [
-                'headers' => [
-                    '### 2.9 Statusseite bei Systemstörungen prüfen',
+                'header_patterns' => [
+                    ['pattern' => '/^### 2\.9 /m', 'level' => 3],
                 ],
                 'toc' => [
                     '/^[ \t]*- 2\.9 \[.*?\n/m',
                 ],
             ],
             \App\Enums\SystemModule::REPORTING_CSAT->value => [
-                'headers' => [
-                    '### 2.7 Zufriedenheitsbewertung abgeben (CSAT)',
+                'header_patterns' => [
+                    ['pattern' => '/^### 2\.7 /m', 'level' => 3],
                 ],
                 'toc' => [
                     '/^[ \t]*- 2\.7 \[.*?\n/m',
@@ -557,8 +546,11 @@ final class DocumentationController
             ],
         ];
 
-        // 1. Inhaltsverzeichnis (TOC) gezielt filtern
+        // 1. Inhaltsverzeichnis (TOC) gezielt filtern (DE & EN)
         $tocPos = strpos($markdown, '## Inhaltsverzeichnis');
+        if ($tocPos === false) {
+            $tocPos = strpos($markdown, '## Table of Contents');
+        }
         if ($tocPos !== false) {
             $tocEnd = strpos($markdown, "\n---", $tocPos);
             if ($tocEnd !== false) {
@@ -579,18 +571,18 @@ final class DocumentationController
         // 2. Fließtext-Abschnitte deaktivierter oder ausgeblendeter Module entfernen
         foreach ($moduleFilters as $module => $config) {
             if (!$this->visibilityService()->isModuleUserManualVisible($module)) {
-                foreach ($config['headers'] as $header) {
-                    $pos = strpos($markdown, $header);
-                    if ($pos === false) {
+                foreach ($config['header_patterns'] as $hdrDef) {
+                    if (preg_match($hdrDef['pattern'], $markdown, $hdrMatch, PREG_OFFSET_CAPTURE) !== 1) {
                         continue;
                     }
-
-                    $level = strspn($header, '#');
+                    $pos = $hdrMatch[0][1];
+                    $matchLen = strlen($hdrMatch[0][0]);
+                    $level = $hdrDef['level'];
                     $nextHeaderPattern = $level <= 2
                         ? "/\n## [0-9]/"
                         : "/\n### [0-9]|\n## [0-9]/";
 
-                    $matched = preg_match($nextHeaderPattern, $markdown, $matches, PREG_OFFSET_CAPTURE, $pos + strlen($header));
+                    $matched = preg_match($nextHeaderPattern, $markdown, $matches, PREG_OFFSET_CAPTURE, $pos + $matchLen);
                     $end = $matched ? $matches[0][1] : strlen($markdown);
 
                     $markdown = substr($markdown, 0, $pos) . substr($markdown, $end);

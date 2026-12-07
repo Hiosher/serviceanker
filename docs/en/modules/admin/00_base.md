@@ -1,0 +1,101 @@
+# Module Manual (Administration): 00. Application Base & Core Functions
+
+> **Module Type:** System Core (Always active)  
+> **Target Audience:** System Administrators (`admin`), Security Officers, Auditors (`revisor`)  
+> **Corresponding User Manual:** [`docs/en/modules/user/00_base.md`](../user/00_base.md)  
+> **Master References:** [`docs/en/ADMIN_MANUAL.md`](../../ADMIN_MANUAL.md) · [`docs/en/TECHNICAL_DOCUMENTATION.md`](../../TECHNICAL_DOCUMENTATION.md)
+
+---
+
+## 1. Architecture, Module Switches & Dependencies
+
+The **Application Base** encompasses central system administration, the Role-Based Access Control system (RBAC including dynamic Dual Control / 4-Eyes Principle), module controls (`SystemModule`), user and Service Center management, authentication backends (local DB, LDAP/LDAPS, OIDC SSO, TOTP MFA), SSL/TLS management, maintenance mode, external live database migration, GDPR cleanup, outbound/inbound webhooks, and the configurable import/export module.
+
+| Administration Area | URL Path | Responsible Admin / Core Controller | Core Services |
+| :--- | :--- | :--- | :--- |
+| **System Settings, Modules, Language, DB & Maintenance** | `/admin/settings` | `SystemSettingsController`, `DatabaseMigrationApiController`, `MaintenanceModeApiController` | `SystemHealthService`, `LocaleService`, `ModuleManagementService`, `ColorSchemeService`, `MaintenanceModeService`, `DatabaseMigrationService`, `DatabaseGrantGeneratorService`, `BareMetalSetupService` |
+| **User Management** | `/admin/users` | `UserController` | `UserService`, `TotpService`, `PasswordResetService`, `UserDeputyService`, `NotificationPreferenceService` |
+| **Roles, RBAC & Dual Control (4-Eyes Principle)** | `/admin/roles`, `/admin/roles/dual-control` | `RoleController` | `RoleService`, `NavigationService` |
+| **Service Centers (Tenants / ESM)** | `/admin/service-centers` | `ServiceCenterController` | `ServiceCenterService` |
+| **Central Category Management** | `/admin/categories` | `CategoryController`, `CategoryApiController` | `CategoryService` |
+| **LDAP / Active Directory Integration** | `/admin/ldap` | `LdapController`, `LdapApiController` | `LdapService` |
+| **OIDC Single Sign-On & MFA Policy** | `/admin/oidc` | `OidcSecurityController` | `OidcAuthService`, `TotpService` |
+| **Webhooks & Event Automation** | `/admin/webhooks` | `WebhookController`, `MonitoringAlertApiController` | `WebhookQueueService`, `MonitoringIngestService` |
+| **GDPR Retention & Pseudonymization** | `/admin/gdpr` | `GdprController` | `GdprService` |
+| **Data Import & Export Templates** | `/data`, `/api/data/*` | `DataManagementController`, `DataManagementApiController` | `DataImportExportService` |
+| **Audit Log & Documentation Center** | `/audit`, `/documentation/admin` | `AuditLogController`, `DocumentationController` | `MarkdownHelper` |
+
+### Important `.env` Parameters of the Application Base
+* `APP_ENV`, `APP_DEBUG`, `APP_URL`, `APP_TIMEZONE` – Runtime environment and base URL.
+* `DB_DRIVER` (`mysql`, `pgsql`, `sqlsrv`), `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD` – Primary database connection.
+* `DB_MIGRATE_USERNAME` / `DB_REVISOR_USERNAME` – Optional 3-user privilege separation.
+* `APP_KEY` / `ENCRYPTION_KEY` – AES-256-GCM key used to encrypt passwords, tokens, and secrets in the database.
+
+---
+
+## 2. Admin GUI & Module Configuration
+
+### 2.1 System Settings & Module Controls (`/admin/settings`)
+1. **“Components & Lifecycle” Tab (incl. Language & Localization):** Real-time monitoring of PHP support status, filesystem write permissions (`storage/`), database migration status, OPcache hit rate, and worker heartbeats, as well as central configuration of the instance default language, language packs enabled for users (with translation coverage indicator), and automatic browser language detection (`Accept-Language`) via `POST /admin/settings/localization` (`LocaleService`).
+2. **“Modules & Features” Tab:**
+   * Each of the 15 functional modules (`App\Enums\SystemModule`) can be enabled or disabled here.
+   * **Technical Dual Control (4-Eyes Principle):** One Administrator submits the change request with a mandatory justification (at least 10 characters); a **second Administrator** must approve the request (*self-approval is technically blocked*).
+   * **`.env` Precedence:** If a variable such as `MODULE_IRM_ENABLED=true` is explicitly pinned in `.env`, the switch in the GUI is locked against being overwritten.
+3. **“Home & Widgets” Tab:** Enabling and ordering dashboard widgets (including `navigation_tiles` for quick-access tiles).
+4. **“Appearance & Color Scheme” Tab:** Instance-wide selection of the corporate color scheme from 6 curated, WCAG 2.1 AA–verified enterprise palettes (*Blue*, *Ocean / Teal*, *Emerald*, *Indigo*, *Amber*, *Slate*) or *Custom Corporate Design* mode (color picker for primary and sidebar colors with automatic shade and dark-mode derivation plus live preview).
+5. **“Maintenance Mode” Tab:** Runs a pre-flight blocker check (open transactions, active ticket locks, running workers) and switches the system to `HTTP 503` for non-Administrators.
+6. **“SSL/TLS & HTTPS” Tab:** Certificate inspector, upload of custom certificate chains, and HSTS management (`SslCertificateService`).
+7. **“External DB & Migration” Tab:** Guided live migration wizard for zero-downtime chunked ETL transfer between MySQL/MariaDB, PostgreSQL 14+, and MS SQL Server 2017+, plus an environment-aware SQL grant & `.env` generator (`docker_local`, `docker_external`, `linux_bare_metal`, `windows_iis`) with step-by-step commands and live privilege verification.
+8. **“Organizational Positions” Tab:** Automatic fallback tab for maintaining the org chart when the IRM module is disabled.
+
+### 2.2 Roles, Permissions & Dynamic Dual Control (4-Eyes Principle) (`/admin/roles`)
+* Under `/admin/roles`, you manage system roles and user-defined roles (Custom Groups).
+* Under `/admin/roles/dual-control` (also accessible directly from each role's permission matrix at `/admin/roles/{id}/permissions`), you configure for each permission whether assigning it to a role is subject to **Dual Control (4-Eyes Principle)**. In addition to `audit.view_ip`, security-critical administration, authentication, and integration permissions (`user.manage`, `role.manage`, `system.settings`, `auth_security.manage`, `ldap.manage`, `scim.manage`, `admin.database.manage`, `mail_account.manage`, `webhook.manage`, `cmdb.external.manage`, `system.modules.manage`) are pre-configured with Dual Control by default; removing a Dual Control requirement itself requires secondary review by a second Administrator. Roles that contain at least one Dual Control–protected permission are automatically classified as **privileged roles**—as a result, assigning a user to that role also requires confirmation by a second Administrator.
+
+### 2.3 Authentication: LDAP (`/admin/ldap`) & OIDC/MFA (`/admin/oidc`)
+* **LDAP/LDAPS:** Configuration of host, port (389/636), Bind DN, Base DN, search filter, and group-to-role / Service Center mapping, including a live connection test.
+* **OIDC Single Sign-On:** Configuration of the discovery URL (`.well-known/openid-configuration`), Client ID, Client Secret, scopes, and JIT provisioning rules.
+
+---
+
+## 3. RBAC Permission Matrix (Core Permissions)
+
+| Permission Slug | Description | Default Roles | Dual Control Recommendation |
+| :--- | :--- | :--- | :--- |
+| `system.settings` | Full access to system settings, modules, SSL, maintenance & DB | `admin` | **Yes (Critical, Dual Control default)** |
+| `user.manage` | Create, edit, and deactivate user accounts & assign roles | `admin` | **Yes (Critical, Dual Control default)** |
+| `role.manage` | Manage roles, permission matrices, and Dual Control configuration | `admin` | **Yes (Critical, Dual Control default)** |
+| `system.modules.manage` | Manage modules and functional areas under Dual Control | `admin` | **Yes (Dual Control default)** |
+| `auth_security.manage` / `ldap.manage` / `scim.manage` | Control OIDC/MFA policies, LDAP/LDAPS integration, and SCIM provisioning | `admin` | **Yes (Dual Control default)** |
+| `admin.database.manage` | Connect external databases & control chunk-based live migration | `admin` | **Yes (Dual Control default)** |
+| `mail_account.manage` / `webhook.manage` | Configure email accounts, outbound webhooks & monitoring tokens | `admin` | **Yes (Dual Control default)** |
+| `service_center.manage` | Maintain Service Centers (tenants) and Agent assignments | `admin` | Optional |
+| `category.manage` | Manage global and Service Center–specific categories | `admin`, `teamlead` | No |
+| `audit.view` / `audit.view_ip` | View & export tamper-evident Audit Log (including IP addresses) | `admin`, `revisor` | **Yes (`audit.view_ip` fixed)** |
+| `data.import` / `data.export` | Run guided data import (dry run) and data export | `admin`, `teamlead`, `asset_manager` | Optional |
+| `gdpr.execute` | Execute GDPR pseudonymization run for legacy data | `admin` | **Yes** |
+
+---
+
+## 4. CLI Workers, Cron Jobs & Automation
+
+| CLI Script | Recommended Interval | Task & Functionality |
+| :--- | :--- | :--- |
+| `bin/worker.php` | Daemon / 1 min | Central orchestration worker (`run-all` / `daemon`) for Linux systemd & Windows Task Scheduler. |
+| `cli/migrate.php` | On deployment | Runs pending SQL migrations (`mysql`, `pgsql`, `sqlsrv`) transactionally. |
+| `cli/seed.php` | On initial installation | Seeds core roles/permissions (`--core-only`) or complete demo data (`--with-test-data`). |
+| `cli/setup_baremetal.php` | On initial installation | Interactive on-premises setup wizard including generation of Apache/Nginx/IIS/systemd configurations. |
+| `cli/ldap_sync.php` | Hourly / Daily | Synchronizes users and groups from Active Directory / OpenLDAP. |
+| `cli/cron_webhook_queue.php` | Every minute | Delivers asynchronous outbound webhooks with HMAC-SHA256 signatures and exponential backoff. |
+| `cli/cron_gdpr_cleanup.php` | Daily (nightly) | Pseudonymizes personal data of expired legacy records while preserving statistical KPIs. |
+| `cli/generate_db_grants.php` | During DB hardening | Generates the SQL privilege script, `.env` snippet, and environment-specific steps for 3-user database separation (`--env`, `--env-snippet`, `--instructions`). |
+
+---
+
+## 5. Operations, Audit Logging & Troubleshooting
+
+* **Audit Trail Hardening (`audit_logs`):** All write operations in the Application Base atomically generate an `audit_logs` entry within the same PDO transaction. When DB privilege separation is active, the runtime database user has strictly `INSERT` and `SELECT` privileges on `audit_logs` (no `UPDATE`/`DELETE`).
+* **Troubleshooting – Administrator locked out / Account locked / MFA lost:**  
+  ServiceAnker protects the last active Administrator account against deactivation (*Admin Lockout Prevention*). After failed login attempts or a temporary brute-force lockout, an Administrator can navigate to `/admin/users` (or `/admin/users/{id}/edit`) and click **“Reset Failed Logins”** (`POST /admin/users/{id}/reset-failed-logins`) to reset the failed login counter to `0` and lift the lock immediately. If a second factor is lost, a second Administrator can reset the affected account's MFA secret under `/admin/users`.
+* **Troubleshooting – Worker status shows “Delayed” in `/admin/settings`:**  
+  Check whether the `serviceanker_worker` container or, on bare metal, the systemd service (`serviceanker-worker.service`) or Windows Task Scheduler job (`serviceanker-windows-worker-tasks.ps1`) is actively running.

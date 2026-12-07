@@ -13,8 +13,12 @@ declare(strict_types=1);
  * @var bool|null $isAdminArea
  * @var string|null $roleSlug
  * @var array{path: string, label: string, basePath: string}|null $counterpartDoc
+ * @var \App\DTOs\Documentation\ResolvedDocumentationFileDto|null $resolvedDoc
+ * @var string|null $requestedLocaleName
+ * @var string|null $resolvedLocaleName
  */
 $selectedDocKey = (string) ($selectedDoc ?? 'TECHNICAL_DOCUMENTATION.md');
+$docDisplayPath = $resolvedDoc !== null ? $resolvedDoc->displayRelativePath() : ('docs/' . $selectedDocKey);
 $currentBasePath = (string) ($docBasePath ?? '/documentation/admin');
 $totalDocCount = count($docCatalog['master'] ?? [])
     + count($docCatalog['user_manuals'] ?? [])
@@ -133,7 +137,7 @@ $todayFormatted = format_date(new \DateTimeImmutable('now', new \DateTimeZone('U
                 <div>
                     <div class="adm-doc-badges">
                         <span class="badge badge-info"><?= _e('admin_settings.docs.badge_doc_as_code') ?></span>
-                        <span class="badge badge-neutral">docs/<?= e($selectedDocKey) ?></span>
+                        <span class="badge badge-neutral"><?= e($docDisplayPath) ?></span>
                         <span class="badge badge-success"><?= _e('admin_settings.docs.badge_sync') ?></span>
                     </div>
                     <h2 class="adm-doc-title"><?= e((string) ($selectedDocTitle ?? __('admin_settings.docs.default_tech_title'))) ?></h2>
@@ -156,6 +160,15 @@ $todayFormatted = format_date(new \DateTimeImmutable('now', new \DateTimeZone('U
 
             <div class="doc-viewer-scroll" id="doc-viewer-scroll">
                 <div id="top"></div>
+                <?php if ($resolvedDoc !== null && $resolvedDoc->isFallback): ?>
+                    <div class="alert alert-warning mb-md" role="status">
+                        <strong><?= svg_icon('globe') ?> <?= _e('admin_settings.docs.fallback_notice_title') ?></strong>
+                        <?= _e('admin_settings.docs.fallback_notice_body', [
+                            'requested' => (string) ($requestedLocaleName ?? strtoupper($resolvedDoc->requestedLocale)),
+                            'resolved'  => (string) ($resolvedLocaleName ?? strtoupper($resolvedDoc->resolvedLocale)),
+                        ]) ?>
+                    </div>
+                <?php endif; ?>
                 <div class="card-body markdown-body doc-viewer-content">
                     <?= $htmlContent ?>
                 </div>

@@ -1,24 +1,28 @@
 #!/usr/bin/env python3
 """
-Bereitet das Staging-Verzeichnis `site_src/` für den MkDocs-Material-Build von serviceanker.org vor.
+Bereitet das zweisprachige Staging-Verzeichnis `site_src/` (`site_src/de/` & `site_src/en/`)
+für den dualen MkDocs-Material-Build von serviceanker.org (`mkdocs.yml` & `mkdocs.en.yml`) vor.
 
-- Kopiert Website-Quellen aus `website/` (DE/EN-Landingpage, Impressum, Datenschutz, Assets).
-- Kopiert kuratierte Handbücher, Technik- und Projekt-Dokumente aus `docs/` und Repository-Root.
+- Kopiert Website-Quellen aus `website/` (DE-Root nach `site_src/de/`, `website/en/` nach `site_src/en/`,
+  gemeinsame statische Assets in beide Bäume).
+- Kopiert kuratierte Handbücher, Technik- und Projekt-Dokumente aus `docs/` (DE), `docs/en/` (EN)
+  und Repository-Root in die jeweiligen Zielstrukturen.
 - Wandelt GitHub-Markdown-Alerts (`> [!NOTE]`, `> [!WARNING]`, ...) in MkDocs-Admonitions um.
 - Schreibt sämtliche relativen Markdown-Querverweise pfadbasiert auf die tatsächliche
-  `site_src/`-Zielstruktur bzw. für nicht eingebundene Repository-Dateien sauber auf GitHub um.
+  `site_src/{locale}/`-Zielstruktur bzw. für nicht eingebundene Repository-Dateien sauber auf GitHub um.
 - Übersetzt GFM-Überschriftenanker (`#...`) exakt auf die Unicode-Slugs von Python-Markdown (`toc`).
-- Verifiziert abschließend alle Seiten-, Anker-, HTML-, Navigations- und GitHub-Links (Fail-Closed).
+- Verifiziert abschließend sämtliche Seiten-, Anker-, HTML-, Cross-Locale-, Navigations- und
+  GitHub-Links über BEIDE Sprachbäume (Fail-Closed).
 """
 
 from __future__ import annotations
 
-import os
 import posixpath
 import re
 import shutil
 import sys
 import unicodedata
+from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import unquote
 
@@ -26,7 +30,6 @@ ROOT = Path(__file__).resolve().parent.parent
 WEBSITE_DIR = ROOT / "website"
 DOCS_DIR = ROOT / "docs"
 STAGING_DIR = ROOT / "site_src"
-MKDOCS_CONFIG = ROOT / "mkdocs.yml"
 
 GITHUB_REPO = "https://github.com/Hiosher/serviceanker"
 GITHUB_BLOB_BASE = f"{GITHUB_REPO}/blob/main"
@@ -53,6 +56,20 @@ INLINE_TOKEN_RE = re.compile(
 )
 HTML_HREF_RE = re.compile(r"""<a\b[^>]*\bhref=(["'])([^"']+)\1""", re.IGNORECASE)
 EXTERNAL_PREFIXES = ("http://", "https://", "mailto:", "tel:", "javascript:")
+
+
+@dataclass
+class SiteTreePlan:
+    locale: str
+    url_prefix: str
+    staging_dir: Path
+    mkdocs_config: Path
+    entries: list[tuple[Path, str, str | None]]
+    repo_to_site: dict[str, str]
+    website_pages: set[str]
+    staged_md_files: list[str]
+    valid_slugs: dict[str, set[str]]
+    gfm_to_mkdocs: dict[str, dict[str, str]]
 
 
 def normalize_posix(path_str: str) -> str:
@@ -154,13 +171,16 @@ def convert_github_alerts(text: str) -> str:
     return "\n".join(out) + "\n"
 
 
-def build_heading_index(staged_files: list[str]) -> tuple[dict[str, set[str]], dict[str, dict[str, str]]]:
+def build_heading_index(
+    tree_dir: Path,
+    staged_files: list[str],
+) -> tuple[dict[str, set[str]], dict[str, dict[str, str]]]:
     """Baut je gestagter Markdown-Datei die exakten MkDocs-Slugs und GFM->MkDocs-Ankerzuordnungen auf."""
     valid_slugs: dict[str, set[str]] = {}
     gfm_to_mkdocs: dict[str, dict[str, str]] = {}
 
     for rel_site in staged_files:
-        text = (STAGING_DIR / rel_site).read_text(encoding="utf-8")
+        text = (tree_dir / rel_site).read_text(encoding="utf-8")
         mk_set: set[str] = set()
         mapping: dict[str, str] = {}
         gfm_counts: dict[str, int] = {}
@@ -223,7 +243,7 @@ def rewrite_link_target(
         mapped = gfm_to_mkdocs.get(rel_site, {}).get(unquote(fragment), fragment)
         return f"#{mapped}"
 
-    # Website-eigene Seiten (website/**) verwenden bereits site_src-relative Pfade
+    # Website-eigene Seiten (website/**) verwenden bereits site_src/{locale}-relative oder Cross-Site-Root-Pfade
     if orig_repo_rel is None:
         if path_part.startswith("/"):
             return raw_target
@@ -234,11 +254,11 @@ def rewrite_link_target(
             return f"{path_part}#{mapped}"
         return raw_target
 
-    # Aus docs/ oder Repo-Root kopierte Datei: Zielpfad relativ zur Originaldatei im Repo auflösen
+    # Aus docs/, docs/en/ oder Repo-Root kopierte Datei: Zielpfad relativ zur Originaldatei im Repo auflösen
     orig_dir = posixpath.dirname(orig_repo_rel)
     resolved_repo = normalize_posix(posixpath.join(orig_dir, path_part))
 
-    # Fall 1: Ziel ist ebenfalls Teil der MkDocs-Website -> exakter relativer Pfad in site_src/
+    # Fall 1: Ziel ist ebenfalls Teil dieser MkDocs-Site -> exakter relativer Pfad in site_src/{locale}/
     if resolved_repo in repo_to_site:
         target_site = repo_to_site[resolved_repo]
         cur_site_dir = posixpath.dirname(rel_site) or "."
@@ -289,27 +309,58 @@ def rewrite_markdown_links(
     return "\n".join(out_lines) + "\n"
 
 
+def is_valid_published_url(url_path: str, site_roots: dict[str, Path]) -> bool:
+    """Prüft, ob eine Root-relative URL (`/`, `/en/`, `/impressum/`, `/en/privacy/`, ...) in DE oder EN existiert."""
+    clean = url_path.split("#", 1)[0].split("?", 1)[0]
+    if not clean.startswith("/"):
+        return False
+    if clean == "/":
+        return (site_roots["/"] / "index.md").is_file()
+    if clean in ("/en", "/en/"):
+        return (site_roots["/en/"] / "index.md").is_file()
+
+    if clean.startswith("/en/"):
+        target_root = site_roots["/en/"]
+        rel = normalize_posix(clean[len("/en/"):])
+    else:
+        target_root = site_roots["/"]
+        rel = normalize_posix(clean.lstrip("/"))
+
+    if rel.startswith(".."):
+        return False
+
+    candidates = [
+        target_root / rel,
+        target_root / rel / "index.md",
+        target_root / f"{rel.rstrip('/')}.md",
+    ]
+    return any(c.is_file() for c in candidates)
+
+
 def validate_staged_site(
-    staged_md_files: list[str],
-    valid_slugs: dict[str, set[str]],
+    plan: SiteTreePlan,
+    site_roots: dict[str, Path],
 ) -> list[str]:
-    """Prüft alle Navigations-, Markdown-, Anker-, HTML- und GitHub-Links in `site_src/` (Fail-Closed)."""
+    """Prüft alle Navigations-, Markdown-, Anker-, HTML- und GitHub-Links in einem Sprachbaum (Fail-Closed)."""
     errors: list[str] = []
     link_count = 0
+    cfg_name = plan.mkdocs_config.name
+    tree_dir = plan.staging_dir
+    tag = f"{plan.locale}"
 
-    # 1. mkdocs.yml nav-Vollständigkeit prüfen
-    mkdocs_text = MKDOCS_CONFIG.read_text(encoding="utf-8")
+    # 1. mkdocs*.yml nav-Vollständigkeit prüfen
+    mkdocs_text = plan.mkdocs_config.read_text(encoding="utf-8")
     nav_files = set(re.findall(r":\s+([a-zA-Z0-9_./-]+\.md)\b", mkdocs_text))
-    staged_set = set(staged_md_files)
+    staged_set = set(plan.staged_md_files)
 
     for nav_f in sorted(nav_files - staged_set):
-        errors.append(f"[mkdocs.yml] Navigationsziel fehlt in site_src/: {nav_f}")
+        errors.append(f"[{cfg_name}] Navigationsziel fehlt in site_src/{tag}/: {nav_f}")
     for extra_f in sorted(staged_set - nav_files):
-        errors.append(f"[mkdocs.yml] Gestagte Datei fehlt in nav: {extra_f}")
+        errors.append(f"[{cfg_name}] Gestagte Datei fehlt in nav: {extra_f}")
 
     # 2. Alle Links & Anker in allen gestagten Markdown-Dateien prüfen
-    for rel_site in staged_md_files:
-        text = (STAGING_DIR / rel_site).read_text(encoding="utf-8")
+    for rel_site in plan.staged_md_files:
+        text = (tree_dir / rel_site).read_text(encoding="utf-8")
         site_dir = posixpath.dirname(rel_site)
 
         for line_no, line, in_fence in iter_non_fenced_lines(text):
@@ -331,12 +382,12 @@ def validate_staged_site(
                 if target.startswith(f"{GITHUB_BLOB_BASE}/"):
                     repo_rel = target[len(GITHUB_BLOB_BASE) + 1:].split("#", 1)[0]
                     if not (ROOT / repo_rel).is_file():
-                        errors.append(f"[{rel_site}:{line_no + 1}] GitHub-Blob-Ziel fehlt im Repo: {target}")
+                        errors.append(f"[{tag}/{rel_site}:{line_no + 1}] GitHub-Blob-Ziel fehlt im Repo: {target}")
                     continue
                 if target.startswith(f"{GITHUB_TREE_BASE}/"):
                     repo_rel = target[len(GITHUB_TREE_BASE) + 1:].split("#", 1)[0]
                     if not (ROOT / repo_rel).is_dir():
-                        errors.append(f"[{rel_site}:{line_no + 1}] GitHub-Tree-Ziel fehlt im Repo: {target}")
+                        errors.append(f"[{tag}/{rel_site}:{line_no + 1}] GitHub-Tree-Ziel fehlt im Repo: {target}")
                     continue
                 if target.startswith(EXTERNAL_PREFIXES):
                     continue
@@ -350,19 +401,23 @@ def validate_staged_site(
                     target_site = rel_site
                 else:
                     if path_part.startswith("/"):
-                        errors.append(f"[{rel_site}:{line_no + 1}] Absoluter Markdown-Link unzulässig: {target}")
+                        # Cross-Locale-Links (z. B. /impressum/ oder /datenschutz/ aus website/en/*.md)
+                        # sind ausschließlich auf Website-Seiten zulässig und werden gegen beide Bäume geprüft.
+                        if rel_site in plan.website_pages and is_valid_published_url(path_part, site_roots):
+                            continue
+                        errors.append(f"[{tag}/{rel_site}:{line_no + 1}] Absoluter Markdown-Link unzulässig oder Ziel fehlt: {target}")
                         continue
                     target_site = normalize_posix(posixpath.join(site_dir, path_part))
-                    if target_site.startswith("..") or not (STAGING_DIR / target_site).is_file():
+                    if target_site.startswith("..") or not (tree_dir / target_site).is_file():
                         errors.append(
-                            f"[{rel_site}:{line_no + 1}] Toter Markdown-Link: {target} (aufgelöst: {target_site})"
+                            f"[{tag}/{rel_site}:{line_no + 1}] Toter Markdown-Link: {target} (aufgelöst: {target_site})"
                         )
                         continue
 
-                if fragment and target_site in valid_slugs:
-                    if unquote(fragment) not in valid_slugs[target_site]:
+                if fragment and target_site in plan.valid_slugs:
+                    if unquote(fragment) not in plan.valid_slugs[target_site]:
                         errors.append(
-                            f"[{rel_site}:{line_no + 1}] Toter Anker '#{fragment}' in {target_site}"
+                            f"[{tag}/{rel_site}:{line_no + 1}] Toter Anker '#{fragment}' in {target_site}"
                         )
 
             cleaned_for_html_parts.append(line[last_end:])
@@ -377,45 +432,55 @@ def validate_staged_site(
                 path_part = href.split("#", 1)[0].split("?", 1)[0]
                 if path_part.endswith(".md"):
                     errors.append(
-                        f"[{rel_site}:{line_no + 1}] Roh-HTML-Link endet auf .md (wird von MkDocs nicht umgeschrieben): {href}"
+                        f"[{tag}/{rel_site}:{line_no + 1}] Roh-HTML-Link endet auf .md (wird von MkDocs nicht umgeschrieben): {href}"
                     )
                     continue
                 if path_part.startswith("/"):
-                    resolved_url = normalize_posix(path_part.lstrip("/"))
-                else:
-                    url_dir = (
-                        posixpath.dirname(rel_site)
-                        if posixpath.basename(rel_site) == "index.md"
-                        else rel_site[:-3]
-                    )
-                    resolved_url = normalize_posix(posixpath.join(url_dir, path_part))
+                    if not is_valid_published_url(path_part, site_roots):
+                        errors.append(
+                            f"[{tag}/{rel_site}:{line_no + 1}] Toter Root-HTML-Link: {href}"
+                        )
+                    continue
 
+                url_dir = (
+                    posixpath.dirname(rel_site)
+                    if posixpath.basename(rel_site) == "index.md"
+                    else rel_site[:-3]
+                )
+                resolved_url = normalize_posix(posixpath.join(url_dir, path_part))
                 candidates = [
-                    STAGING_DIR / resolved_url,
-                    STAGING_DIR / resolved_url / "index.md",
-                    STAGING_DIR / f"{resolved_url.rstrip('/')}.md",
+                    tree_dir / resolved_url,
+                    tree_dir / resolved_url / "index.md",
+                    tree_dir / f"{resolved_url.rstrip('/')}.md",
                 ]
                 if not any(c.is_file() for c in candidates):
                     errors.append(
-                        f"[{rel_site}:{line_no + 1}] Toter HTML-Link: {href} (aufgelöste URL: /{resolved_url})"
+                        f"[{tag}/{rel_site}:{line_no + 1}] Toter HTML-Link: {href} (aufgelöste URL: {plan.url_prefix}{resolved_url})"
                     )
 
     if not errors:
         print(
-            f"[OK] Link- & Anker-Verifikation bestanden "
-            f"({len(staged_md_files)} Seiten, {link_count} geprüfte Links, 0 Fehler)."
+            f"[OK] [{tag.upper()}] Link- & Anker-Verifikation bestanden "
+            f"({len(plan.staged_md_files)} Seiten, {link_count} geprüfte Links, 0 Fehler)."
         )
     return errors
 
 
-def build_staging_entries() -> tuple[list[tuple[Path, str, str | None]], dict[str, str]]:
-    """
-    Liefert:
-    - entries: Liste aus (src_abs_path, rel_site_dest, orig_repo_rel_or_None_for_website)
-    - repo_to_site: Zuordnung Repo-relativer Pfad -> site_src-relativer Pfad
-    """
+def copy_static_assets(target_dir: Path) -> None:
+    """Kopiert statische Website-Assets (CSS, SVG, Favicon etc.) in das jeweilige Sprach-Staging-Verzeichnis."""
+    for item in sorted(WEBSITE_DIR.rglob("*")):
+        if item.is_dir() or item.name == "prepare_docs.py" or item.suffix.lower() == ".md":
+            continue
+        rel = item.relative_to(WEBSITE_DIR)
+        dest = target_dir / rel
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(item, dest)
+
+
+def build_de_entries() -> tuple[list[tuple[Path, str, str | None]], dict[str, str], set[str]]:
     entries: list[tuple[Path, str, str | None]] = []
     repo_to_site: dict[str, str] = {}
+    website_pages: set[str] = set()
 
     def register_repo_doc(src_rel: str, site_rel: str) -> None:
         norm_src = normalize_posix(src_rel)
@@ -423,10 +488,11 @@ def build_staging_entries() -> tuple[list[tuple[Path, str, str | None]], dict[st
         entries.append((ROOT / norm_src, norm_site, norm_src))
         repo_to_site[norm_src] = norm_site
 
-    # 1. Website-spezifische Markdown-Seiten (website/**)
-    for item in sorted(WEBSITE_DIR.rglob("*.md")):
-        rel = normalize_posix(str(item.relative_to(WEBSITE_DIR)))
+    # 1. Deutsche Website-Seiten (nur Root von website/*.md, nicht website/en/**)
+    for item in sorted(WEBSITE_DIR.glob("*.md")):
+        rel = normalize_posix(item.name)
         entries.append((item, rel, None))
+        website_pages.add(rel)
 
     # 2. Benutzer-Handbücher (Master, Rollen, Module)
     register_repo_doc("docs/USER_MANUAL.md", "handbuch/benutzer/USER_MANUAL.md")
@@ -462,32 +528,83 @@ def build_staging_entries() -> tuple[list[tuple[Path, str, str | None]], dict[st
     ]:
         register_repo_doc(filename, f"projekt/{filename}")
 
-    # LICENSE wird gesondert als Markdown-Codeblock gerendert, aber im Link-Mapping registriert
     repo_to_site["LICENSE"] = "projekt/LICENSE.md"
+    return entries, repo_to_site, website_pages
 
-    return entries, repo_to_site
+
+def build_en_entries() -> tuple[list[tuple[Path, str, str | None]], dict[str, str], set[str]]:
+    entries: list[tuple[Path, str, str | None]] = []
+    repo_to_site: dict[str, str] = {}
+    website_pages: set[str] = set()
+    en_docs_dir = DOCS_DIR / "en"
+    en_website_dir = WEBSITE_DIR / "en"
+
+    def register_repo_doc(src_rel: str, site_rel: str) -> None:
+        norm_src = normalize_posix(src_rel)
+        norm_site = normalize_posix(site_rel)
+        entries.append((ROOT / norm_src, norm_site, norm_src))
+        repo_to_site[norm_src] = norm_site
+
+    # 1. Englische Website-Seiten (website/en/*.md -> Root von site_src/en/)
+    for item in sorted(en_website_dir.glob("*.md")):
+        rel = normalize_posix(item.name)
+        entries.append((item, rel, None))
+        website_pages.add(rel)
+
+    # 2. Englische Benutzer-Handbücher (Master, Rollen, Module)
+    register_repo_doc("docs/en/USER_MANUAL.md", "manual/user/USER_MANUAL.md")
+    for f in sorted((en_docs_dir / "user_manual").glob("*.md")):
+        register_repo_doc(f"docs/en/user_manual/{f.name}", f"manual/user/roles/{f.name}")
+    for f in sorted((en_docs_dir / "modules" / "user").glob("*.md")):
+        register_repo_doc(f"docs/en/modules/user/{f.name}", f"manual/user/modules/{f.name}")
+
+    # 3. Englische Admin-Handbücher (Master, Module)
+    register_repo_doc("docs/en/ADMIN_MANUAL.md", "manual/admin/ADMIN_MANUAL.md")
+    for f in sorted((en_docs_dir / "modules" / "admin").glob("*.md")):
+        register_repo_doc(f"docs/en/modules/admin/{f.name}", f"manual/admin/modules/{f.name}")
+
+    # 4. Englische Kern-Architektur-, Härtungs- & RBAC-Dokumentation
+    for filename in [
+        "TECHNICAL_DOCUMENTATION.md",
+        "hardening.md",
+        "PERMISSIONS.md",
+    ]:
+        register_repo_doc(f"docs/en/{filename}", f"architecture/{filename}")
+
+    # 5. Projekt-Dokumente aus dem Repository-Root
+    for filename in [
+        "CONTRIBUTING.md",
+        "SECURITY.md",
+        "CHANGELOG.md",
+        "THIRD_PARTY_NOTICES.md",
+        "CODE_OF_CONDUCT.md",
+    ]:
+        register_repo_doc(filename, f"project/{filename}")
+
+    repo_to_site["LICENSE"] = "project/LICENSE.md"
+    return entries, repo_to_site, website_pages
 
 
-def main() -> None:
-    if STAGING_DIR.exists():
-        shutil.rmtree(STAGING_DIR)
-    STAGING_DIR.mkdir(parents=True, exist_ok=True)
-
-    # Statische Website-Assets kopieren (CSS, SVG, etc.)
-    for item in sorted(WEBSITE_DIR.rglob("*")):
-        if item.is_dir() or item.name == "prepare_docs.py" or item.suffix.lower() == ".md":
-            continue
-        rel = item.relative_to(WEBSITE_DIR)
-        dest = STAGING_DIR / rel
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(item, dest)
-
-    entries, repo_to_site = build_staging_entries()
+def stage_tree(
+    locale: str,
+    url_prefix: str,
+    mkdocs_config: Path,
+    entries: list[tuple[Path, str, str | None]],
+    repo_to_site: dict[str, str],
+    website_pages: set[str],
+    license_rel_site: str,
+    license_intro: str,
+) -> SiteTreePlan:
+    tree_dir = STAGING_DIR / locale
+    tree_dir.mkdir(parents=True, exist_ok=True)
+    copy_static_assets(tree_dir)
 
     # Pass 1: Alle Markdown-Dateien kopieren & GitHub-Alerts konvertieren
     staged_md_files: list[str] = []
     for src_abs, rel_site, _ in entries:
-        dest = STAGING_DIR / rel_site
+        if not src_abs.is_file():
+            raise FileNotFoundError(f"Quelldatei für Sprachbaum '{locale}' fehlt: {src_abs}")
+        dest = tree_dir / rel_site
         dest.parent.mkdir(parents=True, exist_ok=True)
         raw = src_abs.read_text(encoding="utf-8")
         dest.write_text(convert_github_alerts(raw), encoding="utf-8")
@@ -497,35 +614,87 @@ def main() -> None:
     license_raw = (ROOT / "LICENSE").read_text(encoding="utf-8")
     license_md = (
         "# GNU Affero General Public License v3.0 (AGPL-3.0-or-later)\n\n"
-        "ServiceAnker ist Freie Software unter der **GNU AGPL-3.0-or-later**.\n\n"
+        f"{license_intro}\n\n"
         "```text\n"
         f"{license_raw.strip()}\n"
         "```\n"
     )
-    license_dest = STAGING_DIR / "projekt" / "LICENSE.md"
+    license_dest = tree_dir / license_rel_site
     license_dest.parent.mkdir(parents=True, exist_ok=True)
     license_dest.write_text(license_md, encoding="utf-8")
-    staged_md_files.append("projekt/LICENSE.md")
+    staged_md_files.append(license_rel_site)
 
     # Überschriften-Index (GFM -> MkDocs slugify_unicode) über alle gestagten Seiten erstellen
-    valid_slugs, gfm_to_mkdocs = build_heading_index(staged_md_files)
+    valid_slugs, gfm_to_mkdocs = build_heading_index(tree_dir, staged_md_files)
 
     # Pass 2: Sämtliche relativen Links & Anker umschreiben
     for _, rel_site, orig_repo_rel in entries:
-        dest = STAGING_DIR / rel_site
+        dest = tree_dir / rel_site
         current = dest.read_text(encoding="utf-8")
         rewritten = rewrite_markdown_links(current, orig_repo_rel, rel_site, repo_to_site, gfm_to_mkdocs)
         dest.write_text(rewritten, encoding="utf-8")
 
-    # Pass 3: Strenge Link- & Anker-Verifikation (Fail-Closed)
-    errors = validate_staged_site(staged_md_files, valid_slugs)
+    return SiteTreePlan(
+        locale=locale,
+        url_prefix=url_prefix,
+        staging_dir=tree_dir,
+        mkdocs_config=mkdocs_config,
+        entries=entries,
+        repo_to_site=repo_to_site,
+        website_pages=website_pages,
+        staged_md_files=staged_md_files,
+        valid_slugs=valid_slugs,
+        gfm_to_mkdocs=gfm_to_mkdocs,
+    )
+
+
+def main() -> None:
+    if STAGING_DIR.exists():
+        shutil.rmtree(STAGING_DIR)
+    STAGING_DIR.mkdir(parents=True, exist_ok=True)
+
+    de_entries, de_repo_to_site, de_website_pages = build_de_entries()
+    en_entries, en_repo_to_site, en_website_pages = build_en_entries()
+
+    try:
+        de_plan = stage_tree(
+            locale="de",
+            url_prefix="/",
+            mkdocs_config=ROOT / "mkdocs.yml",
+            entries=de_entries,
+            repo_to_site=de_repo_to_site,
+            website_pages=de_website_pages,
+            license_rel_site="projekt/LICENSE.md",
+            license_intro="ServiceAnker ist Freie Software unter der **GNU AGPL-3.0-or-later**.",
+        )
+        en_plan = stage_tree(
+            locale="en",
+            url_prefix="/en/",
+            mkdocs_config=ROOT / "mkdocs.en.yml",
+            entries=en_entries,
+            repo_to_site=en_repo_to_site,
+            website_pages=en_website_pages,
+            license_rel_site="project/LICENSE.md",
+            license_intro="ServiceAnker is Free Software licensed under the **GNU AGPL-3.0-or-later**.",
+        )
+    except FileNotFoundError as exc:
+        print(f"[FEHLER] {exc}", file=sys.stderr)
+        sys.exit(1)
+
+    site_roots = {
+        "/": de_plan.staging_dir,
+        "/en/": en_plan.staging_dir,
+    }
+
+    # Pass 3: Strenge Link- & Anker-Verifikation für DE und EN (Fail-Closed)
+    errors = validate_staged_site(de_plan, site_roots) + validate_staged_site(en_plan, site_roots)
     if errors:
         print(f"[FEHLER] {len(errors)} fehlerhafte Verlinkungen in '{STAGING_DIR}' gefunden:", file=sys.stderr)
         for err in errors:
             print(f"  - {err}", file=sys.stderr)
         sys.exit(1)
 
-    print(f"[OK] Staging-Verzeichnis '{STAGING_DIR}' erfolgreich aufgebaut.")
+    print(f"[OK] Zweisprachiges Staging-Verzeichnis '{STAGING_DIR}' (de & en) erfolgreich aufgebaut.")
 
 
 if __name__ == "__main__":

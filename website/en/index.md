@@ -12,6 +12,7 @@ hide:
     <span class="sa-pill">Zero Dependencies</span>
     <span class="sa-pill">PHP 8.2+ &middot; Docker PHP 8.4</span>
     <span class="sa-pill">MySQL &middot; PostgreSQL &middot; MS SQL</span>
+    <span class="sa-pill">Multilingual (DE &amp; EN)</span>
     <span class="sa-pill">GDPR / BSI Compliant</span>
   </div>
   <h1>ServiceAnker</h1>
@@ -25,20 +26,17 @@ hide:
     <a class="sa-btn sa-btn-primary" href="https://demo.serviceanker.org" target="_blank" rel="noopener noreferrer">
       Try Live Demo
     </a>
+    <a class="sa-btn sa-btn-secondary" href="manual/user/USER_MANUAL/">
+      Online Documentation
+    </a>
     <a class="sa-btn sa-btn-secondary" href="https://github.com/Hiosher/serviceanker" target="_blank" rel="noopener noreferrer">
       Source Code on GitHub
     </a>
-    <a class="sa-btn sa-btn-secondary" href="../technik/TECHNICAL_DOCUMENTATION/">
-      Documentation (DE)
-    </a>
-    <a class="sa-btn sa-btn-ghost" href="../">
-      Deutsche Startseite
+    <a class="sa-btn sa-btn-ghost" href="/">
+      Deutsche Version
     </a>
   </div>
 </div>
-
-!!! note "Language Note"
-    The ServiceAnker web interface and full operational manuals are currently **German-first**, tailored for DACH enterprises and public-sector organizations. All source code, architecture documentation, Docker stacks, and the live demo are publicly available under **GNU AGPL-3.0-or-later**.
 
 ## Core Modules
 
@@ -66,42 +64,71 @@ Every functional domain can be enabled or disabled individually via feature togg
     <p>Visual DAG blueprint designer with parallel and conditional review gates (InfoSec, Data Protection, Works Council, IT), QA test protocols, vendor email threading, 1-click go-live transition, and zero-dependency native PDF compliance dossiers with SHA-256 seals.</p>
   </div>
   <div class="sa-card">
-    <h3>Security, Audit &amp; On-Premise AI</h3>
-    <p>Fine-grained RBAC including read-only Auditor role, append-only audit trail (<code>TIMESTAMP(3)</code>), dual control (4-eyes principle) with self-approval prevention, LDAP/AD, OIDC SSO, TOTP MFA, AES-256-GCM secrets-at-rest, GDPR anonymization, and optional local Ollama LLM assistants (strictly human-in-the-loop).</p>
+    <h3>Knowledge, Email &amp; On-Premise AI</h3>
+    <p>Knowledge Base with live ticket deflection, multi-mailbox ingest (IMAP &amp; MS Graph), asynchronous SMTP queue with multilingual system templates, webhooks, CSAT feedback loops, and optional on-premise LLM assistants (Ollama-first, human-in-the-loop).</p>
+  </div>
+  <div class="sa-card">
+    <h3>Security, Audit &amp; Compliance</h3>
+    <p>Fine-grained RBAC including read-only Auditor role, append-only audit trail (<code>TIMESTAMP(3)</code>), dual control (4-eyes principle) with self-approval prevention, LDAP/AD, OIDC SSO, TOTP MFA, AES-256-GCM secrets-at-rest, and GDPR anonymization.</p>
+  </div>
+  <div class="sa-card">
+    <h3>Zero-Dependency, Multi-DBMS &amp; i18n</h3>
+    <p>Zero external frameworks, no <code>vendor/</code>, no <code>node_modules/</code>, no external CDNs — fully air-gapped ready. One portable codebase for MySQL/MariaDB, PostgreSQL, and MS SQL Server with native German &amp; English UI, emails, exports, AI prompts, and manuals.</p>
   </div>
 </div>
-
-## Why ServiceAnker?
-
-* **Zero External Dependencies:** No external PHP frameworks, no `vendor/`, no `node_modules/`, no external icon fonts or CDNs — built for air-gapped, high-security, and privacy-first deployments.
-* **Portable Multi-DBMS Codebase:** Runs natively on **MySQL 8.4 / MariaDB**, **PostgreSQL 14+**, and **Microsoft SQL Server** with a guided live migration assistant and least-privilege database role generator.
-* **Security by Design:** Fail-closed authentication and production secrets, centralized SSRF protection (`UrlSafetyValidator`), strict CSP (`script-src 'self'` without `'unsafe-inline'`), UUID-based attachment storage outside `public/`, and automated documentation/security CI verification (`php bin/verify_docs.php`).
 
 ## Public Live Demo
 
 <div class="sa-demo-box" markdown="1">
-Explore ServiceAnker directly in your browser at **[demo.serviceanker.org](https://demo.serviceanker.org)** with **1-click role login** across all six ITIL standard roles (*Requester, Agent, Teamlead, Approver, Auditor/Revisor, Admin*) and an in-app role switcher banner.
+Explore ServiceAnker directly in your browser at **[demo.serviceanker.org](https://demo.serviceanker.org)** with **1-click role login** across all six ITIL standard roles (*Requester, Agent, Teamlead, Approver, Auditor/Revisor, Admin*), an in-app role switcher banner, and instant **DE / EN language switching**.
 
 * **Automatic Reset:** Resets daily at 03:00 CET to a clean sample dataset.
 * **Hardened Sandbox:** Outbound emails, webhooks, external integrations, demo account mutations, maintenance mode, and live DB migrations are disabled in demo mode.
 </div>
 
-## Quickstart
+## Quickstart (Self-Hosting)
 
-```bash
-git clone https://github.com/Hiosher/serviceanker.git
-cd serviceanker
-./deploy.sh
-```
+=== "Docker (Linux / macOS / WSL2)"
 
-For hardened production Docker deployments (read-only container filesystem behind a TLS reverse proxy):
+    ```bash
+    git clone https://github.com/Hiosher/serviceanker.git
+    cd serviceanker
+    ./deploy.sh
+    ```
 
-```bash
-docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
-```
+=== "Docker Production Override"
 
-Native Linux Bare-Metal (`./deploy.sh --bare-metal`) and Windows Server IIS/FastCGI (`.\deploy.ps1 --iis`) setup assistants are included out of the box.
+    ```bash
+    docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+    ```
 
-## License & Contributing
+=== "Windows (Docker or IIS/FastCGI)"
 
-ServiceAnker is Free Software licensed under the **[GNU Affero General Public License v3.0 or later (AGPL-3.0-or-later)](../projekt/LICENSE.md)**. Contributions require a Developer Certificate of Origin sign-off (`git commit -s`) — see our [Contributing Guide](../projekt/CONTRIBUTING.md) and [Security Policy](../projekt/SECURITY.md).
+    ```powershell
+    git clone https://github.com/Hiosher/serviceanker.git
+    cd serviceanker
+    .\deploy.ps1
+    ```
+
+=== "Native Linux (Bare-Metal)"
+
+    ```bash
+    ./deploy.sh --bare-metal
+    # or directly via CLI (supports --locale=en):
+    php cli/setup_baremetal.php --locale=en
+    ```
+
+All details on system requirements, reverse-proxy setup, least-privilege database role separation (3-user model), and operations are covered in the **[Technical Documentation](architecture/TECHNICAL_DOCUMENTATION.md)** and the **[Production Hardening Guide](architecture/hardening.md)**.
+
+## Quick Links to Documentation
+
+| Section | Content | Entry Point |
+| :--- | :--- | :--- |
+| **User & Role Manuals** | Guides for requesters, agents, approvers, auditors & all 15 modules | [Open User Manual](manual/user/USER_MANUAL.md) |
+| **Administrator Manual** | Setup, RBAC, modules, email, CMDB, IRM, procurement & maintenance | [Open Admin Manual](manual/admin/ADMIN_MANUAL.md) |
+| **Architecture, RBAC & Hardening** | Architecture, services, migrations, permission matrix & hardening | [Open Technical Docs](architecture/TECHNICAL_DOCUMENTATION.md) |
+| **Contributing & License** | Contributing (DCO & Translation-as-Code), Security Policy & GNU AGPL-3.0 | [Open License & Legal](project/LICENSE.md) |
+
+## Free Software & Community
+
+ServiceAnker is Free Software licensed under the **[GNU Affero General Public License v3.0 or later (AGPL-3.0-or-later)](project/LICENSE.md)**. Contributions require a Developer Certificate of Origin sign-off (`git commit -s`) — see our [Contributing Guide](project/CONTRIBUTING.md) and [Security Policy](project/SECURITY.md).

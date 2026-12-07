@@ -580,6 +580,8 @@ return [
         'print_pdf_btn'                => 'Print / PDF',
         'footer_text'                  => 'ServiceAnker Documentation System • Documentation-as-Code',
         'footer_with_date'             => 'ServiceAnker Documentation-as-Code • As of: {date}',
+        'fallback_notice_title'        => 'Language notice:',
+        'fallback_notice_body'         => 'This document is not yet available in your selected language ({requested}) and is displayed in {resolved}.',
     ],
 
     'ldap' => [

@@ -93,6 +93,19 @@ final class DocumentationIntegrityTest
             }
             $this->assertions++;
         }
+
+        $enPermDocPath = $this->rootDir . '/docs/en/PERMISSIONS.md';
+        if (!file_exists($enPermDocPath) || (filesize($enPermDocPath) ?: 0) < 5000) {
+            throw new RuntimeException("docs/en/PERMISSIONS.md existiert nicht oder ist zu klein (< 5 KB).");
+        }
+        $this->assertions++;
+        $enPermDoc = (string) file_get_contents($enPermDocPath);
+        foreach (array_keys($definedPermissions) as $permSlug) {
+            if (!str_contains($enPermDoc, $permSlug)) {
+                throw new RuntimeException("Berechtigung '$permSlug' ist nicht in docs/en/PERMISSIONS.md dokumentiert.");
+            }
+            $this->assertions++;
+        }
     }
 
     private function testFolderTreeIsUpToDate(): void
@@ -259,7 +272,7 @@ final class DocumentationIntegrityTest
             $this->assertions++;
         }
 
-        // Keine internen Entwicklungs-IDs (F-0XX, ADR-0XX, features/XXX-...) in Admin-Handbüchern
+        // Keine internen Entwicklungs-IDs (F-0XX, ADR-0XX, features/XXX-...) in Admin-Handbüchern (DE & EN)
         $internalRefPattern = '/\b(?:F-\d{2,3}|ADR-\d{2,3})\b|features\/\d{3}-/';
         if (preg_match($internalRefPattern, $adminDoc, $m)) {
             throw new RuntimeException("docs/ADMIN_MANUAL.md enthält interne Entwicklungs-Referenz '{$m[0]}' (für Leser unzulässig).");
@@ -270,6 +283,51 @@ final class DocumentationIntegrityTest
             $modContent = (string) file_get_contents($this->rootDir . '/' . $relModPath);
             if (preg_match($internalRefPattern, $modContent, $m)) {
                 throw new RuntimeException("Admin-Modulhandbuch '$relModPath' enthält interne Entwicklungs-Referenz '{$m[0]}' (für Leser unzulässig).");
+            }
+            $this->assertions++;
+        }
+
+        // Englische Admin-Handbücher (docs/en/ADMIN_MANUAL.md & docs/en/modules/admin/*.md) prüfen (F-075)
+        $enAdminDocPath = $this->rootDir . '/docs/en/ADMIN_MANUAL.md';
+        if (!file_exists($enAdminDocPath) || (filesize($enAdminDocPath) ?: 0) < 5000) {
+            throw new RuntimeException("docs/en/ADMIN_MANUAL.md existiert nicht oder ist zu klein (< 5 KB).");
+        }
+        $this->assertions++;
+        $enAdminDoc = (string) file_get_contents($enAdminDocPath);
+        if (preg_match($internalRefPattern, $enAdminDoc, $m)) {
+            throw new RuntimeException("docs/en/ADMIN_MANUAL.md enthält interne Entwicklungs-Referenz '{$m[0]}' (für Leser unzulässig).");
+        }
+        $this->assertions++;
+        foreach ($adminControllers as $file) {
+            $class = basename($file, '.php');
+            if (!str_contains($enAdminDoc, $class)) {
+                throw new RuntimeException("Admin-/IRM-Controller '$class' ist nicht in docs/en/ADMIN_MANUAL.md dokumentiert.");
+            }
+            $this->assertions++;
+        }
+        $allEnAdminModContent = '';
+        foreach ($expectedModuleBasenames as $modBase) {
+            $relEnModPath = 'docs/en/modules/admin/' . $modBase;
+            $absEnModPath = $this->rootDir . '/' . $relEnModPath;
+            if (!file_exists($absEnModPath) || (filesize($absEnModPath) ?: 0) < 1500) {
+                throw new RuntimeException("Englisches Admin-Modulhandbuch '$relEnModPath' fehlt oder ist zu klein (< 1.5 KB).");
+            }
+            $this->assertions++;
+            if (!str_contains($enAdminDoc, 'modules/admin/' . $modBase)) {
+                throw new RuntimeException("Englisches Admin-Modulhandbuch '$relEnModPath' ist nicht in docs/en/ADMIN_MANUAL.md verlinkt.");
+            }
+            $this->assertions++;
+            $enModContent = (string) file_get_contents($absEnModPath);
+            if (preg_match($internalRefPattern, $enModContent, $m)) {
+                throw new RuntimeException("Englisches Admin-Modulhandbuch '$relEnModPath' enthält interne Entwicklungs-Referenz '{$m[0]}' (für Leser unzulässig).");
+            }
+            $this->assertions++;
+            $allEnAdminModContent .= "\n" . $enModContent;
+        }
+        foreach ($adminControllers as $file) {
+            $class = basename($file, '.php');
+            if (!str_contains($allEnAdminModContent, $class)) {
+                throw new RuntimeException("Admin-/IRM-Controller '$class' ist nicht in docs/en/modules/admin/ dokumentiert.");
             }
             $this->assertions++;
         }
@@ -370,7 +428,7 @@ final class DocumentationIntegrityTest
             $this->assertions++;
         }
 
-        // Keine internen Entwicklungs-IDs (F-0XX, ADR-0XX, features/XXX-...) in Benutzer-Handbüchern
+        // Keine internen Entwicklungs-IDs (F-0XX, ADR-0XX, features/XXX-...) in Benutzer-Handbüchern (DE & EN)
         $internalRefPattern = '/\b(?:F-\d{2,3}|ADR-\d{2,3})\b|features\/\d{3}-/';
         if (preg_match($internalRefPattern, $userDoc, $m)) {
             throw new RuntimeException("docs/USER_MANUAL.md enthält interne Entwicklungs-Referenz '{$m[0]}' (für Leser unzulässig).");
@@ -388,6 +446,73 @@ final class DocumentationIntegrityTest
             $modContent = (string) file_get_contents($this->rootDir . '/' . $relModPath);
             if (preg_match($internalRefPattern, $modContent, $m)) {
                 throw new RuntimeException("Benutzer-Modulhandbuch '$relModPath' enthält interne Entwicklungs-Referenz '{$m[0]}' (für Leser unzulässig).");
+            }
+            $this->assertions++;
+        }
+
+        // Englische Benutzer-Handbücher (docs/en/USER_MANUAL.md, 4 Rollen-Guides, 16 Modulhandbücher) prüfen (F-075)
+        $enUserDocPath = $this->rootDir . '/docs/en/USER_MANUAL.md';
+        if (!file_exists($enUserDocPath) || (filesize($enUserDocPath) ?: 0) < 5000) {
+            throw new RuntimeException("docs/en/USER_MANUAL.md existiert nicht oder ist zu klein (< 5 KB).");
+        }
+        $this->assertions++;
+        $enUserDoc = (string) file_get_contents($enUserDocPath);
+        if (preg_match($internalRefPattern, $enUserDoc, $m)) {
+            throw new RuntimeException("docs/en/USER_MANUAL.md enthält interne Entwicklungs-Referenz '{$m[0]}' (für Leser unzulässig).");
+        }
+        $this->assertions++;
+        foreach ($coreControllers as $file) {
+            $class = basename($file, '.php');
+            if (!str_contains($enUserDoc, $class)) {
+                throw new RuntimeException("Fach-/IRM-Controller '$class' ist nicht in docs/en/USER_MANUAL.md dokumentiert.");
+            }
+            $this->assertions++;
+        }
+        $allEnSubContent = '';
+        foreach ($subManuals as $subManual) {
+            $enSubRel = 'docs/en/' . substr($subManual, strlen('docs/'));
+            $enSubAbs = $this->rootDir . '/' . $enSubRel;
+            if (!file_exists($enSubAbs) || (filesize($enSubAbs) ?: 0) < 2000) {
+                throw new RuntimeException("Englisches Rollen-Handbuch '$enSubRel' fehlt oder ist zu klein (< 2 KB).");
+            }
+            $this->assertions++;
+            $enSubContent = (string) file_get_contents($enSubAbs);
+            if (preg_match($internalRefPattern, $enSubContent, $m)) {
+                throw new RuntimeException("Englisches Rollen-Handbuch '$enSubRel' enthält interne Entwicklungs-Referenz '{$m[0]}' (für Leser unzulässig).");
+            }
+            $this->assertions++;
+            $allEnSubContent .= "\n" . $enSubContent;
+        }
+        foreach ($coreControllers as $file) {
+            $class = basename($file, '.php');
+            if (!str_contains($allEnSubContent, $class)) {
+                throw new RuntimeException("Fach-/IRM-Controller '$class' ist nicht in docs/en/user_manual/ dokumentiert.");
+            }
+            $this->assertions++;
+        }
+        $allEnUserModContent = '';
+        foreach ($expectedModuleBasenames as $modBase) {
+            $relEnModPath = 'docs/en/modules/user/' . $modBase;
+            $absEnModPath = $this->rootDir . '/' . $relEnModPath;
+            if (!file_exists($absEnModPath) || (filesize($absEnModPath) ?: 0) < 1500) {
+                throw new RuntimeException("Englisches Benutzer-Modulhandbuch '$relEnModPath' fehlt oder ist zu klein (< 1.5 KB).");
+            }
+            $this->assertions++;
+            if (!str_contains($enUserDoc, 'modules/user/' . $modBase)) {
+                throw new RuntimeException("Englisches Benutzer-Modulhandbuch '$relEnModPath' ist nicht in docs/en/USER_MANUAL.md verlinkt.");
+            }
+            $this->assertions++;
+            $enModContent = (string) file_get_contents($absEnModPath);
+            if (preg_match($internalRefPattern, $enModContent, $m)) {
+                throw new RuntimeException("Englisches Benutzer-Modulhandbuch '$relEnModPath' enthält interne Entwicklungs-Referenz '{$m[0]}' (für Leser unzulässig).");
+            }
+            $this->assertions++;
+            $allEnUserModContent .= "\n" . $enModContent;
+        }
+        foreach ($coreControllers as $file) {
+            $class = basename($file, '.php');
+            if (!str_contains($allEnUserModContent, $class)) {
+                throw new RuntimeException("Fach-/IRM-Controller '$class' ist nicht in docs/en/modules/user/ dokumentiert.");
             }
             $this->assertions++;
         }
@@ -639,6 +764,21 @@ final class DocumentationIntegrityTest
                     throw new RuntimeException("i18n-Integritätsfehler: Verwaister Schlüssel '{$extraKey}' in lang/{$code}.");
                 }
             }
+        }
+
+        // Vollständigkeit der englischen Kerndokumentation (docs/en/, F-075)
+        foreach (\App\Services\DocumentationLocaleService::getExpectedTranslatedPaths()['all'] as $canonicalRel) {
+            $absEnDoc = $this->rootDir . '/docs/en/' . $canonicalRel;
+            $minBytes = match (true) {
+                $canonicalRel === 'TECHNICAL_DOCUMENTATION.md' => 10000,
+                in_array($canonicalRel, ['USER_MANUAL.md', 'ADMIN_MANUAL.md', 'PERMISSIONS.md', 'hardening.md'], true) => 5000,
+                str_starts_with($canonicalRel, 'user_manual/') => 2000,
+                default => 1500,
+            };
+            if (!is_file($absEnDoc) || (filesize($absEnDoc) ?: 0) < $minBytes) {
+                throw new RuntimeException("i18n-Dokumentationsfehler: docs/en/{$canonicalRel} fehlt oder ist < {$minBytes} Bytes.");
+            }
+            $this->assertions++;
         }
     }
 }

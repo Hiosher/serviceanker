@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace App\Controllers\Admin;
 
 use App\Core\Database;
+use App\Core\LocaleContext;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
@@ -31,6 +32,7 @@ use App\Services\AuditLoggerService;
 use App\Services\ColorSchemeService;
 use App\Services\CsatService;
 use App\Services\DatabaseGrantGeneratorService;
+use App\Services\DocumentationLocaleService;
 use App\Services\DocumentationVisibilityService;
 use App\Services\LocaleService;
 use App\Services\MaintenanceModeService;
@@ -443,7 +445,7 @@ final class SystemSettingsController
     }
 
     /**
-     * Ermittelt den strukturierten Dokumentationskatalog aus /docs.
+     * Ermittelt den strukturierten Dokumentationskatalog sprachbewusst aus `/docs` bzw. `/docs/{locale}` (F-075).
      *
      * @return array<string, array<int, array{path: string, filename: string, title: string, size: int}>>
      */
@@ -453,6 +455,9 @@ final class SystemSettingsController
         if (!is_dir($docsDir)) {
             return [];
         }
+
+        $docLocaleService = new DocumentationLocaleService($docsDir);
+        $activeLocale = LocaleContext::current();
 
         $masterDocs = [
             'TECHNICAL_DOCUMENTATION.md',
@@ -479,53 +484,50 @@ final class SystemSettingsController
             'features'             => [],
         ];
 
+        $buildEntry = static function (string $canonicalFile, bool $useBasename) use ($docLocaleService, $activeLocale): ?array {
+            $resolved = $docLocaleService->resolveFile($canonicalFile, $activeLocale);
+            if ($resolved === null) {
+                return null;
+            }
+            return [
+                'path'     => $canonicalFile,
+                'filename' => $useBasename ? basename($canonicalFile) : $canonicalFile,
+                'title'    => $docLocaleService->extractTitle($resolved->absoluteFilePath, basename($canonicalFile, '.md')),
+                'size'     => filesize($resolved->absoluteFilePath) ?: 0,
+            ];
+        };
+
         foreach ($masterDocs as $file) {
-            $path = $docsDir . '/' . $file;
-            if (file_exists($path)) {
-                $catalog['master'][] = [
-                    'path'     => $file,
-                    'filename' => $file,
-                    'title'    => $this->extractDocTitle($path),
-                    'size'     => filesize($path) ?: 0,
-                ];
+            $entry = $buildEntry($file, false);
+            if ($entry !== null) {
+                $catalog['master'][] = $entry;
             }
         }
 
         $moduleUserFiles = glob($docsDir . '/modules/user/*.md') ?: [];
         sort($moduleUserFiles);
         foreach ($moduleUserFiles as $filePath) {
-            $filename = basename($filePath);
-            $relPath = 'modules/user/' . $filename;
-            $catalog['module_user_manuals'][] = [
-                'path'     => $relPath,
-                'filename' => $filename,
-                'title'    => $this->extractDocTitle($filePath),
-                'size'     => filesize($filePath) ?: 0,
-            ];
+            $relPath = 'modules/user/' . basename($filePath);
+            $entry = $buildEntry($relPath, true);
+            if ($entry !== null) {
+                $catalog['module_user_manuals'][] = $entry;
+            }
         }
 
         $moduleAdminFiles = glob($docsDir . '/modules/admin/*.md') ?: [];
         sort($moduleAdminFiles);
         foreach ($moduleAdminFiles as $filePath) {
-            $filename = basename($filePath);
-            $relPath = 'modules/admin/' . $filename;
-            $catalog['module_admin_manuals'][] = [
-                'path'     => $relPath,
-                'filename' => $filename,
-                'title'    => $this->extractDocTitle($filePath),
-                'size'     => filesize($filePath) ?: 0,
-            ];
+            $relPath = 'modules/admin/' . basename($filePath);
+            $entry = $buildEntry($relPath, true);
+            if ($entry !== null) {
+                $catalog['module_admin_manuals'][] = $entry;
+            }
         }
 
         foreach ($architectureDocs as $file) {
-            $path = $docsDir . '/' . $file;
-            if (file_exists($path)) {
-                $catalog['architecture'][] = [
-                    'path'     => $file,
-                    'filename' => $file,
-                    'title'    => $this->extractDocTitle($path),
-                    'size'     => filesize($path) ?: 0,
-                ];
+            $entry = $buildEntry($file, false);
+            if ($entry !== null) {
+                $catalog['architecture'][] = $entry;
             }
         }
 
@@ -540,22 +542,12 @@ final class SystemSettingsController
             $catalog['features'][] = [
                 'path'     => $relPath,
                 'filename' => $filename,
-                'title'    => $this->extractDocTitle($filePath),
+                'title'    => $docLocaleService->extractTitle($filePath, basename($filename, '.md')),
                 'size'     => filesize($filePath) ?: 0,
             ];
         }
 
         return $catalog;
-    }
-
-    private function extractDocTitle(string $filepath): string
-    {
-        $content = (string) @file_get_contents($filepath);
-        if (preg_match('/^#\s+(.+)$/m', $content, $m)) {
-            $title = trim(strip_tags($m[1]));
-            return preg_replace('/^ServiceAnker\s*–\s*/u', '', $title) ?: $title;
-        }
-        return basename($filepath, '.md');
     }
 
     /**
@@ -568,23 +560,20 @@ final class SystemSettingsController
             return ['', '', '', ''];
         }
 
-        $cleanDoc = str_replace(["\0", '..'], '', trim($requestedDoc));
-        if ($cleanDoc === '') {
-            $cleanDoc = 'TECHNICAL_DOCUMENTATION.md';
+        $docLocaleService = new DocumentationLocaleService($docsDir);
+        $resolved = $docLocaleService->resolveFileOrDefault(
+            $requestedDoc,
+            'TECHNICAL_DOCUMENTATION.md',
+            LocaleContext::current()
+        );
+        if ($resolved === null) {
+            return ['', '', '', ''];
         }
 
-        $targetPath = $docsDir . '/' . ltrim($cleanDoc, '/');
-        $realTarget = realpath($targetPath);
+        $content = file_exists($resolved->absoluteFilePath) ? (string) file_get_contents($resolved->absoluteFilePath) : '';
+        $title = $docLocaleService->extractTitle($resolved->absoluteFilePath, basename($resolved->canonicalPath, '.md'));
 
-        if ($realTarget === false || !str_starts_with($realTarget, $docsDir . DIRECTORY_SEPARATOR) || !str_ends_with($realTarget, '.md')) {
-            $realTarget = $docsDir . '/TECHNICAL_DOCUMENTATION.md';
-            $cleanDoc = 'TECHNICAL_DOCUMENTATION.md';
-        }
-
-        $content = file_exists($realTarget) ? (string) file_get_contents($realTarget) : '';
-        $title = $this->extractDocTitle($realTarget);
-
-        return [$cleanDoc, $realTarget, $content, $title];
+        return [$resolved->canonicalPath, $resolved->absoluteFilePath, $content, $title];
     }
 
     /**

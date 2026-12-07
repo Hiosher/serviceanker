@@ -38,7 +38,7 @@ Beim Aufruf der Demo-Instanz verarbeitet der Hosting-Anbieter technische Zugriff
 In der Demo-Instanz werden ausschließlich technisch notwendige Cookies bzw. Browser-Speicherwerte eingesetzt:
 
 * **Session-Cookie (`PHPSESSID` / ServiceAnker-Session):** Für die Anmeldung in einer Demo-Rolle und den CSRF-Schutz (wird beim Schließen des Browsers bzw. Abmelden gelöscht).
-* **Darstellungs-Präferenz (`serviceanker_theme`, `serviceanker_sidebar_collapsed`):** Optionales Speichern von Hell-/Dunkelmodus und Seitenleisten-Zustand.
+* **Sprach- & Darstellungs-Präferenz (`serviceanker_locale`, `serviceanker_theme`, `serviceanker_sidebar_collapsed`):** Optionales Speichern von Anzeigesprache, Hell-/Dunkelmodus und Seitenleisten-Zustand.
 
 Rechtsgrundlage ist § 25 Abs. 2 Nr. 2 TDDDG i. V. m. Art. 6 Abs. 1 lit. f DSGVO.
 

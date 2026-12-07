@@ -1,6 +1,6 @@
 # [F-075] Mehrsprachige In-App-Dokumentation (`docs/{locale}/`) & zweisprachiges Projektportal (`serviceanker.org`)
 
-* **Status:** 📝 Geplant
+* **Status:** ✅ Abgeschlossen
 * **ITIL v4 Practice:** Knowledge Management, Service Desk, Continual Improvement, Release & Deployment Management
 * **Verwandte Features:** F-037, F-060, F-067, F-073, F-074
 
@@ -75,12 +75,13 @@ docs/
 *(Zukünftige weitere Sprachen wie `docs/fr/` nutzen exakt dieselbe gespiegelte Struktur – auch Teilübersetzungen sind dank Fallback-Auflösung sauber möglich.)*
 
 ### 4.2 Data Transfer Objects (`App\DTOs\*`, `readonly class`)
-* **`App\DTOs\ResolvedDocumentationFileDto`:**
+* **`App\DTOs\Documentation\ResolvedDocumentationFileDto`:**
   * `canonicalPath` (z. B. `modules/user/01_ticketing.md`)
   * `absoluteFilePath` (geprüfter `realpath` innerhalb von `BASE_PATH . '/docs'`)
   * `requestedLocale` (z. B. `'en'` oder `'fr'`)
   * `resolvedLocale` (z. B. `'en'` oder `'de'` bei Fallback)
   * `isFallback` (`bool` – steuert die Einblendung des dezenten Hinweisbanners im Dokumentations-Center)
+  * `displayRelativePath()` (liefert `docs/en/...` bzw. `docs/...` für die Dokument-Badge-Anzeige)
 
 ---
 
@@ -98,16 +99,15 @@ Gemäß **Architekturregel 3, 5, 6 & 7**:
   * Liest Dokumenttitel/Katalogeinträge im Dokumentations-Center sprachabhängig (via `lang/{locale}/` bzw. H1 der aufgelösten Datei).
   * Erweitert `MarkdownHelper` bzw. die Link-Transformation im `DocumentationController` so, dass interne `.md`-Querverweise (z. B. `[Hardening](hardening.md)`) weiterhin kanonische `?doc=...`-Links erzeugen und beim Klick automatisch in der aktiven Benutzersprache bleiben.
 
-### 5.2 Öffentliche Projekt-Website (`mkdocs.yml` & `website/prepare_docs.py`)
+### 5.2 Öffentliche Projekt-Website (`mkdocs.yml`, `mkdocs.en.yml` & `website/prepare_docs.py`)
 * **Website-Quellen (`website/`):**
-  * Entfernung des Hinweises „currently German-first“ in `website/en/index.md` und direkte Verlinkung auf die englischen Handbücher, Technik-Doku und Demo.
-  * Bereitstellung englischer Gegenstücke bzw. lokalisierter Einstiege für Rechtliches/Navigation (Impressum/Datenschutz-Links klar gekennzeichnet).
-* **Build-Skript (`website/prepare_docs.py`) & `mkdocs.yml`:**
-  * Erweiterung des Staging-Generators `website/prepare_docs.py`, um sowohl den deutschen (`de`) als auch den englischen (`en`) Dokumentationsbaum aus `docs/` bzw. `docs/en/` nach `site_src/` zu stagen, GitHub-Alerts (`> [!NOTE]` etc.) umzuwandeln, sprachspezifische Anker-/Querverweise exakt aufzulösen und **beide Sprachbäume Fail-Closed auf tote Links und Anker zu verifizieren**.
-  * Einrichtung eines sauberen DE/EN-Sprachumschalters in MkDocs Material (`extra.alternate` bzw. `mkdocs-static-i18n`, kompatibel mit `.github/workflows/pages.yml` ohne externe Font-/CDN-Abhängigkeiten).
-  * Sprachabhängige Suchindizes (`search`-Plugin mit `lang: [de, en]`).
-* **Repository-Root (`README.md`):**
-  * Ergänzung einer kompakten Sprach-Navigation am Kopf der `README.md` (z. B. Link auf `README.en.md` oder englische Einstiegsseite auf `serviceanker.org`).
+  * Entfernung des Hinweises „currently German-first“ in `website/en/index.md` und direkte Verlinkung auf die englischen Handbücher, Technik-Doku und Demo; Ergänzung von `website/en/imprint.md` und `website/en/privacy.md` (inkl. `serviceanker_locale`-Cookie-Hinweis auch in `website/datenschutz.md`).
+* **Dual-Build-Skript (`website/prepare_docs.py`), `mkdocs.yml` & `mkdocs.en.yml`:**
+  * Erweiterung des Staging-Generators `website/prepare_docs.py`, um sowohl den deutschen (`site_src/de/`) als auch den englischen (`site_src/en/`) Dokumentationsbaum aus `docs/` bzw. `docs/en/` zu stagen, GitHub-Alerts (`> [!NOTE]` etc.) umzuwandeln, sprachspezifische Anker-/Querverweise exakt aufzulösen und **beide Sprachbäume inklusive Cross-Locale-Links Fail-Closed auf tote Links und Anker zu verifizieren**.
+  * Einrichtung eines nativen DE/EN-Sprachumschalters in MkDocs Material (`extra.alternate` `/` ↔ `/en/`) über duale MkDocs-Konfigurationen (`mkdocs.yml` → `site/`, `mkdocs.en.yml` → `site/en/`) in `.github/workflows/pages.yml` komplett ohne Drittanbieter-Plugins und ohne externe Font-/CDN-Abhängigkeiten (`font: false`).
+  * Getrennte, sprachabhängige Suchindizes (`search`-Plugin mit `lang: [de]` bzw. `lang: [en]`).
+* **Repository-Root (`README.md` & `README.en.md`):**
+  * Ergänzung einer kompakten Sprach-Navigation am Kopf der `README.md` und Bereitstellung einer vollständigen englischen `README.en.md`.
 
 ---
 
@@ -115,12 +115,12 @@ Gemäß **Architekturregel 3, 5, 6 & 7**:
 
 Gemäß **Architekturregel 4 & 8**:
 
-* **`App\Controllers\DocumentationController`:**
-  * Nutzt `LocaleContext::current()` und `DocumentationLocaleService`, um das angeforderte Dokument in der aktiven Benutzersprache zu laden.
-  * Übergibt `resolvedDoc` (`ResolvedDocumentationFileDto`) an `views/documentation/index.php`.
-* **`views/documentation/index.php`:**
-  * Alle UI-Texte (Sidebar-Kategorien, Suchfeld, User↔Admin-Umschalter, Leerzustände) nutzen `_e(...)` aus F-074.
-  * Bei `resolvedDoc->isFallback === true` wird oberhalb des Dokumentinhalts ein dezenter, semantischer Hinweis eingeblendet (z. B. *„This document is not yet available in your selected language and is displayed in German/English.“*), ohne gegen `gui_guidelines.md` (keine permanenten erklärenden `.alert-info`-Boxen für Standardseiten – hier kontextabhängige Statusmeldung) zu verstoßen.
+* **`App\Controllers\DocumentationController` & `App\Controllers\Admin\SystemSettingsController`:**
+  * Nutzen `LocaleContext::current()` und `DocumentationLocaleService`, um Katalogeinträge und angeforderte Dokumente in der aktiven Benutzersprache zu laden (`?doc=...` wird vor der RBAC-Whitelist kanonisiert; `filterUserManualByEnabledModules()` filtert sprachunabhängig anhand der Kapitelnummern für `## Inhaltsverzeichnis` und `## Table of Contents`).
+  * Übergeben `resolvedDoc` (`ResolvedDocumentationFileDto`), `requestedLocaleName` und `resolvedLocaleName` an `views/admin/settings/documentation.php`.
+* **`views/admin/settings/documentation.php`:**
+  * Alle UI-Texte (Sidebar-Kategorien, Suchfeld, User↔Admin-Umschalter, Leerzustände) nutzen `_e(...)` aus F-074; die Pfad-Badge zeigt `$resolvedDoc->displayRelativePath()`.
+  * Bei `resolvedDoc->isFallback === true` wird oberhalb des Dokumentinhalts ein dezenter, semantischer Hinweis (`.alert.alert-warning` mit `svg_icon('globe')`) eingeblendet, ohne gegen `gui_guidelines.md` zu verstoßen.
 
 ---
 
@@ -128,29 +128,29 @@ Gemäß **Architekturregel 4 & 8**:
 
 Gemäß [`.agents/rules/security_guidelines.md`](../../.agents/rules/security_guidelines.md) und [`docs/architecture_decisions.md`](../architecture_decisions.md):
 
-- [ ] **Fail-Closed Auth, RBAC & Whitelist:** Die Sprachauflösung darf die Dokumentations-Whitelist (`DocumentationVisibilityService`) niemals ausweiten. Nur kanonisch freigegebene Pfade dürfen auf `docs/{locale}/` abgebildet werden.
-- [ ] **Path-Traversal-Schutz:** Striktes Regex-Whitelisting für `{locale}` (`/^[a-z]{2}(-[A-Z]{2})?$/`) sowie verbindliches `realpath()`-Containment auf `BASE_PATH . '/docs'`.
-- [ ] **XSS & Markdown-Sanitizing:** Sämtliche übersetzten Markdown-Dateien durchlaufen unverändert die bestehende gehärtete `MarkdownHelper`-Pipeline (`safe_href()`, kein ungefiltertes Raw-HTML, strikte CSP).
-- [ ] **Kein Leck interner Entwicklungs-IDs:** Die bestehende Prüfung aus `bin/verify_docs.php` (keine `F-0XX`, `ADR-0XX`, `features/XXX-...` in Benutzer- und Admin-Handbüchern) wird auf alle übersetzten Handbücher unter `docs/en/` erweitert.
-- [ ] **Datenschutz auf `serviceanker.org`:** MkDocs-Build bleibt frei von externen Google Fonts, Tracking-Skripten oder Drittanbieter-CDNs (`font: false`).
+- [x] **Fail-Closed Auth, RBAC & Whitelist:** Die Sprachauflösung weitet die Dokumentations-Whitelist (`DocumentationVisibilityService`) niemals aus. Nur kanonisch freigegebene Pfade werden auf `docs/{locale}/` abgebildet.
+- [x] **Path-Traversal-Schutz:** Striktes Regex-Whitelisting für `{locale}` (`/^[a-z]{2}(-[A-Z]{2})?$/`) sowie verbindliches `realpath()`-Containment auf `BASE_PATH . '/docs'`.
+- [x] **XSS & Markdown-Sanitizing:** Sämtliche übersetzten Markdown-Dateien durchlaufen unverändert die bestehende gehärtete `MarkdownHelper`-Pipeline (`safe_href()`, kein ungefiltertes Raw-HTML, strikte CSP, lokalisierte Alert-Überschriften).
+- [x] **Kein Leck interner Entwicklungs-IDs:** Die bestehende Prüfung aus `bin/verify_docs.php` und `DocumentationIntegrityTest` (keine `F-0XX`, `ADR-0XX`, `features/XXX-...` in Benutzer- und Admin-Handbüchern) wurde auf alle 38 englischen Handbücher unter `docs/en/` erweitert.
+- [x] **Datenschutz auf `serviceanker.org`:** Beide MkDocs-Builds (`mkdocs.yml` & `mkdocs.en.yml`) bleiben frei von externen Google Fonts, Tracking-Skripten oder Drittanbieter-CDNs (`font: false`).
 
 ---
 
 ## 8. Umsetzungsphasen (Meilenstein 5 der Gesamt-Roadmap)
 
-1. **M5.1 – In-App-Dokumentations-Engine:** `DocumentationLocaleService`, `ResolvedDocumentationFileDto`, Anpassung `DocumentationController` & `views/documentation/index.php` (inkl. Fallback-Banner & Link-Erhalt).
+1. **M5.1 – In-App-Dokumentations-Engine:** `DocumentationLocaleService`, `ResolvedDocumentationFileDto`, Anpassung `DocumentationController`, `SystemSettingsController`, `MarkdownHelper` & `views/admin/settings/documentation.php` (inkl. Fallback-Banner & Link-Erhalt).
 2. **M5.2 – Englische Benutzer- & Admin-Handbücher:** Übersetzung von `USER_MANUAL.md`, `ADMIN_MANUAL.md`, den 4 Rollen-Leitfäden (`docs/en/user_manual/`) sowie den 32 Modulhandbüchern (`docs/en/modules/user/` & `docs/en/modules/admin/`), streng frei von internen Entwicklungs-IDs.
 3. **M5.3 – Englische Kern-Technikdokumentation:** Übersetzung von `TECHNICAL_DOCUMENTATION.md`, `hardening.md` und `PERMISSIONS.md` nach `docs/en/`.
-4. **M5.4 – Projekt-Website & CI-Absicherung:** Erweiterung von `website/prepare_docs.py`, `mkdocs.yml`, `website/en/index.md` und `.github/workflows/pages.yml` für den zweisprachigen Build sowie Erweiterung von `bin/verify_docs.php` auf Vollständigkeit & ID-Freiheit von `docs/en/`.
+4. **M5.4 – Projekt-Website & CI-Absicherung:** Erweiterung von `website/prepare_docs.py`, `mkdocs.yml`, `mkdocs.en.yml`, `website/en/{index,imprint,privacy}.md`, `README.md`, `README.en.md` und `.github/workflows/pages.yml` für den zweisprachigen Build sowie Erweiterung von `bin/verify_docs.php` & `DocumentationIntegrityTest` auf Vollständigkeit & ID-Freiheit von `docs/en/`.
 
 ---
 
 ## 9. Abnahmekriterien & Testfälle
 
-- [ ] Strikte Typisierung (`declare(strict_types=1);`) in allen neuen PHP-Klassen.
-- [ ] Keine Superglobals außerhalb der Controller-Schicht.
-- [ ] Alle 38 Benutzer-/Admin-Handbücher (`USER_MANUAL.md`, `ADMIN_MANUAL.md`, 4 Rollen-Leitfäden, 32 Modulhandbücher) sowie `TECHNICAL_DOCUMENTATION.md`, `hardening.md` und `PERMISSIONS.md` existieren unter `docs/en/`.
-- [ ] Alle englischen Benutzer- und Admin-Handbücher sind frei von internen Entwicklungs-IDs (`F-0XX`, `ADR-0XX`, `features/XXX-...`), verifiziert durch `bin/verify_docs.php`.
-- [ ] Unit-Tests (`tests/DocumentationLocaleTest.php`) prüfen Locale-Auflösung, Fallback-Kette, Path-Traversal-Abwehr und Rollen-Whitelist.
-- [ ] `python3 website/prepare_docs.py` und der MkDocs-Build laufen für beide Sprachbäume (`de` & `en`) ohne gebrochene Links oder Anker durch.
-- [ ] `php bin/verify_docs.php` und `php bin/test.php` (`Fehlgeschlagen: 0`) ohne Fehler bestanden.
+- [x] Strikte Typisierung (`declare(strict_types=1);`) in allen neuen PHP-Klassen.
+- [x] Keine Superglobals außerhalb der Controller-Schicht.
+- [x] Alle 38 Benutzer-/Admin-Handbücher (`USER_MANUAL.md`, `ADMIN_MANUAL.md`, 4 Rollen-Leitfäden, 32 Modulhandbücher) sowie `TECHNICAL_DOCUMENTATION.md`, `hardening.md` und `PERMISSIONS.md` existieren unter `docs/en/`.
+- [x] Alle englischen Benutzer- und Admin-Handbücher sind frei von internen Entwicklungs-IDs (`F-0XX`, `ADR-0XX`, `features/XXX-...`), verifiziert durch `bin/verify_docs.php` & `DocumentationIntegrityTest`.
+- [x] Unit-Tests (`tests/Unit/DocumentationLocaleTest.php`) prüfen Locale-Auflösung, Fallback-Kette, Path-Traversal-Abwehr, `MarkdownHelper`-Link-Kanonisierung und Rollen-Whitelist.
+- [x] `python3 website/prepare_docs.py` läuft für beide Sprachbäume (`de` & `en`) ohne gebrochene Links oder Anker durch (`mkdocs.yml` & `mkdocs.en.yml` für `.github/workflows/pages.yml` konfiguriert).
+- [x] `php bin/verify_docs.php` und `php bin/test.php` (`Fehlgeschlagen: 0`) ohne Fehler bestanden.

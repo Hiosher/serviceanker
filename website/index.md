@@ -12,6 +12,7 @@ hide:
     <span class="sa-pill">Zero Dependencies</span>
     <span class="sa-pill">PHP 8.2+ &middot; Docker PHP 8.4</span>
     <span class="sa-pill">MySQL &middot; PostgreSQL &middot; MS SQL</span>
+    <span class="sa-pill">Mehrsprachig (DE &amp; EN)</span>
     <span class="sa-pill">DSGVO &amp; BSI IT-Grundschutz</span>
   </div>
   <h1>ServiceAnker</h1>
@@ -31,8 +32,8 @@ hide:
     <a class="sa-btn sa-btn-secondary" href="https://github.com/Hiosher/serviceanker" target="_blank" rel="noopener noreferrer">
       Quellcode auf GitHub
     </a>
-    <a class="sa-btn sa-btn-ghost" href="en/">
-      English Overview
+    <a class="sa-btn sa-btn-ghost" href="/en/">
+      English Docs
     </a>
   </div>
 </div>

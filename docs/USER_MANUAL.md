@@ -346,6 +346,7 @@ Unter **Wissensdatenbank** (`/kb`):
 * **Integriertes Dokumentations-Center (`DocumentationController`, `/documentation`):** Über die Kachel *„Dokumentations-Center & Handbücher öffnen“* oder über den Link *„ServiceAnker Dokumentation“* ganz unten in der Navigationsleiste gelangst du direkt in das moderne 2-Spalten-Dokumentations-Center:
   * **Endanwender & Bearbeiter (`/documentation/user`):** Zeigt das Benutzer-Handbuch, Berechtigungen und Roadmap mit komfortabler Schnellsuche und druckoptimierter Leseansicht.
   * **Administratoren & Revisoren (`/documentation/admin`):** Bietet vollumfänglichen Zugriff auf Master-, Architektur-, Richtlinien- und Feature-Spezifikationen.
+  * **Mehrsprachige Handbücher:** Das Dokumentations-Center zeigt alle Benutzer-, Rollen- und Modulhandbücher automatisch in deiner eingestellten Sprache (Deutsch oder Englisch) an; liegt ein Spezialdokument nur in einer Fallback-Sprache vor, weist ein kompaktes Banner oberhalb des Textes darauf hin.
   * Alle internen Querverweise und Markdown-Links werden automatisch dynamisch standardisiert.
 
 ### 2.9 Statusseite bei Systemstörungen prüfen
