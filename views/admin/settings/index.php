@@ -112,7 +112,7 @@ $maint = $maintenanceStatus ?? [
     'is_quiet'              => true,
     'ready_for_maintenance' => false,
     'state'                 => 'inactive',
-    'state_label'           => 'Normalbetrieb – Wartungsmodus ist nicht aktiviert.',
+    'state_label'           => __('admin_settings.maintenance.fallback_state_label'),
     'blockers_count'        => 0,
     'blockers'              => [],
     'workers'               => ['active_count' => 0, 'total_count' => 8, 'items' => []],
@@ -120,7 +120,7 @@ $maint = $maintenanceStatus ?? [
     'cli_processes'         => ['active_count' => 0, 'items' => []],
     'database'              => ['active_count' => 0, 'open_transactions' => 0, 'active_queries' => 0, 'items' => []],
     'ticket_locks'          => ['active_count' => 0, 'items' => []],
-    'checked_at'            => gmdate('d.m.Y H:i:s') . ' UTC',
+    'checked_at'            => format_datetime(new \DateTimeImmutable('now', new \DateTimeZone('UTC')), true),
 ];
 
 $csrfToken = e(\App\Core\Session::getCsrfToken());
@@ -128,58 +128,58 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
 <div class="card mb-lg" id="admin-settings-root" data-admin-settings>
     <div class="card-header flex-between justify-content-end">
         <div class="action-group">
-            <a href="/admin/csat" class="btn btn-outline btn-sm"><?= svg_icon('arrow-left') ?> CSAT-Übersicht</a>
-            <a href="/admin/services" class="btn btn-outline btn-sm">Services &amp; Status</a>
+            <a href="/admin/csat" class="btn btn-outline btn-sm"><?= svg_icon('arrow-left') ?> <?= _e('admin_settings.settings.header.csat_overview') ?></a>
+            <a href="/admin/services" class="btn btn-outline btn-sm"><?= _e('admin_settings.settings.header.services_status') ?></a>
         </div>
     </div>
 
     <div class="adm-set-tabs" role="tablist">
         <button type="button" class="tab-btn <?= $activeTab === 'system' ? 'active' : '' ?>" data-tab="tab-system">
-            <?= svg_icon('server') ?> Komponenten &amp; Lifecycle
+            <?= svg_icon('server') ?> <?= _e('admin_settings.settings.tabs.system') ?>
         </button>
         <button type="button" class="tab-btn <?= $activeTab === 'modules' ? 'active' : '' ?>" data-tab="tab-modules">
-            <?= svg_icon('layers') ?> Module &amp; Funktionen
+            <?= svg_icon('layers') ?> <?= _e('admin_settings.settings.tabs.modules') ?>
             <?php if ($pendingModuleRequests !== []): ?>
-                <span class="badge badge-warning"><?= count($pendingModuleRequests) ?> OFFEN</span>
+                <span class="badge badge-warning"><?= _e('admin_settings.settings.tabs.modules_pending_badge', ['count' => count($pendingModuleRequests)]) ?></span>
             <?php endif; ?>
         </button>
         <button type="button" class="tab-btn <?= $activeTab === 'dashboard' ? 'active' : '' ?>" data-tab="tab-dashboard">
-            <?= svg_icon('grid') ?> Startseite &amp; Widgets
+            <?= svg_icon('grid') ?> <?= _e('admin_settings.settings.tabs.dashboard') ?>
         </button>
         <button type="button" class="tab-btn <?= $activeTab === 'appearance' ? 'active' : '' ?>" data-tab="tab-appearance">
-            <?= svg_icon('palette') ?> Erscheinungsbild &amp; Farbschema
+            <?= svg_icon('palette') ?> <?= _e('admin_settings.settings.tabs.appearance') ?>
             <span class="badge <?= $activeAppearanceScheme->isCustom() ? 'badge-primary' : 'badge-neutral' ?>" id="tab-appearance-badge">
                 <?= e($activeAppearanceScheme->shortLabel()) ?>
             </span>
         </button>
         <button type="button" class="tab-btn <?= $activeTab === 'transitions' ? 'active' : '' ?>" data-tab="tab-transitions">
-            <?= svg_icon('git-branch') ?> Ticket-Statusübergänge
+            <?= svg_icon('git-branch') ?> <?= _e('admin_settings.settings.tabs.transitions') ?>
             <span class="badge <?= $smMode->isCustom() ? 'badge-primary' : 'badge-neutral' ?>">
-                <?= $smMode->isCustom() ? 'INDIVIDUELL' : 'ITIL' ?>
+                <?= $smMode->isCustom() ? _e('admin_settings.settings.tabs.transitions_custom_badge') : _e('admin_settings.settings.tabs.transitions_itil_badge') ?>
             </span>
         </button>
         <button type="button" class="tab-btn <?= $activeTab === 'maintenance' ? 'active' : '' ?>" data-tab="tab-maintenance">
-            <?= svg_icon('hourglass') ?> Wartungsmodus
-            <span id="tab-maint-badge" class="badge badge-warning <?= !empty($maint['maintenance_active']) ? '' : 'd-none' ?>">AKTIV</span>
+            <?= svg_icon('hourglass') ?> <?= _e('admin_settings.settings.tabs.maintenance') ?>
+            <span id="tab-maint-badge" class="badge badge-warning <?= !empty($maint['maintenance_active']) ? '' : 'd-none' ?>"><?= _e('admin_settings.settings.tabs.maintenance_active_badge') ?></span>
         </button>
         <button type="button" class="tab-btn <?= $activeTab === 'ssl' ? 'active' : '' ?>" data-tab="tab-ssl">
-            <?= svg_icon('shield') ?> SSL/TLS &amp; HTTPS
+            <?= svg_icon('shield') ?> <?= _e('admin_settings.settings.tabs.ssl') ?>
         </button>
         <button type="button" class="tab-btn <?= $activeTab === 'csat' ? 'active' : '' ?>" data-tab="tab-csat">
-            <?= svg_icon('check-circle') ?> CSAT &amp; Kundenbefragung
+            <?= svg_icon('check-circle') ?> <?= _e('admin_settings.settings.tabs.csat') ?>
         </button>
         <button type="button" class="tab-btn <?= $activeTab === 'procurement' ? 'active' : '' ?>" data-tab="tab-procurement">
-            <?= svg_icon('file-text') ?> Beschaffung &amp; Compliance-PDF
+            <?= svg_icon('file-text') ?> <?= _e('admin_settings.settings.tabs.procurement') ?>
         </button>
         <button type="button" class="tab-btn <?= $activeTab === 'database' ? 'active' : '' ?>" data-tab="tab-database">
-            <?= svg_icon('database') ?> Externe DB &amp; Migration
+            <?= svg_icon('database') ?> <?= _e('admin_settings.settings.tabs.database') ?>
         </button>
         <button type="button" class="tab-btn <?= $activeTab === 'documentation' ? 'active' : '' ?>" data-tab="tab-documentation">
-            <?= svg_icon('book-open') ?> Technische Dokumentation
+            <?= svg_icon('book-open') ?> <?= _e('admin_settings.settings.tabs.documentation') ?>
         </button>
         <?php if (!$isIrmEnabled): ?>
             <button type="button" class="tab-btn <?= $activeTab === 'positions' ? 'active' : '' ?>" data-tab="tab-positions">
-                <?= svg_icon('users') ?> Organisatorische Stellen
+                <?= svg_icon('users') ?> <?= _e('admin_settings.settings.tabs.positions') ?>
                 <span class="badge badge-neutral"><?= count($orgPositions) ?></span>
             </button>
         <?php endif; ?>
@@ -205,10 +205,10 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
         <div class="adm-set-status-banner <?= e($bannerMod) ?>">
             <div class="adm-set-status-banner-left">
                 <?= svg_icon($bannerIcon) ?>
-                <div class="adm-set-status-headline"><?= e((string) ($health['overall_label'] ?? 'Systemdiagnose')) ?></div>
+                <div class="adm-set-status-headline"><?= e((string) ($health['overall_label'] ?? __('admin_settings.system.diagnosis_fallback'))) ?></div>
             </div>
             <div class="adm-set-status-time text-mono">
-                Geprüft: <?= e((string) ($health['checked_at'] ?? '–')) ?>
+                <?= _e('admin_settings.system.checked_at', ['time' => (string) ($health['checked_at'] ?? '–')]) ?>
             </div>
         </div>
 
@@ -216,9 +216,9 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
         <?php if ($healthActionItems !== []): ?>
             <div class="card bg-subtle mb-lg" id="system-health-remediation-card">
                 <div class="card-header flex-between">
-                    <h3 class="adm-set-card-title"><?= svg_icon($overallStatus === 'danger' ? 'critical' : 'warning') ?> Empfohlene Handlungsschritte</h3>
+                    <h3 class="adm-set-card-title"><?= svg_icon($overallStatus === 'danger' ? 'critical' : 'warning') ?> <?= _e('admin_settings.system.remediation_heading') ?></h3>
                     <span class="badge <?= $overallStatus === 'danger' ? 'badge-danger' : 'badge-warning' ?>">
-                        <?= count($healthActionItems) ?> <?= count($healthActionItems) === 1 ? 'Maßnahme' : 'Maßnahmen' ?>
+                        <?= _e('admin_settings.system.action_count_badge', ['count' => count($healthActionItems)]) ?>
                     </span>
                 </div>
                 <div class="card-body">
@@ -229,9 +229,9 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
                                 <div class="adm-set-action-head">
                                     <div class="adm-set-action-title-wrap">
                                         <span class="badge <?= $isDangerItem ? 'badge-danger' : 'badge-warning' ?>">
-                                            <?= $isDangerItem ? 'Kritisch' : 'Hinweis' ?>
+                                            <?= $isDangerItem ? _e('admin_settings.system.severity_critical') : _e('admin_settings.system.severity_notice') ?>
                                         </span>
-                                        <span class="badge badge-neutral"><?= e((string) ($item['category'] ?? 'System')) ?></span>
+                                        <span class="badge badge-neutral"><?= e((string) ($item['category'] ?? __('admin_settings.system.category_default'))) ?></span>
                                         <strong class="adm-set-action-title"><?= e((string) ($item['title'] ?? '')) ?></strong>
                                     </div>
                                 </div>
@@ -247,7 +247,7 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
                                                     <div class="adm-set-env-cmd-row">
                                                         <pre class="adm-set-env-cmd-code"><code><?= e((string) $step['command']) ?></code></pre>
                                                         <button type="button" class="btn btn-outline btn-sm" data-copy-text="<?= e((string) $step['command']) ?>">
-                                                            <?= svg_icon('copy') ?> Kopieren
+                                                            <?= svg_icon('copy') ?> <?= _e('admin_settings.common.copy') ?>
                                                         </button>
                                                     </div>
                                                 <?php endif; ?>
@@ -357,14 +357,14 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
         <?php $php = is_array($health['php'] ?? null) ? $health['php'] : []; ?>
         <div class="card bg-subtle mb-lg">
             <div class="card-header flex-between">
-                <h3 class="adm-set-card-title"><?= svg_icon('server') ?> PHP Runtime &amp; Support-Lifecycle</h3>
+                <h3 class="adm-set-card-title"><?= svg_icon('server') ?> <?= _e('admin_settings.system.php_heading') ?></h3>
                 <div>
                     <?php if (($php['status'] ?? '') === 'ok'): ?>
-                        <span class="badge badge-success"><?= e((string) ($php['status_label'] ?? 'Aktiv unterstützt')) ?></span>
+                        <span class="badge badge-success"><?= e((string) ($php['status_label'] ?? __('admin_settings.system.php_status_ok'))) ?></span>
                     <?php elseif (($php['status'] ?? '') === 'warning'): ?>
-                        <span class="badge badge-warning"><?= e((string) ($php['status_label'] ?? 'Supportende naht')) ?></span>
+                        <span class="badge badge-warning"><?= e((string) ($php['status_label'] ?? __('admin_settings.system.php_status_warning'))) ?></span>
                     <?php else: ?>
-                        <span class="badge badge-danger"><?= e((string) ($php['status_label'] ?? 'End of Life (EOL)')) ?></span>
+                        <span class="badge badge-danger"><?= e((string) ($php['status_label'] ?? __('admin_settings.system.php_status_eol'))) ?></span>
                     <?php endif; ?>
                 </div>
             </div>
@@ -372,37 +372,37 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
             <div class="card-body">
                 <div class="adm-set-meta-grid">
                     <div>
-                        <div class="adm-set-meta-label">PHP-Version</div>
-                        <div class="adm-set-meta-value-lg text-mono">PHP <?= e((string) ($php['version'] ?? PHP_VERSION)) ?></div>
-                        <small class="text-muted">Branch: <?= e((string) ($php['branch'] ?? '–')) ?></small>
+                        <div class="adm-set-meta-label"><?= _e('admin_settings.system.php_version_label') ?></div>
+                        <div class="adm-set-meta-value-lg text-mono"><?= _e('admin_settings.system.php_version_value', ['version' => (string) ($php['version'] ?? PHP_VERSION)]) ?></div>
+                        <small class="text-muted"><?= _e('admin_settings.system.php_branch', ['branch' => (string) ($php['branch'] ?? '–')]) ?></small>
                     </div>
 
                     <div>
-                        <div class="adm-set-meta-label">SAPI / Webserver</div>
+                        <div class="adm-set-meta-label"><?= _e('admin_settings.system.php_sapi_webserver') ?></div>
                         <div class="adm-set-meta-value"><?= e((string) ($health['webserver'] ?? '–')) ?></div>
-                        <small class="text-muted">SAPI: <?= e((string) ($php['sapi'] ?? PHP_SAPI)) ?></small>
+                        <small class="text-muted"><?= _e('admin_settings.system.php_sapi_label', ['sapi' => (string) ($php['sapi'] ?? PHP_SAPI)]) ?></small>
                     </div>
 
                     <div>
-                        <div class="adm-set-meta-label">Support-Zeitraum</div>
+                        <div class="adm-set-meta-label"><?= _e('admin_settings.system.php_support_period') ?></div>
                         <div>
-                            Aktiver Support: <strong><?= e((string) ($php['active_support_until'] ?? '–')) ?></strong><br>
-                            Sicherheits-Fixes: <strong><?= e((string) ($php['security_support_until'] ?? '–')) ?></strong>
+                            <?= _e('admin_settings.system.php_active_support') ?> <strong><?= e((string) ($php['active_support_until'] ?? '–')) ?></strong><br>
+                            <?= _e('admin_settings.system.php_security_fixes') ?> <strong><?= e((string) ($php['security_support_until'] ?? '–')) ?></strong>
                         </div>
                     </div>
 
                     <div>
-                        <div class="adm-set-meta-label">Limits &amp; Zeitzone</div>
+                        <div class="adm-set-meta-label"><?= _e('admin_settings.system.php_limits_timezone') ?></div>
                         <div>
-                            Memory: <strong><?= e((string) ($php['memory_limit'] ?? '–')) ?></strong> | Max Time: <strong><?= e((string) ($php['max_execution_time'] ?? '–')) ?></strong><br>
-                            Zeitzone: <strong><?= e((string) ($php['timezone'] ?? 'UTC')) ?></strong>
+                            <?= _e('admin_settings.system.php_memory') ?> <strong><?= e((string) ($php['memory_limit'] ?? '–')) ?></strong> | <?= _e('admin_settings.system.php_max_time') ?> <strong><?= e((string) ($php['max_execution_time'] ?? '–')) ?></strong><br>
+                            <?= _e('admin_settings.system.php_timezone') ?> <strong><?= e((string) ($php['timezone'] ?? 'UTC')) ?></strong>
                         </div>
                     </div>
                 </div>
 
                 <?php if (!empty($php['recommendation'])): ?>
                     <div class="alert alert-warning mt-lg mb-0">
-                        <strong>Hinweis / Empfehlung:</strong> <?= e((string) $php['recommendation']) ?>
+                        <strong><?= _e('admin_settings.system.recommendation_prefix') ?></strong> <?= e((string) $php['recommendation']) ?>
                     </div>
                 <?php endif; ?>
             </div>
@@ -411,11 +411,11 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
         <div class="grid-two-col mb-lg">
             <div class="card bg-subtle">
                 <div class="card-header flex-between">
-                    <h3 class="adm-set-card-title"><?= svg_icon('package') ?> Erforderliche PHP-Erweiterungen</h3>
+                    <h3 class="adm-set-card-title"><?= svg_icon('package') ?> <?= _e('admin_settings.system.extensions_heading') ?></h3>
                     <?php if ($health['extensions']['all_required_loaded'] ?? false): ?>
-                        <span class="badge badge-success">Vollständig</span>
+                        <span class="badge badge-success"><?= _e('admin_settings.system.extensions_complete') ?></span>
                     <?php else: ?>
-                        <span class="badge badge-danger">Module fehlen</span>
+                        <span class="badge badge-danger"><?= _e('admin_settings.system.extensions_missing') ?></span>
                     <?php endif; ?>
                 </div>
                 <div class="card-body p-0">
@@ -423,9 +423,9 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
                         <table class="table table-hover mb-0">
                             <thead>
                                 <tr>
-                                    <th>Modul</th>
-                                    <th>Zweck</th>
-                                    <th class="text-right">Status</th>
+                                    <th><?= _e('admin_settings.system.extensions_col_module') ?></th>
+                                    <th><?= _e('admin_settings.system.extensions_col_purpose') ?></th>
+                                    <th class="text-right"><?= _e('admin_settings.common.status') ?></th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -435,11 +435,11 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
                                         <td class="text-muted"><?= e((string) $ext['purpose']) ?></td>
                                         <td class="text-right">
                                             <?php if (!empty($ext['loaded'])): ?>
-                                                <span class="badge badge-success">Aktiv</span>
+                                                <span class="badge badge-success"><?= _e('admin_settings.common.active') ?></span>
                                             <?php elseif (!empty($ext['required'])): ?>
-                                                <span class="badge badge-danger">Fehlt</span>
+                                                <span class="badge badge-danger"><?= _e('admin_settings.system.extensions_missing_badge') ?></span>
                                             <?php else: ?>
-                                                <span class="badge badge-neutral">Optional</span>
+                                                <span class="badge badge-neutral"><?= _e('admin_settings.common.optional') ?></span>
                                             <?php endif; ?>
                                         </td>
                                     </tr>
@@ -456,9 +456,9 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
             ?>
             <div class="card bg-subtle">
                 <div class="card-header flex-between">
-                    <h3 class="adm-set-card-title"><?= svg_icon('folder') ?> Dateisystem &amp; Speicherplatz</h3>
+                    <h3 class="adm-set-card-title"><?= svg_icon('folder') ?> <?= _e('admin_settings.system.storage_heading') ?></h3>
                     <span class="adm-set-header-stat text-muted">
-                        Frei: <strong><?= e((string) ($storage['disk_free_human'] ?? '–')) ?></strong> / <?= e((string) ($storage['disk_total_human'] ?? '–')) ?> (<?= (int) $diskPercent ?>% belegt)
+                        <?= _e('admin_settings.system.storage_free_prefix') ?> <strong><?= e((string) ($storage['disk_free_human'] ?? '–')) ?></strong> / <?= e((string) ($storage['disk_total_human'] ?? '–')) ?> <?= _e('admin_settings.system.storage_used_pct', ['percent' => $diskPercent]) ?>
                     </span>
                 </div>
 
@@ -471,9 +471,9 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
                         <table class="table table-hover mb-0">
                             <thead>
                                 <tr>
-                                    <th>Speicherpfad</th>
-                                    <th>Existiert</th>
-                                    <th class="text-right">Schreibrechte</th>
+                                    <th><?= _e('admin_settings.system.storage_col_path') ?></th>
+                                    <th><?= _e('admin_settings.system.storage_col_exists') ?></th>
+                                    <th class="text-right"><?= _e('admin_settings.system.storage_col_writable') ?></th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -482,16 +482,16 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
                                         <td class="text-mono"><?= e((string) $p['name']) ?>/</td>
                                         <td>
                                             <?php if (!empty($p['exists'])): ?>
-                                                <span class="text-success">Ja</span>
+                                                <span class="text-success"><?= _e('admin_settings.common.yes') ?></span>
                                             <?php else: ?>
-                                                <span class="text-danger">Nein</span>
+                                                <span class="text-danger"><?= _e('admin_settings.common.no') ?></span>
                                             <?php endif; ?>
                                         </td>
                                         <td class="text-right">
                                             <?php if (!empty($p['writable'])): ?>
-                                                <span class="badge badge-success">Beschreibbar</span>
+                                                <span class="badge badge-success"><?= _e('admin_settings.system.storage_writable') ?></span>
                                             <?php else: ?>
-                                                <span class="badge badge-danger">Schreibgeschützt / Fehlt</span>
+                                                <span class="badge badge-danger"><?= _e('admin_settings.system.storage_readonly') ?></span>
                                             <?php endif; ?>
                                         </td>
                                     </tr>
@@ -502,7 +502,7 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
 
                     <?php if (!empty($storage['unwritable_paths']) && is_array($storage['unwritable_paths'])): ?>
                         <div class="alert alert-danger mt-md mb-0">
-                            <strong>Schreibrechte fehlen:</strong> Mindestens ein Verzeichnis unter <code>storage/</code> ist für den Webserver-Benutzer nicht beschreibbar. Siehe die empfohlenen Handlungsschritte oben (z. B. <code>chown</code> / <code>chmod</code> bzw. <code>icacls</code>).
+                            <strong><?= _e('admin_settings.system.storage_unwritable_prefix') ?></strong> <?= _e('admin_settings.system.storage_unwritable_before') ?> <code>storage/</code> <?= _e('admin_settings.system.storage_unwritable_middle') ?> <code>chown</code> / <code>chmod</code> <?= _e('admin_settings.system.storage_unwritable_or') ?> <code>icacls</code>).
                         </div>
                     <?php endif; ?>
                 </div>
@@ -512,17 +512,17 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
         <?php $db = is_array($health['database'] ?? null) ? $health['database'] : []; ?>
         <div class="card bg-subtle mb-lg">
             <div class="card-header flex-between">
-                <h3 class="adm-set-card-title"><?= svg_icon('database') ?> Datenbank &amp; Schema-Migrationen</h3>
+                <h3 class="adm-set-card-title"><?= svg_icon('database') ?> <?= _e('admin_settings.system.db_heading') ?></h3>
                 <div class="action-group">
                     <button type="button" class="btn btn-outline btn-sm" data-switch-tab="tab-database">
-                        <?= svg_icon('database') ?> Migrations-Assistent
+                        <?= svg_icon('database') ?> <?= _e('admin_settings.system.db_wizard_btn') ?>
                     </button>
                     <?php if (($db['status'] ?? '') === 'ok'): ?>
-                        <span class="badge badge-success"><?= e((string) ($db['status_label'] ?? 'Verbunden')) ?></span>
+                        <span class="badge badge-success"><?= e((string) ($db['status_label'] ?? __('admin_settings.system.db_status_connected'))) ?></span>
                     <?php elseif (($db['status'] ?? '') === 'warning'): ?>
-                        <span class="badge badge-warning"><?= e((string) ($db['status_label'] ?? 'Achtung')) ?></span>
+                        <span class="badge badge-warning"><?= e((string) ($db['status_label'] ?? __('admin_settings.system.db_status_warning'))) ?></span>
                     <?php else: ?>
-                        <span class="badge badge-danger"><?= e((string) ($db['status_label'] ?? 'Nicht verbunden')) ?></span>
+                        <span class="badge badge-danger"><?= e((string) ($db['status_label'] ?? __('admin_settings.system.db_status_disconnected'))) ?></span>
                     <?php endif; ?>
                 </div>
             </div>
@@ -531,25 +531,25 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
                 <?php if ($db['connected'] ?? false): ?>
                     <div class="adm-set-meta-grid">
                         <div>
-                            <div class="adm-set-meta-label">Engine &amp; Version</div>
+                            <div class="adm-set-meta-label"><?= _e('admin_settings.system.db_engine_version') ?></div>
                             <div class="adm-set-meta-value-lg text-mono"><?= e((string) ($db['raw_version'] ?? '–')) ?></div>
-                            <small class="text-muted"><?= !empty($db['is_mariadb']) ? 'MariaDB-kompatibel' : 'Oracle MySQL' ?></small>
+                            <small class="text-muted"><?= !empty($db['is_mariadb']) ? _e('admin_settings.system.db_mariadb_compat') : _e('admin_settings.system.db_oracle_mysql') ?></small>
                         </div>
 
                         <div>
-                            <div class="adm-set-meta-label">Schema-Migrationen</div>
+                            <div class="adm-set-meta-label"><?= _e('admin_settings.system.db_schema_migrations') ?></div>
                             <div class="adm-set-meta-value-lg">
-                                <?= (int) ($db['executed_migrations'] ?? 0) ?> / <?= (int) ($db['total_migrations'] ?? 0) ?> aktiv
+                                <?= _e('admin_settings.system.db_migrations_active', ['executed' => (int) ($db['executed_migrations'] ?? 0), 'total' => (int) ($db['total_migrations'] ?? 0)]) ?>
                             </div>
                             <?php if ((int) ($db['pending_migrations'] ?? 0) > 0): ?>
-                                <small class="text-warning fw-bold"><?= (int) $db['pending_migrations'] ?> ausstehend</small>
+                                <small class="text-warning fw-bold"><?= _e('admin_settings.system.db_migrations_pending', ['count' => (int) $db['pending_migrations']]) ?></small>
                             <?php else: ?>
-                                <small class="text-success fw-bold">Schema auf neuestem Stand</small>
+                                <small class="text-success fw-bold"><?= _e('admin_settings.system.db_migrations_up_to_date') ?></small>
                             <?php endif; ?>
                         </div>
 
                         <div>
-                            <div class="adm-set-meta-label">Zeichensatz &amp; Collation</div>
+                            <div class="adm-set-meta-label"><?= _e('admin_settings.system.db_charset_collation') ?></div>
                             <div class="adm-set-meta-value text-mono"><?= e((string) ($db['charset'] ?? 'utf8mb4')) ?></div>
                             <small class="text-muted"><?= e((string) ($db['collation'] ?? 'utf8mb4_unicode_ci')) ?></small>
                         </div>
@@ -557,12 +557,12 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
 
                     <?php if (!empty($db['recommendation'])): ?>
                         <div class="alert alert-warning mt-lg mb-0">
-                            <strong>Hinweis / Empfehlung:</strong> <?= e((string) $db['recommendation']) ?>
+                            <strong><?= _e('admin_settings.system.recommendation_prefix') ?></strong> <?= e((string) $db['recommendation']) ?>
                         </div>
                     <?php endif; ?>
                 <?php else: ?>
                     <div class="alert alert-danger mb-0">
-                        <strong>Verbindung fehlgeschlagen:</strong> <?= e((string) ($db['error'] ?? 'Keine Verbindung möglich')) ?>
+                        <strong><?= _e('admin_settings.system.db_connection_failed_prefix') ?></strong> <?= e((string) ($db['error'] ?? __('admin_settings.system.db_connection_failed_fallback'))) ?>
                     </div>
                 <?php endif; ?>
             </div>
@@ -571,34 +571,34 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
         <?php $opcache = is_array($health['opcache'] ?? null) ? $health['opcache'] : []; ?>
         <div class="card bg-subtle mb-lg">
             <div class="card-header flex-between">
-                <h3 class="adm-set-card-title"><?= svg_icon('refresh') ?> Bytecode-Cache (Zend OPcache)</h3>
+                <h3 class="adm-set-card-title"><?= svg_icon('refresh') ?> <?= _e('admin_settings.system.opcache_heading') ?></h3>
                 <?php if ($opcache['enabled'] ?? false): ?>
-                    <span class="badge badge-success">Aktiviert</span>
+                    <span class="badge badge-success"><?= _e('admin_settings.common.enabled') ?></span>
                 <?php else: ?>
-                    <span class="badge badge-warning">Deaktiviert</span>
+                    <span class="badge badge-warning"><?= _e('admin_settings.common.disabled') ?></span>
                 <?php endif; ?>
             </div>
             <div class="card-body">
                 <?php if ($opcache['enabled'] ?? false): ?>
                     <div class="grid-two-col">
                         <div class="adm-set-stat-box">
-                            <div class="adm-set-meta-label">Speichernutzung</div>
+                            <div class="adm-set-meta-label"><?= _e('admin_settings.system.opcache_memory_usage') ?></div>
                             <div class="adm-set-meta-value-lg">
                                 <?= ($opcache['used_memory_mb'] ?? null) !== null ? e((string) $opcache['used_memory_mb']) . ' MB' : '–' ?>
                             </div>
-                            <small class="text-muted">Frei: <?= ($opcache['free_memory_mb'] ?? null) !== null ? e((string) $opcache['free_memory_mb']) . ' MB' : '–' ?></small>
+                            <small class="text-muted"><?= _e('admin_settings.system.opcache_free', ['value' => ($opcache['free_memory_mb'] ?? null) !== null ? ((string) $opcache['free_memory_mb'] . ' MB') : '–']) ?></small>
                         </div>
                         <div class="adm-set-stat-box">
-                            <div class="adm-set-meta-label">Hit-Rate</div>
+                            <div class="adm-set-meta-label"><?= _e('admin_settings.system.opcache_hit_rate') ?></div>
                             <div class="adm-set-meta-value-lg text-success">
                                 <?= ($opcache['hit_rate'] ?? null) !== null ? e((string) $opcache['hit_rate']) . ' %' : '–' ?>
                             </div>
-                            <small class="text-muted">Gecacht: <?= (int) ($opcache['cached_scripts'] ?? 0) ?> Dateien</small>
+                            <small class="text-muted"><?= _e('admin_settings.system.opcache_cached_scripts', ['count' => (int) ($opcache['cached_scripts'] ?? 0)]) ?></small>
                         </div>
                     </div>
                 <?php else: ?>
                     <p class="text-muted mb-0">
-                        OPcache ist in dieser Umgebung derzeit nicht aktiv. Empfehlung für Produktivumgebungen: <code>opcache.enable = 1</code> in der <code>php.ini</code>.
+                        <?= _e('admin_settings.system.opcache_disabled_prefix') ?> <code>opcache.enable = 1</code> <?= _e('admin_settings.system.opcache_disabled_in') ?> <code>php.ini</code>.
                     </p>
                 <?php endif; ?>
             </div>
@@ -606,9 +606,9 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
 
         <div class="card bg-subtle">
             <div class="card-header flex-between">
-                <h3 class="adm-set-card-title"><?= svg_icon('hourglass') ?> Hintergrund-Worker &amp; Queues (Heartbeats)</h3>
+                <h3 class="adm-set-card-title"><?= svg_icon('hourglass') ?> <?= _e('admin_settings.system.workers_heading') ?></h3>
                 <span class="adm-set-header-stat text-muted">
-                    Container: <code>serviceanker_worker</code>
+                    <?= _e('admin_settings.system.workers_container_label') ?> <code>serviceanker_worker</code>
                 </span>
             </div>
 
@@ -619,16 +619,16 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
                             <div class="adm-set-worker-head">
                                 <strong><?= e((string) $worker['name']) ?></strong>
                                 <?php if (($worker['status'] ?? '') === 'ok'): ?>
-                                    <span class="badge badge-success">Aktiv</span>
+                                    <span class="badge badge-success"><?= _e('admin_settings.common.active') ?></span>
                                 <?php elseif (($worker['status'] ?? '') === 'warning'): ?>
-                                    <span class="badge badge-warning">Verzögert</span>
+                                    <span class="badge badge-warning"><?= _e('admin_settings.system.workers_status_delayed') ?></span>
                                 <?php else: ?>
-                                    <span class="badge badge-neutral">Wartend</span>
+                                    <span class="badge badge-neutral"><?= _e('admin_settings.system.workers_status_waiting') ?></span>
                                 <?php endif; ?>
                             </div>
                             <div class="adm-set-worker-desc text-muted"><?= e((string) $worker['description']) ?></div>
                             <div class="adm-set-worker-last text-mono">
-                                Letzte Ausführung: <?= !empty($worker['last_run']) ? e((string) $worker['last_run']) : 'noch nicht ausgeführt' ?>
+                                <?= _e('admin_settings.system.workers_last_run', ['time' => !empty($worker['last_run']) ? (string) $worker['last_run'] : __('admin_settings.system.workers_never_run')]) ?>
                             </div>
                         </div>
                     <?php endforeach; ?>
@@ -637,15 +637,15 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
                 <?php $queues = is_array($health['queues'] ?? null) ? $health['queues'] : []; ?>
                 <div class="adm-set-queue-summary">
                     <div>
-                        E-Mail-Queue: <strong><?= (int) ($queues['mail_queued'] ?? 0) ?></strong> wartend
+                        <?= _e('admin_settings.system.queues_mail_label') ?> <strong><?= (int) ($queues['mail_queued'] ?? 0) ?></strong> <?= _e('admin_settings.system.queues_waiting_suffix') ?>
                         <?php if ((int) ($queues['mail_failed'] ?? 0) > 0): ?>
-                            | <span class="text-danger fw-bold"><?= (int) $queues['mail_failed'] ?> fehlgeschlagen</span>
+                            | <span class="text-danger fw-bold"><?= _e('admin_settings.system.queues_failed', ['count' => (int) $queues['mail_failed']]) ?></span>
                         <?php endif; ?>
                     </div>
                     <div>
-                        Webhook-Queue: <strong><?= (int) ($queues['webhook_queued'] ?? 0) ?></strong> wartend
+                        <?= _e('admin_settings.system.queues_webhook_label') ?> <strong><?= (int) ($queues['webhook_queued'] ?? 0) ?></strong> <?= _e('admin_settings.system.queues_waiting_suffix') ?>
                         <?php if ((int) ($queues['webhook_failed'] ?? 0) > 0): ?>
-                            | <span class="text-danger fw-bold"><?= (int) $queues['webhook_failed'] ?> fehlgeschlagen</span>
+                            | <span class="text-danger fw-bold"><?= _e('admin_settings.system.queues_failed', ['count' => (int) $queues['webhook_failed']]) ?></span>
                         <?php endif; ?>
                     </div>
                 </div>
@@ -662,21 +662,21 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
                 <div class="card-header flex-between">
                     <h3 class="adm-set-card-title text-warning">
                         <?= svg_icon('hourglass') ?>
-                        Offene Freigabeanträge (<?= count($pendingModuleRequests) ?> ausstehend)
+                        <?= _e('admin_settings.modules.pending_heading', ['count' => count($pendingModuleRequests)]) ?>
                     </h3>
-                    <span class="badge badge-warning">Zweites Auge erforderlich</span>
+                    <span class="badge badge-warning"><?= _e('admin_settings.modules.second_eye_required') ?></span>
                 </div>
                 <div class="card-body p-0">
                     <div class="table-responsive">
                         <table class="table table-hover mb-0">
                             <thead>
                                 <tr>
-                                    <th>Modul</th>
-                                    <th>Zielzustand</th>
-                                    <th>Antragsteller</th>
-                                    <th>Begründung</th>
-                                    <th>Zeitpunkt (UTC)</th>
-                                    <th class="text-right">Freigabeprüfung</th>
+                                    <th><?= _e('admin_settings.modules.col_module') ?></th>
+                                    <th><?= _e('admin_settings.modules.col_target_state') ?></th>
+                                    <th><?= _e('admin_settings.modules.col_requester') ?></th>
+                                    <th><?= _e('admin_settings.modules.col_reason') ?></th>
+                                    <th><?= _e('admin_settings.modules.col_timestamp_utc') ?></th>
+                                    <th class="text-right"><?= _e('admin_settings.modules.col_review') ?></th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -689,44 +689,44 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
                                         </td>
                                         <td>
                                             <?php if ($req->requestedState): ?>
-                                                <span class="badge badge-success">Aktivieren</span>
+                                                <span class="badge badge-success"><?= _e('admin_settings.common.activate') ?></span>
                                             <?php else: ?>
-                                                <span class="badge badge-danger">Deaktivieren</span>
+                                                <span class="badge badge-danger"><?= _e('admin_settings.common.deactivate') ?></span>
                                             <?php endif; ?>
                                         </td>
                                         <td>
-                                            <?= e($req->requesterName ?? ('Benutzer #' . (int) $req->requestedByUserId)) ?>
+                                            <?= e($req->requesterName ?? __('admin_settings.common.user_fallback', ['id' => (int) $req->requestedByUserId])) ?>
                                             <?php if ($isSelf): ?>
-                                                <span class="badge badge-neutral">Dein Antrag</span>
+                                                <span class="badge badge-neutral"><?= _e('admin_settings.modules.your_request_badge') ?></span>
                                             <?php endif; ?>
                                         </td>
                                         <td class="adm-set-reason-cell">
                                             &bdquo;<?= e($req->reason) ?>&ldquo;
                                         </td>
                                         <td class="text-mono">
-                                            <?= e($req->createdAt->format('d.m.Y H:i')) ?>
+                                            <?= e(format_datetime($req->createdAt)) ?>
                                         </td>
                                         <td class="text-right">
                                             <?php if ($isSelf): ?>
-                                                <span class="badge badge-neutral" title="Vier-Augen-Prinzip: Du kannst eigene Anträge nicht selbst freigeben.">
-                                                    Keine Selbstfreigabe
+                                                <span class="badge badge-neutral" title="<?= _e('admin_settings.modules.no_self_approval_title') ?>">
+                                                    <?= _e('admin_settings.modules.no_self_approval_badge') ?>
                                                 </span>
                                             <?php else: ?>
                                                 <div class="action-group">
                                                     <form method="POST" action="/admin/settings/modules/review" class="inline-form"
-                                                          data-confirm="Möchtest du diesen Antrag genehmigen und das Modul umschalten?"
-                                                          data-confirm-title="Antrag genehmigen"
+                                                          data-confirm="<?= _e('admin_settings.modules.approve_confirm') ?>"
+                                                          data-confirm-title="<?= _e('admin_settings.modules.approve_confirm_title') ?>"
                                                           data-confirm-type="primary"
-                                                          data-confirm-btn="Genehmigen">
+                                                          data-confirm-btn="<?= _e('admin_settings.modules.approve_btn') ?>">
                                                         <input type="hidden" name="_csrf_token" value="<?= $csrfToken ?>">
                                                         <input type="hidden" name="request_id" value="<?= (int) $req->id ?>">
                                                         <input type="hidden" name="decision" value="approve">
                                                         <button type="submit" class="btn btn-sm btn-secondary">
-                                                            <?= svg_icon('check-circle') ?> Genehmigen
+                                                            <?= svg_icon('check-circle') ?> <?= _e('admin_settings.modules.approve_btn') ?>
                                                         </button>
                                                     </form>
                                                     <button type="button" class="btn btn-sm btn-outline text-danger" data-adm-toggle="reject-form-<?= (int) $req->id ?>">
-                                                        Ablehnen
+                                                        <?= _e('admin_settings.modules.reject_btn') ?>
                                                     </button>
                                                 </div>
                                                 <div id="reject-form-<?= (int) $req->id ?>" class="adm-set-inline-drawer d-none">
@@ -735,8 +735,8 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
                                                         <input type="hidden" name="request_id" value="<?= (int) $req->id ?>">
                                                         <input type="hidden" name="decision" value="reject">
                                                         <div class="adm-set-inline-drawer-row">
-                                                            <input type="text" name="review_note" class="form-control form-control-sm" placeholder="Grund für die Ablehnung (optional)">
-                                                            <button type="submit" class="btn btn-sm btn-danger">Ablehnung bestätigen</button>
+                                                            <input type="text" name="review_note" class="form-control form-control-sm" placeholder="<?= _e('admin_settings.modules.reject_note_placeholder') ?>">
+                                                            <button type="submit" class="btn btn-sm btn-danger"><?= _e('admin_settings.modules.reject_confirm_btn') ?></button>
                                                         </div>
                                                     </form>
                                                 </div>
@@ -753,8 +753,8 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
 
         <div class="card mb-lg">
             <div class="card-header flex-between">
-                <h3 class="adm-set-card-title"><?= svg_icon('layers') ?> Installierte Systemmodule</h3>
-                <span class="badge badge-neutral"><?= count($moduleStatuses) ?> Fachmodule</span>
+                <h3 class="adm-set-card-title"><?= svg_icon('layers') ?> <?= _e('admin_settings.modules.installed_heading') ?></h3>
+                <span class="badge badge-neutral"><?= _e('admin_settings.modules.installed_count_badge', ['count' => count($moduleStatuses)]) ?></span>
             </div>
 
             <div class="card-body">
@@ -774,17 +774,17 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
                                         <code><?= e($mEnum->value) ?></code>
 
                                         <?php if ($isActive): ?>
-                                            <span class="badge badge-success">Aktiv</span>
+                                            <span class="badge badge-success"><?= _e('admin_settings.common.active') ?></span>
                                         <?php else: ?>
-                                            <span class="badge badge-danger">Inaktiv</span>
+                                            <span class="badge badge-danger"><?= _e('admin_settings.common.inactive') ?></span>
                                         <?php endif; ?>
 
                                         <?php if ($isLocked): ?>
-                                            <span class="badge badge-info" title="Status wird über <?= e($mEnum->envKey()) ?> in der Serverumgebung gesteuert">Fixiert via .env</span>
+                                            <span class="badge badge-info" title="<?= _e('admin_settings.modules.env_locked_title', ['env_key' => $mEnum->envKey()]) ?>"><?= _e('admin_settings.modules.env_locked_badge') ?></span>
                                         <?php endif; ?>
 
                                         <?php if ($isPending): ?>
-                                            <span class="badge badge-warning">Freigabe ausstehend</span>
+                                            <span class="badge badge-warning"><?= _e('admin_settings.modules.pending_approval_badge') ?></span>
                                         <?php endif; ?>
                                     </div>
 
@@ -795,33 +795,33 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
                                     <?php if ($mEnum === \App\Enums\SystemModule::TICKETING && !$isActive): ?>
                                         <div class="adm-set-module-warn">
                                             <?= svg_icon('warning') ?>
-                                            <span>Ticketing inaktiv: Ticket-Menü wird durch die schlanke Auftragsverwaltung (<code>/orders</code>) ersetzt; E-Mail-Ingest ist pausiert.</span>
+                                            <span><?= _e('admin_settings.modules.ticketing_inactive_before') ?><code>/orders</code><?= _e('admin_settings.modules.ticketing_inactive_after') ?></span>
                                         </div>
                                     <?php endif; ?>
                                 </div>
 
                                 <div class="action-group">
-                                    <a href="/documentation/admin?doc=<?= urlencode($mEnum->userManualDocPath()) ?>" class="btn btn-sm btn-outline" title="Benutzer-Handbuch für <?= e($mEnum->label()) ?> öffnen">
-                                        <?= svg_icon('book-open') ?> Benutzer-Handbuch
+                                    <a href="/documentation/admin?doc=<?= urlencode($mEnum->userManualDocPath()) ?>" class="btn btn-sm btn-outline" title="<?= _e('admin_settings.modules.user_manual_title', ['module' => $mEnum->label()]) ?>">
+                                        <?= svg_icon('book-open') ?> <?= _e('admin_settings.modules.user_manual_btn') ?>
                                     </a>
-                                    <a href="/documentation/admin?doc=<?= urlencode($mEnum->adminManualDocPath()) ?>" class="btn btn-sm btn-outline" title="Admin-Handbuch für <?= e($mEnum->label()) ?> öffnen">
-                                        <?= svg_icon('settings') ?> Admin-Handbuch
+                                    <a href="/documentation/admin?doc=<?= urlencode($mEnum->adminManualDocPath()) ?>" class="btn btn-sm btn-outline" title="<?= _e('admin_settings.modules.admin_manual_title', ['module' => $mEnum->label()]) ?>">
+                                        <?= svg_icon('settings') ?> <?= _e('admin_settings.modules.admin_manual_btn') ?>
                                     </a>
                                     <?php if ($isLocked): ?>
-                                        <button type="button" class="btn btn-sm btn-outline" disabled title="Über .env-Variable <?= e($mEnum->envKey()) ?> gesperrt">
-                                            <?= svg_icon('lock') ?> Durch .env fixiert
+                                        <button type="button" class="btn btn-sm btn-outline" disabled title="<?= _e('admin_settings.modules.env_locked_btn_title', ['env_key' => $mEnum->envKey()]) ?>">
+                                            <?= svg_icon('lock') ?> <?= _e('admin_settings.modules.env_locked_btn') ?>
                                         </button>
                                     <?php elseif ($isPending): ?>
                                         <button type="button" class="btn btn-sm btn-outline" disabled>
-                                            <?= svg_icon('hourglass') ?> Antrag in Prüfung
+                                            <?= svg_icon('hourglass') ?> <?= _e('admin_settings.modules.request_in_review_btn') ?>
                                         </button>
                                     <?php elseif ($isActive): ?>
                                         <button type="button" class="btn btn-sm btn-outline text-danger" data-adm-toggle="req-box-<?= e($mEnum->value) ?>">
-                                            Deaktivierung beantragen
+                                            <?= _e('admin_settings.modules.request_disable_btn') ?>
                                         </button>
                                     <?php else: ?>
                                         <button type="button" class="btn btn-sm btn-secondary" data-adm-toggle="req-box-<?= e($mEnum->value) ?>">
-                                            Aktivierung beantragen
+                                            <?= _e('admin_settings.modules.request_enable_btn') ?>
                                         </button>
                                     <?php endif; ?>
                                 </div>
@@ -836,16 +836,16 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
 
                                         <div class="adm-set-req-drawer-inner">
                                             <label for="reason-<?= e($mEnum->value) ?>">
-                                                Begründung für die <?= $isActive ? 'Deaktivierung' : 'Aktivierung' ?> *
+                                                <?= $isActive ? _e('admin_settings.modules.reason_disable_label') : _e('admin_settings.modules.reason_enable_label') ?>
                                             </label>
                                             <div class="adm-set-req-input-row">
-                                                <input type="text" id="reason-<?= e($mEnum->value) ?>" name="reason" class="form-control" required minlength="10" placeholder="z. B. Wartungsarbeiten am Subsystem, schrittweise Einführung">
+                                                <input type="text" id="reason-<?= e($mEnum->value) ?>" name="reason" class="form-control" required minlength="10" placeholder="<?= _e('admin_settings.modules.reason_placeholder') ?>">
                                                 <button type="submit" class="btn <?= $isActive ? 'btn-danger' : 'btn-secondary' ?>">
-                                                    Antrag einreichen
+                                                    <?= _e('admin_settings.modules.submit_request_btn') ?>
                                                 </button>
                                             </div>
                                             <small class="form-hint">
-                                                Mind. 10 Zeichen; ein zweiter Administrator muss diesen Antrag bestätigen (Vier-Augen-Prinzip).
+                                                <?= _e('admin_settings.modules.reason_hint') ?>
                                             </small>
                                         </div>
                                     </form>
@@ -859,29 +859,29 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
 
         <div class="card">
             <div class="card-header">
-                <h3 class="adm-set-card-title"><?= svg_icon('clipboard') ?> Antragshistorie (Vier-Augen-Protokoll)</h3>
+                <h3 class="adm-set-card-title"><?= svg_icon('clipboard') ?> <?= _e('admin_settings.modules.history_heading') ?></h3>
             </div>
             <div class="card-body p-0">
                 <div class="table-responsive">
                     <table class="table table-hover mb-0">
                         <thead>
                             <tr>
-                                <th>ID</th>
-                                <th>Modul</th>
-                                <th>Zielstatus</th>
-                                <th>Antragsteller</th>
-                                <th>Begründung</th>
-                                <th>Status</th>
-                                <th>Prüfer</th>
-                                <th>Prüfzeitpunkt</th>
-                                <th>Prüfnotiz</th>
+                                <th><?= _e('admin_settings.modules.history_col_id') ?></th>
+                                <th><?= _e('admin_settings.modules.col_module') ?></th>
+                                <th><?= _e('admin_settings.modules.history_col_target') ?></th>
+                                <th><?= _e('admin_settings.modules.col_requester') ?></th>
+                                <th><?= _e('admin_settings.modules.col_reason') ?></th>
+                                <th><?= _e('admin_settings.common.status') ?></th>
+                                <th><?= _e('admin_settings.modules.history_col_reviewer') ?></th>
+                                <th><?= _e('admin_settings.modules.history_col_reviewed_at') ?></th>
+                                <th><?= _e('admin_settings.modules.history_col_note') ?></th>
                             </tr>
                         </thead>
                         <tbody>
                             <?php if ($moduleRequestsHistory === []): ?>
                                 <tr>
                                     <td colspan="9" class="empty-cell text-center text-muted">
-                                        Es liegen bisher keine protokollierten Anträge vor.
+                                        <?= _e('admin_settings.modules.history_empty') ?>
                                     </td>
                                 </tr>
                             <?php else: ?>
@@ -891,24 +891,24 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
                                         <td><strong><?= e($h->module->label()) ?></strong></td>
                                         <td>
                                             <?php if ($h->requestedState): ?>
-                                                <span class="badge badge-success">Aktivieren</span>
+                                                <span class="badge badge-success"><?= _e('admin_settings.common.activate') ?></span>
                                             <?php else: ?>
-                                                <span class="badge badge-danger">Deaktivieren</span>
+                                                <span class="badge badge-danger"><?= _e('admin_settings.common.deactivate') ?></span>
                                             <?php endif; ?>
                                         </td>
-                                        <td><?= e($h->requesterName ?? ('Benutzer #' . (int) $h->requestedByUserId)) ?></td>
+                                        <td><?= e($h->requesterName ?? __('admin_settings.common.user_fallback', ['id' => (int) $h->requestedByUserId])) ?></td>
                                         <td class="adm-set-reason-cell"><?= e($h->reason) ?></td>
                                         <td>
                                             <?php if ($h->status === \App\Enums\ModuleRequestStatus::PENDING): ?>
-                                                <span class="badge badge-warning">Ausstehend</span>
+                                                <span class="badge badge-warning"><?= _e('admin_settings.modules.status_pending') ?></span>
                                             <?php elseif ($h->status === \App\Enums\ModuleRequestStatus::APPROVED): ?>
-                                                <span class="badge badge-success">Genehmigt</span>
+                                                <span class="badge badge-success"><?= _e('admin_settings.modules.status_approved') ?></span>
                                             <?php else: ?>
-                                                <span class="badge badge-danger">Abgelehnt</span>
+                                                <span class="badge badge-danger"><?= _e('admin_settings.modules.status_rejected') ?></span>
                                             <?php endif; ?>
                                         </td>
-                                        <td><?= $h->reviewerName ? e($h->reviewerName) : ($h->reviewedByUserId ? 'Benutzer #' . (int) $h->reviewedByUserId : '&ndash;') ?></td>
-                                        <td class="text-mono"><?= $h->reviewedAt ? e($h->reviewedAt->format('d.m.Y H:i')) : '&ndash;' ?></td>
+                                        <td><?= $h->reviewerName ? e($h->reviewerName) : ($h->reviewedByUserId ? _e('admin_settings.common.user_fallback', ['id' => (int) $h->reviewedByUserId]) : '&ndash;') ?></td>
+                                        <td class="text-mono"><?= $h->reviewedAt ? e(format_datetime($h->reviewedAt)) : '&ndash;' ?></td>
                                         <td class="adm-set-reason-cell"><?= ($h->reviewComment ?? $h->reviewNote) ? e((string) ($h->reviewComment ?? $h->reviewNote)) : '&ndash;' ?></td>
                                     </tr>
                                 <?php endforeach; ?>
@@ -948,16 +948,16 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
                                     <?php if ($reqModule instanceof \App\Enums\SystemModule): ?>
                                         <?php if (empty($w['is_module_active'])): ?>
                                             <span class="badge badge-danger">
-                                                <?= svg_icon('warning') ?> Modul &bdquo;<?= e($reqModule->label()) ?>&ldquo; inaktiv (Widget wird ausgeblendet)
+                                                <?= svg_icon('warning') ?> <?= _e('admin_settings.dashboard.module_inactive_badge', ['module' => $reqModule->label()]) ?>
                                             </span>
                                         <?php else: ?>
                                             <span class="badge badge-success">
-                                                <?= svg_icon('check') ?> Modul &bdquo;<?= e($reqModule->label()) ?>&ldquo; aktiv
+                                                <?= svg_icon('check') ?> <?= _e('admin_settings.common.module_active_badge', ['module' => $reqModule->label()]) ?>
                                             </span>
                                         <?php endif; ?>
                                     <?php else: ?>
                                         <span class="badge badge-neutral">
-                                            Basiskomponente (modulunabhängig)
+                                            <?= _e('admin_settings.common.base_component') ?>
                                         </span>
                                     <?php endif; ?>
                                 </div>
@@ -966,7 +966,7 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
 
                         <div>
                             <span class="badge <?= $wEnabled ? 'badge-primary' : 'badge-neutral' ?>">
-                                <?= $wEnabled ? 'Eingeschaltet' : 'Ausgeschaltet' ?>
+                                <?= $wEnabled ? _e('admin_settings.dashboard.state_on') : _e('admin_settings.dashboard.state_off') ?>
                             </span>
                         </div>
                     </div>
@@ -975,7 +975,7 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
 
             <div class="form-actions-end">
                 <button type="submit" class="btn btn-primary">
-                    <?= svg_icon('check-circle') ?> Widget-Konfiguration speichern
+                    <?= svg_icon('check-circle') ?> <?= _e('admin_settings.dashboard.save_btn') ?>
                 </button>
             </div>
         </form>
@@ -987,7 +987,7 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
     <div id="tab-appearance" class="tab-content adm-set-panel <?= $activeTab === 'appearance' ? 'active' : '' ?>">
         <div class="adm-set-toolbar-bar mb-lg">
             <div class="adm-set-title-group">
-                <h3 class="adm-set-card-title"><?= svg_icon('palette') ?> Globales Farbschema &amp; Corporate Design</h3>
+                <h3 class="adm-set-card-title"><?= svg_icon('palette') ?> <?= _e('admin_settings.appearance.heading') ?></h3>
                 <span class="badge badge-primary" id="appearance-active-scheme-badge">
                     <?= e($activeAppearanceScheme->label()) ?>
                 </span>
@@ -1005,7 +1005,7 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
                         data-default-text-main="<?= e($defaultTextMainFallback) ?>"
                         data-default-text-sidebar="<?= e($defaultTextSidebarFallback) ?>"
                         data-default-text-on-primary="<?= e($defaultTextOnPrimaryFallback) ?>">
-                    <?= svg_icon('rotate-ccw') ?> Vorschau zurücksetzen
+                    <?= svg_icon('rotate-ccw') ?> <?= _e('admin_settings.appearance.reset_preview_btn') ?>
                 </button>
             </div>
         </div>
@@ -1013,7 +1013,7 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
         <form method="POST" action="/admin/settings/appearance" id="form-appearance-settings">
             <input type="hidden" name="_csrf_token" value="<?= $csrfToken ?>">
 
-            <div class="scheme-palette-grid" role="radiogroup" aria-label="Globales Farbschema auswählen">
+            <div class="scheme-palette-grid" role="radiogroup" aria-label="<?= _e('admin_settings.appearance.radiogroup_aria') ?>">
                 <?php foreach ($colorSchemeCases as $schemeCase): ?>
                     <?php
                     $isSelected = $activeAppearanceScheme === $schemeCase;
@@ -1040,11 +1040,11 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
                                     <span><?= e($schemeCase->label()) ?></span>
                                 </span>
                                 <?php if ($schemeCase === \App\Enums\ColorScheme::BLUE): ?>
-                                    <span class="badge badge-neutral">Standard</span>
+                                    <span class="badge badge-neutral"><?= _e('admin_settings.common.standard') ?></span>
                                 <?php elseif ($schemeCase->isCustom()): ?>
-                                    <span class="badge badge-primary">Color-Picker</span>
+                                    <span class="badge badge-primary"><?= _e('admin_settings.appearance.badge_color_picker') ?></span>
                                 <?php else: ?>
-                                    <span class="badge badge-success">WCAG AA</span>
+                                    <span class="badge badge-success"><?= _e('admin_settings.appearance.badge_wcag_aa') ?></span>
                                 <?php endif; ?>
                             </div>
                             <p class="scheme-palette-card-desc"><?= e($schemeCase->description()) ?></p>
@@ -1052,16 +1052,16 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
 
                         <div class="scheme-swatch-preview" aria-hidden="true">
                             <div class="scheme-swatch-sidebar swatch-sidebar-<?= e($schemeKey) ?>">
-                                Navigation
+                                <?= _e('admin_settings.appearance.swatch_navigation') ?>
                             </div>
                             <div class="scheme-swatch-main">
-                                <span class="scheme-swatch-aa swatch-text-<?= e($schemeKey) ?>" title="Typografie-Vorschau">Aa Text</span>
+                                <span class="scheme-swatch-aa swatch-text-<?= e($schemeKey) ?>" title="<?= _e('admin_settings.appearance.swatch_typography_title') ?>"><?= _e('admin_settings.appearance.swatch_aa_text') ?></span>
                                 <div class="scheme-swatch-lines">
                                     <span class="scheme-swatch-line"></span>
                                     <span class="scheme-swatch-line is-short"></span>
                                 </div>
                                 <span class="scheme-swatch-pill swatch-primary-<?= e($schemeKey) ?>">
-                                    Aktion
+                                    <?= _e('admin_settings.appearance.swatch_action') ?>
                                 </span>
                             </div>
                         </div>
@@ -1071,27 +1071,27 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
 
             <div id="custom-color-scheme-panel" class="scheme-custom-panel <?= $activeAppearanceScheme->isCustom() ? '' : 'd-none' ?>">
                 <div class="flex-between mb-md">
-                    <h4 class="m-0"><?= svg_icon('sliders') ?> Eigene Marken- &amp; Schriftfarben (Corporate Design) konfigurieren</h4>
+                    <h4 class="m-0"><?= svg_icon('sliders') ?> <?= _e('admin_settings.appearance.custom_heading') ?></h4>
                     <div class="action-group">
                         <button type="button" class="btn btn-outline btn-sm" id="btn-auto-tune-text-colors"
-                                title="Berechnet automatisch kontraststarke Schriftfarben passend zu Primär- und Sidebar-Hintergrund">
-                            <?= svg_icon('zap') ?> Schriftfarben optimal auf Hintergründe abstimmen
+                                title="<?= _e('admin_settings.appearance.auto_tune_title') ?>">
+                            <?= svg_icon('zap') ?> <?= _e('admin_settings.appearance.auto_tune_btn') ?>
                         </button>
                         <button type="button" class="btn btn-outline btn-sm" id="btn-custom-colors-default">
-                            <?= svg_icon('rotate-ccw') ?> Standardfarben laden
+                            <?= svg_icon('rotate-ccw') ?> <?= _e('admin_settings.appearance.load_defaults_btn') ?>
                         </button>
                     </div>
                 </div>
 
                 <div class="grid-two-col mb-md">
                     <div class="form-group mb-0">
-                        <label for="custom-primary-hex">Primär- &amp; Akzentfarbe (Buttons, aktive Links, Fokus)</label>
+                        <label for="custom-primary-hex"><?= _e('admin_settings.appearance.primary_label') ?></label>
                         <div class="scheme-color-picker-group">
                             <input type="color"
                                    id="custom-primary-picker"
                                    class="scheme-color-input-native"
                                    value="<?= e($customPrimaryVal) ?>"
-                                   aria-label="Primärfarbe per Farbwähler bestimmen">
+                                   aria-label="<?= _e('admin_settings.appearance.primary_picker_aria') ?>">
                             <input type="text"
                                    id="custom-primary-hex"
                                    name="custom_primary_color"
@@ -1104,13 +1104,13 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
                     </div>
 
                     <div class="form-group mb-0">
-                        <label for="custom-sidebar-hex">Sidebar-Hintergrundfarbe (Hauptnavigation &amp; Such-Hero)</label>
+                        <label for="custom-sidebar-hex"><?= _e('admin_settings.appearance.sidebar_label') ?></label>
                         <div class="scheme-color-picker-group">
                             <input type="color"
                                    id="custom-sidebar-picker"
                                    class="scheme-color-input-native"
                                    value="<?= e($customSidebarVal) ?>"
-                                   aria-label="Sidebar-Hintergrundfarbe per Farbwähler bestimmen">
+                                   aria-label="<?= _e('admin_settings.appearance.sidebar_picker_aria') ?>">
                             <input type="text"
                                    id="custom-sidebar-hex"
                                    name="custom_sidebar_color"
@@ -1125,13 +1125,13 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
 
                 <div class="scheme-typography-grid">
                     <div class="form-group mb-0">
-                        <label for="custom-text-main-hex">Haupttextfarbe (Fließtext, Überschriften &amp; Sekundär-Ableitung)</label>
+                        <label for="custom-text-main-hex"><?= _e('admin_settings.appearance.text_main_label') ?></label>
                         <div class="scheme-color-picker-group">
                             <input type="color"
                                    id="custom-text-main-picker"
                                    class="scheme-color-input-native"
                                    value="<?= e($customTextMainVal) ?>"
-                                   aria-label="Haupttextfarbe per Farbwähler bestimmen">
+                                   aria-label="<?= _e('admin_settings.appearance.text_main_picker_aria') ?>">
                             <input type="text"
                                    id="custom-text-main-hex"
                                    name="custom_text_main_color"
@@ -1144,13 +1144,13 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
                     </div>
 
                     <div class="form-group mb-0">
-                        <label for="custom-text-sidebar-hex">Sidebar-Schriftfarbe (Menüpunkte &amp; Sektions-Titel)</label>
+                        <label for="custom-text-sidebar-hex"><?= _e('admin_settings.appearance.text_sidebar_label') ?></label>
                         <div class="scheme-color-picker-group">
                             <input type="color"
                                    id="custom-text-sidebar-picker"
                                    class="scheme-color-input-native"
                                    value="<?= e($customTextSidebarVal) ?>"
-                                   aria-label="Sidebar-Schriftfarbe per Farbwähler bestimmen">
+                                   aria-label="<?= _e('admin_settings.appearance.text_sidebar_picker_aria') ?>">
                             <input type="text"
                                    id="custom-text-sidebar-hex"
                                    name="custom_text_sidebar_color"
@@ -1163,13 +1163,13 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
                     </div>
 
                     <div class="form-group mb-0">
-                        <label for="custom-text-on-primary-hex">Button-Schriftfarbe auf Primärfarbe (Aktions-Buttons)</label>
+                        <label for="custom-text-on-primary-hex"><?= _e('admin_settings.appearance.text_on_primary_label') ?></label>
                         <div class="scheme-color-picker-group">
                             <input type="color"
                                    id="custom-text-on-primary-picker"
                                    class="scheme-color-input-native"
                                    value="<?= e($customTextOnPrimaryVal) ?>"
-                                   aria-label="Button-Schriftfarbe per Farbwähler bestimmen">
+                                   aria-label="<?= _e('admin_settings.appearance.text_on_primary_picker_aria') ?>">
                             <input type="text"
                                    id="custom-text-on-primary-hex"
                                    name="custom_text_on_primary_color"
@@ -1185,31 +1185,31 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
                 <div class="scheme-wcag-grid">
                     <div class="scheme-wcag-box">
                         <div>
-                            <div class="text-xs text-muted">Kontrast Fließtext auf Oberfläche (Ziel &ge; 4,5 : 1)</div>
-                            <strong class="text-mono" id="wcag-text-main-ratio-label"><?= e(number_format($textMainContrastVal, 2, ',', '.')) ?> : 1</strong>
+                            <div class="text-xs text-muted"><?= _e('admin_settings.appearance.wcag_text_main_label') ?></div>
+                            <strong class="text-mono" id="wcag-text-main-ratio-label"><?= _e('admin_settings.appearance.wcag_ratio', ['ratio' => format_number($textMainContrastVal, 2)]) ?></strong>
                         </div>
                         <span class="badge <?= $wcagTextMainOk ? 'badge-success' : 'badge-warning' ?>" id="wcag-text-main-badge">
-                            <?= $wcagTextMainOk ? 'WCAG AA erfüllt' : 'Kontrast prüfen' ?>
+                            <?= $wcagTextMainOk ? _e('admin_settings.appearance.wcag_passed') : _e('admin_settings.appearance.wcag_check') ?>
                         </span>
                     </div>
 
                     <div class="scheme-wcag-box">
                         <div>
-                            <div class="text-xs text-muted">Kontrast Sidebar-Schrift auf Navigation (Ziel &ge; 4,5 : 1)</div>
-                            <strong class="text-mono" id="wcag-sidebar-ratio-label"><?= e(number_format($sidebarContrastVal, 2, ',', '.')) ?> : 1</strong>
+                            <div class="text-xs text-muted"><?= _e('admin_settings.appearance.wcag_sidebar_label') ?></div>
+                            <strong class="text-mono" id="wcag-sidebar-ratio-label"><?= _e('admin_settings.appearance.wcag_ratio', ['ratio' => format_number($sidebarContrastVal, 2)]) ?></strong>
                         </div>
                         <span class="badge <?= $wcagSidebarOk ? 'badge-success' : 'badge-warning' ?>" id="wcag-sidebar-badge">
-                            <?= $wcagSidebarOk ? 'WCAG AA erfüllt' : 'Kontrast prüfen' ?>
+                            <?= $wcagSidebarOk ? _e('admin_settings.appearance.wcag_passed') : _e('admin_settings.appearance.wcag_check') ?>
                         </span>
                     </div>
 
                     <div class="scheme-wcag-box">
                         <div>
-                            <div class="text-xs text-muted">Kontrast Button-Schrift auf Primärfarbe (Ziel &ge; 3,0 : 1)</div>
-                            <strong class="text-mono" id="wcag-primary-ratio-label"><?= e(number_format($primaryContrastVal, 2, ',', '.')) ?> : 1</strong>
+                            <div class="text-xs text-muted"><?= _e('admin_settings.appearance.wcag_primary_label') ?></div>
+                            <strong class="text-mono" id="wcag-primary-ratio-label"><?= _e('admin_settings.appearance.wcag_ratio', ['ratio' => format_number($primaryContrastVal, 2)]) ?></strong>
                         </div>
                         <span class="badge <?= $wcagPrimaryOk ? 'badge-success' : 'badge-warning' ?>" id="wcag-primary-badge">
-                            <?= $wcagPrimaryOk ? 'WCAG AA erfüllt' : 'Kontrast prüfen' ?>
+                            <?= $wcagPrimaryOk ? _e('admin_settings.appearance.wcag_passed') : _e('admin_settings.appearance.wcag_check') ?>
                         </span>
                     </div>
                 </div>
@@ -1218,23 +1218,23 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
             <div class="card bg-subtle mb-lg">
                 <div class="card-body flex-between">
                     <div>
-                        <strong>Zusammenspiel mit dem Darstellungs-Modus (System / Hell / Dunkel)</strong>
+                        <strong><?= _e('admin_settings.appearance.theme_interplay_title') ?></strong>
                         <p class="text-muted text-sm mb-0">
-                            Das gewählte Farbschema gilt global für alle Ansichten (inkl. Login). Jeder Benutzer entscheidet weiterhin selbst über seinen Helligkeitsmodus. Du kannst die Kombination hier direkt testen:
+                            <?= _e('admin_settings.appearance.theme_interplay_desc') ?>
                         </p>
                     </div>
-                    <div class="theme-switcher-group" role="group" aria-label="Helligkeitsmodus für die Live-Vorschau umschalten">
+                    <div class="theme-switcher-group" role="group" aria-label="<?= _e('admin_settings.appearance.theme_switcher_aria') ?>">
                         <button type="button" class="theme-switcher-btn" data-theme-set="system" aria-pressed="false">
                             <?= svg_icon('workstation') ?>
-                            <span>System</span>
+                            <span><?= _e('admin_settings.appearance.theme_system') ?></span>
                         </button>
                         <button type="button" class="theme-switcher-btn" data-theme-set="light" aria-pressed="false">
                             <?= svg_icon('sun') ?>
-                            <span>Hell</span>
+                            <span><?= _e('admin_settings.appearance.theme_light') ?></span>
                         </button>
                         <button type="button" class="theme-switcher-btn" data-theme-set="dark" aria-pressed="false">
                             <?= svg_icon('moon') ?>
-                            <span>Dunkel</span>
+                            <span><?= _e('admin_settings.appearance.theme_dark') ?></span>
                         </button>
                     </div>
                 </div>
@@ -1242,7 +1242,7 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
 
             <div class="form-actions-end">
                 <button type="submit" class="btn btn-primary" id="btn-save-appearance">
-                    <?= svg_icon('check-circle') ?> Farbschema verbindlich speichern
+                    <?= svg_icon('check-circle') ?> <?= _e('admin_settings.appearance.save_btn') ?>
                 </button>
             </div>
         </form>
@@ -1259,19 +1259,19 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
 
         <div class="adm-set-toolbar-bar mb-lg">
             <div class="adm-set-title-group">
-                <h3 class="adm-set-card-title"><?= svg_icon('git-branch') ?> Steuerung der Ticket-Statusübergänge</h3>
+                <h3 class="adm-set-card-title"><?= svg_icon('git-branch') ?> <?= _e('admin_settings.transitions.heading') ?></h3>
                 <span class="badge <?= $isCustomMode ? 'badge-primary' : 'badge-success' ?>">
                     <?= e($smMode->label()) ?>
                 </span>
             </div>
             <form method="post" action="/admin/settings/transitions/reset" class="inline-form"
-                  data-confirm="Möchtest du die Ticket-Statusübergänge wirklich auf das strikte ITIL-v4-Standardregelwerk zurücksetzen?"
-                  data-confirm-title="Statusübergänge zurücksetzen"
+                  data-confirm="<?= _e('admin_settings.transitions.reset_confirm') ?>"
+                  data-confirm-title="<?= _e('admin_settings.transitions.reset_confirm_title') ?>"
                   data-confirm-type="warning"
-                  data-confirm-btn="Zurücksetzen">
+                  data-confirm-btn="<?= _e('admin_settings.common.reset') ?>">
                 <input type="hidden" name="_csrf_token" value="<?= $csrfToken ?>">
                 <button type="submit" class="btn btn-outline btn-sm">
-                    <?= svg_icon('rotate-ccw') ?> Auf ITIL-Standard zurücksetzen
+                    <?= svg_icon('rotate-ccw') ?> <?= _e('admin_settings.transitions.reset_btn') ?>
                 </button>
             </form>
         </div>
@@ -1287,9 +1287,9 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
                 <label class="card adm-set-mode-card <?= !$isCustomMode ? 'is-selected' : '' ?>" id="card-mode-itil">
                     <input type="radio" name="mode" value="itil" <?= !$isCustomMode ? 'checked' : '' ?>>
                     <div>
-                        <div class="adm-set-mode-title">Striktes ITIL-v4-Regelwerk (Standard)</div>
+                        <div class="adm-set-mode-title"><?= _e('admin_settings.transitions.mode_itil_title') ?></div>
                         <div class="adm-set-mode-desc">
-                            Neue Tickets (<em>Neu</em>) müssen zuerst <em>Zugewiesen</em> oder <em>In Bearbeitung</em> genommen werden, bevor ein Wechsel in <em>Warten auf Kunde</em>, <em>Warten auf Drittanbieter</em> oder <em>Geschlossen</em> möglich ist.
+                            <?= _e('admin_settings.transitions.mode_itil_desc') ?>
                         </div>
                     </div>
                 </label>
@@ -1297,9 +1297,9 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
                 <label class="card adm-set-mode-card <?= $isCustomMode ? 'is-selected' : '' ?>" id="card-mode-custom">
                     <input type="radio" name="mode" value="custom" <?= $isCustomMode ? 'checked' : '' ?>>
                     <div>
-                        <div class="adm-set-mode-title">Individuell steuerbare Statusübergänge (Praxis / KMU)</div>
+                        <div class="adm-set-mode-title"><?= _e('admin_settings.transitions.mode_custom_title') ?></div>
                         <div class="adm-set-mode-desc">
-                            Freie Konfiguration aller Statusübergänge über die nachfolgende Matrix – z. B. für Rückfragen oder den direkten Abschluss unmittelbar aus dem Status <em>Neu</em>.
+                            <?= _e('admin_settings.transitions.mode_custom_desc') ?>
                         </div>
                     </div>
                 </label>
@@ -1307,24 +1307,24 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
 
             <div class="adm-set-toolbar-bar mb-lg">
                 <div>
-                    <strong>Schnellvorlagen für die Übergangs-Matrix:</strong>
-                    <span class="text-muted">Befüllt die Checkboxen unten per Klick.</span>
+                    <strong><?= _e('admin_settings.transitions.presets_label') ?></strong>
+                    <span class="text-muted"><?= _e('admin_settings.transitions.presets_hint') ?></span>
                 </div>
                 <div class="action-group">
                     <button type="button" class="btn btn-outline btn-sm" data-sm-preset="flexible">
-                        <?= svg_icon('zap') ?> Vorlage: Praxis / KMU (Flexibel) laden
+                        <?= svg_icon('zap') ?> <?= _e('admin_settings.transitions.preset_flexible_btn') ?>
                     </button>
                     <button type="button" class="btn btn-outline btn-sm" data-sm-preset="itil">
-                        <?= svg_icon('check-circle') ?> Vorlage: ITIL-Standard laden
+                        <?= svg_icon('check-circle') ?> <?= _e('admin_settings.transitions.preset_itil_btn') ?>
                     </button>
                 </div>
             </div>
 
             <div class="card mb-lg">
                 <div class="card-header flex-between">
-                    <h3 class="adm-set-card-title">1. Übergangs-Matrix für IT-Personal (Bearbeiter, Teamleitung, Inventarverwaltung &amp; Administrator)</h3>
+                    <h3 class="adm-set-card-title"><?= _e('admin_settings.transitions.staff_matrix_heading') ?></h3>
                     <span class="badge badge-info" id="matrix-mode-hint-badge">
-                        <?= $isCustomMode ? 'Individuell editierbar' : 'ITIL-Standard aktiv' ?>
+                        <?= $isCustomMode ? _e('admin_settings.transitions.matrix_mode_custom') : _e('admin_settings.transitions.matrix_mode_itil') ?>
                     </span>
                 </div>
 
@@ -1333,7 +1333,7 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
                         <table class="table adm-set-matrix-table mb-0">
                             <thead>
                                 <tr>
-                                    <th>Von <?= svg_icon('arrow-down') ?> / Nach <?= svg_icon('arrow-right') ?></th>
+                                    <th><?= _e('admin_settings.transitions.matrix_from') ?> <?= svg_icon('arrow-down') ?> / <?= _e('admin_settings.transitions.matrix_to') ?> <?= svg_icon('arrow-right') ?></th>
                                     <?php foreach ($allTicketStatuses as $toStatus): ?>
                                         <th>
                                             <span class="badge <?= e($toStatus->badgeClass()) ?>">
@@ -1365,7 +1365,7 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
                                             ?>
                                             <td class="<?= $isSame ? 'adm-set-matrix-same' : '' ?>">
                                                 <?php if ($isSame): ?>
-                                                    <span title="Identischer Status">&mdash;</span>
+                                                    <span title="<?= _e('admin_settings.transitions.matrix_same_status_title') ?>">&mdash;</span>
                                                 <?php else: ?>
                                                     <input type="checkbox"
                                                            class="sm-staff-checkbox adm-set-matrix-cb"
@@ -1374,7 +1374,7 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
                                                            name="staff_transitions[<?= e($fromKey) ?>][]"
                                                            value="<?= e($toKey) ?>"
                                                            <?= $isChecked ? 'checked' : '' ?>
-                                                           title="Übergang von '<?= e($fromStatus->label()) ?>' nach '<?= e($toStatus->label()) ?>' erlauben">
+                                                           title="<?= _e('admin_settings.transitions.staff_cb_title', ['from' => $fromStatus->label(), 'to' => $toStatus->label()]) ?>">
                                                 <?php endif; ?>
                                             </td>
                                         <?php endforeach; ?>
@@ -1388,7 +1388,7 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
 
             <div class="card mb-lg">
                 <div class="card-header">
-                    <h3 class="adm-set-card-title">2. Übergangs-Matrix für Melder (nur eigene Tickets)</h3>
+                    <h3 class="adm-set-card-title"><?= _e('admin_settings.transitions.requester_matrix_heading') ?></h3>
                 </div>
 
                 <div class="card-body p-0">
@@ -1396,7 +1396,7 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
                         <table class="table adm-set-matrix-table mb-0">
                             <thead>
                                 <tr>
-                                    <th>Von <?= svg_icon('arrow-down') ?> / Nach <?= svg_icon('arrow-right') ?></th>
+                                    <th><?= _e('admin_settings.transitions.matrix_from') ?> <?= svg_icon('arrow-down') ?> / <?= _e('admin_settings.transitions.matrix_to') ?> <?= svg_icon('arrow-right') ?></th>
                                     <?php foreach ($allTicketStatuses as $toStatus): ?>
                                         <th>
                                             <span class="badge <?= e($toStatus->badgeClass()) ?>">
@@ -1428,7 +1428,7 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
                                             ?>
                                             <td class="<?= $isSame ? 'adm-set-matrix-same' : '' ?>">
                                                 <?php if ($isSame): ?>
-                                                    <span title="Identischer Status">&mdash;</span>
+                                                    <span title="<?= _e('admin_settings.transitions.matrix_same_status_title') ?>">&mdash;</span>
                                                 <?php else: ?>
                                                     <input type="checkbox"
                                                            class="sm-req-checkbox adm-set-matrix-cb"
@@ -1437,7 +1437,7 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
                                                            name="requester_transitions[<?= e($fromKey) ?>][]"
                                                            value="<?= e($toKey) ?>"
                                                            <?= $isChecked ? 'checked' : '' ?>
-                                                           title="Melder-Übergang von '<?= e($fromStatus->label()) ?>' nach '<?= e($toStatus->label()) ?>' erlauben">
+                                                           title="<?= _e('admin_settings.transitions.requester_cb_title', ['from' => $fromStatus->label(), 'to' => $toStatus->label()]) ?>">
                                                 <?php endif; ?>
                                             </td>
                                         <?php endforeach; ?>
@@ -1451,44 +1451,44 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
 
             <div class="card mb-lg">
                 <div class="card-header">
-                    <h3 class="adm-set-card-title">3. Pflichtfeld-Regeln bei Statusübergängen</h3>
+                    <h3 class="adm-set-card-title"><?= _e('admin_settings.transitions.mandatory_heading') ?></h3>
                 </div>
                 <div class="card-body">
                     <div class="adm-set-stack">
                         <label class="adm-set-check-option">
                             <input type="checkbox" id="sm-req-resolution" name="require_resolution_summary" value="1" <?= $smReqResolution ? 'checked' : '' ?>>
                             <span>
-                                <strong>Lösungstext-Pflicht bei „Gelöst“ und „Geschlossen“:</strong>
-                                Erfordert eine dokumentierte Lösung (<code>resolution_summary</code>, mind. 10 Zeichen), bevor ein Ticket gelöst oder geschlossen werden kann.
+                                <strong><?= _e('admin_settings.transitions.req_resolution_title') ?></strong>
+                                <?= _e('admin_settings.transitions.req_resolution_before') ?><code>resolution_summary</code><?= _e('admin_settings.transitions.req_resolution_after') ?>
                             </span>
                         </label>
 
                         <label class="adm-set-check-option">
                             <input type="checkbox" id="sm-req-pending" name="require_pending_comment" value="1" <?= $smReqPending ? 'checked' : '' ?>>
                             <span>
-                                <strong>Kommentar-/Rückfrage-Pflicht bei „Warten auf Kunde“ und „Warten auf Drittanbieter“:</strong>
-                                Da diese Status die Netto-Frist (SLA) pausieren, muss ein Kommentar oder eine ausgehende E-Mail den Wartegrund dokumentieren.
+                                <strong><?= _e('admin_settings.transitions.req_pending_title') ?></strong>
+                                <?= _e('admin_settings.transitions.req_pending_desc') ?>
                             </span>
                         </label>
 
                         <label class="adm-set-check-option">
                             <input type="checkbox" id="sm-req-reopen" name="require_reopen_comment" value="1" <?= $smReqReopen ? 'checked' : '' ?>>
                             <span>
-                                <strong>Begründungs-Pflicht beim Wiedereröffnen („Gelöst“ / „Geschlossen“ nach „In Bearbeitung“):</strong>
-                                Erfordert einen Kommentar mit dem Grund für die Wiederaufnahme der Bearbeitung.
+                                <strong><?= _e('admin_settings.transitions.req_reopen_title') ?></strong>
+                                <?= _e('admin_settings.transitions.req_reopen_desc') ?>
                             </span>
                         </label>
                     </div>
 
                     <div class="adm-set-note-box">
-                        <strong>Rollen-Invariante:</strong> Die Rolle <strong>Prüfer (<code>revisor</code>)</strong> ist systemweit schreibgeschützt und kann unabhängig von dieser Matrix keine Statuswechsel ausführen. Die Rolle <strong>Genehmiger (<code>approver</code>)</strong> steuert Freigaben gezielt über die Genehmigungsschritte eines Tickets.
+                        <strong><?= _e('admin_settings.transitions.role_invariant_prefix') ?></strong> <?= _e('admin_settings.transitions.role_invariant_part1') ?> <strong><?= _e('admin_settings.transitions.role_invariant_revisor') ?> (<code>revisor</code>)</strong> <?= _e('admin_settings.transitions.role_invariant_part2') ?> <strong><?= _e('admin_settings.transitions.role_invariant_approver') ?> (<code>approver</code>)</strong> <?= _e('admin_settings.transitions.role_invariant_part3') ?>
                     </div>
                 </div>
             </div>
 
             <div class="form-actions-end">
                 <button type="submit" class="btn btn-primary">
-                    <?= svg_icon('check-circle') ?> Statusübergänge speichern
+                    <?= svg_icon('check-circle') ?> <?= _e('admin_settings.transitions.save_btn') ?>
                 </button>
             </div>
         </form>
@@ -1522,34 +1522,34 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
                 <div>
                     <div id="maint-status-headline" class="adm-set-maint-headline">
                         <?php if ($mState === 'ready'): ?>
-                            OK – Alles ruhig! Wartungsarbeiten können jetzt sicher durchgeführt werden.
+                            <?= _e('admin_settings.maintenance.headline_ready') ?>
                         <?php elseif ($mState === 'draining'): ?>
-                            Wartungsmodus aktiv – Warte auf laufende Hintergrundprozesse (Drain-Phase)...
+                            <?= _e('admin_settings.maintenance.headline_draining') ?>
                         <?php else: ?>
-                            Normalbetrieb – Wartungsmodus ist deaktiviert
+                            <?= _e('admin_settings.maintenance.headline_inactive') ?>
                         <?php endif; ?>
                     </div>
                     <div id="maint-status-subline" class="adm-set-maint-subline">
                         <?php if ($mState === 'ready'): ?>
-                            Flag <code>/storage/maintenance.flag</code> ist gesetzt, Benutzer werden auf die Wartungsseite umgeleitet und es laufen keine Hintergrund-Worker oder DB-Prozesse mehr.
+                            <?= _e('admin_settings.maintenance.subline_flag_prefix') ?> <code>/storage/maintenance.flag</code> <?= _e('admin_settings.maintenance.subline_ready_after') ?>
                         <?php elseif ($mState === 'draining'): ?>
-                            Flag <code>/storage/maintenance.flag</code> ist gesetzt (keine neuen Aufrufe/Worker-Starts), aber es sind noch Prozesse aktiv. Bitte warte mit den Arbeiten auf das grüne OK.
+                            <?= _e('admin_settings.maintenance.subline_flag_prefix') ?> <code>/storage/maintenance.flag</code> <?= _e('admin_settings.maintenance.subline_drain_after') ?>
                         <?php else: ?>
-                            Alle Benutzer und Hintergrund-Worker arbeiten regulär. Aktiviere den Wartungsmodus vor Updates, Backups oder Infrastrukturarbeiten.
+                            <?= _e('admin_settings.maintenance.subline_inactive') ?>
                         <?php endif; ?>
                     </div>
                 </div>
             </div>
 
             <div class="action-group">
-                <button type="button" class="btn btn-outline btn-sm" id="btn-maint-refresh" title="Ruhe-Prüfung sofort aktualisieren">
-                    <?= svg_icon('refresh') ?> Jetzt prüfen
+                <button type="button" class="btn btn-outline btn-sm" id="btn-maint-refresh" title="<?= _e('admin_settings.maintenance.refresh_title') ?>">
+                    <?= svg_icon('refresh') ?> <?= _e('admin_settings.maintenance.refresh_btn') ?>
                 </button>
                 <form method="post" action="/admin/settings/maintenance" id="maint-toggle-form" class="inline-form">
                     <input type="hidden" name="_csrf_token" value="<?= $csrfToken ?>">
                     <input type="hidden" name="action" id="maint-form-action" value="<?= $mActive ? 'disable' : 'enable' ?>">
                     <button type="submit" id="btn-maint-toggle" class="btn <?= $mActive ? 'btn-primary' : 'btn-danger' ?>">
-                        <?= $mActive ? svg_icon('unlock') . ' Wartungsmodus beenden' : svg_icon('lock') . ' Wartungsmodus aktivieren' ?>
+                        <?= $mActive ? svg_icon('unlock') . ' ' . _e('admin_settings.maintenance.disable_btn') : svg_icon('lock') . ' ' . _e('admin_settings.maintenance.enable_btn') ?>
                     </button>
                 </form>
             </div>
@@ -1558,9 +1558,9 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
         <div class="grid-two-col mb-lg">
             <div class="card">
                 <div class="card-header flex-between">
-                    <h3 class="adm-set-card-title"><?= svg_icon('hourglass') ?> 1. Hintergrund-Worker (Dateisperren / flock)</h3>
+                    <h3 class="adm-set-card-title"><?= svg_icon('hourglass') ?> <?= _e('admin_settings.maintenance.workers_heading') ?></h3>
                     <span id="maint-workers-badge" class="badge <?= ((int) ($maint['workers']['active_count'] ?? 0)) === 0 ? 'badge-success' : 'badge-warning' ?>">
-                        <?= ((int) ($maint['workers']['active_count'] ?? 0)) === 0 ? 'Alle ruhig (0 aktiv)' : ((int) $maint['workers']['active_count'] . ' aktiv') ?>
+                        <?= ((int) ($maint['workers']['active_count'] ?? 0)) === 0 ? _e('admin_settings.maintenance.workers_all_quiet') : _e('admin_settings.maintenance.workers_active_count', ['count' => (int) $maint['workers']['active_count']]) ?>
                     </span>
                 </div>
                 <div class="card-body p-0">
@@ -1568,21 +1568,21 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
                         <table class="table table-hover mb-0">
                             <thead>
                                 <tr>
-                                    <th>Worker</th>
-                                    <th>Letzte Aktivität</th>
-                                    <th class="text-right">Status</th>
+                                    <th><?= _e('admin_settings.maintenance.workers_col_worker') ?></th>
+                                    <th><?= _e('admin_settings.maintenance.workers_col_activity') ?></th>
+                                    <th class="text-right"><?= _e('admin_settings.common.status') ?></th>
                                 </tr>
                             </thead>
                             <tbody id="maint-workers-tbody">
                                 <?php foreach ($maint['workers']['items'] ?? [] as $w): ?>
                                     <tr>
                                         <td><?= e((string) $w['name']) ?></td>
-                                        <td class="text-mono text-muted"><?= e((string) ($w['last_activity'] ?? 'Noch nie')) ?></td>
+                                        <td class="text-mono text-muted"><?= e((string) ($w['last_activity'] ?? __('admin_settings.maintenance.workers_never'))) ?></td>
                                         <td class="text-right">
                                             <?php if (!empty($w['is_running'])): ?>
-                                                <span class="badge badge-warning"><?= svg_icon('hourglass') ?> Arbeitet...</span>
+                                                <span class="badge badge-warning"><?= svg_icon('hourglass') ?> <?= _e('admin_settings.maintenance.workers_running') ?></span>
                                             <?php else: ?>
-                                                <span class="badge badge-success">Ruhig</span>
+                                                <span class="badge badge-success"><?= _e('admin_settings.maintenance.workers_quiet') ?></span>
                                             <?php endif; ?>
                                         </td>
                                     </tr>
@@ -1596,12 +1596,12 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
             <div class="adm-set-stack">
                 <div class="card">
                     <div class="card-header flex-between">
-                        <h3 class="adm-set-card-title"><?= svg_icon('server') ?> 2. Laufende Queue-Jobs &amp; CLI-Prozesse</h3>
+                        <h3 class="adm-set-card-title"><?= svg_icon('server') ?> <?= _e('admin_settings.maintenance.queues_heading') ?></h3>
                         <?php
                         $qAndProcActive = (int) ($maint['queues']['in_progress_count'] ?? 0) + (int) ($maint['cli_processes']['active_count'] ?? 0);
                         ?>
                         <span id="maint-queues-badge" class="badge <?= $qAndProcActive === 0 ? 'badge-success' : 'badge-warning' ?>">
-                            <?= $qAndProcActive === 0 ? 'Ruhig (0 in Arbeit)' : ($qAndProcActive . ' in Arbeit') ?>
+                            <?= $qAndProcActive === 0 ? _e('admin_settings.maintenance.queues_quiet') : _e('admin_settings.maintenance.queues_in_progress', ['count' => $qAndProcActive]) ?>
                         </span>
                     </div>
                     <div class="card-body" id="maint-queues-box">
@@ -1611,21 +1611,21 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
                                     <span><?= e((string) $q['name']) ?></span>
                                     <span>
                                         <?php if ((int) ($q['in_progress'] ?? 0) > 0): ?>
-                                            <strong class="text-warning"><?= (int) $q['in_progress'] ?> wird gerade versendet</strong>
+                                            <strong class="text-warning"><?= _e('admin_settings.maintenance.queues_sending_now', ['count' => (int) $q['in_progress']]) ?></strong>
                                         <?php else: ?>
-                                            <span class="text-success">0 in Verarbeitung</span>
+                                            <span class="text-success"><?= _e('admin_settings.maintenance.queues_zero_proc') ?></span>
                                         <?php endif; ?>
-                                        <span class="text-muted"> (<?= (int) ($q['queued'] ?? 0) ?> wartend)</span>
+                                        <span class="text-muted"> <?= _e('admin_settings.maintenance.queues_waiting_paren', ['count' => (int) ($q['queued'] ?? 0)]) ?></span>
                                     </span>
                                 </div>
                             <?php endforeach; ?>
                             <div class="adm-set-kv-row">
-                                <span>Aktive PHP-CLI-Worker-Prozesse im Container</span>
+                                <span><?= _e('admin_settings.maintenance.cli_processes_label') ?></span>
                                 <span id="maint-cli-proc-count">
                                     <?php if ((int) ($maint['cli_processes']['active_count'] ?? 0) > 0): ?>
-                                        <strong class="text-warning"><?= (int) $maint['cli_processes']['active_count'] ?> Prozess(e) aktiv</strong>
+                                        <strong class="text-warning"><?= _e('admin_settings.maintenance.cli_processes_active', ['count' => (int) $maint['cli_processes']['active_count']]) ?></strong>
                                     <?php else: ?>
-                                        <span class="text-success">Keine aktiven Prozesse</span>
+                                        <span class="text-success"><?= _e('admin_settings.maintenance.cli_processes_none') ?></span>
                                     <?php endif; ?>
                                 </span>
                             </div>
@@ -1635,33 +1635,33 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
 
                 <div class="card">
                     <div class="card-header flex-between">
-                        <h3 class="adm-set-card-title"><?= svg_icon('database') ?> 3. Datenbank &amp; Aktive Bearbeitungen</h3>
+                        <h3 class="adm-set-card-title"><?= svg_icon('database') ?> <?= _e('admin_settings.maintenance.db_locks_heading') ?></h3>
                         <?php
                         $dbAndLocksActive = (int) ($maint['database']['active_count'] ?? 0) + (int) ($maint['ticket_locks']['active_count'] ?? 0);
                         ?>
                         <span id="maint-db-badge" class="badge <?= $dbAndLocksActive === 0 ? 'badge-success' : 'badge-warning' ?>">
-                            <?= $dbAndLocksActive === 0 ? 'Ruhig' : ($dbAndLocksActive . ' aktiv') ?>
+                            <?= $dbAndLocksActive === 0 ? _e('admin_settings.maintenance.db_locks_quiet') : _e('admin_settings.maintenance.db_locks_active', ['count' => $dbAndLocksActive]) ?>
                         </span>
                     </div>
                     <div class="card-body">
                         <div class="adm-set-kv-list">
                             <div class="adm-set-kv-row">
-                                <span>Laufende DB-Abfragen / offene Transaktionen</span>
+                                <span><?= _e('admin_settings.maintenance.db_queries_label') ?></span>
                                 <span id="maint-db-detail">
                                     <?php if ((int) ($maint['database']['active_count'] ?? 0) > 0): ?>
-                                        <strong class="text-warning"><?= (int) $maint['database']['active_count'] ?> aktiv</strong>
+                                        <strong class="text-warning"><?= _e('admin_settings.maintenance.db_queries_active', ['count' => (int) $maint['database']['active_count']]) ?></strong>
                                     <?php else: ?>
-                                        <span class="text-success">0 aktiv (ruhig)</span>
+                                        <span class="text-success"><?= _e('admin_settings.maintenance.db_queries_quiet') ?></span>
                                     <?php endif; ?>
                                 </span>
                             </div>
                             <div class="adm-set-kv-row">
-                                <span>Aktive Ticket-Bearbeitungen (Heartbeats &lt; 60s)</span>
+                                <span><?= _e('admin_settings.maintenance.ticket_locks_label') ?></span>
                                 <span id="maint-locks-detail">
                                     <?php if ((int) ($maint['ticket_locks']['active_count'] ?? 0) > 0): ?>
-                                        <strong class="text-warning"><?= (int) $maint['ticket_locks']['active_count'] ?> Benutzer aktiv</strong>
+                                        <strong class="text-warning"><?= _e('admin_settings.maintenance.ticket_locks_active', ['count' => (int) $maint['ticket_locks']['active_count']]) ?></strong>
                                     <?php else: ?>
-                                        <span class="text-success">0 aktive Bearbeitungen</span>
+                                        <span class="text-success"><?= _e('admin_settings.maintenance.ticket_locks_quiet') ?></span>
                                     <?php endif; ?>
                                 </span>
                             </div>
@@ -1672,7 +1672,7 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
         </div>
 
         <div class="adm-set-maint-footer text-mono">
-            Letzte Ruhe-Prüfung: <span id="maint-checked-at"><?= e((string) ($maint['checked_at'] ?? '–')) ?></span> (Auto-Refresh alle 2s bei geöffnetem Tab)
+            <?= _e('admin_settings.maintenance.footer_prefix') ?> <span id="maint-checked-at"><?= e((string) ($maint['checked_at'] ?? '–')) ?></span> <?= _e('admin_settings.maintenance.footer_suffix') ?>
         </div>
     </div>
 
@@ -1682,18 +1682,18 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
     <div id="tab-ssl" class="tab-content adm-set-panel <?= $activeTab === 'ssl' ? 'active' : '' ?>">
         <div class="card bg-subtle mb-lg">
             <div class="card-header flex-between">
-                <h3 class="adm-set-card-title"><?= svg_icon('lock') ?> Aktives SSL/TLS-Zertifikat</h3>
+                <h3 class="adm-set-card-title"><?= svg_icon('lock') ?> <?= _e('admin_settings.ssl.active_cert_heading') ?></h3>
                 <div>
                     <?php if ($cert !== null && $cert->installed): ?>
                         <?php if ($cert->isExpired): ?>
-                            <span class="badge badge-danger">Abgelaufen</span>
+                            <span class="badge badge-danger"><?= _e('admin_settings.ssl.cert_expired') ?></span>
                         <?php elseif ($cert->daysRemaining <= 30): ?>
-                            <span class="badge badge-warning">Gültig (noch <?= (int) $cert->daysRemaining ?> Tage)</span>
+                            <span class="badge badge-warning"><?= _e('admin_settings.ssl.cert_valid_days', ['days' => (int) $cert->daysRemaining]) ?></span>
                         <?php else: ?>
-                            <span class="badge badge-success">Gültig (noch <?= (int) $cert->daysRemaining ?> Tage)</span>
+                            <span class="badge badge-success"><?= _e('admin_settings.ssl.cert_valid_days', ['days' => (int) $cert->daysRemaining]) ?></span>
                         <?php endif; ?>
                     <?php else: ?>
-                        <span class="badge badge-neutral">Kein Zertifikat installiert</span>
+                        <span class="badge badge-neutral"><?= _e('admin_settings.ssl.cert_none_badge') ?></span>
                     <?php endif; ?>
                 </div>
             </div>
@@ -1702,12 +1702,12 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
                 <?php if ($cert !== null && $cert->installed): ?>
                     <div class="adm-set-meta-grid">
                         <div>
-                            <div class="adm-set-meta-label">Haupt-Domain (Common Name)</div>
+                            <div class="adm-set-meta-label"><?= _e('admin_settings.ssl.cert_cn_label') ?></div>
                             <div class="adm-set-meta-value text-mono"><?= e((string) ($cert->commonName ?? '–')) ?></div>
                         </div>
 
                         <div>
-                            <div class="adm-set-meta-label">Aussteller (Issuer)</div>
+                            <div class="adm-set-meta-label"><?= _e('admin_settings.ssl.cert_issuer_label') ?></div>
                             <div>
                                 <?= e((string) ($cert->issuerCommonName ?? $cert->issuerOrganization ?? '–')) ?>
                                 <?php if (!empty($cert->issuerOrganization) && $cert->issuerOrganization !== $cert->issuerCommonName): ?>
@@ -1717,24 +1717,24 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
                         </div>
 
                         <div>
-                            <div class="adm-set-meta-label">Gültigkeitszeitraum</div>
+                            <div class="adm-set-meta-label"><?= _e('admin_settings.ssl.cert_validity_label') ?></div>
                             <div>
-                                <?= $cert->validFrom ? e(format_local($cert->validFrom, 'd.m.Y H:i')) : '–' ?> bis<br>
-                                <strong><?= $cert->validUntil ? e(format_local($cert->validUntil, 'd.m.Y H:i')) : '–' ?></strong>
+                                <?= _e('admin_settings.ssl.cert_valid_from_until', ['from' => $cert->validFrom ? format_datetime($cert->validFrom) : '–']) ?><br>
+                                <strong><?= $cert->validUntil ? e(format_datetime($cert->validUntil)) : '–' ?></strong>
                             </div>
                         </div>
 
                         <div>
-                            <div class="adm-set-meta-label">Kryptografie &amp; Schlüssel</div>
+                            <div class="adm-set-meta-label"><?= _e('admin_settings.ssl.cert_crypto_label') ?></div>
                             <div>
-                                <?= e((string) ($cert->keyType ?? 'RSA')) ?> <?= $cert->keyBits ? '(' . (int) $cert->keyBits . ' Bit)' : '' ?><br>
+                                <?= e((string) ($cert->keyType ?? 'RSA')) ?> <?= $cert->keyBits ? _e('admin_settings.ssl.cert_bits', ['bits' => (int) $cert->keyBits]) : '' ?><br>
                                 <small class="text-muted"><?= e((string) ($cert->signatureAlgorithm ?? 'SHA256withRSA')) ?></small>
                             </div>
                         </div>
 
                         <?php if (!empty($cert->sans)): ?>
                             <div class="adm-set-meta-span-full">
-                                <div class="adm-set-meta-label">Alternative Namen (SANs)</div>
+                                <div class="adm-set-meta-label"><?= _e('admin_settings.ssl.cert_sans_label') ?></div>
                                 <div class="adm-set-tag-list">
                                     <?php foreach ($cert->sans as $san): ?>
                                         <span class="badge badge-neutral text-mono"><?= e((string) $san) ?></span>
@@ -1745,7 +1745,7 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
 
                         <?php if (!empty($cert->fingerprintSha256)): ?>
                             <div class="adm-set-meta-span-full">
-                                <div class="adm-set-meta-label">SHA-256 Fingerprint</div>
+                                <div class="adm-set-meta-label"><?= _e('admin_settings.ssl.cert_fingerprint_label') ?></div>
                                 <div class="adm-set-fingerprint text-mono"><?= e((string) $cert->fingerprintSha256) ?></div>
                             </div>
                         <?php endif; ?>
@@ -1754,23 +1754,23 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
                     <div class="adm-set-cert-footer flex-between">
                         <span class="text-muted">
                             <?php if ($cert->hasChain): ?>
-                                <?= svg_icon('check-circle') ?> Zertifikatskette (Intermediate) hinterlegt
+                                <?= svg_icon('check-circle') ?> <?= _e('admin_settings.ssl.cert_chain_present') ?>
                             <?php else: ?>
-                                <?= svg_icon('info') ?> Keine separate Zertifikatskette hinterlegt
+                                <?= svg_icon('info') ?> <?= _e('admin_settings.ssl.cert_chain_missing') ?>
                             <?php endif; ?>
                         </span>
                         <form method="post" action="/admin/settings/ssl/delete" class="inline-form"
-                              data-confirm="Möchtest du dieses SSL/TLS-Zertifikat wirklich entfernen?&#10;&#10;Hinweis: Die HTTPS-Erzwingung wird dabei automatisch deaktiviert."
-                              data-confirm-title="Zertifikat entfernen">
+                              data-confirm="<?= _e('admin_settings.ssl.delete_confirm') ?>"
+                              data-confirm-title="<?= _e('admin_settings.ssl.delete_confirm_title') ?>">
                             <input type="hidden" name="_csrf_token" value="<?= $csrfToken ?>">
                             <button type="submit" class="btn btn-outline btn-sm text-danger">
-                                <?= svg_icon('trash') ?> Zertifikat entfernen
+                                <?= svg_icon('trash') ?> <?= _e('admin_settings.ssl.delete_btn') ?>
                             </button>
                         </form>
                     </div>
                 <?php else: ?>
                     <p class="text-muted mb-0">
-                        Kein SSL/TLS-Zertifikat installiert. Binde nachfolgend dein X.509-Zertifikat und den privaten Schlüssel ein, um die Datenübertragung zu verschlüsseln und HTTPS systemweit erzwingen zu können.
+                        <?= _e('admin_settings.ssl.no_cert_desc') ?>
                     </p>
                 <?php endif; ?>
             </div>
@@ -1780,7 +1780,7 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
             <input type="hidden" name="_csrf_token" value="<?= $csrfToken ?>">
 
             <fieldset class="schema-fieldset">
-                <legend><?= svg_icon('shield') ?> HTTPS-Erzwingung &amp; HSTS-Sicherheit</legend>
+                <legend><?= svg_icon('shield') ?> <?= _e('admin_settings.ssl.enforcement_legend') ?></legend>
 
                 <div class="form-group">
                     <label class="adm-set-check-option">
@@ -1788,10 +1788,10 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
                                <?= $sslSettings->forceHttps ? 'checked' : '' ?>
                                <?= ($cert === null || !$cert->installed) ? 'disabled' : '' ?>>
                         <span>
-                            <strong>HTTPS systemweit erzwingen (HTTP zu HTTPS 301-Weiterleitung)</strong><br>
-                            <span class="text-muted">Leitet unverschlüsselte HTTP-Anfragen permanent (HTTP 301) auf HTTPS um.</span>
+                            <strong><?= _e('admin_settings.ssl.force_https_title') ?></strong><br>
+                            <span class="text-muted"><?= _e('admin_settings.ssl.force_https_desc') ?></span>
                             <?php if ($cert === null || !$cert->installed): ?>
-                                <br><strong class="text-danger">Erfordert ein zuvor eingebundenes SSL/TLS-Zertifikat.</strong>
+                                <br><strong class="text-danger"><?= _e('admin_settings.ssl.force_https_requires') ?></strong>
                             <?php endif; ?>
                         </span>
                     </label>
@@ -1801,41 +1801,41 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
                     <label class="adm-set-check-option">
                         <input type="checkbox" name="hsts_enabled" value="1" <?= $sslSettings->hstsEnabled ? 'checked' : '' ?>>
                         <span>
-                            <strong>HTTP Strict Transport Security (HSTS) aktivieren</strong><br>
-                            <span class="text-muted">Sendet den Sicherheits-Header <code>Strict-Transport-Security</code> an Browser.</span>
+                            <strong><?= _e('admin_settings.ssl.hsts_title') ?></strong><br>
+                            <span class="text-muted"><?= _e('admin_settings.ssl.hsts_desc_before') ?> <code>Strict-Transport-Security</code> <?= _e('admin_settings.ssl.hsts_desc_after') ?></span>
                         </span>
                     </label>
                 </div>
 
                 <div class="grid-two-col">
                     <div class="form-group">
-                        <label for="hsts_max_age">HSTS Gültigkeitsdauer (Sekunden) *</label>
+                        <label for="hsts_max_age"><?= _e('admin_settings.ssl.hsts_max_age_label') ?></label>
                         <input type="number" id="hsts_max_age" name="hsts_max_age" class="form-control"
                                min="0" max="63072000" required value="<?= (int) $sslSettings->hstsMaxAge ?>">
-                        <small class="form-hint">0–63072000 s (Empfohlen: 31536000 = 1 Jahr, 15768000 = 6 Monate).</small>
+                        <small class="form-hint"><?= _e('admin_settings.ssl.hsts_max_age_hint') ?></small>
                     </div>
 
                     <div class="adm-set-checkbox-stack">
                         <label class="adm-set-check-option">
                             <input type="checkbox" name="hsts_include_subdomains" value="1" <?= $sslSettings->hstsIncludeSubdomains ? 'checked' : '' ?>>
-                            <span><strong>includeSubDomains</strong> (auch für Subdomains erzwingen)</span>
+                            <span><strong>includeSubDomains</strong> <?= _e('admin_settings.ssl.hsts_subdomains_desc') ?></span>
                         </label>
 
                         <label class="adm-set-check-option">
                             <input type="checkbox" name="hsts_preload" value="1" <?= $sslSettings->hstsPreload ? 'checked' : '' ?>>
-                            <span><strong>preload</strong> (Berechtigung für Browser-Preload-Listen)</span>
+                            <span><strong>preload</strong> <?= _e('admin_settings.ssl.hsts_preload_desc') ?></span>
                         </label>
                     </div>
                 </div>
 
                 <div class="alert alert-warning mt-lg">
                     <?= svg_icon('warning') ?>
-                    <span><strong>Sicherheitshinweis:</strong> Stelle sicher, dass dein Webserver (Apache/Nginx) oder Reverse-Proxy auf Port 443 erreichbar ist, bevor du die HTTPS-Erzwingung aktivierst, um Aussperrungen zu vermeiden.</span>
+                    <span><strong><?= _e('admin_settings.ssl.https_warning_prefix') ?></strong> <?= _e('admin_settings.ssl.https_warning_text') ?></span>
                 </div>
 
                 <div class="form-actions-end mt-lg">
                     <button type="submit" class="btn btn-secondary">
-                        <?= svg_icon('check') ?> HTTPS-Einstellungen speichern
+                        <?= svg_icon('check') ?> <?= _e('admin_settings.ssl.save_https_btn') ?>
                     </button>
                 </div>
             </fieldset>
@@ -1845,49 +1845,49 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
             <input type="hidden" name="_csrf_token" value="<?= $csrfToken ?>">
 
             <fieldset class="schema-fieldset">
-                <legend><?= svg_icon('key') ?> SSL/TLS-Zertifikat einbinden oder aktualisieren</legend>
+                <legend><?= svg_icon('key') ?> <?= _e('admin_settings.ssl.upload_legend') ?></legend>
 
                 <div class="form-group">
-                    <label for="cert_file">1. SSL/TLS-Zertifikat (.crt, .pem, .cer)</label>
+                    <label for="cert_file"><?= _e('admin_settings.ssl.cert_file_label') ?></label>
                     <div class="adm-set-file-row">
                         <input type="file" id="cert_file" name="cert_file" accept=".pem,.crt,.cer,.txt" class="form-control">
-                        <span class="text-muted">oder PEM-Textfeld nutzen:</span>
+                        <span class="text-muted"><?= _e('admin_settings.ssl.or_pem_textarea') ?></span>
                     </div>
                     <textarea name="cert_text" rows="5" class="form-control text-mono"
                               placeholder="-----BEGIN CERTIFICATE-----&#10;MII...&#10;-----END CERTIFICATE-----"></textarea>
-                    <small class="form-hint">Format: X.509 PEM.</small>
+                    <small class="form-hint"><?= _e('admin_settings.ssl.cert_format_hint') ?></small>
                 </div>
 
                 <div class="form-group">
-                    <label for="key_file">2. Privater Schlüssel (.key, .pem) *</label>
+                    <label for="key_file"><?= _e('admin_settings.ssl.key_file_label') ?></label>
                     <div class="adm-set-file-row">
                         <input type="file" id="key_file" name="key_file" accept=".key,.pem,.txt" class="form-control">
-                        <span class="text-muted">oder PEM-Textfeld nutzen:</span>
+                        <span class="text-muted"><?= _e('admin_settings.ssl.or_pem_textarea') ?></span>
                     </div>
                     <textarea name="key_text" rows="5" class="form-control text-mono"
                               placeholder="-----BEGIN PRIVATE KEY-----&#10;MII...&#10;-----END PRIVATE KEY-----"></textarea>
-                    <small class="form-hint">Format: RSA oder ECDSA PEM; Dateirechte werden auf 0600 gehärtet.</small>
+                    <small class="form-hint"><?= _e('admin_settings.ssl.key_format_hint') ?></small>
                 </div>
 
                 <div class="form-group adm-set-input-medium">
-                    <label for="passphrase">Passphrase für den privaten Schlüssel (optional)</label>
-                    <input type="password" id="passphrase" name="passphrase" class="form-control" autocomplete="off" placeholder="Nur falls Schlüssel verschlüsselt ist">
+                    <label for="passphrase"><?= _e('admin_settings.ssl.passphrase_label') ?></label>
+                    <input type="password" id="passphrase" name="passphrase" class="form-control" autocomplete="off" placeholder="<?= _e('admin_settings.ssl.passphrase_placeholder') ?>">
                 </div>
 
                 <div class="form-group mb-lg">
-                    <label for="chain_file">3. Zertifikatskette / Intermediate CA (optional)</label>
+                    <label for="chain_file"><?= _e('admin_settings.ssl.chain_file_label') ?></label>
                     <div class="adm-set-file-row">
                         <input type="file" id="chain_file" name="chain_file" accept=".pem,.crt,.cer,.txt" class="form-control">
-                        <span class="text-muted">oder PEM-Textfeld nutzen:</span>
+                        <span class="text-muted"><?= _e('admin_settings.ssl.or_pem_textarea') ?></span>
                     </div>
                     <textarea name="chain_text" rows="4" class="form-control text-mono"
                               placeholder="-----BEGIN CERTIFICATE-----&#10;MII... (Intermediate / CA Bundle)&#10;-----END CERTIFICATE-----"></textarea>
                 </div>
 
                 <div class="flex-between">
-                    <a href="/admin/settings?tab=ssl" class="btn btn-outline">Zurücksetzen</a>
+                    <a href="/admin/settings?tab=ssl" class="btn btn-outline"><?= _e('admin_settings.common.reset') ?></a>
                     <button type="submit" class="btn btn-primary">
-                        <?= svg_icon('shield') ?> Zertifikat validieren &amp; speichern
+                        <?= svg_icon('shield') ?> <?= _e('admin_settings.ssl.save_cert_btn') ?>
                     </button>
                 </div>
             </fieldset>
@@ -1902,53 +1902,53 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
             <input type="hidden" name="_csrf_token" value="<?= $csrfToken ?>">
 
             <fieldset class="schema-fieldset mb-lg">
-                <legend>CSAT &amp; Kundenbefragung</legend>
+                <legend><?= _e('admin_settings.csat.legend') ?></legend>
 
                 <div class="form-group">
                     <label class="adm-set-check-option">
                         <input type="checkbox" name="csat_enabled" value="1" <?= $config->enabled ? 'checked' : '' ?>>
                         <span>
-                            <strong>CSAT-Feedback-Loop global aktivieren</strong><br>
-                            <span class="text-muted">Zentraler Hauptschalter. Wenn deaktiviert, werden systemweit keine Feedback-Einladungen versendet.</span>
+                            <strong><?= _e('admin_settings.csat.enable_title') ?></strong><br>
+                            <span class="text-muted"><?= _e('admin_settings.csat.enable_desc') ?></span>
                         </span>
                     </label>
                 </div>
 
                 <div class="grid-two-col">
                     <div class="form-group">
-                        <label for="token_validity_days">Link-Gültigkeit (Tage) *</label>
+                        <label for="token_validity_days"><?= _e('admin_settings.csat.token_validity_label') ?></label>
                         <input type="number" id="token_validity_days" name="token_validity_days" class="form-control"
                                min="1" max="90" required value="<?= (int) $config->tokenValidityDays ?>">
-                        <small class="form-hint">1–90 Tage (Standard: 7 Tage).</small>
+                        <small class="form-hint"><?= _e('admin_settings.csat.token_validity_hint') ?></small>
                     </div>
 
                     <div class="form-group">
-                        <label for="cooldown_days">Cooldown je Melder (Tage) *</label>
+                        <label for="cooldown_days"><?= _e('admin_settings.csat.cooldown_label') ?></label>
                         <input type="number" id="cooldown_days" name="cooldown_days" class="form-control"
                                min="0" max="365" required value="<?= (int) $config->cooldownDays ?>">
-                        <small class="form-hint">0–365 Tage (0 = immer senden, Standard: 14 Tage).</small>
+                        <small class="form-hint"><?= _e('admin_settings.csat.cooldown_hint') ?></small>
                     </div>
                 </div>
 
                 <div class="form-group adm-set-input-narrow">
-                    <label for="default_sample_rate">Stichprobenquote (%) *</label>
+                    <label for="default_sample_rate"><?= _e('admin_settings.csat.sample_rate_label') ?></label>
                     <input type="number" id="default_sample_rate" name="default_sample_rate" class="form-control"
                            min="1" max="100" required value="<?= (int) $config->defaultSampleRate ?>">
-                    <small class="form-hint">1–100 % (Standard: 100 %).</small>
+                    <small class="form-hint"><?= _e('admin_settings.csat.sample_rate_hint') ?></small>
                 </div>
 
                 <div class="adm-set-note-box">
-                    <strong>3-stufige Kaskaden-Steuerung:</strong>
-                    1. Globaler Hauptschalter hier &bull;
-                    2. Freischaltung in der <a href="/admin/service-centers">Service-Center-Verwaltung</a> &bull;
-                    3. CSAT-Option in der jeweiligen <a href="/admin/templates">Katalog-Leistung</a>.
+                    <strong><?= _e('admin_settings.csat.cascade_prefix') ?></strong>
+                    <?= _e('admin_settings.csat.cascade_step1') ?> &bull;
+                    <?= _e('admin_settings.csat.cascade_step2_prefix') ?> <a href="/admin/service-centers"><?= _e('admin_settings.csat.cascade_step2_link') ?></a> &bull;
+                    <?= _e('admin_settings.csat.cascade_step3_prefix') ?> <a href="/admin/templates"><?= _e('admin_settings.csat.cascade_step3_link') ?></a>.
                 </div>
             </fieldset>
 
             <div class="flex-between">
-                <a href="/admin/csat" class="btn btn-outline">Abbrechen</a>
+                <a href="/admin/csat" class="btn btn-outline"><?= _e('admin_settings.common.cancel') ?></a>
                 <button type="submit" class="btn btn-primary">
-                    <?= svg_icon('check') ?> CSAT-Einstellungen speichern
+                    <?= svg_icon('check') ?> <?= _e('admin_settings.csat.save_btn') ?>
                 </button>
             </div>
         </form>
@@ -1959,9 +1959,9 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
     <!-- ======================================================================= -->
     <?php
     $pdfSettings = $procurementPdfSettings ?? [
-        'document_title'    => 'Prüf-, Compliance- & Freigabedossier zur Anwendungsbeschaffung',
-        'document_subtitle' => 'Revisionssicherer Nachweis gemäß IT-Governance, Informationssicherheit (ISB) & DSGVO',
-        'footer_text'       => 'ServiceAnker Compliance-Dossier | Vorgang: {request_number}',
+        'document_title'    => __('admin_settings.procurement.default_title'),
+        'document_subtitle' => __('admin_settings.procurement.default_subtitle'),
+        'footer_text'       => __('admin_settings.procurement.default_footer'),
     ];
     ?>
     <div id="tab-procurement" class="tab-content adm-set-panel <?= $activeTab === 'procurement' ? 'active' : '' ?>">
@@ -1969,37 +1969,37 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
             <input type="hidden" name="_csrf_token" value="<?= $csrfToken ?>">
 
             <fieldset class="schema-fieldset mb-lg">
-                <legend>Organisationsweiter PDF-Dossier-Standard</legend>
+                <legend><?= _e('admin_settings.procurement.legend') ?></legend>
 
                 <div class="form-group">
-                    <label for="pdf_document_title">Dokumententitel (Hauptüberschrift im Dossier) *</label>
+                    <label for="pdf_document_title"><?= _e('admin_settings.procurement.title_label') ?></label>
                     <input type="text" id="pdf_document_title" name="document_title" class="form-control"
                            value="<?= e((string) ($pdfSettings['document_title'] ?? '')) ?>" required
-                           placeholder="z. B. Prüf-, Compliance- &amp; Freigabedossier zur Anwendungsbeschaffung">
+                           placeholder="<?= _e('admin_settings.procurement.title_placeholder') ?>">
                 </div>
 
                 <div class="form-group">
-                    <label for="pdf_document_subtitle">Untertitel &amp; Richtlinien-Referenz *</label>
+                    <label for="pdf_document_subtitle"><?= _e('admin_settings.procurement.subtitle_label') ?></label>
                     <input type="text" id="pdf_document_subtitle" name="document_subtitle" class="form-control"
                            value="<?= e((string) ($pdfSettings['document_subtitle'] ?? '')) ?>" required
-                           placeholder="z. B. Revisionssicherer Nachweis gemäß Informationssicherheit &amp; Datenschutz">
+                           placeholder="<?= _e('admin_settings.procurement.subtitle_placeholder') ?>">
                 </div>
 
                 <div class="form-group mb-0">
-                    <label for="pdf_footer_text">Fußzeilentext auf allen Dossier-Seiten *</label>
+                    <label for="pdf_footer_text"><?= _e('admin_settings.procurement.footer_label') ?></label>
                     <input type="text" id="pdf_footer_text" name="footer_text" class="form-control"
                            value="<?= e((string) ($pdfSettings['footer_text'] ?? '')) ?>" required
-                           placeholder="ServiceAnker Freigabedossier | Vorgang: {request_number}">
+                           placeholder="<?= _e('admin_settings.procurement.footer_placeholder') ?>">
                     <small class="form-hint">
-                        Platzhalter <code>{request_number}</code> wird automatisch durch die jeweilige Vorgangsnummer ersetzt.
+                        <?= _e('admin_settings.procurement.footer_hint_before') ?> <code>{request_number}</code> <?= _e('admin_settings.procurement.footer_hint_after') ?>
                     </small>
                 </div>
             </fieldset>
 
             <div class="flex-between">
-                <a href="/admin/settings?tab=procurement" class="btn btn-outline">Zurücksetzen</a>
+                <a href="/admin/settings?tab=procurement" class="btn btn-outline"><?= _e('admin_settings.common.reset') ?></a>
                 <button type="submit" class="btn btn-primary">
-                    <?= svg_icon('check') ?> PDF-Standardeinstellungen speichern
+                    <?= svg_icon('check') ?> <?= _e('admin_settings.procurement.save_btn') ?>
                 </button>
             </div>
         </form>
@@ -2013,14 +2013,14 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
         <div class="card bg-subtle mb-lg">
             <div class="card-header flex-between">
                 <div class="adm-set-title-group">
-                    <h3 class="adm-set-card-title"><?= svg_icon('database') ?> Aktive Datenbank-Konfiguration</h3>
-                    <span class="badge badge-neutral"><?= svg_icon('shield') ?> Teilweise anonymisiert</span>
+                    <h3 class="adm-set-card-title"><?= svg_icon('database') ?> <?= _e('admin_settings.database.active_config_heading') ?></h3>
+                    <span class="badge badge-neutral"><?= svg_icon('shield') ?> <?= _e('admin_settings.database.partially_anonymized') ?></span>
                 </div>
                 <div>
                     <?php if (!empty($dbData['maintenance_mode'])): ?>
-                        <span class="badge badge-warning"><?= svg_icon('warning') ?> Wartungsmodus aktiv</span>
+                        <span class="badge badge-warning"><?= svg_icon('warning') ?> <?= _e('admin_settings.database.maintenance_active') ?></span>
                     <?php else: ?>
-                        <span class="badge badge-success">Produktivbetrieb</span>
+                        <span class="badge badge-success"><?= _e('admin_settings.database.production_mode') ?></span>
                     <?php endif; ?>
                 </div>
             </div>
@@ -2028,28 +2028,28 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
             <div class="card-body">
                 <div class="adm-set-meta-grid">
                     <div>
-                        <div class="adm-set-meta-label">Treiber</div>
+                        <div class="adm-set-meta-label"><?= _e('admin_settings.database.label_driver') ?></div>
                         <div class="adm-set-meta-value text-mono"><?= e(strtoupper((string) ($dbData['driver'] ?? 'MYSQL'))) ?></div>
                     </div>
                     <div>
-                        <div class="adm-set-meta-label">Host / Server</div>
+                        <div class="adm-set-meta-label"><?= _e('admin_settings.database.label_host') ?></div>
                         <div class="adm-set-meta-value text-mono"><?= e((string) ($dbData['host'] ?? '127.0.0.1')) ?>:<?= e((string) ($dbData['port'] ?? '3306')) ?></div>
                     </div>
                     <div>
-                        <div class="adm-set-meta-label">Datenbankname</div>
+                        <div class="adm-set-meta-label"><?= _e('admin_settings.database.label_database') ?></div>
                         <div class="adm-set-meta-value text-mono"><?= e((string) ($dbData['database'] ?? 'serviceanker')) ?></div>
                     </div>
                     <div>
-                        <div class="adm-set-meta-label">Benutzer</div>
+                        <div class="adm-set-meta-label"><?= _e('admin_settings.database.label_user') ?></div>
                         <div class="adm-set-meta-value text-mono"><?= e((string) ($dbData['username'] ?? 'serviceanker_user')) ?></div>
                     </div>
                     <div>
-                        <div class="adm-set-meta-label">Installationsumgebung</div>
+                        <div class="adm-set-meta-label"><?= _e('admin_settings.database.label_environment') ?></div>
                         <div class="adm-set-meta-value"><?= e((string) ($dbData['environment_label'] ?? ($detectedDbEnvironment?->shortLabel() ?? 'Docker'))) ?></div>
                     </div>
                     <div>
-                        <div class="adm-set-meta-label">Konfiguration (.env)</div>
-                        <div class="adm-set-meta-value"><?= !empty($dbData['env_writable']) ? 'Beschreibbar' : 'Schreibgeschützt (Host)' ?></div>
+                        <div class="adm-set-meta-label"><?= _e('admin_settings.database.label_env_config') ?></div>
+                        <div class="adm-set-meta-value"><?= !empty($dbData['env_writable']) ? _e('admin_settings.database.env_writable') : _e('admin_settings.database.env_readonly') ?></div>
                     </div>
                 </div>
             </div>
@@ -2058,7 +2058,7 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
         <?php $dbHard = $dbHardening ?? null; ?>
         <div class="card mb-lg">
             <div class="card-header flex-between">
-                <h3 class="adm-set-card-title"><?= svg_icon('shield') ?> RDBMS-Rollenmodell &amp; Änderungsprotokoll-Härtung</h3>
+                <h3 class="adm-set-card-title"><?= svg_icon('shield') ?> <?= _e('admin_settings.database.hardening_heading') ?></h3>
                 <div>
                     <?php if ($dbHard?->isHardened): ?>
                         <span class="badge badge-success">
@@ -2066,7 +2066,7 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
                         </span>
                     <?php else: ?>
                         <span class="badge badge-warning">
-                            <?= svg_icon('warning') ?> <?= e((string) ($dbHard?->activeTierLabel ?? 'Stufe A: Single-User')) ?> (Ungehärtet)
+                            <?= svg_icon('warning') ?> <?= e((string) ($dbHard?->activeTierLabel ?? __('admin_settings.database.tier_a_fallback'))) ?> <?= _e('admin_settings.database.unhardened_suffix') ?>
                         </span>
                     <?php endif; ?>
                 </div>
@@ -2077,15 +2077,15 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
                     <div class="adm-set-tier-card <?= ($dbHard?->activeTier === 'a') ? 'is-active-a' : '' ?>">
                         <div>
                             <div class="flex-between">
-                                <strong>a) Nur DDL-User</strong>
+                                <strong><?= _e('admin_settings.database.tier_a_title') ?></strong>
                                 <?php if ($dbHard?->activeTier === 'a'): ?>
-                                    <span class="badge badge-primary">Aktiv</span>
+                                    <span class="badge badge-primary"><?= _e('admin_settings.common.active') ?></span>
                                 <?php else: ?>
-                                    <span class="badge badge-neutral">Inaktiv</span>
+                                    <span class="badge badge-neutral"><?= _e('admin_settings.common.inactive') ?></span>
                                 <?php endif; ?>
                             </div>
                             <p class="adm-set-mode-desc">
-                                Klassisches <strong>Single-User-Modell</strong> mit DDL- und DML-Rechten. Das Änderungsprotokoll (<code>audit_logs</code>) ist anwendungsseitig geschützt.
+                                <?= _e('admin_settings.database.tier_a_desc_before') ?> <strong><?= _e('admin_settings.database.tier_a_desc_strong') ?></strong> <?= _e('admin_settings.database.tier_a_desc_mid') ?><code>audit_logs</code><?= _e('admin_settings.database.tier_a_desc_after') ?>
                             </p>
                         </div>
                         <div class="adm-set-tier-env text-mono">
@@ -2097,17 +2097,17 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
                         <div>
                             <div class="flex-between">
                                 <div class="adm-set-title-group">
-                                    <strong>b) mit Runtime-User</strong>
-                                    <span class="badge badge-success">Empfohlen</span>
+                                    <strong><?= _e('admin_settings.database.tier_b_title') ?></strong>
+                                    <span class="badge badge-success"><?= _e('admin_settings.common.recommended') ?></span>
                                 </div>
                                 <?php if ($dbHard?->activeTier === 'b'): ?>
-                                    <span class="badge badge-success">Aktiv</span>
+                                    <span class="badge badge-success"><?= _e('admin_settings.common.active') ?></span>
                                 <?php else: ?>
-                                    <span class="badge badge-neutral">Inaktiv</span>
+                                    <span class="badge badge-neutral"><?= _e('admin_settings.common.inactive') ?></span>
                                 <?php endif; ?>
                             </div>
                             <p class="adm-set-mode-desc">
-                                <strong>Least-Privilege (2 User):</strong> DDL exklusiv für <code>bin/migrate.php</code>; App-User hat nur DML ohne UPDATE/DELETE auf <code>audit_logs</code>.
+                                <strong><?= _e('admin_settings.database.tier_b_desc_strong') ?></strong> <?= _e('admin_settings.database.tier_b_desc_before') ?> <code>bin/migrate.php</code><?= _e('admin_settings.database.tier_b_desc_mid') ?> <code>audit_logs</code>.
                             </p>
                         </div>
                         <div class="adm-set-tier-env text-mono">
@@ -2118,15 +2118,15 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
                     <div class="adm-set-tier-card <?= ($dbHard?->activeTier === 'c') ? 'is-active-c' : '' ?>">
                         <div>
                             <div class="flex-between">
-                                <strong>c) Runtime + Audit-User</strong>
+                                <strong><?= _e('admin_settings.database.tier_c_title') ?></strong>
                                 <?php if ($dbHard?->activeTier === 'c'): ?>
-                                    <span class="badge badge-revisor">Aktiv</span>
+                                    <span class="badge badge-revisor"><?= _e('admin_settings.common.active') ?></span>
                                 <?php else: ?>
-                                    <span class="badge badge-neutral">Inaktiv</span>
+                                    <span class="badge badge-neutral"><?= _e('admin_settings.common.inactive') ?></span>
                                 <?php endif; ?>
                             </div>
                             <p class="adm-set-mode-desc">
-                                <strong>Enterprise-Compliance (3 User):</strong> Wie Stufe B, ergänzt um einen isolierten Read-Only Prüfer-User für SIEM-Systeme und Revision.
+                                <strong><?= _e('admin_settings.database.tier_c_desc_strong') ?></strong> <?= _e('admin_settings.database.tier_c_desc_text') ?>
                             </p>
                         </div>
                         <div class="adm-set-tier-env text-mono">
@@ -2137,31 +2137,31 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
 
                 <div class="adm-set-generator-box">
                     <h3 class="adm-set-card-title mb-lg">
-                        <?= svg_icon('terminal') ?> Interaktiver Grant- &amp; Konfigurations-Generator
+                        <?= svg_icon('terminal') ?> <?= _e('admin_settings.database.generator_heading') ?>
                     </h3>
 
                     <form id="hardening-generator-form">
                         <div class="form-group mb-lg">
-                            <label>Gewünschtes Rollenmodell auswählen</label>
+                            <label><?= _e('admin_settings.database.select_role_model') ?></label>
                             <div class="adm-set-radio-row">
                                 <label class="radio-inline-label">
                                     <input type="radio" name="target_tier" value="a" <?= ($dbHard?->activeTier === 'a') ? 'checked' : '' ?>>
-                                    <span><strong>a) Nur DDL-User</strong> (Single-User)</span>
+                                    <span><strong><?= _e('admin_settings.database.tier_a_title') ?></strong> <?= _e('admin_settings.database.radio_tier_a_suffix') ?></span>
                                 </label>
                                 <label class="radio-inline-label">
                                     <input type="radio" name="target_tier" value="b" <?= ($dbHard?->activeTier === 'b' || !$dbHard?->isHardened) ? 'checked' : '' ?>>
-                                    <span><strong>b) mit Runtime-User</strong> (2-User Least Privilege)</span>
+                                    <span><strong><?= _e('admin_settings.database.tier_b_title') ?></strong> <?= _e('admin_settings.database.radio_tier_b_suffix') ?></span>
                                 </label>
                                 <label class="radio-inline-label">
                                     <input type="radio" name="target_tier" value="c" <?= ($dbHard?->activeTier === 'c') ? 'checked' : '' ?>>
-                                    <span><strong>c) mit Runtime + Audit-User</strong> (3-User Compliance)</span>
+                                    <span><strong><?= _e('admin_settings.database.radio_tier_c_strong') ?></strong> <?= _e('admin_settings.database.radio_tier_c_suffix') ?></span>
                                 </label>
                             </div>
                         </div>
 
                         <div class="adm-set-form-grid mb-lg">
                             <div class="form-group mb-0">
-                                <label for="gen-environment">Installationsumgebung *</label>
+                                <label for="gen-environment"><?= _e('admin_settings.database.gen_env_label') ?></label>
                                 <select id="gen-environment" class="form-control" data-no-search="true" required>
                                     <?php $selectedEnvKey = (string) ($detectedDbEnvironment?->value ?? 'docker_local'); ?>
                                     <?php foreach ($dbEnvironments ?? [] as $envCase): ?>
@@ -2173,52 +2173,52 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
                             </div>
 
                             <div class="form-group mb-0">
-                                <label for="gen-driver">RDBMS-Treiber *</label>
+                                <label for="gen-driver"><?= _e('admin_settings.database.gen_driver_label') ?></label>
                                 <select id="gen-driver" class="form-control" data-no-search="true" required>
-                                    <option value="mysql" <?= ($dbHard?->driver === 'mysql') ? 'selected' : '' ?>>MySQL / MariaDB</option>
-                                    <option value="pgsql" <?= ($dbHard?->driver === 'pgsql') ? 'selected' : '' ?>>PostgreSQL 14+</option>
-                                    <option value="sqlsrv" <?= ($dbHard?->driver === 'sqlsrv') ? 'selected' : '' ?>>Microsoft SQL Server</option>
+                                    <option value="mysql" <?= ($dbHard?->driver === 'mysql') ? 'selected' : '' ?>><?= _e('admin_settings.database.driver_mysql') ?></option>
+                                    <option value="pgsql" <?= ($dbHard?->driver === 'pgsql') ? 'selected' : '' ?>><?= _e('admin_settings.database.driver_pgsql') ?></option>
+                                    <option value="sqlsrv" <?= ($dbHard?->driver === 'sqlsrv') ? 'selected' : '' ?>><?= _e('admin_settings.database.driver_sqlsrv') ?></option>
                                 </select>
                             </div>
 
                             <div class="form-group mb-0">
-                                <label for="gen-database">Datenbankname *</label>
+                                <label for="gen-database"><?= _e('admin_settings.database.gen_database_label') ?></label>
                                 <input type="text" id="gen-database" class="form-control" value="<?= e((string) ($dbHard?->database ?? 'serviceanker')) ?>" required>
                             </div>
 
                             <div class="form-group mb-0">
-                                <label for="gen-app-user">Runtime- / App-User *</label>
+                                <label for="gen-app-user"><?= _e('admin_settings.database.gen_app_user_label') ?></label>
                                 <input type="text" id="gen-app-user" class="form-control" value="<?= e((string) ($dbHard?->runtimeUser ?? 'serviceanker_app')) ?>" required>
                             </div>
 
                             <div class="form-group mb-0">
-                                <label for="gen-app-pass">Runtime-Passwort</label>
-                                <input type="password" id="gen-app-pass" class="form-control" placeholder="Optional">
+                                <label for="gen-app-pass"><?= _e('admin_settings.database.gen_app_pass_label') ?></label>
+                                <input type="password" id="gen-app-pass" class="form-control" placeholder="<?= _e('admin_settings.common.optional') ?>">
                             </div>
 
                             <div id="gen-box-migrator" class="form-group mb-0 <?= ($dbHard?->activeTier === 'a') ? 'd-none' : '' ?>">
-                                <label for="gen-mig-user">Migrations- / DDL-User *</label>
+                                <label for="gen-mig-user"><?= _e('admin_settings.database.gen_mig_user_label') ?></label>
                                 <input type="text" id="gen-mig-user" class="form-control" value="<?= e((string) ($dbHard?->migrationUser ?? 'serviceanker_migrator')) ?>">
                             </div>
 
                             <div id="gen-box-migrator-pass" class="form-group mb-0 <?= ($dbHard?->activeTier === 'a') ? 'd-none' : '' ?>">
-                                <label for="gen-mig-pass">Migrations-Passwort</label>
-                                <input type="password" id="gen-mig-pass" class="form-control" placeholder="Optional">
+                                <label for="gen-mig-pass"><?= _e('admin_settings.database.gen_mig_pass_label') ?></label>
+                                <input type="password" id="gen-mig-pass" class="form-control" placeholder="<?= _e('admin_settings.common.optional') ?>">
                             </div>
 
                             <div id="gen-box-auditor" class="form-group mb-0 <?= ($dbHard?->activeTier === 'c') ? '' : 'd-none' ?>">
-                                <label for="gen-aud-user">Audit- / Prüfer-User *</label>
+                                <label for="gen-aud-user"><?= _e('admin_settings.database.gen_aud_user_label') ?></label>
                                 <input type="text" id="gen-aud-user" class="form-control" value="<?= e((string) ($dbHard?->auditorUser ?? 'serviceanker_auditor')) ?>">
                             </div>
 
                             <div id="gen-box-auditor-pass" class="form-group mb-0 <?= ($dbHard?->activeTier === 'c') ? '' : 'd-none' ?>">
-                                <label for="gen-aud-pass">Audit-Passwort</label>
-                                <input type="password" id="gen-aud-pass" class="form-control" placeholder="Optional">
+                                <label for="gen-aud-pass"><?= _e('admin_settings.database.gen_aud_pass_label') ?></label>
+                                <input type="password" id="gen-aud-pass" class="form-control" placeholder="<?= _e('admin_settings.common.optional') ?>">
                             </div>
 
                             <?php
                             $initialDriver = (string) ($dbHard?->driver ?? 'mysql');
-                            $initialHostLabel = $initialDriver === 'mysql' ? 'MySQL Host-Filter' : 'Datenbank-Schema';
+                            $initialHostLabel = $initialDriver === 'mysql' ? __('admin_settings.database.gen_host_label_mysql') : __('admin_settings.database.gen_host_label_schema');
                             $initialHostValue = match ($initialDriver) {
                                 'pgsql'  => 'public',
                                 'sqlsrv' => 'dbo',
@@ -2227,7 +2227,7 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
                             $initialHostPlaceholder = match ($initialDriver) {
                                 'pgsql'  => 'public',
                                 'sqlsrv' => 'dbo',
-                                default  => '% (Docker) oder localhost',
+                                default  => __('admin_settings.database.gen_host_placeholder_mysql'),
                             };
                             ?>
                             <div class="form-group mb-0">
@@ -2238,10 +2238,10 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
 
                         <div class="action-group">
                             <button type="submit" class="btn btn-secondary">
-                                <?= svg_icon('terminal') ?> SQL-Grant-Skript &amp; .env generieren
+                                <?= svg_icon('terminal') ?> <?= _e('admin_settings.database.gen_submit_btn') ?>
                             </button>
                             <button type="button" class="btn btn-outline" id="btn-verify-hardening">
-                                <?= svg_icon('shield') ?> Härtungsstatus &amp; Berechtigungen live prüfen
+                                <?= svg_icon('shield') ?> <?= _e('admin_settings.database.gen_verify_btn') ?>
                             </button>
                         </div>
                     </form>
@@ -2252,34 +2252,34 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
                         <div class="grid-two-col mb-lg">
                             <div>
                                 <div class="adm-set-code-header">
-                                    <strong>1. RDBMS-Berechtigungsskript (im DBMS ausführen):</strong>
+                                    <strong><?= _e('admin_settings.database.result_sql_heading') ?></strong>
                                     <div class="action-group">
                                         <button type="button" class="btn btn-outline btn-sm" data-copy-hardening="hardening-sql-output">
-                                            <?= svg_icon('copy') ?> Kopieren
+                                            <?= svg_icon('copy') ?> <?= _e('admin_settings.common.copy') ?>
                                         </button>
                                         <button type="button" class="btn btn-outline btn-sm" id="btn-download-hardening-sql">
-                                            <?= svg_icon('download') ?> Als .sql
+                                            <?= svg_icon('download') ?> <?= _e('admin_settings.database.download_sql_btn') ?>
                                         </button>
                                     </div>
                                 </div>
-                                <textarea id="hardening-sql-output" class="adm-set-code-textarea" readonly aria-label="RDBMS-Berechtigungsskript"></textarea>
+                                <textarea id="hardening-sql-output" class="adm-set-code-textarea" readonly aria-label="<?= _e('admin_settings.database.sql_textarea_aria') ?>"></textarea>
                             </div>
 
                             <div>
                                 <div class="adm-set-code-header">
-                                    <strong>2. Konfiguration für die Datei <code>.env</code>:</strong>
+                                    <strong><?= _e('admin_settings.database.result_env_before') ?> <code>.env</code> <?= _e('admin_settings.database.result_env_after') ?></strong>
                                     <button type="button" class="btn btn-outline btn-sm" data-copy-hardening="hardening-env-output">
-                                        <?= svg_icon('copy') ?> Kopieren
+                                        <?= svg_icon('copy') ?> <?= _e('admin_settings.common.copy') ?>
                                     </button>
                                 </div>
-                                <textarea id="hardening-env-output" class="adm-set-code-textarea is-env" readonly aria-label=".env Konfiguration"></textarea>
+                                <textarea id="hardening-env-output" class="adm-set-code-textarea is-env" readonly aria-label="<?= _e('admin_settings.database.env_textarea_aria') ?>"></textarea>
                             </div>
                         </div>
 
                         <div id="hardening-instructions-panel" class="adm-set-env-guide">
                             <div class="adm-set-env-guide-header">
-                                <strong class="adm-set-card-title"><?= svg_icon('server') ?> Nächste Schritte nach Installationsumgebung</strong>
-                                <div id="hardening-env-tabs" class="adm-set-env-tabs" role="tablist" aria-label="Installationsumgebung wählen"></div>
+                                <strong class="adm-set-card-title"><?= svg_icon('server') ?> <?= _e('admin_settings.database.next_steps_heading') ?></strong>
+                                <div id="hardening-env-tabs" class="adm-set-env-tabs" role="tablist" aria-label="<?= _e('admin_settings.database.next_steps_tabs_aria') ?>"></div>
                             </div>
                             <div id="hardening-env-warnings" class="adm-set-env-warnings d-none"></div>
                             <div id="hardening-env-steps" class="adm-set-env-steps"></div>
@@ -2288,7 +2288,7 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
 
                     <div id="hardening-verification-box" class="adm-set-results-area d-none">
                         <h3 class="adm-set-card-title mb-lg">
-                            <?= svg_icon('shield') ?> Ergebnisse der Live-Berechtigungsprüfung
+                            <?= svg_icon('shield') ?> <?= _e('admin_settings.database.verify_results_heading') ?>
                         </h3>
                         <div id="hardening-checks-list" class="adm-set-checks-list"></div>
                     </div>
@@ -2298,7 +2298,7 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
 
         <div class="card">
             <div class="card-header">
-                <h3 class="adm-set-card-title"><?= svg_icon('refresh-cw') ?> Live-Migrationsassistent (Bring Your Own Database)</h3>
+                <h3 class="adm-set-card-title"><?= svg_icon('refresh-cw') ?> <?= _e('admin_settings.database.wizard_heading') ?></h3>
             </div>
 
             <div class="card-body">
@@ -2309,81 +2309,81 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
                       data-env-writable="<?= !empty($dbData['env_writable']) ? '1' : '0' ?>">
                     <div class="adm-set-form-grid mb-lg">
                         <div class="form-group mb-0">
-                            <label for="target-driver">Ziel-Datenbanksystem *</label>
+                            <label for="target-driver"><?= _e('admin_settings.database.target_driver_label') ?></label>
                             <select id="target-driver" class="form-control" data-no-search="true" required>
-                                <option value="sqlsrv">Microsoft SQL Server (T-SQL / sqlsrv)</option>
-                                <option value="pgsql">PostgreSQL 14+ (pdo_pgsql)</option>
-                                <option value="mysql">Externes MySQL 8.x / MariaDB (pdo_mysql)</option>
+                                <option value="sqlsrv"><?= _e('admin_settings.database.target_driver_sqlsrv') ?></option>
+                                <option value="pgsql"><?= _e('admin_settings.database.target_driver_pgsql') ?></option>
+                                <option value="mysql"><?= _e('admin_settings.database.target_driver_mysql') ?></option>
                             </select>
                         </div>
 
                         <div class="form-group mb-0">
-                            <label for="target-host">Host / IP-Adresse *</label>
-                            <input type="text" id="target-host" class="form-control" placeholder="z. B. sqlserver.corp.local" required>
+                            <label for="target-host"><?= _e('admin_settings.database.target_host_label') ?></label>
+                            <input type="text" id="target-host" class="form-control" placeholder="<?= _e('admin_settings.database.target_host_placeholder') ?>" required>
                         </div>
 
                         <div class="form-group mb-0">
-                            <label for="target-port">TCP-Port *</label>
+                            <label for="target-port"><?= _e('admin_settings.database.target_port_label') ?></label>
                             <input type="number" id="target-port" class="form-control" value="1433" required>
-                            <small class="form-hint" id="port-hint">Standard-Port für MS-SQL: 1433</small>
+                            <small class="form-hint" id="port-hint"><?= _e('admin_settings.database.target_port_hint') ?></small>
                         </div>
 
                         <div class="form-group mb-0">
-                            <label for="target-database">Datenbankname *</label>
+                            <label for="target-database"><?= _e('admin_settings.database.target_database_label') ?></label>
                             <input type="text" id="target-database" class="form-control" value="serviceanker_prod" required>
-                            <small class="form-hint">Ziel-Datenbank muss bereits existieren.</small>
+                            <small class="form-hint"><?= _e('admin_settings.database.target_database_hint') ?></small>
                         </div>
 
                         <div class="form-group mb-0">
-                            <label for="target-username">Benutzername *</label>
+                            <label for="target-username"><?= _e('admin_settings.database.target_username_label') ?></label>
                             <input type="text" id="target-username" class="form-control" placeholder="sa_serviceanker" required>
-                            <small class="form-hint">Benötigt DDL-Rechte (CREATE, ALTER, DROP).</small>
+                            <small class="form-hint"><?= _e('admin_settings.database.target_username_hint') ?></small>
                         </div>
 
                         <div class="form-group mb-0">
-                            <label for="target-password">Passwort *</label>
+                            <label for="target-password"><?= _e('admin_settings.database.target_password_label') ?></label>
                             <input type="password" id="target-password" class="form-control" required>
                         </div>
                     </div>
 
                     <div id="sqlsrv-options" class="adm-set-driver-options mb-lg">
-                        <strong>Optionen für Microsoft SQL Server:</strong>
+                        <strong><?= _e('admin_settings.database.sqlsrv_options_title') ?></strong>
                         <div class="adm-set-radio-row">
                             <label class="radio-inline-label">
                                 <input type="checkbox" id="sqlsrv-trust-cert" checked>
-                                <span>Server-Zertifikat vertrauen (Self-Signed / Internal CA)</span>
+                                <span><?= _e('admin_settings.database.sqlsrv_trust_cert') ?></span>
                             </label>
                             <label class="radio-inline-label">
                                 <input type="checkbox" id="sqlsrv-encrypt" checked>
-                                <span>Verbindung verschlüsseln (Encrypt=true)</span>
+                                <span><?= _e('admin_settings.database.sqlsrv_encrypt') ?></span>
                             </label>
                         </div>
                     </div>
 
                     <div id="pgsql-options" class="adm-set-driver-options mb-lg d-none">
-                        <strong>Optionen für PostgreSQL:</strong>
+                        <strong><?= _e('admin_settings.database.pgsql_options_title') ?></strong>
                         <div class="form-group adm-set-input-medium mb-0 mt-lg">
-                            <label for="pgsql-ssl-mode">SSL-Modus</label>
+                            <label for="pgsql-ssl-mode"><?= _e('admin_settings.database.pgsql_ssl_mode_label') ?></label>
                             <select id="pgsql-ssl-mode" class="form-control" data-no-search="true">
-                                <option value="prefer" selected>prefer (Fallback erlaubt)</option>
-                                <option value="require">require (SSL zwingend)</option>
-                                <option value="disable">disable (Klartext)</option>
+                                <option value="prefer" selected><?= _e('admin_settings.database.pgsql_ssl_prefer') ?></option>
+                                <option value="require"><?= _e('admin_settings.database.pgsql_ssl_require') ?></option>
+                                <option value="disable"><?= _e('admin_settings.database.pgsql_ssl_disable') ?></option>
                             </select>
                         </div>
                     </div>
 
                     <div class="adm-set-mig-actions">
                         <button type="button" id="btn-test-conn" class="btn btn-secondary">
-                            <?= svg_icon('plug') ?> 1. Verbindung testen &amp; DDL prüfen
+                            <?= svg_icon('plug') ?> <?= _e('admin_settings.database.btn_test_conn') ?>
                         </button>
 
                         <button type="button" id="btn-start-mig" class="btn btn-primary" disabled>
-                            <?= svg_icon('refresh-cw') ?> 2. Live-Migration starten
+                            <?= svg_icon('refresh-cw') ?> <?= _e('admin_settings.database.btn_start_mig') ?>
                         </button>
 
                         <?php if (!empty($dbData['maintenance_mode'])): ?>
                             <button type="button" id="btn-cancel-mig" class="btn btn-outline text-danger">
-                                <?= svg_icon('warning') ?> Wartungsmodus aufheben
+                                <?= svg_icon('warning') ?> <?= _e('admin_settings.database.btn_cancel_mig') ?>
                             </button>
                         <?php endif; ?>
                     </div>
@@ -2391,7 +2391,7 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
 
                 <div id="migration-progress-card" class="adm-set-mig-progress d-none">
                     <div class="flex-between">
-                        <strong id="progress-phase-label">Initialisiere Migration...</strong>
+                        <strong id="progress-phase-label"><?= _e('admin_settings.database.progress_init') ?></strong>
                         <span id="progress-percent-label" class="text-mono fw-bold text-primary">0%</span>
                     </div>
 
@@ -2400,8 +2400,8 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
                     </div>
 
                     <div class="flex-between">
-                        <span class="adm-set-meta-label mb-0">Echtzeit-Migrationsprotokoll</span>
-                        <span id="progress-detail-label" class="text-mono text-muted">Bereit</span>
+                        <span class="adm-set-meta-label mb-0"><?= _e('admin_settings.database.progress_log_label') ?></span>
+                        <span id="progress-detail-label" class="text-mono text-muted"><?= _e('admin_settings.database.progress_ready') ?></span>
                     </div>
 
                     <div id="migration-console-log" class="adm-set-console"></div>
@@ -2431,13 +2431,14 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
                 $docVisEffectiveCount++;
             }
         }
+        $todayDocFormatted = format_date(new \DateTimeImmutable('now', new \DateTimeZone('UTC')));
         ?>
 
         <?php if (!empty($docVisGroups)): ?>
             <div class="card mb-lg">
                 <div class="card-header flex-between">
-                    <h3 class="adm-set-card-title"><?= svg_icon('book-open') ?> Sichtbarkeit der Benutzer-Handbücher</h3>
-                    <span class="badge badge-neutral"><?= (int) $docVisEffectiveCount ?> / <?= count($docVisItems) ?> für Benutzer sichtbar</span>
+                    <h3 class="adm-set-card-title"><?= svg_icon('book-open') ?> <?= _e('admin_settings.docs.visibility_heading') ?></h3>
+                    <span class="badge badge-neutral"><?= _e('admin_settings.docs.visibility_count_badge', ['visible' => $docVisEffectiveCount, 'total' => count($docVisItems)]) ?></span>
                 </div>
                 <div class="card-body">
                     <form method="POST" action="/admin/settings/documentation/visibility">
@@ -2469,16 +2470,16 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
                                                     <?php if ($reqMod instanceof \App\Enums\SystemModule): ?>
                                                         <?php if (!$item->isModuleActive): ?>
                                                             <span class="badge badge-danger">
-                                                                <?= svg_icon('warning') ?> Modul &bdquo;<?= e($reqMod->label()) ?>&ldquo; inaktiv (automatisch ausgeblendet)
+                                                                <?= svg_icon('warning') ?> <?= _e('admin_settings.docs.module_inactive_hidden_badge', ['module' => $reqMod->label()]) ?>
                                                             </span>
                                                         <?php else: ?>
                                                             <span class="badge badge-success">
-                                                                <?= svg_icon('check') ?> Modul &bdquo;<?= e($reqMod->label()) ?>&ldquo; aktiv
+                                                                <?= svg_icon('check') ?> <?= _e('admin_settings.common.module_active_badge', ['module' => $reqMod->label()]) ?>
                                                             </span>
                                                         <?php endif; ?>
                                                     <?php else: ?>
                                                         <span class="badge badge-neutral">
-                                                            Basiskomponente (modulunabhängig)
+                                                            <?= _e('admin_settings.common.base_component') ?>
                                                         </span>
                                                     <?php endif; ?>
                                                 </div>
@@ -2487,11 +2488,11 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
 
                                         <div>
                                             <?php if ($item->effectiveVisible): ?>
-                                                <span class="badge badge-success">Sichtbar</span>
+                                                <span class="badge badge-success"><?= _e('admin_settings.docs.status_visible') ?></span>
                                             <?php elseif (!$item->isModuleActive): ?>
-                                                <span class="badge badge-neutral">Modul inaktiv</span>
+                                                <span class="badge badge-neutral"><?= _e('admin_settings.docs.status_module_inactive') ?></span>
                                             <?php else: ?>
-                                                <span class="badge badge-warning">Ausgeblendet</span>
+                                                <span class="badge badge-warning"><?= _e('admin_settings.docs.status_hidden') ?></span>
                                             <?php endif; ?>
                                         </div>
                                     </div>
@@ -2501,7 +2502,7 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
 
                         <div class="form-actions-end">
                             <button type="submit" class="btn btn-primary">
-                                <?= svg_icon('check-circle') ?> Sichtbarkeit speichern
+                                <?= svg_icon('check-circle') ?> <?= _e('admin_settings.docs.save_visibility_btn') ?>
                             </button>
                         </div>
                     </form>
@@ -2512,16 +2513,16 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
         <div class="adm-set-toolbar-bar mb-lg">
             <div>
                 <div class="adm-doc-badges">
-                    <span class="badge badge-info">Documentation-as-Code</span>
-                    <span class="badge badge-success">Integrität synchron</span>
+                    <span class="badge badge-info"><?= _e('admin_settings.docs.badge_doc_as_code') ?></span>
+                    <span class="badge badge-success"><?= _e('admin_settings.docs.badge_sync_integrity') ?></span>
                     <span class="badge badge-neutral">docs/<?= e($tabSelectedDoc) ?></span>
-                    <span class="text-muted">Dateigröße: <?= e(number_format((int) ($techDocSize ?? 0), 0, ',', '.')) ?> Bytes</span>
+                    <span class="text-muted"><?= _e('admin_settings.docs.file_size_bytes', ['bytes' => format_number((int) ($techDocSize ?? 0), 0)]) ?></span>
                 </div>
-                <h3 class="adm-doc-title"><?= e((string) ($selectedDocTitle ?? 'Dokumentation')) ?></h3>
+                <h3 class="adm-doc-title"><?= e((string) ($selectedDocTitle ?? __('admin_settings.docs.default_title'))) ?></h3>
             </div>
             <div class="action-group">
                 <a href="/documentation/admin?doc=<?= urlencode($tabSelectedDoc) ?>" class="btn btn-outline btn-sm">
-                    <?= svg_icon('external-link') ?> Im Dokumentations-Center öffnen
+                    <?= svg_icon('external-link') ?> <?= _e('admin_settings.docs.open_in_center_btn') ?>
                 </a>
             </div>
         </div>
@@ -2529,72 +2530,72 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
         <div class="doc-explorer-container">
             <div class="doc-explorer-sidebar">
                 <div class="doc-explorer-sidebar-header">
-                    <strong class="doc-explorer-sidebar-title"><?= svg_icon('book-open') ?> Dokumente (/docs)</strong>
-                    <span class="badge badge-neutral"><?= (int) $tabDocCount ?> Dateien</span>
+                    <strong class="doc-explorer-sidebar-title"><?= svg_icon('book-open') ?> <?= _e('admin_settings.docs.sidebar_title') ?></strong>
+                    <span class="badge badge-neutral"><?= _e('admin_settings.docs.file_count_badge', ['count' => $tabDocCount]) ?></span>
                 </div>
-                <input type="search" id="doc-filter-input" class="form-control form-control-sm doc-explorer-search" placeholder="Dokument filtern..." aria-label="Dokument filtern">
+                <input type="search" id="doc-filter-input" class="form-control form-control-sm doc-explorer-search" placeholder="<?= _e('admin_settings.docs.filter_placeholder') ?>" aria-label="<?= _e('admin_settings.docs.filter_placeholder') ?>">
 
                 <div class="doc-explorer-list" id="doc-catalog-list">
                     <?php if (!empty($docCatalog['master'])): ?>
-                        <div class="doc-category-title"><?= svg_icon('book-open') ?> Master-Dokumentation</div>
+                        <div class="doc-category-title"><?= svg_icon('book-open') ?> <?= _e('admin_settings.docs.cat_master') ?></div>
                         <?php foreach ($docCatalog['master'] as $doc): ?>
                             <a href="/admin/settings?tab=documentation&doc=<?= urlencode((string) $doc['path']) ?>" class="doc-item-link <?= $tabSelectedDoc === $doc['path'] ? 'active' : '' ?>" data-name="<?= e(strtolower((string) $doc['title'] . ' ' . (string) $doc['filename'])) ?>">
                                 <span class="doc-item-title"><?= e((string) $doc['title']) ?></span>
                                 <div class="doc-item-meta">
                                     <span><?= e((string) $doc['filename']) ?></span>
-                                    <span><?= e(number_format(((int) $doc['size']) / 1024, 1, ',', '.')) ?> KB</span>
+                                    <span><?= _e('admin_settings.docs.size_kb', ['size' => format_number(((int) $doc['size']) / 1024, 1)]) ?></span>
                                 </div>
                             </a>
                         <?php endforeach; ?>
                     <?php endif; ?>
 
                     <?php if (!empty($docCatalog['module_user_manuals'])): ?>
-                        <div class="doc-category-title"><?= svg_icon('layers') ?> Modul-Handbücher (Anwender)</div>
+                        <div class="doc-category-title"><?= svg_icon('layers') ?> <?= _e('admin_settings.docs.cat_module_user') ?></div>
                         <?php foreach ($docCatalog['module_user_manuals'] as $doc): ?>
                             <a href="/admin/settings?tab=documentation&doc=<?= urlencode((string) $doc['path']) ?>" class="doc-item-link <?= $tabSelectedDoc === $doc['path'] ? 'active' : '' ?>" data-name="<?= e(strtolower((string) $doc['title'] . ' ' . (string) $doc['filename'])) ?>">
                                 <span class="doc-item-title"><?= e((string) $doc['title']) ?></span>
                                 <div class="doc-item-meta">
                                     <span><?= e((string) $doc['filename']) ?></span>
-                                    <span><?= e(number_format(((int) $doc['size']) / 1024, 1, ',', '.')) ?> KB</span>
+                                    <span><?= _e('admin_settings.docs.size_kb', ['size' => format_number(((int) $doc['size']) / 1024, 1)]) ?></span>
                                 </div>
                             </a>
                         <?php endforeach; ?>
                     <?php endif; ?>
 
                     <?php if (!empty($docCatalog['module_admin_manuals'])): ?>
-                        <div class="doc-category-title"><?= svg_icon('settings') ?> Modul-Handbücher (Administration)</div>
+                        <div class="doc-category-title"><?= svg_icon('settings') ?> <?= _e('admin_settings.docs.cat_module_admin') ?></div>
                         <?php foreach ($docCatalog['module_admin_manuals'] as $doc): ?>
                             <a href="/admin/settings?tab=documentation&doc=<?= urlencode((string) $doc['path']) ?>" class="doc-item-link <?= $tabSelectedDoc === $doc['path'] ? 'active' : '' ?>" data-name="<?= e(strtolower((string) $doc['title'] . ' ' . (string) $doc['filename'])) ?>">
                                 <span class="doc-item-title"><?= e((string) $doc['title']) ?></span>
                                 <div class="doc-item-meta">
                                     <span><?= e((string) $doc['filename']) ?></span>
-                                    <span><?= e(number_format(((int) $doc['size']) / 1024, 1, ',', '.')) ?> KB</span>
+                                    <span><?= _e('admin_settings.docs.size_kb', ['size' => format_number(((int) $doc['size']) / 1024, 1)]) ?></span>
                                 </div>
                             </a>
                         <?php endforeach; ?>
                     <?php endif; ?>
 
                     <?php if (!empty($docCatalog['architecture'])): ?>
-                        <div class="doc-category-title"><?= svg_icon('shield') ?> Architektur &amp; Richtlinien</div>
+                        <div class="doc-category-title"><?= svg_icon('shield') ?> <?= _e('admin_settings.docs.cat_architecture') ?></div>
                         <?php foreach ($docCatalog['architecture'] as $doc): ?>
                             <a href="/admin/settings?tab=documentation&doc=<?= urlencode((string) $doc['path']) ?>" class="doc-item-link <?= $tabSelectedDoc === $doc['path'] ? 'active' : '' ?>" data-name="<?= e(strtolower((string) $doc['title'] . ' ' . (string) $doc['filename'])) ?>">
                                 <span class="doc-item-title"><?= e((string) $doc['title']) ?></span>
                                 <div class="doc-item-meta">
                                     <span><?= e((string) $doc['filename']) ?></span>
-                                    <span><?= e(number_format(((int) $doc['size']) / 1024, 1, ',', '.')) ?> KB</span>
+                                    <span><?= _e('admin_settings.docs.size_kb', ['size' => format_number(((int) $doc['size']) / 1024, 1)]) ?></span>
                                 </div>
                             </a>
                         <?php endforeach; ?>
                     <?php endif; ?>
 
                     <?php if (!empty($docCatalog['features'])): ?>
-                        <div class="doc-category-title"><?= svg_icon('sparkles') ?> Feature-Spezifikationen</div>
+                        <div class="doc-category-title"><?= svg_icon('sparkles') ?> <?= _e('admin_settings.docs.cat_features') ?></div>
                         <?php foreach ($docCatalog['features'] as $doc): ?>
                             <a href="/admin/settings?tab=documentation&doc=<?= urlencode((string) $doc['path']) ?>" class="doc-item-link <?= $tabSelectedDoc === $doc['path'] ? 'active' : '' ?>" data-name="<?= e(strtolower((string) $doc['title'] . ' ' . (string) $doc['filename'])) ?>">
                                 <span class="doc-item-title"><?= e((string) $doc['title']) ?></span>
                                 <div class="doc-item-meta">
                                     <span><?= e((string) $doc['filename']) ?></span>
-                                    <span><?= e(number_format(((int) $doc['size']) / 1024, 1, ',', '.')) ?> KB</span>
+                                    <span><?= _e('admin_settings.docs.size_kb', ['size' => format_number(((int) $doc['size']) / 1024, 1)]) ?></span>
                                 </div>
                             </a>
                         <?php endforeach; ?>
@@ -2607,8 +2608,8 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
                     <div id="top"></div>
                     <?= $techDocHtml ?? '' ?>
                     <div class="doc-viewer-footer">
-                        <p class="adm-doc-footer-text">ServiceAnker Documentation-as-Code &bull; Stand: <?= e(date('Y-m-d')) ?></p>
-                        <a href="#top" class="btn btn-outline btn-sm"><?= svg_icon('arrow-up') ?> Nach oben</a>
+                        <p class="adm-doc-footer-text"><?= _e('admin_settings.docs.footer_with_date', ['date' => $todayDocFormatted]) ?></p>
+                        <a href="#top" class="btn btn-outline btn-sm"><?= svg_icon('arrow-up') ?> <?= _e('admin_settings.common.scroll_to_top') ?></a>
                     </div>
                 </div>
             </div>

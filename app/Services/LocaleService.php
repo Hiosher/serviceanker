@@ -171,9 +171,14 @@ final class LocaleService
                 array_unshift($enabledLocales, $defaultLocale);
             }
         } else {
-            // Standard vor Abschluss von M4: nur Standardsprache aktiviert (z. B. ['de']),
-            // sofern kein expliziter Admin- oder .env-Eintrag vorliegt.
+            // Standard ab M4-Go-Live (F-074): Deutsch und Englisch sind produktiv freigegeben,
+            // sofern kein expliziter Admin- oder .env-Eintrag (`APP_ENABLED_LOCALES`) vorliegt.
             $enabledLocales = [$defaultLocale];
+            foreach (['de', 'en'] as $goLiveCode) {
+                if (in_array($goLiveCode, $installedCodes, true) && !in_array($goLiveCode, $enabledLocales, true)) {
+                    $enabledLocales[] = $goLiveCode;
+                }
+            }
         }
 
         $detectBrowserLocale = $dbDetect ?? DemoMode::isEnabled();

@@ -5,6 +5,7 @@ namespace App\Controllers\Api;
 
 use App\Core\Request;
 use App\Core\Response;
+use App\Core\Translator;
 use App\Exceptions\ScimException;
 use App\Models\ScimApiToken;
 use App\Services\ScimProvisioningService;
@@ -42,7 +43,7 @@ final readonly class ScimApiController
         try {
             $data = $this->scimService->getSchema($id);
             if ($data === null) {
-                throw new ScimException("Schema '{$id}' nicht gefunden.", 404);
+                throw new ScimException(Translator::trans('admin_settings.scim.api.schema_not_found', ['id' => $id]), 404);
             }
             Response::scim($data, 200);
         } catch (Throwable $e) {
@@ -67,7 +68,7 @@ final readonly class ScimApiController
             $baseUrl = $this->getBaseUrl($request);
             $data = $this->scimService->getResourceType($id, $baseUrl);
             if ($data === null) {
-                throw new ScimException("ResourceType '{$id}' nicht gefunden.", 404);
+                throw new ScimException(Translator::trans('admin_settings.scim.api.resource_type_not_found', ['id' => $id]), 404);
             }
             Response::scim($data, 200);
         } catch (Throwable $e) {
@@ -254,7 +255,7 @@ final readonly class ScimApiController
         }
         Response::scim([
             'schemas' => ['urn:ietf:params:scim:api:messages:2.0:Error'],
-            'detail'  => 'Interner Serverfehler bei der SCIM-Verarbeitung.',
+            'detail'  => Translator::trans('admin_settings.scim.api.internal_error'),
             'status'  => '500',
         ], 500);
     }

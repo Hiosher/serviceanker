@@ -137,12 +137,12 @@ Alle administrativen Funktionen sind rollenbasiert geschützt. Schreibende Opera
 
 ### 1.2 Erstanmeldung, Zugangsdaten & Seeding-Auswahl
 
-Beim Deployment (via `./deploy.sh`, `deploy.ps1`, `php cli/setup_baremetal.php` oder deklarativ über `.env` mit `SEED_TEST_DATA`) kann der gewünschte Seeding-Umfang festgelegt werden:
+Beim Deployment (via `./deploy.sh`, `deploy.ps1`, `php cli/setup_baremetal.php` oder deklarativ über `.env` mit `SEED_TEST_DATA` und `APP_LOCALE`) können sowohl die Initialsprache (`de` oder `en`, per CLI via `--locale=de|en`) als auch der gewünschte Seeding-Umfang festgelegt werden:
 
-1. **Option 1: Nur Basis / Core (`SEED_TEST_DATA=false` bzw. `php cli/seed.php --core-only`):**
-   * **Empfohlen für den Produktivbetrieb:** Initialisiert ausschließlich die 6 ITIL-Standardrollen, Berechtigungen und das System-Admin-Konto `admin` (sowie operative Vorlagen und SLA-Profile).
+1. **Option 1: Nur Basis / Core (`SEED_TEST_DATA=false` bzw. `php cli/seed.php --core-only --locale=de|en`):**
+   * **Empfohlen für den Produktivbetrieb:** Initialisiert ausschließlich die 6 ITIL-Standardrollen, Berechtigungen und das System-Admin-Konto `admin` (sowie operative Vorlagen, Blueprints und SLA-Profile in der gewählten Initialsprache).
    * **Keine Testdaten:** Es werden keine Test-Benutzer, keine Beispiel-Tickets, keine CMDB-Assets und keine IRM-Testdaten eingespielt.
-2. **Option 2: Vollständig mit Testdaten (`SEED_TEST_DATA=true` bzw. `php cli/seed.php --with-test-data`):**
+2. **Option 2: Vollständig mit Testdaten (`SEED_TEST_DATA=true` bzw. `php cli/seed.php --with-test-data --locale=de|en`):**
    * **Empfohlen für Entwicklungs-, Demo- und Staging-Umgebungen:** Initialisiert alle 6 vorkonfigurierten Rollenkonten, 2 Beispiel-Tickets (`INC-2026-00001` und `SRQ-2026-00002`), 4 CMDB-Assets, KEDB-Einträge, Wissensdatenbank-Artikel und IRM-Testdaten.
 
 * **URL:** `http://localhost:8080/login`
@@ -210,11 +210,17 @@ Die Grundeinstellungen des Systems werden in der Datei `.env` im Anwendungs-Haup
 APP_ENV=production
 APP_DEBUG=false
 DISPLAY_ERRORS=Off
-APP_URL=https://itsm.ihre-domain.de
+APP_URL=https://itsm.beispiel-domain.de
 APP_PORT=8080
 APP_TIMEZONE=UTC
 APP_DISPLAY_TIMEZONE=Europe/Berlin
+APP_LOCALE=de
+APP_FALLBACK_LOCALE=de
+# Optionaler Override freigegebener Sprachen (leer = Steuerung über /admin/settings?tab=system):
+APP_ENABLED_LOCALES=
 ```
+
+* **Sprache & Lokalisierung (`/admin/settings?tab=system`):** In der Karte *„Sprache & Lokalisierung“* legst du die Instanz-Standardsprache fest, aktivierst oder deaktivierst installierte Sprachpakete (standardmäßig sind **Deutsch** und **Englisch** aktiv, inkl. Anzeige des Abdeckungsgrads) und steuerst optional die automatische Browser-Spracherkennung (`Accept-Language`) für Gäste und die Demo-Umgebung. Jede Änderung wird im Änderungsprotokoll (Audit-Log) protokolliert. Ist `APP_ENABLED_LOCALES` in `.env` gesetzt, hat diese Vorgabe Vorrang vor den Datenbank-Schaltern.
 
 ### 2.2 Kryptografischer Schlüssel (APP_KEY)
 Der `APP_KEY` ist das fundamentale Master-Secret für die AES-256-GCM Verschlüsselung aller Drittsystem-Passwörter (LDAP, IMAP, SMTP, MS Graph Secrets).
@@ -786,7 +792,7 @@ Die E-Mail-Funktionen sind in der Sidebar unter **Administration → E-Mail** (`
 * **Postfächer:** Verwaltung und Anbindung von Microsoft Graph- und IMAP/SMTP-Konten (`MailAccountController`).
 * **Service-Center:** Matrix zur Zuordnung von Eingangs- und Ausgangspostfächern, Absendernamen und E-Mail-Signaturen je Service-Center.
 * **Warteschlange & Ingest:** Asynchrone SMTP-Queue überwachen, Batch-Retry für fehlgeschlagene E-Mails und Audit-Logs eingehender E-Mails (`MailMonitorController`).
-* **Vorlagen (System-E-Mail-Vorlagen):** Zentrale Bearbeitung aller automatisch versendeten System-Mails (Ticketing, SLA, CSAT, Anwendungsbeschaffung inkl. Benachrichtigung über eingehende Hersteller-E-Mails, Statusseite, Kennwort-Reset – gefiltert nach aktivierten Modulen). Unterstützt globale Vorlagen, optionale Überschreibungen pro Service-Center (Fallback auf Global), Aktiv-/Inaktiv-Schalter (mit Sperre für Sicherheits-Pflicht-Mails wie `auth.password_reset`), klickbare Platzhalter-Chips inkl. `{signature}` und optionalen Bedingungsblöcken (`{#key}...{/key}`) sowie Zurücksetzen auf Systemstandard bzw. Entfernen von Center-Überschreibungen (`MailAdministrationController`).
+* **Vorlagen (System-E-Mail-Vorlagen):** Zentrale, mehrsprachige Bearbeitung aller 17 automatisch versendeten System-Mails (Ticketing, SLA, CSAT, Anwendungsbeschaffung inkl. Benachrichtigung über eingehende Hersteller-E-Mails, Statusseite, Kennwort-Reset – gefiltert nach aktivierten Modulen). Unterstützt eine Sprach-Auswahl für alle aktivierten Sprachen, globale Vorlagen, optionale Überschreibungen pro Service-Center (4-stufige Kaskade: Service-Center + Sprache → Global + Sprache → Systemstandard der Zielsprache → Rückfallsprache), Aktiv-/Inaktiv-Schalter (mit Sperre für Sicherheits-Pflicht-Mails wie `auth.password_reset`), klickbare Platzhalter-Chips inkl. `{signature}` und optionalen Bedingungsblöcken (`{#key}...{/key}`) sowie Zurücksetzen auf den Systemstandard bzw. Entfernen von Center-Überschreibungen (`MailAdministrationController`). Interne Empfänger erhalten System-Mails automatisch in ihrer persönlichen Anzeigesprache; externe Empfänger und Abschlussverteiler erhalten sie in der Instanz-Standardsprache.
 * **Einstellungen:** Globale Schleifenschutz-Parameter, Rate-Limits, Dateianhangsbeschränkungen und Fallback-Absender (`MailAdministrationController`).
 
 ### 10.1 IMAP- & POP3-Postfächer anbinden
@@ -909,7 +915,7 @@ Unter **Administration → KI & Sprachmodelle** (`/admin/llm`, `LlmController`):
   * **Triage & Auto-Klassifikation (`ticket_triage`):** Deterministische Klassifikation von Incident vs. Service Request.
   * **Wissensartikel-Entwurf (`kb_draft`):** Redaktionelle Aufbereitung gelöster Tickets für die Knowledge Base.
   * **Herstellerunterlagen- & Gate-Analyse (`procurement_doc_analysis`):** Strukturierte Extraktion von Sicherheits-, Datenschutz- und Architekturmerkmalen aus PDF-/Textdokumenten für die Anwendungsbeschaffung.
-* **Prompt-Editor mit Variablen:** Klickbare Badges (z. B. `{{ticket_title}}`, `{{customer_name}}`, `{{history}}`) fügen Kontextvariablen direkt in den Prompt ein. 1-Klick-Reset auf praxiserprobte Werkseinstellungen jederzeit möglich.
+* **Prompt-Editor mit Variablen (inkl. `{{language}}`):** Klickbare Badges (z. B. `{{ticket_title}}`, `{{customer_name}}`, `{{history}}`, `{{language}}`) fügen Kontextvariablen direkt in den Prompt ein. Die Standard-System-Prompts passen sich automatisch an die aktive Sprache des Benutzers an; bei eigenen Admin-Prompts steuert der Platzhalter `{{language}}` dynamisch die Zielsprache der KI-Ausgabe (z. B. *German* oder *English*). Ein 1-Klick-Reset auf die Werkseinstellungen ist jederzeit möglich.
 * **Inline-Test-Simulator:** Direkter Probelauf eines Prompts mit Beispieltexten zur sofortigen Qualitätskontrolle.
 
 ### 12.4 System-Handbücher im Knowledge-Management (/kb)

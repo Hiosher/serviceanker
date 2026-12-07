@@ -6,6 +6,7 @@ namespace App\Controllers\Api;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
+use App\Core\Translator;
 use App\DTOs\MajorIncident\AddTimelineEntryDto;
 use App\Enums\MajorIncidentEventType;
 use App\Models\MajorIncidentTimelineEntry;
@@ -31,7 +32,7 @@ final readonly class MajorIncidentApiController
         $isResponder = $this->majorIncidentService->isUserResponderInIncident($miId, $userId);
 
         if ((!$hasGlobalView && !$isResponder) || !$this->canAccessMajorIncidentCenter($miId, $userId)) {
-            Response::json(['success' => false, 'error' => 'Zugriff verweigert.'], 403);
+            Response::json(['success' => false, 'error' => Translator::trans('problems.major_incidents.api.access_denied')], 403);
             return;
         }
 
@@ -48,7 +49,7 @@ final readonly class MajorIncidentApiController
             'badge_class'=> $entry->eventType->badgeClass(),
             'message'    => $entry->message,
             'is_pinned'  => $entry->isPinned,
-            'user_name'  => $entry->userName ?? 'System',
+            'user_name'  => $entry->userName ?? Translator::trans('problems.common.system'),
             'created_at' => $entry->createdAt->format('Y-m-d H:i:s'),
             'time_human' => $entry->createdAt->format('H:i:s'),
         ], $entries);
@@ -69,7 +70,7 @@ final readonly class MajorIncidentApiController
         $isResponder = $this->majorIncidentService->isUserResponderInIncident($miId, $actorUserId);
 
         if ((!$hasContribute && !$isResponder) || !$this->canAccessMajorIncidentCenter($miId, $actorUserId)) {
-            Response::json(['success' => false, 'error' => 'Zugriff verweigert: Du bist nicht berechtigt, im War-Room-Protokoll zu schreiben.'], 403);
+            Response::json(['success' => false, 'error' => Translator::trans('problems.major_incidents.messages.contribute_denied')], 403);
             return;
         }
 
@@ -82,7 +83,7 @@ final readonly class MajorIncidentApiController
         if ($message === '') {
             Response::json([
                 'success' => false,
-                'error'   => 'Nachricht darf nicht leer sein.',
+                'error'   => Translator::trans('problems.major_incidents.api.message_required'),
             ], 422);
             return;
         }
@@ -112,7 +113,7 @@ final readonly class MajorIncidentApiController
                     'badge_class'=> $entry->eventType->badgeClass(),
                     'message'    => $entry->message,
                     'is_pinned'  => $entry->isPinned,
-                    'user_name'  => $entry->userName ?? 'System',
+                    'user_name'  => $entry->userName ?? Translator::trans('problems.common.system'),
                     'created_at' => $entry->createdAt->format('Y-m-d H:i:s'),
                     'time_human' => $entry->createdAt->format('H:i:s'),
                 ],

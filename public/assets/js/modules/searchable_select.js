@@ -1,3 +1,5 @@
+import { t } from './i18n.js';
+
 /**
  * Searchable Select Component (Vanilla JS, zero dependencies)
  *
@@ -175,8 +177,9 @@ export class SearchableSelect {
         this.clearBtn.className = 'searchable-select-clear';
         this.clearBtn.setAttribute('role', 'button');
         this.clearBtn.setAttribute('tabindex', '-1');
-        this.clearBtn.setAttribute('aria-label', 'Auswahl aufheben');
-        this.clearBtn.setAttribute('title', 'Auswahl aufheben');
+        const clearLabel = t('searchable_select.clear_aria', {}, 'Auswahl aufheben');
+        this.clearBtn.setAttribute('aria-label', clearLabel);
+        this.clearBtn.setAttribute('title', clearLabel);
         this.clearBtn.innerHTML = '&times;';
         this.clearBtn.style.display = 'none';
         actionsEl.appendChild(this.clearBtn);
@@ -207,7 +210,7 @@ export class SearchableSelect {
         this.searchInput = document.createElement('input');
         this.searchInput.type = 'text';
         this.searchInput.className = 'searchable-select-input';
-        this.searchInput.placeholder = this.select.dataset.searchPlaceholder || 'Suchen...';
+        this.searchInput.placeholder = this.select.dataset.searchPlaceholder || t('searchable_select.search_ph', {}, 'Suchen...');
         this.searchInput.autocomplete = 'off';
         this.searchInput.spellcheck = false;
         searchWrap.appendChild(this.searchInput);
@@ -222,7 +225,7 @@ export class SearchableSelect {
         // Empty Notice
         this.emptyEl = document.createElement('div');
         this.emptyEl.className = 'searchable-select-empty';
-        this.emptyEl.textContent = 'Keine passenden Einträge';
+        this.emptyEl.textContent = t('searchable_select.no_entries', {}, 'Keine passenden Einträge');
         this.emptyEl.style.display = 'none';
         this.dropdown.appendChild(this.emptyEl);
 
@@ -434,7 +437,9 @@ export class SearchableSelect {
         });
 
         if (this.visibleItems.length === 0) {
-            this.emptyEl.textContent = q ? `Keine Treffer für "${q}"` : 'Keine Optionen verfügbar';
+            this.emptyEl.textContent = q
+                ? t('searchable_select.no_matches_for', { query: q }, `Keine Treffer für "${q}"`)
+                : t('searchable_select.no_options', {}, 'Keine Optionen verfügbar');
             this.emptyEl.style.display = 'block';
             this.highlightedIndex = -1;
         } else {
@@ -539,7 +544,7 @@ export class SearchableSelect {
 
     syncSingle() {
         const selectedOpt = this.select.options[this.select.selectedIndex];
-        const placeholder = this.select.dataset.placeholder || '– Bitte wählen –';
+        const placeholder = this.select.dataset.placeholder || t('searchable_select.placeholder_one', {}, '– Bitte wählen –');
 
         this.itemElements.forEach((item) => {
             const isSel = selectedOpt && item._optionRef === selectedOpt;
@@ -561,7 +566,7 @@ export class SearchableSelect {
         } else {
             this.displayEl.textContent = selectedOpt ? selectedOpt.text : placeholder;
             const text = selectedOpt ? selectedOpt.text.trim() : '';
-            const isPlaceholderText = !selectedOpt || !text || selectedOpt.disabled || text.startsWith('–') || text.toLowerCase().includes('wählen');
+            const isPlaceholderText = !selectedOpt || !text || selectedOpt.disabled || text.startsWith('–') || text.toLowerCase().includes('wählen') || text.toLowerCase().includes('select');
             if (isPlaceholderText) {
                 this.displayEl.classList.add('is-placeholder');
             } else {
@@ -582,7 +587,7 @@ export class SearchableSelect {
         });
 
         if (selected.length === 0) {
-            const placeholder = this.select.dataset.placeholder || '– Bitte auswählen –';
+            const placeholder = this.select.dataset.placeholder || t('searchable_select.placeholder_many', {}, '– Bitte auswählen –');
             this.displayEl.textContent = placeholder;
             this.displayEl.classList.add('is-placeholder');
             this.displayEl.classList.remove('has-tags');
@@ -609,7 +614,7 @@ export class SearchableSelect {
                     const removeBtn = document.createElement('span');
                     removeBtn.className = 'searchable-select-tag-remove';
                     removeBtn.setAttribute('role', 'button');
-                    removeBtn.setAttribute('aria-label', `${opt.text} entfernen`);
+                    removeBtn.setAttribute('aria-label', t('searchable_select.remove_tag_aria', { label: opt.text }, `${opt.text} entfernen`));
                     removeBtn.innerHTML = '&times;';
                     removeBtn.addEventListener('click', (e) => {
                         e.stopPropagation();

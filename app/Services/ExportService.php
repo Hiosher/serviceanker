@@ -4,6 +4,8 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Core\ClockInterface;
+use App\Core\LocaleContext;
+use App\Core\Translator;
 use App\DTOs\ExportDocumentDto;
 use App\DTOs\ExportExecutionRequestDto;
 use App\DTOs\RecordAuditLogDto;
@@ -30,11 +32,15 @@ final class ExportService
         private ClockInterface $clock
     ) {}
 
-    public function generateExport(ExportExecutionRequestDto $dto): ExportDocumentDto
+    public function generateExport(ExportExecutionRequestDto $dto, ?string $locale = null): ExportDocumentDto
     {
+        if ($locale !== null) {
+            return LocaleContext::runWithLocale($locale, fn(): ExportDocumentDto => $this->generateExport($dto));
+        }
+
         $template = $this->templateRepository->findById($dto->templateId);
         if ($template === null) {
-            throw new InvalidArgumentException("Vorlage mit ID #{$dto->templateId} wurde nicht gefunden.");
+            throw new InvalidArgumentException(Translator::trans('pdf.export.template_not_found', ['id' => $dto->templateId]));
         }
 
         $handler = $this->registry->getHandler($template->domain);

@@ -10,9 +10,9 @@
         <div class="guest-feedback-icon">
             <?= svg_icon('star', ['style' => 'width:28px;height:28px;']) ?>
         </div>
-        <h1 class="guest-feedback-title">Deine Zufriedenheit</h1>
+        <h1 class="guest-feedback-title"><?= _e('portal.feedback.heading') ?></h1>
         <p class="text-muted small mb-0">
-            Vorgang <strong><?= e($feedback->ticketNumber) ?></strong>: <?= e($feedback->ticketTitle) ?>
+            <?= _e('portal.feedback.ticket_prefix') ?> <strong><?= e($feedback->ticketNumber) ?></strong>: <?= e($feedback->ticketTitle) ?>
         </p>
         <?php if ($feedback->serviceCenterName !== null): ?>
             <div class="mt-xs">
@@ -27,16 +27,16 @@
 
         <div class="form-group text-center mb-md">
             <label class="d-block fw-bold mb-sm">
-                Wie zufrieden warst du mit der Bearbeitung? *
+                <?= _e('portal.feedback.question_label') ?>
             </label>
 
-            <div class="csat-star-rating" role="radiogroup" aria-label="Bewertung von 1 bis 5 Sternen">
+            <div class="csat-star-rating" role="radiogroup" aria-label="<?= _e('portal.feedback.rating_group_aria') ?>">
                 <?php for ($i = 1; $i <= 5; $i++): ?>
                     <button type="button"
                             class="star-btn<?= $i <= $preselectedRating ? ' is-active' : '' ?>"
                             data-value="<?= e($i) ?>"
-                            title="<?= e($i) ?> von 5 Sternen"
-                            aria-label="<?= e($i) ?> von 5 Sternen">
+                            title="<?= _e('portal.feedback.star_aria', ['n' => $i]) ?>"
+                            aria-label="<?= _e('portal.feedback.star_aria', ['n' => $i]) ?>">
                         <?= svg_icon('star-filled', ['style' => 'width:38px;height:38px;pointer-events:none;']) ?>
                     </button>
                 <?php endfor; ?>
@@ -45,31 +45,31 @@
             <div id="rating-label" class="small mt-xs<?= isset([1 => true, 2 => true, 3 => true, 4 => true, 5 => true][$preselectedRating]) ? '' : ' text-muted' ?>">
                 <?php
                 $labels = [
-                    1 => 'Sehr unzufrieden',
-                    2 => 'Unzufrieden',
-                    3 => 'Neutral / Zufriedenstellend',
-                    4 => 'Zufrieden',
-                    5 => 'Sehr zufrieden',
+                    1 => __('portal.feedback.rating_1'),
+                    2 => __('portal.feedback.rating_2'),
+                    3 => __('portal.feedback.rating_3'),
+                    4 => __('portal.feedback.rating_4'),
+                    5 => __('portal.feedback.rating_5'),
                 ];
-                echo isset($labels[$preselectedRating]) ? e($labels[$preselectedRating]) : 'Bitte Sterne anklicken';
+                echo isset($labels[$preselectedRating]) ? e($labels[$preselectedRating]) : _e('portal.feedback.rating_prompt');
                 ?>
             </div>
         </div>
 
         <div class="form-group mb-md">
             <label for="comment">
-                Dein Kommentar (optional)
+                <?= _e('portal.feedback.comment_label') ?>
             </label>
             <textarea id="comment" name="comment" rows="4" class="form-control"
-                      placeholder="Was lief besonders gut oder was können wir künftig besser machen?"
+                      placeholder="<?= _e('portal.feedback.comment_ph') ?>"
                       maxlength="2000"></textarea>
             <small class="text-muted d-block mt-xs">
-                Hinweis zum Datenschutz: Bitte keine sensiblen Passwörter eingeben. Freitextkommentare werden nach Ablauf der Aufbewahrungsfrist datenschutzkonform pseudonymisiert.
+                <?= _e('portal.feedback.privacy_note') ?>
             </small>
         </div>
 
         <button type="submit" id="submit-btn" class="btn btn-primary btn-block">
-            Bewertung absenden
+            <?= _e('portal.feedback.submit_btn') ?>
         </button>
     </form>
 </div>

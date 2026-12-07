@@ -1,4 +1,6 @@
 <?php
+declare(strict_types=1);
+
 /**
  * @var \App\Models\OrgPosition $position
  * @var list<\App\Models\OrgPosition> $allPositions
@@ -23,18 +25,18 @@ $sollIds = array_map(static fn($e) => $e->id, $sollEntitlements);
 <div class="page-toolbar">
     <div class="page-toolbar-left">
         <a href="<?= e($listUrl) ?>" class="btn btn-sm btn-outline">
-            <?= svg_icon('arrow-left') ?> <?= $isIrmEnabled ? 'Zurück zur Stellenübersicht' : 'Zurück zu den Systemeinstellungen' ?>
+            <?= svg_icon('arrow-left') ?> <?= $isIrmEnabled ? _e('irm.positions_show.btn_back_irm') : _e('irm.positions_show.btn_back_settings') ?>
         </a>
     </div>
     <div class="page-toolbar-right action-group">
         <span class="badge <?= $position->isActive ? 'badge-success' : 'badge-neutral' ?>">
-            <?= $position->isActive ? 'Stelle aktiv' : 'Stelle inaktiv' ?>
+            <?= $position->isActive ? _e('irm.positions_show.status_active') : _e('irm.positions_show.status_inactive') ?>
         </span>
         <?php if ($canManage): ?>
-            <form method="POST" action="<?= e($basePositionPath) ?>/<?= (int) $position->id ?>/delete" data-confirm="Möchtest du die Stelle '<?= e($position->name) ?>' wirklich löschen?">
+            <form method="POST" action="<?= e($basePositionPath) ?>/<?= (int) $position->id ?>/delete" data-confirm="<?= _e('irm.positions_show.delete_confirm', ['name' => $position->name]) ?>">
                 <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                 <button type="submit" class="btn btn-sm btn-outline text-danger">
-                    <?= svg_icon('trash') ?> Stelle löschen
+                    <?= svg_icon('trash') ?> <?= _e('irm.positions_show.btn_delete') ?>
                 </button>
             </form>
         <?php endif; ?>
@@ -44,27 +46,27 @@ $sollIds = array_map(static fn($e) => $e->id, $sollEntitlements);
 <div class="grid-two-col mb-lg">
     <div class="card">
         <div class="card-header">
-            <h2>Stammdaten der Stelle</h2>
+            <h2><?= _e('irm.positions_show.master_data_heading') ?></h2>
         </div>
         <div class="card-body">
             <form method="POST" action="<?= e($basePositionPath) ?>/<?= (int) $position->id ?>" class="form-stack">
                 <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                 <div class="form-group">
-                    <label for="name">Bezeichnung *</label>
+                    <label for="name"><?= _e('irm.positions_show.field_name') ?></label>
                     <input type="text" id="name" name="name" class="form-control" value="<?= e($position->name) ?>" required <?= !$canManage ? 'disabled' : '' ?>>
                 </div>
                 <div class="form-group">
-                    <label for="code">Stellenkürzel (Code) *</label>
+                    <label for="code"><?= _e('irm.positions_show.field_code') ?></label>
                     <input type="text" id="code" name="code" class="form-control" value="<?= e($position->code) ?>" required <?= !$canManage ? 'disabled' : '' ?>>
                 </div>
                 <div class="form-group">
-                    <label for="department">Abteilung / Bereich</label>
+                    <label for="department"><?= _e('irm.positions_show.field_department') ?></label>
                     <input type="text" id="department" name="department" class="form-control" value="<?= e($position->department ?? '') ?>" <?= !$canManage ? 'disabled' : '' ?>>
                 </div>
                 <div class="form-group">
-                    <label for="supervisor_position_id">Disziplinarischer Vorgesetzter (Übergeordnete Stelle)</label>
+                    <label for="supervisor_position_id"><?= _e('irm.positions_show.field_supervisor') ?></label>
                     <select id="supervisor_position_id" name="supervisor_position_id" class="form-control" data-searchable="true" <?= !$canManage ? 'disabled' : '' ?>>
-                        <option value="">-- Keine (oberste Führungsebene) --</option>
+                        <option value=""><?= _e('irm.positions_show.supervisor_none') ?></option>
                         <?php foreach ($allPositions as $p): ?>
                             <?php if ($p->id !== $position->id): ?>
                                 <option value="<?= (int) $p->id ?>" <?= $position->supervisorPositionId === $p->id ? 'selected' : '' ?>>
@@ -75,23 +77,23 @@ $sollIds = array_map(static fn($e) => $e->id, $sollEntitlements);
                     </select>
                     <?php if ($supervisor !== null): ?>
                         <small class="text-muted d-block">
-                            Aktuell zuständige Führungskraft: <strong><?= e($supervisor->fullName()) ?></strong> (<?= e($supervisor->email) ?>)
+                            <?= _e('irm.positions_show.current_supervisor_label') ?> <strong><?= e($supervisor->fullName()) ?></strong> (<?= e($supervisor->email) ?>)
                         </small>
                     <?php endif; ?>
                 </div>
                 <div class="form-group">
-                    <label for="description">Beschreibung / Aufgabenprofil</label>
+                    <label for="description"><?= _e('irm.positions_show.field_description') ?></label>
                     <textarea id="description" name="description" class="form-control" rows="3" <?= !$canManage ? 'disabled' : '' ?>><?= e($position->description ?? '') ?></textarea>
                 </div>
                 <div class="form-group">
                     <label class="irm-checkbox-label">
                         <input type="checkbox" name="is_active" value="1" <?= $position->isActive ? 'checked' : '' ?> <?= !$canManage ? 'disabled' : '' ?>>
-                        <span>Stelle ist aktiv und besetzbar</span>
+                        <span><?= _e('irm.positions_show.field_is_active') ?></span>
                     </label>
                 </div>
                 <?php if ($canManage): ?>
                     <div class="form-actions-end">
-                        <button type="submit" class="btn btn-primary">Änderungen speichern</button>
+                        <button type="submit" class="btn btn-primary"><?= _e('irm.positions_show.btn_save_changes') ?></button>
                     </div>
                 <?php endif; ?>
             </form>
@@ -100,7 +102,7 @@ $sollIds = array_map(static fn($e) => $e->id, $sollEntitlements);
 
     <div class="card">
         <div class="card-header flex-between">
-            <h2>Aktuelle Stelleninhaber (<?= (int) count($assignedUsers) ?>)</h2>
+            <h2><?= _e('irm.positions_show.holders_heading', ['count' => count($assignedUsers)]) ?></h2>
         </div>
 
         <?php if ($canManage): ?>
@@ -108,20 +110,20 @@ $sollIds = array_map(static fn($e) => $e->id, $sollEntitlements);
             <form method="POST" action="<?= e($basePositionPath) ?>/<?= (int) $position->id ?>/assign" class="irm-assign-grid">
                 <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                 <div class="form-group mb-0">
-                    <label for="user_id">Mitarbeiter zuweisen (Eintritt / Joiner) *</label>
+                    <label for="user_id"><?= _e('irm.positions_show.field_assign_user') ?></label>
                     <select id="user_id" name="user_id" class="form-control" data-searchable="true" required>
-                        <option value="">-- Mitarbeiter wählen --</option>
+                        <option value=""><?= _e('irm.positions_show.select_user') ?></option>
                         <?php foreach ($allUsers as $u): ?>
                             <option value="<?= (int) $u->id ?>"><?= e($u->fullName()) ?> (<?= e($u->username) ?>)</option>
                         <?php endforeach; ?>
                     </select>
                 </div>
                 <div class="form-group mb-0">
-                    <label for="valid_from">Gültig ab</label>
+                    <label for="valid_from"><?= _e('irm.positions_show.field_valid_from') ?></label>
                     <input type="date" id="valid_from" name="valid_from" class="form-control" value="<?= e(date('Y-m-d')) ?>">
                 </div>
                 <div>
-                    <button type="submit" class="btn btn-sm btn-secondary irm-btn-block">Zuweisen</button>
+                    <button type="submit" class="btn btn-sm btn-secondary irm-btn-block"><?= _e('irm.positions_show.btn_assign') ?></button>
                 </div>
             </form>
         </div>
@@ -131,17 +133,17 @@ $sollIds = array_map(static fn($e) => $e->id, $sollEntitlements);
             <table class="table table-hover">
                 <thead>
                     <tr>
-                        <th>Mitarbeiter</th>
-                        <th>Abteilung</th>
-                        <th>Gültig ab</th>
-                        <th>Gültig bis</th>
-                        <th>Status</th>
+                        <th><?= _e('irm.common.col_employee') ?></th>
+                        <th><?= _e('irm.common.col_department') ?></th>
+                        <th><?= _e('irm.positions_show.col_valid_from') ?></th>
+                        <th><?= _e('irm.common.col_valid_until') ?></th>
+                        <th><?= _e('irm.common.col_status') ?></th>
                     </tr>
                 </thead>
                 <tbody>
                     <?php if (empty($assignedUsers)): ?>
                         <tr>
-                            <td colspan="5" class="empty-cell">Aktuell keine Mitarbeiter auf dieser Stelle besetzt.</td>
+                            <td colspan="5" class="empty-cell"><?= _e('irm.positions_show.holders_empty') ?></td>
                         </tr>
                     <?php else: ?>
                         <?php foreach ($assignedUsers as $up): ?>
@@ -149,16 +151,16 @@ $sollIds = array_map(static fn($e) => $e->id, $sollEntitlements);
                                 <td>
                                     <strong><?= e($up->userName) ?></strong>
                                     <?php if ($up->isPrimary): ?>
-                                        <span class="badge badge-success">Primär</span>
+                                        <span class="badge badge-success"><?= _e('irm.positions_show.badge_primary') ?></span>
                                     <?php endif; ?>
                                 </td>
                                 <td><?= e($up->department ?? '–') ?></td>
                                 <td><?= e($up->validFrom) ?></td>
-                                <td><?= e($up->validUntil ?? 'Unbefristet') ?></td>
+                                <td><?= e($up->validUntil ?? __('irm.common.unlimited')) ?></td>
                                 <td>
                                     <?php $isNowActive = ($up->validUntil === null || $up->validUntil >= date('Y-m-d')); ?>
                                     <span class="badge <?= $isNowActive ? 'badge-success' : 'badge-neutral' ?>">
-                                        <?= $isNowActive ? 'Besetzt' : 'Beendet' ?>
+                                        <?= $isNowActive ? _e('irm.positions_show.status_occupied') : _e('irm.common.status_ended') ?>
                                     </span>
                                 </td>
                             </tr>
@@ -173,7 +175,7 @@ $sollIds = array_map(static fn($e) => $e->id, $sollEntitlements);
 <?php if ($isIrmEnabled): ?>
 <div class="card">
     <div class="card-header">
-        <h2>Sollkonzept: Standard-Berechtigungen dieser Stelle</h2>
+        <h2><?= _e('irm.positions_show.blueprint_heading') ?></h2>
     </div>
 
     <form method="POST" action="/irm/positions/<?= (int) $position->id ?>/sync-entitlements">
@@ -182,18 +184,18 @@ $sollIds = array_map(static fn($e) => $e->id, $sollEntitlements);
             <table class="table table-hover">
                 <thead>
                     <tr>
-                        <th class="irm-col-check">Soll</th>
-                        <th>Anwendung / System (CI)</th>
-                        <th>Berechtigung (Name)</th>
-                        <th>Technische Kennung</th>
-                        <th>Risikostufe</th>
-                        <th>Bereitstellung</th>
+                        <th class="irm-col-check"><?= _e('irm.positions_show.col_target') ?></th>
+                        <th><?= _e('irm.common.col_ci') ?></th>
+                        <th><?= _e('irm.positions_show.col_entitlement_name') ?></th>
+                        <th><?= _e('irm.common.col_technical_id') ?></th>
+                        <th><?= _e('irm.common.col_risk_level') ?></th>
+                        <th><?= _e('irm.common.col_provisioning') ?></th>
                     </tr>
                 </thead>
                 <tbody>
                     <?php if (empty($allEntitlements)): ?>
                         <tr>
-                            <td colspan="6" class="empty-cell">Noch keine Berechtigungen an Systemen (CIs) definiert.</td>
+                            <td colspan="6" class="empty-cell"><?= _e('irm.positions_show.blueprint_empty') ?></td>
                         </tr>
                     <?php else: ?>
                         <?php foreach ($allEntitlements as $ent): ?>
@@ -223,7 +225,7 @@ $sollIds = array_map(static fn($e) => $e->id, $sollEntitlements);
         </div>
         <?php if ($canManage && !empty($allEntitlements)): ?>
             <div class="irm-card-footer-end">
-                <button type="submit" class="btn btn-secondary">Sollkonzept speichern</button>
+                <button type="submit" class="btn btn-secondary"><?= _e('irm.positions_show.btn_save_blueprint') ?></button>
             </div>
         <?php endif; ?>
     </form>

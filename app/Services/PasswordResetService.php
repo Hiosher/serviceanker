@@ -5,6 +5,8 @@ namespace App\Services;
 
 use App\Core\ClockInterface;
 use App\Core\Env;
+use App\Core\LocaleContext;
+use App\Core\LocaleRegistry;
 use App\DTOs\EnqueueMailDto;
 use App\Enums\SystemEmailTemplate;
 use App\DTOs\RecordAuditLogDto;
@@ -39,6 +41,7 @@ class PasswordResetService
         private readonly AuditLoggerService $auditLogger,
         private readonly ClockInterface $clock,
         private readonly ?EmailTemplateService $emailTemplateService = null,
+        private readonly ?LocaleService $localeService = null,
     ) {}
 
     /**
@@ -120,27 +123,36 @@ class PasswordResetService
                 createdAt:       $now,
             );
 
-            // 3. E-Mail asynchron in die Queue einreihen (Architekturregel 7)
-            $baseUrl = rtrim((string) Env::get('APP_URL', 'http://localhost:8080'), '/');
-            $resetUrl = "{$baseUrl}/password-reset/{$rawToken}";
+            // 3. E-Mail in Empfängersprache asynchron in die Queue einreihen (Architekturregel 7 / F-074)
+            $baseUrl      = rtrim((string) Env::get('APP_URL', 'http://localhost:8080'), '/');
+            $resetUrl     = "{$baseUrl}/password-reset/{$rawToken}";
+            $targetLocale = $this->resolveRecipientLocale($user->locale);
 
-            $vars = [
-                'recipient_name' => $user->fullName(),
-                'username'       => $user->username,
-                'reset_url'      => $resetUrl,
-                'validity_hours' => (string) self::TOKEN_VALIDITY_HOURS,
-            ];
+            $rendered = LocaleContext::runWithLocale($targetLocale, function () use ($user, $resetUrl, $targetLocale): array {
+                $vars = [
+                    'recipient_name' => $user->fullName(),
+                    'username'       => $user->username,
+                    'reset_url'      => $resetUrl,
+                    'validity_hours' => (string) self::TOKEN_VALIDITY_HOURS,
+                ];
 
-            if ($this->emailTemplateService !== null) {
-                $rendered = $this->emailTemplateService->renderTemplate(SystemEmailTemplate::AUTH_PASSWORD_RESET, $vars, null);
-                $subject  = $rendered->subject;
-                $body     = $rendered->bodyText;
-            } else {
-                $vars['signature'] = SystemEmailTemplate::AUTH_PASSWORD_RESET->defaultSignatureFallback();
-                $subject = trim(EmailTemplateService::interpolate(SystemEmailTemplate::AUTH_PASSWORD_RESET->defaultSubject(), $vars));
-                $body    = trim(EmailTemplateService::interpolate(SystemEmailTemplate::AUTH_PASSWORD_RESET->defaultBody(), $vars));
-            }
+                if ($this->emailTemplateService !== null) {
+                    $dto = $this->emailTemplateService->renderTemplate(SystemEmailTemplate::AUTH_PASSWORD_RESET, $vars, null, $targetLocale);
+                    return [
+                        'subject' => $dto->subject,
+                        'body'    => $dto->bodyText,
+                    ];
+                }
 
+                $vars['signature'] = SystemEmailTemplate::AUTH_PASSWORD_RESET->defaultSignatureFallback($targetLocale);
+                return [
+                    'subject' => trim(EmailTemplateService::interpolate(SystemEmailTemplate::AUTH_PASSWORD_RESET->defaultSubject($targetLocale), $vars)),
+                    'body'    => trim(EmailTemplateService::interpolate(SystemEmailTemplate::AUTH_PASSWORD_RESET->defaultBody($targetLocale), $vars)),
+                ];
+            });
+
+            $subject   = $rendered['subject'];
+            $body      = $rendered['body'];
             $messageId = sprintf('<password-reset-%d-%s@serviceanker.local>', $user->id, $now->format('U'));
 
             $this->slaRepository->enqueueMail(new EnqueueMailDto(
@@ -324,5 +336,30 @@ class PasswordResetService
         }
 
         return $this->userRepository->findById($user->id) ?? $user;
+    }
+
+    private function resolveRecipientLocale(?string $userLocale): string
+    {
+        if ($userLocale !== null) {
+            $clean = trim($userLocale);
+            if (LocaleRegistry::isValidCode($clean) && LocaleRegistry::has($clean)) {
+                return $clean;
+            }
+        }
+
+        if ($this->localeService !== null) {
+            try {
+                return $this->localeService->getSettings()->defaultLocale;
+            } catch (Throwable) {
+                // Fallback auf APP_LOCALE / de
+            }
+        }
+
+        $envLocale = trim((string) Env::get('APP_LOCALE', LocaleRegistry::DEFAULT_FALLBACK_LOCALE));
+        if (LocaleRegistry::isValidCode($envLocale) && LocaleRegistry::has($envLocale)) {
+            return $envLocale;
+        }
+
+        return LocaleRegistry::DEFAULT_FALLBACK_LOCALE;
     }
 }

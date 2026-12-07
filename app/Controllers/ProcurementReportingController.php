@@ -7,6 +7,7 @@ use App\Core\Database;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
+use App\Core\Translator;
 use App\Core\View;
 use App\DTOs\Procurement\ProcurementReportingFilterDto;
 use App\Exceptions\NotFoundException;
@@ -60,7 +61,7 @@ final readonly class ProcurementReportingController
         $serviceCenters = $this->serviceCenterRepository->findAllActive();
 
         View::render('procurement/reporting', [
-            'pageTitle'      => 'Beschaffungs-Reporting – ServiceAnker',
+            'pageTitle'      => Translator::trans('procurement.titles.reporting'),
             'summary'        => $summary,
             'filter'         => $filter,
             'blueprints'     => $blueprints,
@@ -77,7 +78,7 @@ final readonly class ProcurementReportingController
             $serviceCenters = $this->serviceCenterRepository->findAllActive();
 
             View::render('procurement/reporting_blueprint', [
-                'pageTitle'      => 'Detailanalyse: ' . $detail->blueprintName . ' – ServiceAnker',
+                'pageTitle'      => Translator::trans('procurement.titles.reporting_blueprint', ['name' => $detail->blueprintName]),
                 'detail'         => $detail,
                 'filter'         => $filter,
                 'serviceCenters' => $serviceCenters,

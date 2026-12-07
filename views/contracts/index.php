@@ -1,4 +1,5 @@
 <?php
+declare(strict_types=1);
 /**
  * @var list<\App\Models\Contract> $contracts
  * @var string $selectedStatus
@@ -10,15 +11,15 @@
 ?>
 <div class="page-toolbar">
     <div class="page-toolbar-left">
-        <span class="badge badge-neutral"><?= (int) count($contracts) ?> Verträge</span>
+        <span class="badge badge-neutral"><?= _e('cmdb.contracts.index.count_badge', ['count' => count($contracts)]) ?></span>
     </div>
     <div class="page-toolbar-right action-group">
         <a href="/licenses" class="btn btn-outline btn-sm">
-            <?= svg_icon('shield') ?> Lizenzverwaltung (SAM)
+            <?= svg_icon('shield') ?> <?= _e('cmdb.contracts.index.btn_licenses') ?>
         </a>
         <?php if (\App\Core\Session::hasPermission('contract.create')): ?>
             <a href="/contracts/create" class="btn btn-primary btn-sm">
-                <?= svg_icon('plus') ?> Neuer Vertrag
+                <?= svg_icon('plus') ?> <?= _e('cmdb.contracts.index.btn_new') ?>
             </a>
         <?php endif; ?>
     </div>
@@ -27,14 +28,14 @@
 <div class="card filter-card mb-lg">
     <form method="get" action="/contracts" class="filter-bar">
         <div class="form-group filter-field-search">
-            <label for="filter-q">Suche</label>
-            <input type="text" id="filter-q" name="q" class="form-control form-control-sm" placeholder="Vertragsnummer, Titel, Lieferant…" value="<?= e($searchQuery) ?>">
+            <label for="filter-q"><?= _e('cmdb.common.label_search') ?></label>
+            <input type="text" id="filter-q" name="q" class="form-control form-control-sm" placeholder="<?= _e('cmdb.contracts.index.filter_search_ph') ?>" value="<?= e($searchQuery) ?>">
         </div>
 
         <div class="form-group filter-field">
-            <label for="filter-status">Status</label>
+            <label for="filter-status"><?= _e('cmdb.common.label_status') ?></label>
             <select id="filter-status" name="status" class="form-control form-control-sm" data-submit-on-change="true">
-                <option value="">– Alle Status –</option>
+                <option value=""><?= _e('cmdb.contracts.index.filter_status_all') ?></option>
                 <?php foreach ($contractStatuses as $st): ?>
                     <option value="<?= e($st->value) ?>" <?= $selectedStatus === $st->value ? 'selected' : '' ?>>
                         <?= e($st->label()) ?>
@@ -44,9 +45,9 @@
         </div>
 
         <div class="form-group filter-field">
-            <label for="filter-type">Vertragstyp</label>
+            <label for="filter-type"><?= _e('cmdb.contracts.index.filter_type_label') ?></label>
             <select id="filter-type" name="type" class="form-control form-control-sm" data-submit-on-change="true">
-                <option value="">– Alle Typen –</option>
+                <option value=""><?= _e('cmdb.contracts.index.filter_type_all') ?></option>
                 <?php foreach ($contractTypes as $tp): ?>
                     <option value="<?= e($tp->value) ?>" <?= $selectedType === $tp->value ? 'selected' : '' ?>>
                         <?= e($tp->label()) ?>
@@ -56,9 +57,9 @@
         </div>
 
         <div class="filter-actions">
-            <button type="submit" class="btn btn-secondary btn-sm"><?= svg_icon('search') ?> Filtern</button>
+            <button type="submit" class="btn btn-secondary btn-sm"><?= svg_icon('search') ?> <?= _e('cmdb.common.btn_filter') ?></button>
             <?php if ($selectedStatus !== '' || $selectedType !== '' || $searchQuery !== ''): ?>
-                <a href="/contracts" class="btn btn-outline btn-sm">Zurücksetzen</a>
+                <a href="/contracts" class="btn btn-outline btn-sm"><?= _e('cmdb.common.btn_reset') ?></a>
             <?php endif; ?>
         </div>
     </form>
@@ -69,27 +70,32 @@
         <table class="table table-hover mb-0">
             <thead>
                 <tr>
-                    <th>Vertrags-Nr.</th>
-                    <th>Titel &amp; Partner</th>
-                    <th>Typ</th>
-                    <th>Kosten</th>
-                    <th>Laufzeit bis</th>
-                    <th>Fristen-Monitor</th>
-                    <th>Inventar / Lizenzen</th>
-                    <th>Status</th>
-                    <th class="text-right">Aktionen</th>
+                    <th><?= _e('cmdb.contracts.index.col_number') ?></th>
+                    <th><?= _e('cmdb.contracts.index.col_title_partner') ?></th>
+                    <th><?= _e('cmdb.contracts.index.col_type') ?></th>
+                    <th><?= _e('cmdb.contracts.index.col_costs') ?></th>
+                    <th><?= _e('cmdb.contracts.index.col_end_date') ?></th>
+                    <th><?= _e('cmdb.contracts.index.col_deadline_monitor') ?></th>
+                    <th><?= _e('cmdb.contracts.index.col_assets_licenses') ?></th>
+                    <th><?= _e('cmdb.contracts.index.col_status') ?></th>
+                    <th class="text-right"><?= _e('cmdb.common.label_actions') ?></th>
                 </tr>
             </thead>
             <tbody>
                 <?php if (empty($contracts)): ?>
                     <tr>
-                        <td colspan="9" class="empty-cell">Keine Verträge gefunden.</td>
+                        <td colspan="9" class="empty-cell"><?= _e('cmdb.contracts.index.empty') ?></td>
                     </tr>
                 <?php else: ?>
                     <?php foreach ($contracts as $contract): ?>
                         <?php
                         $daysLeft = $contract->getDaysUntilCancellationDeadline();
                         $light = $contract->getTrafficLightStatus();
+                        $intervalKey = match ($contract->costInterval) {
+                            'monthly' => 'cmdb.contracts.index.interval_monthly',
+                            'yearly'  => 'cmdb.contracts.index.interval_yearly',
+                            default   => 'cmdb.contracts.index.interval_one_time',
+                        };
                         ?>
                         <tr>
                             <td>
@@ -103,9 +109,9 @@
                                 </a>
                                 <div>
                                     <small class="text-muted">
-                                        Lieferant: <?= e($contract->vendorName) ?>
+                                        <?= _e('cmdb.contracts.index.vendor_prefix', ['vendor' => $contract->vendorName]) ?>
                                         <?php if ($contract->costCenter): ?>
-                                            &bull; KST: <?= e($contract->costCenter) ?>
+                                            &bull; <?= _e('cmdb.contracts.index.cost_center_prefix', ['cost_center' => $contract->costCenter]) ?>
                                         <?php endif; ?>
                                     </small>
                                 </div>
@@ -117,49 +123,49 @@
                             </td>
                             <td>
                                 <?php if ($contract->costAmount !== null): ?>
-                                    <strong><?= e(number_format($contract->costAmount, 2, ',', '.')) ?> &euro;</strong>
-                                    <small class="text-muted">/ <?= e($contract->costInterval === 'monthly' ? 'Monat' : ($contract->costInterval === 'yearly' ? 'Jahr' : 'einmalig')) ?></small>
+                                    <strong><?= e(format_currency($contract->costAmount)) ?></strong>
+                                    <small class="text-muted">/ <?= _e($intervalKey) ?></small>
                                 <?php else: ?>
                                     <span class="text-muted">–</span>
                                 <?php endif; ?>
                             </td>
                             <td>
                                 <?php if ($contract->endDate): ?>
-                                    <?= e(\App\Core\View::formatLocal($contract->endDate, 'd.m.Y')) ?>
+                                    <?= e(format_date($contract->endDate)) ?>
                                     <?php if ($contract->autoRenewalMonths > 0): ?>
-                                        <div><small class="text-muted">+<?= (int) $contract->autoRenewalMonths ?>M Verlängerung</small></div>
+                                        <div><small class="text-muted"><?= _e('cmdb.contracts.index.auto_renewal_short', ['months' => (int) $contract->autoRenewalMonths]) ?></small></div>
                                     <?php endif; ?>
                                 <?php else: ?>
-                                    <span class="text-muted">Unbefristet</span>
+                                    <span class="text-muted"><?= _e('cmdb.common.label_unlimited') ?></span>
                                 <?php endif; ?>
                             </td>
                             <td>
                                 <?php if ($contract->endDate): ?>
                                     <?php if ($light === 'red'): ?>
                                         <span class="badge badge-danger">
-                                            <?= $daysLeft <= 0 ? 'Frist abgelaufen' : 'Noch ' . (int) $daysLeft . ' Tage' ?>
+                                            <?= $daysLeft <= 0 ? _e('cmdb.contracts.index.deadline_expired') : _e('cmdb.contracts.index.deadline_days_left', ['days' => (int) $daysLeft]) ?>
                                         </span>
                                     <?php elseif ($light === 'yellow'): ?>
                                         <span class="badge badge-warning">
-                                            Noch <?= (int) $daysLeft ?> Tage
+                                            <?= _e('cmdb.contracts.index.deadline_days_left', ['days' => (int) $daysLeft]) ?>
                                         </span>
                                     <?php elseif ($light === 'green'): ?>
                                         <span class="badge badge-success">
-                                            <?= (int) $daysLeft ?> Tage Frist
+                                            <?= _e('cmdb.contracts.index.deadline_days_period', ['days' => (int) $daysLeft]) ?>
                                         </span>
                                     <?php else: ?>
                                         <span class="badge badge-neutral">–</span>
                                     <?php endif; ?>
-                                    <div><small class="text-muted">Stichtag: <?= e($contract->getCancellationDeadline()?->format('d.m.Y') ?? '') ?></small></div>
+                                    <div><small class="text-muted"><?= _e('cmdb.contracts.index.deadline_date_prefix', ['date' => format_date($contract->getCancellationDeadline())]) ?></small></div>
                                 <?php else: ?>
-                                    <small class="text-muted">Keine Frist</small>
+                                    <small class="text-muted"><?= _e('cmdb.contracts.index.no_deadline') ?></small>
                                 <?php endif; ?>
                             </td>
                             <td class="cell-nowrap">
-                                <span class="badge badge-neutral" title="Verknüpfte Inventarobjekte (CIs)">
+                                <span class="badge badge-neutral" title="<?= _e('cmdb.contracts.index.linked_cis_title') ?>">
                                     <?= svg_icon('database') ?> <?= (int) $contract->linkedAssetCount ?>
                                 </span>
-                                <span class="badge badge-neutral" title="Zugeordnete Software-Lizenzen">
+                                <span class="badge badge-neutral" title="<?= _e('cmdb.contracts.index.linked_licenses_title') ?>">
                                     <?= svg_icon('shield') ?> <?= (int) $contract->linkedLicenseCount ?>
                                 </span>
                             </td>
@@ -169,7 +175,7 @@
                                 </span>
                             </td>
                             <td class="text-right">
-                                <a href="/contracts/<?= (int) $contract->id ?>" class="btn btn-outline btn-xs">Details</a>
+                                <a href="/contracts/<?= (int) $contract->id ?>" class="btn btn-outline btn-xs"><?= _e('cmdb.common.btn_details') ?></a>
                             </td>
                         </tr>
                     <?php endforeach; ?>

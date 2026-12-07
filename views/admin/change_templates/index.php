@@ -1,4 +1,6 @@
 <?php
+declare(strict_types=1);
+
 /**
  * @var string $activeTab
  * @var list<\App\Models\ChangeTemplate> $templates
@@ -16,18 +18,18 @@ $availableIcons = $availableIcons ?? [];
 ?>
 <div class="page-toolbar">
     <div class="page-toolbar-left action-group">
-        <a href="/changes" class="btn btn-outline btn-sm"><?= svg_icon('chevron-left') ?> Zu den Änderungen</a>
-        <span class="badge badge-neutral"><?= (int) count($templates) ?> Vorlagen</span>
-        <span class="badge badge-neutral"><?= (int) count($deploymentTypes) ?> Ausbringungstypen</span>
+        <a href="/changes" class="btn btn-outline btn-sm"><?= svg_icon('chevron-left') ?> <?= _e('admin_templates.change_templates.index.back_to_changes') ?></a>
+        <span class="badge badge-neutral"><?= _e('admin_templates.change_templates.index.templates_count_badge', ['count' => count($templates)]) ?></span>
+        <span class="badge badge-neutral"><?= _e('admin_templates.deployment_types.index.count_badge', ['count' => count($deploymentTypes)]) ?></span>
     </div>
     <div class="page-toolbar-right action-group">
         <?php if ($activeTab === 'deployment-types'): ?>
             <button type="button" class="btn btn-primary btn-sm" data-modal-open="modal-deployment-type">
-                <?= svg_icon('plus') ?> Neuer Ausbringungstyp
+                <?= svg_icon('plus') ?> <?= _e('admin_templates.deployment_types.index.btn_new') ?>
             </button>
         <?php else: ?>
             <a href="/admin/change-templates/create" class="btn btn-primary btn-sm">
-                <?= svg_icon('plus') ?> Neue Change-Vorlage
+                <?= svg_icon('plus') ?> <?= _e('admin_templates.change_templates.index.btn_new_change_template') ?>
             </a>
         <?php endif; ?>
     </div>
@@ -36,10 +38,10 @@ $availableIcons = $availableIcons ?? [];
 <!-- Reiter-Navigation -->
 <div class="orders-tabs-nav mb-lg">
     <a href="/admin/change-templates?tab=templates" class="orders-tab-link <?= $activeTab === 'templates' ? 'active' : '' ?>">
-        <?= svg_icon('file-text') ?> Change-Vorlagen (<?= (int) count($templates) ?>)
+        <?= svg_icon('file-text') ?> <?= _e('admin_templates.change_templates.index.tab_templates', ['count' => count($templates)]) ?>
     </a>
     <a href="/admin/change-templates?tab=deployment-types" class="orders-tab-link <?= $activeTab === 'deployment-types' ? 'active' : '' ?>">
-        <?= svg_icon('layers') ?> Ausbringungstypen (<?= (int) count($deploymentTypes) ?>)
+        <?= svg_icon('layers') ?> <?= _e('admin_templates.change_templates.index.tab_deployment_types', ['count' => count($deploymentTypes)]) ?>
     </a>
 </div>
 
@@ -49,19 +51,19 @@ $availableIcons = $availableIcons ?? [];
         <div class="card-body">
             <?php if (empty($deploymentTypes)): ?>
                 <div class="empty-state">
-                    <p>Noch keine Ausbringungstypen angelegt.</p>
+                    <p><?= _e('admin_templates.deployment_types.index.empty_tab') ?></p>
                 </div>
             <?php else: ?>
                 <div class="table-responsive">
                     <table class="table table-hover">
                         <thead>
                             <tr>
-                                <th>Sort.</th>
-                                <th>Ausbringungstyp</th>
-                                <th>Fallback-Risiko (ohne Vorlage)</th>
-                                <th>Fallback-CAB (ohne Vorlage)</th>
-                                <th>Status</th>
-                                <th>Aktionen</th>
+                                <th><?= _e('admin_templates.common.sort_short') ?></th>
+                                <th><?= _e('admin_templates.deployment_types.index.th_deployment_type') ?></th>
+                                <th><?= _e('admin_templates.deployment_types.index.th_fallback_risk') ?></th>
+                                <th><?= _e('admin_templates.deployment_types.index.th_fallback_cab') ?></th>
+                                <th><?= _e('admin_templates.common.status') ?></th>
+                                <th><?= _e('admin_templates.common.actions') ?></th>
                             </tr>
                         </thead>
                         <tbody>
@@ -85,25 +87,25 @@ $availableIcons = $availableIcons ?? [];
                                     </td>
                                     <td>
                                         <?php if ($dt->requiresCabByDefault): ?>
-                                            <span class="badge badge-warning">Ja (CAB)</span>
+                                            <span class="badge badge-warning"><?= _e('admin_templates.deployment_types.index.cab_yes') ?></span>
                                         <?php else: ?>
-                                            <span class="badge badge-neutral">Optional</span>
+                                            <span class="badge badge-neutral"><?= _e('admin_templates.common.optional') ?></span>
                                         <?php endif; ?>
                                     </td>
                                     <td>
                                         <span class="badge <?= $dt->isActive ? 'badge-success' : 'badge-neutral' ?>">
-                                            <?= $dt->isActive ? 'Aktiv' : 'Inaktiv' ?>
+                                            <?= $dt->isActive ? _e('admin_templates.common.active') : _e('admin_templates.common.inactive') ?>
                                         </span>
                                     </td>
                                     <td>
                                         <div class="action-group">
                                             <a href="/admin/change-templates?tab=deployment-types&amp;edit=<?= (int) $dt->id ?>" class="btn btn-outline btn-sm">
-                                                Bearbeiten
+                                                <?= _e('admin_templates.common.edit') ?>
                                             </a>
                                             <form method="post" action="/admin/change-deployment-types/<?= (int) $dt->id ?>/toggle" class="inline-form">
                                                 <?= \App\Core\Csrf::tokenField() ?>
                                                 <button type="submit" class="btn btn-ghost btn-sm">
-                                                    <?= $dt->isActive ? 'Deaktivieren' : 'Aktivieren' ?>
+                                                    <?= $dt->isActive ? _e('admin_templates.common.deactivate') : _e('admin_templates.common.activate') ?>
                                                 </button>
                                             </form>
                                         </div>
@@ -127,9 +129,9 @@ $availableIcons = $availableIcons ?? [];
         <div class="app-modal-dialog app-modal-dialog-lg">
             <div class="flex-between mb-lg">
                 <h3 id="deploymentTypeModalTitle" class="mt-0 mb-0">
-                    <?= $editDeploymentType !== null ? 'Ausbringungstyp bearbeiten' : 'Neuer Ausbringungstyp' ?>
+                    <?= $editDeploymentType !== null ? _e('admin_templates.deployment_types.modal.title_edit') : _e('admin_templates.deployment_types.modal.title_create') ?>
                 </h3>
-                <button type="button" class="btn btn-ghost btn-sm" data-modal-close="modal-deployment-type" aria-label="Schließen">
+                <button type="button" class="btn btn-ghost btn-sm" data-modal-close="modal-deployment-type" aria-label="<?= _e('admin_templates.common.close') ?>">
                     <?= svg_icon('x') ?>
                 </button>
             </div>
@@ -140,22 +142,22 @@ $availableIcons = $availableIcons ?? [];
                 <?= \App\Core\Csrf::tokenField() ?>
 
                 <div class="form-group">
-                    <label for="dt_name">Bezeichnung *</label>
+                    <label for="dt_name"><?= _e('admin_templates.deployment_types.modal.field_name') ?></label>
                     <input type="text" id="dt_name" name="name" class="form-control" required minlength="2" maxlength="120"
                            value="<?= e((string) ($editDeploymentType?->name ?? '')) ?>"
-                           placeholder="z. B. Softwareverteilung (Intune / SCCM)">
+                           placeholder="<?= _e('admin_templates.deployment_types.modal.field_name_ph') ?>">
                 </div>
 
                 <div class="grid-2">
                     <div class="form-group">
-                        <label for="dt_slug">Kürzel (Slug)</label>
+                        <label for="dt_slug"><?= _e('admin_templates.deployment_types.modal.field_slug') ?></label>
                         <input type="text" id="dt_slug" name="slug" class="form-control text-mono" maxlength="60"
                                value="<?= e((string) ($editDeploymentType?->slug ?? '')) ?>"
-                               placeholder="Wird automatisch generiert">
+                               placeholder="<?= _e('admin_templates.deployment_types.modal.field_slug_ph') ?>">
                     </div>
 
                     <div class="form-group">
-                        <label for="dt_sort">Reihenfolge</label>
+                        <label for="dt_sort"><?= _e('admin_templates.common.sort_order') ?></label>
                         <input type="number" id="dt_sort" name="sort_order" class="form-control" min="0" max="9999"
                                value="<?= (int) ($editDeploymentType?->sortOrder ?? 100) ?>">
                     </div>
@@ -163,7 +165,7 @@ $availableIcons = $availableIcons ?? [];
 
                 <div class="grid-2">
                     <div class="form-group">
-                        <label for="dt_icon">Symbol</label>
+                        <label for="dt_icon"><?= _e('admin_templates.deployment_types.modal.field_icon') ?></label>
                         <select id="dt_icon" name="icon" class="form-control">
                             <?php foreach ($availableIcons as $iconKey => $iconLabel): ?>
                                 <option value="<?= e((string) $iconKey) ?>" <?= ($editDeploymentType?->icon ?? 'layers') === $iconKey ? 'selected' : '' ?>>
@@ -174,7 +176,7 @@ $availableIcons = $availableIcons ?? [];
                     </div>
 
                     <div class="form-group">
-                        <label for="dt_risk">Fallback-Risiko (für freie Changes ohne Vorlage)</label>
+                        <label for="dt_risk"><?= _e('admin_templates.deployment_types.modal.field_fallback_risk') ?></label>
                         <select id="dt_risk" name="default_risk_level" class="form-control">
                             <?php foreach ($riskLevels as $rl): ?>
                                 <option value="<?= e((string) $rl->value) ?>" <?= ($editDeploymentType?->defaultRiskLevel ?? null) === $rl ? 'selected' : '' ?>>
@@ -186,26 +188,26 @@ $availableIcons = $availableIcons ?? [];
                 </div>
 
                 <div class="form-group">
-                    <label for="dt_desc">Beschreibung</label>
+                    <label for="dt_desc"><?= _e('admin_templates.common.description') ?></label>
                     <textarea id="dt_desc" name="description" class="form-control" rows="2"><?= e((string) ($editDeploymentType?->description ?? '')) ?></textarea>
                 </div>
 
                 <div class="action-group">
                     <label>
                         <input type="checkbox" name="requires_cab_by_default" value="1" <?= ($editDeploymentType !== null && $editDeploymentType->requiresCabByDefault) ? 'checked' : '' ?>>
-                        Standardmäßig CAB-Pflicht (greift nur bei freien Changes ohne Vorlage)
+                        <?= _e('admin_templates.deployment_types.modal.opt_cab_default_fallback') ?>
                     </label>
                     <label>
                         <input type="checkbox" name="is_active" value="1" <?= ($editDeploymentType === null || $editDeploymentType->isActive) ? 'checked' : '' ?>>
-                        Aktiv
+                        <?= _e('admin_templates.common.active') ?>
                     </label>
                 </div>
 
                 <div class="action-group mt-md">
                     <button type="submit" class="btn btn-secondary">
-                        <?= $editDeploymentType !== null ? 'Änderungen speichern' : 'Ausbringungstyp anlegen' ?>
+                        <?= $editDeploymentType !== null ? _e('admin_templates.common.save_changes') : _e('admin_templates.deployment_types.modal.btn_create') ?>
                     </button>
-                    <button type="button" class="btn btn-outline" data-modal-close="modal-deployment-type">Abbrechen</button>
+                    <button type="button" class="btn btn-outline" data-modal-close="modal-deployment-type"><?= _e('admin_templates.common.cancel') ?></button>
                 </div>
             </form>
         </div>
@@ -216,21 +218,21 @@ $availableIcons = $availableIcons ?? [];
         <div class="card-body">
             <?php if (empty($templates)): ?>
                 <div class="empty-state">
-                    <p>Noch keine Change-Vorlagen angelegt.</p>
-                    <a href="/admin/change-templates/create" class="btn btn-outline btn-sm">Erste Vorlage erstellen</a>
+                    <p><?= _e('admin_templates.change_templates.index.empty') ?></p>
+                    <a href="/admin/change-templates/create" class="btn btn-outline btn-sm"><?= _e('admin_templates.change_templates.index.btn_create_first') ?></a>
                 </div>
             <?php else: ?>
                 <div class="table-responsive">
                     <table class="table table-hover">
                         <thead>
                             <tr>
-                                <th>Name &amp; Schlüssel</th>
-                                <th>Kategorie</th>
-                                <th>Standard-Art &amp; Risiko</th>
-                                <th>Ausbringungstyp</th>
-                                <th>Freigabe / Sichtbarkeit</th>
-                                <th>Status</th>
-                                <th>Aktionen</th>
+                                <th><?= _e('admin_templates.change_templates.index.th_name_slug') ?></th>
+                                <th><?= _e('admin_templates.common.category') ?></th>
+                                <th><?= _e('admin_templates.change_templates.index.th_default_cat_risk') ?></th>
+                                <th><?= _e('admin_templates.change_templates.index.th_deployment_type') ?></th>
+                                <th><?= _e('admin_templates.change_templates.index.th_approval_visibility') ?></th>
+                                <th><?= _e('admin_templates.common.status') ?></th>
+                                <th><?= _e('admin_templates.common.actions') ?></th>
                             </tr>
                         </thead>
                         <tbody>
@@ -246,33 +248,33 @@ $availableIcons = $availableIcons ?? [];
                                         <span class="badge <?= e($tpl->defaultRiskLevel->badgeClass()) ?>"><?= e($tpl->defaultRiskLevel->label()) ?></span>
                                     </td>
                                     <td>
-                                        <?= e($tpl->defaultDeploymentTypeName ?? 'CMDB-Assets / frei') ?>
+                                        <?= $tpl->defaultDeploymentTypeName !== null ? e($tpl->defaultDeploymentTypeName) : _e('admin_templates.change_templates.index.deployment_fallback') ?>
                                     </td>
                                     <td>
                                         <span class="badge <?= $tpl->requiresApproval ? 'badge-warning' : 'badge-success' ?>">
-                                            <?= $tpl->requiresApproval ? 'CAB / Freigabe' : 'Vorautorisiert' ?>
+                                            <?= $tpl->requiresApproval ? _e('admin_templates.change_templates.index.badge_approval_cab') : _e('admin_templates.change_templates.index.badge_preauthorized') ?>
                                         </span>
                                         <?php if ($tpl->isPublic): ?>
-                                            <span class="badge badge-info">Endanwender</span>
+                                            <span class="badge badge-info"><?= _e('admin_templates.change_templates.index.badge_end_users') ?></span>
                                         <?php else: ?>
-                                            <span class="badge badge-neutral">Nur IT</span>
+                                            <span class="badge badge-neutral"><?= _e('admin_templates.change_templates.index.badge_it_only') ?></span>
                                         <?php endif; ?>
                                     </td>
                                     <td>
                                         <span class="badge <?= $tpl->isActive ? 'badge-success' : 'badge-neutral' ?>">
-                                            <?= $tpl->isActive ? 'Aktiv' : 'Inaktiv' ?>
+                                            <?= $tpl->isActive ? _e('admin_templates.common.active') : _e('admin_templates.common.inactive') ?>
                                         </span>
                                     </td>
                                     <td>
                                         <div class="action-group">
-                                            <a href="/admin/change-templates/<?= e($tpl->id) ?>/edit" class="btn btn-outline btn-sm">Bearbeiten</a>
+                                            <a href="/admin/change-templates/<?= e($tpl->id) ?>/edit" class="btn btn-outline btn-sm"><?= _e('admin_templates.common.edit') ?></a>
                                             <form method="post" action="/admin/change-templates/<?= e($tpl->id) ?>/toggle" class="inline-form">
                                                 <?= \App\Core\Csrf::tokenField() ?>
-                                                <button type="submit" class="btn btn-ghost btn-sm"><?= $tpl->isActive ? 'Deaktivieren' : 'Aktivieren' ?></button>
+                                                <button type="submit" class="btn btn-ghost btn-sm"><?= $tpl->isActive ? _e('admin_templates.common.deactivate') : _e('admin_templates.common.activate') ?></button>
                                             </form>
-                                            <form method="post" action="/admin/change-templates/<?= e($tpl->id) ?>/delete" class="inline-form" data-confirm="Möchtest du diese Change-Vorlage wirklich löschen?">
+                                            <form method="post" action="/admin/change-templates/<?= e($tpl->id) ?>/delete" class="inline-form" data-confirm="<?= _e('admin_templates.change_templates.index.delete_confirm') ?>">
                                                 <?= \App\Core\Csrf::tokenField() ?>
-                                                <button type="submit" class="btn btn-danger btn-sm">Löschen</button>
+                                                <button type="submit" class="btn btn-danger btn-sm"><?= _e('admin_templates.common.delete') ?></button>
                                             </form>
                                         </div>
                                     </td>

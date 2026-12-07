@@ -17,32 +17,32 @@ declare(strict_types=1);
 $defaultIntake = $blueprint !== null ? $blueprint->intakeFormSchema : [
     [
         'key' => 'business_justification',
-        'label' => 'Fachlicher Nutzen & Begründung',
+        'label' => __('procurement.blueprints_form.defaults.intake_justification_label'),
         'type' => 'textarea',
         'required' => true,
-        'help_text' => 'Welches fachliche Problem löst die Anwendung?',
+        'help_text' => __('procurement.blueprints_form.defaults.intake_justification_help'),
     ],
     [
         'key' => 'processes_personal_data',
-        'label' => 'Werden personenbezogene Daten verarbeitet (DSGVO)?',
+        'label' => __('procurement.blueprints_form.defaults.intake_gdpr_label'),
         'type' => 'select',
         'required' => true,
         'options' => [
-            ['value' => 'no', 'label' => 'Nein'],
-            ['value' => 'yes_standard', 'label' => 'Ja – Standard-Mitarbeiter-/Kundendaten'],
-            ['value' => 'yes_special', 'label' => 'Ja – Besondere Kategorien nach Art. 9 DSGVO'],
+            ['value' => 'no', 'label' => __('procurement.blueprints_form.defaults.intake_gdpr_no')],
+            ['value' => 'yes_standard', 'label' => __('procurement.blueprints_form.defaults.intake_gdpr_standard')],
+            ['value' => 'yes_special', 'label' => __('procurement.blueprints_form.defaults.intake_gdpr_special')],
         ],
     ],
 ];
 
 $fallbackTriageStage = $defaultTriageStage ?? [
     'stage_key'   => 'stage_0_triage',
-    'title'       => 'Phase 0: Vorprüfung (Triage) & Rollen-Zustimmung',
-    'description' => 'Initiale Vollständigkeitsprüfung durch das federführende Service-Center sowie formale Rollenübernahme.',
+    'title'       => __('procurement.blueprints_form.defaults.stage_0_title'),
+    'description' => __('procurement.blueprints_form.defaults.stage_0_desc'),
     'gates'       => [
         [
             'gate_key'                      => 'gate_triage_sc',
-            'title'                         => 'Service-Center Triage & Prozess-Freigabe',
+            'title'                         => __('procurement.blueprints_form.defaults.gate_triage_title'),
             'assignee_type'                 => 'service_center',
             'assignee_value'                => 'default',
             'required'                      => true,
@@ -56,12 +56,12 @@ $fallbackTriageStage = $defaultTriageStage ?? [
             'form_schema'                   => [
                 [
                     'key'      => 'triage_completeness_ok',
-                    'label'    => 'Antrag und Unterlagen für Start der Fachprüfungen vollständig?',
+                    'label'    => __('procurement.blueprints_form.defaults.gate_triage_q_label'),
                     'type'     => 'select',
                     'required' => true,
                     'options'  => [
-                        ['value' => 'yes', 'label' => 'Ja – Vollständig & plausibel'],
-                        ['value' => 'conditions', 'label' => 'Ja – Mit Hinweisen für Fachprüfer'],
+                        ['value' => 'yes', 'label' => __('procurement.blueprints_form.defaults.gate_triage_opt_yes')],
+                        ['value' => 'conditions', 'label' => __('procurement.blueprints_form.defaults.gate_triage_opt_cond')],
                     ],
                 ],
             ],
@@ -69,7 +69,7 @@ $fallbackTriageStage = $defaultTriageStage ?? [
         ],
         [
             'gate_key'                      => 'gate_acceptance_business_owner',
-            'title'                         => 'Zustimmung Anwendungsverantwortung',
+            'title'                         => __('procurement.blueprints_form.defaults.gate_accept_bo_title'),
             'assignee_type'                 => 'business_owner',
             'assignee_value'                => 'from_request',
             'required'                      => true,
@@ -85,7 +85,7 @@ $fallbackTriageStage = $defaultTriageStage ?? [
         ],
         [
             'gate_key'                      => 'gate_acceptance_functional_admin',
-            'title'                         => 'Zustimmung Fachliche Administration',
+            'title'                         => __('procurement.blueprints_form.defaults.gate_accept_fa_title'),
             'assignee_type'                 => 'functional_admin',
             'assignee_value'                => 'from_request',
             'required'                      => true,
@@ -101,7 +101,7 @@ $fallbackTriageStage = $defaultTriageStage ?? [
         ],
         [
             'gate_key'                      => 'gate_acceptance_technical_owner',
-            'title'                         => 'Zustimmung Technische Administration',
+            'title'                         => __('procurement.blueprints_form.defaults.gate_accept_to_title'),
             'assignee_type'                 => 'technical_owner',
             'assignee_value'                => 'from_request',
             'required'                      => true,
@@ -124,12 +124,12 @@ $defaultStages = $normalizedStages ?? ($blueprint !== null
     $fallbackTriageStage,
     [
         'stage_key' => 'stage_1_architecture',
-        'title' => 'Phase 1: Vorprüfung & IT-Architektur',
-        'description' => 'Prüfung auf vorhandene Standardlösungen und technische Machbarkeit.',
+        'title' => __('procurement.blueprints_form.defaults.stage_1_title'),
+        'description' => __('procurement.blueprints_form.defaults.stage_1_desc'),
         'gates' => [
             [
                 'gate_key' => 'gate_architecture',
-                'title' => 'IT-Architektur & Technik',
+                'title' => __('procurement.blueprints_form.defaults.gate_arch_title'),
                 'assignee_type' => 'role',
                 'assignee_value' => 'agent',
                 'required' => true,
@@ -143,12 +143,12 @@ $defaultStages = $normalizedStages ?? ($blueprint !== null
                 'form_schema' => [
                     [
                         'key' => 'arch_duplicate_checked',
-                        'label' => 'Redundanzprüfung im Anwendungsbestand durchgeführt?',
+                        'label' => __('procurement.blueprints_form.defaults.gate_arch_q_label'),
                         'type' => 'select',
                         'required' => true,
                         'options' => [
-                            ['value' => 'no_overlap', 'label' => 'Keine Überschneidung'],
-                            ['value' => 'justified', 'label' => 'Abweichung fachlich begründet'],
+                            ['value' => 'no_overlap', 'label' => __('procurement.blueprints_form.defaults.gate_arch_opt_no_overlap')],
+                            ['value' => 'justified', 'label' => __('procurement.blueprints_form.defaults.gate_arch_opt_justified')],
                         ],
                     ],
                 ],
@@ -158,12 +158,12 @@ $defaultStages = $normalizedStages ?? ($blueprint !== null
     ],
     [
         'stage_key' => 'stage_2_compliance',
-        'title' => 'Phase 2: Sicherheits-, Datenschutz- & Richtlinienprüfung',
-        'description' => 'Parallele Fachbereichsprüfungen anhand von Sicherheitskonzepten, AVV und Zertifikaten.',
+        'title' => __('procurement.blueprints_form.defaults.stage_2_title'),
+        'description' => __('procurement.blueprints_form.defaults.stage_2_desc'),
         'gates' => [
             [
                 'gate_key' => 'gate_isb',
-                'title' => 'Informationssicherheit (ISB) & TOM-Prüfung',
+                'title' => __('procurement.blueprints_form.defaults.gate_isb_title'),
                 'assignee_type' => 'role',
                 'assignee_value' => 'revisor',
                 'required' => true,
@@ -173,12 +173,12 @@ $defaultStages = $normalizedStages ?? ($blueprint !== null
                 'form_schema' => [
                     [
                         'key' => 'isb_tom_evaluation',
-                        'label' => 'Bewertung der Technischen & Organisatorischen Maßnahmen (TOMs)',
+                        'label' => __('procurement.blueprints_form.defaults.gate_isb_q_label'),
                         'type' => 'select',
                         'required' => true,
                         'options' => [
-                            ['value' => 'sufficient', 'label' => 'TOMs vollständig & angemessen'],
-                            ['value' => 'conditions', 'label' => 'Freigabe nur unter technischen Auflagen'],
+                            ['value' => 'sufficient', 'label' => __('procurement.blueprints_form.defaults.gate_isb_opt_sufficient')],
+                            ['value' => 'conditions', 'label' => __('procurement.blueprints_form.defaults.gate_isb_opt_conditions')],
                         ],
                     ],
                 ],
@@ -186,7 +186,7 @@ $defaultStages = $normalizedStages ?? ($blueprint !== null
             ],
             [
                 'gate_key' => 'gate_dsb',
-                'title' => 'Datenschutzbeauftragter (DSB) & AVV-Prüfung',
+                'title' => __('procurement.blueprints_form.defaults.gate_dsb_title'),
                 'assignee_type' => 'role',
                 'assignee_value' => 'revisor',
                 'required' => true,
@@ -200,12 +200,12 @@ $defaultStages = $normalizedStages ?? ($blueprint !== null
                 'form_schema' => [
                     [
                         'key' => 'dsb_avv_status',
-                        'label' => 'Auftragsverarbeitungsvertrag (AVV nach Art. 28 DSGVO)',
+                        'label' => __('procurement.blueprints_form.defaults.gate_dsb_q_label'),
                         'type' => 'select',
                         'required' => true,
                         'options' => [
-                            ['value' => 'checked_ok', 'label' => 'AVV geprüft und datenschutzkonform'],
-                            ['value' => 'addendum_needed', 'label' => 'Zusatzvereinbarung erforderlich'],
+                            ['value' => 'checked_ok', 'label' => __('procurement.blueprints_form.defaults.gate_dsb_opt_ok')],
+                            ['value' => 'addendum_needed', 'label' => __('procurement.blueprints_form.defaults.gate_dsb_opt_addendum')],
                         ],
                     ],
                 ],
@@ -215,12 +215,12 @@ $defaultStages = $normalizedStages ?? ($blueprint !== null
     ],
     [
         'stage_key' => 'stage_3_testing',
-        'title' => 'Phase 3: Test, Integration & Qualitätssicherung',
-        'description' => 'Parallele Durchführung von technischem Test durch das Service-Center sowie fachlicher Integration und Funktion durch den Antragsteller.',
+        'title' => __('procurement.blueprints_form.defaults.stage_3_title'),
+        'description' => __('procurement.blueprints_form.defaults.stage_3_desc'),
         'gates' => [
             [
                 'gate_key' => 'test_technical',
-                'title' => 'Technischer Test & Systemstabilität',
+                'title' => __('procurement.blueprints_form.defaults.gate_test_tech_title'),
                 'assignee_type' => 'service_center',
                 'assignee_value' => 'selected',
                 'required' => true,
@@ -230,21 +230,21 @@ $defaultStages = $normalizedStages ?? ($blueprint !== null
                 'form_schema' => [
                     [
                         'key' => 'tech_test_summary',
-                        'label' => 'Zusammenfassung des technischen Tests',
+                        'label' => __('procurement.blueprints_form.defaults.gate_test_tech_q_label'),
                         'type' => 'textarea',
                         'required' => true,
-                        'placeholder' => 'Bewertung von Authentifizierung, Netzwerkverbindung, Stabilität und Bereitstellung',
+                        'placeholder' => __('procurement.blueprints_form.defaults.gate_test_tech_q_ph'),
                     ],
                 ],
                 'default_test_cases' => [
-                    ['title' => 'SSO- & MFA-Authentifizierung', 'expected' => 'Erfolgreiche Anmeldung über Unternehmens-SSO (OIDC/SAML)'],
-                    ['title' => 'Netzwerk- & Firewall-Verbindung', 'expected' => 'Vollständige Erreichbarkeit aller benötigten Endpunkte'],
-                    ['title' => 'Berechtigungs- & Rollenmodell', 'expected' => 'Rollenkonzept entspricht Minimal-Privilegien und greift fehlerfrei'],
+                    ['title' => __('procurement.blueprints_form.defaults.tc_sso_title'), 'expected' => __('procurement.blueprints_form.defaults.tc_sso_expected')],
+                    ['title' => __('procurement.blueprints_form.defaults.tc_net_title'), 'expected' => __('procurement.blueprints_form.defaults.tc_net_expected')],
+                    ['title' => __('procurement.blueprints_form.defaults.tc_rbac_title'), 'expected' => __('procurement.blueprints_form.defaults.tc_rbac_expected')],
                 ],
             ],
             [
                 'gate_key' => 'test_functional_integration',
-                'title' => 'Fachliche Integration & Schnittstellen',
+                'title' => __('procurement.blueprints_form.defaults.gate_test_int_title'),
                 'assignee_type' => 'requester',
                 'assignee_value' => 'requester',
                 'required' => true,
@@ -254,20 +254,20 @@ $defaultStages = $normalizedStages ?? ($blueprint !== null
                 'form_schema' => [
                     [
                         'key' => 'integration_test_summary',
-                        'label' => 'Zusammenfassung der Integrationsprüfung',
+                        'label' => __('procurement.blueprints_form.defaults.gate_test_int_q_label'),
                         'type' => 'textarea',
                         'required' => true,
-                        'placeholder' => 'Bewertung des Datenflusses und der Schnittstellen zu vor- und nachgelagerten Systemen',
+                        'placeholder' => __('procurement.blueprints_form.defaults.gate_test_int_q_ph'),
                     ],
                 ],
                 'default_test_cases' => [
-                    ['title' => 'Datenfluss & Schnittstellen', 'expected' => 'Datenaustausch mit vor- und nachgelagerten Systemen funktioniert'],
-                    ['title' => 'Import- & Exportfunktionen', 'expected' => 'Dateiexporte und -importe werden vollständig verarbeitet'],
+                    ['title' => __('procurement.blueprints_form.defaults.tc_flow_title'), 'expected' => __('procurement.blueprints_form.defaults.tc_flow_expected')],
+                    ['title' => __('procurement.blueprints_form.defaults.tc_io_title'), 'expected' => __('procurement.blueprints_form.defaults.tc_io_expected')],
                 ],
             ],
             [
                 'gate_key' => 'test_functional_features',
-                'title' => 'Fachliche Funktion & Kernanwendungsfälle',
+                'title' => __('procurement.blueprints_form.defaults.gate_test_func_title'),
                 'assignee_type' => 'requester',
                 'assignee_value' => 'requester',
                 'required' => true,
@@ -277,27 +277,27 @@ $defaultStages = $normalizedStages ?? ($blueprint !== null
                 'form_schema' => [
                     [
                         'key' => 'functional_test_summary',
-                        'label' => 'Zusammenfassung der Funktionsprüfung',
+                        'label' => __('procurement.blueprints_form.defaults.gate_test_func_q_label'),
                         'type' => 'textarea',
                         'required' => true,
-                        'placeholder' => 'Bewertung der Fachlogik, Bedienbarkeit und Eignung für den Fachbereich',
+                        'placeholder' => __('procurement.blueprints_form.defaults.gate_test_func_q_ph'),
                     ],
                 ],
                 'default_test_cases' => [
-                    ['title' => 'Kern-Geschäftslogik & Abläufe', 'expected' => 'Fachliche Standardabläufe lassen sich fehlerfrei durchführen'],
-                    ['title' => 'Benutzeroberfläche & Bedienbarkeit', 'expected' => 'Oberfläche entspricht den fachlichen Anforderungen'],
+                    ['title' => __('procurement.blueprints_form.defaults.tc_core_title'), 'expected' => __('procurement.blueprints_form.defaults.tc_core_expected')],
+                    ['title' => __('procurement.blueprints_form.defaults.tc_ui_title'), 'expected' => __('procurement.blueprints_form.defaults.tc_ui_expected')],
                 ],
             ],
         ],
     ],
     [
         'stage_key' => 'stage_4_commercial',
-        'title' => 'Phase 4: Einkauf, Lizenzmodell & Budgetfreigabe',
-        'description' => 'Kaufmännische Prüfung, Vertragsverhandlung und Budgetfreigabe.',
+        'title' => __('procurement.blueprints_form.defaults.stage_4_title'),
+        'description' => __('procurement.blueprints_form.defaults.stage_4_desc'),
         'gates' => [
             [
                 'gate_key' => 'gate_commercial',
-                'title' => 'Einkauf, Vertragsprüfung & Budgetfreigabe',
+                'title' => __('procurement.blueprints_form.defaults.gate_comm_title'),
                 'assignee_type' => 'role',
                 'assignee_value' => 'teamlead',
                 'required' => true,
@@ -307,12 +307,12 @@ $defaultStages = $normalizedStages ?? ($blueprint !== null
                 'form_schema' => [
                     [
                         'key' => 'commercial_terms_ok',
-                        'label' => 'Kaufmännische und lizenzrechtliche Prüfung erfolgreich?',
+                        'label' => __('procurement.blueprints_form.defaults.gate_comm_q_label'),
                         'type' => 'select',
                         'required' => true,
                         'options' => [
-                            ['value' => 'approved', 'label' => 'Freigegeben'],
-                            ['value' => 'renegotiate', 'label' => 'Nachverhandlung erforderlich'],
+                            ['value' => 'approved', 'label' => __('procurement.blueprints_form.defaults.gate_comm_opt_approved')],
+                            ['value' => 'renegotiate', 'label' => __('procurement.blueprints_form.defaults.gate_comm_opt_renegotiate')],
                         ],
                     ],
                 ],
@@ -356,23 +356,23 @@ $docCatsJson = json_encode(array_map(static fn($c) => ['value' => $c->value, 'la
 <div class="proc-toolbar">
     <div class="proc-toolbar-actions">
         <a href="/admin/app-procurement/blueprints" class="btn btn-outline btn-sm">
-            <?= svg_icon('arrow-left') ?> Zurück zur Übersicht
+            <?= svg_icon('arrow-left') ?> <?= _e('procurement.common.back_to_overview') ?>
         </a>
         <?php if ($isEdit && $blueprint !== null && $blueprint->id > 0): ?>
             <form method="post" action="/admin/app-procurement/blueprints/<?= (int) $blueprint->id ?>/clone" class="inline-form">
                 <input type="hidden" name="_csrf_token" value="<?= e((string) $csrfToken) ?>">
                 <button type="submit" class="btn btn-outline btn-sm">
-                    <?= svg_icon('copy') ?> Als neue Vorlage klonen
+                    <?= svg_icon('copy') ?> <?= _e('procurement.blueprints_form.btn_clone_as_new') ?>
                 </button>
             </form>
         <?php endif; ?>
     </div>
     <div class="proc-tabs">
         <button type="button" class="btn btn-sm btn-secondary" id="btn-mode-visual">
-            <?= svg_icon('sliders') ?> Visueller Designer
+            <?= svg_icon('sliders') ?> <?= _e('procurement.blueprints_form.mode_visual') ?>
         </button>
         <button type="button" class="btn btn-sm btn-outline" id="btn-mode-json">
-            <?= svg_icon('code') ?> JSON-Editor
+            <?= svg_icon('code') ?> <?= _e('procurement.blueprints_form.mode_json') ?>
         </button>
     </div>
 </div>
@@ -399,23 +399,23 @@ $docCatsJson = json_encode(array_map(static fn($c) => ['value' => $c->value, 'la
     <!-- 1. Stammdaten -->
     <div class="card mb-lg bp-section-card" id="bp-section-1">
         <div class="card-header flex-between">
-            <h2 class="mb-0">1. Stammdaten</h2>
-            <span class="badge badge-info" id="active-mode-badge">Visueller Designer</span>
+            <h2 class="mb-0"><?= _e('procurement.blueprints_form.section_1_title') ?></h2>
+            <span class="badge badge-info" id="active-mode-badge"><?= _e('procurement.blueprints_form.mode_visual') ?></span>
         </div>
         <div class="card-body form-stack">
             <div class="grid-two-col">
                 <div class="form-group mb-0">
-                    <label for="bp_name">Name der Prozessvorlage *</label>
+                    <label for="bp_name"><?= _e('procurement.blueprints_form.field_name') ?></label>
                     <input type="text" id="bp_name" name="name" class="form-control" required
                            value="<?= e((string) ($blueprint?->name ?? '')) ?>"
-                           placeholder="z. B. Standard Cloud- &amp; Anwendungsbeschaffung">
+                           placeholder="<?= _e('procurement.blueprints_form.field_name_ph') ?>">
                 </div>
                 <div class="form-group mb-0">
-                    <label for="bp_slug">Technische Kennung *</label>
+                    <label for="bp_slug"><?= _e('procurement.blueprints_form.field_slug') ?></label>
                     <input type="text" id="bp_slug" name="slug" class="form-control text-mono" required
                            pattern="[a-z0-9\-_]+"
                            value="<?= e((string) ($blueprint?->slug ?? '')) ?>"
-                           placeholder="z. B. standard-app-onboarding">
+                           placeholder="<?= _e('procurement.blueprints_form.field_slug_ph') ?>">
                 </div>
             </div>
 
@@ -427,10 +427,10 @@ $docCatsJson = json_encode(array_map(static fn($c) => ['value' => $c->value, 'la
             }
             ?>
             <div class="form-group mb-0">
-                <label>Freigegebene Service-Center *</label>
+                <label><?= _e('procurement.blueprints_form.field_allowed_sc') ?></label>
                 <div class="proc-toolbar-actions adm-bp-sc-actions">
-                    <button type="button" class="btn btn-outline btn-sm" id="btn-sc-select-all">Alle auswählen</button>
-                    <button type="button" class="btn btn-outline btn-sm" id="btn-sc-invert">Auswahl umkehren</button>
+                    <button type="button" class="btn btn-outline btn-sm" id="btn-sc-select-all"><?= _e('procurement.blueprints_form.btn_sc_select_all') ?></button>
+                    <button type="button" class="btn btn-outline btn-sm" id="btn-sc-invert"><?= _e('procurement.blueprints_form.btn_sc_invert') ?></button>
                 </div>
                 <div class="proc-subbox adm-bp-sc-grid">
                     <?php foreach ($serviceCenters as $sc): ?>
@@ -445,7 +445,7 @@ $docCatsJson = json_encode(array_map(static fn($c) => ['value' => $c->value, 'la
 
             <div class="grid-two-col">
                 <div class="form-group mb-0">
-                    <label for="bp_sc">Federführendes Standard-Service-Center *</label>
+                    <label for="bp_sc"><?= _e('procurement.blueprints_form.field_default_sc') ?></label>
                     <select id="bp_sc" name="default_service_center_id" class="form-control" required>
                         <?php foreach ($serviceCenters as $sc): ?>
                             <option value="<?= (int) $sc->id ?>" <?= ($currentScId === (int) $sc->id) ? 'selected' : '' ?>>
@@ -455,7 +455,7 @@ $docCatsJson = json_encode(array_map(static fn($c) => ['value' => $c->value, 'la
                     </select>
                 </div>
                 <div class="form-group mb-0">
-                    <label for="bp_ci_type">Standard Inventar-Gerätetyp *</label>
+                    <label for="bp_ci_type"><?= _e('procurement.blueprints_form.field_default_ci_type') ?></label>
                     <select id="bp_ci_type" name="default_ci_type" class="form-control" required>
                         <?php $currentCiType = $blueprint?->defaultCiType ?? 'software'; ?>
                         <?php foreach ($ciTypes as $ct): ?>
@@ -469,32 +469,32 @@ $docCatsJson = json_encode(array_map(static fn($c) => ['value' => $c->value, 'la
 
             <div class="grid-two-col">
                 <div class="form-group mb-0">
-                    <label for="bp_status">Status</label>
+                    <label for="bp_status"><?= _e('procurement.blueprints_form.field_status') ?></label>
                     <select id="bp_status" name="is_active" class="form-control">
-                        <option value="1" <?= ($blueprint === null || $blueprint->isActive) ? 'selected' : '' ?>>Aktiv (für Antragsteller wählbar)</option>
-                        <option value="0" <?= ($blueprint !== null && !$blueprint->isActive) ? 'selected' : '' ?>>Inaktiv (Entwurf / Archiviert)</option>
+                        <option value="1" <?= ($blueprint === null || $blueprint->isActive) ? 'selected' : '' ?>><?= _e('procurement.blueprints_form.status_active_option') ?></option>
+                        <option value="0" <?= ($blueprint !== null && !$blueprint->isActive) ? 'selected' : '' ?>><?= _e('procurement.blueprints_form.status_inactive_option') ?></option>
                     </select>
                 </div>
                 <div class="form-group mb-0">
-                    <label for="bp_notification_recipients">Zusätzlicher Abschluss-Verteiler (optional)</label>
+                    <label for="bp_notification_recipients"><?= _e('procurement.blueprints_form.field_recipients') ?></label>
                     <input type="text" id="bp_notification_recipients" name="notification_recipients" class="form-control"
                            value="<?= e((string) implode(', ', $blueprint?->notificationRecipients ?? [])) ?>"
-                           placeholder="einkauf@firma.de, controlling@firma.de">
-                    <small class="form-hint">Format: Kommagetrennte E-Mail-Adressen</small>
+                           placeholder="<?= _e('procurement.blueprints_form.field_recipients_ph') ?>">
+                    <small class="form-hint"><?= _e('procurement.blueprints_form.field_recipients_hint') ?></small>
                 </div>
             </div>
 
             <div class="grid-two-col">
                 <div class="form-group mb-0">
-                    <label for="bp_target_completion_days">Frist-Gesamtlaufzeit (Werktage)</label>
+                    <label for="bp_target_completion_days"><?= _e('procurement.blueprints_form.field_target_days') ?></label>
                     <input type="number" id="bp_target_completion_days" name="target_completion_days" class="form-control" min="1" max="365"
                            value="<?= e((string) ($blueprint?->targetCompletionDays ?? '')) ?>"
-                           placeholder="z. B. 20">
+                           placeholder="<?= _e('procurement.blueprints_form.field_target_days_ph') ?>">
                 </div>
                 <div class="form-group mb-0">
-                    <label for="bp_sla_profile">Arbeitszeit- &amp; Feiertagskalender</label>
+                    <label for="bp_sla_profile"><?= _e('procurement.blueprints_form.field_sla_profile') ?></label>
                     <select id="bp_sla_profile" name="sla_profile_id" class="form-control">
-                        <option value="">Standard (Mo–Fr 08:00–17:00 Uhr, Bundesfeiertage)</option>
+                        <option value=""><?= _e('procurement.blueprints_form.sla_profile_default') ?></option>
                         <?php foreach ($slaProfiles ?? [] as $sp): ?>
                             <option value="<?= (int) $sp->id ?>" <?= ($blueprint?->slaProfileId === $sp->id) ? 'selected' : '' ?>>
                                 <?= e((string) $sp->name) ?> (<?= e((string) $sp->timezone) ?>)
@@ -505,9 +505,9 @@ $docCatsJson = json_encode(array_map(static fn($c) => ['value' => $c->value, 'la
             </div>
 
             <div class="form-group mb-0">
-                <label for="bp_desc">Beschreibung für Antragsteller</label>
+                <label for="bp_desc"><?= _e('procurement.blueprints_form.field_description') ?></label>
                 <textarea id="bp_desc" name="description" class="form-control" rows="2"
-                          placeholder="Kurze Erläuterung, wofür diese Prozessvorlage genutzt wird..."><?= e((string) ($blueprint?->description ?? '')) ?></textarea>
+                          placeholder="<?= _e('procurement.blueprints_form.field_description_ph') ?>"><?= e((string) ($blueprint?->description ?? '')) ?></textarea>
             </div>
         </div>
     </div>
@@ -515,16 +515,16 @@ $docCatsJson = json_encode(array_map(static fn($c) => ['value' => $c->value, 'la
     <!-- JSON-Editor Modus -->
     <div id="json-designer-section" class="card mb-lg adm-bp-hidden-init">
         <div class="card-header flex-between">
-            <h2 class="mb-0"><?= svg_icon('code') ?> Prozessvorlage als JSON bearbeiten</h2>
+            <h2 class="mb-0"><?= svg_icon('code') ?> <?= _e('procurement.blueprints_form.json_heading') ?></h2>
             <div class="proc-toolbar-actions">
                 <button type="button" class="btn btn-outline btn-sm" id="btn-json-beautify">
-                    <?= svg_icon('sliders') ?> Formatieren
+                    <?= svg_icon('sliders') ?> <?= _e('procurement.blueprints_form.btn_json_beautify') ?>
                 </button>
                 <button type="button" class="btn btn-outline btn-sm" id="btn-json-validate">
-                    <?= svg_icon('check-circle') ?> Prüfen
+                    <?= svg_icon('check-circle') ?> <?= _e('procurement.blueprints_form.btn_json_validate') ?>
                 </button>
                 <button type="button" class="btn btn-outline btn-sm" id="btn-json-copy">
-                    <?= svg_icon('copy') ?> Kopieren
+                    <?= svg_icon('copy') ?> <?= _e('procurement.blueprints_form.btn_json_copy') ?>
                 </button>
             </div>
         </div>
@@ -532,10 +532,10 @@ $docCatsJson = json_encode(array_map(static fn($c) => ['value' => $c->value, 'la
             <div id="json-editor-alert" class="alert alert-error adm-bp-mb-md adm-bp-hidden-init"></div>
             <div id="json-editor-success" class="alert alert-success adm-bp-mb-md adm-bp-hidden-init"></div>
             <div class="form-group mb-0">
-                <textarea id="raw-blueprint-json" class="form-control bp-code-editor adm-bp-json-editor" spellcheck="false" aria-label="Prozessvorlage JSON"></textarea>
+                <textarea id="raw-blueprint-json" class="form-control bp-code-editor adm-bp-json-editor" spellcheck="false" aria-label="<?= _e('procurement.blueprints_form.json_editor_aria') ?>"></textarea>
             </div>
             <small class="form-hint d-block">
-                Schlüssel: <code>stages</code>, <code>governance_form_schema</code>, <code>intake_form_schema</code> und <code>pdf_config</code>.
+                <?= _e('procurement.blueprints_form.json_keys_prefix') ?> <code>stages</code>, <code>governance_form_schema</code>, <code>intake_form_schema</code> <?= _e('procurement.blueprints_form.json_keys_and') ?> <code>pdf_config</code>.
             </small>
         </div>
     </div>
@@ -551,8 +551,8 @@ $docCatsJson = json_encode(array_map(static fn($c) => ['value' => $c->value, 'la
                                 data-section-id="bp-section-2"
                                 aria-expanded="true"
                                 aria-controls="bp-section-2-body"
-                                title="Schritt 2 einklappen"
-                                aria-label="Schritt 2 einklappen">
+                                title="<?= _e('procurement.blueprints_form.collapse_step_2') ?>"
+                                aria-label="<?= _e('procurement.blueprints_form.collapse_step_2') ?>">
                             <?= svg_icon('chevron-down') ?>
                         </button>
                         <h2 class="mb-0 bp-section-heading">
@@ -561,20 +561,20 @@ $docCatsJson = json_encode(array_map(static fn($c) => ['value' => $c->value, 'la
                                     data-section-id="bp-section-2"
                                     aria-expanded="true"
                                     aria-controls="bp-section-2-body">
-                                2. Verantwortlichkeiten, Mengengerüst &amp; Budget (Schritt 2)
+                                <?= _e('procurement.blueprints_form.section_2_title') ?>
                             </button>
                         </h2>
                     </div>
-                    <span class="badge badge-neutral" id="bp-section-2-count"><?= count($defaultGovernance) ?> <?= count($defaultGovernance) === 1 ? 'Feld' : 'Felder' ?></span>
+                    <span class="badge badge-neutral" id="bp-section-2-count"><?= _e('procurement.blueprints_form.section_2_count', ['count' => count($defaultGovernance)]) ?></span>
                 </div>
                 <div class="card-body bp-section-body" id="bp-section-2-body">
                     <div id="gov-fields-container"></div>
                     <div class="proc-toolbar-actions adm-bp-section-actions" id="gov-fields-actions">
                         <button type="button" class="btn btn-outline btn-sm bp-dashed-btn adm-bp-flex-1" id="btn-add-gov-field">
-                            <?= svg_icon('plus') ?> Zusatzfeld für Schritt 2 hinzufügen
+                            <?= svg_icon('plus') ?> <?= _e('procurement.blueprints_form.btn_add_gov_field') ?>
                         </button>
                         <select id="select-add-standard-gov-field" class="form-control form-control-sm adm-bp-std-gov-select">
-                            <option value="">+ Standardfeld wieder hinzufügen...</option>
+                            <option value=""><?= _e('procurement.blueprints_form.select_add_std_gov_field') ?></option>
                         </select>
                     </div>
                 </div>
@@ -588,8 +588,8 @@ $docCatsJson = json_encode(array_map(static fn($c) => ['value' => $c->value, 'la
                                 data-section-id="bp-section-3"
                                 aria-expanded="true"
                                 aria-controls="bp-section-3-body"
-                                title="Schritt 3 einklappen"
-                                aria-label="Schritt 3 einklappen">
+                                title="<?= _e('procurement.blueprints_form.collapse_step_3') ?>"
+                                aria-label="<?= _e('procurement.blueprints_form.collapse_step_3') ?>">
                             <?= svg_icon('chevron-down') ?>
                         </button>
                         <h2 class="mb-0 bp-section-heading">
@@ -598,17 +598,17 @@ $docCatsJson = json_encode(array_map(static fn($c) => ['value' => $c->value, 'la
                                     data-section-id="bp-section-3"
                                     aria-expanded="true"
                                     aria-controls="bp-section-3-body">
-                                3. Fachlicher &amp; regulatorischer Fragebogen (Schritt 3)
+                                <?= _e('procurement.blueprints_form.section_3_title') ?>
                             </button>
                         </h2>
                     </div>
-                    <span class="badge badge-neutral" id="bp-section-3-count"><?= count($defaultIntake) ?> <?= count($defaultIntake) === 1 ? 'Fachfrage' : 'Fachfragen' ?></span>
+                    <span class="badge badge-neutral" id="bp-section-3-count"><?= _e('procurement.blueprints_form.section_3_count', ['count' => count($defaultIntake)]) ?></span>
                 </div>
                 <div class="card-body bp-section-body" id="bp-section-3-body">
                     <div id="intake-fields-container"></div>
                     <div class="adm-bp-section-actions">
                         <button type="button" class="btn btn-outline btn-sm bp-dashed-btn" id="btn-add-intake-field">
-                            <?= svg_icon('plus') ?> Fachfrage hinzufügen
+                            <?= svg_icon('plus') ?> <?= _e('procurement.blueprints_form.btn_add_intake_field') ?>
                         </button>
                     </div>
                 </div>
@@ -616,13 +616,13 @@ $docCatsJson = json_encode(array_map(static fn($c) => ['value' => $c->value, 'la
 
             <div class="card mb-lg bp-section-card" id="bp-section-4">
                 <div class="card-header flex-between">
-                    <h2 class="mb-0">4. Prozess-Phasen &amp; Prüfschritte</h2>
+                    <h2 class="mb-0"><?= _e('procurement.blueprints_form.section_4_title') ?></h2>
                     <div class="proc-toolbar-actions">
                         <button type="button" class="btn btn-outline btn-sm" id="btn-stages-toggle-all">
-                            <?= svg_icon('chevrons-up-down') ?> <span>Alle zuklappen</span>
+                            <?= svg_icon('chevrons-up-down') ?> <span><?= _e('procurement.blueprints_form.btn_collapse_all') ?></span>
                         </button>
                         <button type="button" class="btn btn-outline btn-sm" id="btn-toggle-dag-graph">
-                            <?= svg_icon('git-branch') ?> Ablaufgraph anzeigen
+                            <?= svg_icon('git-branch') ?> <?= _e('procurement.blueprints_form.btn_show_dag_graph') ?>
                         </button>
                     </div>
                 </div>
@@ -631,14 +631,14 @@ $docCatsJson = json_encode(array_map(static fn($c) => ['value' => $c->value, 'la
                     <div id="stages-container"></div>
                     <div class="adm-bp-stages-footer" id="stages-footer-actions">
                         <button type="button" class="btn btn-outline btn-sm bp-dashed-btn" id="btn-add-stage">
-                            <?= svg_icon('plus') ?> Neue Prozess-Phase hinzufügen
+                            <?= svg_icon('plus') ?> <?= _e('procurement.blueprints_form.btn_add_stage') ?>
                         </button>
                         <div class="proc-toolbar-actions">
-                            <button type="button" class="btn btn-outline btn-sm" id="btn-insert-standard-triage-stage" title="Fügt die standardisierte Phase 0 (Service-Center Triage &amp; Übernahme der 3 Governance-Rollen) am Prozessanfang ein">
-                                <?= svg_icon('shield') ?> Vorlage: Standard-Triagephase einfügen
+                            <button type="button" class="btn btn-outline btn-sm" id="btn-insert-standard-triage-stage" title="<?= _e('procurement.blueprints_form.btn_insert_triage_title') ?>">
+                                <?= svg_icon('shield') ?> <?= _e('procurement.blueprints_form.btn_insert_triage_stage') ?>
                             </button>
-                            <button type="button" class="btn btn-outline btn-sm" id="btn-insert-standard-test-stage" title="Fügt die standardisierte Test- &amp; Qualitätssicherungs-Phase mit 3 Prüfschritten und Standard-Testfällen ein">
-                                <?= svg_icon('check-square') ?> Vorlage: Standard-Testphase einfügen
+                            <button type="button" class="btn btn-outline btn-sm" id="btn-insert-standard-test-stage" title="<?= _e('procurement.blueprints_form.btn_insert_test_title') ?>">
+                                <?= svg_icon('check-square') ?> <?= _e('procurement.blueprints_form.btn_insert_test_stage') ?>
                             </button>
                         </div>
                     </div>
@@ -647,18 +647,18 @@ $docCatsJson = json_encode(array_map(static fn($c) => ['value' => $c->value, 'la
 
             <div class="card mb-lg bp-section-card" id="bp-section-5">
                 <div class="card-header">
-                    <h2 class="mb-0">5. Abschluss, Betriebsüberführung &amp; Dossier-Zustellung</h2>
+                    <h2 class="mb-0"><?= _e('procurement.blueprints_form.section_5_title') ?></h2>
                 </div>
                 <div class="card-body form-stack">
                     <div class="form-group mb-0">
-                        <label>Vorgaben für die 1-Klick Go-Live Transition (Betriebsüberführung)</label>
+                        <label><?= _e('procurement.blueprints_form.transition_config_label') ?></label>
                         <div class="proc-subbox adm-bp-sc-grid">
                             <?php
                             $transitionItems = [
-                                'create_cmdb_ci'          => 'CMDB Configuration Item (CI) anlegen',
-                                'create_sam_contract'     => 'SAM-Vertrag anlegen',
-                                'create_sam_license_pool' => 'SAM-Lizenzpool anlegen',
-                                'create_rollout_change'   => 'Technischen Rollout-Change (CHG#) erstellen',
+                                'create_cmdb_ci'          => __('procurement.blueprints_form.transition_item_ci'),
+                                'create_sam_contract'     => __('procurement.blueprints_form.transition_item_contract'),
+                                'create_sam_license_pool' => __('procurement.blueprints_form.transition_item_license'),
+                                'create_rollout_change'   => __('procurement.blueprints_form.transition_item_change'),
                             ];
                             foreach ($transitionItems as $tKey => $tLabel):
                                 $tDef = !empty($transitionConfig[$tKey]['default']);
@@ -669,41 +669,41 @@ $docCatsJson = json_encode(array_map(static fn($c) => ['value' => $c->value, 'la
                                     <div class="proc-toolbar-actions">
                                         <label class="adm-bp-sc-item">
                                             <input type="checkbox" class="bp-trans-default" data-trans-key="<?= e($tKey) ?>" value="1" <?= ($tDef || $tReq) ? 'checked' : '' ?>>
-                                            <span>Standardmäßig vorausgewählt</span>
+                                            <span><?= _e('procurement.blueprints_form.transition_opt_default') ?></span>
                                         </label>
                                         <label class="adm-bp-sc-item">
                                             <input type="checkbox" class="bp-trans-required" data-trans-key="<?= e($tKey) ?>" value="1" <?= $tReq ? 'checked' : '' ?>>
-                                            <span>Verpflichtend (Pflicht bei Go-Live)</span>
+                                            <span><?= _e('procurement.blueprints_form.transition_opt_required') ?></span>
                                         </label>
                                     </div>
                                 </div>
                             <?php endforeach; ?>
                         </div>
                         <small class="form-hint">
-                            Lege fest, welche Artefakte bei der Betriebsüberführung (Go-Live Transition) standardmäßig aktiviert oder verpflichtend zu erzeugen sind.
+                            <?= _e('procurement.blueprints_form.transition_config_hint') ?>
                         </small>
                     </div>
 
                     <div class="form-group mb-0">
                         <label for="completion_recipients">
-                            Automatische Dossier-Zustellung bei Freigabe (E-Mail-Empfänger)
+                            <?= _e('procurement.blueprints_form.completion_recipients_label') ?>
                         </label>
                         <input type="text" id="completion_recipients" class="form-control"
-                               placeholder="isb@firma.de, einkauf@firma.de, compliance@firma.de"
+                               placeholder="<?= _e('procurement.blueprints_form.completion_recipients_ph') ?>"
                                value="<?= e((string) implode(', ', (array) ($defaultPdfConfig['completion_recipients'] ?? []))) ?>">
                         <small class="form-hint">
-                            Format: Kommagetrennte E-Mail-Adressen. Dokumenttitel und Fußzeile pflegst du in den <a href="/admin/settings?tab=procurement">Systemeinstellungen</a>.
+                            <?= _e('procurement.blueprints_form.completion_recipients_hint_before') ?> <a href="/admin/settings?tab=procurement"><?= _e('procurement.blueprints_form.completion_recipients_hint_link') ?></a>.
                         </small>
                     </div>
                 </div>
             </div>
         </div>
 
-        <aside class="bp-outline-sidebar card" id="bp-outline-sidebar" aria-label="Blueprint-Strukturübersicht">
+        <aside class="bp-outline-sidebar card" id="bp-outline-sidebar" aria-label="<?= _e('procurement.blueprints_form.outline_aria') ?>">
             <div class="bp-outline-header">
                 <div class="bp-outline-title-wrap">
                     <?= svg_icon('list') ?>
-                    <h3 class="bp-outline-title">Strukturübersicht</h3>
+                    <h3 class="bp-outline-title"><?= _e('procurement.blueprints_form.outline_title') ?></h3>
                 </div>
                 <button type="button"
                         class="btn btn-outline btn-xs bp-outline-mobile-toggle"
@@ -711,29 +711,29 @@ $docCatsJson = json_encode(array_map(static fn($c) => ['value' => $c->value, 'la
                         aria-expanded="false"
                         aria-controls="bp-outline-body">
                     <?= svg_icon('chevron-down') ?>
-                    <span class="bp-outline-mobile-toggle-label">Anzeigen</span>
+                    <span class="bp-outline-mobile-toggle-label"><?= _e('procurement.blueprints_form.outline_mobile_show') ?></span>
                 </button>
             </div>
             <div class="bp-outline-body" id="bp-outline-body">
-                <nav class="bp-outline-list" id="bp-outline-list" aria-label="Abschnitte, Phasen und Prüfschritte"></nav>
+                <nav class="bp-outline-list" id="bp-outline-list" aria-label="<?= _e('procurement.blueprints_form.outline_nav_aria') ?>"></nav>
             </div>
             <div class="bp-outline-footer">
                 <button type="button" class="btn btn-outline btn-sm bp-outline-action-btn" id="btn-outline-toggle-all">
                     <?= svg_icon('chevrons-up-down') ?>
-                    <span>Alle zuklappen</span>
+                    <span><?= _e('procurement.blueprints_form.btn_collapse_all') ?></span>
                 </button>
                 <button type="submit" class="btn btn-secondary btn-sm bp-outline-action-btn" id="btn-outline-save">
                     <?= svg_icon('save') ?>
-                    <span>Speichern</span>
+                    <span><?= _e('procurement.common.save') ?></span>
                 </button>
             </div>
         </aside>
     </div>
 
     <div class="proc-toolbar mb-lg">
-        <a href="/admin/app-procurement/blueprints" class="btn btn-outline">Abbrechen</a>
+        <a href="/admin/app-procurement/blueprints" class="btn btn-outline"><?= _e('procurement.common.cancel') ?></a>
         <button type="submit" class="btn btn-primary">
-            <?= svg_icon('check') ?> Prozessvorlage speichern
+            <?= svg_icon('check') ?> <?= _e('procurement.blueprints_form.btn_save_blueprint') ?>
         </button>
     </div>
 </form>
@@ -742,82 +742,82 @@ $docCatsJson = json_encode(array_map(static fn($c) => ['value' => $c->value, 'la
 <div id="modal-condition-help" class="sa-modal-backdrop adm-bp-modal-hidden" role="dialog" aria-modal="true" aria-labelledby="cond-help-modal-title">
     <div class="sa-modal-card sa-modal-card-lg">
         <div class="sa-modal-header">
-            <h3 class="sa-modal-title" id="cond-help-modal-title">Bedingte Aktivierung &amp; Operatoren</h3>
-            <button type="button" class="sa-modal-close sa-modal-close-btn" data-bp-modal-close="1" aria-label="Schließen">
+            <h3 class="sa-modal-title" id="cond-help-modal-title"><?= _e('procurement.blueprints_form.cond_modal_title') ?></h3>
+            <button type="button" class="sa-modal-close sa-modal-close-btn" data-bp-modal-close="1" aria-label="<?= _e('procurement.common.close') ?>">
                 <?= svg_icon('x') ?>
             </button>
         </div>
         <div class="sa-modal-body">
             <p class="text-muted adm-bp-modal-intro">
-                Mit einer Bedingung wird ein Prüfschritt nur dann aktiviert (bzw. eine Fachfrage eingeblendet), wenn die Antragsdaten die Regel erfüllen. Trifft die Bedingung nicht zu, wird der Prüfschritt automatisch als nicht erforderlich übersprungen.
+                <?= _e('procurement.blueprints_form.cond_modal_intro') ?>
             </p>
 
             <div class="table-responsive">
                 <table class="table mb-0 adm-bp-help-table">
                     <thead>
                         <tr>
-                            <th>Operator</th>
-                            <th>Bedeutung</th>
-                            <th>Beispiel</th>
+                            <th><?= _e('procurement.blueprints_form.cond_col_operator') ?></th>
+                            <th><?= _e('procurement.blueprints_form.cond_col_meaning') ?></th>
+                            <th><?= _e('procurement.blueprints_form.cond_col_example') ?></th>
                         </tr>
                     </thead>
                     <tbody>
                         <tr>
-                            <td><code>ist gleich (=)</code></td>
-                            <td>Wert entspricht exakt dem Vergleichswert</td>
-                            <td><code>Personenbezogene Daten = Ja</code></td>
+                            <td><code><?= _e('procurement.blueprints_form.cond_op_eq') ?></code></td>
+                            <td><?= _e('procurement.blueprints_form.cond_op_eq_desc') ?></td>
+                            <td><code><?= _e('procurement.blueprints_form.cond_op_eq_ex') ?></code></td>
                         </tr>
                         <tr>
-                            <td><code>ist ungleich (&ne;)</code></td>
-                            <td>Wert weicht vom Vergleichswert ab</td>
-                            <td><code>Betriebsmodell &ne; Eigenbetrieb</code></td>
+                            <td><code><?= _e('procurement.blueprints_form.cond_op_neq') ?></code></td>
+                            <td><?= _e('procurement.blueprints_form.cond_op_neq_desc') ?></td>
+                            <td><code><?= _e('procurement.blueprints_form.cond_op_neq_ex') ?></code></td>
                         </tr>
                         <tr>
-                            <td><code>ist einer von (Liste)</code></td>
-                            <td>Wert ist in Pipe-Liste enthalten (<code>saas|hybrid</code>)</td>
-                            <td><code>Betriebsmodell in saas|hybrid</code></td>
+                            <td><code><?= _e('procurement.blueprints_form.cond_op_in') ?></code></td>
+                            <td><?= _e('procurement.blueprints_form.cond_op_in_desc_prefix') ?><code>saas|hybrid</code><?= _e('procurement.blueprints_form.cond_op_in_desc_suffix') ?></td>
+                            <td><code><?= _e('procurement.blueprints_form.cond_op_in_ex') ?></code></td>
                         </tr>
                         <tr>
-                            <td><code>ist keiner von (Liste)</code></td>
-                            <td>Wert ist nicht in der Liste enthalten</td>
-                            <td><code>Region nicht in de|eu</code></td>
+                            <td><code><?= _e('procurement.blueprints_form.cond_op_not_in') ?></code></td>
+                            <td><?= _e('procurement.blueprints_form.cond_op_not_in_desc') ?></td>
+                            <td><code><?= _e('procurement.blueprints_form.cond_op_not_in_ex') ?></code></td>
                         </tr>
                         <tr>
-                            <td><code>größer als (&gt;)</code></td>
-                            <td>Numerisch größer als der Schwellenwert</td>
-                            <td><code>Jahreskosten &gt; 50000</code></td>
+                            <td><code><?= _e('procurement.blueprints_form.cond_op_gt') ?></code></td>
+                            <td><?= _e('procurement.blueprints_form.cond_op_gt_desc') ?></td>
+                            <td><code><?= _e('procurement.blueprints_form.cond_op_gt_ex') ?></code></td>
                         </tr>
                         <tr>
-                            <td><code>größer oder gleich (&ge;)</code></td>
-                            <td>Numerisch größer oder gleich dem Schwellenwert</td>
-                            <td><code>Benutzeranzahl &ge; 50</code></td>
+                            <td><code><?= _e('procurement.blueprints_form.cond_op_gte') ?></code></td>
+                            <td><?= _e('procurement.blueprints_form.cond_op_gte_desc') ?></td>
+                            <td><code><?= _e('procurement.blueprints_form.cond_op_gte_ex') ?></code></td>
                         </tr>
                         <tr>
-                            <td><code>kleiner als (&lt;)</code></td>
-                            <td>Numerisch kleiner als der Schwellenwert</td>
-                            <td><code>Einmalkosten &lt; 10000</code></td>
+                            <td><code><?= _e('procurement.blueprints_form.cond_op_lt') ?></code></td>
+                            <td><?= _e('procurement.blueprints_form.cond_op_lt_desc') ?></td>
+                            <td><code><?= _e('procurement.blueprints_form.cond_op_lt_ex') ?></code></td>
                         </tr>
                         <tr>
-                            <td><code>kleiner oder gleich (&le;)</code></td>
-                            <td>Numerisch kleiner oder gleich dem Schwellenwert</td>
-                            <td><code>Benutzeranzahl &le; 10</code></td>
+                            <td><code><?= _e('procurement.blueprints_form.cond_op_lte') ?></code></td>
+                            <td><?= _e('procurement.blueprints_form.cond_op_lte_desc') ?></td>
+                            <td><code><?= _e('procurement.blueprints_form.cond_op_lte_ex') ?></code></td>
                         </tr>
                         <tr>
-                            <td><code>ist ausgefüllt</code></td>
-                            <td>Feld wurde befüllt (kein Vergleichswert nötig)</td>
-                            <td><code>Fachlicher Nutzen ist ausgefüllt</code></td>
+                            <td><code><?= _e('procurement.blueprints_form.cond_op_not_empty') ?></code></td>
+                            <td><?= _e('procurement.blueprints_form.cond_op_not_empty_desc') ?></td>
+                            <td><code><?= _e('procurement.blueprints_form.cond_op_not_empty_ex') ?></code></td>
                         </tr>
                         <tr>
-                            <td><code>ist leer</code></td>
-                            <td>Feld ist leer (kein Vergleichswert nötig)</td>
-                            <td><code>Altsystem ist leer</code></td>
+                            <td><code><?= _e('procurement.blueprints_form.cond_op_empty') ?></code></td>
+                            <td><?= _e('procurement.blueprints_form.cond_op_empty_desc') ?></td>
+                            <td><code><?= _e('procurement.blueprints_form.cond_op_empty_ex') ?></code></td>
                         </tr>
                     </tbody>
                 </table>
             </div>
         </div>
         <div class="sa-modal-footer">
-            <button type="button" class="btn btn-secondary btn-sm" data-bp-modal-close="1">Schließen</button>
+            <button type="button" class="btn btn-secondary btn-sm" data-bp-modal-close="1"><?= _e('procurement.common.close') ?></button>
         </div>
     </div>
 </div>
@@ -827,28 +827,28 @@ $docCatsJson = json_encode(array_map(static fn($c) => ['value' => $c->value, 'la
     <div class="sa-modal-card sa-modal-card-xl">
         <div class="sa-modal-header">
             <div>
-                <h3 class="sa-modal-title" id="deps-modal-title">Vorausgesetzte Prüfschritte festlegen</h3>
+                <h3 class="sa-modal-title" id="deps-modal-title"><?= _e('procurement.blueprints_form.deps_modal_title') ?></h3>
                 <div class="text-muted adm-bp-deps-subtitle">
-                    Ziel-Prüfschritt: <strong id="modal-deps-target-title"></strong>
+                    <?= _e('procurement.blueprints_form.deps_target_label') ?> <strong id="modal-deps-target-title"></strong>
                     <code id="modal-deps-target-key"></code>
                     (<span id="modal-deps-target-stage"></span>)
                 </div>
             </div>
-            <button type="button" class="sa-modal-close sa-modal-close-btn btn-close-deps-modal" aria-label="Schließen">
+            <button type="button" class="sa-modal-close sa-modal-close-btn btn-close-deps-modal" aria-label="<?= _e('procurement.common.close') ?>">
                 <?= svg_icon('x') ?>
             </button>
         </div>
         <div class="sa-modal-body">
             <div class="proc-toolbar adm-bp-mb-md">
                 <div class="adm-bp-deps-filter-wrap">
-                    <input type="text" id="modal-deps-filter" class="form-control form-control-sm" placeholder="Prüfschritte nach Titel, Kennung oder Phase filtern..." aria-label="Prüfschritte filtern">
+                    <input type="text" id="modal-deps-filter" class="form-control form-control-sm" placeholder="<?= _e('procurement.blueprints_form.deps_filter_ph') ?>" aria-label="<?= _e('procurement.blueprints_form.deps_filter_aria') ?>">
                 </div>
                 <div class="proc-toolbar-actions">
                     <button type="button" class="btn btn-outline btn-sm" id="btn-deps-select-prev-stages">
-                        Alle aus Vor-Phasen
+                        <?= _e('procurement.blueprints_form.deps_btn_select_prev') ?>
                     </button>
                     <button type="button" class="btn btn-outline btn-sm" id="btn-deps-clear-all">
-                        Auswahl leeren
+                        <?= _e('procurement.blueprints_form.deps_btn_clear') ?>
                     </button>
                 </div>
             </div>
@@ -857,9 +857,9 @@ $docCatsJson = json_encode(array_map(static fn($c) => ['value' => $c->value, 'la
         <div class="sa-modal-footer adm-bp-modal-footer-between">
             <div class="adm-bp-deps-summary" id="modal-deps-summary"></div>
             <div class="proc-toolbar-actions">
-                <button type="button" class="btn btn-outline btn-sm btn-close-deps-modal">Abbrechen</button>
+                <button type="button" class="btn btn-outline btn-sm btn-close-deps-modal"><?= _e('procurement.common.cancel') ?></button>
                 <button type="button" class="btn btn-secondary btn-sm" id="btn-save-gate-deps">
-                    <?= svg_icon('check') ?> Übernehmen
+                    <?= svg_icon('check') ?> <?= _e('procurement.blueprints_form.deps_btn_apply') ?>
                 </button>
             </div>
         </div>

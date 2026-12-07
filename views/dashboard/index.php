@@ -23,17 +23,17 @@ $canUseDeflection = \App\Core\Session::hasPermission('deflection.use') || $roleS
 <section class="card smart-search-card mb-lg">
     <div class="smart-search-inner">
         <h2 class="smart-search-title">
-            Wie können wir dir heute helfen?
+            <?= _e('portal.dashboard.smart_search_title') ?>
         </h2>
         <p class="smart-search-subtitle">
-            Gib dein Anliegen ein, um passende Lösungen oder Anträge zu finden.
+            <?= _e('portal.dashboard.smart_search_subtitle') ?>
         </p>
 
         <div class="smart-search-wrapper">
             <div class="smart-search-field-row">
                 <span class="smart-search-icon-left"><?= svg_icon('search') ?></span>
                 <input type="text" id="smart-search-input" class="form-control smart-search-input-hero" autocomplete="off"
-                       placeholder="z. B. Drucker druckt nicht, VPN verbindet nicht...">
+                       placeholder="<?= _e('portal.dashboard.smart_search_ph') ?>">
                 <span id="smart-search-spinner" class="smart-search-spinner-right"><?= svg_icon('spinner', ['class' => 'icon icon-spin']) ?></span>
             </div>
 
@@ -44,11 +44,11 @@ $canUseDeflection = \App\Core\Session::hasPermission('deflection.use') || $roleS
         
         <!-- Schnelleinstiegs-Kategorien -->
         <div class="smart-search-topics">
-            <span class="smart-search-topics-label">Häufige Themen:</span>
-            <button type="button" class="btn btn-outline btn-sm quick-topic-btn" data-query="Passwort zurücksetzen">Passwort zurücksetzen</button>
-            <button type="button" class="btn btn-outline btn-sm quick-topic-btn" data-query="VPN Verbindung">VPN-Zugang</button>
-            <button type="button" class="btn btn-outline btn-sm quick-topic-btn" data-query="Hardware bestellen">Hardware anfordern</button>
-            <button type="button" class="btn btn-outline btn-sm quick-topic-btn" data-query="Drucker einrichten">Drucker</button>
+            <span class="smart-search-topics-label"><?= _e('portal.dashboard.topics_label') ?></span>
+            <button type="button" class="btn btn-outline btn-sm quick-topic-btn" data-query="<?= _e('portal.dashboard.topic_password_query') ?>"><?= _e('portal.dashboard.topic_password_label') ?></button>
+            <button type="button" class="btn btn-outline btn-sm quick-topic-btn" data-query="<?= _e('portal.dashboard.topic_vpn_query') ?>"><?= _e('portal.dashboard.topic_vpn_label') ?></button>
+            <button type="button" class="btn btn-outline btn-sm quick-topic-btn" data-query="<?= _e('portal.dashboard.topic_hardware_query') ?>"><?= _e('portal.dashboard.topic_hardware_label') ?></button>
+            <button type="button" class="btn btn-outline btn-sm quick-topic-btn" data-query="<?= _e('portal.dashboard.topic_printer_query') ?>"><?= _e('portal.dashboard.topic_printer_label') ?></button>
         </div>
     </div>
 </section>
@@ -57,7 +57,7 @@ $canUseDeflection = \App\Core\Session::hasPermission('deflection.use') || $roleS
 <?php if (is_dashboard_widget_visible('action_tiles')): ?>
 <section class="portal-dispatcher mb-lg">
     <div class="portal-section-header">
-        <h2><?= is_module_enabled('ticketing') ? 'Art des Problems' : 'Aktionen &amp; Anträge' ?></h2>
+        <h2><?= is_module_enabled('ticketing') ? _e('portal.dashboard.section_problem_type') : _e('portal.dashboard.section_actions_orders') ?></h2>
     </div>
 
     <div class="grid-action-tiles">
@@ -66,24 +66,24 @@ $canUseDeflection = \App\Core\Session::hasPermission('deflection.use') || $roleS
                 <span class="action-tile-icon">
                     <?= svg_icon('settings') ?>
                 </span>
-                <h3>Störung melden</h3>
-                <p>Etwas funktioniert nicht, ist ausgefallen oder ein technischer Fehler liegt vor.</p>
+                <h3><?= _e('portal.dashboard.tile_incident_title') ?></h3>
+                <p><?= _e('portal.dashboard.tile_incident_desc') ?></p>
             </a>
 
             <a href="/tickets/create-request" class="action-tile">
                 <span class="action-tile-icon">
                     <?= svg_icon('help-circle') ?>
                 </span>
-                <h3>Anfrage oder Hilfe</h3>
-                <p>Neue Hard- oder Software, Zugriffsrechte anfragen oder allgemeine Auskunft einholen.</p>
+                <h3><?= _e('portal.dashboard.tile_request_title') ?></h3>
+                <p><?= _e('portal.dashboard.tile_request_desc') ?></p>
             </a>
         <?php elseif (is_module_enabled('irm')): ?>
             <a href="/irm/request" class="action-tile">
                 <span class="action-tile-icon">
                     <?= svg_icon('shield') ?>
                 </span>
-                <h3>Berechtigung anfordern</h3>
-                <p>Neue Systemrollen, Zugriffsrechte oder Berechtigungen im IRM-Katalog anfragen.</p>
+                <h3><?= _e('portal.dashboard.tile_irm_title') ?></h3>
+                <p><?= _e('portal.dashboard.tile_irm_desc') ?></p>
             </a>
 
             <?php if (is_module_enabled(\App\Enums\SystemModule::SELF_SERVICE_ORDERS)): ?>
@@ -91,8 +91,8 @@ $canUseDeflection = \App\Core\Session::hasPermission('deflection.use') || $roleS
                 <span class="action-tile-icon">
                     <?= svg_icon('file-text') ?>
                 </span>
-                <h3>Meine Aufträge</h3>
-                <p>Status aller eigenen Anträge, Berechtigungsanfragen und Prüfprozesse einsehen.</p>
+                <h3><?= _e('portal.dashboard.tile_orders_title') ?></h3>
+                <p><?= _e('portal.dashboard.tile_orders_desc') ?></p>
             </a>
             <?php endif; ?>
         <?php endif; ?>
@@ -107,43 +107,43 @@ $canUseDeflection = \App\Core\Session::hasPermission('deflection.use') || $roleS
 <div class="grid-stats">
     <?php if (is_dashboard_widget_visible('ticket_stats')): ?>
         <div class="card stat-card">
-            <div class="stat-label">Offene Störungen</div>
+            <div class="stat-label"><?= _e('portal.dashboard.stat_open_incidents') ?></div>
             <div class="stat-value"><?= e($stats['open_incidents']) ?></div>
-            <div class="stat-meta"><a href="/tickets?type=incident">Störungen anzeigen &rarr;</a></div>
+            <div class="stat-meta"><a href="/tickets?type=incident"><?= _e('portal.dashboard.stat_show_incidents') ?> &rarr;</a></div>
         </div>
 
         <div class="card stat-card">
-            <div class="stat-label">Offene Anfragen</div>
+            <div class="stat-label"><?= _e('portal.dashboard.stat_open_requests') ?></div>
             <div class="stat-value"><?= e($stats['open_requests']) ?></div>
-            <div class="stat-meta"><a href="/tickets?type=service_request">Anfragen anzeigen &rarr;</a></div>
+            <div class="stat-meta"><a href="/tickets?type=service_request"><?= _e('portal.dashboard.stat_show_requests') ?> &rarr;</a></div>
         </div>
 
         <div class="card stat-card">
-            <div class="stat-label">Frist pausiert</div>
+            <div class="stat-label"><?= _e('portal.dashboard.stat_sla_paused') ?></div>
             <div class="stat-value"><?= e($stats['pending']) ?></div>
-            <div class="stat-meta">Warten auf Rückmeldung</div>
+            <div class="stat-meta"><?= _e('portal.dashboard.stat_waiting_feedback') ?></div>
         </div>
     <?php endif; ?>
 
     <?php if (is_dashboard_widget_visible('irm_stats')): ?>
         <div class="card stat-card">
-            <div class="stat-label">Aktive Berechtigungen</div>
+            <div class="stat-label"><?= _e('portal.dashboard.stat_active_rights') ?></div>
             <div class="stat-value"><?= e((string)($irmStats['active_entitlements'] ?? 0)) ?></div>
-            <div class="stat-meta"><a href="/irm/my-access">Meine Berechtigungen &rarr;</a></div>
+            <div class="stat-meta"><a href="/irm/my-access"><?= _e('portal.dashboard.stat_my_rights') ?> &rarr;</a></div>
         </div>
 
         <div class="card stat-card">
-            <div class="stat-label">Zugewiesene Stellen</div>
+            <div class="stat-label"><?= _e('portal.dashboard.stat_assigned_pos') ?></div>
             <div class="stat-value"><?= e((string)($irmStats['assigned_positions'] ?? 0)) ?></div>
-            <div class="stat-meta"><a href="/irm/positions">Stellen anzeigen &rarr;</a></div>
+            <div class="stat-meta"><a href="/irm/positions"><?= _e('portal.dashboard.stat_show_positions') ?> &rarr;</a></div>
         </div>
     <?php endif; ?>
 
     <?php if (is_dashboard_widget_visible('audit_logs')): ?>
         <div class="card stat-card">
-            <div class="stat-label">Protokolleinträge</div>
+            <div class="stat-label"><?= _e('portal.dashboard.stat_audit_entries') ?></div>
             <div class="stat-value"><?= e($auditLogCount) ?></div>
-            <div class="stat-meta"><?= e($activeUserCount) ?> aktive Benutzer</div>
+            <div class="stat-meta"><?= _e('portal.dashboard.stat_active_users', ['count' => $activeUserCount]) ?></div>
         </div>
     <?php endif; ?>
 </div>
@@ -151,32 +151,32 @@ $canUseDeflection = \App\Core\Session::hasPermission('deflection.use') || $roleS
 <?php if ($recentAuditLogs !== [] && is_dashboard_widget_visible('audit_logs')): ?>
 <section class="card mt-lg">
     <div class="card-header flex-between">
-        <h2>Letzte Protokolleinträge</h2>
-        <a href="/audit" class="btn btn-outline btn-sm">Alle anzeigen &rarr;</a>
+        <h2><?= _e('portal.dashboard.recent_audit_title') ?></h2>
+        <a href="/audit" class="btn btn-outline btn-sm"><?= _e('portal.dashboard.show_all') ?> &rarr;</a>
     </div>
     <div class="table-responsive">
         <table class="table table-hover">
             <thead>
                 <tr>
-                    <th>Zeitpunkt</th>
-                    <th>Akteur</th>
-                    <th>Objekt</th>
-                    <th>Aktion</th>
-                    <th>IP-Adresse</th>
+                    <th><?= _e('portal.dashboard.col_timestamp') ?></th>
+                    <th><?= _e('portal.dashboard.col_actor') ?></th>
+                    <th><?= _e('portal.dashboard.col_object') ?></th>
+                    <th><?= _e('portal.dashboard.col_action') ?></th>
+                    <th><?= _e('portal.dashboard.col_ip') ?></th>
                 </tr>
             </thead>
             <tbody>
                 <?php foreach ($recentAuditLogs as $log): ?>
                     <tr>
-                        <td class="text-mono"><?= e(\App\Core\View::formatLocal($log->createdAt, 'd.m.Y H:i:s')) ?></td>
-                        <td><?= e($log->actorUsername ?? 'System / CLI') ?></td>
+                        <td class="text-mono"><?= e(format_datetime($log->createdAt, true)) ?></td>
+                        <td><?= e($log->actorUsername ?? __('portal.dashboard.actor_system')) ?></td>
                         <td><span class="badge badge-neutral"><?= e($log->entityType) ?> #<?= e($log->entityId) ?></span></td>
                         <td><code><?= e($log->action) ?></code></td>
                         <td class="text-mono">
                             <?php if (\App\Core\Session::hasPermission('audit.view_ip')): ?>
                                 <?= e($log->ipAddress ?? '–') ?>
                             <?php else: ?>
-                                <span class="text-muted small"><em>Verborgen</em></span>
+                                <span class="text-muted small"><em><?= _e('portal.dashboard.ip_hidden') ?></em></span>
                             <?php endif; ?>
                         </td>
                     </tr>

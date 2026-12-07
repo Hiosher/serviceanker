@@ -1,4 +1,6 @@
 <?php
+declare(strict_types=1);
+
 /**
  * @var \App\DTOs\KpiDashboardDto $kpis
  * @var list<\App\Enums\ReportType> $reportTypes
@@ -8,7 +10,7 @@
 <div class="card mb-lg">
     <div class="card-header flex-between justify-content-end">
         <button type="button" class="btn btn-primary btn-sm" data-modal-open="modal-export">
-            <?= svg_icon('download') ?> Bericht exportieren
+            <?= svg_icon('download') ?> <?= _e('reports.index.export_button') ?>
         </button>
     </div>
 </div>
@@ -16,29 +18,29 @@
 <!-- KPI-Karten -->
 <div class="grid-stats mb-lg">
     <div class="card stat-card">
-        <div class="stat-label">Fristen-Erfüllung (SLA)</div>
-        <div class="stat-value text-success"><?= e($kpis->slaComplianceRatePercent) ?>%</div>
-        <div class="stat-meta">Eingehaltene Fristen</div>
+        <div class="stat-label"><?= _e('reports.index.sla_compliance_label') ?></div>
+        <div class="stat-value text-success"><?= e(format_number((float) $kpis->slaComplianceRatePercent, 1)) ?>%</div>
+        <div class="stat-meta"><?= _e('reports.index.sla_compliance_meta') ?></div>
     </div>
     <div class="card stat-card">
-        <div class="stat-label">Mittlere Lösungszeit</div>
-        <div class="stat-value"><?= e($kpis->mttrHours) ?> Std.</div>
-        <div class="stat-meta"><?= e($kpis->mttrMinutes) ?> Arbeitsminuten</div>
+        <div class="stat-label"><?= _e('reports.index.mttr_label') ?></div>
+        <div class="stat-value"><?= _e('reports.index.mttr_hours', ['hours' => format_number((float) $kpis->mttrHours, 1)]) ?></div>
+        <div class="stat-meta"><?= _e('reports.index.mttr_minutes_meta', ['minutes' => format_number((int) $kpis->mttrMinutes)]) ?></div>
     </div>
     <div class="card stat-card">
-        <div class="stat-label">Sofortlösungsquote</div>
-        <div class="stat-value text-info"><?= e($kpis->firstContactResolutionRatePercent) ?>%</div>
-        <div class="stat-meta">Sofort gelöst (&le; 1 Antwort)</div>
+        <div class="stat-label"><?= _e('reports.index.fcr_label') ?></div>
+        <div class="stat-value text-info"><?= e(format_number((float) $kpis->firstContactResolutionRatePercent, 1)) ?>%</div>
+        <div class="stat-meta"><?= _e('reports.index.fcr_meta') ?></div>
     </div>
     <div class="card stat-card">
-        <div class="stat-label">Offene Tickets</div>
-        <div class="stat-value text-warning"><?= e($kpis->totalOpenBacklog) ?></div>
-        <div class="stat-meta">In Bearbeitung oder wartend</div>
+        <div class="stat-label"><?= _e('reports.index.open_tickets_label') ?></div>
+        <div class="stat-value text-warning"><?= e(format_number((int) $kpis->totalOpenBacklog)) ?></div>
+        <div class="stat-meta"><?= _e('reports.index.open_tickets_meta') ?></div>
     </div>
     <div class="card stat-card">
-        <div class="stat-label">Fristfreie Vorgänge</div>
-        <div class="stat-value text-muted"><?= e($kpis->slaExemptTickets) ?> <span class="small">(<?= e($kpis->slaExemptPercentage) ?>%)</span></div>
-        <div class="stat-meta">Ohne Fristen-Überwachung (SLA)</div>
+        <div class="stat-label"><?= _e('reports.index.sla_exempt_label') ?></div>
+        <div class="stat-value text-muted"><?= e(format_number((int) $kpis->slaExemptTickets)) ?> <span class="small">(<?= e(format_number((float) $kpis->slaExemptPercentage, 1)) ?>%)</span></div>
+        <div class="stat-meta"><?= _e('reports.index.sla_exempt_meta') ?></div>
     </div>
 </div>
 
@@ -46,33 +48,37 @@
     <!-- Tickets nach Priorität -->
     <div class="card">
         <div class="card-header">
-            <h3>Offene Tickets nach Priorität</h3>
+            <h3><?= _e('reports.index.backlog_by_priority_heading') ?></h3>
         </div>
         <div class="card-body">
             <table class="table table-hover">
                 <thead>
-                    <tr><th>Priorität</th><th class="text-right">Offene Tickets</th><th>Status</th></tr>
+                    <tr>
+                        <th><?= _e('reports.index.th_priority') ?></th>
+                        <th class="text-right"><?= _e('reports.index.th_open_tickets') ?></th>
+                        <th><?= _e('reports.index.th_status') ?></th>
+                    </tr>
                 </thead>
                 <tbody>
                     <tr>
-                        <td><span class="badge badge-danger">P1 – Kritisch</span></td>
-                        <td class="fw-bold text-right"><?= e($kpis->backlogByPriority['p1_critical'] ?? 0) ?></td>
-                        <td><?= ($kpis->backlogByPriority['p1_critical'] ?? 0) > 0 ? svg_icon('critical', ['class' => 'icon text-danger']) . ' Sofortige Eskalation aktiv' : 'Keine kritischen Störungen' ?></td>
+                        <td><span class="badge badge-danger"><?= _e('reports.index.priority_p1') ?></span></td>
+                        <td class="fw-bold text-right"><?= e(format_number((int) ($kpis->backlogByPriority['p1_critical'] ?? 0))) ?></td>
+                        <td><?= ($kpis->backlogByPriority['p1_critical'] ?? 0) > 0 ? svg_icon('critical', ['class' => 'icon text-danger']) . ' ' . _e('reports.index.p1_escalation_active') : _e('reports.index.p1_no_critical') ?></td>
                     </tr>
                     <tr>
-                        <td><span class="badge badge-warning">P2 – Hoch</span></td>
-                        <td class="fw-bold text-right"><?= e($kpis->backlogByPriority['p2_high'] ?? 0) ?></td>
-                        <td>Gefährdete Fristen überwachen</td>
+                        <td><span class="badge badge-warning"><?= _e('reports.index.priority_p2') ?></span></td>
+                        <td class="fw-bold text-right"><?= e(format_number((int) ($kpis->backlogByPriority['p2_high'] ?? 0))) ?></td>
+                        <td><?= _e('reports.index.p2_monitor_sla') ?></td>
                     </tr>
                     <tr>
-                        <td><span class="badge badge-info">P3 – Mittel</span></td>
-                        <td class="fw-bold text-right"><?= e($kpis->backlogByPriority['p3_medium'] ?? 0) ?></td>
-                        <td>Standard</td>
+                        <td><span class="badge badge-info"><?= _e('reports.index.priority_p3') ?></span></td>
+                        <td class="fw-bold text-right"><?= e(format_number((int) ($kpis->backlogByPriority['p3_medium'] ?? 0))) ?></td>
+                        <td><?= _e('reports.index.p3_standard') ?></td>
                     </tr>
                     <tr>
-                        <td><span class="badge badge-neutral">P4 – Niedrig</span></td>
-                        <td class="fw-bold text-right"><?= e($kpis->backlogByPriority['p4_low'] ?? 0) ?></td>
-                        <td>Gering</td>
+                        <td><span class="badge badge-neutral"><?= _e('reports.index.priority_p4') ?></span></td>
+                        <td class="fw-bold text-right"><?= e(format_number((int) ($kpis->backlogByPriority['p4_low'] ?? 0))) ?></td>
+                        <td><?= _e('reports.index.p4_low') ?></td>
                     </tr>
                 </tbody>
             </table>
@@ -82,12 +88,16 @@
     <!-- Ticket-Volumen nach Typ -->
     <div class="card">
         <div class="card-header">
-            <h3>Gesamtvolumen nach Ticket-Art</h3>
+            <h3><?= _e('reports.index.volume_by_type_heading') ?></h3>
         </div>
         <div class="card-body">
             <table class="table table-hover">
                 <thead>
-                    <tr><th>Art</th><th class="text-right">Gesamt</th><th class="text-right">Anteil</th></tr>
+                    <tr>
+                        <th><?= _e('reports.index.th_type') ?></th>
+                        <th class="text-right"><?= _e('reports.index.th_total') ?></th>
+                        <th class="text-right"><?= _e('reports.index.th_share') ?></th>
+                    </tr>
                 </thead>
                 <tbody>
                     <?php
@@ -97,17 +107,17 @@
                         <tr>
                             <td class="fw-bold">
                                 <?php
-                                    $typeLabel = match($type) {
-                                        'incident' => 'Störung',
-                                        'service_request' => 'Anfrage',
-                                        'change' => 'Änderung',
+                                    $typeLabel = match ($type) {
+                                        'incident' => __('reports.index.type_incident'),
+                                        'service_request' => __('reports.index.type_service_request'),
+                                        'change' => __('reports.index.type_change'),
                                         default => ucfirst(str_replace('_', ' ', (string) $type)),
                                     };
                                     echo e($typeLabel);
                                 ?>
                             </td>
-                            <td class="text-right"><?= e($count) ?></td>
-                            <td class="text-right"><?= $sum > 0 ? e((string) round(($count / $sum) * 100, 1)) : '0' ?>%</td>
+                            <td class="text-right"><?= e(format_number((int) $count)) ?></td>
+                            <td class="text-right"><?= $sum > 0 ? e(format_number(round(($count / $sum) * 100, 1), 1)) : e(format_number(0, 0)) ?>%</td>
                         </tr>
                     <?php endforeach; ?>
                 </tbody>
@@ -120,12 +130,12 @@
 <div id="modal-export" class="modal kb-modal-overlay" data-modal-overlay>
     <div class="kb-modal-dialog">
         <div class="flex-between mb-md">
-            <h3 class="mb-0">Bericht exportieren</h3>
-            <button type="button" class="btn btn-ghost btn-sm" data-modal-close="modal-export" aria-label="Dialog schließen"><?= svg_icon('x') ?></button>
+            <h3 class="mb-0"><?= _e('reports.index.export_modal_title') ?></h3>
+            <button type="button" class="btn btn-ghost btn-sm" data-modal-close="modal-export" aria-label="<?= _e('reports.index.export_modal_close') ?>"><?= svg_icon('x') ?></button>
         </div>
         <form method="get" action="/reports/export" class="form-stack">
             <div class="form-group">
-                <label for="type">Berichtstyp *</label>
+                <label for="type"><?= _e('reports.index.field_report_type') ?></label>
                 <select id="type" name="type" class="form-control" required>
                     <?php foreach ($reportTypes as $rt): ?>
                         <option value="<?= e($rt->value) ?>"><?= e($rt->label()) ?></option>
@@ -134,27 +144,27 @@
             </div>
 
             <div class="form-group">
-                <label for="format">Ausgabeformat *</label>
+                <label for="format"><?= _e('reports.index.field_format') ?></label>
                 <select id="format" name="format" class="form-control" required>
-                    <option value="csv">CSV</option>
-                    <option value="pdf">Druckansicht / PDF</option>
+                    <option value="csv"><?= _e('reports.index.format_csv') ?></option>
+                    <option value="pdf"><?= _e('reports.index.format_pdf') ?></option>
                 </select>
             </div>
 
             <div class="grid-two-col">
                 <div class="form-group">
-                    <label for="start_date">Von Datum</label>
+                    <label for="start_date"><?= _e('reports.index.field_start_date') ?></label>
                     <input type="date" id="start_date" name="start_date" class="form-control">
                 </div>
                 <div class="form-group">
-                    <label for="end_date">Bis Datum</label>
+                    <label for="end_date"><?= _e('reports.index.field_end_date') ?></label>
                     <input type="date" id="end_date" name="end_date" class="form-control">
                 </div>
             </div>
 
             <div class="form-actions">
-                <button type="button" class="btn btn-outline" data-modal-close="modal-export">Abbrechen</button>
-                <button type="submit" class="btn btn-primary">Exportieren</button>
+                <button type="button" class="btn btn-outline" data-modal-close="modal-export"><?= _e('reports.index.btn_cancel') ?></button>
+                <button type="submit" class="btn btn-primary"><?= _e('reports.index.btn_export') ?></button>
             </div>
         </form>
     </div>

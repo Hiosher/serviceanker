@@ -1,4 +1,6 @@
 <?php
+declare(strict_types=1);
+
 use App\Enums\ChangeCategory;
 use App\Enums\ChangeRiskLevel;
 use App\Enums\ChangeTargetType;
@@ -32,29 +34,29 @@ $defUrgency   = $selectedTemplate?->defaultUrgency ?? Urgency::MEDIUM;
 ?>
 <div class="page-toolbar">
     <div class="page-toolbar-left">
-        <a href="/changes" class="btn btn-outline btn-sm"><?= svg_icon('chevron-left') ?> Zurück zur Übersicht</a>
+        <a href="/changes" class="btn btn-outline btn-sm"><?= svg_icon('chevron-left') ?> <?= _e('changes.common.back_to_overview') ?></a>
     </div>
 </div>
 
 <?php if ($isRequesterOnly && empty($changeTemplates)): ?>
     <div class="card">
         <div class="card-body">
-            <p>Aktuell sind keine öffentlichen Change-Vorlagen für Endanwender freigegeben. Wende dich bitte an dein IT-Service-Center.</p>
+            <p><?= _e('changes.create.no_public_templates') ?></p>
         </div>
     </div>
 <?php else: ?>
     <?php if (!empty($changeTemplates)): ?>
         <div class="card mb-lg">
             <div class="card-header">
-                <h3><?= svg_icon('file-text') ?> Änderungsvorlage auswählen</h3>
+                <h3><?= svg_icon('file-text') ?> <?= _e('changes.create.section_template') ?></h3>
             </div>
             <div class="card-body">
                 <form method="get" action="/changes/create" class="filter-bar">
                     <div class="form-group filter-field-search">
-                        <label for="tpl_select">Vorlage</label>
+                        <label for="tpl_select"><?= _e('changes.create.field_template') ?></label>
                         <select id="tpl_select" name="template_id" class="form-control" data-submit-on-change="true">
                             <?php if (!$isRequesterOnly): ?>
-                                <option value="">– Freie Änderung ohne Vorlage –</option>
+                                <option value=""><?= _e('changes.create.template_none') ?></option>
                             <?php endif; ?>
                             <?php foreach ($changeTemplates as $tpl): ?>
                                 <option value="<?= e($tpl->id) ?>" <?= ($selectedTemplate !== null && $selectedTemplate->id === $tpl->id) ? 'selected' : '' ?>>
@@ -79,24 +81,24 @@ $defUrgency   = $selectedTemplate?->defaultUrgency ?? Urgency::MEDIUM;
 
         <div class="card mb-lg">
             <div class="card-header">
-                <h3><?= svg_icon('calendar') ?> Grunddaten &amp; Klassifizierung</h3>
+                <h3><?= svg_icon('calendar') ?> <?= _e('changes.create.section_basics') ?></h3>
             </div>
             <div class="card-body">
                 <div class="form-group">
-                    <label for="chg_title">Titel der Änderung *</label>
+                    <label for="chg_title"><?= _e('changes.create.field_title') ?></label>
                     <input type="text" id="chg_title" name="title" class="form-control" required maxlength="255"
-                           placeholder="z. B. Sicherheitsupdate Mail-Relay-Cluster">
+                           placeholder="<?= _e('changes.create.field_title_ph') ?>">
                 </div>
 
                 <div class="form-group">
-                    <label for="chg_desc">Beschreibung &amp; Anlass *</label>
+                    <label for="chg_desc"><?= _e('changes.create.field_description') ?></label>
                     <textarea id="chg_desc" name="description" class="form-control" rows="4" required
-                              placeholder="Was wird geändert und warum ist die Änderung notwendig?"></textarea>
+                              placeholder="<?= _e('changes.create.field_description_ph') ?>"></textarea>
                 </div>
 
                 <div class="grid-2">
                     <div class="form-group">
-                        <label for="chg_cat">Änderungsart (Change-Art)</label>
+                        <label for="chg_cat"><?= _e('changes.create.field_category') ?></label>
                         <select id="chg_cat" name="change_category" class="form-control">
                             <?php foreach (ChangeCategory::cases() as $cc): ?>
                                 <option value="<?= e($cc->value) ?>" <?= $defCat === $cc ? 'selected' : '' ?>>
@@ -107,7 +109,7 @@ $defUrgency   = $selectedTemplate?->defaultUrgency ?? Urgency::MEDIUM;
                     </div>
 
                     <div class="form-group">
-                        <label for="chg_risk">Risikostufe</label>
+                        <label for="chg_risk"><?= _e('changes.create.field_risk') ?></label>
                         <select id="chg_risk" name="risk_level" class="form-control">
                             <?php foreach (ChangeRiskLevel::cases() as $rl): ?>
                                 <option value="<?= e($rl->value) ?>" <?= $defRisk === $rl ? 'selected' : '' ?>>
@@ -118,7 +120,7 @@ $defUrgency   = $selectedTemplate?->defaultUrgency ?? Urgency::MEDIUM;
                     </div>
 
                     <div class="form-group">
-                        <label for="chg_impact">Auswirkung (Impact)</label>
+                        <label for="chg_impact"><?= _e('changes.create.field_impact') ?></label>
                         <select id="chg_impact" name="impact" class="form-control">
                             <?php foreach ($impacts as $imp): ?>
                                 <option value="<?= e($imp->value) ?>" <?= $defImpact === $imp ? 'selected' : '' ?>>
@@ -129,7 +131,7 @@ $defUrgency   = $selectedTemplate?->defaultUrgency ?? Urgency::MEDIUM;
                     </div>
 
                     <div class="form-group">
-                        <label for="chg_urgency">Dringlichkeit (Urgency)</label>
+                        <label for="chg_urgency"><?= _e('changes.create.field_urgency') ?></label>
                         <select id="chg_urgency" name="urgency" class="form-control">
                             <?php foreach ($urgencies as $urg): ?>
                                 <option value="<?= e($urg->value) ?>" <?= $defUrgency === $urg ? 'selected' : '' ?>>
@@ -141,7 +143,7 @@ $defUrgency   = $selectedTemplate?->defaultUrgency ?? Urgency::MEDIUM;
 
                     <?php if (!empty($serviceCenters)): ?>
                         <div class="form-group">
-                            <label for="chg_sc">Zuständiges Service-Center</label>
+                            <label for="chg_sc"><?= _e('changes.create.field_service_center') ?></label>
                             <select id="chg_sc" name="service_center_id" class="form-control">
                                 <?php foreach ($serviceCenters as $sc): ?>
                                     <option value="<?= e($sc->id) ?>"><?= e($sc->name) ?></option>
@@ -155,12 +157,12 @@ $defUrgency   = $selectedTemplate?->defaultUrgency ?? Urgency::MEDIUM;
 
         <div class="card mb-lg">
             <div class="card-header">
-                <h3><?= svg_icon('layers') ?> Zielzuordnung &amp; Zeitfenster</h3>
+                <h3><?= svg_icon('layers') ?> <?= _e('changes.create.section_target_window') ?></h3>
             </div>
             <div class="card-body">
                 <div class="grid-2">
                     <div class="form-group">
-                        <label for="chg_target_type">Zieltyp</label>
+                        <label for="chg_target_type"><?= _e('changes.create.field_target_type') ?></label>
                         <select id="chg_target_type" name="target_type" class="form-control">
                             <?php foreach (ChangeTargetType::cases() as $tt): ?>
                                 <option value="<?= e($tt->value) ?>" <?= $defTarget === $tt ? 'selected' : '' ?>>
@@ -171,9 +173,9 @@ $defUrgency   = $selectedTemplate?->defaultUrgency ?? Urgency::MEDIUM;
                     </div>
 
                     <div class="form-group">
-                        <label for="chg_dep_type">Ausbringungstyp (falls Zieltyp = Ausbringungstyp)</label>
+                        <label for="chg_dep_type"><?= _e('changes.create.field_deployment_type') ?></label>
                         <select id="chg_dep_type" name="deployment_type_id" class="form-control">
-                            <option value="">– Bitte wählen –</option>
+                            <option value=""><?= _e('changes.common.select_placeholder') ?></option>
                             <?php foreach ($deploymentTypes as $dt): ?>
                                 <option value="<?= e($dt->id) ?>" <?= ($selectedTemplate?->defaultDeploymentTypeId === $dt->id) ? 'selected' : '' ?>>
                                     <?= e($dt->name) ?>
@@ -185,7 +187,7 @@ $defUrgency   = $selectedTemplate?->defaultUrgency ?? Urgency::MEDIUM;
 
                 <?php if (!empty($assets)): ?>
                     <div class="form-group">
-                        <label for="chg_assets">Betroffene CMDB-Assets (Mehrfachauswahl)</label>
+                        <label for="chg_assets"><?= _e('changes.create.field_assets') ?></label>
                         <select id="chg_assets" name="affected_ci_ids[]" class="form-control" multiple size="5">
                             <?php foreach ($assets as $asset): ?>
                                 <option value="<?= e($asset->id) ?>" <?= in_array($asset->id, $prefilledAssetIds, true) ? 'selected' : '' ?>>
@@ -198,11 +200,11 @@ $defUrgency   = $selectedTemplate?->defaultUrgency ?? Urgency::MEDIUM;
 
                 <div class="grid-2">
                     <div class="form-group">
-                        <label for="chg_start">Geplanter Beginn (UTC) *</label>
+                        <label for="chg_start"><?= _e('changes.create.field_planned_start') ?></label>
                         <input type="datetime-local" id="chg_start" name="planned_start_at" class="form-control" value="<?= e($defaultStart) ?>" required>
                     </div>
                     <div class="form-group">
-                        <label for="chg_end">Geplantes Ende (UTC) *</label>
+                        <label for="chg_end"><?= _e('changes.create.field_planned_end') ?></label>
                         <input type="datetime-local" id="chg_end" name="planned_end_at" class="form-control" value="<?= e($defaultEnd) ?>" required>
                     </div>
                 </div>
@@ -211,11 +213,11 @@ $defUrgency   = $selectedTemplate?->defaultUrgency ?? Urgency::MEDIUM;
                     <div class="form-group">
                         <label>
                             <input type="checkbox" name="requires_downtime" value="1">
-                            Änderung verursacht eine geplante Ausfallzeit (Downtime)
+                            <?= _e('changes.create.field_requires_downtime') ?>
                         </label>
                     </div>
                     <div class="form-group">
-                        <label for="chg_downtime">Geschätzte Ausfalldauer (Minuten)</label>
+                        <label for="chg_downtime"><?= _e('changes.create.field_downtime_minutes') ?></label>
                         <input type="number" id="chg_downtime" name="estimated_downtime_minutes" class="form-control" min="0" value="0">
                     </div>
                 </div>
@@ -225,13 +227,13 @@ $defUrgency   = $selectedTemplate?->defaultUrgency ?? Urgency::MEDIUM;
                         <div class="form-group">
                             <label>
                                 <input type="checkbox" name="is_emergency_fast_track" value="1">
-                                Notfallpatch (Fast-Track ohne vorherige CAB-Wartezeit)
+                                <?= _e('changes.create.field_emergency_fast_track') ?>
                             </label>
                         </div>
                         <div class="form-group">
-                            <label for="chg_emerg_just">Begründung für Notfallpatch</label>
+                            <label for="chg_emerg_just"><?= _e('changes.create.field_emergency_justification') ?></label>
                             <input type="text" id="chg_emerg_just" name="emergency_justification" class="form-control"
-                                   placeholder="Pflichtfeld bei aktiviertem Notfall-Fast-Track">
+                                   placeholder="<?= _e('changes.create.field_emergency_justification_ph') ?>">
                         </div>
                     </div>
 
@@ -240,13 +242,13 @@ $defUrgency   = $selectedTemplate?->defaultUrgency ?? Urgency::MEDIUM;
                             <div class="form-group">
                                 <label>
                                     <input type="checkbox" name="publish_maintenance_window" value="1">
-                                    Bei Freigabe automatisch als Wartungsfenster auf der Status-Page veröffentlichen
+                                    <?= _e('changes.create.field_publish_maintenance') ?>
                                 </label>
                             </div>
                             <div class="form-group">
-                                <label for="chg_service">Betroffener Status-Page-Dienst</label>
+                                <label for="chg_service"><?= _e('changes.create.field_monitored_service') ?></label>
                                 <select id="chg_service" name="monitored_service_id" class="form-control">
-                                    <option value="">– Keinen Dienst verknüpfen –</option>
+                                    <option value=""><?= _e('changes.create.service_none') ?></option>
                                     <?php foreach ($services as $svc): ?>
                                         <option value="<?= e($svc->id) ?>"><?= e($svc->name) ?></option>
                                     <?php endforeach; ?>
@@ -259,9 +261,9 @@ $defUrgency   = $selectedTemplate?->defaultUrgency ?? Urgency::MEDIUM;
                         <div class="grid-2">
                             <?php if (!empty($problems)): ?>
                                 <div class="form-group">
-                                    <label for="chg_prob">Verknüpftes Problem</label>
+                                    <label for="chg_prob"><?= _e('changes.create.field_related_problem') ?></label>
                                     <select id="chg_prob" name="related_problem_id" class="form-control">
-                                        <option value="">– Kein Problem –</option>
+                                        <option value=""><?= _e('changes.create.problem_none') ?></option>
                                         <?php foreach ($problems as $prob): ?>
                                             <option value="<?= e($prob->id) ?>" <?= $prefilledProblemId === $prob->id ? 'selected' : '' ?>>
                                                 <?= e($prob->problemNumber) ?> – <?= e($prob->title) ?>
@@ -272,9 +274,9 @@ $defUrgency   = $selectedTemplate?->defaultUrgency ?? Urgency::MEDIUM;
                             <?php endif; ?>
                             <?php if (!empty($knownErrors)): ?>
                                 <div class="form-group">
-                                    <label for="chg_ke">Verknüpfter bekannter Fehler (KEDB)</label>
+                                    <label for="chg_ke"><?= _e('changes.create.field_related_known_error') ?></label>
                                     <select id="chg_ke" name="related_known_error_id" class="form-control">
-                                        <option value="">– Kein Known Error –</option>
+                                        <option value=""><?= _e('changes.create.known_error_none') ?></option>
                                         <?php foreach ($knownErrors as $ke): ?>
                                             <option value="<?= e($ke->id) ?>"><?= e($ke->title) ?></option>
                                         <?php endforeach; ?>
@@ -289,36 +291,36 @@ $defUrgency   = $selectedTemplate?->defaultUrgency ?? Urgency::MEDIUM;
 
         <div class="card mb-lg">
             <div class="card-header">
-                <h3><?= svg_icon('clipboard') ?> Durchführungs-, Rückfall- &amp; Testplan</h3>
+                <h3><?= svg_icon('clipboard') ?> <?= _e('changes.create.section_plans') ?></h3>
             </div>
             <div class="card-body">
                 <div class="form-group">
-                    <label for="chg_impl">Durchführungsplan *</label>
+                    <label for="chg_impl"><?= _e('changes.create.field_implementation_plan') ?></label>
                     <textarea id="chg_impl" name="implementation_plan" class="form-control" rows="4" required
-                              placeholder="Schritt-für-Schritt-Plan für die Umsetzung…"></textarea>
+                              placeholder="<?= _e('changes.create.field_implementation_plan_ph') ?>"></textarea>
                 </div>
 
                 <div class="form-group">
-                    <label for="chg_rollback">Rückfallplan (Backout-Plan) *</label>
+                    <label for="chg_rollback"><?= _e('changes.create.field_rollback_plan') ?></label>
                     <textarea id="chg_rollback" name="rollback_plan" class="form-control" rows="3" required
-                              placeholder="Wie wird im Fehlerfall der Ausgangszustand wiederhergestellt?"><?= e($selectedTemplate?->defaultRollbackTemplate ?? '') ?></textarea>
+                              placeholder="<?= _e('changes.create.field_rollback_plan_ph') ?>"><?= e($selectedTemplate?->defaultRollbackTemplate ?? '') ?></textarea>
                 </div>
 
                 <div class="grid-2">
                     <div class="form-group">
-                        <label for="chg_test">Test- &amp; Validierungsplan</label>
+                        <label for="chg_test"><?= _e('changes.create.field_test_plan') ?></label>
                         <textarea id="chg_test" name="test_plan" class="form-control" rows="3"><?= e($selectedTemplate?->defaultTestPlanTemplate ?? '') ?></textarea>
                     </div>
                     <div class="form-group">
-                        <label for="chg_comm">Kommunikationsplan</label>
+                        <label for="chg_comm"><?= _e('changes.create.field_communication_plan') ?></label>
                         <textarea id="chg_comm" name="communication_plan" class="form-control" rows="3"
-                                  placeholder="Welche Nutzergruppen werden wann informiert?"></textarea>
+                                  placeholder="<?= _e('changes.create.field_communication_plan_ph') ?>"></textarea>
                     </div>
                 </div>
 
                 <?php if ($selectedTemplate !== null && !empty($selectedTemplate->formSchema)): ?>
                     <fieldset class="mt-md">
-                        <legend>Zusatzfelder der Vorlage</legend>
+                        <legend><?= _e('changes.common.template_custom_fields') ?></legend>
                         <?php foreach ($selectedTemplate->formSchema as $field): ?>
                             <?php
                             $fName = (string) ($field['name'] ?? '');
@@ -340,7 +342,7 @@ $defUrgency   = $selectedTemplate?->defaultUrgency ?? Urgency::MEDIUM;
                                 <?php elseif ($fType === 'checkbox'): ?>
                                     <div>
                                         <input type="checkbox" id="cf_<?= e($fName) ?>" name="custom_fields[<?= e($fName) ?>]" value="1" <?= $fReq ? 'required' : '' ?>>
-                                        <span>Bestätigt</span>
+                                        <span><?= _e('changes.create.custom_field_confirmed') ?></span>
                                     </div>
                                 <?php else: ?>
                                     <input type="text" id="cf_<?= e($fName) ?>" name="custom_fields[<?= e($fName) ?>]" class="form-control" <?= $fReq ? 'required' : '' ?>>
@@ -351,18 +353,18 @@ $defUrgency   = $selectedTemplate?->defaultUrgency ?? Urgency::MEDIUM;
                 <?php endif; ?>
 
                 <div class="form-group">
-                    <label for="chg_att">Optionaler Dateianhang (z. B. Rollout-Konzept, max. 15 MB)</label>
+                    <label for="chg_att"><?= _e('changes.create.field_attachment') ?></label>
                     <input type="file" id="chg_att" name="attachment" class="form-control">
                 </div>
 
                 <div class="action-group mt-md">
                     <button type="submit" name="submit_action" value="submit" class="btn btn-primary">
-                        <?= svg_icon('check') ?> Änderung einreichen
+                        <?= svg_icon('check') ?> <?= _e('changes.create.btn_submit') ?>
                     </button>
                     <button type="submit" name="submit_action" value="draft" class="btn btn-outline">
-                        Als Entwurf speichern
+                        <?= _e('changes.create.btn_save_draft') ?>
                     </button>
-                    <a href="/changes" class="btn btn-ghost">Abbrechen</a>
+                    <a href="/changes" class="btn btn-ghost"><?= _e('changes.create.btn_cancel') ?></a>
                 </div>
             </div>
         </div>

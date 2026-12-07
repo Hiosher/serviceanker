@@ -5,6 +5,7 @@ namespace App\Controllers\Api;
 
 use App\Core\Request;
 use App\Core\Response;
+use App\Core\Translator;
 use App\Services\ReportingService;
 use Throwable;
 
@@ -34,7 +35,7 @@ final readonly class KpiController
                 'volume_by_type'                        => $kpis->volumeByType,
             ]);
         } catch (Throwable $e) {
-            Response::jsonError('Fehler beim Berechnen der Kennzahlen: ' . $e->getMessage(), 500);
+            Response::jsonError(Translator::trans('reports.api.kpi_calculation_error', ['message' => $e->getMessage()]), 500);
         }
     }
 }

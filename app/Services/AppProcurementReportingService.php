@@ -3,6 +3,9 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Core\LocaleContext;
+use App\Core\LocaleFormatter;
+use App\Core\Translator;
 use App\DTOs\Procurement\ProcurementBlueprintDetailReportDto;
 use App\DTOs\Procurement\ProcurementKpiSummaryDto;
 use App\DTOs\Procurement\ProcurementReportingFilterDto;
@@ -132,7 +135,7 @@ final readonly class AppProcurementReportingService
         $defaultProfile = new \App\Models\SlaProfile(
             id: 1,
             slug: 'standard_business',
-            name: 'Standard-Bürozeiten (Mo–Fr 08:00–17:00)',
+            name: Translator::trans('pdf.procurement_report.default_sla_profile_name'),
             priority: \App\Enums\Priority::P3_MEDIUM,
             responseTimeMinutes: 240,
             resolutionTimeMinutes: 2400,
@@ -305,7 +308,7 @@ final readonly class AppProcurementReportingService
 
             $tcoByDeploymentModel[$depModelLabel] = ($tcoByDeploymentModel[$depModelLabel] ?? 0.0) + $tco;
 
-            $scName = (string) ($tRow['service_center_name'] ?: 'Zentral');
+            $scName = (string) ($tRow['service_center_name'] ?: Translator::trans('pdf.procurement_report.service_center_central'));
             $tcoByServiceCenter[$scName] = ($tcoByServiceCenter[$scName] ?? 0.0) + $tco;
 
             // Fristüberschreitung harmonisiert prüfen (sowohl bei fixem sla_due_at als auch bei Netto-Laufzeit)
@@ -407,7 +410,7 @@ final readonly class AppProcurementReportingService
     {
         $blueprint = $this->blueprintRepository->findById($blueprintId);
         if ($blueprint === null) {
-            throw new NotFoundException("Prozessvorlage #{$blueprintId} wurde nicht gefunden.");
+            throw new NotFoundException(Translator::trans('pdf.procurement_report.blueprint_not_found', ['id' => $blueprintId]));
         }
 
         $bpFilter = new ProcurementReportingFilterDto(
@@ -428,13 +431,13 @@ final readonly class AppProcurementReportingService
         $gateBuckets = [];
         foreach ($effectiveStages as $sIdx => $stageDef) {
             $stageKey   = (string) ($stageDef['stage_key'] ?? ('stage_' . $sIdx));
-            $stageTitle = (string) ($stageDef['stage_title'] ?? $stageDef['title'] ?? ('Phase ' . $sIdx));
+            $stageTitle = (string) ($stageDef['stage_title'] ?? $stageDef['title'] ?? Translator::trans('pdf.procurement_report.stage_fallback', ['index' => $sIdx]));
             $stageOrder = isset($stageDef['stage_order']) ? (int) $stageDef['stage_order'] : $sIdx;
             $gatesDef   = isset($stageDef['gates']) && is_array($stageDef['gates']) ? $stageDef['gates'] : [];
 
             foreach ($gatesDef as $gIdx => $gateDef) {
                 $gateKey   = (string) ($gateDef['gate_key'] ?? ('gate_' . $sIdx . '_' . ($gIdx + 1)));
-                $gateTitle = (string) ($gateDef['gate_title'] ?? $gateDef['title'] ?? 'Prüf-Gate');
+                $gateTitle = (string) ($gateDef['gate_title'] ?? $gateDef['title'] ?? Translator::trans('pdf.procurement_report.gate_fallback'));
                 $gateOrder = (int) ($gateDef['gate_order'] ?? ($gIdx + 1));
 
                 $targetDays = null;
@@ -483,7 +486,7 @@ final readonly class AppProcurementReportingService
         $defaultProfile = new \App\Models\SlaProfile(
             id: 1,
             slug: 'standard_business',
-            name: 'Standard-Bürozeiten (Mo–Fr 08:00–17:00)',
+            name: Translator::trans('pdf.procurement_report.default_sla_profile_name'),
             priority: \App\Enums\Priority::P3_MEDIUM,
             responseTimeMinutes: 240,
             resolutionTimeMinutes: 2400,
@@ -541,7 +544,7 @@ final readonly class AppProcurementReportingService
             if (!isset($gateBuckets[$gKey])) {
                 $gateBuckets[$gKey] = [
                     'stage_key'         => (string) ($row['stage_key'] ?? 'stage_adhoc'),
-                    'stage_title'       => (string) ($row['stage_title'] ?? 'Zusatzprüfung'),
+                    'stage_title'       => (string) ($row['stage_title'] ?? Translator::trans('pdf.procurement_report.adhoc_stage_fallback')),
                     'stage_order'       => (int) ($row['stage_order'] ?? 99),
                     'gate_key'          => $gKey,
                     'gate_title'        => (string) ($row['gate_title'] ?? $gKey),
@@ -665,8 +668,12 @@ final readonly class AppProcurementReportingService
         );
     }
 
-    public function generateCsvExport(ProcurementReportingFilterDto $filter): string
+    public function generateCsvExport(ProcurementReportingFilterDto $filter, ?string $locale = null): string
     {
+        if ($locale !== null) {
+            return LocaleContext::runWithLocale($locale, fn(): string => $this->generateCsvExport($filter));
+        }
+
         $summary = $this->getSummary($filter);
 
         $output = fopen('php://temp', 'r+');
@@ -679,23 +686,23 @@ final readonly class AppProcurementReportingService
 
         // Header
         fputcsv($output, \App\Core\CsvSafetyHelper::sanitizeRow([
-            'Antragsnummer',
-            'Titel',
-            'Anwendung',
-            'Hersteller',
-            'Bereitstellungsmodell',
-            'Blueprint',
-            'Service-Center',
-            'Status',
-            'SLA-Status',
-            'SLA-Ziel (Werktage)',
-            'Fristdatum (SLA Due)',
-            'Liegezeit Antragsteller (Tage)',
-            'Einmalkosten (EUR)',
-            'Laufende Kosten p.a. (EUR)',
-            '3-Jahres-TCO (EUR)',
-            'Eingereicht am',
-            'Abgeschlossen am',
+            Translator::trans('pdf.procurement_report.csv.request_number'),
+            Translator::trans('pdf.procurement_report.csv.title'),
+            Translator::trans('pdf.procurement_report.csv.application'),
+            Translator::trans('pdf.procurement_report.csv.vendor'),
+            Translator::trans('pdf.procurement_report.csv.deployment_model'),
+            Translator::trans('pdf.procurement_report.csv.blueprint'),
+            Translator::trans('pdf.procurement_report.csv.service_center'),
+            Translator::trans('pdf.procurement_report.csv.status'),
+            Translator::trans('pdf.procurement_report.csv.sla_status'),
+            Translator::trans('pdf.procurement_report.csv.sla_target_workdays'),
+            Translator::trans('pdf.procurement_report.csv.sla_due_date'),
+            Translator::trans('pdf.procurement_report.csv.applicant_wait_days'),
+            Translator::trans('pdf.procurement_report.csv.one_time_cost_eur'),
+            Translator::trans('pdf.procurement_report.csv.annual_cost_eur'),
+            Translator::trans('pdf.procurement_report.csv.three_year_tco_eur'),
+            Translator::trans('pdf.procurement_report.csv.submitted_at'),
+            Translator::trans('pdf.procurement_report.csv.completed_at'),
         ]), ';', '"', '');
 
         $params = [];
@@ -755,8 +762,9 @@ final readonly class AppProcurementReportingService
 
             $stVal = (string) ($row['status'] ?? 'draft');
             $stEnum = \App\Enums\ProcurementStatus::tryFrom($stVal);
-            $slaDueAt = !empty($row['sla_due_at']) ? new DateTimeImmutable((string) $row['sla_due_at'], $this->utc) : null;
-            $completedAt = !empty($row['completed_at']) ? new DateTimeImmutable((string) $row['completed_at'], $this->utc) : null;
+            $slaDueAt    = $this->parseUtcDateTime($row['sla_due_at'] ?? null);
+            $submittedAt = $this->parseUtcDateTime($row['submitted_at'] ?? null);
+            $completedAt = $this->parseUtcDateTime($row['completed_at'] ?? null);
             $nowUtc = new DateTimeImmutable('now', $this->utc);
             $isBreached = false;
             if ($stEnum === \App\Enums\ProcurementStatus::COMPLETED || $stEnum === \App\Enums\ProcurementStatus::APPROVED) {
@@ -764,7 +772,12 @@ final readonly class AppProcurementReportingService
             } elseif ($stEnum !== \App\Enums\ProcurementStatus::DRAFT && $stEnum !== \App\Enums\ProcurementStatus::CANCELLED && $stEnum !== \App\Enums\ProcurementStatus::REJECTED) {
                 $isBreached = ($slaDueAt !== null && $nowUtc > $slaDueAt);
             }
-            $slaStatusText = $isBreached ? 'Frist überschritten' : ($stEnum === \App\Enums\ProcurementStatus::COMPLETED ? 'Eingehalten' : ($stEnum === \App\Enums\ProcurementStatus::DRAFT ? 'Entwurf' : 'Im Zeitplan'));
+            $slaStatusKey = $isBreached
+                ? 'breached'
+                : ($stEnum === \App\Enums\ProcurementStatus::COMPLETED
+                    ? 'met'
+                    : ($stEnum === \App\Enums\ProcurementStatus::DRAFT ? 'draft' : 'on_track'));
+            $slaStatusText = Translator::trans('pdf.procurement_report.sla_status.' . $slaStatusKey);
 
             fputcsv($output, \App\Core\CsvSafetyHelper::sanitizeRow([
                 $row['request_number'],
@@ -777,13 +790,13 @@ final readonly class AppProcurementReportingService
                 $stEnum !== null ? $stEnum->label() : $stVal,
                 $slaStatusText,
                 $row['sla_target_days'] ?? '–',
-                $row['sla_due_at'] ?? '–',
-                (string) $waitDays,
-                number_format($oneTime, 2, ',', '.'),
-                number_format($annual, 2, ',', '.'),
-                number_format($tco, 2, ',', '.'),
-                $row['submitted_at'] ?? '–',
-                $row['completed_at'] ?? '–',
+                $slaDueAt !== null ? LocaleFormatter::formatDateTime($slaDueAt, false, '–') : ($row['sla_due_at'] ?? '–'),
+                LocaleFormatter::formatNumber($waitDays, 1),
+                LocaleFormatter::formatNumber($oneTime, 2),
+                LocaleFormatter::formatNumber($annual, 2),
+                LocaleFormatter::formatNumber($tco, 2),
+                $submittedAt !== null ? LocaleFormatter::formatDateTime($submittedAt, false, '–') : ($row['submitted_at'] ?? '–'),
+                $completedAt !== null ? LocaleFormatter::formatDateTime($completedAt, false, '–') : ($row['completed_at'] ?? '–'),
             ]), ';', '"', '');
         }
 
@@ -792,5 +805,18 @@ final readonly class AppProcurementReportingService
         fclose($output);
 
         return $csv !== false ? $csv : '';
+    }
+
+    private function parseUtcDateTime(mixed $raw): ?DateTimeImmutable
+    {
+        if (!is_string($raw) || trim($raw) === '') {
+            return null;
+        }
+
+        try {
+            return new DateTimeImmutable($raw, $this->utc);
+        } catch (\Throwable) {
+            return null;
+        }
     }
 }

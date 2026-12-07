@@ -25,10 +25,20 @@ final class IrmSeeder
      *
      * @param PDO $pdo
      * @param (callable(string): void)|null $logger
+     * @param string $locale Zielsprache der Initialdaten ('de' oder 'en', Standard: 'de')
      * @return array<string, int>
      */
-    public static function run(PDO $pdo, ?callable $logger = null): array
+    public static function run(PDO $pdo, ?callable $logger = null, string $locale = 'de'): array
     {
+        $candidateLocale = strtolower(trim($locale));
+        $isValidLocale = class_exists(\App\Core\LocaleRegistry::class)
+            ? \App\Core\LocaleRegistry::isValidCode($candidateLocale)
+            : (preg_match('/^[a-z]{2}(?:-[A-Z]{2})?$/', $candidateLocale) === 1);
+        $effectiveLocale = ($isValidLocale && in_array($candidateLocale, ['de', 'en'], true))
+            ? $candidateLocale
+            : 'de';
+        $isEn = ($effectiveLocale === 'en');
+
         $log = $logger ?? static function (string $msg): void {
             echo $msg . PHP_EOL;
         };
@@ -52,7 +62,9 @@ final class IrmSeeder
         // --------------------------------------------------------------------
         $userMap = $pdo->query("SELECT `username`, `id` FROM `users`")->fetchAll(PDO::FETCH_KEY_PAIR);
         if (empty($userMap)) {
-            $log("  [WARNUNG] Keine Benutzer in 'users' gefunden. Breche IRM-Seeding ab.");
+            $log($isEn
+                ? "  [WARNING] No users found in 'users'. Aborting IRM seeding."
+                : "  [WARNUNG] Keine Benutzer in 'users' gefunden. Breche IRM-Seeding ab.");
             return $stats;
         }
 
@@ -66,7 +78,78 @@ final class IrmSeeder
         // --------------------------------------------------------------------
         // 1. Organisatorische Stellen (org_positions)
         // --------------------------------------------------------------------
-        $positionsData = [
+        $positionsData = $isEn ? [
+            [
+                'code'        => 'POS-EXEC-CIO',
+                'name'        => 'Chief Information Officer (CIO)',
+                'department'  => 'IT Governance & Platform',
+                'description' => 'Overall leadership of the IT organization, IT strategy, and information security.',
+                'supervisor'  => null,
+            ],
+            [
+                'code'        => 'POS-IT-LEAD',
+                'name'        => 'IT Service Desk & Support Team Lead',
+                'department'  => 'IT Service Desk (Tier 1/2)',
+                'description' => 'Functional and disciplinary leadership of the IT Service Desk and Incident Management.',
+                'supervisor'  => 'POS-EXEC-CIO',
+            ],
+            [
+                'code'        => 'POS-IT-AGENT',
+                'name'        => 'IT Service Desk Specialist (Tier 1/2)',
+                'department'  => 'IT Service Desk (Tier 1/2)',
+                'description' => 'Handling service requests, incident tickets, and access provisioning orders.',
+                'supervisor'  => 'POS-IT-LEAD',
+            ],
+            [
+                'code'        => 'POS-IT-ADMIN',
+                'name'        => 'Senior Systems & Cloud Administrator',
+                'department'  => 'IT Infrastructure & Platform',
+                'description' => 'Administration of identity services, directory services, virtualization, and server infrastructure.',
+                'supervisor'  => 'POS-IT-LEAD',
+            ],
+            [
+                'code'        => 'POS-FIN-HEAD',
+                'name'        => 'Head of Finance & Controlling',
+                'department'  => 'Finance & Accounting',
+                'description' => 'Responsibility for general ledger accounting, payment operations, monthly closings, and internal control guidelines.',
+                'supervisor'  => 'POS-EXEC-CIO',
+            ],
+            [
+                'code'        => 'POS-FIN-ACC',
+                'name'        => 'Senior Financial Accountant',
+                'department'  => 'Finance & Accounting',
+                'description' => 'Journal entry posting, general ledger account reconciliation, and accounts payable/receivable management.',
+                'supervisor'  => 'POS-FIN-HEAD',
+            ],
+            [
+                'code'        => 'POS-FIN-CTRL',
+                'name'        => 'Financial Controller & Business Analyst',
+                'department'  => 'Finance & Accounting',
+                'description' => 'Cost center reporting, budget tracking, variance analysis, and financial forecasting.',
+                'supervisor'  => 'POS-FIN-HEAD',
+            ],
+            [
+                'code'        => 'POS-HR-HEAD',
+                'name'        => 'Head of People & Culture (HR Lead)',
+                'department'  => 'Human Resources',
+                'description' => 'Overall responsibility for human resources management, employment contracts, and people operations.',
+                'supervisor'  => 'POS-EXEC-CIO',
+            ],
+            [
+                'code'        => 'POS-HR-BP',
+                'name'        => 'HR Business Partner & Talent Manager',
+                'department'  => 'Human Resources',
+                'description' => 'Managing the employee lifecycle (Joiner/Mover/Leaver) and personnel administration.',
+                'supervisor'  => 'POS-HR-HEAD',
+            ],
+            [
+                'code'        => 'POS-REV-AUD',
+                'name'        => 'IT Compliance & Internal Auditor',
+                'department'  => 'Internal Audit & Compliance',
+                'description' => 'Independent review of access entitlements, SOX/TISAX/ISO 27001 audits, and compliance audit reports.',
+                'supervisor'  => 'POS-EXEC-CIO',
+            ],
+        ] : [
             [
                 'code'        => 'POS-EXEC-CIO',
                 'name'        => 'Chief Information Officer (CIO)',
@@ -181,7 +264,9 @@ final class IrmSeeder
                 ]);
             }
         }
-        $log("  [OK] " . count($posMap) . " organisatorische Stellen synchronisiert (Hierarchie verknüpft).");
+        $log($isEn
+            ? "  [OK] " . count($posMap) . " organizational positions synchronized (hierarchy linked)."
+            : "  [OK] " . count($posMap) . " organisatorische Stellen synchronisiert (Hierarchie verknüpft).");
 
         // --------------------------------------------------------------------
         // 2. Mitarbeiter-Stellenzuordnungen (user_positions)
@@ -276,7 +361,9 @@ final class IrmSeeder
                 $stats['user_positions']++;
             }
         }
-        $log("  [OK] " . count($userPosAssignments) . " Mitarbeiter-Stellenzuordnungen geprüft/aktualisiert.");
+        $log($isEn
+            ? "  [OK] " . count($userPosAssignments) . " employee position assignments verified/updated."
+            : "  [OK] " . count($userPosAssignments) . " Mitarbeiter-Stellenzuordnungen geprüft/aktualisiert.");
 
         // --------------------------------------------------------------------
         // 3. CMDB CIs mit IRM-Verantwortlichkeiten (Fach- & Berechtigungsmanager)
@@ -308,7 +395,7 @@ final class IrmSeeder
                 'business_owner_position_id'   => $posMap['POS-IT-LEAD'] ?? null,
                 'technical_owner_position_id'  => $posMap['POS-IT-ADMIN'] ?? null,
                 'access_manager_position_id'   => $posMap['POS-IT-ADMIN'] ?? null,
-                'location'                     => 'RZ-Frankfurt-1 / Rack 02',
+                'location'                     => $isEn ? 'DC-Frankfurt-1 / Rack 02' : 'RZ-Frankfurt-1 / Rack 02',
                 'ip_address'                   => '10.100.0.5',
                 'attributes'                   => json_encode(['os' => 'Windows Server 2022 Datacenter', 'domain' => 'serviceanker.local']),
             ],
@@ -462,12 +549,132 @@ final class IrmSeeder
             ]);
         }
 
-        $log("  [OK] CIs mit Fachverantwortlichen, Berechtigungsmanagern & organisatorischen Stellen verknüpft.");
+        $log($isEn
+            ? "  [OK] CIs linked with business owners, access managers, and organizational positions."
+            : "  [OK] CIs mit Fachverantwortlichen, Berechtigungsmanagern & organisatorischen Stellen verknüpft.");
 
         // --------------------------------------------------------------------
         // 4. Berechtigungen / Entitlements (irm_entitlements)
         // --------------------------------------------------------------------
-        $entitlementsData = [
+        $entitlementsData = $isEn ? [
+            // SAP S/4HANA Entitlements
+            [
+                'ci_number'    => 'CI-APP-SAP',
+                'name'         => 'SAP General Ledger Posting Access (GL Posting)',
+                'identifier'   => 'SAP_FI_GL_POST',
+                'description'  => 'Allows creating and posting journal entries and general ledger transactions in module FI-GL.',
+                'risk_level'   => 'high',
+                'is_auto'      => 0,
+                'prov_type'    => 'manual_ticket',
+                'prov_target'  => null,
+            ],
+            [
+                'ci_number'    => 'CI-APP-SAP',
+                'name'         => 'SAP Financial Data Read-Only Access (Display Only)',
+                'identifier'   => 'SAP_FI_DISPLAY',
+                'description'  => 'Audit-proof read-only access to charts of accounts, balance carryforwards, and financial reports.',
+                'risk_level'   => 'low',
+                'is_auto'      => 1,
+                'prov_type'    => 'ldap_group',
+                'prov_target'  => 'CN=GRP_SAP_FI_Display,OU=SAP,DC=serviceanker,DC=local',
+            ],
+            [
+                'ci_number'    => 'CI-APP-SAP',
+                'name'         => 'SAP Payment Release (Dual Control)',
+                'identifier'   => 'SAP_PAYMENT_RELEASE',
+                'description'  => 'Critical entitlement for final approval and release of SEPA and international wire transfers.',
+                'risk_level'   => 'critical',
+                'is_auto'      => 0,
+                'prov_type'    => 'manual_ticket',
+                'prov_target'  => null,
+            ],
+            [
+                'ci_number'    => 'CI-APP-SAP',
+                'name'         => 'SAP Cost Center Reporting & Analytics',
+                'identifier'   => 'SAP_COST_CENTER_REP',
+                'description'  => 'Access to plan/actual comparisons, overhead allocations, and profit center metrics.',
+                'risk_level'   => 'medium',
+                'is_auto'      => 1,
+                'prov_type'    => 'ldap_group',
+                'prov_target'  => 'CN=GRP_SAP_CO_Reporting,OU=SAP,DC=serviceanker,DC=local',
+            ],
+
+            // Active Directory Entitlements
+            [
+                'ci_number'    => 'CI-DIR-AD',
+                'name'         => 'Active Directory Standard Domain User',
+                'identifier'   => 'AD_STANDARD_USER',
+                'description'  => 'Standard domain user account for Windows logins, file shares, and corporate email.',
+                'risk_level'   => 'low',
+                'is_auto'      => 1,
+                'prov_type'    => 'ldap_group',
+                'prov_target'  => 'CN=Domain Users,CN=Users,DC=serviceanker,DC=local',
+            ],
+            [
+                'ci_number'    => 'CI-DIR-AD',
+                'name'         => 'Cisco AnyConnect SSL-VPN Remote Access',
+                'identifier'   => 'AD_VPN_ACCESS',
+                'description'  => 'Entitlement for encrypted remote dial-in to the corporate network with MFA.',
+                'risk_level'   => 'medium',
+                'is_auto'      => 1,
+                'prov_type'    => 'ldap_group',
+                'prov_target'  => 'CN=GRP_VPN_Users,OU=Security,DC=serviceanker,DC=local',
+            ],
+            [
+                'ci_number'    => 'CI-DIR-AD',
+                'name'         => 'Tier-1 Infrastructure & Server Administrators',
+                'identifier'   => 'AD_SERVER_ADMINS',
+                'description'  => 'Privileged administrative access rights to core servers and hypervisor hosts.',
+                'risk_level'   => 'critical',
+                'is_auto'      => 0,
+                'prov_type'    => 'manual_ticket',
+                'prov_target'  => null,
+            ],
+
+            // Jira & Confluence Entitlements
+            [
+                'ci_number'    => 'CI-APP-JIRA',
+                'name'         => 'Jira & Confluence Standard Collaborator',
+                'identifier'   => 'JIRA_STANDARD_ACCESS',
+                'description'  => 'Standard license for creating and editing tasks, epics, and wiki pages.',
+                'risk_level'   => 'low',
+                'is_auto'      => 1,
+                'prov_type'    => 'ldap_group',
+                'prov_target'  => 'CN=GRP_Jira_Users,OU=Atlassian,DC=serviceanker,DC=local',
+            ],
+            [
+                'ci_number'    => 'CI-APP-JIRA',
+                'name'         => 'Jira Project & Workflow Administrator',
+                'identifier'   => 'JIRA_PROJECT_ADMIN',
+                'description'  => 'Configuration permissions for board filters, automation rules, and project roles.',
+                'risk_level'   => 'medium',
+                'is_auto'      => 0,
+                'prov_type'    => 'manual_ticket',
+                'prov_target'  => null,
+            ],
+
+            // Personio HR Entitlements
+            [
+                'ci_number'    => 'CI-APP-HR',
+                'name'         => 'Personio Employee Self-Service',
+                'identifier'   => 'HR_EMPLOYEE_SELF',
+                'description'  => 'Self-service portal for personal time tracking, sick leave notifications, and PTO requests.',
+                'risk_level'   => 'low',
+                'is_auto'      => 1,
+                'prov_type'    => 'ldap_group',
+                'prov_target'  => 'CN=GRP_HR_SelfService,OU=HR,DC=serviceanker,DC=local',
+            ],
+            [
+                'ci_number'    => 'CI-APP-HR',
+                'name'         => 'Personio Payroll & Personnel Records Specialist',
+                'identifier'   => 'HR_PAYROLL_OFFICER',
+                'description'  => 'Access to confidential payroll statements, bank details, and employee contracts.',
+                'risk_level'   => 'high',
+                'is_auto'      => 0,
+                'prov_type'    => 'manual_ticket',
+                'prov_target'  => null,
+            ],
+        ] : [
             // SAP S/4HANA Entitlements
             [
                 'ci_number'    => 'CI-APP-SAP',
@@ -628,7 +835,9 @@ final class IrmSeeder
                 $stats['entitlements']++;
             }
         }
-        $log("  [OK] " . count($entMap) . " Berechtigungen/Entitlements an den CIs synchronisiert.");
+        $log($isEn
+            ? "  [OK] " . count($entMap) . " entitlements synchronized on CIs."
+            : "  [OK] " . count($entMap) . " Berechtigungen/Entitlements an den CIs synchronisiert.");
 
         // --------------------------------------------------------------------
         // 5. Sollkonzept: Stellen-Berechtigungsmatrix (irm_position_entitlements)
@@ -720,7 +929,9 @@ final class IrmSeeder
                 $matrixCount++;
             }
         }
-        $log("  [OK] Sollkonzept synchronisiert ({$matrixCount} Standard-Berechtigungszuordnungen in der Soll-Matrix).");
+        $log($isEn
+            ? "  [OK] Target access model synchronized ({$matrixCount} standard entitlement assignments in target matrix)."
+            : "  [OK] Sollkonzept synchronisiert ({$matrixCount} Standard-Berechtigungszuordnungen in der Soll-Matrix).");
 
         // --------------------------------------------------------------------
         // 6. Ist-Berechtigungen (irm_user_entitlements)
@@ -979,7 +1190,9 @@ final class IrmSeeder
                 $stats['user_entitlements']++;
             }
         }
-        $log("  [OK] " . count($userEntMap) . " Ist-Berechtigungen (stellenbasiert & Sonderrechte) eingepflegt.");
+        $log($isEn
+            ? "  [OK] " . count($userEntMap) . " actual user entitlements seeded (position-based & direct exceptions)."
+            : "  [OK] " . count($userEntMap) . " Ist-Berechtigungen (stellenbasiert & Sonderrechte) eingepflegt.");
 
         // --------------------------------------------------------------------
         // 7. Provisionierungs-Queue (irm_provisioning_queue)
@@ -1022,7 +1235,9 @@ final class IrmSeeder
                 'action'        => 'revoke',
                 'status'        => 'failed',
                 'attempts'      => 3,
-                'error_message' => 'LDAP-Fehler (Code 49 - Invalid Credentials): Automatische Berechtigungsentziehung verweigert.',
+                'error_message' => $isEn
+                    ? 'LDAP error (Code 49 - Invalid Credentials): Automated entitlement revocation denied.'
+                    : 'LDAP-Fehler (Code 49 - Invalid Credentials): Automatische Berechtigungsentziehung verweigert.',
                 'scheduled_at'  => date('Y-m-d H:i:s', strtotime('-3 hours')),
                 'processed_at'  => date('Y-m-d H:i:s', strtotime('-2 hours')),
             ],
@@ -1066,14 +1281,18 @@ final class IrmSeeder
                 $stats['queue_items']++;
             }
         }
-        $log("  [OK] Provisionierungs-Queue mit Beispieldaten initialisiert (completed, pending, processing, failed).");
+        $log($isEn
+            ? "  [OK] Provisioning queue initialized with sample data (completed, pending, processing, failed)."
+            : "  [OK] Provisionierungs-Queue mit Beispieldaten initialisiert (completed, pending, processing, failed).");
 
         // --------------------------------------------------------------------
         // 8. Rezertifizierungs-Kampagnen & Items (Access Reviews)
         // --------------------------------------------------------------------
         $campaignsData = [
             [
-                'name'        => 'Q4/2026 Access Review – Finanzsysteme & SAP ERP',
+                'name'        => $isEn
+                    ? 'Q4/2026 Access Review – Financial Systems & SAP ERP'
+                    : 'Q4/2026 Access Review – Finanzsysteme & SAP ERP',
                 'ci_number'   => 'CI-APP-SAP',
                 'reviewer_id' => $approverId,
                 'deadline'    => date('Y-m-d', strtotime('+14 days')),
@@ -1082,7 +1301,9 @@ final class IrmSeeder
                     [
                         'key'        => $requesterId . '_SAP_FI_DISPLAY',
                         'decision'   => 'confirmed',
-                        'comment'    => 'Reguläre Sollberechtigung für Hauptbuchhaltung bestätigt.',
+                        'comment'    => $isEn
+                            ? 'Regular target entitlement for general ledger accounting confirmed.'
+                            : 'Reguläre Sollberechtigung für Hauptbuchhaltung bestätigt.',
                         'decided_at' => date('Y-m-d H:i:s', strtotime('-2 days')),
                         'decided_by' => $approverId,
                     ],
@@ -1103,14 +1324,18 @@ final class IrmSeeder
                     [
                         'key'        => $revisorId . '_SAP_FI_DISPLAY',
                         'decision'   => 'confirmed',
-                        'comment'    => 'Lesezugriff für interne Revision freigegeben.',
+                        'comment'    => $isEn
+                            ? 'Read-only access approved for internal audit.'
+                            : 'Lesezugriff für interne Revision freigegeben.',
                         'decided_at' => date('Y-m-d H:i:s', strtotime('-1 day')),
                         'decided_by' => $approverId,
                     ],
                 ],
             ],
             [
-                'name'        => 'Q3/2026 Audit Review – Privilegierte Active Directory Zugriffe',
+                'name'        => $isEn
+                    ? 'Q3/2026 Audit Review – Privileged Active Directory Access'
+                    : 'Q3/2026 Audit Review – Privilegierte Active Directory Zugriffe',
                 'ci_number'   => 'CI-DIR-AD',
                 'reviewer_id' => $teamleadId,
                 'deadline'    => date('Y-m-d', strtotime('-20 days')),
@@ -1119,21 +1344,27 @@ final class IrmSeeder
                     [
                         'key'        => $adminId . '_AD_SERVER_ADMINS',
                         'decision'   => 'confirmed',
-                        'comment'    => 'Systemadministrator für Betriebsführung verifiziert.',
+                        'comment'    => $isEn
+                            ? 'System administrator verified for infrastructure operations.'
+                            : 'Systemadministrator für Betriebsführung verifiziert.',
                         'decided_at' => date('Y-m-d H:i:s', strtotime('-25 days')),
                         'decided_by' => $teamleadId,
                     ],
                     [
                         'key'        => $agentId . '_AD_VPN_ACCESS',
                         'decision'   => 'confirmed',
-                        'comment'    => 'Dienstlicher Fernzugriff für Bereitschaft genehmigt.',
+                        'comment'    => $isEn
+                            ? 'Business remote access approved for on-call duties.'
+                            : 'Dienstlicher Fernzugriff für Bereitschaft genehmigt.',
                         'decided_at' => date('Y-m-d H:i:s', strtotime('-22 days')),
                         'decided_by' => $teamleadId,
                     ],
                     [
                         'key'        => $teamleadId . '_HR_PAYROLL_OFFICER',
                         'decision'   => 'revoked',
-                        'comment'    => 'Projekt abgeschlossen. Berechtigung wird entzogen.',
+                        'comment'    => $isEn
+                            ? 'Project completed. Entitlement is being revoked.'
+                            : 'Projekt abgeschlossen. Berechtigung wird entzogen.',
                         'decided_at' => date('Y-m-d H:i:s', strtotime('-21 days')),
                         'decided_by' => $teamleadId,
                     ],
@@ -1205,16 +1436,21 @@ final class IrmSeeder
                 }
             }
         }
-        $log("  [OK] Rezertifizierungs-Kampagnen (Access Reviews) und Positionen erfolgreich synchronisiert.");
+        $log($isEn
+            ? "  [OK] Recertification campaigns (Access Reviews) and review items synchronized."
+            : "  [OK] Rezertifizierungs-Kampagnen (Access Reviews) und Positionen erfolgreich synchronisiert.");
 
         // --------------------------------------------------------------------
         // 9. Zielsystem Import-Vorlagen & Snapshots (Soll-Ist Rezertifizierung)
         // --------------------------------------------------------------------
+        $sapTemplateName = $isEn ? 'SAP ERP Entitlement Matrix' : 'SAP ERP Berechtigungsmatrix';
         $templatesData = [
             [
-                'name'               => 'Active Directory Gruppenexport',
+                'name'               => $isEn ? 'Active Directory Group Export' : 'Active Directory Gruppenexport',
                 'ci_number'          => 'CI-DIR-AD',
-                'description'        => 'Standard AD PowerShell Export (Get-ADGroupMember) mit Mail und MemberOf.',
+                'description'        => $isEn
+                    ? 'Standard AD PowerShell export (Get-ADGroupMember) including mail and memberOf.'
+                    : 'Standard AD PowerShell Export (Get-ADGroupMember) mit Mail und MemberOf.',
                 'delimiter'          => ';',
                 'user_mapping'       => 'email',
                 'user_col'           => 'mail',
@@ -1224,9 +1460,11 @@ final class IrmSeeder
                 'status_col'         => 'enabled',
             ],
             [
-                'name'               => 'SAP ERP Berechtigungsmatrix',
+                'name'               => $sapTemplateName,
                 'ci_number'          => 'CI-APP-SAP',
-                'description'        => 'SAP User-Role-Export aus Transaktion SU01 / AGR_USERS.',
+                'description'        => $isEn
+                    ? 'SAP user-role export from transaction SU01 / AGR_USERS.'
+                    : 'SAP User-Role-Export aus Transaktion SU01 / AGR_USERS.',
                 'delimiter'          => ';',
                 'user_mapping'       => 'username',
                 'user_col'           => 'bname',
@@ -1279,7 +1517,13 @@ final class IrmSeeder
         // Snapshot für SAP ERP
         $sapCiId = $ciMap['CI-APP-SAP'] ?? null;
         if ($sapCiId !== null) {
-            $snapName = 'SAP ERP Stichtagsexport Q4/2026';
+            $snapName = $isEn ? 'SAP ERP Cutoff Export Q4/2026' : 'SAP ERP Stichtagsexport Q4/2026';
+            $snapNotes = $isEn ? 'Regular monthly export for audit review.' : 'Regulärer monatlicher Export für Revisionsprüfung.';
+            $teamleadAccName = $isEn ? 'Team Lead Senior Financial Reviewer' : 'Teamlead Leitender Finanzprüfer';
+            $requesterAccName = $isEn ? 'Sabine Miller (Requester)' : 'Max Mustermann Requester';
+            $orphanAccName = $isEn ? 'Former External Consultant (Orphan Account)' : 'Ehemaliger Berater (Altaccount)';
+            $revisorAccName = $isEn ? 'IT Auditor (Compliance)' : 'Revisor Revision';
+
             $stmtCheckSnap = $pdo->prepare("SELECT `id` FROM `irm_target_system_snapshots` WHERE `name` = :name LIMIT 1");
             $stmtCheckSnap->execute([':name' => $snapName]);
             $snapId = $stmtCheckSnap->fetchColumn();
@@ -1293,14 +1537,15 @@ final class IrmSeeder
                     ) VALUES (
                         :ci_id, :tmpl_id, :name, :imported_by,
                         CURRENT_DATE, 'sap_users_20261025.csv', 4,
-                        3, 1, 'Regulärer monatlicher Export für Revisionsprüfung.', CURRENT_TIMESTAMP
+                        3, 1, :notes, CURRENT_TIMESTAMP
                     )
                 ");
                 $stmtInsertSnap->execute([
                     ':ci_id'       => $sapCiId,
-                    ':tmpl_id'     => $tmplMap['SAP ERP Berechtigungsmatrix'] ?? null,
+                    ':tmpl_id'     => $tmplMap[$sapTemplateName] ?? null,
                     ':name'        => $snapName,
                     ':imported_by' => $adminId,
+                    ':notes'       => $snapNotes,
                 ]);
                 $snapId = (int) $pdo->lastInsertId();
                 $stats['target_snapshots']++;
@@ -1323,7 +1568,7 @@ final class IrmSeeder
                     ':snap_id'    => $snapId,
                     ':raw_user'   => 'teamlead',
                     ':raw_ent'    => 'SAP_FI_APPROVE',
-                    ':raw_name'   => 'Teamlead Leitender Finanzprüfer',
+                    ':raw_name'   => $teamleadAccName,
                     ':raw_status' => 'ACTIVE',
                     ':user_id'    => $teamleadId,
                     ':ent_id'     => $fiApprId,
@@ -1335,7 +1580,7 @@ final class IrmSeeder
                     ':snap_id'    => $snapId,
                     ':raw_user'   => 'requester',
                     ':raw_ent'    => 'SAP_FI_POST',
-                    ':raw_name'   => 'Max Mustermann Requester',
+                    ':raw_name'   => $requesterAccName,
                     ':raw_status' => 'ACTIVE',
                     ':user_id'    => $requesterId,
                     ':ent_id'     => $fiPostId,
@@ -1347,7 +1592,7 @@ final class IrmSeeder
                     ':snap_id'    => $snapId,
                     ':raw_user'   => 'ex_consultant_extern',
                     ':raw_ent'    => 'SAP_FI_POST',
-                    ':raw_name'   => 'Ehemaliger Berater (Altaccount)',
+                    ':raw_name'   => $orphanAccName,
                     ':raw_status' => 'ACTIVE',
                     ':user_id'    => null,
                     ':ent_id'     => $fiPostId,
@@ -1360,7 +1605,7 @@ final class IrmSeeder
                     ':snap_id'    => $snapId,
                     ':raw_user'   => 'revisor',
                     ':raw_ent'    => 'SAP_FI_DISPLAY',
-                    ':raw_name'   => 'Revisor Revision',
+                    ':raw_name'   => $revisorAccName,
                     ':raw_status' => 'ACTIVE',
                     ':user_id'    => $revisorId,
                     ':ent_id'     => $fiDispId,
@@ -1368,7 +1613,9 @@ final class IrmSeeder
                 $snapItem4 = (int) $pdo->lastInsertId();
 
                 // Soll-Ist Kampagne anlegen
-                $campSollIstName = 'Q4/2026 Soll-Ist Rezertifizierung – SAP S/4HANA Finance';
+                $campSollIstName = $isEn
+                    ? 'Q4/2026 Target-Actual Recertification – SAP S/4HANA Finance'
+                    : 'Q4/2026 Soll-Ist Rezertifizierung – SAP S/4HANA Finance';
                 $stmtCheckCamp->execute([':name' => $campSollIstName]);
                 $sollIstCampId = $stmtCheckCamp->fetchColumn();
 
@@ -1414,7 +1661,7 @@ final class IrmSeeder
                         ':snap_item_id' => $snapItem2,
                         ':user_ident'   => 'requester',
                         ':ent_ident'    => 'SAP_FI_POST',
-                        ':acc_name'     => 'Max Mustermann Requester',
+                        ':acc_name'     => $requesterAccName,
                         ':uid'          => $requesterId,
                         ':eid'          => $fiPostId,
                     ]);
@@ -1428,7 +1675,7 @@ final class IrmSeeder
                         ':snap_item_id' => $snapItem3,
                         ':user_ident'   => 'ex_consultant_extern',
                         ':ent_ident'    => 'SAP_FI_POST',
-                        ':acc_name'     => 'Ehemaliger Berater (Altaccount)',
+                        ':acc_name'     => $orphanAccName,
                         ':uid'          => null,
                         ':eid'          => $fiPostId,
                     ]);
@@ -1442,7 +1689,7 @@ final class IrmSeeder
                         ':snap_item_id' => $snapItem1,
                         ':user_ident'   => 'teamlead',
                         ':ent_ident'    => 'SAP_FI_APPROVE',
-                        ':acc_name'     => 'Teamlead Leitender Finanzprüfer',
+                        ':acc_name'     => $teamleadAccName,
                         ':uid'          => $teamleadId,
                         ':eid'          => $fiApprId,
                     ]);
@@ -1456,7 +1703,7 @@ final class IrmSeeder
                         ':snap_item_id' => $snapItem4,
                         ':user_ident'   => 'revisor',
                         ':ent_ident'    => 'SAP_FI_DISPLAY',
-                        ':acc_name'     => 'Revisor Revision',
+                        ':acc_name'     => $revisorAccName,
                         ':uid'          => $revisorId,
                         ':eid'          => $fiDispId,
                     ]);
@@ -1464,7 +1711,9 @@ final class IrmSeeder
                 }
             }
         }
-        $log("  [OK] Zielsystem-Importe, Vorlagen und Soll-Ist Rezertifizierung erfolgreich synchronisiert.");
+        $log($isEn
+            ? "  [OK] Target system imports, templates, and target-actual recertification synchronized."
+            : "  [OK] Zielsystem-Importe, Vorlagen und Soll-Ist Rezertifizierung erfolgreich synchronisiert.");
 
         return $stats;
     }

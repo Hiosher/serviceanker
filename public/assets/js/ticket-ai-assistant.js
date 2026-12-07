@@ -5,7 +5,18 @@
  * Leitplanke 5: Revisionssicherheit – Kennzeichnung KI-unterstützter Aktionen.
  */
 
+import { getLocale, t } from './modules/i18n.js';
+
 const AI_SPINNER_SVG = '<svg class="icon icon-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>';
+
+function formatAiTimestamp(isoDate) {
+    const date = new Date(isoDate);
+    if (Number.isNaN(date.getTime())) {
+        return String(isoDate);
+    }
+    const locale = getLocale();
+    return locale === 'de' ? date.toLocaleString('de-DE') : date.toLocaleString('sv-SE');
+}
 
 function getCsrfToken() {
     const meta = document.querySelector('meta[name="csrf-token"]');
@@ -48,7 +59,7 @@ async function runAiReplySuggestion(ticketId) {
 
     const originalHtml = btn.innerHTML;
     btn.disabled = true;
-    btn.innerHTML = `${AI_SPINNER_SVG} Generiere...`;
+    btn.innerHTML = `${AI_SPINNER_SVG} ${escapeHtml(t('ai.generating', {}, 'Generiere...'))}`;
 
     const preset = presetSelect ? presetSelect.value : 'solution';
 
@@ -68,7 +79,7 @@ async function runAiReplySuggestion(ticketId) {
         const result = await response.json().catch(() => null);
 
         if (!response.ok || !result || !result.success) {
-            throw new Error(extractErrorMessage(result, 'Antwortvorschlag konnte nicht generiert werden.'));
+            throw new Error(extractErrorMessage(result, t('ai.reply_failed', {}, 'Antwortvorschlag konnte nicht generiert werden.')));
         }
 
         const data = result.data || {};
@@ -93,7 +104,7 @@ async function runAiReplySuggestion(ticketId) {
         textarea.setSelectionRange(0, 0);
     } catch (err) {
         if (window.ServiceAnker?.toast?.error) {
-            window.ServiceAnker.toast.error('KI-Assistenz: ' + err.message);
+            window.ServiceAnker.toast.error(t('ai.reply_toast_prefix', { message: err.message }, `KI-Assistenz: ${err.message}`));
         } else {
             console.error('KI-Assistenz:', err);
         }
@@ -118,7 +129,7 @@ async function runAiSummarize(ticketId, forceRefresh = false) {
 
     const originalHtml = btn.innerHTML;
     btn.disabled = true;
-    btn.innerHTML = `${AI_SPINNER_SVG} Lädt...`;
+    btn.innerHTML = `${AI_SPINNER_SVG} ${escapeHtml(t('ai.loading', {}, 'Lädt...'))}`;
 
     try {
         const response = await fetch(`/api/tickets/${ticketId}/ai/summarize`, {
@@ -136,25 +147,25 @@ async function runAiSummarize(ticketId, forceRefresh = false) {
         const result = await response.json().catch(() => null);
 
         if (!response.ok || !result || !result.success) {
-            throw new Error(extractErrorMessage(result, 'Zusammenfassung konnte nicht erstellt werden.'));
+            throw new Error(extractErrorMessage(result, t('ai.summary_failed', {}, 'Zusammenfassung konnte nicht erstellt werden.')));
         }
 
         const data = result.data || {};
-        textBox.innerText = data.summary || 'Keine Zusammenfassung verfügbar.';
+        textBox.innerText = data.summary || t('ai.summary_empty', {}, 'Keine Zusammenfassung verfügbar.');
 
         if (timeBox && data.generatedAt) {
-            const date = new Date(data.generatedAt);
-            timeBox.innerText = `Stand: ${date.toLocaleString('de-DE')} (${data.modelUsed})`;
+            const formattedDt = formatAiTimestamp(data.generatedAt);
+            timeBox.innerText = t('ai.summary_as_of', { datetime: formattedDt, model: data.modelUsed || '' }, `Stand: ${formattedDt} (${data.modelUsed})`);
         }
 
         if (badgeContainer) {
             if (data.isCached) {
-                badgeContainer.innerHTML = '<span class="badge badge-info" style="font-size:0.75rem;">Gecacht</span>';
+                badgeContainer.innerHTML = `<span class="badge badge-info" style="font-size:0.75rem;">${escapeHtml(t('ai.badge_cached', {}, 'Gecacht'))}</span>`;
                 if (data.isOutdated) {
-                    badgeContainer.innerHTML += ' <span class="badge badge-warning" style="font-size:0.75rem;" title="Neue Aktivitäten vorhanden">Veraltet</span>';
+                    badgeContainer.innerHTML += ` <span class="badge badge-warning" style="font-size:0.75rem;" title="${escapeHtml(t('ai.badge_stale_title', {}, 'Neue Aktivitäten vorhanden'))}">${escapeHtml(t('ai.badge_stale', {}, 'Veraltet'))}</span>`;
                 }
             } else {
-                badgeContainer.innerHTML = '<span class="badge badge-success" style="font-size:0.75rem;">Neu generiert</span>';
+                badgeContainer.innerHTML = `<span class="badge badge-success" style="font-size:0.75rem;">${escapeHtml(t('ai.badge_fresh', {}, 'Neu generiert'))}</span>`;
             }
         }
 
@@ -162,11 +173,11 @@ async function runAiSummarize(ticketId, forceRefresh = false) {
             content.style.display = 'block';
         }
         if (btnText) {
-            btnText.innerText = 'Aktualisieren';
+            btnText.innerText = t('ai.btn_refresh', {}, 'Aktualisieren');
         }
     } catch (err) {
         if (window.ServiceAnker?.toast?.error) {
-            window.ServiceAnker.toast.error('KI-Zusammenfassung: ' + err.message);
+            window.ServiceAnker.toast.error(t('ai.summary_toast_prefix', { message: err.message }, `KI-Zusammenfassung: ${err.message}`));
         } else {
             console.error('KI-Zusammenfassung:', err);
         }
@@ -190,7 +201,7 @@ async function runAiTriage(ticketId) {
 
     const originalHtml = btn.innerHTML;
     btn.disabled = true;
-    btn.innerHTML = `${AI_SPINNER_SVG} Prüfe...`;
+    btn.innerHTML = `${AI_SPINNER_SVG} ${escapeHtml(t('ai.checking', {}, 'Prüfe...'))}`;
 
     try {
         const response = await fetch(`/api/tickets/${ticketId}/ai/triage`, {
@@ -205,7 +216,7 @@ async function runAiTriage(ticketId) {
         const result = await response.json().catch(() => null);
 
         if (!response.ok || !result || !result.success) {
-            throw new Error(extractErrorMessage(result, 'Triage-Empfehlung nicht verfügbar.'));
+            throw new Error(extractErrorMessage(result, t('ai.triage_failed', {}, 'Triage-Empfehlung nicht verfügbar.')));
         }
 
         const data = result.data || {};
@@ -225,7 +236,7 @@ async function runAiTriage(ticketId) {
         }
 
         if (reasoningBox) {
-            reasoningBox.innerText = data.reasoning || 'Klassifikation anhand von Titel und Beschreibung.';
+            reasoningBox.innerText = data.reasoning || t('ai.triage_default_reason', {}, 'Klassifikation anhand von Titel und Beschreibung.');
         }
 
         if (applyBtn) {
@@ -237,7 +248,7 @@ async function runAiTriage(ticketId) {
         resultBox.style.display = 'block';
     } catch (err) {
         if (window.ServiceAnker?.toast?.error) {
-            window.ServiceAnker.toast.error('KI-Triage: ' + err.message);
+            window.ServiceAnker.toast.error(t('ai.triage_toast_prefix', { message: err.message }, `KI-Triage: ${err.message}`));
         } else {
             console.error('KI-Triage:', err);
         }
@@ -259,7 +270,7 @@ async function applyAiTriage(ticketId, version) {
     const category = applyBtn.getAttribute('data-category') || null;
 
     applyBtn.disabled = true;
-    applyBtn.innerText = 'Speichere...';
+    applyBtn.innerText = t('ai.saving', {}, 'Speichere...');
 
     try {
         const response = await fetch(`/api/tickets/${ticketId}/ai/apply-triage`, {
@@ -280,19 +291,19 @@ async function applyAiTriage(ticketId, version) {
         const result = await response.json().catch(() => null);
 
         if (!response.ok || !result || !result.success) {
-            throw new Error(extractErrorMessage(result, 'Klassifikation konnte nicht übernommen werden.'));
+            throw new Error(extractErrorMessage(result, t('ai.triage_apply_failed', {}, 'Klassifikation konnte nicht übernommen werden.')));
         }
 
         // Seite neu laden zur Aktualisierung von Badges, Fristen und Audit-Trail
         window.location.reload();
     } catch (err) {
         if (window.ServiceAnker?.toast?.error) {
-            window.ServiceAnker.toast.error('Fehler beim Übernehmen: ' + err.message);
+            window.ServiceAnker.toast.error(t('ai.triage_apply_error', { message: err.message }, `Fehler beim Übernehmen: ${err.message}`));
         } else {
             console.error('Fehler beim Übernehmen:', err);
         }
         applyBtn.disabled = false;
-        applyBtn.innerText = 'Übernehmen';
+        applyBtn.innerText = t('ai.btn_apply', {}, 'Übernehmen');
     }
 }
 
@@ -310,7 +321,7 @@ async function runAiKbDraft(ticketId) {
 
     const originalHtml = btn.innerHTML;
     btn.disabled = true;
-    btn.innerHTML = `${AI_SPINNER_SVG} Entwerfe Artikel...`;
+    btn.innerHTML = `${AI_SPINNER_SVG} ${escapeHtml(t('ai.drafting_article', {}, 'Entwerfe Artikel...'))}`;
 
     try {
         const response = await fetch(`/api/tickets/${ticketId}/ai/generate-kb-draft`, {
@@ -325,13 +336,13 @@ async function runAiKbDraft(ticketId) {
         const result = await response.json().catch(() => null);
 
         if (!response.ok || !result || !result.success) {
-            throw new Error(extractErrorMessage(result, 'Wissensartikel-Entwurf konnte nicht generiert werden.'));
+            throw new Error(extractErrorMessage(result, t('ai.kb_draft_failed', {}, 'Wissensartikel-Entwurf konnte nicht generiert werden.')));
         }
 
         const data = result.data || {};
 
         if (titleInput) titleInput.value = data.title || '';
-        if (catInput) catInput.value = data.category || 'Allgemein';
+        if (catInput) catInput.value = data.category || t('ai.kb_category_default', {}, 'Allgemein');
         if (contentTextarea) contentTextarea.value = data.markdownContent || '';
 
         if (modal) {
@@ -339,7 +350,7 @@ async function runAiKbDraft(ticketId) {
         }
     } catch (err) {
         if (window.ServiceAnker?.toast?.error) {
-            window.ServiceAnker.toast.error('KI-Wissensmanagement: ' + err.message);
+            window.ServiceAnker.toast.error(t('ai.kb_toast_prefix', { message: err.message }, `KI-Wissensmanagement: ${err.message}`));
         } else {
             console.error('KI-Wissensmanagement:', err);
         }

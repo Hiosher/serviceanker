@@ -1,4 +1,6 @@
 <?php
+declare(strict_types=1);
+
 /**
  * @var list<\App\Models\ImportExportTemplate> $templates
  * @var string $activeTab
@@ -7,7 +9,7 @@
 <div class="card">
     <div class="card-header flex-between justify-content-end">
         <div class="action-group">
-            <a href="/data/templates/export" class="btn btn-outline btn-sm">Export-Vorlagen verwalten</a>
+            <a href="/data/templates/export" class="btn btn-outline btn-sm"><?= _e('admin_templates.data.export_index.btn_manage_templates') ?></a>
         </div>
     </div>
 
@@ -16,19 +18,24 @@
 
         <?php if (empty($templates)): ?>
             <p class="text-muted mb-0">
-                Es sind noch keine Export-Vorlagen eingerichtet. Erstelle zuerst unter <a href="/data/templates/export">Export-Vorlagen</a> eine Definition.
+                <?= _e('admin_templates.data.export_index.empty_prefix') ?> <a href="/data/templates/export"><?= _e('admin_templates.data.export_index.empty_link') ?></a> <?= _e('admin_templates.data.export_index.empty_suffix') ?>
             </p>
         <?php else: ?>
             <form method="post" action="/data/export/download" class="form-stack">
                 <?= \App\Core\Csrf::fields() ?>
 
                 <div class="form-group">
-                    <label for="template_id">Export-Vorlage auswählen *</label>
+                    <label for="template_id"><?= _e('admin_templates.data.export_index.field_template') ?></label>
                     <select id="template_id" name="template_id" class="form-control" required>
-                        <option value="">– Bitte Vorlage wählen –</option>
+                        <option value=""><?= _e('admin_templates.data.common.select_template_ph') ?></option>
                         <?php foreach ($templates as $tpl): ?>
                             <option value="<?= (int) $tpl->id ?>">
-                                [<?= e($tpl->domain->label()) ?>] <?= e($tpl->name) ?> (Format: <?= e(strtoupper($tpl->format->value)) ?>, <?= (int) count($tpl->fieldMappings) ?> Spalten)
+                                <?= _e('admin_templates.data.export_index.template_option', [
+                                    'domain' => $tpl->domain->label(),
+                                    'name'   => $tpl->name,
+                                    'format' => strtoupper($tpl->format->value),
+                                    'count'  => count($tpl->fieldMappings),
+                                ]) ?>
                             </option>
                         <?php endforeach; ?>
                     </select>
@@ -37,7 +44,7 @@
                 <div class="form-actions-end">
                     <button type="submit" class="btn btn-primary">
                         <?= svg_icon('download') ?>
-                        Export generieren &amp; herunterladen
+                        <?= _e('admin_templates.data.export_index.btn_generate_download') ?>
                     </button>
                 </div>
             </form>

@@ -6,6 +6,7 @@ namespace App\Controllers;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
+use App\Core\Translator;
 use App\Core\View;
 use App\DTOs\ReportExportRequestDto;
 use App\Enums\ExportFormat;
@@ -23,7 +24,7 @@ final readonly class ReportController
         $kpis = $this->reportingService->getKpiDashboard();
 
         View::render('reports/index', [
-            'pageTitle'   => 'Kennzahlen & Berichte – ServiceAnker',
+            'pageTitle'   => Translator::trans('reports.page_title'),
             'kpis'        => $kpis,
             'reportTypes' => ReportType::cases(),
             'formats'     => ExportFormat::cases(),

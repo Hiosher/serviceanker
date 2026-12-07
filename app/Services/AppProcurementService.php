@@ -6,8 +6,12 @@ namespace App\Services;
 use App\Core\ClockInterface;
 use App\Core\Container;
 use App\Core\Database;
+use App\Core\Env;
 use App\Core\EventDispatcher;
+use App\Core\LocaleContext;
+use App\Core\LocaleRegistry;
 use App\Core\SystemClock;
+use App\Core\Translator;
 use App\DTOs\Procurement\AddProcurementCommentDto;
 use App\DTOs\Procurement\AnswerClarificationDto;
 use App\DTOs\Procurement\CreateProcurementRequestDto;
@@ -76,6 +80,7 @@ class AppProcurementService
     private string $storageBaseDir;
     private ?EventDispatcher $eventDispatcher;
     private AppProcurementSlaService $slaService;
+    private ?LocaleService $localeService;
 
     public function __construct(
         ?PDO $pdo = null,
@@ -90,6 +95,7 @@ class AppProcurementService
         ?AppProcurementTestService $testService = null,
         ?EventDispatcher $eventDispatcher = null,
         ?AppProcurementSlaService $slaService = null,
+        ?LocaleService $localeService = null,
     ) {
         $resolvedPdo = $pdo;
         if ($resolvedPdo === null) {
@@ -115,10 +121,11 @@ class AppProcurementService
             $this->auditLogRepository,
             $this->clock
         );
+        $this->localeService         = $localeService;
         $this->slaService            = $slaService ?? new AppProcurementSlaService(
             clock: $this->clock,
             pdo: $this->pdo,
-            slaCalculator: new SlaCalculatorService(clock: $this->clock, pdo: $this->pdo),
+            slaCalculator: new SlaCalculatorService(clock: $this->clock, pdo: $this->pdo, localeService: $this->localeService),
             procurementRepository: $this->procurementRepository,
             gateRepository: $this->gateRepository,
             blueprintRepository: $this->blueprintRepository,
@@ -126,6 +133,7 @@ class AppProcurementService
             coreSlaRepository: new SlaRepository($this->pdo),
             userRepository: new UserRepository($this->pdo),
             auditLogRepository: $this->auditLogRepository,
+            localeService: $this->localeService,
         );
         $this->storageBaseDir        = $storageBaseDir ?? dirname(__DIR__, 2) . '/storage/attachments/procurement';
         $this->eventDispatcher       = $eventDispatcher;
@@ -1894,27 +1902,32 @@ class AppProcurementService
 
             $baseUrl = rtrim((string) ($_ENV['APP_URL'] ?? 'http://localhost:8080'), '/');
             $procUrl = "{$baseUrl}/procurement/{$req->id}";
-            $vars = [
-                'request_number'     => $req->requestNumber,
-                'application_name'   => $req->applicationName,
-                'vendor_name'        => $req->vendorName,
-                'procurement_status' => $req->status->label(),
-                'requester_name'     => $req->requesterName ?? '–',
-                'conditions_text'    => $req->compiledConditionsText ?? 'Keine besonderen Auflagen',
-                'procurement_url'    => $procUrl,
-            ];
+            // Asynchroner Hintergrundversand an Abschlussverteiler einheitlich in Instanz-Standardsprache (F-074 §5.2)
+            $instanceDefaultLocale = $this->resolveInstanceDefaultLocale();
+            $rendered              = LocaleContext::runWithLocale($instanceDefaultLocale, function () use ($req, $procUrl, $instanceDefaultLocale): \App\DTOs\RenderedEmailTemplateDto {
+                $vars = [
+                    'request_number'     => $req->requestNumber,
+                    'application_name'   => $req->applicationName,
+                    'vendor_name'        => $req->vendorName,
+                    'procurement_status' => $req->status->label(),
+                    'requester_name'     => $req->requesterName ?? '–',
+                    'conditions_text'    => $req->compiledConditionsText ?? Translator::trans('emails.runtime.procurement_no_conditions'),
+                    'procurement_url'    => $procUrl,
+                ];
 
-            $emailTemplateService = new \App\Services\EmailTemplateService(
-                repository: new \App\Repositories\EmailNotificationTemplateRepository($this->pdo),
-                auditLogger: new \App\Services\AuditLoggerService($this->auditLogRepository, $this->clock),
-                clock: $this->clock,
-                pdo: $this->pdo,
-            );
-            $rendered = $emailTemplateService->renderTemplate(
-                \App\Enums\SystemEmailTemplate::PROCUREMENT_COMPLETED_DISTRIBUTION,
-                $vars,
-                $req->serviceCenterId
-            );
+                $emailTemplateService = new \App\Services\EmailTemplateService(
+                    repository: new \App\Repositories\EmailNotificationTemplateRepository($this->pdo),
+                    auditLogger: new \App\Services\AuditLoggerService($this->auditLogRepository, $this->clock),
+                    clock: $this->clock,
+                    pdo: $this->pdo,
+                );
+                return $emailTemplateService->renderTemplate(
+                    \App\Enums\SystemEmailTemplate::PROCUREMENT_COMPLETED_DISTRIBUTION,
+                    $vars,
+                    $req->serviceCenterId,
+                    $instanceDefaultLocale
+                );
+            });
             if (!$rendered->shouldSend) {
                 return;
             }
@@ -2422,15 +2435,19 @@ class AppProcurementService
                 updatedAt:      $nowStr
             );
 
-            // 5. Finales PDF-Dossier erzeugen & revisionssicher im Storage archivieren
-            $updatedReq     = $this->getRequestById($req->id);
-            $gates          = $this->gateRepository->findByProcurementId($req->id);
-            $atts           = $this->procurementRepository->findAttachmentsByProcurementId($req->id);
-            $votes          = $this->gateRepository->findVotesByProcurementId($req->id);
-            $clarifications = $this->gateRepository->findClarificationsByProcurementId($req->id);
-            $testCases      = $this->testService->getTestCasesForProcurement($req->id);
-            $pdfBytes       = $this->pdfService->generateDossierPdf($updatedReq, $gates, $atts, $votes, $clarifications, [], $testCases);
-            $pdfSha256      = hash('sha256', $pdfBytes);
+            // 5. Finales PDF-Dossier einheitlich in Instanz-Standardsprache erzeugen & revisionssicher archivieren (F-074 §5.2)
+            $updatedReq            = $this->getRequestById($req->id);
+            $gates                 = $this->gateRepository->findByProcurementId($req->id);
+            $atts                  = $this->procurementRepository->findAttachmentsByProcurementId($req->id);
+            $votes                 = $this->gateRepository->findVotesByProcurementId($req->id);
+            $clarifications        = $this->gateRepository->findClarificationsByProcurementId($req->id);
+            $testCases             = $this->testService->getTestCasesForProcurement($req->id);
+            $instanceDefaultLocale = $this->resolveInstanceDefaultLocale();
+            $pdfBytes              = LocaleContext::runWithLocale(
+                $instanceDefaultLocale,
+                fn(): string => $this->pdfService->generateDossierPdf($updatedReq, $gates, $atts, $votes, $clarifications, [], $testCases)
+            );
+            $pdfSha256             = hash('sha256', $pdfBytes);
 
             if (!is_dir($this->storageBaseDir)) {
                 @mkdir($this->storageBaseDir, 0775, true);
@@ -3117,5 +3134,23 @@ class AppProcurementService
             }
             throw $e;
         }
+    }
+
+    private function resolveInstanceDefaultLocale(): string
+    {
+        if ($this->localeService !== null) {
+            try {
+                return $this->localeService->getSettings()->defaultLocale;
+            } catch (Throwable) {
+                // Fallback auf APP_LOCALE / de bei isolierten Unit-Tests
+            }
+        }
+
+        $envLocale = trim((string) Env::get('APP_LOCALE', LocaleRegistry::DEFAULT_FALLBACK_LOCALE));
+        if (LocaleRegistry::isValidCode($envLocale) && LocaleRegistry::has($envLocale)) {
+            return $envLocale;
+        }
+
+        return LocaleRegistry::DEFAULT_FALLBACK_LOCALE;
     }
 }

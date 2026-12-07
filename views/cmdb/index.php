@@ -1,4 +1,5 @@
 <?php
+declare(strict_types=1);
 /**
  * @var string|null $pageTitle
  * @var list<\App\Models\ConfigurationItem> $cis
@@ -19,19 +20,19 @@ $templatesJson = json_encode($typeTemplatesData, JSON_UNESCAPED_UNICODE | JSON_H
 ?>
 <div class="page-toolbar">
     <div class="page-toolbar-left">
-        <span class="badge badge-neutral"><?= (int) count($cis) ?> Geräte</span>
+        <span class="badge badge-neutral"><?= _e('cmdb.index.count_badge', ['count' => count($cis)]) ?></span>
     </div>
     <div class="page-toolbar-right action-group">
-        <a href="/cmdb/baselines" class="btn btn-outline btn-sm">Baselines</a>
-        <a href="/cmdb/drifts" class="btn btn-outline btn-sm">Abweichungen (Drifts)</a>
-        <a href="/cmdb/health" class="btn btn-outline btn-sm">Prüfregeln (Health)</a>
+        <a href="/cmdb/baselines" class="btn btn-outline btn-sm"><?= _e('cmdb.common.btn_baselines') ?></a>
+        <a href="/cmdb/drifts" class="btn btn-outline btn-sm"><?= _e('cmdb.common.btn_drifts') ?></a>
+        <a href="/cmdb/health" class="btn btn-outline btn-sm"><?= _e('cmdb.common.btn_health') ?></a>
         <?php if (\App\Core\Session::hasPermission('cmdb.manage') || \App\Core\Session::hasPermission('system.settings')): ?>
-            <a href="/admin/cmdb/templates" class="btn btn-outline btn-sm">Attribut-Vorlagen</a>
-            <a href="/admin/cmdb/api-keys" class="btn btn-outline btn-sm">API-Schlüssel</a>
+            <a href="/admin/cmdb/templates" class="btn btn-outline btn-sm"><?= _e('cmdb.common.btn_templates') ?></a>
+            <a href="/admin/cmdb/api-keys" class="btn btn-outline btn-sm"><?= _e('cmdb.common.btn_api_keys') ?></a>
         <?php endif; ?>
         <?php if (\App\Core\Session::hasPermission('system.settings') || \App\Core\Session::hasPermission('ticket.work') || \App\Core\Session::hasPermission('cmdb.manage')): ?>
             <button type="button" class="btn btn-primary btn-sm" data-modal-open="modal-create-ci">
-                <?= svg_icon('plus') ?> Neues Gerät anlegen
+                <?= svg_icon('plus') ?> <?= _e('cmdb.index.btn_new_ci') ?>
             </button>
         <?php endif; ?>
     </div>
@@ -40,14 +41,14 @@ $templatesJson = json_encode($typeTemplatesData, JSON_UNESCAPED_UNICODE | JSON_H
 <div class="card filter-card mb-lg">
     <form method="get" action="/cmdb" class="filter-bar">
         <div class="form-group filter-field-search">
-            <label for="filter-q">Suche</label>
-            <input type="text" id="filter-q" name="q" value="<?= e($search) ?>" class="form-control form-control-sm" placeholder="Name, Nummer, IP oder Standort…">
+            <label for="filter-q"><?= _e('cmdb.common.label_search') ?></label>
+            <input type="text" id="filter-q" name="q" value="<?= e($search) ?>" class="form-control form-control-sm" placeholder="<?= _e('cmdb.index.filter_search_ph') ?>">
         </div>
 
         <div class="form-group filter-field">
-            <label for="filter-type">Gerätetyp</label>
+            <label for="filter-type"><?= _e('cmdb.index.filter_type_label') ?></label>
             <select id="filter-type" name="type" class="form-control form-control-sm" data-submit-on-change="true">
-                <option value="">Alle Typen</option>
+                <option value=""><?= _e('cmdb.common.label_all_types') ?></option>
                 <?php foreach ($ciTypes as $t): ?>
                     <option value="<?= e($t->value) ?>" <?= $selectedType === $t->value ? 'selected' : '' ?>>
                         <?= e($t->label()) ?>
@@ -57,9 +58,9 @@ $templatesJson = json_encode($typeTemplatesData, JSON_UNESCAPED_UNICODE | JSON_H
         </div>
 
         <div class="form-group filter-field">
-            <label for="filter-status">Status</label>
+            <label for="filter-status"><?= _e('cmdb.common.label_status') ?></label>
             <select id="filter-status" name="status" class="form-control form-control-sm" data-submit-on-change="true">
-                <option value="">Alle Status</option>
+                <option value=""><?= _e('cmdb.common.label_all_statuses') ?></option>
                 <?php foreach ($ciStatuses as $s): ?>
                     <option value="<?= e($s->value) ?>" <?= $selectedStatus === $s->value ? 'selected' : '' ?>>
                         <?= e($s->label()) ?>
@@ -69,9 +70,9 @@ $templatesJson = json_encode($typeTemplatesData, JSON_UNESCAPED_UNICODE | JSON_H
         </div>
 
         <div class="filter-actions">
-            <button type="submit" class="btn btn-secondary btn-sm"><?= svg_icon('search') ?> Filtern</button>
+            <button type="submit" class="btn btn-secondary btn-sm"><?= svg_icon('search') ?> <?= _e('cmdb.common.btn_filter') ?></button>
             <?php if ($selectedType !== '' || $selectedStatus !== '' || $search !== ''): ?>
-                <a href="/cmdb" class="btn btn-outline btn-sm">Zurücksetzen</a>
+                <a href="/cmdb" class="btn btn-outline btn-sm"><?= _e('cmdb.common.btn_reset') ?></a>
             <?php endif; ?>
         </div>
     </form>
@@ -82,23 +83,23 @@ $templatesJson = json_encode($typeTemplatesData, JSON_UNESCAPED_UNICODE | JSON_H
         <table class="table table-hover mb-0">
             <thead>
                 <tr>
-                    <th>Nummer</th>
-                    <th>Inventarnummer</th>
-                    <th>Name</th>
-                    <th>Typ</th>
-                    <th>Status</th>
-                    <th>Fachverantwortlicher</th>
-                    <th>Technischer Verantwortlicher</th>
-                    <th>Berechtigungsmanager</th>
-                    <th>IP-Adresse</th>
-                    <th>Standort</th>
-                    <th class="text-right">Aktion</th>
+                    <th><?= _e('cmdb.index.col_number') ?></th>
+                    <th><?= _e('cmdb.index.col_asset_tag') ?></th>
+                    <th><?= _e('cmdb.index.col_name') ?></th>
+                    <th><?= _e('cmdb.index.col_type') ?></th>
+                    <th><?= _e('cmdb.index.col_status') ?></th>
+                    <th><?= _e('cmdb.index.col_business_owner') ?></th>
+                    <th><?= _e('cmdb.index.col_technical_owner') ?></th>
+                    <th><?= _e('cmdb.index.col_access_manager') ?></th>
+                    <th><?= _e('cmdb.index.col_ip_address') ?></th>
+                    <th><?= _e('cmdb.index.col_location') ?></th>
+                    <th class="text-right"><?= _e('cmdb.common.label_action') ?></th>
                 </tr>
             </thead>
             <tbody>
                 <?php if (empty($cis)): ?>
                     <tr>
-                        <td colspan="11" class="empty-cell">Keine Geräte oder Systeme gefunden.</td>
+                        <td colspan="11" class="empty-cell"><?= _e('cmdb.index.empty') ?></td>
                     </tr>
                 <?php else: ?>
                     <?php foreach ($cis as $ci): ?>
@@ -132,9 +133,9 @@ $templatesJson = json_encode($typeTemplatesData, JSON_UNESCAPED_UNICODE | JSON_H
                             <td><?= e($ci->location ?? '–') ?></td>
                             <td class="text-right cell-nowrap">
                                 <div class="action-group">
-                                    <a href="/cmdb/<?= (int) $ci->id ?>" class="btn btn-outline btn-xs">Details</a>
-                                    <a href="/cmdb/<?= (int) $ci->id ?>/edit" class="btn btn-outline btn-xs" title="Bearbeiten"><?= svg_icon('edit') ?></a>
-                                    <a href="/cmdb/<?= (int) $ci->id ?>/label" class="btn btn-outline btn-xs" title="Etikett drucken"><?= svg_icon('tag') ?></a>
+                                    <a href="/cmdb/<?= (int) $ci->id ?>" class="btn btn-outline btn-xs"><?= _e('cmdb.common.btn_details') ?></a>
+                                    <a href="/cmdb/<?= (int) $ci->id ?>/edit" class="btn btn-outline btn-xs" title="<?= _e('cmdb.common.btn_edit') ?>"><?= svg_icon('edit') ?></a>
+                                    <a href="/cmdb/<?= (int) $ci->id ?>/label" class="btn btn-outline btn-xs" title="<?= _e('cmdb.common.btn_print_label') ?>"><?= svg_icon('tag') ?></a>
                                 </div>
                             </td>
                         </tr>
@@ -148,8 +149,8 @@ $templatesJson = json_encode($typeTemplatesData, JSON_UNESCAPED_UNICODE | JSON_H
 <div id="modal-create-ci" class="app-modal-overlay" data-modal-overlay="true">
     <div class="app-modal-dialog app-modal-dialog-lg">
         <div class="flex-between mb-lg">
-            <h3 class="mt-0 mb-0">Neues Gerät / System (CI) anlegen</h3>
-            <button type="button" class="btn btn-ghost btn-sm" data-modal-close="modal-create-ci" aria-label="Schließen"><?= svg_icon('x') ?></button>
+            <h3 class="mt-0 mb-0"><?= _e('cmdb.index.modal_create_title') ?></h3>
+            <button type="button" class="btn btn-ghost btn-sm" data-modal-close="modal-create-ci" aria-label="<?= _e('cmdb.common.btn_close') ?>"><?= svg_icon('x') ?></button>
         </div>
         <form method="post"
               action="/cmdb"
@@ -162,29 +163,29 @@ $templatesJson = json_encode($typeTemplatesData, JSON_UNESCAPED_UNICODE | JSON_H
 
             <div class="grid-two-col">
                 <div class="form-group mb-0">
-                    <label for="ci_number">CI-Nummer *</label>
-                    <input type="text" id="ci_number" name="ci_number" class="form-control" required placeholder="z. B. CI-SRV-001">
+                    <label for="ci_number"><?= _e('cmdb.form.ci_number') ?></label>
+                    <input type="text" id="ci_number" name="ci_number" class="form-control" required placeholder="<?= _e('cmdb.form.ci_number_ph') ?>">
                 </div>
                 <div class="form-group mb-0">
-                    <label for="name">Name *</label>
-                    <input type="text" id="name" name="name" class="form-control" required placeholder="z. B. prod-db-primary">
-                </div>
-            </div>
-
-            <div class="grid-two-col">
-                <div class="form-group mb-0">
-                    <label for="asset_tag">Inventarnummer</label>
-                    <input type="text" id="asset_tag" name="asset_tag" class="form-control" placeholder="z. B. TAG-2026-00042">
-                </div>
-                <div class="form-group mb-0">
-                    <label for="barcode_data">Barcode</label>
-                    <input type="text" id="barcode_data" name="barcode_data" class="form-control" placeholder="z. B. 100042">
+                    <label for="name"><?= _e('cmdb.form.name') ?></label>
+                    <input type="text" id="name" name="name" class="form-control" required placeholder="<?= _e('cmdb.form.name_ph') ?>">
                 </div>
             </div>
 
             <div class="grid-two-col">
                 <div class="form-group mb-0">
-                    <label for="type">Gerätetyp *</label>
+                    <label for="asset_tag"><?= _e('cmdb.form.asset_tag') ?></label>
+                    <input type="text" id="asset_tag" name="asset_tag" class="form-control" placeholder="<?= _e('cmdb.form.asset_tag_ph') ?>">
+                </div>
+                <div class="form-group mb-0">
+                    <label for="barcode_data"><?= _e('cmdb.form.barcode') ?></label>
+                    <input type="text" id="barcode_data" name="barcode_data" class="form-control" placeholder="<?= _e('cmdb.form.barcode_ph') ?>">
+                </div>
+            </div>
+
+            <div class="grid-two-col">
+                <div class="form-group mb-0">
+                    <label for="type"><?= _e('cmdb.form.type') ?></label>
                     <select id="type" name="type" class="form-control" data-cmdb-type-select="true" required>
                         <?php foreach ($ciTypes as $t): ?>
                             <option value="<?= e($t->value) ?>"><?= e($t->label()) ?></option>
@@ -192,7 +193,7 @@ $templatesJson = json_encode($typeTemplatesData, JSON_UNESCAPED_UNICODE | JSON_H
                     </select>
                 </div>
                 <div class="form-group mb-0">
-                    <label for="status">Status *</label>
+                    <label for="status"><?= _e('cmdb.form.status') ?></label>
                     <select id="status" name="status" class="form-control" required>
                         <?php foreach ($ciStatuses as $s): ?>
                             <option value="<?= e($s->value) ?>"><?= e($s->label()) ?></option>
@@ -203,19 +204,19 @@ $templatesJson = json_encode($typeTemplatesData, JSON_UNESCAPED_UNICODE | JSON_H
 
             <div class="grid-two-col">
                 <div class="form-group mb-0">
-                    <label for="ip_address">IP-Adresse</label>
-                    <input type="text" id="ip_address" name="ip_address" class="form-control" placeholder="z. B. 10.0.1.50">
+                    <label for="ip_address"><?= _e('cmdb.form.ip_address') ?></label>
+                    <input type="text" id="ip_address" name="ip_address" class="form-control" placeholder="<?= _e('cmdb.form.ip_address_ph') ?>">
                 </div>
                 <div class="form-group mb-0">
-                    <label for="location">Standort</label>
-                    <input type="text" id="location" name="location" class="form-control" placeholder="z. B. RZ Frankfurt Rack 12">
+                    <label for="location"><?= _e('cmdb.form.location') ?></label>
+                    <input type="text" id="location" name="location" class="form-control" placeholder="<?= _e('cmdb.form.location_ph') ?>">
                 </div>
             </div>
 
             <div class="form-group mb-0">
-                <label for="business_owner_position_id">Fachverantwortlicher (Stelle aus Organisation)</label>
+                <label for="business_owner_position_id"><?= _e('cmdb.form.business_owner_org') ?></label>
                 <select id="business_owner_position_id" name="business_owner_position_id" class="form-control">
-                    <option value="">– Keine Stelle ausgewählt –</option>
+                    <option value=""><?= _e('cmdb.common.none_position') ?></option>
                     <?php if (!empty($positions)): ?>
                         <?php foreach ($positions as $pos): ?>
                             <option value="<?= (int) $pos->id ?>">
@@ -228,9 +229,9 @@ $templatesJson = json_encode($typeTemplatesData, JSON_UNESCAPED_UNICODE | JSON_H
 
             <div class="grid-two-col">
                 <div class="form-group mb-0">
-                    <label for="technical_owner_position_id">Technischer Verantwortlicher (Stelle)</label>
+                    <label for="technical_owner_position_id"><?= _e('cmdb.form.technical_owner') ?></label>
                     <select id="technical_owner_position_id" name="technical_owner_position_id" class="form-control">
-                        <option value="">– Keine Stelle ausgewählt –</option>
+                        <option value=""><?= _e('cmdb.common.none_position') ?></option>
                         <?php if (!empty($positions)): ?>
                             <?php foreach ($positions as $pos): ?>
                                 <option value="<?= (int) $pos->id ?>">
@@ -241,9 +242,9 @@ $templatesJson = json_encode($typeTemplatesData, JSON_UNESCAPED_UNICODE | JSON_H
                     </select>
                 </div>
                 <div class="form-group mb-0">
-                    <label for="access_manager_position_id">Berechtigungsmanager (Stelle)</label>
+                    <label for="access_manager_position_id"><?= _e('cmdb.form.access_manager') ?></label>
                     <select id="access_manager_position_id" name="access_manager_position_id" class="form-control">
-                        <option value="">– Keine Stelle ausgewählt –</option>
+                        <option value=""><?= _e('cmdb.common.none_position') ?></option>
                         <?php if (!empty($positions)): ?>
                             <?php foreach ($positions as $pos): ?>
                                 <option value="<?= (int) $pos->id ?>">
@@ -257,21 +258,21 @@ $templatesJson = json_encode($typeTemplatesData, JSON_UNESCAPED_UNICODE | JSON_H
 
             <div id="create-type-attributes-section" class="cmdb-type-section" data-cmdb-attr-section="true">
                 <h4>
-                    <?= svg_icon('tool') ?> Zusatzangaben für Gerätetyp
+                    <?= svg_icon('tool') ?> <?= _e('cmdb.form.type_attributes_heading') ?>
                 </h4>
                 <div id="create-type-attributes-container" class="grid-two-col" data-cmdb-attr-container="true"></div>
             </div>
 
             <details class="cmdb-extra-details" id="create-extra-attributes-details" data-cmdb-extra-details="true">
-                <summary>Weitere / unstrukturierte Attribute (JSON)</summary>
+                <summary><?= _e('cmdb.form.extra_attributes_summary') ?></summary>
                 <div class="form-group mt-lg mb-0">
-                    <textarea id="attributes" name="attributes" class="form-control text-mono" data-cmdb-extra-textarea="true" rows="2" placeholder='{"benutzerdefiniertes_feld": "wert"}'></textarea>
+                    <textarea id="attributes" name="attributes" class="form-control text-mono" data-cmdb-extra-textarea="true" rows="2" placeholder="<?= _e('cmdb.form.extra_attributes_ph') ?>"></textarea>
                 </div>
             </details>
 
             <div class="form-actions-end">
-                <button type="button" class="btn btn-outline" data-modal-close="modal-create-ci">Abbrechen</button>
-                <button type="submit" class="btn btn-primary">Speichern</button>
+                <button type="button" class="btn btn-outline" data-modal-close="modal-create-ci"><?= _e('cmdb.common.btn_cancel') ?></button>
+                <button type="submit" class="btn btn-primary"><?= _e('cmdb.common.btn_save') ?></button>
             </div>
         </form>
     </div>

@@ -6,6 +6,7 @@ namespace App\Controllers\Admin;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
+use App\Core\Translator;
 use App\Core\View;
 use App\DTOs\CreateRoutingRuleDto;
 use App\DTOs\UpdateRoutingRuleDto;
@@ -31,7 +32,7 @@ final readonly class RoutingRuleController
         $catalogItems = $this->ticketRepo !== null ? $this->ticketRepo->findAllActiveCatalogItems(false) : [];
 
         View::render('admin/routing_rules', [
-            'pageTitle'      => 'Ticket-Routing & Dispatching-Regeln – ServiceAnker',
+            'pageTitle'      => Translator::trans('admin.routing.page_title'),
             'routingRules'   => $this->routingService->listAllRoutingRules(),
             'serviceCenters' => $serviceCenters,
             'agents'         => $agents,
@@ -73,7 +74,7 @@ final readonly class RoutingRuleController
 
         try {
             $rule = $this->routingService->createRoutingRule($dto);
-            Session::flash('success', "Routing-Regel '{$rule->name}' wurde erfolgreich angelegt.");
+            Session::flash('success', Translator::trans('admin.routing.flash.created', ['name' => $rule->name]));
         } catch (Throwable $e) {
             Session::flash('error', $e->getMessage());
         }
@@ -117,7 +118,7 @@ final readonly class RoutingRuleController
 
         try {
             $rule = $this->routingService->updateRoutingRule($dto);
-            Session::flash('success', "Routing-Regel '{$rule->name}' wurde erfolgreich aktualisiert.");
+            Session::flash('success', Translator::trans('admin.routing.flash.updated', ['name' => $rule->name]));
         } catch (Throwable $e) {
             Session::flash('error', $e->getMessage());
         }
@@ -132,7 +133,7 @@ final readonly class RoutingRuleController
 
         try {
             $this->routingService->deleteRoutingRule($ruleId, $actorUserId, $request->ip(), $request->userAgent());
-            Session::flash('success', 'Routing-Regel wurde erfolgreich gelöscht.');
+            Session::flash('success', Translator::trans('admin.routing.flash.deleted'));
         } catch (Throwable $e) {
             Session::flash('error', $e->getMessage());
         }
@@ -148,8 +149,10 @@ final readonly class RoutingRuleController
 
         try {
             $rule = $this->routingService->toggleRoutingRule($ruleId, $isActive, $actorUserId, $request->ip(), $request->userAgent());
-            $statusText = $rule->isActive ? 'aktiviert' : 'deaktiviert';
-            Session::flash('success', "Routing-Regel '{$rule->name}' wurde {$statusText}.");
+            $flashKey = $rule->isActive
+                ? 'admin.routing.flash.activated'
+                : 'admin.routing.flash.deactivated';
+            Session::flash('success', Translator::trans($flashKey, ['name' => $rule->name]));
         } catch (Throwable $e) {
             Session::flash('error', $e->getMessage());
         }

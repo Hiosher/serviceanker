@@ -1,4 +1,6 @@
 <?php
+declare(strict_types=1);
+
 /**
  * @var list<\App\Models\IrmTargetImportTemplate> $templates
  * @var list<\App\Models\ConfigurationItem> $cis
@@ -9,18 +11,18 @@ $canManage = \App\Core\Session::hasPermission('irm.target_systems.import')
 ?>
 <div class="page-toolbar">
     <div class="page-toolbar-left">
-        <nav class="data-tabs-nav mb-0" aria-label="Zielsystem-Importe">
+        <nav class="data-tabs-nav mb-0" aria-label="<?= _e('irm.actual_index.tabs_aria') ?>">
             <a href="/irm/actual-entitlements" class="data-tab-link">
-                <?= svg_icon('database') ?> Ist-Stand-Aufnahmen (Snapshots)
+                <?= svg_icon('database') ?> <?= _e('irm.actual_templates.tab_snapshots') ?>
             </a>
             <a href="/irm/actual-entitlements/templates" class="data-tab-link active">
-                <?= svg_icon('file-text') ?> Import-Vorlagen (<?= (int) count($templates) ?>)
+                <?= svg_icon('file-text') ?> <?= _e('irm.actual_index.tab_templates', ['count' => count($templates)]) ?>
             </a>
         </nav>
     </div>
     <div class="page-toolbar-right action-group">
         <a href="/irm/actual-entitlements" class="btn btn-sm btn-outline">
-            <?= svg_icon('arrow-left') ?> Zu den Aufnahmen (Snapshots)
+            <?= svg_icon('arrow-left') ?> <?= _e('irm.actual_templates.btn_back_snapshots') ?>
         </a>
     </div>
 </div>
@@ -29,7 +31,7 @@ $canManage = \App\Core\Session::hasPermission('irm.target_systems.import')
 <div class="card mb-lg">
     <div class="card-header">
         <h2 class="irm-heading-icon">
-            <?= svg_icon('plus') ?> Neue Zielsystem-Import-Vorlage anlegen
+            <?= svg_icon('plus') ?> <?= _e('irm.actual_templates.create_heading') ?>
         </h2>
     </div>
     <div class="card-body">
@@ -38,14 +40,14 @@ $canManage = \App\Core\Session::hasPermission('irm.target_systems.import')
 
             <div class="irm-template-grid-3">
                 <div class="form-group mb-0">
-                    <label for="name">Name der Vorlage *</label>
-                    <input type="text" id="name" name="name" class="form-control" placeholder="z. B. Active Directory Gruppen-Export" required>
+                    <label for="name"><?= _e('irm.actual_templates.field_name') ?></label>
+                    <input type="text" id="name" name="name" class="form-control" placeholder="<?= _e('irm.actual_templates.field_name_ph') ?>" required>
                 </div>
 
                 <div class="form-group mb-0">
-                    <label for="ci_id">Anwendung / System (CI) (optional)</label>
+                    <label for="ci_id"><?= _e('irm.actual_templates.field_ci') ?></label>
                     <select id="ci_id" name="ci_id" class="form-control">
-                        <option value="">-- Global / für alle Systeme (CIs) nutzbar --</option>
+                        <option value=""><?= _e('irm.actual_templates.field_ci_global') ?></option>
                         <?php foreach ($cis as $ci): ?>
                             <option value="<?= (int) $ci->id ?>"><?= e($ci->name) ?></option>
                         <?php endforeach; ?>
@@ -53,20 +55,20 @@ $canManage = \App\Core\Session::hasPermission('irm.target_systems.import')
                 </div>
 
                 <div class="form-group mb-0">
-                    <label for="delimiter">CSV-Trennzeichen</label>
+                    <label for="delimiter"><?= _e('irm.actual_templates.field_delimiter') ?></label>
                     <select id="delimiter" name="delimiter" class="form-control">
-                        <option value=";">Semikolon ( ; )</option>
-                        <option value=",">Komma ( , )</option>
-                        <option value="&#9;">Tabulator</option>
+                        <option value=";"><?= _e('irm.actual_templates.delimiter_semicolon') ?></option>
+                        <option value=","><?= _e('irm.actual_templates.delimiter_comma') ?></option>
+                        <option value="&#9;"><?= _e('irm.actual_templates.delimiter_tab') ?></option>
                     </select>
                 </div>
             </div>
 
             <div class="irm-mapping-panel">
                 <div>
-                    <h3 class="irm-mapping-col-title">Benutzer-Zuordnung</h3>
+                    <h3 class="irm-mapping-col-title"><?= _e('irm.actual_templates.section_user_mapping') ?></h3>
                     <div class="form-group">
-                        <label for="user_mapping_field">Identifikator in ServiceAnker</label>
+                        <label for="user_mapping_field"><?= _e('irm.actual_templates.field_user_id') ?></label>
                         <select id="user_mapping_field" name="user_mapping_field" class="form-control">
                             <?php foreach (\App\Enums\IrmUserMappingField::cases() as $f): ?>
                                 <option value="<?= e($f->value) ?>"><?= e($f->label()) ?></option>
@@ -74,15 +76,15 @@ $canManage = \App\Core\Session::hasPermission('irm.target_systems.import')
                         </select>
                     </div>
                     <div class="form-group mb-0">
-                        <label for="user_column_name">Spaltenname in der Datei *</label>
-                        <input type="text" id="user_column_name" name="user_column_name" class="form-control" value="email" placeholder="z. B. Mail, UserPrincipalName, Username" required>
+                        <label for="user_column_name"><?= _e('irm.actual_templates.field_column_name') ?></label>
+                        <input type="text" id="user_column_name" name="user_column_name" class="form-control" value="email" placeholder="<?= _e('irm.actual_templates.field_user_col_ph') ?>" required>
                     </div>
                 </div>
 
                 <div>
-                    <h3 class="irm-mapping-col-title">Berechtigungs-Zuordnung</h3>
+                    <h3 class="irm-mapping-col-title"><?= _e('irm.actual_templates.section_entitlement_mapping') ?></h3>
                     <div class="form-group">
-                        <label for="entitlement_mapping_field">Identifikator am System (CI)</label>
+                        <label for="entitlement_mapping_field"><?= _e('irm.actual_templates.field_entitlement_id') ?></label>
                         <select id="entitlement_mapping_field" name="entitlement_mapping_field" class="form-control">
                             <?php foreach (\App\Enums\IrmEntitlementMappingField::cases() as $f): ?>
                                 <option value="<?= e($f->value) ?>"><?= e($f->label()) ?></option>
@@ -90,30 +92,30 @@ $canManage = \App\Core\Session::hasPermission('irm.target_systems.import')
                         </select>
                     </div>
                     <div class="form-group mb-0">
-                        <label for="entitlement_column_name">Spaltenname in der Datei *</label>
-                        <input type="text" id="entitlement_column_name" name="entitlement_column_name" class="form-control" value="entitlement" placeholder="z. B. RoleName, MemberOf, Berechtigung" required>
+                        <label for="entitlement_column_name"><?= _e('irm.actual_templates.field_column_name') ?></label>
+                        <input type="text" id="entitlement_column_name" name="entitlement_column_name" class="form-control" value="entitlement" placeholder="<?= _e('irm.actual_templates.field_entitlement_col_ph') ?>" required>
                     </div>
                 </div>
             </div>
 
             <div class="irm-template-grid-3">
                 <div class="form-group mb-0">
-                    <label for="account_name_column">Spalte Anzeigename (optional)</label>
-                    <input type="text" id="account_name_column" name="account_name_column" class="form-control" placeholder="z. B. DisplayName">
+                    <label for="account_name_column"><?= _e('irm.actual_templates.field_account_name_col') ?></label>
+                    <input type="text" id="account_name_column" name="account_name_column" class="form-control" placeholder="<?= _e('irm.actual_templates.field_account_name_col_ph') ?>">
                 </div>
                 <div class="form-group mb-0">
-                    <label for="account_status_column">Spalte Kontostatus (optional)</label>
-                    <input type="text" id="account_status_column" name="account_status_column" class="form-control" placeholder="z. B. AccountStatus">
+                    <label for="account_status_column"><?= _e('irm.actual_templates.field_account_status_col') ?></label>
+                    <input type="text" id="account_status_column" name="account_status_column" class="form-control" placeholder="<?= _e('irm.actual_templates.field_account_status_col_ph') ?>">
                 </div>
                 <div class="form-group mb-0">
-                    <label for="valid_until_column">Spalte Gültig bis (optional)</label>
-                    <input type="text" id="valid_until_column" name="valid_until_column" class="form-control" placeholder="z. B. ExpirationDate">
+                    <label for="valid_until_column"><?= _e('irm.actual_templates.field_valid_until_col') ?></label>
+                    <input type="text" id="valid_until_column" name="valid_until_column" class="form-control" placeholder="<?= _e('irm.actual_templates.field_valid_until_col_ph') ?>">
                 </div>
             </div>
 
             <div class="form-actions-end">
                 <button type="submit" class="btn btn-primary">
-                    <?= svg_icon('save') ?> Vorlage speichern
+                    <?= svg_icon('save') ?> <?= _e('irm.actual_templates.btn_save') ?>
                 </button>
             </div>
         </form>
@@ -123,26 +125,26 @@ $canManage = \App\Core\Session::hasPermission('irm.target_systems.import')
 
 <div class="card">
     <div class="card-header">
-        <h2>Vorhandene Zielsystem-Import-Vorlagen (<?= (int) count($templates) ?>)</h2>
+        <h2><?= _e('irm.actual_templates.list_heading', ['count' => count($templates)]) ?></h2>
     </div>
 
     <div class="table-responsive">
         <table class="table table-hover">
             <thead>
                 <tr>
-                    <th>Vorlagen-Name</th>
-                    <th>Zugeordnete Anwendung</th>
-                    <th>Trennzeichen</th>
-                    <th>Benutzer-Zuordnung</th>
-                    <th>Berechtigungs-Zuordnung</th>
-                    <th class="text-right">Aktionen</th>
+                    <th><?= _e('irm.actual_templates.col_name') ?></th>
+                    <th><?= _e('irm.actual_templates.col_ci') ?></th>
+                    <th><?= _e('irm.actual_templates.col_delimiter') ?></th>
+                    <th><?= _e('irm.actual_templates.section_user_mapping') ?></th>
+                    <th><?= _e('irm.actual_templates.section_entitlement_mapping') ?></th>
+                    <th class="text-right"><?= _e('irm.common.col_actions') ?></th>
                 </tr>
             </thead>
             <tbody>
                 <?php if (empty($templates)): ?>
                     <tr>
                         <td colspan="6" class="empty-cell">
-                            Noch keine spezifischen Import-Vorlagen definiert.
+                            <?= _e('irm.actual_templates.empty') ?>
                         </td>
                     </tr>
                 <?php else: ?>
@@ -154,22 +156,22 @@ $canManage = \App\Core\Session::hasPermission('irm.target_systems.import')
                                     <div class="text-muted irm-subtext"><?= e($tmpl->description) ?></div>
                                 <?php endif; ?>
                             </td>
-                            <td><?= e($tmpl->ciName ?? 'Global (Alle Anwendungen)') ?></td>
-                            <td><code class="text-mono"><?= e($tmpl->delimiter === "\t" ? 'Tab' : $tmpl->delimiter) ?></code></td>
+                            <td><?= e($tmpl->ciName ?? __('irm.actual_templates.global_all_apps')) ?></td>
+                            <td><code class="text-mono"><?= e($tmpl->delimiter === "\t" ? __('irm.actual_templates.delimiter_tab_short') : $tmpl->delimiter) ?></code></td>
                             <td>
                                 <span class="badge badge-neutral"><?= e($tmpl->userMappingField->label()) ?></span>
-                                <div class="text-muted irm-subtext">Spalte: <code class="text-mono"><?= e($tmpl->userColumnName) ?></code></div>
+                                <div class="text-muted irm-subtext"><?= _e('irm.actual_templates.column_label') ?> <code class="text-mono"><?= e($tmpl->userColumnName) ?></code></div>
                             </td>
                             <td>
                                 <span class="badge badge-neutral"><?= e($tmpl->entitlementMappingField->label()) ?></span>
-                                <div class="text-muted irm-subtext">Spalte: <code class="text-mono"><?= e($tmpl->entitlementColumnName) ?></code></div>
+                                <div class="text-muted irm-subtext"><?= _e('irm.actual_templates.column_label') ?> <code class="text-mono"><?= e($tmpl->entitlementColumnName) ?></code></div>
                             </td>
                             <td class="text-right">
                                 <?php if ($canManage): ?>
-                                    <form method="POST" action="/irm/actual-entitlements/templates/<?= (int) $tmpl->id ?>/delete" data-confirm="Möchtest du diese Vorlage wirklich löschen?" data-confirm-title="Vorlage löschen" data-confirm-type="danger" data-confirm-btn="Löschen" class="inline-form">
+                                    <form method="POST" action="/irm/actual-entitlements/templates/<?= (int) $tmpl->id ?>/delete" data-confirm="<?= _e('irm.actual_templates.delete_confirm') ?>" data-confirm-title="<?= _e('irm.actual_templates.delete_confirm_title') ?>" data-confirm-type="danger" data-confirm-btn="<?= _e('irm.common.btn_delete') ?>" class="inline-form">
                                         <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
-                                        <button type="submit" class="btn btn-xs btn-outline text-danger" title="Vorlage löschen">
-                                            <?= svg_icon('trash') ?> Löschen
+                                        <button type="submit" class="btn btn-xs btn-outline text-danger" title="<?= _e('irm.actual_templates.delete_confirm_title') ?>">
+                                            <?= svg_icon('trash') ?> <?= _e('irm.common.btn_delete') ?>
                                         </button>
                                     </form>
                                 <?php endif; ?>

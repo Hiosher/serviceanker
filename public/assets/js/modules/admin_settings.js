@@ -6,6 +6,7 @@
  * - views/admin/settings/documentation.php
  */
 import { confirm as modalConfirm, toast } from './modal.js';
+import { getLocale, t } from './i18n.js';
 
 const SVG_ICONS = {
     checkCircle: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" aria-hidden="true" class="icon icon-check-circle" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>',
@@ -118,7 +119,9 @@ function initStateMachineMatrix() {
             cardItil.classList.toggle('is-selected', !isCustom);
         }
         if (badge) {
-            badge.textContent = isCustom ? 'Individuell editierbar' : 'ITIL-Standard aktiv';
+            badge.textContent = isCustom
+                ? t('admin_settings.sm_mode_custom')
+                : t('admin_settings.sm_mode_itil');
         }
     }
 
@@ -216,21 +219,26 @@ function initTabsAndMaintenance() {
 
         if (banner && icon && headline && subline) {
             banner.classList.remove('is-ready', 'is-draining', 'is-inactive');
+            const flagHtml = '<code>/storage/maintenance.flag</code>';
             if (data.state === 'ready') {
                 banner.classList.add('is-ready');
                 icon.innerHTML = SVG_ICONS.checkCircle;
-                headline.textContent = 'OK – Alles ruhig! Wartungsarbeiten können jetzt sicher durchgeführt werden.';
-                subline.innerHTML = 'Flag <code>/storage/maintenance.flag</code> ist gesetzt, Benutzer werden auf die Wartungsseite umgeleitet und es laufen keine Hintergrund-Worker oder DB-Prozesse mehr.';
+                headline.textContent = t('admin_settings.maint_ready_headline');
+                subline.innerHTML = escapeHtmlText(
+                    t('admin_settings.maint_ready_subline', { flag: '__MAINT_FLAG__' })
+                ).replace('__MAINT_FLAG__', flagHtml);
             } else if (data.state === 'draining') {
                 banner.classList.add('is-draining');
                 icon.innerHTML = SVG_ICONS.hourglass;
-                headline.textContent = 'Wartungsmodus aktiv – Warte auf laufende Hintergrundprozesse (Drain-Phase)...';
-                subline.innerHTML = 'Flag <code>/storage/maintenance.flag</code> ist gesetzt (keine neuen Aufrufe/Worker-Starts), aber es sind noch Prozesse aktiv. Bitte warte mit den Arbeiten auf das grüne OK.';
+                headline.textContent = t('admin_settings.maint_draining_headline');
+                subline.innerHTML = escapeHtmlText(
+                    t('admin_settings.maint_draining_subline', { flag: '__MAINT_FLAG__' })
+                ).replace('__MAINT_FLAG__', flagHtml);
             } else {
                 banner.classList.add('is-inactive');
                 icon.innerHTML = SVG_ICONS.statusDot;
-                headline.textContent = 'Normalbetrieb – Wartungsmodus ist deaktiviert';
-                subline.textContent = 'Alle Benutzer und Hintergrund-Worker arbeiten regulär. Aktiviere den Wartungsmodus vor Updates, Backups oder Infrastrukturarbeiten.';
+                headline.textContent = t('admin_settings.maint_inactive_headline');
+                subline.textContent = t('admin_settings.maint_inactive_subline');
             }
         }
 
@@ -238,11 +246,11 @@ function initTabsAndMaintenance() {
             if (data.maintenance_active) {
                 formAction.value = 'disable';
                 toggleBtn.className = 'btn btn-primary';
-                toggleBtn.innerHTML = `${SVG_ICONS.unlock} Wartungsmodus beenden`;
+                toggleBtn.innerHTML = `${SVG_ICONS.unlock} ${escapeHtmlText(t('admin_settings.maint_btn_disable'))}`;
             } else {
                 formAction.value = 'enable';
                 toggleBtn.className = 'btn btn-danger';
-                toggleBtn.innerHTML = `${SVG_ICONS.lock} Wartungsmodus aktivieren`;
+                toggleBtn.innerHTML = `${SVG_ICONS.lock} ${escapeHtmlText(t('admin_settings.maint_btn_enable'))}`;
             }
         }
 
@@ -251,17 +259,20 @@ function initTabsAndMaintenance() {
         if (workersBadge && data.workers) {
             const wCount = Number(data.workers.active_count || 0);
             workersBadge.className = 'badge ' + (wCount === 0 ? 'badge-success' : 'badge-warning');
-            workersBadge.textContent = wCount === 0 ? 'Alle ruhig (0 aktiv)' : `${wCount} aktiv`;
+            workersBadge.textContent =
+                wCount === 0
+                    ? t('admin_settings.maint_workers_idle')
+                    : t('admin_settings.maint_count_active', { count: wCount });
         }
         if (workersTbody && data.workers && Array.isArray(data.workers.items)) {
             workersTbody.innerHTML = data.workers.items.map((w) => `
                 <tr>
                     <td>${escapeHtmlText(w.name)}</td>
-                    <td class="text-mono text-muted">${escapeHtmlText(w.last_activity || 'Noch nie')}</td>
+                    <td class="text-mono text-muted">${escapeHtmlText(w.last_activity || t('admin_settings.maint_never'))}</td>
                     <td class="text-right">
                         ${w.is_running
-                            ? `<span class="badge badge-warning">${SVG_ICONS.hourglass} Arbeitet...</span>`
-                            : '<span class="badge badge-success">Ruhig</span>'}
+                            ? `<span class="badge badge-warning">${SVG_ICONS.hourglass} ${escapeHtmlText(t('admin_settings.maint_working'))}</span>`
+                            : `<span class="badge badge-success">${escapeHtmlText(t('admin_settings.maint_idle'))}</span>`}
                     </td>
                 </tr>
             `).join('');
@@ -272,8 +283,19 @@ function initTabsAndMaintenance() {
         const qInProg = Number(data.queues?.in_progress_count || 0) + Number(data.cli_processes?.active_count || 0);
         if (queuesBadge) {
             queuesBadge.className = 'badge ' + (qInProg === 0 ? 'badge-success' : 'badge-warning');
-            queuesBadge.textContent = qInProg === 0 ? 'Ruhig (0 in Arbeit)' : `${qInProg} in Arbeit`;
+            queuesBadge.textContent =
+                qInProg === 0
+                    ? t('admin_settings.maint_queues_idle')
+                    : t('admin_settings.maint_queues_busy', { count: qInProg });
         }
+        const formatCliProcHtml = (count) =>
+            count > 0
+                ? `<strong class="text-warning">${escapeHtmlText(
+                      count === 1
+                          ? t('admin_settings.maint_cli_proc_one')
+                          : t('admin_settings.maint_cli_proc_other', { count })
+                  )}</strong>`
+                : `<span class="text-success">${escapeHtmlText(t('admin_settings.maint_cli_proc_none'))}</span>`;
         if (queuesList && Array.isArray(data.queues?.items)) {
             const cCount = Number(data.cli_processes?.active_count || 0);
             const queueRowsHtml = data.queues.items.map((q) => {
@@ -284,20 +306,18 @@ function initTabsAndMaintenance() {
                         <span>${escapeHtmlText(q.name)}</span>
                         <span>
                             ${inProg > 0
-                                ? `<strong class="text-warning">${inProg} wird gerade versendet</strong>`
-                                : '<span class="text-success">0 in Verarbeitung</span>'}
-                            <span class="text-muted"> (${queued} wartend)</span>
+                                ? `<strong class="text-warning">${escapeHtmlText(t('admin_settings.maint_queue_sending', { count: inProg }))}</strong>`
+                                : `<span class="text-success">${escapeHtmlText(t('admin_settings.maint_queue_zero_processing'))}</span>`}
+                            <span class="text-muted"> ${escapeHtmlText(t('admin_settings.maint_queue_waiting', { count: queued }))}</span>
                         </span>
                     </div>
                 `;
             }).join('');
             const cliRowHtml = `
                 <div class="adm-set-kv-row">
-                    <span>Aktive PHP-CLI-Worker-Prozesse im Container</span>
+                    <span>${escapeHtmlText(t('admin_settings.maint_cli_proc_label'))}</span>
                     <span id="maint-cli-proc-count">
-                        ${cCount > 0
-                            ? `<strong class="text-warning">${cCount} Prozess(e) aktiv</strong>`
-                            : '<span class="text-success">Keine aktiven Prozesse</span>'}
+                        ${formatCliProcHtml(cCount)}
                     </span>
                 </div>
             `;
@@ -306,9 +326,7 @@ function initTabsAndMaintenance() {
             const cliProcCount = document.getElementById('maint-cli-proc-count');
             if (cliProcCount && data.cli_processes) {
                 const cCount = Number(data.cli_processes.active_count || 0);
-                cliProcCount.innerHTML = cCount > 0
-                    ? `<strong class="text-warning">${cCount} Prozess(e) aktiv</strong>`
-                    : '<span class="text-success">Keine aktiven Prozesse</span>';
+                cliProcCount.innerHTML = formatCliProcHtml(cCount);
             }
         }
 
@@ -319,17 +337,24 @@ function initTabsAndMaintenance() {
         const locksCount = Number(data.ticket_locks?.active_count || 0);
         if (dbBadge) {
             dbBadge.className = 'badge ' + ((dbCount + locksCount) === 0 ? 'badge-success' : 'badge-warning');
-            dbBadge.textContent = (dbCount + locksCount) === 0 ? 'Ruhig' : `${dbCount + locksCount} aktiv`;
+            dbBadge.textContent =
+                (dbCount + locksCount) === 0
+                    ? t('admin_settings.maint_idle')
+                    : t('admin_settings.maint_count_active', { count: dbCount + locksCount });
         }
         if (dbDetail) {
             dbDetail.innerHTML = dbCount > 0
-                ? `<strong class="text-warning">${dbCount} aktiv</strong>`
-                : '<span class="text-success">0 aktiv (ruhig)</span>';
+                ? `<strong class="text-warning">${escapeHtmlText(t('admin_settings.maint_count_active', { count: dbCount }))}</strong>`
+                : `<span class="text-success">${escapeHtmlText(t('admin_settings.maint_db_zero'))}</span>`;
         }
         if (locksDetail) {
             locksDetail.innerHTML = locksCount > 0
-                ? `<strong class="text-warning">${locksCount} Benutzer aktiv</strong>`
-                : '<span class="text-success">0 aktive Bearbeitungen</span>';
+                ? `<strong class="text-warning">${escapeHtmlText(
+                      locksCount === 1
+                          ? t('admin_settings.maint_locks_active_one')
+                          : t('admin_settings.maint_locks_active_other', { count: locksCount })
+                  )}</strong>`
+                : `<span class="text-success">${escapeHtmlText(t('admin_settings.maint_locks_zero'))}</span>`;
         }
     }
 
@@ -348,7 +373,7 @@ function initTabsAndMaintenance() {
             if (!res.ok || !json || !json.success || !json.data) {
                 const errMsg = json?.error?.message || `HTTP ${res.status}`;
                 if (manual) {
-                    toast.error(`Ruhe-Prüfung fehlgeschlagen: ${errMsg}`);
+                    toast.error(t('admin_settings.maint_check_failed', { error: errMsg }));
                 }
                 return null;
             }
@@ -356,15 +381,23 @@ function initTabsAndMaintenance() {
             if (manual) {
                 const blockersCount = Number(json.data.blockers_count || 0);
                 if (blockersCount === 0) {
-                    toast.success('Ruhe-Prüfung aktualisiert: Alle Systeme sind ruhig.');
+                    toast.success(t('admin_settings.maint_check_all_idle'));
                 } else {
-                    toast.warning(`Ruhe-Prüfung aktualisiert: ${blockersCount} aktiver Blocker erkannt.`);
+                    toast.warning(
+                        blockersCount === 1
+                            ? t('admin_settings.maint_check_blockers_one')
+                            : t('admin_settings.maint_check_blockers_other', { count: blockersCount })
+                    );
                 }
             }
             return json.data;
         } catch (err) {
             if (manual) {
-                toast.error(`Netzwerkfehler bei der Ruhe-Prüfung: ${err?.message || 'Verbindung fehlgeschlagen'}`);
+                toast.error(
+                    t('admin_settings.maint_check_network_error', {
+                        error: err?.message || t('admin_settings.connection_failed'),
+                    })
+                );
             }
             return null;
         }
@@ -393,7 +426,7 @@ function initTabsAndMaintenance() {
             }
             isMaintenanceRequestInFlight = true;
             refreshBtn.disabled = true;
-            refreshBtn.innerHTML = `${SVG_ICONS.spinner} Prüfe...`;
+            refreshBtn.innerHTML = `${SVG_ICONS.spinner} ${escapeHtmlText(t('admin_settings.maint_checking'))}`;
             try {
                 await refreshMaintenanceStatus(true);
             } finally {
@@ -424,7 +457,9 @@ function initTabsAndMaintenance() {
             const prevToggleHtml = toggleBtn instanceof HTMLButtonElement ? toggleBtn.innerHTML : '';
             if (toggleBtn instanceof HTMLButtonElement) {
                 toggleBtn.disabled = true;
-                toggleBtn.innerHTML = `${SVG_ICONS.spinner} ${shouldEnable ? 'Aktiviere...' : 'Beende...'}`;
+                toggleBtn.innerHTML = `${SVG_ICONS.spinner} ${escapeHtmlText(
+                    shouldEnable ? t('admin_settings.maint_enabling') : t('admin_settings.maint_disabling')
+                )}`;
             }
 
             try {
@@ -441,7 +476,7 @@ function initTabsAndMaintenance() {
                 const json = await res.json().catch(() => null);
                 if (!res.ok || !json || !json.success || !json.data) {
                     const errMsg = json?.error?.message || `HTTP ${res.status}`;
-                    toast.error(`Wartungsmodus konnte nicht umgeschaltet werden: ${errMsg}`);
+                    toast.error(t('admin_settings.maint_toggle_failed', { error: errMsg }));
                     if (toggleBtn instanceof HTMLButtonElement) {
                         toggleBtn.innerHTML = prevToggleHtml;
                     }
@@ -452,16 +487,20 @@ function initTabsAndMaintenance() {
 
                 const activeNow = Boolean(json.data.maintenance_active);
                 if (shouldEnable && !activeNow) {
-                    toast.error('Wartungsmodus konnte nicht aktiviert werden. Bitte prüfe die Schreibrechte auf /storage.');
+                    toast.error(t('admin_settings.maint_enable_perm_error'));
                 } else if (!shouldEnable && activeNow) {
-                    toast.error('Wartungsmodus konnte nicht beendet werden. Bitte prüfe die Schreibrechte auf /storage.');
+                    toast.error(t('admin_settings.maint_disable_perm_error'));
                 } else if (shouldEnable) {
-                    toast.success('Wartungsmodus aktiviert (/storage/maintenance.flag gesetzt).');
+                    toast.success(t('admin_settings.maint_enabled_success'));
                 } else {
-                    toast.success('Wartungsmodus beendet. Das System befindet sich wieder im Normalbetrieb.');
+                    toast.success(t('admin_settings.maint_disabled_success'));
                 }
             } catch (err) {
-                toast.error(`Netzwerkfehler beim Umschalten des Wartungsmodus: ${err?.message || 'Verbindung fehlgeschlagen'}`);
+                toast.error(
+                    t('admin_settings.maint_toggle_network_error', {
+                        error: err?.message || t('admin_settings.connection_failed'),
+                    })
+                );
                 if (toggleBtn instanceof HTMLButtonElement) {
                     toggleBtn.innerHTML = prevToggleHtml;
                 }
@@ -551,10 +590,13 @@ function initHardeningGenerator() {
         }
 
         if (hostLabel) {
-            hostLabel.textContent = driver === 'mysql' ? 'MySQL Host-Filter' : 'Datenbank-Schema';
+            hostLabel.textContent =
+                driver === 'mysql'
+                    ? t('admin_settings.hardening_host_label_mysql')
+                    : t('admin_settings.hardening_host_label_schema');
         }
         hostInput.placeholder = driver === 'mysql'
-            ? '% (Docker) oder localhost'
+            ? t('admin_settings.hardening_host_placeholder_mysql')
             : (driver === 'sqlsrv' ? 'dbo' : 'public');
 
         if (!syncValue) {
@@ -572,29 +614,30 @@ function initHardeningGenerator() {
     function copyTextToClipboard(text) {
         if (!text) return;
         navigator.clipboard.writeText(text).then(() => {
-            toast.success('In die Zwischenablage kopiert.');
+            toast.success(t('admin_settings.copied_to_clipboard'));
         });
     }
 
     function renderCommandBlock(command, altLabel, altCommand) {
         let html = '';
+        const copyLabel = escapeHtmlText(t('admin_settings.copy'));
         if (command) {
             html += `
                 <div class="adm-set-env-cmd-row">
                     <pre class="adm-set-env-cmd-code"><code>${escapeHtmlText(command)}</code></pre>
                     <button type="button" class="btn btn-outline btn-sm" data-copy-cmd="${escapeHtmlText(command)}">
-                        ${SVG_ICONS.copy} Kopieren
+                        ${SVG_ICONS.copy} ${copyLabel}
                     </button>
                 </div>
             `;
         }
         if (altCommand) {
             html += `
-                <div class="adm-set-env-alt-label">${escapeHtmlText(altLabel || 'Alternative:')}</div>
+                <div class="adm-set-env-alt-label">${escapeHtmlText(altLabel || t('admin_settings.hardening_alternative'))}</div>
                 <div class="adm-set-env-cmd-row">
                     <pre class="adm-set-env-cmd-code"><code>${escapeHtmlText(altCommand)}</code></pre>
                     <button type="button" class="btn btn-outline btn-sm" data-copy-cmd="${escapeHtmlText(altCommand)}">
-                        ${SVG_ICONS.copy} Kopieren
+                        ${SVG_ICONS.copy} ${copyLabel}
                     </button>
                 </div>
             `;
@@ -751,10 +794,18 @@ function initHardeningGenerator() {
                 currentInstructions = json.data.instructions || {};
                 renderHardeningInstructions(json.data.environment || environment);
             } else {
-                toast.error('Fehler: ' + (json.error?.message || json.message || 'Unbekannter Fehler'));
+                toast.error(
+                    t('admin_settings.error_prefix', {
+                        message: json.error?.message || json.message || t('admin_settings.unknown_error'),
+                    })
+                );
             }
         } catch (err) {
-            toast.error('Netzwerkfehler: ' + (err?.message || 'Verbindung fehlgeschlagen'));
+            toast.error(
+                t('admin_settings.network_error_prefix', {
+                    message: err?.message || t('admin_settings.connection_failed'),
+                })
+            );
         } finally {
             if (submitBtn instanceof HTMLButtonElement) {
                 submitBtn.disabled = false;
@@ -803,7 +854,7 @@ function initHardeningGenerator() {
 
             box.classList.remove('d-none');
             verifyBtn.disabled = true;
-            list.innerHTML = `<div class="text-muted">${SVG_ICONS.spinner} Diagnoseprüfungen werden ausgeführt...</div>`;
+            list.innerHTML = `<div class="text-muted">${SVG_ICONS.spinner} ${escapeHtmlText(t('admin_settings.hardening_running_checks'))}</div>`;
 
             try {
                 const res = await fetch('/api/admin/database/verify-hardening', {
@@ -819,26 +870,26 @@ function initHardeningGenerator() {
                 if (json.success && json.data) {
                     const checks = Array.isArray(json.data.checks) ? json.data.checks : [];
                     if (checks.length === 0) {
-                        list.innerHTML = '<div class="text-muted">Keine Prüfergebnisse vorhanden.</div>';
+                        list.innerHTML = `<div class="text-muted">${escapeHtmlText(t('admin_settings.hardening_no_results'))}</div>`;
                         return;
                     }
 
                     list.innerHTML = checks.map((c) => {
                         let badgeClass = 'badge-success';
-                        let badgeText = 'Bestanden';
+                        let badgeText = t('admin_settings.hardening_status_ok');
                         let itemMod = 'is-ok';
 
                         if (c.status === 'warning') {
                             badgeClass = 'badge-warning';
-                            badgeText = 'Warnung';
+                            badgeText = t('admin_settings.hardening_status_warning');
                             itemMod = 'is-warning';
                         } else if (c.status === 'fail') {
                             badgeClass = 'badge-danger';
-                            badgeText = 'Fehlgeschlagen';
+                            badgeText = t('admin_settings.hardening_status_fail');
                             itemMod = 'is-fail';
                         } else if (c.status === 'info') {
                             badgeClass = 'badge-info';
-                            badgeText = 'Hinweis';
+                            badgeText = t('admin_settings.hardening_status_info');
                             itemMod = 'is-info';
                         }
 
@@ -846,7 +897,7 @@ function initHardeningGenerator() {
                             <div class="adm-set-check-item ${itemMod}">
                                 <div class="flex-between">
                                     <strong>${escapeHtmlText(c.title)}</strong>
-                                    <span class="badge ${badgeClass}">${badgeText}</span>
+                                    <span class="badge ${badgeClass}">${escapeHtmlText(badgeText)}</span>
                                 </div>
                                 <div>${escapeHtmlText(c.message)}</div>
                                 ${c.details ? `<div class="adm-set-check-detail text-mono">${escapeHtmlText(c.details)}</div>` : ''}
@@ -854,10 +905,18 @@ function initHardeningGenerator() {
                         `;
                     }).join('');
                 } else {
-                    list.innerHTML = `<div class="text-danger">Fehler bei der Prüfung: ${escapeHtmlText(json.error?.message || json.message || 'Unbekannter Fehler')}</div>`;
+                    list.innerHTML = `<div class="text-danger">${escapeHtmlText(
+                        t('admin_settings.hardening_verify_error', {
+                            message: json.error?.message || json.message || t('admin_settings.unknown_error'),
+                        })
+                    )}</div>`;
                 }
             } catch (err) {
-                list.innerHTML = `<div class="text-danger">Netzwerkfehler: ${escapeHtmlText(err?.message || 'Verbindung fehlgeschlagen')}</div>`;
+                list.innerHTML = `<div class="text-danger">${escapeHtmlText(
+                    t('admin_settings.network_error_prefix', {
+                        message: err?.message || t('admin_settings.connection_failed'),
+                    })
+                )}</div>`;
             } finally {
                 verifyBtn.disabled = false;
             }
@@ -885,17 +944,17 @@ function initDatabaseMigrationWizard() {
         }
         if (driver === 'sqlsrv') {
             portInput.value = '1433';
-            if (portHint) portHint.textContent = 'Standard-Port für MS-SQL: 1433';
+            if (portHint) portHint.textContent = t('admin_settings.mig_port_hint_sqlsrv');
             if (sqlsrvOpt) sqlsrvOpt.classList.remove('d-none');
             if (pgsqlOpt) pgsqlOpt.classList.add('d-none');
         } else if (driver === 'pgsql') {
             portInput.value = '5432';
-            if (portHint) portHint.textContent = 'Standard-Port für PostgreSQL: 5432';
+            if (portHint) portHint.textContent = t('admin_settings.mig_port_hint_pgsql');
             if (sqlsrvOpt) sqlsrvOpt.classList.add('d-none');
             if (pgsqlOpt) pgsqlOpt.classList.remove('d-none');
         } else {
             portInput.value = '3306';
-            if (portHint) portHint.textContent = 'Standard-Port für MySQL / MariaDB: 3306';
+            if (portHint) portHint.textContent = t('admin_settings.mig_port_hint_mysql');
             if (sqlsrvOpt) sqlsrvOpt.classList.add('d-none');
             if (pgsqlOpt) pgsqlOpt.classList.add('d-none');
         }
@@ -950,12 +1009,12 @@ function initDatabaseMigrationWizard() {
         testBtn.addEventListener('click', async () => {
             const cfg = getMigrationConfig();
             if (!cfg.host || !cfg.database || !cfg.username) {
-                showBanner('error', 'Bitte gib Host, Datenbankname und Benutzername an.');
+                showBanner('error', t('admin_settings.mig_missing_fields'));
                 return;
             }
 
             testBtn.disabled = true;
-            testBtn.textContent = 'Verbindung wird geprüft...';
+            testBtn.textContent = t('admin_settings.mig_testing_conn');
 
             try {
                 const res = await fetch('/api/admin/database/test-connection', {
@@ -969,18 +1028,31 @@ function initDatabaseMigrationWizard() {
 
                 const data = await res.json();
                 if (data.success) {
-                    showBanner('success', `Verbindungstest erfolgreich! Zielversion: ${data.data?.server_version || 'OK'}. DDL-Rechte bestätigt.`);
+                    showBanner(
+                        'success',
+                        t('admin_settings.mig_conn_success', { version: data.data?.server_version || 'OK' })
+                    );
                     if (startBtn instanceof HTMLButtonElement) startBtn.disabled = false;
                 } else {
-                    showBanner('error', `Verbindungsfehler: ${data.error?.message || 'Unbekannter Fehler'}`);
+                    showBanner(
+                        'error',
+                        t('admin_settings.mig_conn_error', {
+                            message: data.error?.message || t('admin_settings.unknown_error'),
+                        })
+                    );
                     if (startBtn instanceof HTMLButtonElement) startBtn.disabled = true;
                 }
             } catch (err) {
-                showBanner('error', `Netzwerkfehler beim Verbindungstest: ${err?.message || 'Verbindung fehlgeschlagen'}`);
+                showBanner(
+                    'error',
+                    t('admin_settings.mig_conn_network_error', {
+                        message: err?.message || t('admin_settings.connection_failed'),
+                    })
+                );
                 if (startBtn instanceof HTMLButtonElement) startBtn.disabled = true;
             } finally {
                 testBtn.disabled = false;
-                testBtn.innerHTML = `${SVG_ICONS.plug} 1. Verbindung testen &amp; DDL prüfen`;
+                testBtn.innerHTML = `${SVG_ICONS.plug} ${escapeHtmlText(t('admin_settings.mig_btn_test_conn'))}`;
             }
         });
     }
@@ -988,11 +1060,11 @@ function initDatabaseMigrationWizard() {
     if (startBtn instanceof HTMLButtonElement) {
         startBtn.addEventListener('click', async () => {
             const ok = await modalConfirm(
-                'ACHTUNG: Die Live-Migration aktiviert den Wartungsmodus und überträgt alle Stammdaten, Tickets und Einstellungen auf die Zieldatenbank. Möchtest du fortfahren?',
+                t('admin_settings.mig_confirm_msg'),
                 {
-                    title: 'Live-Migration starten',
+                    title: t('admin_settings.mig_confirm_title'),
                     type: 'warning',
-                    confirmText: 'Migration starten',
+                    confirmText: t('admin_settings.mig_confirm_btn'),
                 }
             );
 
@@ -1016,8 +1088,8 @@ function initDatabaseMigrationWizard() {
             startBtn.disabled = true;
 
             try {
-                if (phaseLabel) phaseLabel.textContent = 'Schritt 1/5: Aktiviere Wartungsmodus...';
-                logToConsole('Aktiviere Wartungsmodus (storage/maintenance.flag)...');
+                if (phaseLabel) phaseLabel.textContent = t('admin_settings.mig_step1_label');
+                logToConsole(t('admin_settings.mig_step1_log'));
 
                 const startRes = await fetch('/api/admin/database/start-migration', {
                     method: 'POST',
@@ -1026,16 +1098,16 @@ function initDatabaseMigrationWizard() {
                 });
                 const startData = await startRes.json();
                 if (!startData.success) {
-                    throw new Error(startData.error?.message || 'Fehler beim Starten');
+                    throw new Error(startData.error?.message || t('admin_settings.mig_start_error'));
                 }
 
                 const tables = Array.isArray(startData.data?.tables) ? startData.data.tables : [];
-                logToConsole(`Wartungsmodus aktiv. ${tables.length} Tabellen in geordneter Sequenz identifiziert.`);
+                logToConsole(t('admin_settings.mig_step1_done_log', { count: tables.length }));
 
-                if (phaseLabel) phaseLabel.textContent = 'Schritt 2/5: Erstelle Zielschema (DDL)...';
+                if (phaseLabel) phaseLabel.textContent = t('admin_settings.mig_step2_label');
                 if (progressBar instanceof HTMLElement) progressBar.style.width = '10%';
                 if (percentLabel) percentLabel.textContent = '10%';
-                logToConsole(`Führe DDL-Migrationen für Treiber '${cfg.driver}' auf Zielinstanz aus...`);
+                logToConsole(t('admin_settings.mig_step2_log', { driver: cfg.driver }));
 
                 const ddlRes = await fetch('/api/admin/database/migrate-schema', {
                     method: 'POST',
@@ -1044,12 +1116,12 @@ function initDatabaseMigrationWizard() {
                 });
                 const ddlData = await ddlRes.json();
                 if (!ddlData.success) {
-                    throw new Error(ddlData.error?.message || 'Schema-Erstellung fehlgeschlagen');
+                    throw new Error(ddlData.error?.message || t('admin_settings.mig_schema_error'));
                 }
 
-                logToConsole(`Schema erfolgreich erstellt: ${ddlData.data?.executed?.length || 0} DDL-Skripte angewandt.`);
+                logToConsole(t('admin_settings.mig_step2_done_log', { count: ddlData.data?.executed?.length || 0 }));
 
-                if (phaseLabel) phaseLabel.textContent = 'Schritt 3/5: Übertrage Datensätze (ETL-Chunking)...';
+                if (phaseLabel) phaseLabel.textContent = t('admin_settings.mig_step3_label');
                 let tableIndex = 0;
 
                 for (const tbl of tables) {
@@ -1066,7 +1138,7 @@ function initDatabaseMigrationWizard() {
 
                         const cData = await chunkRes.json();
                         if (!cData.success) {
-                            throw new Error(cData.error?.message || `Fehler bei Tabelle ${tbl}`);
+                            throw new Error(cData.error?.message || t('admin_settings.mig_table_error', { table: tbl }));
                         }
 
                         const info = cData.data;
@@ -1076,15 +1148,27 @@ function initDatabaseMigrationWizard() {
                         const overallPercent = Math.min(85, Math.round(10 + (tableIndex / Math.max(1, tables.length)) * 75));
                         if (progressBar instanceof HTMLElement) progressBar.style.width = `${overallPercent}%`;
                         if (percentLabel) percentLabel.textContent = `${overallPercent}%`;
-                        if (detailLabel) detailLabel.textContent = `${tbl}: ${offset}/${info.total} Zeilen`;
-                        logToConsole(`[OK] ${tbl}: Chunk kopiert (${offset}/${info.total} Datensätze)`);
+                        if (detailLabel) {
+                            detailLabel.textContent = t('admin_settings.mig_chunk_detail', {
+                                table: tbl,
+                                offset,
+                                total: info.total,
+                            });
+                        }
+                        logToConsole(
+                            t('admin_settings.mig_chunk_log', {
+                                table: tbl,
+                                offset,
+                                total: info.total,
+                            })
+                        );
                     }
                 }
 
-                if (phaseLabel) phaseLabel.textContent = 'Schritt 4/5: Validiere Zeilenzahlen und schalte .env um...';
+                if (phaseLabel) phaseLabel.textContent = t('admin_settings.mig_step4_label');
                 if (progressBar instanceof HTMLElement) progressBar.style.width = '95%';
                 if (percentLabel) percentLabel.textContent = '95%';
-                logToConsole('Gleiche Zeilenzahlen aller Tabellen ab...');
+                logToConsole(t('admin_settings.mig_step4_log'));
 
                 const finalRes = await fetch('/api/admin/database/finalize', {
                     method: 'POST',
@@ -1093,35 +1177,41 @@ function initDatabaseMigrationWizard() {
                 });
                 const fData = await finalRes.json();
                 if (!fData.success) {
-                    throw new Error(fData.error?.message || 'Validierungsfehler bei Finalisierung');
+                    throw new Error(fData.error?.message || t('admin_settings.mig_finalize_error'));
                 }
 
                 if (progressBar instanceof HTMLElement) progressBar.style.width = '100%';
                 if (percentLabel) percentLabel.textContent = '100%';
-                if (phaseLabel) phaseLabel.textContent = 'Schritt 5/5: Live-Migration abgeschlossen!';
+                if (phaseLabel) phaseLabel.textContent = t('admin_settings.mig_step5_label');
 
                 const envWritten = fData.data?.env_written !== false;
                 const isDockerEnv = Boolean(fData.data?.is_docker) || migForm.getAttribute('data-is-docker') === '1';
                 const nextAction = fData.data?.next_action || '';
 
-                logToConsole(`Wartungsmodus deaktiviert. .env ${envWritten ? 'aktualisiert' : 'NICHT schreibbar (Host-seitig pflegen)'}. Änderungsprotokoll geschrieben.`);
+                logToConsole(
+                    t('admin_settings.mig_step5_log', {
+                        envStatus: envWritten
+                            ? t('admin_settings.mig_env_updated')
+                            : t('admin_settings.mig_env_not_writable'),
+                    })
+                );
                 if (nextAction) {
-                    logToConsole(`Nächster Schritt: ${nextAction}`);
+                    logToConsole(t('admin_settings.mig_next_step_log', { action: nextAction }));
                 }
 
                 if (!envWritten || isDockerEnv) {
                     const bannerType = envWritten ? 'success' : 'warning';
-                    const msg = fData.data?.message || 'Migration abgeschlossen. Container per "docker compose up -d --force-recreate app worker" neu erzeugen.';
+                    const msg = fData.data?.message || t('admin_settings.mig_docker_done_fallback');
                     showBanner(bannerType, msg);
                 } else {
-                    showBanner('success', 'Die Live-Migration wurde erfolgreich abgeschlossen! Die Seite wird in Kürze neu geladen.');
+                    showBanner('success', t('admin_settings.mig_done_reload'));
                     setTimeout(() => window.location.reload(), 3000);
                 }
             } catch (err) {
-                const msg = err?.message || 'Unbekannter Fehler';
-                logToConsole(`ABBRUCH WEGEN FEHLER: ${msg}`);
-                showBanner('error', `Fehler während der Live-Migration: ${msg}`);
-                if (phaseLabel) phaseLabel.textContent = 'Migration mit Fehlern abgebrochen.';
+                const msg = err?.message || t('admin_settings.unknown_error');
+                logToConsole(t('admin_settings.mig_abort_log', { message: msg }));
+                showBanner('error', t('admin_settings.mig_abort_banner', { message: msg }));
+                if (phaseLabel) phaseLabel.textContent = t('admin_settings.mig_abort_phase');
                 if (testBtn instanceof HTMLButtonElement) testBtn.disabled = false;
             }
         });
@@ -1131,11 +1221,11 @@ function initDatabaseMigrationWizard() {
     if (cancelBtn instanceof HTMLButtonElement) {
         cancelBtn.addEventListener('click', async () => {
             const ok = await modalConfirm(
-                'Möchtest du den Wartungsmodus wirklich deaktivieren und den Vorgang abbrechen?',
+                t('admin_settings.mig_cancel_confirm_msg'),
                 {
-                    title: 'Migration abbrechen',
+                    title: t('admin_settings.mig_cancel_confirm_title'),
                     type: 'warning',
-                    confirmText: 'Wartungsmodus aufheben',
+                    confirmText: t('admin_settings.mig_cancel_confirm_btn'),
                 }
             );
             if (!ok) {
@@ -1148,10 +1238,14 @@ function initDatabaseMigrationWizard() {
                     headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': getCsrfToken() },
                 });
                 const data = await res.json();
-                toast.success(data.data?.message || 'Wartungsmodus deaktiviert.');
+                toast.success(data.data?.message || t('admin_settings.mig_cancel_success'));
                 setTimeout(() => window.location.reload(), 800);
             } catch (err) {
-                toast.error('Fehler: ' + (err?.message || 'Verbindung fehlgeschlagen'));
+                toast.error(
+                    t('admin_settings.error_prefix', {
+                        message: err?.message || t('admin_settings.connection_failed'),
+                    })
+                );
             }
         });
     }
@@ -1315,26 +1409,33 @@ function initAppearanceSettings() {
         const pRatio = contrastRatio(pHex, tOnPrimaryHex);
         const pPassed = pRatio >= 3.0;
 
+        const formatContrastRatio = (ratio) => {
+            const fixed = ratio.toFixed(2);
+            return (getLocale() === 'de' ? fixed.replace('.', ',') : fixed) + ' : 1';
+        };
+        const wcagPassedLabel = t('admin_settings.wcag_aa_passed');
+        const wcagCheckLabel = t('admin_settings.wcag_check_contrast');
+
         if (textMainRatioLabel) {
-            textMainRatioLabel.textContent = tMainRatio.toFixed(2).replace('.', ',') + ' : 1';
+            textMainRatioLabel.textContent = formatContrastRatio(tMainRatio);
         }
         if (textMainWcagBadge) {
             textMainWcagBadge.className = 'badge ' + (tMainPassed ? 'badge-success' : 'badge-warning');
-            textMainWcagBadge.textContent = tMainPassed ? 'WCAG AA erfüllt' : 'Kontrast prüfen';
+            textMainWcagBadge.textContent = tMainPassed ? wcagPassedLabel : wcagCheckLabel;
         }
         if (primaryRatioLabel) {
-            primaryRatioLabel.textContent = pRatio.toFixed(2).replace('.', ',') + ' : 1';
+            primaryRatioLabel.textContent = formatContrastRatio(pRatio);
         }
         if (primaryWcagBadge) {
             primaryWcagBadge.className = 'badge ' + (pPassed ? 'badge-success' : 'badge-warning');
-            primaryWcagBadge.textContent = pPassed ? 'WCAG AA erfüllt' : 'Kontrast prüfen';
+            primaryWcagBadge.textContent = pPassed ? wcagPassedLabel : wcagCheckLabel;
         }
         if (sidebarRatioLabel) {
-            sidebarRatioLabel.textContent = sRatio.toFixed(2).replace('.', ',') + ' : 1';
+            sidebarRatioLabel.textContent = formatContrastRatio(sRatio);
         }
         if (sidebarWcagBadge) {
             sidebarWcagBadge.className = 'badge ' + (sPassed ? 'badge-success' : 'badge-warning');
-            sidebarWcagBadge.textContent = sPassed ? 'WCAG AA erfüllt' : 'Kontrast prüfen';
+            sidebarWcagBadge.textContent = sPassed ? wcagPassedLabel : wcagCheckLabel;
         }
 
         document.documentElement.style.setProperty('--swatch-custom-primary', pHex);
@@ -1488,7 +1589,7 @@ function initAppearanceSettings() {
             setPairValue(textSidebarPicker, textSidebarHexInput, optimal.tSidebar);
             setPairValue(textOnPrimaryPicker, textOnPrimaryHexInput, optimal.tOnPrimary);
             updateCustomPreviewAndWcag();
-            toast.success('Schriftfarben wurden optimal auf die gewählten Hintergrundfarben abgestimmt (WCAG AA).');
+            toast.success(t('admin_settings.appearance_auto_tuned'));
         });
     }
 
@@ -1528,7 +1629,7 @@ function initAppearanceSettings() {
                 targetRadio.checked = true;
             }
             applySchemeSelection(savedScheme);
-            toast.info('Live-Vorschau auf das zuletzt gespeicherte Farbschema zurückgesetzt.');
+            toast.info(t('admin_settings.appearance_preview_reset'));
         });
     }
 

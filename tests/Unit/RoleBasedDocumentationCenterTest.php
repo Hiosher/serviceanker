@@ -172,7 +172,10 @@ final class RoleBasedDocumentationCenterTest
         }
         $this->assertions++;
 
-        if (!str_contains($kbView, 'ServiceAnker Dokumentations-Center &amp; Handbücher')) {
+        $hasInlineTitle = str_contains($kbView, 'ServiceAnker Dokumentations-Center &amp; Handbücher');
+        $hasI18nTitle   = str_contains($kbView, "kb.index.doc_banner_title")
+            && \App\Core\Translator::trans('kb.index.doc_banner_title', [], 'de') === 'ServiceAnker Dokumentations-Center & Handbücher';
+        if (!$hasInlineTitle && !$hasI18nTitle) {
             throw new RuntimeException("views/kb/index.php enthält nicht den Titel der einheitlichen Kachel.");
         }
         $this->assertions++;

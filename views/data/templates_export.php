@@ -1,4 +1,6 @@
 <?php
+declare(strict_types=1);
+
 /**
  * @var list<\App\Models\ImportExportTemplate> $templates
  * @var \App\Enums\ImportExportDomain|null $selectedDomain
@@ -15,7 +17,7 @@ $canManage = \App\Core\Session::hasPermission('data.templates.manage')
     <?php if ($canManage): ?>
         <div class="page-toolbar-right action-group">
             <a href="/data/templates/create?type=export" class="btn btn-primary btn-sm">
-                <?= svg_icon('plus') ?> Neue Export-Vorlage
+                <?= svg_icon('plus') ?> <?= _e('admin_templates.data.templates_export.btn_new') ?>
             </a>
         </div>
     <?php endif; ?>
@@ -24,18 +26,18 @@ $canManage = \App\Core\Session::hasPermission('data.templates.manage')
 <div class="card filter-card mb-lg">
     <form method="get" action="/data/templates/export" class="filter-bar">
         <div class="form-group filter-field">
-            <label for="filter_domain">Fachbereich</label>
+            <label for="filter_domain"><?= _e('admin_templates.data.common.filter_domain') ?></label>
             <select id="filter_domain" name="domain" class="form-control form-control-sm" data-submit-on-change="true">
-                <option value="">– Alle Bereiche –</option>
+                <option value=""><?= _e('admin_templates.data.common.filter_domain_all') ?></option>
                 <?php foreach ($domains as $d): ?>
                     <option value="<?= e($d->value) ?>" <?= ($selectedDomain === $d) ? 'selected' : '' ?>><?= e($d->label()) ?></option>
                 <?php endforeach; ?>
             </select>
         </div>
         <div class="filter-actions">
-            <button type="submit" class="btn btn-sm btn-secondary"><?= svg_icon('search') ?> Filtern</button>
+            <button type="submit" class="btn btn-sm btn-secondary"><?= svg_icon('search') ?> <?= _e('admin_templates.common.filter') ?></button>
             <?php if ($selectedDomain !== null): ?>
-                <a href="/data/templates/export" class="btn btn-sm btn-outline">Zurücksetzen</a>
+                <a href="/data/templates/export" class="btn btn-sm btn-outline"><?= _e('admin_templates.common.reset') ?></a>
             <?php endif; ?>
         </div>
     </form>
@@ -45,18 +47,18 @@ $canManage = \App\Core\Session::hasPermission('data.templates.manage')
     <div class="card-body">
 
         <?php if (empty($templates)): ?>
-            <p class="text-muted mb-0">Bisher sind keine Export-Vorlagen hinterlegt.</p>
+            <p class="text-muted mb-0"><?= _e('admin_templates.data.templates_export.empty') ?></p>
         <?php else: ?>
             <div class="table-responsive">
                 <table class="table table-hover">
                     <thead>
                         <tr>
-                            <th>Vorlage</th>
-                            <th>Bereich</th>
-                            <th>Quell-Objekt</th>
-                            <th>Format</th>
-                            <th>Exportierte Spalten</th>
-                            <th class="text-right">Aktionen</th>
+                            <th><?= _e('admin_templates.data.common.th_template') ?></th>
+                            <th><?= _e('admin_templates.data.common.th_domain') ?></th>
+                            <th><?= _e('admin_templates.data.templates_export.th_source_entity') ?></th>
+                            <th><?= _e('admin_templates.data.common.th_format') ?></th>
+                            <th><?= _e('admin_templates.data.templates_export.th_exported_columns') ?></th>
+                            <th class="text-right"><?= _e('admin_templates.common.actions') ?></th>
                         </tr>
                     </thead>
                     <tbody>
@@ -78,23 +80,23 @@ $canManage = \App\Core\Session::hasPermission('data.templates.manage')
                                     <span class="badge badge-info"><?= e(strtoupper($tpl->format->value)) ?></span>
                                 </td>
                                 <td>
-                                    <?= (int) count($tpl->fieldMappings) ?> Spalten
+                                    <?= _e('admin_templates.data.templates_export.columns_count', ['count' => count($tpl->fieldMappings)]) ?>
                                 </td>
                                 <td class="text-right cell-nowrap">
                                     <form method="post" action="/data/export/download" class="inline-form">
                                         <?= \App\Core\Csrf::fields() ?>
                                         <input type="hidden" name="template_id" value="<?= (int) $tpl->id ?>">
-                                        <button type="submit" class="btn btn-sm btn-outline" title="Export herunterladen">
-                                            <?= svg_icon('download') ?> Herunterladen
+                                        <button type="submit" class="btn btn-sm btn-outline" title="<?= _e('admin_templates.data.templates_export.btn_download_title') ?>">
+                                            <?= svg_icon('download') ?> <?= _e('admin_templates.data.templates_export.btn_download') ?>
                                         </button>
                                     </form>
                                     <?php if ($canManage): ?>
-                                        <a href="/data/templates/<?= (int) $tpl->id ?>/edit" class="btn btn-sm btn-ghost" title="Bearbeiten">
+                                        <a href="/data/templates/<?= (int) $tpl->id ?>/edit" class="btn btn-sm btn-ghost" title="<?= _e('admin_templates.common.edit') ?>">
                                             <?= svg_icon('edit') ?>
                                         </a>
-                                        <form method="post" action="/data/templates/<?= (int) $tpl->id ?>/delete" class="inline-form" data-confirm="Möchtest du diese Vorlage wirklich löschen?" data-confirm-title="Vorlage löschen">
+                                        <form method="post" action="/data/templates/<?= (int) $tpl->id ?>/delete" class="inline-form" data-confirm="<?= _e('admin_templates.data.common.delete_confirm') ?>" data-confirm-title="<?= _e('admin_templates.data.common.delete_confirm_title') ?>">
                                             <?= \App\Core\Csrf::fields() ?>
-                                            <button type="submit" class="btn btn-sm btn-ghost text-danger" title="Löschen">
+                                            <button type="submit" class="btn btn-sm btn-ghost text-danger" title="<?= _e('admin_templates.common.delete') ?>">
                                                 <?= svg_icon('trash') ?>
                                             </button>
                                         </form>

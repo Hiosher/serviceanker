@@ -22,10 +22,35 @@ use RuntimeException;
 final class BareMetalSetupService
 {
     private string $basePath;
+    private string $appLocale;
 
-    public function __construct(?string $basePath = null)
+    public function __construct(?string $basePath = null, string $appLocale = 'de')
     {
-        $this->basePath = $basePath ?? dirname(__DIR__, 2);
+        $this->basePath  = $basePath ?? dirname(__DIR__, 2);
+        $this->appLocale = self::normalizeLocale($appLocale);
+    }
+
+    public function setAppLocale(string $locale): void
+    {
+        $this->appLocale = self::normalizeLocale($locale);
+    }
+
+    public function getAppLocale(): string
+    {
+        return $this->appLocale;
+    }
+
+    /**
+     * Validiert und normalisiert den Sprachcode für Setup & Seeding (Whitelist: 'de', 'en'; Fallback: 'de').
+     */
+    public static function normalizeLocale(string $locale): string
+    {
+        $candidate = strtolower(trim($locale));
+        $isValid = class_exists(\App\Core\LocaleRegistry::class)
+            ? \App\Core\LocaleRegistry::isValidCode($candidate)
+            : (preg_match('/^[a-z]{2}(?:-[A-Z]{2})?$/', $candidate) === 1);
+
+        return ($isValid && in_array($candidate, ['de', 'en'], true)) ? $candidate : 'de';
     }
 
     // =========================================================================
@@ -703,12 +728,25 @@ INI;
     /**
      * Schreibt oder aktualisiert die .env Datei atomar.
      *
+     * @param BareMetalSetupConfigDto $config
+     * @param string|null $appKey Optionaler fester APP_KEY (sonst Beibehaltung/Neugenerierung)
+     * @param string|null $appLocale Optionale Initialsprache ('de' oder 'en'; Standard: $this->appLocale)
      * @return string Der generierte oder beibehaltene APP_KEY
      */
-    public function writeEnvFile(BareMetalSetupConfigDto $config, ?string $appKey = null): string
+    public function writeEnvFile(BareMetalSetupConfigDto $config, ?string $appKey = null, ?string $appLocale = null): string
     {
         $envPath = $this->basePath . '/.env';
         $finalAppKey = $appKey;
+
+        $rawLocale = $appLocale;
+        if (($rawLocale === null || trim($rawLocale) === '') && property_exists($config, 'appLocale')) {
+            $dtoLocale = $config->appLocale;
+            if (is_string($dtoLocale) && trim($dtoLocale) !== '') {
+                $rawLocale = $dtoLocale;
+            }
+        }
+        $effectiveLocale = self::normalizeLocale($rawLocale ?? $this->appLocale);
+        $this->appLocale = $effectiveLocale;
 
         if (empty($finalAppKey)) {
             if (file_exists($envPath)) {
@@ -733,6 +771,8 @@ INI;
             "APP_PORT={$config->appPort}",
             'APP_TIMEZONE=' . $this->formatEnvValue($config->appTimezone),
             'APP_DISPLAY_TIMEZONE=' . $this->formatEnvValue($config->appDisplayTimezone),
+            'APP_LOCALE=' . $this->formatEnvValue($effectiveLocale),
+            'APP_FALLBACK_LOCALE=de',
             'APP_KEY=' . $this->formatEnvValue($finalAppKey),
             '',
             '# Datenbank-Konfiguration',
@@ -771,12 +811,16 @@ INI;
      * Initialisiert das Datenbankschema über cli/migrate.php und cli/seed.php.
      *
      * @param bool $withTestData Ob zusätzliche Testdaten (Test-User, Demo-Tickets, CMDB, IRM) eingespielt werden sollen
+     * @param string|null $locale Optionale Zielsprache für das Seeding ('de' oder 'en'; Fallback: APP_LOCALE / $this->appLocale)
      * @return array{success: bool, message: string, output: string}
      */
-    public function initializeDatabase(bool $withTestData = false): array
+    public function initializeDatabase(bool $withTestData = false, ?string $locale = null): array
     {
         $migrateScript = $this->basePath . '/cli/migrate.php';
         $seedScript    = $this->basePath . '/cli/seed.php';
+        if (!file_exists($seedScript)) {
+            $seedScript = $this->basePath . '/database/seeds/seed.php';
+        }
 
         if (!file_exists($migrateScript)) {
             return [
@@ -785,6 +829,15 @@ INI;
                 'output'  => '',
             ];
         }
+
+        $resolvedLocale = $locale;
+        if ($resolvedLocale === null || trim($resolvedLocale) === '') {
+            $envLocale = \App\Core\Env::get('APP_LOCALE');
+            $resolvedLocale = ($envLocale !== null && trim((string) $envLocale) !== '')
+                ? (string) $envLocale
+                : $this->appLocale;
+        }
+        $effectiveLocale = self::normalizeLocale($resolvedLocale);
 
         $output = '';
 
@@ -804,10 +857,13 @@ INI;
             ];
         }
 
-        // 2. Seeding ausführen (selektiv: Core vs. Testdaten)
+        // 2. Seeding ausführen (selektiv: Core vs. Testdaten + Initialsprache)
         if (file_exists($seedScript)) {
             $flag = $withTestData ? '--with-test-data' : '--core-only';
-            $cmdSeed = escapeshellcmd($phpBin) . ' ' . escapeshellarg($seedScript) . ' ' . escapeshellarg($flag) . ' 2>&1';
+            $cmdSeed = escapeshellcmd($phpBin) . ' ' . escapeshellarg($seedScript)
+                . ' ' . escapeshellarg($flag)
+                . ' ' . escapeshellarg('--locale=' . $effectiveLocale)
+                . ' 2>&1';
             $seedOutput = [];
             $seedExit = 0;
             exec($cmdSeed, $seedOutput, $seedExit);
@@ -824,7 +880,7 @@ INI;
 
         return [
             'success' => true,
-            'message' => "Datenbank erfolgreich initialisiert und migriert (" . ($withTestData ? 'inkl. Testdaten' : 'nur Basis/Core') . ").",
+            'message' => "Datenbank erfolgreich initialisiert und migriert (" . ($withTestData ? 'inkl. Testdaten' : 'nur Basis/Core') . ", Sprache: {$effectiveLocale}).",
             'output'  => $output,
         ];
     }
@@ -864,6 +920,7 @@ INI;
             'webserver_type' => $config->webServerType,
             'timezone'       => $config->appTimezone,
             'display_tz'     => $config->appDisplayTimezone,
+            'locale'         => $this->appLocale,
             'extensions'     => $preflight->extensions,
         ];
 

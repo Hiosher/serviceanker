@@ -187,4 +187,25 @@ return [
         'detect_browser_help'       => 'Wählt auf Login- und Gastseiten automatisch eine passende freigegebene Sprache anhand der Browsereinstellung aus.',
         'save_btn'                  => 'Spracheinstellungen speichern',
     ],
+
+    'documentation' => [
+        'admin_access_denied' => 'Zugriff verweigert: Das Administrations-Dokumentations-Center erfordert erweiterte Berechtigungen.',
+        'center_page_title'   => 'Dokumentations-Center – ServiceAnker',
+        'center_title'        => 'Dokumentations-Center',
+        'doc_page_title'      => '{title} – ServiceAnker Dokumentations-Center',
+        'doc_forbidden'       => "Zugriff verweigert: Das Dokument '{doc}' ist für deine Rolle nicht freigegeben.",
+        'dir_load_error'      => 'Dokumentationsverzeichnis konnte nicht geladen werden.',
+        'doc_not_found'       => 'Die angeforderte Dokumentation wurde nicht gefunden.',
+        'to_admin_manual'     => 'Zum Admin-Handbuch dieses Moduls',
+        'to_user_manual'      => 'Zum Benutzer-Handbuch dieses Moduls',
+    ],
+
+    'ticket_api' => [
+        'invalid_ticket_id'      => 'Ungültige Ticket-ID.',
+        'unauthenticated'        => 'Nicht authentifiziert.',
+        'select_target_center'   => 'Bitte ein gültiges Ziel-Service-Center auswählen.',
+        'required_field'         => 'Pflichtfeld',
+        'transfer_reason_needed' => 'Bitte eine Übergabenotiz angeben.',
+        'transfer_internal_err'  => 'Interner Fehler bei der Ticket-Übergabe: {message}',
+    ],
 ];

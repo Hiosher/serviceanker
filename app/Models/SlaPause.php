@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Core\Translator;
 use App\Enums\TicketStatus;
 use DateTimeImmutable;
 
@@ -25,14 +26,22 @@ final readonly class SlaPause
         return $this->endedAt === null;
     }
 
-    public function formattedNetDuration(): string
+    public function formattedNetDuration(?string $locale = null): string
     {
         $minutes = intdiv($this->netPausedSeconds, 60);
         if ($minutes < 60) {
-            return "{$minutes} Min. ({$this->netPausedSeconds} Sek.)";
+            return Translator::trans(
+                'tickets.sla_duration.minutes_seconds',
+                ['minutes' => $minutes, 'seconds' => $this->netPausedSeconds],
+                $locale
+            );
         }
         $hours = intdiv($minutes, 60);
         $rem   = $minutes % 60;
-        return "{$hours} Std. {$rem} Min.";
+        return Translator::trans(
+            'tickets.sla_duration.hours_minutes',
+            ['hours' => $hours, 'minutes' => $rem],
+            $locale
+        );
     }
 }

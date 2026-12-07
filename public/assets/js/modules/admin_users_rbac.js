@@ -2,6 +2,7 @@
  * ServiceAnker: Admin-Modul für Benutzerverwaltung, RBAC-Berechtigungen,
  * 4-Augen-Prinzip (Dual Control) und OIDC Single Sign-On (Teilpaket 6A).
  */
+import { t } from './i18n.js';
 
 const PERM_STORAGE_KEY = 'serviceanker_roles_perm_modules_state';
 const DC_STORAGE_KEY = 'serviceanker_dual_control_modules_state';
@@ -20,7 +21,7 @@ function initUserDeactivateModal() {
     function openModal(userId, userName, triggerEl) {
         lastTrigger = triggerEl || null;
         form.action = '/admin/users/' + encodeURIComponent(userId) + '/toggle-active';
-        nameEl.textContent = 'Möchtest du das Konto von „' + userName + '“ wirklich deaktivieren?';
+        nameEl.textContent = t('admin_rbac.confirm_deactivate_user', { name: userName });
         overlay.classList.add('is-open');
 
         const cancelBtn = overlay.querySelector('[data-deactivate-close]');
@@ -378,9 +379,9 @@ function initSsoConnectionTest() {
         btnTest.disabled = isLoading;
         const labelEl = btnTest.querySelector('[data-btn-label]');
         if (labelEl) {
-            labelEl.textContent = isLoading ? 'Verbindung wird geprüft...' : 'Verbindung testen';
+            labelEl.textContent = isLoading ? t('admin_rbac.sso_testing') : t('admin_rbac.sso_test');
         } else {
-            btnTest.textContent = isLoading ? 'Verbindung wird geprüft...' : 'Verbindung testen';
+            btnTest.textContent = isLoading ? t('admin_rbac.sso_testing') : t('admin_rbac.sso_test');
         }
     }
 
@@ -392,7 +393,7 @@ function initSsoConnectionTest() {
     btnTest.addEventListener('click', async () => {
         const url = inputUrl.value.trim();
         if (!url) {
-            showError('Bitte gib zuerst eine Discovery-URL ein.');
+            showError(t('admin_rbac.sso_enter_discovery_url'));
             return;
         }
 
@@ -424,7 +425,7 @@ function initSsoConnectionTest() {
                 resultBox.className = 'alert alert-success adm-sso-feedback';
 
                 const titleEl = document.createElement('strong');
-                titleEl.textContent = data.message || 'Verbindung erfolgreich.';
+                titleEl.textContent = data.message || t('admin_rbac.sso_connection_success');
                 resultBox.appendChild(titleEl);
 
                 if (data.details) {
@@ -432,9 +433,9 @@ function initSsoConnectionTest() {
                     detailsWrap.className = 'adm-sso-feedback-details';
 
                     const lines = [
-                        `Issuer: ${data.details.issuer || '–'}`,
-                        `Auth Endpoint: ${data.details.authorization_endpoint || '–'}`,
-                        `Token Endpoint: ${data.details.token_endpoint || '–'}`,
+                        t('admin_rbac.sso_issuer', { value: data.details.issuer || '–' }),
+                        t('admin_rbac.sso_auth_endpoint', { value: data.details.authorization_endpoint || '–' }),
+                        t('admin_rbac.sso_token_endpoint', { value: data.details.token_endpoint || '–' }),
                     ];
                     lines.forEach((line, idx) => {
                         if (idx > 0) {
@@ -446,10 +447,10 @@ function initSsoConnectionTest() {
                     resultBox.appendChild(detailsWrap);
                 }
             } else {
-                showError((data && data.message) || 'Verbindung fehlgeschlagen.');
+                showError((data && data.message) || t('admin_rbac.sso_connection_failed'));
             }
         } catch (err) {
-            showError('Netzwerkfehler: ' + (err instanceof Error ? err.message : String(err)));
+            showError(t('admin_rbac.network_error', { message: err instanceof Error ? err.message : String(err) }));
         } finally {
             setBtnLoading(false);
         }

@@ -10,7 +10,7 @@ declare(strict_types=1);
 <div data-admin-users-rbac="true">
     <div class="adm-sso-toolbar">
         <a href="/admin/settings" class="btn btn-sm btn-outline">
-            <?= svg_icon('arrow-left') ?> Systemeinstellungen
+            <?= svg_icon('arrow-left') ?> <?= _e('admin_settings.common.system_settings') ?>
         </a>
     </div>
 
@@ -22,19 +22,19 @@ declare(strict_types=1);
                 <!-- 1. SSO Grundkonfiguration -->
                 <fieldset class="adm-sso-fieldset">
                     <legend class="adm-sso-legend">
-                        <?= svg_icon('shield') ?> OIDC Provider Konfiguration
+                        <?= svg_icon('shield') ?> <?= _e('admin_settings.sso.provider_legend') ?>
                     </legend>
 
                     <div class="form-group adm-sso-section-gap">
                         <label class="adm-sso-check-label">
                             <input type="checkbox" name="is_enabled" value="1" <?= ($config?->isEnabled ?? false) ? 'checked' : '' ?>>
-                            <span>OpenID Connect Single Sign-On (SSO) für ServiceAnker aktivieren</span>
+                            <span><?= _e('admin_settings.sso.enable_sso_label') ?></span>
                         </label>
                     </div>
 
                     <div class="grid-two-col adm-sso-section-gap">
                         <div class="form-group">
-                            <label for="provider_name">Bezeichnung des Identity Providers *</label>
+                            <label for="provider_name"><?= _e('admin_settings.sso.provider_name_label') ?></label>
                             <input
                                 type="text"
                                 id="provider_name"
@@ -42,12 +42,12 @@ declare(strict_types=1);
                                 class="form-control"
                                 value="<?= e((string) ($config?->providerName ?? 'Enterprise SSO')) ?>"
                                 required
-                                placeholder="z. B. Microsoft Entra ID oder Keycloak SSO"
+                                placeholder="<?= _e('admin_settings.sso.provider_name_placeholder') ?>"
                             >
                         </div>
 
                         <div class="form-group">
-                            <label for="default_role_id">Standard-Rolle für neue SSO-Benutzer *</label>
+                            <label for="default_role_id"><?= _e('admin_settings.sso.default_role_label') ?></label>
                             <select id="default_role_id" name="default_role_id" class="form-control" required>
                                 <?php foreach ($roles as $r): ?>
                                     <option value="<?= (int) $r->id ?>" <?= ($config?->defaultRoleId === $r->id) ? 'selected' : '' ?>>
@@ -59,7 +59,7 @@ declare(strict_types=1);
                     </div>
 
                     <div class="form-group adm-sso-section-gap">
-                        <label for="discovery_url">Well-Known Discovery URL / Metadata Endpoint *</label>
+                        <label for="discovery_url"><?= _e('admin_settings.sso.discovery_url_label') ?></label>
                         <div class="adm-sso-url-row">
                             <input
                                 type="url"
@@ -70,54 +70,54 @@ declare(strict_types=1);
                                 placeholder="https://login.microsoftonline.com/{tenant-id}/v2.0/.well-known/openid-configuration"
                             >
                             <button type="button" id="btn-test-connection" class="btn btn-secondary">
-                                <?= svg_icon('refresh') ?> <span data-btn-label>Verbindung testen</span>
+                                <?= svg_icon('refresh') ?> <span data-btn-label><?= _e('admin_settings.sso.test_conn_btn') ?></span>
                             </button>
                         </div>
                         <div id="test-connection-result" class="d-none"></div>
                     </div>
 
                     <div class="adm-sso-redirect-box">
-                        <strong>Redirect-URI für deinen Identity-Provider:</strong>
-                        <div class="text-muted">Trage in Microsoft Entra ID, Keycloak oder Okta folgende autorisierte Umleitungs-URI ein:</div>
+                        <strong><?= _e('admin_settings.sso.redirect_uri_title') ?></strong>
+                        <div class="text-muted"><?= _e('admin_settings.sso.redirect_uri_desc') ?></div>
                         <div class="adm-sso-redirect-row">
                             <code id="sso-redirect-uri" class="adm-sso-redirect-code"><?= e((string) $redirectUri) ?></code>
-                            <button type="button" class="btn btn-sm btn-outline" data-copy-target="sso-redirect-uri" title="Redirect-URI kopieren">
-                                <?= svg_icon('copy') ?> Kopieren
+                            <button type="button" class="btn btn-sm btn-outline" data-copy-target="sso-redirect-uri" title="<?= _e('admin_settings.sso.copy_redirect_title') ?>">
+                                <?= svg_icon('copy') ?> <?= _e('admin_settings.common.copy') ?>
                             </button>
                         </div>
                     </div>
 
                     <div class="grid-two-col adm-sso-section-gap">
                         <div class="form-group">
-                            <label for="client_id">Client-ID (Application ID) *</label>
+                            <label for="client_id"><?= _e('admin_settings.sso.client_id_label') ?></label>
                             <input
                                 type="text"
                                 id="client_id"
                                 name="client_id"
                                 class="form-control"
                                 value="<?= e((string) ($config?->clientId ?? '')) ?>"
-                                placeholder="z. B. 12345678-abcd-ef01-2345-6789abcdef01"
+                                placeholder="<?= _e('admin_settings.sso.client_id_placeholder') ?>"
                             >
                         </div>
 
                         <div class="form-group">
-                            <label for="client_secret">Client Secret (Anwendungsgeheimnis)</label>
+                            <label for="client_secret"><?= _e('admin_settings.sso.client_secret_label') ?></label>
                             <input
                                 type="password"
                                 id="client_secret"
                                 name="client_secret"
                                 class="form-control"
-                                placeholder="<?= !empty($config?->clientSecretEncrypted) ? '•••••••••••• (Bereits verschlüsselt gespeichert)' : 'Geheimschlüssel eingeben' ?>"
+                                placeholder="<?= !empty($config?->clientSecretEncrypted) ? _e('admin_settings.sso.client_secret_saved') : _e('admin_settings.sso.client_secret_placeholder') ?>"
                                 autocomplete="new-password"
                             >
                             <?php if (!empty($config?->clientSecretEncrypted)): ?>
-                                <small class="text-muted">Leer lassen, um den bestehenden Schlüssel beizubehalten.</small>
+                                <small class="text-muted"><?= _e('admin_settings.sso.client_secret_hint') ?></small>
                             <?php endif; ?>
                         </div>
                     </div>
 
                     <div class="form-group mb-0">
-                        <label for="scopes">OAuth Scopes</label>
+                        <label for="scopes"><?= _e('admin_settings.sso.scopes_label') ?></label>
                         <input
                             type="text"
                             id="scopes"
@@ -132,28 +132,28 @@ declare(strict_types=1);
                 <!-- 2. Claim-Mapping -->
                 <fieldset class="adm-sso-fieldset">
                     <legend class="adm-sso-legend">
-                        Claim- &amp; Rollen-Mapping
+                        <?= _e('admin_settings.sso.claim_legend') ?>
                     </legend>
 
                     <?php $mapping = $config?->claimMapping ?? []; ?>
                     <div class="grid-two-col">
                         <div class="form-group">
-                            <label for="claim_email">E-Mail Claim</label>
+                            <label for="claim_email"><?= _e('admin_settings.sso.claim_email') ?></label>
                             <input type="text" id="claim_email" name="claim_email" class="form-control" value="<?= e((string) ($mapping['email'] ?? 'email')) ?>">
                         </div>
                         <div class="form-group">
-                            <label for="claim_roles">Rollen Claim (optional)</label>
+                            <label for="claim_roles"><?= _e('admin_settings.sso.claim_roles') ?></label>
                             <input type="text" id="claim_roles" name="claim_roles" class="form-control" value="<?= e((string) ($mapping['roles'] ?? 'roles')) ?>">
                         </div>
                     </div>
 
                     <div class="grid-two-col adm-sso-grid-spaced">
                         <div class="form-group">
-                            <label for="claim_first_name">Vorname Claim</label>
+                            <label for="claim_first_name"><?= _e('admin_settings.sso.claim_first_name') ?></label>
                             <input type="text" id="claim_first_name" name="claim_first_name" class="form-control" value="<?= e((string) ($mapping['first_name'] ?? 'given_name')) ?>">
                         </div>
                         <div class="form-group">
-                            <label for="claim_last_name">Nachname Claim</label>
+                            <label for="claim_last_name"><?= _e('admin_settings.sso.claim_last_name') ?></label>
                             <input type="text" id="claim_last_name" name="claim_last_name" class="form-control" value="<?= e((string) ($mapping['last_name'] ?? 'family_name')) ?>">
                         </div>
                     </div>
@@ -162,7 +162,7 @@ declare(strict_types=1);
                 <!-- 3. Globale MFA-Richtlinien -->
                 <fieldset class="adm-sso-fieldset">
                     <legend class="adm-sso-legend">
-                        <?= svg_icon('lock') ?> MFA-Erzwingung bei lokalem Login (TOTP nach RFC 6238)
+                        <?= svg_icon('lock') ?> <?= _e('admin_settings.sso.mfa_legend') ?>
                     </legend>
 
                     <?php $enforced = $config?->enforceMfaRoles ?? []; ?>
@@ -183,7 +183,7 @@ declare(strict_types=1);
 
                 <div class="form-actions-end">
                     <button type="submit" class="btn btn-primary">
-                        <?= svg_icon('check') ?> Sicherheitskonfiguration speichern
+                        <?= svg_icon('check') ?> <?= _e('admin_settings.sso.save_btn') ?>
                     </button>
                 </div>
             </form>

@@ -6,6 +6,7 @@ namespace App\Controllers\Admin;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
+use App\Core\Translator;
 use App\Core\View;
 use App\DTOs\CreateHolidayDto;
 use App\DTOs\CreateRoutingRuleDto;
@@ -44,7 +45,7 @@ final readonly class SlaProfileController
         $catalogItems = $this->ticketRepo !== null ? $this->ticketRepo->findAllActiveCatalogItems(false) : [];
 
         View::render('admin/sla_profiles', [
-            'pageTitle'      => 'SLA-Management, Prioritäts-Matrix & Workflows – ServiceAnker',
+            'pageTitle'      => Translator::trans('admin.sla.page_title'),
             'profiles'       => $this->slaService->listAllProfiles(),
             'holidays'       => $this->slaService->listHolidays('DE-BUND'),
             'routingRules'   => $this->slaService->listAllRoutingRules(),
@@ -65,9 +66,9 @@ final readonly class SlaProfileController
 
         try {
             $this->priorityMatrixService->saveCustomMatrix($matrix, $actorUserId);
-            Session::flash('success', 'Prioritätsmatrix erfolgreich aktualisiert.');
+            Session::flash('success', Translator::trans('admin.sla.flash.matrix_updated'));
         } catch (Throwable $e) {
-            Session::flash('error', 'Fehler beim Speichern der Prioritätsmatrix: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('admin.sla.flash.matrix_update_error', ['message' => $e->getMessage()]));
         }
 
         Response::redirect('/admin/sla');
@@ -79,9 +80,9 @@ final readonly class SlaProfileController
 
         try {
             $this->priorityMatrixService->resetToDefaultMatrix($actorUserId);
-            Session::flash('success', 'Prioritätsmatrix wurde auf den ITIL-Standard zurückgesetzt.');
+            Session::flash('success', Translator::trans('admin.sla.flash.matrix_reset'));
         } catch (Throwable $e) {
-            Session::flash('error', 'Fehler beim Zurücksetzen der Prioritätsmatrix: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('admin.sla.flash.matrix_reset_error', ['message' => $e->getMessage()]));
         }
 
         Response::redirect('/admin/sla');
@@ -116,7 +117,7 @@ final readonly class SlaProfileController
 
         try {
             $updated = $this->slaService->updateSlaProfile($dto);
-            Session::flash('success', "SLA-Profil '{$updated->name}' wurde erfolgreich aktualisiert und im Audit-Log dokumentiert.");
+            Session::flash('success', Translator::trans('admin.sla.flash.profile_updated', ['name' => $updated->name]));
         } catch (ValidationException|NotFoundException $e) {
             Session::flash('error', $e->getMessage());
         }
@@ -140,7 +141,11 @@ final readonly class SlaProfileController
 
         try {
             $this->slaService->createHoliday($dto);
-            Session::flash('success', "Feiertag '{$dto->name}' ({$dto->holidayDate}) wurde im Kalender '{$dto->calendarCode}' gespeichert.");
+            Session::flash('success', Translator::trans('admin.sla.flash.holiday_created', [
+                'name'     => $dto->name,
+                'date'     => $dto->holidayDate,
+                'calendar' => $dto->calendarCode,
+            ]));
         } catch (ValidationException $e) {
             Session::flash('error', $e->getMessage());
         }
@@ -165,7 +170,7 @@ final readonly class SlaProfileController
 
         try {
             $this->slaService->updateHoliday($dto);
-            Session::flash('success', "Feiertag '{$dto->name}' wurde erfolgreich aktualisiert.");
+            Session::flash('success', Translator::trans('admin.sla.flash.holiday_updated', ['name' => $dto->name]));
         } catch (Throwable $e) {
             Session::flash('error', $e->getMessage());
         }
@@ -180,7 +185,7 @@ final readonly class SlaProfileController
 
         try {
             $this->slaService->deleteHoliday($holidayId, $actorUserId, $request->ip(), $request->userAgent());
-            Session::flash('success', 'Feiertag wurde erfolgreich gelöscht.');
+            Session::flash('success', Translator::trans('admin.sla.flash.holiday_deleted'));
         } catch (Throwable $e) {
             Session::flash('error', $e->getMessage());
         }
@@ -222,7 +227,7 @@ final readonly class SlaProfileController
 
         try {
             $rule = $this->slaService->createRoutingRule($dto);
-            Session::flash('success', "Weiterleitungsregel '{$rule->name}' wurde erfolgreich angelegt.");
+            Session::flash('success', Translator::trans('admin.sla.flash.routing_rule_created', ['name' => $rule->name]));
         } catch (Throwable $e) {
             Session::flash('error', $e->getMessage());
         }
@@ -266,7 +271,7 @@ final readonly class SlaProfileController
 
         try {
             $rule = $this->slaService->updateRoutingRule($dto);
-            Session::flash('success', "Weiterleitungsregel '{$rule->name}' wurde erfolgreich aktualisiert.");
+            Session::flash('success', Translator::trans('admin.sla.flash.routing_rule_updated', ['name' => $rule->name]));
         } catch (Throwable $e) {
             Session::flash('error', $e->getMessage());
         }
@@ -281,7 +286,7 @@ final readonly class SlaProfileController
 
         try {
             $this->slaService->deleteRoutingRule($ruleId, $actorUserId, $request->ip(), $request->userAgent());
-            Session::flash('success', 'Weiterleitungsregel wurde erfolgreich gelöscht.');
+            Session::flash('success', Translator::trans('admin.sla.flash.routing_rule_deleted'));
         } catch (Throwable $e) {
             Session::flash('error', $e->getMessage());
         }
@@ -297,8 +302,10 @@ final readonly class SlaProfileController
 
         try {
             $rule = $this->slaService->toggleRoutingRule($ruleId, $isActive, $actorUserId, $request->ip(), $request->userAgent());
-            $statusText = $rule->isActive ? 'aktiviert' : 'deaktiviert';
-            Session::flash('success', "Weiterleitungsregel '{$rule->name}' wurde {$statusText}.");
+            $flashKey = $rule->isActive
+                ? 'admin.sla.flash.routing_rule_activated'
+                : 'admin.sla.flash.routing_rule_deactivated';
+            Session::flash('success', Translator::trans($flashKey, ['name' => $rule->name]));
         } catch (Throwable $e) {
             Session::flash('error', $e->getMessage());
         }

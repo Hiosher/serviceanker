@@ -4,6 +4,9 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Core\ClockInterface;
+use App\Core\Env;
+use App\Core\LocaleContext;
+use App\Core\LocaleRegistry;
 use App\DTOs\EnqueueMailDto;
 use App\DTOs\LinkBroadcastTicketDto;
 use App\DTOs\RecordAuditLogDto;
@@ -20,6 +23,7 @@ use App\Models\ServiceIncidentBroadcast;
 use App\Enums\SystemEmailTemplate;
 use App\Repositories\SlaRepository;
 use App\Repositories\StatusPageRepository;
+use App\Repositories\UserRepository;
 use DateTimeImmutable;
 use PDO;
 use Throwable;
@@ -37,6 +41,8 @@ final readonly class StatusPageService
         private ?SmtpQueueService $smtpQueueService = null,
         private ?SlaRepository $slaRepository = null,
         private ?EmailTemplateService $emailTemplateService = null,
+        private ?UserRepository $userRepository = null,
+        private ?LocaleService $localeService = null,
     ) {}
 
     // =========================================================================
@@ -598,28 +604,54 @@ final readonly class StatusPageService
             return;
         }
 
-        $now  = $this->clock->now();
-        $vars = ['broadcast_title' => $title];
-        if ($this->emailTemplateService !== null) {
-            $rendered = $this->emailTemplateService->renderTemplate(SystemEmailTemplate::BROADCAST_RESOLVED, $vars, null);
-            if (!$rendered->shouldSend) {
-                return;
-            }
-            $subject = $rendered->subject;
-            $body    = $rendered->bodyText;
-        } else {
-            $vars['signature'] = SystemEmailTemplate::BROADCAST_RESOLVED->defaultSignatureFallback();
-            $subject = trim(EmailTemplateService::interpolate(SystemEmailTemplate::BROADCAST_RESOLVED->defaultSubject(), $vars));
-            $body    = trim(EmailTemplateService::interpolate(SystemEmailTemplate::BROADCAST_RESOLVED->defaultBody(), $vars));
-        }
+        $now              = $this->clock->now();
+        $defaultLocale    = $this->resolveInstanceDefaultLocale();
+        $renderedByLocale = [];
 
         foreach ($subscribers as $sub) {
+            $userLocale = null;
+            if ($sub->userId !== null && $this->userRepository !== null) {
+                try {
+                    $userLocale = $this->userRepository->findById($sub->userId)?->locale;
+                } catch (Throwable) {
+                    $userLocale = null;
+                }
+            }
+
+            $targetLocale = $this->resolveRecipientLocale($userLocale, $defaultLocale);
+
+            if (!isset($renderedByLocale[$targetLocale])) {
+                $renderedByLocale[$targetLocale] = LocaleContext::runWithLocale($targetLocale, function () use ($title, $targetLocale): array {
+                    $vars = ['broadcast_title' => $title];
+                    if ($this->emailTemplateService !== null) {
+                        $dto = $this->emailTemplateService->renderTemplate(SystemEmailTemplate::BROADCAST_RESOLVED, $vars, null, $targetLocale);
+                        return [
+                            'shouldSend' => $dto->shouldSend,
+                            'subject'    => $dto->subject,
+                            'body'       => $dto->bodyText,
+                        ];
+                    }
+
+                    $vars['signature'] = SystemEmailTemplate::BROADCAST_RESOLVED->defaultSignatureFallback($targetLocale);
+                    return [
+                        'shouldSend' => true,
+                        'subject'    => trim(EmailTemplateService::interpolate(SystemEmailTemplate::BROADCAST_RESOLVED->defaultSubject($targetLocale), $vars)),
+                        'body'       => trim(EmailTemplateService::interpolate(SystemEmailTemplate::BROADCAST_RESOLVED->defaultBody($targetLocale), $vars)),
+                    ];
+                });
+            }
+
+            $rendered = $renderedByLocale[$targetLocale];
+            if (!$rendered['shouldSend']) {
+                continue;
+            }
+
             $mailDto = new EnqueueMailDto(
                 ticketId:          null,
                 recipientEmail:    $sub->email,
                 recipientName:     $sub->userName ?? null,
-                subject:           $subject,
-                bodyText:          $body,
+                subject:           $rendered['subject'],
+                bodyText:          $rendered['body'],
                 eventName:         'broadcast.resolved',
                 messageIdHeader:   '<broadcast-' . $broadcastId . '-' . bin2hex(random_bytes(6)) . '@serviceanker.local>',
                 inReplyToHeader:   null,
@@ -633,5 +665,35 @@ final readonly class StatusPageService
                 $this->slaRepository->enqueueMail($mailDto, $now);
             }
         }
+    }
+
+    private function resolveRecipientLocale(?string $userLocale, string $defaultLocale): string
+    {
+        if ($userLocale !== null) {
+            $clean = trim($userLocale);
+            if (LocaleRegistry::isValidCode($clean) && LocaleRegistry::has($clean)) {
+                return $clean;
+            }
+        }
+
+        return $defaultLocale;
+    }
+
+    private function resolveInstanceDefaultLocale(): string
+    {
+        if ($this->localeService !== null) {
+            try {
+                return $this->localeService->getSettings()->defaultLocale;
+            } catch (Throwable) {
+                // Fallback auf APP_LOCALE / de
+            }
+        }
+
+        $envLocale = trim((string) Env::get('APP_LOCALE', LocaleRegistry::DEFAULT_FALLBACK_LOCALE));
+        if (LocaleRegistry::isValidCode($envLocale) && LocaleRegistry::has($envLocale)) {
+            return $envLocale;
+        }
+
+        return LocaleRegistry::DEFAULT_FALLBACK_LOCALE;
     }
 }

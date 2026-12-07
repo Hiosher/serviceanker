@@ -63,7 +63,7 @@ if ($editMacro !== null && $editMacro->actions !== []) {
         ],
         [
             'action_type'  => MacroActionType::ADD_COMMENT->value,
-            'action_value' => ['body' => "Hallo {{requester.name}},\n\nwir benötigen zu deinem Vorgang {{ticket.number}} noch weitere Angaben.\n\nViele Grüße\n{{agent.name}}", 'is_internal' => false],
+            'action_value' => ['body' => __('admin_templates.macros.default_comment_body'), 'is_internal' => false],
             'sort_order'   => 2,
         ],
     ];
@@ -90,15 +90,15 @@ $initialActionsJson = json_encode($initialActions, JSON_UNESCAPED_UNICODE);
 <div id="admin-macros-root">
     <div class="page-toolbar">
         <div class="page-toolbar-left">
-            <span class="badge badge-neutral"><?= (int) count($macros) ?> Makros</span>
+            <span class="badge badge-neutral"><?= _e('admin_templates.macros.index.count_badge', ['count' => count($macros)]) ?></span>
         </div>
         <div class="page-toolbar-right action-group">
             <a href="/admin/canned-responses" class="btn btn-outline btn-sm">
-                <?= svg_icon('file-text') ?> Zu den Textbausteinen <?= svg_icon('arrow-right') ?>
+                <?= svg_icon('file-text') ?> <?= _e('admin_templates.macros.index.link_canned_responses') ?> <?= svg_icon('arrow-right') ?>
             </a>
             <?php if ($canManage): ?>
                 <button type="button" class="btn btn-primary btn-sm" data-modal-open="modal-macro-form">
-                    <?= svg_icon('plus') ?> Neues Makro
+                    <?= svg_icon('plus') ?> <?= _e('admin_templates.macros.index.btn_new') ?>
                 </button>
             <?php endif; ?>
         </div>
@@ -107,9 +107,9 @@ $initialActionsJson = json_encode($initialActions, JSON_UNESCAPED_UNICODE);
     <div class="card filter-card mb-lg">
         <form method="get" action="/admin/macros" class="filter-bar">
             <div class="form-group filter-field">
-                <label for="filter-macro-sc">Service-Center</label>
+                <label for="filter-macro-sc"><?= _e('admin_templates.macros.index.filter_sc_label') ?></label>
                 <select id="filter-macro-sc" name="service_center_id" class="form-control form-control-sm" data-submit-on-change="true">
-                    <option value="">Alle Service-Center</option>
+                    <option value=""><?= _e('admin_templates.macros.index.filter_sc_all') ?></option>
                     <?php foreach ($serviceCenters as $sc): ?>
                         <option value="<?= (int) $sc->id ?>" <?= $selectedCenterId === $sc->id ? 'selected' : '' ?>>
                             <?= e((string) $sc->name) ?>
@@ -118,9 +118,9 @@ $initialActionsJson = json_encode($initialActions, JSON_UNESCAPED_UNICODE);
                 </select>
             </div>
             <div class="filter-actions">
-                <button type="submit" class="btn btn-secondary btn-sm"><?= svg_icon('search') ?> Filtern</button>
+                <button type="submit" class="btn btn-secondary btn-sm"><?= svg_icon('search') ?> <?= _e('admin_templates.common.filter') ?></button>
                 <?php if ($selectedCenterId !== null): ?>
-                    <a href="/admin/macros" class="btn btn-outline btn-sm">Zurücksetzen</a>
+                    <a href="/admin/macros" class="btn btn-outline btn-sm"><?= _e('admin_templates.common.reset') ?></a>
                 <?php endif; ?>
             </div>
         </form>
@@ -131,12 +131,12 @@ $initialActionsJson = json_encode($initialActions, JSON_UNESCAPED_UNICODE);
                     <table class="table table-hover mb-0">
                         <thead>
                             <tr>
-                                <th>Makro-Name &amp; Beschreibung</th>
-                                <th>Bereich</th>
-                                <th>Aktionskette (Schritte)</th>
-                                <th>Status</th>
+                                <th><?= _e('admin_templates.macros.index.th_name_desc') ?></th>
+                                <th><?= _e('admin_templates.macros.index.th_scope') ?></th>
+                                <th><?= _e('admin_templates.macros.index.th_action_chain') ?></th>
+                                <th><?= _e('admin_templates.common.status') ?></th>
                                 <?php if ($canManage): ?>
-                                    <th class="text-right">Aktionen</th>
+                                    <th class="text-right"><?= _e('admin_templates.common.actions') ?></th>
                                 <?php endif; ?>
                             </tr>
                         </thead>
@@ -144,7 +144,7 @@ $initialActionsJson = json_encode($initialActions, JSON_UNESCAPED_UNICODE);
                             <?php if ($macros === []): ?>
                                 <tr>
                                     <td colspan="<?= $canManage ? 5 : 4 ?>" class="empty-cell">
-                                        Noch keine 1-Klick-Aktions-Makros angelegt.
+                                        <?= _e('admin_templates.macros.index.empty') ?>
                                     </td>
                                 </tr>
                             <?php else: ?>
@@ -159,9 +159,9 @@ $initialActionsJson = json_encode($initialActions, JSON_UNESCAPED_UNICODE);
                                         <td>
                                             <span class="badge badge-neutral">
                                                 <?php if ($macro->isGlobal()): ?>
-                                                    <?= svg_icon('globe', ['class' => 'adm-macro-scope-icon']) ?> Global
+                                                    <?= svg_icon('globe', ['class' => 'adm-macro-scope-icon']) ?> <?= _e('admin_templates.common.global') ?>
                                                 <?php else: ?>
-                                                    <?= svg_icon('building', ['class' => 'adm-macro-scope-icon']) ?> <?= e((string) ($macro->serviceCenterName ?? 'Center #' . $macro->serviceCenterId)) ?>
+                                                    <?= svg_icon('building', ['class' => 'adm-macro-scope-icon']) ?> <?= $macro->serviceCenterName !== null ? e((string) $macro->serviceCenterName) : _e('admin_templates.common.center_fallback', ['id' => (int) $macro->serviceCenterId]) ?>
                                                 <?php endif; ?>
                                             </span>
                                         </td>
@@ -176,31 +176,31 @@ $initialActionsJson = json_encode($initialActions, JSON_UNESCAPED_UNICODE);
                                         </td>
                                         <td>
                                             <?php if ($macro->isActive): ?>
-                                                <span class="badge badge-success">Aktiv</span>
+                                                <span class="badge badge-success"><?= _e('admin_templates.common.active') ?></span>
                                             <?php else: ?>
-                                                <span class="badge badge-neutral">Inaktiv</span>
+                                                <span class="badge badge-neutral"><?= _e('admin_templates.common.inactive') ?></span>
                                             <?php endif; ?>
                                         </td>
                                         <?php if ($canManage): ?>
                                             <td class="text-right adm-macro-actions-cell">
                                                 <div class="action-group">
                                                     <a href="/admin/macros?edit=<?= (int) $macro->id ?>" class="btn btn-outline btn-xs">
-                                                        <?= svg_icon('edit') ?> Bearbeiten
+                                                        <?= svg_icon('edit') ?> <?= _e('admin_templates.common.edit') ?>
                                                     </a>
                                                     <form method="post" action="/admin/macros/<?= (int) $macro->id ?>/toggle" class="inline-form">
                                                         <input type="hidden" name="_csrf_token" value="<?= e((string) $csrfToken) ?>">
                                                         <input type="hidden" name="is_active" value="<?= $macro->isActive ? '0' : '1' ?>">
                                                         <button type="submit" class="btn btn-outline btn-xs">
-                                                            <?= $macro->isActive ? 'Deaktivieren' : 'Aktivieren' ?>
+                                                            <?= $macro->isActive ? _e('admin_templates.common.deactivate') : _e('admin_templates.common.activate') ?>
                                                         </button>
                                                     </form>
                                                     <form method="post" action="/admin/macros/<?= (int) $macro->id ?>/delete" class="inline-form"
-                                                          data-confirm="Möchtest du dieses Aktions-Makro wirklich löschen?"
-                                                          data-confirm-title="Makro löschen"
+                                                          data-confirm="<?= _e('admin_templates.macros.index.delete_confirm') ?>"
+                                                          data-confirm-title="<?= _e('admin_templates.macros.index.delete_confirm_title') ?>"
                                                           data-confirm-type="danger"
-                                                          data-confirm-btn="Löschen">
+                                                          data-confirm-btn="<?= _e('admin_templates.common.delete') ?>">
                                                         <input type="hidden" name="_csrf_token" value="<?= e((string) $csrfToken) ?>">
-                                                        <button type="submit" class="btn btn-outline btn-xs text-danger" title="Löschen">
+                                                        <button type="submit" class="btn btn-outline btn-xs text-danger" title="<?= _e('admin_templates.common.delete') ?>">
                                                             <?= svg_icon('trash') ?>
                                                         </button>
                                                     </form>
@@ -224,8 +224,8 @@ $initialActionsJson = json_encode($initialActions, JSON_UNESCAPED_UNICODE);
              aria-labelledby="macroModalTitle">
             <div class="app-modal-dialog app-modal-dialog-lg">
                 <div class="flex-between mb-lg">
-                    <h3 id="macroModalTitle" class="mt-0 mb-0"><?= $editMacro !== null ? 'Aktions-Makro bearbeiten' : 'Neues 1-Klick-Makro erstellen' ?></h3>
-                    <button type="button" class="btn btn-ghost btn-sm" data-modal-close="modal-macro-form" aria-label="Schließen"><?= svg_icon('x') ?></button>
+                    <h3 id="macroModalTitle" class="mt-0 mb-0"><?= $editMacro !== null ? _e('admin_templates.macros.modal.title_edit') : _e('admin_templates.macros.modal.title_create') ?></h3>
+                    <button type="button" class="btn btn-ghost btn-sm" data-modal-close="modal-macro-form" aria-label="<?= _e('admin_templates.common.close') ?>"><?= svg_icon('x') ?></button>
                 </div>
 
                 <form method="post"
@@ -240,24 +240,24 @@ $initialActionsJson = json_encode($initialActions, JSON_UNESCAPED_UNICODE);
                     <input type="hidden" name="_csrf_token" value="<?= e((string) $csrfToken) ?>">
 
                     <div class="form-group mb-0">
-                        <label for="macro-name">Name des Makros *</label>
+                        <label for="macro-name"><?= _e('admin_templates.macros.modal.field_name') ?></label>
                         <input type="text" id="macro-name" name="name" class="form-control" required maxlength="150"
                                value="<?= e((string) ($editMacro?->name ?? '')) ?>"
-                               placeholder="z. B. Rückfrage an Melder &amp; Frist pausieren">
+                               placeholder="<?= _e('admin_templates.macros.modal.field_name_ph') ?>">
                     </div>
 
                     <div class="form-group mb-0">
-                        <label for="macro-desc">Kurzbeschreibung (optional)</label>
+                        <label for="macro-desc"><?= _e('admin_templates.macros.modal.field_desc') ?></label>
                         <input type="text" id="macro-desc" name="description" class="form-control" maxlength="255"
                                value="<?= e((string) ($editMacro?->description ?? '')) ?>"
-                               placeholder="z. B. Setzt Status auf Wartend, weist dir zu und fügt Nachfrage-Text ein">
+                               placeholder="<?= _e('admin_templates.macros.modal.field_desc_ph') ?>">
                     </div>
 
                     <div class="form-group mb-0">
-                        <label for="macro-sc">Gültigkeitsbereich (Service-Center)</label>
+                        <label for="macro-sc"><?= _e('admin_templates.macros.modal.field_scope') ?></label>
                         <select id="macro-sc" name="service_center_id" class="form-control" data-searchable="true">
                             <?php if ($roleSlug === 'admin'): ?>
-                                <option value="">Global (Alle Service-Center)</option>
+                                <option value=""><?= _e('admin_templates.canned_responses.modal.scope_global_full') ?></option>
                             <?php endif; ?>
                             <?php foreach ($serviceCenters as $sc): ?>
                                 <option value="<?= (int) $sc->id ?>" <?= ($editMacro?->serviceCenterId === $sc->id) ? 'selected' : '' ?>>
@@ -269,9 +269,9 @@ $initialActionsJson = json_encode($initialActions, JSON_UNESCAPED_UNICODE);
 
                     <div class="form-group mb-0">
                         <div class="flex-between adm-macro-chain-head">
-                            <label class="mb-0">Aktionskette (Atomare Ausführung) *</label>
+                            <label class="mb-0"><?= _e('admin_templates.macros.modal.field_actions') ?></label>
                             <button type="button" class="btn btn-outline btn-xs" id="btn-add-macro-step">
-                                <?= svg_icon('plus') ?> Schritt hinzufügen
+                                <?= svg_icon('plus') ?> <?= _e('admin_templates.macros.modal.btn_add_step') ?>
                             </button>
                         </div>
                         <div id="macro-steps-container" class="adm-macro-steps"></div>
@@ -280,14 +280,14 @@ $initialActionsJson = json_encode($initialActions, JSON_UNESCAPED_UNICODE);
                     <div class="form-group mb-0">
                         <label class="adm-macro-check-label">
                             <input type="checkbox" name="is_active" value="1" <?= ($editMacro === null || $editMacro->isActive) ? 'checked' : '' ?>>
-                            <span>Makro ist aktiv und in der Ticketbearbeitung ausführbar</span>
+                            <span><?= _e('admin_templates.macros.modal.field_active') ?></span>
                         </label>
                     </div>
 
                     <div class="form-actions-end">
-                        <button type="button" class="btn btn-outline" data-modal-close="modal-macro-form">Abbrechen</button>
+                        <button type="button" class="btn btn-outline" data-modal-close="modal-macro-form"><?= _e('admin_templates.common.cancel') ?></button>
                         <button type="submit" class="btn btn-primary">
-                            <?= svg_icon('check') ?> <?= $editMacro !== null ? 'Makro-Änderungen speichern' : 'Aktions-Makro speichern' ?>
+                            <?= svg_icon('check') ?> <?= $editMacro !== null ? _e('admin_templates.macros.modal.btn_save_edit') : _e('admin_templates.macros.modal.btn_save_create') ?>
                         </button>
                     </div>
                 </form>

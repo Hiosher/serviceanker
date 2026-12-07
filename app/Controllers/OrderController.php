@@ -4,7 +4,9 @@ declare(strict_types=1);
 namespace App\Controllers;
 
 use App\Core\Request;
+use App\Core\Response;
 use App\Core\Session;
+use App\Core\Translator;
 use App\Core\View;
 use App\Enums\SystemModule;
 use App\Repositories\ChangeManagementRepository;
@@ -30,7 +32,7 @@ final readonly class OrderController
 
         $userId    = (int) Session::get('user_id', 0);
         if ($userId <= 0) {
-            Response::abort(403, 'Nicht authentifiziert.');
+            Response::abort($request, 403, Translator::trans('portal.messages.unauthenticated'));
             return;
         }
         $roleSlug  = (string) Session::get('base_role', Session::get('role_slug', 'requester'));
@@ -68,7 +70,7 @@ final readonly class OrderController
         }
 
         View::render('orders/index', [
-            'pageTitle'              => 'Aufträge & Anträge – ServiceAnker',
+            'pageTitle'              => Translator::trans('portal.page_titles.orders'),
             'activeTab'              => $activeTab,
             'isTicketingEnabled'     => $isTicketingEnabled,
             'isIrmEnabled'           => $isIrmEnabled,

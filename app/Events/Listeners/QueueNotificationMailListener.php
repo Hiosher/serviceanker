@@ -3,6 +3,9 @@ declare(strict_types=1);
 
 namespace App\Events\Listeners;
 
+use App\Core\Env;
+use App\Core\LocaleContext;
+use App\Core\LocaleRegistry;
 use App\DTOs\EnqueueMailDto;
 use App\Enums\NotificationEvent;
 use App\Enums\SystemEmailTemplate;
@@ -14,14 +17,17 @@ use App\Events\TicketTransferredEvent;
 use App\Repositories\SlaRepository;
 use App\Repositories\UserRepository;
 use App\Services\EmailTemplateService;
+use App\Services\LocaleService;
 use App\Services\NotificationPreferenceService;
+use Throwable;
 
 /**
- * Observer-Listener (Meilenstein 3 / Architekturregel 7):
+ * Observer-Listener (Meilenstein 3 / Architekturregel 7 / F-074):
  * Reiht ausgehende E-Mail-Benachrichtigungen bei Ticket-Erstellung, Statuswechseln
- * und Zuweisungen asynchron in die Datenbank-Warteschlange (`mail_queue`) ein.
+ * und Zuweisungen in der persönlichen Empfängersprache asynchron in `mail_queue` ein.
  *
- * WICHTIG: Baut niemals synchrone SMTP-Verbindungen während eines HTTP-Requests auf!
+ * WICHTIG: Baut niemals synchrone SMTP-Verbindungen während eines HTTP-Requests auf
+ * und mutiert dank `LocaleContext::runWithLocale()` niemals die Session-Sprache des Bearbeiters.
  */
 final readonly class QueueNotificationMailListener implements EventListenerInterface
 {
@@ -30,6 +36,7 @@ final readonly class QueueNotificationMailListener implements EventListenerInter
         private UserRepository $userRepository,
         private ?NotificationPreferenceService $notificationPreferenceService = null,
         private ?EmailTemplateService $emailTemplateService = null,
+        private ?LocaleService $localeService = null,
     ) {}
 
     public function handle(object $event): void
@@ -68,17 +75,21 @@ final readonly class QueueNotificationMailListener implements EventListenerInter
             return;
         }
 
-        $vars = [
-            'recipient_name'  => $agent->fullName(),
-            'ticket_number'   => $ticket->ticketNumber,
-            'ticket_title'    => $ticket->title,
-            'ticket_type'     => $ticket->type->label(),
-            'ticket_priority' => $ticket->priority->label(),
-            'ticket_status'   => $ticket->status->label(),
-            'ticket_category' => $ticket->category,
-        ];
+        $targetLocale = $this->resolveRecipientLocale($agent->locale);
+        $rendered     = LocaleContext::runWithLocale($targetLocale, function () use ($ticket, $agent, $targetLocale): array {
+            $vars = [
+                'recipient_name'  => $agent->fullName(),
+                'ticket_number'   => $ticket->ticketNumber,
+                'ticket_title'    => $ticket->title,
+                'ticket_type'     => $ticket->type->label(),
+                'ticket_priority' => $ticket->priority->label(),
+                'ticket_status'   => $ticket->status->label(),
+                'ticket_category' => $ticket->category,
+            ];
 
-        $rendered = $this->renderTemplate(SystemEmailTemplate::TICKET_ASSIGNED, $vars, $ticket->serviceCenterId);
+            return $this->renderTemplate(SystemEmailTemplate::TICKET_ASSIGNED, $vars, $ticket->serviceCenterId, $targetLocale);
+        });
+
         if (!$rendered['shouldSend']) {
             return;
         }
@@ -112,17 +123,21 @@ final readonly class QueueNotificationMailListener implements EventListenerInter
             return;
         }
 
-        $vars = [
-            'recipient_name'  => $requester->fullName(),
-            'ticket_number'   => $ticket->ticketNumber,
-            'ticket_title'    => $ticket->title,
-            'ticket_type'     => $ticket->type->label(),
-            'ticket_category' => $ticket->category,
-            'ticket_priority' => $ticket->priority->label(),
-            'ticket_status'   => $ticket->status->label(),
-        ];
+        $targetLocale = $this->resolveRecipientLocale($requester->locale);
+        $rendered     = LocaleContext::runWithLocale($targetLocale, function () use ($ticket, $requester, $targetLocale): array {
+            $vars = [
+                'recipient_name'  => $requester->fullName(),
+                'ticket_number'   => $ticket->ticketNumber,
+                'ticket_title'    => $ticket->title,
+                'ticket_type'     => $ticket->type->label(),
+                'ticket_category' => $ticket->category,
+                'ticket_priority' => $ticket->priority->label(),
+                'ticket_status'   => $ticket->status->label(),
+            ];
 
-        $rendered = $this->renderTemplate(SystemEmailTemplate::TICKET_CREATED, $vars, $ticket->serviceCenterId);
+            return $this->renderTemplate(SystemEmailTemplate::TICKET_CREATED, $vars, $ticket->serviceCenterId, $targetLocale);
+        });
+
         if (!$rendered['shouldSend']) {
             return;
         }
@@ -155,23 +170,27 @@ final readonly class QueueNotificationMailListener implements EventListenerInter
             return;
         }
 
-        $commentText = ($event->comment !== null && trim($event->comment) !== '') ? trim($event->comment) : '';
+        $commentText    = ($event->comment !== null && trim($event->comment) !== '') ? trim($event->comment) : '';
         $resolutionText = ($ticket->resolutionSummary !== null && trim($ticket->resolutionSummary) !== '' && !$event->newStatus->isOpen())
             ? trim($ticket->resolutionSummary)
             : '';
 
-        $vars = [
-            'recipient_name'     => $requester->fullName(),
-            'ticket_number'      => $ticket->ticketNumber,
-            'ticket_title'       => $ticket->title,
-            'previous_status'    => $event->previousStatus->label(),
-            'new_status'         => $event->newStatus->label(),
-            'sla_paused'         => $event->newStatus->pausesSla(),
-            'comment'            => $commentText,
-            'resolution_summary' => $resolutionText,
-        ];
+        $targetLocale = $this->resolveRecipientLocale($requester->locale);
+        $rendered     = LocaleContext::runWithLocale($targetLocale, function () use ($ticket, $requester, $event, $commentText, $resolutionText, $targetLocale): array {
+            $vars = [
+                'recipient_name'     => $requester->fullName(),
+                'ticket_number'      => $ticket->ticketNumber,
+                'ticket_title'       => $ticket->title,
+                'previous_status'    => $event->previousStatus->label(),
+                'new_status'         => $event->newStatus->label(),
+                'sla_paused'         => $event->newStatus->pausesSla(),
+                'comment'            => $commentText,
+                'resolution_summary' => $resolutionText,
+            ];
 
-        $rendered = $this->renderTemplate(SystemEmailTemplate::TICKET_STATUS_CHANGED, $vars, $ticket->serviceCenterId);
+            return $this->renderTemplate(SystemEmailTemplate::TICKET_STATUS_CHANGED, $vars, $ticket->serviceCenterId, $targetLocale);
+        });
+
         if (!$rendered['shouldSend']) {
             return;
         }
@@ -208,17 +227,22 @@ final readonly class QueueNotificationMailListener implements EventListenerInter
             return;
         }
 
-        $vars = [
-            'target_center_name' => $targetCenter->name,
-            'source_center_name' => $sourceCenter->name,
-            'ticket_number'      => $ticket->ticketNumber,
-            'ticket_title'       => $ticket->title,
-            'ticket_priority'    => $ticket->priority->label(),
-            'ticket_status'      => $ticket->status->label(),
-            'transfer_reason'    => $event->transferReason,
-        ];
+        // Verteiler-/Service-Center-Kontaktadresse ohne Benutzerkonto → Instanz-Standardsprache (F-074 §5.2)
+        $targetLocale = $this->resolveInstanceDefaultLocale();
+        $rendered     = LocaleContext::runWithLocale($targetLocale, function () use ($ticket, $targetCenter, $sourceCenter, $event, $targetLocale): array {
+            $vars = [
+                'target_center_name' => $targetCenter->name,
+                'source_center_name' => $sourceCenter->name,
+                'ticket_number'      => $ticket->ticketNumber,
+                'ticket_title'       => $ticket->title,
+                'ticket_priority'    => $ticket->priority->label(),
+                'ticket_status'      => $ticket->status->label(),
+                'transfer_reason'    => $event->transferReason,
+            ];
 
-        $rendered = $this->renderTemplate(SystemEmailTemplate::TICKET_TRANSFERRED, $vars, $targetCenter->id);
+            return $this->renderTemplate(SystemEmailTemplate::TICKET_TRANSFERRED, $vars, $targetCenter->id, $targetLocale);
+        });
+
         if (!$rendered['shouldSend']) {
             return;
         }
@@ -243,10 +267,14 @@ final readonly class QueueNotificationMailListener implements EventListenerInter
      * @param array<string, string|int|float|bool|null> $variables
      * @return array{shouldSend: bool, subject: string, body: string}
      */
-    private function renderTemplate(SystemEmailTemplate $template, array $variables, ?int $serviceCenterId): array
-    {
+    private function renderTemplate(
+        SystemEmailTemplate $template,
+        array $variables,
+        ?int $serviceCenterId,
+        ?string $locale = null,
+    ): array {
         if ($this->emailTemplateService !== null) {
-            $rendered = $this->emailTemplateService->renderTemplate($template, $variables, $serviceCenterId);
+            $rendered = $this->emailTemplateService->renderTemplate($template, $variables, $serviceCenterId, $locale);
             return [
                 'shouldSend' => $rendered->shouldSend,
                 'subject'    => $rendered->subject,
@@ -254,12 +282,41 @@ final readonly class QueueNotificationMailListener implements EventListenerInter
             ];
         }
 
-        $variables['signature'] = $template->defaultSignatureFallback();
+        $variables['signature'] = $template->defaultSignatureFallback($locale);
         return [
             'shouldSend' => true,
-            'subject'    => trim(EmailTemplateService::interpolate($template->defaultSubject(), $variables)),
-            'body'       => trim(EmailTemplateService::interpolate($template->defaultBody(), $variables)),
+            'subject'    => trim(EmailTemplateService::interpolate($template->defaultSubject($locale), $variables)),
+            'body'       => trim(EmailTemplateService::interpolate($template->defaultBody($locale), $variables)),
         ];
     }
-}
 
+    private function resolveRecipientLocale(?string $userLocale): string
+    {
+        if ($userLocale !== null) {
+            $clean = trim($userLocale);
+            if (LocaleRegistry::isValidCode($clean) && LocaleRegistry::has($clean)) {
+                return $clean;
+            }
+        }
+
+        return $this->resolveInstanceDefaultLocale();
+    }
+
+    private function resolveInstanceDefaultLocale(): string
+    {
+        if ($this->localeService !== null) {
+            try {
+                return $this->localeService->getSettings()->defaultLocale;
+            } catch (Throwable) {
+                // Fallback auf APP_LOCALE / de bei isolierten Unit-Tests
+            }
+        }
+
+        $envLocale = trim((string) Env::get('APP_LOCALE', LocaleRegistry::DEFAULT_FALLBACK_LOCALE));
+        if (LocaleRegistry::isValidCode($envLocale) && LocaleRegistry::has($envLocale)) {
+            return $envLocale;
+        }
+
+        return LocaleRegistry::DEFAULT_FALLBACK_LOCALE;
+    }
+}

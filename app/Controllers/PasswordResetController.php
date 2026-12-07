@@ -6,6 +6,7 @@ namespace App\Controllers;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
+use App\Core\Translator;
 use App\Core\View;
 use App\Exceptions\ValidationException;
 use App\Services\PasswordResetService;
@@ -23,7 +24,7 @@ final readonly class PasswordResetController
         }
 
         View::render('auth/forgot_password', [
-            'pageTitle' => 'Kennwort vergessen – ServiceAnker',
+            'pageTitle' => Translator::trans('auth.controller.forgot_page_title'),
         ], 'layouts/guest');
     }
 
@@ -39,7 +40,7 @@ final readonly class PasswordResetController
 
         Session::flash(
             'info',
-            'Falls ein passendes lokales Benutzerkonto existiert, wurde eine E-Mail mit einem Link zum Zurücksetzen des Kennworts versendet.'
+            Translator::trans('auth.controller.forgot_password_sent')
         );
         Response::redirect('/login');
     }
@@ -53,14 +54,14 @@ final readonly class PasswordResetController
         try {
             $verified = $this->passwordResetService->verifyToken($token);
             View::render('auth/reset_password', [
-                'pageTitle' => 'Neues Kennwort festlegen – ServiceAnker',
+                'pageTitle' => Translator::trans('auth.controller.reset_page_title'),
                 'token'     => $token,
                 'user'      => $verified['user'],
             ], 'layouts/guest');
         } catch (ValidationException $e) {
             View::render('auth/reset_invalid', [
-                'pageTitle' => 'Kennwort-Reset ungültig – ServiceAnker',
-                'title'     => 'Kennwort-Reset nicht möglich',
+                'pageTitle' => Translator::trans('auth.controller.reset_invalid_page_title'),
+                'title'     => Translator::trans('auth.controller.reset_invalid_title'),
                 'message'   => $e->getMessage(),
             ], 'layouts/guest');
         }
@@ -82,7 +83,7 @@ final readonly class PasswordResetController
 
             Session::flash(
                 'success',
-                'Dein Kennwort wurde erfolgreich aktualisiert. Du kannst dich jetzt mit deinem neuen Kennwort anmelden.'
+                Translator::trans('auth.controller.password_reset_success')
             );
             Response::redirect('/login');
         } catch (ValidationException $e) {

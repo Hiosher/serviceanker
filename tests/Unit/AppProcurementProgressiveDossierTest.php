@@ -345,20 +345,32 @@ class AppProcurementProgressiveDossierTest
         $this->assertions += 3;
 
         // 2. Intake-Angaben im Kopfbereich
-        $this->assertTrue(str_contains($content, 'Antragsangaben &amp; Fachfragen des Antragstellers'), 'Intake muss im Kopfbereich aufgeführt sein');
+        $this->assertTrue(
+            str_contains($content, "procurement.show.sidebar_intake_heading")
+            && \App\Core\Translator::trans('procurement.show.sidebar_intake_heading', [], 'de') === 'Antragsangaben & Fachfragen des Antragstellers',
+            'Intake muss im Kopfbereich aufgeführt sein'
+        );
         $this->assertTrue(str_contains($content, 'count($procurement->intakeData)'), 'Intake-Felderzahl muss im Kopfbereich stehen');
         $this->assertions += 2;
 
         // 3. Abgeschlossene Phasen & Prüfberichte im Kopfbereich
-        $this->assertTrue(str_contains($content, 'Abgeschlossene Phasen &amp; Freigabeprotokoll'), 'Abgeschlossene Phasen müssen im Kopfbereich dargestellt werden');
+        $this->assertTrue(
+            str_contains($content, "procurement.show.sidebar_stages_heading")
+            && \App\Core\Translator::trans('procurement.show.sidebar_stages_heading', [], 'de') === 'Abgeschlossene Phasen & Freigabeprotokoll',
+            'Abgeschlossene Phasen müssen im Kopfbereich dargestellt werden'
+        );
         $this->assertTrue(str_contains($content, 'isLatestClosed'), 'isLatestClosed muss geprüft werden');
         $this->assertTrue(str_contains($content, '$isLatestClosed'), 'Reopen-Button darf nur an der zuletzt geschlossenen Phase erscheinen');
         $this->assertions += 3;
 
         // 4. Prüfer-Cockpit ganz oben vor Kopfkarte
-        $cockpitPos = strpos($content, 'Fachprüfer-Cockpit (Mein Prüf-Fokus)');
+        $cockpitPos = strpos($content, 'procurement.show.cockpit_title');
         $dossierHeadPos = strpos($content, '<!-- Dossier-Kopfbereich -->');
-        $this->assertTrue($cockpitPos !== false && $dossierHeadPos !== false, 'Beide Marker müssen vorhanden sein');
+        $this->assertTrue(
+            $cockpitPos !== false && $dossierHeadPos !== false
+            && \App\Core\Translator::trans('procurement.show.cockpit_title', [], 'de') === 'Fachprüfer-Cockpit (Mein Prüf-Fokus)',
+            'Beide Marker müssen vorhanden sein'
+        );
         $this->assertTrue($cockpitPos < $dossierHeadPos, 'Fachprüfer-Cockpit muss vor dem Dossier-Kopfbereich stehen');
         $this->assertions += 2;
 
@@ -367,7 +379,11 @@ class AppProcurementProgressiveDossierTest
         $this->assertions++;
 
         // 6. Konsolidierter Kommunikationsbereich
-        $this->assertTrue(str_contains($content, 'Verfahrenskommunikation &amp; Rückfragen'), 'Konsolidierter Kommunikationsbereich muss existieren');
+        $this->assertTrue(
+            str_contains($content, "procurement.show.comm_section_title")
+            && \App\Core\Translator::trans('procurement.show.comm_section_title', [], 'de') === 'Verfahrenskommunikation & Rückfragen',
+            'Konsolidierter Kommunikationsbereich muss existieren'
+        );
         $this->assertFalse(str_contains($content, '<div class="grid-two-col mb-5" style="align-items:start;margin-bottom:2rem;">'), 'Alte zweispaltige Box mit redundanter Intake-Box muss entfernt sein');
         $this->assertions += 2;
 

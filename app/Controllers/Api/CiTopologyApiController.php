@@ -6,6 +6,7 @@ namespace App\Controllers\Api;
 use App\Core\Database;
 use App\Core\Request;
 use App\Core\Response;
+use App\Core\Translator;
 use App\Repositories\CiTopologyRepository;
 use App\Repositories\CmdbRepository;
 use App\Services\CiTopologyService;
@@ -51,7 +52,7 @@ final readonly class CiTopologyApiController
             $graph = $this->topologyService->getTopologyGraph($id, $depth);
             Response::jsonSuccess($graph);
         } catch (Throwable $e) {
-            Response::jsonError('Fehler beim Laden des Topologie-Graphen: ' . $e->getMessage(), 500);
+            Response::jsonError(Translator::trans('cmdb.messages.api_topology_error', ['message' => $e->getMessage()]), 500);
         }
     }
 
@@ -67,7 +68,7 @@ final readonly class CiTopologyApiController
             $result = $this->topologyService->calculateBlastRadius($id, $distance);
             Response::jsonSuccess($result);
         } catch (Throwable $e) {
-            Response::jsonError('Fehler bei der Berechnung des Blast-Radius: ' . $e->getMessage(), 500);
+            Response::jsonError(Translator::trans('cmdb.messages.api_blast_radius_error', ['message' => $e->getMessage()]), 500);
         }
     }
 }

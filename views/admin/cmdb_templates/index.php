@@ -10,12 +10,12 @@ declare(strict_types=1);
 <div class="page-toolbar">
     <div class="page-toolbar-left">
         <a href="/cmdb" class="btn btn-outline btn-sm">
-            <?= svg_icon('arrow-left') ?> Zurück zum Inventar
+            <?= svg_icon('arrow-left') ?> <?= _e('admin_templates.cmdb_templates.index.back_to_cmdb') ?>
         </a>
     </div>
     <div class="page-toolbar-right action-group">
         <a href="/admin/cmdb/templates/create" class="btn btn-primary btn-sm">
-            <?= svg_icon('plus') ?> Neue Vorlage
+            <?= svg_icon('plus') ?> <?= _e('admin_templates.cmdb_templates.index.btn_new') ?>
         </a>
     </div>
 </div>
@@ -25,12 +25,12 @@ declare(strict_types=1);
         <table class="table table-hover mb-0">
             <thead>
                 <tr>
-                    <th>Gerätetyp</th>
-                    <th>Technischer Schlüssel</th>
-                    <th>Definierte Felder</th>
-                    <th>Feld-Vorschau</th>
-                    <th>Letzte Änderung</th>
-                    <th class="text-right">Aktion</th>
+                    <th><?= _e('admin_templates.cmdb_templates.index.th_ci_type') ?></th>
+                    <th><?= _e('admin_templates.cmdb_templates.index.th_technical_key') ?></th>
+                    <th><?= _e('admin_templates.cmdb_templates.index.th_defined_fields') ?></th>
+                    <th><?= _e('admin_templates.cmdb_templates.index.th_field_preview') ?></th>
+                    <th><?= _e('admin_templates.cmdb_templates.index.th_last_modified') ?></th>
+                    <th class="text-right"><?= _e('admin_templates.common.action') ?></th>
                 </tr>
             </thead>
             <tbody>
@@ -51,9 +51,9 @@ declare(strict_types=1);
                         </td>
                         <td>
                             <?php if (count($fields) > 0): ?>
-                                <span class="badge badge-primary"><?= (int) count($fields) ?> Feld(er)</span>
+                                <span class="badge badge-primary"><?= _e('admin_templates.cmdb_templates.index.fields_count_badge', ['count' => count($fields)]) ?></span>
                             <?php else: ?>
-                                <span class="badge badge-neutral">Keine Vorlage</span>
+                                <span class="badge badge-neutral"><?= _e('admin_templates.cmdb_templates.index.no_template') ?></span>
                             <?php endif; ?>
                         </td>
                         <td>
@@ -65,24 +65,24 @@ declare(strict_types=1);
                                         </span>
                                     <?php endforeach; ?>
                                     <?php if (count($fields) > 4): ?>
-                                        <span class="badge badge-info">+<?= (int) (count($fields) - 4) ?> weitere</span>
+                                        <span class="badge badge-info"><?= _e('admin_templates.cmdb_templates.index.more_fields', ['count' => count($fields) - 4]) ?></span>
                                     <?php endif; ?>
                                 </div>
                             <?php else: ?>
-                                <span class="text-muted">Standard (nur Freitext-JSON)</span>
+                                <span class="text-muted"><?= _e('admin_templates.cmdb_templates.index.default_free_json') ?></span>
                             <?php endif; ?>
                         </td>
                         <td class="text-mono">
-                            <?= $template?->updatedAt ? e(\App\Core\View::formatLocal($template->updatedAt, 'd.m.Y H:i')) : '–' ?>
+                            <?= $template?->updatedAt ? e(format_datetime($template->updatedAt)) : '–' ?>
                         </td>
                         <td class="text-right">
                             <?php if (count($fields) > 0): ?>
                                 <a href="/admin/cmdb/templates/<?= e($type->value) ?>" class="btn btn-outline btn-sm">
-                                    <?= svg_icon('edit') ?> Vorlage bearbeiten
+                                    <?= svg_icon('edit') ?> <?= _e('admin_templates.cmdb_templates.index.btn_edit_template') ?>
                                 </a>
                             <?php else: ?>
                                 <a href="/admin/cmdb/templates/create?type=<?= e($type->value) ?>" class="btn btn-secondary btn-sm">
-                                    <?= svg_icon('plus') ?> Vorlage erstellen
+                                    <?= svg_icon('plus') ?> <?= _e('admin_templates.cmdb_templates.index.btn_create_template') ?>
                                 </a>
                             <?php endif; ?>
                         </td>

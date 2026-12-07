@@ -10,6 +10,7 @@ declare(strict_types=1);
  *
  * Aufruf:
  *   php cli/setup_baremetal.php                  (Interaktiver geführter Wizard)
+ *   php cli/setup_baremetal.php --locale=en      (Mit vorgewählter Initialsprache de|en)
  *   php cli/setup_baremetal.php --check          (Nur Pre-Flight-Prüfung)
  *   php cli/setup_baremetal.php --generate-only  (Nur VHost-, IIS- & Worker-Dateien erzeugen)
  */
@@ -46,6 +47,18 @@ $modeCheck          = in_array('--check', $args, true);
 $modeGenerateOnly   = in_array('--generate-only', $args, true);
 $modeNonInteractive = in_array('--non-interactive', $args, true);
 $forceIis           = in_array('--iis', $args, true) || in_array('--webserver=iis', $args, true);
+
+$cliLocale = null;
+foreach ($args as $argIndex => $argValue) {
+    if (str_starts_with($argValue, '--locale=')) {
+        $cliLocale = substr($argValue, strlen('--locale='));
+    } elseif ($argValue === '--locale' && isset($args[$argIndex + 1])) {
+        $cliLocale = $args[$argIndex + 1];
+    }
+}
+$envLocale = (string) \App\Core\Env::get('APP_LOCALE', 'de');
+$defaultLocale = \App\Services\BareMetalSetupService::normalizeLocale($cliLocale ?? $envLocale);
+$service->setAppLocale($defaultLocale);
 
 echo "=========================================================" . PHP_EOL;
 echo "  ServiceAnker – Nativer Bare-Metal-Setup-Assistent     " . PHP_EOL;
@@ -138,6 +151,23 @@ $askSecret = function (string $prompt): string {
 
 echo PHP_EOL . "2. System- & Webserver-Konfiguration:" . PHP_EOL;
 echo "---------------------------------------------------------" . PHP_EOL;
+
+if ($cliLocale !== null || $modeNonInteractive) {
+    $appLocale = $defaultLocale;
+    echo "Initialsprache / Initial Language: {$appLocale}" . PHP_EOL . PHP_EOL;
+} else {
+    echo "Initialsprache / Initial Language:" . PHP_EOL;
+    echo " [1] Deutsch (de) [Standard]" . PHP_EOL;
+    echo " [2] English (en)" . PHP_EOL;
+    $defaultLangChoice = ($defaultLocale === 'en') ? '2' : '1';
+    $langChoice = strtolower($ask("Auswahl / Choice [1/2 oder de/en]", $defaultLangChoice));
+    $appLocale = match ($langChoice) {
+        '2', 'en', 'english' => 'en',
+        default              => 'de',
+    };
+    echo PHP_EOL;
+}
+$service->setAppLocale($appLocale);
 
 echo "Ziel-Webserver / Plattform:" . PHP_EOL;
 echo " [1] Apache 2.4 (Linux Bare-Metal)" . PHP_EOL;
@@ -234,8 +264,8 @@ if ($test['success']) {
 }
 
 echo PHP_EOL . "4. Schreibe Konfiguration (.env)..." . PHP_EOL;
-$key = $service->writeEnvFile($cfg);
-echo "✅ .env erfolgreich geschrieben (APP_KEY: " . substr($key, 0, 8) . "...)" . PHP_EOL;
+$key = $service->writeEnvFile($cfg, appLocale: $appLocale);
+echo "✅ .env erfolgreich geschrieben (APP_LOCALE={$appLocale}, APP_KEY: " . substr($key, 0, 8) . "...)" . PHP_EOL;
 
 echo PHP_EOL . "5. Erzeuge produktionsfertige Service- & Webserver-Dateien..." . PHP_EOL;
 $files = $service->generateConfigurations($cfg);
@@ -257,7 +287,7 @@ if (strtolower($doMigrate) === 'j' || strtolower($doMigrate) === 'y') {
     \App\Core\Env::load($envFile);
     \App\Core\Database::resetInstance();
 
-    $migRes = $service->initializeDatabase($withTestData);
+    $migRes = $service->initializeDatabase($withTestData, $appLocale);
     if ($migRes['success']) {
         echo "✅ " . $migRes['message'] . PHP_EOL;
     } else {

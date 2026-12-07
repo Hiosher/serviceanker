@@ -9,6 +9,7 @@ use App\Core\Env;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
+use App\Core\Translator;
 use App\Core\View;
 use App\DTOs\RecordAuditLogDto;
 use App\DTOs\SaveOidcConfigDto;
@@ -46,7 +47,7 @@ final readonly class OidcSecurityController
             : $request->scheme() . '://' . $request->host() . '/auth/oidc/callback';
 
         View::render('admin/security/sso', [
-            'pageTitle'   => 'SSO & Multi-Faktor-Authentifizierung – ServiceAnker',
+            'pageTitle'   => Translator::trans('admin_settings.sso.page_title'),
             'config'      => $config,
             'roles'       => $roles,
             'redirectUri' => $redirectUri,
@@ -79,7 +80,7 @@ final readonly class OidcSecurityController
         }
 
         if ($isEnabled && ($discoveryUrl === '' || $clientId === '')) {
-            Session::flash('error', 'Discovery-URL und Client-ID müssen angegeben werden, um SSO zu aktivieren.');
+            Session::flash('error', Translator::trans('admin_settings.sso.flash.discovery_client_required'));
             Response::redirect('/admin/security/sso');
         }
 
@@ -100,7 +101,7 @@ final readonly class OidcSecurityController
         $effectiveDefaultRoleId = $defaultRoleId > 0 ? $defaultRoleId : 1;
         $defaultRole = $this->roleRepository->findById($effectiveDefaultRoleId);
         if ($defaultRole === null) {
-            Session::flash('error', 'Die ausgewählte OIDC-Standardrolle existiert nicht.');
+            Session::flash('error', Translator::trans('admin_settings.sso.flash.default_role_not_found'));
             Response::redirect('/admin/security/sso');
         }
         $dualControlSlugs = RoleService::DUAL_CONTROL_PERMISSIONS;
@@ -117,7 +118,7 @@ final readonly class OidcSecurityController
             || in_array($defaultRole->slug, ['admin', 'revisor'], true)
             || array_intersect($defaultRolePerms, $dualControlSlugs) !== []
         ) {
-            Session::flash('error', 'Privilegierte Rollen (Admin, Revisor oder Rollen mit 4AP-Rechten) dürfen aus Sicherheitsgründen nicht als OIDC-Standardrolle konfiguriert werden.');
+            Session::flash('error', Translator::trans('admin_settings.sso.flash.privileged_default_role'));
             Response::redirect('/admin/security/sso');
         }
 
@@ -158,9 +159,9 @@ final readonly class OidcSecurityController
                 userAgent:   $request->userAgent(),
             ));
 
-            Session::flash('success', 'Sicherheitskonfiguration (OIDC SSO & MFA-Richtlinien) erfolgreich gespeichert.');
+            Session::flash('success', Translator::trans('admin_settings.sso.flash.saved'));
         } catch (Throwable $e) {
-            Session::flash('error', 'Fehler beim Speichern der Konfiguration: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('admin_settings.sso.flash.save_error', ['message' => $e->getMessage()]));
         }
 
         Response::redirect('/admin/security/sso');
@@ -187,13 +188,13 @@ final readonly class OidcSecurityController
         $adminUserId  = (int) Session::get('user_id', 0);
 
         if ($targetUserId <= 0) {
-            Session::flash('error', 'Ungültige Benutzer-ID.');
+            Session::flash('error', Translator::trans('admin_settings.sso.flash.invalid_user_id'));
             Response::redirect('/admin/users');
         }
 
         $user = $this->userRepository->findById($targetUserId);
         if ($user === null) {
-            Session::flash('error', 'Benutzer nicht gefunden.');
+            Session::flash('error', Translator::trans('admin_settings.sso.flash.user_not_found'));
             Response::redirect('/admin/users');
         }
 
@@ -205,9 +206,9 @@ final readonly class OidcSecurityController
                 userAgent:    $request->userAgent(),
             );
 
-            Session::flash('success', "Zwei-Faktor-Authentifizierung für '{$user->username}' wurde erfolgreich zurückgesetzt.");
+            Session::flash('success', Translator::trans('admin_settings.sso.flash.mfa_reset_success', ['username' => $user->username]));
         } catch (Throwable $e) {
-            Session::flash('error', 'Fehler beim Zurücksetzen der MFA: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('admin_settings.sso.flash.mfa_reset_error', ['message' => $e->getMessage()]));
         }
 
         Response::redirect('/admin/users');

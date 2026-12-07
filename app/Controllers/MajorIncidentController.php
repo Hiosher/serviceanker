@@ -6,6 +6,7 @@ namespace App\Controllers;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
+use App\Core\Translator;
 use App\Core\View;
 use App\DTOs\MajorIncident\AddTimelineEntryDto;
 use App\DTOs\MajorIncident\AssignResponderDto;
@@ -44,7 +45,7 @@ final readonly class MajorIncidentController
         $isResponder = $this->majorIncidentRepository->isUserResponderInAnyMajorIncident($userId);
 
         if (!$hasGlobalView && !$isResponder) {
-            Session::flash('error', 'Zugriff verweigert: Du hast keine Berechtigung für das Krisen-Cockpit.');
+            Session::flash('error', Translator::trans('problems.major_incidents.messages.cockpit_denied'));
             Response::redirect('/tickets');
             return;
         }
@@ -80,7 +81,7 @@ final readonly class MajorIncidentController
         $avgMttr = $this->majorIncidentService->getAverageMttrMinutes();
 
         View::render('major_incidents/index', [
-            'pageTitle'    => 'Major Incident Management (MIM) – Krisen-Cockpit',
+            'pageTitle'    => Translator::trans('problems.major_incidents.page_titles.index'),
             'incidents'    => $incidents,
             'totalCount'   => $totalCount,
             'statusCounts' => $statusCounts,
@@ -96,7 +97,7 @@ final readonly class MajorIncidentController
         $ticketId = (int) $id;
         $actorUserId = (int) Session::get('user_id', 0);
         if (!$this->canAccessTicketCenter($ticketId, $actorUserId)) {
-            Response::abort($request, 403, 'Zugriff verweigert: Vertrauliches Service-Center.');
+            Response::abort($request, 403, Translator::trans('problems.major_incidents.messages.confidential_center_denied'));
             return;
         }
 
@@ -132,13 +133,13 @@ final readonly class MajorIncidentController
                 ua: $request->userAgent()
             );
 
-            Session::flash('success', "🚨 Major Incident #{$mi->id} erfolgreich ausgerufen! Der War-Room ist aktiv.");
+            Session::flash('success', Translator::trans('problems.major_incidents.messages.declared', ['id' => $mi->id]));
             Response::redirect("/major-incidents/{$mi->id}/war-room");
         } catch (ValidationException $e) {
             Session::flash('error', $e->getMessage());
             Response::redirect("/tickets/{$ticketId}");
         } catch (Throwable $e) {
-            Session::flash('error', "Fehler beim Ausrufen des Major Incidents: " . $e->getMessage());
+            Session::flash('error', Translator::trans('problems.major_incidents.messages.declare_error', ['message' => $e->getMessage()]));
             Response::redirect("/tickets/{$ticketId}");
         }
     }
@@ -152,19 +153,19 @@ final readonly class MajorIncidentController
         $isResponder = $this->majorIncidentRepository->findResponder($miId, $userId) !== null;
 
         if (!$hasGlobalView && !$isResponder) {
-            Session::flash('error', 'Zugriff verweigert: Du bist kein zugewiesener Responder für diesen War-Room.');
+            Session::flash('error', Translator::trans('problems.major_incidents.messages.war_room_denied'));
             Response::redirect('/tickets');
             return;
         }
 
         $incident = $this->majorIncidentService->getMajorIncident($miId);
         if ($incident === null) {
-            Session::flash('error', "Major Incident #{$miId} nicht gefunden.");
+            Session::flash('error', Translator::trans('problems.major_incidents.messages.not_found', ['id' => $miId]));
             Response::redirect('/major-incidents');
             return;
         }
         if (!$this->canAccessTicketCenter($incident->ticketId, $userId)) {
-            Response::abort($request, 403, 'Zugriff verweigert: Vertrauliches Service-Center.');
+            Response::abort($request, 403, Translator::trans('problems.major_incidents.messages.confidential_center_denied'));
             return;
         }
 
@@ -180,7 +181,10 @@ final readonly class MajorIncidentController
         $availableStaff = $this->userRepository?->findAssignableStaff() ?? [];
 
         View::render('major_incidents/war_room', [
-            'pageTitle'      => "War-Room: {$incident->ticketNumber} – " . ($incident->ticketTitle ?? 'Großstörung'),
+            'pageTitle'      => Translator::trans('problems.major_incidents.page_titles.war_room', [
+                'number' => $incident->ticketNumber ?? '',
+                'title'  => $incident->ticketTitle ?? Translator::trans('problems.major_incidents.common.major_incident_fallback'),
+            ]),
             'incident'       => $incident,
             'timeline'       => $timeline,
             'currentSort'    => $sort,
@@ -202,12 +206,12 @@ final readonly class MajorIncidentController
         $isResponder = $this->majorIncidentRepository->findResponder($miId, $actorUserId) !== null;
 
         if (!$hasContribute && !$isResponder) {
-            Session::flash('error', 'Zugriff verweigert: Du bist nicht berechtigt, im War-Room-Protokoll zu schreiben.');
+            Session::flash('error', Translator::trans('problems.major_incidents.messages.contribute_denied'));
             Response::redirect("/major-incidents/{$miId}/war-room");
             return;
         }
         if (!$this->canAccessMajorIncident($miId, $actorUserId)) {
-            Response::abort($request, 403, 'Zugriff verweigert: Vertrauliches Service-Center.');
+            Response::abort($request, 403, Translator::trans('problems.major_incidents.messages.confidential_center_denied'));
             return;
         }
 
@@ -232,9 +236,9 @@ final readonly class MajorIncidentController
                 ua: $request->userAgent()
             );
 
-            Session::flash('success', 'Eintrag im War-Room-Protokoll erfasst.');
+            Session::flash('success', Translator::trans('problems.major_incidents.messages.timeline_added'));
         } catch (Throwable $e) {
-            Session::flash('error', 'Fehler beim Erfassen: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('problems.major_incidents.messages.timeline_add_error', ['message' => $e->getMessage()]));
         }
 
         Response::redirect("/major-incidents/{$miId}/war-room");
@@ -246,7 +250,7 @@ final readonly class MajorIncidentController
         $entryIdx = (int) $entryId;
         $actorUserId = (int) Session::get('user_id', 0);
         if (!$this->canAccessMajorIncident($miId, $actorUserId)) {
-            Response::abort($request, 403, 'Zugriff verweigert: Vertrauliches Service-Center.');
+            Response::abort($request, 403, Translator::trans('problems.major_incidents.messages.confidential_center_denied'));
             return;
         }
         $isPinned = (bool) $request->input('is_pinned', false);
@@ -260,9 +264,11 @@ final readonly class MajorIncidentController
                 ip: $request->ip(),
                 ua: $request->userAgent()
             );
-            Session::flash('success', $isPinned ? 'Eintrag angepinnt.' : 'Eintrag gelöst.');
+            Session::flash('success', Translator::trans(
+                $isPinned ? 'problems.major_incidents.messages.entry_pinned' : 'problems.major_incidents.messages.entry_unpinned'
+            ));
         } catch (Throwable $e) {
-            Session::flash('error', 'Fehler: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('problems.messages.generic_error', ['message' => $e->getMessage()]));
         }
 
         Response::redirect("/major-incidents/{$miId}/war-room");
@@ -273,7 +279,7 @@ final readonly class MajorIncidentController
         $miId = (int) $id;
         $actorUserId = (int) Session::get('user_id', 0);
         if (!$this->canAccessMajorIncident($miId, $actorUserId)) {
-            Response::abort($request, 403, 'Zugriff verweigert: Vertrauliches Service-Center.');
+            Response::abort($request, 403, Translator::trans('problems.major_incidents.messages.confidential_center_denied'));
             return;
         }
         $message = trim((string) $request->input('message', ''));
@@ -300,9 +306,9 @@ final readonly class MajorIncidentController
                 ua: $request->userAgent()
             );
 
-            Session::flash('success', '📢 Stakeholder-Broadcast erfolgreich übermittelt.');
+            Session::flash('success', Translator::trans('problems.major_incidents.messages.broadcast_sent'));
         } catch (Throwable $e) {
-            Session::flash('error', 'Broadcast-Fehler: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('problems.major_incidents.messages.broadcast_error', ['message' => $e->getMessage()]));
         }
 
         Response::redirect("/major-incidents/{$miId}/war-room");
@@ -313,7 +319,7 @@ final readonly class MajorIncidentController
         $miId = (int) $id;
         $actorUserId = (int) Session::get('user_id', 0);
         if (!$this->canAccessMajorIncident($miId, $actorUserId)) {
-            Response::abort($request, 403, 'Zugriff verweigert: Vertrauliches Service-Center.');
+            Response::abort($request, 403, Translator::trans('problems.major_incidents.messages.confidential_center_denied'));
             return;
         }
         $newStatusStr = (string) $request->input('status', '');
@@ -321,7 +327,7 @@ final readonly class MajorIncidentController
         $note = trim((string) $request->input('note', ''));
 
         if ($newStatus === null) {
-            Session::flash('error', 'Ungültiger Status.');
+            Session::flash('error', Translator::trans('problems.major_incidents.messages.invalid_status'));
             Response::redirect("/major-incidents/{$miId}/war-room");
         }
 
@@ -339,9 +345,9 @@ final readonly class MajorIncidentController
                 ua: $request->userAgent()
             );
 
-            Session::flash('success', "Status auf '{$newStatus->label()}' aktualisiert.");
+            Session::flash('success', Translator::trans('problems.major_incidents.messages.status_updated', ['status' => $newStatus->label()]));
         } catch (Throwable $e) {
-            Session::flash('error', 'Fehler beim Statuswechsel: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('problems.major_incidents.messages.status_change_error', ['message' => $e->getMessage()]));
         }
 
         Response::redirect("/major-incidents/{$miId}/war-room");
@@ -352,7 +358,7 @@ final readonly class MajorIncidentController
         $miId = (int) $id;
         $actorUserId = (int) Session::get('user_id', 0);
         if (!$this->canAccessMajorIncident($miId, $actorUserId)) {
-            Response::abort($request, 403, 'Zugriff verweigert: Vertrauliches Service-Center.');
+            Response::abort($request, 403, Translator::trans('problems.major_incidents.messages.confidential_center_denied'));
             return;
         }
         $userId = (int) $request->input('user_id', 0);
@@ -360,7 +366,7 @@ final readonly class MajorIncidentController
         $role = MIMResponderRole::tryFrom($roleStr) ?? MIMResponderRole::TECH_LEAD;
 
         if ($userId <= 0) {
-            Session::flash('error', 'Bitte einen gültigen Benutzer auswählen.');
+            Session::flash('error', Translator::trans('problems.major_incidents.messages.select_valid_user'));
             Response::redirect("/major-incidents/{$miId}/war-room");
         }
 
@@ -378,9 +384,9 @@ final readonly class MajorIncidentController
                 ua: $request->userAgent()
             );
 
-            Session::flash('success', 'Swarm-Mitglied erfolgreich hinzugefügt.');
+            Session::flash('success', Translator::trans('problems.major_incidents.messages.responder_added'));
         } catch (Throwable $e) {
-            Session::flash('error', 'Fehler beim Hinzufügen: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('problems.major_incidents.messages.responder_add_error', ['message' => $e->getMessage()]));
         }
 
         Response::redirect("/major-incidents/{$miId}/war-room");
@@ -392,7 +398,7 @@ final readonly class MajorIncidentController
         $uId = (int) $userId;
         $actorUserId = (int) Session::get('user_id', 0);
         if (!$this->canAccessMajorIncident($miId, $actorUserId)) {
-            Response::abort($request, 403, 'Zugriff verweigert: Vertrauliches Service-Center.');
+            Response::abort($request, 403, Translator::trans('problems.major_incidents.messages.confidential_center_denied'));
             return;
         }
 
@@ -405,9 +411,9 @@ final readonly class MajorIncidentController
                 ua: $request->userAgent()
             );
 
-            Session::flash('success', 'Mitglied aus dem Swarm-Team entfernt.');
+            Session::flash('success', Translator::trans('problems.major_incidents.messages.responder_removed'));
         } catch (Throwable $e) {
-            Session::flash('error', 'Fehler beim Entfernen: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('problems.major_incidents.messages.responder_remove_error', ['message' => $e->getMessage()]));
         }
 
         Response::redirect("/major-incidents/{$miId}/war-room");
@@ -418,19 +424,21 @@ final readonly class MajorIncidentController
         $miId = (int) $id;
         $userId = (int) Session::get('user_id', 0);
         if (!$this->canAccessMajorIncident($miId, $userId)) {
-            Response::abort($request, 403, 'Zugriff verweigert: Vertrauliches Service-Center.');
+            Response::abort($request, 403, Translator::trans('problems.major_incidents.messages.confidential_center_denied'));
             return;
         }
 
         try {
             $report = $this->majorIncidentService->generatePirReport($miId);
         } catch (NotFoundException) {
-            Session::flash('error', "Major Incident #{$miId} nicht gefunden.");
+            Session::flash('error', Translator::trans('problems.major_incidents.messages.not_found', ['id' => $miId]));
             Response::redirect('/major-incidents');
         }
 
         View::render('major_incidents/pir', [
-            'pageTitle' => "Post-Incident Review (PIR) – {$report['majorIncident']->ticketNumber}",
+            'pageTitle' => Translator::trans('problems.major_incidents.page_titles.pir', [
+                'number' => $report['majorIncident']->ticketNumber ?? '',
+            ]),
             'report'    => $report,
         ]);
     }
@@ -440,7 +448,7 @@ final readonly class MajorIncidentController
         $miId = (int) $id;
         $actorUserId = (int) Session::get('user_id', 0);
         if (!$this->canAccessMajorIncident($miId, $actorUserId)) {
-            Response::abort($request, 403, 'Zugriff verweigert: Vertrauliches Service-Center.');
+            Response::abort($request, 403, Translator::trans('problems.major_incidents.messages.confidential_center_denied'));
             return;
         }
         $pirSummary = trim((string) $request->input('pir_summary', ''));
@@ -460,10 +468,10 @@ final readonly class MajorIncidentController
                 ua: $request->userAgent()
             );
 
-            Session::flash('success', '🏁 Post-Incident Review freigegeben und Major Incident abgeschlossen.');
+            Session::flash('success', Translator::trans('problems.major_incidents.messages.pir_closed'));
             Response::redirect("/major-incidents/{$miId}/pir");
         } catch (Throwable $e) {
-            Session::flash('error', 'Fehler beim Abschließen: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('problems.major_incidents.messages.close_error', ['message' => $e->getMessage()]));
             Response::redirect("/major-incidents/{$miId}/pir");
         }
     }

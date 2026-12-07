@@ -6,6 +6,7 @@ namespace App\Controllers;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
+use App\Core\Translator;
 use App\Core\View;
 use App\DTOs\CreateKbArticleDto;
 use App\Exceptions\ValidationException;
@@ -38,7 +39,7 @@ final readonly class KnowledgeBaseController
         }
 
         View::render('kb/index', [
-            'pageTitle'        => 'Wissensdatenbank – ServiceAnker',
+            'pageTitle'        => Translator::trans('kb.page_title'),
             'articles'        => $articles,
             'selectedCategory'=> $category,
             'search'          => $search,
@@ -56,19 +57,19 @@ final readonly class KnowledgeBaseController
             : $this->kbService->getArticleBySlug((string) $slugOrId);
 
         if ($article === null) {
-            Session::flash('error', 'Wissensdatenbank-Artikel nicht gefunden.');
+            Session::flash('error', Translator::trans('kb.messages.not_found'));
             Response::redirect('/kb');
             return;
         }
 
         if (!$article->isPublic && $roleSlug === 'requester') {
-            Session::flash('error', 'Dieser Artikel ist nur für interne IT-Mitarbeiter sichtbar.');
+            Session::flash('error', Translator::trans('kb.messages.internal_only'));
             Response::redirect('/kb');
             return;
         }
 
         View::render('kb/show', [
-            'pageTitle' => $article->title . ' – Wissensdatenbank – ServiceAnker',
+            'pageTitle' => Translator::trans('kb.show_page_title', ['title' => $article->title]),
             'article'   => $article,
         ]);
     }
@@ -89,7 +90,7 @@ final readonly class KnowledgeBaseController
             );
 
             $article = $this->kbService->createArticle($dto);
-            Session::flash('success', "Artikel '{$article->title}' wurde veröffentlicht.");
+            Session::flash('success', Translator::trans('kb.messages.published', ['title' => $article->title]));
             Response::redirect("/kb/{$article->slug}");
         } catch (ValidationException $e) {
             Session::flash('error', $e->getMessage());
@@ -105,13 +106,13 @@ final readonly class KnowledgeBaseController
         if ($request->expectsJson() || $request->isAjax()) {
             Response::json([
                 'success' => true,
-                'data'    => ['message' => 'Feedback erfasst.'],
+                'data'    => ['message' => Translator::trans('kb.messages.feedback_recorded')],
                 'error'   => null,
             ]);
             return;
         }
 
-        Session::flash('success', 'Vielen Dank für deine Rückmeldung!');
+        Session::flash('success', Translator::trans('kb.messages.feedback_thanks'));
         Response::redirect("/kb/{$id}");
     }
 
@@ -131,7 +132,7 @@ final readonly class KnowledgeBaseController
     {
         $roleSlug = (string) Session::get('role_slug', 'requester');
         if (!Session::hasPermission('system.settings') && !in_array($roleSlug, ['admin', 'revisor'], true)) {
-            Session::flash('error', 'Zugriff verweigert: Das Administrator-Handbuch erfordert Administrationsrechte.');
+            Session::flash('error', Translator::trans('kb.messages.admin_manual_denied'));
             Response::redirect('/documentation/user');
             return;
         }

@@ -5,6 +5,7 @@
  * - Ticket-Routing & Dispatching-Regeln (views/admin/routing_rules.php)
  * - Fristenprofile (SLA) & Feiertagskalender (views/admin/sla_profiles.php)
  */
+import { t } from './i18n.js';
 
 const REMOVE_ICON_SVG =
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" aria-hidden="true" class="icon icon-x" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>';
@@ -136,10 +137,10 @@ function initServicesAndBroadcasts() {
             broadcastForm.reset();
             syncFormSelects(broadcastForm);
             if (titleText) {
-                titleText.textContent = 'Neue Meldung';
+                titleText.textContent = t('admin_routing.broadcast_new_title');
             }
             if (bcSubmitBtn) {
-                bcSubmitBtn.textContent = 'Meldung veröffentlichen';
+                bcSubmitBtn.textContent = t('admin_routing.broadcast_publish_btn');
             }
         };
 
@@ -173,7 +174,7 @@ function initServicesAndBroadcasts() {
 
                 broadcastForm.action = '/admin/services/broadcast/' + String(data.id);
                 if (titleText) {
-                    titleText.textContent = 'Meldung #' + String(data.id) + ' bearbeiten';
+                    titleText.textContent = t('admin_routing.broadcast_edit_title', { id: data.id });
                 }
                 if (bcTitle instanceof HTMLInputElement) {
                     bcTitle.value = data.title || '';
@@ -206,7 +207,7 @@ function initServicesAndBroadcasts() {
                     bcShowBanner.checked = Boolean(data.showBannerInPortal);
                 }
                 if (bcSubmitBtn) {
-                    bcSubmitBtn.textContent = 'Änderungen speichern';
+                    bcSubmitBtn.textContent = t('admin_routing.save_changes');
                 }
                 showAppModal(broadcastModal, bcTitle);
             });
@@ -229,10 +230,10 @@ function initServicesAndBroadcasts() {
             serviceForm.reset();
             syncFormSelects(serviceForm);
             if (srvTitleText) {
-                srvTitleText.textContent = 'Dienst anlegen';
+                srvTitleText.textContent = t('admin_routing.service_new_title');
             }
             if (srvSubmitBtn) {
-                srvSubmitBtn.textContent = 'Dienst speichern';
+                srvSubmitBtn.textContent = t('admin_routing.service_save_btn');
             }
         };
 
@@ -266,7 +267,7 @@ function initServicesAndBroadcasts() {
 
                 serviceForm.action = '/admin/services/' + String(data.id);
                 if (srvTitleText) {
-                    srvTitleText.textContent = 'Dienst #' + String(data.id) + ' bearbeiten';
+                    srvTitleText.textContent = t('admin_routing.service_edit_title', { id: data.id });
                 }
                 if (srvName instanceof HTMLInputElement) {
                     srvName.value = data.name || '';
@@ -293,7 +294,7 @@ function initServicesAndBroadcasts() {
                     srvVisible.checked = Boolean(data.isVisiblePublic);
                 }
                 if (srvSubmitBtn) {
-                    srvSubmitBtn.textContent = 'Änderungen speichern';
+                    srvSubmitBtn.textContent = t('admin_routing.save_changes');
                 }
                 showAppModal(serviceModal, srvName);
             });
@@ -330,7 +331,7 @@ function initRoutingRules() {
         titleField.type = 'text';
         titleField.name = 'subtask_title[]';
         titleField.className = 'form-control form-control-sm';
-        titleField.placeholder = 'Titel der Teilaufgabe';
+        titleField.placeholder = t('admin_routing.subtask_title_placeholder');
         titleField.required = true;
         titleField.value = title ? String(title) : '';
 
@@ -338,14 +339,14 @@ function initRoutingRules() {
         groupField.type = 'text';
         groupField.name = 'subtask_group[]';
         groupField.className = 'form-control form-control-sm';
-        groupField.placeholder = 'Gruppe (z. B. IT-Support)';
+        groupField.placeholder = t('admin_routing.subtask_group_placeholder');
         groupField.value = group ? String(group) : '';
 
         const removeBtn = document.createElement('button');
         removeBtn.type = 'button';
         removeBtn.className = 'btn btn-outline btn-xs text-danger btn-remove-subtask';
-        removeBtn.title = 'Entfernen';
-        removeBtn.setAttribute('aria-label', 'Teilaufgabe entfernen');
+        removeBtn.title = t('admin_routing.remove');
+        removeBtn.setAttribute('aria-label', t('admin_routing.remove_subtask_aria'));
         removeBtn.innerHTML = REMOVE_ICON_SVG;
         removeBtn.addEventListener('click', () => {
             lineEl.remove();
@@ -368,7 +369,7 @@ function initRoutingRules() {
         btnCreateRule.dataset.rtBound = 'true';
         btnCreateRule.addEventListener('click', () => {
             if (headingEl) {
-                headingEl.textContent = 'Neue Routing-Regel anlegen';
+                headingEl.textContent = t('admin_routing.rule_new_title');
             }
             formRule.action = '/admin/routing/rules';
             if (editIdInput instanceof HTMLInputElement) editIdInput.value = '';
@@ -411,7 +412,7 @@ function initRoutingRules() {
             }
 
             if (headingEl) {
-                headingEl.textContent = 'Routing-Regel bearbeiten: ' + String(data.name || '');
+                headingEl.textContent = t('admin_routing.rule_edit_title', { name: String(data.name || '') });
             }
             formRule.action = '/admin/routing/rules/update';
             if (editIdInput instanceof HTMLInputElement) editIdInput.value = String(data.id);

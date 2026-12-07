@@ -10,12 +10,12 @@ $csrfToken = \App\Core\Session::getCsrfToken();
 <div class="page-toolbar">
     <div class="page-toolbar-left">
         <a href="/app-procurement" class="btn btn-outline btn-sm">
-            <?= svg_icon('arrow-left') ?> Zu den Beschaffungsverfahren
+            <?= svg_icon('arrow-left') ?> <?= _e('procurement.blueprints_index.btn_back_procurements') ?>
         </a>
     </div>
     <div class="page-toolbar-right action-group">
         <a href="/admin/app-procurement/blueprints/create" class="btn btn-primary btn-sm">
-            <?= svg_icon('plus') ?> Neue Prozessvorlage
+            <?= svg_icon('plus') ?> <?= _e('procurement.blueprints_index.btn_new') ?>
         </a>
     </div>
 </div>
@@ -25,20 +25,20 @@ $csrfToken = \App\Core\Session::getCsrfToken();
         <table class="table table-hover mb-0">
             <thead>
                 <tr>
-                    <th>Prozessvorlage</th>
-                    <th>Kennung</th>
-                    <th class="text-right">Fachfragen</th>
-                    <th class="text-right">Phasen</th>
-                    <th class="text-right">Prüfschritte</th>
-                    <th>Status</th>
-                    <th class="text-right">Aktionen</th>
+                    <th><?= _e('procurement.blueprints_index.col_blueprint') ?></th>
+                    <th><?= _e('procurement.blueprints_index.col_slug') ?></th>
+                    <th class="text-right"><?= _e('procurement.blueprints_index.col_questions') ?></th>
+                    <th class="text-right"><?= _e('procurement.blueprints_index.col_stages') ?></th>
+                    <th class="text-right"><?= _e('procurement.blueprints_index.col_gates') ?></th>
+                    <th><?= _e('procurement.blueprints_index.col_status') ?></th>
+                    <th class="text-right"><?= _e('procurement.blueprints_index.col_actions') ?></th>
                 </tr>
             </thead>
             <tbody>
                 <?php if ($blueprints === []): ?>
                     <tr>
                         <td colspan="7" class="empty-cell">
-                            Noch keine Prozessvorlagen vorhanden. Erstelle eine neue Vorlage über „Neue Prozessvorlage“.
+                            <?= _e('procurement.blueprints_index.empty') ?>
                         </td>
                     </tr>
                 <?php else: ?>
@@ -80,21 +80,21 @@ $csrfToken = \App\Core\Session::getCsrfToken();
                             <td class="text-right"><?= (int) $gateCount ?></td>
                             <td>
                                 <?php if ($bp->isActive): ?>
-                                    <span class="badge badge-success">Aktiv</span>
+                                    <span class="badge badge-success"><?= _e('procurement.common.status_active') ?></span>
                                 <?php else: ?>
-                                    <span class="badge badge-neutral">Inaktiv</span>
+                                    <span class="badge badge-neutral"><?= _e('procurement.common.status_inactive') ?></span>
                                 <?php endif; ?>
                             </td>
                             <td class="text-right adm-bp-actions-cell">
                                 <div class="action-group">
                                     <form method="post" action="/admin/app-procurement/blueprints/<?= (int) $bp->id ?>/clone" class="inline-form">
                                         <input type="hidden" name="_csrf_token" value="<?= e((string) $csrfToken) ?>">
-                                        <button type="submit" class="btn btn-outline btn-sm" title="Diese Prozessvorlage inklusive aller Phasen und Prüfschritte klonen">
-                                            <?= svg_icon('copy') ?> Klonen
+                                        <button type="submit" class="btn btn-outline btn-sm" title="<?= _e('procurement.blueprints_index.btn_clone_title') ?>">
+                                            <?= svg_icon('copy') ?> <?= _e('procurement.blueprints_index.btn_clone') ?>
                                         </button>
                                     </form>
                                     <a href="/admin/app-procurement/blueprints/<?= (int) $bp->id ?>/edit" class="btn btn-outline btn-sm">
-                                        <?= svg_icon('edit') ?> Bearbeiten
+                                        <?= svg_icon('edit') ?> <?= _e('procurement.common.edit') ?>
                                     </a>
                                 </div>
                             </td>

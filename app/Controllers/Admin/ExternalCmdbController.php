@@ -6,6 +6,7 @@ namespace App\Controllers\Admin;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
+use App\Core\Translator;
 use App\Core\View;
 use App\DTOs\ResolveConflictDto;
 use App\DTOs\SaveExternalConnectorDto;
@@ -43,11 +44,11 @@ final readonly class ExternalCmdbController
             $connectors = [];
             $pendingQueueCount = 0;
             $openConflictCount = 0;
-            Session::setFlash('error', 'Hinweis: Die Datenbanktabellen für externe CMDB-Connectors sind noch nicht initialisiert. Bitte führen Sie die Migration 052 aus (z. B. via php cli/migrate.php).');
+            Session::setFlash('error', Translator::trans('cmdb.messages.external_tables_missing'));
         }
 
         View::render('admin/cmdb_external/index', [
-            'pageTitle'         => 'Externe CMDB-Quellen – ServiceAnker',
+            'pageTitle'         => Translator::trans('cmdb.page_titles.external_index'),
             'connectors'        => $connectors,
             'pendingQueueCount' => $pendingQueueCount,
             'openConflictCount' => $openConflictCount,
@@ -59,7 +60,7 @@ final readonly class ExternalCmdbController
     public function create(Request $request): void
     {
         View::render('admin/cmdb_external/form', [
-            'pageTitle'     => 'Neuen Inventar-Connector (CMDB) anlegen – ServiceAnker',
+            'pageTitle'     => Translator::trans('cmdb.page_titles.external_create'),
             'connector'     => null,
             'providers'     => CmdbProviderType::cases(),
             'syncModes'     => CmdbSyncMode::cases(),
@@ -81,7 +82,7 @@ final readonly class ExternalCmdbController
             $isActive = filter_var($request->input('is_active', '0'), FILTER_VALIDATE_BOOL);
 
             if ($name === '' || $apiUrl === '') {
-                throw new ValidationException('Name und API-URL sind Pflichtfelder.');
+                throw new ValidationException(Translator::trans('cmdb.messages.external_required_fields'));
             }
             \App\Core\UrlSafetyValidator::assertSafeOutgoingUrl($apiUrl, allowPrivate: false, resolveDns: true, contextLabel: 'External-CMDB API-URL');
 
@@ -102,7 +103,7 @@ final readonly class ExternalCmdbController
 
             $id = $this->connectorRepository->insert($dto);
 
-            Session::setFlash('success', "Externer CMDB-Connector '{$name}' wurde erfolgreich angelegt.");
+            Session::setFlash('success', Translator::trans('cmdb.messages.external_created', ['name' => $name]));
             Response::redirect('/admin/cmdb/external');
         } catch (Throwable $e) {
             Session::setFlash('error', $e->getMessage());
@@ -116,13 +117,13 @@ final readonly class ExternalCmdbController
         $connector = $this->connectorRepository->findById($id);
 
         if (!$connector) {
-            Session::setFlash('error', "Connector #{$id} wurde nicht gefunden.");
+            Session::setFlash('error', Translator::trans('cmdb.messages.external_not_found', ['id' => $id]));
             Response::redirect('/admin/cmdb/external');
             return;
         }
 
         View::render('admin/cmdb_external/form', [
-            'pageTitle'  => "Connector bearbeiten: {$connector->name} – ServiceAnker",
+            'pageTitle'  => Translator::trans('cmdb.page_titles.external_edit', ['name' => $connector->name]),
             'connector'  => $connector,
             'providers'  => CmdbProviderType::cases(),
             'syncModes'  => CmdbSyncMode::cases(),
@@ -136,7 +137,7 @@ final readonly class ExternalCmdbController
         $connector = $this->connectorRepository->findById($id);
 
         if (!$connector) {
-            Session::setFlash('error', "Connector #{$id} nicht gefunden.");
+            Session::setFlash('error', Translator::trans('cmdb.messages.external_not_found_short', ['id' => $id]));
             Response::redirect('/admin/cmdb/external');
             return;
         }
@@ -144,7 +145,7 @@ final readonly class ExternalCmdbController
         try {
             $existingConnector = $this->connectorRepository->findById($id);
             if ($existingConnector === null) {
-                throw new ValidationException("Connector #{$id} nicht gefunden.");
+                throw new ValidationException(Translator::trans('cmdb.messages.external_not_found_short', ['id' => $id]));
             }
 
             $name = trim((string) $request->input('name', ''));
@@ -158,7 +159,7 @@ final readonly class ExternalCmdbController
             $isActive = filter_var($request->input('is_active', '0'), FILTER_VALIDATE_BOOL);
 
             if ($name === '' || $apiUrl === '') {
-                throw new ValidationException('Name und API-URL sind Pflichtfelder.');
+                throw new ValidationException(Translator::trans('cmdb.messages.external_required_fields'));
             }
             \App\Core\UrlSafetyValidator::assertSafeOutgoingUrl($apiUrl, allowPrivate: false, resolveDns: true, contextLabel: 'External-CMDB API-URL');
 
@@ -169,7 +170,7 @@ final readonly class ExternalCmdbController
                 || (strtolower((string) ($oldParts['scheme'] ?? '')) === 'https' && strtolower((string) ($newParts['scheme'] ?? '')) !== 'https');
 
             if ($endpointChanged && $apiKey === '') {
-                throw new ValidationException('Bei Änderung der API-URL (Host/Port) oder Herabstufung von HTTPS muss der API-Schlüssel aus Sicherheitsgründen neu eingegeben werden.');
+                throw new ValidationException(Translator::trans('cmdb.messages.external_api_key_reenter'));
             }
 
             $provider = CmdbProviderType::tryFrom($providerVal) ?? CmdbProviderType::IDOIT;
@@ -189,7 +190,7 @@ final readonly class ExternalCmdbController
 
             $this->connectorRepository->update($id, $dto);
 
-            Session::setFlash('success', "Connector '{$name}' wurde aktualisiert.");
+            Session::setFlash('success', Translator::trans('cmdb.messages.external_updated', ['name' => $name]));
             Response::redirect('/admin/cmdb/external');
         } catch (Throwable $e) {
             Session::setFlash('error', $e->getMessage());
@@ -202,7 +203,7 @@ final readonly class ExternalCmdbController
         $id = (int) $request->param('id');
         $this->connectorRepository->toggleActive($id);
 
-        Session::setFlash('success', 'Connector-Status erfolgreich umgeschaltet.');
+        Session::setFlash('success', Translator::trans('cmdb.messages.external_toggled'));
         Response::redirect('/admin/cmdb/external');
     }
 
@@ -211,7 +212,7 @@ final readonly class ExternalCmdbController
         $id = (int) $request->param('id');
         $this->connectorRepository->delete($id);
 
-        Session::setFlash('success', 'Connector wurde gelöscht.');
+        Session::setFlash('success', Translator::trans('cmdb.messages.external_deleted'));
         Response::redirect('/admin/cmdb/external');
     }
 
@@ -221,7 +222,7 @@ final readonly class ExternalCmdbController
         $connector = $this->connectorRepository->findById($id);
 
         if (!$connector) {
-            Response::jsonError("Connector #{$id} nicht gefunden.", 404);
+            Response::jsonError(Translator::trans('cmdb.messages.external_not_found_short', ['id' => $id]), 404);
             return;
         }
 
@@ -236,7 +237,7 @@ final readonly class ExternalCmdbController
                 'version'        => $result->version,
             ]);
         } catch (Throwable $e) {
-            Response::jsonError('Verbindungstest fehlgeschlagen: ' . $e->getMessage(), 500);
+            Response::jsonError(Translator::trans('cmdb.messages.external_connection_test_failed', ['message' => $e->getMessage()]), 500);
         }
     }
 
@@ -248,15 +249,14 @@ final readonly class ExternalCmdbController
 
         try {
             $stats = $this->syncService->syncConnector($id, $userId);
-            Session::setFlash('success', sprintf(
-                "Synchronisation abgeschlossen: %d Assets abgefragt (%d neu angelegt, %d aktualisiert, %d Konflikte).",
-                $stats['total'],
-                $stats['created'],
-                $stats['updated'],
-                $stats['conflicts']
-            ));
+            Session::setFlash('success', Translator::trans('cmdb.messages.external_sync_completed', [
+                'total'     => $stats['total'],
+                'created'   => $stats['created'],
+                'updated'   => $stats['updated'],
+                'conflicts' => $stats['conflicts'],
+            ]));
         } catch (Throwable $e) {
-            Session::setFlash('error', 'Synchronisationsfehler: ' . $e->getMessage());
+            Session::setFlash('error', Translator::trans('cmdb.messages.external_sync_error', ['message' => $e->getMessage()]));
         }
 
         Response::redirect('/admin/cmdb/external');
@@ -268,11 +268,11 @@ final readonly class ExternalCmdbController
             $conflicts = $this->conflictService->listOpenConflicts();
         } catch (Throwable $e) {
             $conflicts = [];
-            Session::setFlash('error', 'Hinweis: Die Konflikttabelle ist noch nicht initialisiert. Bitte führen Sie Migration 052 aus.');
+            Session::setFlash('error', Translator::trans('cmdb.messages.external_conflicts_table_missing'));
         }
 
         View::render('admin/cmdb_external/conflicts', [
-            'pageTitle'    => 'Synchronisationskonflikte – Inventar (CMDB) – ServiceAnker',
+            'pageTitle'    => Translator::trans('cmdb.page_titles.external_conflicts'),
             'conflicts'    => $conflicts,
             'flashSuccess' => Session::getFlash('success'),
             'flashError'   => Session::getFlash('error'),
@@ -301,9 +301,9 @@ final readonly class ExternalCmdbController
                 notes: $notes !== '' ? $notes : null
             ), $userId);
 
-            Session::setFlash('success', 'Konflikt wurde erfolgreich aufgelöst.');
+            Session::setFlash('success', Translator::trans('cmdb.messages.external_conflict_resolved'));
         } catch (Throwable $e) {
-            Session::setFlash('error', 'Fehler bei der Konfliktauflösung: ' . $e->getMessage());
+            Session::setFlash('error', Translator::trans('cmdb.messages.external_conflict_error', ['message' => $e->getMessage()]));
         }
 
         Response::redirect('/admin/cmdb/external/conflicts');

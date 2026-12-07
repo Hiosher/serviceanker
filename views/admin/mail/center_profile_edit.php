@@ -12,7 +12,7 @@ declare(strict_types=1);
     <div class="page-toolbar">
         <div class="page-toolbar-left">
             <a href="/admin/mail?tab=center-profiles" class="btn btn-outline btn-sm">
-                <?= svg_icon('arrow-left') ?> Zurück
+                <?= svg_icon('arrow-left') ?> <?= _e('emails.admin.toolbar.back') ?>
             </a>
         </div>
     </div>
@@ -22,14 +22,14 @@ declare(strict_types=1);
 
         <div class="card mb-lg">
             <div class="card-header">
-                <h2>Postfächer</h2>
+                <h2><?= _e('emails.admin.center_edit.card_accounts') ?></h2>
             </div>
             <div class="card-body">
                 <div class="adm-mail-form-grid-2">
                     <div class="form-group">
-                        <label for="inbound_account_id">Eingehendes Postfach</label>
+                        <label for="inbound_account_id"><?= _e('emails.admin.center_edit.inbound_label') ?></label>
                         <select name="inbound_account_id" id="inbound_account_id" class="form-control">
-                            <option value="">– Standard –</option>
+                            <option value=""><?= _e('emails.admin.center_edit.select_default') ?></option>
                             <?php foreach ($accounts as $acc): ?>
                                 <?php if ($acc->isIngestEnabled): ?>
                                     <option value="<?= (int) $acc->id ?>" <?= ($profile !== null && $profile->inboundAccountId === $acc->id) ? 'selected' : '' ?>>
@@ -41,9 +41,9 @@ declare(strict_types=1);
                     </div>
 
                     <div class="form-group">
-                        <label for="outbound_account_id">Ausgehendes Postfach</label>
+                        <label for="outbound_account_id"><?= _e('emails.admin.center_edit.outbound_label') ?></label>
                         <select name="outbound_account_id" id="outbound_account_id" class="form-control">
-                            <option value="">– Standard –</option>
+                            <option value=""><?= _e('emails.admin.center_edit.select_default') ?></option>
                             <?php foreach ($accounts as $acc): ?>
                                 <?php if ($acc->isOutboundEnabled): ?>
                                     <option value="<?= (int) $acc->id ?>" <?= ($profile !== null && $profile->outboundAccountId === $acc->id) ? 'selected' : '' ?>>
@@ -56,9 +56,9 @@ declare(strict_types=1);
                 </div>
 
                 <div class="form-group mb-0">
-                    <label for="sender_display_name">Absendername</label>
+                    <label for="sender_display_name"><?= _e('emails.admin.center_edit.sender_name_label') ?></label>
                     <input type="text" name="sender_display_name" id="sender_display_name" class="form-control"
-                           placeholder="z. B. ServiceAnker <?= e($center->name) ?>"
+                           placeholder="<?= _e('emails.admin.center_edit.sender_name_ph', ['center' => $center->name]) ?>"
                            value="<?= e($profile?->senderDisplayName ?? '') ?>">
                 </div>
             </div>
@@ -66,16 +66,16 @@ declare(strict_types=1);
 
         <div class="card mb-lg">
             <div class="card-header">
-                <h2>Signatur</h2>
+                <h2><?= _e('emails.admin.center_edit.card_signature') ?></h2>
             </div>
             <div class="card-body">
                 <div class="form-group">
-                    <label for="email_signature_html">HTML-Signatur</label>
+                    <label for="email_signature_html"><?= _e('emails.admin.center_edit.html_signature_label') ?></label>
                     <textarea name="email_signature_html" id="email_signature_html" class="form-control text-mono" rows="4"><?= e($profile?->emailSignatureHtml ?? '') ?></textarea>
                 </div>
 
                 <div class="form-group mb-0">
-                    <label for="email_signature_text">Text-Signatur</label>
+                    <label for="email_signature_text"><?= _e('emails.admin.center_edit.text_signature_label') ?></label>
                     <textarea name="email_signature_text" id="email_signature_text" class="form-control text-mono" rows="3"><?= e($profile?->emailSignatureText ?? '') ?></textarea>
                 </div>
             </div>
@@ -83,36 +83,36 @@ declare(strict_types=1);
 
         <div class="card mb-lg">
             <div class="card-header">
-                <h2>Eingangsbestätigung</h2>
+                <h2><?= _e('emails.admin.center_edit.card_auto_reply') ?></h2>
             </div>
             <div class="card-body">
                 <div class="form-group">
                     <label class="adm-mail-check-label">
                         <input type="checkbox" name="auto_reply_enabled" value="1" <?= ($profile === null || $profile->autoReplyEnabled) ? 'checked' : '' ?>>
-                        <span>Automatische Eingangsbestätigung versenden</span>
+                        <span><?= _e('emails.admin.center_edit.auto_reply_checkbox') ?></span>
                     </label>
                 </div>
 
                 <div class="form-group">
-                    <label for="auto_reply_subject_template">Betreff</label>
+                    <label for="auto_reply_subject_template"><?= _e('emails.admin.center_edit.subject_label') ?></label>
                     <input type="text" name="auto_reply_subject_template" id="auto_reply_subject_template" class="form-control"
-                           value="<?= e($profile?->autoReplySubjectTemplate ?? 'Eingangsbestätigung: [{ticket_number}] {subject}') ?>">
-                    <small class="text-muted">Platzhalter: <code>{ticket_number}</code>, <code>{subject}</code>, <code>{service_center}</code></small>
+                           value="<?= e($profile?->autoReplySubjectTemplate ?? __('emails.admin.center_edit.subject_default')) ?>">
+                    <small class="text-muted"><?= _e('emails.admin.center_edit.placeholders_prefix') ?> <code>{ticket_number}</code>, <code>{subject}</code>, <code>{service_center}</code></small>
                 </div>
 
                 <div class="form-group mb-0">
-                    <label for="auto_reply_body_template">Nachricht</label>
+                    <label for="auto_reply_body_template"><?= _e('emails.admin.center_edit.body_label') ?></label>
                     <textarea name="auto_reply_body_template" id="auto_reply_body_template" class="form-control" rows="4"
-                              placeholder="Hallo {requester_name}, vielen Dank für deine Nachricht. Dein Anliegen wurde unter Ticket {ticket_number} erfasst..."><?= e($profile?->autoReplyBodyTemplate ?? '') ?></textarea>
-                    <small class="text-muted">Platzhalter: <code>{ticket_number}</code>, <code>{subject}</code>, <code>{requester_name}</code>, <code>{service_center}</code></small>
+                              placeholder="<?= _e('emails.admin.center_edit.body_ph') ?>"><?= e($profile?->autoReplyBodyTemplate ?? '') ?></textarea>
+                    <small class="text-muted"><?= _e('emails.admin.center_edit.placeholders_prefix') ?> <code>{ticket_number}</code>, <code>{subject}</code>, <code>{requester_name}</code>, <code>{service_center}</code></small>
                 </div>
             </div>
         </div>
 
         <div class="form-actions-end">
-            <a href="/admin/mail?tab=center-profiles" class="btn btn-secondary">Abbrechen</a>
+            <a href="/admin/mail?tab=center-profiles" class="btn btn-secondary"><?= _e('emails.admin.center_edit.btn_cancel') ?></a>
             <button type="submit" class="btn btn-primary">
-                <?= svg_icon('save') ?> Speichern
+                <?= svg_icon('save') ?> <?= _e('emails.admin.center_edit.btn_save') ?>
             </button>
         </div>
     </form>

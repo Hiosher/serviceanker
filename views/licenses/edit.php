@@ -1,4 +1,5 @@
 <?php
+declare(strict_types=1);
 /**
  * @var \App\Models\SoftwareLicense $license
  * @var list<\App\Models\Contract> $contracts
@@ -7,7 +8,7 @@
 ?>
 <div class="page-toolbar">
     <div class="page-toolbar-left">
-        <a href="/licenses/<?= (int) $license->id ?>" class="btn btn-outline btn-sm"><?= svg_icon('arrow-left') ?> Zurück zum Lizenzpool</a>
+        <a href="/licenses/<?= (int) $license->id ?>" class="btn btn-outline btn-sm"><?= svg_icon('arrow-left') ?> <?= _e('cmdb.licenses.form.btn_back_pool') ?></a>
     </div>
 </div>
 
@@ -18,18 +19,18 @@
 
             <div class="grid-two-col">
                 <div class="form-group mb-0">
-                    <label for="name">Software-Name / Edition *</label>
+                    <label for="name"><?= _e('cmdb.licenses.form.field_name') ?></label>
                     <input type="text" id="name" name="name" class="form-control" required value="<?= e($license->name) ?>">
                 </div>
                 <div class="form-group mb-0">
-                    <label for="publisher">Hersteller *</label>
+                    <label for="publisher"><?= _e('cmdb.licenses.form.field_publisher') ?></label>
                     <input type="text" id="publisher" name="publisher" class="form-control" required value="<?= e($license->publisher) ?>">
                 </div>
             </div>
 
             <div class="grid-two-col">
                 <div class="form-group mb-0">
-                    <label for="license_model">Lizenzmodell *</label>
+                    <label for="license_model"><?= _e('cmdb.licenses.form.field_model') ?></label>
                     <select id="license_model" name="license_model" class="form-control" required>
                         <?php foreach ($licenseModels as $mod): ?>
                             <option value="<?= e($mod->value) ?>" <?= $license->licenseModel === $mod ? 'selected' : '' ?>>
@@ -39,16 +40,16 @@
                     </select>
                 </div>
                 <div class="form-group mb-0">
-                    <label for="total_quantity">Gesamtanzahl Lizenzen (Sitze / Kerne) *</label>
+                    <label for="total_quantity"><?= _e('cmdb.licenses.form.field_total_quantity') ?></label>
                     <input type="number" id="total_quantity" name="total_quantity" class="form-control" required min="1" value="<?= (int) $license->totalQuantity ?>">
                 </div>
             </div>
 
             <div class="grid-two-col">
                 <div class="form-group mb-0">
-                    <label for="contract_id">Zugehöriger Vertrag (optional)</label>
+                    <label for="contract_id"><?= _e('cmdb.licenses.form.field_contract') ?></label>
                     <select id="contract_id" name="contract_id" class="form-control">
-                        <option value="">– Kein Vertrag zugeordnet –</option>
+                        <option value=""><?= _e('cmdb.licenses.form.field_contract_none') ?></option>
                         <?php foreach ($contracts as $c): ?>
                             <option value="<?= (int) $c->id ?>" <?= $license->contractId === $c->id ? 'selected' : '' ?>>
                                 <?= e($c->contractNumber) ?> – <?= e($c->title) ?> (<?= e($c->vendorName) ?>)
@@ -57,14 +58,14 @@
                     </select>
                 </div>
                 <div class="form-group mb-0">
-                    <label for="expiry_date">Gültig bis / Ablaufdatum</label>
+                    <label for="expiry_date"><?= _e('cmdb.licenses.form.field_expiry_date') ?></label>
                     <input type="date" id="expiry_date" name="expiry_date" class="form-control" value="<?= $license->expiryDate ? e($license->expiryDate->format('Y-m-d')) : '' ?>">
                 </div>
             </div>
 
             <div class="form-actions-end">
-                <a href="/licenses/<?= (int) $license->id ?>" class="btn btn-outline">Abbrechen</a>
-                <button type="submit" class="btn btn-primary">Änderungen speichern</button>
+                <a href="/licenses/<?= (int) $license->id ?>" class="btn btn-outline"><?= _e('cmdb.common.btn_cancel') ?></a>
+                <button type="submit" class="btn btn-primary"><?= _e('cmdb.common.btn_save_changes') ?></button>
             </div>
         </form>
     </div>

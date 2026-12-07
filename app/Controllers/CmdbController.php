@@ -7,6 +7,7 @@ use App\Core\Database;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
+use App\Core\Translator;
 use App\Core\View;
 use App\DTOs\Contract\RecordAssetDisposalDto;
 use App\DTOs\CreateCiRelationshipDto;
@@ -53,7 +54,7 @@ final readonly class CmdbController
         $typeTemplates = $this->cmdbService->getAllTypeTemplates();
 
         View::render('cmdb/index', [
-            'pageTitle'     => 'Inventar (CMDB) – ServiceAnker',
+            'pageTitle'     => Translator::trans('cmdb.page_titles.index'),
             'cis'           => $cis,
             'selectedType'  => $typeRaw,
             'selectedStatus'=> $statusRaw,
@@ -71,12 +72,12 @@ final readonly class CmdbController
         $ci = $this->cmdbService->getCiById($id);
 
         if ($ci === null) {
-            Session::flash('error', 'Configuration Item nicht gefunden.');
+            Session::flash('error', Translator::trans('cmdb.messages.ci_not_found'));
             Response::redirect('/cmdb');
             return;
         }
         if (!$this->canAccessCi($ci)) {
-            Response::abort($request, 403, 'Du besitzt keine Berechtigung, dieses Configuration Item einzusehen.');
+            Response::abort($request, 403, Translator::trans('cmdb.messages.ci_access_denied'));
             return;
         }
 
@@ -102,7 +103,7 @@ final readonly class CmdbController
         $disposal = $dispService->getDisposalForCi($id);
 
         View::render('cmdb/show', [
-            'pageTitle'              => $ci->name . ' (' . $ci->ciNumber . ') – CMDB – ServiceAnker',
+            'pageTitle'              => Translator::trans('cmdb.page_titles.show', ['name' => $ci->name, 'ci_number' => $ci->ciNumber]),
             'ci'                     => $ci,
             'relationships'          => $relationships,
             'allCis'                 => $allCis,
@@ -143,11 +144,11 @@ final readonly class CmdbController
             $service = $this->disposalService ?? new AssetDisposalService();
             $service->recordDisposal($dto, $actorUserId, $request->ip(), $request->userAgent());
 
-            Session::flash('success', 'Asset wurde vorschriftsmäßig nach DIN 66399 ausgemustert und außer Betrieb gesetzt.');
+            Session::flash('success', Translator::trans('cmdb.messages.ci_disposed'));
         } catch (ValidationException $e) {
             Session::flash('error', $e->getMessage());
         } catch (Throwable $e) {
-            Session::flash('error', 'Fehler bei der Ausmusterung: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('cmdb.messages.ci_dispose_error', ['message' => $e->getMessage()]));
         }
 
         Response::redirect('/cmdb/' . $ciId);
@@ -159,7 +160,7 @@ final readonly class CmdbController
         $ci = $this->cmdbService->getCiById($id);
 
         if ($ci === null) {
-            Session::flash('error', 'Configuration Item nicht gefunden.');
+            Session::flash('error', Translator::trans('cmdb.messages.ci_not_found'));
             Response::redirect('/cmdb');
             return;
         }
@@ -168,7 +169,7 @@ final readonly class CmdbController
         $typeTemplates = $this->cmdbService->getAllTypeTemplates();
 
         View::render('cmdb/edit', [
-            'pageTitle'     => 'CI bearbeiten: ' . $ci->name . ' – CMDB – ServiceAnker',
+            'pageTitle'     => Translator::trans('cmdb.page_titles.edit', ['name' => $ci->name]),
             'ci'            => $ci,
             'ciTypes'       => CiType::cases(),
             'ciStatuses'    => CiStatus::cases(),
@@ -227,7 +228,7 @@ final readonly class CmdbController
             );
 
             $ci = $this->cmdbService->createCi($dto, $userId);
-            Session::flash('success', "Configuration Item {$ci->ciNumber} erfolgreich angelegt.");
+            Session::flash('success', Translator::trans('cmdb.messages.ci_created', ['ci_number' => $ci->ciNumber]));
             Response::redirect("/cmdb/{$ci->id}");
         } catch (ValidationException $e) {
             Session::flash('error', $e->getMessage());
@@ -286,11 +287,11 @@ final readonly class CmdbController
             );
 
             $this->cmdbService->updateCi($dto, $userId);
-            Session::flash('success', "Configuration Item {$dto->ciNumber} erfolgreich aktualisiert.");
+            Session::flash('success', Translator::trans('cmdb.messages.ci_updated', ['ci_number' => $dto->ciNumber]));
         } catch (NotFoundException|ValidationException $e) {
             Session::flash('error', $e->getMessage());
         } catch (\Throwable $e) {
-            Session::flash('error', 'Fehler beim Aktualisieren: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('cmdb.messages.ci_update_error', ['message' => $e->getMessage()]));
         }
 
         Response::redirect("/cmdb/{$ciId}");
@@ -306,7 +307,7 @@ final readonly class CmdbController
         $reason    = trim((string) $request->input('reason', ''));
 
         if ($status === null) {
-            Session::flash('error', 'Ungültiger CI-Status übergeben.');
+            Session::flash('error', Translator::trans('cmdb.messages.ci_status_invalid'));
             Response::redirect("/cmdb/{$ciId}");
             return;
         }
@@ -318,7 +319,7 @@ final readonly class CmdbController
                 reason: $reason !== '' ? $reason : null,
                 userId: $userId,
             ));
-            Session::flash('success', 'CI-Status erfolgreich aktualisiert.');
+            Session::flash('success', Translator::trans('cmdb.messages.ci_status_updated'));
         } catch (NotFoundException|ValidationException $e) {
             Session::flash('error', $e->getMessage());
         }
@@ -342,7 +343,7 @@ final readonly class CmdbController
         $relType    = CiRelationType::tryFrom($relTypeStr);
 
         if ($relType === null || $childCiId <= 0) {
-            Session::flash('error', 'Ungültige Beziehungsdaten angegeben.');
+            Session::flash('error', Translator::trans('cmdb.messages.ci_relation_invalid'));
             Response::redirect("/cmdb/{$parentCiId}");
             return;
         }
@@ -354,7 +355,7 @@ final readonly class CmdbController
                 relationType: $relType,
                 userId:       $userId,
             ));
-            Session::flash('success', 'CI-Abhängigkeit erfolgreich verknüpft.');
+            Session::flash('success', Translator::trans('cmdb.messages.ci_relation_created'));
         } catch (ValidationException|NotFoundException $e) {
             Session::flash('error', $e->getMessage());
         }
@@ -371,12 +372,12 @@ final readonly class CmdbController
         $ci = $this->cmdbService->getCiById($id);
 
         if ($ci === null) {
-            Session::flash('error', 'Configuration Item nicht gefunden.');
+            Session::flash('error', Translator::trans('cmdb.messages.ci_not_found'));
             Response::redirect('/cmdb');
             return;
         }
         if (!$this->canAccessCi($ci)) {
-            Response::abort($request, 403, 'Du besitzt keine Berechtigung für dieses Asset-Etikett.');
+            Response::abort($request, 403, Translator::trans('cmdb.messages.ci_label_access_denied'));
             return;
         }
 
@@ -402,7 +403,7 @@ final readonly class CmdbController
         }
 
         View::render('cmdb/label', [
-            'pageTitle'  => 'Asset-Etikett: ' . $ci->name . ' – CMDB – ServiceAnker',
+            'pageTitle'  => Translator::trans('cmdb.page_titles.label', ['name' => $ci->name]),
             'ci'         => $ci,
             'labelSvg'   => $labelSvg,
             'scanUrl'    => $scanUrl,
@@ -420,7 +421,7 @@ final readonly class CmdbController
         $ci = $this->cmdbService->getCiByAssetTag($assetTag);
 
         if ($ci === null) {
-            Session::flash('error', "Kein Asset für Tag oder Nummer '{$assetTag}' in der CMDB gefunden.");
+            Session::flash('error', Translator::trans('cmdb.messages.ci_scan_not_found', ['asset_tag' => $assetTag]));
             Response::redirect('/cmdb');
             return;
         }
@@ -428,7 +429,7 @@ final readonly class CmdbController
         $recentTickets = $this->cmdbService->getRecentTicketsForCi($ci->id, 10);
 
         View::render('cmdb/mobile_scan', [
-            'pageTitle'     => 'Asset-Scan: ' . $ci->name . ' – CMDB – ServiceAnker',
+            'pageTitle'     => Translator::trans('cmdb.page_titles.mobile_scan', ['name' => $ci->name]),
             'ci'            => $ci,
             'recentTickets' => $recentTickets,
             'ciStatuses'    => CiStatus::cases(),
@@ -467,7 +468,7 @@ final readonly class CmdbController
         $ci = $this->cmdbService->getCiById($ciId);
 
         if ($ci === null) {
-            Response::jsonError("Configuration Item #{$ciId} wurde nicht gefunden.", 404);
+            Response::jsonError(Translator::trans('cmdb.messages.ci_not_found_id', ['id' => $ciId]), 404);
             return;
         }
 

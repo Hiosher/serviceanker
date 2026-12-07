@@ -1,3 +1,5 @@
+import { t } from './i18n.js';
+
 /**
  * Verwaltet den Ein-/Ausklapp-Status der Sidebar und Navigation.
  * - Umschalten Desktop-Sidebar (Icon-Rail via LocalStorage)
@@ -123,9 +125,12 @@ export function initSidebar() {
     }
 
     const updateButtonTitles = (isCollapsed) => {
+        const label = isCollapsed
+            ? t('sidebar.expand', {}, 'Navigation ausklappen')
+            : t('sidebar.collapse', {}, 'Navigation einklappen');
         toggleBtns.forEach((btn) => {
-            btn.setAttribute('title', isCollapsed ? 'Navigation ausklappen' : 'Navigation einklappen');
-            btn.setAttribute('aria-label', isCollapsed ? 'Navigation ausklappen' : 'Navigation einklappen');
+            btn.setAttribute('title', label);
+            btn.setAttribute('aria-label', label);
         });
     };
 

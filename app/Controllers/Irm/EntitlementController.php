@@ -6,6 +6,7 @@ namespace App\Controllers\Irm;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
+use App\Core\Translator;
 use App\Core\View;
 use App\DTOs\CreateIrmEntitlementDto;
 use App\DTOs\UpdateIrmEntitlementDto;
@@ -43,7 +44,7 @@ final readonly class EntitlementController
             'selectedCiId'  => $ciId,
             'riskLevels'    => IrmRiskLevel::cases(),
             'provTypes'     => IrmProvisioningType::cases(),
-            'pageTitle'     => 'Berechtigungen & Anwendungen (CIs) – IRM',
+            'pageTitle'     => Translator::trans('irm.page_titles.entitlements_index'),
         ]);
     }
 
@@ -67,7 +68,7 @@ final readonly class EntitlementController
 
         $actorUserId = (int) Session::get('user_id', 0);
         if ($actorUserId <= 0) {
-            Response::abort(403, 'Nicht authentifiziert.');
+            Response::abort($request, 403, Translator::trans('irm.messages.not_authenticated'));
             return;
         }
 
@@ -78,7 +79,7 @@ final readonly class EntitlementController
                 ipAddress:   $request->ip(),
                 userAgent:   $request->userAgent(),
             );
-            Session::flash('success', "Berechtigung '{$created->name}' erfolgreich angelegt.");
+            Session::flash('success', Translator::trans('irm.messages.entitlement_created', ['name' => $created->name]));
         } catch (Throwable $e) {
             Session::flash('error', $e->getMessage());
         }
@@ -107,7 +108,7 @@ final readonly class EntitlementController
 
         $actorUserId = (int) Session::get('user_id', 0);
         if ($actorUserId <= 0) {
-            Response::abort(403, 'Nicht authentifiziert.');
+            Response::abort($request, 403, Translator::trans('irm.messages.not_authenticated'));
             return;
         }
 
@@ -118,7 +119,7 @@ final readonly class EntitlementController
                 ipAddress:   $request->ip(),
                 userAgent:   $request->userAgent(),
             );
-            Session::flash('success', "Berechtigung '{$updated->name}' erfolgreich aktualisiert.");
+            Session::flash('success', Translator::trans('irm.messages.entitlement_updated', ['name' => $updated->name]));
         } catch (Throwable $e) {
             Session::flash('error', $e->getMessage());
         }

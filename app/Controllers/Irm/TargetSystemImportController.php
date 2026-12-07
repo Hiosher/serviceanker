@@ -6,6 +6,7 @@ namespace App\Controllers\Irm;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
+use App\Core\Translator;
 use App\Core\View;
 use App\DTOs\CreateTargetImportTemplateDto;
 use App\DTOs\UpdateTargetImportTemplateDto;
@@ -43,7 +44,7 @@ final readonly class TargetSystemImportController
             'templates' => $templates,
             'cis'       => $cis,
             'ciId'      => $ciId,
-            'pageTitle' => 'Ist-Berechtigungen (Zielsystem-Snapshots) – IRM',
+            'pageTitle' => Translator::trans('irm.page_titles.actual_entitlements_index'),
             'activeSubTab' => 'snapshots',
         ]);
     }
@@ -63,7 +64,7 @@ final readonly class TargetSystemImportController
             'templates' => $templates,
             'cis'       => $cis,
             'ciId'      => $ciId,
-            'pageTitle' => 'Zielsystem Import-Vorlagen – IRM',
+            'pageTitle' => Translator::trans('irm.page_titles.actual_entitlements_templates'),
             'activeSubTab' => 'templates',
         ]);
     }
@@ -108,7 +109,7 @@ final readonly class TargetSystemImportController
 
         $actorUserId = (int) Session::get('user_id', 0);
         if ($actorUserId <= 0) {
-            Response::abort(403, 'Nicht authentifiziert.');
+            Response::abort($request, 403, Translator::trans('irm.messages.not_authenticated'));
             return;
         }
 
@@ -119,7 +120,7 @@ final readonly class TargetSystemImportController
                 ipAddress:   $request->ip(),
                 userAgent:   $request->userAgent(),
             );
-            Session::flash('success', "Import-Vorlage '{$name}' erfolgreich angelegt.");
+            Session::flash('success', Translator::trans('irm.messages.template_created', ['name' => $name]));
         } catch (Throwable $e) {
             Session::flash('error', $e->getMessage());
         }
@@ -168,7 +169,7 @@ final readonly class TargetSystemImportController
 
         $actorUserId = (int) Session::get('user_id', 0);
         if ($actorUserId <= 0) {
-            Response::abort(403, 'Nicht authentifiziert.');
+            Response::abort($request, 403, Translator::trans('irm.messages.not_authenticated'));
             return;
         }
 
@@ -180,7 +181,7 @@ final readonly class TargetSystemImportController
                 ipAddress:   $request->ip(),
                 userAgent:   $request->userAgent(),
             );
-            Session::flash('success', "Import-Vorlage '{$name}' erfolgreich aktualisiert.");
+            Session::flash('success', Translator::trans('irm.messages.template_updated', ['name' => $name]));
         } catch (Throwable $e) {
             Session::flash('error', $e->getMessage());
         }
@@ -193,7 +194,7 @@ final readonly class TargetSystemImportController
         $templateId = (int) $id;
         $actorUserId = (int) Session::get('user_id', 0);
         if ($actorUserId <= 0) {
-            Response::abort(403, 'Nicht authentifiziert.');
+            Response::abort($request, 403, Translator::trans('irm.messages.not_authenticated'));
             return;
         }
 
@@ -204,7 +205,7 @@ final readonly class TargetSystemImportController
                 ipAddress:   $request->ip(),
                 userAgent:   $request->userAgent(),
             );
-            Session::flash('success', 'Import-Vorlage erfolgreich gelöscht.');
+            Session::flash('success', Translator::trans('irm.messages.template_deleted'));
         } catch (Throwable $e) {
             Session::flash('error', $e->getMessage());
         }
@@ -224,14 +225,14 @@ final readonly class TargetSystemImportController
 
         $fileDto = $request->file('csv_file');
         if ($fileDto === null || !$fileDto->isValidUpload()) {
-            Session::flash('error', 'Bitte eine gültige CSV-Datei für den Import auswählen.');
+            Session::flash('error', Translator::trans('irm.messages.snapshot_csv_required'));
             Response::redirect('/irm/actual-entitlements');
             return;
         }
 
         $actorUserId = (int) Session::get('user_id', 0);
         if ($actorUserId <= 0) {
-            Response::abort(403, 'Nicht authentifiziert.');
+            Response::abort($request, 403, Translator::trans('irm.messages.not_authenticated'));
             return;
         }
 
@@ -249,7 +250,11 @@ final readonly class TargetSystemImportController
                 userAgent:         $request->userAgent(),
             );
 
-            Session::flash('success', "Ist-Stand '{$snapshot->name}' erfolgreich importiert ({$snapshot->totalRecords} Datensätze, {$snapshot->matchedUsersCount} Benutzer zugeordnet).");
+            Session::flash('success', Translator::trans('irm.messages.snapshot_imported', [
+                'name'    => $snapshot->name,
+                'total'   => $snapshot->totalRecords,
+                'matched' => $snapshot->matchedUsersCount,
+            ]));
             Response::redirect('/irm/actual-entitlements/' . $snapshot->id);
             return;
         } catch (Throwable $e) {
@@ -264,7 +269,7 @@ final readonly class TargetSystemImportController
         $snapshotId = (int) $id;
         $snapshot = $this->targetSystemService->getSnapshot($snapshotId);
         if ($snapshot === null) {
-            Session::flash('error', "Snapshot #{$snapshotId} nicht gefunden.");
+            Session::flash('error', Translator::trans('irm.messages.snapshot_not_found', ['id' => $snapshotId]));
             Response::redirect('/irm/actual-entitlements');
             return;
         }
@@ -274,7 +279,10 @@ final readonly class TargetSystemImportController
         View::render('irm/actual_entitlements_show', [
             'snapshot'  => $snapshot,
             'items'     => $items,
-            'pageTitle' => "Ist-Stand Details: {$snapshot->name} ({$snapshot->ciName})",
+            'pageTitle' => Translator::trans('irm.page_titles.actual_entitlements_show', [
+                'name' => $snapshot->name,
+                'ci'   => (string) ($snapshot->ciName ?? ''),
+            ]),
         ]);
     }
 
@@ -284,7 +292,7 @@ final readonly class TargetSystemImportController
 
         try {
             $this->targetSystemRepo->deleteSnapshot($snapshotId);
-            Session::flash('success', 'Snapshot erfolgreich gelöscht.');
+            Session::flash('success', Translator::trans('irm.messages.snapshot_deleted'));
         } catch (Throwable $e) {
             Session::flash('error', $e->getMessage());
         }

@@ -1,4 +1,6 @@
 <?php
+declare(strict_types=1);
+
 use App\Enums\ExportFormat;
 use App\Enums\ImportExportDomain;
 use App\Enums\ImportExportType;
@@ -18,8 +20,10 @@ use App\Models\ImportExportTemplate;
 
 $isEdit = $template !== null;
 $pageTitle = $isEdit
-    ? 'Vorlage bearbeiten: ' . $template->name
-    : 'Neue ' . ($type === ImportExportType::IMPORT ? 'Import' : 'Export') . '-Vorlage';
+    ? __('admin_templates.page_titles.data_edit_template', ['name' => $template->name])
+    : ($type === ImportExportType::IMPORT
+        ? __('admin_templates.page_titles.data_create_import_template')
+        : __('admin_templates.page_titles.data_create_export_template'));
 
 $existingMappings = $template?->fieldMappings ?? [];
 if (empty($existingMappings)) {
@@ -50,7 +54,7 @@ $fieldOptionsJson = json_encode($fieldOptionsData, JSON_UNESCAPED_UNICODE | JSON
     <div class="card-header flex-between justify-content-end">
         <div class="action-group">
             <a href="<?= $type === ImportExportType::IMPORT ? '/data/templates/import' : '/data/templates/export' ?>" class="btn btn-outline btn-sm">
-                <?= svg_icon('arrow-left') ?> Zurück zur Übersicht
+                <?= svg_icon('arrow-left') ?> <?= _e('admin_templates.common.back_to_overview') ?>
             </a>
         </div>
     </div>
@@ -66,15 +70,15 @@ $fieldOptionsJson = json_encode($fieldOptionsData, JSON_UNESCAPED_UNICODE | JSON
 
             <div class="grid-two-col">
                 <div class="form-group mb-0">
-                    <label for="name">Vorlagenname *</label>
-                    <input type="text" id="name" name="name" class="form-control" value="<?= e($template?->name ?? '') ?>" required placeholder="z. B. Inventar Hardware-Import (Lansweeper)">
+                    <label for="name"><?= _e('admin_templates.data.template_form.field_name') ?></label>
+                    <input type="text" id="name" name="name" class="form-control" value="<?= e($template?->name ?? '') ?>" required placeholder="<?= _e('admin_templates.data.template_form.field_name_ph') ?>">
                 </div>
 
                 <div class="form-group mb-0">
-                    <label for="type">Vorlagentyp *</label>
+                    <label for="type"><?= _e('admin_templates.data.template_form.field_type') ?></label>
                     <select id="type" name="type" class="form-control" <?= $isEdit ? 'disabled' : '' ?>>
-                        <option value="import" <?= ($type === ImportExportType::IMPORT) ? 'selected' : '' ?>>Import-Vorlage</option>
-                        <option value="export" <?= ($type === ImportExportType::EXPORT) ? 'selected' : '' ?>>Export-Vorlage</option>
+                        <option value="import" <?= ($type === ImportExportType::IMPORT) ? 'selected' : '' ?>><?= _e('admin_templates.data.template_form.type_import') ?></option>
+                        <option value="export" <?= ($type === ImportExportType::EXPORT) ? 'selected' : '' ?>><?= _e('admin_templates.data.template_form.type_export') ?></option>
                     </select>
                     <?php if ($isEdit): ?>
                         <input type="hidden" name="type" value="<?= e($type->value) ?>">
@@ -84,7 +88,7 @@ $fieldOptionsJson = json_encode($fieldOptionsData, JSON_UNESCAPED_UNICODE | JSON
 
             <div class="grid-two-col">
                 <div class="form-group mb-0">
-                    <label for="domain">Fachbereich *</label>
+                    <label for="domain"><?= _e('admin_templates.data.template_form.field_domain') ?></label>
                     <select id="domain"
                             name="domain"
                             class="form-control"
@@ -100,7 +104,7 @@ $fieldOptionsJson = json_encode($fieldOptionsData, JSON_UNESCAPED_UNICODE | JSON
                 </div>
 
                 <div class="form-group mb-0">
-                    <label for="entity_type">Ziel-Objekt *</label>
+                    <label for="entity_type"><?= _e('admin_templates.data.template_form.field_entity_type') ?></label>
                     <select id="entity_type" name="entity_type" class="form-control" required <?= $isEdit ? 'disabled' : '' ?>>
                         <?php foreach ($entities as $entKey => $entLabel): ?>
                             <option value="<?= e($entKey) ?>" <?= ($selectedEntity === $entKey) ? 'selected' : '' ?>><?= e($entLabel) ?></option>
@@ -114,7 +118,7 @@ $fieldOptionsJson = json_encode($fieldOptionsData, JSON_UNESCAPED_UNICODE | JSON
 
             <div class="grid-two-col">
                 <div class="form-group mb-0">
-                    <label for="format">Dateiformat *</label>
+                    <label for="format"><?= _e('admin_templates.data.template_form.field_format') ?></label>
                     <select id="format" name="format" class="form-control">
                         <?php foreach ($formats as $fmt): ?>
                             <option value="<?= e($fmt->value) ?>" <?= (($template?->format ?? ExportFormat::CSV) === $fmt) ? 'selected' : '' ?>>
@@ -125,9 +129,9 @@ $fieldOptionsJson = json_encode($fieldOptionsData, JSON_UNESCAPED_UNICODE | JSON
                 </div>
 
                 <div class="form-group mb-0">
-                    <label for="matching_key">Eindeutiger Identifikator (Abgleichschlüssel für Aktualisierungen)</label>
+                    <label for="matching_key"><?= _e('admin_templates.data.template_form.field_matching_key') ?></label>
                     <select id="matching_key" name="matching_key" class="form-control">
-                        <option value="">– Kein Identifikator (nur Neuanlage) –</option>
+                        <option value=""><?= _e('admin_templates.data.template_form.matching_key_none') ?></option>
                         <?php foreach ($fields as $fKey => $fMeta): ?>
                             <?php if (!empty($fMeta['is_identifier'])): ?>
                                 <option value="<?= e($fKey) ?>" <?= (($template?->matchingKey ?? '') === $fKey) ? 'selected' : '' ?>>
@@ -140,16 +144,16 @@ $fieldOptionsJson = json_encode($fieldOptionsData, JSON_UNESCAPED_UNICODE | JSON
             </div>
 
             <div class="form-group mb-0">
-                <label for="description">Beschreibung</label>
-                <input type="text" id="description" name="description" class="form-control" value="<?= e($template?->description ?? '') ?>" placeholder="Optionale Hinweise zur Vorlage">
+                <label for="description"><?= _e('admin_templates.common.description') ?></label>
+                <input type="text" id="description" name="description" class="form-control" value="<?= e($template?->description ?? '') ?>" placeholder="<?= _e('admin_templates.data.template_form.field_description_ph') ?>">
             </div>
 
             <hr class="section-divider">
 
             <div class="flex-between">
-                <h3 class="mt-0 mb-0">Spalten-Zuordnung</h3>
+                <h3 class="mt-0 mb-0"><?= _e('admin_templates.data.template_form.heading_mappings') ?></h3>
                 <button type="button" class="btn btn-outline btn-sm" id="btn-add-mapping">
-                    <?= svg_icon('plus') ?> Zeile hinzufügen
+                    <?= svg_icon('plus') ?> <?= _e('admin_templates.data.template_form.btn_add_row') ?>
                 </button>
             </div>
 
@@ -160,10 +164,10 @@ $fieldOptionsJson = json_encode($fieldOptionsData, JSON_UNESCAPED_UNICODE | JSON
                        data-next-index="<?= (int) count($existingMappings) ?>">
                     <thead>
                         <tr>
-                            <th>Dateispalte (Kopfzeile) *</th>
-                            <th>System-Attribut (Zielfeld) *</th>
-                            <th>Standardwert (Ersatzwert)</th>
-                            <th class="text-center">Pflicht</th>
+                            <th><?= _e('admin_templates.data.template_form.th_source_column') ?></th>
+                            <th><?= _e('admin_templates.data.template_form.th_target_field') ?></th>
+                            <th><?= _e('admin_templates.data.template_form.th_default_value') ?></th>
+                            <th class="text-center"><?= _e('admin_templates.data.template_form.th_required') ?></th>
                             <th class="text-right"></th>
                         </tr>
                     </thead>
@@ -171,7 +175,7 @@ $fieldOptionsJson = json_encode($fieldOptionsData, JSON_UNESCAPED_UNICODE | JSON
                         <?php foreach ($existingMappings as $index => $mapping): ?>
                             <tr class="mapping-row">
                                 <td>
-                                    <input type="text" name="mappings[<?= (int) $index ?>][source_column]" class="form-control form-control-sm" value="<?= e($mapping->sourceColumn) ?>" required placeholder="z. B. Seriennummer">
+                                    <input type="text" name="mappings[<?= (int) $index ?>][source_column]" class="form-control form-control-sm" value="<?= e($mapping->sourceColumn) ?>" required placeholder="<?= _e('admin_templates.data.template_form.source_column_ph') ?>">
                                 </td>
                                 <td>
                                     <select name="mappings[<?= (int) $index ?>][target_field]" class="form-control form-control-sm" required>
@@ -183,13 +187,13 @@ $fieldOptionsJson = json_encode($fieldOptionsData, JSON_UNESCAPED_UNICODE | JSON
                                     </select>
                                 </td>
                                 <td>
-                                    <input type="text" name="mappings[<?= (int) $index ?>][default_value]" class="form-control form-control-sm" value="<?= e($mapping->defaultValue ?? '') ?>" placeholder="Optional">
+                                    <input type="text" name="mappings[<?= (int) $index ?>][default_value]" class="form-control form-control-sm" value="<?= e($mapping->defaultValue ?? '') ?>" placeholder="<?= _e('admin_templates.common.optional') ?>">
                                 </td>
                                 <td class="text-center">
                                     <input type="checkbox" name="mappings[<?= (int) $index ?>][is_required]" value="1" <?= $mapping->isRequired ? 'checked' : '' ?>>
                                 </td>
                                 <td class="text-right">
-                                    <button type="button" class="btn btn-sm btn-ghost text-danger btn-remove-mapping" title="Entfernen">
+                                    <button type="button" class="btn btn-sm btn-ghost text-danger btn-remove-mapping" title="<?= _e('admin_templates.common.remove') ?>">
                                         <?= svg_icon('x') ?>
                                     </button>
                                 </td>
@@ -201,10 +205,10 @@ $fieldOptionsJson = json_encode($fieldOptionsData, JSON_UNESCAPED_UNICODE | JSON
 
             <div class="form-actions-end">
                 <a href="<?= $type === ImportExportType::IMPORT ? '/data/templates/import' : '/data/templates/export' ?>" class="btn btn-outline">
-                    Abbrechen
+                    <?= _e('admin_templates.common.cancel') ?>
                 </a>
                 <button type="submit" class="btn btn-primary">
-                    <?= svg_icon('check') ?> Vorlage speichern
+                    <?= svg_icon('check') ?> <?= _e('admin_templates.data.template_form.btn_save_template') ?>
                 </button>
             </div>
         </form>

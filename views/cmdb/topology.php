@@ -1,4 +1,5 @@
 <?php
+declare(strict_types=1);
 /**
  * @var string $pageTitle
  * @var \App\Models\ConfigurationItem $ci
@@ -13,30 +14,30 @@ $edgesJson = json_encode($graph['edges'] ?? [], JSON_HEX_TAG | JSON_HEX_APOS | J
         <div class="card-header flex-between">
             <span class="badge badge-neutral text-mono"><?= e($ci->ciNumber) ?></span>
             <div class="action-group">
-                <a href="/cmdb/<?= (int) $ci->id ?>" class="btn btn-outline btn-sm"><?= svg_icon('arrow-left') ?> Zurück zum Inventarobjekt (CI)</a>
-                <a href="/cmdb/drifts?ci_id=<?= (int) $ci->id ?>" class="btn btn-outline btn-sm">Abweichungen (Drifts)</a>
-                <button type="button" class="btn btn-primary btn-sm" data-topology-zoom="reset">Ansicht zentrieren</button>
+                <a href="/cmdb/<?= (int) $ci->id ?>" class="btn btn-outline btn-sm"><?= svg_icon('arrow-left') ?> <?= _e('cmdb.topology.btn_back_ci') ?></a>
+                <a href="/cmdb/drifts?ci_id=<?= (int) $ci->id ?>" class="btn btn-outline btn-sm"><?= _e('cmdb.common.btn_drifts') ?></a>
+                <button type="button" class="btn btn-primary btn-sm" data-topology-zoom="reset"><?= _e('cmdb.topology.btn_center_view') ?></button>
             </div>
         </div>
 
         <div class="card-body">
             <div class="cmdb-kpi-grid mt-0">
                 <div class="cmdb-kpi-box">
-                    <small class="text-muted">Kaskadenauswirkung gesamt (Blast-Radius)</small>
+                    <small class="text-muted"><?= _e('cmdb.topology.kpi_total_impact') ?></small>
                     <div class="cmdb-kpi-value <?= (int) $blastRadius['total_impacted_count'] > 0 ? 'text-danger' : 'text-success' ?>">
-                        <?= (int) $blastRadius['total_impacted_count'] ?> CIs
+                        <?= _e('cmdb.topology.kpi_cis_unit', ['count' => (int) $blastRadius['total_impacted_count']]) ?>
                     </div>
                 </div>
                 <div class="cmdb-kpi-box">
-                    <small class="text-danger fw-bold">Gefährdete Fachdienste (Services)</small>
+                    <small class="text-danger fw-bold"><?= _e('cmdb.topology.kpi_impacted_services') ?></small>
                     <div class="cmdb-kpi-value text-danger"><?= (int) count($blastRadius['impacted_services']) ?></div>
                 </div>
                 <div class="cmdb-kpi-box">
-                    <small class="text-warning fw-bold">Betroffene Software &amp; Datenbanken</small>
+                    <small class="text-warning fw-bold"><?= _e('cmdb.topology.kpi_impacted_apps') ?></small>
                     <div class="cmdb-kpi-value text-warning"><?= (int) count($blastRadius['impacted_applications']) ?></div>
                 </div>
                 <div class="cmdb-kpi-box">
-                    <small class="text-muted fw-bold">Infrastruktur &amp; Netzwerkknoten</small>
+                    <small class="text-muted fw-bold"><?= _e('cmdb.topology.kpi_impacted_infra') ?></small>
                     <div class="cmdb-kpi-value"><?= (int) count($blastRadius['impacted_infrastructure']) ?></div>
                 </div>
             </div>
@@ -46,10 +47,10 @@ $edgesJson = json_encode($graph['edges'] ?? [], JSON_HEX_TAG | JSON_HEX_APOS | J
     <div class="cmdb-topology-grid">
         <div class="card">
             <div class="card-header flex-between">
-                <h3>Topologie-Graph (Ebene 1–3)</h3>
+                <h3><?= _e('cmdb.topology.graph_title') ?></h3>
                 <div class="action-group">
-                    <button type="button" class="btn btn-outline btn-xs" data-topology-zoom="in" title="Vergrößern">+</button>
-                    <button type="button" class="btn btn-outline btn-xs" data-topology-zoom="out" title="Verkleinern">&minus;</button>
+                    <button type="button" class="btn btn-outline btn-xs" data-topology-zoom="in" title="<?= _e('cmdb.topology.zoom_in_title') ?>">+</button>
+                    <button type="button" class="btn btn-outline btn-xs" data-topology-zoom="out" title="<?= _e('cmdb.topology.zoom_out_title') ?>">&minus;</button>
                 </div>
             </div>
             <div class="topology-canvas-wrap">
@@ -72,10 +73,10 @@ $edgesJson = json_encode($graph['edges'] ?? [], JSON_HEX_TAG | JSON_HEX_APOS | J
 
         <div class="card">
             <div class="card-header">
-                <h3>Knoten-Inspektor</h3>
+                <h3><?= _e('cmdb.topology.inspector_title') ?></h3>
             </div>
             <div id="node-inspector" class="card-body">
-                <small class="text-muted">Klicke auf einen Knoten im Topologie-Graphen, um Details und Abhängigkeiten anzuzeigen.</small>
+                <small class="text-muted"><?= _e('cmdb.topology.inspector_hint') ?></small>
                 <div id="inspector-content" style="display: none;" class="mt-lg">
                     <h4 id="insp-name" class="mt-0"></h4>
                     <div class="action-group mb-lg">
@@ -83,13 +84,13 @@ $edgesJson = json_encode($graph['edges'] ?? [], JSON_HEX_TAG | JSON_HEX_APOS | J
                         <span id="insp-type" class="badge badge-info"></span>
                         <span id="insp-status" class="badge badge-neutral"></span>
                     </div>
-                    <div><strong>IP-Adresse:</strong> <span id="insp-ip" class="text-muted text-mono"></span></div>
-                    <div><strong>Standort:</strong> <span id="insp-loc" class="text-muted"></span></div>
+                    <div><strong><?= _e('cmdb.topology.inspector_ip') ?></strong> <span id="insp-ip" class="text-muted text-mono"></span></div>
+                    <div><strong><?= _e('cmdb.topology.inspector_location') ?></strong> <span id="insp-loc" class="text-muted"></span></div>
                     <div id="insp-drift-warning" class="alert alert-warning mt-lg mb-0" style="display: none;">
-                        <strong>Hinweis:</strong> Für dieses Objekt wurden offene Konfigurationsabweichungen (Drifts) erkannt.
+                        <strong><?= _e('cmdb.topology.inspector_drift_prefix') ?></strong> <?= _e('cmdb.topology.inspector_drift_text') ?>
                     </div>
                     <div class="mt-lg">
-                        <a id="insp-link" href="#" class="btn btn-outline btn-sm btn-block">Inventarobjekt (CI) öffnen <?= svg_icon('arrow-right') ?></a>
+                        <a id="insp-link" href="#" class="btn btn-outline btn-sm btn-block"><?= _e('cmdb.topology.inspector_open_ci') ?> <?= svg_icon('arrow-right') ?></a>
                     </div>
                 </div>
             </div>
@@ -97,20 +98,20 @@ $edgesJson = json_encode($graph['edges'] ?? [], JSON_HEX_TAG | JSON_HEX_APOS | J
             <hr class="section-divider">
 
             <div>
-                <h4>Gefährdete Fachdienste (Services)</h4>
+                <h4><?= _e('cmdb.topology.impacted_services_title') ?></h4>
                 <?php if (empty($blastRadius['impacted_services'])): ?>
-                    <small class="text-muted">Keine übergeordneten Fachdienste im direkten Kaskadenpfad.</small>
+                    <small class="text-muted"><?= _e('cmdb.topology.no_impacted_services') ?></small>
                 <?php else: ?>
                     <ul class="topology-impacted-list">
                         <?php foreach ($blastRadius['impacted_services'] as $svc): ?>
                             <li class="topology-impacted-item">
                                 <div>
                                     <a href="/cmdb/<?= (int) $svc['id'] ?>" class="fw-bold text-danger">
-                                        <?= e($svc['name']) ?>
+                                        <?= e((string) $svc['name']) ?>
                                     </a>
-                                    <div><small class="text-muted text-mono"><?= e($svc['ci_number']) ?></small></div>
+                                    <div><small class="text-muted text-mono"><?= e((string) $svc['ci_number']) ?></small></div>
                                 </div>
-                                <span class="badge badge-danger">Ebene <?= (int) $svc['distance'] ?></span>
+                                <span class="badge badge-danger"><?= _e('cmdb.topology.level_badge', ['distance' => (int) $svc['distance']]) ?></span>
                             </li>
                         <?php endforeach; ?>
                     </ul>

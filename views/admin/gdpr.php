@@ -9,28 +9,28 @@ declare(strict_types=1);
     <!-- Bereinigung starten -->
     <div class="card">
         <div class="card-header">
-            <h2>Bereinigungslauf starten (DSGVO)</h2>
+            <h2><?= _e('admin.gdpr.run_heading') ?></h2>
         </div>
         <div class="card-body">
             <form method="post" action="/admin/gdpr/run" class="form-stack">
                 <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
 
                 <div class="form-group">
-                    <label for="retention_days">Aufbewahrungsfrist in Tagen *</label>
+                    <label for="retention_days"><?= _e('admin.gdpr.field_retention') ?></label>
                     <input type="number" id="retention_days" name="retention_days" class="form-control" value="365" min="30" max="3650" required>
-                    <small class="text-muted">Zulässiger Bereich: 30 bis 3650 Tage.</small>
+                    <small class="text-muted"><?= _e('admin.gdpr.field_retention_hint') ?></small>
                 </div>
 
                 <div class="form-group">
                     <label class="adm-gdpr-check-label">
                         <input type="checkbox" name="dry_run" value="1" checked>
-                        <span><strong>Testlauf:</strong> Nur simulieren, keine Daten ändern</span>
+                        <span><strong><?= _e('admin.gdpr.field_dry_run_label') ?></strong> <?= _e('admin.gdpr.field_dry_run_desc') ?></span>
                     </label>
                 </div>
 
                 <div>
                     <button type="submit" class="btn btn-primary">
-                        <?= svg_icon('play') ?> Bereinigung starten
+                        <?= svg_icon('play') ?> <?= _e('admin.gdpr.btn_start_cleanup') ?>
                     </button>
                 </div>
             </form>
@@ -40,36 +40,36 @@ declare(strict_types=1);
     <!-- Schutzprinzipien -->
     <div class="card">
         <div class="card-header">
-            <h2>Regeln für die Bereinigung</h2>
+            <h2><?= _e('admin.gdpr.rules_heading') ?></h2>
         </div>
         <div class="card-body">
             <ul class="adm-gdpr-rules-list">
                 <li class="adm-gdpr-rule-item">
                     <span class="adm-gdpr-rule-icon"><?= svg_icon('user') ?></span>
                     <div>
-                        <strong>Benutzer:</strong>
-                        Personenbezogene Daten inaktiver Benutzer werden anonymisiert.
+                        <strong><?= _e('admin.gdpr.rule_users_title') ?></strong>
+                        <?= _e('admin.gdpr.rule_users_desc') ?>
                     </div>
                 </li>
                 <li class="adm-gdpr-rule-item">
                     <span class="adm-gdpr-rule-icon"><?= svg_icon('ticket') ?></span>
                     <div>
-                        <strong>Tickets:</strong>
-                        Texte alter geschlossener Tickets werden bereinigt.
+                        <strong><?= _e('admin.gdpr.rule_tickets_title') ?></strong>
+                        <?= _e('admin.gdpr.rule_tickets_desc') ?>
                     </div>
                 </li>
                 <li class="adm-gdpr-rule-item">
                     <span class="adm-gdpr-rule-icon"><?= svg_icon('paperclip') ?></span>
                     <div>
-                        <strong>Anhänge:</strong>
-                        Dateianhänge alter Tickets werden gelöscht.
+                        <strong><?= _e('admin.gdpr.rule_attach_title') ?></strong>
+                        <?= _e('admin.gdpr.rule_attach_desc') ?>
                     </div>
                 </li>
                 <li class="adm-gdpr-rule-item">
                     <span class="adm-gdpr-rule-icon"><?= svg_icon('chart') ?></span>
                     <div>
-                        <strong>Statistiken:</strong>
-                        Fristen, Kategorien und Kennzahlen bleiben für Auswertungen erhalten.
+                        <strong><?= _e('admin.gdpr.rule_stats_title') ?></strong>
+                        <?= _e('admin.gdpr.rule_stats_desc') ?>
                     </div>
                 </li>
             </ul>
@@ -80,39 +80,39 @@ declare(strict_types=1);
 <!-- Protokoll vergangener Bereinigungsläufe -->
 <div class="card">
     <div class="card-header">
-        <h2>Verlauf der Bereinigungen</h2>
+        <h2><?= _e('admin.gdpr.history_heading') ?></h2>
     </div>
     <div class="table-responsive">
         <table class="table table-hover">
             <thead>
                 <tr>
-                    <th>Zeitpunkt</th>
-                    <th>Frist (Tage)</th>
-                    <th class="text-right">Benutzer anonymisiert</th>
-                    <th class="text-right">Tickets bereinigt</th>
-                    <th class="text-right">Anhänge gelöscht</th>
-                    <th>Status</th>
-                    <th>Details</th>
+                    <th><?= _e('admin.gdpr.th_timestamp') ?></th>
+                    <th><?= _e('admin.gdpr.th_retention') ?></th>
+                    <th class="text-right"><?= _e('admin.gdpr.th_users_anon') ?></th>
+                    <th class="text-right"><?= _e('admin.gdpr.th_tickets_scrubbed') ?></th>
+                    <th class="text-right"><?= _e('admin.gdpr.th_attach_deleted') ?></th>
+                    <th><?= _e('admin.common.status') ?></th>
+                    <th><?= _e('admin.gdpr.th_details') ?></th>
                 </tr>
             </thead>
             <tbody>
                 <?php if (empty($logs)): ?>
                     <tr>
                         <td colspan="7" class="empty-cell">
-                            Bislang wurden keine Bereinigungsläufe protokolliert.
+                            <?= _e('admin.gdpr.empty') ?>
                         </td>
                     </tr>
                 <?php else: ?>
                     <?php foreach ($logs as $log): ?>
                         <tr>
-                            <td class="text-mono"><?= e(\App\Core\View::formatLocal($log->executedAt, 'd.m.Y H:i:s')) ?></td>
-                            <td class="text-mono"><?= (int) $log->retentionDays ?> Tage</td>
-                            <td class="text-right fw-bold"><?= (int) $log->usersAnonymized ?></td>
-                            <td class="text-right fw-bold"><?= (int) $log->ticketsScrubbed ?></td>
-                            <td class="text-right fw-bold"><?= (int) $log->attachmentsDeleted ?></td>
+                            <td class="text-mono"><?= e(format_datetime($log->executedAt, true)) ?></td>
+                            <td class="text-mono"><?= _e('admin.gdpr.retention_days', ['days' => (int) $log->retentionDays]) ?></td>
+                            <td class="text-right fw-bold"><?= e(format_number((int) $log->usersAnonymized)) ?></td>
+                            <td class="text-right fw-bold"><?= e(format_number((int) $log->ticketsScrubbed)) ?></td>
+                            <td class="text-right fw-bold"><?= e(format_number((int) $log->attachmentsDeleted)) ?></td>
                             <td>
                                 <span class="badge <?= $log->status === 'completed' ? 'badge-success' : 'badge-danger' ?>">
-                                    <?= $log->status === 'completed' ? 'Abgeschlossen' : e((string) $log->status) ?>
+                                    <?= $log->status === 'completed' ? _e('admin.gdpr.status_completed') : e((string) $log->status) ?>
                                 </span>
                             </td>
                             <td class="text-muted"><?= e((string) ($log->details ?? '–')) ?></td>

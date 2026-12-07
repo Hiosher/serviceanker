@@ -6,6 +6,7 @@ namespace App\Controllers\Admin;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
+use App\Core\Translator;
 use App\Core\View;
 use App\DTOs\CreateCmdbApiKeyDto;
 use App\DTOs\UpdateCmdbApiKeyDto;
@@ -25,7 +26,7 @@ final readonly class CmdbApiKeyController
         $keys = $this->discoveryService->getAllApiKeys();
 
         View::render('admin/cmdb_api_keys', [
-            'pageTitle' => 'CMDB API-Schlüssel – ServiceAnker',
+            'pageTitle' => Translator::trans('admin.cmdb_api_keys.page_title'),
             'keys'      => $keys,
             'ciTypes'   => CiType::cases(),
         ]);
@@ -55,7 +56,7 @@ final readonly class CmdbApiKeyController
                 actorUserId: $userId
             );
 
-            Session::flash('success', "API-Schlüssel '{$name}' erfolgreich erstellt.");
+            Session::flash('success', Translator::trans('admin.cmdb_api_keys.flash.created', ['name' => $name]));
             Session::flash('new_api_key', $result['key']);
         } catch (ValidationException $e) {
             Session::flash('error', $e->getMessage());
@@ -79,7 +80,7 @@ final readonly class CmdbApiKeyController
         }
 
         if ($target === null) {
-            Session::flash('error', 'API-Schlüssel nicht gefunden.');
+            Session::flash('error', Translator::trans('admin.cmdb_api_keys.flash.not_found'));
             Response::redirect('/admin/cmdb/api-keys');
             return;
         }
@@ -95,8 +96,10 @@ final readonly class CmdbApiKeyController
                 actorUserId: $userId
             );
 
-            $statusText = !$target->isActive ? 'aktiviert' : 'deaktiviert';
-            Session::flash('success', "API-Schlüssel '{$target->name}' wurde {$statusText}.");
+            $flashKey = !$target->isActive
+                ? 'admin.cmdb_api_keys.flash.activated'
+                : 'admin.cmdb_api_keys.flash.deactivated';
+            Session::flash('success', Translator::trans($flashKey, ['name' => $target->name]));
         } catch (NotFoundException|ValidationException $e) {
             Session::flash('error', $e->getMessage());
         }
@@ -111,7 +114,7 @@ final readonly class CmdbApiKeyController
 
         try {
             $this->discoveryService->deleteApiKey($id, $userId);
-            Session::flash('success', 'API-Schlüssel erfolgreich gelöscht.');
+            Session::flash('success', Translator::trans('admin.cmdb_api_keys.flash.deleted'));
         } catch (NotFoundException $e) {
             Session::flash('error', $e->getMessage());
         }

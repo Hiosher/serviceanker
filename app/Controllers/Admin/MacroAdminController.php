@@ -6,6 +6,7 @@ namespace App\Controllers\Admin;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
+use App\Core\Translator;
 use App\Core\View;
 use App\DTOs\Macro\CreateTicketMacroDto;
 use App\DTOs\Macro\MacroActionDefinitionDto;
@@ -63,7 +64,7 @@ final readonly class MacroAdminController
             : [];
 
         View::render('admin/macros/index', [
-            'pageTitle'        => '1-Klick-Aktions-Makros – ServiceAnker',
+            'pageTitle'        => Translator::trans('admin_templates.page_titles.macros_index'),
             'macros'           => $this->macroExecutionService->listAll($serviceCenterId, false),
             'cannedResponses'  => $this->cannedResponseService->listAll(null, null, null, true),
             'serviceCenters'   => $serviceCenters,
@@ -104,13 +105,16 @@ final readonly class MacroAdminController
             );
 
             $macro = $this->macroExecutionService->createMacro($dto);
-            Session::flash('success', "Aktions-Makro '{$macro->name}' wurde mit " . count($macro->actions) . " Schritten angelegt.");
+            Session::flash('success', Translator::trans('admin_templates.macros.messages.created', [
+                'name'  => $macro->name,
+                'count' => count($macro->actions),
+            ]));
         } catch (ValidationException $e) {
             Session::flash('error', $e->getMessage());
         } catch (AuthorizationException $e) {
             Response::abort($request, 403, $e->getMessage());
         } catch (Throwable $e) {
-            Session::flash('error', 'Fehler beim Anlegen des Makros: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('admin_templates.macros.messages.create_error', ['message' => $e->getMessage()]));
         }
 
         Response::redirect('/admin/macros');
@@ -143,7 +147,7 @@ final readonly class MacroAdminController
             );
 
             $macro = $this->macroExecutionService->updateMacro($dto);
-            Session::flash('success', "Aktions-Makro '{$macro->name}' wurde erfolgreich aktualisiert.");
+            Session::flash('success', Translator::trans('admin_templates.macros.messages.updated', ['name' => $macro->name]));
         } catch (ValidationException $e) {
             Session::flash('error', $e->getMessage());
             Response::redirect('/admin/macros?edit=' . $macroId);
@@ -153,7 +157,7 @@ final readonly class MacroAdminController
         } catch (NotFoundException $e) {
             Response::abort($request, 404, $e->getMessage());
         } catch (Throwable $e) {
-            Session::flash('error', 'Fehler beim Aktualisieren des Makros: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('admin_templates.macros.messages.update_error', ['message' => $e->getMessage()]));
         }
 
         Response::redirect('/admin/macros');
@@ -180,8 +184,12 @@ final readonly class MacroAdminController
                 actorRole:   $actorRole,
             );
 
-            $statusText = $updated->isActive ? 'aktiviert' : 'deaktiviert';
-            Session::flash('success', "Aktions-Makro '{$updated->name}' wurde {$statusText}.");
+            Session::flash('success', Translator::trans(
+                $updated->isActive
+                    ? 'admin_templates.macros.messages.activated'
+                    : 'admin_templates.macros.messages.deactivated',
+                ['name' => $updated->name]
+            ));
         } catch (AuthorizationException $e) {
             Response::abort($request, 403, $e->getMessage());
         } catch (NotFoundException $e) {
@@ -207,7 +215,7 @@ final readonly class MacroAdminController
                 userAgent:   $request->userAgent(),
                 actorRole:   $actorRole,
             );
-            Session::flash('success', 'Aktions-Makro wurde gelöscht.');
+            Session::flash('success', Translator::trans('admin_templates.macros.messages.deleted'));
         } catch (AuthorizationException $e) {
             Response::abort($request, 403, $e->getMessage());
         } catch (NotFoundException $e) {

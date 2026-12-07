@@ -409,7 +409,13 @@ final class MailTicketingDecouplingTest
         $accountsView  = (string) file_get_contents($rootDir . '/views/admin/mail_accounts/index.php');
 
         $this->assert(str_contains($mailView, "btn-poll-now") && str_contains($mailView, "!\$ingestEnabled ? ' disabled' : ''"), 'views/admin/mail/index.php deaktiviert btn-poll-now wenn kein empfangsfähiges Modul aktiv ist.');
-        $this->assert(str_contains($mailView, "action-reprocess-ingest") && str_contains($mailView, "Ticket-Freigabe pausiert"), 'views/admin/mail/index.php deaktiviert action-reprocess-ingest bei inaktivem Ticketing.');
+        $reprocessDisabledDe = \App\Core\Translator::trans('emails.admin.queue.reprocess_title_disabled', [], 'de');
+        $this->assert(
+            str_contains($mailView, 'action-reprocess-ingest')
+            && str_contains($mailView, 'emails.admin.queue.reprocess_title_disabled')
+            && str_contains($reprocessDisabledDe, 'Ticket-Freigabe pausiert'),
+            'views/admin/mail/index.php deaktiviert action-reprocess-ingest bei inaktivem Ticketing.'
+        );
         $this->assert(str_contains($accountsView, "btn-poll-now") && str_contains($accountsView, "!\$ingestEnabled ? ' disabled' : ''"), 'views/admin/mail_accounts/index.php deaktiviert btn-poll-now wenn kein empfangsfähiges Modul aktiv ist.');
     }
 }

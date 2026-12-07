@@ -7,6 +7,7 @@ namespace App\Controllers\Admin;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
+use App\Core\Translator;
 use App\Core\View;
 use App\DTOs\SaveLdapConfigDto;
 use App\DTOs\SaveLdapGroupMappingDto;
@@ -34,7 +35,7 @@ final readonly class LdapController
         $roles = $this->roleRepository->findAll();
 
         View::render('admin/ldap', [
-            'pageTitle' => 'LDAP / Active Directory Integration – ServiceAnker',
+            'pageTitle' => Translator::trans('admin_settings.ldap.page_title'),
             'config'    => $config,
             'mappings'  => $mappings,
             'roles'     => $roles,
@@ -50,13 +51,13 @@ final readonly class LdapController
 
         $errors = [];
         if ($host === '') {
-            $errors['host'] = 'Server Hostname oder IP ist erforderlich.';
+            $errors['host'] = Translator::trans('admin_settings.ldap.flash.host_required');
         }
         if ($baseDn === '') {
-            $errors['base_dn'] = 'Benutzer Basis-DN ist erforderlich.';
+            $errors['base_dn'] = Translator::trans('admin_settings.ldap.flash.base_dn_required');
         }
         if ($defaultRoleId <= 0) {
-            $errors['default_role_id'] = 'Bitte eine gültige Standardrolle wählen.';
+            $errors['default_role_id'] = Translator::trans('admin_settings.ldap.flash.default_role_required');
         }
 
         if (!empty($errors)) {
@@ -66,7 +67,7 @@ final readonly class LdapController
         }
 
         if ($this->isPrivilegedLdapTargetRole($defaultRoleId)) {
-            Session::flash('error', 'Privilegierte Rollen (Admin, Revisor oder Rollen mit 4AP-Rechten) dürfen nicht als LDAP-Standardrolle konfiguriert werden.');
+            Session::flash('error', Translator::trans('admin_settings.ldap.flash.privileged_default_role'));
             Response::redirect('/admin/ldap');
             return;
         }
@@ -119,9 +120,9 @@ final readonly class LdapController
 
         try {
             $this->syncService->saveConfig($dto, $existing?->id, $actorUserId);
-            Session::flash('success', 'LDAP-Konfiguration wurde erfolgreich gespeichert.');
+            Session::flash('success', Translator::trans('admin_settings.ldap.flash.config_saved'));
         } catch (\Throwable $e) {
-            Session::flash('error', 'Fehler beim Speichern: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('admin_settings.ldap.flash.save_error', ['message' => $e->getMessage()]));
         }
 
         Response::redirect('/admin/ldap');
@@ -138,19 +139,19 @@ final readonly class LdapController
 
         $config = $this->configRepository->findConfig();
         if ($config === null) {
-            Session::flash('error', 'Bitte zuerst die Server-Basiskonfiguration speichern.');
+            Session::flash('error', Translator::trans('admin_settings.ldap.flash.save_base_first'));
             Response::redirect('/admin/ldap');
             return;
         }
 
         if ($groupDn === '' || $groupName === '' || $targetRoleId <= 0) {
-            Session::flash('error', 'Bitte Gruppen-DN, Gruppen-Name und Zielrolle vollständig ausfüllen.');
+            Session::flash('error', Translator::trans('admin_settings.ldap.flash.mapping_fields_required'));
             Response::redirect('/admin/ldap#tab-mappings');
             return;
         }
 
         if ($this->isPrivilegedLdapTargetRole($targetRoleId)) {
-            Session::flash('error', 'Privilegierte Rollen (Admin, Revisor oder Rollen mit 4AP-Rechten) dürfen nicht über LDAP-Gruppen-Mappings vergeben werden.');
+            Session::flash('error', Translator::trans('admin_settings.ldap.flash.privileged_mapping_role'));
             Response::redirect('/admin/ldap#tab-mappings');
             return;
         }
@@ -168,9 +169,9 @@ final readonly class LdapController
 
         try {
             $this->syncService->saveMapping($dto, $mappingId, $actorUserId);
-            Session::flash('success', 'Gruppen-Mapping erfolgreich gespeichert.');
+            Session::flash('success', Translator::trans('admin_settings.ldap.flash.mapping_saved'));
         } catch (\Throwable $e) {
-            Session::flash('error', 'Fehler beim Speichern des Mappings: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('admin_settings.ldap.flash.mapping_save_error', ['message' => $e->getMessage()]));
         }
 
         Response::redirect('/admin/ldap#tab-mappings');
@@ -184,9 +185,9 @@ final readonly class LdapController
         if ($id > 0) {
             try {
                 $this->syncService->deleteMapping($id, $actorUserId);
-                Session::flash('success', 'Gruppen-Mapping wurde gelöscht.');
+                Session::flash('success', Translator::trans('admin_settings.ldap.flash.mapping_deleted'));
             } catch (\Throwable $e) {
-                Session::flash('error', 'Fehler beim Löschen: ' . $e->getMessage());
+                Session::flash('error', Translator::trans('admin_settings.ldap.flash.delete_error', ['message' => $e->getMessage()]));
             }
         }
 

@@ -18,8 +18,8 @@ $activeEncryption = $config?->encryption ?? \App\Enums\LdapEncryption::LDAPS;
 
 <div class="adm-ldap-toolbar justify-content-end">
     <div class="action-group">
-        <a href="/admin/users" class="btn btn-sm btn-outline"><?= svg_icon('users') ?> Benutzerverwaltung</a>
-        <a href="/admin/roles" class="btn btn-sm btn-outline"><?= svg_icon('shield') ?> Rollenverwaltung</a>
+        <a href="/admin/users" class="btn btn-sm btn-outline"><?= svg_icon('users') ?> <?= _e('admin_settings.ldap.toolbar_users') ?></a>
+        <a href="/admin/roles" class="btn btn-sm btn-outline"><?= svg_icon('shield') ?> <?= _e('admin_settings.ldap.toolbar_roles') ?></a>
     </div>
 </div>
 
@@ -27,19 +27,19 @@ $activeEncryption = $config?->encryption ?? \App\Enums\LdapEncryption::LDAPS;
 <div class="card adm-ldap-status-card">
     <div class="adm-ldap-status-bar">
         <div class="adm-ldap-status-group">
-            <strong>Status:</strong>
+            <strong><?= _e('admin_settings.common.status_colon') ?></strong>
             <?php if ($config && $config->isEnabled): ?>
-                <span class="badge badge-success">Aktiviert</span>
+                <span class="badge badge-success"><?= _e('admin_settings.common.enabled') ?></span>
             <?php else: ?>
-                <span class="badge badge-neutral">Inaktiv</span>
+                <span class="badge badge-neutral"><?= _e('admin_settings.common.inactive') ?></span>
             <?php endif; ?>
             <span class="adm-ldap-divider">|</span>
-            <strong>Server:</strong>
-            <span><?= $config ? e((string) $config->serverName) . ' (' . e((string) $config->host) . ':' . (int) $config->port . ')' : 'Noch nicht konfiguriert' ?></span>
+            <strong><?= _e('admin_settings.ldap.server_label') ?></strong>
+            <span><?= $config ? e((string) $config->serverName) . ' (' . e((string) $config->host) . ':' . (int) $config->port . ')' : _e('admin_settings.ldap.server_not_configured') ?></span>
         </div>
         <div class="adm-ldap-status-group">
-            <strong>Letzter Abgleich:</strong>
-            <span id="sync-last-time" class="text-mono"><?= $config?->lastSyncAt ? e(\App\Core\View::formatLocal($config->lastSyncAt, 'd.m.Y H:i:s')) : 'Nie' ?></span>
+            <strong><?= _e('admin_settings.ldap.last_sync_label') ?></strong>
+            <span id="sync-last-time" class="text-mono"><?= $config?->lastSyncAt ? e(format_datetime($config->lastSyncAt, true)) : _e('admin_settings.common.never') ?></span>
             <?php if ($config?->lastSyncStatus): ?>
                 <span id="sync-status-badge" class="badge <?= e((string) $config->lastSyncStatus->badgeClass()) ?>">
                     <?= e((string) $config->lastSyncStatus->label()) ?>
@@ -49,7 +49,7 @@ $activeEncryption = $config?->encryption ?? \App\Enums\LdapEncryption::LDAPS;
             <?php endif; ?>
             <?php if ($canSyncLdap): ?>
                 <button type="button" id="btn-sync-now" class="btn btn-sm btn-secondary">
-                    <?= svg_icon('refresh') ?> <span data-btn-label>Jetzt abgleichen</span>
+                    <?= svg_icon('refresh') ?> <span data-btn-label><?= _e('admin_settings.ldap.sync_now_btn') ?></span>
                 </button>
             <?php endif; ?>
         </div>
@@ -64,11 +64,11 @@ $activeEncryption = $config?->encryption ?? \App\Enums\LdapEncryption::LDAPS;
 
 <!-- Navigations-Tabs -->
 <div class="adm-ldap-tabs" role="tablist">
-    <button type="button" class="btn tab-btn adm-ldap-tab-btn active" data-tab="tab-connection">1. Verbindung</button>
-    <button type="button" class="btn tab-btn adm-ldap-tab-btn" data-tab="tab-service-account">2. Zugangsdaten</button>
-    <button type="button" class="btn tab-btn adm-ldap-tab-btn" data-tab="tab-filters">3. Filter &amp; Felder</button>
-    <button type="button" class="btn tab-btn adm-ldap-tab-btn" data-tab="tab-mappings">4. Gruppen (<?= count($mappings) ?>)</button>
-    <button type="button" class="btn tab-btn adm-ldap-tab-btn" data-tab="tab-sync">5. Verhalten</button>
+    <button type="button" class="btn tab-btn adm-ldap-tab-btn active" data-tab="tab-connection"><?= _e('admin_settings.ldap.tab_connection') ?></button>
+    <button type="button" class="btn tab-btn adm-ldap-tab-btn" data-tab="tab-service-account"><?= _e('admin_settings.ldap.tab_credentials') ?></button>
+    <button type="button" class="btn tab-btn adm-ldap-tab-btn" data-tab="tab-filters"><?= _e('admin_settings.ldap.tab_filters') ?></button>
+    <button type="button" class="btn tab-btn adm-ldap-tab-btn" data-tab="tab-mappings"><?= _e('admin_settings.ldap.tab_mappings', ['count' => count($mappings)]) ?></button>
+    <button type="button" class="btn tab-btn adm-ldap-tab-btn" data-tab="tab-sync"><?= _e('admin_settings.ldap.tab_sync') ?></button>
 </div>
 
 <form id="ldap-config-form" method="POST" action="/admin/ldap">
@@ -78,24 +78,24 @@ $activeEncryption = $config?->encryption ?? \App\Enums\LdapEncryption::LDAPS;
     <div id="tab-connection" class="tab-content adm-ldap-tab-panel active">
         <div class="card">
             <div class="card-header">
-                <h2>Server-Verbindung &amp; Verschlüsselung</h2>
+                <h2><?= _e('admin_settings.ldap.conn_heading') ?></h2>
             </div>
             <div class="card-body form-stack">
                 <div class="form-group">
-                    <label for="ldap-server-name">Server-Bezeichnung *</label>
+                    <label for="ldap-server-name"><?= _e('admin_settings.ldap.server_name_label') ?></label>
                     <input type="text" id="ldap-server-name" name="server_name" class="form-control"
                            value="<?= e((string) ($config?->serverName ?? 'Primary Domain Controller')) ?>" required <?= $canManageLdap ? '' : 'disabled' ?>>
                 </div>
 
                 <div class="adm-ldap-conn-grid">
                     <div class="form-group">
-                        <label for="ldap-host">Server-Hostname oder IP *</label>
+                        <label for="ldap-host"><?= _e('admin_settings.ldap.host_label') ?></label>
                         <input type="text" id="ldap-host" name="host" class="form-control"
                                placeholder="dc01.corp.example.com"
                                value="<?= e((string) ($config?->host ?? '')) ?>" required <?= $canManageLdap ? '' : 'disabled' ?>>
                     </div>
                     <div class="form-group">
-                        <label for="ldap-encryption">Verschlüsselung</label>
+                        <label for="ldap-encryption"><?= _e('admin_settings.ldap.encryption_label') ?></label>
                         <select id="ldap-encryption" name="encryption" class="form-control" <?= $canManageLdap ? '' : 'disabled' ?>>
                             <?php foreach ($encryptions as $enc): ?>
                                 <option value="<?= e((string) $enc->value) ?>" <?= $activeEncryption === $enc ? 'selected' : '' ?>>
@@ -105,7 +105,7 @@ $activeEncryption = $config?->encryption ?? \App\Enums\LdapEncryption::LDAPS;
                         </select>
                     </div>
                     <div class="form-group">
-                        <label for="ldap-port">Port *</label>
+                        <label for="ldap-port"><?= _e('admin_settings.ldap.port_label') ?></label>
                         <input type="number" id="ldap-port" name="port" class="form-control"
                                value="<?= e((string) ($config?->port ?? 636)) ?>" required <?= $canManageLdap ? '' : 'disabled' ?>>
                     </div>
@@ -115,12 +115,12 @@ $activeEncryption = $config?->encryption ?? \App\Enums\LdapEncryption::LDAPS;
                     <label class="adm-ldap-check-label">
                         <input type="checkbox" id="ldap-verify-cert" name="verify_cert" value="1"
                                <?= ($config === null || $config->verifyCert) ? 'checked' : '' ?> <?= $canManageLdap ? '' : 'disabled' ?>>
-                        <span>Zertifikat validieren (empfohlen)</span>
+                        <span><?= _e('admin_settings.ldap.verify_cert_label') ?></span>
                     </label>
                 </div>
 
                 <div class="form-group">
-                    <label for="ldap-ca-cert">Pfad zur Root-CA (optional)</label>
+                    <label for="ldap-ca-cert"><?= _e('admin_settings.ldap.ca_cert_label') ?></label>
                     <input type="text" id="ldap-ca-cert" name="ca_cert_path" class="form-control"
                            placeholder="/etc/ssl/certs/corp-ca.pem"
                            value="<?= e((string) ($config?->caCertPath ?? '')) ?>" <?= $canManageLdap ? '' : 'disabled' ?>>
@@ -129,7 +129,7 @@ $activeEncryption = $config?->encryption ?? \App\Enums\LdapEncryption::LDAPS;
                 <?php if ($canManageLdap): ?>
                     <div>
                         <button type="button" id="btn-test-connection" class="btn btn-outline">
-                            <?= svg_icon('plug') ?> <span data-btn-label>Verbindung testen</span>
+                            <?= svg_icon('plug') ?> <span data-btn-label><?= _e('admin_settings.ldap.test_conn_btn') ?></span>
                         </button>
                     </div>
                     <div id="test-connection-result" class="d-none"></div>
@@ -142,33 +142,33 @@ $activeEncryption = $config?->encryption ?? \App\Enums\LdapEncryption::LDAPS;
     <div id="tab-service-account" class="tab-content adm-ldap-tab-panel">
         <div class="card">
             <div class="card-header">
-                <h2>Zugangsdaten &amp; Basis-DN</h2>
+                <h2><?= _e('admin_settings.ldap.creds_heading') ?></h2>
             </div>
             <div class="card-body form-stack">
                 <div class="form-group">
-                    <label for="ldap-bind-dn">Service-Account Bind-DN</label>
+                    <label for="ldap-bind-dn"><?= _e('admin_settings.ldap.bind_dn_label') ?></label>
                     <input type="text" id="ldap-bind-dn" name="bind_dn" class="form-control"
                            placeholder="CN=svc_serviceanker,OU=ServiceAccounts,DC=corp,DC=lan"
                            value="<?= e((string) ($config?->bindDn ?? '')) ?>" <?= $canManageLdap ? '' : 'disabled' ?>>
                 </div>
 
                 <div class="form-group">
-                    <label for="ldap-bind-password">Bind-Kennwort</label>
+                    <label for="ldap-bind-password"><?= _e('admin_settings.ldap.bind_password_label') ?></label>
                     <input type="password" id="ldap-bind-password" name="bind_password" class="form-control"
                            autocomplete="new-password"
-                           placeholder="<?= $config?->hasBindCredentials() ? '•••••••••••••••• (Unverändert)' : 'Kennwort eingeben' ?>"
+                           placeholder="<?= $config?->hasBindCredentials() ? _e('admin_settings.ldap.bind_password_unchanged') : _e('admin_settings.ldap.bind_password_placeholder') ?>"
                            <?= $canManageLdap ? '' : 'disabled' ?>>
                 </div>
 
                 <div class="form-group">
-                    <label for="ldap-base-dn">Benutzer Basis-DN (Base DN) *</label>
+                    <label for="ldap-base-dn"><?= _e('admin_settings.ldap.base_dn_label') ?></label>
                     <input type="text" id="ldap-base-dn" name="base_dn" class="form-control"
                            placeholder="OU=Users,DC=corp,DC=lan"
                            value="<?= e((string) ($config?->baseDn ?? '')) ?>" required <?= $canManageLdap ? '' : 'disabled' ?>>
                 </div>
 
                 <div class="form-group">
-                    <label for="ldap-group-base-dn">Gruppen Basis-DN (optional)</label>
+                    <label for="ldap-group-base-dn"><?= _e('admin_settings.ldap.group_base_dn_label') ?></label>
                     <input type="text" id="ldap-group-base-dn" name="group_base_dn" class="form-control"
                            placeholder="OU=Groups,DC=corp,DC=lan"
                            value="<?= e((string) ($config?->groupBaseDn ?? '')) ?>" <?= $canManageLdap ? '' : 'disabled' ?>>
@@ -177,7 +177,7 @@ $activeEncryption = $config?->encryption ?? \App\Enums\LdapEncryption::LDAPS;
                 <?php if ($canManageLdap): ?>
                     <div>
                         <button type="button" id="btn-test-bind" class="btn btn-outline">
-                            <?= svg_icon('lock') ?> <span data-btn-label>Bind testen</span>
+                            <?= svg_icon('lock') ?> <span data-btn-label><?= _e('admin_settings.ldap.test_bind_btn') ?></span>
                         </button>
                     </div>
                     <div id="test-bind-result" class="d-none"></div>
@@ -190,59 +190,59 @@ $activeEncryption = $config?->encryption ?? \App\Enums\LdapEncryption::LDAPS;
     <div id="tab-filters" class="tab-content adm-ldap-tab-panel">
         <div class="card">
             <div class="card-header">
-                <h2>Filter &amp; Felder</h2>
+                <h2><?= _e('admin_settings.ldap.filters_heading') ?></h2>
             </div>
             <div class="card-body form-stack">
                 <div class="form-group">
-                    <label for="user-search-filter">Suchfilter Anmeldung *</label>
+                    <label for="user-search-filter"><?= _e('admin_settings.ldap.user_search_filter_label') ?></label>
                     <input type="text" id="user-search-filter" name="user_search_filter" class="form-control text-mono"
                            value="<?= e((string) ($config?->userSearchFilter ?? '(&(objectClass=user)(sAMAccountName={username}))')) ?>"
                            required <?= $canManageLdap ? '' : 'disabled' ?>>
-                    <small class="text-muted">Platzhalter: <code>{username}</code></small>
+                    <small class="text-muted"><?= _e('admin_settings.ldap.placeholder_hint') ?> <code>{username}</code></small>
                 </div>
 
                 <div class="form-group">
-                    <label for="user-sync-filter">Suchfilter Hintergrund-Abgleich *</label>
+                    <label for="user-sync-filter"><?= _e('admin_settings.ldap.user_sync_filter_label') ?></label>
                     <input type="text" id="user-sync-filter" name="user_sync_filter" class="form-control text-mono"
                            value="<?= e((string) ($config?->userSyncFilter ?? '(&(objectClass=user)(objectCategory=person)(!(userAccountControl:1.2.840.113556.1.4.803:=2)))')) ?>"
                            required <?= $canManageLdap ? '' : 'disabled' ?>>
                 </div>
 
                 <div>
-                    <h3 class="adm-ldap-section-title">Attribut-Zuordnung</h3>
+                    <h3 class="adm-ldap-section-title"><?= _e('admin_settings.ldap.attr_mapping_heading') ?></h3>
                     <div class="grid-two-col">
                         <div class="form-group">
-                            <label for="attr_username">Benutzername</label>
+                            <label for="attr_username"><?= _e('admin_settings.ldap.attr_username') ?></label>
                             <input type="text" id="attr_username" name="attr_username" class="form-control"
                                    value="<?= e((string) ($config ? $config->attribute('username', 'sAMAccountName') : 'sAMAccountName')) ?>" <?= $canManageLdap ? '' : 'disabled' ?>>
                         </div>
                         <div class="form-group">
-                            <label for="attr_email">E-Mail-Adresse</label>
+                            <label for="attr_email"><?= _e('admin_settings.ldap.attr_email') ?></label>
                             <input type="text" id="attr_email" name="attr_email" class="form-control"
                                    value="<?= e((string) ($config ? $config->attribute('email', 'mail') : 'mail')) ?>" <?= $canManageLdap ? '' : 'disabled' ?>>
                         </div>
                         <div class="form-group">
-                            <label for="attr_first_name">Vorname</label>
+                            <label for="attr_first_name"><?= _e('admin_settings.ldap.attr_first_name') ?></label>
                             <input type="text" id="attr_first_name" name="attr_first_name" class="form-control"
                                    value="<?= e((string) ($config ? $config->attribute('first_name', 'givenName') : 'givenName')) ?>" <?= $canManageLdap ? '' : 'disabled' ?>>
                         </div>
                         <div class="form-group">
-                            <label for="attr_last_name">Nachname</label>
+                            <label for="attr_last_name"><?= _e('admin_settings.ldap.attr_last_name') ?></label>
                             <input type="text" id="attr_last_name" name="attr_last_name" class="form-control"
                                    value="<?= e((string) ($config ? $config->attribute('last_name', 'sn') : 'sn')) ?>" <?= $canManageLdap ? '' : 'disabled' ?>>
                         </div>
                         <div class="form-group">
-                            <label for="attr_department">Abteilung</label>
+                            <label for="attr_department"><?= _e('admin_settings.ldap.attr_department') ?></label>
                             <input type="text" id="attr_department" name="attr_department" class="form-control"
                                    value="<?= e((string) ($config ? $config->attribute('department', 'department') : 'department')) ?>" <?= $canManageLdap ? '' : 'disabled' ?>>
                         </div>
                         <div class="form-group">
-                            <label for="attr_phone">Telefon</label>
+                            <label for="attr_phone"><?= _e('admin_settings.ldap.attr_phone') ?></label>
                             <input type="text" id="attr_phone" name="attr_phone" class="form-control"
                                    value="<?= e((string) ($config ? $config->attribute('phone', 'telephoneNumber') : 'telephoneNumber')) ?>" <?= $canManageLdap ? '' : 'disabled' ?>>
                         </div>
                         <div class="form-group adm-ldap-span-full">
-                            <label for="attr_guid">Eindeutige ID (objectGUID / entryUUID)</label>
+                            <label for="attr_guid"><?= _e('admin_settings.ldap.attr_guid') ?></label>
                             <input type="text" id="attr_guid" name="attr_guid" class="form-control"
                                    value="<?= e((string) ($config ? $config->attribute('guid', 'objectGUID') : 'objectGUID')) ?>" <?= $canManageLdap ? '' : 'disabled' ?>>
                         </div>
@@ -251,11 +251,11 @@ $activeEncryption = $config?->encryption ?? \App\Enums\LdapEncryption::LDAPS;
 
                 <!-- Testabfrage -->
                 <div class="adm-ldap-query-box">
-                    <h3 class="adm-ldap-query-title">Testabfrage</h3>
+                    <h3 class="adm-ldap-query-title"><?= _e('admin_settings.ldap.test_query_heading') ?></h3>
                     <div class="adm-ldap-query-row">
-                        <input type="text" id="test-query-username" class="form-control adm-ldap-query-input" placeholder="z. B. max.mustermann">
+                        <input type="text" id="test-query-username" class="form-control adm-ldap-query-input" placeholder="<?= _e('admin_settings.ldap.test_query_placeholder') ?>">
                         <button type="button" id="btn-test-query" class="btn btn-outline">
-                            <?= svg_icon('search') ?> <span data-btn-label>Abfrage testen</span>
+                            <?= svg_icon('search') ?> <span data-btn-label><?= _e('admin_settings.ldap.test_query_btn') ?></span>
                         </button>
                     </div>
                     <div id="test-query-result" class="d-none"></div>
@@ -269,17 +269,17 @@ $activeEncryption = $config?->encryption ?? \App\Enums\LdapEncryption::LDAPS;
     <div id="tab-mappings" class="tab-content adm-ldap-tab-panel">
         <div class="card mb-lg">
             <div class="card-header">
-                <h2>Gruppen-Zuordnung</h2>
+                <h2><?= _e('admin_settings.ldap.mappings_heading') ?></h2>
             </div>
             <div class="card-body form-stack">
                 <div class="grid-two-col">
                     <div class="form-group">
-                        <label for="group-search-filter">Gruppen-Suchfilter</label>
+                        <label for="group-search-filter"><?= _e('admin_settings.ldap.group_search_filter_label') ?></label>
                         <input type="text" id="group-search-filter" name="group_search_filter" class="form-control text-mono"
                                value="<?= e((string) ($config?->groupSearchFilter ?? '(&(objectClass=group)(cn=*))')) ?>" <?= $canManageLdap ? '' : 'disabled' ?>>
                     </div>
                     <div class="form-group">
-                        <label for="group-member-attr">Gruppen-Mitgliedsattribut</label>
+                        <label for="group-member-attr"><?= _e('admin_settings.ldap.group_member_attr_label') ?></label>
                         <input type="text" id="group-member-attr" name="group_member_attribute" class="form-control"
                                value="<?= e((string) ($config?->groupMemberAttribute ?? 'member')) ?>" <?= $canManageLdap ? '' : 'disabled' ?>>
                     </div>
@@ -289,11 +289,11 @@ $activeEncryption = $config?->encryption ?? \App\Enums\LdapEncryption::LDAPS;
                     <table class="table table-hover">
                         <thead>
                             <tr>
-                                <th class="adm-ldap-col-prio">Priorität</th>
-                                <th>Gruppen-DN / Bezeichnung</th>
-                                <th>Zugewiesene Rolle</th>
+                                <th class="adm-ldap-col-prio"><?= _e('admin_settings.ldap.col_priority') ?></th>
+                                <th><?= _e('admin_settings.ldap.col_group_dn') ?></th>
+                                <th><?= _e('admin_settings.ldap.col_assigned_role') ?></th>
                                 <?php if ($canManageLdap): ?>
-                                    <th class="text-right">Aktionen</th>
+                                    <th class="text-right"><?= _e('admin_settings.common.actions') ?></th>
                                 <?php endif; ?>
                             </tr>
                         </thead>
@@ -301,7 +301,7 @@ $activeEncryption = $config?->encryption ?? \App\Enums\LdapEncryption::LDAPS;
                             <?php if (empty($mappings)): ?>
                                 <tr>
                                     <td colspan="<?= $canManageLdap ? 4 : 3 ?>" class="empty-cell">
-                                        Noch keine Gruppen-Zuordnungen hinterlegt.
+                                        <?= _e('admin_settings.ldap.mappings_empty') ?>
                                     </td>
                                 </tr>
                             <?php else: ?>
@@ -314,7 +314,7 @@ $activeEncryption = $config?->encryption ?? \App\Enums\LdapEncryption::LDAPS;
                                         </td>
                                         <td>
                                             <span class="badge badge-primary">
-                                                <?= e((string) ($m->roleName ?? 'Rolle #' . $m->targetRoleId)) ?>
+                                                <?= e((string) ($m->roleName ?? __('admin_settings.ldap.role_fallback', ['id' => $m->targetRoleId]))) ?>
                                             </span>
                                         </td>
                                         <?php if ($canManageLdap): ?>
@@ -322,9 +322,9 @@ $activeEncryption = $config?->encryption ?? \App\Enums\LdapEncryption::LDAPS;
                                                 <button type="submit"
                                                         formaction="/admin/ldap/mappings/<?= (int) $m->id ?>/delete"
                                                         class="btn btn-sm btn-outline text-danger"
-                                                        data-confirm="Möchtest du diese Gruppen-Zuordnung wirklich löschen?"
-                                                        data-confirm-title="Gruppen-Zuordnung löschen">
-                                                    <?= svg_icon('trash') ?> Löschen
+                                                        data-confirm="<?= _e('admin_settings.ldap.delete_mapping_confirm') ?>"
+                                                        data-confirm-title="<?= _e('admin_settings.ldap.delete_mapping_title') ?>">
+                                                    <?= svg_icon('trash') ?> <?= _e('admin_settings.common.delete') ?>
                                                 </button>
                                             </td>
                                         <?php endif; ?>
@@ -341,22 +341,22 @@ $activeEncryption = $config?->encryption ?? \App\Enums\LdapEncryption::LDAPS;
         <?php if ($canManageLdap): ?>
             <div class="card">
                 <div class="card-header">
-                    <h2>Neue Gruppen-Zuordnung</h2>
+                    <h2><?= _e('admin_settings.ldap.new_mapping_heading') ?></h2>
                 </div>
                 <div class="card-body form-stack">
                     <div class="adm-ldap-mapping-grid">
                         <div class="form-group">
-                            <label for="new_group_dn">Gruppen-DN oder Name *</label>
+                            <label for="new_group_dn"><?= _e('admin_settings.ldap.new_group_dn_label') ?></label>
                             <input type="text" id="new_group_dn" name="group_dn" class="form-control" form="form-new-mapping"
                                    placeholder="CN=SG_IT_Support,OU=Groups,DC=corp,DC=lan" required>
                         </div>
                         <div class="form-group">
-                            <label for="new_group_name">Bezeichnung *</label>
+                            <label for="new_group_name"><?= _e('admin_settings.ldap.new_group_name_label') ?></label>
                             <input type="text" id="new_group_name" name="group_name" class="form-control" form="form-new-mapping"
-                                   placeholder="IT-Support Gruppe" required>
+                                   placeholder="<?= _e('admin_settings.ldap.new_group_name_placeholder') ?>" required>
                         </div>
                         <div class="form-group">
-                            <label for="new_target_role_id">Zielrolle *</label>
+                            <label for="new_target_role_id"><?= _e('admin_settings.ldap.new_target_role_label') ?></label>
                             <select id="new_target_role_id" name="target_role_id" class="form-control" form="form-new-mapping" required>
                                 <?php foreach ($roles as $role): ?>
                                     <option value="<?= (int) $role->id ?>"><?= e((string) $role->name) ?></option>
@@ -364,13 +364,13 @@ $activeEncryption = $config?->encryption ?? \App\Enums\LdapEncryption::LDAPS;
                             </select>
                         </div>
                         <div class="form-group">
-                            <label for="new_priority">Priorität *</label>
+                            <label for="new_priority"><?= _e('admin_settings.ldap.new_priority_label') ?></label>
                             <input type="number" id="new_priority" name="priority" class="form-control" value="10" form="form-new-mapping" required>
                         </div>
                     </div>
                     <div class="form-actions-end">
                         <button type="submit" form="form-new-mapping" class="btn btn-secondary">
-                            <?= svg_icon('plus') ?> Zuordnung speichern
+                            <?= svg_icon('plus') ?> <?= _e('admin_settings.ldap.save_mapping_btn') ?>
                         </button>
                     </div>
                 </div>
@@ -382,19 +382,19 @@ $activeEncryption = $config?->encryption ?? \App\Enums\LdapEncryption::LDAPS;
     <div id="tab-sync" class="tab-content adm-ldap-tab-panel">
         <div class="card">
             <div class="card-header">
-                <h2>Verhalten &amp; Synchronisation</h2>
+                <h2><?= _e('admin_settings.ldap.sync_heading') ?></h2>
             </div>
             <div class="card-body form-stack">
                 <div class="form-group">
                     <label class="adm-ldap-check-label">
                         <input type="checkbox" name="is_enabled" value="1"
                                <?= ($config && $config->isEnabled) ? 'checked' : '' ?> <?= $canManageLdap ? '' : 'disabled' ?>>
-                        <span>LDAP-Anmeldung aktivieren</span>
+                        <span><?= _e('admin_settings.ldap.enable_ldap_label') ?></span>
                     </label>
                 </div>
 
                 <div class="form-group">
-                    <label for="default-role-id">Standardrolle für neue Benutzer *</label>
+                    <label for="default-role-id"><?= _e('admin_settings.ldap.default_role_label') ?></label>
                     <select id="default-role-id" name="default_role_id" class="form-control adm-ldap-select-narrow" <?= $canManageLdap ? '' : 'disabled' ?>>
                         <?php foreach ($roles as $role): ?>
                             <option value="<?= (int) $role->id ?>" <?= ($config?->defaultRoleId === $role->id) ? 'selected' : '' ?>>
@@ -408,7 +408,7 @@ $activeEncryption = $config?->encryption ?? \App\Enums\LdapEncryption::LDAPS;
                     <label class="adm-ldap-check-label">
                         <input type="checkbox" name="jit_provisioning" value="1"
                                <?= ($config === null || $config->jitProvisioning) ? 'checked' : '' ?> <?= $canManageLdap ? '' : 'disabled' ?>>
-                        <span>Benutzerkonto bei erster Anmeldung automatisch anlegen (JIT-Provisioning)</span>
+                        <span><?= _e('admin_settings.ldap.jit_provisioning_label') ?></span>
                     </label>
                 </div>
 
@@ -416,7 +416,7 @@ $activeEncryption = $config?->encryption ?? \App\Enums\LdapEncryption::LDAPS;
                     <label class="adm-ldap-check-label">
                         <input type="checkbox" name="sync_on_login" value="1"
                                <?= ($config === null || $config->syncOnLogin) ? 'checked' : '' ?> <?= $canManageLdap ? '' : 'disabled' ?>>
-                        <span>Stammdaten bei jeder Anmeldung aktualisieren</span>
+                        <span><?= _e('admin_settings.ldap.sync_on_login_label') ?></span>
                     </label>
                 </div>
 
@@ -424,12 +424,12 @@ $activeEncryption = $config?->encryption ?? \App\Enums\LdapEncryption::LDAPS;
                     <label class="adm-ldap-check-label">
                         <input type="checkbox" name="deactivate_missing_users" value="1"
                                <?= ($config === null || $config->deactivateMissingUsers) ? 'checked' : '' ?> <?= $canManageLdap ? '' : 'disabled' ?>>
-                        <span>Gelöschte LDAP-Benutzer automatisch deaktivieren</span>
+                        <span><?= _e('admin_settings.ldap.deactivate_missing_label') ?></span>
                     </label>
                 </div>
 
                 <div class="adm-ldap-cron-box">
-                    <h3 class="adm-ldap-cron-title">Automatischer Hintergrundabgleich (Cronjob)</h3>
+                    <h3 class="adm-ldap-cron-title"><?= _e('admin_settings.ldap.cron_heading') ?></h3>
                     <code class="adm-ldap-cron-code text-mono">
                         0 * * * * php <?= e((string) (!\App\Core\DemoMode::isEnabled() && defined('BASE_PATH') ? BASE_PATH : '/var/www/serviceanker')) ?>/cli/ldap_sync.php &gt;&gt; /var/log/serviceanker/ldap_sync.log 2&gt;&amp;1
                     </code>
@@ -441,7 +441,7 @@ $activeEncryption = $config?->encryption ?? \App\Enums\LdapEncryption::LDAPS;
     <?php if ($canManageLdap): ?>
         <div class="form-actions-end">
             <button type="submit" class="btn btn-primary">
-                <?= svg_icon('save') ?> Konfiguration speichern
+                <?= svg_icon('save') ?> <?= _e('admin_settings.ldap.save_config_btn') ?>
             </button>
         </div>
     <?php endif; ?>

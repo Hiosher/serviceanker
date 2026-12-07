@@ -5,6 +5,7 @@ namespace Tests\Unit;
 
 use App\Core\Autoloader;
 use App\Core\ClockInterface;
+use App\Core\DemoMode;
 use App\Core\Env;
 use App\Core\LocaleContext;
 use App\Core\LocaleFormatter;
@@ -12,15 +13,33 @@ use App\Core\LocaleRegistry;
 use App\Core\Request;
 use App\Core\Session;
 use App\Core\Translator;
+use App\DTOs\AuditLogFilterDto;
+use App\DTOs\KpiDashboardDto;
 use App\DTOs\Navigation\NavigationContextDto;
+use App\DTOs\SlaMetricsDto;
 use App\DTOs\UpdateLocalizationSettingsDto;
 use App\DTOs\UpdateUserLocaleDto;
+use App\Enums\AiTask;
+use App\Enums\ExportFormat;
+use App\Enums\Impact;
+use App\Enums\Priority;
+use App\Enums\ReportType;
+use App\Enums\SlaStatus;
 use App\Enums\SystemEmailTemplate;
 use App\Enums\TicketStatus;
+use App\Enums\TicketType;
+use App\Enums\Urgency;
 use App\Exceptions\ValidationException;
+use App\Models\AuditLog;
+use App\Models\KbArticle;
+use App\Models\ServiceCatalogItem;
+use App\Models\SlaPause;
 use App\Repositories\AuditLogRepository;
 use App\Repositories\EmailNotificationTemplateRepository;
 use App\Repositories\UserRepository;
+use App\Services\AiConfigurationService;
+use App\Services\BareMetalSetupService;
+use App\Services\GlobalSearchService;
 use App\Services\LocaleService;
 use App\Services\ModuleManagementService;
 use App\Services\NavigationService;
@@ -53,6 +72,9 @@ final class LocaleAndTranslatorTest
         $this->testAcceptLanguageParser();
         $this->testLocaleServicePersistenceAuditAndResolution();
         $this->testNavigationAndEmailScopeKeys();
+        $this->testMilestone2PortalTicketKbAndJsDomains();
+        $this->testMilestone3SpecializedModulesI18n();
+        $this->testMilestone4AdminEmailsPdfAiAndGoLive();
 
         LocaleRegistry::setBaseDir(dirname(__DIR__, 2) . '/lang');
         LocaleContext::reset();
@@ -255,10 +277,10 @@ final class LocaleAndTranslatorTest
             clock:              $fixedClock,
         );
 
-        // Standardzustand ohne DB-Werte: nur 'de' aktiviert
+        // Standardzustand ohne DB-Werte ab M4-Go-Live: 'de' und 'en' sind aktiviert
         $initial = $service->getSettings();
         $this->assertSame('de', $initial->defaultLocale, 'Initialer Standard ist de');
-        $this->assertSame(['de'], $initial->enabledLocales, 'Initial ist nur de aktiviert');
+        $this->assertSame(['de', 'en'], $initial->enabledLocales, 'Initial sind de und en ab M4-Go-Live aktiviert');
 
         // Admin aktiviert de + en + Browser-Erkennung
         $updated = $service->updateSettings(new UpdateLocalizationSettingsDto(
@@ -373,6 +395,314 @@ final class LocaleAndTranslatorTest
         $this->assertSame('Startseite', $deGroups[0]->items[0]->label, 'Navigation Startseite auf Deutsch');
         $this->assertSame('Overview', $enGroups[0]->title, 'Navigation Gruppe 0 auf Englisch');
         $this->assertSame('Home', $enGroups[0]->items[0]->label, 'Navigation Home auf Englisch');
+    }
+
+    private function testMilestone2PortalTicketKbAndJsDomains(): void
+    {
+        // 1. M2 Domain-Keys & ICU-Pluralisierung (portal, tickets, kb)
+        $this->assertSame('Wie können wir dir heute helfen?', __('portal.dashboard.smart_search_title', [], 'de'), 'DE Dashboard Smart Search');
+        $this->assertSame('How can we help you today?', __('portal.dashboard.smart_search_title', [], 'en'), 'EN Dashboard Smart Search');
+        $this->assertSame('(1 Abonnent)', __('portal.status_page.subscribers_count', ['count' => 1], 'de'), 'DE Status Subscribers ICU Singular');
+        $this->assertSame('(3 subscribers)', __('portal.status_page.subscribers_count', ['count' => 3], 'en'), 'EN Status Subscribers ICU Plural');
+        $this->assertSame('All Systems Operational', __('portal.status_page.hero_operational', [], 'en'), 'EN Status Page Operational');
+
+        $this->assertSame('1 Leistung', __('tickets.create_request.count_badge', ['count' => 1], 'de'), 'DE Catalog ICU Singular');
+        $this->assertSame('4 Services', __('tickets.create_request.count_badge', ['count' => 4], 'en'), 'EN Catalog ICU Plural');
+        $this->assertSame('Quick (1 step)', __('tickets.show.sticky_macro_steps', ['name' => 'Quick', 'count' => 1], 'en'), 'EN Macro ICU Singular');
+        $this->assertSame('1 Aufruf', __('kb.show.meta_views', ['count' => 1], 'de'), 'DE KB Views ICU Singular');
+        $this->assertSame('5 views', __('kb.show.meta_views', ['count' => 5], 'en'), 'EN KB Views ICU Plural');
+
+        // 2. Lokalisierte SLA-Dauerformatierung (SlaMetricsDto & SlaPause)
+        $slaMetrics = new SlaMetricsDto(
+            status:                     SlaStatus::BREACHED,
+            profile:                    null,
+            elapsedBusinessSeconds:     8100, // 2h 15m
+            remainingBusinessSeconds:   0,
+            targetResolutionSeconds:    7200,
+            consumedPercentage:         112.5,
+            isPaused:                   false,
+            isBreached:                 true,
+            isWarning:                  false,
+            firstResponseDueAt:         null,
+            firstRespondedAt:           null,
+            resolutionDueAt:            null,
+            totalPausedBusinessSeconds: 900,
+        );
+        $this->assertSame('2 Std. 15 Min.', $slaMetrics->formattedElapsedBusinessTime('de'), 'DE SLA Elapsed');
+        $this->assertSame('2 h 15 min', $slaMetrics->formattedElapsedBusinessTime('en'), 'EN SLA Elapsed');
+        $this->assertSame('0 Min. (Überschritten)', $slaMetrics->formattedRemainingBusinessTime('de'), 'DE SLA Remaining Breached');
+        $this->assertSame('0 min (Breached)', $slaMetrics->formattedRemainingBusinessTime('en'), 'EN SLA Remaining Breached');
+
+        $slaPause = new SlaPause(
+            id:              1,
+            ticketId:        10,
+            pauseStatus:     TicketStatus::PENDING_CUSTOMER,
+            reason:          null,
+            startedAt:       new DateTimeImmutable('2026-01-15 10:00:00', new DateTimeZone('UTC')),
+            endedAt:         new DateTimeImmutable('2026-01-15 10:05:30', new DateTimeZone('UTC')),
+            netPausedSeconds: 330,
+            createdByUserId: 1,
+        );
+        $this->assertSame('5 Min. (330 Sek.)', $slaPause->formattedNetDuration('de'), 'DE SLA Pause Duration');
+        $this->assertSame('5 min (330 s)', $slaPause->formattedNetDuration('en'), 'EN SLA Pause Duration');
+
+        // 3. DemoMode-Rollenbezeichnungen in DE & EN
+        $deDemoRoles = LocaleContext::runWithLocale('de', static fn(): array => DemoMode::demoRoleAccounts());
+        $enDemoRoles = LocaleContext::runWithLocale('en', static fn(): array => DemoMode::demoRoleAccounts());
+        $this->assertSame('Melder (Requester)', $deDemoRoles['requester']['label'], 'DE Demo-Rolle Melder');
+        $this->assertSame('Requester', $enDemoRoles['requester']['label'], 'EN Demo-Rolle Requester');
+        $this->assertSame('IT Auditor (Read-Only)', $enDemoRoles['revisor']['label'], 'EN Demo-Rolle Revisor');
+
+        // 4. GlobalSearchService lokalisiert Kategorienamen & Untertitel in DE vs. EN
+        $searchPdo = new class extends PDO {
+            public function __construct() {}
+            public function prepare(string $query, array $options = []): \PDOStatement|false
+            {
+                return new class ($query) extends \PDOStatement {
+                    public function __construct(private string $sql) {}
+                    public function execute(?array $params = null): bool { return true; }
+                    public function fetchAll(int $mode = PDO::FETCH_DEFAULT, mixed ...$args): array
+                    {
+                        if (str_contains($this->sql, 'FROM kb_articles')) {
+                            return [['id' => 11, 'title' => 'VPN Guide', 'category' => 'Netzwerk']];
+                        }
+                        if (str_contains($this->sql, 'FROM service_catalog_items')) {
+                            return [['id' => 22, 'name' => 'VPN Access', 'category' => 'Network', 'description' => 'Remote VPN']];
+                        }
+                        if (str_contains($this->sql, 'FROM monitored_services')) {
+                            return [['id' => 33, 'name' => 'VPN Gateway', 'description' => 'Core VPN', 'current_status' => 'operational', 'is_visible_public' => 1]];
+                        }
+                        return [];
+                    }
+                };
+            }
+        };
+        $searchService = new GlobalSearchService($searchPdo);
+        $deSearch = LocaleContext::runWithLocale('de', static fn() => $searchService->search('vpn', 1, 'admin', ['kb.view', 'ticket.create']));
+        $enSearch = LocaleContext::runWithLocale('en', static fn() => $searchService->search('vpn', 1, 'admin', ['kb.view', 'ticket.create']));
+        $this->assertTrue(isset($deSearch->resultsByCategory['Wissensdatenbank']), 'DE Spotlight Kategorie Wissensdatenbank');
+        $this->assertTrue(isset($deSearch->resultsByCategory['Service-Katalog']), 'DE Spotlight Kategorie Service-Katalog');
+        $this->assertTrue(isset($enSearch->resultsByCategory['Knowledge Base']), 'EN Spotlight Kategorie Knowledge Base');
+        $this->assertTrue(isset($enSearch->resultsByCategory['Service Catalog']), 'EN Spotlight Kategorie Service Catalog');
+        $this->assertTrue(isset($enSearch->resultsByCategory['System Status']), 'EN Spotlight Kategorie System Status');
+
+        // 5. View-Rendering in EN (Service-Katalog & KB-Detailansicht inkl. ISO-Datum)
+        $sampleItem = new ServiceCatalogItem(
+            id: 5, slug: 'vpn', name: 'VPN Access', category: 'Network', description: 'Remote VPN',
+            formSchema: [], defaultImpact: Impact::LOW, defaultUrgency: Urgency::MEDIUM,
+            defaultPriority: Priority::P3_MEDIUM, requiresApproval: true, isActive: true,
+            createdAt: new DateTimeImmutable('2026-01-15 12:00:00', new DateTimeZone('UTC')),
+            updatedAt: new DateTimeImmutable('2026-01-15 12:00:00', new DateTimeZone('UTC')),
+            templateType: TicketType::SERVICE_REQUEST, defaultTitlePrefix: 'VPN: ',
+            defaultDescriptionTemplate: '', isPublic: true, sortOrder: 1, defaultServiceCenterId: null,
+            keywords: 'vpn', isCsatEnabled: false,
+        );
+        $enCatalogHtml = LocaleContext::runWithLocale('en', static function () use ($sampleItem): string {
+            $catalogItems = [$sampleItem];
+            $activeItem = null;
+            $urgencies = Urgency::cases();
+            $serviceCenters = [];
+            $categories = ['Network'];
+            $searchQuery = '';
+            $selectedCategory = '';
+            ob_start();
+            require dirname(__DIR__, 2) . '/views/tickets/create_request.php';
+            return (string) ob_get_clean();
+        });
+        $this->assertTrue(str_contains($enCatalogHtml, 'Back to Overview'), 'EN Katalog rendert Back to Overview');
+        $this->assertTrue(str_contains($enCatalogHtml, '1 Service'), 'EN Katalog rendert 1 Service');
+        $this->assertTrue(str_contains($enCatalogHtml, 'Approval'), 'EN Katalog rendert Approval Badge');
+
+        $sampleArticle = new KbArticle(
+            id: 7, slug: 'vpn-help', title: 'VPN Troubleshooting', category: 'Netzwerk & VPN',
+            content: 'Check network.', solution: 'Reconnect VPN.', isPublic: true,
+            authorId: 1, authorName: 'Support', viewCount: 12, helpfulCount: 4, keywords: 'vpn',
+            createdAt: new DateTimeImmutable('2026-01-15 12:00:00', new DateTimeZone('UTC')),
+            updatedAt: new DateTimeImmutable('2026-01-15 12:00:00', new DateTimeZone('UTC')),
+        );
+        $enKbHtml = LocaleContext::runWithLocale('en', static function () use ($sampleArticle): string {
+            $article = $sampleArticle;
+            ob_start();
+            require dirname(__DIR__, 2) . '/views/kb/show.php';
+            return (string) ob_get_clean();
+        });
+        $this->assertTrue(str_contains($enKbHtml, 'Was this article helpful?'), 'EN KB rendert Feedback-Frage');
+        $this->assertTrue(str_contains($enKbHtml, '2026-01-15'), 'EN KB rendert ISO-Datum');
+        $this->assertTrue(str_contains($enKbHtml, 'Network &amp; VPN'), 'EN KB übersetzt Standard-Kategorie');
+
+        // 6. JS-Katalog enthält alle M2-Sektionen auf EN
+        $enJsPayload = Translator::resolveDomainPayload('js', 'en');
+        foreach (['topbar', 'csat', 'smart_search', 'deflection', 'catalog', 'tickets', 'ai', 'sidebar', 'searchable_select'] as $jsSection) {
+            $this->assertTrue(isset($enJsPayload[$jsSection]) && is_array($enJsPayload[$jsSection]), "EN JS-Katalog enthält Sektion '{$jsSection}'");
+        }
+    }
+
+    private function testMilestone3SpecializedModulesI18n(): void
+    {
+        // 1. M3 Domain-Keys & ICU-Pluralisierung (changes, problems, cmdb, irm, procurement, reports)
+        $this->assertSame('Änderungen (Change Management) – ServiceAnker', __('changes.page_titles.index', [], 'de'), 'DE Changes Page-Title');
+        $this->assertSame('Changes (Change Management) – ServiceAnker', __('changes.page_titles.index', [], 'en'), 'EN Changes Page-Title');
+        $this->assertSame('1 Änderung', __('changes.index.count_badge', ['count' => 1], 'de'), 'DE Changes ICU Singular');
+        $this->assertSame('3 Changes', __('changes.index.count_badge', ['count' => 3], 'en'), 'EN Changes ICU Plural');
+
+        $this->assertSame('Problem Management & Root Cause Analysis – ServiceAnker', __('problems.page_titles.index', [], 'en'), 'EN Problems Page-Title');
+        $this->assertSame(
+            'War Room: MI-001 – Core Outage',
+            __('problems.major_incidents.page_titles.war_room', ['number' => 'MI-001', 'title' => 'Core Outage'], 'en'),
+            'EN War Room Page-Title mit Platzhaltern'
+        );
+
+        $this->assertSame('Inventar (CMDB) – ServiceAnker', __('cmdb.page_titles.index', [], 'de'), 'DE CMDB Page-Title');
+        $this->assertSame('Inventory (CMDB) – ServiceAnker', __('cmdb.page_titles.index', [], 'en'), 'EN CMDB Page-Title');
+        $this->assertSame(
+            'AppSrv (CI-0001) – CMDB – ServiceAnker',
+            __('cmdb.page_titles.show', ['name' => 'AppSrv', 'ci_number' => 'CI-0001'], 'en'),
+            'EN CMDB Show Page-Title'
+        );
+
+        $this->assertSame('Organizational Positions – Identity & Rights Management', __('irm.page_titles.positions_index', [], 'en'), 'EN IRM Positions Page-Title');
+        $this->assertSame('Recertification Campaigns (Access Reviews) – IRM', __('irm.page_titles.certification_index', [], 'en'), 'EN IRM Campaigns Page-Title');
+
+        $this->assertSame('Applicant Intake Data & Departmental Questions', __('procurement.show.sidebar_intake_heading', [], 'en'), 'EN Procurement Sidebar Heading');
+        $this->assertSame('Reviewer Cockpit (My Review Focus)', __('procurement.show.cockpit_title', [], 'en'), 'EN Procurement Cockpit Title');
+
+        $this->assertSame('Metrics & Reports – ServiceAnker', __('reports.page_title', [], 'en'), 'EN Reports Page-Title');
+        $this->assertSame('1 Protokolleintrag', __('reports.audit.toolbar.entries_count', ['count' => 1], 'de'), 'DE Audit Entries ICU Singular');
+        $this->assertSame('5 log entries', __('reports.audit.toolbar.entries_count', ['count' => 5], 'en'), 'EN Audit Entries ICU Plural');
+        $this->assertSame('1 Bewertung', __('reports.csat.toolbar.feedback_count', ['count' => 1], 'de'), 'DE CSAT Ratings ICU Singular');
+        $this->assertSame('4 ratings', __('reports.csat.toolbar.feedback_count', ['count' => 4], 'en'), 'EN CSAT Ratings ICU Plural');
+
+        // 2. View-Rendering in EN (Reports KPI Dashboard & Audit-Trail inkl. ISO-Timestamp & EN-Zahlen)
+        $enReportsHtml = LocaleContext::runWithLocale('en', static function (): string {
+            $kpis = new KpiDashboardDto(
+                mttrHours: 4.2,
+                mttrMinutes: 252,
+                firstContactResolutionRatePercent: 64.0,
+                slaComplianceRatePercent: 98.5,
+                totalResolvedTickets: 120,
+                totalBreachedTickets: 2,
+                totalOpenBacklog: 12,
+                backlogByPriority: ['p1_critical' => 1, 'p2_high' => 3, 'p3_medium' => 5, 'p4_low' => 3],
+                backlogByStatus: ['open' => 12],
+                volumeByType: ['incident' => 60, 'service_request' => 40, 'change' => 20],
+                slaExemptTickets: 4,
+                slaExemptPercentage: 3.3,
+            );
+            $reportTypes = ReportType::cases();
+            $formats = ExportFormat::cases();
+            ob_start();
+            require dirname(__DIR__, 2) . '/views/reports/index.php';
+            return (string) ob_get_clean();
+        });
+        $this->assertTrue(str_contains($enReportsHtml, 'Export report'), 'EN Reports rendert Export-Button');
+        $this->assertTrue(str_contains($enReportsHtml, '98.5%'), 'EN Reports formatiert Dezimalzahl mit Punkt');
+        $this->assertTrue(str_contains($enReportsHtml, 'SLA compliance'), 'EN Reports rendert SLA compliance');
+
+        $enAuditHtml = LocaleContext::runWithLocale('en', static function (): string {
+            $logs = [
+                new AuditLog(
+                    id: 42,
+                    entityType: 'ticket',
+                    entityId: 99,
+                    action: 'status_changed',
+                    actorUserId: 7,
+                    oldValues: ['status' => 'open'],
+                    newValues: ['status' => 'resolved'],
+                    ipAddress: '10.0.0.5',
+                    userAgent: 'TestAgent',
+                    createdAt: new DateTimeImmutable('2026-01-15 12:30:45', new DateTimeZone('UTC')),
+                    actorUsername: 'jdoe',
+                    actorFullName: 'Jane Doe',
+                ),
+            ];
+            $entityTypes = ['ticket'];
+            $actions = ['status_changed'];
+            $totalCount = 1;
+            $filter = new AuditLogFilterDto(limit: 100);
+            ob_start();
+            require dirname(__DIR__, 2) . '/views/audit/index.php';
+            return (string) ob_get_clean();
+        });
+        $this->assertTrue(str_contains($enAuditHtml, '1 log entry'), 'EN Audit rendert ICU Singular');
+        $this->assertTrue(str_contains($enAuditHtml, '2026-01-15 13:30:45'), 'EN Audit rendert ISO-Zeitstempel mit Sekunden');
+        $this->assertTrue(str_contains($enAuditHtml, 'IP hidden'), 'EN Audit rendert IP hidden');
+
+        // 3. JS-Katalog enthält alle 6 neuen M3-Sektionen auf EN
+        $enJsPayload = Translator::resolveDomainPayload('js', 'en');
+        foreach (['major_incidents', 'cmdb', 'irm', 'procurement_email', 'procurement', 'blueprint_designer'] as $jsSection) {
+            $this->assertTrue(isset($enJsPayload[$jsSection]) && is_array($enJsPayload[$jsSection]), "EN JS-Katalog enthält M3-Sektion '{$jsSection}'");
+        }
+        $this->assertSame('Unpin', $enJsPayload['major_incidents']['btn_unpin'] ?? null, 'EN JS major_incidents.btn_unpin');
+        $this->assertSame('Visual Designer', $enJsPayload['blueprint_designer']['mode_visual'] ?? null, 'EN JS blueprint_designer.mode_visual');
+    }
+
+    private function testMilestone4AdminEmailsPdfAiAndGoLive(): void
+    {
+        // 1. Go-Live en: Manifest strict => true und alle M4-Domains in DE & EN vorhanden
+        $enManifest = LocaleRegistry::get('en');
+        $this->assertTrue($enManifest !== null && $enManifest->strict, 'en Manifest hat strict => true');
+
+        foreach (['admin', 'admin_templates', 'admin_settings', 'emails', 'pdf', 'ai'] as $domain) {
+            $deCatalog = LocaleRegistry::loadDomain('de', $domain);
+            $enCatalog = LocaleRegistry::loadDomain('en', $domain);
+            $this->assertTrue($deCatalog !== [], "DE Domain '{$domain}' ist nicht leer");
+            $this->assertTrue($enCatalog !== [], "EN Domain '{$domain}' ist nicht leer");
+        }
+
+        // 2. Alle 17 System-E-Mail-Vorlagen lösen in DE & EN mit identischen Platzhaltern auf
+        $templates = SystemEmailTemplate::cases();
+        $this->assertSame(17, count($templates), '17 SystemEmailTemplate-Fälle vorhanden');
+        foreach ($templates as $tpl) {
+            $deSub = $tpl->defaultSubject('de');
+            $enSub = $tpl->defaultSubject('en');
+            $deBody = $tpl->defaultBody('de');
+            $enBody = $tpl->defaultBody('en');
+
+            $this->assertTrue($deSub !== '' && !str_starts_with($deSub, 'emails.'), "DE Betreff für {$tpl->value} aufgelöst");
+            $this->assertTrue($enSub !== '' && !str_starts_with($enSub, 'emails.'), "EN Betreff für {$tpl->value} aufgelöst");
+            $this->assertTrue($deBody !== '' && !str_starts_with($deBody, 'emails.'), "DE Textkörper für {$tpl->value} aufgelöst");
+            $this->assertTrue($enBody !== '' && !str_starts_with($enBody, 'emails.'), "EN Textkörper für {$tpl->value} aufgelöst");
+
+            preg_match_all('/\{[#\/]?[a-zA-Z0-9_]+\}/', $deSub . "\n" . $deBody, $mDe);
+            preg_match_all('/\{[#\/]?[a-zA-Z0-9_]+\}/', $enSub . "\n" . $enBody, $mEn);
+            $pDe = array_values(array_unique($mDe[0]));
+            $pEn = array_values(array_unique($mEn[0]));
+            sort($pDe);
+            sort($pEn);
+            $this->assertSame($pDe, $pEn, "Identische E-Mail-Platzhalter DE/EN für {$tpl->value}");
+        }
+
+        // 3. Alle 6 KI-Tasks unterstützen {{language}} und wechseln bei Legacy-Prompts sauber auf EN
+        $aiTasks = AiTask::cases();
+        $this->assertSame(6, count($aiTasks), '6 AiTask-Fälle vorhanden');
+        foreach ($aiTasks as $task) {
+            $this->assertTrue(in_array('{{language}}', $task->supportedVariables(), true), "{$task->value} unterstützt {{language}}");
+            $dePrompt = AiConfigurationService::resolveEffectiveSystemPrompt($task->legacyDefaultSystemPrompt(), $task, 'de');
+            $enPrompt = AiConfigurationService::resolveEffectiveSystemPrompt($task->legacyDefaultSystemPrompt(), $task, 'en');
+            $this->assertTrue(!str_contains($dePrompt, '{{language}}'), "DE Prompt für {$task->value} ersetzt {{language}}");
+            $this->assertTrue(!str_contains($enPrompt, '{{language}}'), "EN Prompt für {$task->value} ersetzt {{language}}");
+            $this->assertTrue($dePrompt !== $enPrompt, "DE und EN Standard-Prompt für {$task->value} unterscheiden sich");
+        }
+        $customInterpolated = AiConfigurationService::resolveEffectiveSystemPrompt(
+            'Custom prompt. Reply in {{language}}.',
+            AiTask::TICKET_REPLY,
+            'en'
+        );
+        $this->assertSame('Custom prompt. Reply in English.', $customInterpolated, 'Benutzerdefinierter KI-Prompt interpoliert {{language}}');
+
+        // 4. BareMetalSetupService unterstützt sprachfähige Initialisierung (de/en)
+        $setupService = new BareMetalSetupService(dirname(__DIR__, 2), 'en');
+        $this->assertSame('en', $setupService->getAppLocale(), 'BareMetalSetupService akzeptiert appLocale=en');
+        $setupService->setAppLocale('invalid_xx');
+        $this->assertSame('de', $setupService->getAppLocale(), 'BareMetalSetupService fällt bei ungültiger Locale auf de zurück');
+
+        // 5. JS-Katalog enthält alle 9 neuen M4-Sektionen auf EN
+        $enJsPayload = Translator::resolveDomainPayload('js', 'en');
+        foreach (['docs', 'ldap', 'admin_macros', 'admin_rbac', 'admin_mail', 'admin_integrations', 'admin_routing', 'admin_templates', 'admin_settings'] as $jsSection) {
+            $this->assertTrue(isset($enJsPayload[$jsSection]) && is_array($enJsPayload[$jsSection]), "EN JS-Katalog enthält M4-Sektion '{$jsSection}'");
+        }
+        $this->assertSame('Copy', $enJsPayload['docs']['copy'] ?? null, 'EN JS docs.copy');
+        $this->assertSame('WCAG AA passed', $enJsPayload['admin_settings']['wcag_aa_passed'] ?? null, 'EN JS admin_settings.wcag_aa_passed');
     }
 
     private function assertSame(mixed $expected, mixed $actual, string $message): void

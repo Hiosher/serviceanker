@@ -7,6 +7,7 @@ use App\Core\Database;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
+use App\Core\Translator;
 use App\Core\View;
 use App\DTOs\CreateCiBaselineDto;
 use App\DTOs\CreateCiChangeAttributeDto;
@@ -80,7 +81,7 @@ final readonly class SacmController
         $services = $this->cmdbRepository->findAll();
 
         View::render('cmdb/baselines', [
-            'pageTitle'      => 'Configuration Baselines – CMDB',
+            'pageTitle'      => Translator::trans('cmdb.page_titles.baselines'),
             'baselines'      => $baselines,
             'selectedStatus' => $statusRaw,
             'services'       => $services,
@@ -92,7 +93,7 @@ final readonly class SacmController
     {
         $userId = (int) Session::get('user_id', 0);
         if ($userId <= 0) {
-            Response::abort(403, 'Nicht authentifiziert.');
+            Response::abort(403, Translator::trans('cmdb.messages.not_authenticated'));
             return;
         }
 
@@ -113,13 +114,13 @@ final readonly class SacmController
             );
 
             $baseline = $this->baselineService->createBaseline($dto, $userId);
-            Session::flash('success', "Konfigurations-Baseline {$baseline->baselineNumber} erfolgreich als Entwurf erstellt.");
+            Session::flash('success', Translator::trans('cmdb.messages.baseline_created', ['number' => $baseline->baselineNumber]));
             Response::redirect("/cmdb/baselines/{$baseline->id}");
         } catch (ValidationException $e) {
             Session::flash('error', $e->getMessage());
             Response::redirect('/cmdb/baselines');
         } catch (Throwable $e) {
-            Session::flash('error', 'Fehler beim Erstellen der Baseline: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('cmdb.messages.baseline_create_error', ['message' => $e->getMessage()]));
             Response::redirect('/cmdb/baselines');
         }
     }
@@ -129,7 +130,7 @@ final readonly class SacmController
         $id = is_array($params) ? (int) ($params['id'] ?? 0) : (int) $params;
         $baseline = $this->baselineService->getBaseline($id);
         if (!$baseline) {
-            Session::flash('error', 'Baseline nicht gefunden.');
+            Session::flash('error', Translator::trans('cmdb.messages.baseline_not_found'));
             Response::redirect('/cmdb/baselines');
             return;
         }
@@ -138,7 +139,7 @@ final readonly class SacmController
         $allBaselines = $this->baselineService->getAllBaselines();
 
         View::render('cmdb/baseline_detail', [
-            'pageTitle'    => "Baseline {$baseline->baselineNumber} – Details",
+            'pageTitle'    => Translator::trans('cmdb.page_titles.baseline_detail', ['number' => $baseline->baselineNumber]),
             'baseline'     => $baseline,
             'items'        => $items,
             'allBaselines' => $allBaselines,
@@ -156,14 +157,14 @@ final readonly class SacmController
             $allBaselines = $this->baselineService->getAllBaselines();
 
             View::render('cmdb/baseline_diff', [
-                'pageTitle'         => "Baseline Diff – {$diffResult['baseline_a']->baselineNumber}",
+                'pageTitle'         => Translator::trans('cmdb.page_titles.baseline_diff', ['number' => $diffResult['baseline_a']->baselineNumber]),
                 'diffResult'        => $diffResult,
                 'baseline'          => $diffResult['baseline_a'],
                 'compareBaselineId' => $compareBaselineId,
                 'allBaselines'      => $allBaselines,
             ]);
         } catch (Throwable $e) {
-            Session::flash('error', 'Fehler beim Vergleichen der Baseline: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('cmdb.messages.baseline_diff_error', ['message' => $e->getMessage()]));
             Response::redirect("/cmdb/baselines/{$id}");
         }
     }
@@ -173,15 +174,15 @@ final readonly class SacmController
         $id = is_array($params) ? (int) ($params['id'] ?? 0) : (int) $params;
         $userId = (int) Session::get('user_id', 0);
         if ($userId <= 0) {
-            Response::abort(403, 'Nicht authentifiziert.');
+            Response::abort(403, Translator::trans('cmdb.messages.not_authenticated'));
             return;
         }
 
         try {
             $this->baselineService->approveBaseline($id, $userId);
-            Session::flash('success', 'Baseline wurde erfolgreich freigegeben und als aktiv markiert.');
+            Session::flash('success', Translator::trans('cmdb.messages.baseline_approved'));
         } catch (Throwable $e) {
-            Session::flash('error', 'Freigabe fehlgeschlagen: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('cmdb.messages.baseline_approve_error', ['message' => $e->getMessage()]));
         }
 
         Response::redirect("/cmdb/baselines/{$id}");
@@ -200,7 +201,7 @@ final readonly class SacmController
         $allCis = $this->cmdbRepository->findAll();
 
         View::render('cmdb/drifts', [
-            'pageTitle'    => 'Configuration Drift Cockpit – CMDB',
+            'pageTitle'    => Translator::trans('cmdb.page_titles.drifts'),
             'drifts'       => $drifts,
             'selectedCiId' => $ciId,
             'allCis'       => $allCis,
@@ -212,7 +213,7 @@ final readonly class SacmController
         $id = is_array($params) ? (int) ($params['id'] ?? 0) : (int) $params;
         $userId = (int) Session::get('user_id', 0);
         if ($userId <= 0) {
-            Response::abort(403, 'Nicht authentifiziert.');
+            Response::abort(403, Translator::trans('cmdb.messages.not_authenticated'));
             return;
         }
 
@@ -233,9 +234,9 @@ final readonly class SacmController
                 resolutionNotes: $notes !== '' ? $notes : null,
             ), $userId);
 
-            Session::flash('success', "Drift-Meldung wurde als '{$status->label()}' markiert.");
+            Session::flash('success', Translator::trans('cmdb.messages.drift_resolved', ['status' => $status->label()]));
         } catch (Throwable $e) {
-            Session::flash('error', 'Fehler beim Auflösen des Drifts: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('cmdb.messages.drift_resolve_error', ['message' => $e->getMessage()]));
         }
 
         Response::redirect('/cmdb/drifts');
@@ -250,7 +251,7 @@ final readonly class SacmController
         $data = $this->policyService->getHealthDashboardStats();
 
         View::render('cmdb/health', [
-            'pageTitle'  => 'Configuration Health & Policies – CMDB',
+            'pageTitle'  => Translator::trans('cmdb.page_titles.health'),
             'rules'      => $data['rules'],
             'violations' => $data['violations'],
             'stats'      => $data['stats'],
@@ -264,10 +265,14 @@ final readonly class SacmController
             $result = $this->policyService->evaluateAllRules();
             Session::flash(
                 'success',
-                "Audit abgeschlossen: {$result->evaluatedCisCount} CIs geprüft, {$result->activeRulesCount} Regeln angewendet. Offene Verstöße: {$result->totalViolationsCount}."
+                Translator::trans('cmdb.messages.health_audit_done', [
+                    'cis'        => $result->evaluatedCisCount,
+                    'rules'      => $result->activeRulesCount,
+                    'violations' => $result->totalViolationsCount,
+                ])
             );
         } catch (Throwable $e) {
-            Session::flash('error', 'Fehler bei der Policy-Prüfung: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('cmdb.messages.health_audit_error', ['message' => $e->getMessage()]));
         }
 
         Response::redirect('/cmdb/health');
@@ -282,7 +287,7 @@ final readonly class SacmController
         $ciId = is_array($params) ? (int) ($params['id'] ?? 0) : (int) $params;
         $ci = $this->cmdbRepository->findById($ciId);
         if (!$ci) {
-            Session::flash('error', 'Configuration Item nicht gefunden.');
+            Session::flash('error', Translator::trans('cmdb.messages.ci_not_found'));
             Response::redirect('/cmdb');
             return;
         }
@@ -291,7 +296,7 @@ final readonly class SacmController
         $blastRadius = $this->topologyService->calculateBlastRadius($ciId);
 
         View::render('cmdb/topology', [
-            'pageTitle'   => "Topologie & Blast-Radius: {$ci->name}",
+            'pageTitle'   => Translator::trans('cmdb.page_titles.topology', ['name' => $ci->name]),
             'ci'          => $ci,
             'graph'       => $graph,
             'blastRadius' => $blastRadius,
@@ -307,15 +312,15 @@ final readonly class SacmController
         $changeId = is_array($params) ? (int) ($params['id'] ?? 0) : (int) $params;
         $userId = (int) Session::get('user_id', 0);
         if ($userId <= 0 || $changeId <= 0) {
-            Response::abort($request, 403, 'Ungültige Anfrage oder fehlende Anmeldung.');
+            Response::abort($request, 403, Translator::trans('cmdb.messages.invalid_request_or_auth'));
             return;
         }
 
         try {
             $count = $this->changeExecutionService->applyPlannedChangeAttributes($changeId, $userId);
-            Session::flash('success', "{$count} geplante CI-Attribute wurden erfolgreich in die CMDB übernommen.");
+            Session::flash('success', Translator::trans('cmdb.messages.change_attributes_applied', ['count' => $count]));
         } catch (Throwable $e) {
-            Session::flash('error', 'Fehler beim Übernehmen der Change-Attribute: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('cmdb.messages.change_attributes_error', ['message' => $e->getMessage()]));
         }
 
         Response::redirect("/changes/{$changeId}");

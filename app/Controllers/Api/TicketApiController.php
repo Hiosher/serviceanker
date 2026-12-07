@@ -6,6 +6,7 @@ namespace App\Controllers\Api;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
+use App\Core\Translator;
 use App\DTOs\TransferTicketServiceCenterDto;
 use App\Exceptions\AuthorizationException;
 use App\Exceptions\ConflictException;
@@ -28,12 +29,12 @@ final readonly class TicketApiController
     {
         $ticketId = (int) $id;
         if ($ticketId <= 0) {
-            Response::jsonError('Ungültige Ticket-ID.', 400);
+            Response::jsonError(Translator::trans('common.ticket_api.invalid_ticket_id'), 400);
         }
 
         $actorUserId = (int) Session::get('user_id', 0);
         if ($actorUserId <= 0) {
-            Response::jsonError('Nicht authentifiziert.', 401);
+            Response::jsonError(Translator::trans('common.ticket_api.unauthenticated'), 401);
         }
 
         $targetCenterId = (int) $request->input('target_service_center_id', 0);
@@ -44,14 +45,14 @@ final readonly class TicketApiController
         $version        = (int) $request->input('version', 0);
 
         if ($targetCenterId <= 0) {
-            Response::jsonError('Bitte ein gültiges Ziel-Service-Center auswählen.', 422, [
-                'target_service_center_id' => 'Pflichtfeld',
+            Response::jsonError(Translator::trans('common.ticket_api.select_target_center'), 422, [
+                'target_service_center_id' => Translator::trans('common.ticket_api.required_field'),
             ]);
         }
 
         if (trim($reason) === '') {
-            Response::jsonError('Bitte eine Übergabenotiz angeben.', 422, [
-                'transfer_reason' => 'Pflichtfeld',
+            Response::jsonError(Translator::trans('common.ticket_api.transfer_reason_needed'), 422, [
+                'transfer_reason' => Translator::trans('common.ticket_api.required_field'),
             ]);
         }
 
@@ -89,7 +90,7 @@ final readonly class TicketApiController
         } catch (ValidationException $e) {
             Response::jsonError($e->getMessage(), 422, $e->getErrors());
         } catch (Throwable $e) {
-            Response::jsonError('Interner Fehler bei der Ticket-Übergabe: ' . $e->getMessage(), 500);
+            Response::jsonError(Translator::trans('common.ticket_api.transfer_internal_err', ['message' => $e->getMessage()]), 500);
         }
     }
 }

@@ -6,6 +6,7 @@ namespace App\Controllers\Api;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
+use App\Core\Translator;
 use App\Services\ChangeManagementService;
 use App\Services\ChangeTemplateService;
 use DateTimeImmutable;
@@ -64,7 +65,7 @@ final readonly class ChangeApiController
                 'count'     => count($conflicts),
             ]);
         } catch (Throwable $e) {
-            Response::jsonError('Fehler bei der Konfliktprüfung: ' . $e->getMessage(), 400);
+            Response::jsonError(Translator::trans('changes.api.conflict_check_error', ['message' => $e->getMessage()]), 400);
         }
     }
 
@@ -79,11 +80,11 @@ final readonly class ChangeApiController
             $baseRole = (string) Session::get('base_role', Session::get('role_slug', 'requester'));
             $isManager = in_array($baseRole, ['admin', 'revisor'], true) || Session::hasPermission('change.manage');
             if (!$tpl->isActive && !$isManager) {
-                Response::jsonError('Change-Vorlage ist deaktiviert.', 403);
+                Response::jsonError(Translator::trans('changes.api.template_disabled'), 403);
                 return;
             }
             if (!$tpl->isPublic && !Session::hasPermission('change.create') && !$isManager) {
-                Response::jsonError('Keine Berechtigung für interne Change-Vorlage.', 403);
+                Response::jsonError(Translator::trans('changes.api.template_internal_denied'), 403);
                 return;
             }
             Response::jsonSuccess([

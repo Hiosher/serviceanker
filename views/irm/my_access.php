@@ -1,4 +1,6 @@
 <?php
+declare(strict_types=1);
+
 /**
  * @var list<\App\Models\UserPosition> $userPositions
  * @var list<\App\Models\IrmUserEntitlement> $userEntitlements
@@ -25,31 +27,31 @@ $uniqueCount = (int) ($responsibleCis['unique_ci_count'] ?? 0);
 ?>
 <div class="page-toolbar">
     <div class="page-toolbar-left">
-        <span class="badge badge-neutral"><?= (int) count($userPositions) ?> Stellen</span>
+        <span class="badge badge-neutral"><?= _e('irm.positions_index.count_badge', ['count' => count($userPositions)]) ?></span>
     </div>
     <div class="page-toolbar-right action-group">
-        <a href="/irm/request" class="btn btn-primary btn-sm"><?= svg_icon('plus') ?> Neue Berechtigung anfordern</a>
+        <a href="/irm/request" class="btn btn-primary btn-sm"><?= svg_icon('plus') ?> <?= _e('irm.my_access.btn_request_new') ?></a>
     </div>
 </div>
 
 <div class="irm-my-access-grid">
     <div class="card">
         <div class="card-header">
-            <h2>Zugeordnete Stellen (<?= (int) count($userPositions) ?>)</h2>
+            <h2><?= _e('irm.my_access.positions_heading', ['count' => count($userPositions)]) ?></h2>
         </div>
         <div class="table-responsive">
             <table class="table table-hover">
                 <thead>
                     <tr>
-                        <th>Stelle</th>
-                        <th>Abteilung</th>
-                        <th>Status</th>
+                        <th><?= _e('irm.my_access.col_position') ?></th>
+                        <th><?= _e('irm.common.col_department') ?></th>
+                        <th><?= _e('irm.common.col_status') ?></th>
                     </tr>
                 </thead>
                 <tbody>
                     <?php if (empty($userPositions)): ?>
                         <tr>
-                            <td colspan="3" class="empty-cell">Keine organisatorischen Stellen zugeordnet.</td>
+                            <td colspan="3" class="empty-cell"><?= _e('irm.my_access.positions_empty') ?></td>
                         </tr>
                     <?php else: ?>
                         <?php foreach ($userPositions as $up): ?>
@@ -62,7 +64,7 @@ $uniqueCount = (int) ($responsibleCis['unique_ci_count'] ?? 0);
                                 <td>
                                     <?php $isActive = ($up->validUntil === null || $up->validUntil >= date('Y-m-d')); ?>
                                     <span class="badge <?= $isActive ? 'badge-success' : 'badge-neutral' ?>">
-                                        <?= $isActive ? 'Aktiv' : 'Beendet' ?>
+                                        <?= $isActive ? _e('irm.common.status_active') : _e('irm.common.status_ended') ?>
                                     </span>
                                 </td>
                             </tr>
@@ -75,23 +77,23 @@ $uniqueCount = (int) ($responsibleCis['unique_ci_count'] ?? 0);
 
     <div class="card">
         <div class="card-header">
-            <h2>Aktive &amp; beantragte Berechtigungen (<?= (int) count($userEntitlements) ?>)</h2>
+            <h2><?= _e('irm.my_access.entitlements_heading', ['count' => count($userEntitlements)]) ?></h2>
         </div>
         <div class="table-responsive">
             <table class="table table-hover">
                 <thead>
                     <tr>
-                        <th>Anwendung / System (CI)</th>
-                        <th>Berechtigung</th>
-                        <th>Zuweisungstyp</th>
-                        <th>Gültig bis</th>
-                        <th>Status</th>
+                        <th><?= _e('irm.common.col_ci') ?></th>
+                        <th><?= _e('irm.common.col_entitlement') ?></th>
+                        <th><?= _e('irm.my_access.col_assignment_type') ?></th>
+                        <th><?= _e('irm.common.col_valid_until') ?></th>
+                        <th><?= _e('irm.common.col_status') ?></th>
                     </tr>
                 </thead>
                 <tbody>
                     <?php if (empty($userEntitlements)): ?>
                         <tr>
-                            <td colspan="5" class="empty-cell">Noch keine Berechtigungen vergeben.</td>
+                            <td colspan="5" class="empty-cell"><?= _e('irm.my_access.entitlements_empty') ?></td>
                         </tr>
                     <?php else: ?>
                         <?php foreach ($userEntitlements as $ue): ?>
@@ -106,16 +108,16 @@ $uniqueCount = (int) ($responsibleCis['unique_ci_count'] ?? 0);
                                         <?= e($ue->assignmentType->label()) ?>
                                     </span>
                                     <?php if ($ue->sourcePositionName): ?>
-                                        <div class="text-muted irm-subtext">aus: <?= e($ue->sourcePositionName) ?></div>
+                                        <div class="text-muted irm-subtext"><?= _e('irm.my_access.from_position', ['position' => $ue->sourcePositionName]) ?></div>
                                     <?php endif; ?>
                                 </td>
-                                <td><?= e($ue->validUntil ?? 'Dauerhaft') ?></td>
+                                <td><?= e($ue->validUntil ?? __('irm.common.permanent')) ?></td>
                                 <td>
                                     <span class="badge <?= e($ue->status->badgeClass()) ?>">
                                         <?= e($ue->status->label()) ?>
                                     </span>
                                     <?php if ($ue->lastCertifiedAt): ?>
-                                        <div class="text-muted irm-subtext-xs">Rezertifiziert: <?= e(\App\Core\View::formatLocal($ue->lastCertifiedAt, 'd.m.Y')) ?></div>
+                                        <div class="text-muted irm-subtext-xs"><?= _e('irm.my_access.recertified_at', ['date' => format_date($ue->lastCertifiedAt)]) ?></div>
                                     <?php endif; ?>
                                 </td>
                             </tr>
@@ -129,18 +131,18 @@ $uniqueCount = (int) ($responsibleCis['unique_ci_count'] ?? 0);
 
 <div class="card">
     <div class="card-header flex-between">
-        <h2>Meine Systemverantwortlichkeiten (<?= (int) $uniqueCount ?> <?= $uniqueCount === 1 ? 'Inventarobjekt (CI)' : 'Inventarobjekte (CIs)' ?>)</h2>
+        <h2><?= _e('irm.my_access.ci_responsibilities_heading', ['count' => $uniqueCount]) ?></h2>
         <div class="action-group">
-            <a href="/cmdb" class="btn btn-outline btn-sm">Inventar (CMDB)</a>
-            <a href="/irm/certification" class="btn btn-outline btn-sm">Rezertifizierungen</a>
+            <a href="/cmdb" class="btn btn-outline btn-sm"><?= _e('irm.my_access.btn_cmdb') ?></a>
+            <a href="/irm/certification" class="btn btn-outline btn-sm"><?= _e('irm.common.btn_certifications') ?></a>
         </div>
     </div>
 
     <?php if ($uniqueCount === 0): ?>
         <div class="irm-empty-box">
-            <div class="irm-empty-title">Keine Systemverantwortlichkeiten gefunden</div>
+            <div class="irm-empty-title"><?= _e('irm.my_access.ci_empty_title') ?></div>
             <p class="irm-empty-desc">
-                Dir sind aktuell weder persönlich noch über deine zugewiesenen Organisationsstellen Inventarobjekte (CIs) in fachlicher, technischer oder Berechtigungsmanager-Verantwortung zugeordnet.
+                <?= _e('irm.my_access.ci_empty_desc') ?>
             </p>
         </div>
     <?php else: ?>
@@ -154,15 +156,15 @@ $uniqueCount = (int) ($responsibleCis['unique_ci_count'] ?? 0);
         ?>
         <div class="ci-tab-bar">
             <button type="button" class="ci-tab-btn <?= $activeTab === 'business_owner' ? 'active' : '' ?>" data-ci-tab="tab-business-owner">
-                Fachliche Verantwortung
+                <?= _e('irm.my_access.tab_business_owner') ?>
                 <span class="badge badge-neutral"><?= (int) count($boList) ?></span>
             </button>
             <button type="button" class="ci-tab-btn <?= $activeTab === 'technical_owner' ? 'active' : '' ?>" data-ci-tab="tab-technical-owner">
-                Technische Verantwortung
+                <?= _e('irm.my_access.tab_technical_owner') ?>
                 <span class="badge badge-neutral"><?= (int) count($toList) ?></span>
             </button>
             <button type="button" class="ci-tab-btn <?= $activeTab === 'access_manager' ? 'active' : '' ?>" data-ci-tab="tab-access-manager">
-                Berechtigungsmanager
+                <?= _e('irm.my_access.tab_access_manager') ?>
                 <span class="badge badge-neutral"><?= (int) count($amList) ?></span>
             </button>
         </div>
@@ -174,11 +176,11 @@ $uniqueCount = (int) ($responsibleCis['unique_ci_count'] ?? 0);
                 <table class="table table-hover">
                     <thead>
                         <tr>
-                            <th>Kennung &amp; Name</th>
-                            <th>Typ</th>
-                            <th>Status</th>
-                            <th>Zuweisungsart / Herkunft</th>
-                            <th class="irm-col-actions">Aktionen</th>
+                            <th><?= _e('irm.my_access.ci_col_id_name') ?></th>
+                            <th><?= _e('irm.common.col_type') ?></th>
+                            <th><?= _e('irm.common.col_status') ?></th>
+                            <th><?= _e('irm.my_access.ci_col_assignment_origin') ?></th>
+                            <th class="irm-col-actions"><?= _e('irm.common.col_actions') ?></th>
                         </tr>
                     </thead>
                     <tbody>
@@ -204,7 +206,7 @@ $uniqueCount = (int) ($responsibleCis['unique_ci_count'] ?? 0);
                                             <?= e($ci->name) ?>
                                         </a>
                                         <?php if (!empty($ci->location)): ?>
-                                            <div class="text-muted irm-subtext">Standort: <?= e($ci->location) ?></div>
+                                            <div class="text-muted irm-subtext"><?= _e('irm.my_access.ci_location', ['location' => $ci->location]) ?></div>
                                         <?php endif; ?>
                                     </td>
                                     <td>
@@ -219,11 +221,11 @@ $uniqueCount = (int) ($responsibleCis['unique_ci_count'] ?? 0);
                                     </td>
                                     <td>
                                         <?php if ($isDirect && $isPos): ?>
-                                            <span class="badge badge-primary">Direkt &amp; über Stelle</span>
+                                            <span class="badge badge-primary"><?= _e('irm.my_access.badge_direct_and_position') ?></span>
                                         <?php elseif ($isDirect): ?>
-                                            <span class="badge badge-info">Direkt zugewiesen</span>
+                                            <span class="badge badge-info"><?= _e('irm.my_access.badge_direct') ?></span>
                                         <?php else: ?>
-                                            <span class="badge badge-neutral">Über Stelle</span>
+                                            <span class="badge badge-neutral"><?= _e('irm.my_access.badge_via_position') ?></span>
                                         <?php endif; ?>
                                         <div class="text-muted irm-subtext">
                                             <?= e($assignment) ?>
@@ -231,14 +233,14 @@ $uniqueCount = (int) ($responsibleCis['unique_ci_count'] ?? 0);
                                     </td>
                                     <td class="text-right">
                                         <div class="action-group">
-                                            <a href="/cmdb/<?= (int) $ci->id ?>" class="btn btn-outline btn-sm">Details</a>
+                                            <a href="/cmdb/<?= (int) $ci->id ?>" class="btn btn-outline btn-sm"><?= _e('irm.my_access.btn_details') ?></a>
                                             <?php if ($roleKey === 'business_owner'): ?>
-                                                <a href="/irm/certification" class="btn btn-outline btn-sm" title="Rezertifizierung für Anwendungen öffnen">Rezertifizierung</a>
+                                                <a href="/irm/certification" class="btn btn-outline btn-sm" title="<?= _e('irm.my_access.btn_recert_title') ?>"><?= _e('irm.common.btn_certification_short') ?></a>
                                                 <?php if (in_array($ci->type->value, ['software', 'cloud_service'], true)): ?>
-                                                    <a href="/irm/actual-entitlements?ci_id=<?= (int) $ci->id ?>" class="btn btn-outline btn-sm" title="Ist-Berechtigungen einsehen">Ist-Importe</a>
+                                                    <a href="/irm/actual-entitlements?ci_id=<?= (int) $ci->id ?>" class="btn btn-outline btn-sm" title="<?= _e('irm.my_access.btn_actual_imports_title') ?>"><?= _e('irm.my_access.btn_actual_imports') ?></a>
                                                 <?php endif; ?>
                                             <?php elseif ($roleKey === 'access_manager'): ?>
-                                                <a href="/irm/queue" class="btn btn-outline btn-sm" title="Bereitstellungs-Warteschlange öffnen">Bereitstellung</a>
+                                                <a href="/irm/queue" class="btn btn-outline btn-sm" title="<?= _e('irm.my_access.btn_provisioning_title') ?>"><?= _e('irm.my_access.btn_provisioning') ?></a>
                                             <?php endif; ?>
                                         </div>
                                     </td>
@@ -251,15 +253,15 @@ $uniqueCount = (int) ($responsibleCis['unique_ci_count'] ?? 0);
         <?php }; ?>
 
         <div id="tab-business-owner" class="ci-tab-content <?= $activeTab === 'business_owner' ? 'active' : '' ?>">
-            <?php $renderCiTable($boList, 'business_owner', 'Keine Inventarobjekte (CIs) in fachlicher Verantwortung zugeordnet.'); ?>
+            <?php $renderCiTable($boList, 'business_owner', __('irm.my_access.ci_empty_business_owner')); ?>
         </div>
 
         <div id="tab-technical-owner" class="ci-tab-content <?= $activeTab === 'technical_owner' ? 'active' : '' ?>">
-            <?php $renderCiTable($toList, 'technical_owner', 'Keine Inventarobjekte (CIs) in technischer Verantwortung zugeordnet.'); ?>
+            <?php $renderCiTable($toList, 'technical_owner', __('irm.my_access.ci_empty_technical_owner')); ?>
         </div>
 
         <div id="tab-access-manager" class="ci-tab-content <?= $activeTab === 'access_manager' ? 'active' : '' ?>">
-            <?php $renderCiTable($amList, 'access_manager', 'Keine Inventarobjekte (CIs) als Berechtigungsmanager zugeordnet.'); ?>
+            <?php $renderCiTable($amList, 'access_manager', __('irm.my_access.ci_empty_access_manager')); ?>
         </div>
     <?php endif; ?>
 </div>

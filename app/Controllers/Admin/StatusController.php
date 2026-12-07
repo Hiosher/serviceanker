@@ -7,6 +7,7 @@ use App\Core\Env;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
+use App\Core\Translator;
 use App\Core\View;
 use App\DTOs\LinkBroadcastTicketDto;
 use App\DTOs\SaveBroadcastDto;
@@ -44,7 +45,7 @@ final readonly class StatusController
             && Session::get('role_slug') !== 'revisor';
 
         View::render('admin/services/index', [
-            'pageTitle'      => 'Service-Status & Wartungsfenster – ServiceAnker',
+            'pageTitle'      => Translator::trans('admin.services.page_title'),
             'services'       => $services,
             'broadcasts'     => $broadcasts,
             'serviceCenters' => $serviceCenters,
@@ -80,11 +81,11 @@ final readonly class StatusController
             );
 
             $this->statusPageService->createService($dto, $actorUserId);
-            Session::flash('success', "Service '{$name}' wurde erfolgreich angelegt.");
+            Session::flash('success', Translator::trans('admin.services.flash.service_created', ['name' => $name]));
         } catch (ValidationException $e) {
             Session::flash('error', $e->getMessage());
         } catch (Throwable $e) {
-            Session::flash('error', 'Fehler beim Anlegen des Services: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('admin.services.flash.service_create_error', ['message' => $e->getMessage()]));
         }
 
         Response::redirect('/admin/services');
@@ -118,11 +119,11 @@ final readonly class StatusController
             );
 
             $this->statusPageService->updateService($id, $dto, $actorUserId);
-            Session::flash('success', "Service '{$name}' wurde aktualisiert.");
+            Session::flash('success', Translator::trans('admin.services.flash.service_updated', ['name' => $name]));
         } catch (ValidationException $e) {
             Session::flash('error', $e->getMessage());
         } catch (Throwable $e) {
-            Session::flash('error', 'Fehler beim Aktualisieren des Services: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('admin.services.flash.service_update_error', ['message' => $e->getMessage()]));
         }
 
         Response::redirect('/admin/services');
@@ -135,9 +136,9 @@ final readonly class StatusController
 
         try {
             $this->statusPageService->deleteService($id, $actorUserId);
-            Session::flash('success', "Service #{$id} wurde erfolgreich gelöscht.");
+            Session::flash('success', Translator::trans('admin.services.flash.service_deleted', ['id' => $id]));
         } catch (Throwable $e) {
-            Session::flash('error', 'Fehler beim Löschen des Services: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('admin.services.flash.service_delete_error', ['message' => $e->getMessage()]));
         }
 
         Response::redirect('/admin/services');
@@ -188,11 +189,11 @@ final readonly class StatusController
             );
 
             $this->statusPageService->createBroadcast($dto, $actorUserId);
-            Session::flash('success', "Meldung '{$title}' wurde erfolgreich geschaltet.");
+            Session::flash('success', Translator::trans('admin.services.flash.broadcast_created', ['title' => $title]));
         } catch (ValidationException $e) {
             Session::flash('error', $e->getMessage());
         } catch (Throwable $e) {
-            Session::flash('error', 'Fehler beim Erstellen der Meldung: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('admin.services.flash.broadcast_create_error', ['message' => $e->getMessage()]));
         }
 
         Response::redirect('/admin/services');
@@ -244,11 +245,11 @@ final readonly class StatusController
             );
 
             $this->statusPageService->updateBroadcast($id, $dto, $actorUserId);
-            Session::flash('success', "Meldung #{$id} wurde aktualisiert.");
+            Session::flash('success', Translator::trans('admin.services.flash.broadcast_updated', ['id' => $id]));
         } catch (ValidationException $e) {
             Session::flash('error', $e->getMessage());
         } catch (Throwable $e) {
-            Session::flash('error', 'Fehler beim Aktualisieren der Meldung: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('admin.services.flash.broadcast_update_error', ['message' => $e->getMessage()]));
         }
 
         Response::redirect('/admin/services');
@@ -261,9 +262,9 @@ final readonly class StatusController
 
         try {
             $this->statusPageService->resolveBroadcast($id, $actorUserId);
-            Session::flash('success', "Meldung #{$id} wurde auf 'Behoben' gesetzt und Abonnenten wurden benachrichtigt.");
+            Session::flash('success', Translator::trans('admin.services.flash.broadcast_resolved', ['id' => $id]));
         } catch (Throwable $e) {
-            Session::flash('error', 'Fehler beim Beheben der Meldung: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('admin.services.flash.broadcast_resolve_error', ['message' => $e->getMessage()]));
         }
 
         Response::redirect('/admin/services');
@@ -276,9 +277,9 @@ final readonly class StatusController
 
         try {
             $this->statusPageService->deleteBroadcast($id, $actorUserId);
-            Session::flash('success', "Meldung #{$id} wurde gelöscht.");
+            Session::flash('success', Translator::trans('admin.services.flash.broadcast_deleted', ['id' => $id]));
         } catch (Throwable $e) {
-            Session::flash('error', 'Fehler beim Löschen der Meldung: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('admin.services.flash.broadcast_delete_error', ['message' => $e->getMessage()]));
         }
 
         Response::redirect('/admin/services');
@@ -296,9 +297,9 @@ final readonly class StatusController
                 ticketId:    $ticketId,
                 userId:      $actorUserId,
             ));
-            Session::flash('success', "Ticket #{$ticketId} wurde erfolgreich mit der Meldung verknüpft.");
+            Session::flash('success', Translator::trans('admin.services.flash.ticket_linked', ['ticketId' => $ticketId]));
         } catch (Throwable $e) {
-            Session::flash('error', 'Fehler beim Verknüpfen des Tickets: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('admin.services.flash.ticket_link_error', ['message' => $e->getMessage()]));
         }
 
         $redirectTo = trim((string) $request->input('redirect_to', '/admin/services'));

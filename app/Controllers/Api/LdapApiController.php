@@ -8,6 +8,7 @@ use App\Core\Crypto;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
+use App\Core\Translator;
 use App\DTOs\TestLdapBindDto;
 use App\DTOs\TestLdapConnectionDto;
 use App\Enums\LdapEncryption;
@@ -29,7 +30,7 @@ final readonly class LdapApiController
 
         $host = trim((string) ($request->input('host') ?? $existing?->host ?? ''));
         if ($host === '') {
-            Response::jsonError('Bitte Hostname oder IP-Adresse angeben.', 422);
+            Response::jsonError(Translator::trans('admin_settings.ldap.api.host_required'), 422);
         }
 
         $encValue = (string) ($request->input('encryption') ?? $existing?->encryption->value ?? 'ldaps');
@@ -65,7 +66,7 @@ final readonly class LdapApiController
 
         $host = trim((string) ($request->input('host') ?? $existing?->host ?? ''));
         if ($host === '') {
-            Response::jsonError('Bitte Hostname oder IP-Adresse angeben.', 422);
+            Response::jsonError(Translator::trans('admin_settings.ldap.api.host_required'), 422);
         }
 
         $encValue = (string) ($request->input('encryption') ?? $existing?->encryption->value ?? 'ldaps');
@@ -87,7 +88,7 @@ final readonly class LdapApiController
                 || (!$existing->encryption->isSecure() && $encryption->isSecure());
             if (!$hostMatches || !$portMatches || !$encSafe) {
                 Response::jsonError(
-                    'Aus Sicherheitsgründen muss das Bind-Passwort neu eingegeben werden, wenn Server, Port oder Verschlüsselung von der gespeicherten Konfiguration abweichen.',
+                    Translator::trans('admin_settings.ldap.api.bind_reenter_password'),
                     422
                 );
             }
@@ -98,7 +99,7 @@ final readonly class LdapApiController
         }
 
         if ($bindDn === '' || $bindPassword === '') {
-            Response::jsonError('Bind-DN und Bind-Passwort des Service-Accounts sind erforderlich.', 422);
+            Response::jsonError(Translator::trans('admin_settings.ldap.api.bind_credentials_required'), 422);
         }
 
         $dto = new TestLdapBindDto(
@@ -125,17 +126,17 @@ final readonly class LdapApiController
     {
         $username = trim((string) $request->input('username', ''));
         if ($username === '') {
-            Response::jsonError('Bitte einen Test-Benutzernamen angeben.', 422);
+            Response::jsonError(Translator::trans('admin_settings.ldap.api.test_username_required'), 422);
         }
 
         $config = $this->configRepository->findConfig();
         if ($config === null) {
-            Response::jsonError('Bitte zuerst die LDAP-Basiskonfiguration speichern.', 400);
+            Response::jsonError(Translator::trans('admin_settings.ldap.api.save_base_first'), 400);
         }
 
         $record = $this->ldapClient->findUserByUsername($config, $username);
         if ($record === null) {
-            Response::jsonError("Kein Verzeichniseintrag für '{$username}' gefunden.", 404);
+            Response::jsonError(Translator::trans('admin_settings.ldap.api.user_not_found', ['username' => $username]), 404);
         }
 
         Response::jsonSuccess([
@@ -159,7 +160,7 @@ final readonly class LdapApiController
     {
         $config = $this->configRepository->findConfig();
         if ($config === null) {
-            Response::jsonError('Keine LDAP-Konfiguration vorhanden.', 400);
+            Response::jsonError(Translator::trans('admin_settings.ldap.api.no_config'), 400);
         }
 
         $q = trim((string) $request->input('q', ''));

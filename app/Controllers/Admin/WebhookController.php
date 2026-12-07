@@ -6,6 +6,7 @@ namespace App\Controllers\Admin;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
+use App\Core\Translator;
 use App\Core\View;
 use App\DTOs\CreateMonitoringTokenDto;
 use App\DTOs\CreateWebhookSubscriptionDto;
@@ -32,7 +33,7 @@ final readonly class WebhookController
         $serviceCenters = $this->serviceCenterRepository?->findAllActive() ?? [];
 
         View::render('admin/webhooks', [
-            'pageTitle'      => 'Webhooks & Monitoring-Schnittstellen – ServiceAnker',
+            'pageTitle'      => Translator::trans('admin_settings.webhooks.page_title'),
             'subscriptions'  => $this->webhookService->getAllSubscriptions(),
             'tokens'         => $this->monitoringService->getAllTokens(),
             'queueItems'     => $this->webhookService->getRecentQueueItems(50, $statusFilter !== '' ? $statusFilter : null),
@@ -71,11 +72,11 @@ final readonly class WebhookController
                 actorUserId: $userId
             );
 
-            Session::flash('success', "Webhook-Abonnement '{$name}' erfolgreich angelegt.");
+            Session::flash('success', Translator::trans('admin_settings.webhooks.flash.sub_created', ['name' => $name]));
         } catch (ValidationException $e) {
             Session::flash('error', $e->getMessage());
         } catch (Throwable $e) {
-            Session::flash('error', 'Fehler beim Anlegen: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('admin_settings.webhooks.flash.create_error', ['message' => $e->getMessage()]));
         }
 
         Response::redirect('/admin/webhooks');
@@ -113,11 +114,11 @@ final readonly class WebhookController
                 actorUserId: $userId
             );
 
-            Session::flash('success', "Webhook-Abonnement '{$name}' erfolgreich aktualisiert.");
+            Session::flash('success', Translator::trans('admin_settings.webhooks.flash.sub_updated', ['name' => $name]));
         } catch (NotFoundException|ValidationException $e) {
             Session::flash('error', $e->getMessage());
         } catch (Throwable $e) {
-            Session::flash('error', 'Fehler beim Aktualisieren: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('admin_settings.webhooks.flash.update_error', ['message' => $e->getMessage()]));
         }
 
         Response::redirect('/admin/webhooks');
@@ -130,7 +131,7 @@ final readonly class WebhookController
 
         try {
             $this->webhookService->toggleSubscription($id, $userId);
-            Session::flash('success', 'Status des Webhook-Abonnements erfolgreich geändert.');
+            Session::flash('success', Translator::trans('admin_settings.webhooks.flash.sub_toggled'));
         } catch (NotFoundException $e) {
             Session::flash('error', $e->getMessage());
         }
@@ -145,7 +146,7 @@ final readonly class WebhookController
 
         try {
             $this->webhookService->deleteSubscription($id, $userId);
-            Session::flash('success', 'Webhook-Abonnement erfolgreich gelöscht.');
+            Session::flash('success', Translator::trans('admin_settings.webhooks.flash.sub_deleted'));
         } catch (NotFoundException $e) {
             Session::flash('error', $e->getMessage());
         }
@@ -167,9 +168,14 @@ final readonly class WebhookController
             }
 
             if ($result['success']) {
-                Session::flash('success', "Testaufruf erfolgreich! Zielserver antwortete mit HTTP {$result['http_code']}.");
+                Session::flash('success', Translator::trans('admin_settings.webhooks.flash.test_success', ['code' => (string) $result['http_code']]));
             } else {
-                Session::flash('error', "Testaufruf fehlgeschlagen: " . ($result['error'] ?? 'Unbekannter Fehler') . ($result['http_code'] ? " (HTTP {$result['http_code']})" : ''));
+                $errorMsg = (string) ($result['error'] ?? Translator::trans('admin_settings.webhooks.flash.unknown_error'));
+                if (!empty($result['http_code'])) {
+                    Session::flash('error', Translator::trans('admin_settings.webhooks.flash.test_failed_http', ['error' => $errorMsg, 'code' => (string) $result['http_code']]));
+                } else {
+                    Session::flash('error', Translator::trans('admin_settings.webhooks.flash.test_failed', ['error' => $errorMsg]));
+                }
             }
         } catch (NotFoundException $e) {
             if ($request->wantsJson()) {
@@ -182,7 +188,7 @@ final readonly class WebhookController
                 Response::jsonError($e->getMessage(), 500);
                 return;
             }
-            Session::flash('error', 'Fehler beim Testaufruf: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('admin_settings.webhooks.flash.test_error', ['message' => $e->getMessage()]));
         }
 
         Response::redirect('/admin/webhooks');
@@ -205,12 +211,12 @@ final readonly class WebhookController
                 actorUserId: $userId
             );
 
-            Session::flash('success', "Inbound-Monitoring-Token '{$name}' erfolgreich generiert.");
+            Session::flash('success', Translator::trans('admin_settings.webhooks.flash.token_created', ['name' => $name]));
             Session::flash('new_monitoring_token', $result['token']);
         } catch (ValidationException $e) {
             Session::flash('error', $e->getMessage());
         } catch (Throwable $e) {
-            Session::flash('error', 'Fehler bei der Generierung: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('admin_settings.webhooks.flash.token_create_error', ['message' => $e->getMessage()]));
         }
 
         Response::redirect('/admin/webhooks');
@@ -223,7 +229,7 @@ final readonly class WebhookController
 
         try {
             $this->monitoringService->toggleToken($id, $userId);
-            Session::flash('success', 'Status des Monitoring-Tokens geändert.');
+            Session::flash('success', Translator::trans('admin_settings.webhooks.flash.token_toggled'));
         } catch (NotFoundException $e) {
             Session::flash('error', $e->getMessage());
         }
@@ -238,7 +244,7 @@ final readonly class WebhookController
 
         try {
             $this->monitoringService->deleteToken($id, $userId);
-            Session::flash('success', 'Monitoring-Token erfolgreich gelöscht.');
+            Session::flash('success', Translator::trans('admin_settings.webhooks.flash.token_deleted'));
         } catch (NotFoundException $e) {
             Session::flash('error', $e->getMessage());
         }
@@ -253,7 +259,7 @@ final readonly class WebhookController
 
         try {
             $this->webhookService->retryQueueItem($id, $userId);
-            Session::flash('success', "Queue-Eintrag #{$id} wurde zur sofortigen Wiederholung vorgemerkt.");
+            Session::flash('success', Translator::trans('admin_settings.webhooks.flash.queue_retried', ['id' => $id]));
         } catch (NotFoundException $e) {
             Session::flash('error', $e->getMessage());
         }

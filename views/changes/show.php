@@ -1,7 +1,11 @@
 <?php
+declare(strict_types=1);
+
 use App\Enums\ApprovalStatus;
 use App\Enums\ChangeOutcome;
 use App\Enums\ChangePhase;
+use App\Enums\CiStatus;
+use App\Enums\UserRole;
 
 /**
  * @var \App\Models\ChangeRequest $change
@@ -26,17 +30,17 @@ use App\Enums\ChangePhase;
 ?>
 <div class="page-toolbar">
     <div class="page-toolbar-left action-group">
-        <a href="/changes" class="btn btn-outline btn-sm"><?= svg_icon('chevron-left') ?> Übersicht</a>
+        <a href="/changes" class="btn btn-outline btn-sm"><?= svg_icon('chevron-left') ?> <?= _e('changes.show.btn_overview') ?></a>
         <span class="badge badge-neutral"><?= e($change->changeNumber) ?></span>
         <span class="badge <?= e($change->changeCategory->badgeClass()) ?>"><?= e($change->changeCategory->label()) ?></span>
-        <span class="badge <?= e($change->riskLevel->badgeClass()) ?>">Risiko: <?= e($change->riskLevel->label()) ?></span>
-        <span class="badge <?= e($change->changePhase->badgeClass()) ?>">Phase: <?= e($change->changePhase->label()) ?></span>
+        <span class="badge <?= e($change->riskLevel->badgeClass()) ?>"><?= _e('changes.show.badge_risk', ['risk' => $change->riskLevel->label()]) ?></span>
+        <span class="badge <?= e($change->changePhase->badgeClass()) ?>"><?= _e('changes.show.badge_phase', ['phase' => $change->changePhase->label()]) ?></span>
         <?php if ($change->isEmergencyFastTrack): ?>
-            <span class="badge badge-danger">Notfallpatch (Fast-Track)</span>
+            <span class="badge badge-danger"><?= _e('changes.show.badge_emergency_fast_track') ?></span>
         <?php endif; ?>
     </div>
     <div class="page-toolbar-right action-group">
-        <a href="/changes/calendar" class="btn btn-outline btn-sm"><?= svg_icon('calendar') ?> Change-Kalender</a>
+        <a href="/changes/calendar" class="btn btn-outline btn-sm"><?= svg_icon('calendar') ?> <?= _e('changes.show.btn_calendar') ?></a>
     </div>
 </div>
 
@@ -48,39 +52,63 @@ use App\Enums\ChangePhase;
     <div class="card-body">
         <div class="grid-2 mb-md">
             <div>
-                <div><strong>Antragsteller:</strong> <?= e($change->requesterName ?? ('Benutzer #' . $change->requesterId)) ?></div>
-                <div><strong>Verantwortlich:</strong> <?= e($change->assignedUserName ?? 'Nicht zugewiesen') ?></div>
+                <div><strong><?= _e('changes.show.label_requester') ?></strong> <?= e($change->requesterName ?? __('changes.common.user_fallback', ['id' => $change->requesterId])) ?></div>
+                <div><strong><?= _e('changes.show.label_assignee') ?></strong> <?= e($change->assignedUserName ?? __('changes.common.unassigned')) ?></div>
                 <?php if ($change->serviceCenterName !== null): ?>
-                    <div><strong>Service-Center:</strong> <?= e($change->serviceCenterName) ?></div>
+                    <div><strong><?= _e('changes.show.label_service_center') ?></strong> <?= e($change->serviceCenterName) ?></div>
                 <?php endif; ?>
                 <?php if ($change->templateName !== null): ?>
-                    <div><strong>Vorlage:</strong> <?= e($change->templateName) ?></div>
+                    <div><strong><?= _e('changes.show.label_template') ?></strong> <?= e($change->templateName) ?></div>
                 <?php endif; ?>
-                <div><strong>Priorität:</strong> <?= e($change->priority->label()) ?> (Impact: <?= e($change->impact->label()) ?>, Dringlichkeit: <?= e($change->urgency->label()) ?>)</div>
+                <div>
+                    <strong><?= _e('changes.show.label_priority') ?></strong>
+                    <?= _e('changes.show.priority_detail', [
+                        'priority' => $change->priority->label(),
+                        'impact'   => $change->impact->label(),
+                        'urgency'  => $change->urgency->label(),
+                    ]) ?>
+                </div>
             </div>
             <div>
-                <div><strong>Geplantes Zeitfenster (UTC):</strong> <?= e($change->plannedStartAt->format('d.m.Y H:i')) ?> bis <?= e($change->plannedEndAt->format('d.m.Y H:i')) ?></div>
+                <div>
+                    <strong><?= _e('changes.show.label_planned_window') ?></strong>
+                    <?= _e('changes.show.window_range', [
+                        'start' => format_datetime($change->plannedStartAt),
+                        'end'   => format_datetime($change->plannedEndAt),
+                    ]) ?>
+                </div>
                 <?php if ($change->actualStartAt !== null): ?>
                     <div>
-                        <strong>Tatsächliche Durchführung (UTC):</strong>
-                        <?= e($change->actualStartAt->format('d.m.Y H:i')) ?>
-                        <?= $change->actualEndAt !== null ? (' bis ' . e($change->actualEndAt->format('d.m.Y H:i'))) : ' (läuft)' ?>
+                        <strong><?= _e('changes.show.label_actual_window') ?></strong>
+                        <?php if ($change->actualEndAt !== null): ?>
+                            <?= _e('changes.show.window_range', [
+                                'start' => format_datetime($change->actualStartAt),
+                                'end'   => format_datetime($change->actualEndAt),
+                            ]) ?>
+                        <?php else: ?>
+                            <?= _e('changes.show.actual_running', [
+                                'start' => format_datetime($change->actualStartAt),
+                            ]) ?>
+                        <?php endif; ?>
                     </div>
                 <?php endif; ?>
                 <div>
-                    <strong>Ziel:</strong>
+                    <strong><?= _e('changes.show.label_target') ?></strong>
                     <?php if ($change->targetsDeploymentType()): ?>
-                        <?= e($change->deploymentTypeName ?? 'Ausbringungstyp') ?>
+                        <?= e($change->deploymentTypeName ?? __('changes.common.deployment_type_fallback')) ?>
                     <?php else: ?>
-                        <?= (int) count($linkedAssets) ?> CMDB-Asset(s)
+                        <?= _e('changes.common.cmdb_assets_count', ['count' => count($linkedAssets)]) ?>
                     <?php endif; ?>
                 </div>
                 <?php if ($change->requiresDowntime): ?>
-                    <div><strong>Geplante Ausfallzeit:</strong> <?= (int) $change->estimatedDowntimeMinutes ?> Minuten</div>
+                    <div>
+                        <strong><?= _e('changes.show.label_downtime') ?></strong>
+                        <?= _e('changes.show.downtime_minutes', ['minutes' => (int) $change->estimatedDowntimeMinutes]) ?>
+                    </div>
                 <?php endif; ?>
                 <?php if ($change->relatedProblemId !== null): ?>
                     <div>
-                        <strong>Verknüpftes Problem:</strong>
+                        <strong><?= _e('changes.show.label_related_problem') ?></strong>
                         <a href="/problems/<?= e($change->relatedProblemId) ?>"><?= e($change->relatedProblemNumber ?? ('#' . $change->relatedProblemId)) ?></a>
                     </div>
                 <?php endif; ?>
@@ -89,22 +117,22 @@ use App\Enums\ChangePhase;
 
         <?php if ($change->isEmergencyFastTrack && $change->emergencyJustification !== null): ?>
             <div class="alert alert-warning mb-md">
-                <strong>Notfallpatch-Begründung:</strong> <?= nl2br(e($change->emergencyJustification)) ?>
+                <strong><?= _e('changes.show.label_emergency_justification') ?></strong> <?= nl2br(e($change->emergencyJustification)) ?>
             </div>
         <?php endif; ?>
 
         <div class="mb-md">
-            <strong>Beschreibung &amp; Anlass</strong>
+            <strong><?= _e('changes.show.heading_description') ?></strong>
             <p><?= nl2br(e($change->description)) ?></p>
         </div>
 
         <div class="grid-2 mb-md">
             <div>
-                <strong>Durchführungsplan</strong>
+                <strong><?= _e('changes.show.heading_implementation_plan') ?></strong>
                 <p><?= nl2br(e($change->implementationPlan)) ?></p>
             </div>
             <div>
-                <strong>Rückfallplan (Backout-Plan)</strong>
+                <strong><?= _e('changes.show.heading_rollback_plan') ?></strong>
                 <p><?= nl2br(e($change->rollbackPlan)) ?></p>
             </div>
         </div>
@@ -113,13 +141,13 @@ use App\Enums\ChangePhase;
             <div class="grid-2 mb-md">
                 <?php if ($change->testPlan !== null): ?>
                     <div>
-                        <strong>Test- &amp; Validierungsplan</strong>
+                        <strong><?= _e('changes.show.heading_test_plan') ?></strong>
                         <p><?= nl2br(e($change->testPlan)) ?></p>
                     </div>
                 <?php endif; ?>
                 <?php if ($change->communicationPlan !== null): ?>
                     <div>
-                        <strong>Kommunikationsplan</strong>
+                        <strong><?= _e('changes.show.heading_communication_plan') ?></strong>
                         <p><?= nl2br(e($change->communicationPlan)) ?></p>
                     </div>
                 <?php endif; ?>
@@ -128,14 +156,14 @@ use App\Enums\ChangePhase;
 
         <?php if (!empty($change->customFields)): ?>
             <div class="mb-md">
-                <strong>Zusatzfelder der Vorlage</strong>
+                <strong><?= _e('changes.common.template_custom_fields') ?></strong>
                 <div class="table-responsive">
                     <table class="table">
                         <tbody>
                             <?php foreach ($change->customFields as $k => $v): ?>
                                 <tr>
                                     <th><?= e((string) $k) ?></th>
-                                    <td><?= e(is_array($v) ? json_encode($v, JSON_UNESCAPED_UNICODE) : (string) $v) ?></td>
+                                    <td><?= e(is_array($v) ? (json_encode($v, JSON_UNESCAPED_UNICODE) ?: '') : (string) $v) ?></td>
                                 </tr>
                             <?php endforeach; ?>
                         </tbody>
@@ -147,7 +175,7 @@ use App\Enums\ChangePhase;
         <?php if ($change->outcome !== null || $change->pirSummary !== null): ?>
             <div class="card mt-md">
                 <div class="card-header">
-                    <h3>Post-Implementation Review (PIR)</h3>
+                    <h3><?= _e('changes.show.pir_heading') ?></h3>
                 </div>
                 <div class="card-body">
                     <?php if ($change->outcome !== null): ?>
@@ -160,7 +188,10 @@ use App\Enums\ChangePhase;
                     <?php endif; ?>
                     <?php if ($change->pirCompletedByUserName !== null && $change->pirCompletedAt !== null): ?>
                         <div class="text-muted text-sm">
-                            Dokumentiert von <?= e($change->pirCompletedByUserName) ?> am <?= e($change->pirCompletedAt->format('d.m.Y H:i')) ?> UTC
+                            <?= _e('changes.show.pir_documented_by', [
+                                'user'     => $change->pirCompletedByUserName,
+                                'datetime' => format_datetime($change->pirCompletedAt),
+                            ]) ?>
                         </div>
                     <?php endif; ?>
                 </div>
@@ -175,15 +206,15 @@ use App\Enums\ChangePhase;
     <?php if ($canEdit && !empty($agents)): ?>
         <div class="card">
             <div class="card-header">
-                <h3>Zuständigkeit</h3>
+                <h3><?= _e('changes.show.section_assignment') ?></h3>
             </div>
             <div class="card-body">
                 <form method="post" action="/changes/<?= e($change->id) ?>/assign" class="filter-bar">
                     <?= \App\Core\Csrf::tokenField() ?>
                     <div class="form-group filter-field-search">
-                        <label for="chg_assign">Verantwortlicher Bearbeiter</label>
+                        <label for="chg_assign"><?= _e('changes.show.field_assignee') ?></label>
                         <select id="chg_assign" name="assigned_user_id" class="form-control form-control-sm">
-                            <option value="0">– Nicht zugewiesen –</option>
+                            <option value="0"><?= _e('changes.show.assignee_none') ?></option>
                             <?php foreach ($agents as $ag): ?>
                                 <option value="<?= e($ag->id) ?>" <?= $change->assignedUserId === $ag->id ? 'selected' : '' ?>>
                                     <?= e($ag->fullName()) ?>
@@ -192,7 +223,7 @@ use App\Enums\ChangePhase;
                         </select>
                     </div>
                     <div class="filter-actions">
-                        <button type="submit" class="btn btn-secondary btn-sm">Zuweisen</button>
+                        <button type="submit" class="btn btn-secondary btn-sm"><?= _e('changes.show.btn_assign') ?></button>
                     </div>
                 </form>
             </div>
@@ -202,34 +233,34 @@ use App\Enums\ChangePhase;
     <?php if ($canImplement): ?>
         <div class="card">
             <div class="card-header">
-                <h3>Phasensteuerung &amp; Abschluss (PIR)</h3>
+                <h3><?= _e('changes.show.section_phase_control') ?></h3>
             </div>
             <div class="card-body">
                 <form method="post" action="/changes/<?= e($change->id) ?>/phase">
                     <?= \App\Core\Csrf::tokenField() ?>
                     <div class="form-group">
-                        <label for="chg_next_phase">Nächste Phase</label>
+                        <label for="chg_next_phase"><?= _e('changes.show.field_next_phase') ?></label>
                         <select id="chg_next_phase" name="target_phase" class="form-control form-control-sm" required>
                             <?php if ($change->changePhase === ChangePhase::DRAFT): ?>
-                                <option value="submitted">Einreichen (Workflow starten)</option>
+                                <option value="submitted"><?= _e('changes.show.phase_opt_submit') ?></option>
                             <?php elseif (in_array($change->changePhase, [ChangePhase::SUBMITTED, ChangePhase::CAB_REVIEW], true)): ?>
-                                <option value="scheduled">Freigeben &amp; Einplanen</option>
-                                <option value="implementing">Direkt in Durchführung starten</option>
+                                <option value="scheduled"><?= _e('changes.show.phase_opt_schedule') ?></option>
+                                <option value="implementing"><?= _e('changes.show.phase_opt_implement_direct') ?></option>
                             <?php elseif ($change->changePhase === ChangePhase::SCHEDULED): ?>
-                                <option value="implementing">Durchführung starten</option>
+                                <option value="implementing"><?= _e('changes.show.phase_opt_implement') ?></option>
                             <?php elseif ($change->changePhase === ChangePhase::IMPLEMENTING): ?>
-                                <option value="pir_review">Durchführung beenden (Nachprüfung PIR)</option>
-                                <option value="completed">Direkt abschließen (inkl. PIR)</option>
+                                <option value="pir_review"><?= _e('changes.show.phase_opt_pir') ?></option>
+                                <option value="completed"><?= _e('changes.show.phase_opt_complete_direct') ?></option>
                             <?php elseif ($change->changePhase === ChangePhase::PIR_REVIEW): ?>
-                                <option value="completed">PIR abschließen &amp; Change beenden</option>
+                                <option value="completed"><?= _e('changes.show.phase_opt_complete_pir') ?></option>
                             <?php endif; ?>
-                            <option value="cancelled">Änderung abbrechen</option>
+                            <option value="cancelled"><?= _e('changes.show.phase_opt_cancel') ?></option>
                         </select>
                     </div>
 
                     <?php if (in_array($change->changePhase, [ChangePhase::IMPLEMENTING, ChangePhase::PIR_REVIEW], true)): ?>
                         <div class="form-group">
-                            <label for="chg_outcome">Ergebnis (für Abschluss / PIR)</label>
+                            <label for="chg_outcome"><?= _e('changes.show.field_outcome') ?></label>
                             <select id="chg_outcome" name="outcome" class="form-control form-control-sm">
                                 <?php foreach ($outcomes as $co): ?>
                                     <option value="<?= e($co->value) ?>"><?= e($co->label()) ?></option>
@@ -237,13 +268,13 @@ use App\Enums\ChangePhase;
                             </select>
                         </div>
                         <div class="form-group">
-                            <label for="chg_pir">PIR-Abschlussbericht</label>
+                            <label for="chg_pir"><?= _e('changes.show.field_pir_summary') ?></label>
                             <textarea id="chg_pir" name="pir_summary" class="form-control form-control-sm" rows="2"
-                                      placeholder="Kurze Bewertung der Durchführung, Abweichungen oder Erkenntnisse…"></textarea>
+                                      placeholder="<?= _e('changes.show.field_pir_summary_ph') ?>"></textarea>
                         </div>
                     <?php endif; ?>
 
-                    <button type="submit" class="btn btn-primary btn-sm">Phase aktualisieren</button>
+                    <button type="submit" class="btn btn-primary btn-sm"><?= _e('changes.show.btn_update_phase') ?></button>
                 </form>
             </div>
         </div>
@@ -255,7 +286,7 @@ use App\Enums\ChangePhase;
 <?php if (!empty($approvals) || !empty($workflowSteps)): ?>
 <div class="card mb-lg">
     <div class="card-header">
-        <h3><?= svg_icon('check-circle') ?> Freigaben (CAB) &amp; Workflow</h3>
+        <h3><?= svg_icon('check-circle') ?> <?= _e('changes.show.section_approvals_workflow') ?></h3>
     </div>
     <div class="card-body">
         <?php if (!empty($workflowSteps)): ?>
@@ -263,17 +294,17 @@ use App\Enums\ChangePhase;
                 <table class="table">
                     <thead>
                         <tr>
-                            <th>Schritt</th>
-                            <th>Typ</th>
-                            <th>Status</th>
+                            <th><?= _e('changes.show.th_step') ?></th>
+                            <th><?= _e('changes.show.th_type') ?></th>
+                            <th><?= _e('changes.show.th_status') ?></th>
                         </tr>
                     </thead>
                     <tbody>
                         <?php foreach ($workflowSteps as $ws): ?>
                             <tr>
                                 <td><?= e($ws->name) ?></td>
-                                <td><span class="badge badge-neutral"><?= e($ws->stepType->value) ?></span></td>
-                                <td><span class="badge badge-info"><?= e($ws->status->value) ?></span></td>
+                                <td><span class="badge <?= e($ws->stepType->badgeClass()) ?>"><?= e($ws->stepType->label()) ?></span></td>
+                                <td><span class="badge <?= e($ws->status->badgeClass()) ?>"><?= e($ws->status->label()) ?></span></td>
                             </tr>
                         <?php endforeach; ?>
                     </tbody>
@@ -282,18 +313,32 @@ use App\Enums\ChangePhase;
         <?php endif; ?>
 
         <?php foreach ($approvals as $appr): ?>
+            <?php
+            $approverLabel = $appr->approverName;
+            if ($approverLabel === null) {
+                if ($appr->approverRole !== null) {
+                    $resolvedRole = UserRole::tryFrom($appr->approverRole)?->label() ?? $appr->approverRole;
+                    $approverLabel = __('changes.show.approver_role', ['role' => $resolvedRole]);
+                } else {
+                    $approverLabel = __('changes.show.approver_cab');
+                }
+            }
+            ?>
             <div class="card mb-sm">
                 <div class="card-body">
                     <div>
-                        <strong>Stufe <?= (int) $appr->stepOrder ?>: <?= e($appr->stepName) ?></strong>
+                        <strong><?= _e('changes.show.approval_stage_heading', ['order' => (int) $appr->stepOrder, 'name' => $appr->stepName]) ?></strong>
                         <span class="badge <?= $appr->status === ApprovalStatus::APPROVED ? 'badge-success' : ($appr->status === ApprovalStatus::REJECTED ? 'badge-danger' : 'badge-warning') ?>">
                             <?= e($appr->status->label()) ?>
                         </span>
                     </div>
                     <div class="text-muted text-sm">
-                        Zuständig: <?= e($appr->approverName ?? ($appr->approverRole !== null ? ('Rolle: ' . $appr->approverRole) : 'CAB')) ?>
+                        <?= _e('changes.show.approver_responsible', ['approver' => $approverLabel]) ?>
                         <?php if ($appr->decidedByName !== null && $appr->decidedAt !== null): ?>
-                            · Entschieden von <?= e($appr->decidedByName) ?> am <?= e($appr->decidedAt->format('d.m.Y H:i')) ?> UTC
+                            · <?= _e('changes.show.approval_decided_by', [
+                                'user'     => $appr->decidedByName,
+                                'datetime' => format_datetime($appr->decidedAt),
+                            ]) ?>
                         <?php endif; ?>
                     </div>
                     <?php if ($appr->decisionComment !== null): ?>
@@ -305,12 +350,12 @@ use App\Enums\ChangePhase;
                             <?= \App\Core\Csrf::tokenField() ?>
                             <input type="hidden" name="approval_id" value="<?= e($appr->id) ?>">
                             <div class="form-group">
-                                <label for="appr_comment_<?= e($appr->id) ?>">CAB-Protokollnotiz / Begründung (bei Ablehnung Pflicht)</label>
+                                <label for="appr_comment_<?= e($appr->id) ?>"><?= _e('changes.show.field_approval_comment') ?></label>
                                 <textarea id="appr_comment_<?= e($appr->id) ?>" name="comment" class="form-control form-control-sm" rows="2"></textarea>
                             </div>
                             <div class="action-group">
-                                <button type="submit" name="decision" value="approved" class="btn btn-secondary btn-sm">Genehmigen</button>
-                                <button type="submit" name="decision" value="rejected" class="btn btn-danger btn-sm">Ablehnen</button>
+                                <button type="submit" name="decision" value="approved" class="btn btn-secondary btn-sm"><?= _e('changes.show.btn_approve') ?></button>
+                                <button type="submit" name="decision" value="rejected" class="btn btn-danger btn-sm"><?= _e('changes.show.btn_reject') ?></button>
                             </div>
                         </form>
                     <?php endif; ?>
@@ -325,18 +370,19 @@ use App\Enums\ChangePhase;
 <div class="grid-2 mb-lg">
     <div class="card">
         <div class="card-header">
-            <h3><?= svg_icon('database') ?> Betroffene CMDB-Assets (<?= (int) count($linkedAssets) ?>)</h3>
+            <h3><?= svg_icon('database') ?> <?= _e('changes.show.section_assets', ['count' => count($linkedAssets)]) ?></h3>
         </div>
         <div class="card-body">
             <?php if (empty($linkedAssets)): ?>
-                <p class="text-muted">Keine direkten CMDB-Assets verknüpft.</p>
+                <p class="text-muted"><?= _e('changes.show.assets_empty') ?></p>
             <?php else: ?>
                 <ul>
                     <?php foreach ($linkedAssets as $asset): ?>
+                        <?php $assetStatus = CiStatus::tryFrom((string) $asset['status']); ?>
                         <li>
                             <a href="/cmdb/<?= e($asset['id']) ?>"><?= e($asset['name']) ?></a>
                             <span class="badge badge-neutral"><?= e($asset['asset_tag']) ?></span>
-                            <span class="badge badge-info"><?= e($asset['status']) ?></span>
+                            <span class="badge <?= e($assetStatus?->badgeClass() ?? 'badge-info') ?>"><?= e($assetStatus?->label() ?? (string) $asset['status']) ?></span>
                         </li>
                     <?php endforeach; ?>
                 </ul>
@@ -344,10 +390,10 @@ use App\Enums\ChangePhase;
 
             <?php if (!empty($plannedCiAttributes) && $canEdit): ?>
                 <div class="mt-md">
-                    <strong>Geplante CI-Attributänderungen (SACM)</strong>
+                    <strong><?= _e('changes.show.sacm_heading') ?></strong>
                     <form method="post" action="/cmdb/changes/<?= e($change->id) ?>/apply-attributes" class="mt-xs">
                         <?= \App\Core\Csrf::tokenField() ?>
-                        <button type="submit" class="btn btn-outline btn-sm">Geplante CI-Attribute jetzt anwenden</button>
+                        <button type="submit" class="btn btn-outline btn-sm"><?= _e('changes.show.btn_apply_ci_attributes') ?></button>
                     </form>
                 </div>
             <?php endif; ?>
@@ -357,11 +403,11 @@ use App\Enums\ChangePhase;
     <?php if ($ticketingEnabled && !$isRequesterOnly): ?>
         <div class="card">
             <div class="card-header">
-                <h3><?= svg_icon('ticket') ?> Verknüpfte Tickets (<?= (int) count($linkedTickets) ?>)</h3>
+                <h3><?= svg_icon('ticket') ?> <?= _e('changes.show.section_tickets', ['count' => count($linkedTickets)]) ?></h3>
             </div>
             <div class="card-body">
                 <?php if (empty($linkedTickets)): ?>
-                    <p class="text-muted">Keine Tickets verknüpft.</p>
+                    <p class="text-muted"><?= _e('changes.show.tickets_empty') ?></p>
                 <?php else: ?>
                     <ul>
                         <?php foreach ($linkedTickets as $lt): ?>
@@ -371,7 +417,7 @@ use App\Enums\ChangePhase;
                                     <form method="post" action="/changes/<?= e($change->id) ?>/tickets/unlink" class="inline-form">
                                         <?= \App\Core\Csrf::tokenField() ?>
                                         <input type="hidden" name="ticket_id" value="<?= e($lt['id']) ?>">
-                                        <button type="submit" class="btn btn-ghost btn-sm">Trennen</button>
+                                        <button type="submit" class="btn btn-ghost btn-sm"><?= _e('changes.show.btn_unlink_ticket') ?></button>
                                     </form>
                                 <?php endif; ?>
                             </li>
@@ -383,11 +429,11 @@ use App\Enums\ChangePhase;
                     <form method="post" action="/changes/<?= e($change->id) ?>/tickets/link" class="filter-bar mt-sm">
                         <?= \App\Core\Csrf::tokenField() ?>
                         <div class="form-group filter-field-search">
-                            <label for="link_ticket_ref">Ticket-ID oder Ticketnummer</label>
-                            <input type="text" id="link_ticket_ref" name="ticket_ref" class="form-control form-control-sm" placeholder="z. B. INC#2026-11-27-0001">
+                            <label for="link_ticket_ref"><?= _e('changes.show.field_ticket_ref') ?></label>
+                            <input type="text" id="link_ticket_ref" name="ticket_ref" class="form-control form-control-sm" placeholder="<?= _e('changes.show.field_ticket_ref_ph') ?>">
                         </div>
                         <div class="filter-actions">
-                            <button type="submit" class="btn btn-outline btn-sm">Verknüpfen</button>
+                            <button type="submit" class="btn btn-outline btn-sm"><?= _e('changes.show.btn_link_ticket') ?></button>
                         </div>
                     </form>
                 <?php endif; ?>
@@ -400,11 +446,11 @@ use App\Enums\ChangePhase;
 <div class="grid-2 mb-lg">
     <div class="card">
         <div class="card-header">
-            <h3><?= svg_icon('check-square') ?> Umsetzungs-Checkliste (<?= (int) count($subtasks) ?>)</h3>
+            <h3><?= svg_icon('check-square') ?> <?= _e('changes.show.section_subtasks', ['count' => count($subtasks)]) ?></h3>
         </div>
         <div class="card-body">
             <?php if (empty($subtasks)): ?>
-                <p class="text-muted">Noch keine Teilaufgaben angelegt.</p>
+                <p class="text-muted"><?= _e('changes.show.subtasks_empty') ?></p>
             <?php else: ?>
                 <div class="table-responsive">
                     <table class="table">
@@ -429,7 +475,7 @@ use App\Enums\ChangePhase;
                                         <?php if ($canEdit): ?>
                                             <form method="post" action="/changes/<?= e($change->id) ?>/subtasks/<?= e($st->id) ?>/delete" class="inline-form">
                                                 <?= \App\Core\Csrf::tokenField() ?>
-                                                <button type="submit" class="btn btn-ghost btn-sm">Entfernen</button>
+                                                <button type="submit" class="btn btn-ghost btn-sm"><?= _e('changes.show.btn_remove_subtask') ?></button>
                                             </form>
                                         <?php endif; ?>
                                     </td>
@@ -444,11 +490,11 @@ use App\Enums\ChangePhase;
                 <form method="post" action="/changes/<?= e($change->id) ?>/subtasks" class="filter-bar mt-sm">
                     <?= \App\Core\Csrf::tokenField() ?>
                     <div class="form-group filter-field-search">
-                        <label for="st_title">Neue Teilaufgabe</label>
-                        <input type="text" id="st_title" name="title" class="form-control form-control-sm" required placeholder="z. B. Backup vor Rollout prüfen">
+                        <label for="st_title"><?= _e('changes.show.field_subtask_title') ?></label>
+                        <input type="text" id="st_title" name="title" class="form-control form-control-sm" required placeholder="<?= _e('changes.show.field_subtask_title_ph') ?>">
                     </div>
                     <div class="filter-actions">
-                        <button type="submit" class="btn btn-outline btn-sm">Hinzufügen</button>
+                        <button type="submit" class="btn btn-outline btn-sm"><?= _e('changes.show.btn_add_subtask') ?></button>
                     </div>
                 </form>
             <?php endif; ?>
@@ -457,11 +503,11 @@ use App\Enums\ChangePhase;
 
     <div class="card">
         <div class="card-header">
-            <h3><?= svg_icon('paperclip') ?> Dateianhänge (<?= (int) count($attachments) ?>)</h3>
+            <h3><?= svg_icon('paperclip') ?> <?= _e('changes.show.section_attachments', ['count' => count($attachments)]) ?></h3>
         </div>
         <div class="card-body">
             <?php if (empty($attachments)): ?>
-                <p class="text-muted">Keine Dateianhänge vorhanden.</p>
+                <p class="text-muted"><?= _e('changes.show.attachments_empty') ?></p>
             <?php else: ?>
                 <ul>
                     <?php foreach ($attachments as $att): ?>
@@ -469,7 +515,12 @@ use App\Enums\ChangePhase;
                             <a href="/changes/<?= e($change->id) ?>/attachments/<?= e($att->id) ?>">
                                 <?= e($att->originalFilename) ?>
                             </a>
-                            <span class="text-muted text-sm">(<?= (int) round($att->fileSizeBytes / 1024) ?> KB · <?= e($att->uploadedByUserName) ?>)</span>
+                            <span class="text-muted text-sm">
+                                <?= _e('changes.show.attachment_meta', [
+                                    'size' => (int) round($att->fileSizeBytes / 1024),
+                                    'user' => $att->uploadedByUserName,
+                                ]) ?>
+                            </span>
                         </li>
                     <?php endforeach; ?>
                 </ul>
@@ -479,11 +530,11 @@ use App\Enums\ChangePhase;
                 <form method="post" action="/changes/<?= e($change->id) ?>/attachments" enctype="multipart/form-data" class="filter-bar mt-sm">
                     <?= \App\Core\Csrf::tokenField() ?>
                     <div class="form-group filter-field-search">
-                        <label for="att_file">Datei hochladen (max. 15 MB)</label>
+                        <label for="att_file"><?= _e('changes.show.field_upload_file') ?></label>
                         <input type="file" id="att_file" name="attachment" class="form-control form-control-sm" required>
                     </div>
                     <div class="filter-actions">
-                        <button type="submit" class="btn btn-outline btn-sm">Hochladen</button>
+                        <button type="submit" class="btn btn-outline btn-sm"><?= _e('changes.show.btn_upload') ?></button>
                     </div>
                 </form>
             <?php endif; ?>
@@ -495,7 +546,7 @@ use App\Enums\ChangePhase;
 <?php if (!$isRequesterOnly && ($canEdit || $canImplement)): ?>
 <div class="card mb-lg">
     <div class="card-header">
-        <h3><?= svg_icon('mail') ?> E-Mail-Kommunikation (<?= (int) count($emails) ?>)</h3>
+        <h3><?= svg_icon('mail') ?> <?= _e('changes.show.section_emails', ['count' => count($emails)]) ?></h3>
     </div>
     <div class="card-body">
         <?php if (!empty($emails)): ?>
@@ -503,19 +554,19 @@ use App\Enums\ChangePhase;
                 <table class="table">
                     <thead>
                         <tr>
-                            <th>Richtung</th>
-                            <th>Von / An</th>
-                            <th>Betreff</th>
-                            <th>Zeitpunkt (UTC)</th>
+                            <th><?= _e('changes.show.th_direction') ?></th>
+                            <th><?= _e('changes.show.th_from_to') ?></th>
+                            <th><?= _e('changes.show.th_subject') ?></th>
+                            <th><?= _e('changes.show.th_timestamp') ?></th>
                         </tr>
                     </thead>
                     <tbody>
                         <?php foreach ($emails as $em): ?>
                             <tr>
-                                <td><span class="badge badge-info"><?= e($em->direction->value) ?></span></td>
+                                <td><span class="badge badge-info"><?= e($em->direction->label()) ?></span></td>
                                 <td><?= e($em->fromEmail) ?> / <?= e($em->toEmail) ?></td>
                                 <td><?= e($em->subject) ?></td>
-                                <td><?= e($em->createdAt->format('d.m.Y H:i')) ?></td>
+                                <td><?= _e('changes.common.datetime_display', ['datetime' => format_datetime($em->createdAt)]) ?></td>
                             </tr>
                         <?php endforeach; ?>
                     </tbody>
@@ -527,25 +578,25 @@ use App\Enums\ChangePhase;
             <?= \App\Core\Csrf::tokenField() ?>
             <div class="grid-2">
                 <div class="form-group">
-                    <label for="em_to">Empfänger (E-Mail) *</label>
+                    <label for="em_to"><?= _e('changes.show.field_email_to') ?></label>
                     <input type="email" id="em_to" name="to_email" class="form-control form-control-sm"
                            value="<?= e($change->requesterEmail ?? '') ?>" required>
                 </div>
                 <div class="form-group">
-                    <label for="em_cc">CC (optional)</label>
+                    <label for="em_cc"><?= _e('changes.show.field_email_cc') ?></label>
                     <input type="text" id="em_cc" name="cc_emails" class="form-control form-control-sm" placeholder="a@example.org, b@example.org">
                 </div>
             </div>
             <div class="form-group">
-                <label for="em_subject">Betreff</label>
+                <label for="em_subject"><?= _e('changes.show.field_email_subject') ?></label>
                 <input type="text" id="em_subject" name="subject" class="form-control form-control-sm"
                        value="[<?= e($change->changeNumber) ?>] <?= e($change->title) ?>">
             </div>
             <div class="form-group">
-                <label for="em_body">Nachricht *</label>
+                <label for="em_body"><?= _e('changes.show.field_email_body') ?></label>
                 <textarea id="em_body" name="body_text" class="form-control form-control-sm" rows="3" required></textarea>
             </div>
-            <button type="submit" class="btn btn-secondary btn-sm"><?= svg_icon('mail') ?> E-Mail senden</button>
+            <button type="submit" class="btn btn-secondary btn-sm"><?= svg_icon('mail') ?> <?= _e('changes.show.btn_send_email') ?></button>
         </form>
     </div>
 </div>
@@ -554,22 +605,22 @@ use App\Enums\ChangePhase;
 <!-- Kommentare & Verlauf -->
 <div class="card mb-lg">
     <div class="card-header">
-        <h3><?= svg_icon('message-square') ?> Kommentare &amp; Verlauf (<?= (int) count($comments) ?>)</h3>
+        <h3><?= svg_icon('message-square') ?> <?= _e('changes.show.section_comments', ['count' => count($comments)]) ?></h3>
     </div>
     <div class="card-body">
         <?php if (empty($comments)): ?>
-            <p class="text-muted">Noch keine Kommentare vorhanden.</p>
+            <p class="text-muted"><?= _e('changes.show.comments_empty') ?></p>
         <?php else: ?>
             <?php foreach ($comments as $c): ?>
                 <div class="card mb-sm">
                     <div class="card-body">
                         <div>
                             <strong><?= e($c->authorName) ?></strong>
-                            <span class="text-muted text-sm"><?= e($c->createdAt->format('d.m.Y H:i')) ?> UTC</span>
+                            <span class="text-muted text-sm"><?= _e('changes.common.datetime_display', ['datetime' => format_datetime($c->createdAt)]) ?></span>
                             <?php if ($c->isInternal): ?>
-                                <span class="badge badge-warning">Intern</span>
+                                <span class="badge badge-warning"><?= _e('changes.show.badge_internal') ?></span>
                             <?php else: ?>
-                                <span class="badge badge-neutral">Öffentlich</span>
+                                <span class="badge badge-neutral"><?= _e('changes.show.badge_public') ?></span>
                             <?php endif; ?>
                         </div>
                         <p class="mt-xs"><?= nl2br(e($c->body)) ?></p>
@@ -581,18 +632,18 @@ use App\Enums\ChangePhase;
         <form method="post" action="/changes/<?= e($change->id) ?>/comments" class="mt-md">
             <?= \App\Core\Csrf::tokenField() ?>
             <div class="form-group">
-                <label for="chg_comment_body">Neuer Kommentar *</label>
+                <label for="chg_comment_body"><?= _e('changes.show.field_comment_body') ?></label>
                 <textarea id="chg_comment_body" name="body" class="form-control" rows="3" required></textarea>
             </div>
             <?php if (!$isRequesterOnly): ?>
                 <div class="form-group">
                     <label>
                         <input type="checkbox" name="is_internal" value="1">
-                        Interner Kommentar (nicht sichtbar für Endanwender)
+                        <?= _e('changes.show.field_comment_internal') ?>
                     </label>
                 </div>
             <?php endif; ?>
-            <button type="submit" class="btn btn-secondary btn-sm">Kommentar speichern</button>
+            <button type="submit" class="btn btn-secondary btn-sm"><?= _e('changes.show.btn_save_comment') ?></button>
         </form>
     </div>
 </div>

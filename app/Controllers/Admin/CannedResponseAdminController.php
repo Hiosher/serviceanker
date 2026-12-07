@@ -6,6 +6,7 @@ namespace App\Controllers\Admin;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
+use App\Core\Translator;
 use App\Core\View;
 use App\DTOs\Macro\CreateCannedResponseDto;
 use App\DTOs\Macro\UpdateCannedResponseDto;
@@ -64,7 +65,7 @@ final readonly class CannedResponseAdminController
         );
 
         View::render('admin/canned_responses/index', [
-            'pageTitle'          => 'Textbausteine (Canned Responses) – ServiceAnker',
+            'pageTitle'          => Translator::trans('admin_templates.page_titles.canned_responses_index'),
             'cannedResponses'    => $cannedResponses,
             'categories'         => $this->cannedResponseService->listCategories(),
             'serviceCenters'     => $serviceCenters,
@@ -89,7 +90,7 @@ final readonly class CannedResponseAdminController
 
         $dto = new CreateCannedResponseDto(
             serviceCenterId: $serviceCenterId,
-            category:        (string) $request->input('category', 'Allgemein'),
+            category:        (string) $request->input('category', Translator::trans('admin_templates.common.default_category')),
             title:           (string) $request->input('title', ''),
             shortcut:        $request->input('shortcut') !== null && trim((string) $request->input('shortcut')) !== ''
                 ? trim((string) $request->input('shortcut'))
@@ -104,13 +105,13 @@ final readonly class CannedResponseAdminController
 
         try {
             $item = $this->cannedResponseService->createCannedResponse($dto);
-            Session::flash('success', "Textbaustein '{$item->title}' wurde erfolgreich angelegt.");
+            Session::flash('success', Translator::trans('admin_templates.canned_responses.messages.created', ['title' => $item->title]));
         } catch (ValidationException $e) {
             Session::flash('error', $e->getMessage());
         } catch (AuthorizationException $e) {
             Response::abort($request, 403, $e->getMessage());
         } catch (Throwable $e) {
-            Session::flash('error', 'Fehler beim Anlegen des Textbausteins: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('admin_templates.canned_responses.messages.create_error', ['message' => $e->getMessage()]));
         }
 
         Response::redirect('/admin/canned-responses');
@@ -130,7 +131,7 @@ final readonly class CannedResponseAdminController
         $dto = new UpdateCannedResponseDto(
             id:              $itemId,
             serviceCenterId: $serviceCenterId,
-            category:        (string) $request->input('category', 'Allgemein'),
+            category:        (string) $request->input('category', Translator::trans('admin_templates.common.default_category')),
             title:           (string) $request->input('title', ''),
             shortcut:        $request->input('shortcut') !== null && trim((string) $request->input('shortcut')) !== ''
                 ? trim((string) $request->input('shortcut'))
@@ -145,7 +146,7 @@ final readonly class CannedResponseAdminController
 
         try {
             $item = $this->cannedResponseService->updateCannedResponse($dto);
-            Session::flash('success', "Textbaustein '{$item->title}' wurde erfolgreich aktualisiert.");
+            Session::flash('success', Translator::trans('admin_templates.canned_responses.messages.updated', ['title' => $item->title]));
         } catch (ValidationException $e) {
             Session::flash('error', $e->getMessage());
             Response::redirect('/admin/canned-responses?edit=' . $itemId);
@@ -155,7 +156,7 @@ final readonly class CannedResponseAdminController
         } catch (NotFoundException $e) {
             Response::abort($request, 404, $e->getMessage());
         } catch (Throwable $e) {
-            Session::flash('error', 'Fehler beim Aktualisieren des Textbausteins: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('admin_templates.canned_responses.messages.update_error', ['message' => $e->getMessage()]));
         }
 
         Response::redirect('/admin/canned-responses');
@@ -182,8 +183,12 @@ final readonly class CannedResponseAdminController
                 actorRole:   $actorRole,
             );
 
-            $statusText = $updated->isActive ? 'aktiviert' : 'deaktiviert';
-            Session::flash('success', "Textbaustein '{$updated->title}' wurde {$statusText}.");
+            Session::flash('success', Translator::trans(
+                $updated->isActive
+                    ? 'admin_templates.canned_responses.messages.activated'
+                    : 'admin_templates.canned_responses.messages.deactivated',
+                ['title' => $updated->title]
+            ));
         } catch (AuthorizationException $e) {
             Response::abort($request, 403, $e->getMessage());
         } catch (NotFoundException $e) {
@@ -209,7 +214,7 @@ final readonly class CannedResponseAdminController
                 userAgent:   $request->userAgent(),
                 actorRole:   $actorRole,
             );
-            Session::flash('success', 'Textbaustein wurde gelöscht.');
+            Session::flash('success', Translator::trans('admin_templates.canned_responses.messages.deleted'));
         } catch (AuthorizationException $e) {
             Response::abort($request, 403, $e->getMessage());
         } catch (NotFoundException $e) {

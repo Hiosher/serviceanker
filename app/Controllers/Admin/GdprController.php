@@ -3,9 +3,11 @@ declare(strict_types=1);
 
 namespace App\Controllers\Admin;
 
+use App\Core\LocaleFormatter;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
+use App\Core\Translator;
 use App\Core\View;
 use App\DTOs\GdprAnonymizationRequestDto;
 use App\Services\GdprAnonymizerService;
@@ -25,7 +27,7 @@ final readonly class GdprController
         $logs = $this->gdprService->getRecentCleanupLogs(30);
 
         View::render('admin/gdpr', [
-            'pageTitle' => 'DSGVO-Datenbereinigung – ServiceAnker',
+            'pageTitle' => Translator::trans('admin.gdpr.page_title'),
             'logs'      => $logs,
         ]);
     }
@@ -45,22 +47,20 @@ final readonly class GdprController
 
             $result = $this->gdprService->runCleanup($dto);
 
-            $suffix = $result->dryRun
-                ? ' (Testlauf - Dry-Run: Keine Änderungen in der Datenbank persistiert)'
-                : '.';
+            $flashKey = $result->dryRun
+                ? 'admin.gdpr.flash.cleanup_success_dry_run'
+                : 'admin.gdpr.flash.cleanup_success';
 
             Session::flash(
                 'success',
-                sprintf(
-                    'DSGVO-Bereinigung erfolgreich ausgeführt: %d Benutzer pseudonymisiert, %d Tickets bereinigt, %d Dateianhänge entfernt%s',
-                    $result->anonymizedUsersCount,
-                    $result->scrubbedTicketsCount,
-                    $result->deletedAttachmentsCount,
-                    $suffix
-                )
+                Translator::trans($flashKey, [
+                    'users'       => LocaleFormatter::formatNumber($result->anonymizedUsersCount),
+                    'tickets'     => LocaleFormatter::formatNumber($result->scrubbedTicketsCount),
+                    'attachments' => LocaleFormatter::formatNumber($result->deletedAttachmentsCount),
+                ])
             );
         } catch (Throwable $e) {
-            Session::flash('error', 'Fehler bei der DSGVO-Bereinigung: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('admin.gdpr.flash.cleanup_error', ['message' => $e->getMessage()]));
         }
 
         Response::redirect('/admin/gdpr');

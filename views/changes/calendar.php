@@ -1,4 +1,6 @@
 <?php
+declare(strict_types=1);
+
 use App\Enums\ChangeCategory;
 use App\Enums\ChangePhase;
 
@@ -29,28 +31,37 @@ foreach ($entries as $chg) {
     }
 }
 
-$monthNames = [
-    1 => 'Januar', 2 => 'Februar', 3 => 'März', 4 => 'April',
-    5 => 'Mai', 6 => 'Juni', 7 => 'Juli', 8 => 'August',
-    9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Dezember',
-];
-$monthLabel = ($monthNames[(int) $firstOfMonth->format('n')] ?? $firstOfMonth->format('F')) . ' ' . $firstOfMonth->format('Y');
+$monthName = match ($firstOfMonth->format('m')) {
+    '01' => __('changes.calendar.months.m01'),
+    '02' => __('changes.calendar.months.m02'),
+    '03' => __('changes.calendar.months.m03'),
+    '04' => __('changes.calendar.months.m04'),
+    '05' => __('changes.calendar.months.m05'),
+    '06' => __('changes.calendar.months.m06'),
+    '07' => __('changes.calendar.months.m07'),
+    '08' => __('changes.calendar.months.m08'),
+    '09' => __('changes.calendar.months.m09'),
+    '10' => __('changes.calendar.months.m10'),
+    '11' => __('changes.calendar.months.m11'),
+    default => __('changes.calendar.months.m12'),
+};
+$monthLabel = $monthName . ' ' . $firstOfMonth->format('Y');
 ?>
 <div class="page-toolbar">
     <div class="page-toolbar-left action-group">
         <a href="/changes/calendar?month=<?= e($prevMonth) ?>" class="btn btn-outline btn-sm">
-            <?= svg_icon('chevron-left') ?> Vorheriger Monat
+            <?= svg_icon('chevron-left') ?> <?= _e('changes.calendar.btn_prev_month') ?>
         </a>
         <a href="/changes/calendar" class="btn btn-ghost btn-sm"><?= e($monthLabel) ?></a>
         <a href="/changes/calendar?month=<?= e($nextMonth) ?>" class="btn btn-outline btn-sm">
-            Nächster Monat <?= svg_icon('chevron-right') ?>
+            <?= _e('changes.calendar.btn_next_month') ?> <?= svg_icon('chevron-right') ?>
         </a>
     </div>
     <div class="page-toolbar-right action-group">
-        <a href="/changes" class="btn btn-outline btn-sm">Listenansicht</a>
+        <a href="/changes" class="btn btn-outline btn-sm"><?= _e('changes.calendar.btn_list_view') ?></a>
         <?php if (\App\Core\Session::hasPermission('change.create') && \App\Core\Session::get('role_slug') !== 'revisor'): ?>
             <a href="/changes/create" class="btn btn-primary btn-sm">
-                <?= svg_icon('plus') ?> Änderung planen
+                <?= svg_icon('plus') ?> <?= _e('changes.index.btn_plan') ?>
             </a>
         <?php endif; ?>
     </div>
@@ -61,9 +72,9 @@ $monthLabel = ($monthNames[(int) $firstOfMonth->format('n')] ?? $firstOfMonth->f
     <form method="get" action="/changes/calendar" class="filter-bar">
         <input type="hidden" name="month" value="<?= e($currentMonth) ?>">
         <div class="form-group filter-field">
-            <label for="cal_cat">Änderungsart (Change-Art)</label>
+            <label for="cal_cat"><?= _e('changes.index.filter_category_label') ?></label>
             <select id="cal_cat" name="category" class="form-control form-control-sm" data-submit-on-change="true">
-                <option value="">– Alle Arten –</option>
+                <option value=""><?= _e('changes.index.filter_category_all') ?></option>
                 <?php foreach (ChangeCategory::cases() as $cc): ?>
                     <option value="<?= e($cc->value) ?>" <?= $selectedCategory === $cc ? 'selected' : '' ?>>
                         <?= e($cc->label()) ?>
@@ -73,9 +84,9 @@ $monthLabel = ($monthNames[(int) $firstOfMonth->format('n')] ?? $firstOfMonth->f
         </div>
 
         <div class="form-group filter-field">
-            <label for="cal_phase">Phase</label>
+            <label for="cal_phase"><?= _e('changes.index.filter_phase_label') ?></label>
             <select id="cal_phase" name="phase" class="form-control form-control-sm" data-submit-on-change="true">
-                <option value="">– Alle Phasen –</option>
+                <option value=""><?= _e('changes.index.filter_phase_all') ?></option>
                 <?php foreach (ChangePhase::cases() as $cp): ?>
                     <option value="<?= e($cp->value) ?>" <?= $selectedPhase === $cp ? 'selected' : '' ?>>
                         <?= e($cp->label()) ?>
@@ -85,9 +96,9 @@ $monthLabel = ($monthNames[(int) $firstOfMonth->format('n')] ?? $firstOfMonth->f
         </div>
 
         <div class="filter-actions">
-            <button type="submit" class="btn btn-secondary btn-sm"><?= svg_icon('search') ?> Filtern</button>
+            <button type="submit" class="btn btn-secondary btn-sm"><?= svg_icon('search') ?> <?= _e('changes.index.btn_filter') ?></button>
             <?php if ($selectedCategory !== null || $selectedPhase !== null): ?>
-                <a href="/changes/calendar?month=<?= e($currentMonth) ?>" class="btn btn-outline btn-sm">Zurücksetzen</a>
+                <a href="/changes/calendar?month=<?= e($currentMonth) ?>" class="btn btn-outline btn-sm"><?= _e('changes.index.btn_reset') ?></a>
             <?php endif; ?>
         </div>
     </form>
@@ -100,13 +111,13 @@ $monthLabel = ($monthNames[(int) $firstOfMonth->format('n')] ?? $firstOfMonth->f
             <table class="table">
                 <thead>
                     <tr>
-                        <th>Mo</th>
-                        <th>Di</th>
-                        <th>Mi</th>
-                        <th>Do</th>
-                        <th>Fr</th>
-                        <th>Sa</th>
-                        <th>So</th>
+                        <th><?= _e('changes.calendar.weekdays.mon') ?></th>
+                        <th><?= _e('changes.calendar.weekdays.tue') ?></th>
+                        <th><?= _e('changes.calendar.weekdays.wed') ?></th>
+                        <th><?= _e('changes.calendar.weekdays.thu') ?></th>
+                        <th><?= _e('changes.calendar.weekdays.fri') ?></th>
+                        <th><?= _e('changes.calendar.weekdays.sat') ?></th>
+                        <th><?= _e('changes.calendar.weekdays.sun') ?></th>
                     </tr>
                 </thead>
                 <tbody>

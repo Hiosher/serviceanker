@@ -4,7 +4,11 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Core\ClockInterface;
+use App\Core\Env;
 use App\Core\EventDispatcher;
+use App\Core\LocaleContext;
+use App\Core\LocaleRegistry;
+use App\Core\Translator;
 use App\DTOs\CreateHolidayDto;
 use App\DTOs\CreateRoutingRuleDto;
 use App\DTOs\EnqueueMailDto;
@@ -61,6 +65,7 @@ final readonly class SlaCalculatorService
         private ?EventDispatcher $eventDispatcher = null,
         private ?NotificationPreferenceService $notificationPreferenceService = null,
         private ?EmailTemplateService $emailTemplateService = null,
+        private ?LocaleService $localeService = null,
     ) {
         $this->utc = new DateTimeZone('UTC');
     }
@@ -1077,9 +1082,10 @@ final readonly class SlaCalculatorService
             return;
         }
 
-        $eventName      = $isBreach ? 'sla.breached' : 'sla.warning';
-        $recipientEmail = 'teamlead@serviceanker.local';
-        $recipientName  = 'IT Service Desk Leitung';
+        $eventName       = $isBreach ? 'sla.breached' : 'sla.warning';
+        $recipientEmail  = 'teamlead@serviceanker.local';
+        $recipientLocale = $this->resolveInstanceDefaultLocale();
+        $recipientName   = Translator::trans('emails.runtime.sla_teamlead_fallback_name', [], $recipientLocale);
 
         if ($ticket->assignedAgentId !== null && $this->userRepository !== null) {
             $agent = $this->userRepository->findById($ticket->assignedAgentId);
@@ -1088,36 +1094,46 @@ final readonly class SlaCalculatorService
                     && !$this->notificationPreferenceService->shouldSendEmail($agent->id, $eventName)) {
                     return;
                 }
-                $recipientEmail = $agent->email;
-                $recipientName  = $agent->fullName();
+                $recipientEmail  = $agent->email;
+                $recipientName   = $agent->fullName();
+                $recipientLocale = $this->resolveRecipientLocale($agent->locale, $recipientLocale);
             }
         }
 
         $templateEnum = $isBreach ? SystemEmailTemplate::SLA_BREACHED : SystemEmailTemplate::SLA_WARNING;
-        $vars = [
-            'recipient_name'      => $recipientName,
-            'ticket_number'       => $ticket->ticketNumber,
-            'ticket_title'        => $ticket->title,
-            'ticket_priority'     => $ticket->priority->label(),
-            'sla_profile_name'    => $metrics->profile?->name ?? 'Standard',
-            'consumed_percentage' => (string) $metrics->consumedPercentage,
-            'elapsed_time'        => $metrics->formattedElapsedBusinessTime(),
-            'remaining_time'      => $metrics->formattedRemainingBusinessTime(),
-        ];
 
-        $subject = '';
-        $body    = '';
-        $shouldEnqueueMail = true;
-        if ($this->emailTemplateService !== null) {
-            $rendered = $this->emailTemplateService->renderTemplate($templateEnum, $vars, $ticket->serviceCenterId);
-            $shouldEnqueueMail = $rendered->shouldSend;
-            $subject = $rendered->subject;
-            $body    = $rendered->bodyText;
-        } else {
-            $vars['signature'] = $templateEnum->defaultSignatureFallback();
-            $subject = trim(EmailTemplateService::interpolate($templateEnum->defaultSubject(), $vars));
-            $body    = trim(EmailTemplateService::interpolate($templateEnum->defaultBody(), $vars));
-        }
+        $rendered = LocaleContext::runWithLocale($recipientLocale, function () use ($ticket, $metrics, $recipientName, $templateEnum, $recipientLocale): array {
+            $vars = [
+                'recipient_name'      => $recipientName,
+                'ticket_number'       => $ticket->ticketNumber,
+                'ticket_title'        => $ticket->title,
+                'ticket_priority'     => $ticket->priority->label(),
+                'sla_profile_name'    => $metrics->profile?->name ?? Translator::trans('emails.runtime.sla_profile_fallback_name'),
+                'consumed_percentage' => (string) $metrics->consumedPercentage,
+                'elapsed_time'        => $metrics->formattedElapsedBusinessTime(),
+                'remaining_time'      => $metrics->formattedRemainingBusinessTime(),
+            ];
+
+            if ($this->emailTemplateService !== null) {
+                $dto = $this->emailTemplateService->renderTemplate($templateEnum, $vars, $ticket->serviceCenterId, $recipientLocale);
+                return [
+                    'shouldSend' => $dto->shouldSend,
+                    'subject'    => $dto->subject,
+                    'body'       => $dto->bodyText,
+                ];
+            }
+
+            $vars['signature'] = $templateEnum->defaultSignatureFallback($recipientLocale);
+            return [
+                'shouldSend' => true,
+                'subject'    => trim(EmailTemplateService::interpolate($templateEnum->defaultSubject($recipientLocale), $vars)),
+                'body'       => trim(EmailTemplateService::interpolate($templateEnum->defaultBody($recipientLocale), $vars)),
+            ];
+        });
+
+        $shouldEnqueueMail = $rendered['shouldSend'];
+        $subject           = $rendered['subject'];
+        $body              = $rendered['body'];
 
         if ($shouldEnqueueMail) {
             $messageId = sprintf('<sla-%s-ticket-%d@serviceanker.local>', $isBreach ? 'breach' : 'warn', $ticket->id);
@@ -1219,5 +1235,35 @@ final readonly class SlaCalculatorService
             (int) ($parts[1] ?? 0),
             (int) ($parts[2] ?? 0),
         ];
+    }
+
+    private function resolveRecipientLocale(?string $userLocale, string $defaultLocale): string
+    {
+        if ($userLocale !== null) {
+            $clean = trim($userLocale);
+            if (LocaleRegistry::isValidCode($clean) && LocaleRegistry::has($clean)) {
+                return $clean;
+            }
+        }
+
+        return $defaultLocale;
+    }
+
+    private function resolveInstanceDefaultLocale(): string
+    {
+        if ($this->localeService !== null) {
+            try {
+                return $this->localeService->getSettings()->defaultLocale;
+            } catch (Throwable) {
+                // Fallback auf APP_LOCALE / de
+            }
+        }
+
+        $envLocale = trim((string) Env::get('APP_LOCALE', LocaleRegistry::DEFAULT_FALLBACK_LOCALE));
+        if (LocaleRegistry::isValidCode($envLocale) && LocaleRegistry::has($envLocale)) {
+            return $envLocale;
+        }
+
+        return LocaleRegistry::DEFAULT_FALLBACK_LOCALE;
     }
 }

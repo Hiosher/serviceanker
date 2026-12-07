@@ -19,11 +19,11 @@ declare(strict_types=1);
  *    - Identity & Rights Management (IRM) Demodaten
  *
  * Aufruf im Container:
- *   docker compose exec app php cli/seed.php --core-only
- *   docker compose exec app php cli/seed.php --with-test-data
+ *   docker compose exec app php cli/seed.php --core-only [--locale=de|en]
+ *   docker compose exec app php cli/seed.php --with-test-data [--locale=de|en]
  *
  * Aufruf lokal:
- *   php cli/seed.php [--core-only | --with-test-data] [--admin-password=...]
+ *   php cli/seed.php [--core-only | --with-test-data] [--locale=de|en] [--admin-password=...]
  */
 
 require_once dirname(__DIR__, 2) . '/app/Core/Autoloader.php';
@@ -62,6 +62,7 @@ $longopts = [
     'no-test-data',
     'with-test-data',
     'test-data',
+    'locale:',
     'admin-password:',
     'help',
     'h',
@@ -78,13 +79,32 @@ if (isset($options['help']) || isset($options['h'])) {
     echo "                       zwei System-Admin-Konten (4AP) einspielen (Produktivbetrieb)." . PHP_EOL;
     echo "  --with-test-data     Zusätzliche Testdaten einspielen (Test-Benutzer," . PHP_EOL;
     echo "                       Beispiel-Tickets, CMDB-Assets, KEDB & IRM)." . PHP_EOL;
+    echo "  --locale=de|en       Initialsprache für Core- & Demo-Seed-Daten (Standard: APP_LOCALE / de)." . PHP_EOL;
     echo "  --admin-password=PW  Initialpasswort für den Admin-Account festlegen." . PHP_EOL;
     echo "  --help, -h           Zeigt diese Hilfe an." . PHP_EOL . PHP_EOL;
     echo "Steuerung über Environment / .env:" . PHP_EOL;
+    echo "  APP_LOCALE=de|en     Initialsprache (Fallback: de)" . PHP_EOL;
     echo "  SEED_TEST_DATA=false (Core-Only) | true (Inklusive Testdaten)" . PHP_EOL;
     echo "  ADMIN_INITIAL_PASSWORD=... (Admin-Initialpasswort)" . PHP_EOL;
     exit(0);
 }
+
+// Sprache ermitteln: --locale hat Vorrang vor APP_LOCALE; strikte Validierung via LocaleRegistry (Fallback: de)
+$rawLocale = null;
+if (isset($options['locale'])) {
+    $optLocale = is_array($options['locale']) ? end($options['locale']) : $options['locale'];
+    if (is_string($optLocale) && trim($optLocale) !== '') {
+        $rawLocale = $optLocale;
+    }
+}
+if ($rawLocale === null) {
+    $rawLocale = (string) \App\Core\Env::get('APP_LOCALE', 'de');
+}
+$candidateLocale = strtolower(trim($rawLocale));
+$locale = (\App\Core\LocaleRegistry::isValidCode($candidateLocale) && in_array($candidateLocale, ['de', 'en'], true))
+    ? $candidateLocale
+    : 'de';
+\App\Core\LocaleContext::set($locale);
 
 // Modus ermitteln: CLI-Flags haben Vorrang vor .env / Umgebungsvariablen
 $withTestData = null;
@@ -183,7 +203,8 @@ try {
         adminPassword: $adminPassword,
         logger:        static function (string $msg): void {
             echo $msg . PHP_EOL;
-        }
+        },
+        locale:        $locale,
     );
     exit(0);
 } catch (Throwable $e) {

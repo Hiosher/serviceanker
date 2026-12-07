@@ -30,18 +30,23 @@ declare(strict_types=1);
  * @var array<string, array{categoryKey: string, categoryLabel: string, items: list<array<string, mixed>>}> $templateGroups
  * @var int $templateCount
  * @var ?int $templateScopeCenterId
+ * @var string|null $templateLocale
+ * @var array<string, \App\DTOs\LocaleManifestDto>|null $availableTemplateLocales
  */
+
+$templateLocale           = $templateLocale ?? \App\Core\LocaleContext::current();
+$availableTemplateLocales = $availableTemplateLocales ?? \App\Core\LocaleRegistry::all();
 ?>
 
 <div class="adm-mail-root" data-admin-mail-root>
     <div class="page-toolbar">
         <div class="page-toolbar-right action-group">
-            <a href="/admin/mail?tab=<?= e($activeTab) ?>" id="adm-mail-refresh-btn" class="btn btn-outline btn-sm">
-                <?= svg_icon('rotate-ccw') ?> Aktualisieren
+            <a href="<?= safe_href('/admin/mail?tab=' . rawurlencode($activeTab)) ?>" id="adm-mail-refresh-btn" class="btn btn-outline btn-sm">
+                <?= svg_icon('rotate-ccw') ?> <?= _e('emails.admin.toolbar.refresh') ?>
             </a>
             <?php if ($canManageAccounts): ?>
                 <a href="/admin/mail-accounts/create" class="btn btn-primary btn-sm">
-                    <?= svg_icon('plus') ?> Neues Postfach
+                    <?= svg_icon('plus') ?> <?= _e('emails.admin.toolbar.new_account') ?>
                 </a>
             <?php endif; ?>
         </div>
@@ -50,87 +55,87 @@ declare(strict_types=1);
     <div class="card adm-mail-card-shell mb-lg">
         <div class="adm-mail-tab-nav">
             <button type="button" class="adm-mail-tab-btn<?= $activeTab === 'overview' ? ' active' : '' ?>" data-mail-tab="tab-overview">
-                <?= svg_icon('grid') ?> Übersicht
+                <?= svg_icon('grid') ?> <?= _e('emails.admin.tabs.overview') ?>
             </button>
             <?php if ($canViewAccounts): ?>
                 <button type="button" class="adm-mail-tab-btn<?= $activeTab === 'accounts' ? ' active' : '' ?>" data-mail-tab="tab-accounts">
-                    <?= svg_icon('mail') ?> Postfächer
+                    <?= svg_icon('mail') ?> <?= _e('emails.admin.tabs.accounts') ?>
                     <span class="badge badge-neutral"><?= (int) count($accounts) ?></span>
                 </button>
             <?php endif; ?>
             <?php if ($canManageMail): ?>
                 <button type="button" class="adm-mail-tab-btn<?= $activeTab === 'center-profiles' ? ' active' : '' ?>" data-mail-tab="tab-center-profiles">
-                    <?= svg_icon('layers') ?> Service-Center
+                    <?= svg_icon('layers') ?> <?= _e('emails.admin.tabs.center_profiles') ?>
                     <span class="badge badge-neutral"><?= (int) count($serviceCenters) ?></span>
                 </button>
             <?php endif; ?>
             <?php if ($canViewTemplates): ?>
                 <button type="button" class="adm-mail-tab-btn<?= $activeTab === 'templates' ? ' active' : '' ?>" data-mail-tab="tab-templates">
-                    <?= svg_icon('file-text') ?> Vorlagen
+                    <?= svg_icon('file-text') ?> <?= _e('emails.admin.tabs.templates') ?>
                     <span class="badge badge-neutral"><?= (int) $templateCount ?></span>
                 </button>
             <?php endif; ?>
             <?php if ($canViewMonitor): ?>
                 <button type="button" class="adm-mail-tab-btn<?= $activeTab === 'queue' ? ' active' : '' ?>" data-mail-tab="tab-queue">
-                    <?= svg_icon('hourglass') ?> Warteschlange &amp; Ingest
+                    <?= svg_icon('hourglass') ?> <?= _e('emails.admin.tabs.queue') ?>
                     <?php if ($stats->failedCount > 0): ?>
-                        <span class="badge badge-danger"><?= (int) $stats->failedCount ?> Fehler</span>
+                        <span class="badge badge-danger"><?= _e('emails.admin.tabs.failed_badge', ['count' => (int) $stats->failedCount]) ?></span>
                     <?php endif; ?>
                 </button>
             <?php endif; ?>
             <?php if ($canManageMail): ?>
                 <button type="button" class="adm-mail-tab-btn<?= $activeTab === 'settings' ? ' active' : '' ?>" data-mail-tab="tab-settings">
-                    <?= svg_icon('settings') ?> Einstellungen
+                    <?= svg_icon('settings') ?> <?= _e('emails.admin.tabs.settings') ?>
                 </button>
             <?php endif; ?>
         </div>
 
         <div id="tab-overview" class="adm-mail-tab-content<?= $activeTab === 'overview' ? ' active' : '' ?>">
             <?php
-            $ticketingEnabled    = is_module_enabled(\App\Enums\SystemModule::TICKETING);
-            $changeEnabled       = is_module_enabled(\App\Enums\SystemModule::CHANGE_MANAGEMENT);
-            $procurementEnabled  = is_module_enabled(\App\Enums\SystemModule::APP_PROCUREMENT);
-            $ingestEnabled       = $ticketingEnabled || $changeEnabled || $procurementEnabled;
+            $ticketingEnabled   = is_module_enabled(\App\Enums\SystemModule::TICKETING);
+            $changeEnabled      = is_module_enabled(\App\Enums\SystemModule::CHANGE_MANAGEMENT);
+            $procurementEnabled = is_module_enabled(\App\Enums\SystemModule::APP_PROCUREMENT);
+            $ingestEnabled      = $ticketingEnabled || $changeEnabled || $procurementEnabled;
             ?>
             <?php if (!$ingestEnabled): ?>
                 <div class="alert alert-warning adm-mail-alert-banner">
                     <?= svg_icon('alert-triangle') ?>
                     <div>
-                        <strong>E-Mail-Abruf pausiert:</strong> Weder Ticketing, Change Management noch Anwendungsbeschaffung sind aktiv. Der ausgehende E-Mail-Versand für alle anderen Module läuft unverändert weiter.
+                        <strong><?= _e('emails.admin.alerts.ingest_paused_title') ?></strong> <?= _e('emails.admin.alerts.ingest_paused_desc') ?>
                     </div>
                 </div>
             <?php elseif (!$ticketingEnabled): ?>
                 <div class="alert alert-warning adm-mail-alert-banner">
                     <?= svg_icon('alert-triangle') ?>
                     <div>
-                        <strong>Modul Ticketing ist deaktiviert:</strong> Es werden keine neuen Tickets erstellt und die Ticket-Nachverarbeitung ist pausiert. Eingehende Antworten für aktive Module (z. B. Change Management / Anwendungsbeschaffung) sowie der ausgehende E-Mail-Versand laufen unverändert weiter.
+                        <strong><?= _e('emails.admin.alerts.ticketing_disabled_title') ?></strong> <?= _e('emails.admin.alerts.ticketing_disabled_desc') ?>
                     </div>
                 </div>
             <?php endif; ?>
 
             <div class="adm-mail-kpi-grid">
                 <div class="card adm-mail-kpi-card adm-mail-kpi-primary">
-                    <div class="adm-mail-kpi-label">In Warteschlange</div>
+                    <div class="adm-mail-kpi-label"><?= _e('emails.admin.kpi.queued_label') ?></div>
                     <div class="adm-mail-kpi-value"><?= (int) $stats->queuedCount ?></div>
-                    <small class="text-muted"><?= (int) $stats->sendingCount ?> im Versand</small>
+                    <small class="text-muted"><?= _e('emails.admin.kpi.sending_sub', ['count' => (int) $stats->sendingCount]) ?></small>
                 </div>
 
                 <div class="card adm-mail-kpi-card adm-mail-kpi-danger">
-                    <div class="adm-mail-kpi-label">Fehlgeschlagen</div>
+                    <div class="adm-mail-kpi-label"><?= _e('emails.admin.kpi.failed_label') ?></div>
                     <div class="adm-mail-kpi-value adm-mail-kpi-value-danger"><?= (int) $stats->failedCount ?></div>
-                    <small class="text-muted"><?= $stats->failedCount > 0 ? 'Prüfung nötig' : 'Keine Übertragungsfehler' ?></small>
+                    <small class="text-muted"><?= $stats->failedCount > 0 ? _e('emails.admin.kpi.failed_check') : _e('emails.admin.kpi.failed_ok') ?></small>
                 </div>
 
                 <div class="card adm-mail-kpi-card adm-mail-kpi-success">
-                    <div class="adm-mail-kpi-label">Versendet (24h)</div>
+                    <div class="adm-mail-kpi-label"><?= _e('emails.admin.kpi.sent_label') ?></div>
                     <div class="adm-mail-kpi-value adm-mail-kpi-value-success"><?= (int) $stats->sentCount24h ?></div>
-                    <small class="text-muted">Erfolgreich zugestellt</small>
+                    <small class="text-muted"><?= _e('emails.admin.kpi.sent_sub') ?></small>
                 </div>
 
                 <div class="card adm-mail-kpi-card adm-mail-kpi-revisor">
-                    <div class="adm-mail-kpi-label">Empfangen (24h)</div>
+                    <div class="adm-mail-kpi-label"><?= _e('emails.admin.kpi.received_label') ?></div>
                     <div class="adm-mail-kpi-value adm-mail-kpi-value-revisor"><?= (int) $stats->ingestTotal24h ?></div>
-                    <small class="text-muted"><?= (int) $stats->ingestSuppressed24h ?> unterdrückt &bull; <?= (int) $stats->ingestCreated24h ?> Tickets</small>
+                    <small class="text-muted"><?= _e('emails.admin.kpi.received_sub', ['suppressed' => (int) $stats->ingestSuppressed24h, 'created' => (int) $stats->ingestCreated24h]) ?></small>
                 </div>
             </div>
 
@@ -139,16 +144,16 @@ declare(strict_types=1);
                     <div>
                         <div class="adm-mail-quick-title">
                             <?= svg_icon('mail') ?>
-                            <h3>E-Mail-Postfächer</h3>
+                            <h3><?= _e('emails.admin.quick.accounts_title') ?></h3>
                         </div>
                         <p class="adm-mail-quick-desc">
-                            <strong><?= (int) count($accounts) ?> Postfächer</strong> eingerichtet (Microsoft Graph &amp; IMAP/SMTP).
+                            <strong><?= _e('emails.admin.quick.accounts_count', ['count' => count($accounts)]) ?></strong> <?= _e('emails.admin.quick.accounts_desc') ?>
                         </p>
                     </div>
                     <?php if ($canViewAccounts): ?>
                         <div class="adm-mail-quick-footer">
                             <button type="button" class="btn btn-secondary btn-sm" data-switch-mail-tab="accounts">
-                                Postfächer verwalten <?= svg_icon('arrow-right') ?>
+                                <?= _e('emails.admin.quick.accounts_btn') ?> <?= svg_icon('arrow-right') ?>
                             </button>
                         </div>
                     <?php endif; ?>
@@ -158,16 +163,16 @@ declare(strict_types=1);
                     <div>
                         <div class="adm-mail-quick-title">
                             <?= svg_icon('layers') ?>
-                            <h3>Service-Center Zuordnung</h3>
+                            <h3><?= _e('emails.admin.quick.centers_title') ?></h3>
                         </div>
                         <p class="adm-mail-quick-desc">
-                            <strong><?= (int) count($centerProfiles) ?> von <?= (int) count($serviceCenters) ?></strong> Service-Centern mit eigenem Profil und Signatur.
+                            <strong><?= _e('emails.admin.quick.centers_count', ['profiles' => count($centerProfiles), 'total' => count($serviceCenters)]) ?></strong> <?= _e('emails.admin.quick.centers_desc') ?>
                         </p>
                     </div>
                     <?php if ($canManageMail): ?>
                         <div class="adm-mail-quick-footer">
                             <button type="button" class="btn btn-secondary btn-sm" data-switch-mail-tab="center-profiles">
-                                Matrix öffnen <?= svg_icon('arrow-right') ?>
+                                <?= _e('emails.admin.quick.centers_btn') ?> <?= svg_icon('arrow-right') ?>
                             </button>
                         </div>
                     <?php endif; ?>
@@ -177,16 +182,16 @@ declare(strict_types=1);
                     <div>
                         <div class="adm-mail-quick-title">
                             <?= svg_icon('hourglass') ?>
-                            <h3>Warteschlange &amp; Ingest</h3>
+                            <h3><?= _e('emails.admin.quick.queue_title') ?></h3>
                         </div>
                         <p class="adm-mail-quick-desc">
-                            Status: <strong><?= $stats->failedCount > 0 ? (int) $stats->failedCount . ' fehlerhafte E-Mails' : 'Reibungsloser Versand' ?></strong>.
+                            <?= _e('emails.admin.quick.queue_status') ?> <strong><?= $stats->failedCount > 0 ? _e('emails.admin.quick.queue_failed', ['count' => (int) $stats->failedCount]) : _e('emails.admin.quick.queue_ok') ?></strong>.
                         </p>
                     </div>
                     <?php if ($canViewMonitor): ?>
                         <div class="adm-mail-quick-footer">
                             <button type="button" class="btn btn-secondary btn-sm" data-switch-mail-tab="queue">
-                                Warteschlange prüfen <?= svg_icon('arrow-right') ?>
+                                <?= _e('emails.admin.quick.queue_btn') ?> <?= svg_icon('arrow-right') ?>
                             </button>
                         </div>
                     <?php endif; ?>
@@ -196,17 +201,21 @@ declare(strict_types=1);
                     <div>
                         <div class="adm-mail-quick-title">
                             <?= svg_icon('settings') ?>
-                            <h3>Globale Einstellungen</h3>
+                            <h3><?= _e('emails.admin.quick.settings_title') ?></h3>
                         </div>
                         <p class="adm-mail-quick-desc">
-                            Limit: <?= (int) $globalSettings->rateLimitMaxEmails ?> Mails / <?= (int) $globalSettings->rateLimitWindowMinutes ?> Min.,
-                            Anhänge max. <?= (int) $globalSettings->maxAttachmentSizeMb ?> MB, Schleifenschutz <?= $globalSettings->loopProtectionEnabled ? 'aktiv' : 'inaktiv' ?>.
+                            <?= _e('emails.admin.quick.settings_desc', [
+                                'maxEmails'     => (int) $globalSettings->rateLimitMaxEmails,
+                                'windowMinutes' => (int) $globalSettings->rateLimitWindowMinutes,
+                                'maxMb'         => (int) $globalSettings->maxAttachmentSizeMb,
+                                'loopState'     => $globalSettings->loopProtectionEnabled ? __('emails.admin.quick.loop_active') : __('emails.admin.quick.loop_inactive'),
+                            ]) ?>
                         </p>
                     </div>
                     <?php if ($canManageMail): ?>
                         <div class="adm-mail-quick-footer">
                             <button type="button" class="btn btn-secondary btn-sm" data-switch-mail-tab="settings">
-                                Einstellungen anpassen <?= svg_icon('arrow-right') ?>
+                                <?= _e('emails.admin.quick.settings_btn') ?> <?= svg_icon('arrow-right') ?>
                             </button>
                         </div>
                     <?php endif; ?>
@@ -219,10 +228,10 @@ declare(strict_types=1);
                 <div id="mail-accounts-alert" class="adm-mail-feedback d-none"></div>
 
                 <div class="adm-mail-section-toolbar">
-                    <h3>Konfigurierte E-Mail-Postfächer</h3>
+                    <h3><?= _e('emails.admin.accounts.section_title') ?></h3>
                     <?php if ($canManageAccounts): ?>
                         <a href="/admin/mail-accounts/create" class="btn btn-secondary btn-sm">
-                            <?= svg_icon('plus') ?> Postfach hinzufügen
+                            <?= svg_icon('plus') ?> <?= _e('emails.admin.accounts.add_btn') ?>
                         </a>
                     <?php endif; ?>
                 </div>
@@ -231,19 +240,19 @@ declare(strict_types=1);
                     <table class="table table-hover">
                         <thead>
                             <tr>
-                                <th>Postfach</th>
-                                <th>Anbindung</th>
-                                <th>Service-Center</th>
-                                <th>Kategorie</th>
-                                <th>Status</th>
-                                <th>Letzter Abruf</th>
-                                <th class="text-right">Aktionen</th>
+                                <th><?= _e('emails.admin.accounts.col_account') ?></th>
+                                <th><?= _e('emails.admin.accounts.col_connection') ?></th>
+                                <th><?= _e('emails.admin.accounts.col_center') ?></th>
+                                <th><?= _e('emails.admin.accounts.col_category') ?></th>
+                                <th><?= _e('emails.admin.accounts.col_status') ?></th>
+                                <th><?= _e('emails.admin.accounts.col_last_poll') ?></th>
+                                <th class="text-right"><?= _e('emails.admin.accounts.col_actions') ?></th>
                             </tr>
                         </thead>
                         <tbody>
                             <?php if (empty($accounts)): ?>
                                 <tr>
-                                    <td colspan="7" class="empty-cell">Keine E-Mail-Postfächer vorhanden.</td>
+                                    <td colspan="7" class="empty-cell"><?= _e('emails.admin.accounts.empty') ?></td>
                                 </tr>
                             <?php else: ?>
                                 <?php foreach ($accounts as $acc): ?>
@@ -252,23 +261,23 @@ declare(strict_types=1);
                                             <div class="adm-mail-badge-row">
                                                 <strong><?= e($acc->name) ?></strong>
                                                 <?php if ($acc->isDefaultOutbound): ?>
-                                                    <span class="badge badge-success" title="Standard-Absender für ausgehende E-Mails">Standard</span>
+                                                    <span class="badge badge-success" title="<?= _e('emails.admin.accounts.default_title') ?>"><?= _e('emails.admin.accounts.default_badge') ?></span>
                                                 <?php endif; ?>
                                             </div>
                                             <div class="text-mono adm-mail-meta"><?= e($acc->emailAddress) ?></div>
-                                            <div class="adm-mail-meta-xs">Absender: &bdquo;<?= e($acc->fromName) ?>&ldquo;</div>
+                                            <div class="adm-mail-meta-xs"><?= _e('emails.admin.accounts.sender_label', ['name' => $acc->fromName]) ?></div>
                                         </td>
                                         <td>
                                             <?php if ($acc->providerType->isMsGraph()): ?>
-                                                <span class="badge badge-info">MS Graph</span>
-                                                <div class="text-mono adm-mail-meta-xs">Ordner: <?= e($acc->graphFolder) ?></div>
+                                                <span class="badge badge-info"><?= _e('emails.admin.accounts.provider_ms_graph') ?></span>
+                                                <div class="text-mono adm-mail-meta-xs"><?= _e('emails.admin.accounts.folder_label', ['folder' => $acc->graphFolder]) ?></div>
                                             <?php else: ?>
-                                                <span class="badge badge-neutral">IMAP / SMTP</span>
+                                                <span class="badge badge-neutral"><?= _e('emails.admin.accounts.provider_imap_smtp') ?></span>
                                                 <div class="text-mono adm-mail-meta-xs"><?= e($acc->imapHost ?? '–') ?></div>
                                             <?php endif; ?>
                                         </td>
                                         <td>
-                                            <strong><?= e($acc->serviceCenterName ?? ('Center #' . (int) $acc->targetServiceCenterId)) ?></strong>
+                                            <strong><?= e($acc->serviceCenterName ?? __('emails.admin.accounts.center_fallback', ['id' => (int) $acc->targetServiceCenterId])) ?></strong>
                                         </td>
                                         <td>
                                             <span class="badge badge-neutral"><?= e($acc->defaultCategory) ?></span>
@@ -276,24 +285,24 @@ declare(strict_types=1);
                                         <td>
                                             <div class="adm-mail-badge-row">
                                                 <?php if ($acc->isIngestEnabled): ?>
-                                                    <span class="badge badge-success" title="Eingehende E-Mails werden abgerufen">Eingehend aktiv</span>
+                                                    <span class="badge badge-success" title="<?= _e('emails.admin.accounts.inbound_active_title') ?>"><?= _e('emails.admin.accounts.inbound_active') ?></span>
                                                 <?php else: ?>
-                                                    <span class="badge badge-danger" title="Abruf pausiert">Eingehend inaktiv</span>
+                                                    <span class="badge badge-danger" title="<?= _e('emails.admin.accounts.inbound_inactive_title') ?>"><?= _e('emails.admin.accounts.inbound_inactive') ?></span>
                                                 <?php endif; ?>
 
                                                 <?php if ($acc->isOutboundEnabled): ?>
-                                                    <span class="badge badge-success" title="Für Antworten aktiv">Ausgehend aktiv</span>
+                                                    <span class="badge badge-success" title="<?= _e('emails.admin.accounts.outbound_active_title') ?>"><?= _e('emails.admin.accounts.outbound_active') ?></span>
                                                 <?php else: ?>
-                                                    <span class="badge badge-danger" title="Versand pausiert">Ausgehend inaktiv</span>
+                                                    <span class="badge badge-danger" title="<?= _e('emails.admin.accounts.outbound_inactive_title') ?>"><?= _e('emails.admin.accounts.outbound_inactive') ?></span>
                                                 <?php endif; ?>
                                             </div>
                                             <?php if ($acc->importAttachments): ?>
-                                                <div class="adm-mail-meta-xs">Anhänge aktiv</div>
+                                                <div class="adm-mail-meta-xs"><?= _e('emails.admin.accounts.attachments_active') ?></div>
                                             <?php endif; ?>
                                         </td>
                                         <td>
                                             <?php if ($acc->lastPolledAt !== null): ?>
-                                                <div class="text-mono"><?= e(\App\Core\View::formatLocal($acc->lastPolledAt, 'd.m.Y H:i:s')) ?></div>
+                                                <div class="text-mono"><?= e(format_datetime($acc->lastPolledAt, true)) ?></div>
                                                 <?php if ($acc->lastPollStatus !== null): ?>
                                                     <span class="badge <?= e($acc->lastPollStatus->badgeClass()) ?>">
                                                         <?= e($acc->lastPollStatus->label()) ?>
@@ -305,34 +314,34 @@ declare(strict_types=1);
                                                     </div>
                                                 <?php endif; ?>
                                             <?php else: ?>
-                                                <span class="text-muted">Nie</span>
+                                                <span class="text-muted"><?= _e('emails.admin.accounts.never') ?></span>
                                             <?php endif; ?>
                                         </td>
                                         <td class="adm-mail-actions-cell">
                                             <?php if ($canManageAccounts): ?>
                                                 <div class="action-group">
-                                                    <button type="button" class="btn btn-sm btn-outline btn-poll-now" data-account-id="<?= (int) $acc->id ?>" title="<?= $ingestEnabled ? 'Sofort abrufen' : 'E-Mail-Abruf pausiert (kein empfangsfähiges Modul aktiv)' ?>"<?= !$ingestEnabled ? ' disabled' : '' ?>>
-                                                        Abrufen
+                                                    <button type="button" class="btn btn-sm btn-outline btn-poll-now" data-account-id="<?= (int) $acc->id ?>" title="<?= $ingestEnabled ? _e('emails.admin.accounts.poll_title_active') : _e('emails.admin.accounts.poll_title_paused') ?>"<?= !$ingestEnabled ? ' disabled' : '' ?>>
+                                                        <?= _e('emails.admin.accounts.btn_poll') ?>
                                                     </button>
-                                                    <button type="button" class="btn btn-sm btn-outline btn-send-test" data-account-id="<?= (int) $acc->id ?>" data-account-name="<?= e($acc->name) ?>" title="Test-E-Mail senden">
-                                                        Test
+                                                    <button type="button" class="btn btn-sm btn-outline btn-send-test" data-account-id="<?= (int) $acc->id ?>" data-account-name="<?= e($acc->name) ?>" title="<?= _e('emails.admin.accounts.test_title') ?>">
+                                                        <?= _e('emails.admin.accounts.btn_test') ?>
                                                     </button>
-                                                    <a href="/admin/mail-accounts/<?= (int) $acc->id ?>/edit" class="btn btn-sm btn-outline" title="Bearbeiten">
+                                                    <a href="/admin/mail-accounts/<?= (int) $acc->id ?>/edit" class="btn btn-sm btn-outline" title="<?= _e('emails.admin.accounts.edit_title') ?>">
                                                         <?= svg_icon('edit') ?>
                                                     </a>
                                                     <form action="/admin/mail-accounts/<?= (int) $acc->id ?>/delete" method="POST" class="inline-form"
-                                                          data-confirm="Möchtest du das Postfach &bdquo;<?= e($acc->name) ?>&ldquo; wirklich löschen?"
-                                                          data-confirm-title="Postfach löschen"
+                                                          data-confirm="<?= _e('emails.admin.accounts.delete_confirm', ['name' => $acc->name]) ?>"
+                                                          data-confirm-title="<?= _e('emails.admin.accounts.delete_confirm_title') ?>"
                                                           data-confirm-type="danger"
-                                                          data-confirm-btn="Löschen">
+                                                          data-confirm-btn="<?= _e('emails.admin.accounts.delete_confirm_btn') ?>">
                                                         <?= \App\Core\Csrf::tokenField() ?>
-                                                        <button type="submit" class="btn btn-sm btn-outline text-danger" title="Löschen">
+                                                        <button type="submit" class="btn btn-sm btn-outline text-danger" title="<?= _e('emails.admin.accounts.delete_title') ?>">
                                                             <?= svg_icon('trash') ?>
                                                         </button>
                                                     </form>
                                                 </div>
                                             <?php else: ?>
-                                                <span class="text-muted">Nur Lesen</span>
+                                                <span class="text-muted"><?= _e('emails.admin.accounts.readonly') ?></span>
                                             <?php endif; ?>
                                         </td>
                                     </tr>
@@ -347,26 +356,26 @@ declare(strict_types=1);
         <?php if ($canManageMail): ?>
             <div id="tab-center-profiles" class="adm-mail-tab-content<?= $activeTab === 'center-profiles' ? ' active' : '' ?>">
                 <div class="adm-mail-section-toolbar">
-                    <h3>Service-Center Postfach-Matrix</h3>
+                    <h3><?= _e('emails.admin.centers.section_title') ?></h3>
                 </div>
 
                 <div class="table-responsive">
                     <table class="table table-hover">
                         <thead>
                             <tr>
-                                <th>Service-Center</th>
-                                <th>Eingehend</th>
-                                <th>Ausgehend</th>
-                                <th>Absendername</th>
-                                <th>Eingangsbestätigung</th>
-                                <th>Signatur</th>
-                                <th class="text-right">Aktionen</th>
+                                <th><?= _e('emails.admin.centers.col_center') ?></th>
+                                <th><?= _e('emails.admin.centers.col_inbound') ?></th>
+                                <th><?= _e('emails.admin.centers.col_outbound') ?></th>
+                                <th><?= _e('emails.admin.centers.col_sender_name') ?></th>
+                                <th><?= _e('emails.admin.centers.col_auto_reply') ?></th>
+                                <th><?= _e('emails.admin.centers.col_signature') ?></th>
+                                <th class="text-right"><?= _e('emails.admin.centers.col_actions') ?></th>
                             </tr>
                         </thead>
                         <tbody>
                             <?php if (empty($serviceCenters)): ?>
                                 <tr>
-                                    <td colspan="7" class="empty-cell">Keine Service-Center vorhanden.</td>
+                                    <td colspan="7" class="empty-cell"><?= _e('emails.admin.centers.empty') ?></td>
                                 </tr>
                             <?php else: ?>
                                 <?php foreach ($serviceCenters as $sc): ?>
@@ -375,9 +384,9 @@ declare(strict_types=1);
                                         <td>
                                             <strong><?= e($sc->name) ?></strong>
                                             <div class="adm-mail-meta">
-                                                Kennung: <code><?= e($sc->slug) ?></code> &bull; Präfix: <code><?= e($sc->codePrefix) ?></code>
+                                                <?= _e('emails.admin.centers.slug_label') ?> <code><?= e($sc->slug) ?></code> &bull; <?= _e('emails.admin.centers.prefix_label') ?> <code><?= e($sc->codePrefix) ?></code>
                                                 <?php if ($sc->isConfidential): ?>
-                                                    &bull; <span class="badge badge-warning">Vertraulich</span>
+                                                    &bull; <span class="badge badge-warning"><?= _e('emails.admin.centers.confidential_badge') ?></span>
                                                 <?php endif; ?>
                                             </div>
                                         </td>
@@ -386,10 +395,10 @@ declare(strict_types=1);
                                                 <div><strong><?= e($profile->inboundAccountName ?? $profile->inboundAccountEmail) ?></strong></div>
                                                 <div class="adm-mail-meta text-mono"><?= e($profile->inboundAccountEmail) ?></div>
                                             <?php elseif (!empty($sc->contactEmail)): ?>
-                                                <div class="text-muted">Kontaktadresse</div>
+                                                <div class="text-muted"><?= _e('emails.admin.centers.contact_address') ?></div>
                                                 <div class="adm-mail-meta text-mono"><?= e($sc->contactEmail) ?></div>
                                             <?php else: ?>
-                                                <span class="badge badge-neutral">Standard</span>
+                                                <span class="badge badge-neutral"><?= _e('emails.admin.centers.default_badge') ?></span>
                                             <?php endif; ?>
                                         </td>
                                         <td>
@@ -397,33 +406,33 @@ declare(strict_types=1);
                                                 <div><strong><?= e($profile->outboundAccountName ?? $profile->outboundAccountEmail) ?></strong></div>
                                                 <div class="adm-mail-meta text-mono"><?= e($profile->outboundAccountEmail) ?></div>
                                             <?php else: ?>
-                                                <span class="badge badge-neutral">Standard-Absender</span>
+                                                <span class="badge badge-neutral"><?= _e('emails.admin.centers.default_sender_badge') ?></span>
                                             <?php endif; ?>
                                         </td>
                                         <td>
                                             <?php if ($profile !== null && !empty($profile->senderDisplayName)): ?>
                                                 <?= e($profile->senderDisplayName) ?>
                                             <?php else: ?>
-                                                <span class="text-muted">Standard (Global)</span>
+                                                <span class="text-muted"><?= _e('emails.admin.centers.default_global') ?></span>
                                             <?php endif; ?>
                                         </td>
                                         <td>
                                             <?php if ($profile !== null && $profile->autoReplyEnabled): ?>
-                                                <span class="badge badge-success">Aktiviert</span>
+                                                <span class="badge badge-success"><?= _e('emails.admin.centers.enabled_badge') ?></span>
                                             <?php else: ?>
-                                                <span class="badge badge-neutral">Standard</span>
+                                                <span class="badge badge-neutral"><?= _e('emails.admin.centers.default_badge') ?></span>
                                             <?php endif; ?>
                                         </td>
                                         <td>
                                             <?php if ($profile !== null && (!empty($profile->emailSignatureHtml) || !empty($profile->emailSignatureText))): ?>
-                                                <span class="badge badge-info" title="Individuelle Signatur hinterlegt">Eingerichtet</span>
+                                                <span class="badge badge-info" title="<?= _e('emails.admin.centers.configured_title') ?>"><?= _e('emails.admin.centers.configured_badge') ?></span>
                                             <?php else: ?>
-                                                <span class="text-muted">Global</span>
+                                                <span class="text-muted"><?= _e('emails.admin.centers.global_label') ?></span>
                                             <?php endif; ?>
                                         </td>
                                         <td class="adm-mail-actions-cell">
                                             <a href="/admin/mail/center-profiles/<?= (int) $sc->id ?>/edit" class="btn btn-sm btn-outline">
-                                                <?= svg_icon('edit') ?> Bearbeiten
+                                                <?= svg_icon('edit') ?> <?= _e('emails.admin.centers.btn_edit') ?>
                                             </a>
                                         </td>
                                     </tr>
@@ -440,11 +449,11 @@ declare(strict_types=1);
                 <div id="monitor-alert" class="adm-mail-feedback d-none"></div>
 
                 <div class="adm-mail-section-toolbar">
-                    <h3>Versand-Warteschlange &amp; Eingangsprotokoll</h3>
+                    <h3><?= _e('emails.admin.queue.section_title') ?></h3>
                     <div class="action-group">
                         <?php if ($canManageQueue && $stats->failedCount > 0): ?>
                             <button type="button" class="btn btn-secondary btn-sm" id="btn-batch-retry" data-service-center-id="<?= e((string) ($serviceCenterId ?? '')) ?>">
-                                <?= svg_icon('rotate-ccw') ?> Alle <?= (int) $stats->failedCount ?> Fehlerhaften wiederholen
+                                <?= svg_icon('rotate-ccw') ?> <?= _e('emails.admin.queue.batch_retry_btn', ['count' => (int) $stats->failedCount]) ?>
                             </button>
                         <?php endif; ?>
                     </div>
@@ -459,15 +468,15 @@ declare(strict_types=1);
                         <input type="hidden" name="subtab" value="<?= e($queueSubtab) ?>">
 
                         <div class="form-group filter-field-search">
-                            <label for="search">Suche (Empfänger, Absender, Betreff)</label>
-                            <input type="text" name="search" id="search" class="form-control form-control-sm" placeholder="Suchbegriff eingeben…"
+                            <label for="search"><?= _e('emails.admin.queue.filter_search_label') ?></label>
+                            <input type="text" name="search" id="search" class="form-control form-control-sm" placeholder="<?= _e('emails.admin.queue.filter_search_ph') ?>"
                                    value="<?= e($search ?? '') ?>">
                         </div>
 
                         <div class="form-group filter-field">
-                            <label for="service_center_id">Service-Center</label>
+                            <label for="service_center_id"><?= _e('emails.admin.queue.filter_center_label') ?></label>
                             <select name="service_center_id" id="service_center_id" class="form-control form-control-sm" data-submit-on-change="true">
-                                <option value="">Alle Service-Center</option>
+                                <option value=""><?= _e('emails.admin.queue.filter_center_all') ?></option>
                                 <?php foreach ($allowedCenters as $center): ?>
                                     <option value="<?= (int) $center->id ?>" <?= ($serviceCenterId === $center->id) ? 'selected' : '' ?>>
                                         <?= e($center->name) ?>
@@ -478,9 +487,9 @@ declare(strict_types=1);
 
                         <?php if ($queueSubtab === 'queue'): ?>
                             <div class="form-group filter-field">
-                                <label for="status">Status</label>
+                                <label for="status"><?= _e('emails.admin.queue.filter_status_label') ?></label>
                                 <select name="status" id="status" class="form-control form-control-sm" data-submit-on-change="true">
-                                    <option value="">Alle Status</option>
+                                    <option value=""><?= _e('emails.admin.queue.filter_status_all') ?></option>
                                     <?php foreach (\App\Enums\MailQueueStatus::cases() as $st): ?>
                                         <option value="<?= e($st->value) ?>" <?= ($rawStatus === $st->value) ? 'selected' : '' ?>>
                                             <?= e($st->label()) ?>
@@ -490,41 +499,41 @@ declare(strict_types=1);
                             </div>
                         <?php else: ?>
                             <div class="form-group filter-field">
-                                <label for="action">Aktion</label>
+                                <label for="action"><?= _e('emails.admin.queue.filter_action_label') ?></label>
                                 <select name="action" id="action" class="form-control form-control-sm" data-submit-on-change="true">
-                                    <option value="">Alle Aktionen</option>
-                                    <option value="ticket_created" <?= ($actionTaken === 'ticket_created') ? 'selected' : '' ?>>Ticket erstellt</option>
-                                    <option value="comment_added" <?= ($actionTaken === 'comment_added') ? 'selected' : '' ?>>Kommentar ergänzt</option>
-                                    <option value="commented_change" <?= ($actionTaken === 'commented_change') ? 'selected' : '' ?>>Change zugeordnet</option>
-                                    <option value="commented_procurement" <?= ($actionTaken === 'commented_procurement') ? 'selected' : '' ?>>Beschaffung zugeordnet</option>
-                                    <option value="suppressed_loop" <?= ($actionTaken === 'suppressed_loop') ? 'selected' : '' ?>>Schleifenschutz</option>
-                                    <option value="suppressed_rate_limit" <?= ($actionTaken === 'suppressed_rate_limit') ? 'selected' : '' ?>>Limit erreicht</option>
-                                    <option value="reprocessed" <?= ($actionTaken === 'reprocessed') ? 'selected' : '' ?>>Freigegeben</option>
-                                    <option value="ignored_duplicate" <?= ($actionTaken === 'ignored_duplicate') ? 'selected' : '' ?>>Duplikat</option>
+                                    <option value=""><?= _e('emails.admin.queue.filter_action_all') ?></option>
+                                    <option value="ticket_created" <?= ($actionTaken === 'ticket_created') ? 'selected' : '' ?>><?= _e('emails.admin.queue.action_ticket_created') ?></option>
+                                    <option value="comment_added" <?= ($actionTaken === 'comment_added') ? 'selected' : '' ?>><?= _e('emails.admin.queue.action_comment_added') ?></option>
+                                    <option value="commented_change" <?= ($actionTaken === 'commented_change') ? 'selected' : '' ?>><?= _e('emails.admin.queue.action_commented_change') ?></option>
+                                    <option value="commented_procurement" <?= ($actionTaken === 'commented_procurement') ? 'selected' : '' ?>><?= _e('emails.admin.queue.action_commented_procurement') ?></option>
+                                    <option value="suppressed_loop" <?= ($actionTaken === 'suppressed_loop') ? 'selected' : '' ?>><?= _e('emails.admin.queue.action_suppressed_loop') ?></option>
+                                    <option value="suppressed_rate_limit" <?= ($actionTaken === 'suppressed_rate_limit') ? 'selected' : '' ?>><?= _e('emails.admin.queue.action_suppressed_rate_limit') ?></option>
+                                    <option value="reprocessed" <?= ($actionTaken === 'reprocessed') ? 'selected' : '' ?>><?= _e('emails.admin.queue.action_reprocessed') ?></option>
+                                    <option value="ignored_duplicate" <?= ($actionTaken === 'ignored_duplicate') ? 'selected' : '' ?>><?= _e('emails.admin.queue.action_ignored_duplicate') ?></option>
                                 </select>
                             </div>
                         <?php endif; ?>
 
                         <div class="filter-actions">
-                            <button type="submit" class="btn btn-secondary btn-sm"><?= svg_icon('search') ?> Filtern</button>
+                            <button type="submit" class="btn btn-secondary btn-sm"><?= svg_icon('search') ?> <?= _e('emails.admin.queue.btn_filter') ?></button>
                             <?php if ($hasMailFilters): ?>
-                                <a href="/admin/mail?tab=queue&amp;subtab=<?= e($queueSubtab) ?>" class="btn btn-outline btn-sm">Zurücksetzen</a>
+                                <a href="<?= safe_href('/admin/mail?tab=queue&subtab=' . rawurlencode($queueSubtab)) ?>" class="btn btn-outline btn-sm"><?= _e('emails.admin.queue.btn_reset') ?></a>
                             <?php endif; ?>
                         </div>
                     </form>
                 </div>
 
                 <div class="adm-mail-subtab-nav">
-                    <a href="/admin/mail?tab=queue&amp;subtab=queue<?= $serviceCenterId ? '&amp;service_center_id=' . (int) $serviceCenterId : '' ?>"
+                    <a href="<?= safe_href('/admin/mail?tab=queue&subtab=queue' . ($serviceCenterId ? '&service_center_id=' . (int) $serviceCenterId : '')) ?>"
                        class="adm-mail-tab-btn<?= $queueSubtab === 'queue' ? ' active' : '' ?>">
-                        Ausgehende Warteschlange
+                        <?= _e('emails.admin.queue.subtab_queue') ?>
                         <?php if ($queueSubtab === 'queue'): ?>
                             <span class="badge badge-neutral"><?= (int) $totalItems ?></span>
                         <?php endif; ?>
                     </a>
-                    <a href="/admin/mail?tab=queue&amp;subtab=ingest<?= $serviceCenterId ? '&amp;service_center_id=' . (int) $serviceCenterId : '' ?>"
+                    <a href="<?= safe_href('/admin/mail?tab=queue&subtab=ingest' . ($serviceCenterId ? '&service_center_id=' . (int) $serviceCenterId : '')) ?>"
                        class="adm-mail-tab-btn<?= $queueSubtab === 'ingest' ? ' active' : '' ?>">
-                        Eingehendes Protokoll
+                        <?= _e('emails.admin.queue.subtab_ingest') ?>
                         <?php if ($queueSubtab === 'ingest'): ?>
                             <span class="badge badge-neutral"><?= (int) $totalItems ?></span>
                         <?php endif; ?>
@@ -536,19 +545,19 @@ declare(strict_types=1);
                         <table class="table table-hover">
                             <thead>
                                 <tr>
-                                    <th>ID &amp; Center</th>
-                                    <th>Empfänger</th>
-                                    <th>Betreff</th>
-                                    <th>Status</th>
-                                    <th>Versuche</th>
-                                    <th>Zeitpunkt / Fehler</th>
-                                    <th class="text-right">Aktionen</th>
+                                    <th><?= _e('emails.admin.queue.col_id_center') ?></th>
+                                    <th><?= _e('emails.admin.queue.col_recipient') ?></th>
+                                    <th><?= _e('emails.admin.queue.col_subject') ?></th>
+                                    <th><?= _e('emails.admin.queue.col_status') ?></th>
+                                    <th><?= _e('emails.admin.queue.col_attempts') ?></th>
+                                    <th><?= _e('emails.admin.queue.col_time_error') ?></th>
+                                    <th class="text-right"><?= _e('emails.admin.queue.col_actions') ?></th>
                                 </tr>
                             </thead>
                             <tbody>
                                 <?php if (empty($queueItems)): ?>
                                     <tr>
-                                        <td colspan="7" class="empty-cell">Keine E-Mails in der Warteschlange.</td>
+                                        <td colspan="7" class="empty-cell"><?= _e('emails.admin.queue.empty_queue') ?></td>
                                     </tr>
                                 <?php else: ?>
                                     <?php foreach ($queueItems as $item): ?>
@@ -564,7 +573,7 @@ declare(strict_types=1);
                                         <tr id="queue-row-<?= (int) $item->id ?>">
                                             <td>
                                                 <strong class="text-mono">#<?= (int) $item->id ?></strong>
-                                                <div class="adm-mail-meta"><?= e($item->serviceCenterName ?? 'Standard') ?></div>
+                                                <div class="adm-mail-meta"><?= e($item->serviceCenterName ?? __('emails.admin.queue.default_center')) ?></div>
                                             </td>
                                             <td>
                                                 <strong><?= e($item->recipientEmail) ?></strong>
@@ -576,7 +585,7 @@ declare(strict_types=1);
                                                 <strong><?= e($item->subject) ?></strong>
                                                 <?php if ($item->ticketId): ?>
                                                     <div class="adm-mail-meta">
-                                                        Ticket: <a href="/tickets/<?= (int) $item->ticketId ?>">#<?= e((string) ($item->ticketNumber ?? $item->ticketId)) ?></a>
+                                                        <?= _e('emails.admin.queue.ticket_prefix') ?> <a href="/tickets/<?= (int) $item->ticketId ?>">#<?= e((string) ($item->ticketNumber ?? $item->ticketId)) ?></a>
                                                     </div>
                                                 <?php endif; ?>
                                             </td>
@@ -589,9 +598,9 @@ declare(strict_types=1);
                                             <td>
                                                 <?php if ($item->status === \App\Enums\MailQueueStatus::CANCELLED): ?>
                                                     <div class="adm-mail-meta">
-                                                        Storniert: <?= $item->cancelledAt !== null ? e(\App\Core\View::formatLocal($item->cancelledAt, 'd.m.Y H:i:s')) : '–' ?>
+                                                        <?= _e('emails.admin.queue.cancelled_at', ['time' => $item->cancelledAt !== null ? format_datetime($item->cancelledAt, true) : '–']) ?>
                                                         <?php if ($item->cancelledByUserName): ?>
-                                                            (von <?= e($item->cancelledByUserName) ?>)
+                                                            <?= _e('emails.admin.queue.by_user', ['user' => $item->cancelledByUserName]) ?>
                                                         <?php endif; ?>
                                                     </div>
                                                 <?php elseif ($item->status === \App\Enums\MailQueueStatus::FAILED && !empty($item->lastError)): ?>
@@ -600,11 +609,11 @@ declare(strict_types=1);
                                                     </div>
                                                 <?php elseif ($item->status === \App\Enums\MailQueueStatus::SENT): ?>
                                                     <div class="adm-mail-meta">
-                                                        Gesendet: <?= $item->sentAt !== null ? e(\App\Core\View::formatLocal($item->sentAt, 'd.m.Y H:i:s')) : '–' ?>
+                                                        <?= _e('emails.admin.queue.sent_at', ['time' => $item->sentAt !== null ? format_datetime($item->sentAt, true) : '–']) ?>
                                                     </div>
                                                 <?php else: ?>
                                                     <div class="adm-mail-meta">
-                                                        Geplant: <?= e(\App\Core\View::formatLocal($item->scheduledAt, 'd.m.Y H:i:s')) ?>
+                                                        <?= _e('emails.admin.queue.scheduled_at', ['time' => format_datetime($item->scheduledAt, true)]) ?>
                                                     </div>
                                                 <?php endif; ?>
                                             </td>
@@ -613,12 +622,12 @@ declare(strict_types=1);
                                                     <?php if ($canManageQueue): ?>
                                                         <?php if ($item->status === \App\Enums\MailQueueStatus::FAILED || $item->status === \App\Enums\MailQueueStatus::CANCELLED): ?>
                                                             <button type="button" class="btn btn-sm btn-secondary action-retry-queue" data-id="<?= (int) $item->id ?>">
-                                                                Wiederholen
+                                                                <?= _e('emails.admin.queue.btn_retry') ?>
                                                             </button>
                                                         <?php endif; ?>
                                                         <?php if ($item->status !== \App\Enums\MailQueueStatus::SENT && $item->status !== \App\Enums\MailQueueStatus::CANCELLED): ?>
                                                             <button type="button" class="btn btn-sm btn-danger action-cancel-queue" data-id="<?= (int) $item->id ?>">
-                                                                Abbrechen
+                                                                <?= _e('emails.admin.queue.btn_cancel') ?>
                                                             </button>
                                                         <?php endif; ?>
                                                     <?php endif; ?>
@@ -628,7 +637,7 @@ declare(strict_types=1);
                                                             data-error="<?= e($item->lastError ?? '') ?>"
                                                             data-header="<?= e($item->messageIdHeader) ?>"
                                                             data-body="<?= e($item->bodyText) ?>">
-                                                        Details
+                                                        <?= _e('emails.admin.queue.btn_details') ?>
                                                     </button>
                                                 </div>
                                             </td>
@@ -643,27 +652,27 @@ declare(strict_types=1);
                         <table class="table table-hover">
                             <thead>
                                 <tr>
-                                    <th>ID &amp; Center</th>
-                                    <th>Absender</th>
-                                    <th>Betreff</th>
-                                    <th>Status</th>
-                                    <th>Grund</th>
-                                    <th>Ticket</th>
-                                    <th>Zeitpunkt</th>
-                                    <th class="text-right">Aktionen</th>
+                                    <th><?= _e('emails.admin.queue.col_id_center') ?></th>
+                                    <th><?= _e('emails.admin.queue.col_sender') ?></th>
+                                    <th><?= _e('emails.admin.queue.col_subject') ?></th>
+                                    <th><?= _e('emails.admin.queue.col_status') ?></th>
+                                    <th><?= _e('emails.admin.queue.col_reason') ?></th>
+                                    <th><?= _e('emails.admin.queue.col_ticket') ?></th>
+                                    <th><?= _e('emails.admin.queue.col_time') ?></th>
+                                    <th class="text-right"><?= _e('emails.admin.queue.col_actions') ?></th>
                                 </tr>
                             </thead>
                             <tbody>
                                 <?php if (empty($ingestLogs)): ?>
                                     <tr>
-                                        <td colspan="8" class="empty-cell">Keine Einträge vorhanden.</td>
+                                        <td colspan="8" class="empty-cell"><?= _e('emails.admin.queue.empty_ingest') ?></td>
                                     </tr>
                                 <?php else: ?>
                                     <?php foreach ($ingestLogs as $log): ?>
                                         <tr id="ingest-row-<?= (int) $log->id ?>">
                                             <td>
                                                 <strong class="text-mono">#<?= (int) $log->id ?></strong>
-                                                <div class="adm-mail-meta"><?= e($log->serviceCenterName ?? 'Standard') ?></div>
+                                                <div class="adm-mail-meta"><?= e($log->serviceCenterName ?? __('emails.admin.queue.default_center')) ?></div>
                                             </td>
                                             <td>
                                                 <strong><?= e($log->senderEmail) ?></strong>
@@ -674,17 +683,17 @@ declare(strict_types=1);
                                             </td>
                                             <td>
                                                 <?php if ($log->actionTaken === 'ticket_created'): ?>
-                                                    <span class="badge badge-success">Ticket erstellt</span>
+                                                    <span class="badge badge-success"><?= _e('emails.admin.queue.action_ticket_created') ?></span>
                                                 <?php elseif ($log->actionTaken === 'comment_added'): ?>
-                                                    <span class="badge badge-info">Kommentar ergänzt</span>
+                                                    <span class="badge badge-info"><?= _e('emails.admin.queue.action_comment_added') ?></span>
                                                 <?php elseif ($log->actionTaken === 'commented_change'): ?>
-                                                    <span class="badge badge-info">Change zugeordnet</span>
+                                                    <span class="badge badge-info"><?= _e('emails.admin.queue.action_commented_change') ?></span>
                                                 <?php elseif ($log->actionTaken === 'commented_procurement'): ?>
-                                                    <span class="badge badge-info">Beschaffung zugeordnet</span>
+                                                    <span class="badge badge-info"><?= _e('emails.admin.queue.action_commented_procurement') ?></span>
                                                 <?php elseif ($log->actionTaken === 'reprocessed'): ?>
-                                                    <span class="badge badge-primary">Freigegeben</span>
+                                                    <span class="badge badge-primary"><?= _e('emails.admin.queue.action_reprocessed') ?></span>
                                                 <?php elseif (str_starts_with($log->actionTaken, 'suppressed_')): ?>
-                                                    <span class="badge badge-danger">Unterdrückt</span>
+                                                    <span class="badge badge-danger"><?= _e('emails.admin.queue.badge_suppressed') ?></span>
                                                 <?php else: ?>
                                                     <span class="badge badge-neutral"><?= e($log->actionTaken) ?></span>
                                                 <?php endif; ?>
@@ -702,12 +711,12 @@ declare(strict_types=1);
                                                 <?php endif; ?>
                                             </td>
                                             <td>
-                                                <div class="text-mono"><?= e(\App\Core\View::formatLocal($log->processedAt, 'd.m.Y H:i:s')) ?></div>
+                                                <div class="text-mono"><?= e(format_datetime($log->processedAt, true)) ?></div>
                                                 <?php if ($log->isReprocessed()): ?>
                                                     <div class="adm-mail-meta-xs text-success">
-                                                        Freigegeben <?= $log->reprocessedAt !== null ? e(\App\Core\View::formatLocal($log->reprocessedAt, 'd.m.Y H:i')) : '' ?>
+                                                        <?= _e('emails.admin.queue.reprocessed_at', ['time' => $log->reprocessedAt !== null ? format_datetime($log->reprocessedAt, false) : '']) ?>
                                                         <?php if ($log->reprocessedByUserName): ?>
-                                                            (von <?= e($log->reprocessedByUserName) ?>)
+                                                            <?= _e('emails.admin.queue.by_user', ['user' => $log->reprocessedByUserName]) ?>
                                                         <?php endif; ?>
                                                     </div>
                                                 <?php endif; ?>
@@ -720,16 +729,16 @@ declare(strict_types=1);
                                                                 data-sender="<?= e($log->senderEmail) ?>"
                                                                 data-subject="<?= e($log->subject) ?>"
                                                                 data-sc="<?= e((string) ($log->serviceCenterId ?? '')) ?>"
-                                                                title="<?= $ticketingEnabled ? 'Unterdrückte E-Mail manuell als Ticket freigeben' : 'Ticket-Freigabe pausiert (Modul Ticketing deaktiviert)' ?>"<?= !$ticketingEnabled ? ' disabled' : '' ?>>
-                                                            Als Ticket freigeben
+                                                                title="<?= $ticketingEnabled ? _e('emails.admin.queue.reprocess_title_active') : _e('emails.admin.queue.reprocess_title_disabled') ?>"<?= !$ticketingEnabled ? ' disabled' : '' ?>>
+                                                            <?= _e('emails.admin.queue.btn_reprocess') ?>
                                                         </button>
                                                     <?php endif; ?>
                                                     <button type="button" class="btn btn-sm btn-outline action-details-ingest"
                                                             data-id="<?= (int) $log->id ?>"
                                                             data-sender="<?= e($log->senderEmail) ?>"
                                                             data-subject="<?= e($log->subject) ?>"
-                                                            data-headers="<?= e($log->rawHeaders ?? 'Keine Roh-Header aufgezeichnet.') ?>">
-                                                        Kopfzeilen
+                                                            data-headers="<?= e($log->rawHeaders ?? __('emails.admin.queue.no_raw_headers')) ?>">
+                                                        <?= _e('emails.admin.queue.btn_headers') ?>
                                                     </button>
                                                 </div>
                                             </td>
@@ -742,27 +751,45 @@ declare(strict_types=1);
                 <?php endif; ?>
 
                 <?php if ($totalPages > 1): ?>
+                    <?php
+                    $buildPageHref = static function (int $targetPage) use ($queueSubtab, $serviceCenterId, $rawStatus, $actionTaken, $search): string {
+                        $params = ['tab' => 'queue', 'subtab' => $queueSubtab, 'page' => $targetPage];
+                        if ($serviceCenterId !== null) {
+                            $params['service_center_id'] = $serviceCenterId;
+                        }
+                        if ($rawStatus !== '') {
+                            $params['status'] = $rawStatus;
+                        }
+                        if ($actionTaken !== '') {
+                            $params['action'] = $actionTaken;
+                        }
+                        if ($search !== null && $search !== '') {
+                            $params['search'] = $search;
+                        }
+                        return '/admin/mail?' . http_build_query($params);
+                    };
+                    ?>
                     <div class="adm-mail-pagination">
                         <div class="adm-mail-meta">
-                            Seite <?= (int) $page ?> von <?= (int) $totalPages ?> (Gesamt: <?= (int) $totalItems ?>)
+                            <?= _e('emails.admin.queue.pagination_info', ['page' => (int) $page, 'totalPages' => (int) $totalPages, 'totalItems' => (int) $totalItems]) ?>
                         </div>
                         <div class="adm-mail-page-links">
                             <?php if ($page > 1): ?>
-                                <a href="/admin/mail?tab=queue&amp;subtab=<?= e($queueSubtab) ?>&amp;page=<?= (int) ($page - 1) ?><?= $serviceCenterId ? '&amp;service_center_id=' . (int) $serviceCenterId : '' ?><?= $rawStatus ? '&amp;status=' . e($rawStatus) : '' ?><?= $actionTaken ? '&amp;action=' . e($actionTaken) : '' ?><?= $search ? '&amp;search=' . e(urlencode($search)) : '' ?>" class="btn btn-sm btn-secondary">
-                                    <?= svg_icon('chevron-left') ?> Vorherige
+                                <a href="<?= safe_href($buildPageHref($page - 1)) ?>" class="btn btn-sm btn-secondary">
+                                    <?= svg_icon('chevron-left') ?> <?= _e('emails.admin.queue.btn_prev') ?>
                                 </a>
                             <?php endif; ?>
 
                             <?php for ($p = max(1, $page - 2); $p <= min($totalPages, $page + 2); $p++): ?>
-                                <a href="/admin/mail?tab=queue&amp;subtab=<?= e($queueSubtab) ?>&amp;page=<?= (int) $p ?><?= $serviceCenterId ? '&amp;service_center_id=' . (int) $serviceCenterId : '' ?><?= $rawStatus ? '&amp;status=' . e($rawStatus) : '' ?><?= $actionTaken ? '&amp;action=' . e($actionTaken) : '' ?><?= $search ? '&amp;search=' . e(urlencode($search)) : '' ?>"
+                                <a href="<?= safe_href($buildPageHref($p)) ?>"
                                    class="btn btn-sm btn-secondary<?= ($p === $page) ? ' adm-mail-page-active' : '' ?>">
                                     <?= (int) $p ?>
                                 </a>
                             <?php endfor; ?>
 
                             <?php if ($page < $totalPages): ?>
-                                <a href="/admin/mail?tab=queue&amp;subtab=<?= e($queueSubtab) ?>&amp;page=<?= (int) ($page + 1) ?><?= $serviceCenterId ? '&amp;service_center_id=' . (int) $serviceCenterId : '' ?><?= $rawStatus ? '&amp;status=' . e($rawStatus) : '' ?><?= $actionTaken ? '&amp;action=' . e($actionTaken) : '' ?><?= $search ? '&amp;search=' . e(urlencode($search)) : '' ?>" class="btn btn-sm btn-secondary">
-                                    Nächste <?= svg_icon('chevron-right') ?>
+                                <a href="<?= safe_href($buildPageHref($page + 1)) ?>" class="btn btn-sm btn-secondary">
+                                    <?= _e('emails.admin.queue.btn_next') ?> <?= svg_icon('chevron-right') ?>
                                 </a>
                             <?php endif; ?>
                         </div>
@@ -774,7 +801,7 @@ declare(strict_types=1);
         <?php if ($canManageMail): ?>
             <div id="tab-settings" class="adm-mail-tab-content<?= $activeTab === 'settings' ? ' active' : '' ?>">
                 <div class="adm-mail-section-toolbar">
-                    <h3>Allgemeine Mailing-Einstellungen</h3>
+                    <h3><?= _e('emails.admin.settings.section_title') ?></h3>
                 </div>
 
                 <form method="POST" action="/admin/mail/settings">
@@ -782,25 +809,25 @@ declare(strict_types=1);
 
                     <div class="card mb-lg">
                         <div class="card-header">
-                            <h2>Schleifenschutz &amp; Limits</h2>
+                            <h2><?= _e('emails.admin.settings.card_limits') ?></h2>
                         </div>
                         <div class="card-body">
                             <div class="form-group">
                                 <label class="adm-mail-check-label">
                                     <input type="checkbox" name="loop_protection_enabled" value="1" <?= $globalSettings->loopProtectionEnabled ? 'checked' : '' ?>>
-                                    <span>Schleifenschutz aktivieren (Auto-Submitted / Abwesenheitsnotizen filtern)</span>
+                                    <span><?= _e('emails.admin.settings.loop_protection_label') ?></span>
                                 </label>
                             </div>
 
                             <div class="adm-mail-form-grid-2">
                                 <div class="form-group mb-0">
-                                    <label for="rate_limit_max_emails">Max. E-Mails pro Absender *</label>
+                                    <label for="rate_limit_max_emails"><?= _e('emails.admin.settings.max_emails_label') ?></label>
                                     <input type="number" min="1" max="1000" name="rate_limit_max_emails" id="rate_limit_max_emails" class="form-control"
                                            value="<?= (int) $globalSettings->rateLimitMaxEmails ?>" required>
                                 </div>
 
                                 <div class="form-group mb-0">
-                                    <label for="rate_limit_window_minutes">Zeitfenster (Minuten) *</label>
+                                    <label for="rate_limit_window_minutes"><?= _e('emails.admin.settings.window_minutes_label') ?></label>
                                     <input type="number" min="1" max="1440" name="rate_limit_window_minutes" id="rate_limit_window_minutes" class="form-control"
                                            value="<?= (int) $globalSettings->rateLimitWindowMinutes ?>" required>
                                 </div>
@@ -810,32 +837,32 @@ declare(strict_types=1);
 
                     <div class="card mb-lg">
                         <div class="card-header">
-                            <h2>Dateianhänge</h2>
+                            <h2><?= _e('emails.admin.settings.card_attachments') ?></h2>
                         </div>
                         <div class="card-body">
                             <div class="form-group mb-0">
-                                <label for="max_attachment_size_mb">Max. Dateigröße je Anhang (MB) *</label>
+                                <label for="max_attachment_size_mb"><?= _e('emails.admin.settings.max_attachment_label') ?></label>
                                 <input type="number" min="1" max="100" name="max_attachment_size_mb" id="max_attachment_size_mb" class="form-control adm-mail-narrow-input"
                                        value="<?= (int) $globalSettings->maxAttachmentSizeMb ?>" required>
-                                <small class="text-muted">Zulässiger Bereich: 1 bis 100 MB</small>
+                                <small class="text-muted"><?= _e('emails.admin.settings.max_attachment_help') ?></small>
                             </div>
                         </div>
                     </div>
 
                     <div class="card mb-lg">
                         <div class="card-header">
-                            <h2>Standard-Absender &amp; Eingangsbestätigung</h2>
+                            <h2><?= _e('emails.admin.settings.card_sender') ?></h2>
                         </div>
                         <div class="card-body">
                             <div class="adm-mail-form-grid-2">
                                 <div class="form-group">
-                                    <label for="fallback_sender_name">Absendername (Standard) *</label>
+                                    <label for="fallback_sender_name"><?= _e('emails.admin.settings.fallback_name_label') ?></label>
                                     <input type="text" name="fallback_sender_name" id="fallback_sender_name" class="form-control"
                                            value="<?= e($globalSettings->fallbackSenderName) ?>" required>
                                 </div>
 
                                 <div class="form-group">
-                                    <label for="fallback_sender_email">Absender-Adresse (Standard) *</label>
+                                    <label for="fallback_sender_email"><?= _e('emails.admin.settings.fallback_email_label') ?></label>
                                     <input type="email" name="fallback_sender_email" id="fallback_sender_email" class="form-control"
                                            value="<?= e($globalSettings->fallbackSenderEmail) ?>" required>
                                 </div>
@@ -844,7 +871,7 @@ declare(strict_types=1);
                             <div class="form-group mb-0">
                                 <label class="adm-mail-check-label">
                                     <input type="checkbox" name="auto_reply_enabled" value="1" <?= $globalSettings->autoReplyEnabled ? 'checked' : '' ?>>
-                                    <span>Automatische Eingangsbestätigung standardmäßig aktivieren</span>
+                                    <span><?= _e('emails.admin.settings.auto_reply_default_label') ?></span>
                                 </label>
                             </div>
                         </div>
@@ -852,16 +879,16 @@ declare(strict_types=1);
 
                     <div class="card mb-lg">
                         <div class="card-header">
-                            <h2>Systemweite Fußzeile &amp; Pflichtangaben</h2>
+                            <h2><?= _e('emails.admin.settings.card_disclaimer') ?></h2>
                         </div>
                         <div class="card-body">
                             <div class="form-group">
-                                <label for="global_disclaimer_html">HTML-Fußzeile</label>
+                                <label for="global_disclaimer_html"><?= _e('emails.admin.settings.disclaimer_html_label') ?></label>
                                 <textarea name="global_disclaimer_html" id="global_disclaimer_html" class="form-control text-mono" rows="4"><?= e($globalSettings->globalDisclaimerHtml ?? '') ?></textarea>
                             </div>
 
                             <div class="form-group mb-0">
-                                <label for="global_disclaimer_text">Text-Fußzeile</label>
+                                <label for="global_disclaimer_text"><?= _e('emails.admin.settings.disclaimer_text_label') ?></label>
                                 <textarea name="global_disclaimer_text" id="global_disclaimer_text" class="form-control text-mono" rows="3"><?= e($globalSettings->globalDisclaimerText ?? '') ?></textarea>
                             </div>
                         </div>
@@ -869,7 +896,7 @@ declare(strict_types=1);
 
                     <div class="form-actions-end">
                         <button type="submit" class="btn btn-secondary">
-                            <?= svg_icon('save') ?> Einstellungen speichern
+                            <?= svg_icon('save') ?> <?= _e('emails.admin.settings.btn_save') ?>
                         </button>
                     </div>
                 </form>
@@ -881,23 +908,35 @@ declare(strict_types=1);
                 <div class="adm-mail-template-toolbar">
                     <form method="GET" action="/admin/mail" class="adm-mail-template-scope-form">
                         <input type="hidden" name="tab" value="templates">
-                        <label for="tpl-scope-select" class="adm-mail-template-scope-label">Geltungsbereich:</label>
+                        <label for="tpl-scope-select" class="adm-mail-template-scope-label"><?= _e('emails.admin.templates.scope_label') ?></label>
                         <select name="tpl_sc" id="tpl-scope-select" class="form-control form-control-sm" data-template-scope-select>
-                            <option value="" <?= $templateScopeCenterId === null ? 'selected' : '' ?>>Global (Systemstandard)</option>
+                            <option value="" <?= $templateScopeCenterId === null ? 'selected' : '' ?>><?= _e('emails.admin.templates.scope_global') ?></option>
                             <?php foreach ($allowedCenters as $center): ?>
                                 <option value="<?= (int) $center->id ?>" <?= $templateScopeCenterId === $center->id ? 'selected' : '' ?>>
-                                    Service-Center: <?= e($center->name) ?>
+                                    <?= _e('emails.admin.templates.scope_center', ['name' => $center->name]) ?>
                                 </option>
                             <?php endforeach; ?>
                         </select>
-                        <button type="submit" class="btn btn-outline btn-sm">Anzeigen</button>
+
+                        <label for="tpl-locale-select" class="adm-mail-template-scope-label">
+                            <?= svg_icon('globe') ?> <?= _e('emails.admin.templates.locale_label') ?>
+                        </label>
+                        <select name="tpl_locale" id="tpl-locale-select" class="form-control form-control-sm" data-submit-on-change="true">
+                            <?php foreach ($availableTemplateLocales as $locCode => $manifest): ?>
+                                <option value="<?= e($locCode) ?>" <?= $templateLocale === $locCode ? 'selected' : '' ?>>
+                                    <?= e($manifest->nativeName) ?> (<?= e(strtoupper($locCode)) ?>)
+                                </option>
+                            <?php endforeach; ?>
+                        </select>
+
+                        <button type="submit" class="btn btn-outline btn-sm"><?= _e('emails.admin.templates.btn_show') ?></button>
                     </form>
                 </div>
 
                 <?php if ($templateGroups === []): ?>
                     <div class="card">
                         <div class="card-body">
-                            <p class="text-muted mb-0">Für die aktuelle Modul- und Geltungsbereichs-Auswahl sind keine E-Mail-Vorlagen verfügbar.</p>
+                            <p class="text-muted mb-0"><?= _e('emails.admin.templates.empty') ?></p>
                         </div>
                     </div>
                 <?php else: ?>
@@ -912,22 +951,26 @@ declare(strict_types=1);
                                     <table class="data-table">
                                         <thead>
                                             <tr>
-                                                <th>Vorlage &amp; Ereignis</th>
-                                                <th>Betreff-Vorlage</th>
-                                                <th>Herkunft</th>
-                                                <th>Versand</th>
-                                                <th class="text-right">Aktion</th>
+                                                <th><?= _e('emails.admin.templates.col_template') ?></th>
+                                                <th><?= _e('emails.admin.templates.col_subject') ?></th>
+                                                <th><?= _e('emails.admin.templates.col_source') ?></th>
+                                                <th><?= _e('emails.admin.templates.col_delivery') ?></th>
+                                                <th class="text-right"><?= _e('emails.admin.templates.col_action') ?></th>
                                             </tr>
                                         </thead>
                                         <tbody>
                                             <?php foreach ($group['items'] as $item): ?>
                                                 <?php
                                                 /** @var \App\Enums\SystemEmailTemplate $tplEnum */
-                                                $tplEnum = $item['template'];
-                                                $tplSource = (string) $item['source'];
-                                                $tplActive = (bool) $item['isActive'];
-                                                $editHref = '/admin/mail/templates/' . rawurlencode($tplEnum->value) . '/edit'
-                                                    . ($templateScopeCenterId !== null ? '?sc=' . (int) $templateScopeCenterId : '');
+                                                $tplEnum        = $item['template'];
+                                                $tplSource      = (string) $item['source'];
+                                                $tplActive      = (bool) $item['isActive'];
+                                                $resolvedLocale = (string) ($item['resolvedLocale'] ?? $templateLocale);
+                                                $editParams     = ['locale' => $templateLocale];
+                                                if ($templateScopeCenterId !== null) {
+                                                    $editParams['sc'] = $templateScopeCenterId;
+                                                }
+                                                $editHref   = '/admin/mail/templates/' . rawurlencode($tplEnum->value) . '/edit?' . http_build_query($editParams);
                                                 $canEditRow = $canManageMail && ($userRole !== 'teamlead' || $templateScopeCenterId !== null);
                                                 ?>
                                                 <tr>
@@ -936,7 +979,7 @@ declare(strict_types=1);
                                                         <div class="adm-mail-template-meta">
                                                             <code><?= e($tplEnum->value) ?></code>
                                                             <?php if ($tplEnum->isMandatory()): ?>
-                                                                <span class="badge badge-info">Pflicht</span>
+                                                                <span class="badge badge-info"><?= _e('emails.admin.templates.mandatory_badge') ?></span>
                                                             <?php endif; ?>
                                                         </div>
                                                     </td>
@@ -945,24 +988,27 @@ declare(strict_types=1);
                                                     </td>
                                                     <td>
                                                         <?php if ($tplSource === 'center_override'): ?>
-                                                            <span class="badge badge-info">Service-Center</span>
+                                                            <span class="badge badge-info"><?= _e('emails.admin.templates.source_center') ?></span>
                                                         <?php elseif ($tplSource === 'global_custom'): ?>
-                                                            <span class="badge badge-success">Global angepasst</span>
+                                                            <span class="badge badge-success"><?= _e('emails.admin.templates.source_global') ?></span>
                                                         <?php else: ?>
-                                                            <span class="badge badge-neutral">Systemstandard</span>
+                                                            <span class="badge badge-neutral"><?= _e('emails.admin.templates.source_default') ?></span>
+                                                        <?php endif; ?>
+                                                        <?php if ($resolvedLocale !== $templateLocale): ?>
+                                                            <span class="badge badge-warning"><?= _e('emails.admin.templates.fallback_badge', ['locale' => strtoupper($resolvedLocale)]) ?></span>
                                                         <?php endif; ?>
                                                     </td>
                                                     <td>
                                                         <?php if ($tplActive): ?>
-                                                            <span class="badge badge-success">Aktiv</span>
+                                                            <span class="badge badge-success"><?= _e('emails.admin.templates.status_active') ?></span>
                                                         <?php else: ?>
-                                                            <span class="badge badge-warning">Pausiert</span>
+                                                            <span class="badge badge-warning"><?= _e('emails.admin.templates.status_paused') ?></span>
                                                         <?php endif; ?>
                                                     </td>
                                                     <td class="text-right">
-                                                        <a href="<?= e($editHref) ?>" class="btn btn-outline btn-sm">
+                                                        <a href="<?= safe_href($editHref) ?>" class="btn btn-outline btn-sm">
                                                             <?= svg_icon($canEditRow ? 'edit' : 'eye') ?>
-                                                            <?= $canEditRow ? 'Bearbeiten' : 'Ansehen' ?>
+                                                            <?= $canEditRow ? _e('emails.admin.templates.btn_edit') : _e('emails.admin.templates.btn_view') ?>
                                                         </a>
                                                     </td>
                                                 </tr>
@@ -981,8 +1027,8 @@ declare(strict_types=1);
     <div id="modal-test-mail" class="adm-mail-modal-overlay" role="dialog" aria-modal="true" aria-labelledby="modal-test-title">
         <div class="adm-mail-modal-card">
             <div class="adm-mail-modal-header">
-                <h3 id="modal-test-title">Test-E-Mail senden</h3>
-                <button type="button" class="btn btn-ghost btn-sm" id="btn-close-test-modal" data-adm-mail-modal-close aria-label="Schließen">
+                <h3 id="modal-test-title"><?= _e('emails.admin.modals.test_title') ?></h3>
+                <button type="button" class="btn btn-ghost btn-sm" id="btn-close-test-modal" data-adm-mail-modal-close aria-label="<?= _e('emails.admin.modals.close_aria') ?>">
                     <?= svg_icon('x') ?>
                 </button>
             </div>
@@ -990,15 +1036,15 @@ declare(strict_types=1);
                 <div class="adm-mail-modal-body">
                     <input type="hidden" id="modal-test-account-id" value="">
                     <div class="form-group mb-0">
-                        <label for="modal-test-recipient">Empfänger *</label>
-                        <input type="email" id="modal-test-recipient" class="form-control" placeholder="deine-adresse@firma.de" required>
+                        <label for="modal-test-recipient"><?= _e('emails.admin.modals.test_recipient_label') ?></label>
+                        <input type="email" id="modal-test-recipient" class="form-control" placeholder="<?= _e('emails.admin.modals.test_recipient_ph') ?>" required>
                     </div>
                     <div id="modal-test-feedback" class="adm-mail-feedback d-none"></div>
                 </div>
                 <div class="adm-mail-modal-footer">
-                    <button type="button" id="btn-cancel-test" class="btn btn-outline btn-sm" data-adm-mail-modal-close>Abbrechen</button>
+                    <button type="button" id="btn-cancel-test" class="btn btn-outline btn-sm" data-adm-mail-modal-close><?= _e('emails.admin.modals.btn_cancel') ?></button>
                     <button type="submit" id="btn-submit-test-mail" class="btn btn-secondary btn-sm">
-                        <?= svg_icon('send') ?> Senden
+                        <?= svg_icon('send') ?> <?= _e('emails.admin.modals.btn_send') ?>
                     </button>
                 </div>
             </form>
@@ -1008,8 +1054,8 @@ declare(strict_types=1);
     <div id="modal-details" class="adm-mail-modal-overlay" role="dialog" aria-modal="true" aria-labelledby="modal-details-title">
         <div class="adm-mail-modal-card adm-mail-modal-card-lg">
             <div class="adm-mail-modal-header">
-                <h3 id="modal-details-title">Details</h3>
-                <button type="button" class="btn btn-ghost btn-sm" id="modal-details-close" data-adm-mail-modal-close aria-label="Schließen">
+                <h3 id="modal-details-title"><?= _e('emails.admin.modals.details_title') ?></h3>
+                <button type="button" class="btn btn-ghost btn-sm" id="modal-details-close" data-adm-mail-modal-close aria-label="<?= _e('emails.admin.modals.close_aria') ?>">
                     <?= svg_icon('x') ?>
                 </button>
             </div>
@@ -1017,7 +1063,7 @@ declare(strict_types=1);
                 <pre id="modal-details-content" class="adm-mail-pre"></pre>
             </div>
             <div class="adm-mail-modal-footer">
-                <button type="button" class="btn btn-secondary btn-sm" id="modal-details-close-btn" data-adm-mail-modal-close>Schließen</button>
+                <button type="button" class="btn btn-secondary btn-sm" id="modal-details-close-btn" data-adm-mail-modal-close><?= _e('emails.admin.modals.btn_close') ?></button>
             </div>
         </div>
     </div>
@@ -1025,8 +1071,8 @@ declare(strict_types=1);
     <div id="modal-reprocess" class="adm-mail-modal-overlay" role="dialog" aria-modal="true" aria-labelledby="modal-reprocess-title">
         <div class="adm-mail-modal-card">
             <div class="adm-mail-modal-header">
-                <h3 id="modal-reprocess-title">E-Mail als Ticket freigeben</h3>
-                <button type="button" class="btn btn-ghost btn-sm" id="modal-reprocess-close" data-adm-mail-modal-close aria-label="Schließen">
+                <h3 id="modal-reprocess-title"><?= _e('emails.admin.modals.reprocess_title') ?></h3>
+                <button type="button" class="btn btn-ghost btn-sm" id="modal-reprocess-close" data-adm-mail-modal-close aria-label="<?= _e('emails.admin.modals.close_aria') ?>">
                     <?= svg_icon('x') ?>
                 </button>
             </div>
@@ -1034,11 +1080,11 @@ declare(strict_types=1);
                 <div class="adm-mail-modal-body">
                     <input type="hidden" id="reprocess-log-id" value="">
                     <div class="form-group">
-                        <label>Absender &amp; Betreff</label>
+                        <label><?= _e('emails.admin.modals.reprocess_sender_subject') ?></label>
                         <div id="reprocess-info" class="adm-mail-info-pill"></div>
                     </div>
                     <div class="form-group">
-                        <label for="reprocess-center-id">Service-Center</label>
+                        <label for="reprocess-center-id"><?= _e('emails.admin.modals.reprocess_center_label') ?></label>
                         <select id="reprocess-center-id" class="form-control">
                             <?php foreach ($allowedCenters as $c): ?>
                                 <option value="<?= (int) $c->id ?>"><?= e($c->name) ?></option>
@@ -1046,13 +1092,13 @@ declare(strict_types=1);
                         </select>
                     </div>
                     <div class="form-group mb-0">
-                        <label for="reprocess-comment">Notiz (optional)</label>
-                        <textarea id="reprocess-comment" class="form-control" rows="3" placeholder="Optionale interne Notiz..."></textarea>
+                        <label for="reprocess-comment"><?= _e('emails.admin.modals.reprocess_comment_label') ?></label>
+                        <textarea id="reprocess-comment" class="form-control" rows="3" placeholder="<?= _e('emails.admin.modals.reprocess_comment_ph') ?>"></textarea>
                     </div>
                 </div>
                 <div class="adm-mail-modal-footer">
-                    <button type="button" class="btn btn-outline btn-sm" id="modal-reprocess-cancel" data-adm-mail-modal-close>Abbrechen</button>
-                    <button type="submit" class="btn btn-secondary btn-sm" id="btn-reprocess-submit">Freigeben</button>
+                    <button type="button" class="btn btn-outline btn-sm" id="modal-reprocess-cancel" data-adm-mail-modal-close><?= _e('emails.admin.modals.btn_cancel') ?></button>
+                    <button type="submit" class="btn btn-secondary btn-sm" id="btn-reprocess-submit"><?= _e('emails.admin.modals.btn_reprocess') ?></button>
                 </div>
             </form>
         </div>

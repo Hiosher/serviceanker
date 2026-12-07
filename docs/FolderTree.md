@@ -1313,24 +1313,54 @@ serviceanker/                       # Repository-Root
 │   └── USER_MANUAL.md                      # Benutzer-Handbuch (Gesamtreferenz & Modul-Übersicht)
 ├── lang/
 │   ├── de/
+│   │   ├── admin.php
+│   │   ├── admin_settings.php
+│   │   ├── admin_templates.php
+│   │   ├── ai.php
 │   │   ├── auth.php
+│   │   ├── changes.php
+│   │   ├── cmdb.php
 │   │   ├── common.php
+│   │   ├── emails.php
 │   │   ├── enums.php
 │   │   ├── errors.php
+│   │   ├── irm.php
 │   │   ├── js.php
+│   │   ├── kb.php
 │   │   ├── manifest.php
 │   │   ├── navigation.php
+│   │   ├── pdf.php
+│   │   ├── portal.php
+│   │   ├── problems.php
+│   │   ├── procurement.php
+│   │   ├── reports.php
 │   │   ├── roles_permissions.php
+│   │   ├── tickets.php
 │   │   └── validation.php
 │   └── en/
+│       ├── admin.php
+│       ├── admin_settings.php
+│       ├── admin_templates.php
+│       ├── ai.php
 │       ├── auth.php
+│       ├── changes.php
+│       ├── cmdb.php
 │       ├── common.php
+│       ├── emails.php
 │       ├── enums.php
 │       ├── errors.php
+│       ├── irm.php
 │       ├── js.php
+│       ├── kb.php
 │       ├── manifest.php
 │       ├── navigation.php
+│       ├── pdf.php
+│       ├── portal.php
+│       ├── problems.php
+│       ├── procurement.php
+│       ├── reports.php
 │       ├── roles_permissions.php
+│       ├── tickets.php
 │       └── validation.php
 ├── LICENSE                                 # GNU Affero General Public License v3.0 or later (AGPL-3.0-or-later)
 ├── mkdocs.yml                              # MkDocs-Material-Konfiguration für das Projektportal (serviceanker.org)

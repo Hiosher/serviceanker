@@ -31,18 +31,8 @@ class EmailNotificationTemplateRepository
         return 'global:' . $templateKey->value . ':' . $normalizedLocale;
     }
 
-    public function findByKeyAndScope(SystemEmailTemplate $templateKey, ?int $serviceCenterId): ?EmailNotificationTemplate
+    public function findByScopeKey(string $scopeKey): ?EmailNotificationTemplate
     {
-        return $this->findByKeyScopeAndLocale($templateKey, $serviceCenterId, 'de');
-    }
-
-    public function findByKeyScopeAndLocale(
-        SystemEmailTemplate $templateKey,
-        ?int $serviceCenterId,
-        string $locale = 'de',
-    ): ?EmailNotificationTemplate {
-        $scopeKey = self::buildScopeKey($templateKey, $serviceCenterId, $locale);
-
         $stmt = $this->pdo->prepare("
             SELECT
                 ent.*,
@@ -59,6 +49,19 @@ class EmailNotificationTemplateRepository
         return is_array($row) ? $this->hydrate($row) : null;
     }
 
+    public function findByKeyAndScope(SystemEmailTemplate $templateKey, ?int $serviceCenterId): ?EmailNotificationTemplate
+    {
+        return $this->findByKeyScopeAndLocale($templateKey, $serviceCenterId, 'de');
+    }
+
+    public function findByKeyScopeAndLocale(
+        SystemEmailTemplate $templateKey,
+        ?int $serviceCenterId,
+        string $locale = 'de',
+    ): ?EmailNotificationTemplate {
+        return $this->findByScopeKey(self::buildScopeKey($templateKey, $serviceCenterId, $locale));
+    }
+
     /**
      * @return list<EmailNotificationTemplate>
      */
@@ -71,8 +74,38 @@ class EmailNotificationTemplateRepository
                 u.last_name AS updated_by_last_name
             FROM `email_notification_templates` ent
             LEFT JOIN `users` u ON u.id = ent.updated_by_user_id
+            ORDER BY ent.template_key ASC, ent.service_center_id ASC, ent.locale ASC
+        ");
+
+        $items = [];
+        while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
+            $hydrated = $this->hydrate($row);
+            if ($hydrated !== null) {
+                $items[] = $hydrated;
+            }
+        }
+
+        return $items;
+    }
+
+    /**
+     * @return list<EmailNotificationTemplate>
+     */
+    public function findByLocale(string $locale): array
+    {
+        $normalizedLocale = trim($locale) !== '' ? trim($locale) : 'de';
+
+        $stmt = $this->pdo->prepare("
+            SELECT
+                ent.*,
+                u.first_name AS updated_by_first_name,
+                u.last_name AS updated_by_last_name
+            FROM `email_notification_templates` ent
+            LEFT JOIN `users` u ON u.id = ent.updated_by_user_id
+            WHERE ent.locale = :locale
             ORDER BY ent.template_key ASC, ent.service_center_id ASC
         ");
+        $stmt->execute([':locale' => $normalizedLocale]);
 
         $items = [];
         while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
@@ -98,7 +131,8 @@ class EmailNotificationTemplateRepository
         if ($existing !== null) {
             $stmt = $this->pdo->prepare("
                 UPDATE `email_notification_templates`
-                SET `subject_template`   = :subject_template,
+                SET `locale`             = :locale,
+                    `subject_template`   = :subject_template,
                     `body_template`      = :body_template,
                     `is_active`          = :is_active,
                     `updated_by_user_id` = :updated_by_user_id,
@@ -106,6 +140,7 @@ class EmailNotificationTemplateRepository
                 WHERE `scope_key` = :scope_key
             ");
             $stmt->execute([
+                ':locale'             => $locale,
                 ':subject_template'   => $dto->subjectTemplate,
                 ':body_template'      => $dto->bodyTemplate,
                 ':is_active'          => $dto->isActive ? 1 : 0,

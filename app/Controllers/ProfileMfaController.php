@@ -7,6 +7,7 @@ namespace App\Controllers;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
+use App\Core\Translator;
 use App\Core\View;
 use App\Exceptions\ValidationException;
 use App\Repositories\OidcConfigRepository;
@@ -27,7 +28,7 @@ final readonly class ProfileMfaController
         $user = $this->userRepository->findById($userId);
 
         if ($user === null) {
-            Session::flash('error', 'Benutzerkonto konnte nicht gefunden werden.');
+            Session::flash('error', Translator::trans('portal.messages.profile_account_not_found'));
             Response::redirect('/profile');
         }
 
@@ -58,7 +59,7 @@ final readonly class ProfileMfaController
         }
 
         View::render('profile/mfa', [
-            'pageTitle'           => 'Multi-Faktor-Authentifizierung (TOTP) – ServiceAnker',
+            'pageTitle'           => Translator::trans('portal.page_titles.profile_mfa'),
             'user'                => $user,
             'isTotpEnabled'       => $user->totpEnabled,
             'secret'              => $secret,
@@ -75,7 +76,7 @@ final readonly class ProfileMfaController
         $code = (string) $request->input('code', '');
 
         if ($tempSecret === '') {
-            Session::flash('error', 'Die Einrichtungssitzung ist abgelaufen. Bitte erneut versuchen.');
+            Session::flash('error', Translator::trans('portal.messages.mfa_session_expired'));
             Response::redirect('/profile/mfa');
         }
 
@@ -91,7 +92,7 @@ final readonly class ProfileMfaController
 
             Session::remove('temp_mfa_secret');
             Session::set('new_recovery_codes', $recoveryCodes);
-            Session::flash('success', 'Zwei-Faktor-Authentifizierung (TOTP) wurde erfolgreich aktiviert!');
+            Session::flash('success', Translator::trans('portal.messages.mfa_enabled'));
         } catch (ValidationException $e) {
             Session::flash('error', $e->getMessage());
         }
@@ -110,21 +111,21 @@ final readonly class ProfileMfaController
 
         $nowUtc = new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
         if ($user->isLocked($nowUtc)) {
-            Session::flash('error', 'Dein Konto ist wegen zu vieler Fehlversuche vorübergehend gesperrt.');
+            Session::flash('error', Translator::trans('portal.messages.mfa_account_locked'));
             Response::redirect('/profile/mfa');
         }
 
         // Rollenbasierte MFA-Pflicht darf nicht durch den Benutzer deaktiviert werden
         $oidcConfig = $this->oidcConfigRepository?->get();
         if ($oidcConfig !== null && in_array($user->role->value, $oidcConfig->enforceMfaRoles, true)) {
-            Session::flash('error', 'Für deine Rolle ist die Zwei-Faktor-Authentifizierung verpflichtend vorgeschrieben und kann nicht deaktiviert werden.');
+            Session::flash('error', Translator::trans('portal.messages.mfa_role_enforced'));
             Response::redirect('/profile/mfa');
         }
 
         $password = (string) $request->input('password', '');
         if ($user->authSource === 'local' && !password_verify($password, $user->passwordHash)) {
             $this->totpService->recordFailedMfaAttempt($user, $request->ip(), $request->userAgent());
-            Session::flash('error', 'Das eingegebene Kennwort ist ungültig.');
+            Session::flash('error', Translator::trans('portal.messages.mfa_invalid_password'));
             Response::redirect('/profile/mfa');
         }
 
@@ -134,10 +135,10 @@ final readonly class ProfileMfaController
             if ($locked) {
                 Session::destroy();
                 Session::start();
-                Session::flash('error', 'Zu viele ungültige MFA-Versuche. Das Konto wurde vorübergehend gesperrt.');
+                Session::flash('error', Translator::trans('portal.messages.mfa_too_many_attempts'));
                 Response::redirect('/login');
             }
-            Session::flash('error', 'Ungültiger Authenticator- oder Notfall-Code zur Bestätigung.');
+            Session::flash('error', Translator::trans('portal.messages.mfa_invalid_code_confirm'));
             Response::redirect('/profile/mfa');
         }
 
@@ -148,7 +149,7 @@ final readonly class ProfileMfaController
             userAgent:   $request->userAgent(),
         );
 
-        Session::flash('info', 'Die Zwei-Faktor-Authentifizierung wurde deaktiviert.');
+        Session::flash('info', Translator::trans('portal.messages.mfa_disabled'));
         Response::redirect('/profile/mfa');
     }
 
@@ -158,20 +159,20 @@ final readonly class ProfileMfaController
         $user = $this->userRepository->findById($userId);
 
         if ($user === null || !$user->totpEnabled || empty($user->totpSecretEncrypted)) {
-            Session::flash('error', 'TOTP ist nicht aktiv.');
+            Session::flash('error', Translator::trans('portal.messages.mfa_not_active'));
             Response::redirect('/profile/mfa');
         }
 
         $nowUtc = new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
         if ($user->isLocked($nowUtc)) {
-            Session::flash('error', 'Dein Konto ist wegen zu vieler Fehlversuche vorübergehend gesperrt.');
+            Session::flash('error', Translator::trans('portal.messages.mfa_account_locked'));
             Response::redirect('/profile/mfa');
         }
 
         $password = (string) $request->input('password', '');
         if ($user->authSource === 'local' && !password_verify($password, $user->passwordHash)) {
             $this->totpService->recordFailedMfaAttempt($user, $request->ip(), $request->userAgent());
-            Session::flash('error', 'Das eingegebene Kennwort ist ungültig.');
+            Session::flash('error', Translator::trans('portal.messages.mfa_invalid_password'));
             Response::redirect('/profile/mfa');
         }
 
@@ -181,10 +182,10 @@ final readonly class ProfileMfaController
             if ($locked) {
                 Session::destroy();
                 Session::start();
-                Session::flash('error', 'Zu viele ungültige MFA-Versuche. Das Konto wurde vorübergehend gesperrt.');
+                Session::flash('error', Translator::trans('portal.messages.mfa_too_many_attempts'));
                 Response::redirect('/login');
             }
-            Session::flash('error', 'Ungültiger 6-stelliger Bestätigungscode.');
+            Session::flash('error', Translator::trans('portal.messages.mfa_invalid_6digit'));
             Response::redirect('/profile/mfa');
         }
 
@@ -196,7 +197,7 @@ final readonly class ProfileMfaController
                 userAgent:   $request->userAgent(),
             );
             Session::set('new_recovery_codes', $plainRecoveryCodes);
-            Session::flash('success', 'Neue Notfall-Wiederherstellungscodes wurden generiert. Bitte sicher aufbewahren.');
+            Session::flash('success', Translator::trans('portal.messages.mfa_recovery_regenerated'));
         } catch (ValidationException $e) {
             Session::flash('error', $e->getMessage());
         }

@@ -6,6 +6,7 @@ namespace App\Controllers\Admin;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
+use App\Core\Translator;
 use App\Core\View;
 use App\DTOs\SaveDeploymentTypeDto;
 use App\Enums\ChangeRiskLevel;
@@ -43,7 +44,7 @@ final readonly class DeploymentTypeController
                 userAgent:   $request->userAgent(),
             );
 
-            Session::flash('success', "Ausbringungstyp „{$created->name}“ wurde erfolgreich angelegt.");
+            Session::flash('success', Translator::trans('admin_templates.deployment_types.messages.created', ['name' => $created->name]));
         } catch (ValidationException | ConflictException $e) {
             Session::flash('error', $e->getMessage());
         }
@@ -66,7 +67,7 @@ final readonly class DeploymentTypeController
                 userAgent:   $request->userAgent(),
             );
 
-            Session::flash('success', "Ausbringungstyp „{$updated->name}“ wurde aktualisiert.");
+            Session::flash('success', Translator::trans('admin_templates.deployment_types.messages.updated', ['name' => $updated->name]));
         } catch (NotFoundException | ValidationException | ConflictException $e) {
             Session::flash('error', $e->getMessage());
         }
@@ -87,8 +88,12 @@ final readonly class DeploymentTypeController
                 userAgent:   $request->userAgent(),
             );
 
-            $stateText = $updated->isActive ? 'aktiviert' : 'deaktiviert';
-            Session::flash('success', "Ausbringungstyp „{$updated->name}“ wurde {$stateText}.");
+            Session::flash('success', Translator::trans(
+                $updated->isActive
+                    ? 'admin_templates.deployment_types.messages.activated'
+                    : 'admin_templates.deployment_types.messages.deactivated',
+                ['name' => $updated->name]
+            ));
         } catch (NotFoundException $e) {
             Session::flash('error', $e->getMessage());
         }

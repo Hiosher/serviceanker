@@ -2,6 +2,8 @@
  * ServiceAnker – Major Incident Management (War-Room Echtzeit-Synchronisation)
  */
 
+import { t } from './i18n.js';
+
 function escapeHtml(str) {
     if (!str) return '';
     return String(str)
@@ -36,7 +38,7 @@ export function initMajorIncidents() {
         if (!container) return;
 
         if (entries.length === 0) {
-            container.innerHTML = '<div class="text-muted text-center" style="padding:2rem;" id="timeline-empty-hint">Noch keine Ereignisse dokumentiert.</div>';
+            container.innerHTML = `<div class="text-muted text-center" style="padding:2rem;" id="timeline-empty-hint">${escapeHtml(t('major_incidents.empty_timeline', {}, 'Noch keine Ereignisse dokumentiert.'))}</div>`;
             return;
         }
 
@@ -47,18 +49,27 @@ export function initMajorIncidents() {
 
             if (isCommander) {
                 const nextPinned = entry.is_pinned ? '0' : '1';
-                const pinLabel = entry.is_pinned ? 'Entpinnen' : 'Pin';
-                const pinTitle = entry.is_pinned ? 'Pin lösen' : 'Eintrag anpinnen';
+                const pinLabel = entry.is_pinned
+                    ? t('major_incidents.btn_unpin', {}, 'Entpinnen')
+                    : t('major_incidents.btn_pin', {}, 'Pin');
+                const pinTitle = entry.is_pinned
+                    ? t('major_incidents.title_unpin', {}, 'Pin lösen')
+                    : t('major_incidents.title_pin', {}, 'Eintrag anpinnen');
                 pinButtonHtml = `
                     <form method="post" action="/major-incidents/${encodeURIComponent(miId)}/timeline/${encodeURIComponent(entry.id)}/pin" style="display:inline;">
                         <input type="hidden" name="_csrf_token" value="${escapeHtml(csrfToken)}">
                         <input type="hidden" name="is_pinned" value="${nextPinned}">
-                        <button type="submit" class="btn btn-xs btn-outline" style="padding:1px 5px;font-size:0.7rem;" title="${pinTitle}">
-                            ${pinLabel}
+                        <button type="submit" class="btn btn-xs btn-outline" style="padding:1px 5px;font-size:0.7rem;" title="${escapeHtml(pinTitle)}">
+                            ${escapeHtml(pinLabel)}
                         </button>
                     </form>
                 `;
             }
+
+            const pinnedBadge = entry.is_pinned
+                ? `<span class="badge badge-danger" style="font-size:0.68rem;">${escapeHtml(t('major_incidents.badge_pinned', {}, 'Gepinnt'))}</span>`
+                : '';
+            const timeLabel = t('major_incidents.time_suffix', { time: entry.time_human || '' }, `${entry.time_human || ''} Uhr`);
 
             html += `
                 <div class="timeline-item-card war-room-timeline-item${pinnedClass}" data-entry-id="${escapeHtml(entry.id)}">
@@ -68,10 +79,10 @@ export function initMajorIncidents() {
                                 ${escapeHtml(entry.type_label)}
                             </span>
                             <strong>${escapeHtml(entry.user_name)}</strong>
-                            ${entry.is_pinned ? '<span class="badge badge-danger" style="font-size:0.68rem;">Gepinnt</span>' : ''}
+                            ${pinnedBadge}
                         </div>
                         <div style="display:flex;align-items:center;gap:0.5rem;">
-                            <span class="text-muted">${escapeHtml(entry.time_human)} Uhr</span>
+                            <span class="text-muted">${escapeHtml(timeLabel)}</span>
                             ${pinButtonHtml}
                         </div>
                     </div>
@@ -91,7 +102,11 @@ export function initMajorIncidents() {
                         renderTimeline(res.data);
                         lastEntryCount = res.count;
                         const badge = document.getElementById('timeline-count');
-                        if (badge) badge.innerText = res.count + ' Einträge';
+                        if (badge) {
+                            badge.innerText = res.count === 1
+                                ? t('major_incidents.entries_count_one', {}, '1 Eintrag')
+                                : t('major_incidents.entries_count_other', { count: res.count }, `${res.count} Einträge`);
+                        }
                     }
                 }
             })

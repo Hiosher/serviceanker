@@ -4,6 +4,11 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Core\ClockInterface;
+use App\Core\Env;
+use App\Core\LocaleContext;
+use App\Core\LocaleFormatter;
+use App\Core\LocaleRegistry;
+use App\Core\Translator;
 use App\DTOs\EnqueueMailDto;
 use App\DTOs\Procurement\ProcurementSlaMetricsDto;
 use App\DTOs\RecordAuditLogDto;
@@ -57,6 +62,7 @@ final readonly class AppProcurementSlaService
         private ?UserRepository $userRepository = null,
         private ?AuditLogRepository $auditLogRepository = null,
         private ?EmailTemplateService $emailTemplateService = null,
+        private ?LocaleService $localeService = null,
     ) {
         $this->utc = new DateTimeZone('UTC');
     }
@@ -723,57 +729,72 @@ final readonly class AppProcurementSlaService
             lastEscalatedAt: $nowUtc,
         );
 
-        $recipients = $this->resolveGateEscalationRecipients($request, $gate, $blueprint, $newLevel);
-        if ($recipients === [] || $this->coreSlaRepository === null) {
+        $recipientEntries = $this->resolveGateEscalationRecipientEntries($request, $gate, $blueprint, $newLevel);
+        if ($recipientEntries === [] || $this->coreSlaRepository === null) {
             return;
         }
 
-        $levelTitle = match ($newLevel) {
-            1 => '⚠️ SLA-VORWARNUNG (80% erreicht)',
-            2 => '🚨 SLA-FRISTÜBERSCHREITUNG (100%)',
-            3 => '🔥 KRITISCHER SLA-VERZUG (+2 Tage Überziehung)',
-            default => 'SLA-Hinweis',
-        };
+        $baseUrl          = rtrim((string) ($_ENV['APP_URL'] ?? 'http://localhost:8080'), '/');
+        $procUrl          = "{$baseUrl}/procurement/{$request->id}";
+        $defaultLocale    = $this->resolveInstanceDefaultLocale();
+        $renderedByLocale = [];
+        $recipientEmails  = [];
 
-        $baseUrl = rtrim((string) ($_ENV['APP_URL'] ?? 'http://localhost:8080'), '/');
-        $procUrl = "{$baseUrl}/procurement/{$request->id}";
+        foreach ($recipientEntries as $entry) {
+            $recipientEmail    = $entry['email'];
+            $recipientEmails[] = $recipientEmail;
+            $targetLocale      = $this->resolveRecipientLocale($entry['locale'], $defaultLocale);
 
-        $vars = [
-            'request_number'      => $request->requestNumber,
-            'request_title'       => $request->title,
-            'level_title'         => $levelTitle,
-            'stage_title'         => $gate->stageTitle,
-            'gate_title'          => $gate->gateTitle,
-            'application_name'    => $request->applicationName,
-            'vendor_name'         => $request->vendorName,
-            'elapsed_time'        => $metrics->formattedElapsed(),
-            'consumed_percentage' => (string) $metrics->consumedPercentage,
-            'remaining_time'      => $metrics->formattedRemaining(),
-            'due_at'              => $metrics->dueAt?->format('d.m.Y H:i') ?? '–',
-            'procurement_url'     => $procUrl,
-        ];
+            if (!isset($renderedByLocale[$targetLocale])) {
+                $renderedByLocale[$targetLocale] = LocaleContext::runWithLocale($targetLocale, function () use ($request, $gate, $metrics, $newLevel, $procUrl, $targetLocale): array {
+                    $levelKey   = in_array($newLevel, [1, 2, 3], true) ? 'procurement_sla_level_' . $newLevel : 'procurement_sla_level_default';
+                    $levelTitle = Translator::trans('emails.runtime.' . $levelKey);
+                    $dueAtStr   = $metrics->dueAt !== null
+                        ? LocaleFormatter::formatDateTime($metrics->dueAt, false, '–', $targetLocale)
+                        : '–';
 
-        $shouldSend = true;
-        if ($this->emailTemplateService !== null) {
-            $rendered   = $this->emailTemplateService->renderTemplate(SystemEmailTemplate::PROCUREMENT_SLA_ESCALATION, $vars, $request->serviceCenterId);
-            $shouldSend = $rendered->shouldSend;
-            $subject    = $rendered->subject;
-            $body       = $rendered->bodyText;
-        } else {
-            $vars['signature'] = SystemEmailTemplate::PROCUREMENT_SLA_ESCALATION->defaultSignatureFallback();
-            $subject = trim(EmailTemplateService::interpolate(SystemEmailTemplate::PROCUREMENT_SLA_ESCALATION->defaultSubject(), $vars));
-            $body    = trim(EmailTemplateService::interpolate(SystemEmailTemplate::PROCUREMENT_SLA_ESCALATION->defaultBody(), $vars));
-        }
+                    $vars = [
+                        'request_number'      => $request->requestNumber,
+                        'request_title'       => $request->title,
+                        'level_title'         => $levelTitle,
+                        'stage_title'         => $gate->stageTitle,
+                        'gate_title'          => $gate->gateTitle,
+                        'application_name'    => $request->applicationName,
+                        'vendor_name'         => $request->vendorName,
+                        'elapsed_time'        => $metrics->formattedElapsed(),
+                        'consumed_percentage' => (string) $metrics->consumedPercentage,
+                        'remaining_time'      => $this->formatRemainingForLocale($metrics, $targetLocale),
+                        'due_at'              => $dueAtStr,
+                        'procurement_url'     => $procUrl,
+                    ];
 
-        if ($shouldSend) {
-            foreach ($recipients as $recipientEmail) {
+                    if ($this->emailTemplateService !== null) {
+                        $dto = $this->emailTemplateService->renderTemplate(SystemEmailTemplate::PROCUREMENT_SLA_ESCALATION, $vars, $request->serviceCenterId, $targetLocale);
+                        return [
+                            'shouldSend' => $dto->shouldSend,
+                            'subject'    => $dto->subject,
+                            'body'       => $dto->bodyText,
+                        ];
+                    }
+
+                    $vars['signature'] = SystemEmailTemplate::PROCUREMENT_SLA_ESCALATION->defaultSignatureFallback($targetLocale);
+                    return [
+                        'shouldSend' => true,
+                        'subject'    => trim(EmailTemplateService::interpolate(SystemEmailTemplate::PROCUREMENT_SLA_ESCALATION->defaultSubject($targetLocale), $vars)),
+                        'body'       => trim(EmailTemplateService::interpolate(SystemEmailTemplate::PROCUREMENT_SLA_ESCALATION->defaultBody($targetLocale), $vars)),
+                    ];
+                });
+            }
+
+            $rendered = $renderedByLocale[$targetLocale];
+            if ($rendered['shouldSend']) {
                 $this->coreSlaRepository->enqueueMail(new EnqueueMailDto(
-                    ticketId: null,
-                    recipientEmail: $recipientEmail,
-                    recipientName: $recipientEmail,
-                    subject: $subject,
-                    bodyText: $body,
-                    eventName: 'procurement.sla.escalation',
+                    ticketId:        null,
+                    recipientEmail:  $recipientEmail,
+                    recipientName:   $entry['name'],
+                    subject:         $rendered['subject'],
+                    bodyText:        $rendered['body'],
+                    eventName:       'procurement.sla.escalation',
                     messageIdHeader: sprintf('<proc-sla-%d-%d-%d@serviceanker.local>', $request->id, $gate->id, $newLevel),
                     serviceCenterId: $request->serviceCenterId,
                 ), $nowUtc);
@@ -790,52 +811,133 @@ final readonly class AppProcurementSlaService
                 newValues: [
                     'escalation_level' => $newLevel,
                     'consumed_percentage' => $metrics->consumedPercentage,
-                    'recipients' => $recipients,
+                    'recipients' => $recipientEmails,
                 ],
             ));
         }
     }
 
     /**
-     * @return list<string>
+     * @return list<array{email: string, name: string, locale: ?string}>
      */
-    private function resolveGateEscalationRecipients(
+    private function resolveGateEscalationRecipientEntries(
         AppProcurementRequest $request,
         AppProcurementGateInstance $gate,
         ?AppProcurementBlueprint $blueprint,
         int $level
     ): array {
-        $recipients = [];
+        /** @var array<string, array{email: string, name: string, locale: ?string}> $byEmail */
+        $byEmail = [];
 
-        // 1. Zugewiesene Gate-Prüfer
+        // 1. Zugewiesene Gate-Prüfer (mit persönlicher Benutzersprache)
         if ($gate->assigneeType === 'user' && is_numeric($gate->assigneeValue)) {
             $u = $this->userRepository?->findById((int) $gate->assigneeValue);
             if ($u !== null && $u->isActive && filter_var($u->email, FILTER_VALIDATE_EMAIL)) {
-                $recipients[] = $u->email;
+                $key = strtolower(trim($u->email));
+                $byEmail[$key] = [
+                    'email'  => $u->email,
+                    'name'   => $u->fullName() !== '' ? $u->fullName() : $u->email,
+                    'locale' => $u->locale,
+                ];
             }
         } elseif ($gate->assigneeType === 'role' && $this->userRepository !== null) {
             $users = $this->userRepository->findAllActive();
             foreach ($users as $u) {
                 if ($u->role->value === $gate->assigneeValue && filter_var($u->email, FILTER_VALIDATE_EMAIL)) {
-                    $recipients[] = $u->email;
+                    $key = strtolower(trim($u->email));
+                    $byEmail[$key] = [
+                        'email'  => $u->email,
+                        'name'   => $u->fullName() !== '' ? $u->fullName() : $u->email,
+                        'locale' => $u->locale,
+                    ];
                 }
             }
         }
 
-        // 2. Ab Stufe 2: Service-Center & Blueprint-Empfänger
+        // 2. Ab Stufe 2: Service-Center & Blueprint-Empfänger (Verteiler → Instanz-Standardsprache)
         if ($level >= 2 && $blueprint !== null) {
             foreach ($blueprint->notificationRecipients as $notif) {
                 if (filter_var($notif, FILTER_VALIDATE_EMAIL)) {
-                    $recipients[] = $notif;
+                    $key = strtolower(trim($notif));
+                    if (!isset($byEmail[$key])) {
+                        $byEmail[$key] = [
+                            'email'  => $notif,
+                            'name'   => $notif,
+                            'locale' => null,
+                        ];
+                    }
                 }
             }
         }
 
-        if ($recipients === []) {
-            $recipients[] = 'it-procurement@serviceanker.local';
+        if ($byEmail === []) {
+            $byEmail['it-procurement@serviceanker.local'] = [
+                'email'  => 'it-procurement@serviceanker.local',
+                'name'   => 'it-procurement@serviceanker.local',
+                'locale' => null,
+            ];
         }
 
-        return array_values(array_unique($recipients));
+        return array_values($byEmail);
+    }
+
+    private function formatRemainingForLocale(ProcurementSlaMetricsDto $metrics, string $locale): string
+    {
+        if ($metrics->remainingMinutes === null) {
+            return '–';
+        }
+        if ($metrics->remainingMinutes <= 0) {
+            $overdue = abs($metrics->remainingMinutes);
+            $days    = (int) floor($overdue / (8 * 60));
+            $hours   = (int) floor(($overdue % (8 * 60)) / 60);
+            return Translator::trans('emails.runtime.procurement_sla_overdue', [
+                'days'  => $days,
+                'hours' => $hours,
+            ], $locale);
+        }
+
+        $days  = (int) floor($metrics->remainingMinutes / (8 * 60));
+        $hours = (int) floor(($metrics->remainingMinutes % (8 * 60)) / 60);
+        if ($days > 0) {
+            return Translator::trans('emails.runtime.procurement_sla_remaining_dh', [
+                'days'  => $days,
+                'hours' => $hours,
+            ], $locale);
+        }
+
+        return Translator::trans('emails.runtime.procurement_sla_remaining_h', [
+            'hours' => $hours,
+        ], $locale);
+    }
+
+    private function resolveRecipientLocale(?string $userLocale, string $defaultLocale): string
+    {
+        if ($userLocale !== null) {
+            $clean = trim($userLocale);
+            if (LocaleRegistry::isValidCode($clean) && LocaleRegistry::has($clean)) {
+                return $clean;
+            }
+        }
+
+        return $defaultLocale;
+    }
+
+    private function resolveInstanceDefaultLocale(): string
+    {
+        if ($this->localeService !== null) {
+            try {
+                return $this->localeService->getSettings()->defaultLocale;
+            } catch (Throwable) {
+                // Fallback auf APP_LOCALE / de
+            }
+        }
+
+        $envLocale = trim((string) Env::get('APP_LOCALE', LocaleRegistry::DEFAULT_FALLBACK_LOCALE));
+        if (LocaleRegistry::isValidCode($envLocale) && LocaleRegistry::has($envLocale)) {
+            return $envLocale;
+        }
+
+        return LocaleRegistry::DEFAULT_FALLBACK_LOCALE;
     }
 
     private function resolveProfileForBlueprint(

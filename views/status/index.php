@@ -16,24 +16,24 @@ $heroHeadingTag = $isLoggedIn ? 'h2' : 'h1';
         </div>
         <<?= $heroHeadingTag ?> class="status-hero-title">
             <?php if ($systemHealth->isOperational()): ?>
-                Alle Systeme laufen einwandfrei
+                <?= _e('portal.status_page.hero_operational') ?>
             <?php elseif ($systemHealth === \App\Enums\ServiceHealthStatus::MAJOR_OUTAGE): ?>
-                Kritische Großstörung aktiv
+                <?= _e('portal.status_page.hero_major_outage') ?>
             <?php elseif ($systemHealth === \App\Enums\ServiceHealthStatus::PARTIAL_OUTAGE): ?>
-                Teilausfall einzelner Systeme
+                <?= _e('portal.status_page.hero_partial_outage') ?>
             <?php elseif ($systemHealth === \App\Enums\ServiceHealthStatus::DEGRADED): ?>
-                Eingeschränkte Verfügbarkeit
+                <?= _e('portal.status_page.hero_degraded') ?>
             <?php else: ?>
-                Geplante Wartungsarbeiten
+                <?= _e('portal.status_page.hero_maintenance') ?>
             <?php endif; ?>
         </<?= $heroHeadingTag ?>>
         <p class="text-muted mb-0">
-            Stand: <?= e(\App\Core\View::formatLocal($lastUpdated, 'd.m.Y H:i:s')) ?> Uhr
+            <?= _e('portal.status_page.as_of', ['datetime' => format_datetime($lastUpdated, true)]) ?>
         </p>
 
         <?php if (!$isLoggedIn): ?>
             <div class="mt-md">
-                <a href="/login" class="btn btn-outline btn-sm">Anmelden</a>
+                <a href="/login" class="btn btn-outline btn-sm"><?= _e('portal.status_page.btn_login') ?></a>
             </div>
         <?php endif; ?>
     </header>
@@ -42,7 +42,7 @@ $heroHeadingTag = $isLoggedIn ? 'h2' : 'h1';
     <?php if ($activeBroadcasts !== []): ?>
         <section class="card status-broadcast-section mb-lg">
             <div class="card-header">
-                <h2>Aktuelle Meldungen &amp; Wartungsarbeiten (<?= e(count($activeBroadcasts)) ?>)</h2>
+                <h2><?= _e('portal.status_page.broadcasts_heading', ['count' => count($activeBroadcasts)]) ?></h2>
             </div>
             <div class="status-broadcast-list">
                 <?php foreach ($activeBroadcasts as $idx => $broadcast): ?>
@@ -56,15 +56,15 @@ $heroHeadingTag = $isLoggedIn ? 'h2' : 'h1';
                                     <?= e($broadcast->status->label()) ?>
                                 </span>
                                 <?php if ($broadcast->serviceName !== null): ?>
-                                    <span class="badge badge-neutral">Betrifft: <?= e($broadcast->serviceName) ?></span>
+                                    <span class="badge badge-neutral"><?= _e('portal.status_page.affects_badge', ['service' => $broadcast->serviceName]) ?></span>
                                 <?php endif; ?>
                                 <?php if ($broadcast->pauseSla): ?>
-                                    <span class="badge badge-info" title="Frist pausiert">Frist pausiert</span>
+                                    <span class="badge badge-info" title="<?= _e('portal.status_page.sla_paused_badge') ?>"><?= _e('portal.status_page.sla_paused_badge') ?></span>
                                 <?php endif; ?>
                                 <strong><?= e($broadcast->title) ?></strong>
                             </div>
                             <div class="d-flex align-items-center gap-2 text-muted text-xs">
-                                <span>Beginn: <?= e(\App\Core\View::formatLocal($broadcast->startTime, 'd.m.Y H:i')) ?> Uhr</span>
+                                <span><?= _e('portal.status_page.started_on', ['datetime' => format_datetime($broadcast->startTime)]) ?></span>
                                 <span class="accordion-chevron"><?= svg_icon('chevron-down') ?></span>
                             </div>
                         </summary>
@@ -74,20 +74,20 @@ $heroHeadingTag = $isLoggedIn ? 'h2' : 'h1';
 
                             <div class="broadcast-subscribe-bar">
                                 <div class="text-sm text-muted">
-                                    <strong>Betroffen von dieser Störung?</strong>
-                                    Registriere dich für automatische Updates bei Behebung.
+                                    <strong><?= _e('portal.status_page.affected_question') ?></strong>
+                                    <?= _e('portal.status_page.affected_hint') ?>
                                     <?php if ($broadcast->subscriberCount > 0): ?>
-                                        <span class="text-mono">(<?= e($broadcast->subscriberCount) ?> Abonnent<?= $broadcast->subscriberCount > 1 ? 'en' : '' ?>)</span>
+                                        <span class="text-mono"><?= _e('portal.status_page.subscribers_count', ['count' => $broadcast->subscriberCount]) ?></span>
                                     <?php endif; ?>
                                 </div>
                                 <form method="post" action="/status/subscribe" class="d-flex gap-2 align-items-center">
                                     <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                                     <input type="hidden" name="broadcast_id" value="<?= e($broadcast->id) ?>">
                                     <?php if (!$isLoggedIn): ?>
-                                        <input type="email" name="email" class="form-control form-control-sm" placeholder="Deine E-Mail-Adresse..." required>
+                                        <input type="email" name="email" class="form-control form-control-sm" placeholder="<?= _e('portal.status_page.email_placeholder') ?>" required>
                                     <?php endif; ?>
                                     <button type="submit" class="btn btn-primary btn-sm">
-                                        <?= $isLoggedIn ? 'Ich bin auch betroffen' : 'Benachrichtigen' ?>
+                                        <?= $isLoggedIn ? _e('portal.status_page.btn_me_too') : _e('portal.status_page.btn_notify') ?>
                                     </button>
                                 </form>
                             </div>
@@ -101,24 +101,24 @@ $heroHeadingTag = $isLoggedIn ? 'h2' : 'h1';
     <!-- Übersicht der überwachten Dienste -->
     <section class="card mb-lg">
         <div class="card-header flex-between">
-            <h2>Systeme &amp; Dienste (<?= e(count($services)) ?>)</h2>
+            <h2><?= _e('portal.status_page.services_heading', ['count' => count($services)]) ?></h2>
         </div>
 
         <div class="table-responsive">
             <table class="table table-hover">
                 <thead>
                     <tr>
-                        <th>Dienst</th>
-                        <th>Zuständigkeit</th>
-                        <th>Gerät / System (CI)</th>
-                        <th class="text-center">Status</th>
+                        <th><?= _e('portal.status_page.th_service') ?></th>
+                        <th><?= _e('portal.status_page.th_responsibility') ?></th>
+                        <th><?= _e('portal.status_page.th_ci') ?></th>
+                        <th class="text-center"><?= _e('portal.status_page.th_status') ?></th>
                     </tr>
                 </thead>
                 <tbody>
                     <?php if ($services === []): ?>
                         <tr>
                             <td colspan="4" class="text-center text-muted py-lg">
-                                Derzeit sind keine überwachten Dienste konfiguriert.
+                                <?= _e('portal.status_page.services_empty') ?>
                             </td>
                         </tr>
                     <?php else: ?>
@@ -134,7 +134,7 @@ $heroHeadingTag = $isLoggedIn ? 'h2' : 'h1';
                                 </td>
                                 <td>
                                     <span class="badge badge-neutral">
-                                        <?= e($srv->serviceCenterName ?? 'Allgemein') ?>
+                                        <?= e($srv->serviceCenterName ?? __('portal.status_page.center_fallback')) ?>
                                     </span>
                                 </td>
                                 <td>

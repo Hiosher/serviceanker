@@ -1,4 +1,6 @@
 <?php
+declare(strict_types=1);
+
 /**
  * @var array{
  *     majorIncident: \App\Models\MajorIncident,
@@ -23,12 +25,12 @@ $canClose = \App\Core\Session::hasPermission('major_incident.close')
 ?>
 <div class="page-toolbar no-print">
     <div class="page-toolbar-left">
-        <a href="/major-incidents/<?= e($mi->id) ?>/war-room" class="btn btn-outline btn-sm"><?= svg_icon('arrow-left') ?> Zum War-Room</a>
+        <a href="/major-incidents/<?= e($mi->id) ?>/war-room" class="btn btn-outline btn-sm"><?= svg_icon('arrow-left') ?> <?= _e('problems.major_incidents.pir.btn_back_war_room') ?></a>
         <span class="badge <?= e($mi->currentStatus->badgeClass()) ?>"><?= e($mi->currentStatus->label()) ?></span>
     </div>
     <div class="page-toolbar-right action-group">
         <button type="button" class="btn btn-primary btn-sm" data-print-page="true">
-            <?= svg_icon('file-text') ?> Bericht drucken / PDF-Export
+            <?= svg_icon('file-text') ?> <?= _e('problems.major_incidents.pir.btn_print') ?>
         </button>
     </div>
 </div>
@@ -39,13 +41,13 @@ $canClose = \App\Core\Session::hasPermission('major_incident.close')
     <div class="pir-header">
         <div>
             <div style="font-size:0.85rem;text-transform:uppercase;letter-spacing:0.05em;color:var(--text-muted);font-weight:700;">
-                ServiceAnker &bull; Störungsmanagement (Incident Management)
+                ServiceAnker &bull; <?= _e('problems.major_incidents.pir.header_org_subtitle') ?>
             </div>
             <h3 style="font-size:1.5rem;margin:0.3rem 0;color:var(--text-main);">
-                Nachbetrachtung (Post-Incident Review / PIR)
+                <?= _e('problems.major_incidents.pir.header_title') ?>
             </h3>
             <div style="font-size:1.05rem;font-weight:600;color:var(--primary);">
-                <?= e($mi->ticketNumber ?? 'Großstörung #' . $mi->id) ?>: <?= e($mi->ticketTitle ?? '') ?>
+                <?= e($mi->ticketNumber ?? __('problems.major_incidents.common.incident_id_fallback', ['id' => $mi->id])) ?>: <?= e($mi->ticketTitle ?? '') ?>
             </div>
         </div>
         <div style="text-align:right;">
@@ -53,7 +55,7 @@ $canClose = \App\Core\Session::hasPermission('major_incident.close')
                 <?= e($mi->currentStatus->label()) ?>
             </span>
             <div class="text-muted" style="font-size:0.8rem;margin-top:0.4rem;">
-                Dokumentiert am <?= date('d.m.Y H:i') ?> Uhr
+                <?= _e('problems.major_incidents.pir.documented_at', ['datetime' => format_datetime(new \DateTimeImmutable('now', new \DateTimeZone('UTC')))]) ?>
             </div>
         </div>
     </div>
@@ -61,33 +63,33 @@ $canClose = \App\Core\Session::hasPermission('major_incident.close')
     <!-- Kennzahlen / KPIs -->
     <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(180px, 1fr));gap:1rem;margin-bottom:2rem;background:var(--bg-body);padding:1rem;border-radius:var(--radius);border:1px solid var(--border-color);">
         <div>
-            <div class="text-muted" style="font-size:0.75rem;text-transform:uppercase;font-weight:600;">Ausfallbeginn</div>
+            <div class="text-muted" style="font-size:0.75rem;text-transform:uppercase;font-weight:600;"><?= _e('problems.major_incidents.pir.kpi_started_label') ?></div>
             <div style="font-size:1rem;font-weight:700;margin-top:0.2rem;">
-                <?= e(\App\Core\View::formatLocal($mi->startedAt, 'd.m.Y H:i:s')) ?>
+                <?= e(format_datetime($mi->startedAt, true)) ?>
             </div>
         </div>
         <div>
-            <div class="text-muted" style="font-size:0.75rem;text-transform:uppercase;font-weight:600;">Eindämmung (Mitigation)</div>
+            <div class="text-muted" style="font-size:0.75rem;text-transform:uppercase;font-weight:600;"><?= _e('problems.major_incidents.pir.kpi_mitigation_label') ?></div>
             <div style="font-size:1rem;font-weight:700;margin-top:0.2rem;">
-                <?= $mi->mitigatedAt ? e(\App\Core\View::formatLocal($mi->mitigatedAt, 'd.m.Y H:i:s')) : '–' ?>
+                <?= $mi->mitigatedAt ? e(format_datetime($mi->mitigatedAt, true)) : '–' ?>
             </div>
             <div class="text-muted" style="font-size:0.75rem;">
-                <?= $report['mitigationMins'] !== null ? e($report['mitigationMins']) . ' Min.' : '' ?>
+                <?= $report['mitigationMins'] !== null ? _e('problems.major_incidents.war_room.duration_minutes', ['minutes' => $report['mitigationMins']]) : '' ?>
             </div>
         </div>
         <div>
-            <div class="text-muted" style="font-size:0.75rem;text-transform:uppercase;font-weight:600;">Wiederherstellung (MTTR)</div>
+            <div class="text-muted" style="font-size:0.75rem;text-transform:uppercase;font-weight:600;"><?= _e('problems.major_incidents.pir.kpi_mttr_label') ?></div>
             <div style="font-size:1rem;font-weight:700;color:var(--success);margin-top:0.2rem;">
-                <?= $report['mttrMinutes'] !== null ? e($report['mttrMinutes']) . ' Minuten' : 'Ausstehend' ?>
+                <?= $report['mttrMinutes'] !== null ? _e('problems.major_incidents.pir.mttr_minutes', ['minutes' => $report['mttrMinutes']]) : _e('problems.major_incidents.pir.mttr_pending') ?>
             </div>
             <div class="text-muted" style="font-size:0.75rem;">
-                <?= $mi->resolvedAt ? e(\App\Core\View::formatLocal($mi->resolvedAt, 'H:i:s')) : 'Aktiv' ?>
+                <?= $mi->resolvedAt ? e(\App\Core\LocaleFormatter::formatTime($mi->resolvedAt, true)) : _e('problems.major_incidents.pir.status_active') ?>
             </div>
         </div>
         <div>
-            <div class="text-muted" style="font-size:0.75rem;text-transform:uppercase;font-weight:600;">Incident Commander</div>
+            <div class="text-muted" style="font-size:0.75rem;text-transform:uppercase;font-weight:600;"><?= _e('problems.major_incidents.common.incident_commander') ?></div>
             <div style="font-size:1rem;font-weight:700;margin-top:0.2rem;">
-                <?= e($mi->commanderName ?? 'User #' . $mi->commanderUserId) ?>
+                <?= e($mi->commanderName ?? __('problems.major_incidents.common.user_fallback', ['id' => $mi->commanderUserId])) ?>
             </div>
         </div>
     </div>
@@ -95,7 +97,7 @@ $canClose = \App\Core\Session::hasPermission('major_incident.close')
     <!-- Fachliche Auswirkung & Betroffene Systeme -->
     <div style="margin-bottom:2rem;">
         <h3 class="pir-section-title">
-            1. Fachliche Auswirkung &amp; Geschäftsprozesse (Business Impact)
+            <?= _e('problems.major_incidents.pir.section_impact') ?>
         </h3>
         <div class="pir-impact-box">
             <?= e($mi->businessImpact) ?>
@@ -105,15 +107,15 @@ $canClose = \App\Core\Session::hasPermission('major_incident.close')
     <!-- Krisenteam (Swarm Responders) -->
     <div style="margin-bottom:2rem;">
         <h3 class="pir-section-title">
-            2. Beteiligtes Swarm-Team
+            <?= _e('problems.major_incidents.pir.section_team') ?>
         </h3>
         <table class="table table-hover" style="font-size:0.88rem;">
             <thead>
                 <tr>
-                    <th>Rolle in der Großstörung</th>
-                    <th>Name / Benutzer</th>
-                    <th>E-Mail</th>
-                    <th>Beigetreten am</th>
+                    <th><?= _e('problems.major_incidents.pir.team_th_role') ?></th>
+                    <th><?= _e('problems.major_incidents.pir.team_th_name') ?></th>
+                    <th><?= _e('problems.major_incidents.pir.team_th_email') ?></th>
+                    <th><?= _e('problems.major_incidents.pir.team_th_joined_at') ?></th>
                 </tr>
             </thead>
             <tbody>
@@ -124,9 +126,9 @@ $canClose = \App\Core\Session::hasPermission('major_incident.close')
                                 <?= e($resp->roleInIncident->label()) ?>
                             </span>
                         </td>
-                        <td><strong><?= e($resp->userName ?? 'User #' . $resp->userId) ?></strong></td>
+                        <td><strong><?= e($resp->userName ?? __('problems.major_incidents.common.user_fallback', ['id' => $resp->userId])) ?></strong></td>
                         <td><?= e($resp->userEmail ?? '–') ?></td>
-                        <td><?= e(\App\Core\View::formatLocal($resp->joinedAt, 'd.m.Y H:i:s')) ?></td>
+                        <td><?= e(format_datetime($resp->joinedAt, true)) ?></td>
                     </tr>
                 <?php endforeach; ?>
             </tbody>
@@ -136,7 +138,7 @@ $canClose = \App\Core\Session::hasPermission('major_incident.close')
     <!-- Zusammenfassung & Root Cause -->
     <div style="margin-bottom:2rem;">
         <h3 class="pir-section-title">
-            3. Nachbetrachtung (PIR-Zusammenfassung &amp; Maßnahmen)
+            <?= _e('problems.major_incidents.pir.section_summary') ?>
         </h3>
         <?php if (!empty($mi->pirSummary)): ?>
             <div class="pir-summary-box">
@@ -144,7 +146,7 @@ $canClose = \App\Core\Session::hasPermission('major_incident.close')
             </div>
         <?php else: ?>
             <p class="text-muted" style="font-style:italic;">
-                Noch keine PIR-Zusammenfassung freigegeben.
+                <?= _e('problems.major_incidents.pir.summary_empty') ?>
             </p>
         <?php endif; ?>
 
@@ -153,16 +155,16 @@ $canClose = \App\Core\Session::hasPermission('major_incident.close')
                 <form method="post" action="/major-incidents/<?= e($mi->id) ?>/pir">
                     <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                     <div class="form-group mb-sm">
-                        <label style="font-weight:600;font-size:0.85rem;">PIR-Zusammenfassung &amp; Lessons Learned erfassen *</label>
-                        <textarea name="pir_summary" rows="4" class="form-control" placeholder="Ursache der Störung, eingeleitete Maßnahmen, Workaround, Dauer bis Wiederherstellung und präventive Empfehlungen..." required><?= e($mi->pirSummary ?? '') ?></textarea>
+                        <label style="font-weight:600;font-size:0.85rem;"><?= _e('problems.major_incidents.pir.summary_field_label') ?></label>
+                        <textarea name="pir_summary" rows="4" class="form-control" placeholder="<?= _e('problems.major_incidents.pir.summary_field_placeholder') ?>" required><?= e($mi->pirSummary ?? '') ?></textarea>
                     </div>
                     <div class="form-group mb-sm">
                         <label style="display:flex;align-items:center;gap:0.4rem;font-size:0.85rem;cursor:pointer;">
-                            <input type="checkbox" name="close_basis_ticket" value="1" checked> Basis-Ticket <?= e($mi->ticketNumber) ?> ebenfalls als gelöst markieren
+                            <input type="checkbox" name="close_basis_ticket" value="1" checked> <?= _e('problems.major_incidents.pir.close_basis_ticket_label', ['number' => $mi->ticketNumber ?? __('problems.major_incidents.common.ticket_fallback', ['id' => $mi->ticketId])]) ?>
                         </label>
                     </div>
-                    <button type="submit" class="btn btn-primary btn-sm" data-confirm="PIR jetzt freigeben und Major Incident abschließen?" data-confirm-title="PIR freigeben" data-confirm-type="primary" data-confirm-btn="PIR freigeben">
-                        <?= svg_icon('check-circle') ?> PIR freigeben &amp; Krise offiziell beenden
+                    <button type="submit" class="btn btn-primary btn-sm" data-confirm="<?= _e('problems.major_incidents.pir.close_confirm') ?>" data-confirm-title="<?= _e('problems.major_incidents.pir.close_confirm_title') ?>" data-confirm-type="primary" data-confirm-btn="<?= _e('problems.major_incidents.pir.close_confirm_btn') ?>">
+                        <?= svg_icon('check-circle') ?> <?= _e('problems.major_incidents.pir.btn_approve_close') ?>
                     </button>
                 </form>
             </div>
@@ -172,29 +174,29 @@ $canClose = \App\Core\Session::hasPermission('major_incident.close')
     <!-- Chronologischer Krisen-Zeitstrahl -->
     <div style="margin-bottom:1rem;">
         <h3 class="pir-section-title">
-            4. Chronologischer Ablauf &amp; Entscheidungs-Protokoll
+            <?= _e('problems.major_incidents.pir.section_timeline') ?>
         </h3>
         <table class="table table-hover" style="font-size:0.85rem;">
             <thead>
                 <tr>
-                    <th style="width:140px;">Zeitstempel</th>
-                    <th style="width:140px;">Ereignis-Typ</th>
-                    <th style="width:140px;">Akteur</th>
-                    <th>Beschreibung / Protokollnotiz</th>
+                    <th style="width:140px;"><?= _e('problems.major_incidents.pir.timeline_th_timestamp') ?></th>
+                    <th style="width:140px;"><?= _e('problems.major_incidents.pir.timeline_th_type') ?></th>
+                    <th style="width:140px;"><?= _e('problems.major_incidents.pir.timeline_th_actor') ?></th>
+                    <th><?= _e('problems.major_incidents.pir.timeline_th_description') ?></th>
                 </tr>
             </thead>
             <tbody>
                 <?php foreach ($timeline as $entry): ?>
                     <tr class="<?= $entry->isPinned ? 'pir-pinned-row' : '' ?>">
                         <td class="text-mono" style="font-size:0.8rem;">
-                            <?= e(\App\Core\View::formatLocal($entry->createdAt, 'd.m. H:i:s')) ?>
+                            <?= e(format_datetime($entry->createdAt, true)) ?>
                         </td>
                         <td>
                             <span class="badge <?= e($entry->eventType->badgeClass()) ?>" style="font-size:0.7rem;">
                                 <?= e($entry->eventType->label()) ?>
                             </span>
                         </td>
-                        <td><?= e($entry->userName ?? 'System') ?></td>
+                        <td><?= e($entry->userName ?? __('problems.common.system')) ?></td>
                         <td style="white-space:pre-wrap;line-height:1.4;"><?= e($entry->message) ?></td>
                     </tr>
                 <?php endforeach; ?>
@@ -204,7 +206,7 @@ $canClose = \App\Core\Session::hasPermission('major_incident.close')
 
     <!-- Revisionsvermerk Fußzeile -->
     <div style="border-top:1px solid var(--border-color);padding-top:1rem;margin-top:2rem;font-size:0.75rem;color:var(--text-muted);display:flex;justify-content:space-between;">
-        <div>ServiceAnker Enterprise &bull; Revisionssicheres Audit-Log aktiv</div>
-        <div>Generiert aus der unveränderlichen Major-Incident-Datenbank</div>
+        <div>ServiceAnker Enterprise &bull; <?= _e('problems.major_incidents.pir.footer_audit') ?></div>
+        <div><?= _e('problems.major_incidents.pir.footer_generated') ?></div>
     </div>
 </div>

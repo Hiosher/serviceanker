@@ -6,6 +6,7 @@ namespace App\Controllers\Admin;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
+use App\Core\Translator;
 use App\Core\View;
 use App\DTOs\UpdateAiTaskConfigDto;
 use App\DTOs\UpdateLlmConfigDto;
@@ -34,7 +35,7 @@ final readonly class LlmController
         $installedModels = $this->aiConfigService->listInstalledModels();
 
         View::render('admin/llm/index', [
-            'pageTitle'         => 'Künstliche Intelligenz & LLM-Konfiguration – ServiceAnker',
+            'pageTitle'         => Translator::trans('admin_settings.llm.page_title'),
             'config'            => $config,
             'stats'             => $stats,
             'providers'         => LlmProvider::cases(),
@@ -71,11 +72,11 @@ final readonly class LlmController
                 userAgent:   $request->userAgent()
             );
 
-            Session::flash('success', 'Globale KI-Provider-Konfiguration erfolgreich gespeichert.');
+            Session::flash('success', Translator::trans('admin_settings.llm.flash.config_saved'));
         } catch (ValidationException $e) {
             Session::flash('error', $e->getMessage());
         } catch (Throwable $e) {
-            Session::flash('error', 'Fehler beim Speichern der Konfiguration: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('admin_settings.llm.flash.config_save_error', ['message' => $e->getMessage()]));
         }
 
         Response::redirect('/admin/llm');
@@ -89,7 +90,7 @@ final readonly class LlmController
             $taskRaw = (string) $request->input('task_key', '');
             $task = AiTask::tryFrom($taskRaw);
             if ($task === null) {
-                throw new ValidationException("Ungültiger KI-Task '{$taskRaw}'.");
+                throw new ValidationException(Translator::trans('admin_settings.llm.flash.invalid_task', ['task' => $taskRaw]));
             }
 
             $providerRaw = (string) $request->input('provider', LlmProvider::OLLAMA->value);
@@ -115,11 +116,11 @@ final readonly class LlmController
                 userAgent:   $request->userAgent()
             );
 
-            Session::flash('success', "KI-Aufgabe '{$task->label()}' erfolgreich aktualisiert.");
+            Session::flash('success', Translator::trans('admin_settings.llm.flash.task_updated', ['task' => $task->label()]));
         } catch (ValidationException $e) {
             Session::flash('error', $e->getMessage());
         } catch (Throwable $e) {
-            Session::flash('error', 'Fehler beim Speichern der Task-Konfiguration: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('admin_settings.llm.flash.task_save_error', ['message' => $e->getMessage()]));
         }
 
         Response::redirect('/admin/llm#task-' . ($taskRaw ?? ''));
@@ -133,7 +134,7 @@ final readonly class LlmController
             $taskRaw = (string) $request->input('task_key', '');
             $task = AiTask::tryFrom($taskRaw);
             if ($task === null) {
-                throw new ValidationException('Ungültiger KI-Task.');
+                throw new ValidationException(Translator::trans('admin_settings.llm.flash.invalid_task_short'));
             }
 
             $this->aiConfigService->resetTaskPrompt(
@@ -143,9 +144,9 @@ final readonly class LlmController
                 userAgent:   $request->userAgent()
             );
 
-            Session::flash('success', "System-Prompt für '{$task->label()}' auf Standard zurückgesetzt.");
+            Session::flash('success', Translator::trans('admin_settings.llm.flash.prompt_reset', ['task' => $task->label()]));
         } catch (Throwable $e) {
-            Session::flash('error', 'Fehler beim Zurücksetzen: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('admin_settings.llm.flash.reset_error', ['message' => $e->getMessage()]));
         }
 
         Response::redirect('/admin/llm#task-' . ($taskRaw ?? ''));

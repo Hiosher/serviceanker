@@ -5,6 +5,7 @@ namespace App\Controllers;
 
 use App\Core\Request;
 use App\Core\Session;
+use App\Core\Translator;
 use App\Core\View;
 use App\DTOs\AuditLogFilterDto;
 use App\Enums\IrmEntitlementStatus;
@@ -64,7 +65,7 @@ final readonly class DashboardController
         }
 
         View::render('dashboard/index', [
-            'pageTitle'       => 'Dashboard – ServiceAnker',
+            'pageTitle'       => Translator::trans('portal.page_titles.dashboard'),
             'activeUserCount' => $this->authService->countActiveUsers(),
             'auditLogCount'   => $this->auditLoggerService->countAll(),
             'ticketStats'     => $this->ticketService->getSummaryStatsForUser($userId, $canViewAll),

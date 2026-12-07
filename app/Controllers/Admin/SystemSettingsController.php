@@ -7,6 +7,7 @@ use App\Core\Database;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
+use App\Core\Translator;
 use App\Core\View;
 use App\DTOs\Csat\CsatConfigurationDto;
 use App\DTOs\Documentation\SaveDocumentationVisibilityDto;
@@ -221,7 +222,7 @@ final class SystemSettingsController
         $detectedDbEnv = $this->grantGeneratorService->detectEnvironment((string) $request->server('SERVER_SOFTWARE', ''));
 
         View::render('admin/settings/index', [
-            'pageTitle'                   => 'Systemeinstellungen & Komponenten-Status – ServiceAnker',
+            'pageTitle'                   => Translator::trans('admin_settings.settings.page_title'),
             'config'                      => $csatConfig,
             'sslSettings'                 => $sslSettings,
             'systemHealth'                => $systemHealth,
@@ -261,7 +262,7 @@ final class SystemSettingsController
     {
         $userId      = (int) Session::get('user_id', 0);
         $currentUser = (array) Session::get('user', []);
-        $actorName   = (string) ($currentUser['full_name'] ?? $currentUser['username'] ?? 'Administrator');
+        $actorName   = (string) ($currentUser['full_name'] ?? $currentUser['username'] ?? Translator::trans('admin_settings.common.administrator'));
         $action      = (string) $request->input('action', '');
 
         try {
@@ -269,21 +270,21 @@ final class SystemSettingsController
                 $this->maintenanceService->enable(
                     actorUserId: $userId,
                     actorName:   $actorName,
-                    reason:      'Planmäßige Systemwartung',
+                    reason:      Translator::trans('admin_settings.maintenance.default_reason'),
                     ipAddress:   $request->ip(),
                     userAgent:   $request->userAgent(),
                 );
-                Session::flash('success', 'Wartungsmodus aktiviert (/storage/maintenance.flag gesetzt). Bitte warte die Ruhe-Prüfung ab, bevor du Wartungsarbeiten startest.');
+                Session::flash('success', Translator::trans('admin_settings.maintenance.flash_enabled'));
             } else {
                 $this->maintenanceService->disable(
                     actorUserId: $userId,
                     ipAddress:   $request->ip(),
                     userAgent:   $request->userAgent(),
                 );
-                Session::flash('success', 'Wartungsmodus beendet (/storage/maintenance.flag entfernt). Das System befindet sich wieder im regulären Normalbetrieb.');
+                Session::flash('success', Translator::trans('admin_settings.maintenance.flash_disabled'));
             }
         } catch (Throwable $e) {
-            Session::flash('error', 'Fehler beim Umschalten des Wartungsmodus: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('admin_settings.maintenance.flash_toggle_error', ['message' => $e->getMessage()]));
         }
 
         Response::redirect('/admin/settings?tab=maintenance');
@@ -308,11 +309,11 @@ final class SystemSettingsController
                 userAgent:   $request->userAgent(),
             );
 
-            Session::flash('success', 'Die globalen CSAT-Systemeinstellungen wurden erfolgreich gespeichert.');
+            Session::flash('success', Translator::trans('admin_settings.csat.flash_saved'));
         } catch (ValidationException $e) {
             Session::flash('error', $e->getMessage());
         } catch (Throwable $e) {
-            Session::flash('error', 'Fehler beim Speichern der CSAT-Einstellungen: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('admin_settings.csat.flash_error', ['message' => $e->getMessage()]));
         }
 
         Response::redirect('/admin/settings?tab=csat');
@@ -372,12 +373,12 @@ final class SystemSettingsController
                 userAgent:   $request->userAgent(),
             );
 
-            $cn = $details->commonName ?? 'Zertifikat';
-            Session::flash('success', "Das SSL/TLS-Zertifikat für \"{$cn}\" wurde erfolgreich installiert und kryptografisch validiert.");
+            $cn = $details->commonName ?? Translator::trans('admin_settings.ssl.certificate_fallback');
+            Session::flash('success', Translator::trans('admin_settings.ssl.flash_cert_saved', ['cn' => $cn]));
         } catch (ValidationException $e) {
             Session::flash('error', $e->getMessage());
         } catch (Throwable $e) {
-            Session::flash('error', 'Fehler beim Installieren des SSL-Zertifikats: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('admin_settings.ssl.flash_cert_error', ['message' => $e->getMessage()]));
         }
 
         Response::redirect('/admin/settings?tab=ssl');
@@ -394,9 +395,9 @@ final class SystemSettingsController
                 userAgent:   $request->userAgent(),
             );
 
-            Session::flash('success', 'Das SSL/TLS-Zertifikat wurde erfolgreich entfernt. Die HTTPS-Erzwingung wurde sicherheitshalber deaktiviert.');
+            Session::flash('success', Translator::trans('admin_settings.ssl.flash_cert_deleted'));
         } catch (Throwable $e) {
-            Session::flash('error', 'Fehler beim Entfernen des Zertifikats: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('admin_settings.ssl.flash_cert_delete_error', ['message' => $e->getMessage()]));
         }
 
         Response::redirect('/admin/settings?tab=ssl');
@@ -422,11 +423,11 @@ final class SystemSettingsController
                 userAgent:   $request->userAgent(),
             );
 
-            Session::flash('success', 'Die HTTPS- und HSTS-Einstellungen wurden erfolgreich aktualisiert.');
+            Session::flash('success', Translator::trans('admin_settings.ssl.flash_https_saved'));
         } catch (ValidationException $e) {
             Session::flash('error', $e->getMessage());
         } catch (Throwable $e) {
-            Session::flash('error', 'Fehler beim Speichern der HTTPS-Einstellungen: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('admin_settings.ssl.flash_https_error', ['message' => $e->getMessage()]));
         }
 
         Response::redirect('/admin/settings?tab=ssl');
@@ -599,7 +600,7 @@ final class SystemSettingsController
 
         $module = SystemModule::tryFrom($moduleKey);
         if ($module === null) {
-            Session::flash('error', "Ungültiges Modul angegeben: '{$moduleKey}'.");
+            Session::flash('error', Translator::trans('admin_settings.modules.flash.invalid_module', ['module' => $moduleKey]));
             Response::redirect('/admin/settings?tab=modules');
         }
 
@@ -615,12 +616,14 @@ final class SystemSettingsController
 
             $this->moduleService->requestStateChange($dto);
 
-            $stateLabel = $requestedState ? 'Aktivierung' : 'Deaktivierung';
-            Session::flash('success', "Antrag auf {$stateLabel} des Moduls '{$module->label()}' erfolgreich eingereicht. Ein zweiter Administrator muss diesen Antrag im Vier-Augen-Prinzip prüfen.");
+            $msgKey = $requestedState
+                ? 'admin_settings.modules.flash.request_enable_submitted'
+                : 'admin_settings.modules.flash.request_disable_submitted';
+            Session::flash('success', Translator::trans($msgKey, ['module' => $module->label()]));
         } catch (ValidationException $e) {
             Session::flash('error', $e->getMessage());
         } catch (Throwable $e) {
-            Session::flash('error', 'Fehler beim Einreichen des Freigabeantrags: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('admin_settings.modules.flash.request_error', ['message' => $e->getMessage()]));
         }
 
         Response::redirect('/admin/settings?tab=modules');
@@ -645,7 +648,7 @@ final class SystemSettingsController
         };
 
         if ($decision === null) {
-            Session::flash('error', 'Ungültige Entscheidung übermittelt.');
+            Session::flash('error', Translator::trans('admin_settings.modules.flash.invalid_decision'));
             Response::redirect('/admin/settings?tab=modules');
         }
 
@@ -662,14 +665,14 @@ final class SystemSettingsController
             $updated = $this->moduleService->reviewStateChange($dto);
 
             $msg = $decision === ModuleRequestStatus::APPROVED
-                ? "Der Freigabeantrag für '{$updated->module->label()}' wurde erfolgreich genehmigt und der Status aktiviert."
-                : "Der Freigabeantrag für '{$updated->module->label()}' wurde abgelehnt.";
+                ? Translator::trans('admin_settings.modules.flash.review_approved', ['module' => $updated->module->label()])
+                : Translator::trans('admin_settings.modules.flash.review_rejected', ['module' => $updated->module->label()]);
 
             Session::flash('success', $msg);
         } catch (DomainException|ValidationException $e) {
             Session::flash('error', $e->getMessage());
         } catch (Throwable $e) {
-            Session::flash('error', 'Fehler bei der Zweitprüfung: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('admin_settings.modules.flash.review_error', ['message' => $e->getMessage()]));
         }
 
         Response::redirect('/admin/settings?tab=modules');
@@ -698,9 +701,9 @@ final class SystemSettingsController
                 );
             }
 
-            Session::flash('success', 'Startseiten-Widget-Konfiguration erfolgreich aktualisiert.');
+            Session::flash('success', Translator::trans('admin_settings.dashboard.flash_saved'));
         } catch (Throwable $e) {
-            Session::flash('error', 'Fehler beim Speichern der Dashboard-Widgets: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('admin_settings.dashboard.flash_error', ['message' => $e->getMessage()]));
         }
 
         Response::redirect('/admin/settings?tab=dashboard');
@@ -728,9 +731,9 @@ final class SystemSettingsController
                 userAgent:     $request->userAgent(),
             ));
 
-            Session::flash('success', 'Sichtbarkeit der Benutzer-Handbücher erfolgreich gespeichert.');
+            Session::flash('success', Translator::trans('admin_settings.docs.flash_visibility_saved'));
         } catch (Throwable $e) {
-            Session::flash('error', 'Fehler beim Speichern der Handbuch-Sichtbarkeit: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('admin_settings.docs.flash_visibility_error', ['message' => $e->getMessage()]));
         }
 
         Response::redirect('/admin/settings?tab=documentation');
@@ -774,12 +777,12 @@ final class SystemSettingsController
                 userAgent:   $request->userAgent(),
             );
 
-            $modeLabel = $mode === StateMachineMode::CUSTOM
-                ? 'Individuelle Statusübergänge aktiv'
-                : 'Striktes ITIL-v4-Regelwerk aktiv';
-            Session::flash('success', "Ticket-Statusübergänge wurden erfolgreich gespeichert ({$modeLabel}).");
+            $flashKey = $mode === StateMachineMode::CUSTOM
+                ? 'admin_settings.transitions.flash_saved_custom'
+                : 'admin_settings.transitions.flash_saved_itil';
+            Session::flash('success', Translator::trans($flashKey));
         } catch (Throwable $e) {
-            Session::flash('error', 'Fehler beim Speichern der Statusübergänge: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('admin_settings.transitions.flash_save_error', ['message' => $e->getMessage()]));
         }
 
         Response::redirect('/admin/settings?tab=transitions');
@@ -799,9 +802,9 @@ final class SystemSettingsController
                 userAgent:   $request->userAgent(),
             );
 
-            Session::flash('success', 'Die Ticket-Statusübergänge wurden auf das strikte ITIL-v4-Standardregelwerk zurückgesetzt.');
+            Session::flash('success', Translator::trans('admin_settings.transitions.flash_reset'));
         } catch (Throwable $e) {
-            Session::flash('error', 'Fehler beim Zurücksetzen der Statusübergänge: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('admin_settings.transitions.flash_reset_error', ['message' => $e->getMessage()]));
         }
 
         Response::redirect('/admin/settings?tab=transitions');
@@ -828,9 +831,9 @@ final class SystemSettingsController
                 ua:          $request->userAgent(),
             );
 
-            Session::flash('success', 'Die Vorgaben für das Beschaffungs- und Compliance-PDF-Dossier wurden erfolgreich gespeichert.');
+            Session::flash('success', Translator::trans('admin_settings.procurement.flash_saved'));
         } catch (Throwable $e) {
-            Session::flash('error', 'Fehler beim Speichern der Beschaffungs-PDF-Einstellungen: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('admin_settings.procurement.flash_error', ['message' => $e->getMessage()]));
         }
 
         Response::redirect('/admin/settings?tab=procurement');
@@ -870,12 +873,12 @@ final class SystemSettingsController
 
             Session::flash(
                 'success',
-                "Das globale Farbschema wurde erfolgreich auf „{$saved->colorScheme->label()}“ aktualisiert."
+                Translator::trans('admin_settings.appearance.flash_saved', ['scheme' => $saved->colorScheme->label()])
             );
         } catch (ValidationException $e) {
             Session::flash('error', $e->getMessage());
         } catch (Throwable $e) {
-            Session::flash('error', 'Fehler beim Speichern des Farbschemas: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('admin_settings.appearance.flash_error', ['message' => $e->getMessage()]));
         }
 
         Response::redirect('/admin/settings?tab=appearance');

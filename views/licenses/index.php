@@ -1,4 +1,5 @@
 <?php
+declare(strict_types=1);
 /**
  * @var list<\App\Models\SoftwareLicense> $licenses
  * @var array{
@@ -11,18 +12,20 @@
  * } $overview
  * @var string $searchQuery
  */
+$complianceRate = (float) $overview['complianceRate'];
+$complianceRateFormatted = format_number($complianceRate, floor($complianceRate) === $complianceRate ? 0 : 1);
 ?>
 <div class="page-toolbar">
     <div class="page-toolbar-left">
-        <span class="badge badge-neutral"><?= (int) count($licenses) ?> Lizenzpools</span>
+        <span class="badge badge-neutral"><?= _e('cmdb.licenses.index.count_badge', ['count' => count($licenses)]) ?></span>
     </div>
     <div class="page-toolbar-right action-group">
         <a href="/contracts" class="btn btn-outline btn-sm">
-            <?= svg_icon('file-text') ?> IT-Verträge
+            <?= svg_icon('file-text') ?> <?= _e('cmdb.licenses.index.btn_contracts') ?>
         </a>
         <?php if (\App\Core\Session::hasPermission('license.manage')): ?>
             <a href="/licenses/create" class="btn btn-primary btn-sm">
-                <?= svg_icon('plus') ?> Neuer Lizenzpool
+                <?= svg_icon('plus') ?> <?= _e('cmdb.licenses.index.btn_new_pool') ?>
             </a>
         <?php endif; ?>
     </div>
@@ -30,57 +33,57 @@
 
 <div class="sam-kpi-grid">
     <div class="card stat-card">
-        <div class="stat-label">Erfasste Lizenzpools</div>
+        <div class="stat-label"><?= _e('cmdb.licenses.index.kpi_pools_label') ?></div>
         <div class="stat-value"><?= (int) $overview['totalLicenses'] ?></div>
-        <div class="stat-meta"><?= (int) $overview['totalAllocatedSeats'] ?> Lizenzen gesamt</div>
+        <div class="stat-meta"><?= _e('cmdb.licenses.index.kpi_pools_meta', ['seats' => (int) $overview['totalAllocatedSeats']]) ?></div>
     </div>
 
     <div class="card stat-card">
-        <div class="stat-label">Zugewiesene Lizenzen (Seats)</div>
+        <div class="stat-label"><?= _e('cmdb.licenses.index.kpi_assigned_label') ?></div>
         <div class="stat-value"><?= (int) $overview['totalAssignedSeats'] ?></div>
-        <div class="stat-meta">An Benutzer &amp; Endgeräte</div>
+        <div class="stat-meta"><?= _e('cmdb.licenses.index.kpi_assigned_meta') ?></div>
     </div>
 
     <div class="card stat-card">
-        <div class="stat-label">Konformitätsquote</div>
-        <div class="stat-value <?= $overview['complianceRate'] < 100 ? 'text-warning' : 'text-success' ?>">
-            <?= e((string) $overview['complianceRate']) ?>%
+        <div class="stat-label"><?= _e('cmdb.licenses.index.kpi_compliance_label') ?></div>
+        <div class="stat-value <?= $complianceRate < 100 ? 'text-warning' : 'text-success' ?>">
+            <?= e($complianceRateFormatted) ?>%
         </div>
-        <div class="stat-meta">Soll-Ist-Abgleich</div>
+        <div class="stat-meta"><?= _e('cmdb.licenses.index.kpi_compliance_meta') ?></div>
     </div>
 
     <div class="card stat-card <?= $overview['totalOverbookedLicenses'] > 0 ? 'kpi-accent-danger' : '' ?>">
-        <div class="stat-label">Unterdeckte Pools</div>
+        <div class="stat-label"><?= _e('cmdb.licenses.index.kpi_overbooked_label') ?></div>
         <div class="stat-value <?= $overview['totalOverbookedLicenses'] > 0 ? 'text-danger' : 'text-success' ?>">
             <?= (int) $overview['totalOverbookedLicenses'] ?>
         </div>
         <div class="stat-meta">
-            <?= $overview['totalOverbookedLicenses'] > 0 ? 'Prüfrisiko erkannt' : 'Keine Unterlizenzierung' ?>
+            <?= $overview['totalOverbookedLicenses'] > 0 ? _e('cmdb.licenses.index.kpi_overbooked_risk') : _e('cmdb.licenses.index.kpi_overbooked_ok') ?>
         </div>
     </div>
 </div>
 
 <?php if (!empty($overview['underlicensedPools'])): ?>
     <div class="alert alert-error mb-lg" role="alert">
-        <strong>Unterlizenzierung festgestellt:</strong>
-        In folgenden Lizenzpools übersteigt die Anzahl der Zuweisungen die vertraglich vereinbarte Lizenzmenge:
+        <strong><?= _e('cmdb.licenses.index.alert_underlicensed_title') ?></strong>
+        <?= _e('cmdb.licenses.index.alert_underlicensed_pre') ?>
         <strong>
-            <?= implode(', ', array_map(static fn($p) => e($p->name) . ' (' . (int) $p->assignedCount . '/' . (int) $p->totalQuantity . ')', $overview['underlicensedPools'])) ?>
+            <?= implode(', ', array_map(static fn($p): string => e($p->name) . ' (' . (int) $p->assignedCount . '/' . (int) $p->totalQuantity . ')', $overview['underlicensedPools'])) ?>
         </strong>.
-        Bitte weise zusätzliche Lizenzen zu oder entziehe ungenutzte Zuweisungen.
+        <?= _e('cmdb.licenses.index.alert_underlicensed_post') ?>
     </div>
 <?php endif; ?>
 
 <div class="card filter-card mb-lg">
     <form method="get" action="/licenses" class="filter-bar">
         <div class="form-group filter-field-search">
-            <label for="filter-q">Suche</label>
-            <input type="text" id="filter-q" name="q" class="form-control form-control-sm" placeholder="Softwarename, Hersteller…" value="<?= e($searchQuery) ?>">
+            <label for="filter-q"><?= _e('cmdb.common.label_search') ?></label>
+            <input type="text" id="filter-q" name="q" class="form-control form-control-sm" placeholder="<?= _e('cmdb.licenses.index.filter_search_ph') ?>" value="<?= e($searchQuery) ?>">
         </div>
         <div class="filter-actions">
-            <button type="submit" class="btn btn-secondary btn-sm"><?= svg_icon('search') ?> Filtern</button>
+            <button type="submit" class="btn btn-secondary btn-sm"><?= svg_icon('search') ?> <?= _e('cmdb.common.btn_filter') ?></button>
             <?php if ($searchQuery !== ''): ?>
-                <a href="/licenses" class="btn btn-outline btn-sm">Zurücksetzen</a>
+                <a href="/licenses" class="btn btn-outline btn-sm"><?= _e('cmdb.common.btn_reset') ?></a>
             <?php endif; ?>
         </div>
     </form>
@@ -91,21 +94,21 @@
         <table class="table table-hover mb-0">
             <thead>
                 <tr>
-                    <th>Software-Name</th>
-                    <th>Hersteller</th>
-                    <th>Lizenzmodell</th>
-                    <th>Vertrag</th>
-                    <th>Laufzeit</th>
-                    <th>Lizenzen (Gesamt / Belegt / Frei)</th>
-                    <th>Auslastung</th>
-                    <th>Konformität</th>
-                    <th class="text-right">Aktionen</th>
+                    <th><?= _e('cmdb.licenses.index.col_name') ?></th>
+                    <th><?= _e('cmdb.licenses.index.col_publisher') ?></th>
+                    <th><?= _e('cmdb.licenses.index.col_model') ?></th>
+                    <th><?= _e('cmdb.licenses.index.col_contract') ?></th>
+                    <th><?= _e('cmdb.licenses.index.col_term') ?></th>
+                    <th><?= _e('cmdb.licenses.index.col_quantities') ?></th>
+                    <th><?= _e('cmdb.licenses.index.col_utilization') ?></th>
+                    <th><?= _e('cmdb.licenses.index.col_compliance') ?></th>
+                    <th class="text-right"><?= _e('cmdb.common.label_actions') ?></th>
                 </tr>
             </thead>
             <tbody>
                 <?php if (empty($licenses)): ?>
                     <tr>
-                        <td colspan="9" class="empty-cell">Keine Lizenzpools erfasst.</td>
+                        <td colspan="9" class="empty-cell"><?= _e('cmdb.licenses.index.empty') ?></td>
                     </tr>
                 <?php else: ?>
                     <?php foreach ($licenses as $license): ?>
@@ -126,7 +129,7 @@
                             <td>
                                 <?php if ($license->contractId): ?>
                                     <a href="/contracts/<?= (int) $license->contractId ?>" class="text-mono">
-                                        <?= e($license->contractNumber ?? ('CTR #' . (int) $license->contractId)) ?>
+                                        <?= e($license->contractNumber ?? __('cmdb.common.contract_short_fallback', ['id' => (int) $license->contractId])) ?>
                                     </a>
                                 <?php else: ?>
                                     <span class="text-muted">–</span>
@@ -134,9 +137,9 @@
                             </td>
                             <td>
                                 <?php if ($license->expiryDate): ?>
-                                    <?= e(\App\Core\View::formatLocal($license->expiryDate, 'd.m.Y')) ?>
+                                    <?= e(format_date($license->expiryDate)) ?>
                                 <?php else: ?>
-                                    <span class="text-muted">Unbefristet</span>
+                                    <span class="text-muted"><?= _e('cmdb.common.label_unlimited') ?></span>
                                 <?php endif; ?>
                             </td>
                             <td>
@@ -156,15 +159,15 @@
                             </td>
                             <td>
                                 <?php if ($license->isOverbooked()): ?>
-                                    <span class="badge badge-danger">Unterdeckt</span>
+                                    <span class="badge badge-danger"><?= _e('cmdb.licenses.index.status_underlicensed') ?></span>
                                 <?php elseif ($license->assignedCount === $license->totalQuantity): ?>
-                                    <span class="badge badge-warning">Ausgeschöpft</span>
+                                    <span class="badge badge-warning"><?= _e('cmdb.licenses.index.status_exhausted') ?></span>
                                 <?php else: ?>
-                                    <span class="badge badge-success">Konform</span>
+                                    <span class="badge badge-success"><?= _e('cmdb.licenses.index.status_compliant') ?></span>
                                 <?php endif; ?>
                             </td>
                             <td class="text-right">
-                                <a href="/licenses/<?= (int) $license->id ?>" class="btn btn-outline btn-xs">Details</a>
+                                <a href="/licenses/<?= (int) $license->id ?>" class="btn btn-outline btn-xs"><?= _e('cmdb.common.btn_details') ?></a>
                             </td>
                         </tr>
                     <?php endforeach; ?>

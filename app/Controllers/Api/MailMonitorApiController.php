@@ -7,6 +7,7 @@ namespace App\Controllers\Api;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
+use App\Core\Translator;
 use App\Exceptions\ValidationException;
 use App\Services\MailMonitorService;
 use Throwable;
@@ -20,13 +21,13 @@ final readonly class MailMonitorApiController
     public function retryQueue(Request $request): void
     {
         $id        = (int) $request->param('id');
-        $userId    = (int) (Session::get('user_id') ?? 1);
+        $userId    = (int) (Session::get('user_id') ?? 0);
         $userRole  = (string) (Session::get('role_slug') ?? 'agent');
         $ipAddress = (string) ($request->server['REMOTE_ADDR'] ?? '127.0.0.1');
         $userAgent = (string) ($request->server['HTTP_USER_AGENT'] ?? 'WebGUI');
 
         if ($id <= 0) {
-            Response::jsonError('Ungültige Queue-ID.', 400);
+            Response::jsonError(Translator::trans('emails.admin.messages.api_invalid_queue_id'), 400);
         }
 
         try {
@@ -41,18 +42,18 @@ final readonly class MailMonitorApiController
             Response::jsonSuccess([
                 'queue_id' => $id,
                 'retried'  => $success,
-                'message'  => "Queue-Eintrag #{$id} wurde erfolgreich zur erneuten Zustellung eingereiht.",
+                'message'  => Translator::trans('emails.admin.messages.api_queue_retried', ['id' => $id]),
             ]);
         } catch (ValidationException $e) {
             Response::jsonError($e->getMessage(), 422);
         } catch (Throwable $e) {
-            Response::jsonError('Fehler beim Retry: ' . $e->getMessage(), 500);
+            Response::jsonError(Translator::trans('emails.admin.messages.api_retry_error', ['message' => $e->getMessage()]), 500);
         }
     }
 
     public function retryFailedBatch(Request $request): void
     {
-        $userId    = (int) (Session::get('user_id') ?? 1);
+        $userId    = (int) (Session::get('user_id') ?? 0);
         $userRole  = (string) (Session::get('role_slug') ?? 'agent');
         $ipAddress = (string) ($request->server['REMOTE_ADDR'] ?? '127.0.0.1');
         $userAgent = (string) ($request->server['HTTP_USER_AGENT'] ?? 'WebGUI');
@@ -71,26 +72,26 @@ final readonly class MailMonitorApiController
 
             Response::jsonSuccess([
                 'retried_count' => $count,
-                'message'       => "{$count} fehlgeschlagene E-Mail(s) wurden erneut zur Zustellung eingereiht.",
+                'message'       => Translator::trans('emails.admin.messages.api_batch_retried', ['count' => $count]),
             ]);
         } catch (ValidationException $e) {
             Response::jsonError($e->getMessage(), 422);
         } catch (Throwable $e) {
-            Response::jsonError('Fehler beim Sammel-Retry: ' . $e->getMessage(), 500);
+            Response::jsonError(Translator::trans('emails.admin.messages.api_batch_retry_error', ['message' => $e->getMessage()]), 500);
         }
     }
 
     public function cancelQueue(Request $request): void
     {
         $id        = (int) $request->param('id');
-        $userId    = (int) (Session::get('user_id') ?? 1);
+        $userId    = (int) (Session::get('user_id') ?? 0);
         $userRole  = (string) (Session::get('role_slug') ?? 'agent');
         $reason    = trim((string) $request->input('reason', '')) ?: null;
         $ipAddress = (string) ($request->server['REMOTE_ADDR'] ?? '127.0.0.1');
         $userAgent = (string) ($request->server['HTTP_USER_AGENT'] ?? 'WebGUI');
 
         if ($id <= 0) {
-            Response::jsonError('Ungültige Queue-ID.', 400);
+            Response::jsonError(Translator::trans('emails.admin.messages.api_invalid_queue_id'), 400);
         }
 
         try {
@@ -106,19 +107,19 @@ final readonly class MailMonitorApiController
             Response::jsonSuccess([
                 'queue_id'  => $id,
                 'cancelled' => $success,
-                'message'   => "Queue-Eintrag #{$id} wurde erfolgreich storniert.",
+                'message'   => Translator::trans('emails.admin.messages.api_queue_cancelled', ['id' => $id]),
             ]);
         } catch (ValidationException $e) {
             Response::jsonError($e->getMessage(), 422);
         } catch (Throwable $e) {
-            Response::jsonError('Fehler beim Abbrechen der Nachricht: ' . $e->getMessage(), 500);
+            Response::jsonError(Translator::trans('emails.admin.messages.api_cancel_error', ['message' => $e->getMessage()]), 500);
         }
     }
 
     public function reprocessIngest(Request $request): void
     {
         $id        = (int) $request->param('id');
-        $userId    = (int) (Session::get('user_id') ?? 1);
+        $userId    = (int) (Session::get('user_id') ?? 0);
         $userRole  = (string) (Session::get('role_slug') ?? 'agent');
         $ipAddress = (string) ($request->server['REMOTE_ADDR'] ?? '127.0.0.1');
         $userAgent = (string) ($request->server['HTTP_USER_AGENT'] ?? 'WebGUI');
@@ -128,7 +129,7 @@ final readonly class MailMonitorApiController
         $customComment         = trim((string) $request->input('custom_comment', '')) ?: null;
 
         if ($id <= 0) {
-            Response::jsonError('Ungültige Ingest-Log-ID.', 400);
+            Response::jsonError(Translator::trans('emails.admin.messages.api_invalid_ingest_id'), 400);
         }
 
         try {
@@ -145,12 +146,12 @@ final readonly class MailMonitorApiController
             Response::jsonSuccess([
                 'ingest_log_id' => $id,
                 'ticket_id'     => $ticketId,
-                'message'       => "E-Mail wurde erfolgreich reprozessiert. Ticket #{$ticketId} wurde aktualisiert bzw. angelegt.",
+                'message'       => Translator::trans('emails.admin.messages.api_ingest_reprocessed', ['ticketId' => $ticketId]),
             ]);
         } catch (ValidationException $e) {
             Response::jsonError($e->getMessage(), 422);
         } catch (Throwable $e) {
-            Response::jsonError('Fehler beim Reprozessieren der E-Mail: ' . $e->getMessage(), 500);
+            Response::jsonError(Translator::trans('emails.admin.messages.api_reprocess_error', ['message' => $e->getMessage()]), 500);
         }
     }
 }

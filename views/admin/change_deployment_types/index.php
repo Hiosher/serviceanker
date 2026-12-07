@@ -18,12 +18,12 @@ $csrfToken = \App\Core\Session::getCsrfToken();
 ?>
 <div class="card">
     <div class="card-header flex-between">
-        <span class="badge badge-neutral"><?= (int) count($deploymentTypes) ?> Ausbringungstypen</span>
+        <span class="badge badge-neutral"><?= _e('admin_templates.deployment_types.index.count_badge', ['count' => count($deploymentTypes)]) ?></span>
         <div class="action-group">
-            <a href="/changes" class="btn btn-outline btn-sm">Zur Änderungsübersicht</a>
+            <a href="/changes" class="btn btn-outline btn-sm"><?= _e('admin_templates.deployment_types.index.back_to_changes_overview') ?></a>
             <?php if ($canManage): ?>
                 <button type="button" class="btn btn-primary btn-sm" data-modal-open="modal-deployment-type">
-                    <?= svg_icon('plus') ?> Neuer Ausbringungstyp
+                    <?= svg_icon('plus') ?> <?= _e('admin_templates.deployment_types.index.btn_new') ?>
                 </button>
             <?php endif; ?>
         </div>
@@ -33,13 +33,13 @@ $csrfToken = \App\Core\Session::getCsrfToken();
             <table class="table table-hover mb-0">
                 <thead>
                     <tr>
-                        <th class="adm-dep-col-sort">Sort.</th>
-                        <th>Ausbringungstyp</th>
-                        <th>Standard-Risiko</th>
-                        <th>CAB-Pflicht</th>
-                        <th>Status</th>
+                        <th class="adm-dep-col-sort"><?= _e('admin_templates.common.sort_short') ?></th>
+                        <th><?= _e('admin_templates.deployment_types.index.th_deployment_type') ?></th>
+                        <th><?= _e('admin_templates.deployment_types.index.th_default_risk') ?></th>
+                        <th><?= _e('admin_templates.deployment_types.index.th_cab_required') ?></th>
+                        <th><?= _e('admin_templates.common.status') ?></th>
                         <?php if ($canManage): ?>
-                            <th class="text-right">Aktionen</th>
+                            <th class="text-right"><?= _e('admin_templates.common.actions') ?></th>
                         <?php endif; ?>
                     </tr>
                 </thead>
@@ -47,7 +47,7 @@ $csrfToken = \App\Core\Session::getCsrfToken();
                     <?php if ($deploymentTypes === []): ?>
                         <tr>
                             <td colspan="<?= $canManage ? 6 : 5 ?>" class="empty-cell">
-                                Keine Ausbringungstypen vorhanden.
+                                <?= _e('admin_templates.deployment_types.index.empty_standalone') ?>
                             </td>
                         </tr>
                     <?php else: ?>
@@ -75,27 +75,27 @@ $csrfToken = \App\Core\Session::getCsrfToken();
                                 </td>
                                 <td>
                                     <?php if ($dt->requiresCabByDefault): ?>
-                                        <span class="badge badge-warning">Ja (CAB)</span>
+                                        <span class="badge badge-warning"><?= _e('admin_templates.deployment_types.index.cab_yes') ?></span>
                                     <?php else: ?>
-                                        <span class="badge badge-neutral">Optional</span>
+                                        <span class="badge badge-neutral"><?= _e('admin_templates.common.optional') ?></span>
                                     <?php endif; ?>
                                 </td>
                                 <td>
                                     <?php if ($dt->isActive): ?>
-                                        <span class="badge badge-success">Aktiv</span>
+                                        <span class="badge badge-success"><?= _e('admin_templates.common.active') ?></span>
                                     <?php else: ?>
-                                        <span class="badge badge-neutral">Inaktiv</span>
+                                        <span class="badge badge-neutral"><?= _e('admin_templates.common.inactive') ?></span>
                                     <?php endif; ?>
                                 </td>
                                 <?php if ($canManage): ?>
                                     <td class="text-right adm-dep-actions-cell">
                                         <div class="action-group">
-                                            <a href="/admin/change-deployment-types?edit=<?= (int) $dt->id ?>" class="btn btn-sm btn-outline" title="Bearbeiten">
+                                            <a href="/admin/change-deployment-types?edit=<?= (int) $dt->id ?>" class="btn btn-sm btn-outline" title="<?= _e('admin_templates.common.edit') ?>">
                                                 <?= svg_icon('edit') ?>
                                             </a>
                                             <form method="post" action="/admin/change-deployment-types/<?= (int) $dt->id ?>/toggle" class="inline-form">
                                                 <input type="hidden" name="_csrf_token" value="<?= e((string) $csrfToken) ?>">
-                                                <button type="submit" class="btn btn-sm btn-ghost" title="<?= $dt->isActive ? 'Deaktivieren' : 'Aktivieren' ?>">
+                                                <button type="submit" class="btn btn-sm btn-ghost" title="<?= $dt->isActive ? _e('admin_templates.common.deactivate') : _e('admin_templates.common.activate') ?>">
                                                     <?= $dt->isActive ? svg_icon('pause') : svg_icon('play') ?>
                                                 </button>
                                             </form>
@@ -119,8 +119,8 @@ $csrfToken = \App\Core\Session::getCsrfToken();
          aria-labelledby="deploymentTypeModalTitle">
         <div class="app-modal-dialog app-modal-dialog-lg">
             <div class="flex-between mb-lg">
-                <h3 id="deploymentTypeModalTitle" class="mt-0 mb-0"><?= $editItem !== null ? 'Ausbringungstyp bearbeiten' : 'Neuer Ausbringungstyp' ?></h3>
-                <button type="button" class="btn btn-ghost btn-sm" data-modal-close="modal-deployment-type" aria-label="Schließen"><?= svg_icon('x') ?></button>
+                <h3 id="deploymentTypeModalTitle" class="mt-0 mb-0"><?= $editItem !== null ? _e('admin_templates.deployment_types.modal.title_edit') : _e('admin_templates.deployment_types.modal.title_create') ?></h3>
+                <button type="button" class="btn btn-ghost btn-sm" data-modal-close="modal-deployment-type" aria-label="<?= _e('admin_templates.common.close') ?>"><?= svg_icon('x') ?></button>
             </div>
 
             <form method="post"
@@ -129,22 +129,22 @@ $csrfToken = \App\Core\Session::getCsrfToken();
                 <input type="hidden" name="_csrf_token" value="<?= e((string) $csrfToken) ?>">
 
                 <div class="form-group mb-0">
-                    <label for="dt_name">Bezeichnung *</label>
+                    <label for="dt_name"><?= _e('admin_templates.deployment_types.modal.field_name') ?></label>
                     <input type="text" id="dt_name" name="name" class="form-control" required minlength="2" maxlength="120"
                            value="<?= e((string) ($editItem?->name ?? '')) ?>"
-                           placeholder="z. B. Softwareverteilung (Intune / SCCM)">
+                           placeholder="<?= _e('admin_templates.deployment_types.modal.field_name_ph') ?>">
                 </div>
 
                 <div class="grid-two-col">
                     <div class="form-group mb-0">
-                        <label for="dt_slug">Kürzel (Slug)</label>
+                        <label for="dt_slug"><?= _e('admin_templates.deployment_types.modal.field_slug') ?></label>
                         <input type="text" id="dt_slug" name="slug" class="form-control text-mono" maxlength="60"
                                value="<?= e((string) ($editItem?->slug ?? '')) ?>"
-                               placeholder="Wird automatisch generiert">
+                               placeholder="<?= _e('admin_templates.deployment_types.modal.field_slug_ph') ?>">
                     </div>
 
                     <div class="form-group mb-0">
-                        <label for="dt_sort">Reihenfolge</label>
+                        <label for="dt_sort"><?= _e('admin_templates.common.sort_order') ?></label>
                         <input type="number" id="dt_sort" name="sort_order" class="form-control" min="0" max="9999"
                                value="<?= (int) ($editItem?->sortOrder ?? 100) ?>">
                     </div>
@@ -152,7 +152,7 @@ $csrfToken = \App\Core\Session::getCsrfToken();
 
                 <div class="grid-two-col">
                     <div class="form-group mb-0">
-                        <label for="dt_icon">Symbol</label>
+                        <label for="dt_icon"><?= _e('admin_templates.deployment_types.modal.field_icon') ?></label>
                         <select id="dt_icon" name="icon" class="form-control">
                             <?php foreach ($availableIcons as $iconKey => $iconLabel): ?>
                                 <option value="<?= e((string) $iconKey) ?>" <?= ($editItem?->icon ?? 'layers') === $iconKey ? 'selected' : '' ?>>
@@ -163,7 +163,7 @@ $csrfToken = \App\Core\Session::getCsrfToken();
                     </div>
 
                     <div class="form-group mb-0">
-                        <label for="dt_risk">Standard-Risikostufe *</label>
+                        <label for="dt_risk"><?= _e('admin_templates.deployment_types.modal.field_default_risk') ?></label>
                         <select id="dt_risk" name="default_risk_level" class="form-control" required>
                             <?php foreach ($riskLevels as $rl): ?>
                                 <option value="<?= e((string) $rl->value) ?>" <?= ($editItem?->defaultRiskLevel ?? ChangeRiskLevel::MEDIUM) === $rl ? 'selected' : '' ?>>
@@ -175,29 +175,29 @@ $csrfToken = \App\Core\Session::getCsrfToken();
                 </div>
 
                 <div class="form-group mb-0">
-                    <label for="dt_desc">Beschreibung</label>
+                    <label for="dt_desc"><?= _e('admin_templates.common.description') ?></label>
                     <textarea id="dt_desc" name="description" rows="2" class="form-control"
-                              placeholder="Wofür wird dieser Ausbringungstyp eingesetzt?"><?= e((string) ($editItem?->description ?? '')) ?></textarea>
+                              placeholder="<?= _e('admin_templates.deployment_types.modal.field_description_ph') ?>"><?= e((string) ($editItem?->description ?? '')) ?></textarea>
                 </div>
 
                 <div class="adm-dep-check-row">
                     <label class="adm-dep-check-label">
                         <input type="checkbox" name="requires_cab_by_default" value="1"
                                <?= ($editItem?->requiresCabByDefault ?? false) ? 'checked' : '' ?>>
-                        <span>Erfordert standardmäßig CAB-Genehmigung</span>
+                        <span><?= _e('admin_templates.deployment_types.modal.opt_cab_default_short') ?></span>
                     </label>
 
                     <label class="adm-dep-check-label">
                         <input type="checkbox" name="is_active" value="1"
                                <?= ($editItem?->isActive ?? true) ? 'checked' : '' ?>>
-                        <span>Aktiv</span>
+                        <span><?= _e('admin_templates.common.active') ?></span>
                     </label>
                 </div>
 
                 <div class="form-actions-end">
-                    <button type="button" class="btn btn-outline" data-modal-close="modal-deployment-type">Abbrechen</button>
+                    <button type="button" class="btn btn-outline" data-modal-close="modal-deployment-type"><?= _e('admin_templates.common.cancel') ?></button>
                     <button type="submit" class="btn btn-primary">
-                        <?= svg_icon('check') ?> <?= $editItem !== null ? 'Änderungen speichern' : 'Ausbringungstyp anlegen' ?>
+                        <?= svg_icon('check') ?> <?= $editItem !== null ? _e('admin_templates.common.save_changes') : _e('admin_templates.deployment_types.modal.btn_create') ?>
                     </button>
                 </div>
             </form>

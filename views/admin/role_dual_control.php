@@ -19,24 +19,29 @@ if (!empty($pendingRemovals)) {
 }
 
 $moduleLabels = [
-    'ticket'                  => 'Tickets (Störungen, Anfragen, Änderungen)',
-    'approval'                => 'Genehmigungen',
-    'sla'                     => 'Fristen & Prioritäten',
-    'change'                  => 'Change Management (RfC & CAB)',
-    'problem'                 => 'Problem Management & RCA',
-    'major_incidents'         => 'Major Incident Management & War-Room',
-    'canned_responses_macros' => 'Textbausteine & Aktions-Makros',
-    'cmdb'                    => 'Inventar (CMDB & Discovery)',
-    'kb'                      => 'Wissensdatenbank',
-    'deflection'              => 'Suche & Lösungsvorschläge',
-    'llm'                     => 'KI & Sprachmodelle (LLM)',
-    'service_status'          => 'Service-Status & Wartungsfenster',
-    'irm'                     => 'Identity & Rights Management (IRM)',
-    'data'                    => 'Daten-Import & -Export',
-    'report'                  => 'Kennzahlen & Berichte',
-    'webhooks'                => 'Webhooks & Event-Automation',
-    'audit'                   => 'Änderungsprotokoll & Revision',
-    'admin'                   => 'System & Benutzer (Administration)',
+    'ticket'                          => __('admin.roles.modules.ticket'),
+    'ticketing'                       => __('admin.roles.modules.ticketing'),
+    'approval'                        => __('admin.roles.modules.approval'),
+    'sla'                             => __('admin.roles.modules.sla'),
+    'change'                          => __('admin.roles.modules.change'),
+    'problem'                         => __('admin.roles.modules.problem'),
+    'major_incidents'                 => __('admin.roles.modules.major_incidents'),
+    'canned_responses_macros'         => __('admin.roles.modules.canned_responses_macros'),
+    'cmdb'                            => __('admin.roles.modules.cmdb'),
+    'contract_and_license_management' => __('admin.roles.modules.contract_and_license_management'),
+    'app_procurement'                 => __('admin.roles.modules.app_procurement'),
+    'kb'                              => __('admin.roles.modules.kb'),
+    'deflection'                      => __('admin.roles.modules.deflection'),
+    'llm'                             => __('admin.roles.modules.llm'),
+    'service_status'                  => __('admin.roles.modules.service_status'),
+    'irm'                             => __('admin.roles.modules.irm'),
+    'scim'                            => __('admin.roles.modules.scim'),
+    'auth_security'                   => __('admin.roles.modules.auth_security'),
+    'data'                            => __('admin.roles.modules.data'),
+    'report'                          => __('admin.roles.modules.report'),
+    'webhooks'                        => __('admin.roles.modules.webhooks'),
+    'audit'                           => __('admin.roles.modules.audit'),
+    'admin'                           => __('admin.roles.modules.admin'),
 ];
 
 $totalPermissionsCount = 0;
@@ -52,11 +57,11 @@ foreach ($groupedPermissions as $perms) {
 ?>
 <div data-admin-users-rbac="true">
     <div class="adm-rbac-toolbar">
-        <a href="/admin/roles" class="btn btn-sm btn-outline"><?= svg_icon('arrow-left') ?> Zurück zu Rollen</a>
+        <a href="/admin/roles" class="btn btn-sm btn-outline"><?= svg_icon('arrow-left') ?> <?= _e('admin.roles.dual_control.back_to_roles') ?></a>
         <div class="badge-list">
             <span class="badge badge-revisor" id="total-dual-control-badge">
                 <?= svg_icon('shield') ?>
-                <span id="total-dc-count"><?= (int) $totalDualControlCount ?></span> von <?= (int) $totalPermissionsCount ?> Berechtigungen 4AP-geschützt
+                <span id="total-dc-count"><?= (int) $totalDualControlCount ?></span> <?= _e('admin.roles.dual_control.summary_of_total', ['total' => format_number($totalPermissionsCount)]) ?>
             </span>
         </div>
     </div>
@@ -65,40 +70,40 @@ foreach ($groupedPermissions as $perms) {
         <section class="card mb-lg adm-rbac-pending-card">
             <div class="card-header flex-between">
                 <h2 class="adm-rbac-heading-icon">
-                    <?= svg_icon('shield') ?> Ausstehende 4AP-Aufhebungen (<?= count($pendingRemovals) ?>)
+                    <?= svg_icon('shield') ?> <?= _e('admin.roles.dual_control.pending_removals_title', ['count' => count($pendingRemovals)]) ?>
                 </h2>
-                <span class="badge badge-warning">Zweitprüfung erforderlich</span>
+                <span class="badge badge-warning"><?= _e('admin.roles.dual_control.badge_review_required') ?></span>
             </div>
 
             <div class="table-responsive">
                 <table class="table table-hover">
                     <thead>
                         <tr>
-                            <th>Berechtigung</th>
-                            <th>Antragsteller</th>
-                            <th>Zeitpunkt</th>
-                            <th class="text-right">Aktion (Zweitprüfung)</th>
+                            <th><?= _e('admin.roles.pending.th_permission') ?></th>
+                            <th><?= _e('admin.roles.pending.th_requester') ?></th>
+                            <th><?= _e('admin.roles.pending.th_timestamp') ?></th>
+                            <th class="text-right"><?= _e('admin.roles.pending.th_action') ?></th>
                         </tr>
                     </thead>
                     <tbody>
                         <?php foreach ($pendingRemovals as $grant): ?>
                             <tr>
                                 <td>
-                                    <span class="badge badge-warning">4AP aufheben</span>
+                                    <span class="badge badge-warning"><?= _e('admin.roles.pending.badge_remove_dc') ?></span>
                                     <code><?= e((string) $grant->permissionSlug) ?></code>
-                                    <div class="adm-rbac-subtext"><?= e((string) ($grant->permissionDescription ?? 'Aufhebung der 4-Augen-Pflicht')) ?></div>
+                                    <div class="adm-rbac-subtext"><?= e((string) ($grant->permissionDescription ?? __('admin.roles.pending.remove_dc_fallback_desc'))) ?></div>
                                 </td>
                                 <td>
-                                    <?= e((string) ($grant->requesterName ?? ('Benutzer #' . $grant->requestedByUserId))) ?>
+                                    <?= e((string) ($grant->requesterName ?? __('admin.common.user_fallback', ['id' => (int) $grant->requestedByUserId]))) ?>
                                     <?php if ($grant->requestedByUserId === \App\Core\Session::userId()): ?>
-                                        <span class="badge badge-neutral">Eigener Antrag</span>
+                                        <span class="badge badge-neutral"><?= _e('admin.roles.pending.own_request_badge') ?></span>
                                     <?php endif; ?>
                                 </td>
-                                <td class="text-mono"><?= e(\App\Core\View::formatLocal($grant->createdAt, 'd.m.Y H:i')) ?></td>
+                                <td class="text-mono"><?= e(format_datetime($grant->createdAt)) ?></td>
                                 <td class="adm-rbac-actions-cell">
                                     <?php if ($grant->requestedByUserId === \App\Core\Session::userId()): ?>
-                                        <span class="text-muted" title="Vier-Augen-Prinzip: Antragsteller kann eigenen Antrag nicht freigeben">
-                                            <?= svg_icon('lock') ?> Wartet auf Zweitprüfer
+                                        <span class="text-muted" title="<?= _e('admin.roles.pending.waiting_reviewer_title') ?>">
+                                            <?= svg_icon('lock') ?> <?= _e('admin.roles.pending.waiting_reviewer') ?>
                                         </span>
                                     <?php elseif ($canManageRoles): ?>
                                         <div class="action-group">
@@ -106,19 +111,19 @@ foreach ($groupedPermissions as $perms) {
                                                 <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                                                 <input type="hidden" name="return_url" value="/admin/roles/dual-control">
                                                 <button type="submit" class="btn btn-sm btn-secondary">
-                                                    <?= svg_icon('check') ?> Genehmigen
+                                                    <?= svg_icon('check') ?> <?= _e('admin.roles.pending.btn_approve') ?>
                                                 </button>
                                             </form>
                                             <form method="post" action="/admin/roles/permission-grants/<?= (int) $grant->id ?>/reject" class="inline-form">
                                                 <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                                                 <input type="hidden" name="return_url" value="/admin/roles/dual-control">
                                                 <button type="submit" class="btn btn-sm btn-outline text-danger">
-                                                    <?= svg_icon('x') ?> Ablehnen
+                                                    <?= svg_icon('x') ?> <?= _e('admin.roles.pending.btn_reject') ?>
                                                 </button>
                                             </form>
                                         </div>
                                     <?php else: ?>
-                                        <span class="text-muted">Nur Lesezugriff</span>
+                                        <span class="text-muted"><?= _e('admin.common.read_only') ?></span>
                                     <?php endif; ?>
                                 </td>
                             </tr>
@@ -131,12 +136,12 @@ foreach ($groupedPermissions as $perms) {
 
     <div class="card">
         <div class="card-header flex-between justify-content-end">
-            <span class="badge badge-warning">Privileged Access Management</span>
+            <span class="badge badge-warning"><?= _e('admin.roles.dual_control.badge_pam') ?></span>
         </div>
 
         <?php if (!$canManageRoles): ?>
             <div class="alert alert-warning mb-lg">
-                Leseansicht: Du hast keine Bearbeitungsrechte für Rollen und die 4-Augen-Konfiguration.
+                <?= _e('admin.roles.dual_control.readonly_notice') ?>
             </div>
         <?php endif; ?>
 
@@ -145,20 +150,20 @@ foreach ($groupedPermissions as $perms) {
 
             <div class="adm-rbac-control-bar">
                 <div class="adm-rbac-control-left">
-                    <span class="adm-rbac-control-label">Bereiche:</span>
+                    <span class="adm-rbac-control-label"><?= _e('admin.roles.matrix.sections_label') ?></span>
                     <button type="button" class="btn btn-sm btn-outline" id="btn-expand-all">
-                        <?= svg_icon('chevron-down') ?> Alle aufklappen
+                        <?= svg_icon('chevron-down') ?> <?= _e('admin.roles.matrix.btn_expand_all') ?>
                     </button>
                     <button type="button" class="btn btn-sm btn-outline" id="btn-collapse-all">
-                        <?= svg_icon('chevron-right') ?> Alle einklappen
+                        <?= svg_icon('chevron-right') ?> <?= _e('admin.roles.matrix.btn_collapse_all') ?>
                     </button>
                 </div>
                 <div class="adm-rbac-control-right">
                     <div class="adm-rbac-search-wrap">
                         <span class="adm-rbac-search-icon"><?= svg_icon('search') ?></span>
-                        <input type="text" id="dc-search-input" class="form-control form-control-sm adm-rbac-search-input" placeholder="Berechtigungen filtern...">
+                        <input type="text" id="dc-search-input" class="form-control form-control-sm adm-rbac-search-input" placeholder="<?= _e('admin.roles.matrix.search_ph') ?>">
                     </div>
-                    <button type="button" class="btn btn-sm btn-ghost d-none" id="btn-clear-search" title="Filter zurücksetzen">
+                    <button type="button" class="btn btn-sm btn-ghost d-none" id="btn-clear-search" title="<?= _e('admin.roles.matrix.clear_search') ?>">
                         <?= svg_icon('x') ?>
                     </button>
                 </div>
@@ -182,14 +187,14 @@ foreach ($groupedPermissions as $perms) {
                                 <?= e((string) ($moduleLabels[$module] ?? ucfirst((string) $module))) ?>
                             </h3>
                             <span class="badge <?= $activeInModule > 0 ? 'badge-revisor' : 'badge-neutral' ?>" id="badge-count-<?= e((string) $module) ?>">
-                                <span id="active-count-<?= e((string) $module) ?>"><?= (int) $activeInModule ?></span> / <?= (int) $totalInModule ?> mit 4AP
+                                <span id="active-count-<?= e((string) $module) ?>"><?= (int) $activeInModule ?></span> / <?= (int) $totalInModule ?> <?= _e('admin.roles.dual_control.module_badge_suffix') ?>
                             </span>
                         </div>
                         <div class="card-summary-right">
                             <?php if ($canManageRoles): ?>
                                 <div class="action-group">
-                                    <button type="button" class="btn btn-xs btn-outline" data-dc-module-toggle="all" data-module="<?= e((string) $module) ?>">Alle 4AP</button>
-                                    <button type="button" class="btn btn-xs btn-outline" data-dc-module-toggle="none" data-module="<?= e((string) $module) ?>">Keine 4AP</button>
+                                    <button type="button" class="btn btn-xs btn-outline" data-dc-module-toggle="all" data-module="<?= e((string) $module) ?>"><?= _e('admin.roles.dual_control.btn_all_4ap') ?></button>
+                                    <button type="button" class="btn btn-xs btn-outline" data-dc-module-toggle="none" data-module="<?= e((string) $module) ?>"><?= _e('admin.roles.dual_control.btn_none_4ap') ?></button>
                                 </div>
                             <?php endif; ?>
                         </div>
@@ -219,9 +224,9 @@ foreach ($groupedPermissions as $perms) {
                                         <div class="adm-rbac-perm-header">
                                             <strong class="adm-rbac-perm-slug"><?= e((string) $perm->slug) ?></strong>
                                             <div class="adm-rbac-perm-badges">
-                                                <span class="badge badge-revisor<?= $isDc ? '' : ' d-none' ?>" data-dc-indicator="true">4-Augen</span>
+                                                <span class="badge badge-revisor<?= $isDc ? '' : ' d-none' ?>" data-dc-indicator="true"><?= _e('admin.roles.matrix.badge_4ap') ?></span>
                                                 <?php if ($pendingRemoval !== null): ?>
-                                                    <span class="badge badge-warning">Aufhebung beantragt</span>
+                                                    <span class="badge badge-warning"><?= _e('admin.roles.dual_control.badge_removal_pending') ?></span>
                                                 <?php endif; ?>
                                             </div>
                                         </div>
@@ -230,7 +235,10 @@ foreach ($groupedPermissions as $perms) {
                                         </div>
                                         <?php if ($pendingRemoval !== null): ?>
                                             <div class="adm-rbac-pending-note">
-                                                <strong>Ausstehende 4-Augen-Freigabe zur Aufhebung:</strong> Beantragt von <?= e((string) ($pendingRemoval->requesterName ?? ('Benutzer #' . $pendingRemoval->requestedByUserId))) ?> am <?= e(\App\Core\View::formatLocal($pendingRemoval->createdAt, 'd.m.Y H:i')) ?>
+                                                <strong><?= _e('admin.roles.dual_control.pending_removal_label') ?></strong> <?= _e('admin.roles.permissions.pending_requested_by', [
+                                                    'requester' => (string) ($pendingRemoval->requesterName ?? __('admin.common.user_fallback', ['id' => (int) $pendingRemoval->requestedByUserId])),
+                                                    'datetime'  => format_datetime($pendingRemoval->createdAt),
+                                                ]) ?>
                                             </div>
                                         <?php endif; ?>
                                     </div>
@@ -243,8 +251,8 @@ foreach ($groupedPermissions as $perms) {
 
             <?php if ($canManageRoles): ?>
                 <div class="form-actions-end">
-                    <a href="/admin/roles" class="btn btn-secondary">Abbrechen</a>
-                    <button type="submit" class="btn btn-primary"><?= svg_icon('shield') ?> 4-Augen-Konfiguration speichern</button>
+                    <a href="/admin/roles" class="btn btn-secondary"><?= _e('admin.common.cancel') ?></a>
+                    <button type="submit" class="btn btn-primary"><?= svg_icon('shield') ?> <?= _e('admin.roles.dual_control.btn_save') ?></button>
                 </div>
             <?php endif; ?>
         </form>

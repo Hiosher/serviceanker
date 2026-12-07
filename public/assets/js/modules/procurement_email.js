@@ -3,6 +3,8 @@
  * Steuert Empfänger-Schnellauswahl sowie 1-Klick Antworten (Reply) und Weiterleiten (Forward)
  * inkl. Zitat-Formatierung, Betreff-Tag-Erhalt ([APP#...]) und RFC-5322-Threading-Referenz.
  */
+import { t } from './i18n.js';
+
 export function initProcurementEmail() {
     const root = document.getElementById('procurement-emails');
     const form = document.getElementById('procurement-email-form');
@@ -117,18 +119,27 @@ export function initProcurementEmail() {
         if (replyBtn) {
             const targetEmail = direction === 'inbound' ? fromEmail : toEmail;
             const targetName = direction === 'inbound' ? fromName : toName;
+            const senderDisplay = fromName ? `${fromName} <${fromEmail}>` : fromEmail;
 
             if (actionTypeInput) actionTypeInput.value = 'reply';
             if (recipientTypeInput) recipientTypeInput.value = recipientType;
             if (toEmailInput) toEmailInput.value = targetEmail;
             if (toNameInput) toNameInput.value = targetName;
-            if (subjectInput) subjectInput.value = buildTaggedSubject('Re', subject);
+            if (subjectInput) subjectInput.value = buildTaggedSubject(t('procurement_email.prefix_reply', {}, 'Re'), subject);
             if (bodyInput) {
-                const header = `Am ${createdAt} schrieb ${fromName ? `${fromName} <${fromEmail}>` : fromEmail}:`;
+                const header = t(
+                    'procurement_email.quote_header',
+                    { date: createdAt, sender: senderDisplay },
+                    `Am ${createdAt} schrieb ${senderDisplay}:`
+                );
                 bodyInput.value = `\n\n${header}\n${quoteBody(originalBody)}`;
             }
             if (banner && bannerText) {
-                bannerText.textContent = `Antwort auf E-Mail von ${fromEmail} (${createdAt})`;
+                bannerText.textContent = t(
+                    'procurement_email.reply_banner',
+                    { sender: fromEmail, date: createdAt },
+                    `Antwort auf E-Mail von ${fromEmail} (${createdAt})`
+                );
                 banner.classList.remove('d-none');
             }
             updateActivePreset(recipientType === 'requester' ? 'requester' : 'external');
@@ -138,26 +149,33 @@ export function initProcurementEmail() {
                 bodyInput.setSelectionRange(0, 0);
             }
         } else if (forwardBtn) {
+            const senderDisplay = fromName ? `${fromName} <${fromEmail}>` : fromEmail;
+            const recipientDisplay = toName ? `${toName} <${toEmail}>` : toEmail;
+
             if (actionTypeInput) actionTypeInput.value = 'forward';
             if (recipientTypeInput) recipientTypeInput.value = 'third_party';
             if (toEmailInput) toEmailInput.value = '';
             if (toNameInput) toNameInput.value = '';
             if (ccInput) ccInput.value = '';
-            if (subjectInput) subjectInput.value = buildTaggedSubject('WG', subject);
+            if (subjectInput) subjectInput.value = buildTaggedSubject(t('procurement_email.prefix_forward', {}, 'WG'), subject);
             if (bodyInput) {
                 const fwdHeader = [
-                    '--- Weitergeleitete Nachricht ---',
-                    `Von: ${fromName ? `${fromName} <${fromEmail}>` : fromEmail}`,
-                    `Datum: ${createdAt}`,
-                    `Betreff: ${subject}`,
-                    `An: ${toName ? `${toName} <${toEmail}>` : toEmail}`,
+                    t('procurement_email.forward_header', {}, '--- Weitergeleitete Nachricht ---'),
+                    t('procurement_email.forward_from', { sender: senderDisplay }, `Von: ${senderDisplay}`),
+                    t('procurement_email.forward_date', { date: createdAt }, `Datum: ${createdAt}`),
+                    t('procurement_email.forward_subject', { subject }, `Betreff: ${subject}`),
+                    t('procurement_email.forward_to', { recipient: recipientDisplay }, `An: ${recipientDisplay}`),
                     '',
                     originalBody
                 ].join('\n');
                 bodyInput.value = `\n\n${fwdHeader}`;
             }
             if (banner && bannerText) {
-                bannerText.textContent = `Weiterleitung der E-Mail von ${fromEmail} (${createdAt}) – bitte Zieladresse eingeben`;
+                bannerText.textContent = t(
+                    'procurement_email.forward_banner',
+                    { sender: fromEmail, date: createdAt },
+                    `Weiterleitung der E-Mail von ${fromEmail} (${createdAt}) – bitte Zieladresse eingeben`
+                );
                 banner.classList.remove('d-none');
             }
             updateActivePreset('external');

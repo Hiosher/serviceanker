@@ -17,18 +17,16 @@ use App\Models\TicketCategory;
 $canManage = \App\Core\Session::hasPermission('category.manage')
     && \App\Core\Session::get('role_slug') !== 'revisor';
 $csrfToken = \App\Core\Session::getCsrfToken();
-?>
-<?php
 $hasActiveFilters = $selectedCenterId !== null || $selectedScope !== null || $selectedStatus !== '' || $searchQuery !== '';
 ?>
 <div class="page-toolbar">
     <div class="page-toolbar-left">
-        <span class="badge badge-neutral"><?= (int) count($categories) ?> Kategorien</span>
+        <span class="badge badge-neutral"><?= _e('admin.categories.count_badge', ['count' => count($categories)]) ?></span>
     </div>
     <?php if ($canManage): ?>
         <div class="page-toolbar-right action-group">
             <a href="/admin/categories/create" class="btn btn-primary btn-sm">
-                <?= svg_icon('plus') ?> Neue Kategorie
+                <?= svg_icon('plus') ?> <?= _e('admin.categories.btn_new_category') ?>
             </a>
         </div>
     <?php endif; ?>
@@ -37,14 +35,14 @@ $hasActiveFilters = $selectedCenterId !== null || $selectedScope !== null || $se
 <div class="card filter-card mb-lg">
     <form method="get" action="/admin/categories" class="filter-bar">
         <div class="form-group filter-field-search">
-            <label for="filter_q">Suche</label>
-            <input type="text" id="filter_q" name="q" class="form-control form-control-sm" placeholder="Kategoriename, Slug, Beschreibung…" value="<?= e((string) $searchQuery) ?>">
+            <label for="filter_q"><?= _e('admin.categories.filter_search_label') ?></label>
+            <input type="text" id="filter_q" name="q" class="form-control form-control-sm" placeholder="<?= _e('admin.categories.filter_search_ph') ?>" value="<?= e((string) $searchQuery) ?>">
         </div>
 
         <div class="form-group filter-field">
-            <label for="filter_sc">Service-Center</label>
+            <label for="filter_sc"><?= _e('admin.categories.filter_sc_label') ?></label>
             <select id="filter_sc" name="service_center_id" class="form-control form-control-sm" data-submit-on-change="true">
-                <option value="">– Alle Service-Center –</option>
+                <option value=""><?= _e('admin.categories.filter_sc_all') ?></option>
                 <?php foreach ($serviceCenters as $sc): ?>
                     <option value="<?= (int) $sc->id ?>" <?= ($selectedCenterId === $sc->id) ? 'selected' : '' ?>>
                         <?= e((string) $sc->name) ?>
@@ -54,27 +52,27 @@ $hasActiveFilters = $selectedCenterId !== null || $selectedScope !== null || $se
         </div>
 
         <div class="form-group filter-field">
-            <label for="filter_scope">Bereich</label>
+            <label for="filter_scope"><?= _e('admin.categories.filter_scope_label') ?></label>
             <select id="filter_scope" name="scope" class="form-control form-control-sm" data-submit-on-change="true">
-                <option value="">– Alle Bereiche –</option>
-                <option value="tickets" <?= ($selectedScope === 'tickets') ? 'selected' : '' ?>>Tickets (Störungen &amp; Anfragen)</option>
-                <option value="kb" <?= ($selectedScope === 'kb') ? 'selected' : '' ?>>Wissensdatenbank (KB)</option>
+                <option value=""><?= _e('admin.categories.filter_scope_all') ?></option>
+                <option value="tickets" <?= ($selectedScope === 'tickets') ? 'selected' : '' ?>><?= _e('admin.categories.scope_tickets') ?></option>
+                <option value="kb" <?= ($selectedScope === 'kb') ? 'selected' : '' ?>><?= _e('admin.categories.scope_kb') ?></option>
             </select>
         </div>
 
         <div class="form-group filter-field">
-            <label for="filter_status">Status</label>
+            <label for="filter_status"><?= _e('admin.common.status') ?></label>
             <select id="filter_status" name="status" class="form-control form-control-sm" data-submit-on-change="true">
-                <option value="">– Alle –</option>
-                <option value="active" <?= ($selectedStatus === 'active') ? 'selected' : '' ?>>Aktiv</option>
-                <option value="inactive" <?= ($selectedStatus === 'inactive') ? 'selected' : '' ?>>Deaktiviert</option>
+                <option value=""><?= _e('admin.categories.filter_status_all') ?></option>
+                <option value="active" <?= ($selectedStatus === 'active') ? 'selected' : '' ?>><?= _e('admin.common.active') ?></option>
+                <option value="inactive" <?= ($selectedStatus === 'inactive') ? 'selected' : '' ?>><?= _e('admin.common.disabled') ?></option>
             </select>
         </div>
 
         <div class="filter-actions">
-            <button type="submit" class="btn btn-secondary btn-sm"><?= svg_icon('search') ?> Filtern</button>
+            <button type="submit" class="btn btn-secondary btn-sm"><?= svg_icon('search') ?> <?= _e('admin.common.filter') ?></button>
             <?php if ($hasActiveFilters): ?>
-                <a href="/admin/categories" class="btn btn-outline btn-sm">Zurücksetzen</a>
+                <a href="/admin/categories" class="btn btn-outline btn-sm"><?= _e('admin.common.reset') ?></a>
             <?php endif; ?>
         </div>
     </form>
@@ -85,14 +83,14 @@ $hasActiveFilters = $selectedCenterId !== null || $selectedScope !== null || $se
         <table class="table table-hover mb-0">
             <thead>
                 <tr>
-                    <th class="adm-cat-col-sort">Sort.</th>
-                    <th>Kategorie</th>
-                    <th>Technischer Slug</th>
-                    <th>Verknüpfte Service-Center</th>
-                    <th>Bereiche</th>
-                    <th class="text-center">Status</th>
+                    <th class="adm-cat-col-sort"><?= _e('admin.categories.th_sort') ?></th>
+                    <th><?= _e('admin.categories.th_category') ?></th>
+                    <th><?= _e('admin.categories.th_slug') ?></th>
+                    <th><?= _e('admin.categories.th_service_centers') ?></th>
+                    <th><?= _e('admin.categories.th_scopes') ?></th>
+                    <th class="text-center"><?= _e('admin.common.status') ?></th>
                     <?php if ($canManage): ?>
-                        <th class="text-right">Aktionen</th>
+                        <th class="text-right"><?= _e('admin.common.actions') ?></th>
                     <?php endif; ?>
                 </tr>
             </thead>
@@ -100,7 +98,7 @@ $hasActiveFilters = $selectedCenterId !== null || $selectedScope !== null || $se
                 <?php if ($categories === []): ?>
                     <tr>
                         <td colspan="<?= $canManage ? 7 : 6 ?>" class="empty-cell">
-                            Keine Kategorien für die gewählten Filterkriterien gefunden.
+                            <?= _e('admin.categories.empty') ?>
                         </td>
                     </tr>
                 <?php else: ?>
@@ -128,7 +126,7 @@ $hasActiveFilters = $selectedCenterId !== null || $selectedScope !== null || $se
                             <td class="adm-cat-cell-middle">
                                 <?php if ($cat->isGlobal): ?>
                                     <span class="badge badge-info">
-                                        <?= svg_icon('world') ?> Global (Alle Center)
+                                        <?= svg_icon('world') ?> <?= _e('admin.categories.badge_global') ?>
                                     </span>
                                 <?php elseif ($cat->serviceCenterNames !== []): ?>
                                     <div class="adm-cat-badge-list">
@@ -137,47 +135,47 @@ $hasActiveFilters = $selectedCenterId !== null || $selectedScope !== null || $se
                                         <?php endforeach; ?>
                                     </div>
                                 <?php else: ?>
-                                    <span class="badge badge-warning">Keine Center verknüpft</span>
+                                    <span class="badge badge-warning"><?= _e('admin.categories.badge_no_centers') ?></span>
                                 <?php endif; ?>
                             </td>
                             <td class="adm-cat-cell-middle">
                                 <div class="adm-cat-badge-list">
                                     <?php if ($cat->appliesToTickets): ?>
-                                        <span class="badge badge-neutral">Tickets</span>
+                                        <span class="badge badge-neutral"><?= _e('admin.categories.badge_tickets') ?></span>
                                     <?php endif; ?>
                                     <?php if ($cat->appliesToKb): ?>
-                                        <span class="badge badge-neutral">KB</span>
+                                        <span class="badge badge-neutral"><?= _e('admin.categories.badge_kb') ?></span>
                                     <?php endif; ?>
                                 </div>
                             </td>
                             <td class="text-center adm-cat-cell-middle">
                                 <?php if ($cat->isActive): ?>
-                                    <span class="badge badge-success">Aktiv</span>
+                                    <span class="badge badge-success"><?= _e('admin.common.active') ?></span>
                                 <?php else: ?>
-                                    <span class="badge badge-neutral">Deaktiviert</span>
+                                    <span class="badge badge-neutral"><?= _e('admin.common.disabled') ?></span>
                                 <?php endif; ?>
                             </td>
                             <?php if ($canManage): ?>
                                 <td class="text-right adm-cat-cell-middle adm-cat-actions-cell">
                                     <div class="action-group">
-                                        <a href="/admin/categories/<?= (int) $cat->id ?>/edit" class="btn btn-outline btn-xs" title="Bearbeiten">
+                                        <a href="/admin/categories/<?= (int) $cat->id ?>/edit" class="btn btn-outline btn-xs" title="<?= _e('admin.common.edit') ?>">
                                             <?= svg_icon('pencil') ?>
                                         </a>
 
                                         <form method="post" action="/admin/categories/<?= (int) $cat->id ?>/toggle" class="inline-form">
                                             <?= \App\Middleware\CsrfMiddleware::field() ?>
-                                            <button type="submit" class="btn btn-outline btn-xs" title="<?= $cat->isActive ? 'Deaktivieren' : 'Aktivieren' ?>">
+                                            <button type="submit" class="btn btn-outline btn-xs" title="<?= $cat->isActive ? _e('admin.common.deactivate') : _e('admin.common.activate') ?>">
                                                 <?= svg_icon($cat->isActive ? 'eye-off' : 'eye') ?>
                                             </button>
                                         </form>
 
                                         <form method="post" action="/admin/categories/<?= (int) $cat->id ?>/delete" class="inline-form"
-                                              data-confirm="Möchtest du die Kategorie ‚<?= e((string) $cat->name) ?>‘ wirklich unwiderruflich löschen?"
-                                              data-confirm-title="Kategorie löschen"
+                                              data-confirm="<?= _e('admin.categories.confirm_delete', ['name' => (string) $cat->name]) ?>"
+                                              data-confirm-title="<?= _e('admin.categories.confirm_delete_title') ?>"
                                               data-confirm-type="danger"
-                                              data-confirm-btn="Löschen">
+                                              data-confirm-btn="<?= _e('admin.common.delete') ?>">
                                             <?= \App\Middleware\CsrfMiddleware::field() ?>
-                                            <button type="submit" class="btn btn-danger btn-xs" title="Löschen">
+                                            <button type="submit" class="btn btn-danger btn-xs" title="<?= _e('admin.common.delete') ?>">
                                                 <?= svg_icon('trash') ?>
                                             </button>
                                         </form>

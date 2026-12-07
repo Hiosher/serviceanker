@@ -9,6 +9,7 @@ use App\Core\Env;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\SystemClock;
+use App\Core\Translator;
 use App\Exceptions\ValidationException;
 use App\Repositories\AuditLogRepository;
 use App\Repositories\UserRepository;
@@ -38,7 +39,7 @@ final readonly class DemoApiController
         if (!DemoMode::isEnabled() || !DemoMode::isResetTokenConfigured()) {
             Response::json([
                 'status' => 'error',
-                'error'  => 'Der Demo-Reset-Endpunkt ist für diese Instanz deaktiviert.',
+                'error'  => Translator::trans('auth.controller.demo_reset_disabled'),
             ], 404);
         }
 
@@ -46,7 +47,7 @@ final readonly class DemoApiController
         if (!DemoMode::verifyResetToken($token)) {
             Response::json([
                 'status' => 'error',
-                'error'  => 'Ungültiges oder fehlendes Demo-Reset-Token.',
+                'error'  => Translator::trans('auth.controller.demo_reset_invalid_token'),
             ], 403);
         }
 
@@ -77,7 +78,7 @@ final readonly class DemoApiController
             );
             Response::json([
                 'status' => 'error',
-                'error'  => 'Demo-Reset fehlgeschlagen: ' . $e->getMessage(),
+                'error'  => Translator::trans('auth.controller.demo_reset_failed', ['message' => $e->getMessage()]),
             ], 500);
         }
 

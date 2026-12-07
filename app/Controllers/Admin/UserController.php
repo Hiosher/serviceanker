@@ -6,6 +6,7 @@ namespace App\Controllers\Admin;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
+use App\Core\Translator;
 use App\Core\View;
 use App\DTOs\CreateUserRequestDto;
 use App\DTOs\DeactivateUserDto;
@@ -53,7 +54,7 @@ final readonly class UserController
         );
 
         View::render('admin/users', [
-            'pageTitle'       => 'Benutzerverwaltung (RBAC) – ServiceAnker',
+            'pageTitle'       => Translator::trans('admin.users.page_title'),
             'users'           => $users,
             'roles'           => $this->roleRepository->findAll(),
             'assignableStaff' => $this->userRepository->findAssignableStaff(),
@@ -101,15 +102,22 @@ final readonly class UserController
 
         try {
             $created = $this->authService->createUser($dto);
+            $createdRoleName = $this->resolveLocalizedRoleName($created->roleId, $created->roleName);
             if ($roleId > 0 && $created->roleId !== $roleId) {
                 Session::flash(
                     'warning',
-                    "Benutzer '{$created->username}' wurde zunächst mit der Basisrolle '{$created->roleName}' angelegt. Die angeforderte privilegierte Zielrolle erfordert eine 4-Augen-Freigabe."
+                    Translator::trans('admin.users.flash.created_pending_dual_control', [
+                        'username' => $created->username,
+                        'role'     => $createdRoleName,
+                    ])
                 );
             } else {
                 Session::flash(
                     'success',
-                    "Benutzer '{$created->username}' ({$created->roleName}) wurde erfolgreich angelegt und im Audit-Log protokolliert."
+                    Translator::trans('admin.users.flash.created', [
+                        'username' => $created->username,
+                        'role'     => $createdRoleName,
+                    ])
                 );
             }
         } catch (AuthorizationException $e) {
@@ -127,14 +135,14 @@ final readonly class UserController
         $user = $this->userRepository->findById($userId);
 
         if ($user === null) {
-            Session::flash('error', 'Der angeforderte Benutzer wurde nicht gefunden.');
+            Session::flash('error', Translator::trans('admin.users.flash.not_found'));
             Response::redirect('/admin/users');
         }
 
         if (\App\Core\DemoMode::isEnabled() && \App\Core\DemoMode::isProtectedUsername($user->username)) {
             Session::flash(
                 'warning',
-                "Im öffentlichen Demo-Modus ist das Standard-Benutzerkonto '{$user->username}' schreibgeschützt und kann nicht bearbeitet werden."
+                Translator::trans('admin.users.flash.demo_protected', ['username' => $user->username])
             );
             Response::redirect('/admin/users');
         }
@@ -143,7 +151,7 @@ final readonly class UserController
         $dualControlSlugs = $permRepo->findDualControlSlugs();
 
         View::render('admin/user_edit', [
-            'pageTitle'        => "Benutzer bearbeiten: {$user->fullName()} – ServiceAnker",
+            'pageTitle'        => Translator::trans('admin.users.edit_page_title', ['name' => $user->fullName()]),
             'user'             => $user,
             'roles'            => $this->roleRepository->findAll(),
             'dualControlSlugs' => $dualControlSlugs,
@@ -177,16 +185,18 @@ final readonly class UserController
         try {
             $updated = $this->userService->updateUser($dto);
             if ($updated->roleId !== $dto->roleId) {
-                $targetRole = $this->roleRepository->findById($dto->roleId);
-                $targetRoleName = $targetRole?->name ?? "Rolle #{$dto->roleId}";
+                $targetRoleName = $this->resolveLocalizedRoleName(
+                    $dto->roleId,
+                    Translator::trans('admin.common.role_fallback', ['id' => $dto->roleId])
+                );
                 Session::flash(
                     'info',
-                    "Benutzerdaten aktualisiert. Die Zuweisung zur privilegierten 4AP-Rolle '{$targetRoleName}' erfordert eine Vier-Augen-Freigabe durch einen zweiten Administrator."
+                    Translator::trans('admin.users.flash.updated_pending_dual_control', ['role' => $targetRoleName])
                 );
             } else {
                 Session::flash(
                     'success',
-                    "Benutzer '{$updated->username}' wurde erfolgreich aktualisiert und im Audit-Log vermerkt."
+                    Translator::trans('admin.users.flash.updated', ['username' => $updated->username])
                 );
             }
             Response::redirect('/admin/users');
@@ -222,8 +232,8 @@ final readonly class UserController
         try {
             $this->userService->toggleUserActive($dto);
             $msg = $deactivate
-                ? 'Benutzerkonto wurde erfolgreich deaktiviert und zugewiesene Tickets verarbeitet.'
-                : 'Benutzerkonto wurde erfolgreich reaktiviert.';
+                ? Translator::trans('admin.users.flash.deactivated')
+                : Translator::trans('admin.users.flash.reactivated');
             Session::flash('success', $msg);
         } catch (AuthorizationException $e) {
             Response::abort($request, 403, $e->getMessage());
@@ -251,10 +261,11 @@ final readonly class UserController
             );
 
             $targetUser = $this->userRepository->findById($userId);
-            $email = $targetUser ? $targetUser->email : 'den Benutzer';
             Session::flash(
                 'success',
-                "Kennwort-Reset-E-Mail wurde erfolgreich an '{$email}' in die Versand-Warteschlange eingereiht."
+                $targetUser !== null
+                    ? Translator::trans('admin.users.flash.password_reset_queued', ['email' => $targetUser->email])
+                    : Translator::trans('admin.users.flash.password_reset_queued_generic')
             );
         } catch (AuthorizationException $e) {
             Response::abort($request, 403, $e->getMessage());
@@ -285,7 +296,7 @@ final readonly class UserController
             $updated = $this->userService->resetFailedLoginAttempts($dto);
             Session::flash(
                 'success',
-                "Fehlbedienungszähler für Benutzer '{$updated->username}' wurde zurückgesetzt und eine eventuelle Kontosperre aufgehoben."
+                Translator::trans('admin.users.flash.failed_logins_reset', ['username' => $updated->username])
             );
         } catch (ValidationException $e) {
             Session::flash('error', $e->getMessage());
@@ -297,6 +308,22 @@ final readonly class UserController
         }
 
         Response::redirect('/admin/users');
+    }
+
+    private function resolveLocalizedRoleName(?int $roleId, string $fallbackName): string
+    {
+        if ($roleId !== null && $roleId > 0) {
+            $role = $this->roleRepository->findById($roleId);
+            if ($role !== null) {
+                $key = 'roles_permissions.roles.' . $role->slug . '.name';
+                if ($role->isSystem && Translator::has($key)) {
+                    return Translator::trans($key);
+                }
+                return $role->name;
+            }
+        }
+
+        return $fallbackName;
     }
 
     private function resolveActorBaseRole(): UserRole

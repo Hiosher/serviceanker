@@ -6,6 +6,7 @@ namespace App\Controllers\Irm;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
+use App\Core\Translator;
 use App\Core\View;
 use App\DTOs\AssignUserPositionDto;
 use App\DTOs\CreateOrgPositionDto;
@@ -52,7 +53,7 @@ final readonly class PositionController
             'isIrmEnabled'     => true,
             'basePositionPath' => '/irm/positions',
             'listUrl'          => '/irm/positions',
-            'pageTitle'        => 'Organisatorische Stellen – Identity & Rights Management',
+            'pageTitle'        => Translator::trans('irm.page_titles.positions_index'),
         ]);
     }
 
@@ -73,7 +74,7 @@ final readonly class PositionController
 
         $position = $this->irmRepository->findPositionById($positionId);
         if ($position === null) {
-            Session::flash('error', "Stelle #{$positionId} nicht gefunden.");
+            Session::flash('error', Translator::trans('irm.messages.position_not_found', ['id' => $positionId]));
             Response::redirect($this->listUrl($isIrmEnabled));
             return;
         }
@@ -96,7 +97,10 @@ final readonly class PositionController
             'isIrmEnabled'     => $isIrmEnabled,
             'basePositionPath' => $this->basePositionPath($isIrmEnabled),
             'listUrl'          => $this->listUrl($isIrmEnabled),
-            'pageTitle'        => "Stelle: {$position->name} ({$position->code})",
+            'pageTitle'        => Translator::trans('irm.page_titles.positions_show', [
+                'name' => $position->name,
+                'code' => $position->code,
+            ]),
         ]);
     }
 
@@ -117,7 +121,7 @@ final readonly class PositionController
 
         $actorUserId = (int) Session::get('user_id', 0);
         if ($actorUserId <= 0) {
-            Response::abort(403, 'Nicht authentifiziert.');
+            Response::abort($request, 403, Translator::trans('irm.messages.not_authenticated'));
             return;
         }
 
@@ -128,13 +132,13 @@ final readonly class PositionController
                 ipAddress:   $request->ip(),
                 userAgent:   $request->userAgent(),
             );
-            Session::flash('success', "Stelle '{$created->name}' erfolgreich angelegt.");
+            Session::flash('success', Translator::trans('irm.messages.position_created', ['name' => $created->name]));
             Response::redirect($this->detailUrl($created->id, $isIrmEnabled));
             return;
         } catch (ValidationException $e) {
             Session::flash('error', $e->getMessage());
         } catch (Throwable $e) {
-            Session::flash('error', 'Fehler beim Erstellen der Stelle: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('irm.messages.position_create_error', ['message' => $e->getMessage()]));
         }
 
         Response::redirect($this->listUrl($isIrmEnabled));
@@ -159,7 +163,7 @@ final readonly class PositionController
 
         $actorUserId = (int) Session::get('user_id', 0);
         if ($actorUserId <= 0) {
-            Response::abort(403, 'Nicht authentifiziert.');
+            Response::abort($request, 403, Translator::trans('irm.messages.not_authenticated'));
             return;
         }
 
@@ -170,7 +174,7 @@ final readonly class PositionController
                 ipAddress:   $request->ip(),
                 userAgent:   $request->userAgent(),
             );
-            Session::flash('success', "Stelle '{$updated->name}' erfolgreich aktualisiert.");
+            Session::flash('success', Translator::trans('irm.messages.position_updated', ['name' => $updated->name]));
         } catch (Throwable $e) {
             Session::flash('error', $e->getMessage());
         }
@@ -184,13 +188,13 @@ final readonly class PositionController
         $isIrmEnabled = $this->isIrmEnabled();
         $actorUserId = (int) Session::get('user_id', 0);
         if ($actorUserId <= 0) {
-            Response::abort(403, 'Nicht authentifiziert.');
+            Response::abort($request, 403, Translator::trans('irm.messages.not_authenticated'));
             return;
         }
 
         try {
             $this->irmService->deletePosition($positionId, $actorUserId, $request->ip(), $request->userAgent());
-            Session::flash('success', 'Stelle erfolgreich gelöscht.');
+            Session::flash('success', Translator::trans('irm.messages.position_deleted'));
         } catch (Throwable $e) {
             Session::flash('error', $e->getMessage());
             Response::redirect($this->detailUrl($positionId, $isIrmEnabled));
@@ -211,7 +215,7 @@ final readonly class PositionController
 
         $actorUserId = (int) Session::get('user_id', 0);
         if ($actorUserId <= 0) {
-            Response::abort(403, 'Nicht authentifiziert.');
+            Response::abort($request, 403, Translator::trans('irm.messages.not_authenticated'));
             return;
         }
 
@@ -232,12 +236,11 @@ final readonly class PositionController
                 evaluateSollEntitlements: $isIrmEnabled,
             );
             if ($isIrmEnabled) {
-                Session::flash('success', sprintf(
-                    'Mitarbeiter der Stelle zugewiesen. Sollkonzept ausgewertet: %d Berechtigungen zur Provisionierung eingereiht.',
-                    count($delta->addedEntitlementIds)
-                ));
+                Session::flash('success', Translator::trans('irm.messages.position_user_assigned_irm', [
+                    'count' => count($delta->addedEntitlementIds),
+                ]));
             } else {
-                Session::flash('success', 'Mitarbeiter wurde der Stelle erfolgreich zugewiesen.');
+                Session::flash('success', Translator::trans('irm.messages.position_user_assigned'));
             }
         } catch (Throwable $e) {
             Session::flash('error', $e->getMessage());
@@ -253,7 +256,7 @@ final readonly class PositionController
         $entitlementIds = array_map('intval', $entitlementIdsRaw);
         $actorUserId = (int) Session::get('user_id', 0);
         if ($actorUserId <= 0) {
-            Response::abort(403, 'Nicht authentifiziert.');
+            Response::abort($request, 403, Translator::trans('irm.messages.not_authenticated'));
             return;
         }
 
@@ -265,7 +268,7 @@ final readonly class PositionController
                 ipAddress:      $request->ip(),
                 userAgent:      $request->userAgent(),
             );
-            Session::flash('success', 'Sollkonzept der Stelle erfolgreich aktualisiert.');
+            Session::flash('success', Translator::trans('irm.messages.position_blueprint_updated'));
         } catch (Throwable $e) {
             Session::flash('error', $e->getMessage());
         }

@@ -6,6 +6,7 @@ namespace App\Controllers\Api;
 use App\Core\Crypto;
 use App\Core\Request;
 use App\Core\Response;
+use App\Core\Translator;
 use App\Repositories\CmdbExternalConnectorRepository;
 use App\Services\ExternalCmdbSyncService;
 use Throwable;
@@ -24,36 +25,36 @@ final readonly class ExternalCmdbApiController
     {
         $connectorId = (int) $request->input('connector_id', 0);
         if ($connectorId <= 0) {
-            Response::jsonError('Parameter connector_id fehlt oder ist ungültig.', 400);
+            Response::jsonError(Translator::trans('cmdb.messages.api_webhook_invalid_connector_id'), 400);
         }
 
         $connector = $this->connectorRepository->findById($connectorId);
         if ($connector === null) {
-            Response::jsonError("Connector #{$connectorId} wurde nicht gefunden.", 404);
+            Response::jsonError(Translator::trans('cmdb.messages.external_not_found', ['id' => $connectorId]), 404);
         }
         if (!$connector->isActive) {
-            Response::jsonError("Connector #{$connectorId} ist deaktiviert.", 403);
+            Response::jsonError(Translator::trans('cmdb.messages.api_webhook_connector_disabled', ['id' => $connectorId]), 403);
         }
 
         $rawSecret = $connector->webhookSecretEncrypted ?? '';
         $secret = $rawSecret !== '' ? (Crypto::decrypt($rawSecret) ?? '') : '';
         if ($secret === '') {
-            Response::jsonError('Für diesen Connector ist kein Webhook-Secret konfiguriert.', 403);
+            Response::jsonError(Translator::trans('cmdb.messages.api_webhook_no_secret'), 403);
         }
 
         if (!$this->verifyWebhookAuth($request, $secret)) {
-            Response::jsonError('Ungültige oder fehlende Webhook-Signatur bzw. Authentifizierung.', 401);
+            Response::jsonError(Translator::trans('cmdb.messages.api_webhook_invalid_auth'), 401);
         }
 
         try {
             $stats = $this->syncService->syncConnector($connectorId);
         } catch (Throwable $e) {
             error_log('[ExternalCmdbApiController] Webhook-Sync fehlgeschlagen: ' . $e->getMessage());
-            Response::jsonError('Interner Fehler bei der Webhook-Synchronisation.', 500);
+            Response::jsonError(Translator::trans('cmdb.messages.api_webhook_sync_error'), 500);
         }
 
         Response::jsonSuccess([
-            'message' => 'Inbound-Synchronisation via Webhook erfolgreich ausgeführt.',
+            'message' => Translator::trans('cmdb.messages.api_webhook_sync_success'),
             'stats'   => $stats,
         ]);
     }

@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Core\Translator;
 use App\DTOs\GlobalSearchResponseDto;
 use App\DTOs\GlobalSearchResultItemDto;
 use App\Enums\SystemModule;
@@ -59,7 +60,7 @@ final readonly class GlobalSearchService
         if ($ticketingActive && $this->hasTicketAccess($roleSlug, $userPermissions)) {
             $ticketItems = $this->searchTickets($cleanQuery, $userId, $roleSlug, $userPermissions);
             if (!empty($ticketItems)) {
-                $resultsByCategory['Tickets'] = $ticketItems;
+                $resultsByCategory[Translator::trans('portal.global_search.cat_tickets')] = $ticketItems;
                 $totalCount += count($ticketItems);
             }
         }
@@ -68,7 +69,7 @@ final readonly class GlobalSearchService
         if ($this->isModuleActive(SystemModule::CMDB) && $this->hasCmdbAccess($roleSlug, $userPermissions)) {
             $cmdbItems = $this->searchCmdb($cleanQuery);
             if (!empty($cmdbItems)) {
-                $resultsByCategory['CMDB Assets'] = $cmdbItems;
+                $resultsByCategory[Translator::trans('portal.global_search.cat_cmdb')] = $cmdbItems;
                 $totalCount += count($cmdbItems);
             }
         }
@@ -77,7 +78,7 @@ final readonly class GlobalSearchService
         if ($this->isModuleActive(SystemModule::KNOWLEDGE_BASE) && $this->hasKbAccess($roleSlug, $userPermissions)) {
             $kbItems = $this->searchKb($cleanQuery, $roleSlug, $userPermissions);
             if (!empty($kbItems)) {
-                $resultsByCategory['Wissensdatenbank'] = $kbItems;
+                $resultsByCategory[Translator::trans('portal.global_search.cat_kb')] = $kbItems;
                 $totalCount += count($kbItems);
             }
         }
@@ -86,7 +87,7 @@ final readonly class GlobalSearchService
         if ($this->hasUserAccess($roleSlug, $userPermissions)) {
             $userItems = $this->searchUsers($cleanQuery, $roleSlug, $userPermissions);
             if (!empty($userItems)) {
-                $resultsByCategory['Benutzer & Kontakte'] = $userItems;
+                $resultsByCategory[Translator::trans('portal.global_search.cat_users')] = $userItems;
                 $totalCount += count($userItems);
             }
         }
@@ -95,7 +96,7 @@ final readonly class GlobalSearchService
         if ($this->isModuleActive(SystemModule::CHANGE_MANAGEMENT) && $this->hasChangeAccess($roleSlug, $userPermissions)) {
             $changeItems = $this->searchChanges($cleanQuery, $userId, $roleSlug, $userPermissions);
             if (!empty($changeItems)) {
-                $resultsByCategory['Changes'] = $changeItems;
+                $resultsByCategory[Translator::trans('portal.global_search.cat_changes')] = $changeItems;
                 $totalCount += count($changeItems);
             }
         }
@@ -104,7 +105,7 @@ final readonly class GlobalSearchService
         if ($this->isModuleActive(SystemModule::PROBLEM_MANAGEMENT) && $this->hasProblemAccess($roleSlug, $userPermissions)) {
             $problemItems = $this->searchProblems($cleanQuery, $userId, $roleSlug, $userPermissions);
             if (!empty($problemItems)) {
-                $resultsByCategory['Problems'] = $problemItems;
+                $resultsByCategory[Translator::trans('portal.global_search.cat_problems')] = $problemItems;
                 $totalCount += count($problemItems);
             }
         }
@@ -113,7 +114,7 @@ final readonly class GlobalSearchService
         if ($this->isModuleActive(SystemModule::MAJOR_INCIDENTS) && $this->hasMajorIncidentAccess($userId, $roleSlug, $userPermissions)) {
             $majorItems = $this->searchMajorIncidents($cleanQuery, $userId, $roleSlug, $userPermissions);
             if (!empty($majorItems)) {
-                $resultsByCategory['Major Incidents'] = $majorItems;
+                $resultsByCategory[Translator::trans('portal.global_search.cat_major_inc')] = $majorItems;
                 $totalCount += count($majorItems);
             }
         }
@@ -122,7 +123,7 @@ final readonly class GlobalSearchService
         if ($ticketingActive && $this->hasServiceCatalogAccess($roleSlug, $userPermissions)) {
             $catalogItems = $this->searchServiceCatalog($cleanQuery, $roleSlug, $userPermissions);
             if (!empty($catalogItems)) {
-                $resultsByCategory['Service-Katalog'] = $catalogItems;
+                $resultsByCategory[Translator::trans('portal.global_search.cat_catalog')] = $catalogItems;
                 $totalCount += count($catalogItems);
             }
         }
@@ -131,7 +132,7 @@ final readonly class GlobalSearchService
         if ($this->isModuleActive(SystemModule::APP_PROCUREMENT) && $this->hasProcurementAccess($roleSlug, $userPermissions)) {
             $procurementItems = $this->searchProcurement($cleanQuery, $userId, $roleSlug, $userPermissions);
             if (!empty($procurementItems)) {
-                $resultsByCategory['Beschaffung'] = $procurementItems;
+                $resultsByCategory[Translator::trans('portal.global_search.cat_procurement')] = $procurementItems;
                 $totalCount += count($procurementItems);
             }
         }
@@ -142,7 +143,7 @@ final readonly class GlobalSearchService
         if ($contractAndLicenseActive && $this->hasContractAccess($roleSlug, $userPermissions)) {
             $contractItems = $this->searchContracts($cleanQuery);
             if (!empty($contractItems)) {
-                $resultsByCategory['Verträge'] = $contractItems;
+                $resultsByCategory[Translator::trans('portal.global_search.cat_contracts')] = $contractItems;
                 $totalCount += count($contractItems);
             }
         }
@@ -151,7 +152,7 @@ final readonly class GlobalSearchService
         if ($contractAndLicenseActive && $this->hasLicenseAccess($roleSlug, $userPermissions)) {
             $licenseItems = $this->searchLicenses($cleanQuery);
             if (!empty($licenseItems)) {
-                $resultsByCategory['Lizenzen (SAM)'] = $licenseItems;
+                $resultsByCategory[Translator::trans('portal.global_search.cat_licenses')] = $licenseItems;
                 $totalCount += count($licenseItems);
             }
         }
@@ -160,7 +161,7 @@ final readonly class GlobalSearchService
         if ($this->isModuleActive(SystemModule::IRM) && $this->hasIrmSearchAccess($roleSlug, $userPermissions)) {
             $irmItems = $this->searchIrm($cleanQuery, $roleSlug, $userPermissions);
             if (!empty($irmItems)) {
-                $resultsByCategory['Identity & Rechte (IRM)'] = $irmItems;
+                $resultsByCategory[Translator::trans('portal.global_search.cat_irm')] = $irmItems;
                 $totalCount += count($irmItems);
             }
         }
@@ -169,7 +170,7 @@ final readonly class GlobalSearchService
         if ($this->isModuleActive(SystemModule::STATUS_PAGE)) {
             $statusItems = $this->searchStatusServices($cleanQuery, $roleSlug, $userPermissions);
             if (!empty($statusItems)) {
-                $resultsByCategory['Systemstatus'] = $statusItems;
+                $resultsByCategory[Translator::trans('portal.global_search.cat_status')] = $statusItems;
                 $totalCount += count($statusItems);
             }
         }
@@ -274,14 +275,14 @@ final readonly class GlobalSearchService
                 $creator = trim(($row['creator_first_name'] ?? '') . ' ' . ($row['creator_last_name'] ?? ''));
 
                 $subtitleParts = [];
-                $subtitleParts[] = 'Status: ' . $status;
-                $subtitleParts[] = 'Typ: ' . $type;
+                $subtitleParts[] = Translator::trans('portal.global_search.sub_status', ['value' => $status]);
+                $subtitleParts[] = Translator::trans('portal.global_search.sub_type', ['value' => $type]);
                 if ($creator !== '') {
-                    $subtitleParts[] = 'Melder: ' . $creator;
+                    $subtitleParts[] = Translator::trans('portal.global_search.sub_requester', ['value' => $creator]);
                 }
 
                 $items[] = new GlobalSearchResultItemDto(
-                    category: 'Tickets',
+                    category: Translator::trans('portal.global_search.cat_tickets'),
                     title: $num . ' – ' . $title,
                     subtitle: implode(' | ', $subtitleParts),
                     url: '/tickets/' . $row['id'],
@@ -344,14 +345,14 @@ final readonly class GlobalSearchService
                     $displayTitle .= ' [' . $ciNum . ']';
                 }
 
-                $subtitleParts = ['Typ: ' . $type];
+                $subtitleParts = [Translator::trans('portal.global_search.sub_type', ['value' => $type])];
                 if ($ip !== null) {
-                    $subtitleParts[] = 'IP: ' . $ip;
+                    $subtitleParts[] = Translator::trans('portal.global_search.sub_ip', ['value' => $ip]);
                 }
-                $subtitleParts[] = 'Status: ' . $status;
+                $subtitleParts[] = Translator::trans('portal.global_search.sub_status', ['value' => $status]);
 
                 $items[] = new GlobalSearchResultItemDto(
-                    category: 'CMDB Assets',
+                    category: Translator::trans('portal.global_search.cat_cmdb'),
                     title: $displayTitle,
                     subtitle: implode(' | ', $subtitleParts),
                     url: '/cmdb/' . $row['id'],
@@ -413,9 +414,9 @@ final readonly class GlobalSearchService
             $items = [];
             foreach ($rows as $row) {
                 $items[] = new GlobalSearchResultItemDto(
-                    category: 'Wissensdatenbank',
+                    category: Translator::trans('portal.global_search.cat_kb'),
                     title: (string) $row['title'],
-                    subtitle: 'Kategorie: ' . (string) ($row['category'] ?? 'Allgemein'),
+                    subtitle: Translator::trans('portal.global_search.sub_category', ['value' => (string) ($row['category'] ?? Translator::trans('portal.global_search.sub_general'))]),
                     url: '/kb/' . $row['id'],
                     badge: 'KB',
                     icon: 'book-open'
@@ -482,16 +483,16 @@ final readonly class GlobalSearchService
             foreach ($rows as $row) {
                 $name = trim(($row['first_name'] ?? '') . ' ' . ($row['last_name'] ?? ''));
                 $email = (string) ($row['email'] ?? '');
-                $roleLabel = (string) ($row['role_name'] ?? $row['role_slug'] ?? 'Benutzer');
+                $roleLabel = (string) ($row['role_name'] ?? $row['role_slug'] ?? Translator::trans('portal.global_search.sub_user_fallback'));
 
                 $url = $canManageUsers
                     ? '/admin/users/' . $row['id'] . '/edit'
                     : 'mailto:' . $email;
 
                 $items[] = new GlobalSearchResultItemDto(
-                    category: 'Benutzer & Kontakte',
+                    category: Translator::trans('portal.global_search.cat_users'),
                     title: $name !== '' ? $name : $email,
-                    subtitle: 'E-Mail: ' . $email . ' | Rolle: ' . $roleLabel,
+                    subtitle: Translator::trans('portal.global_search.sub_email_role', ['email' => $email, 'role' => $roleLabel]),
                     url: $url,
                     badge: (string) ($row['role_slug'] ?? 'user'),
                     icon: 'users'
@@ -585,9 +586,9 @@ final readonly class GlobalSearchService
                 $category = (string) ($row['change_category'] ?? 'update');
 
                 $items[] = new GlobalSearchResultItemDto(
-                    category: 'Changes',
+                    category: Translator::trans('portal.global_search.cat_changes'),
                     title: $num . ' – ' . (string) ($row['title'] ?? ''),
-                    subtitle: 'Phase: ' . $phase . ' | Art: ' . $category,
+                    subtitle: Translator::trans('portal.global_search.sub_phase_kind', ['phase' => $phase, 'kind' => $category]),
                     url: '/changes/' . $row['id'],
                     badge: $phase,
                     icon: 'git-pull-request'
@@ -679,9 +680,9 @@ final readonly class GlobalSearchService
                 $prio = (string) ($row['priority'] ?? 'p3_medium');
 
                 $items[] = new GlobalSearchResultItemDto(
-                    category: 'Problems',
+                    category: Translator::trans('portal.global_search.cat_problems'),
                     title: $num . ' – ' . (string) ($row['title'] ?? ''),
-                    subtitle: 'Status: ' . $status . ' | Prio: ' . $prio,
+                    subtitle: Translator::trans('portal.global_search.sub_status_prio', ['status' => $status, 'prio' => $prio]),
                     url: '/problems/' . $row['id'],
                     badge: $status,
                     icon: 'alert-triangle'
@@ -812,13 +813,13 @@ final readonly class GlobalSearchService
         $results = [];
         foreach ($rows as $row) {
             $prefix = !empty($row['ticket_number']) ? (string) $row['ticket_number'] : ('MIM#' . (int) $row['id']);
-            $priority = !empty($row['priority']) ? ' • Priorität ' . strtoupper((string) $row['priority']) : '';
+            $priority = !empty($row['priority']) ? Translator::trans('portal.global_search.sub_mim_priority', ['priority' => strtoupper((string) $row['priority'])]) : '';
             $results[] = new GlobalSearchResultItemDto(
-                category: 'Major Incidents',
+                category: Translator::trans('portal.global_search.cat_major_inc'),
                 title: $prefix . ': ' . (string) $row['title'],
-                subtitle: 'Major Incident War-Room' . $priority,
+                subtitle: Translator::trans('portal.global_search.sub_mim_war_room') . $priority,
                 url: '/major-incidents/' . (int) $row['id'] . '/war-room',
-                badge: strtoupper((string) ($row['current_status'] ?? 'AKTIV')),
+                badge: strtoupper((string) ($row['current_status'] ?? Translator::trans('portal.global_search.badge_active_upper'))),
                 icon: 'zap',
             );
         }
@@ -871,16 +872,16 @@ final readonly class GlobalSearchService
 
         $results = [];
         foreach ($rows as $row) {
-            $cat = !empty($row['category']) ? (string) $row['category'] : 'Service-Anfrage';
+            $cat = !empty($row['category']) ? (string) $row['category'] : Translator::trans('portal.global_search.sub_service_request');
             $desc = $this->truncateSearchSubtitle((string) ($row['description'] ?? ''), 55);
             $subtitle = $desc !== '' ? ($cat . ' • ' . $desc) : $cat;
 
             $results[] = new GlobalSearchResultItemDto(
-                category: 'Service-Katalog',
+                category: Translator::trans('portal.global_search.cat_catalog'),
                 title: (string) $row['name'],
                 subtitle: $subtitle,
                 url: '/tickets/create-request?catalog_item_id=' . (int) $row['id'],
-                badge: 'Katalog',
+                badge: Translator::trans('portal.global_search.badge_catalog'),
                 icon: 'grid',
             );
         }
@@ -958,9 +959,9 @@ final readonly class GlobalSearchService
             ], static fn(string $v): bool => trim($v) !== ''));
 
             $results[] = new GlobalSearchResultItemDto(
-                category: 'Beschaffung',
+                category: Translator::trans('portal.global_search.cat_procurement'),
                 title: $prefix . ': ' . $titleText,
-                subtitle: !empty($meta) ? implode(' • ', $meta) : 'Anwendungsbeschaffung',
+                subtitle: !empty($meta) ? implode(' • ', $meta) : Translator::trans('portal.global_search.sub_procurement'),
                 url: '/app-procurement/' . (int) $row['id'],
                 badge: $this->translateProcurementStatus((string) ($row['status'] ?? '')),
                 icon: 'layers',
@@ -1092,9 +1093,9 @@ final readonly class GlobalSearchService
             ], static fn(string $v): bool => trim($v) !== ''));
 
             $results[] = new GlobalSearchResultItemDto(
-                category: 'Verträge',
+                category: Translator::trans('portal.global_search.cat_contracts'),
                 title: $prefix . ': ' . (string) $row['title'],
-                subtitle: !empty($meta) ? implode(' • ', $meta) : 'IT-Vertrag',
+                subtitle: !empty($meta) ? implode(' • ', $meta) : Translator::trans('portal.global_search.sub_contract'),
                 url: '/contracts/' . (int) $row['id'],
                 badge: $this->translateContractStatus((string) ($row['status'] ?? '')),
                 icon: 'file-text',
@@ -1145,17 +1146,17 @@ final readonly class GlobalSearchService
             $meta = array_values(array_filter([
                 (string) ($row['publisher'] ?? ''),
                 (string) ($row['license_model'] ?? ''),
-                !empty($row['expiry_date']) ? ('Ablauf: ' . (string) $row['expiry_date']) : '',
+                !empty($row['expiry_date']) ? Translator::trans('portal.global_search.sub_expiry', ['date' => (string) $row['expiry_date']]) : '',
             ], static fn(string $v): bool => trim($v) !== ''));
 
             $seatBadge = isset($row['total_quantity']) && $row['total_quantity'] !== ''
-                ? ((int) $row['total_quantity'] . ' Seats')
-                : 'Lizenz';
+                ? Translator::trans('portal.global_search.badge_seats', ['count' => (int) $row['total_quantity']])
+                : Translator::trans('portal.global_search.badge_license');
 
             $results[] = new GlobalSearchResultItemDto(
-                category: 'Lizenzen (SAM)',
+                category: Translator::trans('portal.global_search.cat_licenses'),
                 title: (string) $row['name'],
-                subtitle: !empty($meta) ? implode(' • ', $meta) : 'Software-Lizenzpool',
+                subtitle: !empty($meta) ? implode(' • ', $meta) : Translator::trans('portal.global_search.sub_license_pool'),
                 url: '/licenses/' . (int) $row['id'],
                 badge: $seatBadge,
                 icon: 'package',
@@ -1207,11 +1208,11 @@ final readonly class GlobalSearchService
                 ], static fn(string $v): bool => trim($v) !== ''));
 
                 $results[] = new GlobalSearchResultItemDto(
-                    category: 'Identity & Rechte (IRM)',
+                    category: Translator::trans('portal.global_search.cat_irm'),
                     title: (string) $row['name'],
-                    subtitle: !empty($meta) ? implode(' • ', $meta) : 'Organisatorische Stelle',
+                    subtitle: !empty($meta) ? implode(' • ', $meta) : Translator::trans('portal.global_search.sub_org_position'),
                     url: '/irm/positions/' . (int) $row['id'],
-                    badge: 'Stelle',
+                    badge: Translator::trans('portal.global_search.badge_position'),
                     icon: 'shield',
                 );
             }
@@ -1240,21 +1241,21 @@ final readonly class GlobalSearchService
             $certStmt = $this->pdo->prepare($certSql);
             $certStmt->execute($certParams);
             foreach ($certStmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
-                $subtitle = 'Access Review';
+                $subtitle = Translator::trans('portal.global_search.sub_access_review');
                 if (!empty($row['status']) || !empty($row['deadline'])) {
                     $parts = array_values(array_filter([
-                        !empty($row['status']) ? ('Status: ' . (string) $row['status']) : '',
-                        !empty($row['deadline']) ? ('Frist: ' . (string) $row['deadline']) : '',
+                        !empty($row['status']) ? Translator::trans('portal.global_search.sub_status', ['value' => (string) $row['status']]) : '',
+                        !empty($row['deadline']) ? Translator::trans('portal.global_search.sub_deadline', ['date' => (string) $row['deadline']]) : '',
                     ]));
                     $subtitle = implode(' • ', $parts);
                 }
 
                 $results[] = new GlobalSearchResultItemDto(
-                    category: 'Identity & Rechte (IRM)',
+                    category: Translator::trans('portal.global_search.cat_irm'),
                     title: (string) $row['name'],
                     subtitle: $subtitle,
                     url: '/irm/certification/' . (int) $row['id'],
-                    badge: 'Rezertifizierung',
+                    badge: Translator::trans('portal.global_search.badge_recert'),
                     icon: 'shield',
                 );
             }
@@ -1307,9 +1308,9 @@ final readonly class GlobalSearchService
             $targetUrl = ($isHiddenService && $canViewHidden) ? '/admin/services' : '/status';
 
             $results[] = new GlobalSearchResultItemDto(
-                category: 'Systemstatus',
+                category: Translator::trans('portal.global_search.cat_status'),
                 title: (string) $row['name'],
-                subtitle: $desc !== '' ? $desc : 'Überwachter IT-Dienst',
+                subtitle: $desc !== '' ? $desc : Translator::trans('portal.global_search.sub_monitored_svc'),
                 url: $targetUrl,
                 badge: $this->translateMonitoredServiceStatus((string) ($row['current_status'] ?? 'operational')),
                 icon: 'activity',
@@ -1482,38 +1483,38 @@ final readonly class GlobalSearchService
     private function translateProcurementStatus(string $status): string
     {
         return match (strtolower(trim($status))) {
-            'draft' => 'Entwurf',
-            'submitted' => 'Eingereicht',
-            'in_review' => 'In Prüfung',
-            'clarification_requested' => 'Rückfrage',
-            'approved' => 'Freigegeben',
-            'approved_with_conditions' => 'Mit Auflagen',
-            'rejected' => 'Abgelehnt',
-            'transitioned' => 'Produktiv',
-            'cancelled' => 'Storniert',
-            default => $status !== '' ? strtoupper($status) : 'Beschaffung',
+            'draft'                    => Translator::trans('portal.global_search.proc_status_draft'),
+            'submitted'                => Translator::trans('portal.global_search.proc_status_submitted'),
+            'in_review'                => Translator::trans('portal.global_search.proc_status_in_review'),
+            'clarification_requested'  => Translator::trans('portal.global_search.proc_status_clarification'),
+            'approved'                 => Translator::trans('portal.global_search.proc_status_approved'),
+            'approved_with_conditions' => Translator::trans('portal.global_search.proc_status_conditions'),
+            'rejected'                 => Translator::trans('portal.global_search.proc_status_rejected'),
+            'transitioned'             => Translator::trans('portal.global_search.proc_status_transitioned'),
+            'cancelled'                => Translator::trans('portal.global_search.proc_status_cancelled'),
+            default                    => $status !== '' ? strtoupper($status) : Translator::trans('portal.global_search.proc_status_default'),
         };
     }
 
     private function translateContractStatus(string $status): string
     {
         return match (strtolower(trim($status))) {
-            'active' => 'Aktiv',
-            'terminating' => 'In Kündigung',
-            'expired' => 'Abgelaufen',
-            'cancelled' => 'Beendet',
-            default => $status !== '' ? strtoupper($status) : 'Vertrag',
+            'active'      => Translator::trans('portal.global_search.contract_status_active'),
+            'terminating' => Translator::trans('portal.global_search.contract_status_terminating'),
+            'expired'     => Translator::trans('portal.global_search.contract_status_expired'),
+            'cancelled'   => Translator::trans('portal.global_search.contract_status_cancelled'),
+            default       => $status !== '' ? strtoupper($status) : Translator::trans('portal.global_search.contract_status_default'),
         };
     }
 
     private function translateMonitoredServiceStatus(string $status): string
     {
         return match (strtolower(trim($status))) {
-            'operational' => 'Betriebsbereit',
-            'degraded' => 'Eingeschränkt',
-            'outage', 'major_outage' => 'Störung',
-            'maintenance' => 'Wartung',
-            default => $status !== '' ? strtoupper($status) : 'Status',
+            'operational'            => Translator::trans('portal.global_search.service_status_operational'),
+            'degraded'               => Translator::trans('portal.global_search.service_status_degraded'),
+            'outage', 'major_outage' => Translator::trans('portal.global_search.service_status_outage'),
+            'maintenance'            => Translator::trans('portal.global_search.service_status_maintenance'),
+            default                  => $status !== '' ? strtoupper($status) : Translator::trans('portal.global_search.service_status_default'),
         };
     }
 }

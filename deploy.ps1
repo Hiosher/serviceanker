@@ -1,4 +1,4 @@
-# ServiceAnker – Zero-Touch Deployment & Setup (Windows / PowerShell)
+﻿# ServiceAnker – Zero-Touch Deployment & Setup (Windows / PowerShell)
 $ErrorActionPreference = "Stop"
 Set-Location $PSScriptRoot
 
@@ -112,6 +112,18 @@ function Set-EnvVar($key, $val) {
         $newContent += "$key=$val"
     }
     Set-Content -Path $EnvFile -Value $newContent -Encoding UTF8
+}
+
+function Normalize-Locale($raw) {
+    if ([string]::IsNullOrWhiteSpace($raw)) {
+        return "de"
+    }
+    switch ($raw.Trim().ToLowerInvariant()) {
+        "2"       { return "en" }
+        "en"      { return "en" }
+        "english" { return "en" }
+        default   { return "de" }
+    }
 }
 
 $CurrentAppKey = Get-EnvVar "APP_KEY" ""
@@ -255,6 +267,28 @@ if ($seedChoice -eq "2") {
     Write-Host "-> Nur Basis-Seeding (Standardrollen, Berechtigungen & Admin-Konto) aktiviert (SEED_TEST_DATA=false)." -ForegroundColor Green
     Set-EnvVar "SEED_TEST_DATA" "false"
 }
+
+# ---------------------------------------------------------
+# SCHRITT 1c: Initialsprache wählen (de = Deutsch [Standard], en = English)
+# ---------------------------------------------------------
+$CurrentLocale = Normalize-Locale (Get-EnvVar "APP_LOCALE" "de")
+if (-not [string]::IsNullOrWhiteSpace($env:APP_LOCALE)) {
+    $AppLocale = Normalize-Locale $env:APP_LOCALE
+    Write-Host ""
+    Write-Host "[1c] Initialsprache aus Umgebungsvariable übernommen: $AppLocale" -ForegroundColor Cyan
+} else {
+    Write-Host ""
+    Write-Host "[1c] Initialsprache / Initial Language wählen:" -ForegroundColor Cyan
+    Write-Host "   [1] Deutsch (de) [Standard]"
+    Write-Host "   [2] English (en)"
+    $defaultLangChoice = if ($CurrentLocale -eq "en") { "2" } else { "1" }
+    $langChoice = Read-Host "Auswahl / Choice [1/2 oder de/en] (Standard: $defaultLangChoice)"
+    if ([string]::IsNullOrWhiteSpace($langChoice)) { $langChoice = $defaultLangChoice }
+    $AppLocale = Normalize-Locale $langChoice
+}
+Set-EnvVar "APP_LOCALE" $AppLocale
+Set-EnvVar "APP_FALLBACK_LOCALE" "de"
+Write-Host "-> Sprache konfiguriert: APP_LOCALE=$AppLocale, APP_FALLBACK_LOCALE=de" -ForegroundColor Green
 
 # ---------------------------------------------------------
 # SCHRITT 2: Ports prüfen
@@ -496,6 +530,17 @@ if ($script:PasswordChanged -and ($dbChoice -eq "1")) {
     }
 }
 
+# Idempotentes Seeding explizit mit gewählter Initialsprache sicherstellen
+$autoSeedVal = Get-EnvVar "AUTO_SEED" "true"
+if ($autoSeedVal -eq "true") {
+    $seedFlag = if ((Get-EnvVar "SEED_TEST_DATA" "false") -eq "true") { "--with-test-data" } else { "--core-only" }
+    Write-Host "Synchronisiere Stammdaten & Initialsprache (--locale=$AppLocale)..." -ForegroundColor Cyan
+    & {
+        $ErrorActionPreference = "Continue"
+        docker compose exec -T app php database/seeds/seed.php $seedFlag "--locale=$AppLocale" 2>&1 | Out-Null
+    }
+}
+
 $appP = Get-EnvVar "APP_PORT" "8080"
 $mailP = Get-EnvVar "MAILPIT_UI_PORT" "8025"
 $dbP = Get-EnvVar "DB_EXTERNAL_PORT" "3306"
@@ -507,6 +552,7 @@ Write-Host "==================================================" -ForegroundColor
 Write-Host "[OK] ServiceAnker erfolgreich gestartet!" -ForegroundColor Green
 Write-Host "==================================================" -ForegroundColor Green
 Write-Host "Web-App:        http://localhost:$appP"
+Write-Host "Sprache:        $AppLocale"
 
 if ($isDev) {
     Write-Host "Mailpit:        http://localhost:$mailP"

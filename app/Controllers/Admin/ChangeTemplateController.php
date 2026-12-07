@@ -6,6 +6,7 @@ namespace App\Controllers\Admin;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
+use App\Core\Translator;
 use App\Core\View;
 use App\DTOs\SaveChangeTemplateDto;
 use App\Enums\ChangeCategory;
@@ -43,23 +44,23 @@ final readonly class ChangeTemplateController
         }
 
         View::render('admin/change_templates/index', [
-            'pageTitle'          => 'Change-Konfiguration – ServiceAnker',
+            'pageTitle'          => Translator::trans('admin_templates.page_titles.change_templates_index'),
             'activeTab'          => $activeTab,
             'templates'          => $this->templateService->listTemplates(onlyActive: false, onlyPublic: false),
             'deploymentTypes'    => $this->changeService->listDeploymentTypes(onlyActive: false),
             'editDeploymentType' => $editDeploymentType,
             'riskLevels'         => ChangeRiskLevel::cases(),
             'availableIcons'     => [
-                'package'    => 'Paket / Software',
-                'sliders'    => 'Richtlinien / Konfiguration',
-                'cloud'      => 'Cloud / Tenant',
-                'git-branch' => 'CI/CD Pipeline',
-                'network'    => 'Netzwerk / Infrastruktur',
-                'server'     => 'Server / Rechenzentrum',
-                'database'   => 'Datenbank',
-                'shield'     => 'IT-Sicherheit',
-                'tool'       => 'Vor-Ort / Wartung',
-                'layers'     => 'Allgemein / Plattform',
+                'package'    => Translator::trans('admin_templates.deployment_types.icons.package'),
+                'sliders'    => Translator::trans('admin_templates.deployment_types.icons.sliders'),
+                'cloud'      => Translator::trans('admin_templates.deployment_types.icons.cloud'),
+                'git-branch' => Translator::trans('admin_templates.deployment_types.icons.git_branch'),
+                'network'    => Translator::trans('admin_templates.deployment_types.icons.network'),
+                'server'     => Translator::trans('admin_templates.deployment_types.icons.server'),
+                'database'   => Translator::trans('admin_templates.deployment_types.icons.database'),
+                'shield'     => Translator::trans('admin_templates.deployment_types.icons.shield'),
+                'tool'       => Translator::trans('admin_templates.deployment_types.icons.tool'),
+                'layers'     => Translator::trans('admin_templates.deployment_types.icons.layers'),
             ],
         ]);
     }
@@ -67,7 +68,7 @@ final readonly class ChangeTemplateController
     public function create(): void
     {
         View::render('admin/change_templates/form', [
-            'pageTitle'       => 'Neue Change-Vorlage erstellen – ServiceAnker',
+            'pageTitle'       => Translator::trans('admin_templates.page_titles.change_templates_create'),
             'template'        => null,
             'deploymentTypes' => $this->changeService->listDeploymentTypes(onlyActive: false),
             'categories'      => ChangeCategory::cases(),
@@ -90,7 +91,7 @@ final readonly class ChangeTemplateController
         }
 
         View::render('admin/change_templates/form', [
-            'pageTitle'       => 'Change-Vorlage bearbeiten – ServiceAnker',
+            'pageTitle'       => Translator::trans('admin_templates.page_titles.change_templates_edit'),
             'template'        => $template,
             'deploymentTypes' => $this->changeService->listDeploymentTypes(onlyActive: false),
             'categories'      => ChangeCategory::cases(),
@@ -106,7 +107,7 @@ final readonly class ChangeTemplateController
         try {
             $dto = $this->buildDto($request);
             $created = $this->templateService->create($dto, (int) Session::get('user_id', 0), $request->ip(), $request->userAgent());
-            Session::flash('success', "Change-Vorlage „{$created->name}“ wurde angelegt.");
+            Session::flash('success', Translator::trans('admin_templates.change_templates.messages.created', ['name' => $created->name]));
             Response::redirect('/admin/change-templates');
         } catch (Throwable $e) {
             Session::flash('error', $e->getMessage());
@@ -120,7 +121,7 @@ final readonly class ChangeTemplateController
         try {
             $dto = $this->buildDto($request);
             $updated = $this->templateService->update($id, $dto, (int) Session::get('user_id', 0), $request->ip(), $request->userAgent());
-            Session::flash('success', "Change-Vorlage „{$updated->name}“ wurde aktualisiert.");
+            Session::flash('success', Translator::trans('admin_templates.change_templates.messages.updated', ['name' => $updated->name]));
             Response::redirect('/admin/change-templates');
         } catch (Throwable $e) {
             Session::flash('error', $e->getMessage());
@@ -133,7 +134,11 @@ final readonly class ChangeTemplateController
         $id = (int) $id;
         try {
             $tpl = $this->templateService->toggleActive($id, (int) Session::get('user_id', 0), $request->ip(), $request->userAgent());
-            Session::flash('success', $tpl->isActive ? 'Change-Vorlage aktiviert.' : 'Change-Vorlage deaktiviert.');
+            Session::flash('success', Translator::trans(
+                $tpl->isActive
+                    ? 'admin_templates.change_templates.messages.activated'
+                    : 'admin_templates.change_templates.messages.deactivated'
+            ));
         } catch (Throwable $e) {
             Session::flash('error', $e->getMessage());
         }
@@ -145,7 +150,7 @@ final readonly class ChangeTemplateController
         $id = (int) $id;
         try {
             $this->templateService->delete($id, (int) Session::get('user_id', 0), $request->ip(), $request->userAgent());
-            Session::flash('success', 'Change-Vorlage wurde gelöscht.');
+            Session::flash('success', Translator::trans('admin_templates.change_templates.messages.deleted'));
         } catch (Throwable $e) {
             Session::flash('error', $e->getMessage());
         }
@@ -172,7 +177,7 @@ final readonly class ChangeTemplateController
         return new SaveChangeTemplateDto(
             name:                    (string) $request->input('name', ''),
             slug:                    (string) $request->input('slug', ''),
-            category:                (string) $request->input('category', 'Allgemein'),
+            category:                (string) $request->input('category', Translator::trans('admin_templates.common.default_category')),
             description:             (string) $request->input('description', ''),
             formSchema:              array_values($formSchema),
             workflowDefinition:      array_values($workflowDef),

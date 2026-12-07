@@ -9,6 +9,7 @@
  * - Ticket-Detailansicht (Kommentar/E-Mail-Tabs, Zitat-/Weiterleitungs-Editor, Textbausteine & Slash-Commands, KI-Assistenten)
  */
 
+import { t } from './i18n.js';
 import { initTicketAiAssistant } from '../ticket-ai-assistant.js';
 
 function escapeHtml(str) {
@@ -52,13 +53,13 @@ export function enableScreenshotPaste(textareaId, fileInputId, previewContainerI
             previewContainer.className = 'screenshot-preview-box';
             previewContainer.style.display = 'flex';
             previewContainer.innerHTML = `
-                <img src="${escapeHtml(e.target.result)}" alt="Vorschau" class="screenshot-preview-img">
+                <img src="${escapeHtml(e.target.result)}" alt="${escapeHtml(t('tickets.screenshot_preview_alt', {}, 'Vorschau'))}" class="screenshot-preview-img">
                 <div style="flex:1;min-width:0;font-size:0.82rem;">
                     <div style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(file.name)}</div>
-                    <div class="text-muted" style="font-size:0.75rem;">${sizeKb} KB (aus Zwischenablage eingefügt)</div>
+                    <div class="text-muted" style="font-size:0.75rem;">${escapeHtml(t('tickets.screenshot_pasted_kb', { kb: sizeKb }, `${sizeKb} KB (aus Zwischenablage eingefügt)`))}</div>
                 </div>
-                <button type="button" class="btn btn-sm btn-outline screenshot-remove-btn" title="Screenshot entfernen">
-                    &times; Entfernen
+                <button type="button" class="btn btn-sm btn-outline screenshot-remove-btn" title="${escapeHtml(t('tickets.screenshot_remove_title', {}, 'Screenshot entfernen'))}">
+                    &times; ${escapeHtml(t('tickets.screenshot_remove_btn', {}, 'Entfernen'))}
                 </button>
             `;
 
@@ -466,7 +467,7 @@ function initCreateRequest() {
             .then((res) => res.json())
             .then((response) => {
                 const items = response.data || [];
-                select.innerHTML = '<option value="">– Bitte wählen –</option>';
+                select.innerHTML = `<option value="">${escapeHtml(t('tickets.select_placeholder', {}, '– Bitte wählen –'))}</option>`;
                 items.forEach((ci) => {
                     const opt = document.createElement('option');
                     opt.value = ci.id;
@@ -475,7 +476,7 @@ function initCreateRequest() {
                 });
             })
             .catch(() => {
-                select.innerHTML = '<option value="">Fehler beim Laden der Geräte / Systeme (CMDB)</option>';
+                select.innerHTML = `<option value="">${escapeHtml(t('tickets.cmdb_load_error', {}, 'Fehler beim Laden der Geräte / Systeme (CMDB)'))}</option>`;
             });
 
         select.addEventListener('change', () => {
@@ -601,7 +602,17 @@ function initCreateChange() {
                 list.innerHTML = '';
                 json.data.conflicts.forEach((c) => {
                     const li = document.createElement('li');
-                    li.textContent = `${c.ticket_number} (${c.title}): ${c.planned_start_at} bis ${c.planned_end_at} – ${c.conflict_reason}`;
+                    li.textContent = t(
+                        'tickets.conflict_range',
+                        {
+                            number: c.ticket_number,
+                            title: c.title,
+                            start: c.planned_start_at,
+                            end: c.planned_end_at,
+                            reason: c.conflict_reason,
+                        },
+                        `${c.ticket_number} (${c.title}): ${c.planned_start_at} bis ${c.planned_end_at} – ${c.conflict_reason}`
+                    );
                     list.appendChild(li);
                 });
                 banner.style.display = 'block';
@@ -707,7 +718,7 @@ function initCreateChange() {
                         sel.required = Boolean(field.required);
                         const emptyOpt = document.createElement('option');
                         emptyOpt.value = '';
-                        emptyOpt.textContent = '– Bitte wählen –';
+                        emptyOpt.textContent = t('tickets.select_placeholder', {}, '– Bitte wählen –');
                         sel.appendChild(emptyOpt);
                         field.options.forEach((opt) => {
                             const o = document.createElement('option');
@@ -833,7 +844,7 @@ export function attachSlashCommandAutocomplete(textareaId, cannedResponsesData) 
             const rightSpan = document.createElement('span');
             rightSpan.className = 'badge badge-neutral';
             rightSpan.style.fontSize = '0.7rem';
-            rightSpan.textContent = String(cr.category || 'Allgemein');
+            rightSpan.textContent = String(cr.category || t('tickets.category_general', {}, 'Allgemein'));
 
             row.appendChild(leftSpan);
             row.appendChild(rightSpan);
@@ -1029,21 +1040,22 @@ function initTicketDetail() {
         const ticketTag = '[' + (initialTicket.ticketNumber || '') + ']';
         let cleanSubj = String(email.subject || '').replace(ticketTag, '').trim();
         cleanSubj = cleanSubj.replace(/^((Re|AW|WG|Fwd):\s*)+/i, '').trim();
-        document.getElementById('email-subject').value = ticketTag + ' Re: ' + cleanSubj;
+        document.getElementById('email-subject').value = ticketTag + ' ' + t('tickets.subject_prefix_re', {}, 'Re:') + ' ' + cleanSubj;
 
         const senderDisplay = email.senderName ? email.senderName + ' <' + email.senderEmail + '>' : email.senderEmail;
         const quoted = String(email.bodyText || '')
             .split('\n')
             .map((l) => '> ' + l)
             .join('\n');
-        const quoteText = '\n\n--- Ursprüngliche Nachricht von ' + senderDisplay + ' am ' + email.date + ' ---\n' + quoted;
+        const quoteHeader = t('tickets.quote_header', { sender: senderDisplay, date: email.date }, `--- Ursprüngliche Nachricht von ${senderDisplay} am ${email.date} ---`);
+        const quoteText = `\n\n${quoteHeader}\n${quoted}`;
         const bodyEl = document.getElementById('email-body');
         bodyEl.value = quoteText;
 
-        showEmailContextBanner('Antwort auf E-Mail von ' + senderDisplay + ' (' + email.date + ')');
+        showEmailContextBanner(t('tickets.reply_email_banner', { sender: senderDisplay, date: email.date }, `Antwort auf E-Mail von ${senderDisplay} (${email.date})`));
 
         const submitBtn = document.getElementById('btn-submit-email');
-        if (submitBtn) submitBtn.textContent = 'Antwort senden';
+        if (submitBtn) submitBtn.textContent = t('tickets.btn_send_reply', {}, 'Antwort senden');
 
         const formEmail = document.getElementById('form-ticket-email');
         formEmail.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -1072,23 +1084,23 @@ function initTicketDetail() {
         const ticketTag = '[' + (initialTicket.ticketNumber || '') + ']';
         let cleanSubj = String(email.subject || '').replace(ticketTag, '').trim();
         cleanSubj = cleanSubj.replace(/^((Re|AW|WG|Fwd):\s*)+/i, '').trim();
-        document.getElementById('email-subject').value = ticketTag + ' WG: ' + cleanSubj;
+        document.getElementById('email-subject').value = ticketTag + ' ' + t('tickets.subject_prefix_fwd', {}, 'WG:') + ' ' + cleanSubj;
 
         const senderDisplay = email.senderName ? email.senderName + ' <' + email.senderEmail + '>' : email.senderEmail;
         const fwdHeader =
-            '\n\n---------- Weitergeleitete Nachricht ----------\n' +
-            'Von: ' + senderDisplay + '\n' +
-            'Datum: ' + email.date + '\n' +
-            'Betreff: ' + email.subject + '\n' +
-            'An: ' + (email.recipientEmail || 'Support') + '\n\n' +
+            '\n\n' + t('tickets.forward_header', {}, '---------- Weitergeleitete Nachricht ----------') + '\n' +
+            t('tickets.forward_from', {}, 'Von:') + ' ' + senderDisplay + '\n' +
+            t('tickets.forward_date', {}, 'Datum:') + ' ' + email.date + '\n' +
+            t('tickets.forward_subject', {}, 'Betreff:') + ' ' + email.subject + '\n' +
+            t('tickets.forward_to', {}, 'An:') + ' ' + (email.recipientEmail || t('tickets.support_fallback', {}, 'Support')) + '\n\n' +
             email.bodyText;
         const bodyEl = document.getElementById('email-body');
         bodyEl.value = fwdHeader;
 
-        showEmailContextBanner('Weiterleitung der E-Mail von ' + senderDisplay + ' (' + email.date + ')');
+        showEmailContextBanner(t('tickets.forward_email_banner', { sender: senderDisplay, date: email.date }, `Weiterleitung der E-Mail von ${senderDisplay} (${email.date})`));
 
         const submitBtn = document.getElementById('btn-submit-email');
-        if (submitBtn) submitBtn.textContent = 'Weiterleiten';
+        if (submitBtn) submitBtn.textContent = t('tickets.btn_forward', {}, 'Weiterleiten');
 
         const formEmail = document.getElementById('form-ticket-email');
         formEmail.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -1112,20 +1124,21 @@ function initTicketDetail() {
         const ticketTag = '[' + (initialTicket.ticketNumber || '') + ']';
         let cleanSubj = String(initialTicket.title || '').replace(ticketTag, '').trim();
         cleanSubj = cleanSubj.replace(/^((Re|AW|WG|Fwd):\s*)+/i, '').trim();
-        document.getElementById('email-subject').value = ticketTag + ' Re: ' + cleanSubj;
+        document.getElementById('email-subject').value = ticketTag + ' ' + t('tickets.subject_prefix_re', {}, 'Re:') + ' ' + cleanSubj;
 
         const quoted = String(c.body || '')
             .split('\n')
             .map((l) => '> ' + l)
             .join('\n');
-        const quoteText = '\n\n--- Ursprüngliche Nachricht von ' + c.authorName + ' am ' + c.date + ' ---\n' + quoted;
+        const quoteHeader = t('tickets.quote_header', { sender: c.authorName, date: c.date }, `--- Ursprüngliche Nachricht von ${c.authorName} am ${c.date} ---`);
+        const quoteText = `\n\n${quoteHeader}\n${quoted}`;
         const bodyEl = document.getElementById('email-body');
         bodyEl.value = quoteText;
 
-        showEmailContextBanner('Antwort auf Nachricht von ' + c.authorName + ' (' + c.date + ')');
+        showEmailContextBanner(t('tickets.reply_comment_banner', { sender: c.authorName, date: c.date }, `Antwort auf Nachricht von ${c.authorName} (${c.date})`));
 
         const submitBtn = document.getElementById('btn-submit-email');
-        if (submitBtn) submitBtn.textContent = 'Antwort senden';
+        if (submitBtn) submitBtn.textContent = t('tickets.btn_send_reply', {}, 'Antwort senden');
 
         const formEmail = document.getElementById('form-ticket-email');
         formEmail.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -1154,20 +1167,20 @@ function initTicketDetail() {
         const ticketTag = '[' + (initialTicket.ticketNumber || '') + ']';
         let cleanSubj = String(initialTicket.title || '').replace(ticketTag, '').trim();
         cleanSubj = cleanSubj.replace(/^((Re|AW|WG|Fwd):\s*)+/i, '').trim();
-        document.getElementById('email-subject').value = ticketTag + ' WG: ' + cleanSubj;
+        document.getElementById('email-subject').value = ticketTag + ' ' + t('tickets.subject_prefix_fwd', {}, 'WG:') + ' ' + cleanSubj;
 
         const fwdHeader =
-            '\n\n---------- Weitergeleitete Nachricht ----------\n' +
-            'Von: ' + c.authorName + '\n' +
-            'Datum: ' + c.date + '\n\n' +
+            '\n\n' + t('tickets.forward_header', {}, '---------- Weitergeleitete Nachricht ----------') + '\n' +
+            t('tickets.forward_from', {}, 'Von:') + ' ' + c.authorName + '\n' +
+            t('tickets.forward_date', {}, 'Datum:') + ' ' + c.date + '\n\n' +
             c.body;
         const bodyEl = document.getElementById('email-body');
         bodyEl.value = fwdHeader;
 
-        showEmailContextBanner('Weiterleitung der Nachricht von ' + c.authorName + ' (' + c.date + ')');
+        showEmailContextBanner(t('tickets.forward_comment_banner', { sender: c.authorName, date: c.date }, `Weiterleitung der Nachricht von ${c.authorName} (${c.date})`));
 
         const submitBtn = document.getElementById('btn-submit-email');
-        if (submitBtn) submitBtn.textContent = 'Weiterleiten';
+        if (submitBtn) submitBtn.textContent = t('tickets.btn_forward', {}, 'Weiterleiten');
 
         const formEmail = document.getElementById('form-ticket-email');
         formEmail.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -1188,21 +1201,22 @@ function initTicketDetail() {
         const ticketTag = '[' + (initialTicket.ticketNumber || '') + ']';
         let cleanSubj = String(initialTicket.title || '').replace(ticketTag, '').trim();
         cleanSubj = cleanSubj.replace(/^((Re|AW|WG|Fwd):\s*)+/i, '').trim();
-        document.getElementById('email-subject').value = ticketTag + ' Re: ' + cleanSubj;
+        document.getElementById('email-subject').value = ticketTag + ' ' + t('tickets.subject_prefix_re', {}, 'Re:') + ' ' + cleanSubj;
 
         const senderDisplay = initialTicket.requesterName + ' <' + initialTicket.requesterEmail + '>';
         const quoted = String(initialTicket.description || '')
             .split('\n')
             .map((l) => '> ' + l)
             .join('\n');
-        const quoteText = '\n\n--- Ursprüngliche Nachricht von ' + senderDisplay + ' am ' + initialTicket.date + ' ---\n' + quoted;
+        const quoteHeader = t('tickets.quote_header', { sender: senderDisplay, date: initialTicket.date }, `--- Ursprüngliche Nachricht von ${senderDisplay} am ${initialTicket.date} ---`);
+        const quoteText = `\n\n${quoteHeader}\n${quoted}`;
         const bodyEl = document.getElementById('email-body');
         bodyEl.value = quoteText;
 
-        showEmailContextBanner('Antwort auf Ticket-Erstanfrage von ' + senderDisplay);
+        showEmailContextBanner(t('tickets.reply_initial_banner', { sender: senderDisplay }, `Antwort auf Ticket-Erstanfrage von ${senderDisplay}`));
 
         const submitBtn = document.getElementById('btn-submit-email');
-        if (submitBtn) submitBtn.textContent = 'Antwort senden';
+        if (submitBtn) submitBtn.textContent = t('tickets.btn_send_reply', {}, 'Antwort senden');
 
         const formEmail = document.getElementById('form-ticket-email');
         formEmail.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -1228,22 +1242,22 @@ function initTicketDetail() {
         const ticketTag = '[' + (initialTicket.ticketNumber || '') + ']';
         let cleanSubj = String(initialTicket.title || '').replace(ticketTag, '').trim();
         cleanSubj = cleanSubj.replace(/^((Re|AW|WG|Fwd):\s*)+/i, '').trim();
-        document.getElementById('email-subject').value = ticketTag + ' WG: ' + cleanSubj;
+        document.getElementById('email-subject').value = ticketTag + ' ' + t('tickets.subject_prefix_fwd', {}, 'WG:') + ' ' + cleanSubj;
 
         const senderDisplay = initialTicket.requesterName + ' <' + initialTicket.requesterEmail + '>';
         const fwdHeader =
-            '\n\n---------- Weitergeleitete Nachricht ----------\n' +
-            'Von: ' + senderDisplay + '\n' +
-            'Datum: ' + initialTicket.date + '\n' +
-            'Betreff: ' + initialTicket.title + '\n\n' +
+            '\n\n' + t('tickets.forward_header', {}, '---------- Weitergeleitete Nachricht ----------') + '\n' +
+            t('tickets.forward_from', {}, 'Von:') + ' ' + senderDisplay + '\n' +
+            t('tickets.forward_date', {}, 'Datum:') + ' ' + initialTicket.date + '\n' +
+            t('tickets.forward_subject', {}, 'Betreff:') + ' ' + initialTicket.title + '\n\n' +
             initialTicket.description;
         const bodyEl = document.getElementById('email-body');
         bodyEl.value = fwdHeader;
 
-        showEmailContextBanner('Weiterleitung der Ticket-Erstanfrage von ' + senderDisplay);
+        showEmailContextBanner(t('tickets.forward_initial_banner', { sender: senderDisplay }, `Weiterleitung der Ticket-Erstanfrage von ${senderDisplay}`));
 
         const submitBtn = document.getElementById('btn-submit-email');
-        if (submitBtn) submitBtn.textContent = 'Weiterleiten';
+        if (submitBtn) submitBtn.textContent = t('tickets.btn_forward', {}, 'Weiterleiten');
 
         const formEmail = document.getElementById('form-ticket-email');
         formEmail.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -1266,7 +1280,7 @@ function initTicketDetail() {
         document.getElementById('email-body').value = '';
 
         const submitBtn = document.getElementById('btn-submit-email');
-        if (submitBtn) submitBtn.textContent = 'E-Mail senden';
+        if (submitBtn) submitBtn.textContent = t('tickets.btn_send_email', {}, 'E-Mail senden');
     }
 
     const tabComment = document.getElementById('tab-btn-comment');

@@ -7,6 +7,7 @@
  */
 
 import { prompt, toast } from './modal.js';
+import { t } from './i18n.js';
 
 function escapeHtml(str) {
     if (str === null || str === undefined) return '';
@@ -82,20 +83,26 @@ function initWizardForm() {
                             return;
                         }
                         const msgs = [];
+                        const cmdbPrefix = escapeHtml(t('procurement.dup_cmdb_prefix', {}, 'Inventar-Bestand:'));
+                        const procPrefix = escapeHtml(t('procurement.dup_proc_prefix', {}, 'Laufende/Frühere Beschaffung:'));
                         cmdbMatches.forEach((m) => {
                             const code = escapeHtml(m.ci_number || m.code || '');
                             const name = escapeHtml(m.name || '');
                             const status = escapeHtml(m.status || '');
-                            msgs.push('Inventar-Bestand: <strong>' + (code ? code + ' – ' : '') + name + '</strong> (' + status + ')');
+                            msgs.push(cmdbPrefix + ' <strong>' + (code ? code + ' – ' : '') + name + '</strong> (' + status + ')');
                         });
                         procMatches.forEach((p) => {
                             const reqNo = escapeHtml(p.request_number || '');
                             const app = escapeHtml(p.application_name || '');
                             const status = escapeHtml(p.status || '');
-                            msgs.push('Laufende/Frühere Beschaffung: <strong>' + reqNo + ' – ' + app + '</strong> (' + status + ')');
+                            msgs.push(procPrefix + ' <strong>' + reqNo + ' – ' + app + '</strong> (' + status + ')');
                         });
                         dupBox.innerHTML =
-                            '<strong>Hinweis zur Portfolio-Redundanzprüfung:</strong> Es wurden ähnliche Anwendungen gefunden:<br>' +
+                            '<strong>' +
+                            escapeHtml(t('procurement.dup_warning_title', {}, 'Hinweis zur Portfolio-Redundanzprüfung:')) +
+                            '</strong> ' +
+                            escapeHtml(t('procurement.dup_warning_intro', {}, 'Es wurden ähnliche Anwendungen gefunden:')) +
+                            '<br>' +
                             msgs.join('<br>');
                         dupBox.style.display = 'block';
                     })
@@ -167,10 +174,18 @@ function initWizardForm() {
     if (btnAi && fileAi && statusAi) {
         btnAi.addEventListener('click', () => {
             if (!fileAi.files || !fileAi.files[0]) {
-                statusAi.textContent = 'Bitte wähle zuerst eine Herstellerunterlage (PDF, TXT, DOCX) aus.';
+                statusAi.textContent = t(
+                    'procurement.ai_intake_select_file',
+                    {},
+                    'Bitte wähle zuerst eine Herstellerunterlage (PDF, TXT, DOCX) aus.'
+                );
                 return;
             }
-            statusAi.textContent = 'Herstellerunterlage wird analysiert und Felder werden extrahiert...';
+            statusAi.textContent = t(
+                'procurement.ai_intake_analyzing',
+                {},
+                'Herstellerunterlage wird analysiert und Felder werden extrahiert...'
+            );
             btnAi.disabled = true;
 
             const bpInput = document.getElementById('blueprint_id');
@@ -191,7 +206,11 @@ function initWizardForm() {
                 .then((res) => {
                     btnAi.disabled = false;
                     if (!res.success) {
-                        statusAi.textContent = 'Fehler: ' + (res.error || 'Analyse nicht möglich.');
+                        statusAi.textContent = t(
+                            'procurement.ai_intake_error',
+                            { message: res.error || t('procurement.ai_intake_error_default', {}, 'Analyse nicht möglich.') },
+                            'Fehler: ' + (res.error || 'Analyse nicht möglich.')
+                        );
                         return;
                     }
                     const payload = res.data || {};
@@ -210,20 +229,36 @@ function initWizardForm() {
                         }
                         const qEl = document.getElementById('quote_' + k);
                         if (qEl && quotes[k]) {
-                            qEl.textContent = 'KI-Entwurf – Quelle: ' + quotes[k];
+                            qEl.textContent = t(
+                                'procurement.ai_intake_source',
+                                { quote: quotes[k] },
+                                'KI-Entwurf – Quelle: ' + quotes[k]
+                            );
                         }
                     });
 
                     updateConditionalFields();
+                    const modelLabel = payload.model_used || t('procurement.ai_intake_model_fallback', {}, 'KI');
                     statusAi.textContent =
-                        filledCount +
-                        ' Felder aus Unterlage vorbefüllt (' +
-                        (payload.model_used || 'KI') +
-                        '). Bitte prüfe alle Angaben vor dem Absenden.';
+                        filledCount === 1
+                            ? t(
+                                  'procurement.ai_intake_done_one',
+                                  { model: modelLabel },
+                                  `1 Feld aus Unterlage vorbefüllt (${modelLabel}). Bitte prüfe alle Angaben vor dem Absenden.`
+                              )
+                            : t(
+                                  'procurement.ai_intake_done_other',
+                                  { count: filledCount, model: modelLabel },
+                                  `${filledCount} Felder aus Unterlage vorbefüllt (${modelLabel}). Bitte prüfe alle Angaben vor dem Absenden.`
+                              );
                 })
                 .catch(() => {
                     btnAi.disabled = false;
-                    statusAi.textContent = 'Verbindungsfehler bei der Dokumentenanalyse.';
+                    statusAi.textContent = t(
+                        'procurement.ai_intake_conn_error',
+                        {},
+                        'Verbindungsfehler bei der Dokumentenanalyse.'
+                    );
                 });
         });
     }
@@ -259,18 +294,43 @@ function initWizardForm() {
         const summaryBox = document.getElementById('wizard-summary-content');
         if (!summaryBox) return;
 
+        const naLabel = t('procurement.summary_na', {}, 'k. A.');
+        const zeroCost = t('procurement.summary_zero_cost', {}, '0,00');
         const rows = [
-            ['Anwendung', getInputValue('application_name')],
-            ['Hersteller', getInputValue('vendor_name')],
-            ['Vorhaben', getInputValue('title')],
-            ['Betriebsmodell', getSelectText('deployment_model')],
-            ['Inventar-Gerätetyp', getSelectText('target_ci_type')],
-            ['Federführendes Service-Center', getSelectText('service_center_id')],
-            ['Anwendungsverantwortung', getSelectText('business_owner')],
-            ['Fachliche Administration', getSelectText('functional_admin')],
-            ['Technische Administration', getSelectText('technical_owner')],
-            ['Benutzer / Kostenstelle', getInputValue('estimated_users_count', 'k. A.') + ' Benutzer · ' + getInputValue('cost_center', 'k. A.')],
-            ['Geschätzte Kosten', getInputValue('estimated_one_time_cost', '0,00') + ' EUR einmalig · ' + getInputValue('estimated_annual_cost', '0,00') + ' EUR p. a.'],
+            [t('procurement.summary_application', {}, 'Anwendung'), getInputValue('application_name')],
+            [t('procurement.summary_vendor', {}, 'Hersteller'), getInputValue('vendor_name')],
+            [t('procurement.summary_project', {}, 'Vorhaben'), getInputValue('title')],
+            [t('procurement.summary_deployment_model', {}, 'Betriebsmodell'), getSelectText('deployment_model')],
+            [t('procurement.summary_ci_type', {}, 'Inventar-Gerätetyp'), getSelectText('target_ci_type')],
+            [t('procurement.summary_service_center', {}, 'Federführendes Service-Center'), getSelectText('service_center_id')],
+            [t('procurement.summary_business_owner', {}, 'Anwendungsverantwortung'), getSelectText('business_owner')],
+            [t('procurement.summary_functional_admin', {}, 'Fachliche Administration'), getSelectText('functional_admin')],
+            [t('procurement.summary_technical_owner', {}, 'Technische Administration'), getSelectText('technical_owner')],
+            [
+                t('procurement.summary_users_cost_center', {}, 'Benutzer / Kostenstelle'),
+                t(
+                    'procurement.summary_users_cost_center_val',
+                    {
+                        users: getInputValue('estimated_users_count', naLabel),
+                        cost_center: getInputValue('cost_center', naLabel),
+                    },
+                    getInputValue('estimated_users_count', naLabel) + ' Benutzer · ' + getInputValue('cost_center', naLabel)
+                ),
+            ],
+            [
+                t('procurement.summary_estimated_costs', {}, 'Geschätzte Kosten'),
+                t(
+                    'procurement.summary_estimated_costs_val',
+                    {
+                        one_time: getInputValue('estimated_one_time_cost', zeroCost),
+                        annual: getInputValue('estimated_annual_cost', zeroCost),
+                    },
+                    getInputValue('estimated_one_time_cost', zeroCost) +
+                        ' EUR einmalig · ' +
+                        getInputValue('estimated_annual_cost', zeroCost) +
+                        ' EUR p. a.'
+                ),
+            ],
         ];
 
         let dlHtml = '<dl class="proc-summary-dl">';
@@ -399,7 +459,11 @@ function initDossierInteractions() {
             const statusBox = document.getElementById('ai-gate-status-' + gateId);
             if (statusBox) {
                 statusBox.style.display = 'block';
-                statusBox.textContent = 'KI analysiert hochgeladene Herstellerunterlagen für dieses Prüf-Gate...';
+                statusBox.textContent = t(
+                    'procurement.ai_gate_analyzing',
+                    {},
+                    'KI analysiert hochgeladene Herstellerunterlagen für dieses Prüf-Gate...'
+                );
             }
             btn.disabled = true;
 
@@ -415,7 +479,11 @@ function initDossierInteractions() {
                     btn.disabled = false;
                     if (!res.success) {
                         if (statusBox) {
-                            statusBox.textContent = 'Hinweis: ' + (res.error || 'KI-Analyse fehlgeschlagen.');
+                            statusBox.textContent = t(
+                                'procurement.ai_gate_notice',
+                                { message: res.error || t('procurement.ai_gate_failed_default', {}, 'KI-Analyse fehlgeschlagen.') },
+                                'Hinweis: ' + (res.error || 'KI-Analyse fehlgeschlagen.')
+                            );
                         }
                         return;
                     }
@@ -433,7 +501,11 @@ function initDossierInteractions() {
                         }
                         const qEl = document.getElementById('gquote_' + gateId + '_' + fKey);
                         if (qEl && quotes[fKey]) {
-                            qEl.textContent = 'KI-Befund aus Herstellerunterlage: ' + quotes[fKey];
+                            qEl.textContent = t(
+                                'procurement.ai_gate_source',
+                                { quote: quotes[fKey] },
+                                'KI-Befund aus Herstellerunterlage: ' + quotes[fKey]
+                            );
                         }
                     });
 
@@ -454,16 +526,26 @@ function initDossierInteractions() {
                     }
 
                     if (statusBox) {
+                        const summaryLabel = payload.summary || t('procurement.ai_gate_summary_default', {}, 'Analyse abgeschlossen');
                         statusBox.textContent =
-                            count +
-                            ' Prüffelder und Auflagen-Entwurf per KI vorbefüllt (' +
-                            (payload.summary || 'Analyse abgeschlossen') +
-                            '). Bitte fachlich prüfen und freigeben.';
+                            count === 1
+                                ? t(
+                                      'procurement.ai_gate_done_one',
+                                      { summary: summaryLabel },
+                                      `1 Prüffeld und Auflagen-Entwurf per KI vorbefüllt (${summaryLabel}). Bitte fachlich prüfen und freigeben.`
+                                  )
+                                : t(
+                                      'procurement.ai_gate_done_other',
+                                      { count, summary: summaryLabel },
+                                      `${count} Prüffelder und Auflagen-Entwurf per KI vorbefüllt (${summaryLabel}). Bitte fachlich prüfen und freigeben.`
+                                  );
                     }
                 })
                 .catch(() => {
                     btn.disabled = false;
-                    if (statusBox) statusBox.textContent = 'Fehler bei der KI-Gate-Vorbefüllung.';
+                    if (statusBox) {
+                        statusBox.textContent = t('procurement.ai_gate_error', {}, 'Fehler bei der KI-Gate-Vorbefüllung.');
+                    }
                 });
         });
     });
@@ -480,7 +562,11 @@ function initDossierInteractions() {
                 submitBtn.title = '';
             } else if (isBlocked) {
                 submitBtn.disabled = true;
-                submitBtn.title = 'Freigabesperre aktiv: Offene Testfehler vorhanden';
+                submitBtn.title = t(
+                    'procurement.approval_blocked_title',
+                    {},
+                    'Freigabesperre aktiv: Offene Testfehler vorhanden'
+                );
             }
         });
     });
@@ -575,7 +661,11 @@ function initDossierInteractions() {
             }
             const titleEl = document.getElementById('reassign-modal-title');
             if (titleEl) {
-                titleEl.textContent = 'Zuständigkeit übertragen: ' + gateTitle;
+                titleEl.textContent = t(
+                    'procurement.reassign_modal_title',
+                    { title: gateTitle },
+                    'Zuständigkeit übertragen: ' + gateTitle
+                );
             }
             if (reassignTypeSel) {
                 reassignTypeSel.value = currentType;
@@ -645,7 +735,9 @@ function initDossierSidebar() {
             btn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
             const labelEl = btn.querySelector('[data-dossier-toggle-label]');
             if (labelEl) {
-                labelEl.textContent = isOpen ? 'Beschaffungsakte ausblenden' : 'Beschaffungsakte einblenden';
+                labelEl.textContent = isOpen
+                    ? t('procurement.dossier_hide', {}, 'Beschaffungsakte ausblenden')
+                    : t('procurement.dossier_show', {}, 'Beschaffungsakte einblenden');
             }
         });
         if (optionalTabKey) {
@@ -741,13 +833,21 @@ function initTestMatrix() {
                         chip.appendChild(labelSpan);
                         pool.appendChild(chip);
                     }
-                    toast.success('Nachweis wurde erfolgreich angehängt.');
+                    toast.success(t('procurement.screenshot_uploaded', {}, 'Nachweis wurde erfolgreich angehängt.'));
                 } else {
-                    toast.error('Upload fehlgeschlagen: ' + (json.error || 'Unbekannter Fehler'));
+                    toast.error(
+                        t(
+                            'procurement.upload_failed',
+                            { message: json.error || t('procurement.unknown_error', {}, 'Unbekannter Fehler') },
+                            'Upload fehlgeschlagen: ' + (json.error || 'Unbekannter Fehler')
+                        )
+                    );
                 }
             })
             .catch((err) => {
-                toast.error('Netzwerkfehler beim Upload: ' + err.message);
+                toast.error(
+                    t('procurement.upload_network_error', { message: err.message }, 'Netzwerkfehler beim Upload: ' + err.message)
+                );
             });
     }
 
@@ -778,11 +878,17 @@ function initTestMatrix() {
                     if (json.success) {
                         window.location.reload();
                     } else {
-                        toast.error('Fehler beim Aktualisieren: ' + (json.error || 'Unbekannter Fehler'));
+                        toast.error(
+                            t(
+                                'procurement.update_failed',
+                                { message: json.error || t('procurement.unknown_error', {}, 'Unbekannter Fehler') },
+                                'Fehler beim Aktualisieren: ' + (json.error || 'Unbekannter Fehler')
+                            )
+                        );
                     }
                 })
                 .catch((err) => {
-                    toast.error('Netzwerkfehler: ' + err.message);
+                    toast.error(t('procurement.network_error', { message: err.message }, 'Netzwerkfehler: ' + err.message));
                 });
         });
     });
@@ -796,11 +902,15 @@ function initTestMatrix() {
             const textEl = document.getElementById('actual-text-' + caseId);
             const currentVal = btn.getAttribute('data-current-val') || '';
 
-            const newVal = await prompt('Festgestelltes Ergebnis oder Prüfhinweis erfassen:', currentVal, {
-                title: 'Testergebnis bearbeiten',
-                confirmText: 'Speichern',
-                placeholder: 'Beobachtetes Verhalten dokumentieren...',
-            });
+            const newVal = await prompt(
+                t('procurement.actual_result_prompt', {}, 'Festgestelltes Ergebnis oder Prüfhinweis erfassen:'),
+                currentVal,
+                {
+                    title: t('procurement.actual_result_title', {}, 'Testergebnis bearbeiten'),
+                    confirmText: t('procurement.actual_result_save', {}, 'Speichern'),
+                    placeholder: t('procurement.actual_result_placeholder', {}, 'Beobachtetes Verhalten dokumentieren...'),
+                }
+            );
             if (newVal === null) return;
 
             const row = document.getElementById('test-case-row-' + caseId);
@@ -824,13 +934,19 @@ function initTestMatrix() {
                     if (json.success) {
                         btn.setAttribute('data-current-val', newVal);
                         if (textEl) textEl.textContent = newVal.trim() !== '' ? newVal : '–';
-                        toast.success('Testergebnis gespeichert.');
+                        toast.success(t('procurement.actual_result_saved', {}, 'Testergebnis gespeichert.'));
                     } else {
-                        toast.error('Fehler beim Speichern: ' + (json.error || 'Unbekannter Fehler'));
+                        toast.error(
+                            t(
+                                'procurement.save_failed',
+                                { message: json.error || t('procurement.unknown_error', {}, 'Unbekannter Fehler') },
+                                'Fehler beim Speichern: ' + (json.error || 'Unbekannter Fehler')
+                            )
+                        );
                     }
                 })
                 .catch((err) => {
-                    toast.error('Netzwerkfehler: ' + err.message);
+                    toast.error(t('procurement.network_error', { message: err.message }, 'Netzwerkfehler: ' + err.message));
                 });
         });
     });

@@ -7,6 +7,7 @@ use App\Core\ClockInterface;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
+use App\Core\Translator;
 use App\Core\View;
 use App\DTOs\Csat\SubmitFeedbackDto;
 use App\Exceptions\ConflictException;
@@ -33,9 +34,9 @@ final readonly class FeedbackController
 
         if ($feedback === null) {
             View::render('feedback/invalid', [
-                'pageTitle' => 'Feedback-Link ungültig – ServiceAnker',
-                'title'     => 'Ungültiger Feedback-Link',
-                'message'   => 'Die angeforderte Feedback-Umfrage wurde nicht gefunden oder das Token ist ungültig.',
+                'pageTitle' => Translator::trans('portal.page_titles.feedback_invalid'),
+                'title'     => Translator::trans('portal.messages.feedback_invalid_title'),
+                'message'   => Translator::trans('portal.messages.feedback_invalid_msg'),
             ], 'layouts/guest');
             return;
         }
@@ -44,9 +45,9 @@ final readonly class FeedbackController
 
         if ($feedback->isSubmitted()) {
             View::render('feedback/invalid', [
-                'pageTitle' => 'Bereits bewertet – ServiceAnker',
-                'title'     => 'Bewertung bereits abgegeben',
-                'message'   => 'Du hast dieses Ticket bereits bewertet. Vielen Dank für deine Rückmeldung!',
+                'pageTitle' => Translator::trans('portal.page_titles.feedback_already'),
+                'title'     => Translator::trans('portal.messages.feedback_already_title'),
+                'message'   => Translator::trans('portal.messages.feedback_already_msg'),
                 'feedback'  => $feedback,
             ], 'layouts/guest');
             return;
@@ -54,9 +55,9 @@ final readonly class FeedbackController
 
         if ($feedback->isExpired($now)) {
             View::render('feedback/invalid', [
-                'pageTitle' => 'Link abgelaufen – ServiceAnker',
-                'title'     => 'Feedback-Link abgelaufen',
-                'message'   => 'Dieser Einmal-Feedback-Link ist leider abgelaufen.',
+                'pageTitle' => Translator::trans('portal.page_titles.feedback_expired'),
+                'title'     => Translator::trans('portal.messages.feedback_expired_title'),
+                'message'   => Translator::trans('portal.messages.feedback_expired_msg'),
                 'feedback'  => $feedback,
             ], 'layouts/guest');
             return;
@@ -68,7 +69,7 @@ final readonly class FeedbackController
         }
 
         View::render('feedback/show', [
-            'pageTitle'         => "Zufriedenheitsbewertung zu Ticket #{$feedback->ticketNumber}",
+            'pageTitle'         => Translator::trans('portal.page_titles.feedback_show', ['number' => $feedback->ticketNumber]),
             'feedback'          => $feedback,
             'preselectedRating' => $preselectedRating,
             'token'             => $token,
@@ -93,7 +94,7 @@ final readonly class FeedbackController
             $this->csatService->submitFeedback($dto, $this->clock->now());
 
             View::render('feedback/success', [
-                'pageTitle' => 'Vielen Dank für deine Bewertung! – ServiceAnker',
+                'pageTitle' => Translator::trans('portal.page_titles.feedback_success'),
                 'rating'    => $rating,
             ], 'layouts/guest');
         } catch (ValidationException $e) {
@@ -101,21 +102,21 @@ final readonly class FeedbackController
             Response::redirect("/feedback/{$token}?rating={$rating}");
         } catch (ConflictException $e) {
             View::render('feedback/invalid', [
-                'pageTitle' => 'Bereits bewertet – ServiceAnker',
-                'title'     => 'Bewertung bereits abgegeben',
+                'pageTitle' => Translator::trans('portal.page_titles.feedback_already'),
+                'title'     => Translator::trans('portal.messages.feedback_already_title'),
                 'message'   => $e->getMessage(),
             ], 'layouts/guest');
         } catch (NotFoundException $e) {
             View::render('feedback/invalid', [
-                'pageTitle' => 'Ungültiges Token – ServiceAnker',
-                'title'     => 'Ungültiges Feedback-Token',
+                'pageTitle' => Translator::trans('portal.page_titles.feedback_invalid_token'),
+                'title'     => Translator::trans('portal.messages.feedback_invalid_token_title'),
                 'message'   => $e->getMessage(),
             ], 'layouts/guest');
         } catch (Throwable $e) {
             View::render('feedback/invalid', [
-                'pageTitle' => 'Fehler – ServiceAnker',
-                'title'     => 'Übertragungsfehler',
-                'message'   => 'Beim Speichern deiner Bewertung ist ein unerwarteter Fehler aufgetreten: ' . $e->getMessage(),
+                'pageTitle' => Translator::trans('portal.page_titles.feedback_error'),
+                'title'     => Translator::trans('portal.messages.feedback_error_title'),
+                'message'   => Translator::trans('portal.messages.feedback_error_msg', ['message' => $e->getMessage()]),
             ], 'layouts/guest');
         }
     }

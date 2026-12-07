@@ -16,22 +16,22 @@ $newScimToken = Session::getFlash('new_scim_token');
 ?>
 <div class="page-toolbar">
     <div class="page-toolbar-left">
-        <a href="/admin/settings" class="btn btn-outline btn-sm"><?= svg_icon('arrow-left') ?> Zurück zu den Einstellungen</a>
+        <a href="/admin/settings" class="btn btn-outline btn-sm"><?= svg_icon('arrow-left') ?> <?= _e('admin_settings.common.back_to_settings') ?></a>
     </div>
 </div>
 
 <?php if ($newScimToken): ?>
     <div class="adm-scim-token-reveal">
         <h3 class="adm-scim-token-title">
-            <?= svg_icon('shield') ?> Neues SCIM Bearer-Token generiert
+            <?= svg_icon('shield') ?> <?= _e('admin_settings.scim.new_token_heading') ?>
         </h3>
         <p class="adm-scim-token-desc">
-            <strong>Wichtig:</strong> Kopiere dieses Bearer-Token jetzt. Aus Sicherheitsgründen wird es im Klartext <strong>nicht wieder angezeigt</strong>.
+            <strong><?= _e('admin_settings.scim.new_token_important') ?></strong> <?= _e('admin_settings.scim.new_token_desc_before') ?> <strong><?= _e('admin_settings.scim.new_token_desc_strong') ?></strong>.
         </p>
         <div class="adm-scim-copy-row">
             <input type="text" id="new_scim_token_field" class="form-control text-mono adm-scim-copy-input" value="<?= e((string) $newScimToken) ?>" readonly>
             <button type="button" class="btn btn-secondary" data-copy-target="new_scim_token_field">
-                <?= svg_icon('copy') ?> Kopieren
+                <?= svg_icon('copy') ?> <?= _e('admin_settings.common.copy') ?>
             </button>
         </div>
     </div>
@@ -40,28 +40,28 @@ $newScimToken = Session::getFlash('new_scim_token');
 <!-- Modulstatus & Endpunkt-Informationen -->
 <div class="card mb-lg">
     <div class="card-header flex-between">
-        <h2>Schnittstellen-Konfiguration &amp; Status</h2>
+        <h2><?= _e('admin_settings.scim.status_card_heading') ?></h2>
         <div>
             <?php if ($status->isEnabled): ?>
-                <span class="badge badge-success"><?= svg_icon('check-circle') ?> SCIM Aktiv</span>
+                <span class="badge badge-success"><?= svg_icon('check-circle') ?> <?= _e('admin_settings.scim.badge_active') ?></span>
             <?php else: ?>
-                <span class="badge badge-warning"><?= svg_icon('alert-octagon') ?> SCIM Inaktiv (Modul deaktiviert)</span>
+                <span class="badge badge-warning"><?= svg_icon('alert-octagon') ?> <?= _e('admin_settings.scim.badge_inactive') ?></span>
             <?php endif; ?>
         </div>
     </div>
     <div class="card-body">
         <div class="grid-two-col">
             <div class="form-group">
-                <label for="scim_base_url_field">SCIM 2.0 Basis-URL (Endpoint)</label>
+                <label for="scim_base_url_field"><?= _e('admin_settings.scim.base_url_label') ?></label>
                 <div class="adm-scim-copy-row">
                     <input type="text" class="form-control text-mono adm-scim-copy-input" value="<?= e((string) $scimBaseUrl) ?>" readonly id="scim_base_url_field">
-                    <button type="button" class="btn btn-outline btn-sm" data-copy-target="scim_base_url_field" title="Basis-URL kopieren">
-                        <?= svg_icon('copy') ?> Kopieren
+                    <button type="button" class="btn btn-outline btn-sm" data-copy-target="scim_base_url_field" title="<?= _e('admin_settings.scim.copy_base_url_title') ?>">
+                        <?= svg_icon('copy') ?> <?= _e('admin_settings.common.copy') ?>
                     </button>
                 </div>
             </div>
             <div class="form-group">
-                <label>Unterstützte Ressourcen (RFC 7643 / RFC 7644)</label>
+                <label><?= _e('admin_settings.scim.supported_resources_label') ?></label>
                 <div class="adm-scim-endpoint-tags">
                     <code>/Users</code>
                     <code>/Groups</code>
@@ -73,8 +73,8 @@ $newScimToken = Session::getFlash('new_scim_token');
 
         <?php if (!$status->isEnabled): ?>
             <div class="alert alert-warning adm-scim-disabled-alert">
-                Das SCIM-Modul ist derzeit in den Systemeinstellungen deaktiviert. Alle Anfragen an <code>/api/scim/v2/*</code> antworten mit HTTP 503.
-                Du kannst das Modul unter <a href="/admin/settings?tab=modules">Systemeinstellungen <?= svg_icon('arrow-right') ?> Modulverwaltung</a> über das Vier-Augen-Prinzip aktivieren.
+                <?= _e('admin_settings.scim.disabled_alert_before_code') ?> <code>/api/scim/v2/*</code> <?= _e('admin_settings.scim.disabled_alert_after_code') ?>
+                <a href="/admin/settings?tab=modules"><?= _e('admin_settings.scim.disabled_alert_link_left') ?> <?= svg_icon('arrow-right') ?> <?= _e('admin_settings.scim.disabled_alert_link_right') ?></a> <?= _e('admin_settings.scim.disabled_alert_suffix') ?>
             </div>
         <?php endif; ?>
     </div>
@@ -83,11 +83,11 @@ $newScimToken = Session::getFlash('new_scim_token');
 <!-- Tokens -->
 <div class="card mb-lg">
     <div class="card-header flex-between">
-        <h2>SCIM API-Tokens</h2>
+        <h2><?= _e('admin_settings.scim.tokens_heading') ?></h2>
         <div class="action-group">
-            <span class="badge badge-neutral"><?= count($tokens) ?> Tokens</span>
+            <span class="badge badge-neutral"><?= _e('admin_settings.scim.tokens_count_badge', ['count' => count($tokens)]) ?></span>
             <button type="button" class="btn btn-primary btn-sm" data-modal-open="modal-create-scim-token">
-                <?= svg_icon('plus') ?> Neues Token
+                <?= svg_icon('plus') ?> <?= _e('admin_settings.scim.new_token_btn') ?>
             </button>
         </div>
     </div>
@@ -95,19 +95,19 @@ $newScimToken = Session::getFlash('new_scim_token');
             <table class="table table-hover mb-0">
                 <thead>
                     <tr>
-                        <th>Name</th>
-                        <th>Präfix</th>
-                        <th>Status</th>
-                        <th>Gültig bis</th>
-                        <th>Zuletzt genutzt</th>
-                        <th class="text-right">Aktion</th>
+                        <th><?= _e('admin_settings.common.name') ?></th>
+                        <th><?= _e('admin_settings.scim.col_prefix') ?></th>
+                        <th><?= _e('admin_settings.common.status') ?></th>
+                        <th><?= _e('admin_settings.scim.col_valid_until') ?></th>
+                        <th><?= _e('admin_settings.scim.col_last_used') ?></th>
+                        <th class="text-right"><?= _e('admin_settings.common.action') ?></th>
                     </tr>
                 </thead>
                 <tbody>
                     <?php if (empty($tokens)): ?>
                         <tr>
                             <td colspan="6" class="empty-cell">
-                                Es wurden noch keine SCIM API-Tokens generiert.
+                                <?= _e('admin_settings.scim.tokens_empty') ?>
                             </td>
                         </tr>
                     <?php else: ?>
@@ -116,31 +116,31 @@ $newScimToken = Session::getFlash('new_scim_token');
                                 <td>
                                     <strong><?= e((string) $t->name) ?></strong>
                                     <?php if ($t->createdByName): ?>
-                                        <div class="adm-usr-subtext">Erstellt von <?= e((string) $t->createdByName) ?></div>
+                                        <div class="adm-usr-subtext"><?= _e('admin_settings.scim.created_by', ['name' => (string) $t->createdByName]) ?></div>
                                     <?php endif; ?>
                                 </td>
                                 <td><code><?= e((string) $t->tokenPrefix) ?></code></td>
                                 <td>
                                     <?php if (!$t->isActive): ?>
-                                        <span class="badge badge-danger">Widerrufen</span>
+                                        <span class="badge badge-danger"><?= _e('admin_settings.scim.status_revoked') ?></span>
                                     <?php elseif ($t->isExpired(new DateTimeImmutable())): ?>
-                                        <span class="badge badge-warning">Abgelaufen</span>
+                                        <span class="badge badge-warning"><?= _e('admin_settings.scim.status_expired') ?></span>
                                     <?php else: ?>
-                                        <span class="badge badge-success">Aktiv</span>
+                                        <span class="badge badge-success"><?= _e('admin_settings.common.active') ?></span>
                                     <?php endif; ?>
                                 </td>
                                 <td class="text-mono">
-                                    <?= $t->expiresAt ? e($t->expiresAt->format('d.m.Y H:i')) : '<span class="text-muted">Unbegrenzt</span>' ?>
+                                    <?= $t->expiresAt ? e(format_datetime($t->expiresAt)) : '<span class="text-muted">' . _e('admin_settings.scim.unlimited') . '</span>' ?>
                                 </td>
                                 <td class="text-mono text-muted">
-                                    <?= $t->lastUsedAt ? e($t->lastUsedAt->format('d.m.Y H:i')) : 'Nie' ?>
+                                    <?= $t->lastUsedAt ? e(format_datetime($t->lastUsedAt)) : _e('admin_settings.common.never') ?>
                                 </td>
                                 <td class="text-right">
                                     <?php if ($t->isActive): ?>
-                                        <form action="/admin/scim/tokens/<?= (int) $t->id ?>/revoke" method="POST" class="inline-form" data-confirm="Möchtest du dieses SCIM-Token wirklich widerrufen? Eingehende IdP-Synchronisationen über dieses Token werden sofort blockiert." data-confirm-title="SCIM-Token widerrufen">
+                                        <form action="/admin/scim/tokens/<?= (int) $t->id ?>/revoke" method="POST" class="inline-form" data-confirm="<?= _e('admin_settings.scim.revoke_confirm') ?>" data-confirm-title="<?= _e('admin_settings.scim.revoke_confirm_title') ?>">
                                             <?= CsrfMiddleware::field() ?>
-                                            <button type="submit" class="btn btn-sm btn-outline text-danger" title="Token widerrufen">
-                                                Widerrufen
+                                            <button type="submit" class="btn btn-sm btn-outline text-danger" title="<?= _e('admin_settings.scim.revoke_btn_title') ?>">
+                                                <?= _e('admin_settings.scim.revoke_btn') ?>
                                             </button>
                                         </form>
                                     <?php else: ?>
@@ -158,11 +158,11 @@ $newScimToken = Session::getFlash('new_scim_token');
 <!-- Mappings Liste -->
 <div class="card">
     <div class="card-header flex-between">
-        <h2>Gruppen- &amp; Rollen-Mappings</h2>
+        <h2><?= _e('admin_settings.scim.mappings_heading') ?></h2>
         <div class="action-group">
-            <span class="badge badge-neutral"><?= count($mappings) ?> Mappings</span>
+            <span class="badge badge-neutral"><?= _e('admin_settings.scim.mappings_count_badge', ['count' => count($mappings)]) ?></span>
             <button type="button" class="btn btn-secondary btn-sm" data-modal-open="modal-create-scim-mapping">
-                <?= svg_icon('plus') ?> Neues Mapping
+                <?= svg_icon('plus') ?> <?= _e('admin_settings.scim.new_mapping_btn') ?>
             </button>
         </div>
     </div>
@@ -170,17 +170,17 @@ $newScimToken = Session::getFlash('new_scim_token');
             <table class="table table-hover mb-0">
                 <thead>
                     <tr>
-                        <th>IdP-Gruppenname</th>
-                        <th>Ziel-Rolle</th>
-                        <th>Ziel-Service-Center</th>
-                        <th class="text-right">Aktion</th>
+                        <th><?= _e('admin_settings.scim.col_idp_group') ?></th>
+                        <th><?= _e('admin_settings.scim.col_target_role') ?></th>
+                        <th><?= _e('admin_settings.scim.col_target_center') ?></th>
+                        <th class="text-right"><?= _e('admin_settings.common.action') ?></th>
                     </tr>
                 </thead>
                 <tbody>
                     <?php if (empty($mappings)): ?>
                         <tr>
                             <td colspan="4" class="empty-cell">
-                                Es wurden noch keine SCIM Gruppen-Mappings angelegt. Benutzer ohne zugeordnete Gruppe erhalten die Standardrolle <em>Melder (Requester)</em>.
+                                <?= _e('admin_settings.scim.mappings_empty_before') ?> <em><?= _e('admin_settings.scim.mappings_empty_role') ?></em>.
                             </td>
                         </tr>
                     <?php else: ?>
@@ -188,16 +188,16 @@ $newScimToken = Session::getFlash('new_scim_token');
                             <tr>
                                 <td><strong><?= e((string) $m->scimGroupName) ?></strong></td>
                                 <td>
-                                    <span class="badge badge-primary"><?= e((string) ($m->roleName ?? $m->roleSlug ?? 'Unbekannt')) ?></span>
+                                    <span class="badge badge-primary"><?= e((string) ($m->roleName ?? $m->roleSlug ?? __('admin_settings.common.unknown'))) ?></span>
                                 </td>
                                 <td>
                                     <?= $m->serviceCenterName ? e((string) $m->serviceCenterName) : '<span class="text-muted">–</span>' ?>
                                 </td>
                                 <td class="text-right">
-                                    <form action="/admin/scim/mappings/<?= (int) $m->id ?>/delete" method="POST" class="inline-form" data-confirm="Möchtest du dieses Gruppen-Mapping wirklich löschen?" data-confirm-title="Gruppen-Mapping löschen">
+                                    <form action="/admin/scim/mappings/<?= (int) $m->id ?>/delete" method="POST" class="inline-form" data-confirm="<?= _e('admin_settings.scim.delete_mapping_confirm') ?>" data-confirm-title="<?= _e('admin_settings.scim.delete_mapping_title') ?>">
                                         <?= CsrfMiddleware::field() ?>
                                         <button type="submit" class="btn btn-sm btn-outline text-danger">
-                                            <?= svg_icon('trash') ?> Löschen
+                                            <?= svg_icon('trash') ?> <?= _e('admin_settings.common.delete') ?>
                                         </button>
                                     </form>
                                 </td>
@@ -213,30 +213,30 @@ $newScimToken = Session::getFlash('new_scim_token');
 <div id="modal-create-scim-token" class="app-modal-overlay" data-modal-overlay="true" role="dialog" aria-modal="true" aria-labelledby="createScimTokenModalTitle">
     <div class="app-modal-dialog">
         <div class="flex-between mb-lg">
-            <h3 id="createScimTokenModalTitle" class="mt-0 mb-0">Neues SCIM-Token erzeugen</h3>
-            <button type="button" class="btn btn-ghost btn-sm" data-modal-close="modal-create-scim-token" aria-label="Schließen"><?= svg_icon('x') ?></button>
+            <h3 id="createScimTokenModalTitle" class="mt-0 mb-0"><?= _e('admin_settings.scim.modal_token_title') ?></h3>
+            <button type="button" class="btn btn-ghost btn-sm" data-modal-close="modal-create-scim-token" aria-label="<?= _e('admin_settings.common.close') ?>"><?= svg_icon('x') ?></button>
         </div>
 
         <form action="/admin/scim/tokens" method="POST" class="form-stack">
             <?= CsrfMiddleware::field() ?>
             <div class="form-group mb-0">
-                <label for="token_name">Name / System *</label>
-                <input type="text" id="token_name" name="name" class="form-control" required placeholder="z. B. Entra ID Provisioning Agent" maxlength="100">
+                <label for="token_name"><?= _e('admin_settings.scim.token_name_label') ?></label>
+                <input type="text" id="token_name" name="name" class="form-control" required placeholder="<?= _e('admin_settings.scim.token_name_placeholder') ?>" maxlength="100">
             </div>
             <div class="form-group mb-0">
-                <label for="expires_days">Gültigkeitsdauer</label>
+                <label for="expires_days"><?= _e('admin_settings.scim.expires_days_label') ?></label>
                 <select id="expires_days" name="expires_days" class="form-control">
-                    <option value="30">30 Tage</option>
-                    <option value="90" selected>90 Tage (Empfohlen)</option>
-                    <option value="180">180 Tage</option>
-                    <option value="365">1 Jahr (365 Tage)</option>
-                    <option value="0">Unbegrenzt (Nicht empfohlen)</option>
+                    <option value="30"><?= _e('admin_settings.scim.expires_30') ?></option>
+                    <option value="90" selected><?= _e('admin_settings.scim.expires_90') ?></option>
+                    <option value="180"><?= _e('admin_settings.scim.expires_180') ?></option>
+                    <option value="365"><?= _e('admin_settings.scim.expires_365') ?></option>
+                    <option value="0"><?= _e('admin_settings.scim.expires_never') ?></option>
                 </select>
             </div>
             <div class="form-actions-end">
-                <button type="button" class="btn btn-outline" data-modal-close="modal-create-scim-token">Abbrechen</button>
+                <button type="button" class="btn btn-outline" data-modal-close="modal-create-scim-token"><?= _e('admin_settings.common.cancel') ?></button>
                 <button type="submit" class="btn btn-primary">
-                    <?= svg_icon('key') ?> Token generieren
+                    <?= svg_icon('key') ?> <?= _e('admin_settings.scim.generate_token_btn') ?>
                 </button>
             </div>
         </form>
@@ -247,39 +247,39 @@ $newScimToken = Session::getFlash('new_scim_token');
 <div id="modal-create-scim-mapping" class="app-modal-overlay" data-modal-overlay="true" role="dialog" aria-modal="true" aria-labelledby="createScimMappingModalTitle">
     <div class="app-modal-dialog">
         <div class="flex-between mb-lg">
-            <h3 id="createScimMappingModalTitle" class="mt-0 mb-0">Neues Mapping anlegen</h3>
-            <button type="button" class="btn btn-ghost btn-sm" data-modal-close="modal-create-scim-mapping" aria-label="Schließen"><?= svg_icon('x') ?></button>
+            <h3 id="createScimMappingModalTitle" class="mt-0 mb-0"><?= _e('admin_settings.scim.modal_mapping_title') ?></h3>
+            <button type="button" class="btn btn-ghost btn-sm" data-modal-close="modal-create-scim-mapping" aria-label="<?= _e('admin_settings.common.close') ?>"><?= svg_icon('x') ?></button>
         </div>
 
         <form action="/admin/scim/mappings" method="POST" class="form-stack">
             <?= CsrfMiddleware::field() ?>
             <div class="form-group mb-0">
-                <label for="scim_group_name">IdP-Gruppenname *</label>
-                <input type="text" id="scim_group_name" name="scim_group_name" class="form-control" required placeholder="z. B. SG-ServiceDesk-Agents oder Entra-Admins" maxlength="150">
-                <small class="text-muted">Exakter Gruppenname wie im Identity Provider übermittelt.</small>
+                <label for="scim_group_name"><?= _e('admin_settings.scim.idp_group_label') ?></label>
+                <input type="text" id="scim_group_name" name="scim_group_name" class="form-control" required placeholder="<?= _e('admin_settings.scim.idp_group_placeholder') ?>" maxlength="150">
+                <small class="text-muted"><?= _e('admin_settings.scim.idp_group_hint') ?></small>
             </div>
             <div class="form-group mb-0">
-                <label for="target_role_id">Ziel-Rolle (ServiceAnker) *</label>
+                <label for="target_role_id"><?= _e('admin_settings.scim.target_role_label') ?></label>
                 <select id="target_role_id" name="target_role_id" class="form-control" required>
-                    <option value="">– Bitte Rolle wählen –</option>
+                    <option value=""><?= _e('admin_settings.scim.select_role_placeholder') ?></option>
                     <?php foreach ($roles as $r): ?>
                         <option value="<?= (int) $r->id ?>"><?= e((string) $r->name) ?> (<?= e((string) $r->slug) ?>)</option>
                     <?php endforeach; ?>
                 </select>
             </div>
             <div class="form-group mb-0">
-                <label for="target_service_center_id">Ziel-Service-Center (Optional)</label>
+                <label for="target_service_center_id"><?= _e('admin_settings.scim.target_center_label') ?></label>
                 <select id="target_service_center_id" name="target_service_center_id" class="form-control">
-                    <option value="">– Kein Service-Center zuweisen –</option>
+                    <option value=""><?= _e('admin_settings.scim.no_center_option') ?></option>
                     <?php foreach ($centers as $c): ?>
                         <option value="<?= (int) $c->id ?>"><?= e((string) $c->name) ?></option>
                     <?php endforeach; ?>
                 </select>
             </div>
             <div class="form-actions-end">
-                <button type="button" class="btn btn-outline" data-modal-close="modal-create-scim-mapping">Abbrechen</button>
+                <button type="button" class="btn btn-outline" data-modal-close="modal-create-scim-mapping"><?= _e('admin_settings.common.cancel') ?></button>
                 <button type="submit" class="btn btn-primary">
-                    <?= svg_icon('plus') ?> Mapping speichern
+                    <?= svg_icon('plus') ?> <?= _e('admin_settings.scim.save_mapping_btn') ?>
                 </button>
             </div>
         </form>

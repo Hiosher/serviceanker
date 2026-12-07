@@ -1,4 +1,5 @@
 import { apiRequest } from './api.js';
+import { t } from './i18n.js';
 import { confirm, toast } from './modal.js';
 
 let quickLinksCache = [];
@@ -27,7 +28,7 @@ function initGlobalSearch() {
         modal.style.display = 'flex';
         input.value = '';
         selectedSearchIndex = -1;
-        resultsContainer.innerHTML = '<div class="spotlight-hint">Gib mindestens 2 Zeichen ein, um aktive und für dich freigegebene Module zu durchsuchen.</div>';
+        resultsContainer.innerHTML = `<div class="spotlight-hint">${escapeHtml(t('topbar.search_min_chars', {}, 'Gib mindestens 2 Zeichen ein, um aktive und für dich freigegebene Module zu durchsuchen.'))}</div>`;
         setTimeout(() => input.focus(), 50);
     }
 
@@ -72,11 +73,11 @@ function initGlobalSearch() {
 
         if (query.length < 2) {
             selectedSearchIndex = -1;
-            resultsContainer.innerHTML = '<div class="spotlight-hint">Gib mindestens 2 Zeichen ein, um aktive und für dich freigegebene Module zu durchsuchen.</div>';
+            resultsContainer.innerHTML = `<div class="spotlight-hint">${escapeHtml(t('topbar.search_min_chars', {}, 'Gib mindestens 2 Zeichen ein, um aktive und für dich freigegebene Module zu durchsuchen.'))}</div>`;
             return;
         }
 
-        resultsContainer.innerHTML = '<div class="spotlight-loading"><svg class="icon icon-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg> Suche läuft...</div>';
+        resultsContainer.innerHTML = `<div class="spotlight-loading"><svg class="icon icon-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg> ${escapeHtml(t('topbar.search_loading', {}, 'Suche läuft...'))}</div>`;
 
         searchDebounceTimer = setTimeout(async () => {
             try {
@@ -89,7 +90,7 @@ function initGlobalSearch() {
                 if (requestSeq !== activeSearchSeq) {
                     return;
                 }
-                resultsContainer.innerHTML = `<div class="spotlight-error">Fehler bei der Suche: ${escapeHtml(err.message)}</div>`;
+                resultsContainer.innerHTML = `<div class="spotlight-error">${escapeHtml(t('topbar.search_error_prefix', {}, 'Fehler bei der Suche:'))} ${escapeHtml(err.message)}</div>`;
             }
         }, 150);
     });
@@ -135,7 +136,9 @@ function initGlobalSearch() {
         const catKeys = Object.keys(categories);
 
         if (!catKeys.length || data.total_count === 0) {
-            resultsContainer.innerHTML = `<div class="spotlight-no-results">Keine Treffer für „<strong>${escapeHtml(query)}</strong>“ gefunden.</div>`;
+            const pre = escapeHtml(t('topbar.search_no_results_pre', {}, 'Keine Treffer für'));
+            const post = escapeHtml(t('topbar.search_no_results_post', {}, 'gefunden.'));
+            resultsContainer.innerHTML = `<div class="spotlight-no-results">${pre} „<strong>${escapeHtml(query)}</strong>“ ${post}</div>`;
             return;
         }
 
@@ -204,11 +207,11 @@ function initQuickLinks() {
                         await apiRequest(`/api/quick-links/${existing.id}/delete`, { method: 'POST' });
                         pinBtn.classList.remove('is-pinned');
                         pinBtn.setAttribute('data-is-pinned', '0');
-                        pinBtn.setAttribute('title', 'Aktuelle Ansicht als Schnellzugriff anheften');
+                        pinBtn.setAttribute('title', t('topbar.pin_add_title', {}, 'Aktuelle Ansicht als Schnellzugriff anheften'));
                         await loadQuickLinks();
-                        toast.success('Schnellzugriff entfernt.');
+                        toast.success(t('topbar.pin_removed', {}, 'Schnellzugriff entfernt.'));
                     } catch (err) {
-                        toast.error('Fehler beim Entfernen: ' + err.message);
+                        toast.error(t('topbar.pin_remove_error', { message: err.message }, `Fehler beim Entfernen: ${err.message}`));
                     }
                 }
             } else {
@@ -224,11 +227,11 @@ function initQuickLinks() {
                     });
                     pinBtn.classList.add('is-pinned');
                     pinBtn.setAttribute('data-is-pinned', '1');
-                    pinBtn.setAttribute('title', 'Aus Schnellzugriffen entfernen');
+                    pinBtn.setAttribute('title', t('topbar.pin_remove_title', {}, 'Aus Schnellzugriffen entfernen'));
                     await loadQuickLinks();
-                    toast.success('Als Schnellzugriff angeheftet.');
+                    toast.success(t('topbar.pin_added', {}, 'Als Schnellzugriff angeheftet.'));
                 } catch (err) {
-                    toast.error('Fehler beim Anheften: ' + err.message);
+                    toast.error(t('topbar.pin_add_error', { message: err.message }, `Fehler beim Anheften: ${err.message}`));
                 }
             }
         });
@@ -278,9 +281,9 @@ function initQuickLinks() {
                 resetForm();
                 await loadQuickLinks();
                 renderManageModalList();
-                toast.success('Schnellzugriff gespeichert.');
+                toast.success(t('topbar.quick_link_saved', {}, 'Schnellzugriff gespeichert.'));
             } catch (err) {
-                toast.error('Fehler beim Speichern: ' + err.message);
+                toast.error(t('topbar.quick_link_save_error', { message: err.message }, `Fehler beim Speichern: ${err.message}`));
             }
         });
     }
@@ -294,7 +297,7 @@ function initQuickLinks() {
         form.reset();
         document.getElementById('ql-id').value = '';
         if (cancelEditBtn) cancelEditBtn.style.display = 'none';
-        if (submitBtn) submitBtn.textContent = 'Speichern';
+        if (submitBtn) submitBtn.textContent = t('common.save', {}, 'Speichern');
     }
 
     async function loadQuickLinks() {
@@ -315,11 +318,11 @@ function initQuickLinks() {
         if (isPinned) {
             pinBtn.classList.add('is-pinned');
             pinBtn.setAttribute('data-is-pinned', '1');
-            pinBtn.setAttribute('title', 'Aus Schnellzugriffen entfernen');
+            pinBtn.setAttribute('title', t('topbar.pin_remove_title', {}, 'Aus Schnellzugriffen entfernen'));
         } else {
             pinBtn.classList.remove('is-pinned');
             pinBtn.setAttribute('data-is-pinned', '0');
-            pinBtn.setAttribute('title', 'Aktuelle Ansicht als Schnellzugriff anheften');
+            pinBtn.setAttribute('title', t('topbar.pin_add_title', {}, 'Aktuelle Ansicht als Schnellzugriff anheften'));
         }
     }
 
@@ -347,9 +350,14 @@ function initQuickLinks() {
         if (!manageList) return;
 
         if (!quickLinksCache.length) {
-            manageList.innerHTML = '<div class="empty-state-notice">Noch keine Schnellzugriffe vorhanden. Hefte Seiten über das Stecknadel-Icon an oder erstelle unten einen neuen Eintrag.</div>';
+            manageList.innerHTML = `<div class="empty-state-notice">${escapeHtml(t('topbar.quick_links_empty', {}, 'Noch keine Schnellzugriffe vorhanden. Hefte Seiten über das Stecknadel-Icon an oder erstelle unten einen neuen Eintrag.'))}</div>`;
             return;
         }
+
+        const moveUpLabel = escapeHtml(t('topbar.move_up', {}, 'Nach oben'));
+        const moveDownLabel = escapeHtml(t('topbar.move_down', {}, 'Nach unten'));
+        const editLabel = escapeHtml(t('topbar.btn_edit', {}, 'Bearbeiten'));
+        const deleteLabel = escapeHtml(t('common.delete', {}, 'Löschen'));
 
         let html = '<ul class="ql-items-list">';
         quickLinksCache.forEach((item, index) => {
@@ -363,10 +371,10 @@ function initQuickLinks() {
                         </div>
                     </div>
                     <div class="ql-item-actions">
-                        <button type="button" class="btn btn-xs btn-outline ql-btn-up" data-index="${index}" title="Nach oben" ${index === 0 ? 'disabled' : ''}>&uarr;</button>
-                        <button type="button" class="btn btn-xs btn-outline ql-btn-down" data-index="${index}" title="Nach unten" ${index === quickLinksCache.length - 1 ? 'disabled' : ''}>&darr;</button>
-                        <button type="button" class="btn btn-xs btn-secondary ql-btn-edit" data-id="${item.id}">Bearbeiten</button>
-                        <button type="button" class="btn btn-xs btn-danger ql-btn-delete" data-id="${item.id}">Löschen</button>
+                        <button type="button" class="btn btn-xs btn-outline ql-btn-up" data-index="${index}" title="${moveUpLabel}" ${index === 0 ? 'disabled' : ''}>&uarr;</button>
+                        <button type="button" class="btn btn-xs btn-outline ql-btn-down" data-index="${index}" title="${moveDownLabel}" ${index === quickLinksCache.length - 1 ? 'disabled' : ''}>&darr;</button>
+                        <button type="button" class="btn btn-xs btn-secondary ql-btn-edit" data-id="${item.id}">${editLabel}</button>
+                        <button type="button" class="btn btn-xs btn-danger ql-btn-delete" data-id="${item.id}">${deleteLabel}</button>
                     </div>
                 </li>
             `;
@@ -411,7 +419,7 @@ function initQuickLinks() {
             updateTopbarChips(quickLinksCache);
             renderManageModalList();
         } catch (err) {
-            toast.error('Fehler beim Sortieren: ' + err.message);
+            toast.error(t('topbar.quick_link_sort_error', { message: err.message }, `Fehler beim Sortieren: ${err.message}`));
         }
     }
 
@@ -425,14 +433,14 @@ function initQuickLinks() {
         document.getElementById('ql-icon').value = item.icon || 'bookmark';
 
         if (cancelEditBtn) cancelEditBtn.style.display = 'inline-block';
-        if (submitBtn) submitBtn.textContent = 'Aktualisieren';
+        if (submitBtn) submitBtn.textContent = t('topbar.btn_update', {}, 'Aktualisieren');
         document.getElementById('ql-title').focus();
     }
 
     async function deleteItem(id) {
-        const ok = await confirm('Diesen Schnellzugriff wirklich aus der Topbar entfernen?', {
-            title: 'Schnellzugriff entfernen',
-            confirmText: 'Entfernen',
+        const ok = await confirm(t('topbar.delete_confirm', {}, 'Diesen Schnellzugriff wirklich aus der Topbar entfernen?'), {
+            title: t('topbar.delete_confirm_title', {}, 'Schnellzugriff entfernen'),
+            confirmText: t('topbar.btn_remove', {}, 'Entfernen'),
             type: 'danger'
         });
         if (!ok) return;
@@ -441,9 +449,9 @@ function initQuickLinks() {
             await apiRequest(`/api/quick-links/${id}/delete`, { method: 'POST' });
             await loadQuickLinks();
             renderManageModalList();
-            toast.success('Schnellzugriff gelöscht.');
+            toast.success(t('topbar.quick_link_deleted', {}, 'Schnellzugriff gelöscht.'));
         } catch (err) {
-            toast.error('Fehler beim Löschen: ' + err.message);
+            toast.error(t('topbar.quick_link_del_error', { message: err.message }, `Fehler beim Löschen: ${err.message}`));
         }
     }
 }

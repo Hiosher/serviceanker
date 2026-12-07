@@ -7,6 +7,7 @@
  * - Sanftes Scrollen und visuelles Hervorheben (Pulse-Effekt) der Zielüberschriften
  * - Reines Zero-JS Vektor-Rendering für Diagramme (kein Mermaid.js erforderlich)
  */
+import { t } from './i18n.js';
 
 function scrollToAnchorTarget(targetId) {
     if (!targetId) return false;
@@ -135,8 +136,8 @@ function initCodeCopyButtons() {
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'btn-copy-code';
-        btn.title = 'Code in die Zwischenablage kopieren';
-        btn.innerHTML = `${copyIconSvg}Kopieren`;
+        btn.title = t('docs.copy_code_title');
+        btn.innerHTML = `${copyIconSvg}${t('docs.copy')}`;
         btn.style.cssText = 'position:absolute; top:0.5rem; right:0.5rem; z-index:5; display:inline-flex; align-items:center; font-size:0.75rem; padding:0.2rem 0.55rem; background:rgba(255,255,255,0.15); color:#f8fafc; border:1px solid rgba(255,255,255,0.25); border-radius:4px; cursor:pointer; backdrop-filter:blur(4px); transition:all 0.15s ease;';
 
         btn.addEventListener('mouseenter', () => {
@@ -151,11 +152,11 @@ function initCodeCopyButtons() {
             const codeText = codeElem.innerText || codeElem.textContent || '';
             try {
                 await navigator.clipboard.writeText(codeText.trim());
-                btn.innerHTML = `${checkIconSvg}Kopiert!`;
+                btn.innerHTML = `${checkIconSvg}${t('docs.copied')}`;
                 btn.style.borderColor = 'var(--success)';
                 btn.style.color = 'var(--success-light)';
                 setTimeout(() => {
-                    btn.innerHTML = `${copyIconSvg}Kopieren`;
+                    btn.innerHTML = `${copyIconSvg}${t('docs.copy')}`;
                     btn.style.borderColor = 'rgba(255,255,255,0.25)';
                     btn.style.color = '#f8fafc';
                 }, 2000);

@@ -6,6 +6,7 @@ namespace App\Controllers\Api;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
+use App\Core\Translator;
 use App\DTOs\TrackDeflectionEventDto;
 use App\Enums\DeflectionAction;
 use App\Services\KnowledgeBaseService;
@@ -38,14 +39,14 @@ final readonly class DeflectionController
                 'count'       => count($suggestions),
             ]);
         } catch (Throwable $e) {
-            Response::jsonError('Fehler beim Abrufen der Vorschläge: ' . $e->getMessage(), 500);
+            Response::jsonError(Translator::trans('tickets.messages.deflection_suggest_error', ['message' => $e->getMessage()]), 500);
         }
     }
 
     public function track(Request $request): void
     {
         if ($this->deflectionService === null) {
-            Response::jsonError('TicketDeflectionService nicht verfügbar.', 500);
+            Response::jsonError(Translator::trans('tickets.messages.deflection_unavailable'), 500);
             return;
         }
 
@@ -79,7 +80,7 @@ final readonly class DeflectionController
                 'action'  => $log->resultAction->value,
             ]);
         } catch (Throwable $e) {
-            Response::jsonError('Fehler beim Erfassen des Deflection-Events: ' . $e->getMessage(), 500);
+            Response::jsonError(Translator::trans('tickets.messages.deflection_track_error', ['message' => $e->getMessage()]), 500);
         }
     }
 }

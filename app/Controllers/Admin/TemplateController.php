@@ -6,6 +6,7 @@ namespace App\Controllers\Admin;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
+use App\Core\Translator;
 use App\Core\View;
 use App\DTOs\CustomFieldDefinitionDto;
 use App\DTOs\SaveTicketTemplateDto;
@@ -71,7 +72,7 @@ final readonly class TemplateController
         $serviceCenters = $this->serviceCenterRepository?->findAllActive() ?? [];
 
         View::render('admin/templates/index', [
-            'pageTitle'        => 'Vorlagen & Service-Katalog verwalten – ServiceAnker',
+            'pageTitle'        => Translator::trans('admin_templates.page_titles.templates_index'),
             'templates'        => $filtered,
             'categories'       => $this->templateService->listCategories(),
             'selectedType'     => $selectedType,
@@ -96,7 +97,7 @@ final readonly class TemplateController
         $structuredCategories = $catService->listCategories(scope: 'tickets', onlyActive: true);
 
         View::render('admin/templates/form', [
-            'pageTitle'            => 'Neue Ticket-Vorlage anlegen – ServiceAnker',
+            'pageTitle'            => Translator::trans('admin_templates.page_titles.templates_create'),
             'isEdit'               => false,
             'item'                 => null,
             'defaultType'          => $defaultType,
@@ -128,7 +129,10 @@ final readonly class TemplateController
                 userAgent:   $request->userAgent()
             );
 
-            Session::flash('success', "Vorlage '{$created->name}' ({$created->templateType->shortLabel()}) wurde erfolgreich angelegt.");
+            Session::flash('success', Translator::trans('admin_templates.templates.messages.created', [
+                'name' => $created->name,
+                'type' => $created->templateType->shortLabel(),
+            ]));
             Response::redirect('/admin/templates');
         } catch (ValidationException $e) {
             Session::flash('error', $e->getMessage());
@@ -155,7 +159,7 @@ final readonly class TemplateController
             $structuredCategories = $catService->listCategories(scope: 'tickets', onlyActive: true);
 
             View::render('admin/templates/form', [
-                'pageTitle'            => "Vorlage bearbeiten: {$item->name} – ServiceAnker",
+                'pageTitle'            => Translator::trans('admin_templates.page_titles.templates_edit', ['name' => $item->name]),
                 'isEdit'               => true,
                 'item'                 => $item,
                 'defaultType'          => $item->templateType,
@@ -193,7 +197,7 @@ final readonly class TemplateController
                 userAgent:   $request->userAgent()
             );
 
-            Session::flash('success', "Vorlage '{$updated->name}' wurde erfolgreich aktualisiert.");
+            Session::flash('success', Translator::trans('admin_templates.templates.messages.updated', ['name' => $updated->name]));
             Response::redirect('/admin/templates');
         } catch (NotFoundException $e) {
             Session::flash('error', $e->getMessage());
@@ -217,8 +221,12 @@ final readonly class TemplateController
                 userAgent:   $request->userAgent()
             );
 
-            $statusText = $updated->isActive ? 'aktiviert' : 'deaktiviert';
-            Session::flash('success', "Vorlage '{$updated->name}' wurde {$statusText}.");
+            Session::flash('success', Translator::trans(
+                $updated->isActive
+                    ? 'admin_templates.templates.messages.activated'
+                    : 'admin_templates.templates.messages.deactivated',
+                ['name' => $updated->name]
+            ));
         } catch (NotFoundException $e) {
             Session::flash('error', $e->getMessage());
         }
@@ -239,7 +247,7 @@ final readonly class TemplateController
                 userAgent:   $request->userAgent()
             );
 
-            Session::flash('success', 'Vorlage wurde erfolgreich gelöscht.');
+            Session::flash('success', Translator::trans('admin_templates.templates.messages.deleted'));
         } catch (ConflictException $e) {
             Session::flash('error', $e->getMessage());
         } catch (NotFoundException $e) {

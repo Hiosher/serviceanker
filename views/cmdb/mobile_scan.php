@@ -1,4 +1,5 @@
 <?php
+declare(strict_types=1);
 /**
  * @var string|null $pageTitle
  * @var \App\Models\ConfigurationItem $ci
@@ -9,7 +10,7 @@
 <div class="mobile-scan-wrap">
     <div class="flex-between">
         <div>
-            <span class="badge badge-neutral text-mono">Vor-Ort-Erfassung</span>
+            <span class="badge badge-neutral text-mono"><?= _e('cmdb.mobile_scan.badge_onsite') ?></span>
             <h2 class="mt-0 mb-0"><?= e($ci->name) ?></h2>
             <div class="text-muted text-mono"><?= e($ci->ciNumber) ?></div>
         </div>
@@ -22,14 +23,14 @@
         <div class="card-body">
             <a href="/tickets/create-incident?ci_id=<?= (int) $ci->id ?>&amp;asset_tag=<?= e(urlencode($ci->assetTag ?? '')) ?>"
                class="btn btn-danger btn-block">
-                <?= svg_icon('warning') ?> Störung melden
+                <?= svg_icon('warning') ?> <?= _e('cmdb.mobile_scan.btn_report_incident') ?>
             </a>
             <div class="mobile-scan-actions">
                 <a href="/cmdb/<?= (int) $ci->id ?>/label" class="btn btn-outline btn-sm btn-block">
-                    <?= svg_icon('tag') ?> Etikett anzeigen
+                    <?= svg_icon('tag') ?> <?= _e('cmdb.mobile_scan.btn_show_label') ?>
                 </a>
                 <a href="/cmdb/<?= (int) $ci->id ?>" class="btn btn-outline btn-sm btn-block">
-                    Gerätedetails
+                    <?= _e('cmdb.mobile_scan.btn_device_details') ?>
                 </a>
             </div>
         </div>
@@ -37,28 +38,28 @@
 
     <div class="card">
         <div class="card-header">
-            <h3>Gerätedaten</h3>
+            <h3><?= _e('cmdb.mobile_scan.card_device_data') ?></h3>
         </div>
         <div class="card-body">
             <dl class="meta-list">
-                <dt>Inventarnummer:</dt>
+                <dt><?= _e('cmdb.mobile_scan.meta_asset_tag') ?></dt>
                 <dd class="text-mono fw-bold"><?= e($ci->assetTag ?? '–') ?></dd>
 
-                <dt>Typ:</dt>
+                <dt><?= _e('cmdb.mobile_scan.meta_type') ?></dt>
                 <dd><?= e($ci->type->label()) ?></dd>
 
-                <dt>Standort:</dt>
+                <dt><?= _e('cmdb.mobile_scan.meta_location') ?></dt>
                 <dd><?= e($ci->location ?? '–') ?></dd>
 
-                <dt>Besitzer:</dt>
-                <dd><strong><?= e($ci->ownerName ?? 'Nicht zugewiesen') ?></strong></dd>
+                <dt><?= _e('cmdb.mobile_scan.meta_owner') ?></dt>
+                <dd><strong><?= e($ci->ownerName ?? __('cmdb.mobile_scan.owner_unassigned')) ?></strong></dd>
 
-                <dt>IP-Adresse:</dt>
+                <dt><?= _e('cmdb.mobile_scan.meta_ip') ?></dt>
                 <dd class="text-mono"><?= e($ci->ipAddress ?? '–') ?></dd>
 
                 <?php if ($ci->discoverySource): ?>
-                    <dt>Quelle:</dt>
-                    <dd><small><?= e($ci->discoverySource) ?> (<?= e($ci->lastDiscoverySyncAt ? \App\Core\View::formatLocal($ci->lastDiscoverySyncAt, 'd.m.Y H:i') : '–') ?>)</small></dd>
+                    <dt><?= _e('cmdb.mobile_scan.meta_source') ?></dt>
+                    <dd><small><?= e($ci->discoverySource) ?> (<?= e(format_datetime($ci->lastDiscoverySyncAt, false, '–')) ?>)</small></dd>
                 <?php endif; ?>
             </dl>
         </div>
@@ -66,7 +67,7 @@
 
     <div class="card">
         <div class="card-header">
-            <h3>Status ändern</h3>
+            <h3><?= _e('cmdb.mobile_scan.card_change_status') ?></h3>
         </div>
         <div class="card-body">
             <form method="post" action="/cmdb/<?= (int) $ci->id ?>/status" class="form-stack">
@@ -74,7 +75,7 @@
                 <input type="hidden" name="redirect_to" value="/cmdb/scan/<?= e($ci->assetTag ?: $ci->ciNumber) ?>">
 
                 <div class="form-group mb-0">
-                    <label for="status_select">Neuer Status</label>
+                    <label for="status_select"><?= _e('cmdb.mobile_scan.status_new_label') ?></label>
                     <select id="status_select" name="status" class="form-control">
                         <?php foreach ($ciStatuses as $st): ?>
                             <option value="<?= e($st->value) ?>" <?= $st === $ci->status ? 'selected' : '' ?>>
@@ -84,11 +85,11 @@
                     </select>
                 </div>
                 <div class="form-group mb-0">
-                    <label for="reason_input">Grund (optional)</label>
-                    <input type="text" id="reason_input" name="reason" class="form-control form-control-sm" placeholder="Grund der Änderung…">
+                    <label for="reason_input"><?= _e('cmdb.mobile_scan.reason_optional_label') ?></label>
+                    <input type="text" id="reason_input" name="reason" class="form-control form-control-sm" placeholder="<?= _e('cmdb.mobile_scan.reason_ph') ?>">
                 </div>
                 <button type="submit" class="btn btn-secondary btn-sm btn-block">
-                    Speichern
+                    <?= _e('cmdb.common.btn_save') ?>
                 </button>
             </form>
         </div>
@@ -96,24 +97,39 @@
 
     <div class="card">
         <div class="card-header flex-between">
-            <h3>Zugehörige Tickets</h3>
+            <h3><?= _e('cmdb.mobile_scan.card_related_tickets') ?></h3>
             <span class="badge badge-neutral"><?= (int) count($recentTickets) ?></span>
         </div>
         <div class="card-body p-0">
             <?php if (empty($recentTickets)): ?>
-                <div class="empty-cell">Keine aktuellen Tickets vorhanden.</div>
+                <div class="empty-cell"><?= _e('cmdb.mobile_scan.tickets_empty') ?></div>
             <?php else: ?>
                 <div class="mobile-ticket-list">
                     <?php foreach ($recentTickets as $ticket): ?>
+                        <?php
+                        $ticketStatusRaw = (string) ($ticket['status'] ?? '');
+                        $ticketStatusLabel = \App\Enums\TicketStatus::tryFrom($ticketStatusRaw)?->label() ?? $ticketStatusRaw;
+                        $ticketTypeRaw = (string) ($ticket['type'] ?? '');
+                        $ticketTypeLabel = \App\Enums\TicketType::tryFrom($ticketTypeRaw)?->label() ?? $ticketTypeRaw;
+                        $createdRaw = (string) ($ticket['created_at'] ?? '');
+                        $createdFormatted = '–';
+                        if ($createdRaw !== '') {
+                            try {
+                                $createdFormatted = format_date(new \DateTimeImmutable($createdRaw, new \DateTimeZone('UTC')));
+                            } catch (\Throwable) {
+                                $createdFormatted = substr($createdRaw, 0, 10);
+                            }
+                        }
+                        ?>
                         <a href="/tickets/<?= (int) $ticket['id'] ?>" class="mobile-ticket-item">
                             <div class="flex-between">
-                                <span class="text-mono fw-bold">#<?= e($ticket['ticket_number']) ?></span>
-                                <span class="badge badge-neutral"><?= e($ticket['status']) ?></span>
+                                <span class="text-mono fw-bold">#<?= e((string) $ticket['ticket_number']) ?></span>
+                                <span class="badge badge-neutral"><?= e($ticketStatusLabel) ?></span>
                             </div>
-                            <div class="fw-bold"><?= e($ticket['title']) ?></div>
+                            <div class="fw-bold"><?= e((string) $ticket['title']) ?></div>
                             <div class="flex-between text-muted">
-                                <small>Typ: <?= e($ticket['type']) ?></small>
-                                <small><?= e(substr((string) $ticket['created_at'], 0, 10)) ?></small>
+                                <small><?= _e('cmdb.mobile_scan.ticket_type_prefix', ['type' => $ticketTypeLabel]) ?></small>
+                                <small><?= e($createdFormatted) ?></small>
                             </div>
                         </a>
                     <?php endforeach; ?>

@@ -1,4 +1,5 @@
 <?php
+declare(strict_types=1);
 /**
  * @var string|null $pageTitle
  * @var \App\Models\ConfigurationItem $ci
@@ -25,36 +26,37 @@ if (!empty($typeTemplates)) {
 $ciAttributes = $ci->attributes ?? [];
 $templatesJson = json_encode($typeTemplatesData, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP);
 $attributesJson = json_encode($ciAttributes, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP);
+$syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom($ci->syncStatus) : null;
 ?>
 <div class="page-toolbar">
     <div class="page-toolbar-left">
-        <a href="/cmdb" class="btn btn-outline btn-sm"><?= svg_icon('arrow-left') ?> Zurück zum Inventar</a>
+        <a href="/cmdb" class="btn btn-outline btn-sm"><?= svg_icon('arrow-left') ?> <?= _e('cmdb.show.btn_back_inventory') ?></a>
     </div>
     <div class="page-toolbar-right action-group">
         <a href="/cmdb/<?= (int) $ci->id ?>/topology" class="btn btn-secondary btn-sm">
-            Topologie &amp; Wirkungsbereich
+            <?= _e('cmdb.show.btn_topology_impact') ?>
         </a>
         <a href="/cmdb/drifts?ci_id=<?= (int) $ci->id ?>" class="btn btn-outline btn-sm">
-            Abweichungen (Drifts)
+            <?= _e('cmdb.common.btn_drifts') ?>
         </a>
         <?php if ($disposal === null && $ci->status !== \App\Enums\CiStatus::DECOMMISSIONED && \App\Core\Session::hasPermission('asset.dispose')): ?>
             <button type="button" class="btn btn-outline text-danger btn-sm" data-modal-open="modal-dispose-asset">
-                <?= svg_icon('trash') ?> DIN 66399 Ausmusterung
+                <?= svg_icon('trash') ?> <?= _e('cmdb.show.btn_dispose') ?>
             </button>
         <?php endif; ?>
         <a href="/cmdb/scan/<?= e($ci->assetTag ?: $ci->ciNumber) ?>" class="btn btn-outline btn-sm">
-            <?= svg_icon('smartphone') ?> Mobile Ansicht
+            <?= svg_icon('smartphone') ?> <?= _e('cmdb.show.btn_mobile_view') ?>
         </a>
         <?php if (!empty($ci->externalUrl)): ?>
             <a href="<?= safe_href($ci->externalUrl) ?>" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm">
-                <?= svg_icon('link') ?> Im Quellsystem öffnen
+                <?= svg_icon('link') ?> <?= _e('cmdb.show.btn_open_external') ?>
             </a>
         <?php endif; ?>
         <a href="/cmdb/<?= (int) $ci->id ?>/label" class="btn btn-outline btn-sm">
-            <?= svg_icon('tag') ?> Etikett drucken
+            <?= svg_icon('tag') ?> <?= _e('cmdb.common.btn_print_label') ?>
         </a>
         <button type="button" class="btn btn-primary btn-sm" data-modal-open="modal-edit-ci">
-            <?= svg_icon('edit') ?> Bearbeiten
+            <?= svg_icon('edit') ?> <?= _e('cmdb.common.btn_edit') ?>
         </button>
     </div>
 </div>
@@ -63,24 +65,24 @@ $attributesJson = json_encode($ciAttributes, JSON_UNESCAPED_UNICODE | JSON_HEX_T
     <div class="card cmdb-disposal-card mb-lg">
         <div class="card-body">
             <div class="action-group mb-lg">
-                <span class="badge badge-neutral"><?= svg_icon('shield') ?> DIN 66399 Entsorgungsnachweis</span>
-                <strong class="text-danger">Gerät ordnungsgemäß vernichtet &amp; außer Betrieb gesetzt</strong>
+                <span class="badge badge-neutral"><?= svg_icon('shield') ?> <?= _e('cmdb.show.disposal_badge') ?></span>
+                <strong class="text-danger"><?= _e('cmdb.show.disposal_notice') ?></strong>
             </div>
             <dl class="meta-list">
-                <dt>Entsorgungsfachbetrieb:</dt>
+                <dt><?= _e('cmdb.show.disposal_company') ?></dt>
                 <dd class="fw-bold"><?= e($disposal->disposalCompany) ?></dd>
 
-                <dt>Zertifikatsnummer:</dt>
+                <dt><?= _e('cmdb.show.disposal_cert') ?></dt>
                 <dd class="text-mono"><?= e($disposal->certificateNumber) ?></dd>
 
-                <dt>Sicherheitsstufe:</dt>
-                <dd><span class="badge badge-neutral"><?= e($disposal->securityLevel) ?></span> (DIN 66399)</dd>
+                <dt><?= _e('cmdb.show.disposal_level') ?></dt>
+                <dd><span class="badge badge-neutral"><?= e($disposal->securityLevel) ?></span> <?= _e('cmdb.show.disposal_din_suffix') ?></dd>
 
-                <dt>Entsorgungsdatum:</dt>
-                <dd><?= e(\App\Core\View::formatLocal($disposal->disposalDate, 'd.m.Y')) ?></dd>
+                <dt><?= _e('cmdb.show.disposal_date') ?></dt>
+                <dd><?= e(format_date($disposal->disposalDate)) ?></dd>
 
-                <dt>Erfasst durch:</dt>
-                <dd><?= e($disposal->disposedByName ?? ('Benutzer #' . (int) $disposal->disposedByUserId)) ?></dd>
+                <dt><?= _e('cmdb.show.disposal_by') ?></dt>
+                <dd><?= e($disposal->disposedByName ?? __('cmdb.common.user_fallback_id', ['id' => (int) $disposal->disposedByUserId])) ?></dd>
             </dl>
         </div>
     </div>
@@ -94,10 +96,15 @@ $attributesJson = json_encode($ciAttributes, JSON_UNESCAPED_UNICODE | JSON_HEX_T
                 <?php if (!empty($ci->externalSource)): ?>
                     <div class="action-group">
                         <span class="badge badge-info">
-                            Föderiert: <?= e(strtoupper($ci->externalSource)) ?> (ID: <?= e((string) $ci->externalId) ?>)
+                            <?= _e('cmdb.show.federated_badge', [
+                                'source' => strtoupper($ci->externalSource),
+                                'id'     => (string) $ci->externalId,
+                            ]) ?>
                         </span>
                         <span class="badge badge-neutral">
-                            Abgleich: <?= e($ci->syncStatus ?? 'synchronisiert') ?>
+                            <?= _e('cmdb.show.sync_status_badge', [
+                                'status' => $syncStatusEnum?->label() ?? ($ci->syncStatus ?? __('cmdb.common.synced_default')),
+                            ]) ?>
                         </span>
                     </div>
                 <?php endif; ?>
@@ -108,48 +115,48 @@ $attributesJson = json_encode($ciAttributes, JSON_UNESCAPED_UNICODE | JSON_HEX_T
         </div>
         <div class="card-body">
             <dl class="meta-list">
-                <dt>Gerätetyp:</dt>
+                <dt><?= _e('cmdb.show.meta_type') ?></dt>
                 <dd><?= e($ci->type->label()) ?></dd>
 
-                <dt>Inventarnummer:</dt>
+                <dt><?= _e('cmdb.show.meta_asset_tag') ?></dt>
                 <dd class="text-mono fw-bold"><?= e($ci->assetTag ?? '–') ?></dd>
 
-                <dt>Barcode:</dt>
+                <dt><?= _e('cmdb.show.meta_barcode') ?></dt>
                 <dd class="text-mono"><?= e($ci->barcodeData ?? '–') ?></dd>
 
-                <dt>IP-Adresse:</dt>
+                <dt><?= _e('cmdb.show.meta_ip') ?></dt>
                 <dd><code><?= e($ci->ipAddress ?? '–') ?></code></dd>
 
-                <dt>Standort:</dt>
+                <dt><?= _e('cmdb.show.meta_location') ?></dt>
                 <dd><?= e($ci->location ?? '–') ?></dd>
 
-                <dt>Fachverantwortlicher:</dt>
+                <dt><?= _e('cmdb.show.meta_business_owner') ?></dt>
                 <dd><?= e($ci->getFachverantwortlicherLabel()) ?></dd>
 
-                <dt>Technischer Verantwortlicher:</dt>
+                <dt><?= _e('cmdb.show.meta_technical_owner') ?></dt>
                 <dd><?= e($ci->getTechnischerVerantwortlicherLabel()) ?></dd>
 
-                <dt>Berechtigungsmanager:</dt>
+                <dt><?= _e('cmdb.show.meta_access_manager') ?></dt>
                 <dd><?= e($ci->getBerechtigungsmanagerLabel()) ?></dd>
 
-                <dt>Quelle:</dt>
-                <dd><?= e($ci->discoverySource ?? 'Manuell') ?></dd>
+                <dt><?= _e('cmdb.show.meta_source') ?></dt>
+                <dd><?= e($ci->discoverySource ?? __('cmdb.common.manual_source')) ?></dd>
 
-                <dt>Letzter Abgleich:</dt>
-                <dd><?= $ci->lastDiscoverySyncAt ? e(\App\Core\View::formatLocal($ci->lastDiscoverySyncAt, 'd.m.Y H:i')) : '–' ?></dd>
+                <dt><?= _e('cmdb.show.meta_last_sync') ?></dt>
+                <dd><?= $ci->lastDiscoverySyncAt ? e(format_datetime($ci->lastDiscoverySyncAt)) : '–' ?></dd>
 
-                <dt>Erfasst:</dt>
-                <dd><?= e(\App\Core\View::formatLocal($ci->createdAt, 'd.m.Y H:i')) ?></dd>
+                <dt><?= _e('cmdb.show.meta_created') ?></dt>
+                <dd><?= e(format_datetime($ci->createdAt)) ?></dd>
 
-                <dt>Geändert:</dt>
-                <dd><?= e(\App\Core\View::formatLocal($ci->updatedAt, 'd.m.Y H:i')) ?></dd>
+                <dt><?= _e('cmdb.show.meta_updated') ?></dt>
+                <dd><?= e(format_datetime($ci->updatedAt)) ?></dd>
             </dl>
 
             <?php if (!empty($ci->attributes)): ?>
                 <hr class="section-divider">
                 <div class="flex-between mb-lg">
-                    <h4 class="mt-0 mb-0">Zusatzangaben (<?= e($ci->type->label()) ?>)</h4>
-                    <button type="button" class="btn btn-link btn-sm p-0" data-modal-open="modal-edit-ci">Bearbeiten</button>
+                    <h4 class="mt-0 mb-0"><?= _e('cmdb.show.attributes_heading', ['type' => $ci->type->label()]) ?></h4>
+                    <button type="button" class="btn btn-link btn-sm p-0" data-modal-open="modal-edit-ci"><?= _e('cmdb.common.btn_edit') ?></button>
                 </div>
                 <?php
                 $currentTemplate = $typeTemplates[$ci->type->value] ?? null;
@@ -169,10 +176,10 @@ $attributesJson = json_encode($ciAttributes, JSON_UNESCAPED_UNICODE | JSON_HEX_T
                         <dd>
                             <?php if ($field->type === \App\Enums\CustomFieldType::CHECKBOX): ?>
                                 <span class="badge <?= !empty($val) ? 'badge-primary' : 'badge-neutral' ?>">
-                                    <?= !empty($val) ? 'Ja' : 'Nein' ?>
+                                    <?= !empty($val) ? _e('cmdb.common.yes') : _e('cmdb.common.no') ?>
                                 </span>
                             <?php elseif ($field->type === \App\Enums\CustomFieldType::DATE && is_string($val) && $val !== ''): ?>
-                                <?= e(\App\Core\View::formatLocal(new DateTimeImmutable($val), 'd.m.Y')) ?>
+                                <?= e(format_date(new \DateTimeImmutable($val))) ?>
                             <?php else: ?>
                                 <strong><?= e(is_scalar($val) ? (string) $val : (string) json_encode($val, JSON_UNESCAPED_UNICODE)) ?></strong>
                             <?php endif; ?>
@@ -190,7 +197,7 @@ $attributesJson = json_encode($ciAttributes, JSON_UNESCAPED_UNICODE | JSON_HEX_T
                 ?>
                 <?php if (!empty($extraAttributes)): ?>
                     <details class="cmdb-extra-details">
-                        <summary>Weitere Zusatzdaten (<?= (int) count($extraAttributes) ?>)</summary>
+                        <summary><?= _e('cmdb.show.extra_attributes_count', ['count' => count($extraAttributes)]) ?></summary>
                         <pre class="cmdb-json-pre"><code><?= e((string) json_encode($extraAttributes, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)) ?></code></pre>
                     </details>
                 <?php endif; ?>
@@ -200,14 +207,14 @@ $attributesJson = json_encode($ciAttributes, JSON_UNESCAPED_UNICODE | JSON_HEX_T
 
     <div class="card">
         <div class="card-header">
-            <h3>Status anpassen</h3>
+            <h3><?= _e('cmdb.show.status_card_title') ?></h3>
         </div>
         <div class="card-body">
             <form method="post" action="/cmdb/<?= (int) $ci->id ?>/status" class="form-stack">
                 <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
 
                 <div class="form-group mb-0">
-                    <label for="status">Neuer Status</label>
+                    <label for="status"><?= _e('cmdb.show.status_new_label') ?></label>
                     <select id="status" name="status" class="form-control" required>
                         <?php foreach ($ciStatuses as $st): ?>
                             <option value="<?= e($st->value) ?>" <?= $ci->status === $st ? 'selected' : '' ?>>
@@ -218,12 +225,12 @@ $attributesJson = json_encode($ciAttributes, JSON_UNESCAPED_UNICODE | JSON_HEX_T
                 </div>
 
                 <div class="form-group mb-0">
-                    <label for="reason">Begründung</label>
-                    <input type="text" id="reason" name="reason" class="form-control" placeholder="Grund der Änderung…">
+                    <label for="reason"><?= _e('cmdb.show.status_reason_label') ?></label>
+                    <input type="text" id="reason" name="reason" class="form-control" placeholder="<?= _e('cmdb.show.status_reason_ph') ?>">
                 </div>
 
                 <div>
-                    <button type="submit" class="btn btn-secondary btn-sm">Speichern</button>
+                    <button type="submit" class="btn btn-secondary btn-sm"><?= _e('cmdb.common.btn_save') ?></button>
                 </div>
             </form>
         </div>
@@ -232,25 +239,25 @@ $attributesJson = json_encode($ciAttributes, JSON_UNESCAPED_UNICODE | JSON_HEX_T
 
 <div class="card mb-lg">
     <div class="card-header flex-between">
-        <h3>Abhängigkeiten</h3>
+        <h3><?= _e('cmdb.show.relations_title') ?></h3>
         <button type="button" class="btn btn-outline btn-sm" data-modal-open="modal-add-relation">
-            <?= svg_icon('plus') ?> Abhängigkeit verknüpfen
+            <?= svg_icon('plus') ?> <?= _e('cmdb.show.btn_add_relation') ?>
         </button>
     </div>
     <div class="table-responsive">
         <table class="table table-hover mb-0">
             <thead>
                 <tr>
-                    <th>Übergeordnet</th>
-                    <th>Beziehung</th>
-                    <th>Untergeordnet</th>
-                    <th>Erfasst</th>
+                    <th><?= _e('cmdb.show.rel_col_parent') ?></th>
+                    <th><?= _e('cmdb.show.rel_col_type') ?></th>
+                    <th><?= _e('cmdb.show.rel_col_child') ?></th>
+                    <th><?= _e('cmdb.show.rel_col_created') ?></th>
                 </tr>
             </thead>
             <tbody>
                 <?php if (empty($relationships)): ?>
                     <tr>
-                        <td colspan="4" class="empty-cell">Keine Abhängigkeiten vorhanden.</td>
+                        <td colspan="4" class="empty-cell"><?= _e('cmdb.show.rel_empty') ?></td>
                     </tr>
                 <?php else: ?>
                     <?php foreach ($relationships as $rel): ?>
@@ -268,7 +275,7 @@ $attributesJson = json_encode($ciAttributes, JSON_UNESCAPED_UNICODE | JSON_HEX_T
                                     <?= e($rel->childCiNumber) ?> (<?= e($rel->childCiName) ?>)
                                 </a>
                             </td>
-                            <td><?= e(\App\Core\View::formatLocal($rel->createdAt, 'd.m.Y H:i')) ?></td>
+                            <td><?= e(format_datetime($rel->createdAt)) ?></td>
                         </tr>
                     <?php endforeach; ?>
                 <?php endif; ?>
@@ -280,29 +287,29 @@ $attributesJson = json_encode($ciAttributes, JSON_UNESCAPED_UNICODE | JSON_HEX_T
 <?php if (!empty($isContractModuleActive)): ?>
     <div class="card mb-lg">
         <div class="card-header flex-between">
-            <h3>Verträge &amp; Software-Lizenzen</h3>
+            <h3><?= _e('cmdb.show.contracts_licenses_title') ?></h3>
             <div class="action-group">
-                <a href="/contracts" class="btn btn-outline btn-xs">Alle Verträge</a>
-                <a href="/licenses" class="btn btn-outline btn-xs">Lizenzverwaltung (SAM)</a>
+                <a href="/contracts" class="btn btn-outline btn-xs"><?= _e('cmdb.show.btn_all_contracts') ?></a>
+                <a href="/licenses" class="btn btn-outline btn-xs"><?= _e('cmdb.show.btn_license_management') ?></a>
             </div>
         </div>
         <div class="card-body">
-            <h4>Verknüpfte Verträge (<?= (int) count($linkedContracts) ?>)</h4>
+            <h4><?= _e('cmdb.show.linked_contracts_heading', ['count' => count($linkedContracts)]) ?></h4>
             <div class="table-responsive mb-lg">
                 <table class="table table-hover mb-0">
                     <thead>
                         <tr>
-                            <th>Vertrags-Nr.</th>
-                            <th>Titel</th>
-                            <th>Typ</th>
-                            <th>Lieferant</th>
-                            <th>Laufzeitende</th>
-                            <th>Status</th>
+                            <th><?= _e('cmdb.show.contract_col_number') ?></th>
+                            <th><?= _e('cmdb.show.contract_col_title') ?></th>
+                            <th><?= _e('cmdb.show.contract_col_type') ?></th>
+                            <th><?= _e('cmdb.show.contract_col_vendor') ?></th>
+                            <th><?= _e('cmdb.show.contract_col_end_date') ?></th>
+                            <th><?= _e('cmdb.show.contract_col_status') ?></th>
                         </tr>
                     </thead>
                     <tbody>
                         <?php if (empty($linkedContracts)): ?>
-                            <tr><td colspan="6" class="empty-cell">Keine Verträge verknüpft.</td></tr>
+                            <tr><td colspan="6" class="empty-cell"><?= _e('cmdb.show.linked_contracts_empty') ?></td></tr>
                         <?php else: ?>
                             <?php foreach ($linkedContracts as $c): ?>
                                 <tr>
@@ -310,7 +317,7 @@ $attributesJson = json_encode($ciAttributes, JSON_UNESCAPED_UNICODE | JSON_HEX_T
                                     <td><a href="/contracts/<?= (int) $c->id ?>"><?= e($c->title) ?></a></td>
                                     <td><span class="badge <?= e($c->contractType->badgeClass()) ?>"><?= e($c->contractType->label()) ?></span></td>
                                     <td><?= e($c->vendorName) ?></td>
-                                    <td><?= $c->endDate ? e(\App\Core\View::formatLocal($c->endDate, 'd.m.Y')) : 'Unbefristet' ?></td>
+                                    <td><?= $c->endDate ? e(format_date($c->endDate)) : _e('cmdb.common.label_unlimited') ?></td>
                                     <td><span class="badge <?= e($c->status->badgeClass()) ?>"><?= e($c->status->label()) ?></span></td>
                                 </tr>
                             <?php endforeach; ?>
@@ -319,25 +326,25 @@ $attributesJson = json_encode($ciAttributes, JSON_UNESCAPED_UNICODE | JSON_HEX_T
                 </table>
             </div>
 
-            <h4>Zugewiesene Software-Lizenzen (<?= (int) count($assignedLicenses) ?>)</h4>
+            <h4><?= _e('cmdb.show.assigned_licenses_heading', ['count' => count($assignedLicenses)]) ?></h4>
             <div class="table-responsive">
                 <table class="table table-hover mb-0">
                     <thead>
                         <tr>
-                            <th>Software</th>
-                            <th>Zugewiesen am</th>
-                            <th class="text-right">Aktion</th>
+                            <th><?= _e('cmdb.show.license_col_software') ?></th>
+                            <th><?= _e('cmdb.show.license_col_assigned_at') ?></th>
+                            <th class="text-right"><?= _e('cmdb.common.label_action') ?></th>
                         </tr>
                     </thead>
                     <tbody>
                         <?php if (empty($assignedLicenses)): ?>
-                            <tr><td colspan="3" class="empty-cell">Keine Software-Lizenzen diesem Gerät zugewiesen.</td></tr>
+                            <tr><td colspan="3" class="empty-cell"><?= _e('cmdb.show.assigned_licenses_empty') ?></td></tr>
                         <?php else: ?>
                             <?php foreach ($assignedLicenses as $lic): ?>
                                 <tr>
-                                    <td><a href="/licenses/<?= (int) $lic->licenseId ?>" class="fw-bold"><?= e($lic->licenseName ?? ('Lizenz #' . (int) $lic->licenseId)) ?></a></td>
-                                    <td><?= e(\App\Core\View::formatLocal($lic->assignedAt, 'd.m.Y H:i')) ?></td>
-                                    <td class="text-right"><a href="/licenses/<?= (int) $lic->licenseId ?>" class="btn btn-outline btn-xs">Lizenzpool öffnen</a></td>
+                                    <td><a href="/licenses/<?= (int) $lic->licenseId ?>" class="fw-bold"><?= e($lic->licenseName ?? __('cmdb.common.license_fallback_id', ['id' => (int) $lic->licenseId])) ?></a></td>
+                                    <td><?= e(format_datetime($lic->assignedAt)) ?></td>
+                                    <td class="text-right"><a href="/licenses/<?= (int) $lic->licenseId ?>" class="btn btn-outline btn-xs"><?= _e('cmdb.show.btn_open_license_pool') ?></a></td>
                                 </tr>
                             <?php endforeach; ?>
                         <?php endif; ?>
@@ -351,19 +358,19 @@ $attributesJson = json_encode($ciAttributes, JSON_UNESCAPED_UNICODE | JSON_HEX_T
 <div id="modal-add-relation" class="app-modal-overlay" data-modal-overlay="true">
     <div class="app-modal-dialog">
         <div class="flex-between mb-lg">
-            <h3 class="mt-0 mb-0">Abhängigkeit verknüpfen</h3>
-            <button type="button" class="btn btn-ghost btn-sm" data-modal-close="modal-add-relation" aria-label="Schließen"><?= svg_icon('x') ?></button>
+            <h3 class="mt-0 mb-0"><?= _e('cmdb.show.modal_relation_title') ?></h3>
+            <button type="button" class="btn btn-ghost btn-sm" data-modal-close="modal-add-relation" aria-label="<?= _e('cmdb.common.btn_close') ?>"><?= svg_icon('x') ?></button>
         </div>
         <form method="post" action="/cmdb/<?= (int) $ci->id ?>/relationships" class="form-stack">
             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
 
             <div class="form-group mb-0">
-                <label>Übergeordnetes Gerät</label>
+                <label><?= _e('cmdb.show.modal_relation_parent') ?></label>
                 <input type="text" class="form-control" value="<?= e($ci->ciNumber) ?> – <?= e($ci->name) ?>" disabled>
             </div>
 
             <div class="form-group mb-0">
-                <label for="relation_type">Art der Beziehung *</label>
+                <label for="relation_type"><?= _e('cmdb.show.modal_relation_type') ?></label>
                 <select id="relation_type" name="relation_type" class="form-control" required>
                     <?php foreach ($relationTypes as $rt): ?>
                         <option value="<?= e($rt->value) ?>"><?= e($rt->label()) ?></option>
@@ -372,9 +379,9 @@ $attributesJson = json_encode($ciAttributes, JSON_UNESCAPED_UNICODE | JSON_HEX_T
             </div>
 
             <div class="form-group mb-0">
-                <label for="child_ci_id">Untergeordnetes Gerät *</label>
+                <label for="child_ci_id"><?= _e('cmdb.show.modal_relation_child') ?></label>
                 <select id="child_ci_id" name="child_ci_id" class="form-control" required>
-                    <option value="">– Bitte wählen –</option>
+                    <option value=""><?= _e('cmdb.common.none_selected') ?></option>
                     <?php foreach ($allCis as $other): ?>
                         <?php if ($other->id !== $ci->id): ?>
                             <option value="<?= (int) $other->id ?>">
@@ -386,8 +393,8 @@ $attributesJson = json_encode($ciAttributes, JSON_UNESCAPED_UNICODE | JSON_HEX_T
             </div>
 
             <div class="form-actions-end">
-                <button type="button" class="btn btn-outline" data-modal-close="modal-add-relation">Abbrechen</button>
-                <button type="submit" class="btn btn-primary">Speichern</button>
+                <button type="button" class="btn btn-outline" data-modal-close="modal-add-relation"><?= _e('cmdb.common.btn_cancel') ?></button>
+                <button type="submit" class="btn btn-primary"><?= _e('cmdb.common.btn_save') ?></button>
             </div>
         </form>
     </div>
@@ -396,45 +403,45 @@ $attributesJson = json_encode($ciAttributes, JSON_UNESCAPED_UNICODE | JSON_HEX_T
 <div id="modal-dispose-asset" class="app-modal-overlay" data-modal-overlay="true">
     <div class="app-modal-dialog">
         <div class="flex-between mb-lg">
-            <h3 class="mt-0 mb-0 text-danger">Gerät ausmustern &amp; vernichten (DIN 66399)</h3>
-            <button type="button" class="btn btn-ghost btn-sm" data-modal-close="modal-dispose-asset" aria-label="Schließen"><?= svg_icon('x') ?></button>
+            <h3 class="mt-0 mb-0 text-danger"><?= _e('cmdb.show.modal_dispose_title') ?></h3>
+            <button type="button" class="btn btn-ghost btn-sm" data-modal-close="modal-dispose-asset" aria-label="<?= _e('cmdb.common.btn_close') ?>"><?= svg_icon('x') ?></button>
         </div>
         <p class="text-muted">
-            Diese Aktion setzt den Status des Inventarobjekts (CI) unwiderruflich auf <strong>Außer Betrieb</strong> und hinterlegt den Entsorgungsnachweis revisionssicher im Prüfprotokoll (Audit-Log).
+            <?= _e('cmdb.show.modal_dispose_desc_prefix') ?> <strong><?= _e('cmdb.show.modal_dispose_desc_status') ?></strong> <?= _e('cmdb.show.modal_dispose_desc_suffix') ?>
         </p>
         <form method="post" action="/cmdb/<?= (int) $ci->id ?>/dispose" class="form-stack">
             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
 
             <div class="form-group mb-0">
-                <label for="disposal_company">Entsorgungsfachbetrieb *</label>
-                <input type="text" id="disposal_company" name="disposal_company" class="form-control" required placeholder="z. B. Reisswolf Deutschland GmbH, Rhenus Data Office">
+                <label for="disposal_company"><?= _e('cmdb.show.dispose_company_label') ?></label>
+                <input type="text" id="disposal_company" name="disposal_company" class="form-control" required placeholder="<?= _e('cmdb.show.dispose_company_ph') ?>">
             </div>
 
             <div class="grid-two-col">
                 <div class="form-group mb-0">
-                    <label for="certificate_number">Vernichtungszertifikats-Nr. *</label>
-                    <input type="text" id="certificate_number" name="certificate_number" class="form-control text-mono" required placeholder="z. B. VZ-2026-98124">
+                    <label for="certificate_number"><?= _e('cmdb.show.dispose_cert_label') ?></label>
+                    <input type="text" id="certificate_number" name="certificate_number" class="form-control text-mono" required placeholder="<?= _e('cmdb.show.dispose_cert_ph') ?>">
                 </div>
                 <div class="form-group mb-0">
-                    <label for="security_level">DIN 66399 Schutzklasse / Stufe *</label>
+                    <label for="security_level"><?= _e('cmdb.show.dispose_level_label') ?></label>
                     <select id="security_level" name="security_level" class="form-control" required>
-                        <option value="H-5">H-5 (Festplatten / Elektronische Medien)</option>
-                        <option value="H-4">H-4 (Besonders vertrauliche Daten)</option>
-                        <option value="E-4">E-4 (Elektronische Datenträger)</option>
-                        <option value="D-3">D-3 (Optische Datenträger)</option>
-                        <option value="P-5">P-5 (Papier / Aktenvernichtung)</option>
+                        <option value="H-5"><?= _e('cmdb.show.dispose_level_h5') ?></option>
+                        <option value="H-4"><?= _e('cmdb.show.dispose_level_h4') ?></option>
+                        <option value="E-4"><?= _e('cmdb.show.dispose_level_e4') ?></option>
+                        <option value="D-3"><?= _e('cmdb.show.dispose_level_d3') ?></option>
+                        <option value="P-5"><?= _e('cmdb.show.dispose_level_p5') ?></option>
                     </select>
                 </div>
             </div>
 
             <div class="form-group mb-0">
-                <label for="disposal_date">Entsorgungsdatum *</label>
+                <label for="disposal_date"><?= _e('cmdb.show.dispose_date_label') ?></label>
                 <input type="date" id="disposal_date" name="disposal_date" class="form-control" required value="<?= e(date('Y-m-d')) ?>">
             </div>
 
             <div class="form-actions-end">
-                <button type="button" class="btn btn-outline" data-modal-close="modal-dispose-asset">Abbrechen</button>
-                <button type="submit" class="btn btn-danger" data-confirm="Bist du sicher? Der Status wird unwiderruflich auf Außer Betrieb gesetzt." data-confirm-title="Ausmusterung buchen" data-confirm-btn="Ausmusterung buchen">Ausmusterung verbindlich buchen</button>
+                <button type="button" class="btn btn-outline" data-modal-close="modal-dispose-asset"><?= _e('cmdb.common.btn_cancel') ?></button>
+                <button type="submit" class="btn btn-danger" data-confirm="<?= _e('cmdb.show.dispose_confirm_msg') ?>" data-confirm-title="<?= _e('cmdb.show.dispose_confirm_title') ?>" data-confirm-btn="<?= _e('cmdb.show.dispose_confirm_btn') ?>"><?= _e('cmdb.show.dispose_submit_btn') ?></button>
             </div>
         </form>
     </div>
@@ -443,8 +450,8 @@ $attributesJson = json_encode($ciAttributes, JSON_UNESCAPED_UNICODE | JSON_HEX_T
 <div id="modal-edit-ci" class="app-modal-overlay" data-modal-overlay="true">
     <div class="app-modal-dialog app-modal-dialog-lg">
         <div class="flex-between mb-lg">
-            <h3 class="mt-0 mb-0">Inventarobjekt (CI) bearbeiten</h3>
-            <button type="button" class="btn btn-ghost btn-sm" data-modal-close="modal-edit-ci" aria-label="Schließen"><?= svg_icon('x') ?></button>
+            <h3 class="mt-0 mb-0"><?= _e('cmdb.show.modal_edit_title') ?></h3>
+            <button type="button" class="btn btn-ghost btn-sm" data-modal-close="modal-edit-ci" aria-label="<?= _e('cmdb.common.btn_close') ?>"><?= svg_icon('x') ?></button>
         </div>
         <form method="post"
               action="/cmdb/<?= (int) $ci->id ?>"
@@ -458,29 +465,29 @@ $attributesJson = json_encode($ciAttributes, JSON_UNESCAPED_UNICODE | JSON_HEX_T
 
             <div class="grid-two-col">
                 <div class="form-group mb-0">
-                    <label for="edit_ci_number">CI-Nummer *</label>
+                    <label for="edit_ci_number"><?= _e('cmdb.form.ci_number') ?></label>
                     <input type="text" id="edit_ci_number" name="ci_number" class="form-control" required value="<?= e($ci->ciNumber) ?>">
                 </div>
                 <div class="form-group mb-0">
-                    <label for="edit_name">Name *</label>
+                    <label for="edit_name"><?= _e('cmdb.form.name') ?></label>
                     <input type="text" id="edit_name" name="name" class="form-control" required value="<?= e($ci->name) ?>">
                 </div>
             </div>
 
             <div class="grid-two-col">
                 <div class="form-group mb-0">
-                    <label for="edit_asset_tag">Inventarnummer</label>
+                    <label for="edit_asset_tag"><?= _e('cmdb.form.asset_tag') ?></label>
                     <input type="text" id="edit_asset_tag" name="asset_tag" class="form-control" value="<?= e($ci->assetTag ?? '') ?>">
                 </div>
                 <div class="form-group mb-0">
-                    <label for="edit_barcode_data">Barcode</label>
+                    <label for="edit_barcode_data"><?= _e('cmdb.form.barcode') ?></label>
                     <input type="text" id="edit_barcode_data" name="barcode_data" class="form-control" value="<?= e($ci->barcodeData ?? '') ?>">
                 </div>
             </div>
 
             <div class="grid-two-col">
                 <div class="form-group mb-0">
-                    <label for="edit_type">Gerätetyp *</label>
+                    <label for="edit_type"><?= _e('cmdb.form.type') ?></label>
                     <select id="edit_type" name="type" class="form-control" data-cmdb-type-select="true" required>
                         <?php foreach (\App\Enums\CiType::cases() as $t): ?>
                             <option value="<?= e($t->value) ?>" <?= $ci->type === $t ? 'selected' : '' ?>><?= e($t->label()) ?></option>
@@ -488,7 +495,7 @@ $attributesJson = json_encode($ciAttributes, JSON_UNESCAPED_UNICODE | JSON_HEX_T
                     </select>
                 </div>
                 <div class="form-group mb-0">
-                    <label for="edit_status">Status *</label>
+                    <label for="edit_status"><?= _e('cmdb.form.status') ?></label>
                     <select id="edit_status" name="status" class="form-control" required>
                         <?php foreach ($ciStatuses as $s): ?>
                             <option value="<?= e($s->value) ?>" <?= $ci->status === $s ? 'selected' : '' ?>><?= e($s->label()) ?></option>
@@ -499,19 +506,19 @@ $attributesJson = json_encode($ciAttributes, JSON_UNESCAPED_UNICODE | JSON_HEX_T
 
             <div class="grid-two-col">
                 <div class="form-group mb-0">
-                    <label for="edit_ip_address">IP-Adresse</label>
+                    <label for="edit_ip_address"><?= _e('cmdb.form.ip_address') ?></label>
                     <input type="text" id="edit_ip_address" name="ip_address" class="form-control" value="<?= e($ci->ipAddress ?? '') ?>">
                 </div>
                 <div class="form-group mb-0">
-                    <label for="edit_location">Standort</label>
+                    <label for="edit_location"><?= _e('cmdb.form.location') ?></label>
                     <input type="text" id="edit_location" name="location" class="form-control" value="<?= e($ci->location ?? '') ?>">
                 </div>
             </div>
 
             <div class="form-group mb-0">
-                <label for="edit_business_owner_position_id">Fachverantwortlicher (Stelle aus Organisation)</label>
+                <label for="edit_business_owner_position_id"><?= _e('cmdb.form.business_owner_org') ?></label>
                 <select id="edit_business_owner_position_id" name="business_owner_position_id" class="form-control" data-searchable="true">
-                    <option value="">– Keine Stelle ausgewählt –</option>
+                    <option value=""><?= _e('cmdb.common.none_position') ?></option>
                     <?php if (!empty($positions)): ?>
                         <?php foreach ($positions as $pos): ?>
                             <option value="<?= (int) $pos->id ?>" <?= $ci->businessOwnerPositionId === $pos->id ? 'selected' : '' ?>>
@@ -524,9 +531,9 @@ $attributesJson = json_encode($ciAttributes, JSON_UNESCAPED_UNICODE | JSON_HEX_T
 
             <div class="grid-two-col">
                 <div class="form-group mb-0">
-                    <label for="edit_technical_owner_position_id">Technischer Verantwortlicher (Stelle)</label>
+                    <label for="edit_technical_owner_position_id"><?= _e('cmdb.form.technical_owner') ?></label>
                     <select id="edit_technical_owner_position_id" name="technical_owner_position_id" class="form-control" data-searchable="true">
-                        <option value="">– Keine Stelle ausgewählt –</option>
+                        <option value=""><?= _e('cmdb.common.none_position') ?></option>
                         <?php if (!empty($positions)): ?>
                             <?php foreach ($positions as $pos): ?>
                                 <option value="<?= (int) $pos->id ?>" <?= $ci->technicalOwnerPositionId === $pos->id ? 'selected' : '' ?>>
@@ -537,9 +544,9 @@ $attributesJson = json_encode($ciAttributes, JSON_UNESCAPED_UNICODE | JSON_HEX_T
                     </select>
                 </div>
                 <div class="form-group mb-0">
-                    <label for="edit_access_manager_position_id">Berechtigungsmanager (Stelle)</label>
+                    <label for="edit_access_manager_position_id"><?= _e('cmdb.form.access_manager') ?></label>
                     <select id="edit_access_manager_position_id" name="access_manager_position_id" class="form-control" data-searchable="true">
-                        <option value="">– Keine Stelle ausgewählt –</option>
+                        <option value=""><?= _e('cmdb.common.none_position') ?></option>
                         <?php if (!empty($positions)): ?>
                             <?php foreach ($positions as $pos): ?>
                                 <option value="<?= (int) $pos->id ?>" <?= $ci->accessManagerPositionId === $pos->id ? 'selected' : '' ?>>
@@ -553,21 +560,21 @@ $attributesJson = json_encode($ciAttributes, JSON_UNESCAPED_UNICODE | JSON_HEX_T
 
             <div id="modal-type-attributes-section" class="cmdb-type-section" data-cmdb-attr-section="true">
                 <h4>
-                    <?= svg_icon('tool') ?> Zusatzangaben für Gerätetyp
+                    <?= svg_icon('tool') ?> <?= _e('cmdb.form.type_attributes_heading') ?>
                 </h4>
                 <div id="modal-type-attributes-container" class="grid-two-col" data-cmdb-attr-container="true"></div>
             </div>
 
             <details class="cmdb-extra-details" id="modal-extra-attributes-details" data-cmdb-extra-details="true">
-                <summary>Weitere / unstrukturierte Attribute (JSON)</summary>
+                <summary><?= _e('cmdb.form.extra_attributes_summary') ?></summary>
                 <div class="form-group mt-lg mb-0">
-                    <textarea id="edit_attributes" name="attributes" class="form-control text-mono" data-cmdb-extra-textarea="true" rows="2" placeholder='{"benutzerdefiniertes_feld": "wert"}'></textarea>
+                    <textarea id="edit_attributes" name="attributes" class="form-control text-mono" data-cmdb-extra-textarea="true" rows="2" placeholder="<?= _e('cmdb.form.extra_attributes_ph') ?>"></textarea>
                 </div>
             </details>
 
             <div class="form-actions-end">
-                <button type="button" class="btn btn-outline" data-modal-close="modal-edit-ci">Abbrechen</button>
-                <button type="submit" class="btn btn-primary">Änderungen speichern</button>
+                <button type="button" class="btn btn-outline" data-modal-close="modal-edit-ci"><?= _e('cmdb.common.btn_cancel') ?></button>
+                <button type="submit" class="btn btn-primary"><?= _e('cmdb.common.btn_save_changes') ?></button>
             </div>
         </form>
     </div>

@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Core\ClockInterface;
+use App\Core\LocaleContext;
+use App\Core\LocaleRegistry;
+use App\Core\Translator;
 use App\DTOs\RecordAuditLogDto;
 use App\DTOs\RenderedEmailTemplateDto;
 use App\DTOs\SaveEmailNotificationTemplateDto;
@@ -17,10 +20,14 @@ use PDO;
 use Throwable;
 
 /**
- * Domänen-Service für bearbeitbare System-E-Mail-Vorlagen (F-068).
+ * Domänen-Service für mehrsprachige, bearbeitbare System-E-Mail-Vorlagen (F-068 / F-074).
  *
  * Architektur- & Sicherheits-Invarianten:
- * - Löst Vorlagen mehrstufig auf: Service-Center-Override -> Globale Vorlage -> Systemstandard.
+ * - 4-stufige Auflösungskaskade (F-074 §5.2):
+ *   1. Service-Center-Override + Ziel-Locale (`email_notification_templates`)
+ *   2. Globaler Admin-Override + Ziel-Locale (`email_notification_templates`)
+ *   3. Systemstandard aus `lang/{locale}/emails.php` via `SystemEmailTemplate::default*($locale)`
+ *   4. Deterministischer Fallback entlang `LocaleRegistry::resolveFallbackChain($locale)` → `de`.
  * - Unterstützt `{platzhalter}`, optionale Bedingungsblöcke `{#key}...{/key}` sowie den
  *   dynamischen `{signature}`-Platzhalter (Service-Center-Signatur + globaler Disclaimer).
  * - Pflicht-Benachrichtigungen (`isMandatory()`, z. B. `auth.password_reset`) können niemals
@@ -40,7 +47,7 @@ final readonly class EmailTemplateService
     ) {}
 
     /**
-     * Rendert eine System-E-Mail-Vorlage für das angegebene Ereignis und optionale Service-Center.
+     * Rendert eine System-E-Mail-Vorlage für das angegebene Ereignis, Service-Center und die Zielsprache.
      *
      * @param array<string, string|int|float|bool|null> $variables
      */
@@ -48,8 +55,9 @@ final readonly class EmailTemplateService
         SystemEmailTemplate $template,
         array $variables,
         ?int $serviceCenterId = null,
+        ?string $locale = null,
     ): RenderedEmailTemplateDto {
-        $resolved = $this->resolveEffectiveTemplate($template, $serviceCenterId);
+        $resolved = $this->resolveEffectiveTemplate($template, $serviceCenterId, $locale);
 
         if (!$resolved['isActive'] && !$template->isMandatory()) {
             return new RenderedEmailTemplateDto(
@@ -63,7 +71,7 @@ final readonly class EmailTemplateService
 
         $vars = $variables;
         if (!array_key_exists('signature', $vars)) {
-            $vars['signature'] = $this->resolveSignatureText($template, $serviceCenterId);
+            $vars['signature'] = $this->resolveSignatureText($template, $serviceCenterId, $resolved['resolvedLocale']);
         }
 
         $subject = trim(self::interpolate($resolved['subjectTemplate'], $vars));
@@ -79,7 +87,7 @@ final readonly class EmailTemplateService
     }
 
     /**
-     * Ermittelt die effektive Vorlage inkl. Herkunftsmetadaten für die Übersicht und den Editor.
+     * Ermittelt die effektive Vorlage inkl. Herkunfts- & Sprachmetadaten für Übersicht, Editor und Versand.
      *
      * @return array{
      *     template: SystemEmailTemplate,
@@ -90,68 +98,107 @@ final readonly class EmailTemplateService
      *     hasDirectRecord: bool,
      *     source: 'center_override'|'global_custom'|'system_default',
      *     resolvedServiceCenterId: ?int,
+     *     requestedLocale: string,
+     *     resolvedLocale: string,
      *     record: ?EmailNotificationTemplate
      * }
      */
     public function resolveEffectiveTemplate(
         SystemEmailTemplate $template,
         ?int $serviceCenterId = null,
+        ?string $locale = null,
     ): array {
+        $targetLocale  = $this->normalizeLocale($locale);
         $effectiveScId = ($serviceCenterId !== null && $serviceCenterId > 0 && $template->supportsServiceCenterOverride())
             ? $serviceCenterId
             : null;
 
-        try {
-            if ($effectiveScId !== null) {
-                $centerRecord = $this->repository->findByKeyAndScope($template, $effectiveScId);
-                if ($centerRecord !== null) {
+        $fallbackChain = LocaleRegistry::resolveFallbackChain($targetLocale);
+        if ($fallbackChain === []) {
+            $fallbackChain = [$targetLocale];
+        }
+
+        foreach ($fallbackChain as $index => $candidateLocale) {
+            $isPrimaryLocale = ($index === 0 && $candidateLocale === $targetLocale);
+
+            try {
+                // Stufe 1: Service-Center-Override + Ziel-Locale (bzw. Fallback-Locale)
+                if ($effectiveScId !== null) {
+                    $centerRecord = $this->findRepoRecord($template, $effectiveScId, $candidateLocale);
+                    if ($centerRecord !== null) {
+                        return [
+                            'template'                => $template,
+                            'subjectTemplate'         => $centerRecord->subjectTemplate,
+                            'bodyTemplate'            => $centerRecord->bodyTemplate,
+                            'isActive'                => $template->isMandatory() ? true : $centerRecord->isActive,
+                            'isCustomized'            => true,
+                            'hasDirectRecord'         => $isPrimaryLocale,
+                            'source'                  => 'center_override',
+                            'resolvedServiceCenterId' => $effectiveScId,
+                            'requestedLocale'         => $targetLocale,
+                            'resolvedLocale'          => $candidateLocale,
+                            'record'                  => $centerRecord,
+                        ];
+                    }
+                }
+
+                // Stufe 2: Globaler Admin-Override + Ziel-Locale (bzw. Fallback-Locale)
+                $globalRecord = $this->findRepoRecord($template, null, $candidateLocale);
+                if ($globalRecord !== null) {
                     return [
                         'template'                => $template,
-                        'subjectTemplate'         => $centerRecord->subjectTemplate,
-                        'bodyTemplate'            => $centerRecord->bodyTemplate,
-                        'isActive'                => $template->isMandatory() ? true : $centerRecord->isActive,
+                        'subjectTemplate'         => $globalRecord->subjectTemplate,
+                        'bodyTemplate'            => $globalRecord->bodyTemplate,
+                        'isActive'                => $template->isMandatory() ? true : $globalRecord->isActive,
                         'isCustomized'            => true,
-                        'hasDirectRecord'         => true,
-                        'source'                  => 'center_override',
-                        'resolvedServiceCenterId' => $effectiveScId,
-                        'record'                  => $centerRecord,
+                        'hasDirectRecord'         => $isPrimaryLocale && $effectiveScId === null,
+                        'source'                  => 'global_custom',
+                        'resolvedServiceCenterId' => null,
+                        'requestedLocale'         => $targetLocale,
+                        'resolvedLocale'          => $candidateLocale,
+                        'record'                  => $globalRecord,
                     ];
                 }
+            } catch (Throwable) {
+                // Bei isolierten Unit-Tests oder noch nicht migrierter Tabelle auf Systemstandard zurückfallen
             }
 
-            $globalRecord = $this->repository->findByKeyAndScope($template, null);
-            if ($globalRecord !== null) {
+            // Stufe 3 (Zielsprache) bzw. Stufe 4 (Fallback-Kette): Systemstandard aus lang/{locale}/emails.php
+            if ($this->hasSystemDefaultForLocale($template, $candidateLocale)) {
                 return [
                     'template'                => $template,
-                    'subjectTemplate'         => $globalRecord->subjectTemplate,
-                    'bodyTemplate'            => $globalRecord->bodyTemplate,
-                    'isActive'                => $template->isMandatory() ? true : $globalRecord->isActive,
-                    'isCustomized'            => true,
-                    'hasDirectRecord'         => $effectiveScId === null,
-                    'source'                  => 'global_custom',
+                    'subjectTemplate'         => $template->defaultSubject($candidateLocale),
+                    'bodyTemplate'            => $template->defaultBody($candidateLocale),
+                    'isActive'                => true,
+                    'isCustomized'            => false,
+                    'hasDirectRecord'         => false,
+                    'source'                  => 'system_default',
                     'resolvedServiceCenterId' => null,
-                    'record'                  => $globalRecord,
+                    'requestedLocale'         => $targetLocale,
+                    'resolvedLocale'          => $candidateLocale,
+                    'record'                  => null,
                 ];
             }
-        } catch (Throwable) {
-            // Bei isolierten Unit-Tests oder noch nicht migrierter Tabelle auf Systemstandard zurückfallen
         }
 
         return [
             'template'                => $template,
-            'subjectTemplate'         => $template->defaultSubject(),
-            'bodyTemplate'            => $template->defaultBody(),
+            'subjectTemplate'         => $template->defaultSubject($targetLocale),
+            'bodyTemplate'            => $template->defaultBody($targetLocale),
             'isActive'                => true,
             'isCustomized'            => false,
             'hasDirectRecord'         => false,
             'source'                  => 'system_default',
             'resolvedServiceCenterId' => null,
+            'requestedLocale'         => $targetLocale,
+            'resolvedLocale'          => LocaleRegistry::DEFAULT_FALLBACK_LOCALE,
             'record'                  => null,
         ];
     }
 
     /**
-     * Liefert die nach Kategorien gruppierte Vorlagenübersicht für einen Scope (Global oder Service-Center).
+     * Liefert die nach Kategorien gruppierte Vorlagenübersicht für einen Scope (Global oder Service-Center)
+     * und die gewählte Vorlagensprache.
      *
      * @return array<string, array{
      *     categoryKey: string,
@@ -159,8 +206,17 @@ final readonly class EmailTemplateService
      *     items: list<array<string, mixed>>
      * }>
      */
-    public function getTemplatesOverview(?int $serviceCenterId = null, bool $onlyEnabledModules = true): array
-    {
+    public function getTemplatesOverview(
+        ?int $serviceCenterId = null,
+        bool $onlyEnabledModules = true,
+        ?string $locale = null,
+    ): array {
+        $targetLocale  = $this->normalizeLocale($locale);
+        $fallbackChain = LocaleRegistry::resolveFallbackChain($targetLocale);
+        if ($fallbackChain === []) {
+            $fallbackChain = [$targetLocale];
+        }
+
         $allRecords = [];
         try {
             foreach ($this->repository->findAll() as $rec) {
@@ -180,41 +236,69 @@ final readonly class EmailTemplateService
                 continue;
             }
 
-            $centerKey    = $serviceCenterId !== null
-                ? EmailNotificationTemplateRepository::buildScopeKey($case, $serviceCenterId)
-                : null;
-            $globalKey    = EmailNotificationTemplateRepository::buildScopeKey($case, null);
-            $centerRecord = $centerKey !== null ? ($allRecords[$centerKey] ?? null) : null;
-            $globalRecord = $allRecords[$globalKey] ?? null;
+            $effective = null;
+            foreach ($fallbackChain as $index => $candidateLocale) {
+                $isPrimaryLocale = ($index === 0 && $candidateLocale === $targetLocale);
+                $centerKey       = $serviceCenterId !== null
+                    ? EmailNotificationTemplateRepository::buildScopeKey($case, $serviceCenterId, $candidateLocale)
+                    : null;
+                $globalKey       = EmailNotificationTemplateRepository::buildScopeKey($case, null, $candidateLocale);
+                $centerRecord    = $centerKey !== null ? ($allRecords[$centerKey] ?? null) : null;
+                $globalRecord    = $allRecords[$globalKey] ?? null;
 
-            if ($centerRecord !== null) {
-                $effective = [
-                    'subjectTemplate' => $centerRecord->subjectTemplate,
-                    'bodyTemplate'    => $centerRecord->bodyTemplate,
-                    'isActive'        => $case->isMandatory() ? true : $centerRecord->isActive,
-                    'source'          => 'center_override',
-                    'hasDirectRecord' => true,
-                    'record'          => $centerRecord,
-                ];
-            } elseif ($globalRecord !== null) {
-                $effective = [
-                    'subjectTemplate' => $globalRecord->subjectTemplate,
-                    'bodyTemplate'    => $globalRecord->bodyTemplate,
-                    'isActive'        => $case->isMandatory() ? true : $globalRecord->isActive,
-                    'source'          => 'global_custom',
-                    'hasDirectRecord' => $serviceCenterId === null,
-                    'record'          => $globalRecord,
-                ];
-            } else {
-                $effective = [
-                    'subjectTemplate' => $case->defaultSubject(),
-                    'bodyTemplate'    => $case->defaultBody(),
-                    'isActive'        => true,
-                    'source'          => 'system_default',
-                    'hasDirectRecord' => false,
-                    'record'          => null,
-                ];
+                if ($centerRecord !== null) {
+                    $effective = [
+                        'subjectTemplate' => $centerRecord->subjectTemplate,
+                        'bodyTemplate'    => $centerRecord->bodyTemplate,
+                        'isActive'        => $case->isMandatory() ? true : $centerRecord->isActive,
+                        'source'          => 'center_override',
+                        'hasDirectRecord' => $isPrimaryLocale,
+                        'requestedLocale' => $targetLocale,
+                        'resolvedLocale'  => $candidateLocale,
+                        'record'          => $centerRecord,
+                    ];
+                    break;
+                }
+
+                if ($globalRecord !== null) {
+                    $effective = [
+                        'subjectTemplate' => $globalRecord->subjectTemplate,
+                        'bodyTemplate'    => $globalRecord->bodyTemplate,
+                        'isActive'        => $case->isMandatory() ? true : $globalRecord->isActive,
+                        'source'          => 'global_custom',
+                        'hasDirectRecord' => $isPrimaryLocale && $serviceCenterId === null,
+                        'requestedLocale' => $targetLocale,
+                        'resolvedLocale'  => $candidateLocale,
+                        'record'          => $globalRecord,
+                    ];
+                    break;
+                }
+
+                if ($this->hasSystemDefaultForLocale($case, $candidateLocale)) {
+                    $effective = [
+                        'subjectTemplate' => $case->defaultSubject($candidateLocale),
+                        'bodyTemplate'    => $case->defaultBody($candidateLocale),
+                        'isActive'        => true,
+                        'source'          => 'system_default',
+                        'hasDirectRecord' => false,
+                        'requestedLocale' => $targetLocale,
+                        'resolvedLocale'  => $candidateLocale,
+                        'record'          => null,
+                    ];
+                    break;
+                }
             }
+
+            $effective ??= [
+                'subjectTemplate' => $case->defaultSubject($targetLocale),
+                'bodyTemplate'    => $case->defaultBody($targetLocale),
+                'isActive'        => true,
+                'source'          => 'system_default',
+                'hasDirectRecord' => false,
+                'requestedLocale' => $targetLocale,
+                'resolvedLocale'  => LocaleRegistry::DEFAULT_FALLBACK_LOCALE,
+                'record'          => null,
+            ];
 
             $catKey = $case->categoryKey();
             if (!isset($grouped[$catKey])) {
@@ -232,6 +316,8 @@ final readonly class EmailTemplateService
                 'isActive'        => $effective['isActive'],
                 'source'          => $effective['source'],
                 'hasDirectRecord' => $effective['hasDirectRecord'],
+                'requestedLocale' => $effective['requestedLocale'],
+                'resolvedLocale'  => $effective['resolvedLocale'],
                 'record'          => $effective['record'],
             ];
         }
@@ -247,26 +333,37 @@ final readonly class EmailTemplateService
     ): EmailNotificationTemplate {
         $subject = trim($dto->subjectTemplate);
         $body    = trim($dto->bodyTemplate);
+        $locale  = trim($dto->locale) !== '' ? trim($dto->locale) : LocaleRegistry::DEFAULT_FALLBACK_LOCALE;
+
+        if (!LocaleRegistry::isValidCode($locale) || !LocaleRegistry::has($locale)) {
+            throw new ValidationException(Translator::trans('emails.admin.messages.validation_invalid_locale', [
+                'locale' => $locale,
+            ]));
+        }
 
         if ($subject === '') {
-            throw new ValidationException('Der Betreff der E-Mail-Vorlage darf nicht leer sein.');
+            throw new ValidationException(Translator::trans('emails.admin.messages.validation_subject_empty'));
         }
 
         $subjectLength = function_exists('mb_strlen') ? mb_strlen($subject) : strlen($subject);
         if ($subjectLength > 255) {
-            throw new ValidationException('Der Betreff der E-Mail-Vorlage darf maximal 255 Zeichen lang sein.');
+            throw new ValidationException(Translator::trans('emails.admin.messages.validation_subject_too_long'));
         }
 
         if ($body === '') {
-            throw new ValidationException('Der Textkörper der E-Mail-Vorlage darf nicht leer sein.');
+            throw new ValidationException(Translator::trans('emails.admin.messages.validation_body_empty'));
         }
 
         if ($dto->serviceCenterId !== null) {
             if (!$dto->templateKey->supportsServiceCenterOverride()) {
-                throw new ValidationException("Für die Vorlage '{$dto->templateKey->label()}' sind keine Service-Center-Überschreibungen zulässig.");
+                throw new ValidationException(Translator::trans('emails.admin.messages.validation_sc_override_not_allowed', [
+                    'template' => $dto->templateKey->label(),
+                ]));
             }
             if ($this->serviceCenterRepository !== null && $this->serviceCenterRepository->findById($dto->serviceCenterId) === null) {
-                throw new ValidationException("Das angegebene Service-Center (ID {$dto->serviceCenterId}) existiert nicht.");
+                throw new ValidationException(Translator::trans('emails.admin.messages.validation_sc_not_found', [
+                    'id' => $dto->serviceCenterId,
+                ]));
             }
         }
 
@@ -279,9 +376,10 @@ final readonly class EmailTemplateService
             subjectTemplate: $subject,
             bodyTemplate:    $body,
             isActive:        $effectiveIsActive,
+            locale:          $locale,
         );
 
-        $existing  = $this->repository->findByKeyAndScope($dto->templateKey, $dto->serviceCenterId);
+        $existing  = $this->findRepoRecord($dto->templateKey, $dto->serviceCenterId, $locale);
         $oldValues = $existing?->toArray();
 
         $this->pdo->beginTransaction();
@@ -316,15 +414,17 @@ final readonly class EmailTemplateService
         int $actorUserId,
         string $ipAddress = '127.0.0.1',
         string $userAgent = 'WebGUI',
+        string $locale = LocaleRegistry::DEFAULT_FALLBACK_LOCALE,
     ): bool {
-        $existing = $this->repository->findByKeyAndScope($templateKey, $serviceCenterId);
+        $normalizedLocale = trim($locale) !== '' ? trim($locale) : LocaleRegistry::DEFAULT_FALLBACK_LOCALE;
+        $existing         = $this->findRepoRecord($templateKey, $serviceCenterId, $normalizedLocale);
         if ($existing === null) {
             return false;
         }
 
         $this->pdo->beginTransaction();
         try {
-            $deleted = $this->repository->deleteByKeyAndScope($templateKey, $serviceCenterId);
+            $deleted = $this->deleteRepoRecord($templateKey, $serviceCenterId, $normalizedLocale);
 
             if ($deleted) {
                 $this->auditLogger->record(new RecordAuditLogDto(
@@ -336,6 +436,7 @@ final readonly class EmailTemplateService
                     newValues:   [
                         'template_key'      => $templateKey->value,
                         'service_center_id' => $serviceCenterId,
+                        'locale'            => $normalizedLocale,
                         'fallback'          => $serviceCenterId !== null ? 'global' : 'system_default',
                     ],
                     ipAddress:   $ipAddress,
@@ -421,8 +522,62 @@ final readonly class EmailTemplateService
         return $result;
     }
 
-    private function resolveSignatureText(SystemEmailTemplate $template, ?int $serviceCenterId): string
+    private function normalizeLocale(?string $locale): string
     {
+        if ($locale !== null) {
+            $clean = trim($locale);
+            if (LocaleRegistry::isValidCode($clean) && LocaleRegistry::has($clean)) {
+                return $clean;
+            }
+        }
+
+        return LocaleContext::current();
+    }
+
+    /**
+     * Warum getrennte Delegation für `de`: Wahrung voller Rückwärtskompatibilität mit
+     * bestehenden Mock-Repositories in Unit-Tests, die `findByKeyAndScope()` überschreiben.
+     */
+    private function findRepoRecord(
+        SystemEmailTemplate $template,
+        ?int $serviceCenterId,
+        string $locale,
+    ): ?EmailNotificationTemplate {
+        if ($locale === LocaleRegistry::DEFAULT_FALLBACK_LOCALE) {
+            return $this->repository->findByKeyAndScope($template, $serviceCenterId);
+        }
+
+        return $this->repository->findByKeyScopeAndLocale($template, $serviceCenterId, $locale);
+    }
+
+    private function deleteRepoRecord(
+        SystemEmailTemplate $template,
+        ?int $serviceCenterId,
+        string $locale,
+    ): bool {
+        if ($locale === LocaleRegistry::DEFAULT_FALLBACK_LOCALE) {
+            return $this->repository->deleteByKeyAndScope($template, $serviceCenterId);
+        }
+
+        return $this->repository->deleteByKeyScopeAndLocale($template, $serviceCenterId, $locale);
+    }
+
+    private function hasSystemDefaultForLocale(SystemEmailTemplate $template, string $locale): bool
+    {
+        $catalog = LocaleRegistry::loadDomain($locale, 'emails');
+        $key     = str_replace('.', '_', $template->value);
+        $entry   = $catalog['templates'][$key] ?? null;
+
+        return is_array($entry)
+            && is_string($entry['subject'] ?? null) && trim($entry['subject']) !== ''
+            && is_string($entry['body'] ?? null) && trim($entry['body']) !== '';
+    }
+
+    private function resolveSignatureText(
+        SystemEmailTemplate $template,
+        ?int $serviceCenterId,
+        ?string $locale = null,
+    ): string {
         if ($this->mailAdminService !== null) {
             try {
                 if ($serviceCenterId !== null && $serviceCenterId > 0) {
@@ -443,7 +598,7 @@ final readonly class EmailTemplateService
             }
         }
 
-        return $template->defaultSignatureFallback();
+        return $template->defaultSignatureFallback($locale);
     }
 
     private function isModuleEnabledForTemplate(SystemEmailTemplate $template): bool

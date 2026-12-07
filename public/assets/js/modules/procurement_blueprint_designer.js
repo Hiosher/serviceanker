@@ -7,6 +7,7 @@
  */
 
 import { confirm, toast } from './modal.js';
+import { t } from './i18n.js';
 
 const SVG_ICONS = {
     arrowUp: '<svg class="icon" viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"/></svg>',
@@ -50,11 +51,11 @@ export function initProcurementBlueprintDesigner() {
 
     const defaultStandardGovFields = parseJsonAttr(form, 'data-default-gov', []);
     const systemRoles = parseJsonAttr(form, 'data-roles', [
-        { slug: 'admin', name: 'Administrator' },
-        { slug: 'teamlead', name: 'Teamleiter' },
-        { slug: 'agent', name: 'Agent' },
-        { slug: 'approver', name: 'Genehmiger' },
-        { slug: 'revisor', name: 'Revisor / ISB / DSB' },
+        { slug: 'admin', name: t('blueprint_designer.role_admin', {}, 'Administrator') },
+        { slug: 'teamlead', name: t('blueprint_designer.role_teamlead', {}, 'Teamleiter') },
+        { slug: 'agent', name: t('blueprint_designer.role_agent', {}, 'Agent') },
+        { slug: 'approver', name: t('blueprint_designer.role_approver', {}, 'Genehmiger') },
+        { slug: 'revisor', name: t('blueprint_designer.role_revisor', {}, 'Revisor / ISB / DSB') },
     ]);
     const systemUsers = parseJsonAttr(form, 'data-users', []);
     const systemSCs = parseJsonAttr(form, 'data-scs', []);
@@ -106,54 +107,54 @@ export function initProcurementBlueprintDesigner() {
     const STANDARD_PROCUREMENT_FIELDS = [
         {
             key: 'deployment_model',
-            label: 'Betriebsmodell (deployment_model)',
+            label: t('blueprint_designer.std_field_deployment_model', {}, 'Betriebsmodell (deployment_model)'),
             type: 'select',
             options: [
-                { value: 'saas', label: 'SaaS (Cloud)' },
-                { value: 'on_premise', label: 'On-Premise (Eigenbetrieb)' },
-                { value: 'hybrid', label: 'Hybrid' },
-                { value: 'cloud_hosting', label: 'Cloud Hosting (IaaS/PaaS)' },
+                { value: 'saas', label: t('blueprint_designer.opt_saas', {}, 'SaaS (Cloud)') },
+                { value: 'on_premise', label: t('blueprint_designer.opt_on_premise', {}, 'On-Premise (Eigenbetrieb)') },
+                { value: 'hybrid', label: t('blueprint_designer.opt_hybrid', {}, 'Hybrid') },
+                { value: 'cloud_hosting', label: t('blueprint_designer.opt_cloud_hosting', {}, 'Cloud Hosting (IaaS/PaaS)') },
             ],
         },
         {
             key: 'target_ci_type',
-            label: 'Inventar-Gerätetyp (target_ci_type)',
+            label: t('blueprint_designer.std_field_target_ci_type', {}, 'Inventar-Gerätetyp (target_ci_type)'),
             type: 'select',
             options: [
-                { value: 'cloud_service', label: 'Cloud Service' },
-                { value: 'software', label: 'Software / Anwendung' },
-                { value: 'hardware', label: 'Hardware' },
-                { value: 'service', label: 'IT-Service' },
+                { value: 'cloud_service', label: t('blueprint_designer.opt_cloud_service', {}, 'Cloud Service') },
+                { value: 'software', label: t('blueprint_designer.opt_software', {}, 'Software / Anwendung') },
+                { value: 'hardware', label: t('blueprint_designer.opt_hardware', {}, 'Hardware') },
+                { value: 'service', label: t('blueprint_designer.opt_service', {}, 'IT-Service') },
             ],
         },
         {
             key: 'estimated_users_count',
-            label: 'Geschätzte Benutzeranzahl (estimated_users_count)',
+            label: t('blueprint_designer.std_field_estimated_users', {}, 'Geschätzte Benutzeranzahl (estimated_users_count)'),
             type: 'number',
         },
         {
             key: 'estimated_annual_cost',
-            label: 'Geschätzte Jahreskosten (estimated_annual_cost)',
+            label: t('blueprint_designer.std_field_estimated_annual_cost', {}, 'Geschätzte Jahreskosten (estimated_annual_cost)'),
             type: 'number',
         },
         {
             key: 'estimated_one_time_cost',
-            label: 'Geschätzte Einmalkosten (estimated_one_time_cost)',
+            label: t('blueprint_designer.std_field_estimated_one_time_cost', {}, 'Geschätzte Einmalkosten (estimated_one_time_cost)'),
             type: 'number',
         },
     ];
 
     const CONDITION_OPERATORS = [
-        { value: 'equals', label: 'ist gleich (=)', sym: '=' },
-        { value: 'not_equals', label: 'ist ungleich (!=)', sym: '!=' },
-        { value: 'in', label: 'ist einer von (Liste mit |)', sym: 'in' },
-        { value: 'not_in', label: 'ist keiner von (Liste mit |)', sym: 'nicht in' },
-        { value: 'greater_than', label: 'größer als (>)', sym: '>' },
-        { value: 'greater_than_or_equal', label: 'größer oder gleich (>=)', sym: '>=' },
-        { value: 'less_than', label: 'kleiner als (<)', sym: '<' },
-        { value: 'less_than_or_equal', label: 'kleiner oder gleich (<=)', sym: '<=' },
-        { value: 'is_not_empty', label: 'ist ausgefüllt (nicht leer)', sym: 'ausgefüllt', noValue: true },
-        { value: 'is_empty', label: 'ist leer (nicht befüllt)', sym: 'leer', noValue: true },
+        { value: 'equals', label: t('blueprint_designer.op_equals', {}, 'ist gleich (=)'), sym: '=' },
+        { value: 'not_equals', label: t('blueprint_designer.op_not_equals', {}, 'ist ungleich (!=)'), sym: '!=' },
+        { value: 'in', label: t('blueprint_designer.op_in', {}, 'ist einer von (Liste mit |)'), sym: t('blueprint_designer.op_in_sym', {}, 'in') },
+        { value: 'not_in', label: t('blueprint_designer.op_not_in', {}, 'ist keiner von (Liste mit |)'), sym: t('blueprint_designer.op_not_in_sym', {}, 'nicht in') },
+        { value: 'greater_than', label: t('blueprint_designer.op_gt', {}, 'größer als (>)'), sym: '>' },
+        { value: 'greater_than_or_equal', label: t('blueprint_designer.op_gte', {}, 'größer oder gleich (>=)'), sym: '>=' },
+        { value: 'less_than', label: t('blueprint_designer.op_lt', {}, 'kleiner als (<)'), sym: '<' },
+        { value: 'less_than_or_equal', label: t('blueprint_designer.op_lte', {}, 'kleiner oder gleich (<=)'), sym: '<=' },
+        { value: 'is_not_empty', label: t('blueprint_designer.op_not_empty', {}, 'ist ausgefüllt (nicht leer)'), sym: t('blueprint_designer.op_not_empty_sym', {}, 'ausgefüllt'), noValue: true },
+        { value: 'is_empty', label: t('blueprint_designer.op_empty', {}, 'ist leer (nicht befüllt)'), sym: t('blueprint_designer.op_empty_sym', {}, 'leer'), noValue: true },
     ];
 
     function openModal(modalEl) {
@@ -247,9 +248,9 @@ export function initProcurementBlueprintDesigner() {
 
     function getConditionFieldCatalog(contextType, currentFieldKey) {
         const groups = [
-            { group: 'Antrags-Stammdaten', fields: [] },
-            { group: 'Governance-Felder (Schritt 2)', fields: [] },
-            { group: 'Fachfragen (Schritt 3)', fields: [] },
+            { group: t('blueprint_designer.cond_group_master_data', {}, 'Antrags-Stammdaten'), fields: [] },
+            { group: t('blueprint_designer.cond_group_gov', {}, 'Governance-Felder (Schritt 2)'), fields: [] },
+            { group: t('blueprint_designer.cond_group_intake', {}, 'Fachfragen (Schritt 3)'), fields: [] },
         ];
 
         STANDARD_PROCUREMENT_FIELDS.forEach((sf) => {
@@ -285,19 +286,29 @@ export function initProcurementBlueprintDesigner() {
         });
 
         if (contextType === 'gate' || contextType === 'gate_auto') {
-            const gateGroup = { group: 'Prüfergebnisse vorgelagerter Gates (Phase 0 / Vorphasen)', fields: [] };
+            const gateGroup = {
+                group: t('blueprint_designer.cond_group_prev_gates', {}, 'Prüfergebnisse vorgelagerter Gates (Phase 0 / Vorphasen)'),
+                fields: [],
+            };
             stagesDef.forEach((st) => {
                 (st.gates || []).forEach((g) => {
                     if (!g.gate_key) return;
                     const gTitle = g.title || g.gate_key;
                     gateGroup.fields.push({
                         key: 'gate.' + g.gate_key + '.status',
-                        label: gTitle + ' – Gate-Status (gate.' + g.gate_key + '.status)',
+                        label: t(
+                            'blueprint_designer.cond_gate_status_label',
+                            { title: gTitle, key: g.gate_key },
+                            `${gTitle} – Gate-Status (gate.${g.gate_key}.status)`
+                        ),
                         type: 'select',
                         options: [
-                            { value: 'approved', label: 'Freigegeben (approved)' },
-                            { value: 'rejected', label: 'Abgelehnt (rejected)' },
-                            { value: 'not_applicable', label: 'Nicht erforderlich (not_applicable)' },
+                            { value: 'approved', label: t('blueprint_designer.cond_gate_status_approved', {}, 'Freigegeben (approved)') },
+                            { value: 'rejected', label: t('blueprint_designer.cond_gate_status_rejected', {}, 'Abgelehnt (rejected)') },
+                            {
+                                value: 'not_applicable',
+                                label: t('blueprint_designer.cond_gate_status_not_applicable', {}, 'Nicht erforderlich (not_applicable)'),
+                            },
                         ],
                     });
                     (g.form_schema || []).forEach((gf) => {
@@ -339,7 +350,7 @@ export function initProcurementBlueprintDesigner() {
     }
 
     function renderFieldSelectOptions(catalog, selectedKey) {
-        let html = '<option value="">– Prüffeld wählen –</option>';
+        let html = '<option value="">' + esc(t('blueprint_designer.cond_select_field', {}, '– Prüffeld wählen –')) + '</option>';
         let foundSelected = false;
 
         catalog.forEach((grp) => {
@@ -354,8 +365,13 @@ export function initProcurementBlueprintDesigner() {
         });
 
         const isCustom = Boolean(selectedKey && !foundSelected);
-        html += '<optgroup label="Benutzerdefiniert">';
-        html += '<option value="__custom__" ' + (isCustom ? 'selected' : '') + '>Manueller Feld-Schlüssel...</option>';
+        html += '<optgroup label="' + esc(t('blueprint_designer.cond_group_custom', {}, 'Benutzerdefiniert')) + '">';
+        html +=
+            '<option value="__custom__" ' +
+            (isCustom ? 'selected' : '') +
+            '>' +
+            esc(t('blueprint_designer.cond_manual_field_key', {}, 'Manueller Feld-Schlüssel...')) +
+            '</option>';
         html += '</optgroup>';
 
         return { html, isCustom };
@@ -397,7 +413,9 @@ export function initProcurementBlueprintDesigner() {
                 safeContext +
                 '-cond-val-select" ' +
                 dataAttr +
-                '><option value="">– Wert auswählen –</option>';
+                '><option value="">' +
+                esc(t('blueprint_designer.cond_select_value', {}, '– Wert auswählen –')) +
+                '</option>';
             fieldDef.options.forEach((opt) => {
                 const isSel = String(opt.value) === String(currentVal);
                 optsHtml +=
@@ -407,7 +425,9 @@ export function initProcurementBlueprintDesigner() {
             return optsHtml;
         }
 
-        const placeholder = isListOp ? 'z. B. saas|hybrid' : 'z. B. yes, saas, 100';
+        const placeholder = isListOp
+            ? t('blueprint_designer.cond_ph_list', {}, 'z. B. saas|hybrid')
+            : t('blueprint_designer.cond_ph_value', {}, 'z. B. yes, saas, 100');
         return (
             '<input type="text" class="form-control form-control-sm ' +
             safeContext +
@@ -445,7 +465,7 @@ export function initProcurementBlueprintDesigner() {
 
             const emptyOpt = document.createElement('option');
             emptyOpt.value = '';
-            emptyOpt.textContent = '– Wert auswählen –';
+            emptyOpt.textContent = t('blueprint_designer.cond_select_value', {}, '– Wert auswählen –');
             selectEl.appendChild(emptyOpt);
 
             fieldDef.options.forEach((opt) => {
@@ -465,14 +485,18 @@ export function initProcurementBlueprintDesigner() {
         inputEl.type = 'text';
         inputEl.className = 'form-control form-control-sm ' + safeContext + '-cond-val-text';
         applyDataIndices(inputEl);
-        inputEl.placeholder = isListOp ? 'z. B. saas|hybrid' : 'z. B. yes, saas, 100';
+        inputEl.placeholder = isListOp
+            ? t('blueprint_designer.cond_ph_list', {}, 'z. B. saas|hybrid')
+            : t('blueprint_designer.cond_ph_value', {}, 'z. B. yes, saas, 100');
         inputEl.value = String(currentVal ?? '');
         return inputEl;
     }
 
     function getConditionSentence(fieldKey, opKey, val, contextType, currentFieldKey) {
         if (!fieldKey) {
-            return contextType === 'gate' ? 'Immer aktiv (Pflichtprüfung)' : 'Frage immer sichtbar';
+            return contextType === 'gate'
+                ? t('blueprint_designer.cond_always_active', {}, 'Immer aktiv (Pflichtprüfung)')
+                : t('blueprint_designer.cond_always_visible', {}, 'Frage immer sichtbar');
         }
 
         const fDef = findConditionFieldDef(fieldKey, contextType, currentFieldKey);
@@ -492,11 +516,22 @@ export function initProcurementBlueprintDesigner() {
         );
         const opSym = opObj ? opObj.sym : opKey;
 
+        const prefix =
+            contextType === 'gate_auto'
+                ? t('blueprint_designer.cond_prefix_auto', {}, 'Auto-Freigabe wenn: ')
+                : contextType === 'gate'
+                  ? t('blueprint_designer.cond_prefix_gate', {}, 'Aktiv wenn: ')
+                  : t('blueprint_designer.cond_prefix_intake', {}, 'Sichtbar wenn: ');
+
         if (opKey === 'is_not_empty' || opKey === 'not_empty') {
-            return (contextType === 'gate' ? 'Aktiv wenn: ' : 'Sichtbar wenn: ') + '„' + fLabel + '“ ausgefüllt ist';
+            return t(
+                'blueprint_designer.cond_sentence_not_empty',
+                { prefix, field: fLabel },
+                `${prefix}„${fLabel}“ ausgefüllt ist`
+            );
         }
         if (opKey === 'is_empty' || opKey === 'empty') {
-            return (contextType === 'gate' ? 'Aktiv wenn: ' : 'Sichtbar wenn: ') + '„' + fLabel + '“ leer ist';
+            return t('blueprint_designer.cond_sentence_empty', { prefix, field: fLabel }, `${prefix}„${fLabel}“ leer ist`);
         }
 
         let valDisplay = val;
@@ -507,13 +542,12 @@ export function initProcurementBlueprintDesigner() {
             }
         }
 
-        const prefix =
-            contextType === 'gate_auto'
-                ? 'Auto-Freigabe wenn: '
-                : contextType === 'gate'
-                  ? 'Aktiv wenn: '
-                  : 'Sichtbar wenn: ';
-        return prefix + '„' + fLabel + '“ ' + opSym + ' „' + (valDisplay !== '' ? valDisplay : '(Wert)') + '“';
+        const shownValue = valDisplay !== '' ? valDisplay : t('blueprint_designer.cond_value_placeholder', {}, '(Wert)');
+        return t(
+            'blueprint_designer.cond_sentence_cmp',
+            { prefix, field: fLabel, op: opSym, value: shownValue },
+            `${prefix}„${fLabel}“ ${opSym} „${shownValue}“`
+        );
     }
 
     function renderGateConditionBox(sIdx, gIdx, condition) {
@@ -557,11 +591,16 @@ export function initProcurementBlueprintDesigner() {
 
         let previewSentence = getConditionSentence(selectedField, selectedOp, selectedVal, 'gate');
         if (hasExtraRule) {
-            const secondSentence = getConditionSentence(selectedField2, selectedOp2, selectedVal2, 'gate').replace(
-                /^Aktiv wenn:\s*/,
-                ''
-            );
-            previewSentence += (matchMode === 'any' ? ' ODER ' : ' UND ') + secondSentence;
+            const gatePrefix = t('blueprint_designer.cond_prefix_gate', {}, 'Aktiv wenn: ');
+            let secondSentence = getConditionSentence(selectedField2, selectedOp2, selectedVal2, 'gate');
+            if (secondSentence.startsWith(gatePrefix)) {
+                secondSentence = secondSentence.slice(gatePrefix.length);
+            }
+            const joinWord =
+                matchMode === 'any'
+                    ? t('blueprint_designer.cond_join_or', {}, 'ODER')
+                    : t('blueprint_designer.cond_join_and', {}, 'UND');
+            previewSentence += ' ' + joinWord + ' ' + secondSentence;
         }
 
         return (
@@ -580,16 +619,22 @@ export function initProcurementBlueprintDesigner() {
             '" ' +
             (isEnabled ? 'checked' : '') +
             '> ' +
-            'Gate nur unter Bedingung anfordern' +
+            esc(t('blueprint_designer.gate_cond_toggle', {}, 'Gate nur unter Bedingung anfordern')) +
             '</label>' +
-            '<button type="button" class="btn btn-outline btn-sm btn-cond-help" title="Operator-Hilfe anzeigen">' +
+            '<button type="button" class="btn btn-outline btn-sm btn-cond-help" title="' +
+            esc(t('blueprint_designer.cond_help_title', {}, 'Operator-Hilfe anzeigen')) +
+            '">' +
             SVG_ICONS.help +
-            ' Hilfe</button>' +
+            ' ' +
+            esc(t('blueprint_designer.cond_help_btn', {}, 'Hilfe')) +
+            '</button>' +
             '</div>' +
             '<div class="gate-cond-preview-badge">' +
             (isEnabled
                 ? '<span class="badge badge-info" title="' + esc(previewSentence) + '">' + esc(previewSentence) + '</span>'
-                : '<span class="badge badge-success">Immer aktiv (Pflichtprüfung)</span>') +
+                : '<span class="badge badge-success">' +
+                  esc(t('blueprint_designer.cond_always_active', {}, 'Immer aktiv (Pflichtprüfung)')) +
+                  '</span>') +
             '</div>' +
             '</div>' +
             '<div class="gate-cond-builder mt-2 pt-2" style="border-top:1px dashed var(--border-color);' +
@@ -597,7 +642,9 @@ export function initProcurementBlueprintDesigner() {
             '">' +
             '<div class="form-grid-3" style="align-items:end;">' +
             '<div>' +
-            '<label class="small text-muted font-weight-bold mb-1">1. Prüffeld auswählen</label>' +
+            '<label class="small text-muted font-weight-bold mb-1">' +
+            esc(t('blueprint_designer.cond_step1_field', {}, '1. Prüffeld auswählen')) +
+            '</label>' +
             '<select class="form-control form-control-sm gate-cond-field" data-sidx="' +
             sIdx +
             '" data-gidx="' +
@@ -609,14 +656,18 @@ export function initProcurementBlueprintDesigner() {
             sIdx +
             '" data-gidx="' +
             gIdx +
-            '" placeholder="z. B. intake.processes_personal_data" value="' +
+            '" placeholder="' +
+            esc(t('blueprint_designer.cond_step1_custom_ph', {}, 'z. B. intake.processes_personal_data')) +
+            '" value="' +
             esc(selectedField) +
             '" style="' +
             (fieldSelInfo.isCustom ? 'display:block;' : 'display:none;') +
             '">' +
             '</div>' +
             '<div>' +
-            '<label class="small text-muted font-weight-bold mb-1">2. Operator</label>' +
+            '<label class="small text-muted font-weight-bold mb-1">' +
+            esc(t('blueprint_designer.cond_step2_op', {}, '2. Operator')) +
+            '</label>' +
             '<select class="form-control form-control-sm gate-cond-op" data-sidx="' +
             sIdx +
             '" data-gidx="' +
@@ -628,13 +679,19 @@ export function initProcurementBlueprintDesigner() {
             '<div>' +
             '<label class="small text-muted font-weight-bold mb-1 gate-cond-val-label" style="' +
             (isNoValue ? 'display:none;' : 'display:block;') +
-            '">3. Vergleichswert</label>' +
+            '">' +
+            esc(t('blueprint_designer.cond_step3_val', {}, '3. Vergleichswert')) +
+            '</label>' +
             '<div class="gate-cond-val-container" style="' +
             (isNoValue ? 'display:none;' : 'display:block;') +
             '">' +
             renderValueInputHtml('gate', sIdx, gIdx, fieldDef, selectedOp, selectedVal) +
             '</div>' +
-            (isNoValue ? '<div class="small text-muted pt-1"><em>Kein Vergleichswert erforderlich</em></div>' : '') +
+            (isNoValue
+                ? '<div class="small text-muted pt-1"><em>' +
+                  esc(t('blueprint_designer.cond_no_val_required', {}, 'Kein Vergleichswert erforderlich')) +
+                  '</em></div>'
+                : '') +
             '</div>' +
             '</div>' +
             '<div class="mt-2 pt-2" style="border-top:1px dotted var(--border-color);">' +
@@ -646,12 +703,15 @@ export function initProcurementBlueprintDesigner() {
             gIdx +
             '" ' +
             (hasExtraRule ? 'checked' : '') +
-            '> Zweites Kriterium kombinieren (UND / ODER)' +
+            '> ' +
+            esc(t('blueprint_designer.gate_cond_rule2_toggle', {}, 'Zweites Kriterium kombinieren (UND / ODER)')) +
             '</label>' +
             '<div class="gate-cond-match-wrap" style="' +
             (hasExtraRule ? 'display:flex;' : 'display:none;') +
             'align-items:center;gap:0.4rem;">' +
-            '<span class="small text-muted">Verknüpfung:</span>' +
+            '<span class="small text-muted">' +
+            esc(t('blueprint_designer.gate_cond_match_label', {}, 'Verknüpfung:')) +
+            '</span>' +
             '<select class="form-control form-control-sm gate-cond-match" data-sidx="' +
             sIdx +
             '" data-gidx="' +
@@ -659,10 +719,14 @@ export function initProcurementBlueprintDesigner() {
             '" style="width:auto;">' +
             '<option value="all" ' +
             (matchMode === 'all' ? 'selected' : '') +
-            '>UND (Alle müssen zutreffen)</option>' +
+            '>' +
+            esc(t('blueprint_designer.gate_cond_match_all', {}, 'UND (Alle müssen zutreffen)')) +
+            '</option>' +
             '<option value="any" ' +
             (matchMode === 'any' ? 'selected' : '') +
-            '>ODER (Mindestens eines muss zutreffen)</option>' +
+            '>' +
+            esc(t('blueprint_designer.gate_cond_match_any', {}, 'ODER (Mindestens eines muss zutreffen)')) +
+            '</option>' +
             '</select>' +
             '</div>' +
             '</div>' +
@@ -670,7 +734,9 @@ export function initProcurementBlueprintDesigner() {
             (hasExtraRule ? 'display:grid;' : 'display:none;') +
             '">' +
             '<div>' +
-            '<label class="small text-muted mb-1">2. Prüffeld</label>' +
+            '<label class="small text-muted mb-1">' +
+            esc(t('blueprint_designer.gate_cond_field2_label', {}, '2. Prüffeld')) +
+            '</label>' +
             '<select class="form-control form-control-sm gate-cond-field2" data-sidx="' +
             sIdx +
             '" data-gidx="' +
@@ -680,7 +746,9 @@ export function initProcurementBlueprintDesigner() {
             '</select>' +
             '</div>' +
             '<div>' +
-            '<label class="small text-muted mb-1">Operator</label>' +
+            '<label class="small text-muted mb-1">' +
+            esc(t('blueprint_designer.gate_cond_op2_label', {}, 'Operator')) +
+            '</label>' +
             '<select class="form-control form-control-sm gate-cond-op2" data-sidx="' +
             sIdx +
             '" data-gidx="' +
@@ -690,12 +758,16 @@ export function initProcurementBlueprintDesigner() {
             '</select>' +
             '</div>' +
             '<div>' +
-            '<label class="small text-muted mb-1">Vergleichswert</label>' +
+            '<label class="small text-muted mb-1">' +
+            esc(t('blueprint_designer.gate_cond_val2_label', {}, 'Vergleichswert')) +
+            '</label>' +
             '<input type="text" class="form-control form-control-sm gate-cond-val2" data-sidx="' +
             sIdx +
             '" data-gidx="' +
             gIdx +
-            '" placeholder="z. B. yes, low, 1000" value="' +
+            '" placeholder="' +
+            esc(t('blueprint_designer.gate_cond_val2_ph', {}, 'z. B. yes, low, 1000')) +
+            '" value="' +
             esc(selectedVal2) +
             '" ' +
             (isNoValue2 ? 'disabled' : '') +
@@ -703,7 +775,9 @@ export function initProcurementBlueprintDesigner() {
             '</div>' +
             '</div>' +
             '</div>' +
-            '<div class="small text-muted mt-2"><strong>Regel:</strong> <span class="gate-cond-summary-text">' +
+            '<div class="small text-muted mt-2"><strong>' +
+            esc(t('blueprint_designer.cond_rule_label', {}, 'Regel:')) +
+            '</strong> <span class="gate-cond-summary-text">' +
             esc(previewSentence) +
             '</span></div>' +
             '</div>' +
@@ -728,7 +802,7 @@ export function initProcurementBlueprintDesigner() {
         const fieldSelInfo = renderFieldSelectOptions(catalog, selectedField);
         const previewSentence = isEnabled
             ? getConditionSentence(selectedField, selectedOp, selectedVal, 'gate_auto')
-            : 'Manuelle Freigabe erforderlich';
+            : t('blueprint_designer.gate_auto_manual_required', {}, 'Manuelle Freigabe erforderlich');
 
         return (
             '<div class="gate-auto-box proc-subbox-surface mt-2" data-sidx="' +
@@ -745,12 +819,14 @@ export function initProcurementBlueprintDesigner() {
             '" ' +
             (isEnabled ? 'checked' : '') +
             '> ' +
-            'Automatische Freigabe (Auto-Approval / Fast-Track) bei erfüllter Bedingung' +
+            esc(t('blueprint_designer.gate_auto_toggle', {}, 'Automatische Freigabe (Auto-Approval / Fast-Track) bei erfüllter Bedingung')) +
             '</label>' +
             '<div class="gate-auto-preview-badge">' +
             (isEnabled
                 ? '<span class="badge badge-warning" title="' + esc(previewSentence) + '">' + esc(previewSentence) + '</span>'
-                : '<span class="badge badge-neutral">Manuelle Prüfung</span>') +
+                : '<span class="badge badge-neutral">' +
+                  esc(t('blueprint_designer.gate_auto_manual_badge', {}, 'Manuelle Prüfung')) +
+                  '</span>') +
             '</div>' +
             '</div>' +
             '<div class="gate-auto-builder mt-2 pt-2" style="border-top:1px dashed var(--border-color);' +
@@ -758,7 +834,9 @@ export function initProcurementBlueprintDesigner() {
             '">' +
             '<div class="form-grid-3" style="align-items:end;">' +
             '<div>' +
-            '<label class="small text-muted font-weight-bold mb-1">1. Prüffeld für Auto-Freigabe</label>' +
+            '<label class="small text-muted font-weight-bold mb-1">' +
+            esc(t('blueprint_designer.gate_auto_step1', {}, '1. Prüffeld für Auto-Freigabe')) +
+            '</label>' +
             '<select class="form-control form-control-sm gate-auto-field" data-sidx="' +
             sIdx +
             '" data-gidx="' +
@@ -768,7 +846,9 @@ export function initProcurementBlueprintDesigner() {
             '</select>' +
             '</div>' +
             '<div>' +
-            '<label class="small text-muted font-weight-bold mb-1">2. Operator</label>' +
+            '<label class="small text-muted font-weight-bold mb-1">' +
+            esc(t('blueprint_designer.cond_step2_op', {}, '2. Operator')) +
+            '</label>' +
             '<select class="form-control form-control-sm gate-auto-op" data-sidx="' +
             sIdx +
             '" data-gidx="' +
@@ -778,12 +858,16 @@ export function initProcurementBlueprintDesigner() {
             '</select>' +
             '</div>' +
             '<div>' +
-            '<label class="small text-muted font-weight-bold mb-1">3. Schwellen- / Vergleichswert</label>' +
+            '<label class="small text-muted font-weight-bold mb-1">' +
+            esc(t('blueprint_designer.gate_auto_step3', {}, '3. Schwellen- / Vergleichswert')) +
+            '</label>' +
             '<input type="text" class="form-control form-control-sm gate-auto-val" data-sidx="' +
             sIdx +
             '" data-gidx="' +
             gIdx +
-            '" placeholder="z. B. 500, no, ok" value="' +
+            '" placeholder="' +
+            esc(t('blueprint_designer.gate_auto_val_ph', {}, 'z. B. 500, no, ok')) +
+            '" value="' +
             esc(selectedVal) +
             '">' +
             '</div>' +
@@ -825,12 +909,14 @@ export function initProcurementBlueprintDesigner() {
             '" ' +
             (isEnabled ? 'checked' : '') +
             '> ' +
-            'Frage nur bedingt einblenden (abhängig von anderem Feld)' +
+            esc(t('blueprint_designer.intake_cond_toggle', {}, 'Frage nur bedingt einblenden (abhängig von anderem Feld)')) +
             '</label>' +
             '<div class="intake-cond-preview-badge">' +
             (isEnabled
                 ? '<span class="badge badge-info" title="' + esc(previewSentence) + '">' + esc(previewSentence) + '</span>'
-                : '<span class="badge badge-success">Immer sichtbar</span>') +
+                : '<span class="badge badge-success">' +
+                  esc(t('blueprint_designer.cond_always_visible_short', {}, 'Immer sichtbar')) +
+                  '</span>') +
             '</div>' +
             '</div>' +
             '<div class="intake-cond-builder mt-2 pt-2" style="border-top:1px dashed var(--border-color);' +
@@ -838,7 +924,9 @@ export function initProcurementBlueprintDesigner() {
             '">' +
             '<div class="form-grid-3" style="align-items:end;">' +
             '<div>' +
-            '<label class="small text-muted font-weight-bold mb-1">1. Übergeordnetes Feld</label>' +
+            '<label class="small text-muted font-weight-bold mb-1">' +
+            esc(t('blueprint_designer.intake_cond_step1', {}, '1. Übergeordnetes Feld')) +
+            '</label>' +
             '<select class="form-control form-control-sm intake-cond-field" data-idx="' +
             idx +
             '">' +
@@ -846,14 +934,18 @@ export function initProcurementBlueprintDesigner() {
             '</select>' +
             '<input type="text" class="form-control form-control-sm intake-cond-custom-field mt-1 text-mono" data-idx="' +
             idx +
-            '" placeholder="z. B. deployment_model" value="' +
+            '" placeholder="' +
+            esc(t('blueprint_designer.intake_cond_custom_ph', {}, 'z. B. deployment_model')) +
+            '" value="' +
             esc(selectedField) +
             '" style="' +
             (fieldSelInfo.isCustom ? 'display:block;' : 'display:none;') +
             '">' +
             '</div>' +
             '<div>' +
-            '<label class="small text-muted font-weight-bold mb-1">2. Operator</label>' +
+            '<label class="small text-muted font-weight-bold mb-1">' +
+            esc(t('blueprint_designer.cond_step2_op', {}, '2. Operator')) +
+            '</label>' +
             '<select class="form-control form-control-sm intake-cond-op" data-idx="' +
             idx +
             '">' +
@@ -863,16 +955,24 @@ export function initProcurementBlueprintDesigner() {
             '<div>' +
             '<label class="small text-muted font-weight-bold mb-1 intake-cond-val-label" style="' +
             (isNoValue ? 'display:none;' : 'display:block;') +
-            '">3. Erwarteter Wert</label>' +
+            '">' +
+            esc(t('blueprint_designer.intake_cond_step3', {}, '3. Erwarteter Wert')) +
+            '</label>' +
             '<div class="intake-cond-val-container" style="' +
             (isNoValue ? 'display:none;' : 'display:block;') +
             '">' +
             renderValueInputHtml('intake', idx, null, fieldDef, selectedOp, selectedVal) +
             '</div>' +
-            (isNoValue ? '<div class="small text-muted pt-1"><em>Kein Vergleichswert erforderlich</em></div>' : '') +
+            (isNoValue
+                ? '<div class="small text-muted pt-1"><em>' +
+                  esc(t('blueprint_designer.cond_no_val_required', {}, 'Kein Vergleichswert erforderlich')) +
+                  '</em></div>'
+                : '') +
             '</div>' +
             '</div>' +
-            '<div class="small text-muted mt-2"><strong>Regel:</strong> <span class="intake-cond-summary-text">' +
+            '<div class="small text-muted mt-2"><strong>' +
+            esc(t('blueprint_designer.cond_rule_label', {}, 'Regel:')) +
+            '</strong> <span class="intake-cond-summary-text">' +
             esc(previewSentence) +
             '</span></div>' +
             '</div>' +
@@ -898,10 +998,18 @@ export function initProcurementBlueprintDesigner() {
             if (badge) {
                 const statusBadge = document.createElement('span');
                 statusBadge.className = 'badge badge-success';
-                statusBadge.textContent = contextType === 'gate' ? 'Immer aktiv (Pflichtprüfung)' : 'Immer sichtbar';
+                statusBadge.textContent =
+                    contextType === 'gate'
+                        ? t('blueprint_designer.cond_always_active', {}, 'Immer aktiv (Pflichtprüfung)')
+                        : t('blueprint_designer.cond_always_visible_short', {}, 'Immer sichtbar');
                 badge.replaceChildren(statusBadge);
             }
-            if (summary) summary.textContent = contextType === 'gate' ? 'Immer aktiv (Pflichtprüfung)' : 'Frage immer sichtbar';
+            if (summary) {
+                summary.textContent =
+                    contextType === 'gate'
+                        ? t('blueprint_designer.cond_always_active', {}, 'Immer aktiv (Pflichtprüfung)')
+                        : t('blueprint_designer.cond_always_visible', {}, 'Frage immer sichtbar');
+            }
             return;
         }
 
@@ -957,7 +1065,7 @@ export function initProcurementBlueprintDesigner() {
                 valHelp = document.createElement('div');
                 valHelp.className = 'small text-muted pt-1 cond-no-val-help';
                 const em = document.createElement('em');
-                em.textContent = 'Kein Vergleichswert erforderlich';
+                em.textContent = t('blueprint_designer.cond_no_val_required', {}, 'Kein Vergleichswert erforderlich');
                 valHelp.appendChild(em);
                 valCont.parentNode.appendChild(valHelp);
             }
@@ -1005,10 +1113,20 @@ export function initProcurementBlueprintDesigner() {
         const missing = defaultStandardGovFields.filter((df) => !presentKeys.includes(df.key));
         if (missing.length === 0) {
             sel.style.display = 'none';
-            sel.innerHTML = '<option value="">Standardfeld wieder hinzufügen...</option>';
+            sel.innerHTML =
+                '<option value="">' + esc(t('blueprint_designer.std_gov_readd_empty', {}, 'Standardfeld wieder hinzufügen...')) + '</option>';
         } else {
             sel.style.display = 'inline-block';
-            let opts = '<option value="">Standardfeld wieder hinzufügen (' + missing.length + ' verfügbar)...</option>';
+            let opts =
+                '<option value="">' +
+                esc(
+                    t(
+                        'blueprint_designer.std_gov_readd_count',
+                        { count: missing.length },
+                        `Standardfeld wieder hinzufügen (${missing.length} verfügbar)...`
+                    )
+                ) +
+                '</option>';
             missing.forEach((mf) => {
                 opts += '<option value="' + esc(mf.key) + '">' + esc(mf.label) + '</option>';
             });
@@ -1021,7 +1139,9 @@ export function initProcurementBlueprintDesigner() {
         if (!govContainer) return;
         if (!govSchema.length) {
             govContainer.innerHTML =
-                '<p class="text-muted mb-0">Keine Governance-Felder für Schritt 2 definiert.</p>';
+                '<p class="text-muted mb-0">' +
+                esc(t('blueprint_designer.gov_empty', {}, 'Keine Governance-Felder für Schritt 2 definiert.')) +
+                '</p>';
             renderOutline();
             return;
         }
@@ -1041,26 +1161,36 @@ export function initProcurementBlueprintDesigner() {
                 '<div style="display:grid;grid-template-columns:1.5fr 1fr 1fr auto;gap:0.75rem;align-items:end;">' +
                 '<div>' +
                 '<div class="flex-between mb-1">' +
-                '<label class="small font-weight-bold mb-0">Anzeige-Label *</label>' +
+                '<label class="small font-weight-bold mb-0">' +
+                esc(t('blueprint_designer.field_label', {}, 'Anzeige-Label *')) +
+                '</label>' +
                 (isStd
-                    ? '<span class="badge badge-neutral">Standardfeld</span>'
-                    : '<span class="badge badge-info">Zusatzfeld</span>') +
+                    ? '<span class="badge badge-neutral">' + esc(t('blueprint_designer.badge_std_field', {}, 'Standardfeld')) + '</span>'
+                    : '<span class="badge badge-info">' + esc(t('blueprint_designer.badge_custom_field', {}, 'Zusatzfeld')) + '</span>') +
                 '</div>' +
                 '<input type="text" class="form-control form-control-sm gov-label" data-idx="' +
                 idx +
                 '" value="' +
                 esc(f.label) +
-                '" placeholder="Bezeichnung">' +
+                '" placeholder="' +
+                esc(t('blueprint_designer.field_label_ph', {}, 'Bezeichnung')) +
+                '">' +
                 '</div>' +
-                '<div><label class="small font-weight-bold">Feld-Schlüssel *</label>' +
+                '<div><label class="small font-weight-bold">' +
+                esc(t('blueprint_designer.field_key', {}, 'Feld-Schlüssel *')) +
+                '</label>' +
                 '<input type="text" class="form-control form-control-sm gov-key text-mono" data-idx="' +
                 idx +
                 '" value="' +
                 esc(f.key) +
                 '" ' +
                 (isStd ? 'readonly' : '') +
-                ' placeholder="z. B. project_code"></div>' +
-                '<div><label class="small font-weight-bold">Feldtyp</label>' +
+                ' placeholder="' +
+                esc(t('blueprint_designer.field_key_gov_ph', {}, 'z. B. project_code')) +
+                '"></div>' +
+                '<div><label class="small font-weight-bold">' +
+                esc(t('blueprint_designer.field_type', {}, 'Feldtyp')) +
+                '</label>' +
                 '<select class="form-control form-control-sm gov-type" data-idx="' +
                 idx +
                 '" ' +
@@ -1068,25 +1198,35 @@ export function initProcurementBlueprintDesigner() {
                 '>' +
                 '<option value="text" ' +
                 (f.type === 'text' ? 'selected' : '') +
-                '>Textfeld (einzeilig)</option>' +
+                '>' +
+                esc(t('blueprint_designer.type_text', {}, 'Textfeld (einzeilig)')) +
+                '</option>' +
                 '<option value="textarea" ' +
                 (f.type === 'textarea' ? 'selected' : '') +
-                '>Textbereich (mehrzeilig)</option>' +
+                '>' +
+                esc(t('blueprint_designer.type_textarea', {}, 'Textbereich (mehrzeilig)')) +
+                '</option>' +
                 '<option value="select" ' +
                 (f.type === 'select' ? 'selected' : '') +
-                '>Auswahlfeld (Select)</option>' +
+                '>' +
+                esc(t('blueprint_designer.type_select', {}, 'Auswahlfeld (Select)')) +
+                '</option>' +
                 '<option value="number" ' +
                 (f.type === 'number' ? 'selected' : '') +
-                '>Zahl / Währung</option>' +
+                '>' +
+                esc(t('blueprint_designer.type_number_currency', {}, 'Zahl / Währung')) +
+                '</option>' +
                 '<option value="date" ' +
                 (f.type === 'date' ? 'selected' : '') +
-                '>Datum</option>' +
+                '>' +
+                esc(t('blueprint_designer.type_date', {}, 'Datum')) +
+                '</option>' +
                 '</select></div>' +
                 '<div style="display:flex;gap:0.5rem;align-items:center;padding-bottom:0.15rem;">';
 
             if (isStd) {
                 if (isPermanentGovKey(f.key)) {
-                    html += '<span class="badge badge-success">Pflicht</span>';
+                    html += '<span class="badge badge-success">' + esc(t('blueprint_designer.badge_required', {}, 'Pflicht')) + '</span>';
                 } else {
                     html +=
                         '<label class="small mb-0" style="cursor:pointer;white-space:nowrap;">' +
@@ -1094,14 +1234,18 @@ export function initProcurementBlueprintDesigner() {
                         idx +
                         '" ' +
                         (isAct ? 'checked' : '') +
-                        '> Aktiv</label>';
+                        '> ' +
+                        esc(t('blueprint_designer.label_active', {}, 'Aktiv')) +
+                        '</label>';
                 }
             }
             if (!isPermanentGovKey(f.key)) {
                 html +=
                     '<button type="button" class="btn btn-outline btn-sm text-danger btn-del-gov" data-idx="' +
                     idx +
-                    '">Entfernen</button>';
+                    '">' +
+                    esc(t('blueprint_designer.btn_remove', {}, 'Entfernen')) +
+                    '</button>';
             }
             html += '</div></div>';
 
@@ -1110,36 +1254,56 @@ export function initProcurementBlueprintDesigner() {
                     '<div class="proc-subbox-surface mt-2">' +
                     '<div class="form-grid-2" style="align-items:center;">' +
                     '<div>' +
-                    '<label class="small font-weight-bold mb-1">Auswahllisten-Quelle</label>' +
+                    '<label class="small font-weight-bold mb-1">' +
+                    esc(t('blueprint_designer.opts_source_label', {}, 'Auswahllisten-Quelle')) +
+                    '</label>' +
                     '<select class="form-control form-control-sm gov-opts-source" data-idx="' +
                     idx +
                     '">' +
                     '<option value="custom" ' +
                     (optSrc === 'custom' ? 'selected' : '') +
-                    '>Statische Optionen (Manuelle Eingabe)</option>' +
+                    '>' +
+                    esc(t('blueprint_designer.opts_source_custom', {}, 'Statische Optionen (Manuelle Eingabe)')) +
+                    '</option>' +
                     '<option value="irm_positions" ' +
                     (optSrc === 'irm_positions' ? 'selected' : '') +
-                    '>Organisationsstellen (IRM)</option>' +
+                    '>' +
+                    esc(t('blueprint_designer.opts_source_irm_positions', {}, 'Organisationsstellen (IRM)')) +
+                    '</option>' +
                     '<option value="roles" ' +
                     (optSrc === 'roles' ? 'selected' : '') +
-                    '>System-Rollen</option>' +
+                    '>' +
+                    esc(t('blueprint_designer.opts_source_roles', {}, 'System-Rollen')) +
+                    '</option>' +
                     '<option value="users" ' +
                     (optSrc === 'users' ? 'selected' : '') +
-                    '>Aktive Benutzer</option>' +
+                    '>' +
+                    esc(t('blueprint_designer.opts_source_users', {}, 'Aktive Benutzer')) +
+                    '</option>' +
                     '<option value="service_centers" ' +
                     (optSrc === 'service_centers' ? 'selected' : '') +
-                    '>Service-Center</option>' +
+                    '>' +
+                    esc(t('blueprint_designer.opts_source_scs', {}, 'Service-Center')) +
+                    '</option>' +
                     '</select>' +
                     '</div>' +
                     '<div>' +
                     (optSrc === 'custom'
-                        ? '<label class="small text-muted mb-1">Optionen (<code>wert:Anzeigename, wert2:Name2</code>)</label>' +
+                        ? '<label class="small text-muted mb-1">' +
+                          esc(t('blueprint_designer.opts_static_label', {}, 'Optionen')) +
+                          ' (<code>' +
+                          esc(t('blueprint_designer.opts_static_format', {}, 'wert:Anzeigename, wert2:Name2')) +
+                          '</code>)</label>' +
                           '<input type="text" class="form-control form-control-sm gov-opts" data-idx="' +
                           idx +
-                          '" placeholder="opt1:Option 1, opt2:Option 2" value="' +
+                          '" placeholder="' +
+                          esc(t('blueprint_designer.opts_static_gov_ph', {}, 'opt1:Option 1, opt2:Option 2')) +
+                          '" value="' +
                           esc(optsStr) +
                           '">'
-                        : '<div class="small text-muted"><em>Wird im Antrag dynamisch aus den Stammdaten befüllt.</em></div>') +
+                        : '<div class="small text-muted"><em>' +
+                          esc(t('blueprint_designer.opts_dynamic_hint', {}, 'Wird im Antrag dynamisch aus den Stammdaten befüllt.')) +
+                          '</em></div>') +
                     '</div>' +
                     '</div>' +
                     '</div>';
@@ -1147,13 +1311,17 @@ export function initProcurementBlueprintDesigner() {
 
             html +=
                 '<div style="display:grid;grid-template-columns:1.5fr 1fr auto;gap:0.75rem;margin-top:0.5rem;align-items:center;">' +
-                '<div><label class="small text-muted">Hilfetext</label>' +
+                '<div><label class="small text-muted">' +
+                esc(t('blueprint_designer.field_help_text', {}, 'Hilfetext')) +
+                '</label>' +
                 '<input type="text" class="form-control form-control-sm gov-help" data-idx="' +
                 idx +
                 '" value="' +
                 esc(f.help_text || '') +
                 '"></div>' +
-                '<div><label class="small text-muted">Platzhalter</label>' +
+                '<div><label class="small text-muted">' +
+                esc(t('blueprint_designer.field_placeholder', {}, 'Platzhalter')) +
+                '</label>' +
                 '<input type="text" class="form-control form-control-sm gov-placeholder" data-idx="' +
                 idx +
                 '" value="' +
@@ -1166,8 +1334,12 @@ export function initProcurementBlueprintDesigner() {
                 '" ' +
                 (f.required || isPermanentGovKey(f.key) ? 'checked' : '') +
                 (isPermanentGovKey(f.key) ? ' disabled' : '') +
-                '> Pflichtfeld' +
-                (isPermanentGovKey(f.key) ? ' (fixiert)' : '') +
+                '> ' +
+                esc(
+                    isPermanentGovKey(f.key)
+                        ? t('blueprint_designer.field_required_fixed', {}, 'Pflichtfeld (fixiert)')
+                        : t('blueprint_designer.field_required', {}, 'Pflichtfeld')
+                ) +
                 '</label></div>' +
                 '</div>' +
                 '</div>';
@@ -1207,10 +1379,21 @@ export function initProcurementBlueprintDesigner() {
         const summaryEl = document.getElementById('modal-deps-summary');
         if (!summaryEl) return;
         if (count === 0) {
-            summaryEl.innerHTML = '<span class="text-success font-weight-bold">Keine Voraussetzungen</span> (Start-Gate startet sofort)';
-        } else {
             summaryEl.innerHTML =
-                '<strong class="text-primary">' + count + ' ' + (count === 1 ? 'Gate' : 'Gates') + '</strong> als Voraussetzung ausgewählt';
+                '<span class="text-success font-weight-bold">' +
+                esc(t('blueprint_designer.deps_none_title', {}, 'Keine Voraussetzungen')) +
+                '</span> ' +
+                esc(t('blueprint_designer.deps_none_suffix', {}, '(Start-Gate startet sofort)'));
+        } else {
+            const countLabel =
+                count === 1
+                    ? t('blueprint_designer.deps_selected_one', {}, '1 Gate')
+                    : t('blueprint_designer.deps_selected_other', { count }, `${count} Gates`);
+            summaryEl.innerHTML =
+                '<strong class="text-primary">' +
+                esc(countLabel) +
+                '</strong> ' +
+                esc(t('blueprint_designer.deps_selected_suffix', {}, 'als Voraussetzung ausgewählt'));
         }
     }
 
@@ -1250,11 +1433,20 @@ export function initProcurementBlueprintDesigner() {
                 totalAvailable += stageGates.length;
                 let stageRelationBadge = '';
                 if (s < sIdx) {
-                    stageRelationBadge = '<span class="badge badge-info">Vorherige Phase</span>';
+                    stageRelationBadge =
+                        '<span class="badge badge-info">' +
+                        esc(t('blueprint_designer.deps_stage_prev', {}, 'Vorherige Phase')) +
+                        '</span>';
                 } else if (s === sIdx) {
-                    stageRelationBadge = '<span class="badge badge-warning">Gleiche Phase</span>';
+                    stageRelationBadge =
+                        '<span class="badge badge-warning">' +
+                        esc(t('blueprint_designer.deps_stage_same', {}, 'Gleiche Phase')) +
+                        '</span>';
                 } else {
-                    stageRelationBadge = '<span class="badge badge-neutral">Nachfolgende Phase</span>';
+                    stageRelationBadge =
+                        '<span class="badge badge-neutral">' +
+                        esc(t('blueprint_designer.deps_stage_next', {}, 'Nachfolgende Phase')) +
+                        '</span>';
                 }
 
                 html +=
@@ -1262,7 +1454,7 @@ export function initProcurementBlueprintDesigner() {
                     '<div class="flex-between mb-2 pb-1" style="border-bottom:1px solid var(--border-color);">' +
                     '<div class="d-flex align-items-center gap-2">' +
                     '<strong>' +
-                    esc(st.title || 'Phase #' + (s + 1)) +
+                    esc(st.title || t('blueprint_designer.stage_fallback_hash', { num: s + 1 }, 'Phase #' + (s + 1))) +
                     '</strong> ' +
                     '<code class="text-muted">(' +
                     esc(st.stage_key) +
@@ -1272,10 +1464,14 @@ export function initProcurementBlueprintDesigner() {
                     '<div class="d-flex gap-1">' +
                     '<button type="button" class="btn btn-outline btn-sm btn-deps-stage-all" data-stage="' +
                     s +
-                    '">Alle wählen</button>' +
+                    '">' +
+                    esc(t('blueprint_designer.deps_select_all', {}, 'Alle wählen')) +
+                    '</button>' +
                     '<button type="button" class="btn btn-outline btn-sm btn-deps-stage-none" data-stage="' +
                     s +
-                    '">Keine</button>' +
+                    '">' +
+                    esc(t('blueprint_designer.deps_select_none', {}, 'Keine')) +
+                    '</button>' +
                     '</div>' +
                     '</div>' +
                     '<div class="form-grid-2">';
@@ -1307,15 +1503,27 @@ export function initProcurementBlueprintDesigner() {
                         '<div class="small text-muted">' +
                         '<code>' +
                         esc(g.gate_key) +
-                        '</code> &middot; Zuständig: ' +
+                        '</code> &middot; ' +
+                        esc(t('blueprint_designer.deps_assignee_prefix', {}, 'Zuständig:')) +
+                        ' ' +
                         esc(g.assignee_type || 'role') +
                         (g.assignee_value ? ' (' + esc(g.assignee_value) + ')' : '') +
-                        (causesDirectCycle ? ' <span class="badge badge-danger">Zirkuläre Abhängigkeit</span>' : '') +
+                        (causesDirectCycle
+                            ? ' <span class="badge badge-danger">' +
+                              esc(t('blueprint_designer.deps_circular_badge', {}, 'Zirkuläre Abhängigkeit')) +
+                              '</span>'
+                            : '') +
                         '</div>' +
                         '</div>' +
                         '</div>' +
                         '<div>' +
-                        (isSelected ? '<span class="badge badge-primary">Ausgewählt</span>' : '<span class="small text-muted">Offen</span>') +
+                        (isSelected
+                            ? '<span class="badge badge-primary">' +
+                              esc(t('blueprint_designer.deps_badge_selected', {}, 'Ausgewählt')) +
+                              '</span>'
+                            : '<span class="small text-muted">' +
+                              esc(t('blueprint_designer.deps_badge_open', {}, 'Offen')) +
+                              '</span>') +
                         '</div>' +
                         '</div>';
                 });
@@ -1325,7 +1533,10 @@ export function initProcurementBlueprintDesigner() {
         });
 
         if (totalAvailable === 0) {
-            html = '<div class="text-center text-muted p-4">Keine weiteren Gates vorhanden oder Filter liefert keine Treffer.</div>';
+            html =
+                '<div class="text-center text-muted p-4">' +
+                esc(t('blueprint_designer.deps_empty', {}, 'Keine weiteren Gates vorhanden oder Filter liefert keine Treffer.')) +
+                '</div>';
         }
 
         listEl.innerHTML = html;
@@ -1381,19 +1592,28 @@ export function initProcurementBlueprintDesigner() {
 
         const alertHtml = cycleDetected
             ? '<div class="alert alert-error mb-3">' +
-              '<strong>Zirkuläre Gate-Abhängigkeit entdeckt:</strong> <code>' +
+              '<strong>' +
+              esc(t('blueprint_designer.dag_cycle_title', {}, 'Zirkuläre Gate-Abhängigkeit entdeckt:')) +
+              '</strong> <code>' +
               esc(cycleDetected) +
-              '</code>. Bitte löse diesen Zyklus auf.' +
+              '</code>. ' +
+              esc(t('blueprint_designer.dag_cycle_hint', {}, 'Bitte löse diesen Zyklus auf.')) +
               '</div>'
             : '<div class="alert alert-success mb-3 flex-between">' +
-              '<span><strong>Gültiger Ablaufgraph:</strong> Alle Gate-Abhängigkeiten sind zyklenfrei.</span>' +
+              '<span><strong>' +
+              esc(t('blueprint_designer.dag_valid_title', {}, 'Gültiger Ablaufgraph:')) +
+              '</strong> ' +
+              esc(t('blueprint_designer.dag_valid_desc', {}, 'Alle Gate-Abhängigkeiten sind zyklenfrei.')) +
+              '</span>' +
               '<span class="small">' +
-              stagesDef.length +
-              ' Phasen &middot; ' +
-              totalGates +
-              ' Gates &middot; ' +
-              totalEdges +
-              ' Kanten</span>' +
+              esc(
+                  t(
+                      'blueprint_designer.dag_stats',
+                      { stages: stagesDef.length, gates: totalGates, edges: totalEdges },
+                      `${stagesDef.length} Phasen · ${totalGates} Gates · ${totalEdges} Kanten`
+                  )
+              ) +
+              '</span>' +
               '</div>';
 
         let flowHtml = '<div class="bp-dag-columns">';
@@ -1402,8 +1622,8 @@ export function initProcurementBlueprintDesigner() {
             flowHtml +=
                 '<div class="bp-dag-col">' +
                 '<div class="bp-dag-col-header">' +
-                '<span class="badge badge-info">Phase ' +
-                (sIdx + 1) +
+                '<span class="badge badge-info">' +
+                esc(t('blueprint_designer.dag_phase_badge', { num: sIdx + 1 }, 'Phase ' + (sIdx + 1))) +
                 '</span>' +
                 '<div class="font-weight-bold small mt-1">' +
                 esc(st.title || st.stage_key) +
@@ -1415,7 +1635,10 @@ export function initProcurementBlueprintDesigner() {
                 '<div style="display:flex;flex-direction:column;gap:0.5rem;flex-grow:1;">';
 
             if (!gates.length) {
-                flowHtml += '<div class="text-muted small text-center p-2"><em>Keine Gates</em></div>';
+                flowHtml +=
+                    '<div class="text-muted small text-center p-2"><em>' +
+                    esc(t('blueprint_designer.dag_no_gates', {}, 'Keine Gates')) +
+                    '</em></div>';
             } else {
                 gates.forEach((g) => {
                     const deps = Array.isArray(g.depends_on_gate_keys) ? g.depends_on_gate_keys : [];
@@ -1429,7 +1652,9 @@ export function initProcurementBlueprintDesigner() {
                         '</code></div>';
                     if (deps.length > 0) {
                         flowHtml +=
-                            '<div class="small text-muted mt-1 pt-1" style="border-top:1px dashed var(--border-color);">Wartet auf:<div class="badge-list mt-1">';
+                            '<div class="small text-muted mt-1 pt-1" style="border-top:1px dashed var(--border-color);">' +
+                            esc(t('blueprint_designer.dag_waits_for', {}, 'Wartet auf:')) +
+                            '<div class="badge-list mt-1">';
                         deps.forEach((dKey) => {
                             const dInfo = allGates[dKey];
                             const dTitle = dInfo ? dInfo.title : dKey;
@@ -1438,7 +1663,9 @@ export function initProcurementBlueprintDesigner() {
                         flowHtml += '</div></div>';
                     } else {
                         flowHtml +=
-                            '<div class="mt-1 pt-1" style="border-top:1px dashed var(--border-color);"><span class="badge badge-success">Sofort aktiv</span></div>';
+                            '<div class="mt-1 pt-1" style="border-top:1px dashed var(--border-color);"><span class="badge badge-success">' +
+                            esc(t('blueprint_designer.dag_active_immediately', {}, 'Sofort aktiv')) +
+                            '</span></div>';
                     }
                     flowHtml += '</div>';
                 });
@@ -1453,8 +1680,12 @@ export function initProcurementBlueprintDesigner() {
 
         wrapper.innerHTML =
             '<div class="flex-between mb-2">' +
-            '<h3 class="h6 mb-0 font-weight-bold">Ablaufgraph der Prüf-Gates</h3>' +
-            '<button type="button" class="btn btn-outline btn-sm" id="btn-close-dag-graph">Schließen</button>' +
+            '<h3 class="h6 mb-0 font-weight-bold">' +
+            esc(t('blueprint_designer.dag_heading', {}, 'Ablaufgraph der Prüf-Gates')) +
+            '</h3>' +
+            '<button type="button" class="btn btn-outline btn-sm" id="btn-close-dag-graph">' +
+            esc(t('blueprint_designer.dag_close', {}, 'Schließen')) +
+            '</button>' +
             '</div>' +
             alertHtml +
             flowHtml;
@@ -1479,23 +1710,37 @@ export function initProcurementBlueprintDesigner() {
                 sIdx +
                 '" data-gidx="' +
                 gIdx +
-                '" value="requester" readonly title="Wird beim Einreichen automatisch auf den jeweiligen Antragsteller aufgelöst">'
+                '" value="requester" readonly title="' +
+                esc(
+                    t(
+                        'blueprint_designer.assignee_requester_title',
+                        {},
+                        'Wird beim Einreichen automatisch auf den jeweiligen Antragsteller aufgelöst'
+                    )
+                ) +
+                '">'
             );
         }
         if (aType === 'business_owner' || aType === 'functional_admin' || aType === 'technical_owner') {
             const labels = {
-                business_owner: 'Anwendungsverantwortung (aus Antrag)',
-                functional_admin: 'Fachliche Administration (aus Antrag)',
-                technical_owner: 'Technische Administration (aus Antrag)',
+                business_owner: t('blueprint_designer.assignee_business_owner', {}, 'Anwendungsverantwortung (aus Antrag)'),
+                functional_admin: t('blueprint_designer.assignee_functional_admin', {}, 'Fachliche Administration (aus Antrag)'),
+                technical_owner: t('blueprint_designer.assignee_technical_owner', {}, 'Technische Administration (aus Antrag)'),
             };
             return (
                 '<input type="text" class="form-control form-control-sm gate-aval" data-sidx="' +
                 sIdx +
                 '" data-gidx="' +
                 gIdx +
-                '" value="selected" readonly title="Wird automatisch aus ' +
-                esc(labels[aType]) +
-                ' aufgelöst">'
+                '" value="selected" readonly title="' +
+                esc(
+                    t(
+                        'blueprint_designer.assignee_auto_resolved_title',
+                        { role: labels[aType] },
+                        `Wird automatisch aus ${labels[aType]} aufgelöst`
+                    )
+                ) +
+                '">'
             );
         }
         let html = '<select class="form-control form-control-sm gate-aval" data-sidx="' + sIdx + '" data-gidx="' + gIdx + '">';
@@ -1503,21 +1748,29 @@ export function initProcurementBlueprintDesigner() {
             html +=
                 '<option value="selected" ' +
                 (String(curVal) === 'selected' || !curVal ? 'selected' : '') +
-                '>Ausgewähltes Service-Center (aus Antrag)</option>';
+                '>' +
+                esc(t('blueprint_designer.assignee_selected_sc', {}, 'Ausgewähltes Service-Center (aus Antrag)')) +
+                '</option>';
             systemSCs.forEach((sc) => {
                 html += '<option value="' + esc(sc.id) + '" ' + (String(curVal) === String(sc.id) ? 'selected' : '') + '>' + esc(sc.name) + '</option>';
             });
-            if (!systemSCs.length) html += '<option value="0">– Keine Service-Center definiert –</option>';
+            if (!systemSCs.length) {
+                html += '<option value="0">' + esc(t('blueprint_designer.assignee_no_scs', {}, '– Keine Service-Center definiert –')) + '</option>';
+            }
         } else if (aType === 'position') {
             systemPositions.forEach((pos) => {
                 html += '<option value="' + esc(pos.id) + '" ' + (String(curVal) === String(pos.id) ? 'selected' : '') + '>' + esc(pos.name) + '</option>';
             });
-            if (!systemPositions.length) html += '<option value="0">– Keine IRM-Stellen definiert –</option>';
+            if (!systemPositions.length) {
+                html += '<option value="0">' + esc(t('blueprint_designer.assignee_no_positions', {}, '– Keine IRM-Stellen definiert –')) + '</option>';
+            }
         } else if (aType === 'user') {
             systemUsers.forEach((u) => {
                 html += '<option value="' + esc(u.id) + '" ' + (String(curVal) === String(u.id) ? 'selected' : '') + '>' + esc(u.name) + '</option>';
             });
-            if (!systemUsers.length) html += '<option value="1">Benutzer #1</option>';
+            if (!systemUsers.length) {
+                html += '<option value="1">' + esc(t('blueprint_designer.assignee_user_fallback', {}, 'Benutzer #1')) + '</option>';
+            }
         } else {
             systemRoles.forEach((r) => {
                 html += '<option value="' + esc(r.slug) + '" ' + (curVal === r.slug ? 'selected' : '') + '>' + esc(r.name) + ' (' + esc(r.slug) + ')</option>';
@@ -1530,7 +1783,8 @@ export function initProcurementBlueprintDesigner() {
     function renderIntakeFields() {
         if (!intakeContainer) return;
         if (!intakeSchema.length) {
-            intakeContainer.innerHTML = '<p class="text-muted mb-0">Keine Fachfragen definiert.</p>';
+            intakeContainer.innerHTML =
+                '<p class="text-muted mb-0">' + esc(t('blueprint_designer.intake_empty', {}, 'Keine Fachfragen definiert.')) + '</p>';
             renderOutline();
             return;
         }
@@ -1544,41 +1798,63 @@ export function initProcurementBlueprintDesigner() {
             html +=
                 '<div class="bp-field-card">' +
                 '<div style="display:grid;grid-template-columns:1.5fr 1fr 1fr auto;gap:0.75rem;align-items:end;">' +
-                '<div><label class="small font-weight-bold">Anzeige-Label / Frage *</label>' +
+                '<div><label class="small font-weight-bold">' +
+                esc(t('blueprint_designer.intake_field_label', {}, 'Anzeige-Label / Frage *')) +
+                '</label>' +
                 '<input type="text" class="form-control form-control-sm intake-label" data-idx="' +
                 idx +
                 '" value="' +
                 esc(f.label) +
-                '" placeholder="z. B. Hosting-Standort"></div>' +
-                '<div><label class="small font-weight-bold">Feld-Schlüssel *</label>' +
+                '" placeholder="' +
+                esc(t('blueprint_designer.intake_field_label_ph', {}, 'z. B. Hosting-Standort')) +
+                '"></div>' +
+                '<div><label class="small font-weight-bold">' +
+                esc(t('blueprint_designer.field_key', {}, 'Feld-Schlüssel *')) +
+                '</label>' +
                 '<input type="text" class="form-control form-control-sm intake-key text-mono" data-idx="' +
                 idx +
                 '" value="' +
                 esc(f.key) +
-                '" placeholder="z. B. hosting_location"></div>' +
-                '<div><label class="small font-weight-bold">Feldtyp</label>' +
+                '" placeholder="' +
+                esc(t('blueprint_designer.intake_field_key_ph', {}, 'z. B. hosting_location')) +
+                '"></div>' +
+                '<div><label class="small font-weight-bold">' +
+                esc(t('blueprint_designer.field_type', {}, 'Feldtyp')) +
+                '</label>' +
                 '<select class="form-control form-control-sm intake-type" data-idx="' +
                 idx +
                 '">' +
                 '<option value="text" ' +
                 (f.type === 'text' ? 'selected' : '') +
-                '>Textfeld (einzeilig)</option>' +
+                '>' +
+                esc(t('blueprint_designer.type_text', {}, 'Textfeld (einzeilig)')) +
+                '</option>' +
                 '<option value="textarea" ' +
                 (f.type === 'textarea' ? 'selected' : '') +
-                '>Textbereich (mehrzeilig)</option>' +
+                '>' +
+                esc(t('blueprint_designer.type_textarea', {}, 'Textbereich (mehrzeilig)')) +
+                '</option>' +
                 '<option value="select" ' +
                 (f.type === 'select' ? 'selected' : '') +
-                '>Auswahlfeld (Select)</option>' +
+                '>' +
+                esc(t('blueprint_designer.type_select', {}, 'Auswahlfeld (Select)')) +
+                '</option>' +
                 '<option value="number" ' +
                 (f.type === 'number' ? 'selected' : '') +
-                '>Zahl</option>' +
+                '>' +
+                esc(t('blueprint_designer.type_number', {}, 'Zahl')) +
+                '</option>' +
                 '<option value="date" ' +
                 (f.type === 'date' ? 'selected' : '') +
-                '>Datum</option>' +
+                '>' +
+                esc(t('blueprint_designer.type_date', {}, 'Datum')) +
+                '</option>' +
                 '</select></div>' +
                 '<div><button type="button" class="btn btn-outline btn-sm text-danger btn-del-intake" data-idx="' +
                 idx +
-                '">Entfernen</button></div>' +
+                '">' +
+                esc(t('blueprint_designer.btn_remove', {}, 'Entfernen')) +
+                '</button></div>' +
                 '</div>';
 
             if (f.type === 'select') {
@@ -1586,33 +1862,51 @@ export function initProcurementBlueprintDesigner() {
                     '<div class="proc-subbox-surface mt-2">' +
                     '<div class="form-grid-2" style="align-items:center;">' +
                     '<div>' +
-                    '<label class="small font-weight-bold mb-1">Auswahllisten-Quelle</label>' +
+                    '<label class="small font-weight-bold mb-1">' +
+                    esc(t('blueprint_designer.opts_source_label', {}, 'Auswahllisten-Quelle')) +
+                    '</label>' +
                     '<select class="form-control form-control-sm intake-opts-source" data-idx="' +
                     idx +
                     '">' +
                     '<option value="custom" ' +
                     (optSrc === 'custom' ? 'selected' : '') +
-                    '>Statische Optionen (Manuelle Eingabe)</option>' +
+                    '>' +
+                    esc(t('blueprint_designer.opts_source_custom', {}, 'Statische Optionen (Manuelle Eingabe)')) +
+                    '</option>' +
                     '<option value="irm_positions" ' +
                     (optSrc === 'irm_positions' ? 'selected' : '') +
-                    '>Organisationsstellen (IRM)</option>' +
+                    '>' +
+                    esc(t('blueprint_designer.opts_source_irm_positions', {}, 'Organisationsstellen (IRM)')) +
+                    '</option>' +
                     '<option value="roles" ' +
                     (optSrc === 'roles' ? 'selected' : '') +
-                    '>System-Rollen</option>' +
+                    '>' +
+                    esc(t('blueprint_designer.opts_source_roles', {}, 'System-Rollen')) +
+                    '</option>' +
                     '<option value="users" ' +
                     (optSrc === 'users' ? 'selected' : '') +
-                    '>Aktive Benutzer</option>' +
+                    '>' +
+                    esc(t('blueprint_designer.opts_source_users', {}, 'Aktive Benutzer')) +
+                    '</option>' +
                     '</select>' +
                     '</div>' +
                     '<div>' +
                     (optSrc === 'custom'
-                        ? '<label class="small text-muted mb-1">Optionen (<code>wert:Anzeigename, wert2:Name2</code>)</label>' +
+                        ? '<label class="small text-muted mb-1">' +
+                          esc(t('blueprint_designer.opts_static_label', {}, 'Optionen')) +
+                          ' (<code>' +
+                          esc(t('blueprint_designer.opts_static_format', {}, 'wert:Anzeigename, wert2:Name2')) +
+                          '</code>)</label>' +
                           '<input type="text" class="form-control form-control-sm intake-opts" data-idx="' +
                           idx +
-                          '" placeholder="de:Deutschland, eu:EU/EWR" value="' +
+                          '" placeholder="' +
+                          esc(t('blueprint_designer.opts_static_intake_ph', {}, 'de:Deutschland, eu:EU/EWR')) +
+                          '" value="' +
                           esc(optsStr) +
                           '">'
-                        : '<div class="small text-muted"><em>Wird im Antrag dynamisch aus den Stammdaten befüllt.</em></div>') +
+                        : '<div class="small text-muted"><em>' +
+                          esc(t('blueprint_designer.opts_dynamic_hint', {}, 'Wird im Antrag dynamisch aus den Stammdaten befüllt.')) +
+                          '</em></div>') +
                     '</div>' +
                     '</div>' +
                     '</div>';
@@ -1620,17 +1914,23 @@ export function initProcurementBlueprintDesigner() {
 
             html +=
                 '<div style="display:grid;grid-template-columns:1fr auto;gap:0.75rem;margin-top:0.5rem;align-items:center;">' +
-                '<div><label class="small text-muted mb-0">Hilfetext für Antragsteller</label>' +
+                '<div><label class="small text-muted mb-0">' +
+                esc(t('blueprint_designer.intake_help_label', {}, 'Hilfetext für Antragsteller')) +
+                '</label>' +
                 '<input type="text" class="form-control form-control-sm intake-help" data-idx="' +
                 idx +
                 '" value="' +
                 esc(f.help_text || '') +
-                '" placeholder="Optionaler Hinweistext..."></div>' +
+                '" placeholder="' +
+                esc(t('blueprint_designer.intake_help_ph', {}, 'Optionaler Hinweistext...')) +
+                '"></div>' +
                 '<div style="padding-top:1.1rem;"><label class="small mb-0 font-weight-bold" style="cursor:pointer;"><input type="checkbox" class="intake-req" data-idx="' +
                 idx +
                 '" ' +
                 (f.required ? 'checked' : '') +
-                '> Pflichtfeld</label></div>' +
+                '> ' +
+                esc(t('blueprint_designer.field_required', {}, 'Pflichtfeld')) +
+                '</label></div>' +
                 '</div>' +
                 renderIntakeConditionBox(idx, f.depends_on) +
                 '</div>';
@@ -1648,8 +1948,13 @@ export function initProcurementBlueprintDesigner() {
         else collapsedSectionIds.delete(sectionId);
 
         sectionEl.classList.toggle('is-collapsed', collapsed);
-        const stepLabel = sectionId === 'bp-section-2' ? 'Schritt 2' : 'Schritt 3';
-        const actionLabel = collapsed ? stepLabel + ' aufklappen' : stepLabel + ' einklappen';
+        const stepLabel =
+            sectionId === 'bp-section-2'
+                ? t('blueprint_designer.step_2', {}, 'Schritt 2')
+                : t('blueprint_designer.step_3', {}, 'Schritt 3');
+        const actionLabel = collapsed
+            ? t('blueprint_designer.step_expand', { step: stepLabel }, stepLabel + ' aufklappen')
+            : t('blueprint_designer.step_collapse', { step: stepLabel }, stepLabel + ' einklappen');
         const toggleBtn = sectionEl.querySelector('.btn-toggle-section-collapse');
         if (toggleBtn) {
             toggleBtn.setAttribute('aria-expanded', !collapsed ? 'true' : 'false');
@@ -1666,11 +1971,17 @@ export function initProcurementBlueprintDesigner() {
     function updateSectionCountBadges() {
         const sec2Count = document.getElementById('bp-section-2-count');
         if (sec2Count) {
-            sec2Count.textContent = govSchema.length + (govSchema.length === 1 ? ' Feld' : ' Felder');
+            sec2Count.textContent =
+                govSchema.length === 1
+                    ? t('blueprint_designer.count_field_one', {}, '1 Feld')
+                    : t('blueprint_designer.count_field_other', { count: govSchema.length }, `${govSchema.length} Felder`);
         }
         const sec3Count = document.getElementById('bp-section-3-count');
         if (sec3Count) {
-            sec3Count.textContent = intakeSchema.length + (intakeSchema.length === 1 ? ' Fachfrage' : ' Fachfragen');
+            sec3Count.textContent =
+                intakeSchema.length === 1
+                    ? t('blueprint_designer.count_question_one', {}, '1 Fachfrage')
+                    : t('blueprint_designer.count_question_other', { count: intakeSchema.length }, `${intakeSchema.length} Fachfragen`);
         }
     }
 
@@ -1682,7 +1993,11 @@ export function initProcurementBlueprintDesigner() {
             stagesBtn.disabled = stagesDef.length === 0;
             stagesBtn.setAttribute('aria-pressed', allStagesCollapsed ? 'true' : 'false');
             const span = stagesBtn.querySelector('span');
-            if (span) span.textContent = allStagesCollapsed ? 'Alle aufklappen' : 'Alle zuklappen';
+            if (span) {
+                span.textContent = allStagesCollapsed
+                    ? t('blueprint_designer.toggle_expand_all', {}, 'Alle aufklappen')
+                    : t('blueprint_designer.toggle_collapse_all', {}, 'Alle zuklappen');
+            }
         }
 
         const allSectionsCollapsed = COLLAPSIBLE_SECTION_IDS.every((id) => collapsedSectionIds.has(id));
@@ -1693,7 +2008,11 @@ export function initProcurementBlueprintDesigner() {
             outlineBtn.disabled = false;
             outlineBtn.setAttribute('aria-pressed', allOutlineCollapsed ? 'true' : 'false');
             const span = outlineBtn.querySelector('span');
-            if (span) span.textContent = allOutlineCollapsed ? 'Alle aufklappen' : 'Alle zuklappen';
+            if (span) {
+                span.textContent = allOutlineCollapsed
+                    ? t('blueprint_designer.toggle_expand_all', {}, 'Alle aufklappen')
+                    : t('blueprint_designer.toggle_collapse_all', {}, 'Alle zuklappen');
+            }
         }
     }
 
@@ -1850,37 +2169,49 @@ export function initProcurementBlueprintDesigner() {
         let html = '';
         html +=
             '<button type="button" class="bp-outline-item" data-jump-target="bp-section-1">' +
-            '<span class="bp-outline-item-label"><span class="bp-outline-label-text">1. Stammdaten</span></span>' +
+            '<span class="bp-outline-item-label"><span class="bp-outline-label-text">' +
+            esc(t('blueprint_designer.outline_sec_1', {}, '1. Stammdaten')) +
+            '</span></span>' +
             '</button>';
         html +=
             '<button type="button" class="bp-outline-item" data-jump-target="bp-section-2">' +
-            '<span class="bp-outline-item-label"><span class="bp-outline-label-text">2. Governance &amp; Budget</span></span>' +
+            '<span class="bp-outline-item-label"><span class="bp-outline-label-text">' +
+            esc(t('blueprint_designer.outline_sec_2', {}, '2. Governance & Budget')) +
+            '</span></span>' +
             '<span class="bp-outline-count">' +
             govSchema.length +
             '</span>' +
             '</button>';
         html +=
             '<button type="button" class="bp-outline-item" data-jump-target="bp-section-3">' +
-            '<span class="bp-outline-item-label"><span class="bp-outline-label-text">3. Fachfragebogen</span></span>' +
+            '<span class="bp-outline-item-label"><span class="bp-outline-label-text">' +
+            esc(t('blueprint_designer.outline_sec_3', {}, '3. Fachfragebogen')) +
+            '</span></span>' +
             '<span class="bp-outline-count">' +
             intakeSchema.length +
             '</span>' +
             '</button>';
         html +=
             '<button type="button" class="bp-outline-item" data-jump-target="bp-section-4">' +
-            '<span class="bp-outline-item-label"><span class="bp-outline-label-text">4. Prozess-Phasen</span></span>' +
+            '<span class="bp-outline-item-label"><span class="bp-outline-label-text">' +
+            esc(t('blueprint_designer.outline_sec_4', {}, '4. Prozess-Phasen')) +
+            '</span></span>' +
             '<span class="bp-outline-count">' +
             stagesDef.length +
             '</span>' +
             '</button>';
 
         if (!stagesDef.length) {
-            html += '<div class="bp-outline-empty">Noch keine Phasen definiert</div>';
+            html +=
+                '<div class="bp-outline-empty">' +
+                esc(t('blueprint_designer.outline_no_stages', {}, 'Noch keine Phasen definiert')) +
+                '</div>';
         } else {
             stagesDef.forEach((st, sIdx) => {
                 const gates = Array.isArray(st.gates) ? st.gates : [];
                 const accentClass = 'bp-stage-accent-' + (sIdx % 4);
-                const stageLabel = (st.title || '').trim() || 'Phase ' + (sIdx + 1);
+                const stageLabel =
+                    (st.title || '').trim() || t('blueprint_designer.stage_fallback', { num: sIdx + 1 }, 'Phase ' + (sIdx + 1));
 
                 html +=
                     '<button type="button" class="bp-outline-stage ' +
@@ -1903,7 +2234,10 @@ export function initProcurementBlueprintDesigner() {
 
                 gates.forEach((g, gIdx) => {
                     const gateParity = gIdx % 2 === 0 ? 'bp-gate-even' : 'bp-gate-odd';
-                    const gateLabel = (g.title || '').trim() || (g.gate_key || '').trim() || 'Gate ' + (gIdx + 1);
+                    const gateLabel =
+                        (g.title || '').trim() ||
+                        (g.gate_key || '').trim() ||
+                        t('blueprint_designer.gate_fallback', { num: gIdx + 1 }, 'Gate ' + (gIdx + 1));
 
                     html +=
                         '<button type="button" class="bp-outline-gate ' +
@@ -1932,7 +2266,9 @@ export function initProcurementBlueprintDesigner() {
 
         html +=
             '<button type="button" class="bp-outline-item" data-jump-target="bp-section-5">' +
-            '<span class="bp-outline-item-label"><span class="bp-outline-label-text">5. Abschluss &amp; Transition</span></span>' +
+            '<span class="bp-outline-item-label"><span class="bp-outline-label-text">' +
+            esc(t('blueprint_designer.outline_sec_5', {}, '5. Abschluss & Transition')) +
+            '</span></span>' +
             '</button>';
 
         outlineList.innerHTML = html;
@@ -1945,7 +2281,10 @@ export function initProcurementBlueprintDesigner() {
     function renderStages() {
         if (!stagesContainer) return;
         if (!stagesDef.length) {
-            stagesContainer.innerHTML = '<p class="text-muted mb-0">Noch keine Phasen definiert.</p>';
+            stagesContainer.innerHTML =
+                '<p class="text-muted mb-0">' +
+                esc(t('blueprint_designer.stages_empty', {}, 'Noch keine Phasen definiert.')) +
+                '</p>';
             renderOutline();
             return;
         }
@@ -1954,6 +2293,13 @@ export function initProcurementBlueprintDesigner() {
             const gates = Array.isArray(st.gates) ? st.gates : [];
             const stageAccentClass = 'bp-stage-accent-' + (sIdx % 4);
             const isStageCollapsed = collapsedStageObjs.has(st);
+            const stageCollapseLabel = isStageCollapsed
+                ? t('blueprint_designer.stage_expand', {}, 'Phase aufklappen')
+                : t('blueprint_designer.stage_collapse', {}, 'Phase einklappen');
+            const gatesCountLabel =
+                gates.length === 1
+                    ? t('blueprint_designer.count_gate_one', {}, '1 Gate')
+                    : t('blueprint_designer.count_gate_other', { count: gates.length }, `${gates.length} Gates`);
 
             html +=
                 '<div class="bp-stage-card ' +
@@ -1971,9 +2317,9 @@ export function initProcurementBlueprintDesigner() {
                 '" aria-expanded="' +
                 (!isStageCollapsed ? 'true' : 'false') +
                 '" title="' +
-                (isStageCollapsed ? 'Phase aufklappen' : 'Phase einklappen') +
+                esc(stageCollapseLabel) +
                 '" aria-label="' +
-                (isStageCollapsed ? 'Phase aufklappen' : 'Phase einklappen') +
+                esc(stageCollapseLabel) +
                 '">' +
                 (isStageCollapsed ? SVG_ICONS.chevronRight : SVG_ICONS.chevronDown) +
                 '</button>' +
@@ -1986,42 +2332,57 @@ export function initProcurementBlueprintDesigner() {
                 sIdx +
                 '" style="max-width:300px;" value="' +
                 esc(st.title) +
-                '" placeholder="Phasen-Titel">' +
+                '" placeholder="' +
+                esc(t('blueprint_designer.stage_title_ph', {}, 'Phasen-Titel')) +
+                '">' +
                 '<input type="text" class="form-control form-control-sm stage-desc" data-sidx="' +
                 sIdx +
                 '" style="flex-grow:1;min-width:180px;" value="' +
                 esc(st.description || '') +
-                '" placeholder="Beschreibung der Phase">' +
+                '" placeholder="' +
+                esc(t('blueprint_designer.stage_desc_ph', {}, 'Beschreibung der Phase')) +
+                '">' +
                 '</div>' +
                 '<div class="d-flex gap-1 align-items-center">' +
                 '<span class="badge badge-neutral">' +
-                gates.length +
-                ' ' +
-                (gates.length === 1 ? 'Gate' : 'Gates') +
+                esc(gatesCountLabel) +
                 '</span>' +
                 (sIdx > 0
                     ? '<button type="button" class="btn btn-outline btn-sm btn-move-stage-up" data-sidx="' +
                       sIdx +
-                      '" title="Phase nach oben" aria-label="Phase nach oben">' +
+                      '" title="' +
+                      esc(t('blueprint_designer.stage_move_up', {}, 'Phase nach oben')) +
+                      '" aria-label="' +
+                      esc(t('blueprint_designer.stage_move_up', {}, 'Phase nach oben')) +
+                      '">' +
                       SVG_ICONS.arrowUp +
                       '</button>'
                     : '') +
                 (sIdx < stagesDef.length - 1
                     ? '<button type="button" class="btn btn-outline btn-sm btn-move-stage-down" data-sidx="' +
                       sIdx +
-                      '" title="Phase nach unten" aria-label="Phase nach unten">' +
+                      '" title="' +
+                      esc(t('blueprint_designer.stage_move_down', {}, 'Phase nach unten')) +
+                      '" aria-label="' +
+                      esc(t('blueprint_designer.stage_move_down', {}, 'Phase nach unten')) +
+                      '">' +
                       SVG_ICONS.arrowDown +
                       '</button>'
                     : '') +
                 '<button type="button" class="btn btn-outline btn-sm text-danger btn-del-stage" data-sidx="' +
                 sIdx +
-                '">Phase löschen</button>' +
+                '">' +
+                esc(t('blueprint_designer.stage_delete', {}, 'Phase löschen')) +
+                '</button>' +
                 '</div>' +
                 '</div>' +
                 '<div class="bp-stage-body">';
 
             if (!gates.length) {
-                html += '<p class="text-muted small mb-0">Keine Gates in dieser Phase.</p>';
+                html +=
+                    '<p class="text-muted small mb-0">' +
+                    esc(t('blueprint_designer.stage_no_gates', {}, 'Keine Gates in dieser Phase.')) +
+                    '</p>';
             } else {
                 gates.forEach((g, gIdx) => {
                     const prefCatsStr = Array.isArray(g.preferred_document_categories)
@@ -2040,15 +2401,18 @@ export function initProcurementBlueprintDesigner() {
                     let depsHiddenInputs = '';
 
                     if (!gDeps.length) {
-                        depsChipsHtml = '<span class="badge badge-success">Keine Voraussetzungen (Start-Gate)</span>';
+                        depsChipsHtml =
+                            '<span class="badge badge-success">' +
+                            esc(t('blueprint_designer.gate_no_deps_chip', {}, 'Keine Voraussetzungen (Start-Gate)')) +
+                            '</span>';
                     } else {
                         gDeps.forEach((depKey) => {
                             const depInfo = getGateByKey(depKey);
                             const depTitle = depInfo ? depInfo.title : depKey;
                             const depStage = depInfo ? depInfo.stageTitle : '';
                             depsChipsHtml +=
-                                '<span class="badge badge-info gate-dep-chip" style="display:inline-flex;align-items:center;gap:0.35rem;" title="Phase: ' +
-                                esc(depStage) +
+                                '<span class="badge badge-info gate-dep-chip" style="display:inline-flex;align-items:center;gap:0.35rem;" title="' +
+                                esc(t('blueprint_designer.gate_dep_phase_title', { stage: depStage }, 'Phase: ' + depStage)) +
                                 '">' +
                                 (depStage ? '<span style="opacity:0.8;">[' + esc(depStage) + ']</span> ' : '') +
                                 '<strong>' +
@@ -2062,7 +2426,11 @@ export function initProcurementBlueprintDesigner() {
                                 gIdx +
                                 '" data-dep="' +
                                 esc(depKey) +
-                                '" style="background:transparent;border:none;color:inherit;padding:0;cursor:pointer;display:inline-flex;" title="Abhängigkeit entfernen" aria-label="Abhängigkeit entfernen">' +
+                                '" style="background:transparent;border:none;color:inherit;padding:0;cursor:pointer;display:inline-flex;" title="' +
+                                esc(t('blueprint_designer.gate_dep_remove', {}, 'Abhängigkeit entfernen')) +
+                                '" aria-label="' +
+                                esc(t('blueprint_designer.gate_dep_remove', {}, 'Abhängigkeit entfernen')) +
+                                '">' +
                                 SVG_ICONS.close +
                                 '</button>' +
                                 '</span>';
@@ -2079,8 +2447,23 @@ export function initProcurementBlueprintDesigner() {
 
                     const depsBadge =
                         gDeps.length > 0
-                            ? '<span class="badge badge-primary">' + gDeps.length + ' Vorgänger</span>'
-                            : '<span class="badge badge-success">Start-Gate</span>';
+                            ? '<span class="badge badge-primary">' +
+                              esc(
+                                  gDeps.length === 1
+                                      ? t('blueprint_designer.gate_preds_one', {}, '1 Vorgänger')
+                                      : t('blueprint_designer.gate_preds_other', { count: gDeps.length }, `${gDeps.length} Vorgänger`)
+                              ) +
+                              '</span>'
+                            : '<span class="badge badge-success">' +
+                              esc(t('blueprint_designer.gate_start_badge', {}, 'Start-Gate')) +
+                              '</span>';
+                    const gateCollapseLabel = isGateCollapsed
+                        ? t('blueprint_designer.gate_expand', {}, 'Gate aufklappen')
+                        : t('blueprint_designer.gate_collapse', {}, 'Gate einklappen');
+                    const gateQCountLabel =
+                        gFields.length === 1
+                            ? t('blueprint_designer.gate_check_q_one', {}, '1 Prüffrage')
+                            : t('blueprint_designer.gate_check_q_other', { count: gFields.length }, `${gFields.length} Prüffragen`);
 
                     html +=
                         '<div class="bp-field-card bp-gate-card ' +
@@ -2104,9 +2487,9 @@ export function initProcurementBlueprintDesigner() {
                         '" aria-expanded="' +
                         (!isGateCollapsed ? 'true' : 'false') +
                         '" title="' +
-                        (isGateCollapsed ? 'Gate aufklappen' : 'Gate einklappen') +
+                        esc(gateCollapseLabel) +
                         '" aria-label="' +
-                        (isGateCollapsed ? 'Gate aufklappen' : 'Gate einklappen') +
+                        esc(gateCollapseLabel) +
                         '">' +
                         (isGateCollapsed ? SVG_ICONS.chevronRight : SVG_ICONS.chevronDown) +
                         '</button>' +
@@ -2116,7 +2499,7 @@ export function initProcurementBlueprintDesigner() {
                         gIdx +
                         '">' +
                         '<span class="bp-gate-header-title">' +
-                        esc((g.title || '').trim() || 'Neues Prüf-Gate') +
+                        esc((g.title || '').trim() || t('blueprint_designer.gate_new_title_fallback', {}, 'Neues Prüf-Gate')) +
                         '</span>' +
                         '<code class="bp-gate-header-key">' +
                         esc((g.gate_key || '').trim()) +
@@ -2124,12 +2507,18 @@ export function initProcurementBlueprintDesigner() {
                         '</button>' +
                         '<div class="bp-gate-header-badges">' +
                         depsBadge +
-                        (hasCond ? '<span class="badge badge-info">Bedingt</span>' : '') +
-                        (hasAutoApprove ? '<span class="badge badge-warning">Auto-Freigabe</span>' : '') +
+                        (hasCond
+                            ? '<span class="badge badge-info">' +
+                              esc(t('blueprint_designer.gate_badge_conditional', {}, 'Bedingt')) +
+                              '</span>'
+                            : '') +
+                        (hasAutoApprove
+                            ? '<span class="badge badge-warning">' +
+                              esc(t('blueprint_designer.gate_badge_auto_approve', {}, 'Auto-Freigabe')) +
+                              '</span>'
+                            : '') +
                         '<span class="badge badge-neutral">' +
-                        gFields.length +
-                        ' ' +
-                        (gFields.length === 1 ? 'Prüffrage' : 'Prüffragen') +
+                        esc(gateQCountLabel) +
                         '</span>' +
                         '</div>' +
                         '</div>' +
@@ -2139,7 +2528,11 @@ export function initProcurementBlueprintDesigner() {
                               sIdx +
                               '" data-gidx="' +
                               gIdx +
-                              '" title="Gate nach oben" aria-label="Gate nach oben">' +
+                              '" title="' +
+                              esc(t('blueprint_designer.gate_move_up', {}, 'Gate nach oben')) +
+                              '" aria-label="' +
+                              esc(t('blueprint_designer.gate_move_up', {}, 'Gate nach oben')) +
+                              '">' +
                               SVG_ICONS.arrowUp +
                               '</button>'
                             : '') +
@@ -2148,7 +2541,11 @@ export function initProcurementBlueprintDesigner() {
                               sIdx +
                               '" data-gidx="' +
                               gIdx +
-                              '" title="Gate nach unten" aria-label="Gate nach unten">' +
+                              '" title="' +
+                              esc(t('blueprint_designer.gate_move_down', {}, 'Gate nach unten')) +
+                              '" aria-label="' +
+                              esc(t('blueprint_designer.gate_move_down', {}, 'Gate nach unten')) +
+                              '">' +
                               SVG_ICONS.arrowDown +
                               '</button>'
                             : '') +
@@ -2156,28 +2553,40 @@ export function initProcurementBlueprintDesigner() {
                         sIdx +
                         '" data-gidx="' +
                         gIdx +
-                        '">Löschen</button>' +
+                        '">' +
+                        esc(t('blueprint_designer.gate_delete', {}, 'Löschen')) +
+                        '</button>' +
                         '</div>' +
                         '</div>' +
                         '<div class="bp-gate-body">' +
                         '<div class="bp-gate-primary-grid">' +
-                        '<div><label class="small font-weight-bold">Fachbereich / Gate-Titel *</label>' +
+                        '<div><label class="small font-weight-bold">' +
+                        esc(t('blueprint_designer.gate_label_title', {}, 'Fachbereich / Gate-Titel *')) +
+                        '</label>' +
                         '<input type="text" class="form-control form-control-sm gate-title" data-sidx="' +
                         sIdx +
                         '" data-gidx="' +
                         gIdx +
                         '" value="' +
                         esc(g.title) +
-                        '" placeholder="z. B. Informationssicherheit (ISB)"></div>' +
-                        '<div><label class="small font-weight-bold">Gate-Schlüssel *</label>' +
+                        '" placeholder="' +
+                        esc(t('blueprint_designer.gate_ph_title', {}, 'z. B. Informationssicherheit (ISB)')) +
+                        '"></div>' +
+                        '<div><label class="small font-weight-bold">' +
+                        esc(t('blueprint_designer.gate_label_key', {}, 'Gate-Schlüssel *')) +
+                        '</label>' +
                         '<input type="text" class="form-control form-control-sm gate-key text-mono" data-sidx="' +
                         sIdx +
                         '" data-gidx="' +
                         gIdx +
                         '" value="' +
                         esc(g.gate_key) +
-                        '" placeholder="z. B. isb_security"></div>' +
-                        '<div><label class="small font-weight-bold">Zuständigkeitstyp</label>' +
+                        '" placeholder="' +
+                        esc(t('blueprint_designer.gate_ph_key', {}, 'z. B. isb_security')) +
+                        '"></div>' +
+                        '<div><label class="small font-weight-bold">' +
+                        esc(t('blueprint_designer.gate_label_atype', {}, 'Zuständigkeitstyp')) +
+                        '</label>' +
                         '<select class="form-control form-control-sm gate-atype" data-sidx="' +
                         sIdx +
                         '" data-gidx="' +
@@ -2185,35 +2594,55 @@ export function initProcurementBlueprintDesigner() {
                         '">' +
                         '<option value="role" ' +
                         (g.assignee_type === 'role' ? 'selected' : '') +
-                        '>Rolle</option>' +
+                        '>' +
+                        esc(t('blueprint_designer.atype_role', {}, 'Rolle')) +
+                        '</option>' +
                         '<option value="service_center" ' +
                         (g.assignee_type === 'service_center' ? 'selected' : '') +
-                        '>Service-Center</option>' +
+                        '>' +
+                        esc(t('blueprint_designer.atype_service_center', {}, 'Service-Center')) +
+                        '</option>' +
                         '<option value="position" ' +
                         (g.assignee_type === 'position' ? 'selected' : '') +
-                        '>Organisationsstelle (IRM)</option>' +
+                        '>' +
+                        esc(t('blueprint_designer.atype_position', {}, 'Organisationsstelle (IRM)')) +
+                        '</option>' +
                         '<option value="user" ' +
                         (g.assignee_type === 'user' ? 'selected' : '') +
-                        '>Fester Benutzer</option>' +
+                        '>' +
+                        esc(t('blueprint_designer.atype_user', {}, 'Fester Benutzer')) +
+                        '</option>' +
                         '<option value="requester" ' +
                         (g.assignee_type === 'requester' ? 'selected' : '') +
-                        '>Antragsteller</option>' +
+                        '>' +
+                        esc(t('blueprint_designer.atype_requester', {}, 'Antragsteller')) +
+                        '</option>' +
                         '<option value="business_owner" ' +
                         (g.assignee_type === 'business_owner' ? 'selected' : '') +
-                        '>Anwendungsverantwortung (aus Antrag)</option>' +
+                        '>' +
+                        esc(t('blueprint_designer.assignee_business_owner', {}, 'Anwendungsverantwortung (aus Antrag)')) +
+                        '</option>' +
                         '<option value="functional_admin" ' +
                         (g.assignee_type === 'functional_admin' ? 'selected' : '') +
-                        '>Fachliche Administration (aus Antrag)</option>' +
+                        '>' +
+                        esc(t('blueprint_designer.assignee_functional_admin', {}, 'Fachliche Administration (aus Antrag)')) +
+                        '</option>' +
                         '<option value="technical_owner" ' +
                         (g.assignee_type === 'technical_owner' ? 'selected' : '') +
-                        '>Technische Administration (aus Antrag)</option>' +
+                        '>' +
+                        esc(t('blueprint_designer.assignee_technical_owner', {}, 'Technische Administration (aus Antrag)')) +
+                        '</option>' +
                         '</select></div>' +
-                        '<div><label class="small font-weight-bold">Zuständige Einheit / Rolle</label>' +
+                        '<div><label class="small font-weight-bold">' +
+                        esc(t('blueprint_designer.gate_label_aval', {}, 'Zuständige Einheit / Rolle')) +
+                        '</label>' +
                         renderAssigneeValueSelect(sIdx, gIdx, g.assignee_type || 'role', g.assignee_value) +
                         '</div>' +
                         '</div>' +
                         '<div class="bp-gate-meta-grid">' +
-                        '<div><label class="small text-muted font-weight-bold">Quorum (Stimmen)</label>' +
+                        '<div><label class="small text-muted font-weight-bold">' +
+                        esc(t('blueprint_designer.gate_label_quorum', {}, 'Quorum (Stimmen)')) +
+                        '</label>' +
                         '<input type="number" min="1" max="10" class="form-control form-control-sm gate-quorum" data-sidx="' +
                         sIdx +
                         '" data-gidx="' +
@@ -2221,15 +2650,21 @@ export function initProcurementBlueprintDesigner() {
                         '" value="' +
                         (g.required_approvals_count || 1) +
                         '"></div>' +
-                        '<div><label class="small text-muted">Bearbeitungsfrist (Minuten)</label>' +
+                        '<div><label class="small text-muted">' +
+                        esc(t('blueprint_designer.gate_label_sla', {}, 'Bearbeitungsfrist (Minuten)')) +
+                        '</label>' +
                         '<input type="number" min="0" step="30" class="form-control form-control-sm gate-sla" data-sidx="' +
                         sIdx +
                         '" data-gidx="' +
                         gIdx +
-                        '" placeholder="z. B. 1440" value="' +
+                        '" placeholder="' +
+                        esc(t('blueprint_designer.gate_ph_sla', {}, 'z. B. 1440')) +
+                        '" value="' +
                         (g.sla_target_minutes || '') +
                         '"></div>' +
-                        '<div><label class="small text-muted">KI-Dokumentfokus (Kategorien)</label>' +
+                        '<div><label class="small text-muted">' +
+                        esc(t('blueprint_designer.gate_label_ai_docs', {}, 'KI-Dokumentfokus (Kategorien)')) +
+                        '</label>' +
                         '<input type="text" class="form-control form-control-sm gate-docs" data-sidx="' +
                         sIdx +
                         '" data-gidx="' +
@@ -2237,12 +2672,16 @@ export function initProcurementBlueprintDesigner() {
                         '" placeholder="toms_security, avv_gdpr" value="' +
                         esc(prefCatsStr) +
                         '"></div>' +
-                        '<div><label class="small text-muted font-weight-bold">Pflicht-Dokumente vor Freigabe</label>' +
+                        '<div><label class="small text-muted font-weight-bold">' +
+                        esc(t('blueprint_designer.gate_label_req_docs', {}, 'Pflicht-Dokumente vor Freigabe')) +
+                        '</label>' +
                         '<input type="text" class="form-control form-control-sm gate-req-docs" data-sidx="' +
                         sIdx +
                         '" data-gidx="' +
                         gIdx +
-                        '" placeholder="z. B. avv_gdpr, commercial_offer" value="' +
+                        '" placeholder="' +
+                        esc(t('blueprint_designer.gate_ph_req_docs', {}, 'z. B. avv_gdpr, commercial_offer')) +
+                        '" value="' +
                         esc(reqCatsStr) +
                         '"></div>' +
                         '</div>' +
@@ -2257,7 +2696,9 @@ export function initProcurementBlueprintDesigner() {
                         '<div class="d-flex align-items-center gap-2">' +
                         '<span class="small font-weight-bold">' +
                         SVG_ICONS.branch +
-                        ' Vorausgesetzte Gates (DAG):</span>' +
+                        ' ' +
+                        esc(t('blueprint_designer.gate_dag_heading', {}, 'Vorausgesetzte Gates (DAG):')) +
+                        '</span>' +
                         depsBadge +
                         '</div>' +
                         '<button type="button" class="btn btn-outline btn-sm btn-edit-gate-deps" data-sidx="' +
@@ -2266,7 +2707,9 @@ export function initProcurementBlueprintDesigner() {
                         gIdx +
                         '">' +
                         SVG_ICONS.sliders +
-                        ' Vorgänger bearbeiten</button>' +
+                        ' ' +
+                        esc(t('blueprint_designer.gate_dag_edit_btn', {}, 'Vorgänger bearbeiten')) +
+                        '</button>' +
                         '</div>' +
                         '<div class="badge-list mt-1">' +
                         depsChipsHtml +
@@ -2274,9 +2717,15 @@ export function initProcurementBlueprintDesigner() {
                         depsHiddenInputs +
                         '</div>' +
                         '<div class="mt-2 pt-2" style="border-top:1px dashed var(--border-color);">' +
-                        '<div class="mb-1"><span class="small font-weight-bold">Gate-Checkliste / Prüffragen (' +
-                        gFields.length +
-                        ')</span></div>';
+                        '<div class="mb-1"><span class="small font-weight-bold">' +
+                        esc(
+                            t(
+                                'blueprint_designer.gate_checklist_heading',
+                                { count: gFields.length },
+                                `Gate-Checkliste / Prüffragen (${gFields.length})`
+                            )
+                        ) +
+                        '</span></div>';
 
                     gFields.forEach((gf, fIdx) => {
                         const gfOpts = Array.isArray(gf.options)
@@ -2290,7 +2739,9 @@ export function initProcurementBlueprintDesigner() {
                             gIdx +
                             '" data-fidx="' +
                             fIdx +
-                            '" placeholder="feld_key" value="' +
+                            '" placeholder="' +
+                            esc(t('blueprint_designer.gf_ph_key', {}, 'feld_key')) +
+                            '" value="' +
                             esc(gf.key) +
                             '">' +
                             '<input type="text" class="form-control form-control-sm gf-label" data-sidx="' +
@@ -2299,7 +2750,9 @@ export function initProcurementBlueprintDesigner() {
                             gIdx +
                             '" data-fidx="' +
                             fIdx +
-                            '" placeholder="Prüffrage / Label" value="' +
+                            '" placeholder="' +
+                            esc(t('blueprint_designer.gf_ph_label', {}, 'Prüffrage / Label')) +
+                            '" value="' +
                             esc(gf.label) +
                             '">' +
                             '<select class="form-control form-control-sm gf-type" data-sidx="' +
@@ -2311,16 +2764,24 @@ export function initProcurementBlueprintDesigner() {
                             '">' +
                             '<option value="select" ' +
                             (gf.type === 'select' ? 'selected' : '') +
-                            '>Auswahl</option>' +
+                            '>' +
+                            esc(t('blueprint_designer.gf_type_select', {}, 'Auswahl')) +
+                            '</option>' +
                             '<option value="textarea" ' +
                             (gf.type === 'textarea' ? 'selected' : '') +
-                            '>Textbereich</option>' +
+                            '>' +
+                            esc(t('blueprint_designer.gf_type_textarea', {}, 'Textbereich')) +
+                            '</option>' +
                             '<option value="text" ' +
                             (gf.type === 'text' ? 'selected' : '') +
-                            '>Text</option>' +
+                            '>' +
+                            esc(t('blueprint_designer.gf_type_text', {}, 'Text')) +
+                            '</option>' +
                             '<option value="date" ' +
                             (gf.type === 'date' ? 'selected' : '') +
-                            '>Datum</option>' +
+                            '>' +
+                            esc(t('blueprint_designer.gf_type_date', {}, 'Datum')) +
+                            '</option>' +
                             '</select>' +
                             '<input type="text" class="form-control form-control-sm gf-opts" data-sidx="' +
                             sIdx +
@@ -2328,7 +2789,9 @@ export function initProcurementBlueprintDesigner() {
                             gIdx +
                             '" data-fidx="' +
                             fIdx +
-                            '" placeholder="ok:Erfüllt, nok:Nicht erfüllt" value="' +
+                            '" placeholder="' +
+                            esc(t('blueprint_designer.gf_ph_opts', {}, 'ok:Erfüllt, nok:Nicht erfüllt')) +
+                            '" value="' +
                             esc(gfOpts) +
                             '">' +
                             '<button type="button" class="btn btn-outline btn-sm text-danger btn-del-gf" data-sidx="' +
@@ -2337,7 +2800,9 @@ export function initProcurementBlueprintDesigner() {
                             gIdx +
                             '" data-fidx="' +
                             fIdx +
-                            '" aria-label="Prüffrage entfernen">' +
+                            '" aria-label="' +
+                            esc(t('blueprint_designer.gf_remove_aria', {}, 'Prüffrage entfernen')) +
+                            '">' +
                             SVG_ICONS.close +
                             '</button>' +
                             '</div>';
@@ -2349,18 +2814,29 @@ export function initProcurementBlueprintDesigner() {
                         sIdx +
                         '" data-gidx="' +
                         gIdx +
-                        '">Prüffrage hinzufügen</button>' +
+                        '">' +
+                        esc(t('blueprint_designer.gf_add_btn', {}, 'Prüffrage hinzufügen')) +
+                        '</button>' +
                         '</div></div>';
 
                     const gTestCases = Array.isArray(g.default_test_cases) ? g.default_test_cases : [];
                     html +=
                         '<div class="mt-2 pt-2" style="border-top:1px dashed var(--border-color);">' +
-                        '<div class="mb-1"><span class="small font-weight-bold">Standard-Testfälle (' +
-                        gTestCases.length +
-                        ')</span></div>';
+                        '<div class="mb-1"><span class="small font-weight-bold">' +
+                        esc(
+                            t(
+                                'blueprint_designer.tc_heading',
+                                { count: gTestCases.length },
+                                `Standard-Testfälle (${gTestCases.length})`
+                            )
+                        ) +
+                        '</span></div>';
 
                     if (!gTestCases.length) {
-                        html += '<p class="text-muted small mb-1"><em>Keine Standard-Testfälle hinterlegt.</em></p>';
+                        html +=
+                            '<p class="text-muted small mb-1"><em>' +
+                            esc(t('blueprint_designer.tc_empty', {}, 'Keine Standard-Testfälle hinterlegt.')) +
+                            '</em></p>';
                     } else {
                         gTestCases.forEach((tc, tcIdx) => {
                             html +=
@@ -2371,7 +2847,9 @@ export function initProcurementBlueprintDesigner() {
                                 gIdx +
                                 '" data-tcidx="' +
                                 tcIdx +
-                                '" placeholder="Funktionsbezeichnung / Testfall" value="' +
+                                '" placeholder="' +
+                                esc(t('blueprint_designer.tc_ph_title', {}, 'Funktionsbezeichnung / Testfall')) +
+                                '" value="' +
                                 esc(tc.title || '') +
                                 '">' +
                                 '<input type="text" class="form-control form-control-sm tc-expected" data-sidx="' +
@@ -2380,7 +2858,9 @@ export function initProcurementBlueprintDesigner() {
                                 gIdx +
                                 '" data-tcidx="' +
                                 tcIdx +
-                                '" placeholder="Erwartetes Verhalten" value="' +
+                                '" placeholder="' +
+                                esc(t('blueprint_designer.tc_ph_expected', {}, 'Erwartetes Verhalten')) +
+                                '" value="' +
                                 esc(tc.expected || '') +
                                 '">' +
                                 '<button type="button" class="btn btn-outline btn-sm text-danger btn-del-tc" data-sidx="' +
@@ -2389,7 +2869,9 @@ export function initProcurementBlueprintDesigner() {
                                 gIdx +
                                 '" data-tcidx="' +
                                 tcIdx +
-                                '" aria-label="Testfall entfernen">' +
+                                '" aria-label="' +
+                                esc(t('blueprint_designer.tc_remove_aria', {}, 'Testfall entfernen')) +
+                                '">' +
                                 SVG_ICONS.close +
                                 '</button>' +
                                 '</div>';
@@ -2402,7 +2884,9 @@ export function initProcurementBlueprintDesigner() {
                         sIdx +
                         '" data-gidx="' +
                         gIdx +
-                        '">Standard-Testfall hinzufügen</button>' +
+                        '">' +
+                        esc(t('blueprint_designer.tc_add_btn', {}, 'Standard-Testfall hinzufügen')) +
+                        '</button>' +
                         '</div></div></div></div>';
                 });
             }
@@ -2411,7 +2895,9 @@ export function initProcurementBlueprintDesigner() {
                 '<div class="mt-3">' +
                 '<button type="button" class="btn btn-outline btn-sm bp-dashed-btn btn-add-gate" data-sidx="' +
                 sIdx +
-                '">Prüf-Gate zu dieser Phase hinzufügen</button>' +
+                '">' +
+                esc(t('blueprint_designer.stage_add_gate_btn', {}, 'Prüf-Gate zu dieser Phase hinzufügen')) +
+                '</button>' +
                 '</div></div></div>';
         });
 
@@ -2885,7 +3371,7 @@ export function initProcurementBlueprintDesigner() {
             syncFromDom();
             govSchema.push({
                 key: 'gov_custom_' + (govSchema.length + 1),
-                label: 'Neues Governance-Feld',
+                label: t('blueprint_designer.default_new_gov_label', {}, 'Neues Governance-Feld'),
                 type: 'text',
                 required: false,
                 is_standard: false,
@@ -2922,7 +3408,7 @@ export function initProcurementBlueprintDesigner() {
             syncFromDom();
             intakeSchema.push({
                 key: 'custom_question_' + (intakeSchema.length + 1),
-                label: 'Neue Fachfrage an den Antragsteller',
+                label: t('blueprint_designer.default_new_intake_label', {}, 'Neue Fachfrage an den Antragsteller'),
                 type: 'text',
                 required: false,
                 help_text: '',
@@ -2940,12 +3426,12 @@ export function initProcurementBlueprintDesigner() {
             const nextNum = stagesDef.length + 1;
             stagesDef.push({
                 stage_key: 'stage_' + nextNum,
-                title: 'Phase ' + nextNum + ': Weitere Prüfphase',
+                title: t('blueprint_designer.default_new_stage_title', { num: nextNum }, `Phase ${nextNum}: Weitere Prüfphase`),
                 description: '',
                 gates: [
                     {
                         gate_key: 'gate_custom_' + nextNum,
-                        title: 'Neues Fachbereichs-Gate',
+                        title: t('blueprint_designer.default_new_gate_title', {}, 'Neues Fachbereichs-Gate'),
                         assignee_type: 'role',
                         assignee_value: 'revisor',
                         required: true,
@@ -2955,12 +3441,12 @@ export function initProcurementBlueprintDesigner() {
                         form_schema: [
                             {
                                 key: 'check_result_' + nextNum,
-                                label: 'Fachliche Bewertung',
+                                label: t('blueprint_designer.default_new_gate_q_label', {}, 'Fachliche Bewertung'),
                                 type: 'select',
                                 required: true,
                                 options: [
-                                    { value: 'ok', label: 'Anforderungen erfüllt' },
-                                    { value: 'conditions', label: 'Nur unter Auflagen' },
+                                    { value: 'ok', label: t('blueprint_designer.default_opt_met', {}, 'Anforderungen erfüllt') },
+                                    { value: 'conditions', label: t('blueprint_designer.default_opt_conditions', {}, 'Nur unter Auflagen') },
                                 ],
                             },
                         ],
@@ -2987,11 +3473,15 @@ export function initProcurementBlueprintDesigner() {
 
             if (hasTriageStage) {
                 const ok = await confirm(
-                    'Es existiert bereits eine Triage-Phase (Phase 0) oder ein Triage-Gate in diesem Blueprint. Möchtest du die Standard-Triagephase dennoch am Anfang einfügen?',
+                    t(
+                        'blueprint_designer.confirm_triage_msg',
+                        {},
+                        'Es existiert bereits eine Triage-Phase (Phase 0) oder ein Triage-Gate in diesem Blueprint. Möchtest du die Standard-Triagephase dennoch am Anfang einfügen?'
+                    ),
                     {
                         type: 'warning',
-                        title: 'Standard-Triagephase einfügen',
-                        confirmText: 'Dennoch einfügen',
+                        title: t('blueprint_designer.confirm_triage_title', {}, 'Standard-Triagephase einfügen'),
+                        confirmText: t('blueprint_designer.confirm_insert_anyway', {}, 'Dennoch einfügen'),
                     }
                 );
                 if (!ok) return;
@@ -2999,13 +3489,16 @@ export function initProcurementBlueprintDesigner() {
 
             const newTriageStage = {
                 stage_key: 'stage_0_triage',
-                title: 'Phase 0: Triage & Rollen-Übernahme',
-                description:
-                    'Formale Vollständigkeitsprüfung durch das Service-Center sowie verbindliche Rollen-Übernahme durch Anwendungsverantwortung, Fachliche Administration und Technische Administration.',
+                title: t('blueprint_designer.triage_stage_title', {}, 'Phase 0: Triage & Rollen-Übernahme'),
+                description: t(
+                    'blueprint_designer.triage_stage_desc',
+                    {},
+                    'Formale Vollständigkeitsprüfung durch das Service-Center sowie verbindliche Rollen-Übernahme durch Anwendungsverantwortung, Fachliche Administration und Technische Administration.'
+                ),
                 gates: [
                     {
                         gate_key: 'gate_triage_sc',
-                        title: 'Formale Vollständigkeitsprüfung & Triage (Service-Center)',
+                        title: t('blueprint_designer.triage_gate_sc_title', {}, 'Formale Vollständigkeitsprüfung & Triage (Service-Center)'),
                         assignee_type: 'service_center',
                         assignee_value: 'selected',
                         required_approvals_count: 1,
@@ -3016,19 +3509,25 @@ export function initProcurementBlueprintDesigner() {
                         form_schema: [
                             {
                                 key: 'triage_assessment',
-                                label: 'Ergebnis der Triage & Vollständigkeitsprüfung',
+                                label: t('blueprint_designer.triage_gate_sc_q_label', {}, 'Ergebnis der Triage & Vollständigkeitsprüfung'),
                                 type: 'select',
                                 required: true,
                                 options: [
-                                    { value: 'ready', label: 'Antrag vollständig – Fachprüfung freigeben' },
-                                    { value: 'minor_notes', label: 'Vollständig mit Hinweisen für Fachprüfer' },
+                                    {
+                                        value: 'ready',
+                                        label: t('blueprint_designer.triage_gate_sc_opt_ready', {}, 'Antrag vollständig – Fachprüfung freigeben'),
+                                    },
+                                    {
+                                        value: 'minor_notes',
+                                        label: t('blueprint_designer.triage_gate_sc_opt_notes', {}, 'Vollständig mit Hinweisen für Fachprüfer'),
+                                    },
                                 ],
                             },
                         ],
                     },
                     {
                         gate_key: 'gate_acceptance_business_owner',
-                        title: 'Rollen-Übernahme: Anwendungsverantwortung (Business Owner)',
+                        title: t('blueprint_designer.triage_gate_bo_title', {}, 'Rollen-Übernahme: Anwendungsverantwortung (Business Owner)'),
                         assignee_type: 'business_owner',
                         assignee_value: 'selected',
                         required_approvals_count: 1,
@@ -3039,16 +3538,18 @@ export function initProcurementBlueprintDesigner() {
                         form_schema: [
                             {
                                 key: 'owner_consent',
-                                label: 'Bestätigung der Anwendungsverantwortung (Business Ownership)',
+                                label: t('blueprint_designer.triage_gate_bo_q_label', {}, 'Bestätigung der Anwendungsverantwortung (Business Ownership)'),
                                 type: 'select',
                                 required: true,
-                                options: [{ value: 'accepted', label: 'Verantwortung verbindlich übernommen' }],
+                                options: [
+                                    { value: 'accepted', label: t('blueprint_designer.triage_gate_bo_opt', {}, 'Verantwortung verbindlich übernommen') },
+                                ],
                             },
                         ],
                     },
                     {
                         gate_key: 'gate_acceptance_functional_admin',
-                        title: 'Rollen-Übernahme: Fachliche Administration',
+                        title: t('blueprint_designer.triage_gate_fa_title', {}, 'Rollen-Übernahme: Fachliche Administration'),
                         assignee_type: 'functional_admin',
                         assignee_value: 'selected',
                         required_approvals_count: 1,
@@ -3059,18 +3560,21 @@ export function initProcurementBlueprintDesigner() {
                         form_schema: [
                             {
                                 key: 'functional_consent',
-                                label: 'Bestätigung der Fachlichen Administration',
+                                label: t('blueprint_designer.triage_gate_fa_q_label', {}, 'Bestätigung der Fachlichen Administration'),
                                 type: 'select',
                                 required: true,
                                 options: [
-                                    { value: 'accepted', label: 'Fachliche Administration verbindlich übernommen' },
+                                    {
+                                        value: 'accepted',
+                                        label: t('blueprint_designer.triage_gate_fa_opt', {}, 'Fachliche Administration verbindlich übernommen'),
+                                    },
                                 ],
                             },
                         ],
                     },
                     {
                         gate_key: 'gate_acceptance_technical_owner',
-                        title: 'Rollen-Übernahme: Technische Administration (Application Owner)',
+                        title: t('blueprint_designer.triage_gate_to_title', {}, 'Rollen-Übernahme: Technische Administration (Application Owner)'),
                         assignee_type: 'technical_owner',
                         assignee_value: 'selected',
                         required_approvals_count: 1,
@@ -3081,11 +3585,14 @@ export function initProcurementBlueprintDesigner() {
                         form_schema: [
                             {
                                 key: 'tech_consent',
-                                label: 'Bestätigung der Technischen Administration',
+                                label: t('blueprint_designer.triage_gate_to_q_label', {}, 'Bestätigung der Technischen Administration'),
                                 type: 'select',
                                 required: true,
                                 options: [
-                                    { value: 'accepted', label: 'Technische Administration verbindlich übernommen' },
+                                    {
+                                        value: 'accepted',
+                                        label: t('blueprint_designer.triage_gate_to_opt', {}, 'Technische Administration verbindlich übernommen'),
+                                    },
                                 ],
                             },
                         ],
@@ -3124,11 +3631,15 @@ export function initProcurementBlueprintDesigner() {
 
             if (hasTestStage) {
                 const ok = await confirm(
-                    'Es existiert bereits eine Testphase oder ein Test-Gate in diesem Blueprint. Möchtest du die Standard-Testphase dennoch einfügen?',
+                    t(
+                        'blueprint_designer.confirm_test_msg',
+                        {},
+                        'Es existiert bereits eine Testphase oder ein Test-Gate in diesem Blueprint. Möchtest du die Standard-Testphase dennoch einfügen?'
+                    ),
                     {
                         type: 'warning',
-                        title: 'Standard-Testphase einfügen',
-                        confirmText: 'Dennoch einfügen',
+                        title: t('blueprint_designer.confirm_test_title', {}, 'Standard-Testphase einfügen'),
+                        confirmText: t('blueprint_designer.confirm_insert_anyway', {}, 'Dennoch einfügen'),
                     }
                 );
                 if (!ok) return;
@@ -3147,13 +3658,16 @@ export function initProcurementBlueprintDesigner() {
 
             const newTestStage = {
                 stage_key: 'stage_3_testing',
-                title: 'Phase 3: Test, Integration & Qualitätssicherung',
-                description:
-                    'Parallele Durchführung von technischem Test durch das Service-Center sowie fachlicher Integration und Funktion durch den Antragsteller.',
+                title: t('blueprint_designer.test_stage_title', {}, 'Phase 3: Test, Integration & Qualitätssicherung'),
+                description: t(
+                    'blueprint_designer.test_stage_desc',
+                    {},
+                    'Parallele Durchführung von technischem Test durch das Service-Center sowie fachlicher Integration und Funktion durch den Antragsteller.'
+                ),
                 gates: [
                     {
                         gate_key: 'test_technical',
-                        title: 'Technischer Test & Systemstabilität',
+                        title: t('blueprint_designer.test_gate_tech_title', {}, 'Technischer Test & Systemstabilität'),
                         assignee_type: 'service_center',
                         assignee_value: 'selected',
                         required_approvals_count: 1,
@@ -3164,21 +3678,46 @@ export function initProcurementBlueprintDesigner() {
                         form_schema: [
                             {
                                 key: 'tech_test_summary',
-                                label: 'Zusammenfassung des technischen Tests',
+                                label: t('blueprint_designer.test_gate_tech_q_label', {}, 'Zusammenfassung des technischen Tests'),
                                 type: 'textarea',
                                 required: true,
-                                placeholder: 'Bewertung von Authentifizierung, SSO, Netzwerkverbindung, Stabilität und Bereitstellung',
+                                placeholder: t(
+                                    'blueprint_designer.test_gate_tech_q_ph',
+                                    {},
+                                    'Bewertung von Authentifizierung, SSO, Netzwerkverbindung, Stabilität und Bereitstellung'
+                                ),
                             },
                         ],
                         default_test_cases: [
-                            { title: 'SSO- & MFA-Authentifizierung', expected: 'Erfolgreiche Anmeldung über Unternehmens-SSO (OIDC/SAML)' },
-                            { title: 'Netzwerk- & Firewall-Konnektivität', expected: 'Vollständige Erreichbarkeit aller benötigten Endpunkte' },
-                            { title: 'Berechtigungs- & Rollenmodell', expected: 'Rollenkonzept entspricht Minimal-Privilegien und greift fehlerfrei' },
+                            {
+                                title: t('blueprint_designer.test_tc_sso_title', {}, 'SSO- & MFA-Authentifizierung'),
+                                expected: t(
+                                    'blueprint_designer.test_tc_sso_expected',
+                                    {},
+                                    'Erfolgreiche Anmeldung über Unternehmens-SSO (OIDC/SAML)'
+                                ),
+                            },
+                            {
+                                title: t('blueprint_designer.test_tc_net_title', {}, 'Netzwerk- & Firewall-Konnektivität'),
+                                expected: t(
+                                    'blueprint_designer.test_tc_net_expected',
+                                    {},
+                                    'Vollständige Erreichbarkeit aller benötigten Endpunkte'
+                                ),
+                            },
+                            {
+                                title: t('blueprint_designer.test_tc_rbac_title', {}, 'Berechtigungs- & Rollenmodell'),
+                                expected: t(
+                                    'blueprint_designer.test_tc_rbac_expected',
+                                    {},
+                                    'Rollenkonzept entspricht Minimal-Privilegien und greift fehlerfrei'
+                                ),
+                            },
                         ],
                     },
                     {
                         gate_key: 'test_functional_integration',
-                        title: 'Fachliche Integration & Schnittstellen',
+                        title: t('blueprint_designer.test_gate_int_title', {}, 'Fachliche Integration & Schnittstellen'),
                         assignee_type: 'requester',
                         assignee_value: 'requester',
                         required_approvals_count: 1,
@@ -3189,20 +3728,38 @@ export function initProcurementBlueprintDesigner() {
                         form_schema: [
                             {
                                 key: 'integration_test_summary',
-                                label: 'Zusammenfassung der Integrationsprüfung',
+                                label: t('blueprint_designer.test_gate_int_q_label', {}, 'Zusammenfassung der Integrationsprüfung'),
                                 type: 'textarea',
                                 required: true,
-                                placeholder: 'Bewertung des Datenflusses und der Schnittstellen zu vor- und nachgelagerten Systemen',
+                                placeholder: t(
+                                    'blueprint_designer.test_gate_int_q_ph',
+                                    {},
+                                    'Bewertung des Datenflusses und der Schnittstellen zu vor- und nachgelagerten Systemen'
+                                ),
                             },
                         ],
                         default_test_cases: [
-                            { title: 'Datenfluss & Schnittstellen', expected: 'Datenaustausch mit vor- und nachgelagerten Systemen funktioniert' },
-                            { title: 'Import- & Exportfunktionen', expected: 'Dateiexporte und -importe werden korrekt verarbeitet' },
+                            {
+                                title: t('blueprint_designer.test_tc_data_title', {}, 'Datenfluss & Schnittstellen'),
+                                expected: t(
+                                    'blueprint_designer.test_tc_data_expected',
+                                    {},
+                                    'Datenaustausch mit vor- und nachgelagerten Systemen funktioniert'
+                                ),
+                            },
+                            {
+                                title: t('blueprint_designer.test_tc_impexp_title', {}, 'Import- & Exportfunktionen'),
+                                expected: t(
+                                    'blueprint_designer.test_tc_impexp_expected',
+                                    {},
+                                    'Dateiexporte und -importe werden korrekt verarbeitet'
+                                ),
+                            },
                         ],
                     },
                     {
                         gate_key: 'test_functional_features',
-                        title: 'Fachliche Funktion & Kernanwendungsfälle',
+                        title: t('blueprint_designer.test_gate_func_title', {}, 'Fachliche Funktion & Kernanwendungsfälle'),
                         assignee_type: 'requester',
                         assignee_value: 'requester',
                         required_approvals_count: 1,
@@ -3213,15 +3770,33 @@ export function initProcurementBlueprintDesigner() {
                         form_schema: [
                             {
                                 key: 'functional_test_summary',
-                                label: 'Zusammenfassung der Funktionsprüfung',
+                                label: t('blueprint_designer.test_gate_func_q_label', {}, 'Zusammenfassung der Funktionsprüfung'),
                                 type: 'textarea',
                                 required: true,
-                                placeholder: 'Bewertung der Fachlogik, Bedienbarkeit und Eignung für den Fachbereich',
+                                placeholder: t(
+                                    'blueprint_designer.test_gate_func_q_ph',
+                                    {},
+                                    'Bewertung der Fachlogik, Bedienbarkeit und Eignung für den Fachbereich'
+                                ),
                             },
                         ],
                         default_test_cases: [
-                            { title: 'Kern-Geschäftslogik & Abläufe', expected: 'Fachliche Standardabläufe lassen sich fehlerfrei durchführen' },
-                            { title: 'Benutzeroberfläche & Bedienbarkeit', expected: 'Oberfläche entspricht den fachlichen Anforderungen' },
+                            {
+                                title: t('blueprint_designer.test_tc_logic_title', {}, 'Kern-Geschäftslogik & Abläufe'),
+                                expected: t(
+                                    'blueprint_designer.test_tc_logic_expected',
+                                    {},
+                                    'Fachliche Standardabläufe lassen sich fehlerfrei durchführen'
+                                ),
+                            },
+                            {
+                                title: t('blueprint_designer.test_tc_ui_title', {}, 'Benutzeroberfläche & Bedienbarkeit'),
+                                expected: t(
+                                    'blueprint_designer.test_tc_ui_expected',
+                                    {},
+                                    'Oberfläche entspricht den fachlichen Anforderungen'
+                                ),
+                            },
                         ],
                     },
                 ],
@@ -3242,8 +3817,8 @@ export function initProcurementBlueprintDesigner() {
     }
 
     document.addEventListener('click', (ev) => {
-        const t = ev.target;
-        const btn = t.closest('button') || t;
+        const targetEl = ev.target;
+        const btn = targetEl.closest('button') || targetEl;
 
         if (btn.hasAttribute('data-bp-modal-close')) {
             closeModal(btn.closest('.sa-modal-backdrop'));
@@ -3254,7 +3829,11 @@ export function initProcurementBlueprintDesigner() {
             const isOpen = outlineSidebar.classList.toggle('is-mobile-open');
             btn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
             const lbl = btn.querySelector('.bp-outline-mobile-toggle-label');
-            if (lbl) lbl.textContent = isOpen ? 'Ausblenden' : 'Anzeigen';
+            if (lbl) {
+                lbl.textContent = isOpen
+                    ? t('blueprint_designer.outline_mobile_hide', {}, 'Ausblenden')
+                    : t('blueprint_designer.outline_mobile_show', {}, 'Anzeigen');
+            }
             return;
         }
 
@@ -3313,8 +3892,11 @@ export function initProcurementBlueprintDesigner() {
                 else collapsedStageObjs.delete(stageObj);
                 cardEl.classList.toggle('is-collapsed', nowCollapsed);
                 btn.setAttribute('aria-expanded', !nowCollapsed ? 'true' : 'false');
-                btn.setAttribute('title', nowCollapsed ? 'Phase aufklappen' : 'Phase einklappen');
-                btn.setAttribute('aria-label', nowCollapsed ? 'Phase aufklappen' : 'Phase einklappen');
+                const stageLbl = nowCollapsed
+                    ? t('blueprint_designer.stage_expand', {}, 'Phase aufklappen')
+                    : t('blueprint_designer.stage_collapse', {}, 'Phase einklappen');
+                btn.setAttribute('title', stageLbl);
+                btn.setAttribute('aria-label', stageLbl);
                 btn.innerHTML = nowCollapsed ? SVG_ICONS.chevronRight : SVG_ICONS.chevronDown;
                 updateToggleAllButtonsLabel();
                 scheduleScrollspyUpdate();
@@ -3335,8 +3917,11 @@ export function initProcurementBlueprintDesigner() {
                 const toggleBtn = gateCardEl.querySelector('.btn-toggle-gate-collapse');
                 if (toggleBtn) {
                     toggleBtn.setAttribute('aria-expanded', !nowCollapsedG ? 'true' : 'false');
-                    toggleBtn.setAttribute('title', nowCollapsedG ? 'Gate aufklappen' : 'Gate einklappen');
-                    toggleBtn.setAttribute('aria-label', nowCollapsedG ? 'Gate aufklappen' : 'Gate einklappen');
+                    const gateLbl = nowCollapsedG
+                        ? t('blueprint_designer.gate_expand', {}, 'Gate aufklappen')
+                        : t('blueprint_designer.gate_collapse', {}, 'Gate einklappen');
+                    toggleBtn.setAttribute('title', gateLbl);
+                    toggleBtn.setAttribute('aria-label', gateLbl);
                     toggleBtn.innerHTML = nowCollapsedG ? SVG_ICONS.chevronRight : SVG_ICONS.chevronDown;
                 }
                 scheduleScrollspyUpdate();
@@ -3411,7 +3996,7 @@ export function initProcurementBlueprintDesigner() {
             const sIdx = parseInt(btn.getAttribute('data-sidx'), 10);
             stagesDef[sIdx].gates.push({
                 gate_key: 'gate_' + (sIdx + 1) + '_' + (stagesDef[sIdx].gates.length + 1),
-                title: 'Weiteres Prüf-Gate',
+                title: t('blueprint_designer.default_additional_gate_title', {}, 'Weiteres Prüf-Gate'),
                 assignee_type: 'role',
                 assignee_value: 'revisor',
                 required: true,
@@ -3442,12 +4027,12 @@ export function initProcurementBlueprintDesigner() {
             const nextF = stagesDef[sIdx3].gates[gIdx3].form_schema.length + 1;
             stagesDef[sIdx3].gates[gIdx3].form_schema.push({
                 key: 'gate_q_' + nextF,
-                label: 'Neue Prüffrage #' + nextF,
+                label: t('blueprint_designer.default_gate_q_label', { num: nextF }, 'Neue Prüffrage #' + nextF),
                 type: 'select',
                 required: true,
                 options: [
-                    { value: 'ok', label: 'Konform / Erfüllt' },
-                    { value: 'conditions', label: 'Mit Auflagen' },
+                    { value: 'ok', label: t('blueprint_designer.default_opt_compliant', {}, 'Konform / Erfüllt') },
+                    { value: 'conditions', label: t('blueprint_designer.default_opt_with_cond', {}, 'Mit Auflagen') },
                 ],
             });
             renderStages();
@@ -3471,8 +4056,8 @@ export function initProcurementBlueprintDesigner() {
             }
             const nextTc = stagesDef[sIdxTc].gates[gIdxTc].default_test_cases.length + 1;
             stagesDef[sIdxTc].gates[gIdxTc].default_test_cases.push({
-                title: 'Neuer Testfall #' + nextTc,
-                expected: 'Erwartetes Verhalten dokumentieren',
+                title: t('blueprint_designer.default_new_tc_title', { num: nextTc }, 'Neuer Testfall #' + nextTc),
+                expected: t('blueprint_designer.default_new_tc_expected', {}, 'Erwartetes Verhalten dokumentieren'),
             });
             renderStages();
             syncFromDom();
@@ -3547,8 +4132,10 @@ export function initProcurementBlueprintDesigner() {
                 const curG = stagesDef[sIdxEd].gates[gIdxEd];
                 activeDepsTarget.tempDeps = Array.isArray(curG.depends_on_gate_keys) ? curG.depends_on_gate_keys.slice() : [];
                 document.getElementById('modal-deps-target-title').textContent = curG.title || curG.gate_key;
-                document.getElementById('modal-deps-target-key').textContent = '(' + (curG.gate_key || 'kein Key') + ')';
-                document.getElementById('modal-deps-target-stage').textContent = stagesDef[sIdxEd].title || 'Phase #' + (sIdxEd + 1);
+                document.getElementById('modal-deps-target-key').textContent =
+                    '(' + (curG.gate_key || t('blueprint_designer.deps_no_key', {}, 'kein Key')) + ')';
+                document.getElementById('modal-deps-target-stage').textContent =
+                    stagesDef[sIdxEd].title || t('blueprint_designer.stage_fallback_hash', { num: sIdxEd + 1 }, 'Phase #' + (sIdxEd + 1));
                 const filterInpEl = document.getElementById('modal-deps-filter');
                 if (filterInpEl) filterInpEl.value = '';
                 renderModalDepsList();
@@ -3618,8 +4205,8 @@ export function initProcurementBlueprintDesigner() {
                 });
                 renderModalDepsList();
             }
-        } else if (t.closest('.modal-dep-item')) {
-            const depItem = t.closest('.modal-dep-item');
+        } else if (targetEl.closest('.modal-dep-item')) {
+            const depItem = targetEl.closest('.modal-dep-item');
             const depKey = depItem.getAttribute('data-key');
             const idx2 = activeDepsTarget.tempDeps.indexOf(depKey);
             if (idx2 > -1) activeDepsTarget.tempDeps.splice(idx2, 1);
@@ -3759,7 +4346,10 @@ export function initProcurementBlueprintDesigner() {
                 const spanEl = outlineList.querySelector(
                     '.bp-outline-stage[data-outline-sidx="' + sIdxLive + '"] .bp-outline-label-text'
                 );
-                if (spanEl) spanEl.textContent = ev.target.value.trim() || 'Phase ' + (sIdxLive + 1);
+                if (spanEl) {
+                    spanEl.textContent =
+                        ev.target.value.trim() || t('blueprint_designer.stage_fallback', { num: sIdxLive + 1 }, 'Phase ' + (sIdxLive + 1));
+                }
             }
         } else if (ev.target.classList.contains('gate-title') || ev.target.classList.contains('gate-key')) {
             const sIdxLiveG = parseInt(ev.target.getAttribute('data-sidx'), 10);
@@ -3777,7 +4367,9 @@ export function initProcurementBlueprintDesigner() {
                 const liveKey = keyInput ? keyInput.value.trim() : '';
                 const hdrTitle = gateCard.querySelector('.bp-gate-header-title');
                 const hdrKey = gateCard.querySelector('.bp-gate-header-key');
-                if (hdrTitle) hdrTitle.textContent = liveTitle || 'Neues Prüf-Gate';
+                if (hdrTitle) {
+                    hdrTitle.textContent = liveTitle || t('blueprint_designer.gate_new_title_fallback', {}, 'Neues Prüf-Gate');
+                }
                 if (hdrKey) hdrKey.textContent = liveKey;
 
                 if (outlineList) {
@@ -3788,7 +4380,10 @@ export function initProcurementBlueprintDesigner() {
                             gIdxLiveG +
                             '"] .bp-outline-label-text'
                     );
-                    if (outSpan) outSpan.textContent = liveTitle || liveKey || 'Gate ' + (gIdxLiveG + 1);
+                    if (outSpan) {
+                        outSpan.textContent =
+                            liveTitle || liveKey || t('blueprint_designer.gate_fallback', { num: gIdxLiveG + 1 }, 'Gate ' + (gIdxLiveG + 1));
+                    }
                 }
             }
         } else if (ev.target.classList.contains('gate-cond-val-text') || ev.target.classList.contains('gate-cond-custom-field')) {
@@ -3852,7 +4447,11 @@ export function initProcurementBlueprintDesigner() {
             parsed = JSON.parse(rawJsonEl.value);
         } catch (err) {
             if (jsonAlert) {
-                jsonAlert.textContent = 'Ungültige JSON-Syntax: ' + err.message;
+                jsonAlert.textContent = t(
+                    'blueprint_designer.json_invalid_syntax',
+                    { message: err.message },
+                    'Ungültige JSON-Syntax: ' + err.message
+                );
                 jsonAlert.style.display = 'block';
             }
             return false;
@@ -3860,7 +4459,11 @@ export function initProcurementBlueprintDesigner() {
 
         if (typeof parsed !== 'object' || parsed === null) {
             if (jsonAlert) {
-                jsonAlert.textContent = 'Das JSON muss ein valides JSON-Objekt sein.';
+                jsonAlert.textContent = t(
+                    'blueprint_designer.json_must_be_object',
+                    {},
+                    'Das JSON muss ein valides JSON-Objekt sein.'
+                );
                 jsonAlert.style.display = 'block';
             }
             return false;
@@ -3914,7 +4517,7 @@ export function initProcurementBlueprintDesigner() {
         if (btnModeJson) btnModeJson.className = 'btn btn-sm btn-outline';
         if (modeBadge) {
             modeBadge.className = 'badge badge-info';
-            modeBadge.textContent = 'Visueller Designer';
+            modeBadge.textContent = t('blueprint_designer.mode_visual', {}, 'Visueller Designer');
         }
         scheduleScrollspyUpdate();
     }
@@ -3932,7 +4535,7 @@ export function initProcurementBlueprintDesigner() {
         if (btnModeVisual) btnModeVisual.className = 'btn btn-sm btn-outline';
         if (modeBadge) {
             modeBadge.className = 'badge badge-warning';
-            modeBadge.textContent = 'JSON-Code-Editor aktiv';
+            modeBadge.textContent = t('blueprint_designer.mode_json', {}, 'JSON-Code-Editor aktiv');
         }
         if (rawJsonEl) rawJsonEl.focus();
     }
@@ -3955,10 +4558,14 @@ export function initProcurementBlueprintDesigner() {
                 const obj = JSON.parse(rawJsonEl.value);
                 rawJsonEl.value = JSON.stringify(obj, null, 2);
                 if (jsonAlert) jsonAlert.style.display = 'none';
-                toast.success('JSON wurde erfolgreich formatiert.');
+                toast.success(t('blueprint_designer.json_formatted', {}, 'JSON wurde erfolgreich formatiert.'));
             } catch (err) {
                 if (jsonAlert) {
-                    jsonAlert.textContent = 'Syntaxfehler: ' + err.message;
+                    jsonAlert.textContent = t(
+                        'blueprint_designer.json_syntax_error',
+                        { message: err.message },
+                        'Syntaxfehler: ' + err.message
+                    );
                     jsonAlert.style.display = 'block';
                 }
             }
@@ -3971,10 +4578,14 @@ export function initProcurementBlueprintDesigner() {
             try {
                 JSON.parse(rawJsonEl.value);
                 if (jsonAlert) jsonAlert.style.display = 'none';
-                toast.success('JSON ist syntaktisch fehlerfrei.');
+                toast.success(t('blueprint_designer.json_valid', {}, 'JSON ist syntaktisch fehlerfrei.'));
             } catch (err) {
                 if (jsonAlert) {
-                    jsonAlert.textContent = 'Syntaxfehler: ' + err.message;
+                    jsonAlert.textContent = t(
+                        'blueprint_designer.json_syntax_error',
+                        { message: err.message },
+                        'Syntaxfehler: ' + err.message
+                    );
                     jsonAlert.style.display = 'block';
                 }
             }
@@ -3987,12 +4598,12 @@ export function initProcurementBlueprintDesigner() {
             const val = rawJsonEl ? rawJsonEl.value : '';
             if (navigator.clipboard && navigator.clipboard.writeText) {
                 navigator.clipboard.writeText(val).then(() => {
-                    toast.success('Blueprint-JSON in die Zwischenablage kopiert.');
+                    toast.success(t('blueprint_designer.json_copied', {}, 'Blueprint-JSON in die Zwischenablage kopiert.'));
                 });
             } else if (rawJsonEl) {
                 rawJsonEl.select();
                 document.execCommand('copy');
-                toast.success('Blueprint-JSON in die Zwischenablage kopiert.');
+                toast.success(t('blueprint_designer.json_copied', {}, 'Blueprint-JSON in die Zwischenablage kopiert.'));
             }
         });
     }
@@ -4010,7 +4621,9 @@ export function initProcurementBlueprintDesigner() {
         });
 
         if (checkedItems.length === 0 && checkboxes.length > 0) {
-            toast.warning('Mindestens ein Service-Center muss freigegeben bleiben.');
+            toast.warning(
+                t('blueprint_designer.sc_min_one_warning', {}, 'Mindestens ein Service-Center muss freigegeben bleiben.')
+            );
             checkboxes[0].checked = true;
             checkedItems.push({
                 id: checkboxes[0].value,
@@ -4058,14 +4671,26 @@ export function initProcurementBlueprintDesigner() {
         const scCheckboxes = document.querySelectorAll('.allowed-sc-checkbox:checked');
         if (scCheckboxes.length === 0) {
             ev.preventDefault();
-            toast.error('Bitte wähle mindestens ein freigegebenes Service-Center für diesen Blueprint aus.');
+            toast.error(
+                t(
+                    'blueprint_designer.sc_min_one_error',
+                    {},
+                    'Bitte wähle mindestens ein freigegebenes Service-Center für diesen Blueprint aus.'
+                )
+            );
             return;
         }
 
         if (currentMode === 'json') {
             if (!applyJsonEditorToState()) {
                 ev.preventDefault();
-                toast.error('Das Formular kann nicht gespeichert werden, da das Blueprint-JSON Syntaxfehler enthält.');
+                toast.error(
+                    t(
+                        'blueprint_designer.submit_json_error',
+                        {},
+                        'Das Formular kann nicht gespeichert werden, da das Blueprint-JSON Syntaxfehler enthält.'
+                    )
+                );
             }
         } else {
             syncFromDom();

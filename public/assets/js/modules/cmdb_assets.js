@@ -4,6 +4,7 @@
  */
 
 import { buildSafeInternalUrl } from './forms.js';
+import { t } from './i18n.js';
 
 function parseJsonAttr(el, attrName, fallback) {
     if (!el) return fallback;
@@ -67,7 +68,7 @@ export function initCmdbAttributeForms() {
                     input.checked = Boolean(val);
 
                     const textSpan = document.createElement('span');
-                    textSpan.textContent = 'Aktiv / Ja';
+                    textSpan.textContent = t('cmdb.checkbox_active_yes', {}, 'Aktiv / Ja');
 
                     checkLabel.appendChild(input);
                     checkLabel.appendChild(textSpan);
@@ -94,7 +95,7 @@ export function initCmdbAttributeForms() {
 
                         const defaultOpt = document.createElement('option');
                         defaultOpt.value = '';
-                        defaultOpt.textContent = '– Bitte wählen –';
+                        defaultOpt.textContent = t('cmdb.select_placeholder', {}, '– Bitte wählen –');
                         select.appendChild(defaultOpt);
 
                         (Array.isArray(f.options) ? f.options : []).forEach((opt) => {
@@ -397,7 +398,7 @@ export function initDataTemplateMapping() {
         sourceInput.name = `mappings[${idx}][source_column]`;
         sourceInput.className = 'form-control form-control-sm';
         sourceInput.required = true;
-        sourceInput.placeholder = 'Spaltenname in Datei';
+        sourceInput.placeholder = t('cmdb.mapping_source_ph', {}, 'Spaltenname in Datei');
         tdSource.appendChild(sourceInput);
 
         const tdTarget = document.createElement('td');
@@ -418,7 +419,7 @@ export function initDataTemplateMapping() {
         defaultInput.type = 'text';
         defaultInput.name = `mappings[${idx}][default_value]`;
         defaultInput.className = 'form-control form-control-sm';
-        defaultInput.placeholder = 'Optional';
+        defaultInput.placeholder = t('cmdb.mapping_default_ph', {}, 'Optional');
         tdDefault.appendChild(defaultInput);
 
         const tdReq = document.createElement('td');
@@ -434,7 +435,7 @@ export function initDataTemplateMapping() {
         const removeBtn = document.createElement('button');
         removeBtn.type = 'button';
         removeBtn.className = 'btn btn-sm btn-ghost text-danger btn-remove-mapping';
-        removeBtn.title = 'Entfernen';
+        removeBtn.title = t('cmdb.mapping_remove_title', {}, 'Entfernen');
 
         const existingIcon = tbody.querySelector('.btn-remove-mapping svg');
         if (existingIcon) {
@@ -460,7 +461,9 @@ export function initDataTemplateMapping() {
         if (tbody.querySelectorAll('tr').length > 1) {
             if (tr) tr.remove();
         } else {
-            window.ServiceAnker?.toast?.warning('Mindestens eine Zuordnungszeile muss bestehen bleiben.');
+            window.ServiceAnker?.toast?.warning(
+                t('cmdb.mapping_min_one_warning', {}, 'Mindestens eine Zuordnungszeile muss bestehen bleiben.')
+            );
         }
     });
 }
