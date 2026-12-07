@@ -1,4 +1,5 @@
 <?php
+declare(strict_types=1);
 /**
  * @var list<\App\Models\AppProcurementRequest> $requests
  * @var string $selectedStatus
@@ -14,15 +15,15 @@
 <!-- 1. Einheitliche Seiten-Aktionsleiste mit Schnellansichts-Tabs links & Aktionen rechts -->
 <div class="page-toolbar">
     <div class="page-toolbar-left">
-        <nav class="proc-tabs" aria-label="Schnellansichten">
+        <nav class="proc-tabs" aria-label="<?= _e('procurement.index.tabs_aria') ?>">
             <a href="/app-procurement?tab=all<?= $selectedStatus !== '' ? '&status=' . urlencode($selectedStatus) : '' ?><?= $searchQuery !== '' ? '&q=' . urlencode($searchQuery) : '' ?>"
                class="proc-tab-link <?= ($activeTab === 'all' || $activeTab === '') ? 'is-active' : '' ?>">
-                Alle Verfahren
+                <?= _e('procurement.index.tab_all') ?>
             </a>
 
             <a href="/app-procurement?tab=pending<?= $selectedStatus !== '' ? '&status=' . urlencode($selectedStatus) : '' ?><?= $searchQuery !== '' ? '&q=' . urlencode($searchQuery) : '' ?>"
                class="proc-tab-link <?= $activeTab === 'pending' ? 'is-active' : '' ?>">
-                <?= svg_icon('zap') ?> Meine offenen Prüfungen
+                <?= svg_icon('zap') ?> <?= _e('procurement.index.tab_pending') ?>
                 <?php if (!empty($pendingCount)): ?>
                     <span class="badge badge-warning"><?= e((string) $pendingCount) ?></span>
                 <?php endif; ?>
@@ -30,25 +31,25 @@
 
             <a href="/app-procurement?tab=mine<?= $selectedStatus !== '' ? '&status=' . urlencode($selectedStatus) : '' ?><?= $searchQuery !== '' ? '&q=' . urlencode($searchQuery) : '' ?>"
                class="proc-tab-link <?= $activeTab === 'mine' ? 'is-active' : '' ?>">
-                Nur meine Anträge
+                <?= _e('procurement.index.tab_mine') ?>
             </a>
         </nav>
     </div>
 
     <div class="page-toolbar-right action-group">
         <?php if (\App\Core\Session::hasPermission('procurement.reporting') || \App\Core\Session::get('role_slug') === 'admin'): ?>
-            <a href="/app-procurement/reporting" class="btn btn-outline btn-sm" title="Frist- &amp; Prozessauswertung">
-                <?= svg_icon('pie-chart') ?> Auswertung
+            <a href="/app-procurement/reporting" class="btn btn-outline btn-sm" title="<?= _e('procurement.index.btn_reporting_title') ?>">
+                <?= svg_icon('pie-chart') ?> <?= _e('procurement.index.btn_reporting') ?>
             </a>
         <?php endif; ?>
         <?php if ($canManageBlueprints): ?>
-            <a href="/admin/app-procurement/blueprints" class="btn btn-outline btn-sm" title="Prozessvorlagen verwalten" aria-label="Prozessvorlagen verwalten">
-                <?= svg_icon('sliders') ?> Vorlagen
+            <a href="/admin/app-procurement/blueprints" class="btn btn-outline btn-sm" title="<?= _e('procurement.index.btn_blueprints_title') ?>" aria-label="<?= _e('procurement.index.btn_blueprints_title') ?>">
+                <?= svg_icon('sliders') ?> <?= _e('procurement.index.btn_blueprints') ?>
             </a>
         <?php endif; ?>
         <?php if (\App\Core\Session::hasPermission('procurement.create') || \App\Core\Session::get('role_slug') === 'admin'): ?>
             <a href="/app-procurement/create" class="btn btn-primary btn-sm">
-                <?= svg_icon('plus') ?> Neue Anwendung beantragen
+                <?= svg_icon('plus') ?> <?= _e('procurement.index.btn_new') ?>
             </a>
         <?php endif; ?>
     </div>
@@ -60,16 +61,16 @@
         <input type="hidden" name="tab" value="<?= e($activeTab) ?>">
 
         <div class="form-group filter-field-search">
-            <label for="f_q">Suche</label>
+            <label for="f_q"><?= _e('procurement.index.filter_search_label') ?></label>
             <input type="text" id="f_q" name="q" class="form-control form-control-sm"
-                   placeholder="z. B. APP-2026, Office …"
+                   placeholder="<?= _e('procurement.index.filter_search_placeholder') ?>"
                    value="<?= e($searchQuery) ?>">
         </div>
 
         <div class="form-group filter-field">
-            <label for="f_status">Status</label>
+            <label for="f_status"><?= _e('procurement.index.filter_status_label') ?></label>
             <select id="f_status" name="status" class="form-control form-control-sm" data-submit-on-change="true">
-                <option value="">– Alle Status –</option>
+                <option value=""><?= _e('procurement.common.all_statuses') ?></option>
                 <?php foreach ($statuses as $st): ?>
                     <option value="<?= e($st->value) ?>" <?= $selectedStatus === $st->value ? 'selected' : '' ?>>
                         <?= e($st->label()) ?>
@@ -80,10 +81,10 @@
 
         <div class="filter-actions">
             <button type="submit" class="btn btn-secondary btn-sm">
-                <?= svg_icon('search') ?> Filtern
+                <?= svg_icon('search') ?> <?= _e('procurement.common.filter') ?>
             </button>
             <?php if ($selectedStatus !== '' || $searchQuery !== '' || ($activeTab !== 'all' && $activeTab !== '')): ?>
-                <a href="/app-procurement" class="btn btn-outline btn-sm">Zurücksetzen</a>
+                <a href="/app-procurement" class="btn btn-outline btn-sm"><?= _e('procurement.common.reset') ?></a>
             <?php endif; ?>
         </div>
     </form>
@@ -95,19 +96,19 @@
         <table class="table table-hover mb-0">
             <thead>
                 <tr>
-                    <th>Vorgangs-Nr.</th>
-                    <th>Anwendung</th>
-                    <th>Antragsteller</th>
-                    <th>Bearbeitungsfrist</th>
-                    <th>Status</th>
-                    <th class="text-right">Aktionen</th>
+                    <th><?= _e('procurement.index.col_request_number') ?></th>
+                    <th><?= _e('procurement.index.col_application') ?></th>
+                    <th><?= _e('procurement.index.col_requester') ?></th>
+                    <th><?= _e('procurement.index.col_sla') ?></th>
+                    <th><?= _e('procurement.index.col_status') ?></th>
+                    <th class="text-right"><?= _e('procurement.index.col_actions') ?></th>
                 </tr>
             </thead>
             <tbody>
                 <?php if ($requests === []): ?>
                     <tr>
                         <td colspan="6" class="text-center text-muted">
-                            Keine Beschaffungsverfahren gefunden. Starte ein neues Verfahren über „Neue Anwendung beantragen“.
+                            <?= _e('procurement.index.empty') ?>
                         </td>
                     </tr>
                 <?php else: ?>
@@ -127,18 +128,18 @@
                                 </a>
                             </td>
                             <td>
-                                <?= e($req->requesterName ?? ('Benutzer #' . $req->requesterUserId)) ?>
+                                <?= e($req->requesterName ?? __('procurement.common.user_fallback', ['id' => $req->requesterUserId])) ?>
                                 <?php if ($req->serviceCenterName): ?>
                                     <div class="text-muted small"><?= e($req->serviceCenterName) ?></div>
                                 <?php endif; ?>
                             </td>
                             <td>
                                 <?php if ($req->status === \App\Enums\ProcurementStatus::DRAFT): ?>
-                                    <span class="badge badge-neutral">Keine Frist</span>
-                                    <div class="text-muted small">Entwurf</div>
+                                    <span class="badge badge-neutral"><?= _e('procurement.index.sla_none') ?></span>
+                                    <div class="text-muted small"><?= _e('procurement.index.sla_draft') ?></div>
                                 <?php elseif ($req->isSlaPaused() || $req->status === \App\Enums\ProcurementStatus::CLARIFICATION_NEEDED): ?>
-                                    <span class="badge badge-warning">Frist pausiert</span>
-                                    <div class="text-muted small">Rückfrage offen</div>
+                                    <span class="badge badge-warning"><?= _e('procurement.index.sla_paused') ?></span>
+                                    <div class="text-muted small"><?= _e('procurement.index.sla_clarification_open') ?></div>
                                 <?php elseif ($req->status === \App\Enums\ProcurementStatus::COMPLETED): ?>
                                     <?php
                                     $isBreached = $req->getSlaStatus() === \App\Enums\ProcurementSlaStatus::BREACHED;
@@ -146,11 +147,11 @@
                                     $pct = (int) round($req->getSlaConsumedPercentage());
                                     ?>
                                     <span class="badge <?= $isBreached ? 'badge-danger' : 'badge-success' ?>">
-                                        <?= $isBreached ? 'Frist überschritten' : 'Frist eingehalten' ?>
+                                        <?= $isBreached ? _e('procurement.index.sla_breached') : _e('procurement.index.sla_met') ?>
                                     </span>
-                                    <div class="text-muted small"><?= e((string) $pct) ?> % ausgeschöpft (<?= e((string) $netDays) ?> Tage)</div>
+                                    <div class="text-muted small"><?= _e('procurement.index.sla_consumed_days', ['pct' => $pct, 'days' => $netDays]) ?></div>
                                 <?php elseif ($req->status === \App\Enums\ProcurementStatus::REJECTED || $req->status === \App\Enums\ProcurementStatus::CANCELLED): ?>
-                                    <span class="badge badge-neutral">Beendet</span>
+                                    <span class="badge badge-neutral"><?= _e('procurement.index.sla_ended') ?></span>
                                 <?php else: ?>
                                     <?php
                                     $slaStat = $req->getSlaStatus();
@@ -168,9 +169,9 @@
                                         <div class="proc-progress-fill <?= e($barMod) ?>" style="width: <?= e((string) $pct) ?>%;"></div>
                                     </div>
                                     <?php if ($slaStat === \App\Enums\ProcurementSlaStatus::BREACHED): ?>
-                                        <div class="small text-danger">+<?= e((string) max(1, $netDays - $targetDays)) ?> Tage Verzug</div>
+                                        <div class="small text-danger"><?= _e('procurement.index.sla_overdue_days', ['days' => max(1, $netDays - $targetDays)]) ?></div>
                                     <?php else: ?>
-                                        <div class="text-muted small">Tag <?= e((string) max(1, $netDays)) ?> von <?= e((string) $targetDays) ?></div>
+                                        <div class="text-muted small"><?= _e('procurement.index.sla_day_progress', ['current' => max(1, $netDays), 'target' => $targetDays]) ?></div>
                                     <?php endif; ?>
                                 <?php endif; ?>
                             </td>
@@ -181,15 +182,15 @@
                             </td>
                             <td class="text-right" style="white-space: nowrap;">
                                 <?php if ($req->status === \App\Enums\ProcurementStatus::DRAFT): ?>
-                                    <a href="/app-procurement/<?= e((string) $req->id) ?>/edit" class="btn btn-outline btn-sm" title="Entwurf weiterbearbeiten">
-                                        <?= svg_icon('edit') ?> Bearbeiten
+                                    <a href="/app-procurement/<?= e((string) $req->id) ?>/edit" class="btn btn-outline btn-sm" title="<?= _e('procurement.index.btn_edit_title') ?>">
+                                        <?= svg_icon('edit') ?> <?= _e('procurement.common.edit') ?>
                                     </a>
                                 <?php endif; ?>
                                 <a href="/app-procurement/<?= e((string) $req->id) ?>" class="btn btn-outline btn-sm">
-                                    Öffnen
+                                    <?= _e('procurement.common.open') ?>
                                 </a>
-                                <a href="/app-procurement/<?= e((string) $req->id) ?>/pdf" class="btn btn-outline btn-sm" title="Beschaffungs-PDF herunterladen">
-                                    <?= svg_icon('file-text') ?> PDF
+                                <a href="/app-procurement/<?= e((string) $req->id) ?>/pdf" class="btn btn-outline btn-sm" title="<?= _e('procurement.index.btn_pdf_title') ?>">
+                                    <?= svg_icon('file-text') ?> <?= _e('procurement.index.btn_pdf') ?>
                                 </a>
                             </td>
                         </tr>

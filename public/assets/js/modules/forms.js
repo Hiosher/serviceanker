@@ -1,3 +1,5 @@
+import { t } from './i18n.js';
+
 /**
  * Stellt sicher, dass Pflichtfeld-Sternchen in allen <label>-Elementen
  * der Anwendung einheitlich rot (--danger) gerendert werden.
@@ -267,7 +269,7 @@ export function initDeclarativeUiActions() {
             if (textToCopy && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
                 navigator.clipboard.writeText(textToCopy).then(() => {
                     if (window.ServiceAnker && window.ServiceAnker.toast) {
-                        window.ServiceAnker.toast.success('In die Zwischenablage kopiert.');
+                        window.ServiceAnker.toast.success(t('common.copied', {}, 'In die Zwischenablage kopiert.'));
                     }
                 });
             }

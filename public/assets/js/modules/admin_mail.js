@@ -3,6 +3,7 @@
  */
 import { apiRequest } from './api.js';
 import { confirm, prompt, toast } from './modal.js';
+import { t } from './i18n.js';
 
 export function initAdminMail() {
     const root = document.querySelector('[data-admin-mail-root]');
@@ -113,7 +114,7 @@ export function initAdminMail() {
     const testAlert = document.getElementById('test-connection-alert');
 
     if (btnTestGraph) {
-        const originalGraphBtnLabel = btnTestGraph.textContent.trim() || 'Verbindung testen';
+        const originalGraphBtnLabel = btnTestGraph.textContent.trim() || t('admin_mail.test_connection');
         btnTestGraph.addEventListener('click', async () => {
             const tenantId = document.getElementById('tenant_id')?.value || '';
             const clientId = document.getElementById('client_id')?.value || '';
@@ -126,7 +127,7 @@ export function initAdminMail() {
             const accountId = document.getElementById('account_id')?.value || '';
 
             btnTestGraph.disabled = true;
-            btnTestGraph.textContent = 'Verbindung wird geprüft...';
+            btnTestGraph.textContent = t('admin_mail.testing_connection');
             if (testSpinner) testSpinner.classList.remove('d-none');
             if (testAlert) testAlert.classList.add('d-none');
 
@@ -143,11 +144,11 @@ export function initAdminMail() {
                     },
                 });
 
-                const msg = data?.message || 'Verbindung erfolgreich geprüft.';
+                const msg = data?.message || t('admin_mail.connection_success');
                 showFeedback('test-connection-alert', true, msg);
                 toast.success(msg);
             } catch (err) {
-                const errMsg = err.message || 'Verbindungstest fehlgeschlagen.';
+                const errMsg = err.message || t('admin_mail.connection_failed');
                 showFeedback('test-connection-alert', false, errMsg);
                 toast.error(errMsg);
             } finally {
@@ -164,20 +165,20 @@ export function initAdminMail() {
             const accountId = btn.getAttribute('data-account-id');
             if (!accountId) return;
 
-            const originalLabel = btn.textContent.trim() || 'Abrufen';
+            const originalLabel = btn.textContent.trim() || t('admin_mail.poll_default');
             btn.disabled = true;
-            btn.textContent = 'Wird abgerufen...';
+            btn.textContent = t('admin_mail.polling');
 
             try {
                 const data = await apiRequest(`/api/admin/mail-accounts/${encodeURIComponent(accountId)}/poll-now`, {
                     method: 'POST',
                 });
-                const msg = data?.message || 'Abruf abgeschlossen.';
+                const msg = data?.message || t('admin_mail.poll_done');
                 showFeedback('mail-accounts-alert', true, msg);
                 toast.success(msg);
                 setTimeout(() => window.location.reload(), 1500);
             } catch (err) {
-                const errMsg = err.message || 'Abruf fehlgeschlagen.';
+                const errMsg = err.message || t('admin_mail.poll_failed');
                 showFeedback('mail-accounts-alert', false, errMsg);
                 toast.error(errMsg);
                 btn.disabled = false;
@@ -202,7 +203,9 @@ export function initAdminMail() {
             const accName = btn.getAttribute('data-account-name') || '';
             if (modalAccountId) modalAccountId.value = accId;
             if (modalTitle) {
-                modalTitle.textContent = accName ? `Test-E-Mail senden (${accName})` : 'Test-E-Mail senden';
+                modalTitle.textContent = accName
+                    ? t('admin_mail.send_test_title_with_name', { name: accName })
+                    : t('admin_mail.send_test_title');
             }
             if (modalFeedback) {
                 modalFeedback.className = 'adm-mail-feedback d-none';
@@ -220,14 +223,14 @@ export function initAdminMail() {
         if (!accId || !recipient) {
             if (modalFeedback) {
                 modalFeedback.className = 'alert alert-error adm-mail-feedback';
-                modalFeedback.textContent = 'Bitte gib eine gültige Empfängeradresse ein.';
+                modalFeedback.textContent = t('admin_mail.invalid_recipient');
             }
             return;
         }
 
         if (btnSubmitTestMail) {
             btnSubmitTestMail.disabled = true;
-            btnSubmitTestMail.textContent = 'Wird gesendet...';
+            btnSubmitTestMail.textContent = t('admin_mail.sending');
         }
 
         try {
@@ -235,7 +238,7 @@ export function initAdminMail() {
                 method: 'POST',
                 body: { recipient_email: recipient },
             });
-            const msg = data?.message || 'Test-E-Mail wurde versendet.';
+            const msg = data?.message || t('admin_mail.send_test_success');
             if (modalFeedback) {
                 modalFeedback.className = 'alert alert-success adm-mail-feedback';
                 modalFeedback.textContent = msg;
@@ -243,7 +246,7 @@ export function initAdminMail() {
             toast.success(msg);
             setTimeout(() => closeModal(modalTestMail), 1800);
         } catch (err) {
-            const errMsg = err.message || 'Test-E-Mail konnte nicht gesendet werden.';
+            const errMsg = err.message || t('admin_mail.send_test_failed');
             if (modalFeedback) {
                 modalFeedback.className = 'alert alert-error adm-mail-feedback';
                 modalFeedback.textContent = errMsg;
@@ -252,7 +255,7 @@ export function initAdminMail() {
         } finally {
             if (btnSubmitTestMail) {
                 btnSubmitTestMail.disabled = false;
-                btnSubmitTestMail.textContent = 'Senden';
+                btnSubmitTestMail.textContent = t('admin_mail.send');
             }
         }
     }
@@ -272,16 +275,16 @@ export function initAdminMail() {
         btn.addEventListener('click', () => {
             if (!modalDetails) return;
             if (modalDetailsTitle) {
-                modalDetailsTitle.textContent = `Warteschlangen-Details #${btn.dataset.id || ''}`;
+                modalDetailsTitle.textContent = t('admin_mail.queue_details_title', { id: btn.dataset.id || '' });
             }
-            let out = `Betreff: ${btn.dataset.subject || ''}\n`;
+            let out = `${t('admin_mail.detail_subject', { value: btn.dataset.subject || '' })}\n`;
             if (btn.dataset.header) {
-                out += `Message-ID: ${btn.dataset.header}\n`;
+                out += `${t('admin_mail.detail_message_id', { value: btn.dataset.header })}\n`;
             }
             if (btn.dataset.error) {
-                out += `\n--- FEHLERMELDUNG ---\n${btn.dataset.error}\n`;
+                out += `\n${t('admin_mail.detail_error_header')}\n${btn.dataset.error}\n`;
             }
-            out += `\n--- NACHRICHTENTEXT ---\n${btn.dataset.body || '(Kein Text vorhanden)'}`;
+            out += `\n${t('admin_mail.detail_body_header')}\n${btn.dataset.body || t('admin_mail.detail_no_body')}`;
             if (modalDetailsContent) {
                 modalDetailsContent.textContent = out;
             }
@@ -293,12 +296,12 @@ export function initAdminMail() {
         btn.addEventListener('click', () => {
             if (!modalDetails) return;
             if (modalDetailsTitle) {
-                modalDetailsTitle.textContent = `Kopfzeilen #${btn.dataset.id || ''}`;
+                modalDetailsTitle.textContent = t('admin_mail.ingest_headers_title', { id: btn.dataset.id || '' });
             }
             const out =
-                `Absender: ${btn.dataset.sender || ''}\n` +
-                `Betreff: ${btn.dataset.subject || ''}\n\n` +
-                `--- ROH-HEADER ---\n${btn.dataset.headers || ''}`;
+                `${t('admin_mail.detail_sender', { value: btn.dataset.sender || '' })}\n` +
+                `${t('admin_mail.detail_subject', { value: btn.dataset.subject || '' })}\n\n` +
+                `${t('admin_mail.detail_raw_headers')}\n${btn.dataset.headers || ''}`;
             if (modalDetailsContent) {
                 modalDetailsContent.textContent = out;
             }
@@ -312,27 +315,27 @@ export function initAdminMail() {
             const id = btn.dataset.id;
             if (!id) return;
 
-            const ok = await confirm(`Möchtest du den Eintrag #${id} erneut zur Zustellung einreihen?`, {
-                title: 'Zustellung wiederholen',
+            const ok = await confirm(t('admin_mail.retry_confirm_msg', { id }), {
+                title: t('admin_mail.retry_confirm_title'),
                 type: 'primary',
-                confirmText: 'Wiederholen',
+                confirmText: t('admin_mail.retry_btn'),
             });
             if (!ok) return;
 
-            const originalLabel = btn.textContent.trim() || 'Wiederholen';
+            const originalLabel = btn.textContent.trim() || t('admin_mail.retry_btn');
             btn.disabled = true;
-            btn.textContent = 'Wird eingereiht...';
+            btn.textContent = t('admin_mail.requeuing');
 
             try {
                 const data = await apiRequest(`/api/admin/mail/queue/${encodeURIComponent(id)}/retry`, {
                     method: 'POST',
                 });
-                const msg = data?.message || 'Eintrag erneut eingereiht.';
+                const msg = data?.message || t('admin_mail.retry_success');
                 showFeedback('monitor-alert', true, msg);
                 toast.success(msg);
                 setTimeout(() => window.location.reload(), 800);
             } catch (err) {
-                const errMsg = err.message || 'Fehler beim Wiederholen.';
+                const errMsg = err.message || t('admin_mail.retry_failed');
                 showFeedback('monitor-alert', false, errMsg);
                 toast.error(errMsg);
                 btn.disabled = false;
@@ -348,31 +351,31 @@ export function initAdminMail() {
             if (!id) return;
 
             const reason = await prompt(
-                'Bitte gib optional eine Begründung für die Stornierung an:',
-                'Manuell in der E-Mail-Überwachung storniert',
+                t('admin_mail.cancel_prompt_msg'),
+                t('admin_mail.cancel_default_reason'),
                 {
-                    title: 'Versand stornieren',
-                    confirmText: 'Stornieren',
-                    cancelText: 'Abbrechen',
+                    title: t('admin_mail.cancel_prompt_title'),
+                    confirmText: t('admin_mail.cancel_confirm_btn'),
+                    cancelText: t('admin_mail.cancel_abort_btn'),
                 }
             );
             if (reason === null) return;
 
-            const originalLabel = btn.textContent.trim() || 'Abbrechen';
+            const originalLabel = btn.textContent.trim() || t('admin_mail.cancel_abort_btn');
             btn.disabled = true;
-            btn.textContent = 'Wird storniert...';
+            btn.textContent = t('admin_mail.cancelling');
 
             try {
                 const data = await apiRequest(`/api/admin/mail/queue/${encodeURIComponent(id)}/cancel`, {
                     method: 'POST',
                     body: { reason },
                 });
-                const msg = data?.message || 'Eintrag storniert.';
+                const msg = data?.message || t('admin_mail.cancel_success');
                 showFeedback('monitor-alert', true, msg);
                 toast.success(msg);
                 setTimeout(() => window.location.reload(), 800);
             } catch (err) {
-                const errMsg = err.message || 'Fehler beim Stornieren.';
+                const errMsg = err.message || t('admin_mail.cancel_failed');
                 showFeedback('monitor-alert', false, errMsg);
                 toast.error(errMsg);
                 btn.disabled = false;
@@ -385,10 +388,10 @@ export function initAdminMail() {
     const btnBatchRetry = document.getElementById('btn-batch-retry');
     if (btnBatchRetry) {
         btnBatchRetry.addEventListener('click', async () => {
-            const ok = await confirm('Möchtest du alle derzeit fehlgeschlagenen E-Mails erneut einreihen?', {
-                title: 'Fehlgeschlagene E-Mails wiederholen',
+            const ok = await confirm(t('admin_mail.batch_retry_msg'), {
+                title: t('admin_mail.batch_retry_title'),
                 type: 'primary',
-                confirmText: 'Alle wiederholen',
+                confirmText: t('admin_mail.batch_retry_btn'),
             });
             if (!ok) return;
 
@@ -396,19 +399,19 @@ export function initAdminMail() {
             const serviceCenterId = scRaw !== '' ? parseInt(scRaw, 10) : null;
             const originalLabel = btnBatchRetry.textContent.trim();
             btnBatchRetry.disabled = true;
-            btnBatchRetry.textContent = 'Wird eingereiht...';
+            btnBatchRetry.textContent = t('admin_mail.requeuing');
 
             try {
                 const data = await apiRequest('/api/admin/mail/queue/retry-failed', {
                     method: 'POST',
                     body: { service_center_id: serviceCenterId },
                 });
-                const msg = data?.message || 'Fehlgeschlagene E-Mails wurden erneut eingereiht.';
+                const msg = data?.message || t('admin_mail.batch_retry_success');
                 showFeedback('monitor-alert', true, msg);
                 toast.success(msg);
                 setTimeout(() => window.location.reload(), 900);
             } catch (err) {
-                const errMsg = err.message || 'Fehler beim Sammel-Wiederholen.';
+                const errMsg = err.message || t('admin_mail.batch_retry_failed');
                 showFeedback('monitor-alert', false, errMsg);
                 toast.error(errMsg);
                 btnBatchRetry.disabled = false;
@@ -454,7 +457,7 @@ export function initAdminMail() {
 
             if (btnReprocessSubmit) {
                 btnReprocessSubmit.disabled = true;
-                btnReprocessSubmit.textContent = 'Wird freigegeben...';
+                btnReprocessSubmit.textContent = t('admin_mail.reprocessing');
             }
 
             try {
@@ -466,17 +469,17 @@ export function initAdminMail() {
                     },
                 });
                 closeModal(modalReprocess);
-                const msg = data?.message || 'E-Mail wurde als Ticket freigegeben.';
+                const msg = data?.message || t('admin_mail.reprocess_success');
                 showFeedback('monitor-alert', true, msg);
                 toast.success(msg);
                 setTimeout(() => window.location.reload(), 900);
             } catch (err) {
-                const errMsg = err.message || 'Freigabe fehlgeschlagen.';
+                const errMsg = err.message || t('admin_mail.reprocess_failed');
                 showFeedback('monitor-alert', false, errMsg);
                 toast.error(errMsg);
                 if (btnReprocessSubmit) {
                     btnReprocessSubmit.disabled = false;
-                    btnReprocessSubmit.textContent = 'Freigeben';
+                    btnReprocessSubmit.textContent = t('admin_mail.reprocess_btn');
                 }
             }
         });

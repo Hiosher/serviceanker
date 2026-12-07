@@ -7,6 +7,7 @@ declare(strict_types=1);
  * @var list<\App\Enums\CiType> $ciTypes
  */
 use App\Core\Session;
+use App\Enums\CiType;
 
 $newApiKey = Session::getFlash('new_api_key');
 $csrfToken = Session::getCsrfToken();
@@ -14,7 +15,7 @@ $csrfToken = Session::getCsrfToken();
 <div class="page-toolbar">
     <div class="page-toolbar-left">
         <a href="/cmdb" class="btn btn-outline btn-sm">
-            <?= svg_icon('arrow-left') ?> Zurück zum Inventar
+            <?= svg_icon('arrow-left') ?> <?= _e('admin.cmdb_api_keys.btn_back_to_cmdb') ?>
         </a>
     </div>
 </div>
@@ -23,15 +24,15 @@ $csrfToken = Session::getCsrfToken();
     <div class="alert alert-warning mb-lg">
         <div class="adm-int-secret-title">
             <?= svg_icon('warning') ?>
-            <strong>Neuer API-Schlüssel</strong>
+            <strong><?= _e('admin.cmdb_api_keys.new_key_title') ?></strong>
         </div>
         <p class="adm-int-secret-desc">
-            Kopiere diesen Schlüssel jetzt. Er wird danach nicht mehr angezeigt.
+            <?= _e('admin.cmdb_api_keys.new_key_desc') ?>
         </p>
         <div class="adm-int-copy-line">
             <input type="text" id="new_key_field" class="form-control text-mono fw-bold adm-int-secret-input" value="<?= e((string) $newApiKey) ?>" readonly>
             <button type="button" class="btn btn-secondary" data-copy-target="new_key_field">
-                <?= svg_icon('copy') ?> Kopieren
+                <?= svg_icon('copy') ?> <?= _e('admin.cmdb_api_keys.btn_copy') ?>
             </button>
         </div>
     </div>
@@ -39,9 +40,9 @@ $csrfToken = Session::getCsrfToken();
 
 <div class="card mb-lg">
     <div class="card-header flex-between">
-        <span class="badge badge-neutral"><?= (int) count($keys) ?> Schlüssel</span>
+        <span class="badge badge-neutral"><?= _e('admin.cmdb_api_keys.count_badge', ['count' => count($keys)]) ?></span>
         <button type="button" class="btn btn-primary btn-sm" data-modal-open="modal-create-api-key">
-            <?= svg_icon('plus') ?> Neuer Schlüssel
+            <?= svg_icon('plus') ?> <?= _e('admin.cmdb_api_keys.btn_new_key') ?>
         </button>
     </div>
         <div class="card-body p-0">
@@ -49,18 +50,18 @@ $csrfToken = Session::getCsrfToken();
                 <table class="table table-hover mb-0">
                     <thead>
                         <tr>
-                            <th>Name / System</th>
-                            <th>Status</th>
-                            <th>Erlaubte Typen</th>
-                            <th>Letzte Nutzung</th>
-                            <th class="text-right">Aktionen</th>
+                            <th><?= _e('admin.cmdb_api_keys.th_name_system') ?></th>
+                            <th><?= _e('admin.common.status') ?></th>
+                            <th><?= _e('admin.cmdb_api_keys.th_allowed_types') ?></th>
+                            <th><?= _e('admin.cmdb_api_keys.th_last_used') ?></th>
+                            <th class="text-right"><?= _e('admin.common.actions') ?></th>
                         </tr>
                     </thead>
                     <tbody>
                         <?php if (empty($keys)): ?>
                             <tr>
                                 <td colspan="5" class="empty-cell">
-                                    Es wurden noch keine API-Schlüssel angelegt.
+                                    <?= _e('admin.cmdb_api_keys.empty') ?>
                                 </td>
                             </tr>
                         <?php else: ?>
@@ -71,36 +72,37 @@ $csrfToken = Session::getCsrfToken();
                                     </td>
                                     <td>
                                         <?php if ($k->isActive): ?>
-                                            <span class="badge badge-success">Aktiv</span>
+                                            <span class="badge badge-success"><?= _e('admin.common.active') ?></span>
                                         <?php else: ?>
-                                            <span class="badge badge-danger">Deaktiviert</span>
+                                            <span class="badge badge-danger"><?= _e('admin.common.disabled') ?></span>
                                         <?php endif; ?>
                                     </td>
                                     <td>
                                         <?php if (empty($k->allowedCiTypes)): ?>
-                                            <span class="badge badge-neutral">Alle Typen</span>
+                                            <span class="badge badge-neutral"><?= _e('admin.cmdb_api_keys.badge_all_types') ?></span>
                                         <?php else: ?>
                                             <div class="adm-int-badge-wrap">
                                                 <?php foreach ($k->allowedCiTypes as $t): ?>
-                                                    <span class="badge badge-info"><?= e((string) $t) ?></span>
+                                                    <?php $ciTypeLabel = CiType::tryFrom((string) $t)?->label() ?? (string) $t; ?>
+                                                    <span class="badge badge-info"><?= e($ciTypeLabel) ?></span>
                                                 <?php endforeach; ?>
                                             </div>
                                         <?php endif; ?>
                                     </td>
                                     <td class="text-muted text-mono">
-                                        <?= $k->lastUsedAt ? e(\App\Core\View::formatLocal($k->lastUsedAt, 'd.m.Y H:i')) : 'Noch nie' ?>
+                                        <?= $k->lastUsedAt ? e(format_datetime($k->lastUsedAt)) : _e('admin.cmdb_api_keys.last_used_never') ?>
                                     </td>
                                     <td class="text-right">
                                         <div class="action-group">
                                             <form method="post" action="/admin/cmdb/api-keys/<?= (int) $k->id ?>/toggle" class="inline-form">
                                                 <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
-                                                <button type="submit" class="btn btn-outline btn-sm" title="<?= $k->isActive ? 'Deaktivieren' : 'Aktivieren' ?>">
+                                                <button type="submit" class="btn btn-outline btn-sm" title="<?= $k->isActive ? _e('admin.common.deactivate') : _e('admin.common.activate') ?>">
                                                     <?= $k->isActive ? svg_icon('pause') : svg_icon('play') ?>
                                                 </button>
                                             </form>
-                                            <form method="post" action="/admin/cmdb/api-keys/<?= (int) $k->id ?>/delete" class="inline-form" data-confirm="Möchtest du diesen API-Schlüssel wirklich löschen?" data-confirm-title="API-Schlüssel löschen">
+                                            <form method="post" action="/admin/cmdb/api-keys/<?= (int) $k->id ?>/delete" class="inline-form" data-confirm="<?= _e('admin.cmdb_api_keys.confirm_delete') ?>" data-confirm-title="<?= _e('admin.cmdb_api_keys.confirm_delete_title') ?>">
                                                 <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
-                                                <button type="submit" class="btn btn-outline btn-sm text-danger" title="Löschen">
+                                                <button type="submit" class="btn btn-outline btn-sm text-danger" title="<?= _e('admin.common.delete') ?>">
                                                     <?= svg_icon('trash') ?>
                                                 </button>
                                             </form>
@@ -115,8 +117,8 @@ $csrfToken = Session::getCsrfToken();
     </div>
     <div class="card-footer">
         <div class="adm-int-endpoint-meta text-muted mt-0">
-            <strong>Schnittstelle:</strong> <code class="adm-int-code-chip text-mono">POST /api/v1/cmdb/ingest</code>
-            &middot; Header: <code class="adm-int-code-chip text-mono">X-API-Key: sa_disc_...</code> &middot; Format: JSON
+            <strong><?= _e('admin.cmdb_api_keys.footer_endpoint') ?></strong> <code class="adm-int-code-chip text-mono">POST /api/v1/cmdb/ingest</code>
+            &middot; <?= _e('admin.cmdb_api_keys.footer_header') ?> <code class="adm-int-code-chip text-mono">X-API-Key: sa_disc_...</code> &middot; <?= _e('admin.cmdb_api_keys.footer_format') ?>
         </div>
     </div>
 </div>
@@ -124,20 +126,20 @@ $csrfToken = Session::getCsrfToken();
 <div id="modal-create-api-key" class="app-modal-overlay" data-modal-overlay="true" role="dialog" aria-modal="true" aria-labelledby="createApiKeyModalTitle">
     <div class="app-modal-dialog">
         <div class="flex-between mb-lg">
-            <h3 id="createApiKeyModalTitle" class="mt-0 mb-0">Neuen Schlüssel erstellen</h3>
-            <button type="button" class="btn btn-ghost btn-sm" data-modal-close="modal-create-api-key" aria-label="Schließen"><?= svg_icon('x') ?></button>
+            <h3 id="createApiKeyModalTitle" class="mt-0 mb-0"><?= _e('admin.cmdb_api_keys.create_modal_title') ?></h3>
+            <button type="button" class="btn btn-ghost btn-sm" data-modal-close="modal-create-api-key" aria-label="<?= _e('admin.common.close') ?>"><?= svg_icon('x') ?></button>
         </div>
 
         <form method="post" action="/admin/cmdb/api-keys" class="form-stack">
             <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
 
             <div class="form-group mb-0">
-                <label for="name">Bezeichnung *</label>
-                <input type="text" id="name" name="name" class="form-control" required placeholder="z. B. Intune Sync Agent, Lansweeper DC1">
+                <label for="name"><?= _e('admin.cmdb_api_keys.field_name') ?></label>
+                <input type="text" id="name" name="name" class="form-control" required placeholder="<?= _e('admin.cmdb_api_keys.field_name_ph') ?>">
             </div>
 
             <div class="form-group mb-0">
-                <label>Erlaubte Gerätetypen (optional)</label>
+                <label><?= _e('admin.cmdb_api_keys.field_allowed_types') ?></label>
                 <div class="adm-int-check-pills">
                     <?php foreach ($ciTypes as $ct): ?>
                         <label class="adm-int-check-pill">
@@ -149,9 +151,9 @@ $csrfToken = Session::getCsrfToken();
             </div>
 
             <div class="form-actions-end">
-                <button type="button" class="btn btn-outline" data-modal-close="modal-create-api-key">Abbrechen</button>
+                <button type="button" class="btn btn-outline" data-modal-close="modal-create-api-key"><?= _e('admin.common.cancel') ?></button>
                 <button type="submit" class="btn btn-primary">
-                    <?= svg_icon('key') ?> Schlüssel erstellen
+                    <?= svg_icon('key') ?> <?= _e('admin.cmdb_api_keys.btn_create_submit') ?>
                 </button>
             </div>
         </form>

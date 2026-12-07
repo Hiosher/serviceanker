@@ -1,4 +1,5 @@
 <?php
+declare(strict_types=1);
 /**
  * @var string $pageTitle
  * @var array<string, mixed> $diffResult
@@ -8,21 +9,21 @@
  */
 $summary = $diffResult['summary'];
 $diffs = $diffResult['differences'];
-$isLive = $diffResult['is_live_compare'];
+$isLive = (bool) $diffResult['is_live_compare'];
 $baseB = $diffResult['baseline_b'];
 ?>
 <div class="card mb-lg">
     <div class="card-header flex-between">
         <span class="badge badge-neutral text-mono"><?= e($baseline->baselineNumber) ?></span>
         <div class="action-group">
-            <a href="/cmdb/baselines/<?= (int) $baseline->id ?>" class="btn btn-outline btn-sm"><?= svg_icon('arrow-left') ?> Zurück zur Baseline</a>
+            <a href="/cmdb/baselines/<?= (int) $baseline->id ?>" class="btn btn-outline btn-sm"><?= svg_icon('arrow-left') ?> <?= _e('cmdb.baseline_diff.btn_back') ?></a>
             <form method="get" action="/cmdb/baselines/<?= (int) $baseline->id ?>/diff" class="action-group">
                 <select name="compare_with" class="form-control form-control-sm" data-submit-on-change="true">
-                    <option value="">Gegen aktuellen Ist-Stand vergleichen</option>
+                    <option value=""><?= _e('cmdb.baseline_diff.compare_live_option') ?></option>
                     <?php foreach ($allBaselines as $ob): ?>
                         <?php if ($ob->id !== $baseline->id): ?>
                             <option value="<?= (int) $ob->id ?>" <?= $compareBaselineId === $ob->id ? 'selected' : '' ?>>
-                                Gegen <?= e($ob->baselineNumber) ?> (<?= e($ob->name) ?>)
+                                <?= _e('cmdb.baseline_diff.compare_other_option', ['number' => $ob->baselineNumber, 'name' => $ob->name]) ?>
                             </option>
                         <?php endif; ?>
                     <?php endforeach; ?>
@@ -34,27 +35,27 @@ $baseB = $diffResult['baseline_b'];
     <div class="card-body">
         <div class="text-muted">
             <?php if ($isLive): ?>
-                Vergleich zwischen Soll-Stand (<?= e($baseline->createdAt->format('d.m.Y H:i')) ?> UTC) und dem <strong>aktuellen Ist-Zustand</strong>.
+                <?= _e('cmdb.baseline_diff.desc_live_prefix', ['datetime' => format_datetime($baseline->createdAt)]) ?> <strong><?= _e('cmdb.baseline_diff.desc_live_strong') ?></strong><?= _e('cmdb.baseline_diff.desc_live_suffix') ?>
             <?php else: ?>
-                Vergleich zwischen <strong><?= e($baseline->baselineNumber) ?></strong> und <strong><?= e($baseB->baselineNumber ?? '') ?> (<?= e($baseB->name ?? '') ?>)</strong>.
+                <?= _e('cmdb.baseline_diff.desc_between_prefix') ?> <strong><?= e($baseline->baselineNumber) ?></strong> <?= _e('cmdb.baseline_diff.desc_between_and') ?> <strong><?= e((string) ($baseB->baselineNumber ?? '')) ?> (<?= e((string) ($baseB->name ?? '')) ?>)</strong><?= _e('cmdb.baseline_diff.desc_between_suffix') ?>
             <?php endif; ?>
         </div>
 
         <div class="cmdb-kpi-grid">
             <div class="cmdb-kpi-box">
-                <small class="text-muted">Geprüfte Objekte (CIs)</small>
+                <small class="text-muted"><?= _e('cmdb.baseline_diff.kpi_checked') ?></small>
                 <div class="cmdb-kpi-value"><?= (int) $summary['total_items'] ?></div>
             </div>
             <div class="cmdb-kpi-box">
-                <small class="text-success">Identisch (Konform)</small>
+                <small class="text-success"><?= _e('cmdb.baseline_diff.kpi_identical') ?></small>
                 <div class="cmdb-kpi-value text-success"><?= (int) $summary['identical_items'] ?></div>
             </div>
             <div class="cmdb-kpi-box">
-                <small class="text-warning">Abweichungen (Drift)</small>
+                <small class="text-warning"><?= _e('cmdb.baseline_diff.kpi_modified') ?></small>
                 <div class="cmdb-kpi-value text-warning"><?= (int) $summary['modified_items'] ?></div>
             </div>
             <div class="cmdb-kpi-box">
-                <small class="text-danger">Fehlende Objekte</small>
+                <small class="text-danger"><?= _e('cmdb.baseline_diff.kpi_missing') ?></small>
                 <div class="cmdb-kpi-value text-danger"><?= (int) $summary['missing_items'] ?></div>
             </div>
         </div>
@@ -63,22 +64,22 @@ $baseB = $diffResult['baseline_b'];
 
 <div class="card">
     <div class="card-header">
-        <h3>Detail-Abweichungen (<?= (int) count($diffs) ?>)</h3>
+        <h3><?= _e('cmdb.baseline_diff.details_heading', ['count' => count($diffs)]) ?></h3>
     </div>
 
     <?php if (empty($diffs)): ?>
         <div class="card-body text-center text-success">
-            <strong>Keine Abweichungen festgestellt.</strong> Alle Inventarobjekte (CIs) entsprechen exakt der Soll-Konfiguration (Baseline).
+            <strong><?= _e('cmdb.baseline_diff.no_diffs_title') ?></strong> <?= _e('cmdb.baseline_diff.no_diffs_desc') ?>
         </div>
     <?php else: ?>
         <div class="table-responsive">
             <table class="table table-hover mb-0">
                 <thead>
                     <tr>
-                        <th>Inventarobjekt (CI)</th>
-                        <th>Status</th>
-                        <th>Abweichungen (Feld / Soll vs. Ist)</th>
-                        <th class="text-right">Aktionen</th>
+                        <th><?= _e('cmdb.baseline_diff.col_ci') ?></th>
+                        <th><?= _e('cmdb.baseline_diff.col_status') ?></th>
+                        <th><?= _e('cmdb.baseline_diff.col_differences') ?></th>
+                        <th class="text-right"><?= _e('cmdb.common.label_actions') ?></th>
                     </tr>
                 </thead>
                 <tbody>
@@ -86,17 +87,17 @@ $baseB = $diffResult['baseline_b'];
                         <tr>
                             <td>
                                 <a href="/cmdb/<?= (int) $diff['ci_id'] ?>" class="text-mono fw-bold">
-                                    <?= e($diff['ci_number']) ?>
+                                    <?= e((string) $diff['ci_number']) ?>
                                 </a>
-                                <div><?= e($diff['ci_name']) ?></div>
+                                <div><?= e((string) $diff['ci_name']) ?></div>
                             </td>
                             <td>
                                 <?php if ($diff['status'] === 'modified'): ?>
-                                    <span class="badge badge-warning">Abweichend</span>
+                                    <span class="badge badge-warning"><?= _e('cmdb.baseline_diff.status_modified') ?></span>
                                 <?php elseif ($diff['status'] === 'missing'): ?>
-                                    <span class="badge badge-danger">Fehlt im Ist-Stand</span>
+                                    <span class="badge badge-danger"><?= _e('cmdb.baseline_diff.status_missing') ?></span>
                                 <?php else: ?>
-                                    <span class="badge badge-neutral"><?= e($diff['status']) ?></span>
+                                    <span class="badge badge-neutral"><?= e((string) $diff['status']) ?></span>
                                 <?php endif; ?>
                             </td>
                             <td>
@@ -104,18 +105,22 @@ $baseB = $diffResult['baseline_b'];
                                     <table class="table table-sm table-bordered mb-0">
                                         <thead>
                                             <tr>
-                                                <th>Feld</th>
-                                                <th>Soll (<?= e($baseline->baselineNumber) ?>)</th>
-                                                <th><?= $isLive ? 'Aktueller Ist-Wert' : 'Vergleichswert' ?></th>
+                                                <th><?= _e('cmdb.baseline_diff.inner_col_field') ?></th>
+                                                <th><?= _e('cmdb.baseline_diff.inner_col_target', ['number' => $baseline->baselineNumber]) ?></th>
+                                                <th><?= $isLive ? _e('cmdb.baseline_diff.inner_col_live') : _e('cmdb.baseline_diff.inner_col_compare') ?></th>
                                             </tr>
                                         </thead>
                                         <tbody>
                                             <?php foreach ($diff['changes'] as $ch): ?>
                                                 <?php if (is_array($ch)): ?>
+                                                    <?php
+                                                    $baseVal = (string) ($ch['baseline_value'] ?? '');
+                                                    $currVal = (string) ($ch['current_value'] ?? '');
+                                                    ?>
                                                     <tr>
-                                                        <td><code><?= e($ch['field']) ?></code></td>
-                                                        <td class="text-danger"><del><?= e($ch['baseline_value'] ?: '(leer)') ?></del></td>
-                                                        <td class="text-success"><strong><?= e($ch['current_value'] ?: '(leer)') ?></strong></td>
+                                                        <td><code><?= e((string) $ch['field']) ?></code></td>
+                                                        <td class="text-danger"><del><?= e($baseVal !== '' ? $baseVal : __('cmdb.common.empty_value')) ?></del></td>
+                                                        <td class="text-success"><strong><?= e($currVal !== '' ? $currVal : __('cmdb.common.empty_value')) ?></strong></td>
                                                     </tr>
                                                 <?php else: ?>
                                                     <tr>
@@ -128,7 +133,7 @@ $baseB = $diffResult['baseline_b'];
                                 <?php endif; ?>
                             </td>
                             <td class="text-right">
-                                <a href="/cmdb/<?= (int) $diff['ci_id'] ?>/topology" class="btn btn-outline btn-xs">Topologie</a>
+                                <a href="/cmdb/<?= (int) $diff['ci_id'] ?>/topology" class="btn btn-outline btn-xs"><?= _e('cmdb.common.btn_topology') ?></a>
                             </td>
                         </tr>
                     <?php endforeach; ?>

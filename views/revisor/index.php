@@ -1,4 +1,6 @@
 <?php
+declare(strict_types=1);
+
 /**
  * @var list<\App\Models\AuditLog> $logs
  * @var list<string> $entityTypes
@@ -7,48 +9,46 @@
  * @var \App\DTOs\AuditLogFilterDto $filter
  */
 $canViewIp = \App\Core\Session::hasPermission('audit.view_ip');
-?>
-<?php
 $hasActiveFilters = !empty($filter->entityType) || !empty($filter->action) || ($filter->limit !== 100 && $filter->limit !== 50);
 ?>
 <div class="page-toolbar">
     <div class="page-toolbar-left">
-        <span class="badge badge-neutral"><?= e($totalCount) ?> Protokolleinträge</span>
+        <span class="badge badge-neutral"><?= _e('reports.audit.toolbar.entries_count', ['count' => (int) $totalCount]) ?></span>
     </div>
     <div class="page-toolbar-right action-group">
         <a href="/reports/export?type=audit_compliance&format=pdf" target="_blank" class="btn btn-outline btn-sm">
-            <?= svg_icon('printer') ?> Drucken / PDF
+            <?= svg_icon('printer') ?> <?= _e('reports.audit.toolbar.print_pdf') ?>
         </a>
         <a href="/reports/export?type=audit_compliance&format=csv" class="btn btn-primary btn-sm">
-            <?= svg_icon('download') ?> CSV exportieren
+            <?= svg_icon('download') ?> <?= _e('reports.audit.toolbar.export_csv') ?>
         </a>
     </div>
 </div>
 
 <div class="grid-stats mb-lg">
     <div class="card stat-card">
-        <div class="stat-label">Einträge gesamt</div>
-        <div class="stat-value"><?= e($totalCount) ?></div>
-        <div class="stat-meta">Protokollierte Aktionen</div>
+        <div class="stat-label"><?= _e('reports.audit.revisor.stats.total_label') ?></div>
+        <div class="stat-value"><?= e(format_number((int) $totalCount)) ?></div>
+        <div class="stat-meta"><?= _e('reports.audit.revisor.stats.total_meta') ?></div>
     </div>
     <div class="card stat-card">
-        <div class="stat-label">Status</div>
-        <div class="stat-value text-success">Verifiziert</div>
-        <div class="stat-meta">Unveränderlich</div>
+        <div class="stat-label"><?= _e('reports.audit.revisor.stats.status_label') ?></div>
+        <div class="stat-value text-success"><?= _e('reports.audit.revisor.stats.status_value') ?></div>
+        <div class="stat-meta"><?= _e('reports.audit.revisor.stats.status_meta') ?></div>
     </div>
     <div class="card stat-card">
-        <div class="stat-label">Zeitraum</div>
-        <div class="stat-value">Lückenlos</div>
-        <div class="stat-meta">Seit Systemstart</div>
+        <div class="stat-label"><?= _e('reports.audit.revisor.stats.period_label') ?></div>
+        <div class="stat-value"><?= _e('reports.audit.revisor.stats.period_value') ?></div>
+        <div class="stat-meta"><?= _e('reports.audit.revisor.stats.period_meta') ?></div>
     </div>
 </div>
 
 <section class="card filter-card mb-lg">
     <form method="get" action="/revisor" class="filter-bar">
         <div class="form-group filter-field">
-            <label for="entity_type">Objekt (Entität)</label>
+            <label for="entity_type"><?= _e('reports.audit.filter.entity_type') ?></label>
             <select name="entity_type" id="entity_type" class="form-control form-control-sm" data-submit-on-change="true">
-                <option value="">Alle Objekte</option>
+                <option value=""><?= _e('reports.audit.filter.all_entities') ?></option>
                 <?php foreach ($entityTypes as $type): ?>
                     <option value="<?= e($type) ?>" <?= $filter->entityType === $type ? 'selected' : '' ?>>
                         <?= e($type) ?>
@@ -58,9 +58,9 @@ $hasActiveFilters = !empty($filter->entityType) || !empty($filter->action) || ($
         </div>
 
         <div class="form-group filter-field">
-            <label for="action">Aktion</label>
+            <label for="action"><?= _e('reports.audit.filter.action') ?></label>
             <select name="action" id="action" class="form-control form-control-sm" data-submit-on-change="true">
-                <option value="">Alle Aktionen</option>
+                <option value=""><?= _e('reports.audit.filter.all_actions') ?></option>
                 <?php foreach ($actions as $act): ?>
                     <option value="<?= e($act) ?>" <?= $filter->action === $act ? 'selected' : '' ?>>
                         <?= e($act) ?>
@@ -70,7 +70,7 @@ $hasActiveFilters = !empty($filter->entityType) || !empty($filter->action) || ($
         </div>
 
         <div class="form-group filter-field">
-            <label for="limit">Anzahl</label>
+            <label for="limit"><?= _e('reports.audit.filter.limit') ?></label>
             <select name="limit" id="limit" class="form-control form-control-sm" data-submit-on-change="true">
                 <?php foreach ([50, 100, 250, 500] as $lim): ?>
                     <option value="<?= e($lim) ?>" <?= $filter->limit === $lim ? 'selected' : '' ?>>
@@ -81,9 +81,9 @@ $hasActiveFilters = !empty($filter->entityType) || !empty($filter->action) || ($
         </div>
 
         <div class="filter-actions">
-            <button type="submit" class="btn btn-secondary btn-sm"><?= svg_icon('search') ?> Filtern</button>
+            <button type="submit" class="btn btn-secondary btn-sm"><?= svg_icon('search') ?> <?= _e('reports.audit.filter.submit') ?></button>
             <?php if ($hasActiveFilters): ?>
-                <a href="/revisor" class="btn btn-outline btn-sm">Zurücksetzen</a>
+                <a href="/revisor" class="btn btn-outline btn-sm"><?= _e('reports.audit.filter.reset') ?></a>
             <?php endif; ?>
         </div>
     </form>
@@ -94,28 +94,28 @@ $hasActiveFilters = !empty($filter->entityType) || !empty($filter->action) || ($
         <table class="table table-hover">
             <thead>
                 <tr>
-                    <th>Zeitpunkt</th>
-                    <th>Benutzer</th>
-                    <th>Aktion</th>
-                    <th>Objekt (Entität)</th>
-                    <th>ID</th>
-                    <th>Alter Wert</th>
-                    <th>Neuer Wert</th>
-                    <th>IP-Adresse</th>
+                    <th><?= _e('reports.audit.table.col_timestamp') ?></th>
+                    <th><?= _e('reports.audit.table.col_user') ?></th>
+                    <th><?= _e('reports.audit.table.col_action') ?></th>
+                    <th><?= _e('reports.audit.table.col_entity') ?></th>
+                    <th><?= _e('reports.audit.table.col_id') ?></th>
+                    <th><?= _e('reports.audit.table.col_old_value') ?></th>
+                    <th><?= _e('reports.audit.table.col_new_value') ?></th>
+                    <th><?= _e('reports.audit.table.col_ip_address') ?></th>
                 </tr>
             </thead>
             <tbody>
                 <?php if (empty($logs)): ?>
                     <tr>
                         <td colspan="8" class="text-center text-muted py-lg">
-                            Keine Einträge für die gewählten Kriterien gefunden.
+                            <?= _e('reports.audit.table.empty_revisor') ?>
                         </td>
                     </tr>
                 <?php else: ?>
                     <?php foreach ($logs as $log): ?>
                         <tr>
-                            <td class="text-mono small"><?= e(\App\Core\View::formatLocal($log->createdAt, 'd.m.Y H:i:s')) ?></td>
-                            <td><?= e($log->actorFullName ?? $log->actorUsername ?? ($log->actorUserId ? 'Benutzer #' . $log->actorUserId : 'System / Cron')) ?></td>
+                            <td class="text-mono small"><?= e(format_datetime($log->createdAt, true)) ?></td>
+                            <td><?= e($log->actorFullName ?? $log->actorUsername ?? ($log->actorUserId ? __('reports.audit.table.user_fallback', ['id' => (string) $log->actorUserId]) : __('reports.audit.table.system_cron'))) ?></td>
                             <td><span class="badge badge-neutral"><?= e($log->action) ?></span></td>
                             <td><code><?= e($log->entityType) ?></code></td>
                             <td class="text-mono">#<?= e($log->entityId) ?></td>
@@ -129,7 +129,7 @@ $hasActiveFilters = !empty($filter->entityType) || !empty($filter->action) || ($
                                 <?php if ($canViewIp): ?>
                                     <code><?= e($log->ipAddress ?? '—') ?></code>
                                 <?php else: ?>
-                                    <span class="text-muted text-mono small" title="Recht 'audit.view_ip' (Vier-Augen-Prinzip) erforderlich">[Verborgen]</span>
+                                    <span class="text-muted text-mono small" title="<?= _e('reports.audit.table.ip_hidden_tooltip') ?>"><?= _e('reports.audit.table.ip_hidden_badge') ?></span>
                                 <?php endif; ?>
                             </td>
                         </tr>

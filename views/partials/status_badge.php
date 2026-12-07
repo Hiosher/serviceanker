@@ -8,6 +8,6 @@
 <span class="badge <?= e($status->badgeClass()) ?>">
     <?= e($status->label()) ?>
     <?php if ($status->pausesSla()): ?>
-        <span title="Frist pausiert"><?= svg_icon('pause') ?></span>
+        <span title="<?= _e('tickets.show.broadcasts_sla_paused') ?>"><?= svg_icon('pause') ?></span>
     <?php endif; ?>
 </span>

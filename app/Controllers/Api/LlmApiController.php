@@ -6,6 +6,7 @@ namespace App\Controllers\Api;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
+use App\Core\Translator;
 use App\Enums\AiTask;
 use App\Services\AiConfigurationService;
 use App\Services\LlmConfigurationService;
@@ -36,7 +37,7 @@ final readonly class LlmApiController
                 ]);
             }
         } catch (Throwable $e) {
-            Response::jsonError('Verbindungstest fehlgeschlagen: ' . $e->getMessage(), 500);
+            Response::jsonError(Translator::trans('admin_settings.llm.api.test_failed', ['message' => $e->getMessage()]), 500);
         }
     }
 
@@ -58,7 +59,7 @@ final readonly class LlmApiController
                 'count'  => count($data),
             ]);
         } catch (Throwable $e) {
-            Response::jsonError('Modellliste konnte nicht abgerufen werden: ' . $e->getMessage(), 500);
+            Response::jsonError(Translator::trans('admin_settings.llm.api.models_fetch_failed', ['message' => $e->getMessage()]), 500);
         }
     }
 
@@ -70,12 +71,12 @@ final readonly class LlmApiController
 
             $task = AiTask::tryFrom($taskRaw);
             if ($task === null) {
-                Response::jsonError("Ungültiger KI-Task '{$taskRaw}'.", 400);
+                Response::jsonError(Translator::trans('admin_settings.llm.flash.invalid_task', ['task' => $taskRaw]), 400);
                 return;
             }
 
             if ($sampleInput === '') {
-                Response::jsonError('Die Testeingabe darf nicht leer sein.', 422);
+                Response::jsonError(Translator::trans('admin_settings.llm.api.sample_input_required'), 422);
                 return;
             }
 
@@ -90,7 +91,7 @@ final readonly class LlmApiController
                 'error'           => $result->error,
             ]);
         } catch (Throwable $e) {
-            Response::jsonError('Task-Testlauf fehlgeschlagen: ' . $e->getMessage(), 500);
+            Response::jsonError(Translator::trans('admin_settings.llm.api.task_test_failed', ['message' => $e->getMessage()]), 500);
         }
     }
 }

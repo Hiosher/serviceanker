@@ -6,6 +6,7 @@ namespace App\Controllers;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
+use App\Core\Translator;
 use App\Core\View;
 use App\DTOs\ExportExecutionRequestDto;
 use App\DTOs\FieldMappingItemDto;
@@ -48,7 +49,7 @@ final readonly class DataManagementController
         $templates = $this->templateService->listTemplates($domain, ImportExportType::IMPORT);
 
         View::render('data/templates_import', [
-            'pageTitle'       => 'Datenverwaltung: Import-Vorlagen – ServiceAnker',
+            'pageTitle'       => Translator::trans('admin_templates.page_titles.data_import_templates'),
             'templates'       => $templates,
             'selectedDomain'  => $domain,
             'domains'         => ImportExportDomain::cases(),
@@ -67,7 +68,7 @@ final readonly class DataManagementController
         $templates = $this->templateService->listTemplates($domain, ImportExportType::EXPORT);
 
         View::render('data/templates_export', [
-            'pageTitle'       => 'Datenverwaltung: Export-Vorlagen – ServiceAnker',
+            'pageTitle'       => Translator::trans('admin_templates.page_titles.data_export_templates'),
             'templates'       => $templates,
             'selectedDomain'  => $domain,
             'domains'         => ImportExportDomain::cases(),
@@ -91,7 +92,11 @@ final readonly class DataManagementController
         $fields = $this->templateService->getAvailableFields($domain, $firstEntity);
 
         View::render('data/template_form', [
-            'pageTitle'      => 'Neue ' . ($type === ImportExportType::IMPORT ? 'Import' : 'Export') . '-Vorlage – ServiceAnker',
+            'pageTitle'      => Translator::trans(
+                $type === ImportExportType::IMPORT
+                    ? 'admin_templates.page_titles.data_create_import_template'
+                    : 'admin_templates.page_titles.data_create_export_template'
+            ),
             'template'       => null,
             'type'           => $type,
             'domain'         => $domain,
@@ -112,14 +117,14 @@ final readonly class DataManagementController
         $id = is_array($params) ? (int) ($params['id'] ?? 0) : (int) $params;
         $template = $this->templateService->getTemplate($id);
         if ($template === null) {
-            Response::abort($request, 404, "Vorlage #{$id} nicht gefunden.");
+            Response::abort($request, 404, Translator::trans('admin_templates.data.messages.template_not_found', ['id' => $id]));
         }
 
         $entities = $this->templateService->getSupportedEntities($template->domain);
         $fields = $this->templateService->getAvailableFields($template->domain, $template->entityType);
 
         View::render('data/template_form', [
-            'pageTitle'      => 'Vorlage bearbeiten: ' . $template->name . ' – ServiceAnker',
+            'pageTitle'      => Translator::trans('admin_templates.page_titles.data_edit_template', ['name' => $template->name]),
             'template'       => $template,
             'type'           => $template->type,
             'domain'         => $template->domain,
@@ -163,7 +168,7 @@ final readonly class DataManagementController
 
         $actorUserId = (int) Session::get('user_id', 0);
         if ($actorUserId <= 0) {
-            Response::abort(403, 'Nicht authentifiziert.');
+            Response::abort($request, 403, Translator::trans('admin_templates.data.messages.unauthenticated'));
             return;
         }
 
@@ -183,10 +188,10 @@ final readonly class DataManagementController
 
         try {
             $this->templateService->saveTemplate($dto);
-            Session::flash('success', "Vorlage '{$name}' wurde erfolgreich gespeichert.");
+            Session::flash('success', Translator::trans('admin_templates.data.messages.template_saved', ['name' => $name]));
             Response::redirect($type === ImportExportType::IMPORT ? '/data/templates/import' : '/data/templates/export');
         } catch (Throwable $e) {
-            Session::flash('error', "Fehler beim Speichern der Vorlage: " . $e->getMessage());
+            Session::flash('error', Translator::trans('admin_templates.data.messages.template_save_error', ['message' => $e->getMessage()]));
             Response::redirect($id !== null ? "/data/templates/{$id}/edit" : "/data/templates/create?type={$type->value}&domain={$domain->value}");
         }
     }
@@ -200,7 +205,7 @@ final readonly class DataManagementController
         $template = $this->templateService->getTemplate($id);
         if ($template !== null) {
             $this->templateService->deleteTemplate($id);
-            Session::flash('success', "Vorlage '{$template->name}' wurde gelöscht.");
+            Session::flash('success', Translator::trans('admin_templates.data.messages.template_deleted', ['name' => $template->name]));
             Response::redirect($template->type === ImportExportType::IMPORT ? '/data/templates/import' : '/data/templates/export');
         }
 
@@ -215,7 +220,7 @@ final readonly class DataManagementController
         $templates = $this->templateService->listTemplates(null, ImportExportType::IMPORT);
 
         View::render('data/import_wizard', [
-            'pageTitle' => 'Import-Assistent – ServiceAnker',
+            'pageTitle' => Translator::trans('admin_templates.page_titles.data_import_wizard'),
             'templates' => $templates,
             'activeTab' => 'import_wizard',
             'preview'   => null,
@@ -235,7 +240,7 @@ final readonly class DataManagementController
         $txMode = ImportTransactionMode::tryFrom($txModeStr) ?? ImportTransactionMode::ROLLBACK_ON_ERROR;
 
         if (empty($_FILES['import_file']['tmp_name'])) {
-            Session::flash('error', "Bitte wähle eine Import-Datei aus.");
+            Session::flash('error', Translator::trans('admin_templates.data.messages.select_import_file'));
             Response::redirect('/data/import');
         }
 
@@ -260,13 +265,13 @@ final readonly class DataManagementController
             $templates = $this->templateService->listTemplates(null, ImportExportType::IMPORT);
 
             View::render('data/import_wizard', [
-                'pageTitle' => 'Import-Assistent – ServiceAnker',
+                'pageTitle' => Translator::trans('admin_templates.page_titles.data_import_wizard'),
                 'templates' => $templates,
                 'activeTab' => 'import_wizard',
                 'preview'   => $previewResult,
             ]);
         } catch (Throwable $e) {
-            Session::flash('error', "Validierungsfehler bei der Vorschau: " . $e->getMessage());
+            Session::flash('error', Translator::trans('admin_templates.data.messages.preview_error', ['message' => $e->getMessage()]));
             Response::redirect('/data/import');
         }
     }
@@ -298,10 +303,10 @@ final readonly class DataManagementController
                 $this->assertDomainPermission($request, $template->domain, 'import');
             }
             $result = $this->importService->execute($dto);
-            Session::flash('info', $result->message ?? 'Import-Auftrag verarbeitet.');
+            Session::flash('info', $result->message ?? Translator::trans('admin_templates.data.messages.import_processed'));
             Response::redirect("/data/history");
         } catch (Throwable $e) {
-            Session::flash('error', "Fehler bei der Import-Ausführung: " . $e->getMessage());
+            Session::flash('error', Translator::trans('admin_templates.data.messages.import_execute_error', ['message' => $e->getMessage()]));
             Response::redirect('/data/import');
         }
     }
@@ -314,7 +319,7 @@ final readonly class DataManagementController
         $templates = $this->templateService->listTemplates(null, ImportExportType::EXPORT);
 
         View::render('data/export_index', [
-            'pageTitle' => 'Daten-Export – ServiceAnker',
+            'pageTitle' => Translator::trans('admin_templates.page_titles.data_export'),
             'templates' => $templates,
             'activeTab' => 'export',
         ]);
@@ -354,7 +359,7 @@ final readonly class DataManagementController
             echo $doc->content;
             exit;
         } catch (Throwable $e) {
-            Session::flash('error', "Export fehlgeschlagen: " . $e->getMessage());
+            Session::flash('error', Translator::trans('admin_templates.data.messages.export_failed', ['message' => $e->getMessage()]));
             Response::redirect('/data/export');
         }
     }
@@ -368,7 +373,7 @@ final readonly class DataManagementController
         $jobs = $this->jobRepository->findAll($domainStr ?: null, 100, 0);
 
         View::render('data/history', [
-            'pageTitle'      => 'Import-Verlauf & Historie – ServiceAnker',
+            'pageTitle'      => Translator::trans('admin_templates.page_titles.data_history'),
             'jobs'           => $jobs,
             'selectedDomain' => $domainStr,
             'domains'        => ImportExportDomain::cases(),
@@ -384,7 +389,7 @@ final readonly class DataManagementController
         $id = is_array($params) ? (int) ($params['id'] ?? 0) : (int) $params;
         $job = $this->jobRepository->findById($id);
         if ($job === null) {
-            Response::abort($request, 404, "Import-Job #{$id} nicht gefunden.");
+            Response::abort($request, 404, Translator::trans('admin_templates.data.messages.job_not_found', ['id' => $id]));
         }
 
         $basePath = dirname(__DIR__, 2) . '/storage/imports';
@@ -392,7 +397,7 @@ final readonly class DataManagementController
         $fullPath = realpath($basePath . DIRECTORY_SEPARATOR . ltrim((string) $job->storedFilepath, '/\\'));
 
         if ($baseReal === false || $fullPath === false || !str_starts_with($fullPath, $baseReal . DIRECTORY_SEPARATOR) || !is_file($fullPath) || !is_readable($fullPath)) {
-            Response::abort($request, 404, "Archivierte Import-Datei existiert nicht mehr auf dem Server.");
+            Response::abort($request, 404, Translator::trans('admin_templates.data.messages.source_file_missing'));
         }
 
         Response::download($fullPath, $job->sourceFilename, 'application/octet-stream', filesize($fullPath));
@@ -406,7 +411,7 @@ final readonly class DataManagementController
         $id = is_array($params) ? (int) ($params['id'] ?? 0) : (int) $params;
         $job = $this->jobRepository->findById($id);
         if ($job === null || $job->errorFilepath === null) {
-            Response::abort($request, 404, "Keine Fehler-Datei für Import-Job #{$id} vorhanden.");
+            Response::abort($request, 404, Translator::trans('admin_templates.data.messages.error_file_not_found', ['id' => $id]));
         }
 
         $basePath = dirname(__DIR__, 2) . '/storage/imports';
@@ -414,7 +419,7 @@ final readonly class DataManagementController
         $fullPath = realpath($basePath . DIRECTORY_SEPARATOR . ltrim((string) $job->errorFilepath, '/\\'));
 
         if ($baseReal === false || $fullPath === false || !str_starts_with($fullPath, $baseReal . DIRECTORY_SEPARATOR) || !is_file($fullPath) || !is_readable($fullPath)) {
-            Response::abort($request, 404, "Fehler-Datei existiert nicht mehr.");
+            Response::abort($request, 404, Translator::trans('admin_templates.data.messages.error_file_missing'));
         }
 
         Response::download($fullPath, "errors_job_{$id}.csv", 'text/csv; charset=UTF-8', filesize($fullPath));
@@ -431,7 +436,7 @@ final readonly class DataManagementController
             default => "data.cmdb.{$action}",
         };
         if (!Session::hasPermission($requiredPerm)) {
-            Response::abort($request, 403, "Fehlende Berechtigung ({$requiredPerm}) für diesen Datenbereich.");
+            Response::abort($request, 403, Translator::trans('admin_templates.data.messages.missing_domain_permission', ['permission' => $requiredPerm]));
         }
     }
 }

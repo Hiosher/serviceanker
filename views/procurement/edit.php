@@ -1,4 +1,5 @@
 <?php
+declare(strict_types=1);
 /**
  * @var \App\Models\AppProcurementRequest $procurement
  * @var \App\Models\AppProcurementRequest|null $predecessorProc
@@ -26,7 +27,7 @@ $selectedMap = [
 <div class="page-toolbar">
     <div class="page-toolbar-left">
         <a href="/app-procurement/<?= e((string) $procurement->id) ?>" class="btn btn-outline btn-sm">
-            <?= svg_icon('arrow-left') ?> Zurück zum Dossier
+            <?= svg_icon('arrow-left') ?> <?= _e('procurement.common.back_to_dossier') ?>
         </a>
     </div>
 </div>
@@ -36,7 +37,7 @@ $selectedMap = [
         <div style="display: flex; align-items: flex-start; gap: 0.65rem;">
             <?= svg_icon('info') ?>
             <div style="flex: 1;">
-                <strong>Nachfolge-Entwurf:</strong> Dieser Entwurf basiert auf dem zuvor abgelehnten Antrag
+                <strong><?= _e('procurement.wizard.successor_draft_prefix') ?></strong> <?= _e('procurement.wizard.successor_draft_body') ?>
                 <a href="/app-procurement/<?= e((string) $procurement->replacesProcurementId) ?>" target="_blank" rel="noopener">
                     <code><?= e($procurement->replacesRequestNumber ?? ('#' . $procurement->replacesProcurementId)) ?></code>
                     <?php if (!empty($predecessorProc)): ?>
@@ -46,9 +47,9 @@ $selectedMap = [
                 <?php if (!empty($rejectionDetails)): ?>
                     <div class="proc-banner proc-banner-danger mt-2 mb-0">
                         <div class="small">
-                            <strong>Ablehnungsgrund im Vorantrag (Prüfschritt „<?= e((string) ($rejectionDetails['gate_title'] ?? '')) ?>“):</strong>
+                            <strong><?= _e('procurement.wizard.predecessor_rejection_heading', ['gate' => (string) ($rejectionDetails['gate_title'] ?? '')]) ?></strong>
                         </div>
-                        <div class="small mt-1" style="white-space: pre-wrap;"><?= e((string) ($rejectionDetails['decision_comment'] ?? 'Keine Begründung angegeben')) ?></div>
+                        <div class="small mt-1" style="white-space: pre-wrap;"><?= e((string) ($rejectionDetails['decision_comment'] ?? __('procurement.common.no_reason_provided'))) ?></div>
                     </div>
                 <?php endif; ?>
             </div>
@@ -73,22 +74,22 @@ $selectedMap = [
         </div>
 
         <!-- Schrittnavigation -->
-        <div class="proc-wizard-steps mb-4" id="wizard-steps-nav" role="tablist" aria-label="Antragsschritte">
+        <div class="proc-wizard-steps mb-4" id="wizard-steps-nav" role="tablist" aria-label="<?= _e('procurement.wizard.steps_aria') ?>">
             <button type="button" class="proc-wizard-step-btn is-active" data-step="1" aria-current="step">
                 <span class="proc-wizard-step-num">1</span>
-                <span>Stammdaten</span>
+                <span><?= _e('procurement.wizard.step_1_short') ?></span>
             </button>
             <button type="button" class="proc-wizard-step-btn" data-step="2">
                 <span class="proc-wizard-step-num">2</span>
-                <span>Rollen &amp; Budget</span>
+                <span><?= _e('procurement.wizard.step_2_short') ?></span>
             </button>
             <button type="button" class="proc-wizard-step-btn" data-step="3">
                 <span class="proc-wizard-step-num">3</span>
-                <span>Fachfragebogen</span>
+                <span><?= _e('procurement.wizard.step_3_short') ?></span>
             </button>
             <button type="button" class="proc-wizard-step-btn" data-step="4">
                 <span class="proc-wizard-step-num">4</span>
-                <span>Prüfung &amp; Einreichen</span>
+                <span><?= _e('procurement.wizard.step_4_short') ?></span>
             </button>
         </div>
 
@@ -98,19 +99,19 @@ $selectedMap = [
                 <summary>
                     <span style="display: inline-flex; align-items: center; gap: 0.5rem;">
                         <?= svg_icon('sparkles') ?>
-                        <span>Optionale KI-Dokumentenanalyse (Herstellerunterlage auswerten)</span>
-                        <span class="badge badge-neutral">Optional</span>
+                        <span><?= _e('procurement.wizard.ai_summary_title') ?></span>
+                        <span class="badge badge-neutral"><?= _e('procurement.common.optional') ?></span>
                     </span>
-                    <span class="badge badge-info">KI-Entwurf</span>
+                    <span class="badge badge-info"><?= _e('procurement.wizard.ai_draft_badge') ?></span>
                 </summary>
                 <div class="proc-accordion-body">
                     <p class="text-muted small mb-2">
-                        Lade ein Produktdatenblatt, Angebot oder eine Leistungsbeschreibung hoch, um Felder als Entwurf zu ergänzen.
+                        <?= _e('procurement.wizard.ai_desc_edit') ?>
                     </p>
                     <div class="proc-toolbar-actions">
                         <input type="file" id="ai_intake_doc_input" class="form-control form-control-sm" style="max-width: 340px;" accept=".pdf,.txt,.md,.docx,.html,.json,.csv">
                         <button type="button" id="btn_ai_prefill_intake" class="btn btn-secondary btn-sm">
-                            <?= svg_icon('sparkles') ?> Unterlage auswerten
+                            <?= svg_icon('sparkles') ?> <?= _e('procurement.wizard.ai_btn_analyze') ?>
                         </button>
                         <span id="ai_intake_status" class="small text-muted"></span>
                     </div>
@@ -126,48 +127,48 @@ $selectedMap = [
 
             <!-- SCHRITT 1: Stammdaten -->
             <div class="wizard-pane" id="wizard-pane-1">
-                <h3 class="h5 mb-3">1. Stammdaten</h3>
+                <h3 class="h5 mb-3"><?= _e('procurement.wizard.step_1_heading') ?></h3>
                 <div class="grid-two-col">
                     <div class="form-group">
-                        <label for="application_name">Name der Anwendung / Lösung *</label>
+                        <label for="application_name"><?= _e('procurement.wizard.field_app_name') ?></label>
                         <input type="text" id="application_name" name="application_name" class="form-control" required
                                value="<?= e($procurement->applicationName) ?>"
-                               placeholder="z. B. Miro Enterprise, Personio HR, GitLab Ultimate">
+                               placeholder="<?= _e('procurement.wizard.field_app_name_ph') ?>">
                         <small class="text-muted" id="quote_application_name"></small>
                     </div>
                     <div class="form-group">
-                        <label for="vendor_name">Hersteller *</label>
+                        <label for="vendor_name"><?= _e('procurement.wizard.field_vendor_name') ?></label>
                         <input type="text" id="vendor_name" name="vendor_name" class="form-control" required
                                value="<?= e($procurement->vendorName) ?>"
-                               placeholder="z. B. RealtimeBoard Inc., Personio GmbH, GitLab Inc.">
+                               placeholder="<?= _e('procurement.wizard.field_vendor_name_ph_edit') ?>">
                         <small class="text-muted" id="quote_vendor_name"></small>
                     </div>
                 </div>
 
                 <div class="grid-two-col">
                     <div class="form-group">
-                        <label for="vendor_contact_name">Hersteller-Ansprechpartner (optional)</label>
+                        <label for="vendor_contact_name"><?= _e('procurement.wizard.field_vendor_contact_name') ?></label>
                         <input type="text" id="vendor_contact_name" name="vendor_contact_name" class="form-control"
                                value="<?= e((string) ($procurement->vendorContactName ?? '')) ?>"
-                               placeholder="z. B. Max Mustermann (Account Management)">
+                               placeholder="<?= _e('procurement.wizard.field_vendor_contact_name_ph') ?>">
                     </div>
                     <div class="form-group">
-                        <label for="vendor_contact_email">Hersteller-E-Mail (optional)</label>
+                        <label for="vendor_contact_email"><?= _e('procurement.wizard.field_vendor_contact_email') ?></label>
                         <input type="email" id="vendor_contact_email" name="vendor_contact_email" class="form-control"
                                value="<?= e((string) ($procurement->vendorContactEmail ?? '')) ?>"
-                               placeholder="z. B. vertrieb@hersteller.example">
+                               placeholder="<?= _e('procurement.wizard.field_vendor_contact_email_ph') ?>">
                     </div>
                 </div>
 
                 <div class="grid-two-col">
                     <div class="form-group">
-                        <label for="title">Kurztitel des Vorhabens</label>
+                        <label for="title"><?= _e('procurement.wizard.field_title_optional') ?></label>
                         <input type="text" id="title" name="title" class="form-control"
                                value="<?= e($procurement->title) ?>"
-                               placeholder="z. B. Einführung Miro für Produktteams">
+                               placeholder="<?= _e('procurement.wizard.field_title_ph_edit') ?>">
                     </div>
                     <div class="form-group">
-                        <label for="deployment_model">Geplantes Betriebsmodell *</label>
+                        <label for="deployment_model"><?= _e('procurement.wizard.field_deployment_model') ?></label>
                         <select id="deployment_model" name="deployment_model" class="form-control" required>
                             <?php foreach ($deploymentModels as $dm): ?>
                                 <option value="<?= e($dm->value) ?>" <?= ($procurement->deploymentModel === $dm) ? 'selected' : '' ?>>
@@ -181,14 +182,14 @@ $selectedMap = [
 
                 <div class="grid-two-col">
                     <div class="form-group">
-                        <label for="target_version">Ziel-Version / Edition</label>
+                        <label for="target_version"><?= _e('procurement.wizard.field_target_version') ?></label>
                         <input type="text" id="target_version" name="target_version" class="form-control"
                                value="<?= e($procurement->targetVersion ?? '') ?>"
-                               placeholder="z. B. Enterprise Cloud Edition / v2026">
+                               placeholder="<?= _e('procurement.wizard.field_target_version_ph') ?>">
                         <small class="text-muted" id="quote_target_version"></small>
                     </div>
                     <div class="form-group">
-                        <label for="target_ci_type">Inventar-Gerätetyp *</label>
+                        <label for="target_ci_type"><?= _e('procurement.wizard.field_target_ci_type') ?></label>
                         <select id="target_ci_type" name="target_ci_type" class="form-control" required>
                             <?php $currentCiType = $procurement->targetCiType ?? $activeBlueprint->defaultCiType ?? 'software'; ?>
                             <?php foreach ($ciTypes as $ct): ?>
@@ -203,7 +204,7 @@ $selectedMap = [
 
             <!-- SCHRITT 2: Rollen, Mengengerüst & Budget -->
             <div class="wizard-pane" id="wizard-pane-2" style="display: none;">
-                <h3 class="h5 mb-3">2. Verantwortlichkeiten &amp; Budget</h3>
+                <h3 class="h5 mb-3"><?= _e('procurement.wizard.step_2_heading') ?></h3>
 
                 <?php foreach ($govSchema as $gf): ?>
                     <?php
@@ -249,7 +250,7 @@ $selectedMap = [
                                     <small class="text-muted d-block mb-1"><?= e($gHelp) ?></small>
                                 <?php endif; ?>
                                 <select id="service_center_id" name="service_center_id" class="form-control" required>
-                                    <option value="" data-ai-enabled="0">– Bitte Service-Center wählen –</option>
+                                    <option value="" data-ai-enabled="0"><?= _e('procurement.common.select_service_center') ?></option>
                                     <?php foreach ($filteredServiceCenters as $sc): ?>
                                         <option value="<?= e((string) $sc->id) ?>" data-ai-enabled="<?= $sc->aiEnabled ? '1' : '0' ?>" <?= ($preselectedScId === (int) $sc->id) ? 'selected' : '' ?>>
                                             <?= e($sc->name) ?><?= $sc->codePrefix !== '' ? ' (' . e($sc->codePrefix) . ')' : '' ?>
@@ -267,20 +268,21 @@ $selectedMap = [
                                 <small class="text-muted d-block mb-1"><?= e($gHelp) ?></small>
                             <?php endif; ?>
                             <select id="<?= e($gKey) ?>" name="<?= e($gKey) ?>" class="form-control" <?= $gReq ? 'required' : '' ?>>
-                                <option value="">– Bitte Zuständigkeit wählen –</option>
+                                <option value=""><?= _e('procurement.common.select_responsibility') ?></option>
                                 <?php if (!empty($positions)): ?>
-                                    <optgroup label="Organisatorische Stellen (vorrangig)">
+                                    <optgroup label="<?= _e('procurement.common.positions_optgroup') ?>">
                                         <?php foreach ($positions as $pos): ?>
+                                            <?php $posLabel = $pos->name . ' (' . $pos->code . ($pos->department ? ' – ' . $pos->department : '') . ')'; ?>
                                             <option value="position:<?= e((string) $pos->id) ?>" <?= ($selKey === 'position:' . $pos->id) ? 'selected' : '' ?>>
-                                                Stelle: <?= e($pos->name) ?> (<?= e($pos->code) ?><?= $pos->department ? ' – ' . e($pos->department) : '' ?>)
+                                                <?= _e('procurement.common.position_prefix', ['name' => $posLabel]) ?>
                                             </option>
                                         <?php endforeach; ?>
                                     </optgroup>
                                 <?php endif; ?>
-                                <optgroup label="System-Rollen (alternativ)">
+                                <optgroup label="<?= _e('procurement.common.roles_optgroup') ?>">
                                     <?php foreach ($roles as $role): ?>
                                         <option value="role:<?= e($role->slug) ?>" <?= ($selKey === 'role:' . $role->slug) ? 'selected' : '' ?>>
-                                            Rolle: <?= e($role->name) ?>
+                                            <?= _e('procurement.common.role_prefix', ['name' => $role->name]) ?>
                                         </option>
                                     <?php endforeach; ?>
                                 </optgroup>
@@ -293,7 +295,7 @@ $selectedMap = [
                             <?php if ($gHelp !== ''): ?><small class="text-muted d-block mb-1"><?= e($gHelp) ?></small><?php endif; ?>
                             <input type="number" min="1" id="estimated_users_count" name="estimated_users_count" class="form-control"
                                    value="<?= e((string) ($procurement->estimatedUsersCount ?? '')) ?>"
-                                   placeholder="<?= e($gPlace ?: 'z. B. 50') ?>" <?= $gReq ? 'required' : '' ?>>
+                                   placeholder="<?= e($gPlace ?: __('procurement.wizard.placeholder_users_count')) ?>" <?= $gReq ? 'required' : '' ?>>
                             <small class="text-muted" id="quote_estimated_users_count"></small>
                         </div>
 
@@ -303,7 +305,7 @@ $selectedMap = [
                             <?php if ($gHelp !== ''): ?><small class="text-muted d-block mb-1"><?= e($gHelp) ?></small><?php endif; ?>
                             <input type="text" id="cost_center" name="cost_center" class="form-control"
                                    value="<?= e($procurement->costCenter ?? '') ?>"
-                                   placeholder="<?= e($gPlace ?: 'z. B. KST-4200 (Digitalisierung)') ?>" <?= $gReq ? 'required' : '' ?>>
+                                   placeholder="<?= e($gPlace ?: __('procurement.wizard.placeholder_cost_center')) ?>" <?= $gReq ? 'required' : '' ?>>
                         </div>
 
                     <?php elseif ($gKey === 'estimated_one_time_cost'): ?>
@@ -312,7 +314,7 @@ $selectedMap = [
                             <?php if ($gHelp !== ''): ?><small class="text-muted d-block mb-1"><?= e($gHelp) ?></small><?php endif; ?>
                             <input type="number" step="0.01" min="0" id="estimated_one_time_cost" name="estimated_one_time_cost" class="form-control"
                                    value="<?= $procurement->estimatedOneTimeCost !== null ? e(number_format($procurement->estimatedOneTimeCost, 2, '.', '')) : '' ?>"
-                                   placeholder="<?= e($gPlace ?: '0.00') ?>" <?= $gReq ? 'required' : '' ?>>
+                                   placeholder="<?= e($gPlace ?: __('procurement.wizard.placeholder_one_time_cost')) ?>" <?= $gReq ? 'required' : '' ?>>
                             <small class="text-muted" id="quote_estimated_one_time_cost"></small>
                         </div>
 
@@ -322,7 +324,7 @@ $selectedMap = [
                             <?php if ($gHelp !== ''): ?><small class="text-muted d-block mb-1"><?= e($gHelp) ?></small><?php endif; ?>
                             <input type="number" step="0.01" min="0" id="estimated_annual_cost" name="estimated_annual_cost" class="form-control"
                                    value="<?= $procurement->estimatedAnnualCost !== null ? e(number_format($procurement->estimatedAnnualCost, 2, '.', '')) : '' ?>"
-                                   placeholder="<?= e($gPlace ?: 'z. B. 9600.00') ?>" <?= $gReq ? 'required' : '' ?>>
+                                   placeholder="<?= e($gPlace ?: __('procurement.wizard.placeholder_annual_cost')) ?>" <?= $gReq ? 'required' : '' ?>>
                             <small class="text-muted" id="quote_estimated_annual_cost"></small>
                         </div>
 
@@ -343,7 +345,7 @@ $selectedMap = [
                                 <input type="date" id="intake_<?= e($gKey) ?>" name="intake_<?= e($gKey) ?>" class="form-control" value="<?= e($val) ?>" placeholder="<?= e($gPlace) ?>" <?= $gReq ? 'required' : '' ?>>
                             <?php elseif ($gType === 'select'): ?>
                                 <select id="intake_<?= e($gKey) ?>" name="intake_<?= e($gKey) ?>" class="form-control" <?= $gReq ? 'required' : '' ?>>
-                                    <option value="">– Bitte wählen –</option>
+                                    <option value=""><?= _e('procurement.common.select_placeholder') ?></option>
                                     <?php if ($gSrc === 'irm_positions'): ?>
                                         <?php foreach ($positions as $pos): ?>
                                             <option value="<?= e((string) $pos->id) ?>" <?= ($val === (string) $pos->id) ? 'selected' : '' ?>>
@@ -382,7 +384,7 @@ $selectedMap = [
 
             <!-- SCHRITT 3: Fachlicher Fragebogen -->
             <div class="wizard-pane" id="wizard-pane-3" style="display: none;">
-                <h3 class="h5 mb-3">3. Fachlicher Fragebogen (<?= e($activeBlueprint->name) ?>)</h3>
+                <h3 class="h5 mb-3"><?= _e('procurement.wizard.step_3_heading', ['blueprint' => $activeBlueprint->name]) ?></h3>
                 <?php if ($activeBlueprint->intakeFormSchema !== []): ?>
                     <?php foreach ($activeBlueprint->intakeFormSchema as $field): ?>
                         <?php
@@ -428,7 +430,7 @@ $selectedMap = [
                                 }
                                 ?>
                                 <select id="intake_<?= e($fKey) ?>" name="intake_<?= e($fKey) ?>" class="form-control" <?= $fReq ? 'required' : '' ?>>
-                                    <option value="">– Bitte wählen –</option>
+                                    <option value=""><?= _e('procurement.common.select_placeholder') ?></option>
                                     <?php foreach ($dynamicOpts as $optKey => $opt): ?>
                                         <?php
                                         if (is_array($opt)) {
@@ -457,23 +459,23 @@ $selectedMap = [
                         </div>
                     <?php endforeach; ?>
                 <?php else: ?>
-                    <p class="text-muted">Für diese Prozessvorlage sind keine gesonderten Fachfragen konfiguriert.</p>
+                    <p class="text-muted"><?= _e('procurement.wizard.step_3_empty') ?></p>
                 <?php endif; ?>
             </div>
 
             <!-- SCHRITT 4: Zusammenfassung & Unterlagen -->
             <div class="wizard-pane" id="wizard-pane-4" style="display: none;">
-                <h3 class="h5 mb-3">4. Prüfung &amp; Verbindliche Einreichung</h3>
+                <h3 class="h5 mb-3"><?= _e('procurement.wizard.step_4_heading_edit') ?></h3>
 
                 <div class="proc-subbox mb-4">
-                    <h4 class="h6 mb-2">Zusammenfassung deiner Angaben</h4>
+                    <h4 class="h6 mb-2"><?= _e('procurement.wizard.summary_heading') ?></h4>
                     <div id="wizard-summary-content"></div>
                 </div>
 
-                <h4 class="h6 mb-2">Unterlagen anhängen (optional)</h4>
+                <h4 class="h6 mb-2"><?= _e('procurement.wizard.attachments_heading') ?></h4>
                 <div class="grid-two-col">
                     <div class="form-group">
-                        <label for="initial_document_category">Dokumentkategorie</label>
+                        <label for="initial_document_category"><?= _e('procurement.wizard.field_doc_category') ?></label>
                         <select id="initial_document_category" name="initial_document_category" class="form-control">
                             <?php foreach ($documentCategories as $cat): ?>
                                 <option value="<?= e($cat->value) ?>"><?= e($cat->label()) ?> – <?= e($cat->targetAudienceHint()) ?></option>
@@ -481,7 +483,7 @@ $selectedMap = [
                         </select>
                     </div>
                     <div class="form-group">
-                        <label for="initial_vendor_document">Datei (Produktblatt, Angebot, Sicherheitskonzept, AVV)</label>
+                        <label for="initial_vendor_document"><?= _e('procurement.wizard.field_doc_file') ?></label>
                         <input type="file" id="initial_vendor_document" name="initial_vendor_document" class="form-control">
                     </div>
                 </div>
@@ -490,20 +492,20 @@ $selectedMap = [
             <!-- Wizard Navigation Buttons -->
             <div class="proc-toolbar mt-4 pt-3" style="border-top: 1px solid var(--border-color); margin-bottom: 0;">
                 <div class="proc-toolbar-actions">
-                    <a href="/app-procurement/<?= e((string) $procurement->id) ?>" class="btn btn-outline btn-sm">Abbrechen</a>
+                    <a href="/app-procurement/<?= e((string) $procurement->id) ?>" class="btn btn-outline btn-sm"><?= _e('procurement.common.cancel') ?></a>
                     <button type="button" class="btn btn-outline btn-sm" id="btn-wizard-prev" style="display: none;">
-                        <?= svg_icon('arrow-left') ?> Zurück
+                        <?= svg_icon('arrow-left') ?> <?= _e('procurement.common.back') ?>
                     </button>
                 </div>
                 <div class="proc-toolbar-actions">
                     <button type="submit" name="action" value="draft" class="btn btn-outline btn-sm" id="btn-save-draft" formnovalidate>
-                        <?= svg_icon('save') ?> Entwurf speichern
+                        <?= svg_icon('save') ?> <?= _e('procurement.wizard.btn_save_draft') ?>
                     </button>
                     <button type="button" class="btn btn-primary btn-sm" id="btn-wizard-next">
-                        Weiter <?= svg_icon('arrow-right') ?>
+                        <?= _e('procurement.wizard.btn_next') ?> <?= svg_icon('arrow-right') ?>
                     </button>
                     <button type="submit" name="action" value="submit" class="btn btn-primary btn-sm" id="btn-wizard-submit" style="display: none;">
-                        <?= svg_icon('check') ?> Verbindlich einreichen
+                        <?= svg_icon('check') ?> <?= _e('procurement.wizard.btn_submit') ?>
                     </button>
                 </div>
             </div>

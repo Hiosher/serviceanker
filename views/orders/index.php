@@ -26,7 +26,7 @@ $canReview = \App\Core\Session::get('role_slug') === 'admin'
         <div class="action-group">
             <?php if ($isIrmEnabled && (\App\Core\Session::hasPermission('irm.catalog.request') || \App\Core\Session::get('role_slug') === 'admin')): ?>
                 <a href="/irm/request" class="btn btn-primary">
-                    <?= svg_icon('plus') ?> Neuer Antrag / Berechtigung anfordern
+                    <?= svg_icon('plus') ?> <?= _e('portal.orders.new_request_btn') ?>
                 </a>
             <?php endif; ?>
         </div>
@@ -36,7 +36,7 @@ $canReview = \App\Core\Session::get('role_slug') === 'admin'
         <div class="orders-info-banner">
             <span class="text-primary"><?= svg_icon('info') ?></span>
             <div class="small text-muted">
-                <strong>Schlanke Auftragsansicht aktiv:</strong> Das Störungs- &amp; Anfrage-Ticketing ist in dieser Instanz deaktiviert. Deine Anforderungen und Berechtigungen werden direkt über diese Auftragszentrale gesteuert.
+                <strong><?= _e('portal.orders.lean_banner_prefix') ?></strong> <?= _e('portal.orders.lean_banner_text') ?>
             </div>
         </div>
     <?php endif; ?>
@@ -44,16 +44,16 @@ $canReview = \App\Core\Session::get('role_slug') === 'admin'
     <!-- Tab-Navigation -->
     <div class="orders-tabs-nav">
         <a href="/orders?tab=my-orders" class="orders-tab-link <?= $activeTab === 'my-orders' ? 'active' : '' ?>">
-            Meine Aufträge &amp; Rechte (<?= e(count($userEntitlements)) ?>)
+            <?= _e('portal.orders.tab_my_orders', ['count' => count($userEntitlements)]) ?>
         </a>
         <?php if ($canReview): ?>
             <a href="/orders?tab=approvals" class="orders-tab-link <?= $activeTab === 'approvals' ? 'active' : '' ?>">
-                Genehmigungen &amp; Prüfungen (<?= e(count($campaigns) + count($pendingChangeApprovals)) ?>)
+                <?= _e('portal.orders.tab_approvals', ['count' => count($campaigns) + count($pendingChangeApprovals)]) ?>
             </a>
         <?php endif; ?>
         <?php if ($canFulfill): ?>
             <a href="/orders?tab=queue" class="orders-tab-link <?= $activeTab === 'queue' ? 'active' : '' ?>">
-                Bereitstellung (Warteschlange) (<?= e(count($pendingQueueItems)) ?>)
+                <?= _e('portal.orders.tab_queue', ['count' => count($pendingQueueItems)]) ?>
             </a>
         <?php endif; ?>
     </div>
@@ -64,14 +64,14 @@ $canReview = \App\Core\Session::get('role_slug') === 'admin'
             <?php if (empty($userEntitlements)): ?>
                 <div class="orders-empty-state">
                     <div class="text-muted mb-xs"><?= svg_icon('clipboard', ['class' => 'icon', 'style' => 'width:36px;height:36px;']) ?></div>
-                    <h3 class="mb-xs">Keine aktiven Aufträge oder Berechtigungen</h3>
+                    <h3 class="mb-xs"><?= _e('portal.orders.empty_orders_title') ?></h3>
                     <p class="mb-0">
-                        Du hast aktuell keine zugewiesenen Berechtigungen oder offenen Anträge vorliegen.
+                        <?= _e('portal.orders.empty_orders_desc') ?>
                     </p>
                     <?php if ($isIrmEnabled): ?>
                         <div class="mt-md">
                             <a href="/irm/request" class="btn btn-secondary btn-sm">
-                                Berechtigung beantragen
+                                <?= _e('portal.orders.request_right_btn') ?>
                             </a>
                         </div>
                     <?php endif; ?>
@@ -81,21 +81,21 @@ $canReview = \App\Core\Session::get('role_slug') === 'admin'
                     <table class="table table-hover">
                         <thead>
                             <tr>
-                                <th>Anwendung / System</th>
-                                <th>Berechtigung</th>
-                                <th>Herkunft</th>
-                                <th class="text-center">Status</th>
-                                <th>Gültig bis</th>
+                                <th><?= _e('portal.orders.col_app_system') ?></th>
+                                <th><?= _e('portal.orders.col_entitlement') ?></th>
+                                <th><?= _e('portal.orders.col_origin') ?></th>
+                                <th class="text-center"><?= _e('portal.orders.col_status') ?></th>
+                                <th><?= _e('portal.orders.col_valid_until') ?></th>
                             </tr>
                         </thead>
                         <tbody>
                             <?php foreach ($userEntitlements as $ue): ?>
                                 <tr>
                                     <td>
-                                        <strong><?= e($ue->ciName ?? 'Allgemeines System') ?></strong>
+                                        <strong><?= e($ue->ciName ?? __('portal.orders.fallback_system')) ?></strong>
                                     </td>
                                     <td>
-                                        <?= e($ue->entitlementName ?? 'Standard-Recht') ?>
+                                        <?= e($ue->entitlementName ?? __('portal.orders.fallback_right')) ?>
                                         <?php if (!empty($ue->entitlementIdentifier)): ?>
                                             <div class="small text-muted text-mono">
                                                 <?= e($ue->entitlementIdentifier) ?>
@@ -104,9 +104,9 @@ $canReview = \App\Core\Session::get('role_slug') === 'admin'
                                     </td>
                                     <td>
                                         <?php if ($ue->assignmentType->value === 'position'): ?>
-                                            <span class="badge badge-neutral">Stelle: <?= e($ue->sourcePositionName ?? 'Sollkonzept') ?></span>
+                                            <span class="badge badge-neutral"><?= _e('portal.orders.origin_position', ['name' => (string) ($ue->sourcePositionName ?? __('portal.orders.origin_blueprint'))]) ?></span>
                                         <?php else: ?>
-                                            <span class="badge badge-primary">Direktantrag</span>
+                                            <span class="badge badge-primary"><?= _e('portal.orders.origin_direct') ?></span>
                                         <?php endif; ?>
                                     </td>
                                     <td class="text-center">
@@ -115,7 +115,7 @@ $canReview = \App\Core\Session::get('role_slug') === 'admin'
                                         </span>
                                     </td>
                                     <td class="text-muted">
-                                        <?= $ue->validUntil ? e($ue->validUntil->format('d.m.Y')) : 'Unbefristet' ?>
+                                        <?= $ue->validUntil ? e(format_date($ue->validUntil)) : _e('portal.orders.valid_unlimited') ?>
                                     </td>
                                 </tr>
                             <?php endforeach; ?>
@@ -128,17 +128,17 @@ $canReview = \App\Core\Session::get('role_slug') === 'admin'
         <?php if ($isChangeEnabled && !empty($myChanges)): ?>
             <div class="card mt-lg">
                 <div class="card-header">
-                    <h3>Meine Änderungsanforderungen (Changes) (<?= e(count($myChanges)) ?>)</h3>
+                    <h3><?= _e('portal.orders.my_changes_title', ['count' => count($myChanges)]) ?></h3>
                 </div>
                 <div class="card-body">
                     <div class="table-responsive">
                         <table class="table table-hover">
                             <thead>
                                 <tr>
-                                    <th>Nummer</th>
-                                    <th>Titel</th>
-                                    <th>Phase</th>
-                                    <th>Geplanter Beginn (UTC)</th>
+                                    <th><?= _e('portal.orders.col_number') ?></th>
+                                    <th><?= _e('portal.orders.col_title') ?></th>
+                                    <th><?= _e('portal.orders.col_phase') ?></th>
+                                    <th><?= _e('portal.orders.col_planned_start') ?></th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -147,7 +147,7 @@ $canReview = \App\Core\Session::get('role_slug') === 'admin'
                                         <td><a href="/changes/<?= e($chg->id) ?>"><strong><?= e($chg->changeNumber) ?></strong></a></td>
                                         <td><a href="/changes/<?= e($chg->id) ?>"><?= e($chg->title) ?></a></td>
                                         <td><span class="badge <?= e($chg->changePhase->badgeClass()) ?>"><?= e($chg->changePhase->label()) ?></span></td>
-                                        <td><?= e($chg->plannedStartAt->format('d.m.Y H:i')) ?></td>
+                                        <td><?= e(format_datetime($chg->plannedStartAt)) ?></td>
                                     </tr>
                                 <?php endforeach; ?>
                             </tbody>
@@ -163,17 +163,17 @@ $canReview = \App\Core\Session::get('role_slug') === 'admin'
         <?php if ($isChangeEnabled && !empty($pendingChangeApprovals)): ?>
             <div class="card mb-lg">
                 <div class="card-header">
-                    <h3>Offene Change-Freigaben (CAB) (<?= e(count($pendingChangeApprovals)) ?>)</h3>
+                    <h3><?= _e('portal.orders.cab_approvals_title', ['count' => count($pendingChangeApprovals)]) ?></h3>
                 </div>
                 <div class="card-body">
                     <div class="table-responsive">
                         <table class="table table-hover">
                             <thead>
                                 <tr>
-                                    <th>Nummer</th>
-                                    <th>Titel</th>
-                                    <th>Freigabestufe</th>
-                                    <th class="text-right">Aktion</th>
+                                    <th><?= _e('portal.orders.col_number') ?></th>
+                                    <th><?= _e('portal.orders.col_title') ?></th>
+                                    <th><?= _e('portal.orders.col_approval_stage') ?></th>
+                                    <th class="text-right"><?= _e('portal.orders.col_action') ?></th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -184,7 +184,7 @@ $canReview = \App\Core\Session::get('role_slug') === 'admin'
                                         <td><?= e($item['change_title']) ?></td>
                                         <td><?= e($appr->stepName) ?></td>
                                         <td class="text-right">
-                                            <a href="/changes/<?= e($appr->changeId) ?>" class="btn btn-secondary btn-sm">Prüfen &amp; Freigeben</a>
+                                            <a href="/changes/<?= e($appr->changeId) ?>" class="btn btn-secondary btn-sm"><?= _e('portal.orders.review_approve_btn') ?></a>
                                         </td>
                                     </tr>
                                 <?php endforeach; ?>
@@ -198,18 +198,18 @@ $canReview = \App\Core\Session::get('role_slug') === 'admin'
             <?php if (empty($campaigns)): ?>
                 <div class="orders-empty-state">
                     <div class="text-success mb-xs"><?= svg_icon('check-circle', ['class' => 'icon', 'style' => 'width:36px;height:36px;']) ?></div>
-                    <h3 class="mb-xs">Alles erledigt</h3>
-                    <p class="mb-0">Aktuell liegen keine offenen Genehmigungs- oder Rezertifizierungsprüfungen für dich vor.</p>
+                    <h3 class="mb-xs"><?= _e('portal.orders.all_done_title') ?></h3>
+                    <p class="mb-0"><?= _e('portal.orders.all_done_desc') ?></p>
                 </div>
             <?php else: ?>
                 <div class="table-responsive">
                     <table class="table table-hover">
                         <thead>
                             <tr>
-                                <th>Kampagne / Prüfung</th>
-                                <th>Frist</th>
-                                <th class="text-center">Status</th>
-                                <th class="text-right">Aktion</th>
+                                <th><?= _e('portal.orders.col_campaign') ?></th>
+                                <th><?= _e('portal.orders.col_deadline') ?></th>
+                                <th class="text-center"><?= _e('portal.orders.col_status') ?></th>
+                                <th class="text-right"><?= _e('portal.orders.col_action') ?></th>
                             </tr>
                         </thead>
                         <tbody>
@@ -219,14 +219,14 @@ $canReview = \App\Core\Session::get('role_slug') === 'admin'
                                         <strong><?= e($camp->name) ?></strong>
                                     </td>
                                     <td>
-                                        <?= e($camp->deadlineDate->format('d.m.Y')) ?>
+                                        <?= e(format_date($camp->deadlineDate)) ?>
                                     </td>
                                     <td class="text-center">
                                         <span class="badge badge-warning"><?= e($camp->status->label()) ?></span>
                                     </td>
                                     <td class="text-right">
                                         <a href="/irm/certification/<?= e((int) $camp->id) ?>" class="btn btn-secondary btn-sm">
-                                            Prüfen &amp; Freigeben
+                                            <?= _e('portal.orders.review_approve_btn') ?>
                                         </a>
                                     </td>
                                 </tr>
@@ -242,25 +242,25 @@ $canReview = \App\Core\Session::get('role_slug') === 'admin'
     <?php if ($activeTab === 'queue' && $canFulfill): ?>
         <div class="card">
             <div class="card-header flex-between">
-                <h3>Offene Bereitstellungsaufgaben (<?= e(count($pendingQueueItems)) ?>)</h3>
-                <a href="/irm/queue" class="btn btn-secondary btn-sm">Vollständige Warteschlange öffnen</a>
+                <h3><?= _e('portal.orders.open_queue_title', ['count' => count($pendingQueueItems)]) ?></h3>
+                <a href="/irm/queue" class="btn btn-secondary btn-sm"><?= _e('portal.orders.open_full_queue_btn') ?></a>
             </div>
             <?php if (empty($pendingQueueItems)): ?>
                 <div class="orders-empty-state">
                     <div class="text-primary mb-xs"><?= svg_icon('zap', ['class' => 'icon', 'style' => 'width:36px;height:36px;']) ?></div>
-                    <h3 class="mb-xs">Keine offenen Aufgaben</h3>
-                    <p class="mb-0">Die Bereitstellungs-Warteschlange ist vollständig abgearbeitet.</p>
+                    <h3 class="mb-xs"><?= _e('portal.orders.empty_queue_title') ?></h3>
+                    <p class="mb-0"><?= _e('portal.orders.empty_queue_desc') ?></p>
                 </div>
             <?php else: ?>
                 <div class="table-responsive">
                     <table class="table table-hover">
                         <thead>
                             <tr>
-                                <th>ID</th>
-                                <th>Zielsystem</th>
-                                <th class="text-center">Aktion</th>
-                                <th>Erstellt am</th>
-                                <th class="text-right">Aktion</th>
+                                <th><?= _e('portal.orders.col_id') ?></th>
+                                <th><?= _e('portal.orders.col_target_system') ?></th>
+                                <th class="text-center"><?= _e('portal.orders.col_action') ?></th>
+                                <th><?= _e('portal.orders.col_created_at') ?></th>
+                                <th class="text-right"><?= _e('portal.orders.col_action') ?></th>
                             </tr>
                         </thead>
                         <tbody>
@@ -268,16 +268,16 @@ $canReview = \App\Core\Session::get('role_slug') === 'admin'
                                 <tr>
                                     <td class="text-mono">#<?= e((int) $item->id) ?></td>
                                     <td>
-                                        <strong><?= e($item->targetSystemName ?? 'System') ?></strong>
+                                        <strong><?= e($item->targetSystemName ?? __('portal.orders.system_fallback')) ?></strong>
                                     </td>
                                     <td class="text-center">
-                                        <span class="badge badge-warning"><?= e($item->action->value) ?></span>
+                                        <span class="badge badge-warning"><?= e($item->action->label()) ?></span>
                                     </td>
                                     <td class="text-muted text-mono">
-                                        <?= e($item->createdAt->format('d.m.Y H:i')) ?>
+                                        <?= e(format_datetime($item->createdAt)) ?>
                                     </td>
                                     <td class="text-right">
-                                        <a href="/irm/queue" class="btn btn-secondary btn-sm">Bearbeiten</a>
+                                        <a href="/irm/queue" class="btn btn-secondary btn-sm"><?= _e('portal.orders.edit_btn') ?></a>
                                     </td>
                                 </tr>
                             <?php endforeach; ?>

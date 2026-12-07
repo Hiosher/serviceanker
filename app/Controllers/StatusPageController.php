@@ -6,6 +6,7 @@ namespace App\Controllers;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
+use App\Core\Translator;
 use App\Core\View;
 use App\DTOs\SubscribeBroadcastDto;
 use App\Exceptions\ValidationException;
@@ -27,7 +28,7 @@ final readonly class StatusPageController
         $overview = $this->statusPageService->getStatusOverview(publicOnly: !$isLoggedIn);
 
         View::render('status/index', [
-            'pageTitle'        => 'Systemstatus & Wartungsfenster – ServiceAnker',
+            'pageTitle'        => Translator::trans('portal.page_titles.status_page'),
             'services'         => $overview['services'],
             'activeBroadcasts' => $overview['activeBroadcasts'],
             'systemHealth'     => $overview['systemHealth'],
@@ -39,7 +40,7 @@ final readonly class StatusPageController
     public function subscribe(Request $request): void
     {
         if (!Session::verifyCsrfToken((string) $request->input('_csrf_token', ''))) {
-            Session::flash('error', 'Ungültiges Sicherheitstoken (CSRF). Bitte versuche es erneut.');
+            Session::flash('error', Translator::trans('portal.messages.csrf_invalid_retry'));
             Response::redirect('/status');
             return;
         }
@@ -60,11 +61,11 @@ final readonly class StatusPageController
                 email:       $email,
             ));
 
-            Session::flash('success', 'Du wurdest erfolgreich registriert. Wir benachrichtigen dich per E-Mail, sobald die Störung behoben ist.');
+            Session::flash('success', Translator::trans('portal.messages.status_subscribed'));
         } catch (ValidationException $e) {
             Session::flash('error', $e->getMessage());
         } catch (Throwable $e) {
-            Session::flash('error', 'Fehler beim Abonnieren der Statusbenachrichtigung: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('portal.messages.status_subscribe_error', ['message' => $e->getMessage()]));
         }
 
         Response::redirect('/status');

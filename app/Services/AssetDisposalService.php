@@ -6,6 +6,7 @@ namespace App\Services;
 use App\Core\ClockInterface;
 use App\Core\Database;
 use App\Core\SystemClock;
+use App\Core\Translator;
 use App\DTOs\Contract\RecordAssetDisposalDto;
 use App\DTOs\RecordAuditLogDto;
 use App\Enums\CiStatus;
@@ -64,13 +65,13 @@ class AssetDisposalService
     ): AssetDisposal {
         $ci = $this->cmdbRepository->findById($dto->ciItemId);
         if ($ci === null) {
-            throw new NotFoundException("Configuration Item mit ID {$dto->ciItemId} nicht gefunden.");
+            throw new NotFoundException(Translator::trans('pdf.disposal.ci_not_found', ['id' => $dto->ciItemId]));
         }
 
         $existingDisposal = $this->disposalRepository->findByCiId($dto->ciItemId);
         if ($existingDisposal !== null) {
-            throw new ValidationException('Für dieses Asset liegt bereits ein Entsorgungsnachweis vor.', [
-                'ci_item_id' => 'Bereits entsorgt / ausgemustert.'
+            throw new ValidationException(Translator::trans('pdf.disposal.already_disposed'), [
+                'ci_item_id' => Translator::trans('pdf.disposal.already_disposed_field'),
             ]);
         }
 
@@ -87,7 +88,7 @@ class AssetDisposalService
             $disposal = $this->disposalRepository->findById($id);
 
             if ($disposal === null) {
-                throw new \RuntimeException('Entsorgungsnachweis konnte nach der Anlage nicht geladen werden.');
+                throw new \RuntimeException(Translator::trans('pdf.disposal.load_after_insert_failed'));
             }
 
             // 3. Revisionssicherer Audit-Trail
@@ -137,15 +138,15 @@ class AssetDisposalService
         $errors = [];
 
         if (trim($company) === '') {
-            $errors['disposal_company'] = 'Das Entsorgungsunternehmen ist ein Pflichtfeld.';
+            $errors['disposal_company'] = Translator::trans('pdf.disposal.company_required');
         }
 
         if (trim($certNum) === '') {
-            $errors['certificate_number'] = 'Die Zertifikatsnummer ist ein Pflichtfeld.';
+            $errors['certificate_number'] = Translator::trans('pdf.disposal.certificate_required');
         }
 
         if (trim($secLevel) === '') {
-            $errors['security_level'] = 'Die DIN 66399 Schutzklasse & Sicherheitsstufe ist ein Pflichtfeld.';
+            $errors['security_level'] = Translator::trans('pdf.disposal.security_level_required');
         }
 
         if (!empty($errors)) {

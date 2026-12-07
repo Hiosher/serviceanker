@@ -6,6 +6,7 @@ namespace App\Controllers;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
+use App\Core\Translator;
 use App\Core\View;
 use App\DTOs\SaveUserDeputyDto;
 use App\Exceptions\ValidationException;
@@ -28,7 +29,7 @@ final readonly class ProfileDeputyController
         $user = $this->userRepository->findById($userId);
 
         if ($user === null) {
-            Session::flash('error', 'Benutzerprofil konnte nicht geladen werden.');
+            Session::flash('error', Translator::trans('portal.messages.profile_load_failed'));
             Response::redirect('/');
             return;
         }
@@ -44,7 +45,7 @@ final readonly class ProfileDeputyController
         ));
 
         View::render('profile/deputies', [
-            'pageTitle'       => 'Genehmigungs-Stellvertreter – ServiceAnker',
+            'pageTitle'       => Translator::trans('portal.page_titles.profile_deputies'),
             'user'            => $user,
             'myDeputies'      => $myDeputies,
             'representedByMe' => $representedByMe,
@@ -60,7 +61,7 @@ final readonly class ProfileDeputyController
         $validUntil = trim((string) $request->input('valid_until', ''));
 
         if ($deputyUserId <= 0) {
-            Session::flash('error', 'Bitte wähle einen gültigen Stellvertreter aus.');
+            Session::flash('error', Translator::trans('portal.messages.deputy_select_valid'));
             Response::redirect('/profile/deputies');
             return;
         }
@@ -81,7 +82,7 @@ final readonly class ProfileDeputyController
                 userAgent:   $request->userAgent()
             );
 
-            Session::flash('success', 'Stellvertreter wurde erfolgreich hinterlegt.');
+            Session::flash('success', Translator::trans('portal.messages.deputy_added'));
         } catch (ValidationException $e) {
             Session::flash('error', $e->getMessage());
         }
@@ -102,7 +103,7 @@ final readonly class ProfileDeputyController
                 ipAddress:   $request->ip(),
                 userAgent:   $request->userAgent()
             );
-            Session::flash('success', 'Status der Stellvertretung wurde aktualisiert.');
+            Session::flash('success', Translator::trans('portal.messages.deputy_toggled'));
         } catch (ValidationException $e) {
             Session::flash('error', $e->getMessage());
         }
@@ -123,7 +124,7 @@ final readonly class ProfileDeputyController
                 ipAddress:   $request->ip(),
                 userAgent:   $request->userAgent()
             );
-            Session::flash('success', 'Stellvertretung wurde entfernt.');
+            Session::flash('success', Translator::trans('portal.messages.deputy_deleted'));
         } catch (ValidationException $e) {
             Session::flash('error', $e->getMessage());
         }

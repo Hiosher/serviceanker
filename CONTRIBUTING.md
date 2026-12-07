@@ -78,11 +78,44 @@ ServiceAnker verfolgt eine strenge **Zero-Dependency-** und **Documentation-as-C
    # Bei neuen, umbenannten oder gelöschten Dateien:
    php bin/generate_folder_tree.php
 
-   # Alle 12 Dokumentations-, GUI- und Security-Prüfungen:
+   # Alle 13 Dokumentations-, GUI-, Security- und i18n-Prüfungen:
    php bin/verify_docs.php
 
    # Gesamte Unit- & Security-Testsuite:
    php bin/test.php
    ```
 
-Ein Pull Request ist erst merge-bereit, wenn `php bin/verify_docs.php` mit `[ERFOLG] Alle 12 Prüfungen bestanden!` und `php bin/test.php` mit `Fehlgeschlagen: 0` sowie der DCO-Check grün durchlaufen.
+Ein Pull Request ist erst merge-bereit, wenn `php bin/verify_docs.php` mit `[ERFOLG] Alle 13 Prüfungen bestanden!` und `php bin/test.php` mit `Fehlgeschlagen: 0` sowie der DCO-Check grün durchlaufen.
+
+---
+
+## 5. Neue Sprachen beisteuern (Translation-as-Code)
+
+ServiceAnker unterstützt Deutsch (`de`) und Englisch (`en`) als First-Party-Sprachen (`strict => true`) und erlaubt das Hinzufügen weiterer Community-Sprachpakete **ohne Änderungen am PHP-Core**:
+
+1. **Neues Sprachverzeichnis anlegen:** Erstelle ein Verzeichnis unter `lang/<locale>/` (strikte Code-Syntax `/^[a-z]{2}(-[A-Z]{2})?$/`, z. B. `lang/fr/`, `lang/es/`, `lang/nl/`, `lang/pl/`).
+2. **`manifest.php` definieren:** Kopiere `lang/en/manifest.php` als Vorlage und setze für Community-Sprachen `strict => false` sowie `fallback_chain => ['en', 'de']`:
+   ```php
+   <?php
+   declare(strict_types=1);
+
+   return [
+       'code'                    => 'fr',
+       'native_name'             => 'Français',
+       'english_name'            => 'French',
+       'direction'               => 'ltr',
+       'intl_locale'             => 'fr_FR',
+       'date_format'             => 'd/m/Y',
+       'datetime_format'         => 'd/m/Y H:i',
+       'datetime_seconds_format' => 'd/m/Y H:i:s',
+       'time_format'             => 'H:i',
+       'fallback_chain'          => ['en', 'de'],
+       'strict'                  => false,
+   ];
+   ```
+   Dadurch fallen noch nicht übersetzte Schlüssel automatisch auf Englisch (und erst danach auf Deutsch) zurück, ohne das strenge CI-Paritäts-Gate zu blockieren.
+3. **Domain-Dateien übersetzen:** Kopiere die gewünschten Domain-Dateien aus `lang/en/*.php` nach `lang/<locale>/` (beginnend mit `common.php`, `auth.php`, `navigation.php`, `enums.php`, `portal.php`, `tickets.php`, `js.php`).
+   - Jede PHP-Datei muss mit `declare(strict_types=1);` beginnen.
+   - Behalte alle benannten Platzhalter (`{name}`, `{count}`, `{#block}...{/block}`, `{{language}}`) exakt bei.
+   - Verwende für Pluralformen gültige ICU-Muster (`{count, plural, one {# …} other {# …}}`) und **keine** HTML-Entities (`&amp;`, `&uuml;` etc. – das Escaping erfolgt automatisch durch `_e()`).
+4. **Prüfen & einreichen:** Führe `php bin/generate_folder_tree.php && php bin/verify_docs.php && php bin/test.php` aus. Prüfung #13 validiert Platzhalter, ICU-Syntax und gibt automatisch den prozentualen Übersetzungs-Abdeckungsgrad für das neue Sprachpaket aus. Reiche den Pull Request anschließend DCO-signiert (`git commit -s`) ein.

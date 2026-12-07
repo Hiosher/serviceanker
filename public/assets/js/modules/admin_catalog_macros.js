@@ -2,6 +2,7 @@
  * ServiceAnker – Admin-Modul für Kategorien, Textbausteine, 1-Klick-Makros,
  * CSAT-Fortschrittsbalken & Blueprint-Initialzustand (Teilpaket 6B-3).
  */
+import { t } from './i18n.js';
 
 const SVG_CLOSE_ICON =
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="icon icon-x"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>';
@@ -135,7 +136,9 @@ function initMacroBuilder() {
 
             return (
                 '<div class="form-group adm-macro-step-field">' +
-                '<label class="adm-macro-step-label">Ziel-Status ' +
+                '<label class="adm-macro-step-label">' +
+                esc(t('admin_macros.target_status')) +
+                ' ' +
                 reqStar +
                 '</label>' +
                 '<select name="actions[' +
@@ -145,12 +148,16 @@ function initMacroBuilder() {
                 '</select>' +
                 '</div>' +
                 '<div class="form-group mb-0">' +
-                '<label class="adm-macro-step-label">Lösungszusammenfassung (optional / Pflicht bei Gelöst)</label>' +
+                '<label class="adm-macro-step-label">' +
+                esc(t('admin_macros.resolution_summary_label')) +
+                '</label>' +
                 '<input type="text" name="actions[' +
                 idx +
                 '][resolution_summary]" class="form-control form-control-sm" value="' +
                 esc(stepVal.resolution_summary || '') +
-                '" placeholder="z. B. Standardlösung angewendet">' +
+                '" placeholder="' +
+                esc(t('admin_macros.resolution_summary_placeholder')) +
+                '">' +
                 '</div>'
             );
         }
@@ -174,7 +181,9 @@ function initMacroBuilder() {
 
             return (
                 '<div class="form-group mb-0">' +
-                '<label class="adm-macro-step-label">Zuweisen an ' +
+                '<label class="adm-macro-step-label">' +
+                esc(t('admin_macros.assign_to')) +
+                ' ' +
                 reqStar +
                 '</label>' +
                 '<select name="actions[' +
@@ -182,10 +191,14 @@ function initMacroBuilder() {
                 '][assign_to]" class="form-control form-control-sm">' +
                 '<option value="current_user"' +
                 (isCurrent ? ' selected' : '') +
-                '>Aktueller Bearbeiter („Mir zuweisen“)</option>' +
+                '>' +
+                esc(t('admin_macros.assign_current_user')) +
+                '</option>' +
                 '<option value="unassign"' +
                 (isUnassign ? ' selected' : '') +
-                '>– Zuweisung aufheben –</option>' +
+                '>' +
+                esc(t('admin_macros.assign_unassign')) +
+                '</option>' +
                 staffOpts +
                 '</select>' +
                 '</div>'
@@ -198,35 +211,51 @@ function initMacroBuilder() {
             return (
                 '<div class="grid-two-col">' +
                 '<div class="form-group mb-0">' +
-                '<label class="adm-macro-step-label">Auswirkung (Impact)</label>' +
+                '<label class="adm-macro-step-label">' +
+                esc(t('admin_macros.impact')) +
+                '</label>' +
                 '<select name="actions[' +
                 idx +
                 '][impact]" class="form-control form-control-sm" data-no-search="true">' +
                 '<option value="low"' +
                 (imp === 'low' ? ' selected' : '') +
-                '>Niedrig</option>' +
+                '>' +
+                esc(t('admin_macros.level_low')) +
+                '</option>' +
                 '<option value="medium"' +
                 (imp === 'medium' ? ' selected' : '') +
-                '>Mittel</option>' +
+                '>' +
+                esc(t('admin_macros.level_medium')) +
+                '</option>' +
                 '<option value="high"' +
                 (imp === 'high' ? ' selected' : '') +
-                '>Hoch</option>' +
+                '>' +
+                esc(t('admin_macros.level_high')) +
+                '</option>' +
                 '</select>' +
                 '</div>' +
                 '<div class="form-group mb-0">' +
-                '<label class="adm-macro-step-label">Dringlichkeit (Urgency)</label>' +
+                '<label class="adm-macro-step-label">' +
+                esc(t('admin_macros.urgency')) +
+                '</label>' +
                 '<select name="actions[' +
                 idx +
                 '][urgency]" class="form-control form-control-sm" data-no-search="true">' +
                 '<option value="low"' +
                 (urg === 'low' ? ' selected' : '') +
-                '>Niedrig</option>' +
+                '>' +
+                esc(t('admin_macros.level_low')) +
+                '</option>' +
                 '<option value="medium"' +
                 (urg === 'medium' ? ' selected' : '') +
-                '>Mittel</option>' +
+                '>' +
+                esc(t('admin_macros.level_medium')) +
+                '</option>' +
                 '<option value="high"' +
                 (urg === 'high' ? ' selected' : '') +
-                '>Hoch</option>' +
+                '>' +
+                esc(t('admin_macros.level_high')) +
+                '</option>' +
                 '</select>' +
                 '</div>' +
                 '</div>'
@@ -249,7 +278,9 @@ function initMacroBuilder() {
 
             return (
                 '<div class="form-group mb-0">' +
-                '<label class="adm-macro-step-label">Ziel-Service-Center ' +
+                '<label class="adm-macro-step-label">' +
+                esc(t('admin_macros.target_sc')) +
+                ' ' +
                 reqStar +
                 '</label>' +
                 '<select name="actions[' +
@@ -280,12 +311,16 @@ function initMacroBuilder() {
             const extraField =
                 type === 'send_email'
                     ? '<div class="form-group adm-macro-step-field">' +
-                      '<label class="adm-macro-step-label">E-Mail-Betreff (optional, Platzhalter möglich)</label>' +
+                      '<label class="adm-macro-step-label">' +
+                      esc(t('admin_macros.email_subject_label')) +
+                      '</label>' +
                       '<input type="text" name="actions[' +
                       idx +
                       '][subject]" class="form-control form-control-sm" value="' +
                       esc(stepVal.subject || '') +
-                      '" placeholder="[{{ticket.number}}] Rückfrage zu {{ticket.title}}">' +
+                      '" placeholder="' +
+                      esc(t('admin_macros.email_subject_placeholder')) +
+                      '">' +
                       '</div>'
                     : '<div class="form-group adm-macro-step-field">' +
                       '<label class="adm-macro-check-label adm-macro-step-check">' +
@@ -294,26 +329,36 @@ function initMacroBuilder() {
                       '][is_internal]" value="1"' +
                       (stepVal.is_internal ? ' checked' : '') +
                       '>' +
-                      '<span>Als interne Bearbeiter-Notiz speichern (für Melder unsichtbar)</span>' +
+                      '<span>' +
+                      esc(t('admin_macros.internal_note_label')) +
+                      '</span>' +
                       '</label>' +
                       '</div>';
 
             return (
                 '<div class="form-group adm-macro-step-field">' +
-                '<label class="adm-macro-step-label">Verknüpfter Textbaustein (optional)</label>' +
+                '<label class="adm-macro-step-label">' +
+                esc(t('admin_macros.linked_canned_response')) +
+                '</label>' +
                 '<select name="actions[' +
                 idx +
                 '][canned_response_id]" class="form-control form-control-sm">' +
-                '<option value="">– Freitext unten verwenden –</option>' +
+                '<option value="">' +
+                esc(t('admin_macros.use_freetext')) +
+                '</option>' +
                 crOpts +
                 '</select>' +
                 '</div>' +
                 extraField +
                 '<div class="form-group mb-0">' +
-                '<label class="adm-macro-step-label">Nachrichtentext (inkl. {{placeholder}})</label>' +
+                '<label class="adm-macro-step-label">' +
+                esc(t('admin_macros.message_body_label')) +
+                '</label>' +
                 '<textarea name="actions[' +
                 idx +
-                '][body]" rows="3" class="form-control form-control-sm" placeholder="Hallo {{requester.name}}, ...">' +
+                '][body]" rows="3" class="form-control form-control-sm" placeholder="' +
+                esc(t('admin_macros.message_body_placeholder')) +
+                '">' +
                 esc(stepVal.body || stepVal.content || '') +
                 '</textarea>' +
                 '</div>'
@@ -350,24 +395,40 @@ function initMacroBuilder() {
             '" data-no-search="true">' +
             '<option value="set_status"' +
             (type === 'set_status' ? ' selected' : '') +
-            '>Ticket-Status ändern</option>' +
+            '>' +
+            esc(t('admin_macros.action_set_status')) +
+            '</option>' +
             '<option value="assign_user"' +
             (type === 'assign_user' ? ' selected' : '') +
-            '>Bearbeiter zuweisen</option>' +
+            '>' +
+            esc(t('admin_macros.action_assign_user')) +
+            '</option>' +
             '<option value="set_priority"' +
             (type === 'set_priority' ? ' selected' : '') +
-            '>Priorität &amp; Frist ändern</option>' +
+            '>' +
+            esc(t('admin_macros.action_set_priority')) +
+            '</option>' +
             '<option value="add_comment"' +
             (type === 'add_comment' ? ' selected' : '') +
-            '>Kommentar / Notiz einfügen</option>' +
+            '>' +
+            esc(t('admin_macros.action_add_comment')) +
+            '</option>' +
             '<option value="send_email"' +
             (type === 'send_email' ? ' selected' : '') +
-            '>E-Mail senden</option>' +
+            '>' +
+            esc(t('admin_macros.action_send_email')) +
+            '</option>' +
             '<option value="transfer_service_center"' +
             (type === 'transfer_service_center' ? ' selected' : '') +
-            '>An Service-Center übergeben</option>' +
+            '>' +
+            esc(t('admin_macros.action_transfer_sc')) +
+            '</option>' +
             '</select>' +
-            '<button type="button" class="btn btn-outline btn-xs text-danger" data-macro-remove-step="1" title="Schritt entfernen" aria-label="Schritt entfernen">' +
+            '<button type="button" class="btn btn-outline btn-xs text-danger" data-macro-remove-step="1" title="' +
+            esc(t('admin_macros.remove_step')) +
+            '" aria-label="' +
+            esc(t('admin_macros.remove_step')) +
+            '">' +
             SVG_CLOSE_ICON +
             '</button>' +
             '</div>' +

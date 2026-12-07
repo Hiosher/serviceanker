@@ -6,6 +6,7 @@ namespace App\Controllers;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
+use App\Core\Translator;
 use App\Core\View;
 use App\DTOs\AddChangeCommentDto;
 use App\DTOs\AdvanceChangePhaseDto;
@@ -115,7 +116,7 @@ final readonly class ChangeController
         }
 
         View::render('changes/index', [
-            'pageTitle'          => 'Änderungen (Change Management) – ServiceAnker',
+            'pageTitle'          => Translator::trans('changes.page_titles.index'),
             'changes'            => $changes,
             'kpis'               => $this->changeService->getKpis($requesterScope),
             'pendingApprovals'   => $pendingApprovals,
@@ -161,7 +162,7 @@ final readonly class ChangeController
         );
 
         View::render('changes/calendar', [
-            'pageTitle'        => 'Change-Kalender & Wartungsfenster – ServiceAnker',
+            'pageTitle'        => Translator::trans('changes.page_titles.calendar'),
             'entries'          => $entries,
             'currentMonth'     => $monthParam,
             'firstOfMonth'     => $firstOfMonth,
@@ -210,7 +211,7 @@ final readonly class ChangeController
         $prefilledTicketId = (int) $request->input('ticket_id', 0);
 
         View::render('changes/create', [
-            'pageTitle'          => 'Neue Änderung (Change Request) planen – ServiceAnker',
+            'pageTitle'          => Translator::trans('changes.page_titles.create'),
             'isRequesterOnly'    => $isRequesterOnly,
             'changeTemplates'    => $changeTemplates,
             'selectedTemplate'   => $selectedTemplate,
@@ -332,13 +333,13 @@ final readonly class ChangeController
                 }
             }
 
-            Session::flash('success', "Änderung {$change->changeNumber} wurde erfolgreich angelegt.");
+            Session::flash('success', Translator::trans('changes.messages.created', ['number' => $change->changeNumber]));
             Response::redirect('/changes/' . $change->id);
         } catch (ValidationException|AuthorizationException $e) {
             Session::flash('error', $e->getMessage());
             Response::redirect('/changes/create');
         } catch (Throwable $e) {
-            Session::flash('error', 'Fehler beim Anlegen der Änderung: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('changes.messages.create_error', ['message' => $e->getMessage()]));
             Response::redirect('/changes/create');
         }
     }
@@ -359,12 +360,12 @@ final readonly class ChangeController
         }
 
         if ($isRequesterOnly && $change->requesterId !== $userId) {
-            Session::flash('error', 'Du hast keine Berechtigung, diese Änderung einzusehen.');
+            Session::flash('error', Translator::trans('changes.messages.no_permission_view'));
             Response::redirect('/changes');
             return;
         }
         if (!$this->canAccessChangeServiceCenter($change->serviceCenterId, $userId)) {
-            Response::abort($request, 403, 'Zugriff verweigert: Vertrauliches Service-Center.');
+            Response::abort($request, 403, Translator::trans('changes.messages.confidential_center_denied'));
             return;
         }
 
@@ -404,7 +405,10 @@ final readonly class ChangeController
         $canImplement = !$isRequesterOnly && (Session::hasPermission('change.implement') || Session::hasPermission('change.manage') || in_array($roleSlug, ['admin', 'teamlead'], true));
 
         View::render('changes/show', [
-            'pageTitle'            => "{$change->changeNumber} – {$change->title} – ServiceAnker",
+            'pageTitle'            => Translator::trans('changes.page_titles.show', [
+                'number' => $change->changeNumber,
+                'title'  => $change->title,
+            ]),
             'change'               => $change,
             'isRequesterOnly'      => $isRequesterOnly,
             'canEdit'              => $canEdit,
@@ -435,7 +439,7 @@ final readonly class ChangeController
         $targetPhaseRaw = trim((string) $request->input('target_phase', ''));
         $targetPhase = ChangePhase::tryFrom($targetPhaseRaw);
         if ($targetPhase === null) {
-            Session::flash('error', 'Ungültige Zielphase ausgewählt.');
+            Session::flash('error', Translator::trans('changes.messages.invalid_target_phase'));
             Response::redirect('/changes/' . $changeId);
             return;
         }
@@ -455,7 +459,7 @@ final readonly class ChangeController
                 ipAddress:              $request->ip(),
                 userAgent:              $request->userAgent(),
             ));
-            Session::flash('success', "Phase wurde auf „{$targetPhase->label()}“ aktualisiert.");
+            Session::flash('success', Translator::trans('changes.messages.phase_updated', ['phase' => $targetPhase->label()]));
         } catch (Throwable $e) {
             Session::flash('error', $e->getMessage());
         }
@@ -471,7 +475,7 @@ final readonly class ChangeController
 
         try {
             $this->changeService->assignChange($changeId, $assignee > 0 ? $assignee : null, $actorId, $request->ip(), $request->userAgent());
-            Session::flash('success', 'Zuständigkeit wurde aktualisiert.');
+            Session::flash('success', Translator::trans('changes.messages.assignment_updated'));
         } catch (Throwable $e) {
             Session::flash('error', $e->getMessage());
         }
@@ -487,7 +491,7 @@ final readonly class ChangeController
         $decision = ApprovalStatus::tryFrom($decisionRaw);
 
         if ($decision === null) {
-            Session::flash('error', 'Ungültige Freigabeentscheidung.');
+            Session::flash('error', Translator::trans('changes.messages.invalid_approval_decision'));
             Response::redirect('/changes/' . $changeId);
             return;
         }
@@ -495,7 +499,7 @@ final readonly class ChangeController
         try {
             $approval = $this->workflowRepository->findApprovalById($approvalId);
             if ($approval === null || $approval->changeId !== $changeId) {
-                throw new NotFoundException('Die angeforderte Genehmigungsstufe gehört nicht zu diesem Change.');
+                throw new NotFoundException(Translator::trans('changes.messages.approval_not_found_for_change'));
             }
             $this->workflowService->decideApproval(new DecideChangeApprovalDto(
                 approvalId:    $approvalId,
@@ -506,7 +510,12 @@ final readonly class ChangeController
                 ipAddress:     $request->ip(),
                 userAgent:     $request->userAgent(),
             ));
-            Session::flash('success', $decision === ApprovalStatus::APPROVED ? 'Change-Freigabe wurde erteilt.' : 'Change-Freigabe wurde abgelehnt.');
+            Session::flash(
+                'success',
+                $decision === ApprovalStatus::APPROVED
+                    ? Translator::trans('changes.messages.approval_approved')
+                    : Translator::trans('changes.messages.approval_rejected')
+            );
         } catch (Throwable $e) {
             Session::flash('error', $e->getMessage());
         }
@@ -524,7 +533,7 @@ final readonly class ChangeController
         try {
             $change = $this->changeService->getById($changeId);
             if ($isRequesterOnly && $change->requesterId !== $userId) {
-                throw new AuthorizationException('Keine Berechtigung für diesen Change.');
+                throw new AuthorizationException(Translator::trans('changes.messages.no_permission_change'));
             }
 
             $isInternal = !$isRequesterOnly && !empty($request->input('is_internal'));
@@ -536,7 +545,7 @@ final readonly class ChangeController
                 ipAddress:  $request->ip(),
                 userAgent:  $request->userAgent(),
             ));
-            Session::flash('success', 'Kommentar wurde gespeichert.');
+            Session::flash('success', Translator::trans('changes.messages.comment_saved'));
         } catch (Throwable $e) {
             Session::flash('error', $e->getMessage());
         }
@@ -554,17 +563,17 @@ final readonly class ChangeController
         try {
             $change = $this->changeService->getById($changeId);
             if ($this->isRequesterOnly($roleSlug) && $change->requesterId !== $userId) {
-                throw new AuthorizationException('Keine Berechtigung.');
+                throw new AuthorizationException(Translator::trans('changes.messages.no_permission'));
             }
             if (!$this->canAccessChangeServiceCenter($change->serviceCenterId, $userId)) {
-                throw new AuthorizationException('Zugriff verweigert: Vertrauliches Service-Center.');
+                throw new AuthorizationException(Translator::trans('changes.messages.confidential_center_denied'));
             }
             $isValidDto = $file instanceof \App\DTOs\UploadedFileDto && $file->isValidUpload();
             if (!$isValidDto && !is_array($file)) {
-                throw new ValidationException('Bitte wähle eine Datei aus.');
+                throw new ValidationException(Translator::trans('changes.messages.attachment_select_required'));
             }
             $this->changeService->uploadAttachment($changeId, $userId, $file, $request->ip(), $request->userAgent());
-            Session::flash('success', 'Dateianhang wurde hochgeladen.');
+            Session::flash('success', Translator::trans('changes.messages.attachment_uploaded'));
         } catch (Throwable $e) {
             Session::flash('error', $e->getMessage());
         }
@@ -582,10 +591,10 @@ final readonly class ChangeController
         try {
             $change = $this->changeService->getById($changeId);
             if ($this->isRequesterOnly($roleSlug) && $change->requesterId !== $userId) {
-                throw new AuthorizationException('Keine Berechtigung.');
+                throw new AuthorizationException(Translator::trans('changes.messages.no_permission'));
             }
             if (!$this->canAccessChangeServiceCenter($change->serviceCenterId, $userId)) {
-                throw new AuthorizationException('Zugriff verweigert: Vertrauliches Service-Center.');
+                throw new AuthorizationException(Translator::trans('changes.messages.confidential_center_denied'));
             }
 
             $fileData = $this->changeService->getAttachmentForDownload($changeId, $attachmentId);
@@ -595,7 +604,7 @@ final readonly class ChangeController
             $baseReal = realpath($this->changeService->getAttachmentStorageDir());
             $fileReal = realpath($path);
             if ($baseReal === false || $fileReal === false || !str_starts_with($fileReal, $baseReal . DIRECTORY_SEPARATOR)) {
-                throw new AuthorizationException('Ungültiger Speicherpfad für Dateianhang.');
+                throw new AuthorizationException(Translator::trans('changes.messages.invalid_attachment_path'));
             }
 
             $safeFilename = str_replace(["\r", "\n", '"', '/', '\\'], '', basename($att->originalFilename)) ?: 'download';
@@ -630,7 +639,7 @@ final readonly class ChangeController
                 $request->ip(),
                 $request->userAgent()
             );
-            Session::flash('success', 'Teilaufgabe wurde hinzugefügt.');
+            Session::flash('success', Translator::trans('changes.messages.subtask_added'));
         } catch (Throwable $e) {
             Session::flash('error', $e->getMessage());
         }
@@ -661,7 +670,7 @@ final readonly class ChangeController
 
         try {
             $this->changeService->deleteSubtask($changeId, $subtaskId, $userId);
-            Session::flash('success', 'Teilaufgabe wurde entfernt.');
+            Session::flash('success', Translator::trans('changes.messages.subtask_removed'));
         } catch (Throwable $e) {
             Session::flash('error', $e->getMessage());
         }
@@ -689,7 +698,7 @@ final readonly class ChangeController
                 ipAddress:        $request->ip(),
                 userAgent:        $request->userAgent(),
             ));
-            Session::flash('success', 'E-Mail wurde in die Versandwarteschlange eingereiht.');
+            Session::flash('success', Translator::trans('changes.messages.email_queued'));
         } catch (Throwable $e) {
             Session::flash('error', $e->getMessage());
         }
@@ -703,7 +712,7 @@ final readonly class ChangeController
         $userId   = (int) Session::get('user_id', 0);
 
         if (!$this->moduleService->isEnabled(SystemModule::TICKETING)) {
-            Session::flash('error', 'Ticket-Verknüpfungen sind nur bei aktivem Ticketing-Modul verfügbar.');
+            Session::flash('error', Translator::trans('changes.messages.ticketing_module_required'));
             Response::redirect('/changes/' . $changeId);
             return;
         }
@@ -720,10 +729,10 @@ final readonly class ChangeController
                 }
             }
             if ($ticketId <= 0) {
-                throw new ValidationException('Bitte gib eine gültige Ticket-ID oder Ticketnummer an.');
+                throw new ValidationException(Translator::trans('changes.messages.invalid_ticket_ref'));
             }
             $this->changeService->linkTicket($changeId, $ticketId, $userId);
-            Session::flash('success', 'Ticket wurde mit dem Change verknüpft.');
+            Session::flash('success', Translator::trans('changes.messages.ticket_linked'));
         } catch (Throwable $e) {
             Session::flash('error', $e->getMessage());
         }
@@ -740,7 +749,7 @@ final readonly class ChangeController
         try {
             if ($ticketId > 0) {
                 $this->changeService->unlinkTicket($changeId, $ticketId, $userId);
-                Session::flash('success', 'Ticket-Verknüpfung wurde entfernt.');
+                Session::flash('success', Translator::trans('changes.messages.ticket_unlinked'));
             }
         } catch (Throwable $e) {
             Session::flash('error', $e->getMessage());

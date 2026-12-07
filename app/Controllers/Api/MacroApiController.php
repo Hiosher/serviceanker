@@ -6,6 +6,7 @@ namespace App\Controllers\Api;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
+use App\Core\Translator;
 use App\DTOs\Macro\ExecuteMacroDto;
 use App\Enums\UserRole;
 use App\Exceptions\AuthorizationException;
@@ -39,7 +40,7 @@ final readonly class MacroApiController
     {
         if (!$this->cannedResponseService->isModuleEnabled()) {
             Response::jsonError(
-                'Das Modul "Textbausteine & Aktions-Makros" ist derzeit nicht aktiviert.',
+                Translator::trans('admin_templates.api.macros.module_disabled'),
                 503
             );
         }
@@ -47,7 +48,7 @@ final readonly class MacroApiController
         $userId = (int) Session::get('user_id', 0);
         $role   = UserRole::tryFrom((string) Session::get('role_slug', 'requester')) ?? UserRole::REQUESTER;
         if (!$role->isStaff() && $role !== UserRole::REVISOR) {
-            Response::jsonError('Keine Berechtigung zum Abruf von Textbausteinen.', 403);
+            Response::jsonError(Translator::trans('admin_templates.api.macros.forbidden_canned'), 403);
         }
 
         $scRaw = $request->query('service_center_id') ?? $request->input('service_center_id');
@@ -66,7 +67,7 @@ final readonly class MacroApiController
         if ($ticketId !== null) {
             $ticket = $this->ticketRepository->findById($ticketId);
             if ($ticket === null) {
-                Response::jsonError('Ticket wurde nicht gefunden.', 404);
+                Response::jsonError(Translator::trans('admin_templates.api.macros.ticket_not_found'), 404);
                 return;
             }
             if ($serviceCenterId === null) {
@@ -117,7 +118,7 @@ final readonly class MacroApiController
     {
         if (!$this->macroExecutionService->isModuleEnabled()) {
             Response::jsonError(
-                'Das Modul "Textbausteine & Aktions-Makros" ist derzeit nicht aktiviert.',
+                Translator::trans('admin_templates.api.macros.module_disabled'),
                 503
             );
         }
@@ -125,7 +126,7 @@ final readonly class MacroApiController
         $userId = (int) Session::get('user_id', 0);
         $role = UserRole::tryFrom((string) Session::get('role_slug', 'requester')) ?? UserRole::REQUESTER;
         if (!$role->isStaff() && $role !== UserRole::REVISOR) {
-            Response::jsonError('Keine Berechtigung zum Abruf von Aktions-Makros.', 403);
+            Response::jsonError(Translator::trans('admin_templates.api.macros.forbidden_macros'), 403);
         }
 
         $scRaw = $request->query('service_center_id') ?? $request->input('service_center_id');
@@ -159,11 +160,11 @@ final readonly class MacroApiController
         if (!$this->macroExecutionService->isModuleEnabled()) {
             if ($wantsJson) {
                 Response::jsonError(
-                    'Das Modul "Textbausteine & Aktions-Makros" ist derzeit nicht aktiviert.',
+                    Translator::trans('admin_templates.api.macros.module_disabled'),
                     503
                 );
             }
-            Response::abort($request, 403, 'Modul ist deaktiviert.');
+            Response::abort($request, 403, Translator::trans('admin_templates.api.macros.module_disabled_short'));
         }
 
         $actorUserId = (int) Session::get('user_id', 0);
@@ -192,7 +193,10 @@ final readonly class MacroApiController
             if ($wantsJson) {
                 Response::json([
                     'status'  => 'ok',
-                    'message' => "Makro '{$macro->name}' wurde erfolgreich auf Ticket {$updatedTicket->ticketNumber} ausgeführt.",
+                    'message' => Translator::trans('admin_templates.api.macros.applied_json', [
+                        'name'          => $macro->name,
+                        'ticket_number' => $updatedTicket->ticketNumber,
+                    ]),
                     'data'    => [
                         'ticket_id'           => $updatedTicket->id,
                         'ticket_number'       => $updatedTicket->ticketNumber,
@@ -213,7 +217,11 @@ final readonly class MacroApiController
 
             Session::flash(
                 'success',
-                "Makro '{$macro->name}' wurde erfolgreich ausgeführt (Status: {$updatedTicket->status->label()}, Version {$updatedTicket->version})."
+                Translator::trans('admin_templates.api.macros.applied_flash', [
+                    'name'    => $macro->name,
+                    'status'  => $updatedTicket->status->label(),
+                    'version' => $updatedTicket->version,
+                ])
             );
             Response::redirect('/tickets/' . $ticketId);
         } catch (InvalidStateTransitionException|ValidationException $e) {
@@ -240,9 +248,9 @@ final readonly class MacroApiController
             Response::abort($request, 404, $e->getMessage());
         } catch (Throwable $e) {
             if ($wantsJson) {
-                Response::jsonError('Interner Fehler bei der Makro-Ausführung: ' . $e->getMessage(), 500);
+                Response::jsonError(Translator::trans('admin_templates.api.macros.internal_error', ['message' => $e->getMessage()]), 500);
             }
-            Session::flash('error', 'Fehler bei der Makro-Ausführung: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('admin_templates.api.macros.error', ['message' => $e->getMessage()]));
             Response::redirect('/tickets/' . $ticketId);
         }
     }

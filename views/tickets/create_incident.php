@@ -29,7 +29,7 @@ $incidentTemplatesJson = json_encode(array_map(fn($t) => [
 ?>
 <div class="page-toolbar">
     <div class="page-toolbar-left">
-        <a href="/tickets" class="btn btn-outline btn-sm"><?= svg_icon('arrow-left') ?> Zurück zur Übersicht</a>
+        <a href="/tickets" class="btn btn-outline btn-sm"><?= svg_icon('arrow-left') ?> <?= _e('tickets.common.back_to_overview') ?></a>
     </div>
 </div>
 
@@ -44,7 +44,7 @@ $incidentTemplatesJson = json_encode(array_map(fn($t) => [
             <input type="hidden" name="ci_id" value="<?= e($selectedCi->id) ?>">
             <div class="alert alert-info flex-between mb-md linked-ci-banner">
                 <div>
-                    <strong>Verknüpftes Gerät / System (CI):</strong>
+                    <strong><?= _e('tickets.create_incident.linked_ci_label') ?></strong>
                     <span><?= e($selectedCi->name) ?> (<code><?= e($selectedCi->ciNumber) ?></code>)</span>
                     <?php if ($selectedCi->assetTag): ?>
                         <span class="badge badge-neutral text-mono" style="margin-left:0.4rem;"><?= e($selectedCi->assetTag) ?></span>
@@ -56,9 +56,9 @@ $incidentTemplatesJson = json_encode(array_map(fn($t) => [
 
         <?php if ($templates !== []): ?>
             <div class="form-group template-picker-box">
-                <label for="template_selector" style="font-weight:600;">Vorlage wählen</label>
+                <label for="template_selector" style="font-weight:600;"><?= _e('tickets.create_incident.template_label') ?></label>
                 <select id="template_selector" class="form-control" data-searchable="true">
-                    <option value="">– Keine Vorlage –</option>
+                    <option value=""><?= _e('tickets.create_incident.template_none') ?></option>
                     <?php foreach ($templates as $tmpl): ?>
                         <option value="<?= e($tmpl->id) ?>">[<?= e($tmpl->category) ?>] <?= e($tmpl->name) ?></option>
                     <?php endforeach; ?>
@@ -67,20 +67,20 @@ $incidentTemplatesJson = json_encode(array_map(fn($t) => [
         <?php endif; ?>
 
         <div class="form-group">
-            <label for="title">Betreff *</label>
+            <label for="title"><?= _e('tickets.common.title_required') ?></label>
             <input type="text" id="title" name="title" class="form-control" required minlength="5" maxlength="255"
                    value="<?= e($initialTitle ?? '') ?>"
-                   placeholder="z.B. VPN-Verbindung bricht ab" autocomplete="off">
+                   placeholder="<?= _e('tickets.create_incident.title_placeholder') ?>" autocomplete="off">
             <div id="deflection-suggestions" class="mt-sm" style="display:none;"></div>
         </div>
 
         <?php if (!empty($serviceCenters)): ?>
             <div class="form-group">
-                <label for="service_center_id">Service-Center</label>
+                <label for="service_center_id"><?= _e('tickets.common.service_center') ?></label>
                 <select id="service_center_id" name="service_center_id" class="form-control" data-searchable="true">
                     <?php foreach ($serviceCenters as $sc): ?>
                         <option value="<?= e($sc->id) ?>" <?= $sc->slug === 'it' ? 'selected' : '' ?>>
-                            <?= e($sc->name) ?> (<?= e($sc->codePrefix) ?>)<?= $sc->isConfidential ? ' (Vertraulich)' : '' ?>
+                            <?= e($sc->name) ?> (<?= e($sc->codePrefix) ?>)<?= $sc->isConfidential ? _e('tickets.common.confidential_suffix') : '' ?>
                         </option>
                     <?php endforeach; ?>
                 </select>
@@ -89,14 +89,14 @@ $incidentTemplatesJson = json_encode(array_map(fn($t) => [
 
         <div class="grid-two-col">
             <div class="form-group">
-                <label for="category">Kategorie *</label>
+                <label for="category"><?= _e('tickets.common.category_required') ?></label>
                 <select id="category" name="category" class="form-control" data-searchable="true" required>
                     <?php if (!empty($structuredCategories)): ?>
                         <?php foreach ($structuredCategories as $scat): ?>
                             <option value="<?= e($scat->name) ?>"
                                     data-global="<?= $scat->isGlobal ? '1' : '0' ?>"
                                     data-centers="<?= e(implode(',', $scat->serviceCenterIds)) ?>">
-                                <?= e($scat->name) ?><?= $scat->isGlobal ? ' (Global)' : '' ?>
+                                <?= e($scat->name) ?><?= $scat->isGlobal ? _e('tickets.common.global_suffix') : '' ?>
                             </option>
                         <?php endforeach; ?>
                     <?php else: ?>
@@ -108,7 +108,7 @@ $incidentTemplatesJson = json_encode(array_map(fn($t) => [
             </div>
 
             <div class="form-group">
-                <label for="attachment">Anhang (max. 10 MB)</label>
+                <label for="attachment"><?= _e('tickets.common.attachment_label') ?></label>
                 <input type="file" id="attachment" name="attachment" class="form-control"
                        accept=".pdf,.png,.jpg,.jpeg,.webp,.txt,.csv,.json,.zip">
             </div>
@@ -117,15 +117,15 @@ $incidentTemplatesJson = json_encode(array_map(fn($t) => [
         <?php $roleSlug = (string) \App\Core\Session::get('role_slug', 'requester'); ?>
         <?php if ($roleSlug === 'requester'): ?>
             <div class="form-group">
-                <label for="user_priority">Dringlichkeit / Priorität aus deiner Sicht</label>
+                <label for="user_priority"><?= _e('tickets.create_incident.user_priority_label') ?></label>
                 <select id="user_priority" name="user_priority" class="form-control">
-                    <option value="low" selected>P4 – Niedrig (Standard: Regulärer Ablauf, keine akute Arbeitsblockade)</option>
-                    <option value="medium">P3 – Mittel / Normal (Arbeit ist beeinträchtigt, aber Übergangslösung möglich)</option>
-                    <option value="high">P2 – Hoch (Wichtige Arbeitsaufgabe komplett blockiert)</option>
-                    <option value="critical">P1 – Kritisch (Ausfall betrifft gesamte Abteilung oder dringende Frist)</option>
+                    <option value="low" selected><?= _e('tickets.create_incident.user_priority_low') ?></option>
+                    <option value="medium"><?= _e('tickets.create_incident.user_priority_medium') ?></option>
+                    <option value="high"><?= _e('tickets.create_incident.user_priority_high') ?></option>
+                    <option value="critical"><?= _e('tickets.create_incident.user_priority_critical') ?></option>
                 </select>
                 <small class="text-muted d-block" style="font-size:0.85rem;margin-top:0.25rem;">
-                    Wähle deine persönliche Einschätzung. Die verbindliche ITIL-Einwertung nach Auswirkung &amp; Dringlichkeit erfolgt durch den IT-Support bei Ticket-Übernahme.
+                    <?= _e('tickets.create_incident.user_priority_help') ?>
                 </small>
                 <input type="hidden" id="impact" name="impact" value="low">
                 <input type="hidden" id="urgency" name="urgency" value="low">
@@ -133,7 +133,7 @@ $incidentTemplatesJson = json_encode(array_map(fn($t) => [
         <?php else: ?>
             <div class="grid-two-col">
                 <div class="form-group">
-                    <label for="impact">Auswirkung *</label>
+                    <label for="impact"><?= _e('tickets.common.impact_required') ?></label>
                     <select id="impact" name="impact" class="form-control" required>
                         <?php foreach ($impacts as $impact): ?>
                             <option value="<?= e($impact->value) ?>" <?= $impact === Impact::MEDIUM ? 'selected' : '' ?>>
@@ -144,7 +144,7 @@ $incidentTemplatesJson = json_encode(array_map(fn($t) => [
                 </div>
 
                 <div class="form-group">
-                    <label for="urgency">Dringlichkeit *</label>
+                    <label for="urgency"><?= _e('tickets.common.urgency_required') ?></label>
                     <select id="urgency" name="urgency" class="form-control" required>
                         <?php foreach ($urgencies as $urgency): ?>
                             <option value="<?= e($urgency->value) ?>" <?= $urgency === Urgency::MEDIUM ? 'selected' : '' ?>>
@@ -157,18 +157,18 @@ $incidentTemplatesJson = json_encode(array_map(fn($t) => [
         <?php endif; ?>
 
         <div class="form-group">
-            <label for="description">Beschreibung *</label>
+            <label for="description"><?= _e('tickets.common.description_required') ?></label>
             <textarea id="description" name="description" rows="6" class="form-control" required minlength="10"
-                      placeholder="Beschreibung der Störung"><?= e(!empty($initialDescription) ? $initialDescription : (!empty($initialTitle) ? $initialTitle : '')) ?></textarea>
+                      placeholder="<?= _e('tickets.create_incident.description_placeholder') ?>"><?= e(!empty($initialDescription) ? $initialDescription : (!empty($initialTitle) ? $initialTitle : '')) ?></textarea>
             <div id="description-screenshot-preview" class="screenshot-preview-box"></div>
             <small class="text-muted d-block" style="font-size:0.8rem;margin-top:0.25rem;">
-                <?= svg_icon('camera', ['class' => 'icon', 'style' => 'vertical-align:-2px;margin-right:2px;']) ?> Tipp: Screenshots aus der Zwischenablage können per <kbd>Strg</kbd>+<kbd>V</kbd> direkt hier eingefügt werden.
+                <?= svg_icon('camera', ['class' => 'icon', 'style' => 'vertical-align:-2px;margin-right:2px;']) ?> <?= _e('tickets.common.screenshot_tip_prefix') ?> <kbd><?= _e('tickets.common.screenshot_tip_key_mod') ?></kbd>+<kbd><?= _e('tickets.common.screenshot_tip_key_v') ?></kbd> <?= _e('tickets.common.screenshot_tip_suffix') ?>
             </small>
         </div>
 
         <div class="filter-actions">
-            <button type="submit" class="btn btn-primary">Störung melden</button>
-            <a href="/tickets" class="btn btn-outline">Abbrechen</a>
+            <button type="submit" class="btn btn-primary"><?= _e('tickets.create_incident.btn_submit') ?></button>
+            <a href="/tickets" class="btn btn-outline"><?= _e('tickets.common.cancel') ?></a>
         </div>
     </form>
 </div>

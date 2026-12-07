@@ -6,6 +6,7 @@ namespace App\Controllers\Irm;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
+use App\Core\Translator;
 use App\Core\View;
 use App\DTOs\RequestEntitlementDto;
 use App\Repositories\CmdbRepository;
@@ -27,7 +28,7 @@ final readonly class AccessRequestController
     {
         $currentUserId = (int) Session::get('user_id', 0);
         if ($currentUserId <= 0) {
-            Response::abort($request, 403, 'Fehlende Anmeldung.');
+            Response::abort($request, 403, Translator::trans('irm.messages.missing_login'));
             return;
         }
         $userPositions = $this->irmRepository->findUserPositions($currentUserId, onlyActive: true);
@@ -45,7 +46,7 @@ final readonly class AccessRequestController
             'allUsers'        => $allUsers,
             'currentUserId'   => $currentUserId,
             'selectedCiId'    => $selectedCiId,
-            'pageTitle'       => 'Berechtigung anfordern – Service-Katalog',
+            'pageTitle'       => Translator::trans('irm.page_titles.request_index'),
         ]);
     }
 
@@ -53,7 +54,7 @@ final readonly class AccessRequestController
     {
         $currentUserId = (int) Session::get('user_id', 0);
         if ($currentUserId <= 0) {
-            Response::abort($request, 403, 'Fehlende Anmeldung.');
+            Response::abort($request, 403, Translator::trans('irm.messages.missing_login'));
             return;
         }
         $recipientType = (string) $request->input('recipient_type', 'position');
@@ -64,13 +65,13 @@ final readonly class AccessRequestController
         $justification = (string) $request->input('justification', '');
 
         if ($ciId <= 0) {
-            Session::flash('error', 'Bitte wähle eine Anwendung / ein System (CI) aus.');
+            Session::flash('error', Translator::trans('irm.messages.request_select_ci'));
             Response::redirect('/irm/request');
             return;
         }
 
         if ($entitlementId <= 0) {
-            Session::flash('error', 'Bitte wähle eine gültige Berechtigung oder Rolle aus.');
+            Session::flash('error', Translator::trans('irm.messages.request_select_entitlement'));
             Response::redirect('/irm/request');
             return;
         }
@@ -82,13 +83,13 @@ final readonly class AccessRequestController
         if ($recipientType === 'user') {
             $targetUserId = (int) $request->input('target_user_id', 0);
             if ($targetUserId <= 0) {
-                Session::flash('error', 'Bitte wähle eine Person als Berechtigungsempfänger aus.');
+                Session::flash('error', Translator::trans('irm.messages.request_select_user'));
                 Response::redirect('/irm/request');
                 return;
             }
             $exceptionJustification = trim((string) $request->input('exception_justification', ''));
             if (strlen($exceptionJustification) < 5) {
-                Session::flash('error', 'Für personengebundene Sonderrechte ist eine gesonderte Ausnahmebegründung erforderlich (mind. 5 Zeichen).');
+                Session::flash('error', Translator::trans('irm.messages.request_exception_justification_required'));
                 Response::redirect('/irm/request');
                 return;
             }
@@ -96,7 +97,7 @@ final readonly class AccessRequestController
             $recipientType = 'position';
             $targetPositionId = (int) $request->input('target_position_id', 0);
             if ($targetPositionId <= 0) {
-                Session::flash('error', 'Bitte wähle eine organisatorische Stelle als Berechtigungsempfänger aus.');
+                Session::flash('error', Translator::trans('irm.messages.request_select_position'));
                 Response::redirect('/irm/request');
                 return;
             }
@@ -121,8 +122,8 @@ final readonly class AccessRequestController
             $result = $this->irmService->requestEntitlement($dto);
 
             $msg = $result['is_exception']
-                ? 'Sonderberechtigung beantragt. 4-Augen-Freigabe (Vorgesetzter + Fachverantwortlicher) wurde gestartet.'
-                : 'Berechtigungsantrag für organisatorische Stelle eingereicht. Genehmigungsworkflow wurde gestartet.';
+                ? Translator::trans('irm.messages.request_exception_submitted')
+                : Translator::trans('irm.messages.request_position_submitted');
 
             Session::flash('success', $msg);
             Response::redirect('/tickets/' . $result['ticket_id']);
@@ -138,7 +139,7 @@ final readonly class AccessRequestController
     {
         $currentUserId = (int) Session::get('user_id', 0);
         if ($currentUserId <= 0) {
-            Response::abort($request, 403, 'Fehlende Anmeldung.');
+            Response::abort($request, 403, Translator::trans('irm.messages.missing_login'));
             return;
         }
         $userPositions = $this->irmRepository->findUserPositions($currentUserId, onlyActive: false);
@@ -161,7 +162,7 @@ final readonly class AccessRequestController
             'userPositions'    => $userPositions,
             'userEntitlements' => $userEntitlements,
             'responsibleCis'   => $responsibleCis,
-            'pageTitle'        => 'Meine Berechtigungen, Stellen & CI-Verantwortungen – IRM',
+            'pageTitle'        => Translator::trans('irm.page_titles.my_access'),
         ]);
     }
 
@@ -169,7 +170,7 @@ final readonly class AccessRequestController
     {
         $currentUserId = (int) Session::get('user_id', 0);
         if ($currentUserId <= 0) {
-            Response::abort($request, 403, 'Fehlende Anmeldung.');
+            Response::abort($request, 403, Translator::trans('irm.messages.missing_login'));
             return;
         }
         // Ermitteln welche Stellen der aktuelle User führt
@@ -200,7 +201,7 @@ final readonly class AccessRequestController
 
         View::render('irm/team_access', [
             'teamMembers' => $teamMembers,
-            'pageTitle'   => 'Team-Berechtigungen (Führungskräfte-Einsicht) – IRM',
+            'pageTitle'   => Translator::trans('irm.page_titles.team_access'),
         ]);
     }
 }

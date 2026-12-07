@@ -1,6 +1,6 @@
 # [F-074] Internationalisierung (i18n) & Mehrsprachigkeit der Anwendung (Deutsch, Englisch & erweiterbares Sprachpaket-System)
 
-* **Status:** 🚧 In Umsetzung
+* **Status:** ✅ Abgeschlossen
 * **ITIL v4 Practice:** Service Desk, Continual Improvement, Service Design, Architecture Management, Information Security Management
 * **Verwandte Features:** F-004, F-021, F-027, F-028, F-037, F-046, F-052, F-061, F-068, F-073, F-075
 
@@ -62,7 +62,7 @@ Geplante Migration **`072_add_internationalization_support.sql`** – synchron g
 ### 3.3 Globale Spracheinstellungen (`system_settings`)
 Speicherung in der bestehenden Key-Value-Tabelle `system_settings`:
 * `app.default_locale` (Standard: Wert aus `APP_LOCALE`, Fallback `'de'`)
-* `app.enabled_locales` (JSON-Array aktiver Codes, z. B. `["de"]` während M1–M3, `["de","en"]` ab Abschluss M4)
+* `app.enabled_locales` (JSON-Array aktiver Codes; Standard ab Go-Live: `["de","en"]`, administrativ einschränk- oder erweiterbar)
 * `app.detect_browser_locale` (`'1'` / `'0'`; Standard `'1'` im Demo-Modus, sonst `'0'`)
 
 ```sql
@@ -124,14 +124,17 @@ lang/
 │   ├── irm.php               # Stellen, Sollkonzepte, Delta-Queue, Rezertifizierung, SCIM
 │   ├── kb.php                # Wissensdatenbank, Artikel, Deflection, Statusseite & Wartungsfenster
 │   ├── procurement.php       # Anwendungsbeschaffung, Dossier, Gates, Blueprint-Designer, Test-QS, Reporting
-│   ├── admin.php             # Benutzer, Rollen, 4AP, Service-Center, Kategorien, Vorlagen, Mail-Admin, Import/Export, Systemeinstellungen
-│   ├── emails.php            # Betreff & Textkörper der 17 System-E-Mail-Vorlagen (F-068)
-│   ├── pdf.php               # Überschriften, Tabellenköpfe & Hinweise für PDF-Compliance-Dossiers & Entsorgungsnachweise
-│   ├── ai.php                # Standard-System-Prompts & Labels der 6 KI-Tasks (AiTask)
-│   └── js.php                # Single Source of Truth für alle 32 Frontend-ES6-Module
+│   ├── reports.php           # Reporting, KPI-Dashboard, CSAT-Auswertung, Audit-Log & Revisor-Cockpit
+│   ├── admin.php             # Core-Admin: Benutzer, Rollen, 4AP, Service-Center, Kategorien, SLA, Routing, Dienste, DSGVO, CMDB-API-Keys
+│   ├── admin_templates.php   # Vorlagen, Textbausteine, Makros, Change-Vorlagen, Ausbringungstypen, CMDB-Vorlagen & Import/Export
+│   ├── admin_settings.php    # Systemeinstellungen (alle Reiter), Dokumentation, LDAP, OIDC/SSO, SCIM, Webhooks & KI/LLM-Konfiguration
+│   ├── emails.php            # Betreff & Textkörper der 17 System-E-Mail-Vorlagen (F-068) sowie Mail-Admin & Mail-Monitor
+│   ├── pdf.php               # Überschriften, Tabellenköpfe & Hinweise für PDF-Compliance-Dossiers, Entsorgungsnachweise & CSV-/Report-Exporte
+│   ├── ai.php                # Standard-System-Prompts (`{{language}}`) & Labels der 6 KI-Tasks (AiTask)
+│   └── js.php                # Single Source of Truth für alle Frontend-ES6-Module
 └── en/
-    ├── manifest.php          # code => 'en', native_name => 'English', intl_locale => 'en_US', date_format => 'Y-m-d', datetime_format => 'Y-m-d H:i', fallback_chain => ['de'], strict => true (ab M4)
-    └── ...                   # Spiegelbildliche Domain-Dateien
+    ├── manifest.php          # code => 'en', native_name => 'English', intl_locale => 'en_US', date_format => 'Y-m-d', datetime_format => 'Y-m-d H:i', fallback_chain => ['de'], strict => true
+    └── ...                   # Spiegelbildliche 23 Domain-Dateien (100 % Parität zu de)
 ```
 
 *Beispiel für eine zukünftige Community-Sprache (`lang/fr/manifest.php`):*
@@ -250,24 +253,24 @@ Gemäß **Architekturregel 4 & 8** (Trennung Web vs. API, einheitliches JSON-Env
 
 Gemäß [`.agents/rules/security_guidelines.md`](../../.agents/rules/security_guidelines.md) und [`docs/architecture_decisions.md`](../architecture_decisions.md):
 
-- [ ] **Fail-Closed Auth, RBAC & Revisor-Isolation:** `POST /locale` validiert CSRF-Token, prüft gegen `enabled_locales` und verhindert Open Redirects auf `return_to` (strikt relative interne Pfade ohne `//`, CWE-601). Im Demo-Modus (`APP_DEMO_MODE=true`) und für `revisor` erfolgen keinerlei Datenbank-Schreibzugriffe auf geschützte Konten; `RevisorReadOnlyMiddleware` erlaubt explizit nur die reine Darstellungs-Route `POST /locale` (Cookie/Session).
-- [ ] **Path-Traversal-Schutz & Striktes Whitelisting:** `LocaleRegistry` und `GET /i18n/{locale}.js` akzeptieren ausschließlich Codes nach `/^[a-z]{2}(-[A-Z]{2})?$/`, prüfen gegen bekannte `manifest.php`-Dateien und erzwingen `realpath()`-Containment auf `BASE_PATH . '/lang'`.
-- [ ] **XSS & Strikte CSP (`script-src 'self'`):** Null Inline-`<script>`-Tags in Views. Übersetzte Strings in HTML-Views werden konsequent über `_e()` (bzw. `e(__())`) escaped; `GET /i18n/{locale}.js` serialisiert Werte sicher via `json_encode(..., JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE)` und sendet `X-Content-Type-Options: nosniff`.
-- [ ] **Vertrauliche Service-Center & 4AP:** Die Sprach-Konfiguration (`/admin/settings?tab=system`) erfordert `system.settings` und erzeugt einen lückenlosen `audit_logs`-Eintrag. E-Mail-Templates respektieren weiterhin bestehende Service-Center-Grenzen und Pflichtmail-Schutz (`auth.password_reset` nicht deaktivierbar).
-- [ ] **Datenschutz (DSGVO):** Der Cookie `serviceanker_locale` ist rein technisch erforderlich (Funktionscookie analog `serviceanker_theme`, kein Tracking, keine Weitergabe an Dritte, `SameSite=Lax`, `Secure` bei HTTPS). `audit_logs` bleiben Append-Only und speichern keine sensiblen Daten.
+- [x] **Fail-Closed Auth, RBAC & Revisor-Isolation:** `POST /locale` validiert CSRF-Token, prüft gegen `enabled_locales` und verhindert Open Redirects auf `return_to` (strikt relative interne Pfade ohne `//`, CWE-601). Im Demo-Modus (`APP_DEMO_MODE=true`) und für `revisor` erfolgen keinerlei Datenbank-Schreibzugriffe auf geschützte Konten; `RevisorReadOnlyMiddleware` erlaubt explizit nur die reine Darstellungs-Route `POST /locale` (Cookie/Session).
+- [x] **Path-Traversal-Schutz & Striktes Whitelisting:** `LocaleRegistry` und `GET /i18n/{locale}.js` akzeptieren ausschließlich Codes nach `/^[a-z]{2}(-[A-Z]{2})?$/`, prüfen gegen bekannte `manifest.php`-Dateien und erzwingen `realpath()`-Containment auf `BASE_PATH . '/lang'`.
+- [x] **XSS & Strikte CSP (`script-src 'self'`):** Null Inline-`<script>`-Tags in Views. Übersetzte Strings in HTML-Views werden konsequent über `_e()` (bzw. `e(__())`) escaped; `GET /i18n/{locale}.js` serialisiert Werte sicher via `json_encode(..., JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE)` und sendet `X-Content-Type-Options: nosniff`.
+- [x] **Vertrauliche Service-Center & 4AP:** Die Sprach-Konfiguration (`/admin/settings?tab=system`) erfordert `system.settings` und erzeugt einen lückenlosen `audit_logs`-Eintrag. E-Mail-Templates respektieren weiterhin bestehende Service-Center-Grenzen und Pflichtmail-Schutz (`auth.password_reset` nicht deaktivierbar).
+- [x] **Datenschutz (DSGVO):** Der Cookie `serviceanker_locale` ist rein technisch erforderlich (Funktionscookie analog `serviceanker_theme`, kein Tracking, keine Weitergabe an Dritte, `SameSite=Lax`, `Secure` bei HTTPS). `audit_logs` bleiben Append-Only und speichern keine sensiblen Daten.
 
 ---
 
 ## 8. Inkrementeller Umsetzungsplan (Meilensteine 1–4)
 
-Jeder Meilenstein muss eigenständig mergebar sein und **`php bin/verify_docs.php && php bin/test.php` vollständig grün** abschließen. Bis zum Abschluss von Meilenstein 4 bleibt `app.enabled_locales` im Produktivstandard auf `['de']` (Englisch ist lokal/für Tests gezielt aktivierbar), damit Endanwender niemals eine halb übersetzte Oberfläche sehen.
+Alle vier Meilensteine wurden inkrementell umgesetzt und jeweils vollständig über **`php bin/verify_docs.php && php bin/test.php`** verifiziert. Mit Abschluss von Meilenstein 4 sind Deutsch (`de`) und Englisch (`en`, `strict => true`) im Produktivstandard (`['de', 'en']`) aktiviert.
 
 | Meilenstein | Umfang | Zielzustand |
 | :--- | :--- | :--- |
-| **M1 – i18n-Fundament & Infrastruktur** | `LocaleRegistry`, `LocaleContext`, `Translator`, `LocaleFormatter`, `LocaleService`, `LocaleMiddleware`, `LocaleController` (`POST /locale`, `GET /i18n/{locale}.js`), `modules/i18n.js`, Migration `072` (MySQL/PgSQL/SQLSRV), Admin-Settings-Sektion (`tab=system`), alle Sprach-Umschalter (Dropdown, Profil, Gast, Demo-Banner), alle **94 Backed Enums**, Basis-Layouts, Navigation, Auth-/Login-/Fehler-/Wartungsseiten, CI-Prüfung #13 in `bin/verify_docs.php` & `tests/I18nIntegrityTest.php`. | Vollständige, getestete i18n-Infrastruktur; Auth, Layout, Navigation und alle Enums zweisprachig; CI-Qualitätsprüfung aktiv. |
-| **M2 – Kernmodule (Portal & Service Desk)** | Dashboard, Self-Service-Portal, Ticket-Management (Incidents & Service Requests), Service-Katalog, Self-Service-Aufträge, Wissensdatenbank (KB) & KEDB, Globale Suche (Spotlight), Profil & Benachrichtigungspräferenzen sowie zugehörige Controller, Services (Validierungs-/Flash-Meldungen) und JS-Module. | Komplettes Melder- und Standard-Service-Desk-Erlebnis auf Deutsch & Englisch nutzbar. |
-| **M3 – Spezialisierte ITIL- & Governance-Module** | Change Management & Change-Kalender, Problem Management & RCA, Major Incident Management & War-Room, CMDB & SACM (inkl. Topologie, Drift, i-doit), SAM (Verträge, Lizenzen, Entsorgung), IRM/IGA, Anwendungsbeschaffung (Dossier, Gates, Blueprint-Designer, Test-QS, Reporting), Statusseite & Wartungsfenster, Reporting & CSAT, Audit-Log & Revisor-Ansicht sowie zugehörige JS-Module. | Alle fachlichen ITSM-/ESM-/Governance-Module vollständig lokalisiert. |
-| **M4 – Admin, E-Mails, PDF, KI, Seeder & Go-Live `en`** | Gesamter Administrationsbereich (Benutzer, Rollen/Slugs, 4AP, Service-Center, Kategorien, Vorlagen, SLA, Routing, Mail-Admin, Import/Export, LDAP/OIDC/SCIM/Webhooks, Systemeinstellungen), 17 System-E-Mail-Vorlagen (`email_notification_templates.locale` + Editor), PDF-Compliance-Dossiers & CSV-Exporte, 6 KI-Tasks (`lang/{locale}/ai.php` + `{{language}}`), sprachabhängige Seeder (`DatabaseSeeder`, `IrmSeeder`) & Setup-Skripte (`deploy.sh`, `deploy.ps1`, `setup_baremetal.php`). | Freischaltung von `en` als Standard-Sprachoption (`strict => true` im CI-Gate); 100 % zweisprachige Anwendung inkl. Neuinstallation & Live-Demo. |
+| **M1 – i18n-Fundament & Infrastruktur** *(✅ Abgeschlossen)* | `LocaleRegistry`, `LocaleContext`, `Translator`, `LocaleFormatter`, `LocaleService`, `LocaleMiddleware`, `LocaleController` (`POST /locale`, `GET /i18n/{locale}.js`), `modules/i18n.js`, Migration `072` (MySQL/PgSQL/SQLSRV), Admin-Settings-Sektion (`tab=system`), alle Sprach-Umschalter (Dropdown, Profil, Gast, Demo-Banner), alle **94 Backed Enums**, Basis-Layouts, Navigation, Auth-/Login-/Fehler-/Wartungsseiten, CI-Prüfung #13 in `bin/verify_docs.php` & `tests/I18nIntegrityTest.php`. | Vollständige, getestete i18n-Infrastruktur; Auth, Layout, Navigation und alle Enums zweisprachig; CI-Qualitätsprüfung aktiv. |
+| **M2 – Kernmodule (Portal & Service Desk)** *(✅ Abgeschlossen)* | Dashboard, Self-Service-Portal, Ticket-Management (Incidents & Service Requests inkl. SLA-Formatierung), Service-Katalog, Self-Service-Aufträge, Wissensdatenbank (KB), Statusseite, CSAT-Feedback, Globale Suche (Spotlight), Profil & Sub-Pages (MFA, Benachrichtigungen, Stellvertreter) sowie zugehörige Controller, Services (Flash-/API-Meldungen, Demo-Rollen) und JS-Module (`topbar.js`, `portal_profile.js`, `smart_search.js`, `deflection.js`, `catalog.js`, `tickets.js`, `ticket_actions.js`, `forms.js`, `sidebar.js`, `searchable_select.js`, `ticket-ai-assistant.js`). | Komplettes Melder- und Standard-Service-Desk-Erlebnis auf Deutsch & Englisch nutzbar. |
+| **M3 – Spezialisierte ITIL- & Governance-Module** *(✅ Abgeschlossen)* | Change Management & Change-Kalender (`changes`), Problem Management & RCA sowie Major Incident Management & War-Room (`problems`), CMDB & SACM inkl. Topologie, Drift & i-doit sowie SAM (Verträge & Lizenzen, `cmdb`), IRM/IGA (`irm`), Anwendungsbeschaffung inkl. Dossier, Gates, Blueprint-Designer, Test-QS & Reporting (`procurement`), Reporting, CSAT, Audit-Log & Revisor-Cockpit (`reports`) sowie alle zugehörigen M3-JS-Module (`major_incidents.js`, `cmdb_assets.js`, `irm.js`, `procurement.js`, `procurement_email.js`, `procurement_blueprint_designer.js`). | Alle fachlichen ITSM-/ESM-/Governance-Module vollständig lokalisiert. |
+| **M4 – Admin, E-Mails, PDF, KI, Seeder & Go-Live `en`** *(✅ Abgeschlossen)* | Gesamter Administrationsbereich (`admin`, `admin_templates`, `admin_settings`), 17 System-E-Mail-Vorlagen (`emails`, 4-stufige Kaskade in `EmailTemplateService`, Editor-Sprachwahl & Empfängersprache bei allen 8 Versand-Aufrufern), PDF-Compliance-Dossiers, Entsorgungsnachweise & CSV-/Report-Exporte (`pdf`), 6 KI-Tasks (`ai` + `{{language}}`), sprachabhängige Seeder (`DatabaseSeeder`, `IrmSeeder`, `--locale=de|en`) & Setup-Skripte (`deploy.sh`, `deploy.ps1`, `cli/setup_baremetal.php`), alle verbleibenden 9 Admin-/Frontend-JS-Module (`js.php`) sowie die 5 Basis-Controller. | Freischaltung von `en` als Standard-Sprachoption (`['de', 'en']`, `strict => true` im CI-Gate); 100 % zweisprachige Anwendung inkl. Neuinstallation & Live-Demo. |
 
 *(Meilenstein 5 – Mehrsprachige In-App-Dokumentation & zweisprachige Projekt-Website – ist eigenständig in [`075-multilingual-documentation-and-website.md`](075-multilingual-documentation-and-website.md) spezifiziert.)*
 
@@ -275,7 +278,7 @@ Jeder Meilenstein muss eigenständig mergebar sein und **`php bin/verify_docs.ph
 
 ## 9. Qualitätssicherung, Abnahmekriterien & Testfälle
 
-* **Neue automatisierte Prüfung #13 in `bin/verify_docs.php` & `tests/I18nIntegrityTest.php`:**
+* **Automatisierte Prüfung #13 in `bin/verify_docs.php` & `tests/Unit/I18nIntegrityTest.php`:**
   * 100 % Schlüssel-Parität (keine fehlenden oder verwaisten Keys) zwischen Referenzsprache `de` und allen `strict => true`-Sprachen (`en`).
   * Identische Platzhalter-Mengen (`{name}`) zwischen Referenz und Übersetzung.
   * Syntaktische Gültigkeit aller ICU-`MessageFormatter`-Muster.
@@ -285,9 +288,9 @@ Jeder Meilenstein muss eigenständig mergebar sein und **`php bin/verify_docs.ph
 * **Dokumentations- & Regelwerk-Updates:**
   * Aktualisierung von `docs/TECHNICAL_DOCUMENTATION.md`, `docs/ADMIN_MANUAL.md`, `docs/USER_MANUAL.md`, `docs/gui_guidelines.md`, `AGENTS.md`, `GEMINI.md` und `CONTRIBUTING.md` (Translation-as-Code-Leitfaden für weitere Sprachen).
 * **Abnahmekriterien:**
-  - [ ] Strikte Typisierung (`declare(strict_types=1);`) in allen neuen PHP-Klassen.
-  - [ ] Keine Superglobals außerhalb der Controller-/Request-Schicht.
-  - [ ] Migration `072` identisch und fehlerfrei für MySQL, PostgreSQL und MS SQL Server lauffähig.
-  - [ ] Jede schreibende Änderung (`updateSettings`, `updateUserLocale`, E-Mail-Vorlage pro Locale) erzeugt atomar einen `audit_logs`-Eintrag.
-  - [ ] Unit-/Integrationstests (`I18nIntegrityTest`, `TranslatorTest`, `LocaleServiceTest`, `EmailTemplateLocaleTest`, `DemoModeLocaleTest`) erfolgreich.
-  - [ ] `php bin/verify_docs.php` (inkl. neuem i18n-Check) und `php bin/test.php` (`Fehlgeschlagen: 0`) nach jedem Meilenstein bestanden.
+  - [x] Strikte Typisierung (`declare(strict_types=1);`) in allen neuen PHP-Klassen und Sprachdateien.
+  - [x] Keine Superglobals außerhalb der Controller-/Request-Schicht.
+  - [x] Migration `072` identisch und fehlerfrei für MySQL, PostgreSQL und MS SQL Server lauffähig.
+  - [x] Jede schreibende Änderung (`updateSettings`, `updateUserLocale`, E-Mail-Vorlage pro Locale) erzeugt atomar einen `audit_logs`-Eintrag.
+  - [x] Unit-/Integrationstests (`I18nIntegrityTest`, `LocaleAndTranslatorTest`, `EmailTemplateServiceTest`, `DemoModeTest`, `BareMetalSetupServiceTest`, `SelectiveSeedingTest` u. v. m.) erfolgreich.
+  - [x] `php bin/verify_docs.php` (`Alle 13 Prüfungen bestanden!`) und `php bin/test.php` (`Fehlgeschlagen: 0`) vollständig bestanden.

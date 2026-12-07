@@ -4,6 +4,8 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Core\ClockInterface;
+use App\Core\LocaleContext;
+use App\Core\Translator;
 use App\DTOs\AiKbDraftResponseDto;
 use App\DTOs\AiReplySuggestionRequestDto;
 use App\DTOs\AiReplySuggestionResponseDto;
@@ -128,19 +130,21 @@ final readonly class TicketAiAssistantService
     /**
      * Maskiert personenbezogene Daten (PII) vor der Übergabe an das Sprachmodell (Leitplanke 2).
      */
-    public function sanitizeContext(string $text): string
+    public function sanitizeContext(string $text, ?string $locale = null): string
     {
+        $effectiveLocale = $locale ?? LocaleContext::current();
+
         // 1. E-Mail-Adressen maskieren
-        $text = preg_replace('/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/', '[E-Mail-Adresse maskiert]', $text) ?? $text;
+        $text = preg_replace('/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/', Translator::trans('ai.pii.email_masked', [], $effectiveLocale), $text) ?? $text;
 
         // 2. IPv4-Adressen maskieren
-        $text = preg_replace('/\b(?:\d{1,3}\.){3}\d{1,3}\b/', '[IP-Adresse maskiert]', $text) ?? $text;
+        $text = preg_replace('/\b(?:\d{1,3}\.){3}\d{1,3}\b/', Translator::trans('ai.pii.ip_masked', [], $effectiveLocale), $text) ?? $text;
 
         // 3. Telefonnummern maskieren (deutsche und internationale Muster)
-        $text = preg_replace('/(?:\+49|0049|0)[\s\/\-]?[1-9][0-9\s\/\-]{4,14}[0-9]/', '[Telefonnummer maskiert]', $text) ?? $text;
+        $text = preg_replace('/(?:\+49|0049|0)[\s\/\-]?[1-9][0-9\s\/\-]{4,14}[0-9]/', Translator::trans('ai.pii.phone_masked', [], $effectiveLocale), $text) ?? $text;
 
         // 3b. IBAN-Nummern maskieren
-        $text = preg_replace('/\b[A-Z]{2}\d{2}(?:[\s\-]?[A-Z0-9]{4}){2,7}(?:[\s\-]?[A-Z0-9]{1,4})?\b/', '[IBAN maskiert]', $text) ?? $text;
+        $text = preg_replace('/\b[A-Z]{2}\d{2}(?:[\s\-]?[A-Z0-9]{4}){2,7}(?:[\s\-]?[A-Z0-9]{1,4})?\b/', Translator::trans('ai.pii.iban_masked', [], $effectiveLocale), $text) ?? $text;
 
         // 4. XML-/Prompt-Delimiter-Tags neutralisieren (Schutz vor Prompt-Injection, Leitplanke 4)
         $text = preg_replace('/<\/?[a-zA-Z0-9_\-:]+(?:\s[^>]*)?>/', '', $text) ?? $text;
@@ -152,13 +156,15 @@ final readonly class TicketAiAssistantService
     /**
      * Generiert einen lösungsorientierten E-Mail-Antwortvorschlag für den Bearbeiter (AiTask::TICKET_REPLY).
      */
-    public function suggestReply(AiReplySuggestionRequestDto $dto, int $actorUserId): AiReplySuggestionResponseDto
+    public function suggestReply(AiReplySuggestionRequestDto $dto, int $actorUserId, ?string $locale = null): AiReplySuggestionResponseDto
     {
+        $effectiveLocale = $locale ?? LocaleContext::current();
+
         if (!$this->isAiAllowedForTicket($dto->ticketId)) {
             return new AiReplySuggestionResponseDto(
                 success:       false,
                 suggestedText: '',
-                error:         'KI-Assistenz ist für dieses Ticket oder Service-Center deaktiviert.'
+                error:         Translator::trans('ai.errors.ticket_ai_disabled', [], $effectiveLocale)
             );
         }
 
@@ -167,7 +173,7 @@ final readonly class TicketAiAssistantService
             return new AiReplySuggestionResponseDto(
                 success:       false,
                 suggestedText: '',
-                error:         'Der KI-Task für E-Mail-Antwortvorschläge ist derzeit inaktiv.'
+                error:         Translator::trans('ai.errors.reply_task_inactive', [], $effectiveLocale)
             );
         }
 
@@ -176,7 +182,7 @@ final readonly class TicketAiAssistantService
             return new AiReplySuggestionResponseDto(
                 success:       false,
                 suggestedText: '',
-                error:         'Ticket nicht gefunden.'
+                error:         Translator::trans('ai.errors.ticket_not_found', [], $effectiveLocale)
             );
         }
         $this->assertActorCanAccessTicket($ticket, $actorUserId);
@@ -185,33 +191,34 @@ final readonly class TicketAiAssistantService
         $comments = $this->ticketRepository->findCommentsByTicketId($ticket->id, false);
         $historyLines = [];
         foreach ($comments as $c) {
-            $author = $c->isEmail ? 'Melder (E-Mail)' : $c->authorName;
-            $body = $this->sanitizeContext($c->body);
+            $author = $c->isEmail ? Translator::trans('ai.ticket.requester_email_author', [], $effectiveLocale) : $c->authorName;
+            $body = $this->sanitizeContext($c->body, $effectiveLocale);
             $historyLines[] = "[{$author}]: {$body}";
         }
         $historyText = implode("\n\n", $historyLines);
 
-        $presetInstructions = match ($dto->intentPreset) {
-            'solution'      => 'Fokussiere auf eine freundliche Erklärung der durchgeführten Lösung und bitte um kurze Rückmeldung, ob alles wieder funktioniert.',
-            'inquiry'       => 'Formuliere präzise Rückfragen zu fehlenden Details, genauen Fehlermeldungen oder Screenshots, die für die Analyse benötigt werden.',
-            'status_update' => 'Informiere den Melder höflich über den aktuellen Zwischenstand und dass das Ticket aktiv in Bearbeitung ist.',
-            default         => 'Formuliere eine verständliche, hilfsbereite und lösungsorientierte Antwort auf das Kundenanliegen.',
+        $presetKey = match ($dto->intentPreset) {
+            'solution', 'inquiry', 'status_update' => $dto->intentPreset,
+            default => 'default',
         };
+        $presetInstructions = Translator::trans('ai.ticket.reply_preset.' . $presetKey, [], $effectiveLocale);
 
         if ($dto->customNote !== null && trim($dto->customNote) !== '') {
-            $presetInstructions .= "\nZusätzlicher Leitfaden des Bearbeiters: " . $this->sanitizeContext(trim($dto->customNote));
+            $presetInstructions .= "\n" . Translator::trans('ai.ticket.reply_custom_note', [
+                'note' => $this->sanitizeContext(trim($dto->customNote), $effectiveLocale),
+            ], $effectiveLocale);
         }
 
         // Delimiter-Isolation gegen Prompt-Injection (Leitplanke 4)
         $userPrompt = "<ticket_context>\n"
-            . "<ticket_title>" . $this->sanitizeContext($ticket->title) . "</ticket_title>\n"
-            . "<customer_name>" . $this->sanitizeContext($ticket->requesterName) . "</customer_name>\n"
-            . "<initial_description>" . $this->sanitizeContext($ticket->description) . "</initial_description>\n"
-            . "<conversation_history>\n" . ($historyText !== '' ? $historyText : 'Keine bisherigen Kommentare.') . "\n</conversation_history>\n"
+            . "<ticket_title>" . $this->sanitizeContext($ticket->title, $effectiveLocale) . "</ticket_title>\n"
+            . "<customer_name>" . $this->sanitizeContext($ticket->requesterName, $effectiveLocale) . "</customer_name>\n"
+            . "<initial_description>" . $this->sanitizeContext($ticket->description, $effectiveLocale) . "</initial_description>\n"
+            . "<conversation_history>\n" . ($historyText !== '' ? $historyText : Translator::trans('ai.ticket.no_previous_comments', [], $effectiveLocale)) . "\n</conversation_history>\n"
             . "<task_instructions>\n" . $presetInstructions . "\n</task_instructions>\n"
             . "</ticket_context>";
 
-        $systemPrompt = $taskConfig->systemPrompt;
+        $systemPrompt = AiConfigurationService::resolveEffectiveSystemPrompt($taskConfig->systemPrompt, AiTask::TICKET_REPLY, $effectiveLocale);
         $global = $this->aiConfigService->getGlobalConfig();
         $apiUrl = $taskConfig->apiUrl ?? $global->apiUrl;
 
@@ -234,7 +241,7 @@ final readonly class TicketAiAssistantService
                 suggestedText: '',
                 modelUsed:     $res->modelUsed,
                 durationMs:    $res->durationMs,
-                error:         $res->error ?? 'Keine Antwort vom Sprachmodell erhalten.'
+                error:         $res->error ?? Translator::trans('ai.errors.no_llm_response', [], $effectiveLocale)
             );
         }
 
@@ -249,13 +256,15 @@ final readonly class TicketAiAssistantService
     /**
      * Erstellt eine kompakte 3-Punkte-Kondensation des bisherigen Ticketverlaufs (AiTask::TICKET_SUMMARY).
      */
-    public function summarizeTicket(int $ticketId, int $actorUserId, bool $forceRefresh = false): AiSummaryResponseDto
+    public function summarizeTicket(int $ticketId, int $actorUserId, bool $forceRefresh = false, ?string $locale = null): AiSummaryResponseDto
     {
+        $effectiveLocale = $locale ?? LocaleContext::current();
+
         if (!$this->isAiAllowedForTicket($ticketId)) {
             return new AiSummaryResponseDto(
                 success:  false,
                 summary:  '',
-                error:    'KI-Assistenz ist für dieses Ticket oder Service-Center deaktiviert.'
+                error:    Translator::trans('ai.errors.ticket_ai_disabled', [], $effectiveLocale)
             );
         }
 
@@ -264,7 +273,7 @@ final readonly class TicketAiAssistantService
             return new AiSummaryResponseDto(
                 success: false,
                 summary: '',
-                error:   'Ticket nicht gefunden.'
+                error:   Translator::trans('ai.errors.ticket_not_found', [], $effectiveLocale)
             );
         }
         $this->assertActorCanAccessTicket($ticket, $actorUserId);
@@ -293,29 +302,31 @@ final readonly class TicketAiAssistantService
             return new AiSummaryResponseDto(
                 success: false,
                 summary: '',
-                error:   'Der KI-Task für Ticket-Zusammenfassungen ist derzeit inaktiv.'
+                error:   Translator::trans('ai.errors.summary_task_inactive', [], $effectiveLocale)
             );
         }
 
         $comments = $this->ticketRepository->findCommentsByTicketId($ticket->id, true);
         $stream = [];
-        $stream[] = "Melder [{$ticket->requesterName}]: " . $this->sanitizeContext($ticket->description);
+        $stream[] = Translator::trans('ai.ticket.requester_stream_prefix', ['name' => $ticket->requesterName], $effectiveLocale)
+            . ': ' . $this->sanitizeContext($ticket->description, $effectiveLocale);
         foreach ($comments as $c) {
-            $stream[] = "[{$c->authorName}]: " . $this->sanitizeContext($c->body);
+            $stream[] = "[{$c->authorName}]: " . $this->sanitizeContext($c->body, $effectiveLocale);
         }
 
         $userPrompt = "<ticket_stream>\n"
-            . "<ticket_title>" . $this->sanitizeContext($ticket->title) . "</ticket_title>\n"
+            . "<ticket_title>" . $this->sanitizeContext($ticket->title, $effectiveLocale) . "</ticket_title>\n"
             . implode("\n---\n", $stream) . "\n"
             . "</ticket_stream>";
 
+        $systemPrompt = AiConfigurationService::resolveEffectiveSystemPrompt($taskConfig->systemPrompt, AiTask::TICKET_SUMMARY, $effectiveLocale);
         $global = $this->aiConfigService->getGlobalConfig();
         $apiUrl = $taskConfig->apiUrl ?? $global->apiUrl;
 
         $res = $this->llmClient->executePrompt(
             apiUrl:         $apiUrl,
             modelName:      $taskConfig->modelName,
-            systemPrompt:   $taskConfig->systemPrompt,
+            systemPrompt:   $systemPrompt,
             userPrompt:     $userPrompt,
             temperature:    $taskConfig->temperature,
             maxTokens:      $taskConfig->maxTokens,
@@ -331,7 +342,7 @@ final readonly class TicketAiAssistantService
                 summary:    '',
                 modelUsed:  $res->modelUsed,
                 durationMs: $res->durationMs,
-                error:      $res->error ?? 'Keine Antwort vom Sprachmodell erhalten.'
+                error:      $res->error ?? Translator::trans('ai.errors.no_llm_response', [], $effectiveLocale)
             );
         }
 
@@ -360,12 +371,14 @@ final readonly class TicketAiAssistantService
      * Schlägt Typ, Priorität und Kategorie für ein Ticket vor (AiTask::TICKET_TRIAGE).
      * Human-in-the-Loop: Liefert reine Empfehlungen, manipuliert das Ticket nicht selbstständig.
      */
-    public function suggestTriage(int $ticketId, int $actorUserId): AiTriageResponseDto
+    public function suggestTriage(int $ticketId, int $actorUserId, ?string $locale = null): AiTriageResponseDto
     {
+        $effectiveLocale = $locale ?? LocaleContext::current();
+
         if (!$this->isAiAllowedForTicket($ticketId)) {
             return new AiTriageResponseDto(
                 success: false,
-                error:   'KI-Assistenz ist für dieses Ticket oder Service-Center deaktiviert.'
+                error:   Translator::trans('ai.errors.ticket_ai_disabled', [], $effectiveLocale)
             );
         }
 
@@ -373,7 +386,7 @@ final readonly class TicketAiAssistantService
         if ($taskConfig === null) {
             return new AiTriageResponseDto(
                 success: false,
-                error:   'Der KI-Task für Ticket-Triage ist derzeit inaktiv.'
+                error:   Translator::trans('ai.errors.triage_task_inactive', [], $effectiveLocale)
             );
         }
 
@@ -381,24 +394,25 @@ final readonly class TicketAiAssistantService
         if ($ticket === null) {
             return new AiTriageResponseDto(
                 success: false,
-                error:   'Ticket nicht gefunden.'
+                error:   Translator::trans('ai.errors.ticket_not_found', [], $effectiveLocale)
             );
         }
         $this->assertActorCanAccessTicket($ticket, $actorUserId);
 
         $userPrompt = "<ticket_data>\n"
-            . "<title>" . $this->sanitizeContext($ticket->title) . "</title>\n"
-            . "<description>" . $this->sanitizeContext($ticket->description) . "</description>\n"
-            . "<current_category>" . $this->sanitizeContext($ticket->category) . "</current_category>\n"
+            . "<title>" . $this->sanitizeContext($ticket->title, $effectiveLocale) . "</title>\n"
+            . "<description>" . $this->sanitizeContext($ticket->description, $effectiveLocale) . "</description>\n"
+            . "<current_category>" . $this->sanitizeContext($ticket->category, $effectiveLocale) . "</current_category>\n"
             . "</ticket_data>";
 
+        $systemPrompt = AiConfigurationService::resolveEffectiveSystemPrompt($taskConfig->systemPrompt, AiTask::TICKET_TRIAGE, $effectiveLocale);
         $global = $this->aiConfigService->getGlobalConfig();
         $apiUrl = $taskConfig->apiUrl ?? $global->apiUrl;
 
         $res = $this->llmClient->executePrompt(
             apiUrl:         $apiUrl,
             modelName:      $taskConfig->modelName,
-            systemPrompt:   $taskConfig->systemPrompt,
+            systemPrompt:   $systemPrompt,
             userPrompt:     $userPrompt,
             temperature:    $taskConfig->temperature,
             maxTokens:      $taskConfig->maxTokens,
@@ -413,7 +427,7 @@ final readonly class TicketAiAssistantService
                 success:    false,
                 modelUsed:  $res->modelUsed,
                 durationMs: $res->durationMs,
-                error:      $res->error ?? 'Ungültige oder fehlende JSON-Antwort von der KI.'
+                error:      $res->error ?? Translator::trans('ai.errors.invalid_json_response', [], $effectiveLocale)
             );
         }
 
@@ -469,7 +483,7 @@ final readonly class TicketAiAssistantService
     ): bool {
         $ticket = $this->ticketRepository->findById($ticketId);
         if ($ticket === null) {
-            throw new NotFoundException("Ticket #{$ticketId} nicht gefunden.");
+            throw new NotFoundException(Translator::trans('ai.errors.ticket_id_not_found', ['id' => $ticketId]));
         }
         $this->assertActorCanAccessTicket($ticket, $actorUserId, true);
 
@@ -487,7 +501,7 @@ final readonly class TicketAiAssistantService
             );
 
             if (!$updated) {
-                throw new ConflictException("Optimistic-Locking-Konflikt: Das Ticket wurde zwischenzeitlich verändert.");
+                throw new ConflictException(Translator::trans('ai.errors.ticket_optimistic_lock_conflict'));
             }
 
             // Revisionssicheres Audit-Log (Leitplanke 5)
@@ -524,12 +538,14 @@ final readonly class TicketAiAssistantService
     /**
      * Entwirft einen didaktisch gegliederten Wissensartikel aus einem gelösten Incident (AiTask::KB_DRAFT).
      */
-    public function draftKnowledgeArticle(int $ticketId, int $actorUserId): AiKbDraftResponseDto
+    public function draftKnowledgeArticle(int $ticketId, int $actorUserId, ?string $locale = null): AiKbDraftResponseDto
     {
+        $effectiveLocale = $locale ?? LocaleContext::current();
+
         if (!$this->isAiAllowedForTicket($ticketId)) {
             return new AiKbDraftResponseDto(
                 success: false,
-                error:   'KI-Assistenz ist für dieses Ticket oder Service-Center deaktiviert.'
+                error:   Translator::trans('ai.errors.ticket_ai_disabled', [], $effectiveLocale)
             );
         }
 
@@ -537,7 +553,7 @@ final readonly class TicketAiAssistantService
         if ($taskConfig === null) {
             return new AiKbDraftResponseDto(
                 success: false,
-                error:   'Der KI-Task für Wissensartikel-Entwürfe ist derzeit inaktiv.'
+                error:   Translator::trans('ai.errors.kb_draft_task_inactive', [], $effectiveLocale)
             );
         }
 
@@ -545,7 +561,7 @@ final readonly class TicketAiAssistantService
         if ($ticket === null) {
             return new AiKbDraftResponseDto(
                 success: false,
-                error:   'Ticket nicht gefunden.'
+                error:   Translator::trans('ai.errors.ticket_not_found', [], $effectiveLocale)
             );
         }
         $this->assertActorCanAccessTicket($ticket, $actorUserId);
@@ -554,24 +570,25 @@ final readonly class TicketAiAssistantService
         if ($resolution === null || trim($resolution) === '') {
             return new AiKbDraftResponseDto(
                 success: false,
-                error:   'Für dieses Ticket ist noch kein Lösungstext hinterlegt.'
+                error:   Translator::trans('ai.errors.ticket_missing_resolution', [], $effectiveLocale)
             );
         }
 
         $userPrompt = "<resolved_ticket>\n"
-            . "<title>" . $this->sanitizeContext($ticket->title) . "</title>\n"
-            . "<category>" . $this->sanitizeContext($ticket->category) . "</category>\n"
-            . "<problem_description>" . $this->sanitizeContext($ticket->description) . "</problem_description>\n"
-            . "<resolution_notes>" . $this->sanitizeContext($resolution) . "</resolution_notes>\n"
+            . "<title>" . $this->sanitizeContext($ticket->title, $effectiveLocale) . "</title>\n"
+            . "<category>" . $this->sanitizeContext($ticket->category, $effectiveLocale) . "</category>\n"
+            . "<problem_description>" . $this->sanitizeContext($ticket->description, $effectiveLocale) . "</problem_description>\n"
+            . "<resolution_notes>" . $this->sanitizeContext($resolution, $effectiveLocale) . "</resolution_notes>\n"
             . "</resolved_ticket>";
 
+        $systemPrompt = AiConfigurationService::resolveEffectiveSystemPrompt($taskConfig->systemPrompt, AiTask::KB_DRAFT, $effectiveLocale);
         $global = $this->aiConfigService->getGlobalConfig();
         $apiUrl = $taskConfig->apiUrl ?? $global->apiUrl;
 
         $res = $this->llmClient->executePrompt(
             apiUrl:         $apiUrl,
             modelName:      $taskConfig->modelName,
-            systemPrompt:   $taskConfig->systemPrompt,
+            systemPrompt:   $systemPrompt,
             userPrompt:     $userPrompt,
             temperature:    $taskConfig->temperature,
             maxTokens:      $taskConfig->maxTokens,
@@ -586,7 +603,7 @@ final readonly class TicketAiAssistantService
                 success:    false,
                 modelUsed:  $res->modelUsed,
                 durationMs: $res->durationMs,
-                error:      $res->error ?? 'Keine Antwort vom Sprachmodell erhalten.'
+                error:      $res->error ?? Translator::trans('ai.errors.no_llm_response', [], $effectiveLocale)
             );
         }
 
@@ -618,10 +635,10 @@ final readonly class TicketAiAssistantService
         $actorInfo = $this->resolveActorRoleAndPerms($actorUserId);
         if ($requireStaffCenterMembership) {
             if ($this->userRepository !== null && $actorInfo === null) {
-                throw new AuthorizationException('Nur aktive IT-Service-Desk-Mitarbeiter dürfen Triage-Empfehlungen übernehmen.');
+                throw new AuthorizationException(Translator::trans('ai.errors.triage_active_staff_only'));
             }
             if ($actorInfo !== null && !$actorInfo['role']->isStaff()) {
-                throw new AuthorizationException('Nur IT-Service-Desk-Mitarbeiter dürfen Triage-Empfehlungen übernehmen.');
+                throw new AuthorizationException(Translator::trans('ai.errors.triage_staff_only'));
             }
         }
 
@@ -647,7 +664,7 @@ final readonly class TicketAiAssistantService
         }
 
         if (!$hasGlobalView && ($actorUserId <= 0 || !$this->serviceCenterRepository->isUserAssignedToCenter($ticket->serviceCenterId, $actorUserId))) {
-            throw new AuthorizationException('Du besitzt keine Berechtigung für vertrauliche Tickets dieses Service-Centers.');
+            throw new AuthorizationException(Translator::trans('ai.errors.confidential_center_forbidden'));
         }
     }
 

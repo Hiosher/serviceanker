@@ -6,6 +6,7 @@ namespace App\Controllers\Api;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
+use App\Core\Translator;
 use App\DTOs\SmartSearchRequestDto;
 use App\Services\SmartSearchService;
 use Throwable;
@@ -41,7 +42,7 @@ final readonly class SmartSearchApiController
 
             Response::jsonSuccess($response->toArray());
         } catch (Throwable $e) {
-            Response::jsonError('Fehler bei der intelligenten Suche: ' . $e->getMessage(), 500);
+            Response::jsonError(Translator::trans('tickets.messages.smart_search_error', ['message' => $e->getMessage()]), 500);
         }
     }
 }

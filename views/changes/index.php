@@ -1,4 +1,6 @@
 <?php
+declare(strict_types=1);
+
 use App\Enums\ChangeCategory;
 use App\Enums\ChangePhase;
 use App\Enums\ChangeRiskLevel;
@@ -24,20 +26,20 @@ $canManageChange = \App\Core\Session::hasPermission('change.manage')
 ?>
 <div class="page-toolbar">
     <div class="page-toolbar-left">
-        <span class="badge badge-neutral"><?= (int) count($changes) ?> Änderungen</span>
+        <span class="badge badge-neutral"><?= _e('changes.index.count_badge', ['count' => count($changes)]) ?></span>
     </div>
     <div class="page-toolbar-right action-group">
         <a href="/changes/calendar" class="btn btn-outline btn-sm">
-            <?= svg_icon('calendar') ?> Änderungskalender (Change-Kalender)
+            <?= svg_icon('calendar') ?> <?= _e('changes.index.btn_calendar') ?>
         </a>
         <?php if ($canManageChange): ?>
             <a href="/admin/change-templates" class="btn btn-outline btn-sm">
-                <?= svg_icon('settings') ?> Change-Konfiguration
+                <?= svg_icon('settings') ?> <?= _e('changes.index.btn_config') ?>
             </a>
         <?php endif; ?>
         <?php if ($canCreateChange): ?>
             <a href="/changes/create" class="btn btn-primary btn-sm">
-                <?= svg_icon('plus') ?> Änderung planen
+                <?= svg_icon('plus') ?> <?= _e('changes.index.btn_plan') ?>
             </a>
         <?php endif; ?>
     </div>
@@ -46,19 +48,19 @@ $canManageChange = \App\Core\Session::hasPermission('change.manage')
 <!-- KPI-Karten -->
 <div class="grid-stats mb-lg">
     <div class="card stat-card">
-        <div class="stat-label">Geplante Änderungen</div>
+        <div class="stat-label"><?= _e('changes.index.kpi_scheduled') ?></div>
         <div class="stat-value"><?= e($kpis['scheduled'] ?? 0) ?></div>
     </div>
     <div class="card stat-card">
-        <div class="stat-label">Offene Freigaben (CAB)</div>
+        <div class="stat-label"><?= _e('changes.index.kpi_cab_review') ?></div>
         <div class="stat-value"><?= e($kpis['cab_review'] ?? 0) ?></div>
     </div>
     <div class="card stat-card">
-        <div class="stat-label">In Durchführung</div>
+        <div class="stat-label"><?= _e('changes.index.kpi_implementing') ?></div>
         <div class="stat-value"><?= e($kpis['implementing'] ?? 0) ?></div>
     </div>
     <div class="card stat-card">
-        <div class="stat-label">Abgeschlossen (30 Tage)</div>
+        <div class="stat-label"><?= _e('changes.index.kpi_completed_30d') ?></div>
         <div class="stat-value"><?= e($kpis['completed_30d'] ?? 0) ?></div>
     </div>
 </div>
@@ -66,30 +68,47 @@ $canManageChange = \App\Core\Session::hasPermission('change.manage')
 <?php if (!empty($pendingApprovals)): ?>
 <div class="card mb-lg">
     <div class="card-header">
-        <h3><?= svg_icon('check-circle') ?> Deine offenen Change-Freigaben (<?= (int) count($pendingApprovals) ?>)</h3>
+        <h3><?= svg_icon('check-circle') ?> <?= _e('changes.index.pending_approvals_title', ['count' => count($pendingApprovals)]) ?></h3>
     </div>
     <div class="card-body">
         <div class="table-responsive">
             <table class="table">
                 <thead>
                     <tr>
-                        <th>Nummer</th>
-                        <th>Titel</th>
-                        <th>Freigabestufe</th>
-                        <th>Geplanter Beginn</th>
-                        <th>Aktion</th>
+                        <th><?= _e('changes.index.th_number') ?></th>
+                        <th><?= _e('changes.index.th_title') ?></th>
+                        <th><?= _e('changes.index.th_approval_stage') ?></th>
+                        <th><?= _e('changes.index.th_planned_start') ?></th>
+                        <th><?= _e('changes.index.th_action') ?></th>
                     </tr>
                 </thead>
                 <tbody>
                     <?php foreach ($pendingApprovals as $item): ?>
-                        <?php $appr = $item['approval']; ?>
+                        <?php
+                        $appr = $item['approval'];
+                        $plannedStartRaw = (string) $item['planned_start_at'];
+                        $plannedStartFormatted = null;
+                        if ($plannedStartRaw !== '') {
+                            try {
+                                $plannedStartFormatted = format_datetime(new \DateTimeImmutable($plannedStartRaw, new \DateTimeZone('UTC')));
+                            } catch (\Throwable) {
+                                $plannedStartFormatted = null;
+                            }
+                        }
+                        ?>
                         <tr>
                             <td><strong><?= e($item['change_number']) ?></strong></td>
                             <td><?= e($item['change_title']) ?></td>
                             <td><?= e($appr->stepName) ?></td>
-                            <td><?= e($item['planned_start_at']) ?> UTC</td>
                             <td>
-                                <a href="/changes/<?= e($appr->changeId) ?>" class="btn btn-outline btn-sm">Prüfen &amp; entscheiden</a>
+                                <?php if ($plannedStartFormatted !== null): ?>
+                                    <?= _e('changes.common.datetime_display', ['datetime' => $plannedStartFormatted]) ?>
+                                <?php else: ?>
+                                    <?= e($plannedStartRaw) ?>
+                                <?php endif; ?>
+                            </td>
+                            <td>
+                                <a href="/changes/<?= e($appr->changeId) ?>" class="btn btn-outline btn-sm"><?= _e('changes.index.btn_review_decide') ?></a>
                             </td>
                         </tr>
                     <?php endforeach; ?>
@@ -104,15 +123,15 @@ $canManageChange = \App\Core\Session::hasPermission('change.manage')
 <div class="card filter-card mb-lg">
     <form method="get" action="/changes" class="filter-bar">
         <div class="form-group filter-field-search">
-            <label for="f_q">Suche</label>
+            <label for="f_q"><?= _e('changes.index.filter_search_label') ?></label>
             <input type="text" id="f_q" name="q" class="form-control form-control-sm"
-                   value="<?= e($searchQuery) ?>" placeholder="CHG-Nummer oder Titel…">
+                   value="<?= e($searchQuery) ?>" placeholder="<?= _e('changes.index.filter_search_placeholder') ?>">
         </div>
 
         <div class="form-group filter-field">
-            <label for="f_category">Änderungsart (Change-Art)</label>
+            <label for="f_category"><?= _e('changes.index.filter_category_label') ?></label>
             <select id="f_category" name="category" class="form-control form-control-sm" data-submit-on-change="true">
-                <option value="">– Alle Arten –</option>
+                <option value=""><?= _e('changes.index.filter_category_all') ?></option>
                 <?php foreach (ChangeCategory::cases() as $cc): ?>
                     <option value="<?= e($cc->value) ?>" <?= $selectedCategory === $cc ? 'selected' : '' ?>>
                         <?= e($cc->label()) ?>
@@ -122,9 +141,9 @@ $canManageChange = \App\Core\Session::hasPermission('change.manage')
         </div>
 
         <div class="form-group filter-field">
-            <label for="f_phase">Phase</label>
+            <label for="f_phase"><?= _e('changes.index.filter_phase_label') ?></label>
             <select id="f_phase" name="phase" class="form-control form-control-sm" data-submit-on-change="true">
-                <option value="">– Alle Phasen –</option>
+                <option value=""><?= _e('changes.index.filter_phase_all') ?></option>
                 <?php foreach (ChangePhase::cases() as $cp): ?>
                     <option value="<?= e($cp->value) ?>" <?= $selectedPhase === $cp ? 'selected' : '' ?>>
                         <?= e($cp->label()) ?>
@@ -134,9 +153,9 @@ $canManageChange = \App\Core\Session::hasPermission('change.manage')
         </div>
 
         <div class="form-group filter-field">
-            <label for="f_risk">Risiko</label>
+            <label for="f_risk"><?= _e('changes.index.filter_risk_label') ?></label>
             <select id="f_risk" name="risk" class="form-control form-control-sm" data-submit-on-change="true">
-                <option value="">– Alle Risiken –</option>
+                <option value=""><?= _e('changes.index.filter_risk_all') ?></option>
                 <?php foreach (ChangeRiskLevel::cases() as $rl): ?>
                     <option value="<?= e($rl->value) ?>" <?= $selectedRisk === $rl ? 'selected' : '' ?>>
                         <?= e($rl->label()) ?>
@@ -146,9 +165,9 @@ $canManageChange = \App\Core\Session::hasPermission('change.manage')
         </div>
 
         <div class="form-group filter-field">
-            <label for="f_target">Zielzuordnung</label>
+            <label for="f_target"><?= _e('changes.index.filter_target_label') ?></label>
             <select id="f_target" name="target" class="form-control form-control-sm" data-submit-on-change="true">
-                <option value="">– Alle Ziele –</option>
+                <option value=""><?= _e('changes.index.filter_target_all') ?></option>
                 <?php foreach (ChangeTargetType::cases() as $tt): ?>
                     <option value="<?= e($tt->value) ?>" <?= $selectedTargetType === $tt ? 'selected' : '' ?>>
                         <?= e($tt->label()) ?>
@@ -158,9 +177,9 @@ $canManageChange = \App\Core\Session::hasPermission('change.manage')
         </div>
 
         <div class="filter-actions">
-            <button type="submit" class="btn btn-secondary btn-sm"><?= svg_icon('search') ?> Filtern</button>
+            <button type="submit" class="btn btn-secondary btn-sm"><?= svg_icon('search') ?> <?= _e('changes.index.btn_filter') ?></button>
             <?php if ($searchQuery !== '' || $selectedCategory !== null || $selectedPhase !== null || $selectedRisk !== null || $selectedTargetType !== null): ?>
-                <a href="/changes" class="btn btn-outline btn-sm">Zurücksetzen</a>
+                <a href="/changes" class="btn btn-outline btn-sm"><?= _e('changes.index.btn_reset') ?></a>
             <?php endif; ?>
         </div>
     </form>
@@ -171,9 +190,9 @@ $canManageChange = \App\Core\Session::hasPermission('change.manage')
     <div class="card-body">
         <?php if (empty($changes)): ?>
             <div class="empty-state">
-                <p>Keine Änderungen für die gewählten Filterkriterien gefunden.</p>
+                <p><?= _e('changes.index.empty_message') ?></p>
                 <?php if ($canCreateChange): ?>
-                    <a href="/changes/create" class="btn btn-outline btn-sm">Erste Änderung planen</a>
+                    <a href="/changes/create" class="btn btn-outline btn-sm"><?= _e('changes.index.btn_plan_first') ?></a>
                 <?php endif; ?>
             </div>
         <?php else: ?>
@@ -181,13 +200,13 @@ $canManageChange = \App\Core\Session::hasPermission('change.manage')
                 <table class="table">
                     <thead>
                         <tr>
-                            <th>Nummer</th>
-                            <th>Titel &amp; Ziel</th>
-                            <th>Art</th>
-                            <th>Risiko</th>
-                            <th>Phase</th>
-                            <th>Zeitfenster (UTC)</th>
-                            <th>Verantwortlich</th>
+                            <th><?= _e('changes.index.th_number') ?></th>
+                            <th><?= _e('changes.index.th_title_target') ?></th>
+                            <th><?= _e('changes.index.th_category') ?></th>
+                            <th><?= _e('changes.index.th_risk') ?></th>
+                            <th><?= _e('changes.index.th_phase') ?></th>
+                            <th><?= _e('changes.index.th_window') ?></th>
+                            <th><?= _e('changes.index.th_assignee') ?></th>
                         </tr>
                     </thead>
                     <tbody>
@@ -196,7 +215,7 @@ $canManageChange = \App\Core\Session::hasPermission('change.manage')
                                 <td>
                                     <a href="/changes/<?= e($chg->id) ?>"><strong><?= e($chg->changeNumber) ?></strong></a>
                                     <?php if ($chg->isEmergencyFastTrack): ?>
-                                        <div><span class="badge badge-danger">Notfall-Fast-Track</span></div>
+                                        <div><span class="badge badge-danger"><?= _e('changes.index.badge_emergency_fast_track') ?></span></div>
                                     <?php endif; ?>
                                 </td>
                                 <td>
@@ -204,10 +223,10 @@ $canManageChange = \App\Core\Session::hasPermission('change.manage')
                                     <div class="text-muted text-sm">
                                         <?php if ($chg->targetsDeploymentType()): ?>
                                             <?= svg_icon($chg->deploymentTypeIcon ?? 'layers') ?>
-                                            <?= e($chg->deploymentTypeName ?? 'Ausbringungstyp') ?>
+                                            <?= e($chg->deploymentTypeName ?? __('changes.common.deployment_type_fallback')) ?>
                                         <?php else: ?>
                                             <?= svg_icon('database') ?>
-                                            <?= (int) $chg->affectedCiCount ?> CMDB-Asset(s)
+                                            <?= _e('changes.common.cmdb_assets_count', ['count' => (int) $chg->affectedCiCount]) ?>
                                         <?php endif; ?>
                                     </div>
                                 </td>
@@ -227,11 +246,11 @@ $canManageChange = \App\Core\Session::hasPermission('change.manage')
                                     </span>
                                 </td>
                                 <td>
-                                    <div><?= e($chg->plannedStartAt->format('d.m.Y H:i')) ?></div>
-                                    <div class="text-muted text-sm">bis <?= e($chg->plannedEndAt->format('d.m.Y H:i')) ?></div>
+                                    <div><?= _e('changes.common.datetime_display', ['datetime' => format_datetime($chg->plannedStartAt)]) ?></div>
+                                    <div class="text-muted text-sm"><?= _e('changes.index.window_until', ['datetime' => format_datetime($chg->plannedEndAt)]) ?></div>
                                 </td>
                                 <td>
-                                    <?= e($chg->assignedUserName ?? 'Nicht zugewiesen') ?>
+                                    <?= e($chg->assignedUserName ?? __('changes.common.unassigned')) ?>
                                     <?php if ($chg->serviceCenterName !== null): ?>
                                         <div class="text-muted text-sm"><?= e($chg->serviceCenterName) ?></div>
                                     <?php endif; ?>

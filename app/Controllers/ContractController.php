@@ -7,6 +7,7 @@ use App\Core\Database;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
+use App\Core\Translator;
 use App\Core\View;
 use App\DTOs\Contract\CreateContractDto;
 use App\DTOs\Contract\UpdateContractDto;
@@ -61,7 +62,7 @@ final readonly class ContractController
         $contracts = $this->contractService->getAllContracts($status, $type, $search !== '' ? $search : null);
 
         View::render('contracts/index', [
-            'pageTitle'       => 'IT-Verträge – ServiceAnker',
+            'pageTitle'       => Translator::trans('cmdb.page_titles.contracts_index'),
             'contracts'       => $contracts,
             'selectedStatus'  => $statusRaw,
             'selectedType'    => $typeRaw,
@@ -77,7 +78,7 @@ final readonly class ContractController
         $nextNumber = $this->contractService->generateNextContractNumber();
 
         View::render('contracts/create', [
-            'pageTitle'        => 'Neuen Vertrag anlegen – ServiceAnker',
+            'pageTitle'        => Translator::trans('cmdb.page_titles.contracts_create'),
             'users'            => $users,
             'nextNumber'       => $nextNumber,
             'contractStatuses' => ContractStatus::cases(),
@@ -129,13 +130,16 @@ final readonly class ContractController
             $actorUserId = (int) Session::get('user_id', 0) ?: null;
             $contract = $this->contractService->createContract($dto, $actorUserId, $request->ip(), $request->userAgent());
 
-            Session::flash('success', "Vertrag '{$contract->title}' ({$contract->contractNumber}) erfolgreich angelegt.");
+            Session::flash('success', Translator::trans('cmdb.messages.contract_created', [
+                'title'  => $contract->title,
+                'number' => $contract->contractNumber,
+            ]));
             Response::redirect('/contracts/' . $contract->id);
         } catch (ValidationException $e) {
             Session::flash('error', $e->getMessage());
             Response::redirect('/contracts/create');
         } catch (Throwable $e) {
-            Session::flash('error', 'Fehler beim Anlegen des Vertrags: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('cmdb.messages.contract_create_error', ['message' => $e->getMessage()]));
             Response::redirect('/contracts/create');
         }
     }
@@ -146,7 +150,7 @@ final readonly class ContractController
         $contract = $this->contractService->getContractById($contractId);
 
         if ($contract === null) {
-            Session::flash('error', 'Vertrag nicht gefunden.');
+            Session::flash('error', Translator::trans('cmdb.messages.contract_not_found'));
             Response::redirect('/contracts');
             return;
         }
@@ -156,7 +160,7 @@ final readonly class ContractController
         $allCis = $this->cmdbRepository->findAll();
 
         View::render('contracts/show', [
-            'pageTitle'      => $contract->title . ' – ServiceAnker',
+            'pageTitle'      => Translator::trans('cmdb.page_titles.contracts_show', ['title' => $contract->title]),
             'contract'       => $contract,
             'linkedAssets'   => $linkedAssets,
             'linkedLicenses' => $linkedLicenses,
@@ -170,7 +174,7 @@ final readonly class ContractController
         $contract = $this->contractService->getContractById($contractId);
 
         if ($contract === null) {
-            Session::flash('error', 'Vertrag nicht gefunden.');
+            Session::flash('error', Translator::trans('cmdb.messages.contract_not_found'));
             Response::redirect('/contracts');
             return;
         }
@@ -178,7 +182,7 @@ final readonly class ContractController
         $users = $this->userRepository->findAllActive();
 
         View::render('contracts/edit', [
-            'pageTitle'        => "Vertrag bearbeiten: {$contract->title} – ServiceAnker",
+            'pageTitle'        => Translator::trans('cmdb.page_titles.contracts_edit', ['title' => $contract->title]),
             'contract'         => $contract,
             'users'            => $users,
             'contractStatuses' => ContractStatus::cases(),
@@ -233,16 +237,16 @@ final readonly class ContractController
             $actorUserId = (int) Session::get('user_id', 0) ?: null;
             $updated = $this->contractService->updateContract($dto, $actorUserId, $request->ip(), $request->userAgent());
 
-            Session::flash('success', "Vertrag '{$updated->title}' erfolgreich aktualisiert.");
+            Session::flash('success', Translator::trans('cmdb.messages.contract_updated', ['title' => $updated->title]));
             Response::redirect('/contracts/' . $contractId);
         } catch (NotFoundException) {
-            Session::flash('error', 'Vertrag nicht gefunden.');
+            Session::flash('error', Translator::trans('cmdb.messages.contract_not_found'));
             Response::redirect('/contracts');
         } catch (ValidationException $e) {
             Session::flash('error', $e->getMessage());
             Response::redirect('/contracts/' . $contractId . '/edit');
         } catch (Throwable $e) {
-            Session::flash('error', 'Fehler beim Aktualisieren: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('cmdb.messages.contract_update_error', ['message' => $e->getMessage()]));
             Response::redirect('/contracts/' . $contractId . '/edit');
         }
     }
@@ -254,9 +258,9 @@ final readonly class ContractController
         try {
             $actorUserId = (int) Session::get('user_id', 0) ?: null;
             $this->contractService->deleteContract($contractId, $actorUserId, $request->ip(), $request->userAgent());
-            Session::flash('success', 'Vertrag erfolgreich gelöscht.');
+            Session::flash('success', Translator::trans('cmdb.messages.contract_deleted'));
         } catch (Throwable $e) {
-            Session::flash('error', 'Fehler beim Löschen des Vertrags: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('cmdb.messages.contract_delete_error', ['message' => $e->getMessage()]));
         }
 
         Response::redirect('/contracts');
@@ -268,7 +272,7 @@ final readonly class ContractController
         $ciItemId = (int) $request->input('ci_item_id', 0);
 
         if ($ciItemId <= 0) {
-            Session::flash('error', 'Bitte wähle ein gültiges CI aus.');
+            Session::flash('error', Translator::trans('cmdb.messages.contract_select_valid_ci'));
             Response::redirect('/contracts/' . $contractId);
             return;
         }
@@ -276,9 +280,9 @@ final readonly class ContractController
         try {
             $actorUserId = (int) Session::get('user_id', 0) ?: null;
             $this->contractService->linkAsset($contractId, $ciItemId, $actorUserId, $request->ip(), $request->userAgent());
-            Session::flash('success', 'Asset erfolgreich mit dem Vertrag verknüpft.');
+            Session::flash('success', Translator::trans('cmdb.messages.contract_asset_linked'));
         } catch (Throwable $e) {
-            Session::flash('error', 'Fehler beim Verknüpfen: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('cmdb.messages.contract_asset_link_error', ['message' => $e->getMessage()]));
         }
 
         Response::redirect('/contracts/' . $contractId);
@@ -292,9 +296,9 @@ final readonly class ContractController
         try {
             $actorUserId = (int) Session::get('user_id', 0) ?: null;
             $this->contractService->unlinkAsset($contractId, $ciItemId, $actorUserId, $request->ip(), $request->userAgent());
-            Session::flash('success', 'Verknüpfung zum Asset erfolgreich entfernt.');
+            Session::flash('success', Translator::trans('cmdb.messages.contract_asset_unlinked'));
         } catch (Throwable $e) {
-            Session::flash('error', 'Fehler beim Aufheben der Verknüpfung: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('cmdb.messages.contract_asset_unlink_error', ['message' => $e->getMessage()]));
         }
 
         Response::redirect('/contracts/' . $contractId);

@@ -15,9 +15,9 @@ $csrfToken = Session::getCsrfToken();
 
 <div class="card">
     <div class="card-header flex-between">
-        <span class="badge badge-neutral"><?= (int) count($conflicts) ?> Konflikte</span>
+        <span class="badge badge-neutral"><?= _e('cmdb.external.conflicts.count_badge', ['count' => count($conflicts)]) ?></span>
         <a href="/admin/cmdb/external" class="btn btn-secondary btn-sm">
-            <?= svg_icon('arrow-left') ?> Zurück zu Connectors
+            <?= svg_icon('arrow-left') ?> <?= _e('cmdb.external.conflicts.btn_back') ?>
         </a>
     </div>
 
@@ -27,8 +27,8 @@ $csrfToken = Session::getCsrfToken();
                 <div class="adm-cmdb-empty-icon text-success">
                     <?= svg_icon('check-circle') ?>
                 </div>
-                <h3 class="text-success">Keine offenen Konflikte</h3>
-                <p class="text-muted mb-0">Alle Inventarobjekte (CI) befinden sich im synchronen Zustand.</p>
+                <h3 class="text-success"><?= _e('cmdb.external.conflicts.empty_title') ?></h3>
+                <p class="text-muted mb-0"><?= _e('cmdb.external.conflicts.empty_desc') ?></p>
             </div>
         <?php else: ?>
             <div class="adm-cmdb-conflict-list">
@@ -36,14 +36,14 @@ $csrfToken = Session::getCsrfToken();
                     <div class="adm-cmdb-conflict-card">
                         <div class="adm-cmdb-conflict-head">
                             <div class="adm-cmdb-conflict-id">
-                                <span class="badge badge-danger">Kollision #<?= (int) $cf->id ?></span>
-                                <strong><?= e($cf->ciName ?? 'Inventarobjekt #' . $cf->ciId) ?></strong>
+                                <span class="badge badge-danger"><?= _e('cmdb.external.conflicts.collision_badge', ['id' => (int) $cf->id]) ?></span>
+                                <strong><?= e($cf->ciName ?? __('cmdb.common.ci_object_fallback_id', ['id' => (int) $cf->ciId])) ?></strong>
                                 <?php if (!empty($cf->ciNumber)): ?>
                                     <code class="adm-int-code-chip text-mono"><?= e($cf->ciNumber) ?></code>
                                 <?php endif; ?>
                             </div>
                             <div class="text-muted adm-int-subtext">
-                                Erkannt: <?= e(\App\Core\View::formatLocal($cf->createdAt, 'd.m.Y H:i:s')) ?>
+                                <?= _e('cmdb.external.conflicts.detected_at', ['datetime' => format_datetime($cf->createdAt, true)]) ?>
                             </div>
                         </div>
 
@@ -51,7 +51,7 @@ $csrfToken = Session::getCsrfToken();
                             <div class="adm-cmdb-diff-panel">
                                 <div class="adm-cmdb-diff-title text-primary">
                                     <?= svg_icon('shield') ?>
-                                    <span>ServiceAnker (Lokal)</span>
+                                    <span><?= _e('cmdb.external.conflicts.panel_local') ?></span>
                                 </div>
                                 <pre class="adm-cmdb-diff-pre text-mono"><?= e((string) json_encode($cf->localPayload, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE)) ?></pre>
                             </div>
@@ -59,7 +59,7 @@ $csrfToken = Session::getCsrfToken();
                             <div class="adm-cmdb-diff-panel">
                                 <div class="adm-cmdb-diff-title adm-cmdb-title-revisor">
                                     <?= svg_icon('server') ?>
-                                    <span>Externes System (Remote)</span>
+                                    <span><?= _e('cmdb.external.conflicts.panel_remote') ?></span>
                                 </div>
                                 <pre class="adm-cmdb-diff-pre text-mono"><?= e((string) json_encode($cf->remotePayload, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE)) ?></pre>
                             </div>
@@ -69,27 +69,27 @@ $csrfToken = Session::getCsrfToken();
                             <input type="hidden" name="csrf_token" value="<?= e($csrfToken) ?>">
 
                             <div class="adm-cmdb-strategy-group">
-                                <span class="adm-cmdb-strategy-label">Strategie wählen:</span>
+                                <span class="adm-cmdb-strategy-label"><?= _e('cmdb.external.conflicts.strategy_label') ?></span>
 
                                 <label class="radio-inline-label">
                                     <input type="radio" name="strategy" value="local_wins" checked>
-                                    <span><strong>Lokal gewinnt</strong> (überschreibt Quellsystem)</span>
+                                    <span><strong><?= _e('cmdb.external.conflicts.strategy_local_strong') ?></strong> <?= _e('cmdb.external.conflicts.strategy_local_desc') ?></span>
                                 </label>
 
                                 <label class="radio-inline-label">
                                     <input type="radio" name="strategy" value="remote_wins">
-                                    <span><strong>Remote gewinnt</strong> (Quellsystem übernehmen)</span>
+                                    <span><strong><?= _e('cmdb.external.conflicts.strategy_remote_strong') ?></strong> <?= _e('cmdb.external.conflicts.strategy_remote_desc') ?></span>
                                 </label>
 
                                 <label class="radio-inline-label">
                                     <input type="radio" name="strategy" value="ignore">
-                                    <span>Ignorieren</span>
+                                    <span><?= _e('cmdb.external.conflicts.strategy_ignore') ?></span>
                                 </label>
                             </div>
 
                             <div class="adm-cmdb-resolve-actions">
-                                <input type="text" name="notes" placeholder="Optionale Begründung..." class="form-control form-control-sm adm-cmdb-notes-input">
-                                <button type="submit" class="btn <?= $idx === 0 ? 'btn-primary' : 'btn-secondary' ?> btn-sm">Konflikt auflösen</button>
+                                <input type="text" name="notes" placeholder="<?= _e('cmdb.external.conflicts.notes_ph') ?>" class="form-control form-control-sm adm-cmdb-notes-input">
+                                <button type="submit" class="btn <?= $idx === 0 ? 'btn-primary' : 'btn-secondary' ?> btn-sm"><?= _e('cmdb.external.conflicts.btn_resolve') ?></button>
                             </div>
                         </form>
                     </div>

@@ -5,10 +5,14 @@ namespace App\Services;
 
 use App\Core\ClockInterface;
 use App\Core\Database;
+use App\Core\LocaleContext;
+use App\Core\LocaleFormatter;
 use App\Core\SystemClock;
+use App\Core\Translator;
 use App\DTOs\AuditLogFilterDto;
 use App\DTOs\Procurement\SaveProcurementPdfSettingsDto;
 use App\DTOs\RecordAuditLogDto;
+use App\Enums\EmailDirection;
 use App\Enums\ProcurementGateStatus;
 use App\Enums\ProcurementStatus;
 use App\Enums\ProcurementTestStatus;
@@ -19,6 +23,7 @@ use App\Models\AppProcurementRequest;
 use App\Models\AppProcurementTestCase;
 use App\Models\AuditLog;
 use App\Repositories\AuditLogRepository;
+use DateTimeImmutable;
 use DateTimeZone;
 use PDO;
 use Throwable;
@@ -123,12 +128,12 @@ class AppProcurementPdfService
      *
      * @return array{document_title: string, document_subtitle: string, footer_text: string}
      */
-    public function getPdfSettings(): array
+    public function getPdfSettings(?string $locale = null): array
     {
         $settings = [
-            'document_title'    => self::DEFAULT_TITLE,
-            'document_subtitle' => self::DEFAULT_SUBTITLE,
-            'footer_text'       => self::DEFAULT_FOOTER,
+            'document_title'    => Translator::trans('pdf.procurement.default_title', [], $locale),
+            'document_subtitle' => Translator::trans('pdf.procurement.default_subtitle', [], $locale),
+            'footer_text'       => Translator::trans('pdf.procurement.default_footer', [], $locale),
         ];
 
         if ($this->pdo === null) {
@@ -140,11 +145,11 @@ class AppProcurementPdfService
             while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
                 $key = (string) $row['setting_key'];
                 $val = trim((string) ($row['setting_value'] ?? ''));
-                if ($key === 'procurement.pdf_document_title' && $val !== '') {
+                if ($key === 'procurement.pdf_document_title' && $val !== '' && $val !== self::DEFAULT_TITLE) {
                     $settings['document_title'] = $val;
-                } elseif ($key === 'procurement.pdf_document_subtitle' && $val !== '') {
+                } elseif ($key === 'procurement.pdf_document_subtitle' && $val !== '' && $val !== self::DEFAULT_SUBTITLE) {
                     $settings['document_subtitle'] = $val;
-                } elseif ($key === 'procurement.pdf_footer_text' && $val !== '') {
+                } elseif ($key === 'procurement.pdf_footer_text' && $val !== '' && $val !== self::DEFAULT_FOOTER) {
                     $settings['footer_text'] = $val;
                 }
             }
@@ -162,19 +167,20 @@ class AppProcurementPdfService
         SaveProcurementPdfSettingsDto $dto,
         int $actorUserId,
         ?string $ip = null,
-        ?string $ua = null
+        ?string $ua = null,
+        ?string $locale = null
     ): void {
         if ($this->pdo === null) {
             return;
         }
 
         $nowStr = $this->clock->now()->setTimezone($this->utc)->format('Y-m-d H:i:s');
-        $oldSettings = $this->getPdfSettings();
+        $oldSettings = $this->getPdfSettings($locale);
 
         $pairs = [
-            'procurement.pdf_document_title'    => trim($dto->documentTitle) !== '' ? trim($dto->documentTitle) : self::DEFAULT_TITLE,
-            'procurement.pdf_document_subtitle' => trim($dto->documentSubtitle) !== '' ? trim($dto->documentSubtitle) : self::DEFAULT_SUBTITLE,
-            'procurement.pdf_footer_text'       => trim($dto->footerText) !== '' ? trim($dto->footerText) : self::DEFAULT_FOOTER,
+            'procurement.pdf_document_title'    => trim($dto->documentTitle) !== '' ? trim($dto->documentTitle) : Translator::trans('pdf.procurement.default_title', [], $locale),
+            'procurement.pdf_document_subtitle' => trim($dto->documentSubtitle) !== '' ? trim($dto->documentSubtitle) : Translator::trans('pdf.procurement.default_subtitle', [], $locale),
+            'procurement.pdf_footer_text'       => trim($dto->footerText) !== '' ? trim($dto->footerText) : Translator::trans('pdf.procurement.default_footer', [], $locale),
         ];
 
         foreach ($pairs as $key => $val) {
@@ -241,8 +247,26 @@ class AppProcurementPdfService
         array $assigneeLookups = [],
         array $testCases = [],
         array $auditLogs = [],
-        array $emails = []
+        array $emails = [],
+        ?string $locale = null
     ): string {
+        if ($locale !== null) {
+            return LocaleContext::runWithLocale(
+                $locale,
+                fn(): string => $this->generateDossierPdf(
+                    $request,
+                    $gates,
+                    $attachments,
+                    $votes,
+                    $clarifications,
+                    $assigneeLookups,
+                    $testCases,
+                    $auditLogs,
+                    $emails
+                )
+            );
+        }
+
         $this->pages           = [];
         $this->currentStream   = '';
         $this->activeRequest   = $request;
@@ -314,7 +338,7 @@ class AppProcurementPdfService
                     $gList = $sDef['gates'] ?? [];
                     if (is_array($gList)) {
                         foreach ($gList as $gDef) {
-                            $gTitle = (string) ($gDef['gate_title'] ?? ($gDef['title'] ?? 'QS-Gate'));
+                            $gTitle = (string) ($gDef['gate_title'] ?? ($gDef['title'] ?? Translator::trans('pdf.procurement.default_qa_gate')));
                             $dTestCases = $gDef['default_test_cases'] ?? [];
                             if (is_array($dTestCases)) {
                                 foreach ($dTestCases as $dtc) {
@@ -364,77 +388,165 @@ class AppProcurementPdfService
         $this->drawTitleBanner($docTitle, $docSubtitle, $request);
         $this->addVerticalSpace(10);
 
-        $this->drawSectionHeading('1. Steckbrief & Kaufmännische Rahmendaten (Executive Summary)', $request);
+        $this->drawSectionHeading(Translator::trans('pdf.procurement.section_1_title'), $request);
         $this->kvRowIndex = 0;
-        $this->drawKeyValueRow('Vorgangsnummer:', $request->requestNumber, 'Status:', $request->status->label(), $request);
-        $this->drawKeyValueRow('Anwendung / Lösung:', $request->applicationName, 'Hersteller / Anbieter:', $request->vendorName, $request);
+        $this->drawKeyValueRow(
+            Translator::trans('pdf.procurement.fields.request_number'),
+            $request->requestNumber,
+            Translator::trans('pdf.procurement.fields.status'),
+            $request->status->label(),
+            $request
+        );
+        $this->drawKeyValueRow(
+            Translator::trans('pdf.procurement.fields.application'),
+            $request->applicationName,
+            Translator::trans('pdf.procurement.fields.vendor'),
+            $request->vendorName,
+            $request
+        );
         if ($request->vendorContactName !== null || $request->vendorContactEmail !== null) {
-            $this->drawKeyValueRow('Hersteller-Kontakt:', $request->vendorContactName ?? '–', 'Hersteller-E-Mail:', $request->vendorContactEmail ?? '–', $request);
+            $this->drawKeyValueRow(
+                Translator::trans('pdf.procurement.fields.vendor_contact'),
+                $request->vendorContactName ?? '–',
+                Translator::trans('pdf.procurement.fields.vendor_email'),
+                $request->vendorContactEmail ?? '–',
+                $request
+            );
         }
-        $this->drawKeyValueRow('Ziel-Version / Edition:', $request->targetVersion ?? 'Standard / Aktuell', 'Betriebsmodell:', $request->deploymentModel->label(), $request);
-        $this->drawKeyValueRow('Prozess-Blueprint:', $request->blueprintName ?? 'Standard', 'Service-Center:', $request->serviceCenterName ?? 'Zentrale IT', $request);
+        $this->drawKeyValueRow(
+            Translator::trans('pdf.procurement.fields.target_version'),
+            $request->targetVersion ?? Translator::trans('pdf.procurement.values.version_default'),
+            Translator::trans('pdf.procurement.fields.deployment_model'),
+            $request->deploymentModel->label(),
+            $request
+        );
+        $this->drawKeyValueRow(
+            Translator::trans('pdf.procurement.fields.blueprint'),
+            $request->blueprintName ?? Translator::trans('pdf.procurement.values.blueprint_default'),
+            Translator::trans('pdf.procurement.fields.service_center'),
+            $request->serviceCenterName ?? Translator::trans('pdf.procurement.values.service_center_default'),
+            $request
+        );
 
         $vorhabensArt = $request->replacesRequestNumber !== null
-            ? 'Ersatzbeschaffung (' . $request->replacesRequestNumber . ')'
-            : 'Neubeschaffung / Erst-Einführung';
-        $this->drawKeyValueRow('Vorhabens-Art:', $vorhabensArt, 'Ziel-Inventartyp (CMDB):', ucfirst($request->targetCiType), $request);
+            ? Translator::trans('pdf.procurement.values.replacement', ['request_number' => $request->replacesRequestNumber])
+            : Translator::trans('pdf.procurement.values.new_procurement');
+        $this->drawKeyValueRow(
+            Translator::trans('pdf.procurement.fields.project_type'),
+            $vorhabensArt,
+            Translator::trans('pdf.procurement.fields.target_ci_type'),
+            ucfirst($request->targetCiType),
+            $request
+        );
 
         $boDisplay = $request->businessOwnerName ?? '–';
         if ($request->businessOwnerType === 'position' && !empty($request->businessOwnerValue)) {
             $posId = (int) $request->businessOwnerValue;
             if (isset($this->assigneeLookups['positions'][$posId])) {
-                $boDisplay = 'Stelle: ' . $this->assigneeLookups['positions'][$posId];
+                $boDisplay = Translator::trans('pdf.procurement.assignees.position_prefix', ['name' => $this->assigneeLookups['positions'][$posId]]);
             }
         } elseif ($request->businessOwnerType === 'role' && !empty($request->businessOwnerValue)) {
-            $boDisplay = 'Rolle: ' . ($this->assigneeLookups['roles'][$request->businessOwnerValue] ?? $request->businessOwnerValue);
+            $boDisplay = Translator::trans('pdf.procurement.assignees.role_prefix', ['name' => $this->assigneeLookups['roles'][$request->businessOwnerValue] ?? $request->businessOwnerValue]);
         }
 
         $faDisplay = $request->functionalAdminName ?? '–';
         if ($request->functionalAdminType === 'position' && !empty($request->functionalAdminValue)) {
             $posId = (int) $request->functionalAdminValue;
             if (isset($this->assigneeLookups['positions'][$posId])) {
-                $faDisplay = 'Stelle: ' . $this->assigneeLookups['positions'][$posId];
+                $faDisplay = Translator::trans('pdf.procurement.assignees.position_prefix', ['name' => $this->assigneeLookups['positions'][$posId]]);
             }
         } elseif ($request->functionalAdminType === 'role' && !empty($request->functionalAdminValue)) {
-            $faDisplay = 'Rolle: ' . ($this->assigneeLookups['roles'][$request->functionalAdminValue] ?? $request->functionalAdminValue);
+            $faDisplay = Translator::trans('pdf.procurement.assignees.role_prefix', ['name' => $this->assigneeLookups['roles'][$request->functionalAdminValue] ?? $request->functionalAdminValue]);
         }
 
         $toDisplay = $request->technicalOwnerName ?? '–';
         if ($request->technicalOwnerType === 'position' && !empty($request->technicalOwnerValue)) {
             $posId = (int) $request->technicalOwnerValue;
             if (isset($this->assigneeLookups['positions'][$posId])) {
-                $toDisplay = 'Stelle: ' . $this->assigneeLookups['positions'][$posId];
+                $toDisplay = Translator::trans('pdf.procurement.assignees.position_prefix', ['name' => $this->assigneeLookups['positions'][$posId]]);
             }
         } elseif ($request->technicalOwnerType === 'role' && !empty($request->technicalOwnerValue)) {
-            $toDisplay = 'Rolle: ' . ($this->assigneeLookups['roles'][$request->technicalOwnerValue] ?? $request->technicalOwnerValue);
+            $toDisplay = Translator::trans('pdf.procurement.assignees.role_prefix', ['name' => $this->assigneeLookups['roles'][$request->technicalOwnerValue] ?? $request->technicalOwnerValue]);
         }
 
-        $this->drawKeyValueRow('Antragsteller:', $request->requesterName ?? ('Benutzer #' . $request->requesterUserId), 'Anwendungsverantwortung:', $boDisplay, $request);
-        $this->drawKeyValueRow('Fachl. Administration:', $faDisplay, 'Techn. Administration:', $toDisplay, $request);
-        $this->drawKeyValueRow('Kostenstelle:', $request->costCenter ?? '–', 'Bereitstellungsmodell:', $request->deploymentModel->label(), $request);
+        $this->drawKeyValueRow(
+            Translator::trans('pdf.procurement.fields.requester'),
+            $request->requesterName ?? Translator::trans('pdf.procurement.values.user_fallback', ['id' => $request->requesterUserId]),
+            Translator::trans('pdf.procurement.fields.business_owner'),
+            $boDisplay,
+            $request
+        );
+        $this->drawKeyValueRow(
+            Translator::trans('pdf.procurement.fields.functional_admin'),
+            $faDisplay,
+            Translator::trans('pdf.procurement.fields.technical_admin'),
+            $toDisplay,
+            $request
+        );
+        $this->drawKeyValueRow(
+            Translator::trans('pdf.procurement.fields.cost_center'),
+            $request->costCenter ?? '–',
+            Translator::trans('pdf.procurement.fields.provisioning_model'),
+            $request->deploymentModel->label(),
+            $request
+        );
 
-        $submittedStr = $request->submittedAt !== null ? $request->submittedAt->format('d.m.Y H:i') . ' UTC' : 'Noch im Entwurf';
-        $completedStr = $request->completedAt !== null ? $request->completedAt->format('d.m.Y H:i') . ' UTC' : ($request->status->allowsTransition() ? 'Freigegeben / Ausstehend' : 'In Bearbeitung');
-        $this->drawKeyValueRow('Eingereicht am:', $submittedStr, 'Freigegeben / Abgeschlossen:', $completedStr, $request);
+        $submittedStr = $request->submittedAt !== null
+            ? $this->formatUtcDateTime($request->submittedAt)
+            : Translator::trans('pdf.procurement.values.still_draft');
+        $completedStr = $request->completedAt !== null
+            ? $this->formatUtcDateTime($request->completedAt)
+            : ($request->status->allowsTransition()
+                ? Translator::trans('pdf.procurement.values.approved_pending')
+                : Translator::trans('pdf.procurement.values.in_progress'));
+        $this->drawKeyValueRow(
+            Translator::trans('pdf.procurement.fields.submitted_at'),
+            $submittedStr,
+            Translator::trans('pdf.procurement.fields.completed_at'),
+            $completedStr,
+            $request
+        );
 
-        $oneTimeStr = $request->estimatedOneTimeCost !== null ? number_format($request->estimatedOneTimeCost, 2, ',', '.') . ' ' . $request->currency : '0,00 ' . $request->currency;
-        $annualStr  = $request->estimatedAnnualCost !== null ? number_format($request->estimatedAnnualCost, 2, ',', '.') . ' ' . $request->currency : '0,00 ' . $request->currency;
-        $tcoStr     = number_format($request->getTotalFirstYearCost(), 2, ',', '.') . ' ' . $request->currency;
-        $usersStr   = $request->estimatedUsersCount !== null ? (string) $request->estimatedUsersCount . ' Benutzer / Lizenzen' : 'Nicht beziffert';
+        $oneTimeStr = LocaleFormatter::formatCurrency($request->estimatedOneTimeCost ?? 0.0, $request->currency);
+        $annualStr  = LocaleFormatter::formatCurrency($request->estimatedAnnualCost ?? 0.0, $request->currency);
+        $tcoStr     = LocaleFormatter::formatCurrency($request->getTotalFirstYearCost(), $request->currency);
+        $usersStr   = $request->estimatedUsersCount !== null
+            ? Translator::trans('pdf.procurement.values.users_count', ['count' => LocaleFormatter::formatNumber($request->estimatedUsersCount, 0)])
+            : Translator::trans('pdf.procurement.values.not_specified');
 
-        $this->drawKeyValueRow('Einmalkosten (Setup):', $oneTimeStr, 'Laufende Jahreskosten:', $annualStr, $request);
-        $this->drawKeyValueRow('Gesamtkosten 1. Jahr (TCO):', $tcoStr, 'Geplanter Nutzerkreis:', $usersStr, $request);
+        $this->drawKeyValueRow(
+            Translator::trans('pdf.procurement.fields.one_time_cost'),
+            $oneTimeStr,
+            Translator::trans('pdf.procurement.fields.annual_cost'),
+            $annualStr,
+            $request
+        );
+        $this->drawKeyValueRow(
+            Translator::trans('pdf.procurement.fields.tco_first_year'),
+            $tcoStr,
+            Translator::trans('pdf.procurement.fields.planned_users'),
+            $usersStr,
+            $request
+        );
 
-        $threeYearTcoStr = number_format($request->calculateThreeYearTco(), 2, ',', '.') . ' ' . $request->currency;
+        $threeYearTcoStr = LocaleFormatter::formatCurrency($request->calculateThreeYearTco(), $request->currency);
         $slaInfo = $request->totalSlaPauseMinutes > 0
-            ? sprintf('%d Min. pausiert (Netto-Frist aktiv)', $request->totalSlaPauseMinutes)
-            : ($request->isSlaPaused() ? 'Aktuell pausiert' : 'Laufend (Keine Unterbrechung)');
-        $this->drawKeyValueRow('3-Jahres TCO:', $threeYearTcoStr, 'Bearbeitungsfrist (SLA):', $slaInfo, $request);
+            ? Translator::trans('pdf.procurement.values.sla_paused_minutes', ['minutes' => LocaleFormatter::formatNumber($request->totalSlaPauseMinutes, 0)])
+            : ($request->isSlaPaused()
+                ? Translator::trans('pdf.procurement.values.sla_currently_paused')
+                : Translator::trans('pdf.procurement.values.sla_running'));
+        $this->drawKeyValueRow(
+            Translator::trans('pdf.procurement.fields.three_year_tco'),
+            $threeYearTcoStr,
+            Translator::trans('pdf.procurement.fields.sla'),
+            $slaInfo,
+            $request
+        );
         $this->addVerticalSpace(10);
 
         // 2. Bedarfsbegründung & Eingangsformular des Antragstellers
-        $this->drawSectionHeading('2. Fachliche Bedarfsbegründung & Eingangsangaben', $request);
-        $this->drawFieldBlock('Bezeichnung des Vorhabens', $request->title, $request);
+        $this->drawSectionHeading(Translator::trans('pdf.procurement.section_2_title'), $request);
+        $this->drawFieldBlock(Translator::trans('pdf.procurement.fields.project_title'), $request->title, $request);
 
         $intakeSchema = $request->blueprintSnapshot['intake_form_schema'] ?? [];
         $govSchema    = $request->blueprintSnapshot['governance_form_schema'] ?? [];
@@ -469,7 +581,7 @@ class AppProcurementPdfService
         }
 
         if ($request->intakeData === []) {
-            $this->drawParagraph('Keine zusätzlichen strukturierten Eingangsdaten hinterlegt.', false, $request);
+            $this->drawParagraph(Translator::trans('pdf.procurement.empty.intake_data'), false, $request);
         } else {
             foreach ($request->intakeData as $k => $v) {
                 $label = $schemaLabels[$k] ?? (string) $k;
@@ -480,10 +592,10 @@ class AppProcurementPdfService
         $this->addVerticalSpace(10);
 
         // 3. Detaillierte Fachprüfungen (Phasen & Prüf-Gates)
-        $this->drawSectionHeading('3. Ergebnisse der Fach-, Sicherheits- & Compliance-Prüfungen (Gates)', $request);
+        $this->drawSectionHeading(Translator::trans('pdf.procurement.section_3_title'), $request);
 
         if ($gates === []) {
-            $this->drawParagraph('Für diesen Vorgang wurden noch keine Prüfschritte (Gates) instanziiert.', false, $request);
+            $this->drawParagraph(Translator::trans('pdf.procurement.empty.gates'), false, $request);
         } else {
             $currentStage = null;
             foreach ($gates as $gate) {
@@ -499,13 +611,16 @@ class AppProcurementPdfService
         $this->addVerticalSpace(8);
 
         // 4. Konsolidierte Betriebsauflagen
-        $this->drawSectionHeading('4. Zusammenfassung verbindlicher Betriebsauflagen', $request);
+        $this->drawSectionHeading(Translator::trans('pdf.procurement.section_4_title'), $request);
         $conditionsText = $request->compiledConditionsText;
         if ($conditionsText === null || trim($conditionsText) === '') {
             $gateConditions = [];
             foreach ($gates as $g) {
                 if ($g->conditionsText !== null && trim($g->conditionsText) !== '') {
-                    $gateConditions[] = sprintf('• Auflagen aus Gate „%s“: %s', $g->gateTitle, trim($g->conditionsText));
+                    $gateConditions[] = Translator::trans('pdf.procurement.conditions.from_gate_bullet', [
+                        'gate'       => $g->gateTitle,
+                        'conditions' => trim($g->conditionsText),
+                    ]);
                 }
             }
             if ($gateConditions !== []) {
@@ -514,57 +629,75 @@ class AppProcurementPdfService
         }
 
         if ($conditionsText !== null && trim($conditionsText) !== '') {
-            $this->drawHighlightedBox('Verbindliche Auflagen für Einführung & Regelbetrieb:', $conditionsText, $request, 'warning');
+            $this->drawHighlightedBox(Translator::trans('pdf.procurement.conditions.box_title'), $conditionsText, $request, 'warning');
         } else {
-            $this->drawParagraph('Es wurden keine einschränkenden Betriebsauflagen durch die Prüfinstanzen festgelegt.', false, $request);
+            $this->drawParagraph(Translator::trans('pdf.procurement.empty.conditions'), false, $request);
         }
         $this->addVerticalSpace(10);
 
         // 5. Revisionssichere Freigabe- & Entscheidungstabelle
-        $this->drawSectionHeading('5. Revisionssichere Freigabe- & Entscheidungstabelle', $request);
+        $this->drawSectionHeading(Translator::trans('pdf.procurement.section_5_title'), $request);
         $votesByGate = [];
         foreach ($votes as $v) {
             $votesByGate[$v->gateInstanceId][] = $v;
         }
 
         if ($gates === []) {
-            $this->drawParagraph('Keine Freigabeentscheidungen vorhanden.', false, $request);
+            $this->drawParagraph(Translator::trans('pdf.procurement.empty.decisions'), false, $request);
         } else {
             foreach ($gates as $gate) {
-                $decider = $gate->decidedByName ?? ($gate->decidedByUserId !== null ? 'User #' . $gate->decidedByUserId : '–');
+                $decider = $gate->decidedByName
+                    ?? ($gate->decidedByUserId !== null
+                        ? Translator::trans('pdf.procurement.values.user_fallback', ['id' => $gate->decidedByUserId])
+                        : '–');
                 if ($gate->onBehalfOfName !== null) {
-                    $decider .= ' (i. V. für ' . $gate->onBehalfOfName . ')';
+                    $decider = Translator::trans('pdf.procurement.gates.on_behalf_of', [
+                        'name'      => $decider,
+                        'principal' => $gate->onBehalfOfName,
+                    ]);
                 }
-                $dateStr = $gate->decidedAt !== null ? $gate->decidedAt->format('d.m.Y H:i') . ' UTC' : 'Ausstehend';
-                $aiBadge = $gate->aiAssisted ? ' [KI-gestützt]' : '';
-                $quorumBadge = $gate->requiredApprovalsCount > 1 ? sprintf(' [Quorum: %d/%d Stimmen]', $gate->approvalsReceivedCount, $gate->requiredApprovalsCount) : '';
-                $adhocBadge = $gate->isAdhoc ? ' [Ad-hoc]' : '';
-                $line = sprintf(
-                    '• [%s] %s | Prüfer: %s | Datum: %s%s%s%s',
-                    $gate->status->label(),
-                    $gate->gateTitle,
-                    $decider,
-                    $dateStr,
-                    $quorumBadge,
-                    $adhocBadge,
-                    $aiBadge
-                );
+                $dateStr = $gate->decidedAt !== null
+                    ? $this->formatUtcDateTime($gate->decidedAt)
+                    : Translator::trans('pdf.procurement.values.date_pending');
+                $aiBadge = $gate->aiAssisted ? Translator::trans('pdf.procurement.decisions.badge_ai_assisted') : '';
+                $quorumBadge = $gate->requiredApprovalsCount > 1
+                    ? Translator::trans('pdf.procurement.decisions.badge_quorum', [
+                        'received' => $gate->approvalsReceivedCount,
+                        'required' => $gate->requiredApprovalsCount,
+                    ])
+                    : '';
+                $adhocBadge = $gate->isAdhoc ? Translator::trans('pdf.procurement.decisions.badge_adhoc') : '';
+                $line = Translator::trans('pdf.procurement.decisions.line', [
+                    'status'  => $gate->status->label(),
+                    'gate'    => $gate->gateTitle,
+                    'decider' => $decider,
+                    'date'    => $dateStr,
+                    'quorum'  => $quorumBadge,
+                    'adhoc'   => $adhocBadge,
+                    'ai'      => $aiBadge,
+                ]);
                 $this->drawWrappedBullet($line, 46.0, 56.0, 8.4, true, self::COLOR_TEXT_MAIN, $request);
 
                 if (isset($votesByGate[$gate->id])) {
                     foreach ($votesByGate[$gate->id] as $v) {
-                        $voter = $v->voterName ?? ('User #' . $v->userId);
+                        $voter = $v->voterName ?? Translator::trans('pdf.procurement.values.user_fallback', ['id' => $v->userId]);
                         if ($v->onBehalfOfName !== null) {
-                            $voter .= ' (i. V. für ' . $v->onBehalfOfName . ')';
+                            $voter = Translator::trans('pdf.procurement.gates.on_behalf_of', [
+                                'name'      => $voter,
+                                'principal' => $v->onBehalfOfName,
+                            ]);
                         }
-                        $vLine = sprintf(
-                            '- Stimme: [%s] von %s am %s UTC%s%s',
-                            $v->voteStatus->label(),
-                            $voter,
-                            $v->createdAt->format('d.m.Y H:i'),
-                            $v->decisionComment ? ' – Begründung: ' . $v->decisionComment : '',
-                            $v->conditionsText ? ' (Auflagen: ' . $v->conditionsText . ')' : ''
-                        );
+                        $vLine = Translator::trans('pdf.procurement.decisions.vote_line', [
+                            'status'     => $v->voteStatus->label(),
+                            'voter'      => $voter,
+                            'date'       => $this->formatUtcDateTime($v->createdAt),
+                            'comment'    => $v->decisionComment
+                                ? Translator::trans('pdf.procurement.decisions.vote_comment_part', ['comment' => $v->decisionComment])
+                                : '',
+                            'conditions' => $v->conditionsText
+                                ? Translator::trans('pdf.procurement.decisions.vote_conditions_part', ['conditions' => $v->conditionsText])
+                                : '',
+                        ]);
                         $this->drawWrappedBullet($vLine, 58.0, 68.0, 8.2, false, self::COLOR_TEXT_MUTED, $request);
                     }
                 }
@@ -575,7 +708,7 @@ class AppProcurementPdfService
 
         // 6. Test- & Qualitätssicherungs-Protokoll (Technisch & Fachlich)
         $this->ensureSpace(50.0, $request);
-        $this->drawSectionHeading('6. Test- & Qualitätssicherungs-Protokoll (Technisch & Fachlich)', $request);
+        $this->drawSectionHeading(Translator::trans('pdf.procurement.section_6_title'), $request);
         if ($testCases !== []) {
             $gateTitles = [];
             foreach ($gates as $g) {
@@ -596,144 +729,269 @@ class AppProcurementPdfService
                 };
             }
 
-            $summaryStats = sprintf(
-                'Gesamt: %d Testfälle | Bestanden: %d | Mit Auflagen: %d | Fehlgeschlagen: %d | Ausstehend: %d',
-                $tcTotal,
-                $tcPassed,
-                $tcWithCond,
-                $tcFailed,
-                $tcPending
-            );
+            $summaryStats = Translator::trans('pdf.procurement.qa.summary_stats', [
+                'total'      => $tcTotal,
+                'passed'     => $tcPassed,
+                'conditions' => $tcWithCond,
+                'failed'     => $tcFailed,
+                'pending'    => $tcPending,
+            ]);
             $qaStatus = ($tcFailed === 0 && $tcTotal > 0 && $tcPending === 0)
-                ? 'Freigabefähig: Alle Testfälle erfolgreich abgeschlossen.'
+                ? Translator::trans('pdf.procurement.qa.status_ready')
                 : ($tcFailed > 0
-                    ? sprintf('Freigabeschnittstelle gesperrt: %d Testfall/Testfälle fehlgeschlagen.', $tcFailed)
-                    : ($tcPending > 0 ? sprintf('In Durchführung: Noch %d Testfall/Testfälle ausstehend.', $tcPending) : 'Keine Tests definiert.'));
+                    ? Translator::trans('pdf.procurement.qa.status_blocked', ['count' => $tcFailed])
+                    : ($tcPending > 0
+                        ? Translator::trans('pdf.procurement.qa.status_pending', ['count' => $tcPending])
+                        : Translator::trans('pdf.procurement.qa.status_empty')));
 
             $qaTone = $tcFailed > 0 ? 'danger' : ($tcPending > 0 || $tcWithCond > 0 ? 'warning' : 'success');
-            $this->drawHighlightedBox($summaryStats, 'Qualitätsstatus: ' . $qaStatus, $request, $qaTone);
+            $this->drawHighlightedBox(
+                $summaryStats,
+                Translator::trans('pdf.procurement.qa.status_box_body', ['status' => $qaStatus]),
+                $request,
+                $qaTone
+            );
 
-            $this->drawParagraph('Detaillierte Testmatrix und Prüfbefunde:', true, $request);
+            $this->drawParagraph(Translator::trans('pdf.procurement.qa.detailed_matrix_heading'), true, $request);
             $this->addVerticalSpace(4);
 
             foreach ($testCases as $tc) {
                 $this->ensureSpace(42.0, $request);
-                $gTitle = $gateTitles[$tc->gateInstanceId] ?? ('Gate #' . $tc->gateInstanceId);
-                $execInfo = $tc->executedByName !== null ? (' durch ' . $tc->executedByName) : ($tc->executedByUserId ? ' durch User #' . $tc->executedByUserId : '');
-                $execDate = $tc->executedAt !== null ? (' am ' . $tc->executedAt->format('d.m.Y H:i') . ' UTC') : '';
+                $gTitle = $gateTitles[$tc->gateInstanceId] ?? Translator::trans('pdf.procurement.values.gate_fallback', ['id' => $tc->gateInstanceId]);
+                $execName = $tc->executedByName
+                    ?? ($tc->executedByUserId ? Translator::trans('pdf.procurement.values.user_fallback', ['id' => $tc->executedByUserId]) : null);
+                $execInfo = $execName !== null ? Translator::trans('pdf.procurement.qa.executed_by', ['name' => $execName]) : '';
+                $execDate = $tc->executedAt !== null ? Translator::trans('pdf.procurement.qa.executed_at', ['date' => $this->formatUtcDateTime($tc->executedAt)]) : '';
                 $statusTag = '[' . $tc->testStatus->label() . ']';
 
                 $header = sprintf('• %s %s (%s)%s', $statusTag, $tc->testCaseTitle, $gTitle, $execInfo . $execDate);
                 $this->drawWrappedBullet($header, 48.0, 58.0, 8.5, true, self::COLOR_TEXT_MAIN, $request);
 
                 if ($tc->createdByName !== null && $tc->createdByName !== $tc->executedByName) {
-                    $crDate = $tc->createdAt->format('d.m.Y H:i') . ' UTC';
-                    $this->drawWrappedBullet(sprintf('Erfasst von: %s am %s', $tc->createdByName, $crDate), 58.0, 66.0, 8.2, false, self::COLOR_TEXT_MUTED, $request);
+                    $crDate = $this->formatUtcDateTime($tc->createdAt);
+                    $this->drawWrappedBullet(
+                        Translator::trans('pdf.procurement.qa.created_by', ['name' => $tc->createdByName, 'date' => $crDate]),
+                        58.0,
+                        66.0,
+                        8.2,
+                        false,
+                        self::COLOR_TEXT_MUTED,
+                        $request
+                    );
                 }
 
                 if ($tc->expectedBehavior !== null && trim($tc->expectedBehavior) !== '') {
-                    $this->drawWrappedBullet('Soll-Verhalten (Erwartung): ' . trim($tc->expectedBehavior), 58.0, 66.0, 8.3, false, self::COLOR_TEXT_MAIN, $request);
+                    $this->drawWrappedBullet(
+                        Translator::trans('pdf.procurement.qa.expected', ['text' => trim($tc->expectedBehavior)]),
+                        58.0,
+                        66.0,
+                        8.3,
+                        false,
+                        self::COLOR_TEXT_MAIN,
+                        $request
+                    );
                 }
 
                 if ($tc->actualResult !== null && trim($tc->actualResult) !== '') {
-                    $this->drawWrappedBullet('Ist-Ergebnis (Befund): ' . trim($tc->actualResult), 58.0, 66.0, 8.3, false, self::COLOR_TEXT_MAIN, $request);
+                    $this->drawWrappedBullet(
+                        Translator::trans('pdf.procurement.qa.actual', ['text' => trim($tc->actualResult)]),
+                        58.0,
+                        66.0,
+                        8.3,
+                        false,
+                        self::COLOR_TEXT_MAIN,
+                        $request
+                    );
                 } elseif ($tc->testStatus === ProcurementTestStatus::PENDING) {
-                    $this->drawWrappedBullet('Ist-Ergebnis: Testausführung im zugewiesenen Prüf-Gate ausstehend.', 58.0, 66.0, 8.3, false, self::COLOR_TEXT_MUTED, $request);
+                    $this->drawWrappedBullet(
+                        Translator::trans('pdf.procurement.qa.actual_pending'),
+                        58.0,
+                        66.0,
+                        8.3,
+                        false,
+                        self::COLOR_TEXT_MUTED,
+                        $request
+                    );
                 }
 
                 if (!empty($tc->screenshots)) {
                     $scList = [];
                     foreach ($tc->screenshots as $sc) {
-                        $scList[] = sprintf('%s (%s KB, SHA-256: %s...)', $sc->originalFilename, number_format($sc->fileSizeBytes / 1024, 1, ',', '.'), substr($sc->sha256Hash, 0, 16));
+                        $scList[] = Translator::trans('pdf.procurement.qa.screenshot_item', [
+                            'filename' => $sc->originalFilename,
+                            'size'     => LocaleFormatter::formatNumber($sc->fileSizeBytes / 1024, 1),
+                            'hash'     => substr($sc->sha256Hash, 0, 16),
+                        ]);
                     }
-                    $this->drawWrappedBullet('Bildnachweise: ' . implode('; ', $scList), 58.0, 66.0, 8.1, false, self::COLOR_TEXT_MUTED, $request);
+                    $this->drawWrappedBullet(
+                        Translator::trans('pdf.procurement.qa.screenshots', ['list' => implode('; ', $scList)]),
+                        58.0,
+                        66.0,
+                        8.1,
+                        false,
+                        self::COLOR_TEXT_MUTED,
+                        $request
+                    );
                 }
                 $this->drawHorizontalRule(48.0, 550.0, self::COLOR_BORDER, 0.4);
                 $this->addVerticalSpace(5);
             }
             $this->addVerticalSpace(6);
         } elseif ($plannedTestCases !== []) {
-            $this->drawParagraph(sprintf('Vordefinierte Qualitätssicherungs-Testmatrix gemäß Prozess-Blueprint (%d Testfälle vorbefüllt):', count($plannedTestCases)), true, $request);
-            $this->drawParagraph('Status: Durchführung und formale Abnahme im zuständigen Prüf-Gate ausstehend.', false, $request);
+            $this->drawParagraph(
+                Translator::trans('pdf.procurement.qa.planned_heading', ['count' => count($plannedTestCases)]),
+                true,
+                $request
+            );
+            $this->drawParagraph(Translator::trans('pdf.procurement.qa.planned_status'), false, $request);
             $this->addVerticalSpace(6);
 
             foreach ($plannedTestCases as $ptc) {
                 $this->ensureSpace(32.0, $request);
-                $header = sprintf('• [Vorbefüllt / Ausstehend] %s (%s)', $ptc['title'], $ptc['gate_title']);
+                $header = Translator::trans('pdf.procurement.qa.planned_item', [
+                    'title' => $ptc['title'],
+                    'gate'  => $ptc['gate_title'],
+                ]);
                 $this->drawWrappedBullet($header, 48.0, 58.0, 8.5, true, self::COLOR_TEXT_MAIN, $request);
                 if ($ptc['expected'] !== '') {
-                    $this->drawWrappedBullet('Soll-Verhalten (Erwartung): ' . $ptc['expected'], 58.0, 66.0, 8.3, false, self::COLOR_TEXT_MAIN, $request);
+                    $this->drawWrappedBullet(
+                        Translator::trans('pdf.procurement.qa.expected', ['text' => $ptc['expected']]),
+                        58.0,
+                        66.0,
+                        8.3,
+                        false,
+                        self::COLOR_TEXT_MAIN,
+                        $request
+                    );
                 }
-                $this->drawWrappedBullet('Ist-Ergebnis: Durchführung im Rahmen der Phasenprüfung ausstehend.', 58.0, 66.0, 8.3, false, self::COLOR_TEXT_MUTED, $request);
+                $this->drawWrappedBullet(
+                    Translator::trans('pdf.procurement.qa.planned_actual_pending'),
+                    58.0,
+                    66.0,
+                    8.3,
+                    false,
+                    self::COLOR_TEXT_MUTED,
+                    $request
+                );
                 $this->drawHorizontalRule(48.0, 550.0, self::COLOR_BORDER, 0.4);
                 $this->addVerticalSpace(5);
             }
             $this->addVerticalSpace(6);
         } else {
-            $this->drawParagraph('Für diese Beschaffung wurden weder im Blueprint noch im Freigabelauf gesonderte Qualitätssicherungstests protokolliert.', false, $request);
+            $this->drawParagraph(Translator::trans('pdf.procurement.empty.qa'), false, $request);
             $this->addVerticalSpace(8);
         }
 
         // 7. Dokumentierte Rückfragen & Netto-SLA-Klärungsschleifen
-        $this->drawSectionHeading('7. Dokumentierte Rückfragen & Netto-SLA-Klärungsschleifen', $request);
+        $this->drawSectionHeading(Translator::trans('pdf.procurement.section_7_title'), $request);
         if ($clarifications !== []) {
             foreach ($clarifications as $c) {
                 $this->ensureSpace(36.0, $request);
-                $qAuthor   = $c->requestedByName ?? ('User #' . $c->requestedByUserId);
-                $qDate     = $c->createdAt->format('d.m.Y H:i') . ' UTC';
-                $gateLabel = $c->gateTitle ?? ('Gate #' . $c->gateInstanceId);
-                $this->drawWrappedBullet(sprintf('• Rückfrage zu %s von %s (%s):', $gateLabel, $qAuthor, $qDate), 48.0, 58.0, 8.5, true, self::COLOR_TEXT_MAIN, $request);
-                $this->drawWrappedBullet('Frage: ' . $c->question, 58.0, 66.0, 8.4, false, self::COLOR_TEXT_MAIN, $request);
+                $qAuthor   = $c->requestedByName ?? Translator::trans('pdf.procurement.values.user_fallback', ['id' => $c->requestedByUserId]);
+                $qDate     = $this->formatUtcDateTime($c->createdAt);
+                $gateLabel = $c->gateTitle ?? Translator::trans('pdf.procurement.values.gate_fallback', ['id' => $c->gateInstanceId]);
+                $this->drawWrappedBullet(
+                    Translator::trans('pdf.procurement.clarifications.header', [
+                        'gate'   => $gateLabel,
+                        'author' => $qAuthor,
+                        'date'   => $qDate,
+                    ]),
+                    48.0,
+                    58.0,
+                    8.5,
+                    true,
+                    self::COLOR_TEXT_MAIN,
+                    $request
+                );
+                $this->drawWrappedBullet(
+                    Translator::trans('pdf.procurement.clarifications.question', ['question' => $c->question]),
+                    58.0,
+                    66.0,
+                    8.4,
+                    false,
+                    self::COLOR_TEXT_MAIN,
+                    $request
+                );
                 if ($c->isAnswered()) {
-                    $aAuthor = $c->answeredByName ?? ($c->answeredByUserId ? 'User #' . $c->answeredByUserId : '–');
-                    $aDate   = $c->answeredAt !== null ? $c->answeredAt->format('d.m.Y H:i') . ' UTC' : '';
-                    $this->drawWrappedBullet(sprintf('Antwort von %s (%s): %s', $aAuthor, $aDate, (string) $c->answer), 58.0, 66.0, 8.4, false, self::COLOR_SUCCESS_DARK, $request);
+                    $aAuthor = $c->answeredByName
+                        ?? ($c->answeredByUserId ? Translator::trans('pdf.procurement.values.user_fallback', ['id' => $c->answeredByUserId]) : '–');
+                    $aDate   = $c->answeredAt !== null ? $this->formatUtcDateTime($c->answeredAt) : '';
+                    $this->drawWrappedBullet(
+                        Translator::trans('pdf.procurement.clarifications.answer', [
+                            'author' => $aAuthor,
+                            'date'   => $aDate,
+                            'answer' => (string) $c->answer,
+                        ]),
+                        58.0,
+                        66.0,
+                        8.4,
+                        false,
+                        self::COLOR_SUCCESS_DARK,
+                        $request
+                    );
                 } else {
-                    $this->drawWrappedBullet('Status: Offen (Netto-SLA pausiert)', 58.0, 66.0, 8.3, true, self::COLOR_WARNING_DARK, $request);
+                    $this->drawWrappedBullet(
+                        Translator::trans('pdf.procurement.clarifications.open_status'),
+                        58.0,
+                        66.0,
+                        8.3,
+                        true,
+                        self::COLOR_WARNING_DARK,
+                        $request
+                    );
                 }
                 $this->drawHorizontalRule(48.0, 550.0, self::COLOR_BORDER, 0.4);
                 $this->addVerticalSpace(5);
             }
             $this->addVerticalSpace(6);
         } else {
-            $this->drawParagraph('Keine Klärungsschleifen erforderlich – reibungslose Prüfung ohne Rückfragen.', false, $request);
+            $this->drawParagraph(Translator::trans('pdf.procurement.empty.clarifications'), false, $request);
             $this->addVerticalSpace(8);
         }
 
         // 8. Verknüpfte Betriebs-Artefakte (Transition) & Anlagenverzeichnis
-        $this->drawSectionHeading('8. Verknüpfte Betriebs-Artefakte (Transition) & Anlagenverzeichnis', $request);
+        $this->drawSectionHeading(Translator::trans('pdf.procurement.section_8_title'), $request);
         $this->kvRowIndex = 0;
         $this->drawKeyValueRow(
-            'Inventar-Objekt (CMDB):',
-            $request->linkedCmdbCiId !== null ? 'CI-ID #' . $request->linkedCmdbCiId : 'Noch nicht überführt',
-            'Vertrag (SAM):',
-            $request->linkedContractId !== null ? 'Vertrag-ID #' . $request->linkedContractId : 'Noch nicht angelegt',
+            Translator::trans('pdf.procurement.fields.cmdb_ci'),
+            $request->linkedCmdbCiId !== null
+                ? Translator::trans('pdf.procurement.values.cmdb_ci_id', ['id' => $request->linkedCmdbCiId])
+                : Translator::trans('pdf.procurement.values.not_transferred'),
+            Translator::trans('pdf.procurement.fields.sam_contract'),
+            $request->linkedContractId !== null
+                ? Translator::trans('pdf.procurement.values.sam_contract_id', ['id' => $request->linkedContractId])
+                : Translator::trans('pdf.procurement.values.not_created'),
             $request
         );
         $this->drawKeyValueRow(
-            'Lizenzbestand (SAM):',
-            $request->linkedLicenseId !== null ? 'Lizenzpool-ID #' . $request->linkedLicenseId : 'Noch nicht angelegt',
-            'Einführungs-Änderung:',
-            $request->linkedChangeTicketId !== null ? 'Change-ID #' . $request->linkedChangeTicketId : 'Noch nicht angelegt',
+            Translator::trans('pdf.procurement.fields.sam_license'),
+            $request->linkedLicenseId !== null
+                ? Translator::trans('pdf.procurement.values.sam_license_id', ['id' => $request->linkedLicenseId])
+                : Translator::trans('pdf.procurement.values.not_created'),
+            Translator::trans('pdf.procurement.fields.rollout_change'),
+            $request->linkedChangeTicketId !== null
+                ? Translator::trans('pdf.procurement.values.change_id', ['id' => $request->linkedChangeTicketId])
+                : Translator::trans('pdf.procurement.values.not_created'),
             $request
         );
         $this->addVerticalSpace(8);
 
         if ($attachments === []) {
-            $this->drawParagraph('Keine Herstellerunterlagen oder Nachweisdokumente beigefügt.', false, $request);
+            $this->drawParagraph(Translator::trans('pdf.procurement.empty.attachments'), false, $request);
         } else {
-            $this->drawParagraph('Verzeichnis geprüfter Herstellerdokumente (Produktblätter, TOMs, AVV, Zertifikate, Angebote):', true, $request);
+            $this->drawParagraph(Translator::trans('pdf.procurement.attachments.heading'), true, $request);
             $this->addVerticalSpace(3);
             foreach ($attachments as $att) {
-                $aiNote = $att->extractionStatus === 'completed' ? ' [KI-Volltext extrahiert]' : '';
-                $attLine = sprintf(
-                    '• [%s] %s (%s KB)%s – SHA-256: %s',
-                    $att->documentCategory->label(),
-                    $att->originalFilename,
-                    number_format($att->fileSizeBytes / 1024, 1, ',', '.'),
-                    $aiNote,
-                    $att->sha256Hash
-                );
+                $aiNote = $att->extractionStatus === 'completed'
+                    ? Translator::trans('pdf.procurement.attachments.ai_extracted')
+                    : '';
+                $attLine = Translator::trans('pdf.procurement.attachments.line', [
+                    'category' => $att->documentCategory->label(),
+                    'filename' => $att->originalFilename,
+                    'size'     => LocaleFormatter::formatNumber($att->fileSizeBytes / 1024, 1),
+                    'ai_note'  => $aiNote,
+                    'hash'     => $att->sha256Hash,
+                ]);
                 $this->drawWrappedBullet($attLine, 48.0, 58.0, 8.2, false, self::COLOR_TEXT_MAIN, $request);
             }
         }
@@ -772,11 +1030,14 @@ class AppProcurementPdfService
         // Kopfzeile im Design von docs/gui_guidelines.md (--bg-body #f1f5f9, --border-color #e2e8f0, --primary Akzent)
         $reqNum = $req !== null ? $req->requestNumber : '';
         $isDraft = $req !== null ? !$req->status->allowsTransition() : true;
-        $headerRight = $reqNum . ($isDraft ? ' [ENTWURF / IN PRÜFUNG]' : ' [FREIGEGEBENES DOSSIER]');
+        $statusTag = $isDraft
+            ? Translator::trans('pdf.procurement.header_draft_tag')
+            : Translator::trans('pdf.procurement.header_approved_tag');
+        $headerRight = trim($reqNum . ' ' . $statusTag);
 
         $this->currentStream .= sprintf("%s rg %.1f 796 %.1f 22 re f\n", self::COLOR_BG_BODY, self::PAGE_LEFT, self::CONTENT_WIDTH);
         $this->currentStream .= sprintf("%s rg %.1f 796 3.5 22 re f\n", self::COLOR_PRIMARY, self::PAGE_LEFT);
-        $this->drawTextAt(50.0, 804.0, 'ServiceAnker – Anwendungsbeschaffung & Software-Onboarding', 8.0, true, self::COLOR_TEXT_MAIN);
+        $this->drawTextAt(50.0, 804.0, Translator::trans('pdf.procurement.header_brand'), 8.0, true, self::COLOR_TEXT_MAIN);
         $rightX = $this->calculateRightAlignedX($headerRight, 8.0, true, self::PAGE_RIGHT - 8.0);
         $this->drawTextAt(max(320.0, $rightX), 804.0, $headerRight, 8.0, true, $isDraft ? self::COLOR_WARNING_DARK : self::COLOR_SUCCESS_DARK);
         $this->drawHorizontalRule(self::PAGE_LEFT, self::PAGE_RIGHT, self::COLOR_BORDER_DARK, 0.6, 796.0);
@@ -808,7 +1069,7 @@ class AppProcurementPdfService
     {
         // Dynamischer mehrzeiliger Umbruch für Titel, Untertitel und Anwendungszeile
         $titleLines = $this->wrapTextToWidth($title, 375.0, 11.5, true);
-        $subText    = $subtitle . ' | Akte: ' . $request->requestNumber;
+        $subText    = $subtitle . ' | ' . Translator::trans('pdf.procurement.banner_file_label', ['request_number' => $request->requestNumber]);
         $subLines   = $this->wrapTextToWidth($subText, 485.0, 8.3, false);
 
         $appSummary = $request->applicationName
@@ -1041,8 +1302,8 @@ class AppProcurementPdfService
     private function drawGateBlock(AppProcurementGateInstance $gate, AppProcurementRequest $request, array $testCasesByGate = []): void
     {
         $statusLabel   = $gate->status->label();
-        $gateHeaderStr = 'Gate: ' . $gate->gateTitle . ' [' . $statusLabel . ']';
-        $assigneeStr   = 'Zuständig: ' . $this->formatAssigneeLabel($gate);
+        $gateHeaderStr = Translator::trans('pdf.procurement.gates.header', ['title' => $gate->gateTitle, 'status' => $statusLabel]);
+        $assigneeStr   = Translator::trans('pdf.procurement.gates.assignee', ['assignee' => $this->formatAssigneeLabel($gate)]);
 
         // Mehrzeiliger Umbruch für Gate-Titel (links neben dem Status-Badge) und Zuständigkeit
         $titleLines    = $this->wrapTextToWidth($gateHeaderStr, 365.0, 9.0, true);
@@ -1088,12 +1349,22 @@ class AppProcurementPdfService
 
         // Prüfer und Entscheidungszeitpunkt (falls bereits entschieden) – mehrzeilig umgebrochen
         if ($gate->decidedAt !== null || $gate->decidedByName !== null || $gate->decidedByUserId !== null) {
-            $decider = $gate->decidedByName ?? ($gate->decidedByUserId ? 'User #' . $gate->decidedByUserId : '–');
+            $decider = $gate->decidedByName
+                ?? ($gate->decidedByUserId ? Translator::trans('pdf.procurement.values.user_fallback', ['id' => $gate->decidedByUserId]) : '–');
             if ($gate->onBehalfOfName !== null) {
-                $decider .= ' (i. V. für ' . $gate->onBehalfOfName . ')';
+                $decider = Translator::trans('pdf.procurement.gates.on_behalf_of', [
+                    'name'      => $decider,
+                    'principal' => $gate->onBehalfOfName,
+                ]);
             }
-            $decDate = $gate->decidedAt !== null ? $gate->decidedAt->format('d.m.Y H:i') . ' UTC' : 'Datum offen';
-            $decLine = sprintf('• Prüfentscheidung: [%s] dokumentiert von %s am %s', $gate->status->label(), $decider, $decDate);
+            $decDate = $gate->decidedAt !== null
+                ? $this->formatUtcDateTime($gate->decidedAt)
+                : Translator::trans('pdf.procurement.values.date_open');
+            $decLine = Translator::trans('pdf.procurement.gates.decision_line', [
+                'status'  => $gate->status->label(),
+                'decider' => $decider,
+                'date'    => $decDate,
+            ]);
             $this->drawWrappedBullet($decLine, 52.0, 62.0, 8.4, true, self::COLOR_PRIMARY_DARK, $request);
         }
 
@@ -1113,14 +1384,13 @@ class AppProcurementPdfService
                     ProcurementTestStatus::PENDING => $tcPending++,
                 };
             }
-            $tcSummary = sprintf(
-                '• Qualitätssicherung: %d Testfälle (%d bestanden, %d mit Auflagen, %d fehlgeschlagen, %d ausstehend) – Vollständiges Protokoll siehe Kapitel 6.',
-                $tcTotal,
-                $tcPassed,
-                $tcWithCond,
-                $tcFailed,
-                $tcPending
-            );
+            $tcSummary = Translator::trans('pdf.procurement.gates.qa_summary', [
+                'total'      => $tcTotal,
+                'passed'     => $tcPassed,
+                'conditions' => $tcWithCond,
+                'failed'     => $tcFailed,
+                'pending'    => $tcPending,
+            ]);
             $this->drawWrappedBullet($tcSummary, 52.0, 62.0, 8.3, true, self::COLOR_PRIMARY_DARK, $request);
         }
 
@@ -1153,7 +1423,7 @@ class AppProcurementPdfService
             }
         } elseif ($gate->status->value === 'skipped_by_condition') {
             $this->drawWrappedBullet(
-                '• Automatisch übersprungen (Bedingung gemäß Antragsdaten nicht einschlägig).',
+                Translator::trans('pdf.procurement.gates.skipped_note'),
                 52.0,
                 62.0,
                 8.3,
@@ -1165,11 +1435,24 @@ class AppProcurementPdfService
 
         if ($gate->conditionsText !== null && trim($gate->conditionsText) !== '') {
             $this->addVerticalSpace(2.0);
-            $this->drawHighlightedBox('Auflagen aus Gate „' . $gate->gateTitle . '“:', $gate->conditionsText, $request, 'warning');
+            $this->drawHighlightedBox(
+                Translator::trans('pdf.procurement.gates.conditions_title', ['gate' => $gate->gateTitle]),
+                $gate->conditionsText,
+                $request,
+                'warning'
+            );
         }
 
         if ($gate->decisionComment !== null && trim($gate->decisionComment) !== '' && $gate->status->value !== 'skipped_by_condition') {
-            $this->drawWrappedBullet('• Prüfer-Vermerk: ' . $gate->decisionComment, 52.0, 62.0, 8.4, false, self::COLOR_TEXT_MAIN, $request);
+            $this->drawWrappedBullet(
+                Translator::trans('pdf.procurement.gates.comment_line', ['comment' => $gate->decisionComment]),
+                52.0,
+                62.0,
+                8.4,
+                false,
+                self::COLOR_TEXT_MAIN,
+                $request
+            );
         }
 
         $this->drawHorizontalRule(44.0, self::PAGE_RIGHT, self::COLOR_BORDER, 0.4, $this->cursorY - 2.0);
@@ -1205,7 +1488,9 @@ class AppProcurementPdfService
         }
 
         foreach ($chunks as $chunkIdx => $chunkLines) {
-            $chunkTitleLines = $chunkIdx === 0 ? $titleLines : $this->wrapTextToWidth($title . ' (Fortsetzung)', 480.0, 8.5, true);
+            $chunkTitleLines = $chunkIdx === 0
+                ? $titleLines
+                : $this->wrapTextToWidth($title . ' ' . Translator::trans('pdf.procurement.continuation_suffix'), 480.0, 8.5, true);
             $boxHeight = 10.0 + (count($chunkTitleLines) * 11.5) + (count($chunkLines) * 11.0);
             $this->ensureSpace($boxHeight + 6.0, $request);
 
@@ -1273,7 +1558,7 @@ class AppProcurementPdfService
         $this->drawTextAt(
             50.0,
             $topY - 13.0,
-            'Kryptografischer Dossier-Prüfwert (SHA-256): ' . $sealHash,
+            Translator::trans('pdf.procurement.seal.hash_line', ['hash' => $sealHash]),
             8.0,
             true,
             self::COLOR_TEXT_MAIN
@@ -1281,7 +1566,7 @@ class AppProcurementPdfService
         $this->drawTextAt(
             50.0,
             $topY - 26.0,
-            'Erzeugt am: ' . $this->clock->now()->format('d.m.Y H:i:s') . ' UTC durch ServiceAnker IT-Governance Engine.',
+            Translator::trans('pdf.procurement.seal.generated_line', ['date' => $this->formatUtcDateTime($this->clock->now(), true)]),
             8.0,
             false,
             self::COLOR_TEXT_MUTED
@@ -1425,10 +1710,10 @@ class AppProcurementPdfService
             return $optionsMap[$valStr];
         }
         if ($valStr === 'yes' || $valStr === 'true' || $valStr === '1') {
-            return 'Ja';
+            return Translator::trans('pdf.procurement.values.yes');
         }
         if ($valStr === 'no' || $valStr === 'false' || $valStr === '0') {
-            return 'Nein';
+            return Translator::trans('pdf.procurement.values.no');
         }
 
         return $valStr;
@@ -1480,7 +1765,9 @@ class AppProcurementPdfService
                         $fn = trim((string) ($row['first_name'] ?? ''));
                         $ln = trim((string) ($row['last_name'] ?? ''));
                         $name = trim($fn . ' ' . $ln);
-                        $this->assigneeLookups['users'][(int) $row['id']] = $name !== '' ? $name : ('User #' . $row['id']);
+                        $this->assigneeLookups['users'][(int) $row['id']] = $name !== ''
+                            ? $name
+                            : Translator::trans('pdf.procurement.values.user_fallback', ['id' => (int) $row['id']]);
                     }
                 }
             }
@@ -1495,51 +1782,44 @@ class AppProcurementPdfService
         $val  = $gate->assigneeValue;
 
         if ($type === 'role') {
-            $roleName = $this->assigneeLookups['roles'][$val] ?? match ($val) {
-                'requester'     => 'Melder',
-                'agent'         => 'Bearbeiter',
-                'teamlead'      => 'Teamleitung',
-                'approver'      => 'Genehmiger',
-                'revisor'       => 'Prüfer',
-                'asset_manager' => 'Inventarverwaltung',
-                'admin'         => 'Administrator',
-                'isb'           => 'Informationssicherheitsbeauftragter (ISB)',
-                'dsb'           => 'Datenschutzbeauftragter (DSB)',
-                default         => ucfirst($val),
-            };
-            return 'Rolle: ' . $roleName;
+            $roleKey = 'pdf.procurement.assignees.roles.' . $val;
+            $roleName = $this->assigneeLookups['roles'][$val]
+                ?? (Translator::has($roleKey) ? Translator::trans($roleKey) : ucfirst($val));
+            return Translator::trans('pdf.procurement.assignees.role_prefix', ['name' => $roleName]);
         }
 
         if ($type === 'service_center') {
             $name = $this->assigneeLookups['service_centers'][(int) $val] ?? null;
-            return 'Service-Center: ' . ($name ?? ('#' . $val));
+            return Translator::trans('pdf.procurement.assignees.service_center_prefix', ['name' => $name ?? ('#' . $val)]);
         }
 
         if ($type === 'position') {
             $title = $this->assigneeLookups['positions'][(int) $val] ?? null;
-            return 'Stelle: ' . ($title ?? ('#' . $val));
+            return Translator::trans('pdf.procurement.assignees.position_prefix', ['name' => $title ?? ('#' . $val)]);
         }
 
         if ($type === 'user') {
             $name = $this->assigneeLookups['users'][(int) $val] ?? null;
-            return 'Benutzer: ' . ($name ?? ('#' . $val));
+            return Translator::trans('pdf.procurement.assignees.user_prefix', ['name' => $name ?? ('#' . $val)]);
         }
 
         if ($type === 'requester') {
             $name = $this->assigneeLookups['users'][(int) $val] ?? null;
-            return 'Antragsteller' . ($name ? ': ' . $name : '');
+            return $name
+                ? Translator::trans('pdf.procurement.assignees.requester_named', ['name' => $name])
+                : Translator::trans('pdf.procurement.assignees.requester');
         }
 
         if ($type === 'business_owner') {
-            return 'Anwendungsverantwortung';
+            return Translator::trans('pdf.procurement.assignees.business_owner');
         }
 
         if ($type === 'functional_admin') {
-            return 'Fachliche Administration';
+            return Translator::trans('pdf.procurement.assignees.functional_admin');
         }
 
         if ($type === 'technical_owner') {
-            return 'Technische Administration';
+            return Translator::trans('pdf.procurement.assignees.technical_owner');
         }
 
         return ucfirst($type) . ': ' . $val;
@@ -1576,18 +1856,75 @@ class AppProcurementPdfService
         $this->currentStream .= sprintf("BT %s rg %s %.1f Tf %.1f %.1f Td (%s) Tj ET\n", $rgbColor, $fontRef, $fontSize, $x, $y, $encoded);
     }
 
+    private function formatUtcDateTime(DateTimeImmutable $utcDate, bool $withSeconds = false): string
+    {
+        $manifest = LocaleContext::manifest();
+        $pattern  = $withSeconds ? $manifest->datetimeSecondsFormat : $manifest->datetimeFormat;
+        return $utcDate->setTimezone($this->utc)->format($pattern) . ' UTC';
+    }
+
     private function encodePdfText(string $text): string
     {
-        // Konvertiere UTF-8 nach Windows-1252 (WinAnsiEncoding für PDF Standard-Fonts Helvetica/Courier)
-        $converted = function_exists('iconv') ? @iconv('UTF-8', 'Windows-1252//TRANSLIT//IGNORE', $text) : false;
-        if ($converted === false) {
-            $converted = $text;
-        }
+        $converted = $this->convertUtf8ToWinAnsi($text);
         return str_replace(
             ['\\', '(', ')', "\r", "\n"],
             ['\\\\', '\\(', '\\)', ' ', ' '],
-            (string) $converted
+            $converted
         );
+    }
+
+    /**
+     * Konvertiert UTF-8 deterministisch nach Windows-1252 (WinAnsiEncoding für PDF Standard-Fonts
+     * Helvetica/Courier, F-074 §5.2). Normalisiert Unicode-Leerzeichen (NBSP/Narrow NBSP aus ext-intl)
+     * sowie lateinische Sonderzeichen außerhalb von CP1252 (z. B. Polnisch, Tschechisch, Türkisch)
+     * plattformunabhängig vor der WinAnsi-Kodierung, damit auch musl/Alpine-Container ohne
+     * vollständige glibc-Transliteration saubere PDF-Streams erzeugen.
+     */
+    private function convertUtf8ToWinAnsi(string $text): string
+    {
+        // 1. Unicode-Leerzeichen (ext-intl NumberFormatter) und Steuerzeichen außerhalb WinAnsi normalisieren
+        $normalized = strtr($text, [
+            "\u{00A0}" => ' ',
+            "\u{202F}" => ' ',
+            "\u{2009}" => ' ',
+            "\u{2007}" => ' ',
+            "\u{2010}" => '-',
+            "\u{2011}" => '-',
+            "\u{2192}" => '->',
+            "\u{2190}" => '<-',
+            "\u{2264}" => '<=',
+            "\u{2265}" => '>=',
+            "\u{2260}" => '!=',
+            // Lateinische Sonderzeichen außerhalb CP1252 (Latin Extended-A/B für künftige Sprachpakete)
+            'Ą' => 'A', 'ą' => 'a', 'Ć' => 'C', 'ć' => 'c', 'Ę' => 'E', 'ę' => 'e',
+            'Ł' => 'L', 'ł' => 'l', 'Ń' => 'N', 'ń' => 'n', 'Ś' => 'S', 'ś' => 's',
+            'Ź' => 'Z', 'ź' => 'z', 'Ż' => 'Z', 'ż' => 'z',
+            'Č' => 'C', 'č' => 'c', 'Ď' => 'D', 'ď' => 'd', 'Ě' => 'E', 'ě' => 'e',
+            'Ň' => 'N', 'ň' => 'n', 'Ř' => 'R', 'ř' => 'r', 'Ť' => 'T', 'ť' => 't',
+            'Ů' => 'U', 'ů' => 'u', 'Ő' => 'O', 'ő' => 'o', 'Ű' => 'U', 'ű' => 'u',
+            'Ă' => 'A', 'ă' => 'a', 'Ș' => 'S', 'ș' => 's', 'Ț' => 'T', 'ț' => 't',
+            'Ş' => 'S', 'ş' => 's', 'Ţ' => 'T', 'ţ' => 't', 'Ğ' => 'G', 'ğ' => 'g',
+            'İ' => 'I', 'ı' => 'i', 'Đ' => 'D', 'đ' => 'd', 'Ē' => 'E', 'ē' => 'e',
+            'Ī' => 'I', 'ī' => 'i', 'Ō' => 'O', 'ō' => 'o', 'Ū' => 'U', 'ū' => 'u',
+            'Ā' => 'A', 'ā' => 'a', 'Ģ' => 'G', 'ģ' => 'g', 'Ķ' => 'K', 'ķ' => 'k',
+            'Ļ' => 'L', 'ļ' => 'l', 'Ņ' => 'N', 'ņ' => 'n',
+        ]);
+
+        if (function_exists('iconv')) {
+            $converted = @iconv('UTF-8', 'Windows-1252//TRANSLIT//IGNORE', $normalized);
+            if ($converted !== false) {
+                return $converted;
+            }
+        }
+
+        if (function_exists('mb_convert_encoding')) {
+            $converted = @mb_convert_encoding($normalized, 'Windows-1252', 'UTF-8');
+            if (is_string($converted)) {
+                return $converted;
+            }
+        }
+
+        return $normalized;
     }
 
     /**
@@ -1596,8 +1933,7 @@ class AppProcurementPdfService
      */
     private function estimateTextWidth(string $text, float $fontSize, bool $bold = false): float
     {
-        $cp1252 = function_exists('iconv') ? @iconv('UTF-8', 'Windows-1252//TRANSLIT//IGNORE', $text) : false;
-        $str = $cp1252 !== false ? $cp1252 : $text;
+        $str = $this->convertUtf8ToWinAnsi($text);
         $len = strlen($str);
         if ($len === 0) {
             return 0.0;
@@ -1664,12 +2000,13 @@ class AppProcurementPdfService
                 continue;
             }
 
-            // Zusammengehörige Zeitstempel ("02.11.2026 10:15 UTC") und Statuspfeile ("draft -> in_review")
-            // vor dem Wortumbruch mit geschützten Leerzeichen verbinden, damit Datum und Uhrzeit nicht getrennt werden.
+            // Zusammengehörige Zeitstempel ("02.11.2026 10:15 UTC" oder "2026-11-02 10:15 UTC") und
+            // Statuspfeile ("draft -> in_review") vor dem Wortumbruch mit geschützten Leerzeichen verbinden.
+            $statusPrefixPattern = preg_quote(Translator::trans('pdf.procurement.audit.status_change_prefix'), '/');
             $protected = (string) preg_replace(
                 [
-                    '/(\b\d{2}\.\d{2}\.\d{4})\s+(\d{2}:\d{2}(?::\d{2})?)\s+(UTC|Uhr\b)/u',
-                    '/(Statuswechsel:)\s+(\S+)\s+(->)\s+(\S+)/u',
+                    '/(\b(?:\d{2}\.\d{2}\.\d{4}|\d{4}-\d{2}-\d{2}))\s+(\d{2}:\d{2}(?::\d{2})?)\s+(UTC|Uhr\b)/u',
+                    '/(' . $statusPrefixPattern . ')\s+(\S+)\s+(->)\s+(\S+)/u',
                 ],
                 [
                     "$1\x07$2\x07$3",
@@ -1785,20 +2122,26 @@ class AppProcurementPdfService
     private function drawAuditLogSection(array $auditLogs, AppProcurementRequest $request): void
     {
         $this->ensureSpace(50.0, $request);
-        $this->drawSectionHeading('9. Chronologie & Audit-Trail der Statuswechsel', $request);
+        $this->drawSectionHeading(Translator::trans('pdf.procurement.section_9_title'), $request);
 
         if ($auditLogs === []) {
-            $this->drawParagraph('Keine gesonderten Status-Audit-Einträge erfasst.', false, $request);
+            $this->drawParagraph(Translator::trans('pdf.procurement.empty.audit_logs'), false, $request);
             $this->addVerticalSpace(8);
             return;
         }
 
         foreach ($auditLogs as $log) {
-            $dtStr = $log->createdAt->setTimezone($this->utc)->format('d.m.Y H:i') . ' UTC';
-            $actor = $log->actorFullName ?: ($log->actorUsername ?: ($log->actorUserId ? 'User #' . $log->actorUserId : 'System'));
+            $dtStr = $this->formatUtcDateTime($log->createdAt);
+            $actor = $log->actorFullName ?: ($log->actorUsername ?: ($log->actorUserId
+                ? Translator::trans('pdf.procurement.values.user_fallback', ['id' => $log->actorUserId])
+                : Translator::trans('pdf.procurement.values.system_actor')));
 
             $desc = $this->formatAuditActionDescription($log);
-            $line = sprintf('• [%s] %s | Akteur: %s', $dtStr, $desc, $actor);
+            $line = Translator::trans('pdf.procurement.audit.line', [
+                'date'        => $dtStr,
+                'description' => $desc,
+                'actor'       => $actor,
+            ]);
             $this->drawWrappedBullet($line, 46.0, 56.0, 8.3, false, self::COLOR_TEXT_MAIN, $request);
         }
         $this->addVerticalSpace(8);
@@ -1811,25 +2154,34 @@ class AppProcurementPdfService
         $newStatus = $log->newValues['status'] ?? null;
 
         if ($oldStatus !== null && $newStatus !== null && $oldStatus !== $newStatus) {
-            return sprintf('Statuswechsel: %s -> %s', (string) $oldStatus, (string) $newStatus);
+            return Translator::trans('pdf.procurement.audit.status_change', [
+                'old' => (string) $oldStatus,
+                'new' => (string) $newStatus,
+            ]);
         }
 
         return match ($action) {
-            'procurement.submitted'              => 'Antrag eingereicht' . ($newStatus ? ' [Status: ' . $newStatus . ']' : ''),
-            'procurement.transition.executed'     => '1-Klick Go-Live Transition ausgeführt [Status: completed]',
-            'procurement.gate.decided'            => 'Gate-Prüfentscheidung dokumentiert',
-            'procurement.reopened'                => 'Vorgang zur Nachbesserung wiedereröffnet',
-            'procurement.clarification.requested' => 'Klärungsschleife / Rückfrage eingeleitet (Netto-SLA pausiert)',
-            'procurement.clarification.answered'  => 'Rückfrage beantwortet (Netto-SLA fortgesetzt)',
-            'procurement.adhoc_gate.added'        => 'Zusätzliches Ad-hoc-Gate ergänzt',
-            'procurement.test_case.created'        => 'QS-Testfall dokumentiert',
-            'procurement.test_case.executed'       => 'QS-Testergebnis protokolliert',
-            'procurement.email.sent'               => 'Ausgehende E-Mail versendet' . (!empty($log->newValues['to_email']) ? ' an ' . (string) $log->newValues['to_email'] : ''),
-            'procurement.email.received'           => 'Eingehende E-Mail empfangen' . (!empty($log->newValues['from_email']) ? ' von ' . (string) $log->newValues['from_email'] : ''),
-            'procurement.sla.vendor_pause_started' => 'Netto-SLA pausiert (Warten auf Herstellerantwort)',
-            'procurement.sla.vendor_pause_resumed' => 'Netto-SLA nach Hersteller-Wartezeit fortgesetzt',
-            'procurement.vendor_contact.updated'   => 'Hersteller-Kontaktdaten aktualisiert',
-            default                                => 'Ereignis: ' . $action,
+            'procurement.submitted' => $newStatus
+                ? Translator::trans('pdf.procurement.audit.submitted_with_status', ['status' => (string) $newStatus])
+                : Translator::trans('pdf.procurement.audit.submitted'),
+            'procurement.transition.executed'      => Translator::trans('pdf.procurement.audit.transition_executed'),
+            'procurement.gate.decided'             => Translator::trans('pdf.procurement.audit.gate_decided'),
+            'procurement.reopened'                 => Translator::trans('pdf.procurement.audit.reopened'),
+            'procurement.clarification.requested'  => Translator::trans('pdf.procurement.audit.clarification_requested'),
+            'procurement.clarification.answered'   => Translator::trans('pdf.procurement.audit.clarification_answered'),
+            'procurement.adhoc_gate.added'         => Translator::trans('pdf.procurement.audit.adhoc_gate_added'),
+            'procurement.test_case.created'        => Translator::trans('pdf.procurement.audit.test_case_created'),
+            'procurement.test_case.executed'       => Translator::trans('pdf.procurement.audit.test_case_executed'),
+            'procurement.email.sent'               => !empty($log->newValues['to_email'])
+                ? Translator::trans('pdf.procurement.audit.email_sent_to', ['email' => (string) $log->newValues['to_email']])
+                : Translator::trans('pdf.procurement.audit.email_sent'),
+            'procurement.email.received'           => !empty($log->newValues['from_email'])
+                ? Translator::trans('pdf.procurement.audit.email_received_from', ['email' => (string) $log->newValues['from_email']])
+                : Translator::trans('pdf.procurement.audit.email_received'),
+            'procurement.sla.vendor_pause_started' => Translator::trans('pdf.procurement.audit.vendor_pause_started'),
+            'procurement.sla.vendor_pause_resumed' => Translator::trans('pdf.procurement.audit.vendor_pause_resumed'),
+            'procurement.vendor_contact.updated'   => Translator::trans('pdf.procurement.audit.vendor_contact_updated'),
+            default                                => Translator::trans('pdf.procurement.audit.default_event', ['action' => $action]),
         };
     }
 
@@ -1842,10 +2194,10 @@ class AppProcurementPdfService
     private function drawEmailCorrespondenceSection(array $emails, array $attachments, AppProcurementRequest $request): void
     {
         $this->ensureSpace(65.0, $request);
-        $this->drawSectionHeading('10. Übersicht der E-Mail-Korrespondenz (Hersteller & Beteiligte)', $request);
+        $this->drawSectionHeading(Translator::trans('pdf.procurement.section_10_title'), $request);
 
         if ($emails === []) {
-            $this->drawParagraph('Keine E-Mail-Korrespondenz über die Beschaffungsakte geführt.', false, $request);
+            $this->drawParagraph(Translator::trans('pdf.procurement.empty.emails'), false, $request);
             $this->addVerticalSpace(8);
             return;
         }
@@ -1859,12 +2211,12 @@ class AppProcurementPdfService
 
         // Tabellenkopf (Spaltenbreiten innerhalb PAGE_LEFT=40 .. PAGE_RIGHT=555 = 515pt)
         $cols = [
-            ['x' => 42.0,  'w' => 76.0,  'label' => 'Datum (UTC)'],
-            ['x' => 118.0, 'w' => 56.0,  'label' => 'Richtung'],
-            ['x' => 174.0, 'w' => 126.0, 'label' => 'Absender / Empfänger'],
-            ['x' => 300.0, 'w' => 145.0, 'label' => 'Betreff'],
-            ['x' => 445.0, 'w' => 72.0,  'label' => 'Prüf-Gate'],
-            ['x' => 517.0, 'w' => 36.0,  'label' => 'Anh.'],
+            ['x' => 42.0,  'w' => 76.0,  'label' => Translator::trans('pdf.procurement.emails.col_date')],
+            ['x' => 118.0, 'w' => 56.0,  'label' => Translator::trans('pdf.procurement.emails.col_direction')],
+            ['x' => 174.0, 'w' => 126.0, 'label' => Translator::trans('pdf.procurement.emails.col_party')],
+            ['x' => 300.0, 'w' => 145.0, 'label' => Translator::trans('pdf.procurement.emails.col_subject')],
+            ['x' => 445.0, 'w' => 72.0,  'label' => Translator::trans('pdf.procurement.emails.col_gate')],
+            ['x' => 517.0, 'w' => 36.0,  'label' => Translator::trans('pdf.procurement.emails.col_attachments')],
         ];
 
         $drawHeader = function () use ($cols): void {
@@ -1880,6 +2232,7 @@ class AppProcurementPdfService
 
         $drawHeader();
 
+        $manifest = LocaleContext::manifest();
         foreach ($emails as $idx => $em) {
             if ($this->cursorY < self::PAGE_BOTTOM_LIMIT + 26.0) {
                 $this->startNewPage($request);
@@ -1892,11 +2245,19 @@ class AppProcurementPdfService
                 $this->currentStream .= sprintf("%s rg %.1f %.1f %.1f %.1f re f\n", self::COLOR_BG_SUBTLE, self::PAGE_LEFT, $rowTop - $rowHeight, self::CONTENT_WIDTH, $rowHeight);
             }
 
-            $dtStr    = $em->createdAt->setTimezone($this->utc)->format('d.m.Y H:i');
-            $dirLabel = $em->actionLabel();
-            $party    = $em->direction === \App\Enums\EmailDirection::INBOUND
-                ? 'Von: ' . $em->fromEmail
-                : 'An: ' . $em->toEmail;
+            $dtStr = $em->createdAt->setTimezone($this->utc)->format($manifest->datetimeFormat);
+            if ($em->direction === EmailDirection::INBOUND) {
+                $dirLabel = Translator::trans('pdf.procurement.emails.dir_inbound');
+            } else {
+                $dirLabel = match ($em->actionType) {
+                    'reply'   => Translator::trans('pdf.procurement.emails.dir_reply'),
+                    'forward' => Translator::trans('pdf.procurement.emails.dir_forward'),
+                    default   => Translator::trans('pdf.procurement.emails.dir_outbound'),
+                };
+            }
+            $party = $em->direction === EmailDirection::INBOUND
+                ? Translator::trans('pdf.procurement.emails.party_from', ['email' => $em->fromEmail])
+                : Translator::trans('pdf.procurement.emails.party_to', ['email' => $em->toEmail]);
             $gateStr  = $em->gateTitle ?? '–';
             $attCount = (string) ($attCountsByEmailId[$em->id] ?? 0);
 
@@ -1951,9 +2312,14 @@ class AppProcurementPdfService
             $footerStream .= self::COLOR_TEXT_MUTED . " rg\n";
             $footerLeftRaw = str_replace('{request_number}', $requestNumber, $this->currentFooterTemplate);
             $footerLeft = $this->encodePdfText($this->truncate($footerLeftRaw, 85));
-            $footerRight = $this->encodePdfText("Seite {$pageNum} von {$totalPages}");
+            $footerRightRaw = Translator::trans('pdf.procurement.footer_page', [
+                'page'  => $pageNum,
+                'total' => $totalPages,
+            ]);
+            $footerRight = $this->encodePdfText($footerRightRaw);
+            $footerRightX = max(440.0, $this->calculateRightAlignedX($footerRightRaw, 8.0, true, self::PAGE_RIGHT - 6.0));
             $footerStream .= sprintf("BT /F1 8.0 Tf 46.0 30.0 Td (%s) Tj ET\n", $footerLeft);
-            $footerStream .= sprintf("BT /F2 8.0 Tf 488.0 30.0 Td (%s) Tj ET\n", $footerRight);
+            $footerStream .= sprintf("BT /F2 8.0 Tf %.1f 30.0 Td (%s) Tj ET\n", $footerRightX, $footerRight);
 
             $fullStream = $pageContent . $footerStream;
             $contentObjId = $nextObjId++;

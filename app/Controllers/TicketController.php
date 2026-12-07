@@ -6,6 +6,7 @@ namespace App\Controllers;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
+use App\Core\Translator;
 use App\Core\View;
 use App\DTOs\AddTicketCommentDto;
 use App\DTOs\ApplyWorkaroundDto;
@@ -151,8 +152,8 @@ final readonly class TicketController
 
         View::render('tickets/index', [
             'pageTitle'        => $canViewAll
-                ? 'Ticket-Queue (Incidents & Service Requests) – ServiceAnker'
-                : 'Meine Tickets (Self-Service) – ServiceAnker',
+                ? Translator::trans('tickets.page_titles.index_all')
+                : Translator::trans('tickets.page_titles.index_own'),
             'tickets'          => $tickets,
             'stats'            => $stats,
             'filter'           => $filter,
@@ -211,7 +212,7 @@ final readonly class TicketController
         }
 
         View::render('tickets/create_incident', [
-            'pageTitle'            => 'Neue Störung melden (Incident Management) – ServiceAnker',
+            'pageTitle'            => Translator::trans('tickets.page_titles.create_incident'),
             'impacts'              => Impact::cases(),
             'urgencies'            => Urgency::cases(),
             'templates'            => $templates,
@@ -245,7 +246,7 @@ final readonly class TicketController
                 $impact  = Impact::from((string) $request->input('impact', Impact::LOW->value));
                 $urgency = Urgency::from((string) $request->input('urgency', Urgency::LOW->value));
             } catch (ValueError) {
-                Session::flash('error', 'Ungültige Auswahl für Auswirkung (Impact) oder Dringlichkeit (Urgency).');
+                Session::flash('error', Translator::trans('tickets.messages.invalid_impact_urgency'));
                 Response::redirect('/tickets/create-incident');
                 return;
             }
@@ -287,7 +288,10 @@ final readonly class TicketController
 
             Session::flash(
                 'success',
-                "Incident {$ticket->ticketNumber} ({$ticket->priority->label()}) wurde erfolgreich erfasst."
+                Translator::trans('tickets.messages.incident_created', [
+                    'number'   => $ticket->ticketNumber,
+                    'priority' => $ticket->priority->label(),
+                ])
             );
             Response::redirect('/tickets/' . $ticket->id);
         } catch (ValidationException $e) {
@@ -341,8 +345,8 @@ final readonly class TicketController
 
         View::render('tickets/create_request', [
             'pageTitle'            => $activeItem !== null
-                ? $activeItem->name . ' – Anfrage stellen – ServiceAnker'
-                : 'Servicekatalog – ServiceAnker',
+                ? Translator::trans('tickets.page_titles.create_request_item', ['name' => $activeItem->name])
+                : Translator::trans('tickets.page_titles.create_request_catalog'),
             'catalogItems'         => $catalogItems,
             'selectedCatalogId'    => $selectedCatalogId,
             'activeItem'           => $activeItem,
@@ -362,7 +366,7 @@ final readonly class TicketController
         try {
             $urgency = Urgency::from((string) $request->input('urgency', Urgency::MEDIUM->value));
         } catch (ValueError) {
-            Session::flash('error', 'Ungültige Auswahl für die Dringlichkeit.');
+            Session::flash('error', Translator::trans('tickets.messages.invalid_urgency'));
             Response::redirect('/tickets/create-request?catalog_item_id=' . $catalogItemId);
         }
 
@@ -390,7 +394,7 @@ final readonly class TicketController
             $ticket = $this->ticketService->createServiceRequest($dto);
             Session::flash(
                 'success',
-                "Service Request {$ticket->ticketNumber} wurde erfolgreich über den Service-Katalog eingereicht."
+                Translator::trans('tickets.messages.request_created', ['number' => $ticket->ticketNumber])
             );
             Response::redirect('/tickets/' . $ticket->id);
         } catch (ValidationException $e) {
@@ -599,7 +603,7 @@ final readonly class TicketController
         $role        = $this->currentUserRole();
 
         if ($this->ticketEmailService === null) {
-            Session::flash('error', 'Ticket-E-Mail-Dienst ist nicht initialisiert.');
+            Session::flash('error', Translator::trans('tickets.messages.email_service_unavailable'));
             Response::redirect('/tickets/' . $ticketId);
             return;
         }
@@ -647,9 +651,9 @@ final readonly class TicketController
         try {
             $this->ticketEmailService->sendEmail($dto);
             $msg = match ($actionType) {
-                'reply'   => 'E-Mail-Antwort erfolgreich versendet und im Verlauf protokolliert.',
-                'forward' => 'E-Mail erfolgreich weitergeleitet und im Verlauf protokolliert.',
-                default   => 'E-Mail erfolgreich versendet und im Verlauf protokolliert.',
+                'reply'   => Translator::trans('tickets.messages.email_reply_sent'),
+                'forward' => Translator::trans('tickets.messages.email_forwarded'),
+                default   => Translator::trans('tickets.messages.email_sent'),
             };
             Session::flash('success', $msg);
         } catch (ValidationException|ConflictException $e) {
@@ -659,7 +663,7 @@ final readonly class TicketController
         } catch (NotFoundException $e) {
             Response::abort($request, 404, $e->getMessage());
         } catch (Throwable $e) {
-            Session::flash('error', 'Fehler beim Versenden der E-Mail: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('tickets.messages.email_send_error', ['message' => $e->getMessage()]));
         }
 
         Response::redirect('/tickets/' . $ticketId);
@@ -692,7 +696,7 @@ final readonly class TicketController
                 ? $this->ticketTransferService->transferToServiceCenter($dto)
                 : $this->ticketService->transferServiceCenter($dto);
 
-            Session::flash('success', "Ticket wurde erfolgreich an das Service-Center '{$updated->serviceCenterName}' übertragen.");
+            Session::flash('success', Translator::trans('tickets.messages.center_transferred', ['name' => $updated->serviceCenterName]));
         } catch (ConflictException|ValidationException $e) {
             Session::flash('error', $e->getMessage());
         } catch (AuthorizationException $e) {
@@ -700,7 +704,7 @@ final readonly class TicketController
         } catch (NotFoundException $e) {
             Response::abort($request, 404, $e->getMessage());
         } catch (Throwable $e) {
-            Session::flash('error', 'Fehler beim Übertragen des Tickets: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('tickets.messages.center_transfer_error', ['message' => $e->getMessage()]));
         }
 
         Response::redirect('/tickets/' . $ticketId);
@@ -716,7 +720,7 @@ final readonly class TicketController
             $impact  = Impact::from((string) $request->input('impact', Impact::MEDIUM->value));
             $urgency = Urgency::from((string) $request->input('urgency', Urgency::MEDIUM->value));
         } catch (ValueError) {
-            Session::flash('error', 'Ungültige Auswahl für Auswirkung (Impact) oder Dringlichkeit (Urgency).');
+            Session::flash('error', Translator::trans('tickets.messages.invalid_impact_urgency'));
             Response::redirect('/tickets/' . $ticketId);
         }
 
@@ -735,10 +739,16 @@ final readonly class TicketController
 
         try {
             $updated = $this->ticketService->overridePriorityAndSla($dto);
-            $slaLabel = $updated->isSlaExempt ? 'Fristfrei' : ($updated->slaProfileName ?? 'Standard-SLA');
+            $slaLabel = $updated->isSlaExempt
+                ? Translator::trans('tickets.messages.sla_exempt_label')
+                : ($updated->slaProfileName ?? Translator::trans('tickets.messages.sla_default_label'));
             Session::flash(
                 'success',
-                "Priorität auf '{$updated->priority->label()}' ({$slaLabel}) übersteuert (Version {$updated->version})."
+                Translator::trans('tickets.messages.priority_overridden', [
+                    'priority' => $updated->priority->label(),
+                    'sla'      => $slaLabel,
+                    'version'  => $updated->version,
+                ])
             );
         } catch (ValidationException|ConflictException $e) {
             Session::flash('error', $e->getMessage());
@@ -767,8 +777,13 @@ final readonly class TicketController
                 ipAddress:   $request->ip(),
                 userAgent:   $request->userAgent(),
             );
-            $stateText = $subtask->isCompleted ? 'als erledigt markiert' : 'wieder geöffnet';
-            Session::flash('success', "Teilaufgabe '{$subtask->title}' wurde {$stateText}.");
+            Session::flash(
+                'success',
+                Translator::trans(
+                    $subtask->isCompleted ? 'tickets.messages.subtask_completed' : 'tickets.messages.subtask_reopened',
+                    ['title' => $subtask->title]
+                )
+            );
         } catch (AuthorizationException $e) {
             Response::abort($request, 403, $e->getMessage());
         } catch (NotFoundException $e) {
@@ -787,7 +802,7 @@ final readonly class TicketController
         try {
             $targetStatus = TicketStatus::from((string) $request->input('status', ''));
         } catch (ValueError) {
-            Session::flash('error', 'Ungültiger Ziel-Status ausgewählt.');
+            Session::flash('error', Translator::trans('tickets.messages.invalid_target_status'));
             Response::redirect('/tickets/' . $ticketId);
         }
 
@@ -808,7 +823,10 @@ final readonly class TicketController
             $updated = $this->ticketService->changeStatus($dto);
             Session::flash(
                 'success',
-                "Ticket-Status wurde auf '{$updated->status->label()}' geändert (Version {$updated->version})."
+                Translator::trans('tickets.messages.status_changed', [
+                    'status'  => $updated->status->label(),
+                    'version' => $updated->version,
+                ])
             );
         } catch (InvalidStateTransitionException|ValidationException|ConflictException $e) {
             Session::flash('error', $e->getMessage());
@@ -842,8 +860,11 @@ final readonly class TicketController
 
         try {
             $updated = $this->ticketService->assignAgent($dto);
-            $agentLabel = $updated->assignedAgentName ?? 'Nicht zugewiesen';
-            Session::flash('success', "Zuweisung aktualisiert: {$agentLabel} (Version {$updated->version}).");
+            $agentLabel = $updated->assignedAgentName ?? Translator::trans('tickets.messages.unassigned_label');
+            Session::flash('success', Translator::trans('tickets.messages.assignment_updated', [
+                'agent'   => $agentLabel,
+                'version' => $updated->version,
+            ]));
         } catch (ValidationException|ConflictException $e) {
             Session::flash('error', $e->getMessage());
         } catch (AuthorizationException $e) {
@@ -878,8 +899,8 @@ final readonly class TicketController
             Session::flash(
                 'success',
                 $isInternal
-                    ? 'Interne Agenten-Notiz wurde gespeichert (für den Melder unsichtbar).'
-                    : 'Öffentliche Nachricht wurde zum Ticket hinzugefügt.'
+                    ? Translator::trans('tickets.messages.comment_internal_saved')
+                    : Translator::trans('tickets.messages.comment_public_saved')
             );
         } catch (ValidationException $e) {
             Session::flash('error', $e->getMessage());
@@ -928,7 +949,7 @@ final readonly class TicketController
         $cis = $this->cmdbService->getAllCis();
 
         View::render('tickets/create_change', [
-            'pageTitle' => 'Neue Änderung (Change Request) planen – ServiceAnker',
+            'pageTitle' => Translator::trans('tickets.page_titles.create_change'),
             'impacts'   => Impact::cases(),
             'urgencies' => Urgency::cases(),
             'cis'       => $cis,
@@ -961,7 +982,7 @@ final readonly class TicketController
         $comment    = trim((string) $request->input('comment', ''));
 
         if ($decision === null || $approvalId <= 0) {
-            Session::flash('error', 'Ungültige Freigabeentscheidung.');
+            Session::flash('error', Translator::trans('tickets.messages.approval_invalid'));
             Response::redirect('/tickets/' . $ticketId);
             return;
         }
@@ -975,7 +996,7 @@ final readonly class TicketController
                 userRoleSlug:     $roleSlug,
                 expectedTicketId: $ticketId,
             ));
-            Session::flash('success', "Freigabeentscheidung ({$decision->label()}) wurde erfasst.");
+            Session::flash('success', Translator::trans('tickets.messages.approval_recorded', ['decision' => $decision->label()]));
         } catch (ValidationException|AuthorizationException|NotFoundException $e) {
             Session::flash('error', $e->getMessage());
         }
@@ -995,7 +1016,7 @@ final readonly class TicketController
                 masterTicketId: $masterTicketId,
                 userId:         $userId,
             ), $request->ip(), $request->userAgent());
-            Session::flash('success', 'Ticket erfolgreich an Master-Ticket gekoppelt.');
+            Session::flash('success', Translator::trans('tickets.messages.master_linked'));
         } catch (AuthorizationException|ValidationException|NotFoundException $e) {
             Session::flash('error', $e->getMessage());
         }
@@ -1011,7 +1032,7 @@ final readonly class TicketController
 
         $kedb = $this->cmdbService->getKnownErrorById($kedbId);
         if ($kedb === null) {
-            Session::flash('error', 'KEDB-Eintrag nicht gefunden.');
+            Session::flash('error', Translator::trans('tickets.messages.kedb_not_found'));
             Response::redirect('/tickets/' . $ticketId);
             return;
         }
@@ -1029,7 +1050,7 @@ final readonly class TicketController
                 ipAddress:      $request->ip(),
                 userAgent:      $request->userAgent(),
             );
-            Session::flash('success', "Workaround aus {$kedb->kedbNumber} erfolgreich als Notiz hinzugefügt.");
+            Session::flash('success', Translator::trans('tickets.messages.workaround_applied', ['number' => $kedb->kedbNumber]));
         } catch (Throwable $e) {
             Session::flash('error', $e->getMessage());
         }
@@ -1043,13 +1064,13 @@ final readonly class TicketController
         $userId   = (int) Session::get('user_id', 0);
         $token    = (string) $request->input('_csrf_token', '');
         if (!Session::verifyCsrfToken($token)) {
-            Session::flash('error', 'Ungültiges Sicherheitstoken (CSRF).');
+            Session::flash('error', Translator::trans('tickets.messages.csrf_invalid'));
             Response::redirect('/tickets/' . $ticketId);
         }
 
         $numOrId = trim((string) $request->input('problem_number', ''));
         if ($numOrId === '') {
-            Session::flash('error', 'Bitte gib eine Problem-Nummer oder ID an.');
+            Session::flash('error', Translator::trans('tickets.messages.problem_number_required'));
             Response::redirect('/tickets/' . $ticketId);
         }
 
@@ -1062,7 +1083,7 @@ final readonly class TicketController
         }
 
         if ($problem === null) {
-            Session::flash('error', "Problem-Ticket '{$numOrId}' wurde nicht gefunden.");
+            Session::flash('error', Translator::trans('tickets.messages.problem_not_found', ['query' => $numOrId]));
             Response::redirect('/tickets/' . $ticketId);
         }
 
@@ -1072,9 +1093,9 @@ final readonly class TicketController
                 incidentId:  $ticketId,
                 actorUserId: $userId,
             ), $request->ip(), $request->userAgent());
-            Session::flash('success', "Ticket erfolgreich mit Problem {$problem->problemNumber} verknüpft.");
+            Session::flash('success', Translator::trans('tickets.messages.problem_linked', ['number' => $problem->problemNumber]));
         } catch (Throwable $e) {
-            Session::flash('error', 'Fehler beim Verknüpfen: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('tickets.messages.problem_link_error', ['message' => $e->getMessage()]));
         }
 
         Response::redirect('/tickets/' . $ticketId);
@@ -1086,7 +1107,7 @@ final readonly class TicketController
         $userId   = (int) Session::get('user_id', 0);
         $token    = (string) $request->input('_csrf_token', '');
         if (!Session::verifyCsrfToken($token)) {
-            Session::flash('error', 'Ungültiges Sicherheitstoken (CSRF).');
+            Session::flash('error', Translator::trans('tickets.messages.csrf_invalid'));
             Response::redirect('/tickets/' . $ticketId);
         }
 
@@ -1103,9 +1124,9 @@ final readonly class TicketController
                     incidentId:  $ticketId,
                     actorUserId: $userId,
                 ), $request->ip(), $request->userAgent());
-                Session::flash('success', 'Verknüpfung zum Problem-Ticket erfolgreich aufgehoben.');
+                Session::flash('success', Translator::trans('tickets.messages.problem_unlinked'));
             } catch (Throwable $e) {
-                Session::flash('error', 'Fehler beim Trennen der Verknüpfung: ' . $e->getMessage());
+                Session::flash('error', Translator::trans('tickets.messages.problem_unlink_error', ['message' => $e->getMessage()]));
             }
         }
 

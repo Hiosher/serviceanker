@@ -1,6 +1,7 @@
 /**
  * ServiceAnker – Portal-, Profil- & CSAT-Interaktionen (ohne Inline-JS).
  */
+import { t } from './i18n.js';
 
 const URGENT_KEYS = [
     'ticket.assigned',
@@ -29,7 +30,7 @@ const MY_WORK_KEYS = [
     'procurement.rejected'
 ];
 
-const CSAT_DESCRIPTIONS = {
+const CSAT_FALLBACK_DESCRIPTIONS = {
     1: 'Sehr unzufrieden',
     2: 'Unzufrieden',
     3: 'Neutral / Zufriedenstellend',
@@ -96,11 +97,11 @@ export function initCsatFeedback() {
             btn.classList.toggle('is-active', btnVal <= val);
         });
 
-        if (CSAT_DESCRIPTIONS[val]) {
-            ratingLabel.textContent = CSAT_DESCRIPTIONS[val];
+        if (CSAT_FALLBACK_DESCRIPTIONS[val]) {
+            ratingLabel.textContent = t(`csat.rating_${val}`, {}, CSAT_FALLBACK_DESCRIPTIONS[val]);
             ratingLabel.classList.remove('text-muted');
         } else {
-            ratingLabel.textContent = 'Bitte Sterne anklicken';
+            ratingLabel.textContent = t('csat.click_stars', {}, 'Bitte Sterne anklicken');
             ratingLabel.classList.add('text-muted');
         }
     };
@@ -127,7 +128,7 @@ export function initCsatFeedback() {
         const val = parseInt(ratingInput.value || '0', 10);
         if (!val || val < 1 || val > 5) {
             event.preventDefault();
-            window.ServiceAnker?.toast?.warning('Bitte wähle vor dem Absenden eine Bewertung von 1 bis 5 Sternen aus.');
+            window.ServiceAnker?.toast?.warning(t('csat.select_before_submit', {}, 'Bitte wähle vor dem Absenden eine Bewertung von 1 bis 5 Sternen aus.'));
         }
     });
 

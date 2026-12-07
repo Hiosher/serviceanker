@@ -3,6 +3,7 @@ set -eo pipefail
 
 ENV_FILE=".env"
 ENV_EXAMPLE=".env.example"
+ENV_APP_LOCALE="${APP_LOCALE:-}"
 
 echo "=================================================="
 echo "⚓ ServiceAnker – Zero-Touch Deployment & Setup"
@@ -43,8 +44,21 @@ get_env_var() {
     local key="$1"
     local default_val="$2"
     local val
-    val=$(grep -E "^${key}=" "$ENV_FILE" 2>/dev/null | head -n 1 | cut -d '=' -f2- | tr -d '"'\'' ')
+    val=$( (grep -E "^${key}=" "$ENV_FILE" 2>/dev/null || true) | head -n 1 | cut -d '=' -f2- | tr -d '"'\'' ')
     echo "${val:-$default_val}"
+}
+
+normalize_locale() {
+    local raw
+    raw=$(printf '%s' "${1:-}" | tr '[:upper:]' '[:lower:]' | tr -d '[:space:]')
+    case "$raw" in
+        2|en|english)
+            echo "en"
+            ;;
+        *)
+            echo "de"
+            ;;
+    esac
 }
 
 # 2. Prüfen und Generieren des kryptografischen APP_KEY falls leer
@@ -219,6 +233,35 @@ else
     echo "-> Nur Basis-Seeding (Standardrollen, Berechtigungen & Admin-Konto) aktiviert (SEED_TEST_DATA=false)."
     set_env_var "SEED_TEST_DATA" "false"
 fi
+
+# ---------------------------------------------------------
+# SCHRITT 1c: Initialsprache wählen (de = Deutsch [Standard], en = English)
+# ---------------------------------------------------------
+CURRENT_LOCALE=$(normalize_locale "$(get_env_var "APP_LOCALE" "de")")
+if [ -n "$ENV_APP_LOCALE" ]; then
+    APP_LOCALE=$(normalize_locale "$ENV_APP_LOCALE")
+    echo ""
+    echo "🌍 [1c] Initialsprache aus Umgebungsvariable übernommen: ${APP_LOCALE}"
+elif [ -t 0 ]; then
+    echo ""
+    echo "🌍 [1c] Initialsprache / Initial Language wählen:"
+    echo "   [1] Deutsch (de) [Standard]"
+    echo "   [2] English (en)"
+    default_lang_choice="1"
+    if [ "$CURRENT_LOCALE" = "en" ]; then
+        default_lang_choice="2"
+    fi
+    read -r -p "Auswahl / Choice [1/2 oder de/en] (Standard: ${default_lang_choice}): " lang_choice
+    lang_choice="${lang_choice:-$default_lang_choice}"
+    APP_LOCALE=$(normalize_locale "$lang_choice")
+else
+    APP_LOCALE="$CURRENT_LOCALE"
+    echo ""
+    echo "🌍 [1c] Nicht-interaktiver Modus: Initialsprache ${APP_LOCALE} gewählt."
+fi
+set_env_var "APP_LOCALE" "$APP_LOCALE"
+set_env_var "APP_FALLBACK_LOCALE" "de"
+echo "-> Sprache konfiguriert: APP_LOCALE=${APP_LOCALE}, APP_FALLBACK_LOCALE=de"
 
 # ---------------------------------------------------------
 # SCHRITT 2: Ports prüfen
@@ -454,6 +497,17 @@ if [ "$PASSWORD_CHANGED" = "true" ] && [ "${db_choice:-1}" = "1" ]; then
     fi
 fi
 
+# 4.2 Idempotentes Seeding explizit mit gewählter Initialsprache sicherstellen
+AUTO_SEED_VAL=$(get_env_var "AUTO_SEED" "true")
+if [ "$AUTO_SEED_VAL" = "true" ]; then
+    SEED_FLAG="--core-only"
+    if [ "$(get_env_var "SEED_TEST_DATA" "false")" = "true" ]; then
+        SEED_FLAG="--with-test-data"
+    fi
+    echo "🌱 Synchronisiere Stammdaten & Initialsprache (--locale=${APP_LOCALE})..."
+    docker compose exec -T app php database/seeds/seed.php "$SEED_FLAG" --locale="$APP_LOCALE" >/dev/null 2>&1 || true
+fi
+
 APP_P=$(get_env_var "APP_PORT" "8080")
 MAIL_P=$(get_env_var "MAILPIT_UI_PORT" "8025")
 DB_P=$(get_env_var "DB_EXTERNAL_PORT" "3306")
@@ -465,6 +519,7 @@ echo "=================================================="
 echo "🎉 ServiceAnker erfolgreich gestartet!"
 echo "=================================================="
 echo "🌐 Web-App:        http://localhost:${APP_P}"
+echo "🌍 Sprache:        ${APP_LOCALE}"
 
 if [ "$IS_DEV" = "true" ]; then
     echo "✉️  Mailpit:        http://localhost:${MAIL_P}"

@@ -6,6 +6,7 @@ namespace App\Controllers\Admin;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
+use App\Core\Translator;
 use App\Core\View;
 use App\DTOs\DecommissionServiceCenterDto;
 use App\DTOs\SaveCustomGroupDto;
@@ -78,7 +79,7 @@ final readonly class ServiceCenterController
         $isGlobalCsatEnabled = $this->csatRepository->getCsatSettings()->enabled;
 
         View::render('admin/service_centers/index', [
-            'pageTitle'              => 'Service-Center verwalten (ESM) – ServiceAnker',
+            'pageTitle'              => Translator::trans('admin.service_centers.page_title'),
             'centers'                => $centers,
             'activeCenters'          => $activeCenters,
             'staffUsers'             => $staffUsers,
@@ -140,11 +141,11 @@ final readonly class ServiceCenterController
                 userAgent:   $request->userAgent(),
             );
 
-            Session::flash('success', "Service-Center '{$center->name}' wurde erfolgreich angelegt.");
+            Session::flash('success', Translator::trans('admin.service_centers.flash.created', ['name' => $center->name]));
         } catch (ValidationException $e) {
             Session::flash('error', $e->getMessage());
         } catch (Throwable $e) {
-            Session::flash('error', 'Fehler beim Anlegen des Service-Centers: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('admin.service_centers.flash.create_error', ['message' => $e->getMessage()]));
         }
 
         Response::redirect('/admin/service-centers');
@@ -177,11 +178,11 @@ final readonly class ServiceCenterController
                 userAgent:   $request->userAgent(),
             );
 
-            Session::flash('success', "Service-Center '{$center->name}' wurde erfolgreich aktualisiert.");
+            Session::flash('success', Translator::trans('admin.service_centers.flash.updated', ['name' => $center->name]));
         } catch (ValidationException $e) {
             Session::flash('error', $e->getMessage());
         } catch (Throwable $e) {
-            Session::flash('error', 'Fehler beim Aktualisieren des Service-Centers: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('admin.service_centers.flash.update_error', ['message' => $e->getMessage()]));
         }
 
         Response::redirect('/admin/service-centers');
@@ -223,11 +224,11 @@ final readonly class ServiceCenterController
                 userAgent:      $request->userAgent(),
             );
 
-            Session::flash('success', 'Die Bearbeiter- und Gruppenzuweisungen wurden erfolgreich gespeichert.');
+            Session::flash('success', Translator::trans('admin.service_centers.flash.handlers_saved'));
         } catch (ValidationException $e) {
             Session::flash('error', $e->getMessage());
         } catch (Throwable $e) {
-            Session::flash('error', 'Fehler beim Zuweisen der Bearbeiter: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('admin.service_centers.flash.handlers_error', ['message' => $e->getMessage()]));
         }
 
         Response::redirect('/admin/service-centers');
@@ -262,11 +263,11 @@ final readonly class ServiceCenterController
                 userAgent:   $request->userAgent(),
             );
 
-            Session::flash('success', "Das Service-Center '{$center->name}' wurde erfolgreich außer Betrieb genommen.");
+            Session::flash('success', Translator::trans('admin.service_centers.flash.decommissioned', ['name' => $center->name]));
         } catch (ValidationException $e) {
             Session::flash('error', $e->getMessage());
         } catch (Throwable $e) {
-            Session::flash('error', 'Fehler bei der Außerbetriebnahme: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('admin.service_centers.flash.decommission_error', ['message' => $e->getMessage()]));
         }
 
         Response::redirect('/admin/service-centers');
@@ -288,11 +289,11 @@ final readonly class ServiceCenterController
                 userAgent:   $request->userAgent(),
             );
 
-            Session::flash('success', "Das Service-Center '{$center->name}' wurde wieder in Betrieb genommen.");
+            Session::flash('success', Translator::trans('admin.service_centers.flash.reactivated', ['name' => $center->name]));
         } catch (ValidationException $e) {
             Session::flash('error', $e->getMessage());
         } catch (Throwable $e) {
-            Session::flash('error', 'Fehler bei der Wiederinbetriebnahme: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('admin.service_centers.flash.reactivate_error', ['message' => $e->getMessage()]));
         }
 
         Response::redirect('/admin/service-centers');
@@ -324,11 +325,11 @@ final readonly class ServiceCenterController
                 userAgent:   $request->userAgent(),
             );
 
-            Session::flash('success', "Gruppe '{$group->name}' wurde erfolgreich angelegt.");
+            Session::flash('success', Translator::trans('admin.service_centers.flash.group_created', ['name' => $group->name]));
         } catch (ValidationException $e) {
             Session::flash('error', $e->getMessage());
         } catch (Throwable $e) {
-            Session::flash('error', 'Fehler beim Anlegen der Gruppe: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('admin.service_centers.flash.group_create_error', ['message' => $e->getMessage()]));
         }
 
         Response::redirect('/admin/service-centers');
@@ -361,11 +362,11 @@ final readonly class ServiceCenterController
                 userAgent:   $request->userAgent(),
             );
 
-            Session::flash('success', "Gruppe '{$group->name}' wurde erfolgreich aktualisiert.");
+            Session::flash('success', Translator::trans('admin.service_centers.flash.group_updated', ['name' => $group->name]));
         } catch (ValidationException $e) {
             Session::flash('error', $e->getMessage());
         } catch (Throwable $e) {
-            Session::flash('error', 'Fehler beim Aktualisieren der Gruppe: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('admin.service_centers.flash.group_update_error', ['message' => $e->getMessage()]));
         }
 
         Response::redirect('/admin/service-centers');
@@ -387,9 +388,9 @@ final readonly class ServiceCenterController
                 userAgent:   $request->userAgent(),
             );
 
-            Session::flash('success', 'Die Gruppe wurde erfolgreich gelöscht.');
+            Session::flash('success', Translator::trans('admin.service_centers.flash.group_deleted'));
         } catch (Throwable $e) {
-            Session::flash('error', 'Fehler beim Löschen der Gruppe: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('admin.service_centers.flash.group_delete_error', ['message' => $e->getMessage()]));
         }
 
         Response::redirect('/admin/service-centers');

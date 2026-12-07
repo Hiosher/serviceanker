@@ -5,6 +5,7 @@ namespace App\Controllers\Api;
 
 use App\Core\Request;
 use App\Core\Response;
+use App\Core\Translator;
 use App\DTOs\MonitoringAlertDto;
 use App\Exceptions\AuthorizationException;
 use App\Exceptions\ValidationException;
@@ -77,7 +78,7 @@ final readonly class MonitoringAlertApiController
         } catch (ValidationException $e) {
             Response::jsonError($e->getMessage(), 422, $e->getErrors());
         } catch (Throwable) {
-            Response::jsonError('Interner Verarbeitungsfehler bei der Alarmverarbeitung.', 500);
+            Response::jsonError(Translator::trans('admin.services.api.monitoring_internal_err'), 500);
         }
     }
 }

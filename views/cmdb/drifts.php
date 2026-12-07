@@ -1,4 +1,5 @@
 <?php
+declare(strict_types=1);
 /**
  * @var string $pageTitle
  * @var list<\App\Models\CiDrift> $drifts
@@ -8,21 +9,21 @@
 ?>
 <div class="page-toolbar">
     <div class="page-toolbar-left">
-        <span class="badge badge-neutral"><?= (int) count($drifts) ?> Abweichungen</span>
+        <span class="badge badge-neutral"><?= _e('cmdb.drifts.count_badge', ['count' => count($drifts)]) ?></span>
     </div>
     <div class="page-toolbar-right action-group">
-        <a href="/cmdb" class="btn btn-outline btn-sm">Inventar (CMDB)</a>
-        <a href="/cmdb/baselines" class="btn btn-outline btn-sm">Baselines</a>
-        <a href="/cmdb/health" class="btn btn-outline btn-sm">Prüfregeln (Health)</a>
+        <a href="/cmdb" class="btn btn-outline btn-sm"><?= _e('cmdb.common.btn_inventory') ?></a>
+        <a href="/cmdb/baselines" class="btn btn-outline btn-sm"><?= _e('cmdb.common.btn_baselines') ?></a>
+        <a href="/cmdb/health" class="btn btn-outline btn-sm"><?= _e('cmdb.common.btn_health') ?></a>
     </div>
 </div>
 
 <div class="card filter-card mb-lg">
     <form method="get" action="/cmdb/drifts" class="filter-bar">
         <div class="form-group filter-field-search">
-            <label for="filter-ci">Nach Inventarobjekt (CI) filtern</label>
+            <label for="filter-ci"><?= _e('cmdb.drifts.filter_ci_label') ?></label>
             <select id="filter-ci" name="ci_id" class="form-control form-control-sm" data-submit-on-change="true">
-                <option value="">Alle Objekte mit Abweichung anzeigen</option>
+                <option value=""><?= _e('cmdb.drifts.filter_ci_all') ?></option>
                 <?php foreach ($allCis as $c): ?>
                     <option value="<?= (int) $c->id ?>" <?= $selectedCiId === $c->id ? 'selected' : '' ?>>
                         <?= e($c->ciNumber) ?> – <?= e($c->name) ?>
@@ -31,9 +32,9 @@
             </select>
         </div>
         <div class="filter-actions">
-            <button type="submit" class="btn btn-secondary btn-sm"><?= svg_icon('search') ?> Filtern</button>
+            <button type="submit" class="btn btn-secondary btn-sm"><?= svg_icon('search') ?> <?= _e('cmdb.common.btn_filter') ?></button>
             <?php if ($selectedCiId !== null): ?>
-                <a href="/cmdb/drifts" class="btn btn-outline btn-sm">Zurücksetzen</a>
+                <a href="/cmdb/drifts" class="btn btn-outline btn-sm"><?= _e('cmdb.common.btn_reset') ?></a>
             <?php endif; ?>
         </div>
     </form>
@@ -44,23 +45,27 @@
         <table class="table table-hover mb-0">
             <thead>
                 <tr>
-                    <th>Inventarobjekt (CI)</th>
-                    <th>Abweichungstyp</th>
-                    <th>Feld / Attribut</th>
-                    <th>Erwarteter Soll-Wert</th>
-                    <th>Erfasster Ist-Wert</th>
-                    <th>Erkannt am</th>
-                    <th>Status</th>
-                    <th class="text-right">Behebung &amp; Aktionen</th>
+                    <th><?= _e('cmdb.drifts.col_ci') ?></th>
+                    <th><?= _e('cmdb.drifts.col_drift_type') ?></th>
+                    <th><?= _e('cmdb.drifts.col_field') ?></th>
+                    <th><?= _e('cmdb.drifts.col_expected') ?></th>
+                    <th><?= _e('cmdb.drifts.col_actual') ?></th>
+                    <th><?= _e('cmdb.drifts.col_detected_at') ?></th>
+                    <th><?= _e('cmdb.drifts.col_status') ?></th>
+                    <th class="text-right"><?= _e('cmdb.drifts.col_actions') ?></th>
                 </tr>
             </thead>
             <tbody>
                 <?php if (empty($drifts)): ?>
                     <tr>
-                        <td colspan="8" class="empty-cell">Aktuell liegen keine offenen Konfigurationsabweichungen (Drifts) vor.</td>
+                        <td colspan="8" class="empty-cell"><?= _e('cmdb.drifts.empty') ?></td>
                     </tr>
                 <?php else: ?>
                     <?php foreach ($drifts as $drift): ?>
+                        <?php
+                        $expectedVal = (string) ($drift->expectedValue ?? '');
+                        $actualVal = (string) ($drift->actualValue ?? '');
+                        ?>
                         <tr>
                             <td>
                                 <a href="/cmdb/<?= (int) $drift->ciId ?>" class="text-mono fw-bold">
@@ -73,14 +78,14 @@
                                     <?= e($drift->driftType->label()) ?>
                                 </span>
                                 <?php if ($drift->baselineNumber): ?>
-                                    <div><small class="text-muted">Baseline: <?= e($drift->baselineNumber) ?></small></div>
+                                    <div><small class="text-muted"><?= _e('cmdb.drifts.baseline_prefix', ['number' => $drift->baselineNumber]) ?></small></div>
                                 <?php endif; ?>
                             </td>
                             <td><code><?= e($drift->fieldName) ?></code></td>
-                            <td class="text-danger"><del><?= e($drift->expectedValue ?: '(leer)') ?></del></td>
-                            <td class="text-success"><strong><?= e($drift->actualValue ?: '(leer)') ?></strong></td>
+                            <td class="text-danger"><del><?= e($expectedVal !== '' ? $expectedVal : __('cmdb.common.empty_value')) ?></del></td>
+                            <td class="text-success"><strong><?= e($actualVal !== '' ? $actualVal : __('cmdb.common.empty_value')) ?></strong></td>
                             <td class="text-muted">
-                                <?= e($drift->detectedAt->format('d.m.Y H:i')) ?>
+                                <?= e(format_datetime($drift->detectedAt)) ?>
                             </td>
                             <td>
                                 <span class="badge <?= e($drift->status->badgeClass()) ?>">
@@ -91,20 +96,20 @@
                                 <?php if (in_array($drift->status, [\App\Enums\CiDriftStatus::DETECTED, \App\Enums\CiDriftStatus::ACKNOWLEDGED], true) && (\App\Core\Session::hasPermission('cmdb.drift_manage') || \App\Core\Session::hasPermission('cmdb.manage'))): ?>
                                     <form method="post" action="/cmdb/drifts/<?= (int) $drift->id ?>/resolve" class="action-group">
                                         <?= \App\Core\Csrf::tokenField() ?>
-                                        <button type="submit" name="action" value="accepted" class="btn btn-outline btn-xs" title="Ist-Wert als neuen Soll-Standard akzeptieren">
-                                            Als Soll übernehmen
+                                        <button type="submit" name="action" value="accepted" class="btn btn-outline btn-xs" title="<?= _e('cmdb.drifts.btn_accept_title') ?>">
+                                            <?= _e('cmdb.drifts.btn_accept') ?>
                                         </button>
                                         <button type="submit" name="action" value="reverted" class="btn btn-danger btn-xs"
-                                                title="Wert im Inventarobjekt (CI) auf den erwarteten Soll-Wert zurücksetzen"
-                                                data-confirm="Möchtest du das Attribut im Inventarobjekt (CI) wirklich auf den Soll-Wert zurücksetzen?"
-                                                data-confirm-title="Wert zurücksetzen"
+                                                title="<?= _e('cmdb.drifts.btn_revert_title') ?>"
+                                                data-confirm="<?= _e('cmdb.drifts.confirm_revert_msg') ?>"
+                                                data-confirm-title="<?= _e('cmdb.drifts.confirm_revert_title') ?>"
                                                 data-confirm-type="danger"
-                                                data-confirm-btn="Zurücksetzen">
-                                            Zurücksetzen
+                                                data-confirm-btn="<?= _e('cmdb.drifts.confirm_revert_btn') ?>">
+                                            <?= _e('cmdb.drifts.btn_revert') ?>
                                         </button>
                                     </form>
                                 <?php else: ?>
-                                    <small class="text-muted">Behoben durch <?= e($drift->resolvedByName ?? 'System') ?></small>
+                                    <small class="text-muted"><?= _e('cmdb.drifts.resolved_by', ['name' => $drift->resolvedByName ?? __('cmdb.common.system_fallback')]) ?></small>
                                 <?php endif; ?>
                             </td>
                         </tr>

@@ -2,6 +2,7 @@
  * Ticket Deflection (Meilenstein 4)
  * Asynchrone Vorschläge aus der Wissensdatenbank während der Titeleingabe
  */
+import { t } from './i18n.js';
 export function initTicketDeflection(inputSelector = '#title', containerSelector = '#deflection-suggestions') {
     const titleInput = document.querySelector(inputSelector);
     const container = document.querySelector(containerSelector);
@@ -47,8 +48,8 @@ function renderSuggestions(container, suggestions) {
     let html = `
         <div class="deflection-box card mb-4 border-info">
             <div class="card-header bg-light-info d-flex justify-content-between align-items-center py-2">
-                <span><strong>Vorschläge aus der Wissensdatenbank</strong></span>
-                <button type="button" class="btn btn-sm btn-link text-muted btn-deflection-close" aria-label="Schließen"><svg class="icon" style="width:14px;height:14px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+                <span><strong>${escapeHtml(t('deflection.heading', {}, 'Vorschläge aus der Wissensdatenbank'))}</strong></span>
+                <button type="button" class="btn btn-sm btn-link text-muted btn-deflection-close" aria-label="${escapeHtml(t('common.close', {}, 'Schließen'))}"><svg class="icon" style="width:14px;height:14px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
             </div>
             <div class="card-body p-2">
                 <ul class="list-group list-group-flush">

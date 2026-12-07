@@ -39,47 +39,47 @@ $drillPendingUrl = '/tickets?' . http_build_query(array_merge($baseCenterParams,
 <!-- 1. Einheitliche Seiten-Aktionsleiste -->
 <div class="page-toolbar">
     <div class="page-toolbar-left">
-        <span class="badge badge-neutral"><?= e($stats['total']) ?> Tickets</span>
+        <span class="badge badge-neutral"><?= _e('tickets.index.count_badge', ['count' => $stats['total']]) ?></span>
     </div>
     <?php if (\App\Core\Session::hasPermission('ticket.create')): ?>
         <div class="page-toolbar-right action-group">
-            <a href="/tickets/create-request" class="btn btn-outline btn-sm">Anfrage stellen</a>
-            <a href="/tickets/create-incident" class="btn btn-primary btn-sm"><?= svg_icon('plus') ?> Störung melden</a>
+            <a href="/tickets/create-request" class="btn btn-outline btn-sm"><?= _e('tickets.index.btn_create_request') ?></a>
+            <a href="/tickets/create-incident" class="btn btn-primary btn-sm"><?= svg_icon('plus') ?> <?= _e('tickets.index.btn_create_incident') ?></a>
         </div>
     <?php endif; ?>
 </div>
 
 <!-- 2. Einzeilige Kennzahlen-Leiste mit direktem 1-Klick-Drilldown -->
 <div class="card stat-bar mb-md">
-    <a href="<?= e($drillAllUrl) ?>" class="stat-bar-item <?= (empty($filter->type) && empty($filter->activityFilter) && empty($filter->status)) ? 'active' : '' ?>" title="Alle Tickets anzeigen (Filter aufheben)">
-        <span class="stat-bar-label">Tickets gesamt</span>
+    <a href="<?= e($drillAllUrl) ?>" class="stat-bar-item <?= (empty($filter->type) && empty($filter->activityFilter) && empty($filter->status)) ? 'active' : '' ?>" title="<?= _e('tickets.index.stat_total_title') ?>">
+        <span class="stat-bar-label"><?= _e('tickets.index.stat_total_label') ?></span>
         <div class="stat-bar-metric">
             <span class="stat-bar-value"><?= e($stats['total']) ?></span>
-            <span class="stat-bar-meta"><?= $canViewAll ? 'Alle Tickets' : 'Deine Tickets' ?></span>
+            <span class="stat-bar-meta"><?= $canViewAll ? _e('tickets.index.stat_total_meta_all') : _e('tickets.index.stat_total_meta_mine') ?></span>
         </div>
     </a>
     <div class="stat-bar-divider"></div>
-    <a href="<?= e($drillIncidentsUrl) ?>" class="stat-bar-item <?= ($filter->type === TicketType::INCIDENT) ? 'active' : '' ?>" title="Klick: Nur Störungen anzeigen">
-        <span class="stat-bar-label">Offene Störungen</span>
+    <a href="<?= e($drillIncidentsUrl) ?>" class="stat-bar-item <?= ($filter->type === TicketType::INCIDENT) ? 'active' : '' ?>" title="<?= _e('tickets.index.stat_incidents_title') ?>">
+        <span class="stat-bar-label"><?= _e('tickets.index.stat_incidents_label') ?></span>
         <div class="stat-bar-metric">
             <span class="stat-bar-value stat-bar-value-danger"><?= e($stats['open_incidents']) ?></span>
-            <span class="stat-bar-meta">In Bearbeitung</span>
+            <span class="stat-bar-meta"><?= _e('tickets.index.stat_incidents_meta') ?></span>
         </div>
     </a>
     <div class="stat-bar-divider"></div>
-    <a href="<?= e($drillRequestsUrl) ?>" class="stat-bar-item <?= ($filter->type === TicketType::SERVICE_REQUEST) ? 'active' : '' ?>" title="Klick: Nur Serviceanfragen anzeigen">
-        <span class="stat-bar-label">Offene Anfragen</span>
+    <a href="<?= e($drillRequestsUrl) ?>" class="stat-bar-item <?= ($filter->type === TicketType::SERVICE_REQUEST) ? 'active' : '' ?>" title="<?= _e('tickets.index.stat_requests_title') ?>">
+        <span class="stat-bar-label"><?= _e('tickets.index.stat_requests_label') ?></span>
         <div class="stat-bar-metric">
             <span class="stat-bar-value stat-bar-value-primary"><?= e($stats['open_requests']) ?></span>
-            <span class="stat-bar-meta">Serviceanfragen</span>
+            <span class="stat-bar-meta"><?= _e('tickets.index.stat_requests_meta') ?></span>
         </div>
     </a>
     <div class="stat-bar-divider"></div>
-    <a href="<?= e($drillPendingUrl) ?>" class="stat-bar-item <?= ($filter->activityFilter === 'waiting_on_others') ? 'active' : '' ?>" title="Klick: Tickets mit pausierter Frist anzeigen">
-        <span class="stat-bar-label">Frist pausiert</span>
+    <a href="<?= e($drillPendingUrl) ?>" class="stat-bar-item <?= ($filter->activityFilter === 'waiting_on_others') ? 'active' : '' ?>" title="<?= _e('tickets.index.stat_pending_title') ?>">
+        <span class="stat-bar-label"><?= _e('tickets.index.stat_pending_label') ?></span>
         <div class="stat-bar-metric">
             <span class="stat-bar-value stat-bar-value-warning"><?= e($stats['pending']) ?></span>
-            <span class="stat-bar-meta">Warten auf Rückmeldung</span>
+            <span class="stat-bar-meta"><?= _e('tickets.index.stat_pending_meta') ?></span>
         </div>
     </a>
 </div>
@@ -88,20 +88,20 @@ $drillPendingUrl = '/tickets?' . http_build_query(array_merge($baseCenterParams,
 <div class="card filter-card mb-md">
     <form method="get" action="/tickets" class="filter-bar">
         <div class="form-group filter-field-search">
-            <label for="filter-q">Suche</label>
+            <label for="filter-q"><?= _e('tickets.index.filter_search_label') ?></label>
             <input type="text" id="filter-q" name="q" class="form-control form-control-sm"
                    value="<?= e($filter->searchQuery ?? '') ?>"
-                   placeholder="Suchbegriff oder Nummer…">
+                   placeholder="<?= _e('tickets.index.filter_search_placeholder') ?>">
         </div>
 
         <?php if (!empty($userCenters) && count($userCenters) > 1): ?>
             <div class="form-group filter-field">
-                <label for="filter-center">Service-Center</label>
+                <label for="filter-center"><?= _e('tickets.index.filter_center_label') ?></label>
                 <select id="filter-center" name="center_id" class="form-control form-control-sm" data-submit-on-change="true">
-                    <option value="">Alle meine Center</option>
+                    <option value=""><?= _e('tickets.index.filter_center_all') ?></option>
                     <?php foreach ($userCenters as $uc): ?>
                         <option value="<?= e($uc->id) ?>" <?= ($selectedCenterId === $uc->id) ? 'selected' : '' ?>>
-                            <?= e($uc->name) ?> (<?= e($uc->codePrefix) ?>)<?= $uc->isConfidential ? ' (Vertraulich)' : '' ?>
+                            <?= e($uc->name) ?> (<?= e($uc->codePrefix) ?>)<?= $uc->isConfidential ? _e('tickets.common.confidential_suffix') : '' ?>
                         </option>
                     <?php endforeach; ?>
                 </select>
@@ -109,9 +109,9 @@ $drillPendingUrl = '/tickets?' . http_build_query(array_merge($baseCenterParams,
         <?php endif; ?>
 
         <div class="form-group filter-field">
-            <label for="filter-type">Typ</label>
+            <label for="filter-type"><?= _e('tickets.index.filter_type_label') ?></label>
             <select id="filter-type" name="type" class="form-control form-control-sm" data-submit-on-change="true">
-                <option value="">Alle Typen</option>
+                <option value=""><?= _e('tickets.index.filter_type_all') ?></option>
                 <?php foreach ([TicketType::INCIDENT, TicketType::SERVICE_REQUEST] as $t): ?>
                     <option value="<?= e($t->value) ?>" <?= $filter->type === $t ? 'selected' : '' ?>>
                         <?= e($t->label()) ?>
@@ -121,9 +121,9 @@ $drillPendingUrl = '/tickets?' . http_build_query(array_merge($baseCenterParams,
         </div>
 
         <div class="form-group filter-field">
-            <label for="filter-status">Status</label>
+            <label for="filter-status"><?= _e('tickets.index.filter_status_label') ?></label>
             <select id="filter-status" name="status" class="form-control form-control-sm" data-submit-on-change="true">
-                <option value="">Alle Status</option>
+                <option value=""><?= _e('tickets.index.filter_status_all') ?></option>
                 <?php foreach (TicketStatus::cases() as $s): ?>
                     <option value="<?= e($s->value) ?>" <?= $filter->status === $s ? 'selected' : '' ?>>
                         <?= e($s->label()) ?>
@@ -133,9 +133,9 @@ $drillPendingUrl = '/tickets?' . http_build_query(array_merge($baseCenterParams,
         </div>
 
         <div class="form-group filter-field">
-            <label for="filter-priority">Priorität</label>
+            <label for="filter-priority"><?= _e('tickets.index.filter_priority_label') ?></label>
             <select id="filter-priority" name="priority" class="form-control form-control-sm" data-submit-on-change="true">
-                <option value="">Alle Prioritäten</option>
+                <option value=""><?= _e('tickets.index.filter_priority_all') ?></option>
                 <?php foreach (Priority::cases() as $p): ?>
                     <option value="<?= e($p->value) ?>" <?= $filter->priority === $p ? 'selected' : '' ?>>
                         <?= e($p->label()) ?>
@@ -145,13 +145,13 @@ $drillPendingUrl = '/tickets?' . http_build_query(array_merge($baseCenterParams,
         </div>
 
         <div class="form-group filter-field">
-            <label for="filter-sort">Sortierung</label>
+            <label for="filter-sort"><?= _e('tickets.index.filter_sort_label') ?></label>
             <select id="filter-sort" name="sort_by" class="form-control form-control-sm" data-submit-on-change="true">
-                <option value="updated_at" <?= ($filter->sortBy ?? 'updated_at') === 'updated_at' ? 'selected' : '' ?>>Zuletzt aktualisiert</option>
-                <option value="created_at" <?= ($filter->sortBy ?? '') === 'created_at' ? 'selected' : '' ?>>Erstelldatum</option>
-                <option value="priority" <?= ($filter->sortBy ?? '') === 'priority' ? 'selected' : '' ?>>Priorität</option>
-                <option value="due_date" <?= ($filter->sortBy ?? '') === 'due_date' ? 'selected' : '' ?>>Lösungsfrist</option>
-                <option value="number" <?= ($filter->sortBy ?? '') === 'number' ? 'selected' : '' ?>>Ticketnummer</option>
+                <option value="updated_at" <?= ($filter->sortBy ?? 'updated_at') === 'updated_at' ? 'selected' : '' ?>><?= _e('tickets.index.sort_updated_at') ?></option>
+                <option value="created_at" <?= ($filter->sortBy ?? '') === 'created_at' ? 'selected' : '' ?>><?= _e('tickets.index.sort_created_at') ?></option>
+                <option value="priority" <?= ($filter->sortBy ?? '') === 'priority' ? 'selected' : '' ?>><?= _e('tickets.index.sort_priority') ?></option>
+                <option value="due_date" <?= ($filter->sortBy ?? '') === 'due_date' ? 'selected' : '' ?>><?= _e('tickets.index.sort_due_date') ?></option>
+                <option value="number" <?= ($filter->sortBy ?? '') === 'number' ? 'selected' : '' ?>><?= _e('tickets.index.sort_number') ?></option>
             </select>
         </div>
 
@@ -160,9 +160,9 @@ $drillPendingUrl = '/tickets?' . http_build_query(array_merge($baseCenterParams,
         <?php endif; ?>
 
         <div class="filter-actions">
-            <button type="submit" class="btn btn-secondary btn-sm"><?= svg_icon('search') ?> Filtern</button>
+            <button type="submit" class="btn btn-secondary btn-sm"><?= svg_icon('search') ?> <?= _e('tickets.index.btn_filter') ?></button>
             <?php if ($hasActiveFilters): ?>
-                <a href="/tickets?reset=1" class="btn btn-outline btn-sm">Zurücksetzen</a>
+                <a href="/tickets?reset=1" class="btn btn-outline btn-sm"><?= _e('tickets.index.btn_reset') ?></a>
             <?php endif; ?>
         </div>
     </form>
@@ -203,26 +203,26 @@ $buildSortUrl = function(string $column) use ($currentParams, $filter): string {
 <!-- Quick-Filter & Direkte Inline-Schnellsuche -->
 <div class="activity-quick-filters mb-md" style="display:flex;gap:0.75rem;flex-wrap:wrap;align-items:center;justify-content:space-between;">
     <div style="display:flex;gap:0.5rem;flex-wrap:wrap;align-items:center;">
-        <span class="text-muted" style="font-size:0.85rem;font-weight:600;margin-right:0.25rem;">Ansicht:</span>
+        <span class="text-muted" style="font-size:0.85rem;font-weight:600;margin-right:0.25rem;"><?= _e('tickets.index.view_label') ?></span>
         <a href="/tickets?<?= http_build_query(array_merge($currentParamsWithoutActivity, ['activity' => ''])) ?>" 
            class="btn btn-sm <?= empty($filter->activityFilter) ? 'btn-primary' : 'btn-outline' ?>"
-           title="Alle Tickets anzeigen (Ansichtsfilter aufheben)">
-            Alle Tickets
+           title="<?= _e('tickets.index.view_all_title') ?>">
+            <?= _e('tickets.index.view_all') ?>
         </a>
         <a href="/tickets?<?= http_build_query(array_merge($currentParamsWithoutActivity, ['activity' => 'needs_attention'])) ?>" 
            class="btn btn-sm <?= $filter->activityFilter === 'needs_attention' ? 'btn-primary' : 'btn-outline' ?>"
-           title="Tickets mit neuen Antworten oder ungelesenen Aktivitäten">
-            <?= \App\Core\IconHelper::render('zap', ['style' => 'width:13px;height:13px;vertical-align:-2px;margin-right:4px;']) ?>Aktion erforderlich
+           title="<?= _e('tickets.index.view_needs_attention_title') ?>">
+            <?= \App\Core\IconHelper::render('zap', ['style' => 'width:13px;height:13px;vertical-align:-2px;margin-right:4px;']) ?><?= _e('tickets.index.view_needs_attention') ?>
         </a>
         <a href="/tickets?<?= http_build_query(array_merge($currentParamsWithoutActivity, ['activity' => 'waiting_on_others'])) ?>" 
            class="btn btn-sm <?= $filter->activityFilter === 'waiting_on_others' ? 'btn-primary' : 'btn-outline' ?>"
-           title="Tickets im Status Warten auf... ohne neue Kundenantwort">
-            <?= \App\Core\IconHelper::render('hourglass', ['style' => 'width:13px;height:13px;vertical-align:-2px;margin-right:4px;']) ?>Warten auf Rückmeldung
+           title="<?= _e('tickets.index.view_waiting_title') ?>">
+            <?= \App\Core\IconHelper::render('hourglass', ['style' => 'width:13px;height:13px;vertical-align:-2px;margin-right:4px;']) ?><?= _e('tickets.index.view_waiting') ?>
         </a>
         <a href="/tickets?<?= http_build_query(array_merge($currentParamsWithoutActivity, ['activity' => 'unread'])) ?>" 
            class="btn btn-sm <?= $filter->activityFilter === 'unread' ? 'btn-primary' : 'btn-outline' ?>"
-           title="Vom Bearbeiter noch ungelesene Änderungen">
-            <?= \App\Core\IconHelper::render('inbox', ['style' => 'width:13px;height:13px;vertical-align:-2px;margin-right:4px;']) ?>Ungelesen
+           title="<?= _e('tickets.index.view_unread_title') ?>">
+            <?= \App\Core\IconHelper::render('inbox', ['style' => 'width:13px;height:13px;vertical-align:-2px;margin-right:4px;']) ?><?= _e('tickets.index.view_unread') ?>
         </a>
     </div>
 
@@ -236,13 +236,13 @@ $buildSortUrl = function(string $column) use ($currentParams, $filter): string {
                 <?= \App\Core\IconHelper::render('search', ['style' => 'width:13px;height:13px;color:var(--text-muted);']) ?>
             </span>
             <input type="text" name="q" id="table-quick-search-input" class="inline-search-input"
-                   placeholder="Schnellsuche ( / )" value="<?= e($filter->searchQuery ?? '') ?>"
-                   autocomplete="off" aria-label="Schnellsuche nach Nummer oder Betreff"
+                   placeholder="<?= _e('tickets.index.quick_search_placeholder') ?>" value="<?= e($filter->searchQuery ?? '') ?>"
+                   autocomplete="off" aria-label="<?= _e('tickets.index.quick_search_aria') ?>"
                    list="recent-ticket-searches">
             <datalist id="recent-ticket-searches"></datalist>
             <?php if (!empty($filter->searchQuery)): ?>
                 <a href="/tickets?<?= http_build_query(array_merge($searchBaseParams, ['q' => ''])) ?>"
-                   class="inline-search-clear" title="Suche zurücksetzen">&times;</a>
+                   class="inline-search-clear" title="<?= _e('tickets.index.quick_search_reset_title') ?>">&times;</a>
             <?php endif; ?>
         </div>
     </form>
@@ -252,12 +252,12 @@ $buildSortUrl = function(string $column) use ($currentParams, $filter): string {
 <section class="card">
     <div class="card-header flex-between">
         <div style="display:flex;align-items:center;gap:0.75rem;flex-wrap:wrap;">
-            <span class="badge badge-neutral"><?= e(count($tickets)) ?> Tickets</span>
+            <span class="badge badge-neutral"><?= _e('tickets.index.count_badge', ['count' => count($tickets)]) ?></span>
             <?php if (!empty($filter->searchQuery)): ?>
                 <span class="text-muted" style="font-size:0.85rem;display:inline-flex;align-items:center;gap:0.4rem;">
-                    Suche: <strong>&ldquo;<?= e($filter->searchQuery) ?>&rdquo;</strong>
+                    <?= _e('tickets.index.active_search_label') ?> <strong>&ldquo;<?= e($filter->searchQuery) ?>&rdquo;</strong>
                     <a href="/tickets?<?= http_build_query(array_merge($searchBaseParams, ['q' => ''])) ?>"
-                       class="inline-search-clear" style="position:static;font-size:1.05rem;" title="Suche leeren">&times;</a>
+                       class="inline-search-clear" style="position:static;font-size:1.05rem;" title="<?= _e('tickets.index.quick_search_clear_title') ?>">&times;</a>
                 </span>
             <?php endif; ?>
         </div>
@@ -268,48 +268,48 @@ $buildSortUrl = function(string $column) use ($currentParams, $filter): string {
             <thead>
                 <tr>
                     <th class="th-sortable">
-                        <a href="<?= e($buildSortUrl('number')) ?>" class="th-sort-link <?= ($filter->sortBy === 'number') ? 'active' : '' ?>" title="Nach Ticketnummer sortieren">
-                            Nummer &amp; Center
+                        <a href="<?= e($buildSortUrl('number')) ?>" class="th-sort-link <?= ($filter->sortBy === 'number') ? 'active' : '' ?>" title="<?= _e('tickets.index.th_number_sort_title') ?>">
+                            <?= _e('tickets.index.th_number_center') ?>
                             <span class="sort-indicator"><?= ($filter->sortBy === 'number') ? ($filter->sortOrder === 'asc' ? svg_icon('arrow-up') : svg_icon('arrow-down')) : svg_icon('chevrons-up-down') ?></span>
                         </a>
                     </th>
-                    <th>Typ</th>
-                    <th>Betreff &amp; Kategorie</th>
+                    <th><?= _e('tickets.index.th_type') ?></th>
+                    <th><?= _e('tickets.index.th_subject_category') ?></th>
                     <th class="th-sortable">
-                        <a href="<?= e($buildSortUrl('priority')) ?>" class="th-sort-link <?= ($filter->sortBy === 'priority') ? 'active' : '' ?>" title="Nach Priorität sortieren">
-                            Priorität
+                        <a href="<?= e($buildSortUrl('priority')) ?>" class="th-sort-link <?= ($filter->sortBy === 'priority') ? 'active' : '' ?>" title="<?= _e('tickets.index.th_priority_sort_title') ?>">
+                            <?= _e('tickets.index.th_priority') ?>
                             <span class="sort-indicator"><?= ($filter->sortBy === 'priority') ? ($filter->sortOrder === 'asc' ? svg_icon('arrow-up') : svg_icon('arrow-down')) : svg_icon('chevrons-up-down') ?></span>
                         </a>
                     </th>
                     <th class="th-sortable">
-                        <a href="<?= e($buildSortUrl('status')) ?>" class="th-sort-link <?= ($filter->sortBy === 'status') ? 'active' : '' ?>" title="Nach Status sortieren">
-                            Status &amp; Aktivität
+                        <a href="<?= e($buildSortUrl('status')) ?>" class="th-sort-link <?= ($filter->sortBy === 'status') ? 'active' : '' ?>" title="<?= _e('tickets.index.th_status_sort_title') ?>">
+                            <?= _e('tickets.index.th_status_activity') ?>
                             <span class="sort-indicator"><?= ($filter->sortBy === 'status') ? ($filter->sortOrder === 'asc' ? svg_icon('arrow-up') : svg_icon('arrow-down')) : svg_icon('chevrons-up-down') ?></span>
                         </a>
                     </th>
                     <th class="th-sortable">
-                        <a href="<?= e($buildSortUrl('due_date')) ?>" class="th-sort-link <?= ($filter->sortBy === 'due_date') ? 'active' : '' ?>" title="Nach Lösungsfrist sortieren">
-                            Frist
+                        <a href="<?= e($buildSortUrl('due_date')) ?>" class="th-sort-link <?= ($filter->sortBy === 'due_date') ? 'active' : '' ?>" title="<?= _e('tickets.index.th_due_sort_title') ?>">
+                            <?= _e('tickets.index.th_due') ?>
                             <span class="sort-indicator"><?= ($filter->sortBy === 'due_date') ? ($filter->sortOrder === 'asc' ? svg_icon('arrow-up') : svg_icon('arrow-down')) : svg_icon('chevrons-up-down') ?></span>
                         </a>
                     </th>
-                    <th>Melder</th>
-                    <th>Bearbeiter</th>
+                    <th><?= _e('tickets.index.th_requester') ?></th>
+                    <th><?= _e('tickets.index.th_assignee') ?></th>
                     <th class="th-sortable">
-                        <a href="<?= e($buildSortUrl('updated_at')) ?>" class="th-sort-link <?= ($filter->sortBy === 'updated_at' || empty($filter->sortBy)) ? 'active' : '' ?>" title="Nach Aktualisierung sortieren">
-                            Aktualisiert
+                        <a href="<?= e($buildSortUrl('updated_at')) ?>" class="th-sort-link <?= ($filter->sortBy === 'updated_at' || empty($filter->sortBy)) ? 'active' : '' ?>" title="<?= _e('tickets.index.th_updated_sort_title') ?>">
+                            <?= _e('tickets.index.th_updated') ?>
                             <span class="sort-indicator"><?= ($filter->sortBy === 'updated_at' || empty($filter->sortBy)) ? ($filter->sortOrder === 'asc' ? svg_icon('arrow-up') : svg_icon('arrow-down')) : svg_icon('chevrons-up-down') ?></span>
                         </a>
                     </th>
-                    <th>Aktion</th>
+                    <th><?= _e('tickets.index.th_action') ?></th>
                 </tr>
             </thead>
             <tbody>
                 <?php if ($tickets === []): ?>
                     <tr>
                         <td colspan="10" class="text-center text-muted" style="padding:2.5rem 1rem;">
-                            <div style="font-size:1.05rem;margin-bottom:0.35rem;">Keine Tickets gefunden.</div>
-                            <div style="font-size:0.85rem;">Passe die Filter an oder setze diese zurück.</div>
+                            <div style="font-size:1.05rem;margin-bottom:0.35rem;"><?= _e('tickets.index.empty_title') ?></div>
+                            <div style="font-size:0.85rem;"><?= _e('tickets.index.empty_hint') ?></div>
                         </td>
                     </tr>
                 <?php else: ?>
@@ -330,20 +330,20 @@ $buildSortUrl = function(string $column) use ($currentParams, $filter): string {
                             data-href="/tickets/<?= e($ticket->id) ?>"
                             tabindex="0"
                             role="link"
-                            aria-label="Ticket <?= e($ticket->ticketNumber) ?>: <?= e($ticket->title) ?>">
+                            aria-label="<?= _e('tickets.index.row_aria', ['number' => $ticket->ticketNumber, 'title' => $ticket->title]) ?>">
                             <td class="text-mono">
                                 <div style="display:flex;flex-direction:column;gap:3px;">
                                     <div style="display:flex;align-items:center;gap:6px;">
                                         <?php if ($ticket->hasUnreadUpdate): ?>
-                                            <span class="unread-dot" title="Ungelesene neue Aktivität"></span>
+                                            <span class="unread-dot" title="<?= _e('tickets.index.unread_dot_title') ?>"></span>
                                         <?php endif; ?>
                                         <a href="/tickets/<?= e($ticket->id) ?>" class="ticket-link">
                                             <strong><?= e($ticket->ticketNumber) ?></strong>
                                         </a>
                                     </div>
                                     <div>
-                                        <span class="badge-center" title="Service-Center: <?= e($ticket->serviceCenterName ?? 'IT') ?>">
-                                            <?= e($ticket->serviceCenterName ?? 'IT') ?>
+                                        <span class="badge-center" title="<?= _e('tickets.index.center_title', ['name' => $ticket->serviceCenterName ?? __('tickets.common.default_center')]) ?>">
+                                            <?= e($ticket->serviceCenterName ?? __('tickets.common.default_center')) ?>
                                         </span>
                                     </div>
                                 </div>
@@ -360,7 +360,7 @@ $buildSortUrl = function(string $column) use ($currentParams, $filter): string {
                                 <div class="text-muted" style="font-size:0.78rem;">
                                     <?= e($ticket->category) ?>
                                     <?php if ($ticket->catalogItemName !== null): ?>
-                                        &bull; Katalog: <strong><?= e($ticket->catalogItemName) ?></strong>
+                                        &bull; <?= _e('tickets.index.catalog_prefix') ?> <strong><?= e($ticket->catalogItemName) ?></strong>
                                     <?php endif; ?>
                                 </div>
                             </td>
@@ -373,29 +373,29 @@ $buildSortUrl = function(string $column) use ($currentParams, $filter): string {
                                 <?php $status = $ticket->status; require dirname(__DIR__) . '/partials/status_badge.php'; ?>
                                 <?php if ($ticket->hasCustomerResponse()): ?>
                                     <div style="margin-top:4px;">
-                                        <span class="badge badge-success" style="font-size:0.70rem;letter-spacing:0.02em;" title="Letzte Rückmeldung vom Melder oder extern per E-Mail">
-                                            <?= \App\Core\IconHelper::render('check', ['style' => 'width:11px;height:11px;vertical-align:-1px;margin-right:2px;']) ?>Kundenantwort
+                                        <span class="badge badge-success" style="font-size:0.70rem;letter-spacing:0.02em;" title="<?= _e('tickets.index.badge_customer_response_title') ?>">
+                                            <?= \App\Core\IconHelper::render('check', ['style' => 'width:11px;height:11px;vertical-align:-1px;margin-right:2px;']) ?><?= _e('tickets.index.badge_customer_response') ?>
                                         </span>
                                     </div>
                                 <?php elseif ($ticket->isWaitingForResponse()): ?>
                                     <div style="margin-top:4px;">
-                                        <span class="badge badge-warning" style="font-size:0.70rem;letter-spacing:0.02em;" title="Warten auf Rückmeldung des Melders">
-                                            <?= \App\Core\IconHelper::render('hourglass', ['style' => 'width:11px;height:11px;vertical-align:-1px;margin-right:2px;']) ?>Warten auf Antwort
+                                        <span class="badge badge-warning" style="font-size:0.70rem;letter-spacing:0.02em;" title="<?= _e('tickets.index.badge_waiting_response_title') ?>">
+                                            <?= \App\Core\IconHelper::render('hourglass', ['style' => 'width:11px;height:11px;vertical-align:-1px;margin-right:2px;']) ?><?= _e('tickets.index.badge_waiting_response') ?>
                                         </span>
                                     </div>
                                 <?php endif; ?>
                             </td>
                             <td class="text-mono" style="font-size:0.78rem;">
                                 <?php if ($ticket->isSlaExempt): ?>
-                                    <span class="text-muted" title="Fristfrei (keine SLA-Frist)">–</span>
+                                    <span class="text-muted" title="<?= _e('tickets.index.sla_exempt_title') ?>">–</span>
                                 <?php elseif ($ticket->slaBreachedAt !== null): ?>
-                                    <span class="badge badge-danger">Frist überschritten</span>
+                                    <span class="badge badge-danger"><?= _e('tickets.index.sla_breached') ?></span>
                                 <?php elseif ($ticket->isSlaPaused()): ?>
-                                    <span class="badge badge-warning">Pausiert</span>
+                                    <span class="badge badge-warning"><?= _e('tickets.index.sla_paused') ?></span>
                                 <?php elseif ($ticket->slaWarningSentAt !== null): ?>
-                                    <span class="badge badge-warning">Bald fällig</span>
+                                    <span class="badge badge-warning"><?= _e('tickets.index.sla_warning') ?></span>
                                 <?php elseif ($ticket->resolutionDueAt !== null): ?>
-                                    <?= e(\App\Core\View::formatLocal($ticket->resolutionDueAt, 'd.m.Y H:i')) ?>
+                                    <?= e(format_datetime($ticket->resolutionDueAt)) ?>
                                 <?php else: ?>
                                     –
                                 <?php endif; ?>
@@ -406,21 +406,21 @@ $buildSortUrl = function(string $column) use ($currentParams, $filter): string {
                                     <div class="text-muted" style="font-size:0.75rem;"><?= e($ticket->requesterDepartment) ?></div>
                                 <?php endif; ?>
                             </td>
-                            <td><?= e($ticket->assignedAgentName ?? '– Offen –') ?></td>
+                            <td><?= e($ticket->assignedAgentName ?? __('tickets.common.open_unassigned')) ?></td>
                             <td class="text-mono" style="font-size:0.78rem;">
-                                <div><?= e(\App\Core\View::formatLocal($ticket->effectiveLastActivityAt(), 'd.m.Y H:i')) ?></div>
+                                <div><?= e(format_datetime($ticket->effectiveLastActivityAt())) ?></div>
                                 <?php if ($ticket->lastActivityAuthorName !== null): ?>
                                     <div class="text-muted" style="font-size:0.72rem;">
-                                        <?= $ticket->lastActivityIsRequester ? 'Melder' : 'Support' ?>: <?= e($ticket->lastActivityAuthorName) ?>
+                                        <?= $ticket->lastActivityIsRequester ? _e('tickets.index.author_requester') : _e('tickets.index.author_support') ?>: <?= e($ticket->lastActivityAuthorName) ?>
                                     </div>
                                 <?php else: ?>
                                     <div class="text-muted" style="font-size:0.72rem;">
-                                        Erstellt: <?= e(\App\Core\View::formatLocal($ticket->createdAt, 'd.m.Y')) ?>
+                                        <?= _e('tickets.index.created_prefix', ['date' => format_date($ticket->createdAt)]) ?>
                                     </div>
                                 <?php endif; ?>
                             </td>
                             <td>
-                                <a href="/tickets/<?= e($ticket->id) ?>" class="btn btn-outline btn-sm">Öffnen</a>
+                                <a href="/tickets/<?= e($ticket->id) ?>" class="btn btn-outline btn-sm"><?= _e('tickets.index.btn_open') ?></a>
                             </td>
                         </tr>
                     <?php endforeach; ?>

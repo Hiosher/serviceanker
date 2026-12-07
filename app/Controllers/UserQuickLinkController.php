@@ -6,6 +6,7 @@ namespace App\Controllers;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
+use App\Core\Translator;
 use App\DTOs\QuickLinkCreateDto;
 use App\DTOs\QuickLinkUpdateDto;
 use App\Exceptions\ValidationException;
@@ -22,7 +23,7 @@ final readonly class UserQuickLinkController
     {
         $userId = (int) Session::get('user_id', 0);
         if ($userId <= 0) {
-            Response::jsonError('Nicht authentifiziert.', 401);
+            Response::jsonError(Translator::trans('portal.messages.unauthenticated'), 401);
             return;
         }
 
@@ -36,7 +37,7 @@ final readonly class UserQuickLinkController
     {
         $userId = (int) Session::get('user_id', 0);
         if ($userId <= 0) {
-            Response::jsonError('Nicht authentifiziert.', 401);
+            Response::jsonError(Translator::trans('portal.messages.unauthenticated'), 401);
             return;
         }
 
@@ -59,7 +60,7 @@ final readonly class UserQuickLinkController
         } catch (ValidationException $e) {
             Response::jsonError($e->getMessage(), 422);
         } catch (Throwable $e) {
-            Response::jsonError('Fehler beim Anlegen des Schnellzugriffs: ' . $e->getMessage(), 500);
+            Response::jsonError(Translator::trans('portal.messages.quick_link_create_error', ['message' => $e->getMessage()]), 500);
         }
     }
 
@@ -67,7 +68,7 @@ final readonly class UserQuickLinkController
     {
         $userId = (int) Session::get('user_id', 0);
         if ($userId <= 0) {
-            Response::jsonError('Nicht authentifiziert.', 401);
+            Response::jsonError(Translator::trans('portal.messages.unauthenticated'), 401);
             return;
         }
 
@@ -94,7 +95,7 @@ final readonly class UserQuickLinkController
         } catch (ValidationException $e) {
             Response::jsonError($e->getMessage(), 422);
         } catch (Throwable $e) {
-            Response::jsonError('Fehler beim Aktualisieren: ' . $e->getMessage(), 500);
+            Response::jsonError(Translator::trans('portal.messages.quick_link_update_error', ['message' => $e->getMessage()]), 500);
         }
     }
 
@@ -102,7 +103,7 @@ final readonly class UserQuickLinkController
     {
         $userId = (int) Session::get('user_id', 0);
         if ($userId <= 0) {
-            Response::jsonError('Nicht authentifiziert.', 401);
+            Response::jsonError(Translator::trans('portal.messages.unauthenticated'), 401);
             return;
         }
 
@@ -111,13 +112,13 @@ final readonly class UserQuickLinkController
         try {
             $deleted = $this->quickLinkService->deleteQuickLink($id, $userId, $userId);
             if (!$deleted) {
-                Response::jsonError('Schnellzugriff nicht gefunden oder keine Berechtigung.', 404);
+                Response::jsonError(Translator::trans('portal.messages.quick_link_not_found'), 404);
                 return;
             }
 
             Response::jsonSuccess([]);
         } catch (Throwable $e) {
-            Response::jsonError('Fehler beim Entfernen: ' . $e->getMessage(), 500);
+            Response::jsonError(Translator::trans('portal.messages.quick_link_delete_error', ['message' => $e->getMessage()]), 500);
         }
     }
 
@@ -125,13 +126,13 @@ final readonly class UserQuickLinkController
     {
         $userId = (int) Session::get('user_id', 0);
         if ($userId <= 0) {
-            Response::jsonError('Nicht authentifiziert.', 401);
+            Response::jsonError(Translator::trans('portal.messages.unauthenticated'), 401);
             return;
         }
 
         $orderedIds = $request->input('ordered_ids', []);
         if (!is_array($orderedIds)) {
-            Response::jsonError('Ungültiges Format für die Reihenfolge.', 422);
+            Response::jsonError(Translator::trans('portal.messages.quick_link_invalid_order'), 422);
             return;
         }
 
@@ -141,7 +142,7 @@ final readonly class UserQuickLinkController
             $this->quickLinkService->reorderQuickLinks($userId, $intIds, $userId);
             Response::jsonSuccess([]);
         } catch (Throwable $e) {
-            Response::jsonError('Fehler beim Aktualisieren der Reihenfolge: ' . $e->getMessage(), 500);
+            Response::jsonError(Translator::trans('portal.messages.quick_link_reorder_error', ['message' => $e->getMessage()]), 500);
         }
     }
 }

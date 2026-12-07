@@ -23,14 +23,14 @@ $selectedCategory = $selectedCategory ?? '';
 <?php if ($activeItem === null): ?>
     <div class="page-toolbar">
         <div class="page-toolbar-left">
-            <a href="/tickets" class="btn btn-outline btn-sm"><?= svg_icon('arrow-left') ?> Zurück zur Übersicht</a>
+            <a href="/tickets" class="btn btn-outline btn-sm"><?= svg_icon('arrow-left') ?> <?= _e('tickets.common.back_to_overview') ?></a>
         </div>
     </div>
 
     <!-- Katalog-Übersicht mit Such- und Filterfunktion -->
     <section class="card">
         <?php if ($catalogItems === []): ?>
-            <div class="alert alert-error">Es sind aktuell keine Leistungen im Servicekatalog hinterlegt.</div>
+            <div class="alert alert-error"><?= _e('tickets.create_request.catalog_empty_alert') ?></div>
         <?php else: ?>
             <div class="catalog-toolbar mb-lg">
                 <div class="catalog-search-wrapper">
@@ -38,25 +38,25 @@ $selectedCategory = $selectedCategory ?? '';
                     <input type="search"
                            id="catalog-search-input"
                            class="form-control catalog-search-input"
-                           placeholder="Leistungen durchsuchen (z. B. VPN, Laptop, Software)..."
+                           placeholder="<?= _e('tickets.create_request.search_placeholder') ?>"
                            value="<?= e($searchQuery) ?>"
                            autocomplete="off"
-                           aria-label="Leistungen durchsuchen">
-                    <button type="button" class="catalog-search-clear" id="catalog-search-clear" title="Suche löschen" style="display: <?= $searchQuery !== '' ? 'inline-flex' : 'none' ?>;">
+                           aria-label="<?= _e('tickets.create_request.search_aria') ?>">
+                    <button type="button" class="catalog-search-clear" id="catalog-search-clear" title="<?= _e('tickets.create_request.search_clear_title') ?>" style="display: <?= $searchQuery !== '' ? 'inline-flex' : 'none' ?>;">
                         <?= svg_icon('x', ['class' => 'icon']) ?>
                     </button>
                 </div>
                 <div class="catalog-meta">
-                    <span class="badge badge-neutral" id="catalog-count-badge"><?= count($catalogItems) ?> Leistungen</span>
+                    <span class="badge badge-neutral" id="catalog-count-badge"><?= _e('tickets.create_request.count_badge', ['count' => count($catalogItems)]) ?></span>
                 </div>
             </div>
 
             <?php if ($categories !== []): ?>
-                <div class="catalog-categories mb-lg" role="group" aria-label="Kategoriefilter">
+                <div class="catalog-categories mb-lg" role="group" aria-label="<?= _e('tickets.create_request.categories_aria') ?>">
                     <button type="button"
                             class="btn btn-sm <?= ($selectedCategory === '' || $selectedCategory === 'all') ? 'btn-primary active' : 'btn-outline' ?> catalog-category-btn"
                             data-category="all">
-                        Alle
+                        <?= _e('tickets.create_request.category_all') ?>
                     </button>
                     <?php foreach ($categories as $cat): ?>
                         <button type="button"
@@ -101,7 +101,7 @@ $selectedCategory = $selectedCategory ?? '';
                         <div class="catalog-card-header">
                             <span class="badge badge-neutral"><?= e($item->category) ?></span>
                             <?php if ($item->requiresApproval): ?>
-                                <span class="badge badge-warning" title="Erfordert Genehmigung"><?= svg_icon('shield', ['class' => 'icon']) ?> Genehmigung</span>
+                                <span class="badge badge-warning" title="<?= _e('tickets.create_request.requires_approval_title') ?>"><?= svg_icon('shield', ['class' => 'icon']) ?> <?= _e('tickets.create_request.requires_approval_short') ?></span>
                             <?php endif; ?>
                         </div>
                         <div class="catalog-card-body">
@@ -113,7 +113,7 @@ $selectedCategory = $selectedCategory ?? '';
                                 <?= svg_icon('hourglass', ['class' => 'icon']) ?> <?= e($item->defaultUrgency->label()) ?>
                             </span>
                             <a href="/tickets/create-request?catalog_item_id=<?= e($item->id) ?>" class="btn btn-primary btn-sm">
-                                Auswählen &rarr;
+                                <?= _e('tickets.create_request.btn_select') ?> &rarr;
                             </a>
                         </div>
                     </article>
@@ -125,9 +125,9 @@ $selectedCategory = $selectedCategory ?? '';
                     <div style="font-size: 2rem; color: var(--text-muted); margin-bottom: 0.5rem;">
                         <?= svg_icon('search', ['class' => 'icon', 'style' => 'width: 2.5rem; height: 2.5rem;']) ?>
                     </div>
-                    <h3 style="margin-bottom: 0.25rem;">Keine Leistungen gefunden</h3>
-                    <p class="text-muted" style="margin-bottom: 1rem;">Für deinen Suchbegriff bzw. Filter wurden keine passenden Leistungen gefunden.</p>
-                    <button type="button" class="btn btn-outline btn-sm" id="catalog-reset-filters">Filter zurücksetzen</button>
+                    <h3 style="margin-bottom: 0.25rem;"><?= _e('tickets.create_request.empty_title') ?></h3>
+                    <p class="text-muted" style="margin-bottom: 1rem;"><?= _e('tickets.create_request.empty_desc') ?></p>
+                    <button type="button" class="btn btn-outline btn-sm" id="catalog-reset-filters"><?= _e('tickets.create_request.btn_reset_filters') ?></button>
                 </div>
             </div>
         <?php endif; ?>
@@ -138,7 +138,7 @@ $selectedCategory = $selectedCategory ?? '';
     <div class="grid-admin-users">
         <section class="card">
             <div class="card-header flex-between justify-content-end">
-                <a href="/tickets/create-request" class="btn btn-outline btn-sm">&larr; Zurück zum Katalog</a>
+                <a href="/tickets/create-request" class="btn btn-outline btn-sm">&larr; <?= _e('tickets.create_request.btn_back_to_catalog') ?></a>
             </div>
 
             <div class="catalog-info-box mb-lg flex-between">
@@ -147,7 +147,7 @@ $selectedCategory = $selectedCategory ?? '';
                         <strong><?= e($activeItem->name) ?></strong>
                         <span class="badge badge-neutral"><?= e($activeItem->category) ?></span>
                         <?php if ($activeItem->requiresApproval): ?>
-                            <span class="badge badge-warning"><?= svg_icon('shield', ['class' => 'icon']) ?> Genehmigung erforderlich</span>
+                            <span class="badge badge-warning"><?= svg_icon('shield', ['class' => 'icon']) ?> <?= _e('tickets.create_request.requires_approval_full') ?></span>
                         <?php endif; ?>
                     </div>
                     <p style="margin:0.4rem 0 0;font-size:0.88rem;color:var(--text-muted);">
@@ -155,7 +155,7 @@ $selectedCategory = $selectedCategory ?? '';
                     </p>
                 </div>
                 <a href="/tickets/create-request" class="btn btn-outline btn-sm" style="white-space:nowrap;margin-left:1rem;">
-                    Andere Leistung
+                    <?= _e('tickets.create_request.btn_other_service') ?>
                 </a>
             </div>
 
@@ -165,11 +165,11 @@ $selectedCategory = $selectedCategory ?? '';
 
                 <?php if (!empty($serviceCenters)): ?>
                     <div class="form-group">
-                        <label for="service_center_id">Service-Center</label>
+                        <label for="service_center_id"><?= _e('tickets.common.service_center') ?></label>
                         <select id="service_center_id" name="service_center_id" class="form-control" data-searchable="true">
                             <?php foreach ($serviceCenters as $sc): ?>
                                 <option value="<?= e($sc->id) ?>" <?= ($activeItem->defaultServiceCenterId !== null && $sc->id === $activeItem->defaultServiceCenterId) || ($activeItem->defaultServiceCenterId === null && $sc->slug === 'it') ? 'selected' : '' ?>>
-                                    <?= e($sc->name) ?> (<?= e($sc->codePrefix) ?>)<?= $sc->isConfidential ? ' (Vertraulich)' : '' ?>
+                                    <?= e($sc->name) ?> (<?= e($sc->codePrefix) ?>)<?= $sc->isConfidential ? _e('tickets.common.confidential_suffix') : '' ?>
                                 </option>
                             <?php endforeach; ?>
                         </select>
@@ -178,14 +178,14 @@ $selectedCategory = $selectedCategory ?? '';
 
                 <div class="grid-two-col">
                     <div class="form-group">
-                        <label for="title">Betreff *</label>
+                        <label for="title"><?= _e('tickets.common.title_required') ?></label>
                         <input type="text" id="title" name="title" class="form-control" required minlength="5" maxlength="255"
                                value="<?= e($activeItem->defaultTitlePrefix ?? ($activeItem->name . ': ')) ?>"
-                               placeholder="Kurzer Titel">
+                               placeholder="<?= _e('tickets.create_request.title_placeholder') ?>">
                     </div>
 
                     <div class="form-group">
-                        <label for="urgency">Dringlichkeit *</label>
+                        <label for="urgency"><?= _e('tickets.common.urgency_required') ?></label>
                         <select id="urgency" name="urgency" class="form-control" required>
                             <?php foreach ($urgencies as $urgency): ?>
                                 <option value="<?= e($urgency->value) ?>" <?= $urgency === $activeItem->defaultUrgency ? 'selected' : '' ?>>
@@ -198,7 +198,7 @@ $selectedCategory = $selectedCategory ?? '';
 
                 <?php if ($activeItem->formSchema !== []): ?>
                     <fieldset class="schema-fieldset">
-                        <legend>Zusatzangaben</legend>
+                        <legend><?= _e('tickets.create_request.custom_fields_legend') ?></legend>
                         <div class="grid-two-col">
                             <?php foreach ($activeItem->formSchema as $field):
                                 $fName        = (string) ($field['name'] ?? $field['key'] ?? '');
@@ -234,7 +234,7 @@ $selectedCategory = $selectedCategory ?? '';
                                                 class="form-control"
                                                 data-cf-input
                                                 <?= $fReq ? 'required' : '' ?>>
-                                            <option value="">– Bitte wählen –</option>
+                                            <option value=""><?= _e('tickets.common.select_placeholder') ?></option>
                                             <?php foreach ($fOptions as $opt): ?>
                                                 <option value="<?= e($opt) ?>"><?= e($opt) ?></option>
                                             <?php endforeach; ?>
@@ -248,7 +248,7 @@ $selectedCategory = $selectedCategory ?? '';
                                                 data-field-name="<?= e($fName) ?>"
                                                 data-ci-type="<?= e($ciType) ?>"
                                                 <?= $fReq ? 'required' : '' ?>>
-                                            <option value="">– CMDB-Objekt laden... –</option>
+                                            <option value=""><?= _e('tickets.create_request.cmdb_loading_option') ?></option>
                                         </select>
                                     <?php elseif ($fType === 'cmdb_attribute'): ?>
                                         <input type="text"
@@ -259,7 +259,7 @@ $selectedCategory = $selectedCategory ?? '';
                                                data-field-name="<?= e($fName) ?>"
                                                data-source-field="<?= e($sourceField) ?>"
                                                data-ci-attribute="<?= e($ciAttribute) ?>"
-                                               placeholder="<?= e($fPlaceholder ?: 'Wird automatisch aus CMDB befüllt') ?>"
+                                               placeholder="<?= e($fPlaceholder ?: __('tickets.create_request.cmdb_auto_placeholder')) ?>"
                                                <?= $readOnly ? 'readonly' : '' ?>
                                                <?= $fReq ? 'required' : '' ?>>
                                     <?php elseif ($fType === 'textarea'): ?>
@@ -303,31 +303,31 @@ $selectedCategory = $selectedCategory ?? '';
                 <?php endif; ?>
 
                 <div class="form-group">
-                    <label for="description">Begründung *</label>
+                    <label for="description"><?= _e('tickets.create_request.justification_label') ?></label>
                     <textarea id="description" name="description" rows="4" class="form-control" required minlength="10"
-                              placeholder="Begründung der Anfrage"><?= e($activeItem->defaultDescriptionTemplate ?? '') ?></textarea>
+                              placeholder="<?= _e('tickets.create_request.justification_placeholder') ?>"><?= e($activeItem->defaultDescriptionTemplate ?? '') ?></textarea>
                 </div>
 
                 <div class="form-group">
-                    <label for="attachment">Anhang (max. 10 MB)</label>
+                    <label for="attachment"><?= _e('tickets.common.attachment_label') ?></label>
                     <input type="file" id="attachment" name="attachment" class="form-control"
                            accept=".pdf,.png,.jpg,.jpeg,.webp,.txt,.csv,.json,.zip">
                 </div>
 
                 <div class="filter-actions">
-                    <button type="submit" class="btn btn-primary">Anfrage einreichen</button>
-                    <a href="/tickets/create-request" class="btn btn-outline">Abbrechen</a>
+                    <button type="submit" class="btn btn-primary"><?= _e('tickets.create_request.btn_submit') ?></button>
+                    <a href="/tickets/create-request" class="btn btn-outline"><?= _e('tickets.common.cancel') ?></a>
                 </div>
             </form>
         </section>
 
         <aside class="card">
             <div class="card-header">
-                <h2>Weitere Leistungen</h2>
+                <h2><?= _e('tickets.create_request.sidebar_other_services') ?></h2>
             </div>
             <div class="mb-md">
                 <a href="/tickets/create-request" class="btn btn-outline btn-sm" style="display:block;text-align:center;">
-                    <?= svg_icon('search', ['class' => 'icon']) ?> Alle im Katalog anzeigen
+                    <?= svg_icon('search', ['class' => 'icon']) ?> <?= _e('tickets.create_request.sidebar_show_all') ?>
                 </a>
             </div>
             <div class="form-stack">

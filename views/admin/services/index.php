@@ -21,12 +21,12 @@ $csrfToken = \App\Core\Session::getCsrfToken();
     <!-- 1. Meldungen & Wartungsfenster -->
     <section class="card">
         <div class="card-header flex-between">
-            <h2><?= svg_icon('megaphone') ?> Meldungen &amp; Wartungsfenster (<?= count($broadcasts) ?>)</h2>
+            <h2><?= svg_icon('megaphone') ?> <?= _e('admin.services.broadcasts.heading', ['count' => count($broadcasts)]) ?></h2>
             <div class="action-group">
-                <a href="/status" target="_blank" rel="noopener" class="btn btn-sm btn-outline"><?= svg_icon('globe') ?> Zum Systemstatus</a>
+                <a href="/status" target="_blank" rel="noopener" class="btn btn-sm btn-outline"><?= svg_icon('globe') ?> <?= _e('admin.services.broadcasts.btn_status_page') ?></a>
                 <?php if ($canManage): ?>
                     <button type="button" class="btn btn-primary btn-sm" data-create-broadcast="true">
-                        <?= svg_icon('plus') ?> Neue Meldung
+                        <?= svg_icon('plus') ?> <?= _e('admin.services.broadcasts.btn_new') ?>
                     </button>
                 <?php endif; ?>
             </div>
@@ -36,19 +36,19 @@ $csrfToken = \App\Core\Session::getCsrfToken();
                 <table class="table table-hover mb-0">
                     <thead>
                         <tr>
-                            <th>Meldung</th>
-                            <th>Schweregrad</th>
-                            <th>Status</th>
-                            <th>Zeitraum</th>
-                            <th>Optionen</th>
-                            <th>Abonnenten</th>
-                            <th class="text-right">Aktionen</th>
+                            <th><?= _e('admin.services.broadcasts.th_broadcast') ?></th>
+                            <th><?= _e('admin.services.broadcasts.th_severity') ?></th>
+                            <th><?= _e('admin.common.status') ?></th>
+                            <th><?= _e('admin.services.broadcasts.th_window') ?></th>
+                            <th><?= _e('admin.services.broadcasts.th_options') ?></th>
+                            <th><?= _e('admin.services.broadcasts.th_subscribers') ?></th>
+                            <th class="text-right"><?= _e('admin.common.actions') ?></th>
                         </tr>
                     </thead>
                     <tbody>
                         <?php if ($broadcasts === []): ?>
                             <tr>
-                                <td colspan="7" class="empty-cell">Keine Meldungen vorhanden.</td>
+                                <td colspan="7" class="empty-cell"><?= _e('admin.services.broadcasts.empty') ?></td>
                             </tr>
                         <?php else: ?>
                             <?php foreach ($broadcasts as $bc): ?>
@@ -90,7 +90,7 @@ $csrfToken = \App\Core\Session::getCsrfToken();
                                     <td>
                                         <strong><?= e($bc->title) ?></strong>
                                         <?php if ($bc->serviceName !== null): ?>
-                                            <div class="text-muted adm-svc-meta">Dienst: <?= e($bc->serviceName) ?></div>
+                                            <div class="text-muted adm-svc-meta"><?= _e('admin.services.broadcasts.service_prefix', ['name' => $bc->serviceName]) ?></div>
                                         <?php endif; ?>
                                         <div class="text-muted adm-svc-excerpt"><?= e($excerpt) ?></div>
                                     </td>
@@ -105,28 +105,28 @@ $csrfToken = \App\Core\Session::getCsrfToken();
                                         </span>
                                     </td>
                                     <td class="adm-svc-meta">
-                                        <div><strong>Start:</strong> <?= e(format_local($bc->startTime, 'd.m.Y H:i')) ?></div>
+                                        <div><strong><?= _e('admin.services.broadcasts.start_label') ?></strong> <?= e(format_datetime($bc->startTime)) ?></div>
                                         <?php if ($bc->endTime !== null): ?>
-                                            <div><strong>Ende:</strong> <?= e(format_local($bc->endTime, 'd.m.Y H:i')) ?></div>
+                                            <div><strong><?= _e('admin.services.broadcasts.end_label') ?></strong> <?= e(format_datetime($bc->endTime)) ?></div>
                                         <?php else: ?>
-                                            <span class="text-muted">Offen</span>
+                                            <span class="text-muted"><?= _e('admin.services.broadcasts.end_open') ?></span>
                                         <?php endif; ?>
                                     </td>
                                     <td>
                                         <div class="action-group">
                                             <?php if ($bc->pauseSla): ?>
-                                                <span class="badge badge-info" title="Fristen werden pausiert"><?= svg_icon('pause') ?> Frist pausiert</span>
+                                                <span class="badge badge-info" title="<?= _e('admin.services.broadcasts.badge_sla_paused_title') ?>"><?= svg_icon('pause') ?> <?= _e('admin.services.broadcasts.badge_sla_paused') ?></span>
                                             <?php endif; ?>
                                             <?php if ($bc->showBannerInPortal): ?>
-                                                <span class="badge badge-warning" title="Wird als Hinweis im Portal angezeigt"><?= svg_icon('megaphone') ?> Hinweis</span>
+                                                <span class="badge badge-warning" title="<?= _e('admin.services.broadcasts.badge_banner_title') ?>"><?= svg_icon('megaphone') ?> <?= _e('admin.services.broadcasts.badge_banner') ?></span>
                                             <?php endif; ?>
                                         </div>
                                     </td>
                                     <td class="adm-svc-subscriber-cell">
-                                        <span><?= svg_icon('bell') ?> <?= (int) $bc->subscriberCount ?></span>
+                                        <span><?= svg_icon('bell') ?> <?= e(format_number((int) $bc->subscriberCount)) ?></span>
                                         <?php if ($bc->linkedTicketCount > 0): ?>
                                             <span class="text-muted">/</span>
-                                            <span><?= svg_icon('ticket') ?> <?= (int) $bc->linkedTicketCount ?></span>
+                                            <span><?= svg_icon('ticket') ?> <?= e(format_number((int) $bc->linkedTicketCount)) ?></span>
                                         <?php endif; ?>
                                     </td>
                                     <td class="text-right cell-nowrap">
@@ -134,28 +134,28 @@ $csrfToken = \App\Core\Session::getCsrfToken();
                                             <div class="action-group">
                                                 <?php if ($bc->isActive()): ?>
                                                     <form method="post" action="/admin/services/broadcast/<?= (int) $bc->id ?>/resolve" class="inline-form"
-                                                          data-confirm="Möchtest du diese Meldung als behoben markieren?"
-                                                          data-confirm-title="Meldung beheben"
+                                                          data-confirm="<?= _e('admin.services.broadcasts.confirm_resolve') ?>"
+                                                          data-confirm-title="<?= _e('admin.services.broadcasts.confirm_resolve_title') ?>"
                                                           data-confirm-type="primary"
-                                                          data-confirm-btn="Beheben">
+                                                          data-confirm-btn="<?= _e('admin.services.broadcasts.btn_resolve') ?>">
                                                         <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
-                                                        <button type="submit" class="btn btn-sm btn-outline text-success" title="Als behoben markieren">
-                                                            <?= svg_icon('check') ?> Beheben
+                                                        <button type="submit" class="btn btn-sm btn-outline text-success" title="<?= _e('admin.services.broadcasts.btn_resolve_title') ?>">
+                                                            <?= svg_icon('check') ?> <?= _e('admin.services.broadcasts.btn_resolve') ?>
                                                         </button>
                                                     </form>
                                                 <?php endif; ?>
 
                                                 <button type="button" class="btn btn-sm btn-outline"
                                                         data-edit-broadcast="<?= e((string) $bcJson) ?>"
-                                                        title="Meldung bearbeiten">
+                                                        title="<?= _e('admin.services.broadcasts.btn_edit_title') ?>">
                                                     <?= svg_icon('edit') ?>
                                                 </button>
 
                                                 <form method="post" action="/admin/services/broadcast/<?= (int) $bc->id ?>/delete" class="inline-form"
-                                                      data-confirm="Möchtest du diese Meldung wirklich löschen?"
-                                                      data-confirm-title="Meldung löschen">
+                                                      data-confirm="<?= _e('admin.services.broadcasts.confirm_delete') ?>"
+                                                      data-confirm-title="<?= _e('admin.services.broadcasts.confirm_delete_title') ?>">
                                                     <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
-                                                    <button type="submit" class="btn btn-sm btn-outline text-danger" title="Löschen">
+                                                    <button type="submit" class="btn btn-sm btn-outline text-danger" title="<?= _e('admin.common.delete') ?>">
                                                         <?= svg_icon('trash') ?>
                                                     </button>
                                                 </form>
@@ -173,10 +173,10 @@ $csrfToken = \App\Core\Session::getCsrfToken();
         <!-- 2. Überwachte Dienste -->
         <section class="card">
             <div class="card-header flex-between">
-                <h2><?= svg_icon('server') ?> Überwachte Dienste (<?= count($services) ?>)</h2>
+                <h2><?= svg_icon('server') ?> <?= _e('admin.services.monitored.heading', ['count' => count($services)]) ?></h2>
                 <?php if ($canManage): ?>
                     <button type="button" class="btn btn-secondary btn-sm" data-create-service="true">
-                        <?= svg_icon('plus') ?> Neuer Dienst
+                        <?= svg_icon('plus') ?> <?= _e('admin.services.monitored.btn_new') ?>
                     </button>
                 <?php endif; ?>
             </div>
@@ -185,18 +185,18 @@ $csrfToken = \App\Core\Session::getCsrfToken();
                 <table class="table table-hover mb-0">
                     <thead>
                         <tr>
-                            <th>Dienst</th>
-                            <th>Center</th>
-                            <th>Gerät</th>
-                            <th>Status</th>
-                            <th>Sichtbarkeit</th>
-                            <th class="text-right">Aktionen</th>
+                            <th><?= _e('admin.services.monitored.th_service') ?></th>
+                            <th><?= _e('admin.services.monitored.th_center') ?></th>
+                            <th><?= _e('admin.services.monitored.th_device') ?></th>
+                            <th><?= _e('admin.common.status') ?></th>
+                            <th><?= _e('admin.services.monitored.th_visibility') ?></th>
+                            <th class="text-right"><?= _e('admin.common.actions') ?></th>
                         </tr>
                     </thead>
                     <tbody>
                         <?php if ($services === []): ?>
                             <tr>
-                                <td colspan="6" class="empty-cell">Keine überwachten Dienste vorhanden.</td>
+                                <td colspan="6" class="empty-cell"><?= _e('admin.services.monitored.empty') ?></td>
                             </tr>
                         <?php else: ?>
                             <?php foreach ($services as $srv): ?>
@@ -235,7 +235,7 @@ $csrfToken = \App\Core\Session::getCsrfToken();
                                                 <?= e($srv->ciNumber ?? '') ?> <?= e($srv->ciName) ?>
                                             </a>
                                         <?php else: ?>
-                                            <span class="text-muted">– Kein Gerät –</span>
+                                            <span class="text-muted"><?= _e('admin.services.monitored.no_device') ?></span>
                                         <?php endif; ?>
                                     </td>
                                     <td>
@@ -245,26 +245,26 @@ $csrfToken = \App\Core\Session::getCsrfToken();
                                     </td>
                                     <td class="adm-svc-meta">
                                         <?php if ($srv->isVisiblePublic): ?>
-                                            <?= svg_icon('check', ['class' => 'text-success']) ?> Öffentlich
+                                            <?= svg_icon('check', ['class' => 'text-success']) ?> <?= _e('admin.services.monitored.visibility_public') ?>
                                         <?php else: ?>
-                                            <?= svg_icon('lock', ['class' => 'text-muted']) ?> Intern
+                                            <?= svg_icon('lock', ['class' => 'text-muted']) ?> <?= _e('admin.services.monitored.visibility_internal') ?>
                                         <?php endif; ?>
-                                        <div class="text-muted adm-svc-pos">Pos: <?= (int) $srv->displayOrder ?></div>
+                                        <div class="text-muted adm-svc-pos"><?= _e('admin.services.monitored.position_label', ['order' => (int) $srv->displayOrder]) ?></div>
                                     </td>
                                     <td class="text-right cell-nowrap">
                                         <?php if ($canManage): ?>
                                             <div class="action-group">
                                                 <button type="button" class="btn btn-sm btn-outline"
                                                         data-edit-service="<?= e((string) $srvJson) ?>"
-                                                        title="Dienst bearbeiten">
+                                                        title="<?= _e('admin.services.monitored.btn_edit_title') ?>">
                                                     <?= svg_icon('edit') ?>
                                                 </button>
 
                                                 <form method="post" action="/admin/services/<?= (int) $srv->id ?>/delete" class="inline-form"
-                                                      data-confirm="Möchtest du diesen Dienst wirklich löschen?"
-                                                      data-confirm-title="Dienst löschen">
+                                                      data-confirm="<?= _e('admin.services.monitored.confirm_delete') ?>"
+                                                      data-confirm-title="<?= _e('admin.services.monitored.confirm_delete_title') ?>">
                                                     <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
-                                                    <button type="submit" class="btn btn-sm btn-outline text-danger" title="Löschen">
+                                                    <button type="submit" class="btn btn-sm btn-outline text-danger" title="<?= _e('admin.common.delete') ?>">
                                                         <?= svg_icon('trash') ?>
                                                     </button>
                                                 </form>
@@ -284,32 +284,32 @@ $csrfToken = \App\Core\Session::getCsrfToken();
         <div id="modal-broadcast-form" class="app-modal-overlay" data-modal-overlay="true" role="dialog" aria-modal="true" aria-labelledby="broadcast-form-title">
             <div class="app-modal-dialog app-modal-dialog-lg">
                 <div class="flex-between mb-lg">
-                    <h3 id="broadcast-form-title" class="mt-0 mb-0"><?= svg_icon('megaphone') ?> <span id="broadcast-form-title-text">Neue Meldung</span></h3>
-                    <button type="button" class="btn btn-ghost btn-sm" data-modal-close="modal-broadcast-form" aria-label="Schließen"><?= svg_icon('x') ?></button>
+                    <h3 id="broadcast-form-title" class="mt-0 mb-0"><?= svg_icon('megaphone') ?> <span id="broadcast-form-title-text"><?= _e('admin.services.broadcasts.modal_title_create') ?></span></h3>
+                    <button type="button" class="btn btn-ghost btn-sm" data-modal-close="modal-broadcast-form" aria-label="<?= _e('admin.common.close') ?>"><?= svg_icon('x') ?></button>
                 </div>
 
                 <form id="broadcast-form" method="post" action="/admin/services/broadcast" class="form-stack">
                     <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
 
                     <div class="form-group mb-0">
-                        <label for="bc_title">Titel *</label>
+                        <label for="bc_title"><?= _e('admin.services.broadcasts.field_title') ?></label>
                         <input type="text" id="bc_title" name="title" class="form-control" required minlength="5" maxlength="200"
-                               placeholder="z. B. Wartungsfenster E-Mail oder Störung ERP">
+                               placeholder="<?= _e('admin.services.broadcasts.field_title_ph') ?>">
                     </div>
 
                     <div class="form-group mb-0">
-                        <label for="bc_service_id">Betroffener Dienst</label>
+                        <label for="bc_service_id"><?= _e('admin.services.broadcasts.field_service') ?></label>
                         <select id="bc_service_id" name="service_id" class="form-control">
-                            <option value="">– Allgemein –</option>
+                            <option value=""><?= _e('admin.services.broadcasts.option_general') ?></option>
                             <?php foreach ($services as $srv): ?>
-                                <option value="<?= (int) $srv->id ?>"><?= e($srv->name) ?> (<?= e($srv->serviceCenterName ?? 'Center') ?>)</option>
+                                <option value="<?= (int) $srv->id ?>"><?= e($srv->name) ?> (<?= e($srv->serviceCenterName ?? __('admin.services.broadcasts.center_fallback')) ?>)</option>
                             <?php endforeach; ?>
                         </select>
                     </div>
 
                     <div class="grid-two-col">
                         <div class="form-group mb-0">
-                            <label for="bc_severity">Schweregrad *</label>
+                            <label for="bc_severity"><?= _e('admin.services.broadcasts.field_severity') ?></label>
                             <select id="bc_severity" name="severity" class="form-control" required>
                                 <?php foreach (BroadcastSeverity::cases() as $sev): ?>
                                     <option value="<?= e($sev->value) ?>" <?= $sev === BroadcastSeverity::WARNING ? 'selected' : '' ?>>
@@ -320,7 +320,7 @@ $csrfToken = \App\Core\Session::getCsrfToken();
                         </div>
 
                         <div class="form-group mb-0">
-                            <label for="bc_status">Status *</label>
+                            <label for="bc_status"><?= _e('admin.services.broadcasts.field_status') ?></label>
                             <select id="bc_status" name="status" class="form-control" required>
                                 <?php foreach (BroadcastStatus::cases() as $st): ?>
                                     <option value="<?= e($st->value) ?>" <?= $st === BroadcastStatus::INVESTIGATING ? 'selected' : '' ?>>
@@ -333,38 +333,38 @@ $csrfToken = \App\Core\Session::getCsrfToken();
 
                     <div class="grid-two-col">
                         <div class="form-group mb-0">
-                            <label for="bc_start_time">Beginn *</label>
+                            <label for="bc_start_time"><?= _e('admin.services.broadcasts.field_start') ?></label>
                             <input type="datetime-local" id="bc_start_time" name="start_time" class="form-control"
                                    value="<?= e(format_local(new \DateTimeImmutable('now'), 'Y-m-d\TH:i')) ?>">
                         </div>
 
                         <div class="form-group mb-0">
-                            <label for="bc_end_time">Geplantes Ende</label>
+                            <label for="bc_end_time"><?= _e('admin.services.broadcasts.field_end') ?></label>
                             <input type="datetime-local" id="bc_end_time" name="end_time" class="form-control">
                         </div>
                     </div>
 
                     <div class="form-group mb-0">
-                        <label for="bc_message">Beschreibung *</label>
+                        <label for="bc_message"><?= _e('admin.services.broadcasts.field_message') ?></label>
                         <textarea id="bc_message" name="message" rows="3" class="form-control" required minlength="5"
-                                  placeholder="Informationen über Ursache, Auswirkungen und Behebung…"></textarea>
+                                  placeholder="<?= _e('admin.services.broadcasts.field_message_ph') ?>"></textarea>
                     </div>
 
                     <div class="adm-svc-options-box form-stack">
                         <label class="adm-svc-check-inline">
                             <input type="checkbox" id="bc_pause_sla" name="pause_sla" value="1">
-                            <span><strong><?= svg_icon('pause') ?> Fristen pausieren</strong> (pausiert Fristen betroffener Tickets)</span>
+                            <span><strong><?= svg_icon('pause') ?> <?= _e('admin.services.broadcasts.opt_pause_sla') ?></strong> <?= _e('admin.services.broadcasts.opt_pause_sla_hint') ?></span>
                         </label>
 
                         <label class="adm-svc-check-inline">
                             <input type="checkbox" id="bc_show_banner" name="show_banner_in_portal" value="1" checked>
-                            <span><strong><?= svg_icon('megaphone') ?> Hinweis im Portal anzeigen</strong></span>
+                            <span><strong><?= svg_icon('megaphone') ?> <?= _e('admin.services.broadcasts.opt_show_banner') ?></strong></span>
                         </label>
                     </div>
 
                     <div class="form-actions-end">
-                        <button type="button" class="btn btn-outline" data-modal-close="modal-broadcast-form">Abbrechen</button>
-                        <button type="submit" id="bc_submit_btn" class="btn btn-primary">Meldung veröffentlichen</button>
+                        <button type="button" class="btn btn-outline" data-modal-close="modal-broadcast-form"><?= _e('admin.common.cancel') ?></button>
+                        <button type="submit" id="bc_submit_btn" class="btn btn-primary"><?= _e('admin.services.broadcasts.btn_publish') ?></button>
                     </div>
                 </form>
             </div>
@@ -374,21 +374,21 @@ $csrfToken = \App\Core\Session::getCsrfToken();
         <div id="modal-service-form" class="app-modal-overlay" data-modal-overlay="true" role="dialog" aria-modal="true" aria-labelledby="service-form-title">
             <div class="app-modal-dialog app-modal-dialog-lg">
                 <div class="flex-between mb-lg">
-                    <h3 id="service-form-title" class="mt-0 mb-0"><?= svg_icon('server') ?> <span id="service-form-title-text">Dienst anlegen</span></h3>
-                    <button type="button" class="btn btn-ghost btn-sm" data-modal-close="modal-service-form" aria-label="Schließen"><?= svg_icon('x') ?></button>
+                    <h3 id="service-form-title" class="mt-0 mb-0"><?= svg_icon('server') ?> <span id="service-form-title-text"><?= _e('admin.services.monitored.modal_title_create') ?></span></h3>
+                    <button type="button" class="btn btn-ghost btn-sm" data-modal-close="modal-service-form" aria-label="<?= _e('admin.common.close') ?>"><?= svg_icon('x') ?></button>
                 </div>
 
                 <form id="service-form" method="post" action="/admin/services" class="form-stack">
                     <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
 
                     <div class="form-group mb-0">
-                        <label for="srv_name">Name des Dienstes *</label>
+                        <label for="srv_name"><?= _e('admin.services.monitored.field_name') ?></label>
                         <input type="text" id="srv_name" name="name" class="form-control" required minlength="2" maxlength="120"
-                               placeholder="z. B. ERP-System, E-Mail, VPN Gateway">
+                               placeholder="<?= _e('admin.services.monitored.field_name_ph') ?>">
                     </div>
 
                     <div class="form-group mb-0">
-                        <label for="srv_service_center_id">Service-Center *</label>
+                        <label for="srv_service_center_id"><?= _e('admin.services.monitored.field_center') ?></label>
                         <select id="srv_service_center_id" name="service_center_id" class="form-control" required>
                             <?php foreach ($serviceCenters as $sc): ?>
                                 <option value="<?= (int) $sc->id ?>"><?= e($sc->name) ?> (<?= e($sc->codePrefix) ?>)</option>
@@ -397,13 +397,13 @@ $csrfToken = \App\Core\Session::getCsrfToken();
                     </div>
 
                     <div class="form-group mb-0">
-                        <label for="srv_description">Kurzbeschreibung</label>
+                        <label for="srv_description"><?= _e('admin.services.monitored.field_short_desc') ?></label>
                         <input type="text" id="srv_description" name="description" class="form-control" maxlength="255">
                     </div>
 
                     <div class="grid-two-col">
                         <div class="form-group mb-0">
-                            <label for="srv_current_status">Aktueller Status *</label>
+                            <label for="srv_current_status"><?= _e('admin.services.monitored.field_current_status') ?></label>
                             <select id="srv_current_status" name="current_status" class="form-control" required>
                                 <?php foreach (ServiceHealthStatus::cases() as $st): ?>
                                     <option value="<?= e($st->value) ?>"><?= e($st->label()) ?></option>
@@ -412,9 +412,9 @@ $csrfToken = \App\Core\Session::getCsrfToken();
                         </div>
 
                         <div class="form-group mb-0">
-                            <label for="srv_ci_id">Gerät (Inventar)</label>
+                            <label for="srv_ci_id"><?= _e('admin.services.monitored.field_ci') ?></label>
                             <select id="srv_ci_id" name="ci_id" class="form-control">
-                                <option value="">– Kein Gerät –</option>
+                                <option value=""><?= _e('admin.services.monitored.no_device') ?></option>
                                 <?php foreach ($cis as $ci): ?>
                                     <option value="<?= (int) $ci->id ?>"><?= e($ci->ciNumber) ?> – <?= e($ci->name) ?></option>
                                 <?php endforeach; ?>
@@ -424,21 +424,21 @@ $csrfToken = \App\Core\Session::getCsrfToken();
 
                     <div class="grid-two-col">
                         <div class="form-group mb-0">
-                            <label for="srv_display_order">Sortierreihenfolge</label>
+                            <label for="srv_display_order"><?= _e('admin.services.monitored.field_display_order') ?></label>
                             <input type="number" id="srv_display_order" name="display_order" class="form-control" value="10" min="0">
                         </div>
 
                         <div class="form-group mb-0 adm-svc-visibility-group">
                             <label class="adm-svc-check-inline">
                                 <input type="checkbox" id="srv_is_visible_public" name="is_visible_public" value="1" checked>
-                                <span>Öffentlich sichtbar</span>
+                                <span><?= _e('admin.services.monitored.field_visible_public') ?></span>
                             </label>
                         </div>
                     </div>
 
                     <div class="form-actions-end">
-                        <button type="button" class="btn btn-outline" data-modal-close="modal-service-form">Abbrechen</button>
-                        <button type="submit" id="srv_submit_btn" class="btn btn-primary">Dienst speichern</button>
+                        <button type="button" class="btn btn-outline" data-modal-close="modal-service-form"><?= _e('admin.common.cancel') ?></button>
+                        <button type="submit" id="srv_submit_btn" class="btn btn-primary"><?= _e('admin.services.monitored.btn_save') ?></button>
                     </div>
                 </form>
             </div>

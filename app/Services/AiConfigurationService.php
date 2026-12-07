@@ -4,6 +4,9 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Core\ClockInterface;
+use App\Core\LocaleContext;
+use App\Core\LocaleRegistry;
+use App\Core\Translator;
 use App\DTOs\AiModelDto;
 use App\DTOs\AiTaskExecutionResultDto;
 use App\DTOs\RecordAuditLogDto;
@@ -63,10 +66,94 @@ final readonly class AiConfigurationService
             apiKey:         null,
             timeoutSeconds: 2,
             temperature:    0.10,
-            systemPrompt:   'Du bist ein ITIL-Klassifikationsassistent. Analysiere das Anliegen des Anwenders und gib prägnante Suchbegriffe und den ITIL-Typ (incident oder service_request) als kompaktes JSON im Format {"intent":"incident|service_request","keywords":["wort1","wort2"]} zurück.'
+            systemPrompt:   self::getDefaultSystemPrompt(AiTask::SMART_SEARCH)
         );
         $this->globalRepository->save($defaultDto, 1);
-        return $this->globalRepository->findConfig() ?? throw new \RuntimeException('Konnte Standard-LLM-Konfiguration nicht initialisieren.');
+        return $this->globalRepository->findConfig() ?? throw new \RuntimeException(Translator::trans('ai.errors.global_config_init_failed'));
+    }
+
+    /**
+     * Liefert den sprachabhängigen Standard-System-Prompt für einen KI-Task aus `lang/{locale}/ai.php` (F-074).
+     */
+    public static function getDefaultSystemPrompt(AiTask $task, ?string $locale = null): string
+    {
+        $key = 'ai.prompts.' . $task->value;
+        $translated = Translator::trans($key, [], $locale);
+        if ($translated !== $key && trim($translated) !== '') {
+            return $translated;
+        }
+
+        return $task->defaultSystemPrompt();
+    }
+
+    /**
+     * Löst den Sprachnamen für den Prompt-Platzhalter `{{language}}` aus `LocaleRegistry` auf (z. B. `German` / `English`).
+     */
+    public static function resolveLanguageName(?string $locale = null): string
+    {
+        $manifest = LocaleContext::manifest($locale);
+        $english  = trim($manifest->englishName);
+        if ($english !== '') {
+            return $english;
+        }
+
+        $native = trim($manifest->nativeName);
+        return $native !== '' ? $native : 'German';
+    }
+
+    /**
+     * Ersetzt den Platzhalter `{{language}}` in einem System-Prompt durch den aufgelösten Sprachnamen.
+     */
+    public static function interpolateLanguagePlaceholder(string $prompt, ?string $locale = null): string
+    {
+        if (!str_contains($prompt, '{{language}}')) {
+            return $prompt;
+        }
+
+        return str_replace('{{language}}', self::resolveLanguageName($locale), $prompt);
+    }
+
+    /**
+     * Berechnet den effektiven System-Prompt für die Ausführung eines KI-Tasks in der Zielsprache (F-074 §5.2).
+     *
+     * - Entspricht der gespeicherte Prompt noch einem unveränderten System-Standard (inkl. Legacy-Migration),
+     *   wird automatisch der lokalisierte Standard-Prompt aus `lang/{locale}/ai.php` verwendet.
+     * - Benutzerdefinierte Admin-Prompts bleiben erhalten und lösen `{{language}}` dynamisch auf.
+     */
+    public static function resolveEffectiveSystemPrompt(
+        string $configuredPrompt,
+        ?AiTask $task = null,
+        ?string $locale = null
+    ): string {
+        $prompt = trim($configuredPrompt);
+        if ($task !== null && ($prompt === '' || self::isBuiltInDefaultPrompt($task, $prompt))) {
+            $prompt = self::getDefaultSystemPrompt($task, $locale);
+        }
+
+        return self::interpolateLanguagePlaceholder($prompt, $locale);
+    }
+
+    private static function isBuiltInDefaultPrompt(AiTask $task, string $prompt): bool
+    {
+        $normalize = static fn(string $value): string => str_replace(["\r\n", "\r"], "\n", trim($value));
+        $normalizedPrompt = $normalize($prompt);
+
+        if (
+            $normalizedPrompt === $normalize($task->legacyDefaultSystemPrompt())
+            || $normalizedPrompt === $normalize($task->defaultSystemPrompt())
+        ) {
+            return true;
+        }
+
+        $key = 'ai.prompts.' . $task->value;
+        foreach (array_keys(LocaleRegistry::all()) as $code) {
+            $candidate = Translator::trans($key, [], $code);
+            if ($candidate !== $key && $normalizedPrompt === $normalize($candidate)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -109,19 +196,19 @@ final readonly class AiConfigurationService
         string $userAgent = 'CLI/App'
     ): LlmConfiguration {
         if (trim($dto->apiUrl) === '') {
-            throw new ValidationException('Die API-Adresse darf nicht leer sein.');
+            throw new ValidationException(Translator::trans('ai.validation.api_url_required'));
         }
 
         if (trim($dto->modelName) === '') {
-            throw new ValidationException('Der Modellname darf nicht leer sein.');
+            throw new ValidationException(Translator::trans('ai.validation.model_name_required'));
         }
 
         if ($dto->timeoutSeconds < 1 || $dto->timeoutSeconds > 30) {
-            throw new ValidationException('Der Timeout muss zwischen 1 und 30 Sekunden liegen.');
+            throw new ValidationException(Translator::trans('ai.validation.timeout_range'));
         }
 
         if ($dto->temperature < 0.0 || $dto->temperature > 2.0) {
-            throw new ValidationException('Die Temperatur muss zwischen 0.00 und 2.00 liegen.');
+            throw new ValidationException(Translator::trans('ai.validation.temperature_range_global'));
         }
 
         $existing = $this->globalRepository->findConfig();
@@ -130,7 +217,7 @@ final readonly class AiConfigurationService
             url: trim($dto->apiUrl),
             allowPrivate: $dto->provider === \App\Enums\LlmProvider::OLLAMA,
             resolveDns: true,
-            contextLabel: 'KI API-URL',
+            contextLabel: Translator::trans('ai.validation.api_url_context'),
         );
 
         $effectiveApiKey = ($dto->apiKey !== null && trim($dto->apiKey) !== '') ? trim($dto->apiKey) : null;
@@ -141,7 +228,7 @@ final readonly class AiConfigurationService
                 && (int) ($oldUrl['port'] ?? 0) === (int) ($newUrl['port'] ?? 0)
                 && !(strtolower((string) ($oldUrl['scheme'] ?? '')) === 'https' && strtolower((string) ($newUrl['scheme'] ?? '')) !== 'https');
             if (!$sameEndpoint) {
-                throw new ValidationException('Bei Änderung der API-Adresse (Host/Port/Protokoll) muss ein API-Schlüssel aus Sicherheitsgründen neu eingegeben werden.');
+                throw new ValidationException(Translator::trans('ai.validation.api_key_reentry_required'));
             }
             $effectiveApiKey = $existing->apiKey;
         }
@@ -202,23 +289,23 @@ final readonly class AiConfigurationService
         string $userAgent = 'CLI/App'
     ): AiTaskConfiguration {
         if (trim($dto->modelName) === '') {
-            throw new ValidationException('Der Modellname für die Aufgabe darf nicht leer sein.');
+            throw new ValidationException(Translator::trans('ai.validation.task_model_name_required'));
         }
 
         if ($dto->temperature < 0.0 || $dto->temperature > 1.0) {
-            throw new ValidationException('Die Temperatur muss zwischen 0.00 und 1.00 liegen.');
+            throw new ValidationException(Translator::trans('ai.validation.temperature_range_task'));
         }
 
         if ($dto->maxTokens < 10 || $dto->maxTokens > 4096) {
-            throw new ValidationException('Das Token-Limit muss zwischen 10 und 4096 liegen.');
+            throw new ValidationException(Translator::trans('ai.validation.max_tokens_range'));
         }
 
         if ($dto->timeoutSeconds < 1 || $dto->timeoutSeconds > 30) {
-            throw new ValidationException('Der Timeout muss zwischen 1 und 30 Sekunden liegen.');
+            throw new ValidationException(Translator::trans('ai.validation.timeout_range'));
         }
 
         if (trim($dto->systemPrompt) === '') {
-            throw new ValidationException('Der System-Prompt darf nicht leer sein.');
+            throw new ValidationException(Translator::trans('ai.validation.system_prompt_required'));
         }
 
         $existing = $this->taskRepository->findByTask($dto->task);
@@ -255,7 +342,7 @@ final readonly class AiConfigurationService
             ));
 
             $this->pdo->commit();
-            return $this->getTaskConfig($dto->task) ?? throw new \RuntimeException('Konnte Task-Konfiguration nicht laden.');
+            return $this->getTaskConfig($dto->task) ?? throw new \RuntimeException(Translator::trans('ai.errors.task_config_load_failed'));
         } catch (Throwable $e) {
             if ($this->pdo->inTransaction()) {
                 $this->pdo->rollBack();
@@ -268,11 +355,12 @@ final readonly class AiConfigurationService
         AiTask $task,
         int $actorUserId,
         string $ipAddress = '127.0.0.1',
-        string $userAgent = 'CLI/App'
+        string $userAgent = 'CLI/App',
+        ?string $locale = null
     ): AiTaskConfiguration {
         $existing = $this->getTaskConfig($task);
         if ($existing === null) {
-            throw new ValidationException('Aufgabe nicht gefunden.');
+            throw new ValidationException(Translator::trans('ai.errors.task_not_found', [], $locale));
         }
 
         $dto = new UpdateAiTaskConfigDto(
@@ -284,7 +372,7 @@ final readonly class AiConfigurationService
             temperature:    $existing->temperature,
             maxTokens:      $existing->maxTokens,
             timeoutSeconds: $existing->timeoutSeconds,
-            systemPrompt:   $task->defaultSystemPrompt(),
+            systemPrompt:   self::getDefaultSystemPrompt($task, $locale),
         );
 
         return $this->updateTaskConfig($dto, $actorUserId, $ipAddress, $userAgent);
@@ -327,8 +415,9 @@ final readonly class AiConfigurationService
     /**
      * Führt einen Testlauf für einen spezifischen Task aus.
      */
-    public function testTask(AiTask $task, string $sampleInput): AiTaskExecutionResultDto
+    public function testTask(AiTask $task, string $sampleInput, ?string $locale = null): AiTaskExecutionResultDto
     {
+        $effectiveLocale = $locale ?? LocaleContext::current();
         $global = $this->getGlobalConfig();
         $taskConfig = $this->getTaskConfig($task);
 
@@ -339,18 +428,19 @@ final readonly class AiConfigurationService
                 structuredData: null,
                 modelUsed:      'none',
                 durationMs:     0,
-                error:          'Aufgaben-Konfiguration existiert nicht.'
+                error:          Translator::trans('ai.errors.task_config_missing', [], $effectiveLocale)
             );
         }
 
         $apiUrl = $taskConfig->apiUrl ?? $global->apiUrl;
         $apiKey = $global->apiKey;
-        $isJson = ($task === AiTask::SMART_SEARCH || $task === AiTask::TICKET_TRIAGE);
+        $isJson = ($task === AiTask::SMART_SEARCH || $task === AiTask::TICKET_TRIAGE || $task === AiTask::PROCUREMENT_DOC_ANALYSIS);
+        $effectiveSystemPrompt = self::resolveEffectiveSystemPrompt($taskConfig->systemPrompt, $task, $effectiveLocale);
 
         return $this->llmClient->executePrompt(
             apiUrl:         $apiUrl,
             modelName:      $taskConfig->modelName,
-            systemPrompt:   $taskConfig->systemPrompt,
+            systemPrompt:   $effectiveSystemPrompt,
             userPrompt:     $sampleInput,
             temperature:    $taskConfig->temperature,
             maxTokens:      $taskConfig->maxTokens,

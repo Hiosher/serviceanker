@@ -5,6 +5,7 @@ namespace App\Controllers\Api;
 
 use App\Core\Request;
 use App\Core\Response;
+use App\Core\Translator;
 use App\Exceptions\AuthorizationException;
 use App\Exceptions\ValidationException;
 use App\Services\CmdbDiscoveryService;
@@ -40,7 +41,7 @@ final readonly class CmdbDiscoveryApiController
         } catch (ValidationException $e) {
             Response::jsonError($e->getMessage(), 422, $e->getErrors());
         } catch (Throwable) {
-            Response::jsonError('Interner Verarbeitungsfehler bei der Discovery-Aufnahme.', 500);
+            Response::jsonError(Translator::trans('cmdb.messages.api_discovery_internal_error'), 500);
         }
     }
 }

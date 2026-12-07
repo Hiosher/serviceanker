@@ -6,6 +6,7 @@ namespace App\Controllers\Api;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
+use App\Core\Translator;
 use App\DTOs\AiReplySuggestionRequestDto;
 use App\Enums\Priority;
 use App\Enums\TicketType;
@@ -46,7 +47,7 @@ final readonly class TicketAiApiController
             $res = $this->aiAssistantService->suggestReply($dto, $actorUserId);
 
             if (!$res->success) {
-                Response::jsonError($res->error ?? 'Antwortvorschlag konnte nicht generiert werden.', 422);
+                Response::jsonError($res->error ?? Translator::trans('tickets.messages.ai_reply_failed'), 422);
                 return;
             }
 
@@ -54,7 +55,7 @@ final readonly class TicketAiApiController
         } catch (AuthorizationException $e) {
             Response::jsonError($e->getMessage(), 403);
         } catch (Throwable $e) {
-            Response::jsonError('Interner Fehler bei der KI-Antwortgenerierung: ' . $e->getMessage(), 500);
+            Response::jsonError(Translator::trans('tickets.messages.ai_reply_error', ['message' => $e->getMessage()]), 500);
         }
     }
 
@@ -71,7 +72,7 @@ final readonly class TicketAiApiController
             $res = $this->aiAssistantService->summarizeTicket($ticketId, $actorUserId, $forceRefresh);
 
             if (!$res->success) {
-                Response::jsonError($res->error ?? 'Ticket-Zusammenfassung nicht verfügbar.', 422);
+                Response::jsonError($res->error ?? Translator::trans('tickets.messages.ai_summary_unavailable'), 422);
                 return;
             }
 
@@ -79,7 +80,7 @@ final readonly class TicketAiApiController
         } catch (AuthorizationException $e) {
             Response::jsonError($e->getMessage(), 403);
         } catch (Throwable $e) {
-            Response::jsonError('Interner Fehler bei der Ticketzusammenfassung: ' . $e->getMessage(), 500);
+            Response::jsonError(Translator::trans('tickets.messages.ai_summary_error', ['message' => $e->getMessage()]), 500);
         }
     }
 
@@ -95,7 +96,7 @@ final readonly class TicketAiApiController
             $res = $this->aiAssistantService->suggestTriage($ticketId, $actorUserId);
 
             if (!$res->success) {
-                Response::jsonError($res->error ?? 'Triage-Empfehlung nicht verfügbar.', 422);
+                Response::jsonError($res->error ?? Translator::trans('tickets.messages.ai_triage_unavailable'), 422);
                 return;
             }
 
@@ -103,7 +104,7 @@ final readonly class TicketAiApiController
         } catch (AuthorizationException $e) {
             Response::jsonError($e->getMessage(), 403);
         } catch (Throwable $e) {
-            Response::jsonError('Interner Fehler bei der Triage-Analyse: ' . $e->getMessage(), 500);
+            Response::jsonError(Translator::trans('tickets.messages.ai_triage_error', ['message' => $e->getMessage()]), 500);
         }
     }
 
@@ -126,7 +127,7 @@ final readonly class TicketAiApiController
         if ($priority !== null) {
             $baseRole = (string) Session::get('base_role', Session::get('role_slug', 'requester'));
             if ($baseRole !== 'admin' && !Session::hasPermission('sla.override')) {
-                Response::jsonError('Fehlende Berechtigung (sla.override) zum Überschreiben der Ticket-Priorität.', 403);
+                Response::jsonError(Translator::trans('tickets.messages.ai_triage_no_permission'), 403);
                 return;
             }
         }
@@ -153,7 +154,7 @@ final readonly class TicketAiApiController
         } catch (AuthorizationException $e) {
             Response::jsonError($e->getMessage(), 403);
         } catch (Throwable $e) {
-            Response::jsonError('Fehler beim Anwenden der Triage: ' . $e->getMessage(), 500);
+            Response::jsonError(Translator::trans('tickets.messages.ai_triage_apply_error', ['message' => $e->getMessage()]), 500);
         }
     }
 
@@ -169,7 +170,7 @@ final readonly class TicketAiApiController
             $res = $this->aiAssistantService->draftKnowledgeArticle($ticketId, $actorUserId);
 
             if (!$res->success) {
-                Response::jsonError($res->error ?? 'KB-Entwurf konnte nicht erstellt werden.', 422);
+                Response::jsonError($res->error ?? Translator::trans('tickets.messages.ai_kb_draft_failed'), 422);
                 return;
             }
 
@@ -177,7 +178,7 @@ final readonly class TicketAiApiController
         } catch (AuthorizationException $e) {
             Response::jsonError($e->getMessage(), 403);
         } catch (Throwable $e) {
-            Response::jsonError('Interner Fehler beim Erstellen des KB-Entwurfs: ' . $e->getMessage(), 500);
+            Response::jsonError(Translator::trans('tickets.messages.ai_kb_draft_error', ['message' => $e->getMessage()]), 500);
         }
     }
 }

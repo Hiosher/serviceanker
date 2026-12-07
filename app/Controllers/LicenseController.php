@@ -7,6 +7,7 @@ use App\Core\Database;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
+use App\Core\Translator;
 use App\Core\View;
 use App\DTOs\Contract\AssignLicenseDto;
 use App\DTOs\Contract\CreateSoftwareLicenseDto;
@@ -55,7 +56,7 @@ final readonly class LicenseController
         $overview = $this->licenseService->getComplianceOverview();
 
         View::render('licenses/index', [
-            'pageTitle'   => 'Software-Lizenzen (SAM) – ServiceAnker',
+            'pageTitle'   => Translator::trans('cmdb.page_titles.licenses_index'),
             'licenses'    => $licenses,
             'overview'    => $overview,
             'searchQuery' => $search,
@@ -67,7 +68,7 @@ final readonly class LicenseController
         $contracts = $this->contractRepository->findAll();
 
         View::render('licenses/create', [
-            'pageTitle'     => 'Software-Lizenzpool anlegen – ServiceAnker',
+            'pageTitle'     => Translator::trans('cmdb.page_titles.licenses_create'),
             'contracts'     => $contracts,
             'licenseModels' => LicenseModel::cases(),
         ]);
@@ -98,13 +99,13 @@ final readonly class LicenseController
             $actorUserId = (int) Session::get('user_id', 0) ?: null;
             $license = $this->licenseService->createLicense($dto, $actorUserId, $request->ip(), $request->userAgent());
 
-            Session::flash('success', "Lizenzpool '{$license->name}' erfolgreich angelegt.");
+            Session::flash('success', Translator::trans('cmdb.messages.license_created', ['name' => $license->name]));
             Response::redirect('/licenses/' . $license->id);
         } catch (ValidationException $e) {
             Session::flash('error', $e->getMessage());
             Response::redirect('/licenses/create');
         } catch (Throwable $e) {
-            Session::flash('error', 'Fehler beim Anlegen: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('cmdb.messages.license_create_error', ['message' => $e->getMessage()]));
             Response::redirect('/licenses/create');
         }
     }
@@ -115,7 +116,7 @@ final readonly class LicenseController
         $license = $this->licenseService->getLicenseById($licenseId);
 
         if ($license === null) {
-            Session::flash('error', 'Software-Lizenz nicht gefunden.');
+            Session::flash('error', Translator::trans('cmdb.messages.license_not_found'));
             Response::redirect('/licenses');
             return;
         }
@@ -126,7 +127,7 @@ final readonly class LicenseController
         $cis         = $this->cmdbRepository->findAll();
 
         View::render('licenses/show', [
-            'pageTitle'   => $license->name . ' – ServiceAnker',
+            'pageTitle'   => Translator::trans('cmdb.page_titles.licenses_show', ['name' => $license->name]),
             'license'     => $license,
             'assignments' => $assignments,
             'compliance'  => $compliance,
@@ -141,7 +142,7 @@ final readonly class LicenseController
         $license = $this->licenseService->getLicenseById($licenseId);
 
         if ($license === null) {
-            Session::flash('error', 'Software-Lizenz nicht gefunden.');
+            Session::flash('error', Translator::trans('cmdb.messages.license_not_found'));
             Response::redirect('/licenses');
             return;
         }
@@ -149,7 +150,7 @@ final readonly class LicenseController
         $contracts = $this->contractRepository->findAll();
 
         View::render('licenses/edit', [
-            'pageTitle'     => "Software-Lizenz bearbeiten: {$license->name} – ServiceAnker",
+            'pageTitle'     => Translator::trans('cmdb.page_titles.licenses_edit', ['name' => $license->name]),
             'license'       => $license,
             'contracts'     => $contracts,
             'licenseModels' => LicenseModel::cases(),
@@ -184,16 +185,16 @@ final readonly class LicenseController
             $actorUserId = (int) Session::get('user_id', 0) ?: null;
             $updated = $this->licenseService->updateLicense($dto, $actorUserId, $request->ip(), $request->userAgent());
 
-            Session::flash('success', "Lizenz '{$updated->name}' erfolgreich aktualisiert.");
+            Session::flash('success', Translator::trans('cmdb.messages.license_updated', ['name' => $updated->name]));
             Response::redirect('/licenses/' . $licenseId);
         } catch (NotFoundException) {
-            Session::flash('error', 'Software-Lizenz nicht gefunden.');
+            Session::flash('error', Translator::trans('cmdb.messages.license_not_found'));
             Response::redirect('/licenses');
         } catch (ValidationException $e) {
             Session::flash('error', $e->getMessage());
             Response::redirect('/licenses/' . $licenseId . '/edit');
         } catch (Throwable $e) {
-            Session::flash('error', 'Fehler beim Aktualisieren: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('cmdb.messages.license_update_error', ['message' => $e->getMessage()]));
             Response::redirect('/licenses/' . $licenseId . '/edit');
         }
     }
@@ -205,9 +206,9 @@ final readonly class LicenseController
         try {
             $actorUserId = (int) Session::get('user_id', 0) ?: null;
             $this->licenseService->deleteLicense($licenseId, $actorUserId, $request->ip(), $request->userAgent());
-            Session::flash('success', 'Software-Lizenz erfolgreich gelöscht.');
+            Session::flash('success', Translator::trans('cmdb.messages.license_deleted'));
         } catch (Throwable $e) {
-            Session::flash('error', 'Fehler beim Löschen: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('cmdb.messages.license_delete_error', ['message' => $e->getMessage()]));
         }
 
         Response::redirect('/licenses');
@@ -230,11 +231,11 @@ final readonly class LicenseController
             $actorUserId = (int) Session::get('user_id', 0) ?: null;
             $this->licenseService->assignLicense($dto, $actorUserId, $request->ip(), $request->userAgent());
 
-            Session::flash('success', 'Lizenz erfolgreich zugewiesen.');
+            Session::flash('success', Translator::trans('cmdb.messages.license_assigned'));
         } catch (ValidationException $e) {
             Session::flash('error', $e->getMessage());
         } catch (Throwable $e) {
-            Session::flash('error', 'Fehler bei der Zuweisung: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('cmdb.messages.license_assign_error', ['message' => $e->getMessage()]));
         }
 
         Response::redirect('/licenses/' . $licenseId);
@@ -248,9 +249,9 @@ final readonly class LicenseController
         try {
             $actorUserId = (int) Session::get('user_id', 0) ?: null;
             $this->licenseService->unassignLicense($assignmentId, $actorUserId, $request->ip(), $request->userAgent());
-            Session::flash('success', 'Lizenzzuweisung erfolgreich aufgehoben.');
+            Session::flash('success', Translator::trans('cmdb.messages.license_unassigned'));
         } catch (Throwable $e) {
-            Session::flash('error', 'Fehler beim Aufheben der Zuweisung: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('cmdb.messages.license_unassign_error', ['message' => $e->getMessage()]));
         }
 
         Response::redirect('/licenses/' . $licenseId);

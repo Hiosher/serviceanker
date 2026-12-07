@@ -4,6 +4,7 @@
  */
 import { buildSafeInternalUrl, initRequiredLabels } from './forms.js';
 import { confirm, toast } from './modal.js';
+import { getLocale, t } from './i18n.js';
 
 function getCsrfToken() {
     const meta = document.querySelector('meta[name="csrf-token"]');
@@ -129,7 +130,7 @@ function initCmdbTypeTemplateBuilder() {
 
             const badge = itemEl.querySelector('.field-index-badge');
             if (badge) {
-                badge.textContent = `Feld #${index + 1}`;
+                badge.textContent = t('admin_integrations.cmdb_field_badge', { num: index + 1 });
             }
 
             const keyEl = itemEl.querySelector('.field-key');
@@ -183,8 +184,8 @@ function initCmdbTypeTemplateBuilder() {
             saveCurrentDomToFields();
             const nextNum = fields.length + 1;
             fields.push({
-                key: `feld_${nextNum}`,
-                label: `Neues Feld ${nextNum}`,
+                key: t('admin_integrations.cmdb_default_field_key', { num: nextNum }),
+                label: t('admin_integrations.cmdb_default_field_label', { num: nextNum }),
                 type: 'text',
                 required: false,
                 placeholder: '',
@@ -251,17 +252,17 @@ function initCmdbTypeTemplateBuilder() {
 
         for (let i = 0; i < fields.length; i += 1) {
             if (!fields[i].key) {
-                toast.error(`Feld #${i + 1}: Bitte gib einen technischen Schlüssel (Key) an.`);
+                toast.error(t('admin_integrations.cmdb_err_key_required', { num: i + 1 }));
                 event.preventDefault();
                 return;
             }
             if (!fields[i].label) {
-                toast.error(`Feld #${i + 1}: Bitte gib einen Anzeigenamen (Label) an.`);
+                toast.error(t('admin_integrations.cmdb_err_label_required', { num: i + 1 }));
                 event.preventDefault();
                 return;
             }
             if (fields[i].type === 'select' && (!fields[i].options || fields[i].options.length === 0)) {
-                toast.error(`Feld #${i + 1} (${fields[i].label}): Bitte gib mindestens eine Auswahloption an.`);
+                toast.error(t('admin_integrations.cmdb_err_options_required', { num: i + 1, label: fields[i].label }));
                 event.preventDefault();
                 return;
             }
@@ -329,7 +330,7 @@ function initLlmAdmin() {
             if (modelInput && modelName) {
                 modelInput.value = modelName;
                 modelInput.focus();
-                toast.info(`Modell „${modelName}“ übernommen.`);
+                toast.info(t('admin_integrations.llm_model_selected', { name: modelName }));
             }
             return;
         }
@@ -373,10 +374,10 @@ function initLlmAdmin() {
                 return;
             }
             const confirmed = await confirm(
-                'Möchtest du den System-Prompt dieser Aufgabe wirklich auf die Werkseinstellung zurücksetzen?',
+                t('admin_integrations.llm_reset_confirm_msg'),
                 {
-                    title: 'System-Prompt zurücksetzen',
-                    confirmText: 'Zurücksetzen',
+                    title: t('admin_integrations.llm_reset_confirm_title'),
+                    confirmText: t('admin_integrations.llm_reset_confirm_btn'),
                     type: 'warning',
                 }
             );
@@ -398,11 +399,11 @@ function initLlmAdmin() {
 
             const originalNodes = Array.from(runTestBtn.childNodes).map((n) => n.cloneNode(true));
             runTestBtn.disabled = true;
-            runTestBtn.textContent = 'Testlauf wird ausgeführt...';
+            runTestBtn.textContent = t('admin_integrations.llm_test_running');
 
             outputBox.classList.remove('d-none');
             setMessageTone(outputBox, 'muted');
-            outputBox.textContent = 'Sende Anfrage an Modell...';
+            outputBox.textContent = t('admin_integrations.llm_sending_request');
 
             try {
                 const csrfToken = getCsrfToken();
@@ -423,20 +424,25 @@ function initLlmAdmin() {
                 const payload = await res.json();
                 if (res.ok && payload.success && payload.data && payload.data.success !== false) {
                     setMessageTone(outputBox, 'normal');
-                    let outText = `Modell: ${payload.data.model_used} (Dauer: ${payload.data.duration_ms} ms)\n\n`;
+                    let outText = `${t('admin_integrations.llm_result_header', {
+                        model: payload.data.model_used,
+                        duration: payload.data.duration_ms,
+                    })}\n\n`;
                     if (payload.data.structured_data) {
                         outText += JSON.stringify(payload.data.structured_data, null, 2);
                     } else {
-                        outText += payload.data.text_result || '(Keine Textausgabe)';
+                        outText += payload.data.text_result || t('admin_integrations.llm_no_text_output');
                     }
                     outputBox.textContent = outText;
                 } else {
                     setMessageTone(outputBox, 'danger');
-                    outputBox.textContent = `Fehler: ${extractErrorMessage(payload, 'Unbekannter Fehler')}`;
+                    outputBox.textContent = t('admin_integrations.llm_error_prefix', {
+                        message: extractErrorMessage(payload, t('admin_integrations.llm_unknown_error')),
+                    });
                 }
             } catch (err) {
                 setMessageTone(outputBox, 'danger');
-                outputBox.textContent = `Netzwerkfehler: ${err.message}`;
+                outputBox.textContent = t('admin_integrations.llm_network_error', { message: err.message });
             } finally {
                 runTestBtn.disabled = false;
                 runTestBtn.textContent = '';
@@ -459,11 +465,11 @@ function initLlmAdmin() {
                 spinner.classList.remove('d-none');
             }
             if (btnTestLabel) {
-                btnTestLabel.textContent = 'Verbindung wird geprüft...';
+                btnTestLabel.textContent = t('admin_integrations.llm_testing_connection');
             }
             if (messageBox) {
                 setMessageTone(messageBox, 'muted');
-                messageBox.textContent = 'Prüfe Verbindung zu Ollama und Modellverfügbarkeit...';
+                messageBox.textContent = t('admin_integrations.llm_checking_ollama');
             }
 
             try {
@@ -479,16 +485,16 @@ function initLlmAdmin() {
                 });
 
                 const payload = await res.json();
-                const now = new Date().toLocaleTimeString('de-DE');
+                const now = new Date().toLocaleTimeString(getLocale() === 'en' ? 'en-GB' : 'de-DE');
 
                 if (res.ok && payload.success && payload.data) {
-                    renderStatusBadge(badgeContainer, 'success', 'Erfolgreich erreichbar');
+                    renderStatusBadge(badgeContainer, 'success', t('admin_integrations.llm_status_reachable'));
                     if (messageBox) {
                         setMessageTone(messageBox, 'success');
-                        messageBox.textContent = payload.data.message || 'Verbindung erfolgreich hergestellt.';
+                        messageBox.textContent = payload.data.message || t('admin_integrations.llm_connection_success');
                     }
                     if (timestampBox) {
-                        timestampBox.textContent = `Zuletzt geprüft: ${now}`;
+                        timestampBox.textContent = t('admin_integrations.llm_last_checked', { time: now });
                     }
                 } else {
                     const errStatus =
@@ -497,23 +503,23 @@ function initLlmAdmin() {
                         'connection_failed';
 
                     if (errStatus === 'model_not_found') {
-                        renderStatusBadge(badgeContainer, 'warning', 'Modell nicht gefunden');
+                        renderStatusBadge(badgeContainer, 'warning', t('admin_integrations.llm_status_model_not_found'));
                     } else {
-                        renderStatusBadge(badgeContainer, 'danger', 'Verbindung fehlgeschlagen');
+                        renderStatusBadge(badgeContainer, 'danger', t('admin_integrations.llm_status_connection_failed'));
                     }
                     if (messageBox) {
                         setMessageTone(messageBox, 'danger');
-                        messageBox.textContent = extractErrorMessage(payload, 'Fehler beim Verbindungsaufbau.');
+                        messageBox.textContent = extractErrorMessage(payload, t('admin_integrations.llm_connection_error_fallback'));
                     }
                     if (timestampBox) {
-                        timestampBox.textContent = `Zuletzt geprüft: ${now}`;
+                        timestampBox.textContent = t('admin_integrations.llm_last_checked', { time: now });
                     }
                 }
             } catch (err) {
-                renderStatusBadge(badgeContainer, 'danger', 'Netzwerkfehler');
+                renderStatusBadge(badgeContainer, 'danger', t('admin_integrations.llm_status_network_error'));
                 if (messageBox) {
                     setMessageTone(messageBox, 'danger');
-                    messageBox.textContent = `Netzwerkfehler beim Aufruf der Test-API: ${err.message}`;
+                    messageBox.textContent = t('admin_integrations.llm_network_api_error', { message: err.message });
                 }
             } finally {
                 btnTest.disabled = false;
@@ -521,7 +527,7 @@ function initLlmAdmin() {
                     spinner.classList.add('d-none');
                 }
                 if (btnTestLabel) {
-                    btnTestLabel.textContent = 'Verbindung testen';
+                    btnTestLabel.textContent = t('admin_integrations.llm_test_connection');
                 }
             }
         });
@@ -536,7 +542,7 @@ function initLlmAdmin() {
         btnFetchModels.addEventListener('click', async () => {
             btnFetchModels.disabled = true;
             if (btnFetchLabel) {
-                btnFetchLabel.textContent = 'Modelle werden geladen...';
+                btnFetchLabel.textContent = t('admin_integrations.llm_loading_models');
             }
 
             try {
@@ -557,7 +563,7 @@ function initLlmAdmin() {
                         if (badgesContainer) {
                             const emptySpan = document.createElement('span');
                             emptySpan.className = 'text-muted adm-int-subtext';
-                            emptySpan.textContent = 'Keine installierten Modelle gefunden.';
+                            emptySpan.textContent = t('admin_integrations.llm_no_models_found');
                             badgesContainer.appendChild(emptySpan);
                         }
                     } else {
@@ -567,7 +573,7 @@ function initLlmAdmin() {
                                 chip.type = 'button';
                                 chip.className = 'badge badge-neutral adm-llm-model-chip';
                                 chip.setAttribute('data-select-model', m.name);
-                                chip.title = 'Als Standard-Modell übernehmen';
+                                chip.title = t('admin_integrations.llm_use_as_default_model');
                                 chip.textContent = m.name + (m.size ? ` (${m.size})` : '');
                                 badgesContainer.appendChild(chip);
                             }
@@ -583,14 +589,14 @@ function initLlmAdmin() {
                         });
                     }
                 } else {
-                    toast.error(extractErrorMessage(payload, 'Modelle konnten nicht abgerufen werden.'));
+                    toast.error(extractErrorMessage(payload, t('admin_integrations.llm_fetch_models_failed')));
                 }
             } catch (err) {
-                toast.error(`Fehler beim Abruf der Modelle: ${err.message}`);
+                toast.error(t('admin_integrations.llm_fetch_models_error', { message: err.message }));
             } finally {
                 btnFetchModels.disabled = false;
                 if (btnFetchLabel) {
-                    btnFetchLabel.textContent = 'Modelle abrufen';
+                    btnFetchLabel.textContent = t('admin_integrations.llm_fetch_models');
                 }
             }
         });

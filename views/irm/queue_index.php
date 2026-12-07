@@ -1,4 +1,6 @@
 <?php
+declare(strict_types=1);
+
 /**
  * @var list<\App\Models\IrmProvisioningQueueItem> $items
  * @var string|null $selectedStatus
@@ -9,14 +11,14 @@ $canManage = \App\Core\Session::hasPermission('irm.admin')
 ?>
 <div class="page-toolbar">
     <div class="page-toolbar-left">
-        <span class="badge badge-neutral"><?= (int) count($items) ?> Einträge</span>
+        <span class="badge badge-neutral"><?= _e('irm.queue.count_badge', ['count' => count($items)]) ?></span>
     </div>
     <div class="page-toolbar-right action-group">
-        <a href="/irm/entitlements" class="btn btn-sm btn-outline">Berechtigungen</a>
+        <a href="/irm/entitlements" class="btn btn-sm btn-outline"><?= _e('irm.common.btn_entitlements') ?></a>
         <?php if ($canManage): ?>
             <form method="POST" action="/irm/queue/run-batch" class="inline-form">
                 <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
-                <button type="submit" class="btn btn-sm btn-primary">Warteschlange jetzt abarbeiten</button>
+                <button type="submit" class="btn btn-sm btn-primary"><?= _e('irm.queue.btn_run_batch') ?></button>
             </form>
         <?php endif; ?>
     </div>
@@ -25,9 +27,9 @@ $canManage = \App\Core\Session::hasPermission('irm.admin')
 <div class="card filter-card mb-lg">
     <form method="GET" action="/irm/queue" class="filter-bar">
         <div class="form-group filter-field">
-            <label for="filter-status">Status</label>
+            <label for="filter-status"><?= _e('irm.common.col_status') ?></label>
             <select id="filter-status" name="status" class="form-control form-control-sm" data-submit-on-change="true">
-                <option value="">Alle Status</option>
+                <option value=""><?= _e('irm.queue.filter_all_status') ?></option>
                 <?php foreach ($statuses as $st): ?>
                     <option value="<?= e($st->value) ?>" <?= $selectedStatus === $st->value ? 'selected' : '' ?>>
                         <?= e($st->label()) ?>
@@ -36,9 +38,9 @@ $canManage = \App\Core\Session::hasPermission('irm.admin')
             </select>
         </div>
         <div class="filter-actions">
-            <button type="submit" class="btn btn-secondary btn-sm"><?= svg_icon('search') ?> Filtern</button>
+            <button type="submit" class="btn btn-secondary btn-sm"><?= svg_icon('search') ?> <?= _e('irm.common.btn_filter') ?></button>
             <?php if (!empty($selectedStatus)): ?>
-                <a href="/irm/queue" class="btn btn-sm btn-outline">Zurücksetzen</a>
+                <a href="/irm/queue" class="btn btn-sm btn-outline"><?= _e('irm.common.btn_reset') ?></a>
             <?php endif; ?>
         </div>
     </form>
@@ -50,21 +52,21 @@ $canManage = \App\Core\Session::hasPermission('irm.admin')
         <table class="table table-hover">
             <thead>
                 <tr>
-                    <th>ID</th>
-                    <th>Aktion</th>
-                    <th>Benutzer</th>
-                    <th>Anwendung / System (CI)</th>
-                    <th>Berechtigung &amp; Ziel</th>
-                    <th>Bereitstellungsart</th>
-                    <th>Versuche</th>
-                    <th>Status</th>
-                    <th class="text-right">Aktion</th>
+                    <th><?= _e('irm.queue.col_id') ?></th>
+                    <th><?= _e('irm.common.col_action') ?></th>
+                    <th><?= _e('irm.queue.col_user') ?></th>
+                    <th><?= _e('irm.common.col_ci') ?></th>
+                    <th><?= _e('irm.queue.col_entitlement') ?></th>
+                    <th><?= _e('irm.common.col_provisioning_type') ?></th>
+                    <th><?= _e('irm.queue.col_attempts') ?></th>
+                    <th><?= _e('irm.common.col_status') ?></th>
+                    <th class="text-right"><?= _e('irm.common.col_action') ?></th>
                 </tr>
             </thead>
             <tbody>
                 <?php if (empty($items)): ?>
                     <tr>
-                        <td colspan="9" class="empty-cell">Aktuell keine Einträge in der Bereitstellungs-Warteschlange.</td>
+                        <td colspan="9" class="empty-cell"><?= _e('irm.queue.empty') ?></td>
                     </tr>
                 <?php else: ?>
                     <?php foreach ($items as $item): ?>
@@ -88,7 +90,7 @@ $canManage = \App\Core\Session::hasPermission('irm.admin')
                             </td>
                             <td>
                                 <span class="badge <?= $item->provisioningType === \App\Enums\IrmProvisioningType::LDAP_GROUP ? 'badge-info' : 'badge-neutral' ?>">
-                                    <?= e($item->provisioningType?->label() ?? 'Manuell') ?>
+                                    <?= e($item->provisioningType?->label() ?? __('irm.common.manual_fallback')) ?>
                                 </span>
                             </td>
                             <td><?= (int) $item->attempts ?></td>
@@ -104,7 +106,7 @@ $canManage = \App\Core\Session::hasPermission('irm.admin')
                                 <?php if ($canManage && ($item->status === \App\Enums\IrmQueueStatus::FAILED || $item->status === \App\Enums\IrmQueueStatus::PENDING)): ?>
                                     <form method="POST" action="/irm/queue/<?= (int) $item->id ?>/retry" class="inline-form">
                                         <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
-                                        <button type="submit" class="btn btn-xs btn-outline">Wiederholen</button>
+                                        <button type="submit" class="btn btn-xs btn-outline"><?= _e('irm.queue.btn_retry') ?></button>
                                     </form>
                                 <?php endif; ?>
                             </td>

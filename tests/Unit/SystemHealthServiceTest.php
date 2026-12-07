@@ -177,7 +177,11 @@ final class SystemHealthServiceTest
         // 3. View enthält den Bereich für empfohlene Handlungsschritte
         $viewHtml = (string) file_get_contents(dirname(__DIR__, 2) . '/views/admin/settings/index.php');
         $this->assertStringContains('id="system-health-remediation-card"', $viewHtml);
-        $this->assertStringContains('Empfohlene Handlungsschritte', $viewHtml);
+        $this->assertStringContains('admin_settings.system.remediation_heading', $viewHtml);
+        $this->assertStringContains(
+            'Empfohlene Handlungsschritte',
+            \App\Core\Translator::trans('admin_settings.system.remediation_heading', [], 'de')
+        );
         $this->assertStringContains('data-copy-text=', $viewHtml);
     }
 

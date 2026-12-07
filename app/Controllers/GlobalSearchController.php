@@ -6,6 +6,7 @@ namespace App\Controllers;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
+use App\Core\Translator;
 use App\Services\GlobalSearchService;
 use Throwable;
 
@@ -19,7 +20,7 @@ final readonly class GlobalSearchController
     {
         $userId = (int) Session::get('user_id', 0);
         if ($userId <= 0) {
-            Response::jsonError('Nicht authentifiziert.', 401);
+            Response::jsonError(Translator::trans('portal.messages.unauthenticated'), 401);
             return;
         }
 
@@ -32,7 +33,7 @@ final readonly class GlobalSearchController
             $result = $this->searchService->search($query, $userId, $roleSlug, $permissions);
             Response::jsonSuccess($result->toArray());
         } catch (Throwable $e) {
-            Response::jsonError('Fehler bei der globalen Suche: ' . $e->getMessage(), 500);
+            Response::jsonError(Translator::trans('portal.messages.global_search_error', ['message' => $e->getMessage()]), 500);
         }
     }
 }

@@ -7,6 +7,7 @@ use App\Core\Database;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
+use App\Core\Translator;
 use App\Core\View;
 use App\DTOs\Procurement\AddProcurementCommentDto;
 use App\DTOs\Procurement\AnswerClarificationDto;
@@ -165,7 +166,7 @@ final readonly class AppProcurementController
         );
 
         View::render('procurement/index', [
-            'pageTitle'        => 'Beschaffung – ServiceAnker',
+            'pageTitle'        => Translator::trans('procurement.titles.index'),
             'requests'         => $requests,
             'selectedStatus'   => $statusRaw,
             'searchQuery'      => $search,
@@ -186,7 +187,7 @@ final readonly class AppProcurementController
         // Requirement 1: Blueprint-Auswahl als eigener Vorgelagerter Screen, falls mehrere Blueprints und noch keiner gewählt
         if ($selectedBlueprintId <= 0 && count($blueprints) > 1 && !$changeSelection) {
             View::render('procurement/select_blueprint', [
-                'pageTitle'  => 'Prozess-Blueprint auswählen – ServiceAnker',
+                'pageTitle'  => Translator::trans('procurement.titles.select_blueprint'),
                 'blueprints' => $blueprints,
             ]);
             return;
@@ -234,7 +235,7 @@ final readonly class AppProcurementController
         );
 
         View::render('procurement/create', [
-            'pageTitle'             => 'Neue Beschaffung starten – ServiceAnker',
+            'pageTitle'             => Translator::trans('procurement.titles.create'),
             'blueprints'            => $blueprints,
             'activeBlueprint'       => $activeBlueprint,
             'governanceSchema'      => $governanceSchema,
@@ -307,20 +308,24 @@ final readonly class AppProcurementController
             }
 
             if ($submitImmediately) {
+                $reqFieldErr = Translator::trans('procurement.messages.required_field_error');
                 if ($isBoRequired && $rawBo === '') {
-                    throw new ValidationException('Bitte wähle eine Person, Stelle oder Rolle für die Anwendungsverantwortung aus.', ['business_owner' => 'Pflichtfeld']);
+                    throw new ValidationException(Translator::trans('procurement.messages.business_owner_required'), ['business_owner' => $reqFieldErr]);
                 }
                 if ($isFaRequired && $rawFa === '') {
-                    throw new ValidationException('Bitte wähle eine fachliche Administration (Stelle oder Rolle) aus.', ['functional_admin' => 'Pflichtfeld']);
+                    throw new ValidationException(Translator::trans('procurement.messages.functional_admin_required'), ['functional_admin' => $reqFieldErr]);
                 }
                 if ($isToRequired && $rawTo === '') {
-                    throw new ValidationException('Bitte wähle eine technische Administration (Stelle oder Rolle) aus.', ['technical_owner' => 'Pflichtfeld']);
+                    throw new ValidationException(Translator::trans('procurement.messages.technical_owner_required'), ['technical_owner' => $reqFieldErr]);
                 }
                 if ($scId <= 0) {
-                    throw new ValidationException('Bitte wähle das federführende Service-Center aus.', ['service_center_id' => 'Pflichtfeld']);
+                    throw new ValidationException(Translator::trans('procurement.messages.service_center_required'), ['service_center_id' => $reqFieldErr]);
                 }
                 if (!$blueprint->isServiceCenterAllowed($scId)) {
-                    throw new ValidationException('Das gewählte Service-Center ist für diesen Beschaffungs-Blueprint nicht zulässig.', ['service_center_id' => 'Nicht zulässiges Service-Center']);
+                    throw new ValidationException(
+                        Translator::trans('procurement.messages.service_center_not_allowed'),
+                        ['service_center_id' => Translator::trans('procurement.messages.service_center_not_allowed_field')]
+                    );
                 }
 
                 foreach ($effectiveGovSchema as $gf) {
@@ -334,12 +339,12 @@ final readonly class AppProcurementController
                                 'estimated_annual_cost'   => $annualStr !== '' ? $annualStr : null,
                             };
                             if ($stdVal === null || trim((string) $stdVal) === '') {
-                                throw new ValidationException('Bitte fülle das Pflichtfeld „' . ($gf['label'] ?? $gKey) . '“ aus.', [$gKey => 'Pflichtfeld']);
+                                throw new ValidationException(Translator::trans('procurement.messages.gov_field_required', ['label' => (string) ($gf['label'] ?? $gKey)]), [$gKey => $reqFieldErr]);
                             }
                         } else {
                             $cVal = $request->input('intake_' . $gKey, null);
                             if ($cVal === null || trim((string) $cVal) === '') {
-                                throw new ValidationException('Bitte fülle das Pflichtfeld „' . ($gf['label'] ?? $gKey) . '“ aus.', ['intake_' . $gKey => 'Pflichtfeld']);
+                                throw new ValidationException(Translator::trans('procurement.messages.gov_field_required', ['label' => (string) ($gf['label'] ?? $gKey)]), ['intake_' . $gKey => $reqFieldErr]);
                             }
                         }
                     }
@@ -377,7 +382,7 @@ final readonly class AppProcurementController
 
             $actorId = (int) Session::get('user_id', 0);
             if ($actorId <= 0) {
-                Response::abort(403, 'Nicht authentifiziert.');
+                Response::abort(403, Translator::trans('procurement.messages.not_authenticated'));
                 return;
             }
 
@@ -437,15 +442,15 @@ final readonly class AppProcurementController
             }
 
             $flashMsg = $submitImmediately
-                ? "Beschaffungsverfahren {$created->requestNumber} wurde gestartet und zur Service-Center-Triage übergeben."
-                : "Entwurf {$created->requestNumber} ({$created->applicationName}) wurde erfolgreich gespeichert.";
+                ? Translator::trans('procurement.messages.created_submitted', ['number' => $created->requestNumber])
+                : Translator::trans('procurement.messages.created_draft', ['number' => $created->requestNumber, 'app' => $created->applicationName]);
             Session::flash('success', $flashMsg);
             Response::redirect('/app-procurement/' . $created->id);
         } catch (ValidationException | NotFoundException $e) {
             Session::flash('error', $e->getMessage());
             Response::redirect('/app-procurement/create' . ($blueprintId > 0 ? '?blueprint_id=' . $blueprintId : ''));
         } catch (Throwable $e) {
-            Session::flash('error', 'Fehler beim Anlegen der Beschaffungsakte: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('procurement.messages.create_error', ['error' => $e->getMessage()]));
             Response::redirect('/app-procurement/create');
         }
     }
@@ -457,10 +462,10 @@ final readonly class AppProcurementController
             $actorId = (int) Session::get('user_id', 0);
             $roleSlug = (string) Session::get('role_slug', 'requester');
             if ($actorId <= 0 || ($proc->requesterUserId !== $actorId && $roleSlug !== 'admin' && !Session::hasPermission('procurement.manage'))) {
-                Response::abort($request, 403, 'Du bist nicht berechtigt, diesen Beschaffungsentwurf zu bearbeiten.');
+                Response::abort($request, 403, Translator::trans('procurement.messages.edit_draft_forbidden'));
             }
             if ($proc->status !== ProcurementStatus::DRAFT) {
-                Session::flash('error', 'Bereits eingereichte Anträge können nicht mehr über den Entwurfs-Assistenten bearbeitet werden.');
+                Session::flash('error', Translator::trans('procurement.messages.submitted_not_editable'));
                 Response::redirect('/app-procurement/' . $proc->id);
                 return;
             }
@@ -504,7 +509,7 @@ final readonly class AppProcurementController
             $governanceSchema = AppProcurementBlueprintService::ensurePermanentGovernanceFields($blueprint->governanceFormSchema);
 
             View::render('procurement/edit', [
-                'pageTitle'          => 'Entwurf bearbeiten: ' . $proc->requestNumber . ' – ServiceAnker',
+                'pageTitle'          => Translator::trans('procurement.titles.edit', ['number' => $proc->requestNumber]),
                 'procurement'        => $proc,
                 'predecessorProc'    => $predecessorProc,
                 'rejectionDetails'   => $rejectionDetails,
@@ -548,7 +553,7 @@ final readonly class AppProcurementController
             $actorId = (int) Session::get('user_id', 0);
             $roleSlug = (string) Session::get('role_slug', 'requester');
             if ($actorId <= 0 || ($proc->requesterUserId !== $actorId && $roleSlug !== 'admin' && !Session::hasPermission('procurement.manage'))) {
-                Response::abort($request, 403, 'Du bist nicht berechtigt, diesen Beschaffungsentwurf zu ändern.');
+                Response::abort($request, 403, Translator::trans('procurement.messages.update_draft_forbidden'));
             }
             $blueprint = $this->blueprintService->getBlueprintById($proc->blueprintId);
             $targetCiType = \App\Enums\CiType::tryFrom($rawCiType)?->value ?? ($proc->targetCiType ?? $blueprint->defaultCiType ?? 'software');
@@ -588,20 +593,24 @@ final readonly class AppProcurementController
             }
 
             if ($submitImmediately) {
+                $reqFieldErr = Translator::trans('procurement.messages.required_field_error');
                 if ($isBoRequired && $rawBo === '') {
-                    throw new ValidationException('Bitte wähle eine Person, Stelle oder Rolle für die Anwendungsverantwortung aus.', ['business_owner' => 'Pflichtfeld']);
+                    throw new ValidationException(Translator::trans('procurement.messages.business_owner_required'), ['business_owner' => $reqFieldErr]);
                 }
                 if ($isFaRequired && $rawFa === '') {
-                    throw new ValidationException('Bitte wähle eine fachliche Administration (Stelle oder Rolle) aus.', ['functional_admin' => 'Pflichtfeld']);
+                    throw new ValidationException(Translator::trans('procurement.messages.functional_admin_required'), ['functional_admin' => $reqFieldErr]);
                 }
                 if ($isToRequired && $rawTo === '') {
-                    throw new ValidationException('Bitte wähle eine technische Administration (Stelle oder Rolle) aus.', ['technical_owner' => 'Pflichtfeld']);
+                    throw new ValidationException(Translator::trans('procurement.messages.technical_owner_required'), ['technical_owner' => $reqFieldErr]);
                 }
                 if ($scId <= 0) {
-                    throw new ValidationException('Bitte wähle das federführende Service-Center aus.', ['service_center_id' => 'Pflichtfeld']);
+                    throw new ValidationException(Translator::trans('procurement.messages.service_center_required'), ['service_center_id' => $reqFieldErr]);
                 }
                 if (!$blueprint->isServiceCenterAllowed($scId)) {
-                    throw new ValidationException('Das gewählte Service-Center ist für diesen Beschaffungs-Blueprint nicht zulässig.', ['service_center_id' => 'Nicht zulässiges Service-Center']);
+                    throw new ValidationException(
+                        Translator::trans('procurement.messages.service_center_not_allowed'),
+                        ['service_center_id' => Translator::trans('procurement.messages.service_center_not_allowed_field')]
+                    );
                 }
 
                 foreach ($effectiveGovSchema as $gf) {
@@ -615,12 +624,12 @@ final readonly class AppProcurementController
                                 'estimated_annual_cost'   => $annualStr !== '' ? $annualStr : null,
                             };
                             if ($stdVal === null || trim((string) $stdVal) === '') {
-                                throw new ValidationException('Bitte fülle das Pflichtfeld „' . ($gf['label'] ?? $gKey) . '“ aus.', [$gKey => 'Pflichtfeld']);
+                                throw new ValidationException(Translator::trans('procurement.messages.gov_field_required', ['label' => (string) ($gf['label'] ?? $gKey)]), [$gKey => $reqFieldErr]);
                             }
                         } else {
                             $cVal = $request->input('intake_' . $gKey, null);
                             if ($cVal === null || trim((string) $cVal) === '') {
-                                throw new ValidationException('Bitte fülle das Pflichtfeld „' . ($gf['label'] ?? $gKey) . '“ aus.', ['intake_' . $gKey => 'Pflichtfeld']);
+                                throw new ValidationException(Translator::trans('procurement.messages.gov_field_required', ['label' => (string) ($gf['label'] ?? $gKey)]), ['intake_' . $gKey => $reqFieldErr]);
                             }
                         }
                     }
@@ -658,7 +667,7 @@ final readonly class AppProcurementController
 
             $actorId = (int) Session::get('user_id', 0);
             if ($actorId <= 0) {
-                Response::abort(403, 'Nicht authentifiziert.');
+                Response::abort(403, Translator::trans('procurement.messages.not_authenticated'));
                 return;
             }
 
@@ -695,15 +704,15 @@ final readonly class AppProcurementController
             $updated = $this->procurementService->updateDraft($dto, $request->ip(), $request->userAgent());
 
             $flashMsg = $submitImmediately
-                ? "Beschaffungsverfahren {$updated->requestNumber} wurde verbindlich eingereicht und zur Service-Center-Triage übergeben."
-                : "Entwurf {$updated->requestNumber} wurde erfolgreich aktualisiert.";
+                ? Translator::trans('procurement.messages.updated_submitted', ['number' => $updated->requestNumber])
+                : Translator::trans('procurement.messages.updated_draft', ['number' => $updated->requestNumber]);
             Session::flash('success', $flashMsg);
             Response::redirect('/app-procurement/' . $updated->id);
         } catch (ValidationException | NotFoundException $e) {
             Session::flash('error', $e->getMessage());
             Response::redirect('/app-procurement/' . $id . '/edit');
         } catch (Throwable $e) {
-            Session::flash('error', 'Fehler beim Aktualisieren des Entwurfs: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('procurement.messages.update_error', ['error' => $e->getMessage()]));
             Response::redirect('/app-procurement/' . $id . '/edit');
         }
     }
@@ -718,7 +727,7 @@ final readonly class AppProcurementController
             $currentUserId  = $accessCtx->userId;
             $roleSlug       = $accessCtx->roleSlug;
             if (!$this->accessService->canViewProcurement($proc, $gates, $accessCtx)) {
-                Response::abort($request, 403, 'Du hast keine Berechtigung, diese Beschaffungsakte einzusehen.');
+                Response::abort($request, 403, Translator::trans('procurement.messages.view_forbidden'));
             }
 
             $comments = $this->procurementService->getCommentsForRequest($proc->id);
@@ -841,7 +850,10 @@ final readonly class AppProcurementController
             $canSendEmail   = $roleSlug !== 'revisor' && ($accessCtx->isAdmin || Session::hasPermission('procurement.email.send'));
 
             View::render('procurement/show', [
-                'pageTitle'          => $proc->requestNumber . ' – ' . $proc->applicationName . ' – ServiceAnker',
+                'pageTitle'          => Translator::trans('procurement.titles.show', [
+                    'number' => $proc->requestNumber,
+                    'app'    => $proc->applicationName,
+                ]),
                 'procurement'        => $proc,
                 'predecessorProc'    => $predecessorProc,
                 'rejectionDetails'   => $rejectionDetails,
@@ -908,7 +920,7 @@ final readonly class AppProcurementController
                 || Session::hasPermission('procurement.manage');
 
             if (!$canSubmit) {
-                throw new ValidationException('Du bist nicht berechtigt, diesen Entwurf einzureichen.');
+                throw new ValidationException(Translator::trans('procurement.messages.submit_draft_forbidden'));
             }
 
             $submitted = $this->procurementService->submitDraft(
@@ -918,11 +930,11 @@ final readonly class AppProcurementController
                 $request->userAgent()
             );
 
-            Session::flash('success', "Beschaffungsverfahren {$submitted->requestNumber} wurde verbindlich zur Fachprüfung eingereicht.");
+            Session::flash('success', Translator::trans('procurement.messages.draft_submitted', ['number' => $submitted->requestNumber]));
         } catch (ValidationException | NotFoundException $e) {
             Session::flash('error', $e->getMessage());
         } catch (Throwable $e) {
-            Session::flash('error', 'Fehler beim Einreichen des Antrags: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('procurement.messages.submit_error', ['error' => $e->getMessage()]));
         }
 
         Response::redirect('/app-procurement/' . $id);
@@ -943,7 +955,7 @@ final readonly class AppProcurementController
             );
 
             if (!$canRestart) {
-                throw new ValidationException('Du bist nicht berechtigt, aus diesem Vorgang einen neuen Entwurf zu erstellen.');
+                throw new ValidationException(Translator::trans('procurement.messages.restart_forbidden'));
             }
 
             $dto = new RestartProcurementFromRejectedDto(
@@ -957,13 +969,16 @@ final readonly class AppProcurementController
                 $request->userAgent()
             );
 
-            Session::flash('success', "Neuer Entwurf {$created->requestNumber} auf Basis des abgelehnten Vorgangs {$proc->requestNumber} wurde angelegt. Bitte prüfe und passe deine Angaben an.");
+            Session::flash('success', Translator::trans('procurement.messages.restarted_success', [
+                'new_number' => $created->requestNumber,
+                'old_number' => $proc->requestNumber,
+            ]));
             Response::redirect('/app-procurement/' . $created->id . '/edit');
             return;
         } catch (ValidationException | NotFoundException $e) {
             Session::flash('error', $e->getMessage());
         } catch (Throwable $e) {
-            Session::flash('error', 'Fehler beim Erstellen des neuen Entwurfs: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('procurement.messages.restart_error', ['error' => $e->getMessage()]));
         }
 
         Response::redirect('/app-procurement/' . $id);
@@ -983,14 +998,14 @@ final readonly class AppProcurementController
                 }
             }
             if ($targetGate === null) {
-                throw new NotFoundException('Prüf-Gate nicht gefunden.');
+                throw new NotFoundException(Translator::trans('procurement.messages.gate_not_found'));
             }
 
             $actorId = (int) Session::get('user_id', 0);
             $roleSlug = (string) Session::get('role_slug', 'requester');
             $proc = $this->procurementService->getRequestById($procId);
             if ($actorId <= 0 || ($roleSlug !== 'admin' && !Session::hasPermission('procurement.manage') && !$this->isUserAuthorizedForGate($targetGate, $proc, $actorId, $roleSlug))) {
-                throw new ValidationException('Du bist nicht berechtigt, dieses Prüf-Gate zu entscheiden.');
+                throw new ValidationException(Translator::trans('procurement.messages.gate_decide_forbidden'));
             }
 
             $formData = [];
@@ -1032,11 +1047,14 @@ final readonly class AppProcurementController
             );
 
             $this->procurementService->submitGateDecision($dto, $request->ip(), $request->userAgent());
-            Session::flash('success', "Prüf-Gate „{$targetGate->gateTitle}“ wurde mit Status [{$decisionStatus->label()}] gespeichert.");
+            Session::flash('success', Translator::trans('procurement.messages.gate_decided_success', [
+                'title'  => $targetGate->gateTitle,
+                'status' => $decisionStatus->label(),
+            ]));
         } catch (ValidationException | NotFoundException $e) {
             Session::flash('error', $e->getMessage());
         } catch (Throwable $e) {
-            Session::flash('error', 'Fehler beim Speichern der Gate-Entscheidung: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('procurement.messages.gate_decide_error', ['error' => $e->getMessage()]));
         }
 
         Response::redirect('/app-procurement/' . (int) $id);
@@ -1057,14 +1075,14 @@ final readonly class AppProcurementController
                 }
             }
             if ($targetGate === null) {
-                throw new NotFoundException('Prüf-Gate nicht gefunden.');
+                throw new NotFoundException(Translator::trans('procurement.messages.gate_not_found'));
             }
 
             $actorId  = (int) Session::get('user_id', 0);
             $roleSlug = (string) Session::get('role_slug', 'requester');
             $proc     = $this->procurementService->getRequestById($procId);
             if ($actorId <= 0 || ($roleSlug !== 'admin' && !Session::hasPermission('procurement.manage') && !$this->isUserAuthorizedForGate($targetGate, $proc, $actorId, $roleSlug))) {
-                throw new ValidationException('Du bist nicht berechtigt, für dieses Prüf-Gate abzustimmen.');
+                throw new ValidationException(Translator::trans('procurement.messages.gate_vote_forbidden'));
             }
 
             $voteRaw  = (string) $request->input('vote', 'approved');
@@ -1092,11 +1110,11 @@ final readonly class AppProcurementController
             );
 
             $this->procurementService->submitGateVote($dto, $request->ip(), $request->userAgent());
-            Session::flash('success', 'Deine Stimme zum Prüf-Gate wurde erfolgreich verbucht.');
+            Session::flash('success', Translator::trans('procurement.messages.gate_vote_success'));
         } catch (ValidationException | NotFoundException $e) {
             Session::flash('error', $e->getMessage());
         } catch (Throwable $e) {
-            Session::flash('error', 'Fehler bei der Stimmabgabe: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('procurement.messages.gate_vote_error', ['error' => $e->getMessage()]));
         }
 
         Response::redirect('/app-procurement/' . (int) $id);
@@ -1112,10 +1130,10 @@ final readonly class AppProcurementController
             $proc     = $this->procurementService->getRequestById($procId);
             $targetGate = $this->procurementService->getGateById($gId);
             if ($targetGate === null || $targetGate->procurementId !== $proc->id) {
-                throw new NotFoundException('Prüf-Gate wurde nicht gefunden.');
+                throw new NotFoundException(Translator::trans('procurement.messages.gate_not_found_full'));
             }
             if ($actorId <= 0 || ($roleSlug !== 'admin' && !Session::hasPermission('procurement.manage') && !$this->isUserAuthorizedForGate($targetGate, $proc, $actorId, $roleSlug))) {
-                throw new ValidationException('Du bist nicht berechtigt, für dieses Prüf-Gate eine Rückfrage zu stellen.');
+                throw new ValidationException(Translator::trans('procurement.messages.clarify_forbidden'));
             }
             $question = trim((string) $request->input('question', ''));
 
@@ -1127,11 +1145,11 @@ final readonly class AppProcurementController
             );
 
             $this->procurementService->requestClarification($dto, $request->ip(), $request->userAgent());
-            Session::flash('success', 'Rückfrage wurde gestellt und an den Antragsteller übermittelt (Bearbeitungsfrist pausiert).');
+            Session::flash('success', Translator::trans('procurement.messages.clarify_sent'));
         } catch (ValidationException | NotFoundException $e) {
             Session::flash('error', $e->getMessage());
         } catch (Throwable $e) {
-            Session::flash('error', 'Fehler beim Senden der Rückfrage: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('procurement.messages.clarify_error', ['error' => $e->getMessage()]));
         }
 
         Response::redirect('/app-procurement/' . (int) $id);
@@ -1146,7 +1164,7 @@ final readonly class AppProcurementController
             $roleSlug = (string) Session::get('role_slug', 'requester');
             $proc     = $this->procurementService->getRequestById($procId);
             if ($actorId <= 0 || ($proc->requesterUserId !== $actorId && $roleSlug !== 'admin' && !Session::hasPermission('procurement.manage'))) {
-                throw new ValidationException('Du bist nicht berechtigt, Rückfragen zu diesem Antrag zu beantworten.');
+                throw new ValidationException(Translator::trans('procurement.messages.clarify_answer_forbidden'));
             }
             $clarOwned = false;
             foreach ($this->procurementService->getClarificationsForRequest($procId) as $clar) {
@@ -1156,7 +1174,7 @@ final readonly class AppProcurementController
                 }
             }
             if (!$clarOwned) {
-                throw new NotFoundException("Rückfrage #{$cId} wurde in dieser Beschaffungsakte nicht gefunden.");
+                throw new NotFoundException(Translator::trans('procurement.messages.clarify_not_found', ['id' => $cId]));
             }
             $answer = trim((string) $request->input('answer', ''));
 
@@ -1167,11 +1185,11 @@ final readonly class AppProcurementController
             );
 
             $this->procurementService->answerClarification($dto, $request->ip(), $request->userAgent());
-            Session::flash('success', 'Antwort auf die Rückfrage wurde gespeichert (Bearbeitungsfrist wieder aktiv).');
+            Session::flash('success', Translator::trans('procurement.messages.clarify_answered'));
         } catch (ValidationException | NotFoundException $e) {
             Session::flash('error', $e->getMessage());
         } catch (Throwable $e) {
-            Session::flash('error', 'Fehler beim Beantworten der Rückfrage: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('procurement.messages.clarify_answer_error', ['error' => $e->getMessage()]));
         }
 
         Response::redirect('/app-procurement/' . (int) $id);
@@ -1185,7 +1203,7 @@ final readonly class AppProcurementController
             $actorId  = (int) Session::get('user_id', 0);
             $roleSlug = (string) Session::get('role_slug', 'requester');
             if ($actorId <= 0 || ($roleSlug !== 'admin' && !Session::hasPermission('procurement.gate.reopen') && !Session::hasPermission('procurement.manage'))) {
-                throw new ValidationException('Du bist nicht berechtigt, dieses Prüf-Gate wiederzueröffnen.');
+                throw new ValidationException(Translator::trans('procurement.messages.gate_reopen_forbidden'));
             }
             $reason = trim((string) $request->input('reason', ''));
 
@@ -1197,11 +1215,11 @@ final readonly class AppProcurementController
             );
 
             $this->procurementService->reopenGate($dto, $request->ip(), $request->userAgent());
-            Session::flash('success', 'Prüf-Gate wurde erfolgreich wiedereröffnet.');
+            Session::flash('success', Translator::trans('procurement.messages.gate_reopened'));
         } catch (ValidationException | NotFoundException $e) {
             Session::flash('error', $e->getMessage());
         } catch (Throwable $e) {
-            Session::flash('error', 'Fehler bei der Wiedereröffnung des Prüf-Gates: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('procurement.messages.gate_reopen_error', ['error' => $e->getMessage()]));
         }
 
         Response::redirect('/app-procurement/' . (int) $id);
@@ -1222,7 +1240,7 @@ final readonly class AppProcurementController
                 }
             }
             if ($targetGate === null) {
-                throw new NotFoundException('Prüf-Gate nicht gefunden.');
+                throw new NotFoundException(Translator::trans('procurement.messages.gate_not_found'));
             }
 
             $actorId  = (int) Session::get('user_id', 0);
@@ -1235,7 +1253,7 @@ final readonly class AppProcurementController
             $isAssigned = $this->isUserAuthorizedForGate($targetGate, $proc, $actorId, $roleSlug);
 
             if ($actorId <= 0 || (!$canAssignAny && !$isAssigned)) {
-                throw new ValidationException('Du bist nicht berechtigt, dieses Prüf-Gate zuzuweisen oder zu delegieren.');
+                throw new ValidationException(Translator::trans('procurement.messages.gate_reassign_forbidden'));
             }
 
             $assigneeType  = trim((string) $request->input('assignee_type', ''));
@@ -1256,11 +1274,11 @@ final readonly class AppProcurementController
             );
 
             $this->procurementService->reassignGate($dto, $request->ip(), $request->userAgent());
-            Session::flash('success', "Zuständigkeit für Prüf-Gate „{$targetGate->gateTitle}“ wurde erfolgreich aktualisiert.");
+            Session::flash('success', Translator::trans('procurement.messages.gate_reassigned', ['title' => $targetGate->gateTitle]));
         } catch (ValidationException | NotFoundException $e) {
             Session::flash('error', $e->getMessage());
         } catch (Throwable $e) {
-            Session::flash('error', 'Fehler beim Zuweisen des Prüf-Gates: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('procurement.messages.gate_reassign_error', ['error' => $e->getMessage()]));
         }
 
         Response::redirect('/app-procurement/' . (int) $id);
@@ -1295,11 +1313,11 @@ final readonly class AppProcurementController
             );
 
             $this->procurementService->insertAdhocGate($dto, $request->ip(), $request->userAgent());
-            Session::flash('success', "Ad-hoc Prüf-Gate „{$title}“ wurde erfolgreich eingefügt.");
+            Session::flash('success', Translator::trans('procurement.messages.adhoc_inserted', ['title' => $title]));
         } catch (ValidationException | NotFoundException $e) {
             Session::flash('error', $e->getMessage());
         } catch (Throwable $e) {
-            Session::flash('error', 'Fehler beim Einfügen des Ad-hoc Gates: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('procurement.messages.adhoc_error', ['error' => $e->getMessage()]));
         }
 
         Response::redirect('/app-procurement/' . (int) $id);
@@ -1311,18 +1329,18 @@ final readonly class AppProcurementController
         try {
             $accessCtx = $this->accessService->buildContextFromSession();
             if ($accessCtx->userId <= 0) {
-                Response::abort($request, 403, 'Nicht authentifiziert.');
+                Response::abort($request, 403, Translator::trans('procurement.messages.not_authenticated'));
                 return;
             }
             if ($accessCtx->roleSlug === 'revisor' || (!$accessCtx->isAdmin && !Session::hasPermission('procurement.email.send'))) {
-                Response::abort($request, 403, 'Du besitzt keine Berechtigung, E-Mails aus Beschaffungsakten zu versenden.');
+                Response::abort($request, 403, Translator::trans('procurement.messages.email_send_forbidden'));
                 return;
             }
 
             $proc  = $this->procurementService->getRequestById($procId);
             $gates = $this->procurementService->getGatesForRequest($proc->id);
             if (!$this->accessService->canViewProcurement($proc, $gates, $accessCtx)) {
-                Response::abort($request, 403, 'Du hast keinen Zugriff auf diese Beschaffungsakte.');
+                Response::abort($request, 403, Translator::trans('procurement.messages.dossier_access_forbidden'));
                 return;
             }
 
@@ -1352,15 +1370,14 @@ final readonly class AppProcurementController
                 userAgent:         $request->userAgent(),
             ));
 
-            $msg = sprintf('E-Mail an %s wurde in die Versandwarteschlange eingereiht.', $sent->toEmail);
-            if ($pauseSla) {
-                $msg .= ' Die Bearbeitungsfrist (Netto-SLA) wurde bis zur Antwort pausiert.';
-            }
+            $msg = $pauseSla
+                ? Translator::trans('procurement.messages.email_queued_with_pause', ['recipient' => $sent->toEmail])
+                : Translator::trans('procurement.messages.email_queued', ['recipient' => $sent->toEmail]);
             Session::flash('success', $msg);
         } catch (ValidationException|NotFoundException $e) {
             Session::flash('error', $e->getMessage());
         } catch (Throwable $e) {
-            Session::flash('error', 'E-Mail konnte nicht versendet werden: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('procurement.messages.email_send_error', ['error' => $e->getMessage()]));
         }
 
         Response::redirect('/app-procurement/' . $procId . '#procurement-emails');
@@ -1372,18 +1389,18 @@ final readonly class AppProcurementController
         try {
             $accessCtx = $this->accessService->buildContextFromSession();
             if ($accessCtx->userId <= 0) {
-                Response::abort($request, 403, 'Nicht authentifiziert.');
+                Response::abort($request, 403, Translator::trans('procurement.messages.not_authenticated'));
                 return;
             }
             if ($accessCtx->roleSlug === 'revisor' || (!$accessCtx->isAdmin && !Session::hasPermission('procurement.email.send'))) {
-                Response::abort($request, 403, 'Du besitzt keine Berechtigung, Hersteller-SLA-Pausen zu beenden.');
+                Response::abort($request, 403, Translator::trans('procurement.messages.vendor_pause_resume_forbidden'));
                 return;
             }
 
             $proc  = $this->procurementService->getRequestById($procId);
             $gates = $this->procurementService->getGatesForRequest($proc->id);
             if (!$this->accessService->canViewProcurement($proc, $gates, $accessCtx)) {
-                Response::abort($request, 403, 'Du hast keinen Zugriff auf diese Beschaffungsakte.');
+                Response::abort($request, 403, Translator::trans('procurement.messages.dossier_access_forbidden'));
                 return;
             }
 
@@ -1397,12 +1414,12 @@ final readonly class AppProcurementController
             );
 
             if ($closed > 0) {
-                Session::flash('success', 'Die Hersteller-Wartepause wurde beendet und die Bearbeitungsfrist (Netto-SLA) läuft wieder weiter.');
+                Session::flash('success', Translator::trans('procurement.messages.vendor_pause_resumed'));
             } else {
-                Session::flash('info', 'Es war keine aktive Hersteller-Wartepause vorhanden.');
+                Session::flash('info', Translator::trans('procurement.messages.vendor_pause_none_active'));
             }
         } catch (Throwable $e) {
-            Session::flash('error', 'SLA-Pause konnte nicht beendet werden: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('procurement.messages.vendor_pause_resume_error', ['error' => $e->getMessage()]));
         }
 
         Response::redirect('/app-procurement/' . $procId . '#procurement-emails');
@@ -1414,18 +1431,18 @@ final readonly class AppProcurementController
         try {
             $accessCtx = $this->accessService->buildContextFromSession();
             if ($accessCtx->userId <= 0) {
-                Response::abort($request, 403, 'Nicht authentifiziert.');
+                Response::abort($request, 403, Translator::trans('procurement.messages.not_authenticated'));
                 return;
             }
             if ($accessCtx->roleSlug === 'revisor' || (!$accessCtx->isAdmin && !Session::hasPermission('procurement.email.send'))) {
-                Response::abort($request, 403, 'Du besitzt keine Berechtigung, die Hersteller-Kontaktdaten zu bearbeiten.');
+                Response::abort($request, 403, Translator::trans('procurement.messages.vendor_contact_forbidden'));
                 return;
             }
 
             $proc  = $this->procurementService->getRequestById($procId);
             $gates = $this->procurementService->getGatesForRequest($proc->id);
             if (!$this->accessService->canViewProcurement($proc, $gates, $accessCtx)) {
-                Response::abort($request, 403, 'Du hast keinen Zugriff auf diese Beschaffungsakte.');
+                Response::abort($request, 403, Translator::trans('procurement.messages.dossier_access_forbidden'));
                 return;
             }
 
@@ -1438,11 +1455,11 @@ final readonly class AppProcurementController
                 ua:                 $request->userAgent(),
             );
 
-            Session::flash('success', 'Hersteller-Kontaktdaten wurden gespeichert.');
+            Session::flash('success', Translator::trans('procurement.messages.vendor_contact_saved'));
         } catch (ValidationException|NotFoundException $e) {
             Session::flash('error', $e->getMessage());
         } catch (Throwable $e) {
-            Session::flash('error', 'Hersteller-Kontaktdaten konnten nicht gespeichert werden: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('procurement.messages.vendor_contact_error', ['error' => $e->getMessage()]));
         }
 
         Response::redirect('/app-procurement/' . $procId . '#procurement-emails');
@@ -1457,7 +1474,7 @@ final readonly class AppProcurementController
             $proc     = $this->procurementService->getRequestById($procId);
             $gates    = $this->procurementService->getGatesForRequest($proc->id);
             if (!$this->canViewProcurement($proc, $gates, $actorId, $roleSlug)) {
-                throw new ValidationException('Du bist nicht berechtigt, diese Beschaffungsakte zu kommentieren.');
+                throw new ValidationException(Translator::trans('procurement.messages.comment_forbidden'));
             }
             $body   = trim((string) $request->input('body', ''));
             $type   = (string) $request->input('comment_type', 'note');
@@ -1475,7 +1492,7 @@ final readonly class AppProcurementController
                 $request->ip(),
                 $request->userAgent()
             );
-            Session::flash('success', 'Nachricht / Stellungnahme wurde zur Beschaffungsakte hinzugefügt.');
+            Session::flash('success', Translator::trans('procurement.messages.comment_added'));
         } catch (Throwable $e) {
             Session::flash('error', $e->getMessage());
         }
@@ -1492,18 +1509,18 @@ final readonly class AppProcurementController
             $proc     = $this->procurementService->getRequestById($procId);
             $gates    = $this->procurementService->getGatesForRequest($proc->id);
             if (!$this->canViewProcurement($proc, $gates, $actorId, $roleSlug)) {
-                throw new ValidationException('Du bist nicht berechtigt, Dateien an diese Beschaffungsakte anzuhängen.');
+                throw new ValidationException(Translator::trans('procurement.messages.upload_forbidden'));
             }
             $file   = $request->file('document');
             if ($file === null || !$file->isValidUpload() || !is_file($file->tmpPath)) {
-                throw new ValidationException('Bitte wähle eine gültige Datei zum Hochladen aus.');
+                throw new ValidationException(Translator::trans('procurement.messages.upload_invalid_file'));
             }
 
             $originalName = $file->originalName !== '' ? $file->originalName : 'dokument.txt';
             $ext = strtolower(pathinfo($originalName, PATHINFO_EXTENSION));
             $allowedExtensions = ['pdf', 'txt', 'csv', 'md', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'png', 'jpg', 'jpeg', 'gif', 'webp'];
             if ($ext === '' || !in_array($ext, $allowedExtensions, true)) {
-                throw new ValidationException('Dateityp nicht erlaubt. Zulässig sind gängige Dokumente (PDF, Office, TXT/CSV/MD) sowie Rasterbilder (PNG/JPG/WEBP/GIF).');
+                throw new ValidationException(Translator::trans('procurement.messages.upload_invalid_type'));
             }
 
             $catStr = (string) $request->input('document_category', 'general');
@@ -1527,12 +1544,15 @@ final readonly class AppProcurementController
                 $request->userAgent()
             );
 
-            $extractHint = $att->hasExtractedText()
-                ? ' (Dokumententext wurde lokal extrahiert und steht für die KI-Gate-Vorbefüllung bereit.)'
-                : '';
-            Session::flash('success', "Unterlage „{$att->originalFilename}“ [{$cat->label()}] hochgeladen{$extractHint}");
+            $uploadMsgKey = $att->hasExtractedText()
+                ? 'procurement.messages.upload_success_extracted'
+                : 'procurement.messages.upload_success';
+            Session::flash('success', Translator::trans($uploadMsgKey, [
+                'filename' => $att->originalFilename,
+                'category' => $cat->label(),
+            ]));
         } catch (Throwable $e) {
-            Session::flash('error', 'Upload fehlgeschlagen: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('procurement.messages.upload_error', ['error' => $e->getMessage()]));
         }
 
         Response::redirect('/app-procurement/' . (int) $id);
@@ -1543,19 +1563,19 @@ final readonly class AppProcurementController
         try {
             $proc = $this->procurementService->getRequestById((int) $id);
         } catch (NotFoundException) {
-            Response::abort($request, 404, 'Beschaffungsakte nicht gefunden.');
+            Response::abort($request, 404, Translator::trans('procurement.messages.dossier_not_found'));
         }
 
         $gates = $this->procurementService->getGatesForRequest($proc->id);
         $actorId = (int) Session::get('user_id', 0);
         $roleSlug = (string) Session::get('role_slug', 'requester');
         if (!$this->canViewProcurement($proc, $gates, $actorId, $roleSlug)) {
-            Response::abort($request, 403, 'Du bist nicht berechtigt, Anhänge dieser Beschaffungsakte herunterzuladen.');
+            Response::abort($request, 403, Translator::trans('procurement.messages.download_forbidden'));
         }
 
         $att = $this->procurementRepository->findAttachmentById((int) $attachmentId);
         if ($att === null || $att->procurementId !== $proc->id || !is_file($att->storagePath)) {
-            Session::flash('error', 'Angeforderte Unterlage wurde nicht gefunden.');
+            Session::flash('error', Translator::trans('procurement.messages.attachment_not_found'));
             Response::redirect('/app-procurement/' . $proc->id);
             return;
         }
@@ -1563,7 +1583,7 @@ final readonly class AppProcurementController
         $baseReal = realpath($this->procurementService->getStorageBaseDir());
         $fileReal = realpath($att->storagePath);
         if ($baseReal === false || $fileReal === false || !str_starts_with($fileReal, $baseReal . DIRECTORY_SEPARATOR)) {
-            Response::abort($request, 403, 'Ungültiger Speicherpfad für Dateianhang.');
+            Response::abort($request, 403, Translator::trans('procurement.messages.invalid_storage_path'));
             return;
         }
 
@@ -1606,9 +1626,9 @@ final readonly class AppProcurementController
             );
 
             $updated = $this->procurementService->executeTransition($dto, $request->ip(), $request->userAgent());
-            Session::flash('success', "1-Klick Go-Live Transition für {$updated->requestNumber} erfolgreich abgeschlossen und Abschluss-PDF archiviert.");
+            Session::flash('success', Translator::trans('procurement.messages.transition_success', ['number' => $updated->requestNumber]));
         } catch (Throwable $e) {
-            Session::flash('error', 'Transition fehlgeschlagen: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('procurement.messages.transition_error', ['error' => $e->getMessage()]));
         }
 
         Response::redirect('/app-procurement/' . (int) $id);
@@ -1622,7 +1642,7 @@ final readonly class AppProcurementController
             $actorId        = (int) Session::get('user_id', 0);
             $roleSlug       = (string) Session::get('role_slug', 'requester');
             if (!$this->canViewProcurement($proc, $gates, $actorId, $roleSlug)) {
-                Response::abort($request, 403, 'Du bist nicht berechtigt, das PDF dieser Beschaffungsakte zu exportieren.');
+                Response::abort($request, 403, Translator::trans('procurement.messages.pdf_export_forbidden'));
             }
             $attachments    = $this->procurementService->getAttachmentsForRequest($proc->id);
             $votes          = $this->procurementService->getVotesForRequest($proc->id);
@@ -1669,7 +1689,7 @@ final readonly class AppProcurementController
             }
             $pdfBytes  = $this->pdfService->generateDossierPdf($proc, $gates, $attachments, $votes, $clarifications, $assigneeLookups, $testCases, [], $emails);
             $safeNum   = preg_replace('/[^A-Za-z0-9\-_]/', '_', $proc->requestNumber) ?: 'Dossier';
-            $filename  = "Beschaffungsdossier_{$safeNum}.pdf";
+            $filename  = Translator::trans('procurement.common.pdf_filename_prefix') . "_{$safeNum}.pdf";
 
             header('Content-Type: application/pdf');
             header('Content-Disposition: attachment; filename="' . $filename . '"');
@@ -1678,7 +1698,7 @@ final readonly class AppProcurementController
             echo $pdfBytes;
             exit;
         } catch (Throwable $e) {
-            Session::flash('error', 'PDF-Generierung fehlgeschlagen: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('procurement.messages.pdf_export_error', ['error' => $e->getMessage()]));
             Response::redirect('/app-procurement/' . (int) $id);
         }
     }
@@ -1694,10 +1714,10 @@ final readonly class AppProcurementController
             $proc = $this->procurementService->getRequestById($procId);
             $gate = $this->procurementService->getGateById($gId);
             if ($gate === null || $gate->procurementId !== $proc->id) {
-                throw new NotFoundException('Prüf-Gate wurde nicht gefunden.');
+                throw new NotFoundException(Translator::trans('procurement.messages.gate_not_found_full'));
             }
             if ($actorId <= 0 || ($roleSlug !== 'admin' && !Session::hasPermission('procurement.manage') && !$this->isUserAuthorizedForGate($gate, $proc, $actorId, $roleSlug))) {
-                throw new ValidationException('Du bist nicht berechtigt, Testfälle in diesem Prüf-Gate zu bearbeiten.');
+                throw new ValidationException(Translator::trans('procurement.messages.test_case_edit_forbidden'));
             }
 
             $tcId      = (int) $request->input('test_case_id', 0);
@@ -1727,7 +1747,7 @@ final readonly class AppProcurementController
                 return;
             }
 
-            Session::flash('success', "Testfall „{$saved->testCaseTitle}“ wurde erfolgreich gespeichert.");
+            Session::flash('success', Translator::trans('procurement.messages.test_case_saved', ['title' => $saved->testCaseTitle]));
         } catch (ValidationException | NotFoundException $e) {
             if ($request->isAjax() || str_contains((string) $request->header('Accept'), 'application/json')) {
                 Response::json(['success' => false, 'error' => $e->getMessage()], 422);
@@ -1739,7 +1759,7 @@ final readonly class AppProcurementController
                 Response::json(['success' => false, 'error' => $e->getMessage()], 500);
                 return;
             }
-            Session::flash('error', 'Fehler beim Speichern des Testfalls: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('procurement.messages.test_case_save_error', ['error' => $e->getMessage()]));
         }
 
         Response::redirect('/app-procurement/' . $procId . '#gate-card-' . $gId);
@@ -1756,11 +1776,11 @@ final readonly class AppProcurementController
             $proc = $this->procurementService->getRequestById($procId);
             $tc   = $this->testService->getTestCaseById($cId);
             if ($tc === null || $tc->procurementId !== $proc->id) {
-                throw new NotFoundException("Testfall #{$cId} wurde in dieser Beschaffungsakte nicht gefunden.");
+                throw new NotFoundException(Translator::trans('procurement.messages.test_case_not_found', ['id' => $cId]));
             }
             $gate = $this->procurementService->getGateById($tc->gateInstanceId);
             if ($gate === null || $actorId <= 0 || ($roleSlug !== 'admin' && !Session::hasPermission('procurement.manage') && !$this->isUserAuthorizedForGate($gate, $proc, $actorId, $roleSlug))) {
-                throw new ValidationException('Du bist nicht berechtigt, diesen Testfall zu löschen.');
+                throw new ValidationException(Translator::trans('procurement.messages.test_case_delete_forbidden'));
             }
             $this->testService->deleteTestCase($cId, $actorId, $request->ip(), $request->userAgent(), $procId);
 
@@ -1769,13 +1789,13 @@ final readonly class AppProcurementController
                 return;
             }
 
-            Session::flash('success', 'Testfall wurde gelöscht.');
+            Session::flash('success', Translator::trans('procurement.messages.test_case_deleted'));
         } catch (Throwable $e) {
             if ($request->isAjax() || str_contains((string) $request->header('Accept'), 'application/json')) {
                 Response::json(['success' => false, 'error' => $e->getMessage()], 400);
                 return;
             }
-            Session::flash('error', 'Fehler beim Löschen des Testfalls: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('procurement.messages.test_case_delete_error', ['error' => $e->getMessage()]));
         }
 
         Response::redirect('/app-procurement/' . $procId);
@@ -1793,11 +1813,11 @@ final readonly class AppProcurementController
             $proc = $this->procurementService->getRequestById($procId);
             $tc   = $this->testService->getTestCaseById($cId);
             if ($tc === null || $tc->procurementId !== $proc->id) {
-                throw new NotFoundException("Testfall #{$cId} wurde in dieser Beschaffungsakte nicht gefunden.");
+                throw new NotFoundException(Translator::trans('procurement.messages.test_case_not_found', ['id' => $cId]));
             }
             $gate = $this->procurementService->getGateById($tc->gateInstanceId);
             if ($gate === null || $actorId <= 0 || ($roleSlug !== 'admin' && !Session::hasPermission('procurement.manage') && !$this->isUserAuthorizedForGate($gate, $proc, $actorId, $roleSlug))) {
-                throw new ValidationException('Du bist nicht berechtigt, Screenshots zu diesem Testfall hochzuladen.');
+                throw new ValidationException(Translator::trans('procurement.messages.screenshot_upload_forbidden'));
             }
             $dataUri = $request->input('data_uri');
             $tmpFile = null;
@@ -1808,11 +1828,11 @@ final readonly class AppProcurementController
                     $declaredMime = strtolower(trim($matches[1]));
                     $data = base64_decode($matches[2], true);
                     if ($data === false || $data === '') {
-                        throw new ValidationException('Ungültige Bilddaten aus der Zwischenablage.');
+                        throw new ValidationException(Translator::trans('procurement.messages.screenshot_invalid_clipboard'));
                     }
                     $tmpPasteFile = tempnam(sys_get_temp_dir(), 'test_paste_');
                     if ($tmpPasteFile === false) {
-                        throw new \RuntimeException('Temporäre Datei für Screenshot konnte nicht erstellt werden.');
+                        throw new \RuntimeException(Translator::trans('procurement.messages.screenshot_temp_file_failed'));
                     }
                     file_put_contents($tmpPasteFile, $data);
                     $tmpFile = $tmpPasteFile;
@@ -1829,7 +1849,7 @@ final readonly class AppProcurementController
                         $origFilename = 'screenshot_' . date('Ymd_His') . '.' . $ext;
                     }
                 } else {
-                    throw new ValidationException('Ungültiges Data-URI Format.');
+                    throw new ValidationException(Translator::trans('procurement.messages.screenshot_invalid_data_uri'));
                 }
             } else {
                 $uploaded = $request->file('screenshot');
@@ -1837,7 +1857,7 @@ final readonly class AppProcurementController
                     $tmpFile = $uploaded->tmpPath;
                     $origFilename = $uploaded->originalName !== '' ? $uploaded->originalName : 'screenshot.png';
                 } else {
-                    throw new ValidationException('Keine Datei oder Bilddaten übermittelt.');
+                    throw new ValidationException(Translator::trans('procurement.messages.screenshot_no_data'));
                 }
             }
 
@@ -1869,13 +1889,13 @@ final readonly class AppProcurementController
                 return;
             }
 
-            Session::flash('success', "Screenshot „{$att->originalFilename}“ wurde erfolgreich angehängt.");
+            Session::flash('success', Translator::trans('procurement.messages.screenshot_attached', ['filename' => $att->originalFilename]));
         } catch (Throwable $e) {
             if ($request->isAjax() || str_contains((string) $request->header('Accept'), 'application/json')) {
                 Response::json(['success' => false, 'error' => $e->getMessage()], 400);
                 return;
             }
-            Session::flash('error', 'Fehler beim Hochladen des Screenshots: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('procurement.messages.screenshot_upload_error', ['error' => $e->getMessage()]));
         } finally {
             if ($tmpPasteFile !== null && is_file($tmpPasteFile)) {
                 @unlink($tmpPasteFile);
@@ -1896,7 +1916,7 @@ final readonly class AppProcurementController
             $proc = $this->procurementService->getRequestById($procId);
             $targetGate = $this->procurementService->getGateById($gId);
             if ($targetGate === null || $targetGate->procurementId !== $proc->id) {
-                throw new NotFoundException('Prüf-Gate wurde nicht gefunden.');
+                throw new NotFoundException(Translator::trans('procurement.messages.gate_not_found_full'));
             }
 
             $canAssign = $roleSlug === 'admin'
@@ -1904,7 +1924,7 @@ final readonly class AppProcurementController
                 || Session::hasPermission('procurement.manage')
                 || $this->isUserAuthorizedForGate($targetGate, $proc, $actorId, $roleSlug);
             if ($actorId <= 0 || !$canAssign) {
-                throw new ValidationException('Du bist nicht berechtigt, dieses Test-Gate zu delegieren.');
+                throw new ValidationException(Translator::trans('procurement.messages.test_gate_delegate_forbidden'));
             }
 
             $assigneeType  = trim((string) $request->input('assignee_type', ''));
@@ -1925,11 +1945,11 @@ final readonly class AppProcurementController
             );
 
             $this->procurementService->delegateTestGate($dto, $request->ip(), $request->userAgent());
-            Session::flash('success', "Test-Gate „{$targetGate->gateTitle}“ wurde erfolgreich delegiert.");
+            Session::flash('success', Translator::trans('procurement.messages.test_gate_delegated', ['title' => $targetGate->gateTitle]));
         } catch (ValidationException | NotFoundException $e) {
             Session::flash('error', $e->getMessage());
         } catch (Throwable $e) {
-            Session::flash('error', 'Fehler beim Delegieren des Test-Gates: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('procurement.messages.test_gate_delegate_error', ['error' => $e->getMessage()]));
         }
 
         Response::redirect('/app-procurement/' . $procId . '#gate-card-' . $gId);

@@ -18,7 +18,7 @@
 
     <?php if (isset($feedback) && $feedback->isSubmitted() && $feedback->rating !== null): ?>
         <div class="feedback-summary-box">
-            <div class="small text-muted mb-xs">Deine abgegebene Bewertung:</div>
+            <div class="small text-muted mb-xs"><?= _e('portal.feedback.submitted_summary') ?></div>
             <div class="csat-star-rating">
                 <?php for ($i = 1; $i <= 5; $i++): ?>
                     <span class="<?= $i <= $feedback->rating ? 'star-icon-active' : 'star-icon-muted' ?>">
@@ -36,7 +36,7 @@
 
     <div>
         <a href="/" class="btn btn-outline btn-sm">
-            Zurück zur Startseite
+            <?= _e('portal.feedback.back_to_home') ?>
         </a>
     </div>
 </div>

@@ -6,6 +6,8 @@
  * - Verantwortlichkeits-Tabs unter "Meine Zugriffe" (views/irm/my_access.php)
  */
 
+import { t } from './i18n.js';
+
 function initIrmRequestForm() {
     const form = document.querySelector('[data-irm-request-form]');
     if (!form) {
@@ -76,7 +78,7 @@ function initIrmRequestForm() {
             entSelect.disabled = true;
             const opt = document.createElement('option');
             opt.value = '';
-            opt.textContent = '-- Zuerst eine Anwendung auswählen --';
+            opt.textContent = t('irm.select_app_first', {}, '-- Zuerst eine Anwendung auswählen --');
             entSelect.appendChild(opt);
             entSelect.value = '';
             return;
@@ -87,13 +89,16 @@ function initIrmRequestForm() {
             entSelect.disabled = true;
             const opt = document.createElement('option');
             opt.value = '';
-            opt.textContent = '-- Keine Berechtigungen für diese Anwendung vorhanden --';
+            opt.textContent = t('irm.no_entitlements_option', {}, '-- Keine Berechtigungen für diese Anwendung vorhanden --');
             entSelect.appendChild(opt);
             entSelect.value = '';
             if (hint) {
                 hint.classList.remove('d-none');
-                hint.textContent =
-                    'Für das ausgewählte System wurden noch keine Berechtigungen oder Rollen hinterlegt.';
+                hint.textContent = t(
+                    'irm.no_entitlements_hint',
+                    {},
+                    'Für das ausgewählte System wurden noch keine Berechtigungen oder Rollen hinterlegt.'
+                );
             }
             return;
         }
@@ -101,16 +106,22 @@ function initIrmRequestForm() {
         entSelect.disabled = false;
         const promptOpt = document.createElement('option');
         promptOpt.value = '';
-        promptOpt.textContent =
-            '-- Berechtigung / Rolle auswählen (' + matches.length + ' verfügbar) --';
+        promptOpt.textContent = t(
+            'irm.select_entitlement_prompt',
+            { count: matches.length },
+            `-- Berechtigung / Rolle auswählen (${matches.length} verfügbar) --`
+        );
         entSelect.appendChild(promptOpt);
 
         let hasMatchedSelected = false;
         matches.forEach((ent) => {
             const opt = document.createElement('option');
             opt.value = String(ent.id);
-            opt.textContent =
-                ent.name + ' (' + ent.identifier + ') [Risiko: ' + ent.risk + ']';
+            opt.textContent = t(
+                'irm.entitlement_option_label',
+                { name: ent.name, identifier: ent.identifier, risk: ent.risk },
+                `${ent.name} (${ent.identifier}) [Risiko: ${ent.risk}]`
+            );
             if (ent.description) {
                 opt.title = ent.description;
             }

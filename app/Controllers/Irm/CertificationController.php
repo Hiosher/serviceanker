@@ -6,6 +6,7 @@ namespace App\Controllers\Irm;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
+use App\Core\Translator;
 use App\Core\View;
 use App\DTOs\CreateCertificationCampaignDto;
 use App\DTOs\DecideCertificationItemDto;
@@ -45,7 +46,7 @@ final readonly class CertificationController
             'cis'       => $cis,
             'users'     => $users,
             'snapshots' => $snapshots,
-            'pageTitle' => 'Rezertifizierungskampagnen (Access Reviews) – IRM',
+            'pageTitle' => Translator::trans('irm.page_titles.certification_index'),
         ]);
     }
 
@@ -54,7 +55,7 @@ final readonly class CertificationController
         $campaignId = (int) $id;
         $campaign = $this->irmRepository->findCampaignById($campaignId);
         if ($campaign === null) {
-            Session::flash('error', "Kampagne #{$campaignId} nicht gefunden.");
+            Session::flash('error', Translator::trans('irm.messages.campaign_not_found', ['id' => $campaignId]));
             Response::redirect('/irm/certification');
             return;
         }
@@ -66,7 +67,7 @@ final readonly class CertificationController
             || Session::hasPermission('irm.audit.view')
             || Session::hasPermission('irm.audit.manage');
         if ($currentUserId <= 0 || (!$canViewAny && $campaign->reviewerId !== $currentUserId)) {
-            Response::abort($request, 403, 'Du bist für diese Rezertifizierungs-Kampagne nicht berechtigt.');
+            Response::abort($request, 403, Translator::trans('irm.messages.campaign_forbidden'));
             return;
         }
 
@@ -74,7 +75,10 @@ final readonly class CertificationController
             'campaign'      => $campaign,
             'items'         => $items,
             'currentUserId' => $currentUserId,
-            'pageTitle'     => "Access Review: {$campaign->name} ({$campaign->ciName})",
+            'pageTitle'     => Translator::trans('irm.page_titles.certification_show', [
+                'name' => $campaign->name,
+                'ci'   => (string) ($campaign->ciName ?? ''),
+            ]),
         ]);
     }
 
@@ -95,7 +99,7 @@ final readonly class CertificationController
 
         $actorUserId = (int) Session::get('user_id', 0);
         if ($actorUserId <= 0) {
-            Response::abort($request, 403, 'Fehlende Anmeldung.');
+            Response::abort($request, 403, Translator::trans('irm.messages.missing_login'));
             return;
         }
 
@@ -115,7 +119,7 @@ final readonly class CertificationController
                 ipAddress:   $request->ip(),
                 userAgent:   $request->userAgent(),
             );
-            Session::flash('success', "Rezertifizierungskampagne '{$campaign->name}' erfolgreich gestartet.");
+            Session::flash('success', Translator::trans('irm.messages.campaign_started', ['name' => $campaign->name]));
             Response::redirect('/irm/certification/' . $campaign->id);
             return;
         } catch (Throwable $e) {
@@ -133,13 +137,13 @@ final readonly class CertificationController
         $comment = $request->input('comment') ? (string) $request->input('comment') : null;
         $currentUserId = (int) Session::get('user_id', 0);
         if ($currentUserId <= 0) {
-            Response::abort($request, 403, 'Fehlende Anmeldung.');
+            Response::abort($request, 403, Translator::trans('irm.messages.missing_login'));
             return;
         }
 
         $decision = IrmDecision::tryFrom($decisionRaw);
         if ($decision === null) {
-            Session::flash('error', 'Ungültige Entscheidung.');
+            Session::flash('error', Translator::trans('irm.messages.invalid_decision'));
             Response::redirect('/irm/certification/' . $campaignId);
             return;
         }
@@ -157,9 +161,9 @@ final readonly class CertificationController
         try {
             $this->irmService->decideCertificationItem($dto);
             if ($decision === IrmDecision::PENDING) {
-                Session::flash('success', 'Entscheidung zurückgesetzt. Der Eintrag ist wieder in Bearbeitung.');
+                Session::flash('success', Translator::trans('irm.messages.decision_reset'));
             } else {
-                Session::flash('success', "Entscheidung '{$decision->label()}' erfolgreich erfasst.");
+                Session::flash('success', Translator::trans('irm.messages.decision_recorded', ['decision' => $decision->label()]));
             }
         } catch (Throwable $e) {
             Session::flash('error', $e->getMessage());
@@ -179,7 +183,7 @@ final readonly class CertificationController
         $justification = trim((string) $request->input('justification', ''));
         $currentUserId = (int) Session::get('user_id', 0);
         if ($currentUserId <= 0) {
-            Response::abort($request, 403, 'Fehlende Anmeldung.');
+            Response::abort($request, 403, Translator::trans('irm.messages.missing_login'));
             return;
         }
 
@@ -195,7 +199,7 @@ final readonly class CertificationController
 
         try {
             $this->irmService->regularizeCertificationItem($dto);
-            Session::flash('success', 'Berechtigung erfolgreich als dokumentierte Ausnahme legitimiert.');
+            Session::flash('success', Translator::trans('irm.messages.entitlement_regularized'));
         } catch (Throwable $e) {
             Session::flash('error', $e->getMessage());
         }

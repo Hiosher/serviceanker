@@ -1,4 +1,6 @@
 <?php
+declare(strict_types=1);
+
 /**
  * @var list<\App\Models\IrmEntitlement> $entitlements
  * @var list<\App\Models\ConfigurationItem> $cis
@@ -12,20 +14,20 @@ $canManage = \App\Core\Session::hasPermission('irm.entitlements.manage')
 ?>
 <div class="page-toolbar">
     <div class="page-toolbar-left">
-        <span class="badge badge-neutral"><?= (int) count($entitlements) ?> Berechtigungen</span>
+        <span class="badge badge-neutral"><?= _e('irm.entitlements.count_badge', ['count' => count($entitlements)]) ?></span>
     </div>
     <div class="page-toolbar-right action-group">
-        <a href="/irm/positions" class="btn btn-sm btn-outline">Organisatorische Stellen</a>
-        <a href="/irm/queue" class="btn btn-sm btn-outline">Bereitstellungs-Warteschlange</a>
+        <a href="/irm/positions" class="btn btn-sm btn-outline"><?= _e('irm.common.btn_positions') ?></a>
+        <a href="/irm/queue" class="btn btn-sm btn-outline"><?= _e('irm.common.btn_queue') ?></a>
     </div>
 </div>
 
 <div class="card filter-card mb-lg">
     <form method="GET" action="/irm/entitlements" class="filter-bar">
         <div class="form-group filter-field-search">
-            <label for="ci_filter">Anwendung / System (CI)</label>
+            <label for="ci_filter"><?= _e('irm.common.col_ci') ?></label>
             <select id="ci_filter" name="ci_id" class="form-control form-control-sm" data-submit-on-change="true">
-                <option value="">-- Alle Systeme (CIs) anzeigen --</option>
+                <option value=""><?= _e('irm.entitlements.filter_all_cis') ?></option>
                 <?php foreach ($cis as $ci): ?>
                     <option value="<?= (int) $ci->id ?>" <?= $selectedCiId === $ci->id ? 'selected' : '' ?>>
                         <?= e($ci->name) ?> (<?= e($ci->ciNumber) ?>)
@@ -34,9 +36,9 @@ $canManage = \App\Core\Session::hasPermission('irm.entitlements.manage')
             </select>
         </div>
         <div class="filter-actions">
-            <button type="submit" class="btn btn-secondary btn-sm"><?= svg_icon('search') ?> Filtern</button>
+            <button type="submit" class="btn btn-secondary btn-sm"><?= svg_icon('search') ?> <?= _e('irm.common.btn_filter') ?></button>
             <?php if ($selectedCiId !== null): ?>
-                <a href="/irm/entitlements" class="btn btn-sm btn-outline">Zurücksetzen</a>
+                <a href="/irm/entitlements" class="btn btn-sm btn-outline"><?= _e('irm.common.btn_reset') ?></a>
             <?php endif; ?>
         </div>
     </form>
@@ -46,13 +48,13 @@ $canManage = \App\Core\Session::hasPermission('irm.entitlements.manage')
 
     <?php if ($canManage): ?>
     <div class="irm-card-section-surface">
-        <h3 class="irm-section-title">Neue Berechtigung erfassen</h3>
+        <h3 class="irm-section-title"><?= _e('irm.entitlements.create_heading') ?></h3>
         <form method="POST" action="/irm/entitlements" class="irm-inline-create-grid">
             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
             <div class="form-group mb-0">
-                <label for="ci_id">Anwendung / System (CI) *</label>
+                <label for="ci_id"><?= _e('irm.common.ci_required') ?></label>
                 <select id="ci_id" name="ci_id" class="form-control" required>
-                    <option value="">-- System (CI) wählen --</option>
+                    <option value=""><?= _e('irm.entitlements.select_ci') ?></option>
                     <?php foreach ($cis as $ci): ?>
                         <option value="<?= (int) $ci->id ?>" <?= $selectedCiId === $ci->id ? 'selected' : '' ?>>
                             <?= e($ci->name) ?>
@@ -61,15 +63,15 @@ $canManage = \App\Core\Session::hasPermission('irm.entitlements.manage')
                 </select>
             </div>
             <div class="form-group mb-0">
-                <label for="name">Berechtigungsname *</label>
-                <input type="text" id="name" name="name" class="form-control" placeholder="z. B. Buchhalter (Lese-/Schreibzugriff)" required>
+                <label for="name"><?= _e('irm.entitlements.field_name') ?></label>
+                <input type="text" id="name" name="name" class="form-control" placeholder="<?= _e('irm.entitlements.field_name_ph') ?>" required>
             </div>
             <div class="form-group mb-0">
-                <label for="identifier">Kennung / AD-Gruppe *</label>
-                <input type="text" id="identifier" name="identifier" class="form-control" placeholder="z. B. SG_Finance_Accountants" required>
+                <label for="identifier"><?= _e('irm.entitlements.field_identifier') ?></label>
+                <input type="text" id="identifier" name="identifier" class="form-control" placeholder="<?= _e('irm.entitlements.field_identifier_ph') ?>" required>
             </div>
             <div class="form-group mb-0">
-                <label for="risk_level">Risikostufe</label>
+                <label for="risk_level"><?= _e('irm.common.col_risk_level') ?></label>
                 <select id="risk_level" name="risk_level" class="form-control">
                     <?php foreach ($riskLevels as $rl): ?>
                         <option value="<?= e($rl->value) ?>"><?= e($rl->label()) ?></option>
@@ -77,7 +79,7 @@ $canManage = \App\Core\Session::hasPermission('irm.entitlements.manage')
                 </select>
             </div>
             <div class="form-group mb-0">
-                <label for="provisioning_type">Bereitstellungsart</label>
+                <label for="provisioning_type"><?= _e('irm.common.col_provisioning_type') ?></label>
                 <select id="provisioning_type" name="provisioning_type" class="form-control">
                     <?php foreach ($provTypes as $pt): ?>
                         <option value="<?= e($pt->value) ?>"><?= e($pt->label()) ?></option>
@@ -85,11 +87,11 @@ $canManage = \App\Core\Session::hasPermission('irm.entitlements.manage')
                 </select>
             </div>
             <div class="form-group mb-0">
-                <label for="provisioning_target">Ziel-DN / Parameter</label>
-                <input type="text" id="provisioning_target" name="provisioning_target" class="form-control" placeholder="z. B. CN=SG_Finance,OU=Groups...">
+                <label for="provisioning_target"><?= _e('irm.entitlements.field_target') ?></label>
+                <input type="text" id="provisioning_target" name="provisioning_target" class="form-control" placeholder="<?= _e('irm.entitlements.field_target_ph') ?>">
             </div>
             <div>
-                <button type="submit" class="btn btn-primary irm-btn-block">Anlegen</button>
+                <button type="submit" class="btn btn-primary irm-btn-block"><?= _e('irm.common.btn_create') ?></button>
             </div>
         </form>
     </div>
@@ -99,19 +101,19 @@ $canManage = \App\Core\Session::hasPermission('irm.entitlements.manage')
         <table class="table table-hover">
             <thead>
                 <tr>
-                    <th>Anwendung / System (CI)</th>
-                    <th>Berechtigung</th>
-                    <th>Technische Kennung</th>
-                    <th>Risiko</th>
-                    <th>Bereitstellung</th>
-                    <th>Soll-Stellen</th>
-                    <th>Aktive Inhaber</th>
+                    <th><?= _e('irm.common.col_ci') ?></th>
+                    <th><?= _e('irm.common.col_entitlement') ?></th>
+                    <th><?= _e('irm.common.col_technical_id') ?></th>
+                    <th><?= _e('irm.common.col_risk') ?></th>
+                    <th><?= _e('irm.common.col_provisioning') ?></th>
+                    <th><?= _e('irm.entitlements.col_positions') ?></th>
+                    <th><?= _e('irm.entitlements.col_active_holders') ?></th>
                 </tr>
             </thead>
             <tbody>
                 <?php if (empty($entitlements)): ?>
                     <tr>
-                        <td colspan="7" class="empty-cell">Keine Berechtigungen gefunden.</td>
+                        <td colspan="7" class="empty-cell"><?= _e('irm.entitlements.empty') ?></td>
                     </tr>
                 <?php else: ?>
                     <?php foreach ($entitlements as $e): ?>
@@ -138,11 +140,11 @@ $canManage = \App\Core\Session::hasPermission('irm.entitlements.manage')
                                 <?php endif; ?>
                             </td>
                             <td>
-                                <span class="badge badge-neutral"><?= (int) ($e->assignedPositionsCount ?? 0) ?> Stellen</span>
+                                <span class="badge badge-neutral"><?= _e('irm.positions_index.count_badge', ['count' => (int) ($e->assignedPositionsCount ?? 0)]) ?></span>
                             </td>
                             <td>
                                 <span class="badge <?= ($e->activeUsersCount ?? 0) > 0 ? 'badge-success' : 'badge-neutral' ?>">
-                                    <?= (int) ($e->activeUsersCount ?? 0) ?> Benutzer
+                                    <?= _e('irm.entitlements.users_badge', ['count' => (int) ($e->activeUsersCount ?? 0)]) ?>
                                 </span>
                             </td>
                         </tr>

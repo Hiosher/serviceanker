@@ -27,39 +27,44 @@ if (!empty($rolePendingGrants)) {
 }
 
 $moduleLabels = [
-    'ticket'                  => 'Tickets (Störungen, Anfragen, Änderungen)',
-    'approval'                => 'Genehmigungen',
-    'sla'                     => 'Fristen & Prioritäten',
-    'change'                  => 'Change Management (RfC & CAB)',
-    'problem'                 => 'Problem Management & RCA',
-    'major_incidents'         => 'Major Incident Management & War-Room',
-    'canned_responses_macros' => 'Textbausteine & Aktions-Makros',
-    'cmdb'                    => 'Inventar (CMDB & Discovery)',
-    'kb'                      => 'Wissensdatenbank',
-    'deflection'              => 'Suche & Lösungsvorschläge',
-    'llm'                     => 'KI & Sprachmodelle (LLM)',
-    'service_status'          => 'Service-Status & Wartungsfenster',
-    'irm'                     => 'Identity & Rights Management (IRM)',
-    'data'                    => 'Daten-Import & -Export',
-    'report'                  => 'Kennzahlen & Berichte',
-    'webhooks'                => 'Webhooks & Event-Automation',
-    'audit'                   => 'Änderungsprotokoll & Revision',
-    'admin'                   => 'System & Benutzer (Administration)',
+    'ticket'                          => __('admin.roles.modules.ticket'),
+    'ticketing'                       => __('admin.roles.modules.ticketing'),
+    'approval'                        => __('admin.roles.modules.approval'),
+    'sla'                             => __('admin.roles.modules.sla'),
+    'change'                          => __('admin.roles.modules.change'),
+    'problem'                         => __('admin.roles.modules.problem'),
+    'major_incidents'                 => __('admin.roles.modules.major_incidents'),
+    'canned_responses_macros'         => __('admin.roles.modules.canned_responses_macros'),
+    'cmdb'                            => __('admin.roles.modules.cmdb'),
+    'contract_and_license_management' => __('admin.roles.modules.contract_and_license_management'),
+    'app_procurement'                 => __('admin.roles.modules.app_procurement'),
+    'kb'                              => __('admin.roles.modules.kb'),
+    'deflection'                      => __('admin.roles.modules.deflection'),
+    'llm'                             => __('admin.roles.modules.llm'),
+    'service_status'                  => __('admin.roles.modules.service_status'),
+    'irm'                             => __('admin.roles.modules.irm'),
+    'scim'                            => __('admin.roles.modules.scim'),
+    'auth_security'                   => __('admin.roles.modules.auth_security'),
+    'data'                            => __('admin.roles.modules.data'),
+    'report'                          => __('admin.roles.modules.report'),
+    'webhooks'                        => __('admin.roles.modules.webhooks'),
+    'audit'                           => __('admin.roles.modules.audit'),
+    'admin'                           => __('admin.roles.modules.admin'),
 ];
 ?>
 <div data-admin-users-rbac="true">
     <div class="adm-rbac-toolbar">
         <div class="action-group">
-            <a href="/admin/roles" class="btn btn-sm btn-outline"><?= svg_icon('arrow-left') ?> Zurück</a>
-            <a href="/admin/roles/dual-control" class="btn btn-sm btn-outline"><?= svg_icon('shield') ?> 4-Augen-Prinzip verwalten</a>
+            <a href="/admin/roles" class="btn btn-sm btn-outline"><?= svg_icon('arrow-left') ?> <?= _e('admin.common.back') ?></a>
+            <a href="/admin/roles/dual-control" class="btn btn-sm btn-outline"><?= svg_icon('shield') ?> <?= _e('admin.roles.btn_manage_dual_control') ?></a>
         </div>
         <div class="badge-list">
             <?php if ($role->isSystem): ?>
-                <span class="badge badge-neutral">Systemrolle</span>
+                <span class="badge badge-neutral"><?= _e('admin.roles.badge_system_role') ?></span>
             <?php else: ?>
-                <span class="badge badge-warning">Eigene Rolle</span>
+                <span class="badge badge-warning"><?= _e('admin.roles.badge_custom_role') ?></span>
             <?php endif; ?>
-            <span class="badge badge-primary">Basistyp: <?= e((string) $role->baseRole->label()) ?></span>
+            <span class="badge badge-primary"><?= _e('admin.roles.permissions.base_role_badge', ['role' => (string) $role->baseRole->label()]) ?></span>
         </div>
     </div>
 
@@ -70,17 +75,17 @@ $moduleLabels = [
 
         <?php if ($role->slug === 'admin'): ?>
             <div class="alert alert-warning mb-lg">
-                Geschützte Kernberechtigungen für Administratoren (<code>user.manage</code>, <code>role.manage</code>, <code>system.settings</code>) sind fixiert und können nicht entfernt werden.
+                <?= _e('admin.roles.permissions.admin_core_notice_pre') ?><code>user.manage</code>, <code>role.manage</code>, <code>system.settings</code><?= _e('admin.roles.permissions.admin_core_notice_post') ?>
             </div>
         <?php endif; ?>
 
         <?php if ($isDemoProtectedRole): ?>
             <div class="alert alert-warning mb-lg">
-                Demo-Schutz aktiv: Standard-Rollen sind im öffentlichen Demo-Modus schreibgeschützt und können nur eingesehen werden.
+                <?= _e('admin.roles.permissions.demo_readonly_notice') ?>
             </div>
         <?php elseif (!$canManageRoles): ?>
             <div class="alert alert-warning mb-lg">
-                Leseansicht: Du hast keine Bearbeitungsrechte für Rollenberechtigungen.
+                <?= _e('admin.roles.permissions.readonly_notice') ?>
             </div>
         <?php endif; ?>
 
@@ -89,20 +94,20 @@ $moduleLabels = [
 
             <div class="adm-rbac-control-bar">
                 <div class="adm-rbac-control-left">
-                    <span class="adm-rbac-control-label">Bereiche:</span>
+                    <span class="adm-rbac-control-label"><?= _e('admin.roles.matrix.sections_label') ?></span>
                     <button type="button" class="btn btn-sm btn-outline" id="btn-expand-all">
-                        <?= svg_icon('chevron-down') ?> Alle aufklappen
+                        <?= svg_icon('chevron-down') ?> <?= _e('admin.roles.matrix.btn_expand_all') ?>
                     </button>
                     <button type="button" class="btn btn-sm btn-outline" id="btn-collapse-all">
-                        <?= svg_icon('chevron-right') ?> Alle einklappen
+                        <?= svg_icon('chevron-right') ?> <?= _e('admin.roles.matrix.btn_collapse_all') ?>
                     </button>
                 </div>
                 <div class="adm-rbac-control-right">
                     <div class="adm-rbac-search-wrap">
                         <span class="adm-rbac-search-icon"><?= svg_icon('search') ?></span>
-                        <input type="text" id="perm-search-input" class="form-control form-control-sm adm-rbac-search-input" placeholder="Berechtigungen filtern...">
+                        <input type="text" id="perm-search-input" class="form-control form-control-sm adm-rbac-search-input" placeholder="<?= _e('admin.roles.matrix.search_ph') ?>">
                     </div>
-                    <button type="button" class="btn btn-sm btn-ghost d-none" id="btn-clear-search" title="Filter zurücksetzen">
+                    <button type="button" class="btn btn-sm btn-ghost d-none" id="btn-clear-search" title="<?= _e('admin.roles.matrix.clear_search') ?>">
                         <?= svg_icon('x') ?>
                     </button>
                 </div>
@@ -129,14 +134,14 @@ $moduleLabels = [
                                 <?= e((string) ($moduleLabels[$module] ?? ucfirst((string) $module))) ?>
                             </h3>
                             <span class="badge <?= $activeInModule > 0 ? 'badge-primary' : 'badge-neutral' ?>" id="badge-count-<?= e((string) $module) ?>">
-                                <span id="active-count-<?= e((string) $module) ?>"><?= (int) $activeInModule ?></span> / <?= (int) $totalInModule ?> aktiv
+                                <span id="active-count-<?= e((string) $module) ?>"><?= (int) $activeInModule ?></span> / <?= (int) $totalInModule ?> <?= _e('admin.roles.permissions.active_suffix') ?>
                             </span>
                         </div>
                         <div class="card-summary-right">
                             <?php if ($canManageRoles): ?>
                                 <div class="action-group">
-                                    <button type="button" class="btn btn-xs btn-outline" data-perm-module-toggle="all" data-module="<?= e((string) $module) ?>">Alle auswählen</button>
-                                    <button type="button" class="btn btn-xs btn-outline" data-perm-module-toggle="none" data-module="<?= e((string) $module) ?>">Alle abwählen</button>
+                                    <button type="button" class="btn btn-xs btn-outline" data-perm-module-toggle="all" data-module="<?= e((string) $module) ?>"><?= _e('admin.roles.permissions.btn_select_all') ?></button>
+                                    <button type="button" class="btn btn-xs btn-outline" data-perm-module-toggle="none" data-module="<?= e((string) $module) ?>"><?= _e('admin.roles.permissions.btn_deselect_all') ?></button>
                                 </div>
                             <?php endif; ?>
                         </div>
@@ -174,16 +179,16 @@ $moduleLabels = [
                                             <strong class="adm-rbac-perm-slug"><?= e((string) $perm->slug) ?></strong>
                                             <div class="adm-rbac-perm-badges">
                                                 <?php if ($isDemoForbiddenPerm): ?>
-                                                    <span class="badge badge-danger" title="Aus Datenschutzgründen im öffentlichen Demo-Modus dauerhaft deaktiviert">In Demo gesperrt</span>
+                                                    <span class="badge badge-danger" title="<?= _e('admin.roles.permissions.badge_demo_locked_tip') ?>"><?= _e('admin.roles.permissions.badge_demo_locked') ?></span>
                                                 <?php endif; ?>
                                                 <?php if ($isCoreLocked): ?>
-                                                    <span class="badge badge-warning">Fixiert</span>
+                                                    <span class="badge badge-warning"><?= _e('admin.roles.permissions.badge_locked') ?></span>
                                                 <?php endif; ?>
                                                 <?php if ($isDualControl): ?>
-                                                    <span class="badge badge-revisor" title="Erfordert Vier-Augen-Freigabe">4-Augen</span>
+                                                    <span class="badge badge-revisor" title="<?= _e('admin.roles.matrix.badge_4ap_title') ?>"><?= _e('admin.roles.matrix.badge_4ap') ?></span>
                                                 <?php endif; ?>
                                                 <?php if ($isChecked && $isDualControl): ?>
-                                                    <span class="badge badge-success">Aktiv</span>
+                                                    <span class="badge badge-success"><?= _e('admin.common.active') ?></span>
                                                 <?php endif; ?>
                                             </div>
                                         </div>
@@ -192,12 +197,15 @@ $moduleLabels = [
                                         </div>
                                         <?php if ($pendingGrant !== null): ?>
                                             <div class="adm-rbac-pending-note">
-                                                <strong>Ausstehende 4-Augen-Freigabe:</strong> Beantragt von <?= e((string) ($pendingGrant->requesterName ?? ('Benutzer #' . $pendingGrant->requestedByUserId))) ?> am <?= e(\App\Core\View::formatLocal($pendingGrant->createdAt, 'd.m.Y H:i')) ?>
+                                                <strong><?= _e('admin.roles.permissions.pending_label') ?></strong> <?= _e('admin.roles.permissions.pending_requested_by', [
+                                                    'requester' => (string) ($pendingGrant->requesterName ?? __('admin.common.user_fallback', ['id' => (int) $pendingGrant->requestedByUserId])),
+                                                    'datetime'  => format_datetime($pendingGrant->createdAt),
+                                                ]) ?>
                                                 <?php if ($pendingGrant->requestedByUserId === \App\Core\Session::userId()): ?>
-                                                    <div class="text-muted">(Wartet auf Zweitprüfung durch einen anderen Administrator)</div>
+                                                    <div class="text-muted"><?= _e('admin.roles.permissions.pending_waiting_other') ?></div>
                                                 <?php elseif ($canManageRoles): ?>
                                                     <div class="adm-rbac-pending-actions">
-                                                        <a href="/admin/roles" class="btn btn-xs btn-outline">Zur Freigabe in Rollenübersicht</a>
+                                                        <a href="/admin/roles" class="btn btn-xs btn-outline"><?= _e('admin.roles.permissions.pending_go_to_roles') ?></a>
                                                     </div>
                                                 <?php endif; ?>
                                             </div>
@@ -212,8 +220,8 @@ $moduleLabels = [
 
             <?php if ($canManageRoles): ?>
                 <div class="form-actions-end">
-                    <a href="/admin/roles" class="btn btn-secondary">Abbrechen</a>
-                    <button type="submit" class="btn btn-primary">Berechtigungen speichern</button>
+                    <a href="/admin/roles" class="btn btn-secondary"><?= _e('admin.common.cancel') ?></a>
+                    <button type="submit" class="btn btn-primary"><?= _e('admin.roles.permissions.btn_save') ?></button>
                 </div>
             <?php endif; ?>
         </form>

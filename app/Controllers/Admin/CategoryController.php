@@ -6,6 +6,7 @@ namespace App\Controllers\Admin;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
+use App\Core\Translator;
 use App\Core\View;
 use App\DTOs\SaveCategoryDto;
 use App\Exceptions\NotFoundException;
@@ -53,14 +54,14 @@ final readonly class CategoryController
         $serviceCenters = $this->serviceCenterService->listAllCenters();
 
         View::render('admin/categories/index', [
-            'pageTitle'        => 'Kategorien-Verwaltung – ServiceAnker',
+            'pageTitle'        => Translator::trans('admin.categories.page_title'),
             'categories'       => $categories,
             'serviceCenters'   => $serviceCenters,
             'selectedCenterId' => $serviceCenterId,
             'selectedScope'    => $scope,
             'selectedStatus'   => $statusParam,
             'searchQuery'      => $searchQuery,
-            'title'            => 'Kategorien-Verwaltung',
+            'title'            => Translator::trans('admin.categories.heading'),
         ]);
     }
 
@@ -69,10 +70,10 @@ final readonly class CategoryController
         $serviceCenters = $this->serviceCenterService->listAllCenters();
 
         View::render('admin/categories/form', [
-            'pageTitle'      => 'Neue Kategorie anlegen – ServiceAnker',
+            'pageTitle'      => Translator::trans('admin.categories.create_page_title'),
             'category'       => null,
             'serviceCenters' => $serviceCenters,
-            'title'          => 'Neue Kategorie anlegen',
+            'title'          => Translator::trans('admin.categories.create_heading'),
         ]);
     }
 
@@ -86,13 +87,13 @@ final readonly class CategoryController
             $actorId = (int) Session::get('user_id');
             $this->categoryService->createCategory($dto, $actorId > 0 ? $actorId : null);
 
-            Session::flash('success', "Kategorie '{$dto->name}' wurde erfolgreich angelegt.");
+            Session::flash('success', Translator::trans('admin.categories.flash.created', ['name' => $dto->name]));
             Response::redirect('/admin/categories');
         } catch (ValidationException $e) {
             Session::flash('error', $e->getMessage());
             Response::redirect('/admin/categories/create');
         } catch (Throwable $e) {
-            Session::flash('error', 'Fehler beim Anlegen der Kategorie: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('admin.categories.flash.create_error', ['message' => $e->getMessage()]));
             Response::redirect('/admin/categories/create');
         }
     }
@@ -104,7 +105,7 @@ final readonly class CategoryController
         $category = $this->categoryService->getCategory($id);
 
         if ($category === null) {
-            Session::flash('error', 'Kategorie nicht gefunden.');
+            Session::flash('error', Translator::trans('admin.categories.flash.not_found'));
             Response::redirect('/admin/categories');
             return;
         }
@@ -112,10 +113,10 @@ final readonly class CategoryController
         $serviceCenters = $this->serviceCenterService->listAllCenters();
 
         View::render('admin/categories/form', [
-            'pageTitle'      => "Kategorie bearbeiten: {$category->name} – ServiceAnker",
+            'pageTitle'      => Translator::trans('admin.categories.edit_page_title', ['name' => $category->name]),
             'category'       => $category,
             'serviceCenters' => $serviceCenters,
-            'title'          => "Kategorie bearbeiten: {$category->name}",
+            'title'          => Translator::trans('admin.categories.edit_heading', ['name' => $category->name]),
         ]);
     }
 
@@ -131,13 +132,13 @@ final readonly class CategoryController
             $actorId = (int) Session::get('user_id');
             $this->categoryService->updateCategory($id, $dto, $actorId > 0 ? $actorId : null);
 
-            Session::flash('success', "Kategorie '{$dto->name}' wurde erfolgreich aktualisiert.");
+            Session::flash('success', Translator::trans('admin.categories.flash.updated', ['name' => $dto->name]));
             Response::redirect('/admin/categories');
         } catch (ValidationException|NotFoundException $e) {
             Session::flash('error', $e->getMessage());
             Response::redirect("/admin/categories/{$id}/edit");
         } catch (Throwable $e) {
-            Session::flash('error', 'Fehler beim Aktualisieren der Kategorie: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('admin.categories.flash.update_error', ['message' => $e->getMessage()]));
             Response::redirect("/admin/categories/{$id}/edit");
         }
     }
@@ -153,9 +154,9 @@ final readonly class CategoryController
             $actorId = (int) Session::get('user_id');
             $this->categoryService->toggleActive($id, $actorId > 0 ? $actorId : null);
 
-            Session::flash('success', 'Der Status der Kategorie wurde geändert.');
+            Session::flash('success', Translator::trans('admin.categories.flash.toggled'));
         } catch (Throwable $e) {
-            Session::flash('error', 'Fehler beim Ändern des Status: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('admin.categories.flash.toggle_error', ['message' => $e->getMessage()]));
         }
 
         Response::redirect('/admin/categories');
@@ -172,9 +173,9 @@ final readonly class CategoryController
             $actorId = (int) Session::get('user_id');
             $this->categoryService->deleteCategory($id, $actorId > 0 ? $actorId : null);
 
-            Session::flash('success', 'Kategorie wurde erfolgreich gelöscht.');
+            Session::flash('success', Translator::trans('admin.categories.flash.deleted'));
         } catch (Throwable $e) {
-            Session::flash('error', 'Fehler beim Löschen der Kategorie: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('admin.categories.flash.delete_error', ['message' => $e->getMessage()]));
         }
 
         Response::redirect('/admin/categories');
@@ -228,7 +229,7 @@ final readonly class CategoryController
             ?? $request->input('_csrf', '')
         );
         if ($token === '' || !Session::validateCsrfToken($token)) {
-            Session::flash('error', 'Ungültiges oder abgelaufenes Sicherheits-Token (CSRF). Bitte versuche es erneut.');
+            Session::flash('error', Translator::trans('admin.common.csrf_invalid'));
             Response::redirect('/admin/categories');
             exit;
         }

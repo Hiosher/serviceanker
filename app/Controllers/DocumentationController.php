@@ -6,6 +6,7 @@ namespace App\Controllers;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
+use App\Core\Translator;
 use App\Core\View;
 use App\Core\MarkdownHelper;
 use App\Services\DocumentationVisibilityService;
@@ -84,7 +85,7 @@ final class DocumentationController
         $hasAdminAccess = Session::hasPermission('system.settings') || in_array($roleSlug, ['admin', 'revisor'], true);
 
         if (!$hasAdminAccess) {
-            Session::flash('error', 'Zugriff verweigert: Das Administrations-Dokumentations-Center erfordert erweiterte Berechtigungen.');
+            Session::flash('error', Translator::trans('common.documentation.admin_access_denied'));
             Response::redirect('/documentation/user');
             return;
         }
@@ -164,7 +165,7 @@ final class DocumentationController
         // Leerzustand, wenn für diese Rolle aktuell kein einziges Dokument freigegeben ist (F-067)
         if ($allowedDocs !== null && $allowedDocs === []) {
             View::render('admin/settings/documentation', [
-                'pageTitle'        => 'Dokumentations-Center – ServiceAnker',
+                'pageTitle'        => Translator::trans('common.documentation.center_page_title'),
                 'htmlContent'      => '',
                 'rawMarkdown'      => '',
                 'docSize'          => 0,
@@ -177,7 +178,7 @@ final class DocumentationController
                     'features'             => [],
                 ],
                 'selectedDoc'      => '',
-                'selectedDocTitle' => 'Dokumentations-Center',
+                'selectedDocTitle' => Translator::trans('common.documentation.center_title'),
                 'docBasePath'      => $docBasePath,
                 'isAdminArea'      => $isAdminArea,
                 'roleSlug'         => $roleSlug,
@@ -200,7 +201,7 @@ final class DocumentationController
         // Prüfung: Darf diese Rolle das angeforderte Dokument sehen?
         if ($allowedDocs !== null && !in_array($requestedDoc, $allowedDocs, true)) {
             if ($requestedDoc !== $defaultDoc) {
-                Session::flash('error', "Zugriff verweigert: Das Dokument '{$requestedDoc}' ist für deine Rolle nicht freigegeben.");
+                Session::flash('error', Translator::trans('common.documentation.doc_forbidden', ['doc' => $requestedDoc]));
             }
             Response::redirect($docBasePath . '?doc=' . urlencode($effectiveDefaultDoc));
             return;
@@ -208,7 +209,7 @@ final class DocumentationController
 
         $docsDir = realpath(dirname(__DIR__, 2) . '/docs');
         if ($docsDir === false) {
-            Session::flash('error', 'Dokumentationsverzeichnis konnte nicht geladen werden.');
+            Session::flash('error', Translator::trans('common.documentation.dir_load_error'));
             Response::redirect('/kb');
             return;
         }
@@ -216,7 +217,7 @@ final class DocumentationController
         [$selectedDoc, $targetPath, $rawMarkdown, $selectedDocTitle] = $this->resolveDocPath($docsDir, $requestedDoc, $effectiveDefaultDoc);
 
         if (!file_exists($targetPath)) {
-            Session::flash('error', 'Die angeforderte Dokumentation wurde nicht gefunden.');
+            Session::flash('error', Translator::trans('common.documentation.doc_not_found'));
             Response::redirect($docBasePath . '?doc=' . urlencode($effectiveDefaultDoc));
             return;
         }
@@ -232,7 +233,7 @@ final class DocumentationController
         $counterpartDoc = $this->resolveCounterpartDoc($selectedDoc, $allowedDocs);
 
         View::render('admin/settings/documentation', [
-            'pageTitle'        => $selectedDocTitle . ' – ServiceAnker Dokumentations-Center',
+            'pageTitle'        => Translator::trans('common.documentation.doc_page_title', ['title' => $selectedDocTitle]),
             'htmlContent'      => $htmlContent,
             'rawMarkdown'      => $rawMarkdown,
             'docSize'          => strlen($rawMarkdown),
@@ -261,7 +262,7 @@ final class DocumentationController
             if ($allowedDocs === null || in_array($candidate, $allowedDocs, true)) {
                 return [
                     'path'     => $candidate,
-                    'label'    => 'Zum Admin-Handbuch dieses Moduls',
+                    'label'    => Translator::trans('common.documentation.to_admin_manual'),
                     'basePath' => '/documentation/admin',
                 ];
             }
@@ -270,7 +271,7 @@ final class DocumentationController
             if ($allowedDocs === null || in_array($candidate, $allowedDocs, true)) {
                 return [
                     'path'     => $candidate,
-                    'label'    => 'Zum Benutzer-Handbuch dieses Moduls',
+                    'label'    => Translator::trans('common.documentation.to_user_manual'),
                     'basePath' => '/documentation/admin',
                 ];
             }

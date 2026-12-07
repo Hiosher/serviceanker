@@ -1,4 +1,6 @@
 <?php
+declare(strict_types=1);
+
 /**
  * @var \App\Models\MajorIncident $incident
  * @var list<\App\Models\MajorIncidentTimelineEntry> $timeline
@@ -30,23 +32,23 @@ $canBroadcast = \App\Core\Session::hasPermission('major_incident.broadcast')
             <div>
                 <div style="display:flex;align-items:center;gap:0.6rem;margin-bottom:0.5rem;flex-wrap:wrap;">
                     <span class="badge badge-danger" style="font-weight:700;letter-spacing:0.05em;padding:4px 8px;">
-                        <?= svg_icon('zap', ['style' => 'width:14px;height:14px;vertical-align:-2px;']) ?> GROSSSTÖRUNG (MAJOR INCIDENT) #<?= e($incident->id) ?>
+                        <?= svg_icon('zap', ['style' => 'width:14px;height:14px;vertical-align:-2px;']) ?> <?= _e('problems.major_incidents.war_room.badge_heading', ['id' => $incident->id]) ?>
                     </span>
                     <a href="/tickets/<?= e($incident->ticketId) ?>" class="war-room-ticket-link">
-                        Basis: <?= e($incident->ticketNumber ?? 'Ticket #' . $incident->ticketId) ?> &rarr;
+                        <?= _e('problems.major_incidents.war_room.basis_ticket', ['number' => $incident->ticketNumber ?? __('problems.major_incidents.common.ticket_fallback', ['id' => $incident->ticketId])]) ?> &rarr;
                     </a>
                     <span class="badge <?= e($incident->currentStatus->badgeClass()) ?>" style="font-size:0.8rem;">
                         <?= e($incident->currentStatus->label()) ?>
                     </span>
                     <span class="war-room-meta">
-                        Laufzeit: <strong><?= e($incident->getDurationMinutes()) ?> Min.</strong>
+                        <?= _e('problems.major_incidents.war_room.duration_label') ?> <strong><?= _e('problems.major_incidents.war_room.duration_minutes', ['minutes' => $incident->getDurationMinutes()]) ?></strong>
                     </span>
                 </div>
                 <h2 class="war-room-hero-title">
-                    <?= e($incident->ticketTitle ?? 'Unbenannte Großstörung') ?>
+                    <?= e($incident->ticketTitle ?? __('problems.major_incidents.war_room.untitled_incident')) ?>
                 </h2>
                 <div class="war-room-hero-impact">
-                    <strong>Auswirkung:</strong> <?= e($incident->businessImpact) ?>
+                    <strong><?= _e('problems.major_incidents.war_room.impact_label') ?></strong> <?= e($incident->businessImpact) ?>
                 </div>
             </div>
 
@@ -54,14 +56,14 @@ $canBroadcast = \App\Core\Session::hasPermission('major_incident.broadcast')
             <div style="display:flex;gap:0.6rem;align-items:center;flex-wrap:wrap;">
                 <?php if (!empty($incident->bridgeUrl) && \App\Core\UrlSafetyValidator::isSafeHttpUrl($incident->bridgeUrl)): ?>
                     <a href="<?= safe_href($incident->bridgeUrl) ?>" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm" style="font-weight:600;display:inline-flex;align-items:center;gap:0.4rem;">
-                        <?= svg_icon('megaphone') ?> Konferenz-Bridge öffnen
+                        <?= svg_icon('megaphone') ?> <?= _e('problems.major_incidents.war_room.btn_bridge') ?>
                     </a>
                 <?php endif; ?>
                 <a href="/major-incidents/<?= e($incident->id) ?>/pir" class="btn btn-outline btn-sm war-room-outline-btn" style="display:inline-flex;align-items:center;gap:0.3rem;">
-                    <?= svg_icon('file-text') ?> Nachbetrachtung (PIR)
+                    <?= svg_icon('file-text') ?> <?= _e('problems.major_incidents.war_room.btn_pir') ?>
                 </a>
                 <a href="/major-incidents" class="btn btn-outline btn-sm war-room-outline-btn">
-                    &larr; Alle Krisen
+                    &larr; <?= _e('problems.major_incidents.war_room.btn_all_incidents') ?>
                 </a>
             </div>
         </div>
@@ -74,16 +76,16 @@ $canBroadcast = \App\Core\Session::hasPermission('major_incident.broadcast')
             <div style="display:flex;align-items:center;gap:0.6rem;">
                 <span style="font-size:1.3rem;"><?= svg_icon('megaphone') ?></span>
                 <div>
-                    <strong>Stakeholder-Broadcast getaktet:</strong>
-                    Nächstes Update fällig um <?= e(\App\Core\View::formatLocal($incident->nextBroadcastDueAt, 'H:i')) ?> Uhr.
+                    <strong><?= _e('problems.major_incidents.war_room.broadcast_banner_title') ?></strong>
+                    <?= _e('problems.major_incidents.war_room.broadcast_due_at', ['time' => \App\Core\LocaleFormatter::formatTime($incident->nextBroadcastDueAt)]) ?>
                     <?php if ($isOverdue): ?>
-                        <span class="text-danger fw-bold" style="margin-left:0.3rem;">(Dringend überfällig!)</span>
+                        <span class="text-danger fw-bold" style="margin-left:0.3rem;"><?= _e('problems.major_incidents.war_room.broadcast_urgently_overdue') ?></span>
                     <?php endif; ?>
                 </div>
             </div>
             <?php if ($canBroadcast): ?>
                 <button type="button" class="btn btn-sm btn-danger" data-scroll-to="broadcast-box">
-                    Jetzt Broadcast senden &rarr;
+                    <?= _e('problems.major_incidents.war_room.btn_send_broadcast_now') ?> &rarr;
                 </button>
             <?php endif; ?>
         </div>
@@ -97,14 +99,14 @@ $canBroadcast = \App\Core\Session::hasPermission('major_incident.broadcast')
             <?php if ($canContribute && !$incident->isClosed()): ?>
                 <section class="card">
                     <div class="card-header flex-between" style="padding:0.75rem 1rem;">
-                        <strong><?= svg_icon('edit') ?> Live-Ereignis erfassen</strong>
-                        <span class="text-muted" style="font-size:0.78rem;">Wird sekundengenau synchronisiert</span>
+                        <strong><?= svg_icon('edit') ?> <?= _e('problems.major_incidents.war_room.new_entry_title') ?></strong>
+                        <span class="text-muted" style="font-size:0.78rem;"><?= _e('problems.major_incidents.war_room.new_entry_sync_hint') ?></span>
                     </div>
                     <div style="padding:1rem;">
                         <form method="post" action="/major-incidents/<?= e($incident->id) ?>/timeline" id="timeline-form">
                             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                             <div class="form-group mb-sm">
-                                <textarea name="message" id="timeline-message" rows="2" class="form-control" placeholder="Befund, durchgeführte Maßnahme, Diagnose oder Entscheidung dokumentieren..." required></textarea>
+                                <textarea name="message" id="timeline-message" rows="2" class="form-control" placeholder="<?= _e('problems.major_incidents.war_room.new_entry_placeholder') ?>" required></textarea>
                             </div>
                             <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.75rem;">
                                 <div style="display:flex;gap:0.75rem;align-items:center;">
@@ -114,11 +116,11 @@ $canBroadcast = \App\Core\Session::hasPermission('major_incident.broadcast')
                                         <?php endforeach; ?>
                                     </select>
                                     <label style="font-size:0.8rem;display:flex;align-items:center;gap:0.3rem;cursor:pointer;">
-                                        <input type="checkbox" name="is_pinned" value="1"> Wichtig (Anpinnen)
+                                        <input type="checkbox" name="is_pinned" value="1"> <?= _e('problems.major_incidents.war_room.new_entry_pin_label') ?>
                                     </label>
                                 </div>
                                 <button type="submit" class="btn btn-primary btn-sm">
-                                    <?= svg_icon('plus') ?> Eintrag posten
+                                    <?= svg_icon('plus') ?> <?= _e('problems.major_incidents.war_room.new_entry_btn_submit') ?>
                                 </button>
                             </div>
                         </form>
@@ -130,20 +132,20 @@ $canBroadcast = \App\Core\Session::hasPermission('major_incident.broadcast')
             <section class="card">
                 <div class="card-header flex-between" style="padding:0.75rem 1rem;flex-wrap:wrap;gap:0.5rem;">
                     <div style="display:flex;align-items:center;gap:0.5rem;">
-                        <strong><?= svg_icon('clock') ?> Krisen-Timeline (Protokoll)</strong>
-                        <span class="badge badge-neutral" id="timeline-count"><?= e(count($timeline)) ?> Einträge</span>
+                        <strong><?= svg_icon('clock') ?> <?= _e('problems.major_incidents.war_room.timeline_title') ?></strong>
+                        <span class="badge badge-neutral" id="timeline-count"><?= _e('problems.major_incidents.war_room.timeline_count', ['count' => count($timeline)]) ?></span>
                     </div>
                     <div style="display:flex;gap:0.6rem;align-items:center;flex-wrap:wrap;">
                         <label for="timeline-sort-select" style="font-size:0.75rem;margin:0;color:var(--text-muted);display:flex;align-items:center;gap:0.25rem;">
-                            Sortierung:
+                            <?= _e('problems.major_incidents.war_room.timeline_sort_label') ?>
                             <select id="timeline-sort-select" class="form-control" style="padding:2px 8px;font-size:0.75rem;height:auto;display:inline-block;width:auto;">
-                                <option value="pinned_first" <?= ($currentSort ?? 'pinned_first') === 'pinned_first' ? 'selected' : '' ?>>Gepinnte zuerst</option>
-                                <option value="desc" <?= ($currentSort ?? '') === 'desc' ? 'selected' : '' ?>>Neueste zuerst</option>
-                                <option value="asc" <?= ($currentSort ?? '') === 'asc' ? 'selected' : '' ?>>Älteste zuerst</option>
+                                <option value="pinned_first" <?= ($currentSort ?? 'pinned_first') === 'pinned_first' ? 'selected' : '' ?>><?= _e('problems.major_incidents.war_room.sort_pinned_first') ?></option>
+                                <option value="desc" <?= ($currentSort ?? '') === 'desc' ? 'selected' : '' ?>><?= _e('problems.major_incidents.war_room.sort_newest_first') ?></option>
+                                <option value="asc" <?= ($currentSort ?? '') === 'asc' ? 'selected' : '' ?>><?= _e('problems.major_incidents.war_room.sort_oldest_first') ?></option>
                             </select>
                         </label>
-                        <span class="text-muted" style="font-size:0.75rem;" id="auto-refresh-indicator">Auto-Aktualisierung: aktiv (10s)</span>
-                        <button type="button" class="btn btn-outline btn-xs" id="btn-war-room-refresh" title="Manuell aktualisieren">
+                        <span class="text-muted" style="font-size:0.75rem;" id="auto-refresh-indicator"><?= _e('problems.major_incidents.war_room.auto_refresh_active') ?></span>
+                        <button type="button" class="btn btn-outline btn-xs" id="btn-war-room-refresh" title="<?= _e('problems.major_incidents.war_room.btn_refresh_title') ?>">
                             <?= svg_icon('refresh-cw') ?>
                         </button>
                     </div>
@@ -153,7 +155,7 @@ $canBroadcast = \App\Core\Session::hasPermission('major_incident.broadcast')
                     <div id="timeline-container" style="display:flex;flex-direction:column;gap:0.85rem;">
                         <?php if (empty($timeline)): ?>
                             <div class="text-muted" style="text-align:center;padding:2rem;" id="timeline-empty-hint">
-                                Noch keine Ereignisse dokumentiert.
+                                <?= _e('problems.major_incidents.war_room.timeline_empty') ?>
                             </div>
                         <?php else: ?>
                             <?php foreach ($timeline as $entry): ?>
@@ -164,21 +166,21 @@ $canBroadcast = \App\Core\Session::hasPermission('major_incident.broadcast')
                                                 <?= svg_icon($entry->eventType->icon(), ['style' => 'width:12px;height:12px;vertical-align:-1px;']) ?>
                                                 <?= e($entry->eventType->label()) ?>
                                             </span>
-                                            <strong><?= e($entry->userName ?? 'System') ?></strong>
+                                            <strong><?= e($entry->userName ?? __('problems.common.system')) ?></strong>
                                             <?php if ($entry->isPinned): ?>
-                                                <span class="badge badge-danger" style="font-size:0.68rem;">Gepinnt</span>
+                                                <span class="badge badge-danger" style="font-size:0.68rem;"><?= _e('problems.major_incidents.war_room.badge_pinned') ?></span>
                                             <?php endif; ?>
                                         </div>
                                         <div style="display:flex;align-items:center;gap:0.5rem;">
-                                            <span class="text-muted" title="<?= e($entry->createdAt->format('d.m.Y H:i:s')) ?>">
-                                                <?= e(\App\Core\View::formatLocal($entry->createdAt, 'H:i:s')) ?> Uhr
+                                            <span class="text-muted" title="<?= e(format_datetime($entry->createdAt, true)) ?>">
+                                                <?= _e('problems.major_incidents.common.time_clock', ['time' => \App\Core\LocaleFormatter::formatTime($entry->createdAt, true)]) ?>
                                             </span>
                                             <?php if ($isCommander): ?>
                                                 <form method="post" action="/major-incidents/<?= e($incident->id) ?>/timeline/<?= e($entry->id) ?>/pin" style="display:inline;">
                                                     <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                                                     <input type="hidden" name="is_pinned" value="<?= $entry->isPinned ? '0' : '1' ?>">
-                                                    <button type="submit" class="btn btn-xs btn-outline" style="padding:1px 5px;font-size:0.7rem;" title="<?= $entry->isPinned ? 'Pin lösen' : 'Eintrag anpinnen' ?>">
-                                                        <?= $entry->isPinned ? 'Entpinnen' : 'Pin' ?>
+                                                    <button type="submit" class="btn btn-xs btn-outline" style="padding:1px 5px;font-size:0.7rem;" title="<?= $entry->isPinned ? _e('problems.major_incidents.war_room.btn_unpin_title') : _e('problems.major_incidents.war_room.btn_pin_title') ?>">
+                                                        <?= $entry->isPinned ? _e('problems.major_incidents.war_room.btn_unpin') : _e('problems.major_incidents.war_room.btn_pin') ?>
                                                     </button>
                                                 </form>
                                             <?php endif; ?>
@@ -198,11 +200,11 @@ $canBroadcast = \App\Core\Session::hasPermission('major_incident.broadcast')
             <!-- Status-Steuerung -->
             <section class="card">
                 <div class="card-header" style="padding:0.75rem 1rem;">
-                    <strong><?= svg_icon('activity') ?> Krisen-Status</strong>
+                    <strong><?= svg_icon('activity') ?> <?= _e('problems.major_incidents.war_room.status_card_title') ?></strong>
                 </div>
                 <div style="padding:1rem;">
                     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:0.75rem;">
-                        <span class="text-muted" style="font-size:0.85rem;">Aktueller Status:</span>
+                        <span class="text-muted" style="font-size:0.85rem;"><?= _e('problems.major_incidents.war_room.current_status_label') ?></span>
                         <span class="badge <?= e($incident->currentStatus->badgeClass()) ?>" style="font-size:0.85rem;">
                             <?= e($incident->currentStatus->label()) ?>
                         </span>
@@ -211,7 +213,7 @@ $canBroadcast = \App\Core\Session::hasPermission('major_incident.broadcast')
                     <?php if ($isCommander && !$incident->isClosed()): ?>
                         <form method="post" action="/major-incidents/<?= e($incident->id) ?>/status" style="display:flex;flex-direction:column;gap:0.5rem;">
                             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
-                            <label style="font-size:0.78rem;font-weight:600;">Status ändern:</label>
+                            <label style="font-size:0.78rem;font-weight:600;"><?= _e('problems.major_incidents.war_room.change_status_label') ?></label>
                             <select name="status" class="form-control form-control-sm" style="font-size:0.82rem;">
                                 <?php foreach ($statuses as $st): ?>
                                     <option value="<?= e($st->value) ?>" <?= $incident->currentStatus === $st ? 'selected' : '' ?>>
@@ -219,9 +221,9 @@ $canBroadcast = \App\Core\Session::hasPermission('major_incident.broadcast')
                                     </option>
                                 <?php endforeach; ?>
                             </select>
-                            <input type="text" name="note" class="form-control form-control-sm" placeholder="Optionale Statusnotiz..." style="font-size:0.8rem;">
+                            <input type="text" name="note" class="form-control form-control-sm" placeholder="<?= _e('problems.major_incidents.war_room.status_note_placeholder') ?>" style="font-size:0.8rem;">
                             <button type="submit" class="btn btn-outline btn-sm btn-block">
-                                Status aktualisieren
+                                <?= _e('problems.major_incidents.war_room.btn_update_status') ?>
                             </button>
                         </form>
                     <?php endif; ?>
@@ -232,20 +234,20 @@ $canBroadcast = \App\Core\Session::hasPermission('major_incident.broadcast')
             <?php if ($canBroadcast && !$incident->isClosed()): ?>
                 <section class="card" id="broadcast-box" style="border:1px solid var(--primary);">
                     <div class="card-header flex-between" style="padding:0.75rem 1rem;background:rgba(37,99,235,0.05);">
-                        <strong style="color:var(--primary);"><?= svg_icon('megaphone') ?> Stakeholder-Broadcast</strong>
-                        <span class="badge badge-primary" style="font-size:0.7rem;">Multichannel</span>
+                        <strong style="color:var(--primary);"><?= svg_icon('megaphone') ?> <?= _e('problems.major_incidents.war_room.broadcast_title') ?></strong>
+                        <span class="badge badge-primary" style="font-size:0.7rem;"><?= _e('problems.major_incidents.war_room.broadcast_badge') ?></span>
                     </div>
                     <div style="padding:1rem;">
                         <form method="post" action="/major-incidents/<?= e($incident->id) ?>/broadcast">
                             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                             <div class="form-group mb-sm">
-                                <label style="font-size:0.78rem;font-weight:600;">Broadcast-Mitteilung *</label>
-                                <textarea name="message" id="broadcast-message" rows="3" class="form-control form-control-sm" placeholder="Verständliche Zusammenfassung für C-Level, Anwender &amp; Kunden..." required></textarea>
+                                <label style="font-size:0.78rem;font-weight:600;"><?= _e('problems.major_incidents.war_room.broadcast_message_label') ?></label>
+                                <textarea name="message" id="broadcast-message" rows="3" class="form-control form-control-sm" placeholder="<?= _e('problems.major_incidents.war_room.broadcast_message_placeholder') ?>" required></textarea>
                             </div>
                             <div class="form-group mb-sm">
-                                <label style="font-size:0.78rem;font-weight:600;">Neuer Status (optional)</label>
+                                <label style="font-size:0.78rem;font-weight:600;"><?= _e('problems.major_incidents.war_room.broadcast_status_label') ?></label>
                                 <select name="status_update" class="form-control form-control-sm" style="font-size:0.8rem;">
-                                    <option value="">Status beibehalten (<?= e($incident->currentStatus->label()) ?>)</option>
+                                    <option value=""><?= _e('problems.major_incidents.war_room.broadcast_keep_status', ['status' => $incident->currentStatus->label()]) ?></option>
                                     <?php foreach ($statuses as $st): ?>
                                         <?php if ($st !== $incident->currentStatus): ?>
                                             <option value="<?= e($st->value) ?>"><?= e($st->label()) ?></option>
@@ -254,24 +256,24 @@ $canBroadcast = \App\Core\Session::hasPermission('major_incident.broadcast')
                                 </select>
                             </div>
                             <div class="form-group mb-sm">
-                                <label style="font-size:0.78rem;font-weight:600;">Nächster Broadcast fällig in:</label>
+                                <label style="font-size:0.78rem;font-weight:600;"><?= _e('problems.major_incidents.war_room.broadcast_interval_label') ?></label>
                                 <select name="next_broadcast_minutes" class="form-control form-control-sm" style="font-size:0.8rem;">
-                                    <option value="15">15 Minuten</option>
-                                    <option value="30" selected>30 Minuten</option>
-                                    <option value="60">60 Minuten</option>
-                                    <option value="120">2 Stunden</option>
+                                    <option value="15"><?= _e('problems.major_incidents.war_room.interval_15m') ?></option>
+                                    <option value="30" selected><?= _e('problems.major_incidents.war_room.interval_30m') ?></option>
+                                    <option value="60"><?= _e('problems.major_incidents.war_room.interval_60m') ?></option>
+                                    <option value="120"><?= _e('problems.major_incidents.war_room.interval_120m') ?></option>
                                 </select>
                             </div>
                             <div style="display:flex;flex-direction:column;gap:0.3rem;margin-bottom:0.75rem;font-size:0.75rem;">
                                 <label style="display:flex;align-items:center;gap:0.3rem;">
-                                    <input type="checkbox" name="sync_status_page" value="1" checked> Status-Page Banner schalten
+                                    <input type="checkbox" name="sync_status_page" value="1" checked> <?= _e('problems.major_incidents.war_room.broadcast_sync_status_page') ?>
                                 </label>
                                 <label style="display:flex;align-items:center;gap:0.3rem;">
-                                    <input type="checkbox" name="broadcast_webhook" value="1" checked> Krisen-Channel (Teams/Slack) alarmieren
+                                    <input type="checkbox" name="broadcast_webhook" value="1" checked> <?= _e('problems.major_incidents.war_room.broadcast_webhook') ?>
                                 </label>
                             </div>
                             <button type="submit" class="btn btn-primary btn-sm btn-block">
-                                <?= svg_icon('forward') ?> Broadcast versenden
+                                <?= svg_icon('forward') ?> <?= _e('problems.major_incidents.war_room.btn_broadcast_submit') ?>
                             </button>
                         </form>
                     </div>
@@ -281,7 +283,7 @@ $canBroadcast = \App\Core\Session::hasPermission('major_incident.broadcast')
             <!-- Swarm Team (Krisenteam) -->
             <section class="card">
                 <div class="card-header flex-between" style="padding:0.75rem 1rem;">
-                    <strong><?= svg_icon('users') ?> Swarm-Krisenteam</strong>
+                    <strong><?= svg_icon('users') ?> <?= _e('problems.major_incidents.war_room.swarm_title') ?></strong>
                     <span class="badge badge-neutral"><?= e(count($responders)) ?></span>
                 </div>
                 <div style="padding:1rem;">
@@ -289,15 +291,15 @@ $canBroadcast = \App\Core\Session::hasPermission('major_incident.broadcast')
                         <?php foreach ($responders as $resp): ?>
                             <div style="display:flex;justify-content:space-between;align-items:center;padding:0.4rem 0.6rem;background:var(--bg-body);border-radius:var(--radius);font-size:0.82rem;">
                                 <div>
-                                    <div style="font-weight:600;"><?= e($resp->userName ?? 'User #' . $resp->userId) ?></div>
+                                    <div style="font-weight:600;"><?= e($resp->userName ?? __('problems.major_incidents.common.user_fallback', ['id' => $resp->userId])) ?></div>
                                     <span class="badge <?= e($resp->roleInIncident->badgeClass()) ?>" style="font-size:0.7rem;padding:1px 5px;">
                                         <?= e($resp->roleInIncident->label()) ?>
                                     </span>
                                 </div>
                                 <?php if ($isCommander && $resp->userId !== $incident->commanderUserId): ?>
-                                    <form method="post" action="/major-incidents/<?= e($incident->id) ?>/responders/<?= e($resp->userId) ?>/delete" data-confirm="Mitglied wirklich aus dem Team entfernen?" data-confirm-title="Mitglied entfernen">
+                                    <form method="post" action="/major-incidents/<?= e($incident->id) ?>/responders/<?= e($resp->userId) ?>/delete" data-confirm="<?= _e('problems.major_incidents.war_room.responder_remove_confirm') ?>" data-confirm-title="<?= _e('problems.major_incidents.war_room.responder_remove_title') ?>">
                                         <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
-                                        <button type="submit" class="btn btn-outline btn-xs text-danger" title="Entfernen">
+                                        <button type="submit" class="btn btn-outline btn-xs text-danger" title="<?= _e('problems.major_incidents.war_room.btn_remove_title') ?>">
                                             <?= svg_icon('x') ?>
                                         </button>
                                     </form>
@@ -309,10 +311,10 @@ $canBroadcast = \App\Core\Session::hasPermission('major_incident.broadcast')
                     <?php if ($isCommander && !$incident->isClosed()): ?>
                         <form method="post" action="/major-incidents/<?= e($incident->id) ?>/responders" style="border-top:1px dashed var(--border-color);padding-top:0.75rem;">
                             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
-                            <label style="font-size:0.78rem;font-weight:600;margin-bottom:0.3rem;display:block;">Mitglied hinzuziehen:</label>
+                            <label style="font-size:0.78rem;font-weight:600;margin-bottom:0.3rem;display:block;"><?= _e('problems.major_incidents.war_room.responder_add_label') ?></label>
                             <div style="display:flex;flex-direction:column;gap:0.4rem;">
                                 <select name="user_id" class="form-control form-control-sm" style="font-size:0.8rem;" required>
-                                    <option value="">– Bearbeiter wählen –</option>
+                                    <option value=""><?= _e('problems.major_incidents.war_room.responder_select_placeholder') ?></option>
                                     <?php foreach ($availableStaff as $staff): ?>
                                         <option value="<?= e($staff->id) ?>">
                                             <?= e($staff->fullName()) ?> (<?= e($staff->role->label()) ?>)
@@ -325,7 +327,7 @@ $canBroadcast = \App\Core\Session::hasPermission('major_incident.broadcast')
                                     <?php endforeach; ?>
                                 </select>
                                 <button type="submit" class="btn btn-outline btn-sm btn-block">
-                                    <?= svg_icon('plus') ?> Zuweisen
+                                    <?= svg_icon('plus') ?> <?= _e('problems.major_incidents.war_room.btn_assign') ?>
                                 </button>
                             </div>
                         </form>
@@ -335,4 +337,3 @@ $canBroadcast = \App\Core\Session::hasPermission('major_incident.broadcast')
         </div>
     </div>
 </div>
-

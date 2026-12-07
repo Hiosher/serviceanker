@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace App\Controllers;
 
 use App\Core\Request;
+use App\Core\Translator;
 use App\Core\View;
 use App\DTOs\AuditLogFilterDto;
 use App\Services\AuditLoggerService;
@@ -27,7 +28,7 @@ final readonly class AuditLogController
         );
 
         View::render('audit/index', [
-            'pageTitle'   => 'Revisionssicherer Audit-Trail – ServiceAnker',
+            'pageTitle'   => Translator::trans('reports.audit.page_title'),
             'logs'        => $this->auditLoggerService->getLogs($filter),
             'entityTypes' => $this->auditLoggerService->getDistinctEntityTypes(),
             'actions'     => $this->auditLoggerService->getDistinctActions(),
@@ -49,7 +50,7 @@ final readonly class AuditLogController
         );
 
         View::render('revisor/index', [
-            'pageTitle'   => 'Revisor-Prüfcockpit – ServiceAnker',
+            'pageTitle'   => Translator::trans('reports.audit.revisor_page_title'),
             'logs'        => $this->auditLoggerService->getLogs($filter),
             'entityTypes' => $this->auditLoggerService->getDistinctEntityTypes(),
             'actions'     => $this->auditLoggerService->getDistinctActions(),

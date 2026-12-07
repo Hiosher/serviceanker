@@ -6,6 +6,7 @@ namespace App\Controllers\Irm;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
+use App\Core\Translator;
 use App\Core\View;
 use App\Enums\IrmQueueStatus;
 use App\Repositories\IrmRepository;
@@ -30,7 +31,7 @@ final readonly class ProvisioningQueueController
             'items'          => $items,
             'selectedStatus' => $statusRaw,
             'statuses'       => IrmQueueStatus::cases(),
-            'pageTitle'      => 'Provisionierungs-Warteschlange – IRM',
+            'pageTitle'      => Translator::trans('irm.page_titles.queue_index'),
         ]);
     }
 
@@ -40,7 +41,7 @@ final readonly class ProvisioningQueueController
 
         try {
             $this->irmRepository->retryQueueItem($queueId);
-            Session::flash('success', "Queue-Job #{$queueId} wurde erneut zur Verarbeitung freigegeben.");
+            Session::flash('success', Translator::trans('irm.messages.queue_retry_success', ['id' => $queueId]));
         } catch (Throwable $e) {
             Session::flash('error', $e->getMessage());
         }
@@ -52,14 +53,13 @@ final readonly class ProvisioningQueueController
     {
         try {
             $res = $this->provisioningService->processBatch(50);
-            Session::flash('success', sprintf(
-                'Provisionierungs-Lauf abgeschlossen: %d Jobs verarbeitet (%d vergeben, %d entzogen, %d manuelle Tickets, %d fehlgeschlagen).',
-                $res['processed'],
-                $res['granted'],
-                $res['revoked'],
-                $res['manual_tickets'],
-                $res['failed']
-            ));
+            Session::flash('success', Translator::trans('irm.messages.queue_batch_completed', [
+                'processed'      => $res['processed'],
+                'granted'        => $res['granted'],
+                'revoked'        => $res['revoked'],
+                'manual_tickets' => $res['manual_tickets'],
+                'failed'         => $res['failed'],
+            ]));
         } catch (Throwable $e) {
             Session::flash('error', $e->getMessage());
         }

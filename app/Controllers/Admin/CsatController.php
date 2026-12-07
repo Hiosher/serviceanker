@@ -6,6 +6,7 @@ namespace App\Controllers\Admin;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
+use App\Core\Translator;
 use App\Core\View;
 use App\DTOs\Csat\CsatConfigurationDto;
 use App\DTOs\Csat\CsatReportFilterDto;
@@ -82,7 +83,7 @@ final readonly class CsatController
         $globalConfig = $this->csatService->getSettings();
 
         View::render('admin/csat/index', [
-            'pageTitle'       => 'CSAT & Kundenzufriedenheit – ServiceAnker',
+            'pageTitle'       => Translator::trans('reports.csat.page_title'),
             'metrics'         => $metrics,
             'feedbacks'       => $feedbacks,
             'totalFeedbacks'  => $totalFeedbacks,
@@ -123,11 +124,11 @@ final readonly class CsatController
                 userAgent:   $request->userAgent(),
             );
 
-            Session::flash('success', 'Die globalen Systemeinstellungen wurden erfolgreich gespeichert.');
+            Session::flash('success', Translator::trans('reports.csat.messages.settings_saved'));
         } catch (ValidationException $e) {
             Session::flash('error', $e->getMessage());
         } catch (Throwable $e) {
-            Session::flash('error', 'Fehler beim Speichern der Einstellungen: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('reports.csat.messages.settings_save_error', ['message' => $e->getMessage()]));
         }
 
         Response::redirect('/admin/settings?tab=csat');

@@ -5,6 +5,8 @@ namespace App\Services;
 
 use App\Core\ClockInterface;
 use App\Core\Env;
+use App\Core\LocaleContext;
+use App\Core\LocaleRegistry;
 use App\DTOs\Csat\CsatConfigurationDto;
 use App\DTOs\Csat\CsatMetricsDto;
 use App\DTOs\Csat\CsatReportFilterDto;
@@ -44,6 +46,7 @@ final readonly class CsatService
         private AuditLoggerService $auditLogger,
         private ClockInterface $clock,
         private ?EmailTemplateService $emailTemplateService = null,
+        private ?LocaleService $localeService = null,
     ) {}
 
     public function getSettings(): CsatConfigurationDto
@@ -389,33 +392,46 @@ final readonly class CsatService
             return;
         }
 
-        $baseUrl = rtrim((string) Env::get('APP_URL', 'http://localhost:8080'), '/');
-        $feedbackUrl = "{$baseUrl}/feedback/{$token}";
+        $baseUrl      = rtrim((string) Env::get('APP_URL', 'http://localhost:8080'), '/');
+        $feedbackUrl  = "{$baseUrl}/feedback/{$token}";
+        $targetLocale = $this->resolveRecipientLocale($requester->locale);
 
-        $vars = [
-            'recipient_name' => $requester->fullName(),
-            'ticket_number'  => $ticket->ticketNumber,
-            'ticket_title'   => $ticket->title,
-            'feedback_url'   => $feedbackUrl,
-        ];
+        $rendered = LocaleContext::runWithLocale($targetLocale, function () use ($requester, $ticket, $feedbackUrl, $targetLocale): array {
+            $vars = [
+                'recipient_name' => $requester->fullName(),
+                'ticket_number'  => $ticket->ticketNumber,
+                'ticket_title'   => $ticket->title,
+                'feedback_url'   => $feedbackUrl,
+            ];
 
-        if ($this->emailTemplateService !== null) {
-            $rendered = $this->emailTemplateService->renderTemplate(
-                SystemEmailTemplate::TICKET_CSAT_SURVEY,
-                $vars,
-                $ticket->serviceCenterId
-            );
-            if (!$rendered->shouldSend) {
-                return;
+            if ($this->emailTemplateService !== null) {
+                $dto = $this->emailTemplateService->renderTemplate(
+                    SystemEmailTemplate::TICKET_CSAT_SURVEY,
+                    $vars,
+                    $ticket->serviceCenterId,
+                    $targetLocale
+                );
+                return [
+                    'shouldSend' => $dto->shouldSend,
+                    'subject'    => $dto->subject,
+                    'body'       => $dto->bodyText,
+                ];
             }
-            $subject = $rendered->subject;
-            $body    = $rendered->bodyText;
-        } else {
-            $vars['signature'] = SystemEmailTemplate::TICKET_CSAT_SURVEY->defaultSignatureFallback();
-            $subject = trim(EmailTemplateService::interpolate(SystemEmailTemplate::TICKET_CSAT_SURVEY->defaultSubject(), $vars));
-            $body    = trim(EmailTemplateService::interpolate(SystemEmailTemplate::TICKET_CSAT_SURVEY->defaultBody(), $vars));
+
+            $vars['signature'] = SystemEmailTemplate::TICKET_CSAT_SURVEY->defaultSignatureFallback($targetLocale);
+            return [
+                'shouldSend' => true,
+                'subject'    => trim(EmailTemplateService::interpolate(SystemEmailTemplate::TICKET_CSAT_SURVEY->defaultSubject($targetLocale), $vars)),
+                'body'       => trim(EmailTemplateService::interpolate(SystemEmailTemplate::TICKET_CSAT_SURVEY->defaultBody($targetLocale), $vars)),
+            ];
+        });
+
+        if (!$rendered['shouldSend']) {
+            return;
         }
 
+        $subject   = $rendered['subject'];
+        $body      = $rendered['body'];
         $messageId = sprintf('<ticket-%d-csat-%s@serviceanker.local>', $ticket->id, $now->format('U'));
         $inReplyTo = $ticket->externalMessageId ?? sprintf('<ticket-%d-created@serviceanker.local>', $ticket->id);
 
@@ -430,5 +446,30 @@ final readonly class CsatService
             inReplyToHeader: $inReplyTo,
             serviceCenterId: $ticket->serviceCenterId,
         ), $now);
+    }
+
+    private function resolveRecipientLocale(?string $userLocale): string
+    {
+        if ($userLocale !== null) {
+            $clean = trim($userLocale);
+            if (LocaleRegistry::isValidCode($clean) && LocaleRegistry::has($clean)) {
+                return $clean;
+            }
+        }
+
+        if ($this->localeService !== null) {
+            try {
+                return $this->localeService->getSettings()->defaultLocale;
+            } catch (Throwable) {
+                // Fallback auf APP_LOCALE / de
+            }
+        }
+
+        $envLocale = trim((string) Env::get('APP_LOCALE', LocaleRegistry::DEFAULT_FALLBACK_LOCALE));
+        if (LocaleRegistry::isValidCode($envLocale) && LocaleRegistry::has($envLocale)) {
+            return $envLocale;
+        }
+
+        return LocaleRegistry::DEFAULT_FALLBACK_LOCALE;
     }
 }

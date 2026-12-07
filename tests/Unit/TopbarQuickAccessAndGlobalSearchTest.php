@@ -933,25 +933,30 @@ final class TopbarQuickAccessAndGlobalSearchTest
     {
         $kbController = (string) file_get_contents($this->rootDir . '/app/Controllers/KnowledgeBaseController.php');
         $this->assert(
-            str_contains($kbController, "'pageTitle'        => 'Wissensdatenbank – ServiceAnker'"),
+            str_contains($kbController, "Translator::trans('kb.page_title')")
+            && \App\Core\Translator::trans('kb.page_title', [], 'de') === 'Wissensdatenbank – ServiceAnker',
             'KnowledgeBaseController::index setzt pageTitle für Topbar'
         );
         $this->assert(
-            str_contains($kbController, "'pageTitle' => \$article->title . ' – Wissensdatenbank – ServiceAnker'"),
+            str_contains($kbController, "Translator::trans('kb.show_page_title'")
+            && \App\Core\Translator::trans('kb.show_page_title', ['title' => 'Test'], 'de') === 'Test – Wissensdatenbank – ServiceAnker',
             'KnowledgeBaseController::show setzt pageTitle für Topbar'
         );
 
         $cmdbController = (string) file_get_contents($this->rootDir . '/app/Controllers/CmdbController.php');
         $this->assert(
-            str_contains($cmdbController, "'pageTitle'     => 'Inventar (CMDB) – ServiceAnker'"),
+            str_contains($cmdbController, "Translator::trans('cmdb.page_titles.index')")
+            && \App\Core\Translator::trans('cmdb.page_titles.index', [], 'de') === 'Inventar (CMDB) – ServiceAnker',
             'CmdbController::index setzt pageTitle für Topbar'
         );
         $this->assert(
-            str_contains($cmdbController, "'pageTitle'              => \$ci->name . ' (' . \$ci->ciNumber . ') – CMDB – ServiceAnker'"),
+            str_contains($cmdbController, "Translator::trans('cmdb.page_titles.show'")
+            && \App\Core\Translator::trans('cmdb.page_titles.show', ['name' => 'AppSrv', 'ci_number' => 'CI-0001'], 'de') === 'AppSrv (CI-0001) – CMDB – ServiceAnker',
             'CmdbController::show setzt pageTitle für Topbar'
         );
         $this->assert(
-            str_contains($cmdbController, "'pageTitle'     => 'CI bearbeiten: ' . \$ci->name . ' – CMDB – ServiceAnker'"),
+            str_contains($cmdbController, "Translator::trans('cmdb.page_titles.edit'")
+            && \App\Core\Translator::trans('cmdb.page_titles.edit', ['name' => 'AppSrv'], 'de') === 'CI bearbeiten: AppSrv – CMDB – ServiceAnker',
             'CmdbController::edit setzt pageTitle für Topbar'
         );
 

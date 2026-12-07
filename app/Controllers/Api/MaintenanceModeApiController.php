@@ -6,6 +6,7 @@ namespace App\Controllers\Api;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
+use App\Core\Translator;
 use App\Services\AuditLoggerService;
 use App\Services\MaintenanceModeService;
 use Throwable;
@@ -43,13 +44,13 @@ final class MaintenanceModeApiController
     {
         $userId      = (int) Session::get('user_id', 0);
         $currentUser = (array) Session::get('user', []);
-        $actorName   = (string) ($currentUser['full_name'] ?? $currentUser['username'] ?? 'Administrator');
+        $actorName   = (string) ($currentUser['full_name'] ?? $currentUser['username'] ?? Translator::trans('admin_settings.common.administrator'));
 
         try {
             $this->maintenanceService->enable(
                 actorUserId: $userId,
                 actorName:   $actorName,
-                reason:      'Planmäßige Systemwartung',
+                reason:      Translator::trans('admin_settings.maintenance.default_reason'),
                 ipAddress:   $request->ip(),
                 userAgent:   $request->userAgent(),
             );
@@ -57,7 +58,7 @@ final class MaintenanceModeApiController
             $status = $this->maintenanceService->getReadinessStatus($userId);
             Response::jsonSuccess($status);
         } catch (Throwable $e) {
-            Response::jsonError('Fehler beim Aktivieren des Wartungsmodus: ' . $e->getMessage(), 500);
+            Response::jsonError(Translator::trans('admin_settings.maintenance.api_enable_error', ['message' => $e->getMessage()]), 500);
         }
     }
 
@@ -78,7 +79,7 @@ final class MaintenanceModeApiController
             $status = $this->maintenanceService->getReadinessStatus($userId);
             Response::jsonSuccess($status);
         } catch (Throwable $e) {
-            Response::jsonError('Fehler beim Deaktivieren des Wartungsmodus: ' . $e->getMessage(), 500);
+            Response::jsonError(Translator::trans('admin_settings.maintenance.api_disable_error', ['message' => $e->getMessage()]), 500);
         }
     }
 }

@@ -3,6 +3,7 @@
  * Ermöglicht Echtzeit-Filterung nach Text (Titel, Beschreibung, Kategorie, Keywords)
  * sowie Filterung nach Kategorien mit automatischer Aktualisierung des Zählers.
  */
+import { t } from './i18n.js';
 export function initCatalog() {
     const container = document.getElementById('catalog-grid');
     if (!container) {
@@ -56,8 +57,8 @@ export function initCatalog() {
 
         if (countBadge) {
             countBadge.textContent = visibleCount === 1
-                ? '1 Leistung'
-                : `${visibleCount} Leistungen`;
+                ? t('catalog.count_one', {}, '1 Leistung')
+                : t('catalog.count_other', { count: visibleCount }, `${visibleCount} Leistungen`);
         }
 
         if (emptyState) {

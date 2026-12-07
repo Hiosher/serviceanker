@@ -1,4 +1,5 @@
 <?php
+declare(strict_types=1);
 /**
  * @var \App\DTOs\Procurement\ProcurementBlueprintDetailReportDto $detail
  * @var \App\DTOs\Procurement\ProcurementReportingFilterDto $filter
@@ -27,12 +28,12 @@ $hasActiveFilters = $filter->dateFrom !== null
 <div class="page-toolbar">
     <div class="page-toolbar-left">
         <a href="<?= e($backUrl) ?>" class="btn btn-outline btn-sm">
-            <?= svg_icon('arrow-left') ?> Zurück zum Gesamt-Reporting
+            <?= svg_icon('arrow-left') ?> <?= _e('procurement.reporting_blueprint.btn_back_reporting') ?>
         </a>
     </div>
     <div class="page-toolbar-right action-group">
         <a href="/app-procurement/reporting/export?<?= e($exportQuery) ?>" class="btn btn-outline btn-sm">
-            <?= svg_icon('download') ?> CSV-Export dieser Vorlage
+            <?= svg_icon('download') ?> <?= _e('procurement.reporting_blueprint.btn_export_csv') ?>
         </a>
     </div>
 </div>
@@ -41,19 +42,19 @@ $hasActiveFilters = $filter->dateFrom !== null
 <div class="card filter-card mb-lg">
     <form method="get" action="/app-procurement/reporting/blueprint/<?= e((string) $detail->blueprintId) ?>" class="filter-bar">
         <div class="form-group filter-field">
-            <label for="bp_rep_date_from">Von</label>
+            <label for="bp_rep_date_from"><?= _e('procurement.reporting.filter_from') ?></label>
             <input type="date" id="bp_rep_date_from" name="date_from" class="form-control form-control-sm" value="<?= e($filter->dateFrom?->format('Y-m-d') ?? '') ?>">
         </div>
 
         <div class="form-group filter-field">
-            <label for="bp_rep_date_to">Bis</label>
+            <label for="bp_rep_date_to"><?= _e('procurement.reporting.filter_to') ?></label>
             <input type="date" id="bp_rep_date_to" name="date_to" class="form-control form-control-sm" value="<?= e($filter->dateTo?->format('Y-m-d') ?? '') ?>">
         </div>
 
         <div class="form-group filter-field">
-            <label for="bp_rep_sc">Service-Center</label>
+            <label for="bp_rep_sc"><?= _e('procurement.reporting.filter_service_center') ?></label>
             <select id="bp_rep_sc" name="service_center_id" class="form-control form-control-sm" data-submit-on-change="true">
-                <option value="">– Alle Service-Center –</option>
+                <option value=""><?= _e('procurement.common.all_service_centers') ?></option>
                 <?php foreach ($serviceCenters as $sc): ?>
                     <option value="<?= e((string) $sc->id) ?>" <?= $filter->serviceCenterId === $sc->id ? 'selected' : '' ?>>
                         <?= e($sc->name) ?>
@@ -64,10 +65,10 @@ $hasActiveFilters = $filter->dateFrom !== null
 
         <div class="filter-actions">
             <button type="submit" class="btn btn-secondary btn-sm">
-                <?= svg_icon('search') ?> Filtern
+                <?= svg_icon('search') ?> <?= _e('procurement.common.filter') ?>
             </button>
             <?php if ($hasActiveFilters): ?>
-                <a href="/app-procurement/reporting/blueprint/<?= e((string) $detail->blueprintId) ?>" class="btn btn-outline btn-sm">Zurücksetzen</a>
+                <a href="/app-procurement/reporting/blueprint/<?= e((string) $detail->blueprintId) ?>" class="btn btn-outline btn-sm"><?= _e('procurement.common.reset') ?></a>
             <?php endif; ?>
         </div>
     </form>
@@ -78,12 +79,12 @@ $hasActiveFilters = $filter->dateFrom !== null
     <div class="card-header">
         <h2 class="h5 mb-0" style="display: flex; align-items: center; gap: 0.4rem;">
             <?= svg_icon('layers') ?>
-            <span>Chronologische Prüfschritt-Analyse: <?= e($detail->blueprintName) ?></span>
+            <span><?= _e('procurement.reporting_blueprint.heading', ['name' => $detail->blueprintName]) ?></span>
         </h2>
         <div style="display: flex; align-items: center; gap: 0.5rem;">
-            <span class="badge badge-neutral"><?= e((string) $detail->totalRequests) ?> Vorgänge</span>
+            <span class="badge badge-neutral"><?= _e('procurement.reporting.requests_count_badge', ['count' => $detail->totalRequests]) ?></span>
             <?php if ($detail->targetCompletionDays !== null): ?>
-                <span class="badge badge-info">Soll-Gesamtziel: <?= e((string) $detail->targetCompletionDays) ?> Tage</span>
+                <span class="badge badge-info"><?= _e('procurement.reporting_blueprint.target_total_badge', ['days' => $detail->targetCompletionDays]) ?></span>
             <?php endif; ?>
         </div>
     </div>
@@ -91,20 +92,20 @@ $hasActiveFilters = $filter->dateFrom !== null
         <table class="table table-hover mb-0">
             <thead>
                 <tr>
-                    <th>Phase</th>
-                    <th>Prüfschritt</th>
-                    <th class="text-right">Soll-Vorgabe</th>
-                    <th class="text-right">Prüfungen</th>
-                    <th class="text-right">Eingehalten</th>
-                    <th class="text-right">Überfällig</th>
-                    <th class="text-right">Quote</th>
-                    <th class="text-right">&Oslash; Ist-Durchlaufzeit</th>
+                    <th><?= _e('procurement.reporting_blueprint.col_stage') ?></th>
+                    <th><?= _e('procurement.reporting_blueprint.col_gate') ?></th>
+                    <th class="text-right"><?= _e('procurement.reporting_blueprint.col_target') ?></th>
+                    <th class="text-right"><?= _e('procurement.reporting_blueprint.col_evaluations') ?></th>
+                    <th class="text-right"><?= _e('procurement.reporting_blueprint.col_compliant') ?></th>
+                    <th class="text-right"><?= _e('procurement.reporting_blueprint.col_overdue') ?></th>
+                    <th class="text-right"><?= _e('procurement.reporting_blueprint.col_rate') ?></th>
+                    <th class="text-right"><?= _e('procurement.reporting_blueprint.col_avg_actual') ?></th>
                 </tr>
             </thead>
             <tbody>
                 <?php if (empty($detail->gateAnalysis)): ?>
                     <tr>
-                        <td colspan="8" class="text-center text-muted">Für diese Prozessvorlage sind noch keine Prüfschritte hinterlegt.</td>
+                        <td colspan="8" class="text-center text-muted"><?= _e('procurement.reporting_blueprint.empty') ?></td>
                     </tr>
                 <?php else: ?>
                     <?php foreach ($detail->gateAnalysis as $ga): ?>
@@ -124,11 +125,11 @@ $hasActiveFilters = $filter->dateFrom !== null
                             <td>
                                 <strong><?= e((string) $ga['gate_title']) ?></strong>
                                 <?php if (!empty($ga['is_adhoc'])): ?>
-                                    <span class="badge badge-warning">Ad-hoc</span>
+                                    <span class="badge badge-warning"><?= _e('procurement.common.adhoc_badge') ?></span>
                                 <?php endif; ?>
                             </td>
                             <td class="text-right text-muted">
-                                <?= $targetDays !== null ? e(number_format((float) $targetDays, 1, ',', '.')) . ' Tage' : '–' ?>
+                                <?= $targetDays !== null ? _e('procurement.common.days_value', ['days' => format_number((float) $targetDays, 1)]) : '–' ?>
                             </td>
                             <td class="text-right">
                                 <?= e((string) $evals) ?>
@@ -142,22 +143,22 @@ $hasActiveFilters = $filter->dateFrom !== null
                                 <?php else: ?>
                                     <?= e((string) $overdue) ?>
                                     <?php if ($overdue > 0): ?>
-                                        <span class="small text-muted">(<?= e(number_format((float) $ga['overdue_rate'], 0)) ?> %)</span>
+                                        <span class="small text-muted">(<?= e(format_number((float) $ga['overdue_rate'], 0)) ?> %)</span>
                                     <?php endif; ?>
                                 <?php endif; ?>
                             </td>
                             <td class="text-right <?= $evals === 0 ? 'text-muted' : ($compRate >= 85 ? 'text-success' : ($compRate >= 70 ? 'text-warning' : 'text-danger')) ?>">
                                 <?php if ($evals === 0): ?>
-                                    <span class="text-muted">Keine Prüfungen</span>
+                                    <span class="text-muted"><?= _e('procurement.reporting_blueprint.no_evaluations') ?></span>
                                 <?php else: ?>
-                                    <strong><?= e(number_format($compRate, 1, ',', '.')) ?> %</strong>
+                                    <strong><?= e(format_number($compRate, 1)) ?> %</strong>
                                 <?php endif; ?>
                             </td>
                             <td class="text-right <?= $isDurationExceeded ? 'text-danger' : '' ?>">
                                 <?php if ($evals === 0): ?>
                                     <span class="text-muted">–</span>
                                 <?php else: ?>
-                                    <strong><?= e(number_format($avgNet, 1, ',', '.')) ?> Tage</strong>
+                                    <strong><?= _e('procurement.common.days_value', ['days' => format_number($avgNet, 1)]) ?></strong>
                                 <?php endif; ?>
                             </td>
                         </tr>

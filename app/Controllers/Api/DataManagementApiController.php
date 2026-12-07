@@ -5,6 +5,7 @@ namespace App\Controllers\Api;
 
 use App\Core\Request;
 use App\Core\Response;
+use App\Core\Translator;
 use App\Enums\ImportExportDomain;
 use App\Services\ImportExportTemplateService;
 
@@ -21,7 +22,7 @@ final readonly class DataManagementApiController
 
         $domain = ImportExportDomain::tryFrom($domainStr);
         if ($domain === null) {
-            Response::jsonError("Ungültiger Bereich: '{$domainStr}'", 422);
+            Response::jsonError(Translator::trans('admin_templates.api.data.invalid_domain', ['domain' => $domainStr]), 422);
         }
 
         try {
@@ -41,7 +42,7 @@ final readonly class DataManagementApiController
         $domainStr = trim((string) $request->input('domain', ''));
         $domain = ImportExportDomain::tryFrom($domainStr);
         if ($domain === null) {
-            Response::jsonError("Ungültiger Bereich: '{$domainStr}'", 422);
+            Response::jsonError(Translator::trans('admin_templates.api.data.invalid_domain', ['domain' => $domainStr]), 422);
         }
 
         try {

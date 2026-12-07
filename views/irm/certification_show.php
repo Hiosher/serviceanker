@@ -1,4 +1,6 @@
 <?php
+declare(strict_types=1);
+
 /**
  * @var \App\Models\IrmCertificationCampaign $campaign
  * @var list<\App\Models\IrmCertificationItem> $items
@@ -41,13 +43,13 @@ if ($isSollIst) {
 <div class="page-toolbar">
     <div class="page-toolbar-left">
         <a href="/irm/certification" class="btn btn-sm btn-outline">
-            <?= svg_icon('arrow-left') ?> Zurück zur Kampagnenübersicht
+            <?= svg_icon('arrow-left') ?> <?= _e('irm.certification_show.btn_back') ?>
         </a>
     </div>
     <div class="action-group">
         <span class="badge <?= e($campaign->campaignType->badgeClass()) ?>"><?= e($campaign->campaignType->label()) ?></span>
         <span class="badge <?= e($campaign->status->badgeClass()) ?>"><?= e($campaign->status->label()) ?></span>
-        <span class="text-muted">Frist: <strong><?= e($campaign->deadline) ?></strong></span>
+        <span class="text-muted"><?= _e('irm.certification_show.deadline_label') ?> <strong><?= e($campaign->deadline) ?></strong></span>
     </div>
 </div>
 
@@ -55,8 +57,8 @@ if ($isSollIst) {
     <div class="alert alert-success irm-special-rights-alert mb-lg">
         <?= svg_icon('check-circle', ['class' => 'irm-alert-icon-lg']) ?>
         <div>
-            <strong>Rezertifizierungs-Kampagne abgeschlossen</strong><br>
-            <span>Alle Berechtigungsprüfungen wurden vollständig durchgeführt. Diese Kampagne ist geschlossen und revisionssicher archiviert. Nachträgliche Änderungen sind nicht mehr zulässig.</span>
+            <strong><?= _e('irm.certification_show.completed_title') ?></strong><br>
+            <span><?= _e('irm.certification_show.completed_desc') ?></span>
         </div>
     </div>
 <?php endif; ?>
@@ -65,17 +67,20 @@ if ($isSollIst) {
     <div class="card-body">
         <div class="irm-snapshot-meta">
             <div class="text-muted">
-                Anwendung / System (CI): <strong><?= e($campaign->ciName) ?></strong> &bull;
-                Prüfer: <strong><?= e($campaign->reviewerName) ?></strong>
+                <?= _e('irm.actual_show.meta_ci') ?> <strong><?= e($campaign->ciName) ?></strong> &bull;
+                <?= _e('irm.certification_show.meta_reviewer') ?> <strong><?= e($campaign->reviewerName) ?></strong>
                 <?php if ($campaign->targetSnapshotName): ?>
-                    &bull; Ist-Stand-Aufnahme (Snapshot): <strong><?= e($campaign->targetSnapshotName) ?></strong>
+                    &bull; <?= _e('irm.certification_show.meta_snapshot') ?> <strong><?= e($campaign->targetSnapshotName) ?></strong>
                 <?php endif; ?>
             </div>
             <div class="text-right">
                 <div class="irm-snapshot-kpi-val">
-                    <?= (int) ($campaign->totalItems - $campaign->pendingItems) ?> / <?= (int) $campaign->totalItems ?> geprüft
+                    <?= _e('irm.certification_show.progress_reviewed', [
+                        'reviewed' => $campaign->totalItems - $campaign->pendingItems,
+                        'total'    => $campaign->totalItems,
+                    ]) ?>
                 </div>
-                <small class="text-muted"><?= (int) $campaign->pendingItems ?> Entscheidungen ausstehend</small>
+                <small class="text-muted"><?= _e('irm.certification_show.progress_pending', ['count' => $campaign->pendingItems]) ?></small>
             </div>
         </div>
     </div>
@@ -84,34 +89,34 @@ if ($isSollIst) {
     <div class="irm-delta-kpi-grid">
         <div class="irm-delta-kpi irm-delta-kpi-danger">
             <div class="irm-delta-kpi-title">
-                <?= svg_icon('alert-triangle') ?> Ist ohne Soll (Wildwuchs)
+                <?= svg_icon('alert-triangle') ?> <?= _e('irm.certification_show.kpi_unauthorized_title') ?>
             </div>
             <div class="irm-delta-kpi-num"><?= (int) count($unauthorizedItems) ?></div>
-            <small>Entzug oder Legitimierung prüfen</small>
+            <small><?= _e('irm.certification_show.kpi_unauthorized_desc') ?></small>
         </div>
 
         <div class="irm-delta-kpi irm-delta-kpi-danger">
             <div class="irm-delta-kpi-title">
-                <?= svg_icon('user-x') ?> Verwaiste Konten (Orphans)
+                <?= svg_icon('user-x') ?> <?= _e('irm.certification_show.kpi_orphan_title') ?>
             </div>
             <div class="irm-delta-kpi-num"><?= (int) count($orphanItems) ?></div>
-            <small>Kein aktiver Mitarbeiter zugeordnet</small>
+            <small><?= _e('irm.certification_show.kpi_orphan_desc') ?></small>
         </div>
 
         <div class="irm-delta-kpi irm-delta-kpi-warning">
             <div class="irm-delta-kpi-title">
-                <?= svg_icon('help-circle') ?> Soll ohne Ist (Fehlend)
+                <?= svg_icon('help-circle') ?> <?= _e('irm.certification_show.kpi_missing_title') ?>
             </div>
             <div class="irm-delta-kpi-num"><?= (int) count($missingItems) ?></div>
-            <small>Im Zielsystem nicht vergeben</small>
+            <small><?= _e('irm.certification_show.kpi_missing_desc') ?></small>
         </div>
 
         <div class="irm-delta-kpi irm-delta-kpi-success">
             <div class="irm-delta-kpi-title">
-                <?= svg_icon('check-circle') ?> Konform (Soll = Ist)
+                <?= svg_icon('check-circle') ?> <?= _e('irm.certification_show.kpi_conform_title') ?>
             </div>
             <div class="irm-delta-kpi-num"><?= (int) count($conformItems) ?></div>
-            <small>Durch Stelle oder Ausnahme gedeckt</small>
+            <small><?= _e('irm.certification_show.kpi_conform_desc') ?></small>
         </div>
     </div>
     <?php endif; ?>
@@ -121,7 +126,7 @@ if ($isSollIst) {
 <div class="card irm-card-danger mb-lg">
     <div class="card-header irm-header-danger">
         <h2 class="irm-heading-icon">
-            <?= svg_icon('alert-octagon') ?> Unberechtigte Berechtigungen &amp; Wildwuchs (<?= (int) count($unauthorizedItems) ?>)
+            <?= svg_icon('alert-octagon') ?> <?= _e('irm.certification_show.sec_unauthorized_heading', ['count' => count($unauthorizedItems)]) ?>
         </h2>
     </div>
 
@@ -129,18 +134,18 @@ if ($isSollIst) {
         <table class="table table-hover">
             <thead>
                 <tr>
-                    <th>Mitarbeiter / Konto</th>
-                    <th>Zielsystem-Berechtigung</th>
-                    <th>Status</th>
-                    <th>Entscheidung</th>
-                    <th class="irm-col-actions-wide">Aktion</th>
+                    <th><?= _e('irm.certification_show.col_employee_account') ?></th>
+                    <th><?= _e('irm.certification_show.col_target_entitlement') ?></th>
+                    <th><?= _e('irm.common.col_status') ?></th>
+                    <th><?= _e('irm.certification_show.col_decision') ?></th>
+                    <th class="irm-col-actions-wide"><?= _e('irm.common.col_action') ?></th>
                 </tr>
             </thead>
             <tbody>
                 <?php if (empty($unauthorizedItems)): ?>
                     <tr>
                         <td colspan="5" class="empty-cell">
-                            <?= svg_icon('check-circle', ['class' => 'text-success']) ?> Kein Berechtigungs-Wildwuchs festgestellt. Alle Zielsystem-Rechte sind legitimiert.
+                            <?= svg_icon('check-circle', ['class' => 'text-success']) ?> <?= _e('irm.certification_show.empty_unauthorized') ?>
                         </td>
                     </tr>
                 <?php else: ?>
@@ -182,13 +187,13 @@ if ($isSollIst) {
                                                 <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                                                 <input type="hidden" name="item_id" value="<?= (int) $item->id ?>">
                                                 <input type="hidden" name="decision" value="revoked">
-                                                <button type="submit" class="btn btn-xs btn-danger" title="Sofortigen Entzug über Berechtigungsmanager beauftragen">
-                                                    <?= svg_icon('x') ?> Entziehen
+                                                <button type="submit" class="btn btn-xs btn-danger" title="<?= _e('irm.certification_show.btn_revoke_title') ?>">
+                                                    <?= svg_icon('x') ?> <?= _e('irm.certification_show.btn_revoke') ?>
                                                 </button>
                                             </form>
 
-                                            <button type="button" class="btn btn-xs btn-outline" data-irm-regularize-toggle="<?= (int) $item->id ?>" title="Nachträglich als Sonderrecht legitimieren">
-                                                <?= svg_icon('shield') ?> Legitimieren
+                                            <button type="button" class="btn btn-xs btn-outline" data-irm-regularize-toggle="<?= (int) $item->id ?>" title="<?= _e('irm.certification_show.btn_regularize_title') ?>">
+                                                <?= svg_icon('shield') ?> <?= _e('irm.certification_show.btn_regularize') ?>
                                             </button>
                                         </div>
 
@@ -198,20 +203,20 @@ if ($isSollIst) {
                                                 <input type="hidden" name="item_id" value="<?= (int) $item->id ?>">
 
                                                 <div class="irm-regularize-title">
-                                                    Nachträgliche Ausnahme erfassen (Sonderrecht)
+                                                    <?= _e('irm.certification_show.regularize_panel_title') ?>
                                                 </div>
                                                 <div class="irm-regularize-grid">
                                                     <div>
-                                                        <label for="reg_valid_until_<?= (int) $item->id ?>" class="irm-label-xs">Befristet bis</label>
+                                                        <label for="reg_valid_until_<?= (int) $item->id ?>" class="irm-label-xs"><?= _e('irm.certification_show.regularize_valid_until') ?></label>
                                                         <input type="date" id="reg_valid_until_<?= (int) $item->id ?>" name="valid_until" class="form-control irm-input-xs" value="<?= e(date('Y-m-d', strtotime('+6 months'))) ?>">
                                                     </div>
                                                     <div>
-                                                        <label for="reg_justification_<?= (int) $item->id ?>" class="irm-label-xs">Pflicht-Begründung *</label>
-                                                        <input type="text" id="reg_justification_<?= (int) $item->id ?>" name="justification" class="form-control irm-input-xs" placeholder="z. B. Temporäres Projekt X genehmigt" required>
+                                                        <label for="reg_justification_<?= (int) $item->id ?>" class="irm-label-xs"><?= _e('irm.certification_show.regularize_justification') ?></label>
+                                                        <input type="text" id="reg_justification_<?= (int) $item->id ?>" name="justification" class="form-control irm-input-xs" placeholder="<?= _e('irm.certification_show.regularize_justification_ph') ?>" required>
                                                     </div>
                                                     <div>
                                                         <button type="submit" class="btn btn-xs btn-secondary">
-                                                            Legitimieren
+                                                            <?= _e('irm.certification_show.btn_regularize') ?>
                                                         </button>
                                                     </div>
                                                 </div>
@@ -222,8 +227,8 @@ if ($isSollIst) {
                                             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                                             <input type="hidden" name="item_id" value="<?= (int) $item->id ?>">
                                             <input type="hidden" name="decision" value="pending">
-                                            <button type="submit" class="btn btn-xs btn-outline" title="Entscheidung zur Korrektur zurücksetzen">
-                                                <?= svg_icon('rotate-ccw') ?> Zurücksetzen
+                                            <button type="submit" class="btn btn-xs btn-outline" title="<?= _e('irm.certification_show.btn_reset_decision_title') ?>">
+                                                <?= svg_icon('rotate-ccw') ?> <?= _e('irm.common.btn_reset') ?>
                                             </button>
                                         </form>
                                     <?php endif; ?>
@@ -242,7 +247,7 @@ if ($isSollIst) {
 <div class="card irm-card-danger mb-lg">
     <div class="card-header irm-header-danger">
         <h2 class="irm-heading-icon">
-            <?= svg_icon('user-x') ?> Verwaiste Konten im Zielsystem (Orphans) (<?= (int) count($orphanItems) ?>)
+            <?= svg_icon('user-x') ?> <?= _e('irm.certification_show.sec_orphan_heading', ['count' => count($orphanItems)]) ?>
         </h2>
     </div>
 
@@ -250,17 +255,17 @@ if ($isSollIst) {
         <table class="table table-hover">
             <thead>
                 <tr>
-                    <th>Konto-Kennung (Zielsystem)</th>
-                    <th>Berechtigung / Rolle</th>
-                    <th>Abweichungsstatus</th>
-                    <th>Entscheidung</th>
-                    <th class="irm-col-actions">Aktion</th>
+                    <th><?= _e('irm.certification_show.col_orphan_account') ?></th>
+                    <th><?= _e('irm.certification_show.col_entitlement_role') ?></th>
+                    <th><?= _e('irm.certification_show.col_delta_status') ?></th>
+                    <th><?= _e('irm.certification_show.col_decision') ?></th>
+                    <th class="irm-col-actions"><?= _e('irm.common.col_action') ?></th>
                 </tr>
             </thead>
             <tbody>
                 <?php if (empty($orphanItems)): ?>
                     <tr>
-                        <td colspan="5" class="empty-cell">Keine verwaisten Konten im Zielsystem gefunden.</td>
+                        <td colspan="5" class="empty-cell"><?= _e('irm.certification_show.empty_orphan') ?></td>
                     </tr>
                 <?php else: ?>
                     <?php foreach ($orphanItems as $item): ?>
@@ -289,8 +294,8 @@ if ($isSollIst) {
                                             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                                             <input type="hidden" name="item_id" value="<?= (int) $item->id ?>">
                                             <input type="hidden" name="decision" value="revoked">
-                                            <button type="submit" class="btn btn-xs btn-danger" title="Konto im Zielsystem löschen oder sperren lassen">
-                                                <?= svg_icon('trash') ?> Bereinigen
+                                            <button type="submit" class="btn btn-xs btn-danger" title="<?= _e('irm.certification_show.btn_cleanup_title') ?>">
+                                                <?= svg_icon('trash') ?> <?= _e('irm.certification_show.btn_cleanup') ?>
                                             </button>
                                         </form>
                                     <?php else: ?>
@@ -298,8 +303,8 @@ if ($isSollIst) {
                                             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                                             <input type="hidden" name="item_id" value="<?= (int) $item->id ?>">
                                             <input type="hidden" name="decision" value="pending">
-                                            <button type="submit" class="btn btn-xs btn-outline" title="Entscheidung zur Korrektur zurücksetzen">
-                                                <?= svg_icon('rotate-ccw') ?> Zurücksetzen
+                                            <button type="submit" class="btn btn-xs btn-outline" title="<?= _e('irm.certification_show.btn_reset_decision_title') ?>">
+                                                <?= svg_icon('rotate-ccw') ?> <?= _e('irm.common.btn_reset') ?>
                                             </button>
                                         </form>
                                     <?php endif; ?>
@@ -318,7 +323,7 @@ if ($isSollIst) {
 <div class="card irm-card-warning mb-lg">
     <div class="card-header irm-header-warning">
         <h2 class="irm-heading-icon">
-            <?= svg_icon('help-circle') ?> Fehlende Berechtigungen (Soll ohne Ist) (<?= (int) count($missingItems) ?>)
+            <?= svg_icon('help-circle') ?> <?= _e('irm.certification_show.sec_missing_heading', ['count' => count($missingItems)]) ?>
         </h2>
     </div>
 
@@ -326,17 +331,17 @@ if ($isSollIst) {
         <table class="table table-hover">
             <thead>
                 <tr>
-                    <th>Mitarbeiter</th>
-                    <th>Soll-Berechtigung</th>
-                    <th>Abweichungsstatus</th>
-                    <th>Entscheidung</th>
-                    <th class="irm-col-actions">Aktion</th>
+                    <th><?= _e('irm.common.col_employee') ?></th>
+                    <th><?= _e('irm.certification_show.col_target_right') ?></th>
+                    <th><?= _e('irm.certification_show.col_delta_status') ?></th>
+                    <th><?= _e('irm.certification_show.col_decision') ?></th>
+                    <th class="irm-col-actions"><?= _e('irm.common.col_action') ?></th>
                 </tr>
             </thead>
             <tbody>
                 <?php if (empty($missingItems)): ?>
                     <tr>
-                        <td colspan="5" class="empty-cell">Alle Soll-Berechtigungen sind im Zielsystem vorhanden.</td>
+                        <td colspan="5" class="empty-cell"><?= _e('irm.certification_show.empty_missing') ?></td>
                     </tr>
                 <?php else: ?>
                     <?php foreach ($missingItems as $item): ?>
@@ -364,8 +369,8 @@ if ($isSollIst) {
                                             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                                             <input type="hidden" name="item_id" value="<?= (int) $item->id ?>">
                                             <input type="hidden" name="decision" value="confirmed">
-                                            <button type="submit" class="btn btn-xs btn-secondary" title="Kenntnisnahme bestätigen">
-                                                <?= svg_icon('check') ?> Bestätigen
+                                            <button type="submit" class="btn btn-xs btn-secondary" title="<?= _e('irm.certification_show.btn_acknowledge_title') ?>">
+                                                <?= svg_icon('check') ?> <?= _e('irm.certification_show.btn_confirm') ?>
                                             </button>
                                         </form>
                                     <?php else: ?>
@@ -373,8 +378,8 @@ if ($isSollIst) {
                                             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                                             <input type="hidden" name="item_id" value="<?= (int) $item->id ?>">
                                             <input type="hidden" name="decision" value="pending">
-                                            <button type="submit" class="btn btn-xs btn-outline" title="Entscheidung zur Korrektur zurücksetzen">
-                                                <?= svg_icon('rotate-ccw') ?> Zurücksetzen
+                                            <button type="submit" class="btn btn-xs btn-outline" title="<?= _e('irm.certification_show.btn_reset_decision_title') ?>">
+                                                <?= svg_icon('rotate-ccw') ?> <?= _e('irm.common.btn_reset') ?>
                                             </button>
                                         </form>
                                     <?php endif; ?>
@@ -393,7 +398,7 @@ if ($isSollIst) {
 <div class="card irm-card-success">
     <div class="card-header irm-header-success">
         <h2 class="irm-heading-icon">
-            <?= svg_icon('check-circle') ?> Konforme Berechtigungen (Soll = Ist) (<?= (int) count($conformItems) ?>)
+            <?= svg_icon('check-circle') ?> <?= _e('irm.certification_show.sec_conform_heading', ['count' => count($conformItems)]) ?>
         </h2>
     </div>
 
@@ -401,17 +406,17 @@ if ($isSollIst) {
         <table class="table table-hover">
             <thead>
                 <tr>
-                    <th>Mitarbeiter</th>
-                    <th>Berechtigung</th>
-                    <th>Risiko</th>
-                    <th>Entscheidung</th>
-                    <th class="irm-col-actions">Aktion</th>
+                    <th><?= _e('irm.common.col_employee') ?></th>
+                    <th><?= _e('irm.common.col_entitlement') ?></th>
+                    <th><?= _e('irm.common.col_risk') ?></th>
+                    <th><?= _e('irm.certification_show.col_decision') ?></th>
+                    <th class="irm-col-actions"><?= _e('irm.common.col_action') ?></th>
                 </tr>
             </thead>
             <tbody>
                 <?php if (empty($conformItems)): ?>
                     <tr>
-                        <td colspan="5" class="empty-cell">Keine konformen Berechtigungen.</td>
+                        <td colspan="5" class="empty-cell"><?= _e('irm.certification_show.empty_conform') ?></td>
                     </tr>
                 <?php else: ?>
                     <?php foreach ($conformItems as $item): ?>
@@ -449,13 +454,13 @@ if ($isSollIst) {
                                                 <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                                                 <input type="hidden" name="item_id" value="<?= (int) $item->id ?>">
                                                 <input type="hidden" name="decision" value="confirmed">
-                                                <button type="submit" class="btn btn-xs btn-secondary"><?= svg_icon('check') ?> Bestätigen</button>
+                                                <button type="submit" class="btn btn-xs btn-secondary"><?= svg_icon('check') ?> <?= _e('irm.certification_show.btn_confirm') ?></button>
                                             </form>
                                             <form method="POST" action="/irm/certification/<?= (int) $campaign->id ?>/decide" class="inline-form">
                                                 <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                                                 <input type="hidden" name="item_id" value="<?= (int) $item->id ?>">
                                                 <input type="hidden" name="decision" value="revoked">
-                                                <button type="submit" class="btn btn-xs btn-danger"><?= svg_icon('x') ?> Entziehen</button>
+                                                <button type="submit" class="btn btn-xs btn-danger"><?= svg_icon('x') ?> <?= _e('irm.certification_show.btn_revoke') ?></button>
                                             </form>
                                         </div>
                                     <?php else: ?>
@@ -463,8 +468,8 @@ if ($isSollIst) {
                                             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                                             <input type="hidden" name="item_id" value="<?= (int) $item->id ?>">
                                             <input type="hidden" name="decision" value="pending">
-                                            <button type="submit" class="btn btn-xs btn-outline" title="Entscheidung zur Korrektur zurücksetzen">
-                                                <?= svg_icon('rotate-ccw') ?> Zurücksetzen
+                                            <button type="submit" class="btn btn-xs btn-outline" title="<?= _e('irm.certification_show.btn_reset_decision_title') ?>">
+                                                <?= svg_icon('rotate-ccw') ?> <?= _e('irm.common.btn_reset') ?>
                                             </button>
                                         </form>
                                     <?php endif; ?>
@@ -484,7 +489,7 @@ if ($isSollIst) {
 <div class="card irm-card-warning mb-lg">
     <div class="card-header irm-header-warning">
         <h2 class="irm-heading-icon">
-            <?= svg_icon('warning', ['class' => 'text-warning']) ?> Direkte Sonderberechtigungen &amp; Ausnahmen (<?= (int) count($exceptionItems) ?>)
+            <?= svg_icon('warning', ['class' => 'text-warning']) ?> <?= _e('irm.certification_show.sec_exceptions_heading', ['count' => count($exceptionItems)]) ?>
         </h2>
     </div>
 
@@ -492,18 +497,18 @@ if ($isSollIst) {
         <table class="table table-hover">
             <thead>
                 <tr>
-                    <th>Mitarbeiter</th>
-                    <th>Sonderberechtigung</th>
-                    <th>Risiko</th>
-                    <th>Gültig bis</th>
-                    <th>Entscheidung</th>
-                    <th class="irm-col-actions">Prüfaktion</th>
+                    <th><?= _e('irm.common.col_employee') ?></th>
+                    <th><?= _e('irm.certification_show.col_special_entitlement') ?></th>
+                    <th><?= _e('irm.common.col_risk') ?></th>
+                    <th><?= _e('irm.common.col_valid_until') ?></th>
+                    <th><?= _e('irm.certification_show.col_decision') ?></th>
+                    <th class="irm-col-actions"><?= _e('irm.certification_show.col_review_action') ?></th>
                 </tr>
             </thead>
             <tbody>
                 <?php if (empty($exceptionItems)): ?>
                     <tr>
-                        <td colspan="6" class="empty-cell">Keine Sonderberechtigungen (Ausnahmen) für diese Anwendung vorhanden.</td>
+                        <td colspan="6" class="empty-cell"><?= _e('irm.certification_show.empty_exceptions') ?></td>
                     </tr>
                 <?php else: ?>
                     <?php foreach ($exceptionItems as $item): ?>
@@ -528,7 +533,7 @@ if ($isSollIst) {
                                     <?= e($item->riskLevel?->label() ?? '–') ?>
                                 </span>
                             </td>
-                            <td><?= e($item->validUntil ?? 'Unbefristet') ?></td>
+                            <td><?= e($item->validUntil ?? __('irm.common.unlimited')) ?></td>
                             <td>
                                 <span class="badge <?= e($item->decision->badgeClass()) ?>">
                                     <?= e($item->decision->label()) ?>
@@ -545,13 +550,13 @@ if ($isSollIst) {
                                                 <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                                                 <input type="hidden" name="item_id" value="<?= (int) $item->id ?>">
                                                 <input type="hidden" name="decision" value="confirmed">
-                                                <button type="submit" class="btn btn-xs btn-secondary" title="Zugriff bestätigen"><?= svg_icon('check') ?> Bestätigen</button>
+                                                <button type="submit" class="btn btn-xs btn-secondary" title="<?= _e('irm.certification_show.btn_confirm_access_title') ?>"><?= svg_icon('check') ?> <?= _e('irm.certification_show.btn_confirm') ?></button>
                                             </form>
                                             <form method="POST" action="/irm/certification/<?= (int) $campaign->id ?>/decide" class="inline-form">
                                                 <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                                                 <input type="hidden" name="item_id" value="<?= (int) $item->id ?>">
                                                 <input type="hidden" name="decision" value="revoked">
-                                                <button type="submit" class="btn btn-xs btn-danger" title="Zugriff sofort entziehen"><?= svg_icon('x') ?> Entziehen</button>
+                                                <button type="submit" class="btn btn-xs btn-danger" title="<?= _e('irm.certification_show.btn_revoke_access_title') ?>"><?= svg_icon('x') ?> <?= _e('irm.certification_show.btn_revoke') ?></button>
                                             </form>
                                         </div>
                                     <?php else: ?>
@@ -559,8 +564,8 @@ if ($isSollIst) {
                                             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                                             <input type="hidden" name="item_id" value="<?= (int) $item->id ?>">
                                             <input type="hidden" name="decision" value="pending">
-                                            <button type="submit" class="btn btn-xs btn-outline" title="Entscheidung zur Korrektur zurücksetzen">
-                                                <?= svg_icon('rotate-ccw') ?> Zurücksetzen
+                                            <button type="submit" class="btn btn-xs btn-outline" title="<?= _e('irm.certification_show.btn_reset_decision_title') ?>">
+                                                <?= svg_icon('rotate-ccw') ?> <?= _e('irm.common.btn_reset') ?>
                                             </button>
                                         </form>
                                     <?php endif; ?>
@@ -578,25 +583,25 @@ if ($isSollIst) {
 
 <div class="card">
     <div class="card-header">
-        <h2>Stellenbasierte Standard-Berechtigungen (Sollkonzept) (<?= (int) count($standardItems) ?>)</h2>
+        <h2><?= _e('irm.certification_show.sec_standard_heading', ['count' => count($standardItems)]) ?></h2>
     </div>
 
     <div class="table-responsive">
         <table class="table table-hover">
             <thead>
                 <tr>
-                    <th>Mitarbeiter</th>
-                    <th>Stelle (Herkunft)</th>
-                    <th>Standard-Berechtigung</th>
-                    <th>Risiko</th>
-                    <th>Entscheidung</th>
-                    <th class="irm-col-actions">Prüfaktion</th>
+                    <th><?= _e('irm.common.col_employee') ?></th>
+                    <th><?= _e('irm.certification_show.col_source_position') ?></th>
+                    <th><?= _e('irm.certification_show.col_standard_entitlement') ?></th>
+                    <th><?= _e('irm.common.col_risk') ?></th>
+                    <th><?= _e('irm.certification_show.col_decision') ?></th>
+                    <th class="irm-col-actions"><?= _e('irm.certification_show.col_review_action') ?></th>
                 </tr>
             </thead>
             <tbody>
                 <?php if (empty($standardItems)): ?>
                     <tr>
-                        <td colspan="6" class="empty-cell">Keine stellenbasierten Berechtigungen vorhanden.</td>
+                        <td colspan="6" class="empty-cell"><?= _e('irm.certification_show.empty_standard') ?></td>
                     </tr>
                 <?php else: ?>
                     <?php foreach ($standardItems as $item): ?>
@@ -635,13 +640,13 @@ if ($isSollIst) {
                                                 <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                                                 <input type="hidden" name="item_id" value="<?= (int) $item->id ?>">
                                                 <input type="hidden" name="decision" value="confirmed">
-                                                <button type="submit" class="btn btn-xs btn-secondary"><?= svg_icon('check') ?> Bestätigen</button>
+                                                <button type="submit" class="btn btn-xs btn-secondary"><?= svg_icon('check') ?> <?= _e('irm.certification_show.btn_confirm') ?></button>
                                             </form>
                                             <form method="POST" action="/irm/certification/<?= (int) $campaign->id ?>/decide" class="inline-form">
                                                 <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                                                 <input type="hidden" name="item_id" value="<?= (int) $item->id ?>">
                                                 <input type="hidden" name="decision" value="revoked">
-                                                <button type="submit" class="btn btn-xs btn-danger"><?= svg_icon('x') ?> Entziehen</button>
+                                                <button type="submit" class="btn btn-xs btn-danger"><?= svg_icon('x') ?> <?= _e('irm.certification_show.btn_revoke') ?></button>
                                             </form>
                                         </div>
                                     <?php else: ?>
@@ -649,8 +654,8 @@ if ($isSollIst) {
                                             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                                             <input type="hidden" name="item_id" value="<?= (int) $item->id ?>">
                                             <input type="hidden" name="decision" value="pending">
-                                            <button type="submit" class="btn btn-xs btn-outline" title="Entscheidung zur Korrektur zurücksetzen">
-                                                <?= svg_icon('rotate-ccw') ?> Zurücksetzen
+                                            <button type="submit" class="btn btn-xs btn-outline" title="<?= _e('irm.certification_show.btn_reset_decision_title') ?>">
+                                                <?= svg_icon('rotate-ccw') ?> <?= _e('irm.common.btn_reset') ?>
                                             </button>
                                         </form>
                                     <?php endif; ?>

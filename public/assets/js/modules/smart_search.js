@@ -2,6 +2,7 @@
  * Smart Search & Ticket Deflection (F-012)
  * Hybride Live-Vorschläge (KB & Katalog) mit Tastaturnavigation und 1-Klick-Feedback
  */
+import { t } from './i18n.js';
 
 export function initSmartSearch(
     inputSelector = '#smart-search-input',
@@ -159,13 +160,16 @@ export function initSmartSearch(
 
         if (!hasKb && !hasServices) {
             const safeFallbackUrl = sanitizeClientUrl(fallbackUrl);
+            const pre = escapeHtml(t('smart_search.no_results_pre', {}, 'Keine passenden Einträge für'));
+            const post = escapeHtml(t('smart_search.no_results_post', {}, 'gefunden.'));
+            const reportLabel = escapeHtml(t('smart_search.report_incident', {}, 'Störung melden'));
             dropdown.innerHTML = `
                 <div style="padding:1.5rem;text-align:center;color:var(--text-muted);">
                     <p style="margin:0 0 1rem;font-size:0.95rem;">
-                        Keine passenden Einträge für <em>„${escapeHtml(query)}“</em> gefunden.
+                        ${pre} <em>„${escapeHtml(query)}“</em> ${post}
                     </p>
                     <a href="${escapeHtml(safeFallbackUrl)}" class="btn btn-primary btn-sm search-result-item smart-search-fallback-link" data-query="${escapeHtml(query)}" style="text-decoration:none;">
-                        Störung melden &rarr;
+                        ${reportLabel} &rarr;
                     </a>
                 </div>
             `;
@@ -178,12 +182,16 @@ export function initSmartSearch(
 
         // KI Intent-Hinweis falls erkannt
         if (data.llm_enhanced && (data.detected_intent || (data.extracted_keywords && data.extracted_keywords.length > 0))) {
-            const intentLabel = data.detected_intent === 'incident' ? 'Störung vermutet' : (data.detected_intent === 'service_request' ? 'Anfrage vermutet' : 'Analysiert');
+            const intentLabel = data.detected_intent === 'incident'
+                ? t('smart_search.intent_incident', {}, 'Störung vermutet')
+                : (data.detected_intent === 'service_request'
+                    ? t('smart_search.intent_request', {}, 'Anfrage vermutet')
+                    : t('smart_search.intent_analyzed', {}, 'Analysiert'));
             const kwList = data.extracted_keywords && data.extracted_keywords.length > 0 ? data.extracted_keywords.join(', ') : '';
             html += `
                 <div style="background:var(--bg-input);padding:0.45rem 1rem;border-bottom:1px solid var(--border-color);font-size:0.78rem;color:var(--text-muted);display:flex;justify-content:space-between;align-items:center;">
-                    <span><strong>Erkannt:</strong> ${escapeHtml(intentLabel)}</span>
-                    ${kwList ? `<span>Tags: <em>${escapeHtml(kwList)}</em></span>` : ''}
+                    <span><strong>${escapeHtml(t('smart_search.detected_prefix', {}, 'Erkannt:'))}</strong> ${escapeHtml(intentLabel)}</span>
+                    ${kwList ? `<span>${escapeHtml(t('smart_search.tags_prefix', {}, 'Tags:'))} <em>${escapeHtml(kwList)}</em></span>` : ''}
                 </div>
             `;
         }
@@ -192,10 +200,13 @@ export function initSmartSearch(
 
         // 1. Spalte: Wissensdatenbank (Self-Service)
         if (hasKb) {
+            const kbHeading = escapeHtml(t('smart_search.kb_heading', {}, 'Wissensdatenbank'));
+            const kbFallback = t('smart_search.kb_badge_fallback', {}, 'Wissen');
+            const resolvedLabel = escapeHtml(t('smart_search.btn_resolved', {}, 'Problem gelöst'));
             html += `
                 <div style="padding:1rem;border-right:${hasKb && hasServices ? '1px solid var(--border-color)' : 'none'};">
                     <div style="font-size:0.78rem;font-weight:700;text-transform:uppercase;color:var(--text-muted);margin-bottom:0.75rem;display:flex;align-items:center;gap:0.4rem;">
-                        Wissensdatenbank
+                        ${kbHeading}
                     </div>
                     <div class="list-stack" style="display:flex;flex-direction:column;gap:0.6rem;">
             `;
@@ -208,7 +219,7 @@ export function initSmartSearch(
                             <div style="font-weight:600;font-size:0.95rem;color:var(--primary);">
                                 ${escapeHtml(art.title)} <svg class="icon" style="width:13px;height:13px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
                             </div>
-                            <span class="badge badge-info" style="font-size:0.7rem;">${escapeHtml(art.category || 'Wissen')}</span>
+                            <span class="badge badge-info" style="font-size:0.7rem;">${escapeHtml(art.category || kbFallback)}</span>
                         </div>
                         <div style="font-size:0.82rem;color:var(--text-muted);margin-top:0.25rem;line-height:1.4;">
                             ${escapeHtml(art.snippet)}
@@ -216,7 +227,7 @@ export function initSmartSearch(
                         <div style="margin-top:0.5rem;padding-top:0.4rem;border-top:1px dashed var(--border-color);display:flex;justify-content:flex-end;">
                             <button type="button" class="btn btn-sm btn-outline btn-deflection-resolve" data-kb-id="${Number(art.id)}" data-query="${escapeHtml(query)}"
                                     style="font-size:0.75rem;padding:0.2rem 0.5rem;color:var(--success);border-color:var(--success);background:var(--success-light);">
-                                Problem gelöst
+                                ${resolvedLabel}
                             </button>
                         </div>
                     </div>
@@ -228,10 +239,13 @@ export function initSmartSearch(
 
         // 2. Spalte: Service-Katalog-Leistungen
         if (hasServices) {
+            const catHeading = escapeHtml(t('smart_search.catalog_heading', {}, 'Servicekatalog'));
+            const catFallback = t('smart_search.catalog_badge_fallback', {}, 'Katalog');
+            const selectLabel = escapeHtml(t('smart_search.btn_select', {}, 'Auswählen'));
             html += `
                 <div style="padding:1rem;">
                     <div style="font-size:0.78rem;font-weight:700;text-transform:uppercase;color:var(--text-muted);margin-bottom:0.75rem;display:flex;align-items:center;gap:0.4rem;">
-                        Servicekatalog
+                        ${catHeading}
                     </div>
                     <div class="list-stack" style="display:flex;flex-direction:column;gap:0.6rem;">
             `;
@@ -244,13 +258,13 @@ export function initSmartSearch(
                             <div style="font-weight:600;font-size:0.95rem;color:var(--text-main);">
                                 ${escapeHtml(srv.title)}
                             </div>
-                            <span class="badge badge-neutral" style="font-size:0.7rem;">${escapeHtml(srv.category || 'Katalog')}</span>
+                            <span class="badge badge-neutral" style="font-size:0.7rem;">${escapeHtml(srv.category || catFallback)}</span>
                         </div>
                         <div style="font-size:0.82rem;color:var(--text-muted);margin-top:0.25rem;line-height:1.4;">
                             ${escapeHtml(srv.snippet)}
                         </div>
                         <div style="margin-top:0.4rem;font-size:0.78rem;color:var(--primary);font-weight:500;">
-                            Auswählen &rarr;
+                            ${selectLabel} &rarr;
                         </div>
                     </div>
                 `;
@@ -265,9 +279,9 @@ export function initSmartSearch(
         const safeFallbackUrl = sanitizeClientUrl(fallbackUrl);
         html += `
             <div style="background:var(--bg-input);padding:0.85rem 1.25rem;border-top:1px solid var(--border-color);display:flex;justify-content:space-between;align-items:center;font-size:0.88rem;">
-                <span style="color:var(--text-muted);">Nichts Passendes dabei?</span>
+                <span style="color:var(--text-muted);">${escapeHtml(t('smart_search.nothing_found_footer', {}, 'Nichts Passendes dabei?'))}</span>
                 <a href="${escapeHtml(safeFallbackUrl)}" class="btn btn-outline btn-sm search-result-item smart-search-fallback-link" data-query="${escapeHtml(query)}" style="border-color:var(--border-input);font-weight:600;">
-                    Störung melden &rarr;
+                    ${escapeHtml(t('smart_search.report_incident', {}, 'Störung melden'))} &rarr;
                 </a>
             </div>
         `;
@@ -300,7 +314,7 @@ export function initSmartSearch(
 // Globale Aktionen für Klicks auf KB, Services und Incident-Fallback
 window.ServiceAnkerResolveKb = async function(btn, kbId, query) {
     btn.disabled = true;
-    btn.innerHTML = '<svg class="icon icon-spin" style="width:14px;height:14px;vertical-align:-2px;margin-right:4px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg> Speichere...';
+    btn.innerHTML = `<svg class="icon icon-spin" style="width:14px;height:14px;vertical-align:-2px;margin-right:4px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg> ${escapeHtml(t('smart_search.saving', {}, 'Speichere...'))}`;
 
     try {
         const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
@@ -327,17 +341,17 @@ window.ServiceAnkerResolveKb = async function(btn, kbId, query) {
                 <div style="color:var(--success);padding:0.5rem 0;text-align:center;">
                     <div style="font-size:1.1rem;font-weight:700;display:flex;align-items:center;justify-content:center;gap:0.4rem;">
                         <svg class="icon" style="width:18px;height:18px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
-                        <span>Wunderbar!</span>
+                        <span>${escapeHtml(t('smart_search.great_heading', {}, 'Wunderbar!'))}</span>
                     </div>
                     <div style="font-size:0.85rem;margin-top:0.25rem;">
-                        Vielen Dank für deine Rückmeldung. Es wurde kein Support-Ticket erforderlich.
+                        ${escapeHtml(t('smart_search.deflection_thanks', {}, 'Vielen Dank für deine Rückmeldung. Es wurde kein Support-Ticket erforderlich.'))}
                     </div>
                 </div>
             `;
         }
     } catch (e) {
         console.error('Deflection tracking error:', e);
-        btn.innerHTML = '<svg class="icon" style="width:14px;height:14px;vertical-align:-2px;margin-right:4px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg> Gelöst vermerkt';
+        btn.innerHTML = `<svg class="icon" style="width:14px;height:14px;vertical-align:-2px;margin-right:4px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg> ${escapeHtml(t('smart_search.marked_resolved', {}, 'Gelöst vermerkt'))}`;
     }
 };
 

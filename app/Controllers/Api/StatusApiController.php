@@ -6,6 +6,7 @@ namespace App\Controllers\Api;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
+use App\Core\Translator;
 use App\DTOs\LinkBroadcastTicketDto;
 use App\DTOs\SubscribeBroadcastDto;
 use App\Exceptions\ValidationException;
@@ -41,12 +42,12 @@ final readonly class StatusApiController
 
             Response::jsonSuccess([
                 'subscribed' => true,
-                'message'    => 'Du wurdest erfolgreich registriert. Wir informieren dich automatisch, sobald die Störung behoben ist.',
+                'message'    => Translator::trans('admin.services.api.subscribe_success'),
             ]);
         } catch (ValidationException $e) {
             Response::jsonError($e->getMessage(), 422);
         } catch (Throwable $e) {
-            Response::jsonError('Fehler beim Abonnieren: ' . $e->getMessage(), 500);
+            Response::jsonError(Translator::trans('admin.services.api.subscribe_error', ['message' => $e->getMessage()]), 500);
         }
     }
 
@@ -75,14 +76,14 @@ final readonly class StatusApiController
                 'count'   => count($data),
             ]);
         } catch (Throwable $e) {
-            Response::jsonError('Fehler beim Abrufen der Broadcasts: ' . $e->getMessage(), 500);
+            Response::jsonError(Translator::trans('admin.services.api.banners_error', ['message' => $e->getMessage()]), 500);
         }
     }
 
     public function linkTicket(Request $request): void
     {
         if (!Session::has('user_id') || (!Session::hasPermission('ticket.work') && !Session::hasPermission('status.manage'))) {
-            Response::jsonError('Keine Berechtigung zur Ticket-Verknüpfung.', 403);
+            Response::jsonError(Translator::trans('admin.services.api.link_forbidden'), 403);
             return;
         }
 
@@ -91,7 +92,7 @@ final readonly class StatusApiController
         $actorUserId = (int) Session::get('user_id', 0);
 
         if ($ticketId <= 0 || $broadcastId <= 0) {
-            Response::jsonError('Ungültige Ticket- oder Störungsmeldungs-ID.', 422);
+            Response::jsonError(Translator::trans('admin.services.api.link_invalid_ids'), 422);
             return;
         }
 
@@ -104,10 +105,10 @@ final readonly class StatusApiController
 
             Response::jsonSuccess([
                 'linked'  => true,
-                'message' => "Ticket #{$ticketId} wurde erfolgreich mit der Großstörung verknüpft.",
+                'message' => Translator::trans('admin.services.api.link_success', ['ticketId' => $ticketId]),
             ]);
         } catch (Throwable $e) {
-            Response::jsonError('Fehler beim Verknüpfen: ' . $e->getMessage(), 500);
+            Response::jsonError(Translator::trans('admin.services.api.link_error', ['message' => $e->getMessage()]), 500);
         }
     }
 }

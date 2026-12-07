@@ -187,4 +187,25 @@ return [
         'detect_browser_help'       => 'Automatically selects a matching enabled language on login and guest pages based on browser preferences.',
         'save_btn'                  => 'Save Language Settings',
     ],
+
+    'documentation' => [
+        'admin_access_denied' => 'Access denied: The Administration Documentation Center requires elevated permissions.',
+        'center_page_title'   => 'Documentation Center – ServiceAnker',
+        'center_title'        => 'Documentation Center',
+        'doc_page_title'      => '{title} – ServiceAnker Documentation Center',
+        'doc_forbidden'       => "Access denied: The document '{doc}' is not enabled for your role.",
+        'dir_load_error'      => 'Documentation directory could not be loaded.',
+        'doc_not_found'       => 'The requested documentation was not found.',
+        'to_admin_manual'     => 'Open admin manual for this module',
+        'to_user_manual'      => 'Open user manual for this module',
+    ],
+
+    'ticket_api' => [
+        'invalid_ticket_id'      => 'Invalid ticket ID.',
+        'unauthenticated'        => 'Not authenticated.',
+        'select_target_center'   => 'Please select a valid target service center.',
+        'required_field'         => 'Required field',
+        'transfer_reason_needed' => 'Please provide a transfer note.',
+        'transfer_internal_err'  => 'Internal error transferring ticket: {message}',
+    ],
 ];

@@ -10,7 +10,7 @@
 $_resolvedNavTiles = $navigationTiles ?? navigation_dashboard_tiles($navigationGroups ?? null);
 ?>
 <?php if ($_resolvedNavTiles !== []): ?>
-<section class="portal-navigation mb-lg" aria-label="Navigation und Schnellzugriff">
+<section class="portal-navigation mb-lg" aria-label="<?= _e('portal.dashboard.nav_tiles_aria') ?>">
     <div class="grid-nav-tiles">
         <?php foreach ($_resolvedNavTiles as $navTile): ?>
             <div class="nav-tile" data-nav-tile-id="<?= e($navTile->id) ?>">

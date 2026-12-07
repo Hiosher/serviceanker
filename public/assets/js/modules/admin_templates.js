@@ -5,6 +5,7 @@
  * Service-Center-Kategoriefilter, Zusatzfelder-Builder, DAG-Workflow-Builder
  * sowie automatische Teilaufgaben.
  */
+import { t } from './i18n.js';
 
 const IMPACT_WEIGHTS = {
     low: 1,
@@ -20,12 +21,15 @@ const URGENCY_WEIGHTS = {
     critical: 4,
 };
 
-const STEP_TYPE_LABELS = {
-    approval: 'Genehmigung',
-    sub_request: 'Unterauftrag',
-    subtask: 'Teilaufgabe',
-    webhook: 'Aktion (Webhook)',
-};
+function getStepTypeLabel(type) {
+    const map = {
+        approval: 'admin_templates.step_type_approval',
+        sub_request: 'admin_templates.step_type_sub_request',
+        subtask: 'admin_templates.step_type_subtask',
+        webhook: 'admin_templates.step_type_webhook',
+    };
+    return map[type] ? t(map[type]) : type;
+}
 
 function parseJsonData(raw, fallback) {
     if (!raw || typeof raw !== 'string') {
@@ -151,16 +155,16 @@ export function initAdminTemplates() {
         const score = wImpact + wUrgency;
 
         if (score >= 7) {
-            priorityBadge.textContent = 'P1 – Kritisch';
+            priorityBadge.textContent = t('admin_templates.priority_p1');
             priorityBadge.className = 'badge badge-priority-p1';
         } else if (score >= 5) {
-            priorityBadge.textContent = 'P2 – Hoch';
+            priorityBadge.textContent = t('admin_templates.priority_p2');
             priorityBadge.className = 'badge badge-priority-p2';
         } else if (score >= 3) {
-            priorityBadge.textContent = 'P3 – Mittel';
+            priorityBadge.textContent = t('admin_templates.priority_p3');
             priorityBadge.className = 'badge badge-priority-p3';
         } else {
-            priorityBadge.textContent = 'P4 – Niedrig';
+            priorityBadge.textContent = t('admin_templates.priority_p4');
             priorityBadge.className = 'badge badge-priority-p4';
         }
     }
@@ -195,11 +199,11 @@ export function initAdminTemplates() {
 
         if (titlePrefixInput && !titlePrefixInput.value) {
             if (isIncident) {
-                titlePrefixInput.placeholder = '[Störung] Betreff der Störung: ';
+                titlePrefixInput.placeholder = t('admin_templates.prefix_incident');
             } else if (isChange) {
-                titlePrefixInput.placeholder = '[Änderung] ';
+                titlePrefixInput.placeholder = t('admin_templates.prefix_change');
             } else {
-                titlePrefixInput.placeholder = '[Anfrage] ';
+                titlePrefixInput.placeholder = t('admin_templates.prefix_request');
             }
         }
     }
@@ -259,7 +263,9 @@ export function initAdminTemplates() {
         const defaultOpt = document.createElement('option');
         defaultOpt.value = '';
         defaultOpt.textContent =
-            fields.length === 0 ? '– Keine Zusatzfelder vorhanden –' : '– Zusatzfeld auswählen –';
+            fields.length === 0
+                ? t('admin_templates.no_custom_fields')
+                : t('admin_templates.select_custom_field');
         selectElem.appendChild(defaultOpt);
 
         let foundSelected = false;
@@ -282,7 +288,7 @@ export function initAdminTemplates() {
         if (currentVal && !foundSelected) {
             const customOpt = document.createElement('option');
             customOpt.value = currentVal;
-            customOpt.textContent = `${currentVal} (benutzerdefiniert)`;
+            customOpt.textContent = t('admin_templates.custom_field_fallback', { key: currentVal });
             customOpt.selected = true;
             selectElem.appendChild(customOpt);
         }
@@ -338,7 +344,7 @@ export function initAdminTemplates() {
             const row = clone.querySelector('.adm-tpl-field-item');
             if (!row) return;
 
-            row.querySelector('.field-index-badge').textContent = `Zusatzfeld ${index + 1}`;
+            row.querySelector('.field-index-badge').textContent = t('admin_templates.field_badge', { num: index + 1 });
             row.querySelector('.field-key').value = field.key || field.name || '';
             row.querySelector('.field-label').value = field.label || '';
             row.querySelector('.field-type').value = field.type || 'text';
@@ -496,7 +502,7 @@ export function initAdminTemplates() {
             fields.push({
                 key: 'field_' + nextNum,
                 name: 'field_' + nextNum,
-                label: 'Zusatzfeld ' + nextNum,
+                label: t('admin_templates.field_badge', { num: nextNum }),
                 type: 'text',
                 required: false,
                 placeholder: '',
@@ -593,10 +599,10 @@ export function initAdminTemplates() {
                 step.is_visible_to_requester = true;
             }
 
-            row.querySelector('.step-index-badge').textContent = `Schritt ${index + 1}`;
+            row.querySelector('.step-index-badge').textContent = t('admin_templates.step_badge', { num: index + 1 });
             row.querySelector('.step-key').value = step.step_key;
             row.querySelector('.step-type').value = step.step_type;
-            row.querySelector('.step-name').value = step.name || `Schritt ${index + 1}`;
+            row.querySelector('.step-name').value = step.name || t('admin_templates.step_badge', { num: index + 1 });
             row.querySelector('.step-visible-requester').checked = Boolean(step.is_visible_to_requester);
 
             const updateTypeConfig = (type) => {
@@ -604,7 +610,7 @@ export function initAdminTemplates() {
                 setVisible(row.querySelector('.step-type-config-subrequest'), type === 'sub_request');
                 setVisible(row.querySelector('.step-type-config-subtask'), type === 'subtask');
                 setVisible(row.querySelector('.step-type-config-webhook'), type === 'webhook');
-                row.querySelector('.step-type-badge').textContent = STEP_TYPE_LABELS[type] || type;
+                row.querySelector('.step-type-badge').textContent = getStepTypeLabel(type);
             };
             updateTypeConfig(step.step_type);
 
@@ -819,7 +825,7 @@ export function initAdminTemplates() {
             workflowSteps.push({
                 step_number: nextNum,
                 step_key: `step_${nextNum}`,
-                name: `Schritt ${nextNum}`,
+                name: t('admin_templates.step_badge', { num: nextNum }),
                 step_type: 'approval',
                 depends_on: [],
                 is_visible_to_requester: true,
@@ -836,7 +842,7 @@ export function initAdminTemplates() {
                 sub_request_catalog_item_id: null,
                 sub_request_title_template: null,
                 subtask_assigned_group: 'Desktop Support',
-                subtask_title: `Teilaufgabe ${nextNum}`,
+                subtask_title: t('admin_templates.subtask_default_title', { num: nextNum }),
                 webhook_event: 'workflow.action',
             });
             renderWorkflowSteps();

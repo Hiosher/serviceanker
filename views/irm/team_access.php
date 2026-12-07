@@ -1,4 +1,6 @@
 <?php
+declare(strict_types=1);
+
 /**
  * @var array<int, array{user_position: \App\Models\UserPosition, entitlements: list<\App\Models\IrmUserEntitlement>}> $teamMembers
  */
@@ -6,7 +8,7 @@
 <div class="card">
     <?php if (empty($teamMembers)): ?>
         <div class="irm-empty-box">
-            Aktuell sind deinem Benutzerkonto über die Stellenhierarchie keine Mitarbeiter unterstellt.
+            <?= _e('irm.team_access.empty_team') ?>
         </div>
     <?php else: ?>
         <div class="irm-team-list">
@@ -19,27 +21,27 @@
                     <div class="irm-team-member-header">
                         <div>
                             <strong><?= e($up->userName) ?></strong>
-                            <span class="text-muted">Stelle: <?= e($up->positionName) ?> (<?= e($up->positionCode) ?>)</span>
+                            <span class="text-muted"><?= _e('irm.team_access.position_label', ['name' => $up->positionName, 'code' => $up->positionCode]) ?></span>
                         </div>
                         <div>
-                            <span class="badge badge-info"><?= (int) count($entitlements) ?> Berechtigungen</span>
+                            <span class="badge badge-info"><?= _e('irm.entitlements.count_badge', ['count' => count($entitlements)]) ?></span>
                         </div>
                     </div>
                     <div class="table-responsive">
                         <table class="table table-hover mb-0">
                             <thead>
                                 <tr>
-                                    <th>Anwendung / System (CI)</th>
-                                    <th>Berechtigung</th>
-                                    <th>Typ</th>
-                                    <th>Gültig bis</th>
-                                    <th>Status</th>
+                                    <th><?= _e('irm.common.col_ci') ?></th>
+                                    <th><?= _e('irm.common.col_entitlement') ?></th>
+                                    <th><?= _e('irm.common.col_type') ?></th>
+                                    <th><?= _e('irm.common.col_valid_until') ?></th>
+                                    <th><?= _e('irm.common.col_status') ?></th>
                                 </tr>
                             </thead>
                             <tbody>
                                 <?php if (empty($entitlements)): ?>
                                     <tr>
-                                        <td colspan="5" class="empty-cell">Keine Berechtigungen zugewiesen.</td>
+                                        <td colspan="5" class="empty-cell"><?= _e('irm.team_access.empty_entitlements') ?></td>
                                     </tr>
                                 <?php else: ?>
                                     <?php foreach ($entitlements as $ue): ?>
@@ -54,7 +56,7 @@
                                                     <?= e($ue->assignmentType->label()) ?>
                                                 </span>
                                             </td>
-                                            <td><?= e($ue->validUntil ?? 'Dauerhaft') ?></td>
+                                            <td><?= e($ue->validUntil ?? __('irm.common.permanent')) ?></td>
                                             <td>
                                                 <span class="badge <?= e($ue->status->badgeClass()) ?>">
                                                     <?= e($ue->status->label()) ?>

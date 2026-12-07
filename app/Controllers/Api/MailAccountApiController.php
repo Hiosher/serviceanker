@@ -7,6 +7,7 @@ namespace App\Controllers\Api;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
+use App\Core\Translator;
 use App\DTOs\TestMsGraphConnectionDto;
 use App\Exceptions\ValidationException;
 use App\Services\ImapIngestService;
@@ -46,14 +47,14 @@ final readonly class MailAccountApiController
     {
         $id             = (int) $request->param('id');
         $recipientEmail = trim((string) $request->input('recipient_email', ''));
-        $userId         = (int) (Session::get('user_id') ?? 1);
+        $userId         = (int) (Session::get('user_id') ?? 0);
 
         if ($id <= 0) {
-            Response::jsonError('Ungültige Account-ID.', 400);
+            Response::jsonError(Translator::trans('emails.admin.messages.api_invalid_account_id'), 400);
         }
 
         if ($recipientEmail === '') {
-            Response::jsonError('Bitte eine Ziel-E-Mail-Adresse für den Testversand angeben.', 422);
+            Response::jsonError(Translator::trans('emails.admin.messages.api_recipient_required'), 422);
         }
 
         try {
@@ -68,30 +69,29 @@ final readonly class MailAccountApiController
     {
         $id = (int) $request->param('id');
         if ($id <= 0) {
-            Response::jsonError('Ungültige Account-ID.', 400);
+            Response::jsonError(Translator::trans('emails.admin.messages.api_invalid_account_id'), 400);
         }
 
         $account = $this->mailAccountService->getAccountById($id);
         if ($account === null) {
-            Response::jsonError('E-Mail-Konto nicht gefunden.', 404);
+            Response::jsonError(Translator::trans('emails.admin.messages.api_account_not_found'), 404);
         }
 
         try {
             $stats = $this->imapIngestService->pollAccount($account);
             Response::jsonSuccess([
                 'stats'   => $stats,
-                'message' => sprintf(
-                    'Sofort-Ingest abgeschlossen: %d Mails abgerufen, %d neue Tickets, %d Antworten, %d gefiltert.',
-                    $stats['polled'],
-                    $stats['created'],
-                    $stats['commented'],
-                    $stats['suppressed']
-                ),
+                'message' => Translator::trans('emails.admin.messages.api_poll_completed', [
+                    'polled'     => $stats['polled'],
+                    'created'    => $stats['created'],
+                    'commented'  => $stats['commented'],
+                    'suppressed' => $stats['suppressed'],
+                ]),
             ]);
         } catch (ValidationException $e) {
             Response::jsonError($e->getMessage(), 422);
         } catch (Throwable $e) {
-            Response::jsonError('Ingest fehlgeschlagen: ' . $e->getMessage(), 500);
+            Response::jsonError(Translator::trans('emails.admin.messages.api_ingest_failed', ['message' => $e->getMessage()]), 500);
         }
     }
 }

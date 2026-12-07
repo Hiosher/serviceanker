@@ -5,6 +5,9 @@ namespace App\Services;
 
 use App\Core\ClockInterface;
 use App\Core\IconHelper;
+use App\Core\LocaleContext;
+use App\Core\LocaleFormatter;
+use App\Core\Translator;
 use App\DTOs\ExportDocumentDto;
 use App\DTOs\KpiDashboardDto;
 use App\DTOs\RecordAuditLogDto;
@@ -12,6 +15,7 @@ use App\DTOs\ReportExportRequestDto;
 use App\Enums\ExportFormat;
 use App\Enums\ReportType;
 use App\Repositories\ReportingRepository;
+use DateTimeZone;
 
 /**
  * Domänen-Service für das ITSM-KPI-Dashboard (MTTR, FCR, SLA-Compliance) und den Compliance-Berichtsexport (F-010).
@@ -59,8 +63,12 @@ final readonly class ReportingService
         );
     }
 
-    public function generateExport(ReportExportRequestDto $dto): ExportDocumentDto
+    public function generateExport(ReportExportRequestDto $dto, ?string $locale = null): ExportDocumentDto
     {
+        if ($locale !== null) {
+            return LocaleContext::runWithLocale($locale, fn(): ExportDocumentDto => $this->generateExport($dto));
+        }
+
         $timestamp = $this->clock->now()->format('Ymd_His');
 
         $allowedCenterIds = null;
@@ -76,9 +84,10 @@ final readonly class ReportingService
         if ($dto->reportType === ReportType::AUDIT_COMPLIANCE) {
             $rows = $this->reportingRepository->findAuditLogsForExport($dto->startDate, $dto->endDate);
             if (!\App\Core\Session::hasPermission('audit.view_ip')) {
+                $hiddenLabel = Translator::trans('pdf.reporting.ip_hidden');
                 foreach ($rows as &$row) {
                     if (isset($row['ip_address'])) {
-                        $row['ip_address'] = '[Verborgen]';
+                        $row['ip_address'] = $hiddenLabel;
                     }
                 }
                 unset($row);
@@ -161,14 +170,20 @@ final readonly class ReportingService
      */
     private function buildPrintHtml(ReportType $type, array $rows): string
     {
-        $nowStr = $this->clock->now()->format('d.m.Y H:i:s') . ' UTC';
-        $title = htmlspecialchars($type->label(), ENT_QUOTES, 'UTF-8');
+        $activeLocale = LocaleContext::current();
+        $manifest     = LocaleContext::manifest($activeLocale);
+        $nowStr       = $this->clock->now()->setTimezone(new DateTimeZone('UTC'))->format($manifest->datetimeSecondsFormat) . ' UTC';
+        $title        = htmlspecialchars($type->label($activeLocale), ENT_QUOTES, 'UTF-8');
 
         $headers = !empty($rows) ? array_keys($rows[0]) : [];
 
         $tableHeaders = '';
         foreach ($headers as $h) {
-            $tableHeaders .= '<th>' . htmlspecialchars($h, ENT_QUOTES, 'UTF-8') . '</th>';
+            $colKey   = 'pdf.reporting.columns.' . $h;
+            $colLabel = Translator::has($colKey, $activeLocale)
+                ? Translator::trans($colKey, [], $activeLocale)
+                : (string) $h;
+            $tableHeaders .= '<th>' . htmlspecialchars($colLabel, ENT_QUOTES, 'UTF-8') . '</th>';
         }
 
         $tableRows = '';
@@ -181,12 +196,23 @@ final readonly class ReportingService
             $tableRows .= '</tr>';
         }
 
-        $rowsCount = count($rows);
+        $rowsCountFormatted = LocaleFormatter::formatNumber(count($rows), 0, $activeLocale);
+        $metaLine = htmlspecialchars(
+            Translator::trans('pdf.reporting.print_meta', [
+                'created_at' => $nowStr,
+                'count'      => $rowsCountFormatted,
+            ], $activeLocale),
+            ENT_QUOTES,
+            'UTF-8'
+        );
+        $printButtonLabel = htmlspecialchars(Translator::trans('pdf.reporting.print_button', [], $activeLocale), ENT_QUOTES, 'UTF-8');
+        $htmlLang  = htmlspecialchars($activeLocale, ENT_QUOTES, 'UTF-8');
+        $htmlDir   = htmlspecialchars($manifest->direction, ENT_QUOTES, 'UTF-8');
         $printIcon = IconHelper::render('printer', ['style' => 'width:16px;height:16px;vertical-align:-2px;margin-right:6px;']);
 
         return <<<HTML
 <!DOCTYPE html>
-<html lang="de">
+<html lang="{$htmlLang}" dir="{$htmlDir}">
 <head>
     <meta charset="UTF-8">
     <title>{$title} – ServiceAnker</title>
@@ -207,11 +233,11 @@ final readonly class ReportingService
 <body>
     <div class="header">
         <h1>ServiceAnker – {$title}</h1>
-        <div class="meta">Erstellt am: {$nowStr} &bull; Datensätze: {$rowsCount}</div>
+        <div class="meta">{$metaLine}</div>
     </div>
     <div class="no-print" style="margin-bottom: 15px;">
         <button onclick="window.print()" style="display:inline-flex;align-items:center;padding: 8px 16px; background:#2563eb; color:#fff; border:none; border-radius:4px; cursor:pointer;">
-            {$printIcon} Drucken / Als PDF speichern
+            {$printIcon} {$printButtonLabel}
         </button>
     </div>
     <table>

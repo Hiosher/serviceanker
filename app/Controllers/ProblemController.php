@@ -6,6 +6,7 @@ namespace App\Controllers;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
+use App\Core\Translator;
 use App\Core\View;
 use App\DTOs\AuditLogFilterDto;
 use App\DTOs\Problem\CreateProblemDto;
@@ -78,7 +79,7 @@ final readonly class ProblemController
         $serviceCenters = $visibleCenters;
 
         View::render('problems/index', [
-            'pageTitle'      => 'Problem Management & Ursachenanalyse – ServiceAnker',
+            'pageTitle'      => Translator::trans('problems.page_titles.index'),
             'problems'       => $problems,
             'totalCount'     => $totalCount,
             'statusCounts'   => $statusCounts,
@@ -109,7 +110,7 @@ final readonly class ProblemController
         $assets = $this->cmdbRepository?->findAll() ?? [];
 
         View::render('problems/create', [
-            'pageTitle'         => 'Neues Problem-Ticket erfassen – ServiceAnker',
+            'pageTitle'         => Translator::trans('problems.page_titles.create'),
             'prefilledIncident' => $prefilledIncident,
             'serviceCenters'    => $serviceCenters,
             'assignableStaff'   => $assignableStaff,
@@ -151,7 +152,7 @@ final readonly class ProblemController
 
         try {
             if ($serviceCenterId > 0 && !$this->canAccessServiceCenterId($serviceCenterId)) {
-                Response::abort($request, 403, 'Du besitzt keine Berechtigung für dieses vertrauliche Service-Center.');
+                Response::abort($request, 403, Translator::trans('problems.messages.confidential_center_denied'));
             }
             $dto = new CreateProblemDto(
                 serviceCenterId:  $serviceCenterId,
@@ -167,13 +168,13 @@ final readonly class ProblemController
             );
 
             $problem = $this->problemService->createProblem($dto, $request->ip(), $request->userAgent());
-            Session::flash('success', "Problem-Ticket {$problem->problemNumber} wurde erfolgreich angelegt.");
+            Session::flash('success', Translator::trans('problems.messages.created', ['number' => $problem->problemNumber]));
             Response::redirect('/problems/' . $problem->id);
         } catch (ValidationException $e) {
             Session::flash('error', $e->getMessage());
             Response::redirect('/problems/create' . ($incidentId > 0 ? '?incident_id=' . $incidentId : ''));
         } catch (Throwable $e) {
-            Session::flash('error', 'Fehler beim Erstellen des Problems: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('problems.messages.create_error', ['message' => $e->getMessage()]));
             Response::redirect('/problems/create');
         }
     }
@@ -183,7 +184,7 @@ final readonly class ProblemController
         $problemId = (int) $id;
         $problem = $this->problemService->getProblemById($problemId);
         if ($problem === null) {
-            Response::abort($request, 404, "Problem #{$problemId} wurde nicht gefunden.");
+            Response::abort($request, 404, Translator::trans('problems.messages.not_found', ['id' => $problemId]));
         }
         $this->assertCanAccessProblem($request, $problem);
 
@@ -209,7 +210,10 @@ final readonly class ProblemController
         $allAssets = $this->cmdbRepository?->findAll() ?? [];
 
         View::render('problems/show', [
-            'pageTitle'        => $problem->problemNumber . ' – ' . $problem->title,
+            'pageTitle'        => Translator::trans('problems.page_titles.show', [
+                'number' => $problem->problemNumber,
+                'title'  => $problem->title,
+            ]),
             'problem'          => $problem,
             'activeTab'        => $activeTab,
             'linkedIncidents'  => $linkedIncidents,
@@ -265,9 +269,9 @@ final readonly class ProblemController
             );
 
             $this->problemService->updateRca($dto, $userId, $request->ip(), $request->userAgent());
-            Session::flash('success', 'Ursachenanalyse (RCA) und Problemdaten erfolgreich aktualisiert.');
+            Session::flash('success', Translator::trans('problems.messages.rca_updated'));
         } catch (Throwable $e) {
-            Session::flash('error', 'Fehler beim Speichern der RCA: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('problems.messages.rca_save_error', ['message' => $e->getMessage()]));
         }
 
         Response::redirect('/problems/' . $problemId . '?tab=rca');
@@ -284,15 +288,15 @@ final readonly class ProblemController
         $comment = trim((string) $request->input('comment', ''));
 
         if ($status === null) {
-            Session::flash('error', 'Ungültiger Status übermittelt.');
+            Session::flash('error', Translator::trans('problems.messages.invalid_status'));
             Response::redirect('/problems/' . $problemId);
         }
 
         try {
             $this->problemService->changeStatus($problemId, $status, $userId, $comment !== '' ? $comment : null, $request->ip(), $request->userAgent());
-            Session::flash('success', "Status des Problems auf '{$status->label()}' aktualisiert.");
+            Session::flash('success', Translator::trans('problems.messages.status_updated', ['status' => $status->label()]));
         } catch (Throwable $e) {
-            Session::flash('error', 'Fehler beim Statuswechsel: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('problems.messages.status_change_error', ['message' => $e->getMessage()]));
         }
 
         Response::redirect('/problems/' . $problemId);
@@ -318,9 +322,11 @@ final readonly class ProblemController
             );
 
             $this->problemService->publishWorkaround($dto);
-            Session::flash('success', 'Workaround erfolgreich veröffentlicht' . ($notify ? ' und an alle verknüpften Incidents verteilt.' : '.'));
+            Session::flash('success', Translator::trans(
+                $notify ? 'problems.messages.workaround_published_notified' : 'problems.messages.workaround_published'
+            ));
         } catch (Throwable $e) {
-            Session::flash('error', 'Fehler beim Veröffentlichen des Workarounds: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('problems.messages.workaround_publish_error', ['message' => $e->getMessage()]));
         }
 
         Response::redirect('/problems/' . $problemId . '?tab=rca');
@@ -346,9 +352,11 @@ final readonly class ProblemController
             );
 
             $this->problemService->resolveProblem($dto);
-            Session::flash('success', 'Problem als gelöst markiert' . ($closeIncidents ? ' und offene Incidents geschlossen.' : '.'));
+            Session::flash('success', Translator::trans(
+                $closeIncidents ? 'problems.messages.resolved_with_incidents' : 'problems.messages.resolved'
+            ));
         } catch (Throwable $e) {
-            Session::flash('error', 'Fehler beim Lösen des Problems: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('problems.messages.resolve_error', ['message' => $e->getMessage()]));
         }
 
         Response::redirect('/problems/' . $problemId . '?tab=rca');
@@ -364,9 +372,9 @@ final readonly class ProblemController
 
         try {
             $this->problemService->closeProblem($problemId, $userId, $comment !== '' ? $comment : null, $request->ip(), $request->userAgent());
-            Session::flash('success', 'Problem-Ticket wurde formal geschlossen.');
+            Session::flash('success', Translator::trans('problems.messages.closed'));
         } catch (Throwable $e) {
-            Session::flash('error', 'Fehler beim Schließen des Problems: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('problems.messages.close_error', ['message' => $e->getMessage()]));
         }
 
         Response::redirect('/problems/' . $problemId);
@@ -391,20 +399,20 @@ final readonly class ProblemController
         if ($incidentId > 0 && $this->ticketRepository !== null) {
             $incTicket = $this->ticketRepository->findById($incidentId);
             if ($incTicket !== null && !$this->canAccessServiceCenterId($incTicket->serviceCenterId)) {
-                Response::abort($request, 403, 'Du besitzt keine Berechtigung, ein vertrauliches Incident-Ticket zu verknüpfen.');
+                Response::abort($request, 403, Translator::trans('problems.messages.confidential_incident_denied'));
             }
         }
 
         if ($incidentId <= 0) {
-            Session::flash('error', 'Bitte wähle eine gültige Störung (Incident) aus.');
+            Session::flash('error', Translator::trans('problems.messages.select_valid_incident'));
             Response::redirect('/problems/' . $problemId . '?tab=incidents');
         }
 
         try {
             $this->problemService->linkIncident(new LinkIncidentDto($problemId, $incidentId, $userId), $request->ip(), $request->userAgent());
-            Session::flash('success', 'Incident erfolgreich verknüpft.');
+            Session::flash('success', Translator::trans('problems.messages.incident_linked'));
         } catch (Throwable $e) {
-            Session::flash('error', 'Fehler beim Verknüpfen: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('problems.messages.link_error', ['message' => $e->getMessage()]));
         }
 
         Response::redirect('/problems/' . $problemId . '?tab=incidents');
@@ -420,9 +428,9 @@ final readonly class ProblemController
 
         try {
             $this->problemService->unlinkIncident(new UnlinkIncidentDto($problemId, $incId, $userId), $request->ip(), $request->userAgent());
-            Session::flash('success', 'Incident-Verknüpfung aufgehoben.');
+            Session::flash('success', Translator::trans('problems.messages.incident_unlinked'));
         } catch (Throwable $e) {
-            Session::flash('error', 'Fehler: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('problems.messages.generic_error', ['message' => $e->getMessage()]));
         }
 
         Response::redirect('/problems/' . $problemId . '?tab=incidents');
@@ -437,15 +445,15 @@ final readonly class ProblemController
         $userId = (int) Session::get('user_id', 0);
 
         if ($ciItemId <= 0) {
-            Session::flash('error', 'Bitte wähle ein gültiges CMDB-Asset aus.');
+            Session::flash('error', Translator::trans('problems.messages.select_valid_asset'));
             Response::redirect('/problems/' . $problemId . '?tab=assets');
         }
 
         try {
             $this->problemService->linkAsset($problemId, $ciItemId, $userId, $request->ip(), $request->userAgent());
-            Session::flash('success', 'Asset erfolgreich mit Problem verknüpft.');
+            Session::flash('success', Translator::trans('problems.messages.asset_linked'));
         } catch (Throwable $e) {
-            Session::flash('error', 'Fehler: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('problems.messages.generic_error', ['message' => $e->getMessage()]));
         }
 
         Response::redirect('/problems/' . $problemId . '?tab=assets');
@@ -461,9 +469,9 @@ final readonly class ProblemController
 
         try {
             $this->problemService->unlinkAsset($problemId, $ciItemId, $userId, $request->ip(), $request->userAgent());
-            Session::flash('success', 'Asset-Verknüpfung entfernt.');
+            Session::flash('success', Translator::trans('problems.messages.asset_unlinked'));
         } catch (Throwable $e) {
-            Session::flash('error', 'Fehler: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('problems.messages.generic_error', ['message' => $e->getMessage()]));
         }
 
         Response::redirect('/problems/' . $problemId . '?tab=assets');
@@ -478,9 +486,9 @@ final readonly class ProblemController
 
         try {
             $kedbId = $this->problemService->publishToKedb($problemId, $userId, $request->ip(), $request->userAgent());
-            Session::flash('success', "Problem erfolgreich als Known Error in der KEDB erfasst (Artikel-ID #{$kedbId}).");
+            Session::flash('success', Translator::trans('problems.messages.kedb_published', ['id' => $kedbId]));
         } catch (Throwable $e) {
-            Session::flash('error', 'Fehler bei der KEDB-Veröffentlichung: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('problems.messages.kedb_publish_error', ['message' => $e->getMessage()]));
         }
 
         Response::redirect('/problems/' . $problemId . '?tab=rca');
@@ -501,10 +509,10 @@ final readonly class ProblemController
 
         try {
             $this->problemService->deleteProblem($problemId, $userId, $request->ip(), $request->userAgent());
-            Session::flash('success', 'Problem-Ticket wurde unwiderruflich gelöscht.');
+            Session::flash('success', Translator::trans('problems.messages.deleted'));
             Response::redirect('/problems');
         } catch (Throwable $e) {
-            Session::flash('error', 'Fehler beim Löschen: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('problems.messages.delete_error', ['message' => $e->getMessage()]));
             Response::redirect('/problems/' . $problemId);
         }
     }
@@ -520,7 +528,7 @@ final readonly class ProblemController
     private function assertCanAccessProblem(Request $request, \App\Models\Problem $problem): void
     {
         if (!$this->canAccessServiceCenterId($problem->serviceCenterId)) {
-            Response::abort($request, 403, 'Du besitzt keine Berechtigung für vertrauliche Problem-Tickets dieses Service-Centers.');
+            Response::abort($request, 403, Translator::trans('problems.messages.confidential_problem_denied'));
         }
     }
 
@@ -566,7 +574,7 @@ final readonly class ProblemController
     {
         $token = (string) $request->input('_csrf_token', '');
         if (!Session::verifyCsrfToken($token)) {
-            Session::flash('error', 'Ungültiges Sicherheitstoken (CSRF). Bitte versuche es erneut.');
+            Session::flash('error', Translator::trans('problems.messages.csrf_invalid'));
             Response::redirect('/problems');
         }
     }

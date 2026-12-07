@@ -6,6 +6,7 @@ namespace App\Controllers\Admin;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
+use App\Core\Translator;
 use App\Core\View;
 use App\DTOs\CreateRoleDto;
 use App\DTOs\DecidePermissionGrantDto;
@@ -37,7 +38,7 @@ final readonly class RoleController
         }
 
         View::render('admin/roles', [
-            'pageTitle'        => 'Rollen- & Berechtigungsverwaltung – ServiceAnker',
+            'pageTitle'        => Translator::trans('admin.roles.page_title'),
             'roles'            => $roles,
             'userCounts'       => $userCounts,
             'baseRoles'        => UserRole::cases(),
@@ -79,7 +80,10 @@ final readonly class RoleController
             $created = $this->roleService->createRole($dto);
             Session::flash(
                 'success',
-                "Die neue Custom-Rolle '{$created->name}' ({$created->slug}) wurde erfolgreich erstellt und im Audit-Log vermerkt."
+                Translator::trans('admin.roles.flash.created', [
+                    'name' => $created->name,
+                    'slug' => $created->slug,
+                ])
             );
         } catch (AuthorizationException $e) {
             Response::abort($request, 403, $e->getMessage());
@@ -96,12 +100,14 @@ final readonly class RoleController
         $role = $this->roleRepository->findById($roleId);
 
         if ($role === null) {
-            Session::flash('error', 'Rolle nicht gefunden.');
+            Session::flash('error', Translator::trans('admin.roles.flash.not_found'));
             Response::redirect('/admin/roles');
         }
 
+        $roleLabel = $this->resolveLocalizedRoleName($role);
+
         View::render('admin/role_permissions', [
-            'pageTitle'          => "Berechtigungs-Matrix: {$role->name} – ServiceAnker",
+            'pageTitle'          => Translator::trans('admin.roles.permissions_page_title', ['role' => $roleLabel]),
             'role'               => $role,
             'groupedPermissions' => $this->permissionRepository->findAllGroupedByModule(),
             'rolePermissions'    => $this->roleRepository->findPermissionSlugsByRoleId($roleId),
@@ -137,10 +143,10 @@ final readonly class RoleController
                 $permList = implode(', ', $result['requested_permissions']);
                 Session::flash(
                     'info',
-                    "Berechtigungen aktualisiert. Für die Vergabe von '{$permList}' ist ein technisches Vier-Augen-Prinzip erforderlich. Der Freigabeantrag wurde hinterlegt und muss von einer zweiten berechtigten Person genehmigt werden."
+                    Translator::trans('admin.roles.flash.permissions_updated_dual_control', ['permissions' => $permList])
                 );
             } else {
-                Session::flash('success', 'Berechtigungen erfolgreich aktualisiert.');
+                Session::flash('success', Translator::trans('admin.roles.flash.permissions_updated'));
             }
         } catch (AuthorizationException $e) {
             Response::abort($request, 403, $e->getMessage());
@@ -154,7 +160,7 @@ final readonly class RoleController
     public function dualControlSettings(Request $request): void
     {
         View::render('admin/role_dual_control', [
-            'pageTitle'          => '4-Augen-Prinzip (Dual Control) Konfiguration – ServiceAnker',
+            'pageTitle'          => Translator::trans('admin.roles.dual_control_page_title'),
             'groupedPermissions' => $this->permissionRepository->findAllGroupedByModule(),
             'dualControlSlugs'   => $this->permissionRepository->findDualControlSlugs(),
             'pendingRemovals'    => $this->roleService->getPendingDualControlRemovals(),
@@ -164,7 +170,7 @@ final readonly class RoleController
     public function updateDualControlSettings(Request $request): void
     {
         if ($this->resolveActorBaseRole() !== UserRole::ADMIN) {
-            Response::abort($request, 403, 'Zugriff verweigert: Nur Administratoren dürfen das Vier-Augen-Prinzip konfigurieren.');
+            Response::abort($request, 403, Translator::trans('admin.roles.flash.dual_control_forbidden'));
         }
 
         $selectedSlugs = (array) $request->input('dual_control_slugs', []);
@@ -186,15 +192,12 @@ final readonly class RoleController
             $result = $this->roleService->updateDualControlPermissions($dto);
             if ($result['dual_control_removal_requested']) {
                 $removalList = implode(', ', $result['requested_removals']);
-                $addedNote = $result['added_permissions'] !== []
-                    ? ' Neu aktivierte 4AP-Rechte wurden sofort übernommen.'
-                    : '';
-                Session::flash(
-                    'info',
-                    "Für das Entfernen der 4-Augen-Pflicht bei '{$removalList}' ist eine Zweitprüfung erforderlich. Der Freigabeantrag wurde hinterlegt und muss von einem zweiten Administrator genehmigt werden.{$addedNote}"
-                );
+                $flashKey = $result['added_permissions'] !== []
+                    ? 'admin.roles.flash.dual_control_removal_requested_with_added'
+                    : 'admin.roles.flash.dual_control_removal_requested';
+                Session::flash('info', Translator::trans($flashKey, ['permissions' => $removalList]));
             } else {
-                Session::flash('success', '4-Augen-Prinzip (Dual Control) Konfiguration erfolgreich gespeichert.');
+                Session::flash('success', Translator::trans('admin.roles.flash.dual_control_saved'));
             }
         } catch (ValidationException $e) {
             Session::flash('error', $e->getMessage());
@@ -213,7 +216,7 @@ final readonly class RoleController
             requestId:      $requestId,
             reviewerUserId: $actorUserId,
             decision:       PermissionGrantStatus::APPROVED,
-            comment:        $comment !== '' ? $comment : 'Freigabe durch Zweitprüfer',
+            comment:        $comment !== '' ? $comment : Translator::trans('admin.roles.default_approve_comment'),
             ipAddress:      $request->ip(),
             userAgent:      $request->userAgent(),
         );
@@ -221,13 +224,20 @@ final readonly class RoleController
         try {
             $grant = $this->roleService->decidePermissionGrant($dto);
             if ($grant->grantType === PermissionGrantType::DUAL_CONTROL_REMOVAL) {
-                Session::flash('success', "Die 4-Augen-Pflicht für die Berechtigung '{$grant->permissionSlug}' wurde im Vier-Augen-Prinzip aufgehoben.");
+                Session::flash('success', Translator::trans('admin.roles.flash.grant_approved_dc_removal', [
+                    'permission' => (string) $grant->permissionSlug,
+                ]));
             } elseif ($grant->grantType === PermissionGrantType::ROLE_ASSIGNMENT) {
-                $userName = $grant->targetUserName ?? ('Benutzer #' . $grant->targetUserId);
-                $roleName = $grant->roleName ?? ('Rolle #' . $grant->roleId);
-                Session::flash('success', "Die Zuweisung von '{$userName}' zur privilegierten 4AP-Rolle '{$roleName}' wurde im Vier-Augen-Prinzip erfolgreich freigegeben.");
+                $userName = $grant->targetUserName ?? Translator::trans('admin.common.user_fallback', ['id' => (int) $grant->targetUserId]);
+                $roleName = $this->resolveLocalizedGrantRoleName($grant->roleSlug, $grant->roleName, $grant->roleId);
+                Session::flash('success', Translator::trans('admin.roles.flash.grant_approved_role_assignment', [
+                    'user' => $userName,
+                    'role' => $roleName,
+                ]));
             } else {
-                Session::flash('success', "Die Berechtigung '{$grant->permissionSlug}' wurde im Vier-Augen-Prinzip erfolgreich freigegeben.");
+                Session::flash('success', Translator::trans('admin.roles.flash.grant_approved_permission', [
+                    'permission' => (string) $grant->permissionSlug,
+                ]));
             }
         } catch (ValidationException $e) {
             Session::flash('error', $e->getMessage());
@@ -250,7 +260,7 @@ final readonly class RoleController
             requestId:      $requestId,
             reviewerUserId: $actorUserId,
             decision:       PermissionGrantStatus::REJECTED,
-            comment:        $comment !== '' ? $comment : 'Abgelehnt durch Zweitprüfer',
+            comment:        $comment !== '' ? $comment : Translator::trans('admin.roles.default_reject_comment'),
             ipAddress:      $request->ip(),
             userAgent:      $request->userAgent(),
         );
@@ -258,13 +268,20 @@ final readonly class RoleController
         try {
             $grant = $this->roleService->decidePermissionGrant($dto);
             if ($grant->grantType === PermissionGrantType::DUAL_CONTROL_REMOVAL) {
-                Session::flash('warning', "Der Antrag zur Aufhebung der 4-Augen-Pflicht für '{$grant->permissionSlug}' wurde abgelehnt. Der 4AP-Schutz bleibt aktiv.");
+                Session::flash('warning', Translator::trans('admin.roles.flash.grant_rejected_dc_removal', [
+                    'permission' => (string) $grant->permissionSlug,
+                ]));
             } elseif ($grant->grantType === PermissionGrantType::ROLE_ASSIGNMENT) {
-                $userName = $grant->targetUserName ?? ('Benutzer #' . $grant->targetUserId);
-                $roleName = $grant->roleName ?? ('Rolle #' . $grant->roleId);
-                Session::flash('warning', "Der Freigabeantrag für die Zuweisung von '{$userName}' zur Rolle '{$roleName}' wurde abgelehnt.");
+                $userName = $grant->targetUserName ?? Translator::trans('admin.common.user_fallback', ['id' => (int) $grant->targetUserId]);
+                $roleName = $this->resolveLocalizedGrantRoleName($grant->roleSlug, $grant->roleName, $grant->roleId);
+                Session::flash('warning', Translator::trans('admin.roles.flash.grant_rejected_role_assignment', [
+                    'user' => $userName,
+                    'role' => $roleName,
+                ]));
             } else {
-                Session::flash('warning', "Der Freigabeantrag für die Berechtigung '{$grant->permissionSlug}' wurde abgelehnt.");
+                Session::flash('warning', Translator::trans('admin.roles.flash.grant_rejected_permission', [
+                    'permission' => (string) $grant->permissionSlug,
+                ]));
             }
         } catch (ValidationException $e) {
             Session::flash('error', $e->getMessage());
@@ -286,7 +303,7 @@ final readonly class RoleController
             && $this->resolveActorBaseRole() !== UserRole::ADMIN
             && ($targetRole->baseRole === UserRole::ADMIN || $targetRole->baseRole === UserRole::REVISOR)
         ) {
-            Response::abort($request, 403, 'Zugriff verweigert: Nur Administratoren dürfen privilegierte Rollen löschen.');
+            Response::abort($request, 403, Translator::trans('admin.roles.flash.delete_privileged_forbidden'));
         }
 
         try {
@@ -296,12 +313,34 @@ final readonly class RoleController
                 ipAddress:   $request->ip(),
                 userAgent:   $request->userAgent(),
             );
-            Session::flash('success', 'Rolle erfolgreich gelöscht.');
+            Session::flash('success', Translator::trans('admin.roles.flash.deleted'));
         } catch (ValidationException $e) {
             Session::flash('error', $e->getMessage());
         }
 
         Response::redirect('/admin/roles');
+    }
+
+    private function resolveLocalizedRoleName(\App\Models\Role $role): string
+    {
+        $key = 'roles_permissions.roles.' . $role->slug . '.name';
+        if ($role->isSystem && Translator::has($key)) {
+            return Translator::trans($key);
+        }
+
+        return $role->name;
+    }
+
+    private function resolveLocalizedGrantRoleName(?string $roleSlug, ?string $roleName, ?int $roleId): string
+    {
+        if ($roleSlug !== null && $roleSlug !== '') {
+            $key = 'roles_permissions.roles.' . $roleSlug . '.name';
+            if (Translator::has($key)) {
+                return Translator::trans($key);
+            }
+        }
+
+        return $roleName ?? Translator::trans('admin.common.role_fallback', ['id' => (int) $roleId]);
     }
 
     private function resolveActorBaseRole(): UserRole

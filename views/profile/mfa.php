@@ -1,7 +1,7 @@
 <div class="card mb-lg">
     <div class="card-header flex-between justify-content-end">
         <a href="/profile" class="btn btn-secondary">
-            &larr; Zurück zum Profil
+            &larr; <?= _e('portal.profile_mfa.back_to_profile') ?>
         </a>
     </div>
 
@@ -9,10 +9,10 @@
         <?php if (!empty($newRecoveryCodes)): ?>
             <div class="alert alert-warning mfa-recovery-alert">
                 <h3 class="text-base mfa-recovery-title">
-                    <?= svg_icon('shield') ?> Notfall-Wiederherstellungscodes sichern!
+                    <?= svg_icon('shield') ?> <?= _e('portal.profile_mfa.recovery_alert_title') ?>
                 </h3>
                 <p class="text-sm mb-md">
-                    Diese Notfall-Codes werden <strong>nur dieses eine Mal angezeigt</strong>. Wenn du dein Smartphone verlierst oder keinen Zugriff mehr auf deine Authenticator-App hast, kannst du dich nur mit diesen Codes anmelden. Jeder Code kann genau einmal verwendet werden.
+                    <?= _e('portal.profile_mfa.recovery_alert_body_a') ?> <strong><?= _e('portal.profile_mfa.recovery_alert_body_b') ?></strong><?= _e('portal.profile_mfa.recovery_alert_body_c') ?>
                 </p>
 
                 <div class="mfa-recovery-grid">
@@ -32,13 +32,13 @@
                         <?= svg_icon('check') ?>
                     </div>
                     <div>
-                        <h3 class="text-base mt-0 mb-xs text-success">Zwei-Faktor-Authentifizierung ist aktiv</h3>
+                        <h3 class="text-base mt-0 mb-xs text-success"><?= _e('portal.profile_mfa.active_title') ?></h3>
                         <p class="text-sm mb-0">
-                            Dein Konto ist mit einer TOTP-Authenticator-App geschützt.
+                            <?= _e('portal.profile_mfa.active_desc') ?>
                             <?php if ($remainingCodesCount > 0): ?>
-                                &bull; <strong><?= e($remainingCodesCount) ?></strong> Notfall-Codes verfügbar.
+                                &bull; <?= _e('portal.profile_mfa.remaining_codes', ['count' => $remainingCodesCount]) ?>
                             <?php else: ?>
-                                &bull; <strong class="text-danger">Keine Notfall-Codes mehr vorhanden!</strong>
+                                &bull; <strong class="text-danger"><?= _e('portal.profile_mfa.no_codes_left') ?></strong>
                             <?php endif; ?>
                         </p>
                     </div>
@@ -48,46 +48,46 @@
                     <form method="post" action="/profile/mfa/recovery-codes" class="form-stack">
                         <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                         <div class="form-group">
-                            <label for="regen_code">Aktueller 6-stelliger Authenticator-Code *</label>
+                            <label for="regen_code"><?= _e('portal.profile_mfa.regen_code_label') ?></label>
                             <input type="text" id="regen_code" name="code" class="form-control mfa-totp-input" placeholder="123456" maxlength="10" required autocomplete="one-time-code">
                         </div>
                         <?php if ($user->authSource === 'local'): ?>
                             <div class="form-group">
-                                <label for="regen_password">Aktuelles Kennwort bestätigen *</label>
-                                <input type="password" id="regen_password" name="password" class="form-control" placeholder="Dein Kennwort" required autocomplete="current-password">
+                                <label for="regen_password"><?= _e('portal.profile_mfa.confirm_password_label') ?></label>
+                                <input type="password" id="regen_password" name="password" class="form-control" placeholder="<?= _e('portal.profile_mfa.password_ph') ?>" required autocomplete="current-password">
                             </div>
                         <?php endif; ?>
-                        <button type="submit" class="btn btn-secondary" data-confirm="Möchtest du wirklich neue Notfall-Codes generieren? Alte Codes werden dadurch ungültig." data-confirm-title="Notfall-Codes erzeugen" data-confirm-type="warning" data-confirm-btn="Neue Codes erzeugen">
-                            <?= svg_icon('refresh') ?> Neue Notfall-Codes erzeugen
+                        <button type="submit" class="btn btn-secondary" data-confirm="<?= _e('portal.profile_mfa.regen_confirm_msg') ?>" data-confirm-title="<?= _e('portal.profile_mfa.regen_confirm_title') ?>" data-confirm-type="warning" data-confirm-btn="<?= _e('portal.profile_mfa.regen_btn') ?>">
+                            <?= svg_icon('refresh') ?> <?= _e('portal.profile_mfa.regen_btn') ?>
                         </button>
                     </form>
                 </div>
             </div>
 
             <fieldset class="profile-fieldset">
-                <legend class="profile-legend profile-legend-danger">MFA deaktivieren</legend>
+                <legend class="profile-legend profile-legend-danger"><?= _e('portal.profile_mfa.disable_legend') ?></legend>
                 <p class="text-muted text-sm mt-0">
-                    Wenn du die Zwei-Faktor-Authentifizierung deaktivierst, ist dein Konto nur noch durch dein reguläres Kennwort geschützt.
+                    <?= _e('portal.profile_mfa.disable_desc') ?>
                 </p>
 
                 <form method="post" action="/profile/mfa/disable" class="form-stack">
                     <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
 
                     <div class="form-group">
-                        <label for="disable_code">Aktueller 6-stelliger Authenticator- oder Notfall-Code *</label>
+                        <label for="disable_code"><?= _e('portal.profile_mfa.disable_code_label') ?></label>
                         <input type="text" id="disable_code" name="code" class="form-control mfa-totp-input" placeholder="123456" maxlength="16" required autocomplete="one-time-code">
                     </div>
 
                     <?php if ($user->authSource === 'local'): ?>
                         <div class="form-group">
-                            <label for="password">Aktuelles Kennwort bestätigen *</label>
-                            <input type="password" id="password" name="password" class="form-control" placeholder="Dein Kennwort" required autocomplete="current-password">
+                            <label for="password"><?= _e('portal.profile_mfa.confirm_password_label') ?></label>
+                            <input type="password" id="password" name="password" class="form-control" placeholder="<?= _e('portal.profile_mfa.password_ph') ?>" required autocomplete="current-password">
                         </div>
                     <?php endif; ?>
 
                     <div>
-                        <button type="submit" class="btn btn-danger" data-confirm="Möchtest du MFA wirklich deaktivieren?" data-confirm-title="MFA deaktivieren" data-confirm-btn="MFA deaktivieren">
-                            <?= svg_icon('trash') ?> Zwei-Faktor-Authentifizierung deaktivieren
+                        <button type="submit" class="btn btn-danger" data-confirm="<?= _e('portal.profile_mfa.disable_confirm_msg') ?>" data-confirm-title="<?= _e('portal.profile_mfa.disable_confirm_title') ?>" data-confirm-btn="<?= _e('portal.profile_mfa.disable_confirm_title') ?>">
+                            <?= svg_icon('trash') ?> <?= _e('portal.profile_mfa.disable_btn') ?>
                         </button>
                     </div>
                 </form>
@@ -96,7 +96,7 @@
         <?php else: ?>
             <div class="alert alert-info mb-lg">
                 <?= svg_icon('shield') ?>
-                <span>Scanne den unten stehenden QR-Code mit deiner Authenticator-App (z.&nbsp;B. Microsoft Authenticator, Google Authenticator, 1Password, Bitwarden oder FreeOTP) und bestätige die Einrichtung mit dem angezeigten 6-stelligen Code.</span>
+                <span><?= _e('portal.profile_mfa.setup_info') ?></span>
             </div>
 
             <div class="mfa-setup-grid">
@@ -105,7 +105,7 @@
                         <?= $qrSvg ?>
                     </div>
                     <div class="mt-md">
-                        <span class="text-muted text-xs fw-bold">Geheimschlüssel:</span>
+                        <span class="text-muted text-xs fw-bold"><?= _e('portal.profile_mfa.secret_label') ?></span>
                         <div class="mfa-secret-code">
                             <?= chunk_split(e($secret ?? ''), 4, ' ') ?>
                         </div>
@@ -113,16 +113,16 @@
                 </div>
 
                 <div>
-                    <h3 class="mt-0">Einrichtung abschließen</h3>
+                    <h3 class="mt-0"><?= _e('portal.profile_mfa.finish_setup_title') ?></h3>
                     <p class="text-muted text-sm">
-                        Gib nach dem Scannen den aktuellen 6-stelligen Code aus deiner App ein, um die Aktivierung zu bestätigen:
+                        <?= _e('portal.profile_mfa.finish_setup_desc') ?>
                     </p>
 
                     <form method="post" action="/profile/mfa/enable" class="form-stack">
                         <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
 
                         <div class="form-group">
-                            <label for="code">6-stelliger Bestätigungscode *</label>
+                            <label for="code"><?= _e('portal.profile_mfa.code_label') ?></label>
                             <input
                                 type="text"
                                 id="code"
@@ -137,7 +137,7 @@
                         </div>
 
                         <button type="submit" class="btn btn-primary">
-                            <?= svg_icon('check') ?> TOTP aktivieren &amp; Notfall-Codes erstellen
+                            <?= svg_icon('check') ?> <?= _e('portal.profile_mfa.enable_btn') ?>
                         </button>
                     </form>
                 </div>

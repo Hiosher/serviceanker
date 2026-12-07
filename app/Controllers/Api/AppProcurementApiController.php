@@ -7,6 +7,7 @@ use App\Core\Database;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
+use App\Core\Translator;
 use App\DTOs\Procurement\AnalyzeProcurementDocumentsRequestDto;
 use App\Repositories\AppProcurementGateRepository;
 use App\Repositories\AppProcurementRepository;
@@ -105,7 +106,7 @@ final readonly class AppProcurementApiController
             $blueprintId     = (int) $request->input('blueprint_id', 0);
             $serviceCenterId = (int) $request->input('service_center_id', 0);
             $inlineText      = trim((string) $request->input('document_text', ''));
-            $docName         = trim((string) $request->input('document_name', 'Herstellerunterlage'));
+            $docName         = trim((string) $request->input('document_name', Translator::trans('procurement.messages.ai_default_doc_name')));
 
             $file = $request->file('vendor_document');
             if ($file !== null && $file->isValidUpload() && is_file($file->tmpPath)) {
@@ -164,7 +165,7 @@ final readonly class AppProcurementApiController
             Response::json([
                 'success' => false,
                 'data'    => null,
-                'error'   => 'KI-Dokumentenauswertung fehlgeschlagen: ' . $e->getMessage(),
+                'error'   => Translator::trans('procurement.messages.ai_intake_error', ['error' => $e->getMessage()]),
             ], 500);
         }
     }
@@ -185,7 +186,7 @@ final readonly class AppProcurementApiController
                 Response::json([
                     'success' => false,
                     'data'    => null,
-                    'error'   => 'Prüf-Gate nicht gefunden.',
+                    'error'   => Translator::trans('procurement.messages.gate_not_found'),
                 ], 404);
                 return;
             }
@@ -195,7 +196,7 @@ final readonly class AppProcurementApiController
                 Response::json([
                     'success' => false,
                     'data'    => null,
-                    'error'   => 'Du bist nicht berechtigt, die KI-Auswertung für dieses Prüf-Gate auszuführen.',
+                    'error'   => Translator::trans('procurement.messages.ai_gate_forbidden'),
                 ], 403);
                 return;
             }
@@ -243,7 +244,7 @@ final readonly class AppProcurementApiController
             Response::json([
                 'success' => false,
                 'data'    => null,
-                'error'   => 'KI-Gate-Auswertung fehlgeschlagen: ' . $e->getMessage(),
+                'error'   => Translator::trans('procurement.messages.ai_gate_error', ['error' => $e->getMessage()]),
             ], 500);
         }
     }

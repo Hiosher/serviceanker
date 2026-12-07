@@ -6,6 +6,7 @@ namespace App\Controllers\Admin;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
+use App\Core\Translator;
 use App\Core\View;
 use App\DTOs\CustomFieldDefinitionDto;
 use App\Enums\CiType;
@@ -25,7 +26,7 @@ final readonly class CmdbTemplateController
         $templates = $this->cmdbService->getAllTypeTemplates();
 
         View::render('admin/cmdb_templates/index', [
-            'pageTitle' => 'CMDB-Vorlagen – ServiceAnker',
+            'pageTitle' => Translator::trans('admin_templates.page_titles.cmdb_templates_index'),
             'templates' => $templates,
             'ciTypes'   => CiType::cases(),
         ]);
@@ -54,7 +55,7 @@ final readonly class CmdbTemplateController
         );
 
         View::render('admin/cmdb_templates/form', [
-            'pageTitle'        => 'Neue CMDB-Vorlage erstellen – ServiceAnker',
+            'pageTitle'        => Translator::trans('admin_templates.page_titles.cmdb_templates_create'),
             'isCreate'         => true,
             'ciType'           => $ciType,
             'availableTypes'   => CiType::cases(),
@@ -76,7 +77,7 @@ final readonly class CmdbTemplateController
         $typeStr = (string) $request->input('ci_type', '');
         $ciType = CiType::tryFrom($typeStr);
         if ($ciType === null) {
-            Session::flash('error', "Bitte wähle einen gültigen CI-Typ aus.");
+            Session::flash('error', Translator::trans('admin_templates.cmdb_templates.messages.invalid_ci_type_select'));
             Response::redirect('/admin/cmdb/templates/create');
             return;
         }
@@ -91,12 +92,12 @@ final readonly class CmdbTemplateController
             }
 
             $this->cmdbService->saveTypeTemplate($ciType, $fieldsArray, $userId);
-            Session::flash('success', "Attribut-Vorlage für '{$ciType->label()}' erfolgreich angelegt.");
+            Session::flash('success', Translator::trans('admin_templates.cmdb_templates.messages.created', ['type' => $ciType->label()]));
         } catch (ValidationException $e) {
             Session::flash('error', $e->getMessage());
             Response::redirect('/admin/cmdb/templates/create?type=' . $ciType->value);
         } catch (\Throwable $e) {
-            Session::flash('error', "Fehler beim Erstellen der Vorlage: " . $e->getMessage());
+            Session::flash('error', Translator::trans('admin_templates.cmdb_templates.messages.create_error', ['message' => $e->getMessage()]));
             Response::redirect('/admin/cmdb/templates/create?type=' . $ciType->value);
         }
 
@@ -107,7 +108,7 @@ final readonly class CmdbTemplateController
     {
         $ciType = CiType::tryFrom($type);
         if ($ciType === null) {
-            Session::flash('error', "Ungültiger CI-Typ: {$type}");
+            Session::flash('error', Translator::trans('admin_templates.cmdb_templates.messages.invalid_ci_type', ['type' => $type]));
             Response::redirect('/admin/cmdb/templates');
             return;
         }
@@ -119,7 +120,7 @@ final readonly class CmdbTemplateController
         );
 
         View::render('admin/cmdb_templates/form', [
-            'pageTitle'        => 'CMDB-Vorlage: ' . $ciType->label() . ' – ServiceAnker',
+            'pageTitle'        => Translator::trans('admin_templates.page_titles.cmdb_templates_edit', ['type' => $ciType->label()]),
             'isCreate'         => false,
             'ciType'           => $ciType,
             'availableTypes'   => CiType::cases(),
@@ -140,7 +141,7 @@ final readonly class CmdbTemplateController
     {
         $ciType = CiType::tryFrom($type);
         if ($ciType === null) {
-            Session::flash('error', "Ungültiger CI-Typ: {$type}");
+            Session::flash('error', Translator::trans('admin_templates.cmdb_templates.messages.invalid_ci_type', ['type' => $type]));
             Response::redirect('/admin/cmdb/templates');
             return;
         }
@@ -155,12 +156,12 @@ final readonly class CmdbTemplateController
             }
 
             $this->cmdbService->saveTypeTemplate($ciType, $fieldsArray, $userId);
-            Session::flash('success', "Attribut-Vorlage für '{$ciType->label()}' erfolgreich gespeichert.");
+            Session::flash('success', Translator::trans('admin_templates.cmdb_templates.messages.saved', ['type' => $ciType->label()]));
         } catch (ValidationException $e) {
             Session::flash('error', $e->getMessage());
             Response::redirect("/admin/cmdb/templates/{$ciType->value}");
         } catch (\Throwable $e) {
-            Session::flash('error', "Fehler beim Speichern der Vorlage: " . $e->getMessage());
+            Session::flash('error', Translator::trans('admin_templates.cmdb_templates.messages.save_error', ['message' => $e->getMessage()]));
             Response::redirect("/admin/cmdb/templates/{$ciType->value}");
         }
 

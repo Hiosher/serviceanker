@@ -22,36 +22,36 @@ $activeCount = count(array_filter($connectors, static fn(CmdbExternalConnector $
 
 <div class="grid-stats mb-lg">
     <div class="card stat-card">
-        <div class="stat-label">Aktive Quellen</div>
+        <div class="stat-label"><?= _e('cmdb.external.index.stat_active_label') ?></div>
         <div class="stat-value"><?= (int) $activeCount ?> / <?= (int) count($connectors) ?></div>
-        <div class="stat-meta">Externe Inventarsysteme (CMDB)</div>
+        <div class="stat-meta"><?= _e('cmdb.external.index.stat_active_meta') ?></div>
     </div>
 
     <div class="card stat-card">
-        <div class="stat-label">Rückschreib-Warteschlange</div>
+        <div class="stat-label"><?= _e('cmdb.external.index.stat_queue_label') ?></div>
         <div class="stat-value<?= $pendingQueueCount > 0 ? ' text-primary' : '' ?>"><?= (int) $pendingQueueCount ?></div>
-        <div class="stat-meta">Ausstehende Übertragungen</div>
+        <div class="stat-meta"><?= _e('cmdb.external.index.stat_queue_meta') ?></div>
     </div>
 
     <div class="card stat-card">
-        <div class="stat-label">Synchronisationskonflikte</div>
+        <div class="stat-label"><?= _e('cmdb.external.index.stat_conflicts_label') ?></div>
         <div class="stat-value<?= $openConflictCount > 0 ? ' text-danger' : '' ?>"><?= (int) $openConflictCount ?></div>
-        <div class="stat-meta">Offene Kollisionen</div>
+        <div class="stat-meta"><?= _e('cmdb.external.index.stat_conflicts_meta') ?></div>
     </div>
 </div>
 
 <div class="card">
     <div class="card-header flex-between">
-        <span class="badge badge-neutral"><?= (int) count($connectors) ?> Quellen</span>
+        <span class="badge badge-neutral"><?= _e('cmdb.external.index.count_badge', ['count' => count($connectors)]) ?></span>
         <div class="action-group">
             <?php if ($canResolve && $openConflictCount > 0): ?>
                 <a href="/admin/cmdb/external/conflicts" class="btn btn-secondary btn-sm">
-                    <?= svg_icon('alert-triangle') ?> Offene Konflikte (<?= (int) $openConflictCount ?>)
+                    <?= svg_icon('alert-triangle') ?> <?= _e('cmdb.external.index.btn_open_conflicts', ['count' => (int) $openConflictCount]) ?>
                 </a>
             <?php endif; ?>
             <?php if ($canManage): ?>
                 <a href="/admin/cmdb/external/create" class="btn btn-primary btn-sm">
-                    <?= svg_icon('plus') ?> Neuer Connector
+                    <?= svg_icon('plus') ?> <?= _e('cmdb.external.index.btn_new_connector') ?>
                 </a>
             <?php endif; ?>
         </div>
@@ -62,20 +62,20 @@ $activeCount = count(array_filter($connectors, static fn(CmdbExternalConnector $
             <table class="table table-hover mb-0">
                 <thead>
                     <tr>
-                        <th>Status</th>
-                        <th>Name &amp; System</th>
-                        <th>API-Endpunkt</th>
-                        <th>Modus</th>
-                        <th>Intervall</th>
-                        <th>Letzter Abgleich</th>
-                        <th class="text-right">Aktionen</th>
+                        <th><?= _e('cmdb.external.index.col_status') ?></th>
+                        <th><?= _e('cmdb.external.index.col_name_system') ?></th>
+                        <th><?= _e('cmdb.external.index.col_endpoint') ?></th>
+                        <th><?= _e('cmdb.external.index.col_mode') ?></th>
+                        <th><?= _e('cmdb.external.index.col_interval') ?></th>
+                        <th><?= _e('cmdb.external.index.col_last_sync') ?></th>
+                        <th class="text-right"><?= _e('cmdb.common.label_actions') ?></th>
                     </tr>
                 </thead>
                 <tbody>
                     <?php if (empty($connectors)): ?>
                         <tr>
                             <td colspan="7" class="empty-cell">
-                                Keine externen Inventar-Quellen (CMDB) eingerichtet.
+                                <?= _e('cmdb.external.index.empty') ?>
                             </td>
                         </tr>
                     <?php else: ?>
@@ -83,9 +83,9 @@ $activeCount = count(array_filter($connectors, static fn(CmdbExternalConnector $
                             <tr>
                                 <td>
                                     <?php if ($c->isActive): ?>
-                                        <span class="badge badge-success">Aktiv</span>
+                                        <span class="badge badge-success"><?= _e('cmdb.external.index.status_active') ?></span>
                                     <?php else: ?>
-                                        <span class="badge badge-neutral">Pausiert</span>
+                                        <span class="badge badge-neutral"><?= _e('cmdb.external.index.status_paused') ?></span>
                                     <?php endif; ?>
                                 </td>
                                 <td>
@@ -101,20 +101,20 @@ $activeCount = count(array_filter($connectors, static fn(CmdbExternalConnector $
                                     <?= e($c->syncMode->label()) ?>
                                 </td>
                                 <td class="text-mono">
-                                    <?= (int) $c->syncIntervalMinutes ?> Min.
+                                    <?= _e('cmdb.external.index.interval_minutes', ['minutes' => (int) $c->syncIntervalMinutes]) ?>
                                 </td>
                                 <td>
                                     <?php if ($c->lastSyncRunAt): ?>
-                                        <span class="text-mono"><?= e(\App\Core\View::formatLocal($c->lastSyncRunAt, 'd.m.Y H:i')) ?></span>
+                                        <span class="text-mono"><?= e(format_datetime($c->lastSyncRunAt)) ?></span>
                                         <?php if ($c->lastSyncStatus === 'success'): ?>
-                                            <span class="d-block text-success adm-int-subtext">Erfolgreich</span>
+                                            <span class="d-block text-success adm-int-subtext"><?= _e('cmdb.external.index.sync_success') ?></span>
                                         <?php elseif ($c->lastSyncStatus === 'failed'): ?>
                                             <span class="d-block text-danger adm-int-subtext" title="<?= e((string) ($c->lastErrorMessage ?? '')) ?>">
-                                                Fehlgeschlagen
+                                                <?= _e('cmdb.external.index.sync_failed') ?>
                                             </span>
                                         <?php endif; ?>
                                     <?php else: ?>
-                                        <span class="text-muted">Noch nie</span>
+                                        <span class="text-muted"><?= _e('cmdb.external.index.sync_never') ?></span>
                                     <?php endif; ?>
                                 </td>
                                 <td class="text-right">
@@ -122,18 +122,18 @@ $activeCount = count(array_filter($connectors, static fn(CmdbExternalConnector $
                                         <?php if ($canSync): ?>
                                             <form method="post" action="/admin/cmdb/external/<?= (int) $c->id ?>/sync-now" class="inline-form">
                                                 <input type="hidden" name="csrf_token" value="<?= e($csrfToken) ?>">
-                                                <button type="submit" class="btn btn-secondary btn-sm" title="Jetzt Abgleich ausführen">
-                                                    <?= svg_icon('refresh-cw') ?> Abgleich
+                                                <button type="submit" class="btn btn-secondary btn-sm" title="<?= _e('cmdb.external.index.btn_sync_title') ?>">
+                                                    <?= svg_icon('refresh-cw') ?> <?= _e('cmdb.external.index.btn_sync') ?>
                                                 </button>
                                             </form>
                                         <?php endif; ?>
                                         <?php if ($canManage): ?>
-                                            <a href="/admin/cmdb/external/<?= (int) $c->id ?>/edit" class="btn btn-outline btn-sm" title="Bearbeiten">
+                                            <a href="/admin/cmdb/external/<?= (int) $c->id ?>/edit" class="btn btn-outline btn-sm" title="<?= _e('cmdb.common.btn_edit') ?>">
                                                 <?= svg_icon('edit') ?>
                                             </a>
                                             <form method="post" action="/admin/cmdb/external/<?= (int) $c->id ?>/toggle" class="inline-form">
                                                 <input type="hidden" name="csrf_token" value="<?= e($csrfToken) ?>">
-                                                <button type="submit" class="btn btn-outline btn-sm" title="<?= $c->isActive ? 'Pausieren' : 'Aktivieren' ?>">
+                                                <button type="submit" class="btn btn-outline btn-sm" title="<?= $c->isActive ? _e('cmdb.external.index.btn_pause_title') : _e('cmdb.external.index.btn_activate_title') ?>">
                                                     <?= svg_icon($c->isActive ? 'pause' : 'play') ?>
                                                 </button>
                                             </form>

@@ -9,9 +9,19 @@ declare(strict_types=1);
  */
 $currentUtc = $nowUtc ?? new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
 $isLocked = $user->isLocked($currentUtc);
+
+$resolveRoleLabel = static function (\App\Models\Role $role): string {
+    $key = 'roles_permissions.roles.' . $role->slug . '.name';
+    return ($role->isSystem && \App\Core\Translator::has($key)) ? __($key) : (string) $role->name;
+};
+$roleNameById = [];
+foreach ($roles as $r) {
+    $roleNameById[$r->id] = $resolveRoleLabel($r);
+}
+$userRoleDisplay = $roleNameById[$user->roleId] ?? (string) $user->roleName;
 ?>
 <div class="adm-usr-toolbar">
-    <a href="/admin/users" class="btn btn-sm btn-outline"><?= svg_icon('arrow-left') ?> Zurück</a>
+    <a href="/admin/users" class="btn btn-sm btn-outline"><?= svg_icon('arrow-left') ?> <?= _e('admin.common.back') ?></a>
 </div>
 
 <div class="card">
@@ -20,28 +30,28 @@ $isLocked = $user->isLocked($currentUtc);
             <span class="badge badge-neutral text-mono">@<?= e((string) $user->username) ?> (#<?= (int) $user->id ?>)</span>
 
             <?php if ($user->isManagedExternally()): ?>
-                <span class="badge badge-info" title="Über LDAP verwaltet">LDAP-Konto</span>
+                <span class="badge badge-info" title="<?= _e('admin.users.edit.badge_ldap_title') ?>"><?= _e('admin.users.edit.badge_ldap') ?></span>
             <?php else: ?>
-                <span class="badge badge-neutral">Lokales Konto</span>
+                <span class="badge badge-neutral"><?= _e('admin.users.edit.badge_local') ?></span>
             <?php endif; ?>
 
-            <span class="badge badge-primary"><?= e((string) $user->roleName) ?></span>
+            <span class="badge badge-primary"><?= e($userRoleDisplay) ?></span>
 
             <?php if (!$user->isActive): ?>
-                <span class="badge badge-danger">Deaktiviert</span>
+                <span class="badge badge-danger"><?= _e('admin.common.disabled') ?></span>
             <?php elseif ($isLocked): ?>
-                <span class="badge badge-danger">Gesperrt (<?= (int) $user->failedLoginAttempts ?> Fehlversuche)</span>
+                <span class="badge badge-danger"><?= _e('admin.users.status_locked_attempts', ['count' => (int) $user->failedLoginAttempts]) ?></span>
             <?php elseif ($user->failedLoginAttempts > 0): ?>
-                <span class="badge badge-warning">Aktiv (<?= (int) $user->failedLoginAttempts ?> Fehlversuche)</span>
+                <span class="badge badge-warning"><?= _e('admin.users.status_active_attempts', ['count' => (int) $user->failedLoginAttempts]) ?></span>
             <?php else: ?>
-                <span class="badge badge-success">Aktiv</span>
+                <span class="badge badge-success"><?= _e('admin.common.active') ?></span>
             <?php endif; ?>
         </div>
     </div>
 
     <?php if ($user->isManagedExternally()): ?>
         <div class="alert alert-warning mb-lg">
-            Dieses Konto wird extern über LDAP verwaltet. Kennwörter können hier nicht geändert werden.
+            <?= _e('admin.users.edit.ldap_readonly_notice') ?>
         </div>
     <?php endif; ?>
 
@@ -49,91 +59,94 @@ $isLocked = $user->isLocked($currentUtc);
         <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
 
         <fieldset class="adm-usr-fieldset">
-            <legend class="adm-usr-legend">Stammdaten</legend>
+            <legend class="adm-usr-legend"><?= _e('admin.users.edit.legend_master_data') ?></legend>
 
             <div class="grid-two-col">
                 <div class="form-group">
-                    <label for="first_name">Vorname *</label>
+                    <label for="first_name"><?= _e('admin.users.field_first_name') ?></label>
                     <input type="text" id="first_name" name="first_name" class="form-control" required value="<?= e((string) $user->firstName) ?>">
                 </div>
                 <div class="form-group">
-                    <label for="last_name">Nachname *</label>
+                    <label for="last_name"><?= _e('admin.users.field_last_name') ?></label>
                     <input type="text" id="last_name" name="last_name" class="form-control" required value="<?= e((string) $user->lastName) ?>">
                 </div>
             </div>
 
             <div class="grid-two-col adm-usr-grid-spaced">
                 <div class="form-group">
-                    <label for="username">Benutzername *</label>
+                    <label for="username"><?= _e('admin.users.field_username') ?></label>
                     <input type="text" id="username" name="username" class="form-control" required minlength="3" maxlength="50" value="<?= e((string) $user->username) ?>">
                 </div>
                 <div class="form-group">
-                    <label for="email">E-Mail-Adresse *</label>
+                    <label for="email"><?= _e('admin.users.field_email') ?></label>
                     <input type="email" id="email" name="email" class="form-control" required value="<?= e((string) $user->email) ?>">
                 </div>
             </div>
 
             <div class="grid-two-col adm-usr-grid-spaced">
                 <div class="form-group">
-                    <label for="department">Abteilung / Kostenstelle</label>
-                    <input type="text" id="department" name="department" class="form-control" value="<?= e((string) ($user->department ?? '')) ?>" placeholder="z. B. IT Service Desk">
+                    <label for="department"><?= _e('admin.users.field_department') ?></label>
+                    <input type="text" id="department" name="department" class="form-control" value="<?= e((string) ($user->department ?? '')) ?>" placeholder="<?= _e('admin.users.field_department_ph') ?>">
                 </div>
                 <div class="form-group">
-                    <label for="phone">Telefon</label>
-                    <input type="text" id="phone" name="phone" class="form-control" value="<?= e((string) ($user->phone ?? '')) ?>" placeholder="+49 ...">
+                    <label for="phone"><?= _e('admin.users.field_phone') ?></label>
+                    <input type="text" id="phone" name="phone" class="form-control" value="<?= e((string) ($user->phone ?? '')) ?>" placeholder="<?= _e('admin.users.edit.field_phone_ph') ?>">
                 </div>
             </div>
         </fieldset>
 
         <fieldset class="adm-usr-fieldset">
-            <legend class="adm-usr-legend">Rolle</legend>
+            <legend class="adm-usr-legend"><?= _e('admin.users.edit.legend_role') ?></legend>
 
             <div class="form-group">
-                <label for="role_id">Zugewiesene Rolle *</label>
+                <label for="role_id"><?= _e('admin.users.edit.field_assigned_role') ?></label>
                 <select id="role_id" name="role_id" class="form-control" required>
                     <?php foreach ($roles as $r): ?>
-                        <?php $isPriv = $r->isPrivileged($dualControlSlugs ?? []); ?>
+                        <?php
+                        $isPriv = $r->isPrivileged($dualControlSlugs ?? []);
+                        $localizedRole = $roleNameById[$r->id] ?? (string) $r->name;
+                        ?>
                         <option value="<?= (int) $r->id ?>" <?= $user->roleId === $r->id ? 'selected' : '' ?>>
-                            <?= e((string) $r->name) ?><?= $isPriv ? ' (4-Augen-Freigabe erforderlich)' : '' ?>
+                            <?= $isPriv ? _e('admin.users.edit.role_option_dual_control', ['name' => $localizedRole]) : e($localizedRole) ?>
                         </option>
                     <?php endforeach; ?>
                 </select>
                 <div class="adm-usr-role-hint">
                     <?= svg_icon('shield') ?>
-                    <span>Gekennzeichnete Rollen enthalten geschützte Berechtigungen und werden erst nach Zweitprüfung im 4-Augen-Prinzip aktiv.</span>
+                    <span><?= _e('admin.users.edit.role_dual_control_hint') ?></span>
                 </div>
             </div>
         </fieldset>
 
         <fieldset class="adm-usr-fieldset">
-            <legend class="adm-usr-legend">Kennwort</legend>
+            <legend class="adm-usr-legend"><?= _e('admin.users.edit.legend_password') ?></legend>
 
             <?php if ($user->isManagedExternally()): ?>
                 <div class="form-group">
-                    <label for="password_ldap">Neues Passwort</label>
-                    <input type="text" id="password_ldap" class="form-control" disabled value="Wird über LDAP verwaltet">
+                    <label for="password_ldap"><?= _e('admin.users.edit.field_password_ldap_label') ?></label>
+                    <input type="text" id="password_ldap" class="form-control" disabled value="<?= _e('admin.users.edit.field_password_ldap_value') ?>">
                 </div>
             <?php else: ?>
                 <div class="form-group">
-                    <label for="password">Neues Kennwort vergeben</label>
-                    <input type="password" id="password" name="password" class="form-control" minlength="8" placeholder="Leer lassen für keine Änderung">
+                    <label for="password"><?= _e('admin.users.edit.field_new_password') ?></label>
+                    <input type="password" id="password" name="password" class="form-control" minlength="8" placeholder="<?= _e('admin.users.edit.field_new_password_ph') ?>">
                 </div>
 
                 <div class="form-group adm-usr-grid-spaced">
                     <label class="adm-usr-check-label">
                         <input type="checkbox" name="must_change_password" value="1" <?= $user->mustChangePassword ? 'checked' : '' ?>>
-                        <span>Passwortänderung beim nächsten Anmelden erzwingen</span>
+                        <span><?= _e('admin.users.edit.field_must_change_password') ?></span>
                     </label>
                 </div>
 
                 <?php if ($user->isActive): ?>
                     <div class="adm-usr-reset-panel">
                         <div>
-                            <strong class="adm-usr-reset-title">Kennwortreset per E-Mail</strong>
-                            <span class="adm-usr-reset-desc">Sendet einen sicheren Einmal-Link an <strong><?= e((string) $user->email) ?></strong> zur Kennwortvergabe (Gültigkeit: 24 Std.).</span>
+                            <strong class="adm-usr-reset-title"><?= _e('admin.users.edit.reset_mail_title') ?></strong>
+                            <span class="adm-usr-reset-desc"><?= _e('admin.users.edit.reset_mail_desc_prefix') ?> <strong><?= e((string) $user->email) ?></strong> <?= _e('admin.users.edit.reset_mail_desc_suffix') ?></span>
                         </div>
-                        <button type="submit" form="form-reset-password-mail" class="btn btn-outline btn-sm" data-confirm="Möchtest du wirklich eine Kennwort-Reset-E-Mail an <?= e((string) $user->email) ?> senden?" data-confirm-title="Kennwortreset anfordern" data-confirm-type="primary" data-confirm-btn="E-Mail senden">
-                            <?= svg_icon('key') ?> Kennwortreset per Mail anstoßen
+                        <button type="submit" form="form-reset-password-mail" class="btn btn-outline btn-sm" data-confirm="<?= _e('admin.users.confirm_reset_mail', ['email' => (string) $user->email]) ?>" data-confirm-title="<?= _e('admin.users.confirm_reset_mail_title') ?>" data-confirm-type="primary" data-confirm-btn="<?= _e('admin.users.confirm_reset_mail_btn') ?>">
+                            <?= svg_icon('key') ?> <?= _e('admin.users.edit.btn_send_reset_mail') ?>
                         </button>
                     </div>
                 <?php endif; ?>
@@ -142,25 +155,25 @@ $isLocked = $user->isLocked($currentUtc);
 
         <?php if ($user->failedLoginAttempts > 0 || $user->lockedUntil !== null): ?>
             <fieldset class="adm-usr-fieldset">
-                <legend class="adm-usr-legend">Anmeldesicherheit &amp; Fehlbedienungszähler</legend>
+                <legend class="adm-usr-legend"><?= _e('admin.users.edit.legend_login_security') ?></legend>
 
                 <div class="adm-usr-reset-panel">
                     <div>
-                        <strong class="adm-usr-reset-title">Fehlbedienungszähler zurücksetzen</strong>
+                        <strong class="adm-usr-reset-title"><?= _e('admin.users.edit.reset_failed_title') ?></strong>
                         <span class="adm-usr-reset-desc">
-                            Aktuell erfasste Fehlversuche: <strong><?= (int) $user->failedLoginAttempts ?></strong><?php if ($isLocked && $user->lockedUntil !== null): ?> – Konto vorübergehend gesperrt bis <strong><?= e(\App\Core\View::formatLocal($user->lockedUntil, 'd.m.Y H:i')) ?></strong><?php endif; ?>.
+                            <?= _e('admin.users.edit.failed_attempts_prefix') ?> <strong><?= e(format_number((int) $user->failedLoginAttempts)) ?></strong><?php if ($isLocked && $user->lockedUntil !== null): ?> <?= _e('admin.users.edit.failed_attempts_locked_until') ?> <strong><?= _e('admin.users.edit.locked_until_datetime', ['datetime' => format_datetime($user->lockedUntil)]) ?></strong><?php endif; ?>.
                         </span>
                     </div>
-                    <button type="submit" form="form-reset-failed-logins" class="btn btn-outline btn-sm text-warning" data-confirm="Möchtest du den Fehlbedienungszähler für <?= e((string) $user->username) ?> wirklich auf 0 zurücksetzen und eine eventuelle Kontosperre aufheben?" data-confirm-title="Fehlversuche zurücksetzen" data-confirm-type="warning" data-confirm-btn="Zurücksetzen">
-                        <?= svg_icon('unlock') ?> Fehlversuche zurücksetzen
+                    <button type="submit" form="form-reset-failed-logins" class="btn btn-outline btn-sm text-warning" data-confirm="<?= _e('admin.users.confirm_reset_failed', ['username' => (string) $user->username]) ?>" data-confirm-title="<?= _e('admin.users.confirm_reset_failed_title') ?>" data-confirm-type="warning" data-confirm-btn="<?= _e('admin.common.reset') ?>">
+                        <?= svg_icon('unlock') ?> <?= _e('admin.users.btn_reset_failed') ?>
                     </button>
                 </div>
             </fieldset>
         <?php endif; ?>
 
         <div class="form-actions-end">
-            <a href="/admin/users" class="btn btn-secondary">Abbrechen</a>
-            <button type="submit" class="btn btn-primary">Änderungen speichern</button>
+            <a href="/admin/users" class="btn btn-secondary"><?= _e('admin.common.cancel') ?></a>
+            <button type="submit" class="btn btn-primary"><?= _e('admin.common.save_changes') ?></button>
         </div>
     </form>
 

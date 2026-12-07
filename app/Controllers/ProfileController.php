@@ -6,6 +6,7 @@ namespace App\Controllers;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
+use App\Core\Translator;
 use App\Core\View;
 use App\DTOs\ChangePasswordDto;
 use App\Exceptions\ValidationException;
@@ -26,12 +27,12 @@ final readonly class ProfileController
         $user = $this->userRepository->findById($userId);
 
         if ($user === null) {
-            Session::flash('error', 'Benutzerprofil konnte nicht geladen werden.');
+            Session::flash('error', Translator::trans('portal.messages.profile_load_failed'));
             Response::redirect('/');
         }
 
         View::render('profile/index', [
-            'pageTitle' => 'Mein Profil & Kennwort – ServiceAnker',
+            'pageTitle' => Translator::trans('portal.page_titles.profile'),
             'user'      => $user,
         ]);
     }
@@ -57,7 +58,7 @@ final readonly class ProfileController
             if ($reloaded !== null) {
                 Session::set('auth_password_sig', hash('sha256', $reloaded->passwordHash));
             }
-            Session::flash('success', 'Dein Kennwort wurde erfolgreich aktualisiert.');
+            Session::flash('success', Translator::trans('portal.messages.profile_password_updated'));
             Response::redirect(AuthMiddleware::consumeIntendedUrl('/profile'));
         } catch (ValidationException $e) {
             Session::flash('error', $e->getMessage());

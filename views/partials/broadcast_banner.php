@@ -17,18 +17,18 @@ $banners = $activeBanners ?? [];
                         <span class="badge <?= e($banner->severity->badgeClass()) ?>"><?= e($banner->severity->label()) ?></span>
                         <span class="badge <?= e($banner->status->badgeClass()) ?>"><?= e($banner->status->label()) ?></span>
                         <?php if ($banner->serviceName !== null): ?>
-                            <span class="badge badge-neutral">Dienst: <?= e($banner->serviceName) ?></span>
+                            <span class="badge badge-neutral"><?= _e('portal.broadcast.service_prefix', ['name' => $banner->serviceName]) ?></span>
                         <?php endif; ?>
                     </div>
                     <div class="broadcast-banner-text">
                         <?= nl2br(e($banner->message)) ?>
                     </div>
                     <div class="text-muted broadcast-banner-meta">
-                        Gemeldet seit: <?= e(\App\Core\View::formatLocal($banner->startTime, 'd.m.Y H:i')) ?> Uhr
+                        <?= _e('portal.broadcast.reported_since', ['time' => format_datetime($banner->startTime)]) ?>
                         <?php if ($banner->pauseSla): ?>
-                            &bull; <?= svg_icon('pause') ?> <em>Fristen sind während der Wartung pausiert</em>
+                            &bull; <?= svg_icon('pause') ?> <em><?= _e('portal.broadcast.sla_paused_notice') ?></em>
                         <?php endif; ?>
-                        &bull; <a href="/status">Systemstatus öffnen &rarr;</a>
+                        &bull; <a href="/status"><?= _e('portal.broadcast.open_status_page') ?> &rarr;</a>
                     </div>
                 </div>
 
@@ -36,11 +36,11 @@ $banners = $activeBanners ?? [];
                     <form method="post" action="/status/subscribe" class="d-inline">
                         <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                         <input type="hidden" name="broadcast_id" value="<?= e($banner->id) ?>">
-                        <button type="submit" class="btn btn-sm btn-primary" title="Als Betroffener registrieren und E-Mail-Update bei Lösung erhalten">
-                            <?= svg_icon('bell') ?> Ich bin auch betroffen
+                        <button type="submit" class="btn btn-sm btn-primary" title="<?= _e('portal.broadcast.affected_title') ?>">
+                            <?= svg_icon('bell') ?> <?= _e('portal.broadcast.affected_btn') ?>
                         </button>
                     </form>
-                    <button type="button" class="alert-dismiss-btn" title="Ausblenden" data-dismiss-alert aria-label="Hinweis schließen">
+                    <button type="button" class="alert-dismiss-btn" title="<?= _e('portal.broadcast.dismiss_title') ?>" data-dismiss-alert aria-label="<?= _e('portal.broadcast.dismiss_aria') ?>">
                         <?= svg_icon('x') ?>
                     </button>
                 </div>

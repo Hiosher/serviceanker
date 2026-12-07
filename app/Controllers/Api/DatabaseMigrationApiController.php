@@ -8,6 +8,7 @@ use App\Core\Env;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
+use App\Core\Translator;
 use App\DTOs\Database\GenerateDatabaseGrantsDto;
 use App\Services\DatabaseGrantGeneratorService;
 use App\Services\DatabaseMigrationService;
@@ -44,14 +45,14 @@ final class DatabaseMigrationApiController
     public function startMigration(Request $request): never
     {
         $userId = (int) Session::get('user_id', 0);
-        $reason = (string) ($request->input('reason') ?: 'Live-Datenbankmigration auf externe Unternehmens-Datenbank');
+        $reason = (string) ($request->input('reason') ?: Translator::trans('admin_settings.database.api.default_reason'));
 
         $this->migrationService->setMaintenanceMode(true, $reason, $userId);
 
         Response::jsonSuccess([
             'maintenance' => true,
             'tables'      => $this->migrationService->getTableTransferOrder(),
-            'message'     => 'Wartungsmodus erfolgreich aktiviert. Schreibzugriffe sind für reguläre Benutzer gesperrt.',
+            'message'     => Translator::trans('admin_settings.database.api.maintenance_started'),
         ]);
     }
 
@@ -66,7 +67,7 @@ final class DatabaseMigrationApiController
             $res = $this->migrationService->migrateSchema($config);
             Response::jsonSuccess($res);
         } catch (Throwable $e) {
-            Response::jsonError('Schema-Migration fehlgeschlagen: ' . $e->getMessage(), 500);
+            Response::jsonError(Translator::trans('admin_settings.database.api.schema_failed', ['message' => $e->getMessage()]), 500);
         }
     }
 
@@ -81,14 +82,14 @@ final class DatabaseMigrationApiController
         $limit  = max(1, min(2000, (int) $request->input('limit', 500)));
 
         if ($table === '') {
-            Response::jsonError('Tabellenname ist erforderlich.', 400);
+            Response::jsonError(Translator::trans('admin_settings.database.api.table_required'), 400);
         }
 
         try {
             $res = $this->migrationService->transferChunk($config, $table, $offset, $limit);
             Response::jsonSuccess($res);
         } catch (Throwable $e) {
-            Response::jsonError("Fehler beim Übertragen der Tabelle '{$table}': " . $e->getMessage(), 500);
+            Response::jsonError(Translator::trans('admin_settings.database.api.chunk_error', ['table' => $table, 'message' => $e->getMessage()]), 500);
         }
     }
 
@@ -110,7 +111,7 @@ final class DatabaseMigrationApiController
 
             Response::jsonError($res['message'], 422, ['discrepancies' => $res['discrepancies']]);
         } catch (Throwable $e) {
-            Response::jsonError('Fehler bei der Migration-Finalisierung: ' . $e->getMessage(), 500);
+            Response::jsonError(Translator::trans('admin_settings.database.api.finalize_error', ['message' => $e->getMessage()]), 500);
         }
     }
 
@@ -122,7 +123,7 @@ final class DatabaseMigrationApiController
         $this->migrationService->setMaintenanceMode(false);
         Response::jsonSuccess([
             'maintenance' => false,
-            'message'     => 'Wartungsmodus wurde aufgehoben und der Migrationsvorgang abgebrochen.',
+            'message'     => Translator::trans('admin_settings.database.api.cancelled'),
         ]);
     }
 
@@ -186,7 +187,7 @@ final class DatabaseMigrationApiController
             $result = $this->grantGeneratorService->generateFromDto($dto, $serverSoftware);
             Response::jsonSuccess($result);
         } catch (Throwable $e) {
-            Response::jsonError('Fehler bei der Grant-Generierung: ' . $e->getMessage(), 400);
+            Response::jsonError(Translator::trans('admin_settings.database.api.grants_error', ['message' => $e->getMessage()]), 400);
         }
     }
 
@@ -220,7 +221,7 @@ final class DatabaseMigrationApiController
                 'checks'             => $checks,
             ]);
         } catch (Throwable $e) {
-            Response::jsonError('Fehler bei der Härtungsprüfung: ' . $e->getMessage(), 500);
+            Response::jsonError(Translator::trans('admin_settings.database.api.verify_error', ['message' => $e->getMessage()]), 500);
         }
     }
 
@@ -241,7 +242,7 @@ final class DatabaseMigrationApiController
 
         $driver = strtolower(trim((string) ($src['driver'] ?? 'mysql')));
         if (!in_array($driver, ['mysql', 'pgsql', 'sqlsrv'], true)) {
-            Response::jsonError('Nicht unterstützter Datenbank-Treiber. Erlaubt sind ausschließlich mysql, pgsql und sqlsrv.', 400);
+            Response::jsonError(Translator::trans('admin_settings.database.api.unsupported_driver'), 400);
         }
 
         return [

@@ -70,7 +70,21 @@ enum AiTask: string
         };
     }
 
-    public function defaultSystemPrompt(): string
+    public function defaultSystemPrompt(?string $locale = null): string
+    {
+        $key = 'ai.prompts.' . $this->value;
+        $translated = \App\Core\Translator::trans($key, [], $locale);
+        if ($translated !== $key && trim($translated) !== '') {
+            return $translated;
+        }
+
+        return $this->legacyDefaultSystemPrompt();
+    }
+
+    /**
+     * Unveränderte Werksvorgabe vor F-074 (zur Erkennung unmodifizierter Migrations-Einträge in der DB).
+     */
+    public function legacyDefaultSystemPrompt(): string
     {
         return match ($this) {
             self::SMART_SEARCH => 'Du bist ein ITIL-Klassifikationsassistent. Analysiere das Anliegen des Anwenders und gib prägnante Suchbegriffe und den ITIL-Typ (incident oder service_request) als kompaktes JSON im Format {"intent":"incident|service_request","keywords":["wort1","wort2"]} zurück.',
@@ -93,12 +107,12 @@ enum AiTask: string
     public function supportedVariables(): array
     {
         return match ($this) {
-            self::SMART_SEARCH   => ['{{query}}'],
-            self::TICKET_REPLY   => ['{{ticket_title}}', '{{customer_name}}', '{{history}}', '{{kb_articles}}', '{{agent_notes}}'],
-            self::TICKET_SUMMARY => ['{{ticket_title}}', '{{history}}'],
-            self::TICKET_TRIAGE  => ['{{ticket_title}}', '{{ticket_description}}', '{{available_categories}}'],
-            self::KB_DRAFT       => ['{{ticket_title}}', '{{ticket_description}}', '{{resolution_notes}}'],
-            self::PROCUREMENT_DOC_ANALYSIS => ['{{target_schema}}', '{{vendor_documents}}', '{{application_name}}'],
+            self::SMART_SEARCH   => ['{{query}}', '{{language}}'],
+            self::TICKET_REPLY   => ['{{ticket_title}}', '{{customer_name}}', '{{history}}', '{{kb_articles}}', '{{agent_notes}}', '{{language}}'],
+            self::TICKET_SUMMARY => ['{{ticket_title}}', '{{history}}', '{{language}}'],
+            self::TICKET_TRIAGE  => ['{{ticket_title}}', '{{ticket_description}}', '{{available_categories}}', '{{language}}'],
+            self::KB_DRAFT       => ['{{ticket_title}}', '{{ticket_description}}', '{{resolution_notes}}', '{{language}}'],
+            self::PROCUREMENT_DOC_ANALYSIS => ['{{target_schema}}', '{{vendor_documents}}', '{{application_name}}', '{{language}}'],
         };
     }
 }

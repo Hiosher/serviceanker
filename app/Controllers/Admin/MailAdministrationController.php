@@ -4,10 +4,14 @@ declare(strict_types=1);
 
 namespace App\Controllers\Admin;
 
+use App\Core\LocaleContext;
+use App\Core\LocaleRegistry;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
+use App\Core\Translator;
 use App\Core\View;
+use App\DTOs\LocaleManifestDto;
 use App\DTOs\SaveEmailNotificationTemplateDto;
 use App\DTOs\SaveGlobalMailSettingsDto;
 use App\DTOs\SaveMailCenterProfileDto;
@@ -16,6 +20,7 @@ use App\Exceptions\ValidationException;
 use App\Repositories\MailAccountRepository;
 use App\Repositories\ServiceCenterRepository;
 use App\Services\EmailTemplateService;
+use App\Services\LocaleService;
 use App\Services\MailAdministrationService;
 use App\Services\MailMonitorService;
 use Throwable;
@@ -28,11 +33,12 @@ final readonly class MailAdministrationController
         private MailAccountRepository $mailAccountRepository,
         private ServiceCenterRepository $serviceCenterRepository,
         private EmailTemplateService $emailTemplateService,
+        private ?LocaleService $localeService = null,
     ) {}
 
     public function index(Request $request): void
     {
-        $userId   = (int) (Session::get('user_id') ?? 1);
+        $userId   = (int) (Session::get('user_id') ?? 0);
         $userRole = (string) (Session::get('role_slug') ?? 'agent');
 
         $canManageMail     = Session::hasPermission('mail.manage') && $userRole !== 'revisor';
@@ -146,8 +152,18 @@ final readonly class MailAdministrationController
             $templateScopeCenterId = $allowedCenterIds[0] ?? null;
         }
 
+        $availableTemplateLocales = $this->resolveAvailableTemplateLocales();
+        $templateLocaleRaw        = (string) $request->input('tpl_locale', (string) $request->input('locale', ''));
+        $templateLocale           = $this->resolveTemplateLocale($templateLocaleRaw, $availableTemplateLocales);
+        if (!isset($availableTemplateLocales[$templateLocale])) {
+            $manifest = LocaleRegistry::get($templateLocale);
+            if ($manifest !== null) {
+                $availableTemplateLocales[$templateLocale] = $manifest;
+            }
+        }
+
         $templateGroups = $canViewTemplates
-            ? $this->emailTemplateService->getTemplatesOverview($templateScopeCenterId, true)
+            ? $this->emailTemplateService->getTemplatesOverview($templateScopeCenterId, true, $templateLocale)
             : [];
         $templateCount = 0;
         foreach ($templateGroups as $group) {
@@ -155,35 +171,37 @@ final readonly class MailAdministrationController
         }
 
         View::render('admin/mail/index', [
-            'pageTitle'             => 'Zentrale E-Mail-Administration – ServiceAnker',
-            'activeTab'             => $activeTab,
-            'queueSubtab'           => $queueSubtab,
-            'stats'                 => $stats,
-            'accounts'              => $accounts,
-            'serviceCenters'        => $serviceCenters,
-            'centerProfiles'        => $centerProfiles,
-            'profilesByCenterId'    => $profilesByCenterId,
-            'globalSettings'        => $globalSettings,
-            'queueItems'            => $queueItems,
-            'ingestLogs'            => $ingestLogs,
-            'allowedCenters'        => $allowedCenters,
-            'serviceCenterId'       => $serviceCenterId,
-            'rawStatus'             => $rawStatus,
-            'actionTaken'           => $actionTaken,
-            'search'                => $search,
-            'page'                  => $page,
-            'totalPages'            => $totalPages,
-            'totalItems'            => $totalItems,
-            'userRole'              => $userRole,
-            'canManageMail'         => $canManageMail,
-            'canManageAccounts'     => $canManageAccounts,
-            'canViewAccounts'       => $canViewAccounts,
-            'canViewMonitor'        => $canViewMonitor,
-            'canManageQueue'        => $canManageQueue,
-            'canViewTemplates'      => $canViewTemplates,
-            'templateGroups'        => $templateGroups,
-            'templateCount'         => $templateCount,
-            'templateScopeCenterId' => $templateScopeCenterId,
+            'pageTitle'                => Translator::trans('emails.admin.page_title'),
+            'activeTab'                => $activeTab,
+            'queueSubtab'              => $queueSubtab,
+            'stats'                    => $stats,
+            'accounts'                 => $accounts,
+            'serviceCenters'           => $serviceCenters,
+            'centerProfiles'           => $centerProfiles,
+            'profilesByCenterId'       => $profilesByCenterId,
+            'globalSettings'           => $globalSettings,
+            'queueItems'               => $queueItems,
+            'ingestLogs'               => $ingestLogs,
+            'allowedCenters'           => $allowedCenters,
+            'serviceCenterId'          => $serviceCenterId,
+            'rawStatus'                => $rawStatus,
+            'actionTaken'              => $actionTaken,
+            'search'                   => $search,
+            'page'                     => $page,
+            'totalPages'               => $totalPages,
+            'totalItems'               => $totalItems,
+            'userRole'                 => $userRole,
+            'canManageMail'            => $canManageMail,
+            'canManageAccounts'        => $canManageAccounts,
+            'canViewAccounts'          => $canViewAccounts,
+            'canViewMonitor'           => $canViewMonitor,
+            'canManageQueue'           => $canManageQueue,
+            'canViewTemplates'         => $canViewTemplates,
+            'templateGroups'           => $templateGroups,
+            'templateCount'            => $templateCount,
+            'templateScopeCenterId'    => $templateScopeCenterId,
+            'templateLocale'           => $templateLocale,
+            'availableTemplateLocales' => $availableTemplateLocales,
         ]);
     }
 
@@ -198,14 +216,14 @@ final readonly class MailAdministrationController
         $center   = $this->serviceCenterRepository->findById($centerId);
 
         if ($center === null) {
-            Response::abort($request, 404, 'Service-Center nicht gefunden.');
+            Response::abort($request, 404, Translator::trans('emails.admin.messages.service_center_not_found'));
         }
 
         $profile  = $this->mailAdminService->getCenterProfile($centerId);
         $accounts = $this->mailAccountRepository->findAll();
 
         View::render('admin/mail/center_profile_edit', [
-            'pageTitle' => "Mail-Profil: {$center->name} – ServiceAnker",
+            'pageTitle' => Translator::trans('emails.admin.center_profile_page_title', ['center' => $center->name]),
             'center'    => $center,
             'profile'   => $profile,
             'accounts'  => $accounts,
@@ -218,10 +236,10 @@ final readonly class MailAdministrationController
         $center   = $this->serviceCenterRepository->findById($centerId);
 
         if ($center === null) {
-            Response::abort($request, 404, 'Service-Center nicht gefunden.');
+            Response::abort($request, 404, Translator::trans('emails.admin.messages.service_center_not_found'));
         }
 
-        $userId    = (int) (Session::get('user_id') ?? 1);
+        $userId    = (int) (Session::get('user_id') ?? 0);
         $ipAddress = (string) ($request->server['REMOTE_ADDR'] ?? '127.0.0.1');
         $userAgent = (string) ($request->server['HTTP_USER_AGENT'] ?? 'WebGUI');
 
@@ -236,19 +254,19 @@ final readonly class MailAdministrationController
             emailSignatureHtml:       trim((string) $request->input('email_signature_html', '')) ?: null,
             emailSignatureText:       trim((string) $request->input('email_signature_text', '')) ?: null,
             autoReplyEnabled:         $request->input('auto_reply_enabled') === '1',
-            autoReplySubjectTemplate: trim((string) $request->input('auto_reply_subject_template', '')) ?: 'Eingangsbestätigung: [{ticket_number}] {subject}',
+            autoReplySubjectTemplate: trim((string) $request->input('auto_reply_subject_template', '')) ?: Translator::trans('emails.admin.center_edit.subject_default'),
             autoReplyBodyTemplate:    trim((string) $request->input('auto_reply_body_template', '')) ?: null,
         );
 
         try {
             $this->mailAdminService->saveCenterProfile($dto, $userId, $ipAddress, $userAgent);
-            Session::flash('success', "Das E-Mail-Profil für Service-Center '{$center->name}' wurde erfolgreich gespeichert.");
+            Session::flash('success', Translator::trans('emails.admin.messages.center_profile_saved', ['center' => $center->name]));
             Response::redirect('/admin/mail?tab=center-profiles');
         } catch (ValidationException $e) {
             Session::flash('error', $e->getMessage());
             Response::redirect("/admin/mail/center-profiles/{$centerId}/edit");
         } catch (Throwable $e) {
-            Session::flash('error', 'Fehler beim Speichern des Profils: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('emails.admin.messages.center_profile_save_error', ['message' => $e->getMessage()]));
             Response::redirect("/admin/mail/center-profiles/{$centerId}/edit");
         }
     }
@@ -260,7 +278,7 @@ final readonly class MailAdministrationController
 
     public function saveSettings(Request $request): void
     {
-        $userId    = (int) (Session::get('user_id') ?? 1);
+        $userId    = (int) (Session::get('user_id') ?? 0);
         $ipAddress = (string) ($request->server['REMOTE_ADDR'] ?? '127.0.0.1');
         $userAgent = (string) ($request->server['HTTP_USER_AGENT'] ?? 'WebGUI');
 
@@ -278,13 +296,13 @@ final readonly class MailAdministrationController
 
         try {
             $this->mailAdminService->saveGlobalSettings($dto, $userId, $ipAddress, $userAgent);
-            Session::flash('success', 'Die globalen Mailing-Einstellungen wurden erfolgreich aktualisiert.');
+            Session::flash('success', Translator::trans('emails.admin.messages.settings_saved'));
             Response::redirect('/admin/mail?tab=settings');
         } catch (ValidationException $e) {
             Session::flash('error', $e->getMessage());
             Response::redirect('/admin/mail?tab=settings');
         } catch (Throwable $e) {
-            Session::flash('error', 'Fehler beim Speichern der Einstellungen: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('emails.admin.messages.settings_save_error', ['message' => $e->getMessage()]));
             Response::redirect('/admin/mail?tab=settings');
         }
     }
@@ -294,10 +312,10 @@ final readonly class MailAdministrationController
         $key      = (string) $request->param('key');
         $template = SystemEmailTemplate::tryFrom($key);
         if ($template === null) {
-            Response::abort($request, 404, 'E-Mail-Vorlage nicht gefunden.');
+            Response::abort($request, 404, Translator::trans('emails.admin.messages.template_not_found'));
         }
 
-        $userId   = (int) (Session::get('user_id') ?? 1);
+        $userId   = (int) (Session::get('user_id') ?? 0);
         $userRole = (string) (Session::get('role_slug') ?? 'agent');
 
         $scRaw           = (string) $request->input('sc', '');
@@ -311,21 +329,32 @@ final readonly class MailAdministrationController
         if ($serviceCenterId !== null) {
             $serviceCenter = $this->serviceCenterRepository->findById($serviceCenterId);
             if ($serviceCenter === null) {
-                Response::abort($request, 404, 'Service-Center nicht gefunden.');
+                Response::abort($request, 404, Translator::trans('emails.admin.messages.service_center_not_found'));
+            }
+        }
+
+        $availableTemplateLocales = $this->resolveAvailableTemplateLocales();
+        $templateLocale           = $this->resolveTemplateLocale((string) $request->input('locale', ''), $availableTemplateLocales);
+        if (!isset($availableTemplateLocales[$templateLocale])) {
+            $manifest = LocaleRegistry::get($templateLocale);
+            if ($manifest !== null) {
+                $availableTemplateLocales[$templateLocale] = $manifest;
             }
         }
 
         $canEditScope = $this->canEditTemplateScope($userId, $userRole, $serviceCenterId);
-        $resolved     = $this->emailTemplateService->resolveEffectiveTemplate($template, $serviceCenterId);
+        $resolved     = $this->emailTemplateService->resolveEffectiveTemplate($template, $serviceCenterId, $templateLocale);
 
         View::render('admin/mail/template_edit', [
-            'pageTitle'       => "Vorlage: {$template->label()} – ServiceAnker",
-            'template'        => $template,
-            'resolved'        => $resolved,
-            'serviceCenterId' => $serviceCenterId,
-            'serviceCenter'   => $serviceCenter,
-            'canEditScope'    => $canEditScope,
-            'placeholders'    => $template->placeholders(),
+            'pageTitle'                => Translator::trans('emails.admin.template_edit_page_title', ['template' => $template->label()]),
+            'template'                 => $template,
+            'resolved'                 => $resolved,
+            'serviceCenterId'          => $serviceCenterId,
+            'serviceCenter'            => $serviceCenter,
+            'canEditScope'             => $canEditScope,
+            'placeholders'             => $template->placeholders(),
+            'templateLocale'           => $templateLocale,
+            'availableTemplateLocales' => $availableTemplateLocales,
         ]);
     }
 
@@ -334,10 +363,10 @@ final readonly class MailAdministrationController
         $key      = (string) $request->param('key');
         $template = SystemEmailTemplate::tryFrom($key);
         if ($template === null) {
-            Response::abort($request, 404, 'E-Mail-Vorlage nicht gefunden.');
+            Response::abort($request, 404, Translator::trans('emails.admin.messages.template_not_found'));
         }
 
-        $userId    = (int) (Session::get('user_id') ?? 1);
+        $userId    = (int) (Session::get('user_id') ?? 0);
         $userRole  = (string) (Session::get('role_slug') ?? 'agent');
         $ipAddress = (string) ($request->server['REMOTE_ADDR'] ?? '127.0.0.1');
         $userAgent = (string) ($request->server['HTTP_USER_AGENT'] ?? 'WebGUI');
@@ -346,11 +375,14 @@ final readonly class MailAdministrationController
         $serviceCenterId = ($scRaw !== '' && ctype_digit($scRaw) && (int) $scRaw > 0) ? (int) $scRaw : null;
 
         if (!$this->canEditTemplateScope($userId, $userRole, $serviceCenterId)) {
-            Response::abort($request, 403, 'Keine Berechtigung zum Bearbeiten dieser E-Mail-Vorlage.');
+            Response::abort($request, 403, Translator::trans('emails.admin.messages.template_edit_forbidden'));
         }
 
-        $redirectBase = '/admin/mail?tab=templates' . ($serviceCenterId !== null ? '&tpl_sc=' . $serviceCenterId : '');
-        $editUrl      = '/admin/mail/templates/' . rawurlencode($template->value) . '/edit' . ($serviceCenterId !== null ? '?sc=' . $serviceCenterId : '');
+        $availableTemplateLocales = $this->resolveAvailableTemplateLocales();
+        $templateLocale           = $this->resolveTemplateLocale((string) $request->input('locale', ''), $availableTemplateLocales);
+
+        $redirectBase = $this->buildTemplatesOverviewUrl($serviceCenterId, $templateLocale);
+        $editUrl      = $this->buildTemplateEditUrl($template, $serviceCenterId, $templateLocale);
 
         $dto = new SaveEmailNotificationTemplateDto(
             templateKey:     $template,
@@ -358,17 +390,21 @@ final readonly class MailAdministrationController
             subjectTemplate: (string) $request->input('subject_template', ''),
             bodyTemplate:    (string) $request->input('body_template', ''),
             isActive:        $template->isMandatory() || $request->input('is_active') === '1',
+            locale:          $templateLocale,
         );
 
         try {
             $this->emailTemplateService->saveTemplate($dto, $userId, $ipAddress, $userAgent);
-            Session::flash('success', "Die E-Mail-Vorlage '{$template->label()}' wurde erfolgreich gespeichert.");
+            Session::flash('success', Translator::trans('emails.admin.messages.template_saved', [
+                'template' => $template->label(),
+                'locale'   => strtoupper($templateLocale),
+            ]));
             Response::redirect($redirectBase);
         } catch (ValidationException $e) {
             Session::flash('error', $e->getMessage());
             Response::redirect($editUrl);
         } catch (Throwable $e) {
-            Session::flash('error', 'Fehler beim Speichern der Vorlage: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('emails.admin.messages.template_save_error', ['message' => $e->getMessage()]));
             Response::redirect($editUrl);
         }
     }
@@ -378,10 +414,10 @@ final readonly class MailAdministrationController
         $key      = (string) $request->param('key');
         $template = SystemEmailTemplate::tryFrom($key);
         if ($template === null) {
-            Response::abort($request, 404, 'E-Mail-Vorlage nicht gefunden.');
+            Response::abort($request, 404, Translator::trans('emails.admin.messages.template_not_found'));
         }
 
-        $userId    = (int) (Session::get('user_id') ?? 1);
+        $userId    = (int) (Session::get('user_id') ?? 0);
         $userRole  = (string) (Session::get('role_slug') ?? 'agent');
         $ipAddress = (string) ($request->server['REMOTE_ADDR'] ?? '127.0.0.1');
         $userAgent = (string) ($request->server['HTTP_USER_AGENT'] ?? 'WebGUI');
@@ -390,26 +426,103 @@ final readonly class MailAdministrationController
         $serviceCenterId = ($scRaw !== '' && ctype_digit($scRaw) && (int) $scRaw > 0) ? (int) $scRaw : null;
 
         if (!$this->canEditTemplateScope($userId, $userRole, $serviceCenterId)) {
-            Response::abort($request, 403, 'Keine Berechtigung zum Zurücksetzen dieser E-Mail-Vorlage.');
+            Response::abort($request, 403, Translator::trans('emails.admin.messages.template_reset_forbidden'));
         }
 
-        $redirectBase = '/admin/mail?tab=templates' . ($serviceCenterId !== null ? '&tpl_sc=' . $serviceCenterId : '');
+        $availableTemplateLocales = $this->resolveAvailableTemplateLocales();
+        $templateLocale           = $this->resolveTemplateLocale((string) $request->input('locale', ''), $availableTemplateLocales);
+        $redirectBase             = $this->buildTemplatesOverviewUrl($serviceCenterId, $templateLocale);
 
         try {
-            $deleted = $this->emailTemplateService->resetTemplate($template, $serviceCenterId, $userId, $ipAddress, $userAgent);
+            $deleted = $this->emailTemplateService->resetTemplate(
+                $template,
+                $serviceCenterId,
+                $userId,
+                $ipAddress,
+                $userAgent,
+                $templateLocale,
+            );
             if ($deleted) {
-                $msg = $serviceCenterId !== null
-                    ? "Die Service-Center-Überschreibung für '{$template->label()}' wurde entfernt. Es gilt wieder die globale Vorlage."
-                    : "Die Vorlage '{$template->label()}' wurde auf den Systemstandard zurückgesetzt.";
-                Session::flash('success', $msg);
+                $msgKey = $serviceCenterId !== null
+                    ? 'emails.admin.messages.template_reset_center'
+                    : 'emails.admin.messages.template_reset_global';
+                Session::flash('success', Translator::trans($msgKey, [
+                    'template' => $template->label(),
+                    'locale'   => strtoupper($templateLocale),
+                ]));
             } else {
-                Session::flash('info', 'Für diese Ebene war keine individuelle Anpassung hinterlegt.');
+                Session::flash('info', Translator::trans('emails.admin.messages.template_reset_none'));
             }
             Response::redirect($redirectBase);
         } catch (Throwable $e) {
-            Session::flash('error', 'Fehler beim Zurücksetzen der Vorlage: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('emails.admin.messages.template_reset_error', ['message' => $e->getMessage()]));
             Response::redirect($redirectBase);
         }
+    }
+
+    /**
+     * @return array<string, LocaleManifestDto>
+     */
+    private function resolveAvailableTemplateLocales(): array
+    {
+        try {
+            $service = $this->localeService ?? new LocaleService();
+            $enabled = $service->getEnabledManifests();
+            if ($enabled !== []) {
+                return $enabled;
+            }
+        } catch (Throwable) {
+            // Fallback auf alle installierten Sprachpakete
+        }
+
+        $installed = LocaleRegistry::all();
+        if ($installed !== []) {
+            return $installed;
+        }
+
+        $fallback = LocaleRegistry::defaultFallbackManifest();
+        return [$fallback->code => $fallback];
+    }
+
+    /**
+     * @param array<string, LocaleManifestDto> $availableManifests
+     */
+    private function resolveTemplateLocale(string $rawLocale, array $availableManifests): string
+    {
+        $clean = trim($rawLocale);
+        if ($clean !== '' && LocaleRegistry::isValidCode($clean)) {
+            if (isset($availableManifests[$clean]) || LocaleRegistry::has($clean)) {
+                return $clean;
+            }
+        }
+
+        $current = LocaleContext::current();
+        if (isset($availableManifests[$current])) {
+            return $current;
+        }
+
+        $first = array_key_first($availableManifests);
+        return is_string($first) ? $first : LocaleRegistry::DEFAULT_FALLBACK_LOCALE;
+    }
+
+    private function buildTemplatesOverviewUrl(?int $serviceCenterId, string $locale): string
+    {
+        $query = ['tab' => 'templates', 'tpl_locale' => $locale];
+        if ($serviceCenterId !== null) {
+            $query['tpl_sc'] = $serviceCenterId;
+        }
+
+        return '/admin/mail?' . http_build_query($query);
+    }
+
+    private function buildTemplateEditUrl(SystemEmailTemplate $template, ?int $serviceCenterId, string $locale): string
+    {
+        $query = ['locale' => $locale];
+        if ($serviceCenterId !== null) {
+            $query['sc'] = $serviceCenterId;
+        }
+
+        return '/admin/mail/templates/' . rawurlencode($template->value) . '/edit?' . http_build_query($query);
     }
 
     private function canEditTemplateScope(int $userId, string $userRole, ?int $serviceCenterId): bool

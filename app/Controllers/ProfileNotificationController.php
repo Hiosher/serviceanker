@@ -7,6 +7,7 @@ namespace App\Controllers;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
+use App\Core\Translator;
 use App\Core\View;
 use App\DTOs\SaveNotificationPreferencesDto;
 use App\Enums\NotificationPreset;
@@ -26,14 +27,14 @@ final readonly class ProfileNotificationController
         $user = $this->userRepository->findById($userId);
 
         if ($user === null) {
-            Session::flash('error', 'Benutzerprofil konnte nicht geladen werden.');
+            Session::flash('error', Translator::trans('portal.messages.profile_load_failed'));
             Response::redirect('/');
         }
 
         $preferencesDto = $this->preferenceService->getPreferencesForUser($userId);
 
         View::render('profile/notifications', [
-            'pageTitle'      => 'Benachrichtigungs-Präferenzen – ServiceAnker',
+            'pageTitle'      => Translator::trans('portal.page_titles.profile_notifications'),
             'user'           => $user,
             'preferencesDto' => $preferencesDto,
             'presets'        => NotificationPreset::cases(),
@@ -46,7 +47,7 @@ final readonly class ProfileNotificationController
         $user = $this->userRepository->findById($userId);
 
         if ($user === null) {
-            Session::flash('error', 'Benutzerprofil konnte nicht geladen werden.');
+            Session::flash('error', Translator::trans('portal.messages.profile_load_failed'));
             Response::redirect('/profile');
         }
 
@@ -82,7 +83,7 @@ final readonly class ProfileNotificationController
 
         $this->preferenceService->savePreferences($dto);
 
-        Session::flash('success', 'Deine Benachrichtigungs-Präferenzen wurden erfolgreich aktualisiert.');
+        Session::flash('success', Translator::trans('portal.messages.notifications_saved'));
         Response::redirect('/profile/notifications');
     }
 }

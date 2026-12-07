@@ -123,49 +123,49 @@ final class DemoMode
             'requester' => [
                 'username'    => 'requester',
                 'role_slug'   => 'requester',
-                'label'       => 'Melder (Requester)',
-                'short_label' => 'Melder',
-                'description' => 'Self-Service-Portal, Katalog & eigene Aufträge',
+                'label'       => Translator::trans('portal.demo.roles.requester.label'),
+                'short_label' => Translator::trans('portal.demo.roles.requester.short_label'),
+                'description' => Translator::trans('portal.demo.roles.requester.description'),
                 'badge_class' => 'badge-neutral',
             ],
             'agent' => [
                 'username'    => 'agent',
                 'role_slug'   => 'agent',
-                'label'       => 'Bearbeiter (Agent)',
-                'short_label' => 'Bearbeiter',
-                'description' => 'Tickets, CMDB-Assets, Changes & Wissen',
+                'label'       => Translator::trans('portal.demo.roles.agent.label'),
+                'short_label' => Translator::trans('portal.demo.roles.agent.short_label'),
+                'description' => Translator::trans('portal.demo.roles.agent.description'),
                 'badge_class' => 'badge-info',
             ],
             'teamlead' => [
                 'username'    => 'teamlead',
                 'role_slug'   => 'teamlead',
-                'label'       => 'Teamleitung',
-                'short_label' => 'Teamleitung',
-                'description' => 'Queues, SLA-Steuerung, Eskalationen & KPIs',
+                'label'       => Translator::trans('portal.demo.roles.teamlead.label'),
+                'short_label' => Translator::trans('portal.demo.roles.teamlead.short_label'),
+                'description' => Translator::trans('portal.demo.roles.teamlead.description'),
                 'badge_class' => 'badge-primary',
             ],
             'approver' => [
                 'username'    => 'approver',
                 'role_slug'   => 'approver',
-                'label'       => 'Genehmiger (CAB)',
-                'short_label' => 'Genehmiger',
-                'description' => 'Freigaben für Changes, Workflows & Beschaffung',
+                'label'       => Translator::trans('portal.demo.roles.approver.label'),
+                'short_label' => Translator::trans('portal.demo.roles.approver.short_label'),
+                'description' => Translator::trans('portal.demo.roles.approver.description'),
                 'badge_class' => 'badge-warning',
             ],
             'revisor' => [
                 'username'    => 'revisor',
                 'role_slug'   => 'revisor',
-                'label'       => 'IT-Revisor (nur Lesen)',
-                'short_label' => 'Revisor',
-                'description' => 'Prüfmodus mit vollständigem Audit-Trail',
+                'label'       => Translator::trans('portal.demo.roles.revisor.label'),
+                'short_label' => Translator::trans('portal.demo.roles.revisor.short_label'),
+                'description' => Translator::trans('portal.demo.roles.revisor.description'),
                 'badge_class' => 'badge-revisor',
             ],
             'admin' => [
                 'username'    => 'admin',
                 'role_slug'   => 'admin',
-                'label'       => 'Administrator',
-                'short_label' => 'Admin',
-                'description' => 'Module, Vorlagen, Governance & Einstellungen',
+                'label'       => Translator::trans('portal.demo.roles.admin.label'),
+                'short_label' => Translator::trans('portal.demo.roles.admin.short_label'),
+                'description' => Translator::trans('portal.demo.roles.admin.description'),
                 'badge_class' => 'badge-danger',
             ],
         ];
@@ -343,8 +343,8 @@ final class DemoMode
 
     public static function resetScheduleLabel(): string
     {
-        $label = trim((string) Env::get('DEMO_RESET_SCHEDULE_LABEL', 'täglich um 03:00 Uhr'));
-        return $label !== '' ? $label : 'täglich um 03:00 Uhr';
+        $configured = trim((string) Env::get('DEMO_RESET_SCHEDULE_LABEL', ''));
+        return $configured !== '' ? $configured : Translator::trans('portal.demo.reset_schedule_default');
     }
 
     public static function homepageUrl(): string

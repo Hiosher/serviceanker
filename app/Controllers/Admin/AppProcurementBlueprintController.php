@@ -7,6 +7,7 @@ use App\Core\Database;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
+use App\Core\Translator;
 use App\Core\View;
 use App\DTOs\Procurement\SaveProcurementBlueprintDto;
 use App\Enums\ProcurementDocumentCategory;
@@ -57,7 +58,7 @@ final readonly class AppProcurementBlueprintController
         $blueprints = $this->blueprintService->getAllBlueprints(false);
 
         View::render('admin/procurement_blueprints/index', [
-            'pageTitle'  => 'Prozess-Blueprints (Anwendungsbeschaffung) – ServiceAnker',
+            'pageTitle'  => Translator::trans('procurement.titles.blueprints_index'),
             'blueprints' => $blueprints,
         ]);
     }
@@ -76,7 +77,7 @@ final readonly class AppProcurementBlueprintController
                 $src = $this->blueprintService->getBlueprintById($cloneFromId);
                 $sourceBlueprint = new \App\Models\AppProcurementBlueprint(
                     id:                     0,
-                    name:                   $src->name . ' (Kopie)',
+                    name:                   Translator::trans('procurement.common.copy_suffix', ['name' => $src->name]),
                     slug:                   $src->slug . '-copy',
                     description:            $src->description,
                     icon:                   $src->icon,
@@ -98,8 +99,8 @@ final readonly class AppProcurementBlueprintController
 
         View::render('admin/procurement_blueprints/form', [
             'pageTitle'               => $sourceBlueprint !== null
-                ? 'Blueprint klonen: ' . $sourceBlueprint->name . ' – ServiceAnker'
-                : 'Neuen Beschaffungs-Blueprint erstellen – ServiceAnker',
+                ? Translator::trans('procurement.titles.blueprints_clone', ['name' => $sourceBlueprint->name])
+                : Translator::trans('procurement.titles.blueprints_create'),
             'isEdit'                  => false,
             'blueprint'               => $sourceBlueprint,
             'defaultGovernanceSchema' => AppProcurementBlueprintService::getDefaultGovernanceFormSchema(),
@@ -132,13 +133,16 @@ final readonly class AppProcurementBlueprintController
                 $request->userAgent()
             );
 
-            Session::flash('success', "Blueprint wurde als „{$cloned->name}“ ({$cloned->slug}) geklont. Du kannst den neuen Prozess nun anpassen.");
+            Session::flash('success', Translator::trans('procurement.messages.blueprint_cloned', [
+                'name' => $cloned->name,
+                'slug' => $cloned->slug,
+            ]));
             Response::redirect('/admin/app-procurement/blueprints/' . $cloned->id . '/edit');
         } catch (NotFoundException $e) {
             Session::flash('error', $e->getMessage());
             Response::redirect('/admin/app-procurement/blueprints');
         } catch (Throwable $e) {
-            Session::flash('error', 'Fehler beim Klonen des Blueprints: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('procurement.messages.blueprint_clone_error', ['error' => $e->getMessage()]));
             Response::redirect('/admin/app-procurement/blueprints');
         }
     }
@@ -153,7 +157,7 @@ final readonly class AppProcurementBlueprintController
             $positions      = $this->irmRepository->findAllPositions(true);
 
             View::render('admin/procurement_blueprints/form', [
-                'pageTitle'               => 'Blueprint bearbeiten: ' . $blueprint->name . ' – ServiceAnker',
+                'pageTitle'               => Translator::trans('procurement.titles.blueprints_edit', ['name' => $blueprint->name]),
                 'isEdit'                  => true,
                 'blueprint'               => $blueprint,
                 'defaultGovernanceSchema' => AppProcurementBlueprintService::getDefaultGovernanceFormSchema(),
@@ -259,13 +263,13 @@ final readonly class AppProcurementBlueprintController
                 $request->userAgent()
             );
 
-            Session::flash('success', "Prozess-Blueprint „{$saved->name}“ wurde erfolgreich gespeichert.");
+            Session::flash('success', Translator::trans('procurement.messages.blueprint_saved', ['name' => $saved->name]));
             Response::redirect('/admin/app-procurement/blueprints');
         } catch (ValidationException $e) {
             Session::flash('error', $e->getMessage());
             Response::redirect($id !== null ? "/admin/app-procurement/blueprints/{$id}/edit" : '/admin/app-procurement/blueprints/create');
         } catch (Throwable $e) {
-            Session::flash('error', 'Fehler beim Speichern des Blueprints: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('procurement.messages.blueprint_save_error', ['error' => $e->getMessage()]));
             Response::redirect('/admin/app-procurement/blueprints');
         }
     }

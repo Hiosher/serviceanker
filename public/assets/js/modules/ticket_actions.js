@@ -3,6 +3,7 @@
  * Steuerung der fixen Aktions-Fußzeile, Drawers für Folgeangaben & Zuweisung-Shortcuts
  * sowie einklappbare Verlaufseinträge (Collapsible Comment Stream).
  */
+import { t } from './i18n.js';
 
 export function initCommentCollapsibles() {
     const stream = document.getElementById('ticket-comment-stream');
@@ -26,7 +27,9 @@ export function initCommentCollapsibles() {
     function updateToggleAllButton() {
         if (!btnToggleAll || !textToggleAll) return;
         const allOpen = areAllExpanded();
-        textToggleAll.textContent = allOpen ? 'Alle einklappen' : 'Alle aufklappen';
+        textToggleAll.textContent = allOpen
+            ? t('tickets.collapse_all', {}, 'Alle einklappen')
+            : t('tickets.expand_all', {}, 'Alle aufklappen');
         if (iconToggleAll) {
             iconToggleAll.innerHTML = allOpen
                 ? '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" aria-hidden="true" class="icon" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:12px;height:12px;"><polyline points="18 15 12 9 6 15"/></svg>'

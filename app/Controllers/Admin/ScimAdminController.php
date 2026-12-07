@@ -6,6 +6,7 @@ namespace App\Controllers\Admin;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
+use App\Core\Translator;
 use App\Core\View;
 use App\DTOs\Scim\CreateScimGroupMappingDto;
 use App\DTOs\Scim\CreateScimTokenDto;
@@ -41,7 +42,7 @@ final readonly class ScimAdminController
         $scimBaseUrl = ($configuredBase !== '' ? $configuredBase : ($request->scheme() . '://' . $request->host())) . '/api/scim/v2';
 
         View::render('admin/scim/index', [
-            'pageTitle'   => 'SCIM 2.0 Identity Provisioning – ServiceAnker',
+            'pageTitle'   => Translator::trans('admin_settings.scim.page_title'),
             'tokens'      => $tokens,
             'mappings'    => $mappings,
             'roles'       => $roles,
@@ -69,12 +70,12 @@ final readonly class ScimAdminController
                 actorUserId: $actorUserId
             ));
 
-            Session::flash('success', "SCIM-Token '{$name}' wurde erfolgreich generiert.");
+            Session::flash('success', Translator::trans('admin_settings.scim.flash.token_created', ['name' => $name]));
             Session::flash('new_scim_token', $result['plainTextToken']);
         } catch (ValidationException $e) {
             Session::flash('error', $e->getMessage());
         } catch (Throwable $e) {
-            Session::flash('error', 'Fehler beim Erstellen des SCIM-Tokens: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('admin_settings.scim.flash.token_create_error', ['message' => $e->getMessage()]));
         }
 
         Response::redirect('/admin/scim');
@@ -86,11 +87,11 @@ final readonly class ScimAdminController
 
         try {
             $this->scimService->revokeToken((int) $id, $actorUserId);
-            Session::flash('success', 'SCIM-Token wurde erfolgreich widerrufen.');
+            Session::flash('success', Translator::trans('admin_settings.scim.flash.token_revoked'));
         } catch (NotFoundException $e) {
             Session::flash('error', $e->getMessage());
         } catch (Throwable $e) {
-            Session::flash('error', 'Fehler beim Widerrufen des Tokens: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('admin_settings.scim.flash.token_revoke_error', ['message' => $e->getMessage()]));
         }
 
         Response::redirect('/admin/scim');
@@ -111,11 +112,11 @@ final readonly class ScimAdminController
                 targetServiceCenterId: $scId
             ), $actorUserId);
 
-            Session::flash('success', "Gruppen-Mapping für '{$groupName}' erfolgreich angelegt.");
+            Session::flash('success', Translator::trans('admin_settings.scim.flash.mapping_created', ['group' => $groupName]));
         } catch (ValidationException $e) {
             Session::flash('error', $e->getMessage());
         } catch (Throwable $e) {
-            Session::flash('error', 'Fehler beim Speichern des Mappings: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('admin_settings.scim.flash.mapping_save_error', ['message' => $e->getMessage()]));
         }
 
         Response::redirect('/admin/scim');
@@ -127,11 +128,11 @@ final readonly class ScimAdminController
 
         try {
             $this->scimService->deleteGroupMapping((int) $id, $actorUserId);
-            Session::flash('success', 'Gruppen-Mapping erfolgreich gelöscht.');
+            Session::flash('success', Translator::trans('admin_settings.scim.flash.mapping_deleted'));
         } catch (NotFoundException $e) {
             Session::flash('error', $e->getMessage());
         } catch (Throwable $e) {
-            Session::flash('error', 'Fehler beim Löschen des Mappings: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('admin_settings.scim.flash.mapping_delete_error', ['message' => $e->getMessage()]));
         }
 
         Response::redirect('/admin/scim');

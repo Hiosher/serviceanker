@@ -1,4 +1,5 @@
 <?php
+declare(strict_types=1);
 /**
  * @var list<\App\Models\AppProcurementBlueprint> $blueprints
  */
@@ -6,7 +7,7 @@
 <div class="page-toolbar">
     <div class="page-toolbar-left">
         <a href="/app-procurement" class="btn btn-outline btn-sm">
-            <?= svg_icon('arrow-left') ?> Zurück zur Übersicht
+            <?= svg_icon('arrow-left') ?> <?= _e('procurement.common.back_to_overview') ?>
         </a>
     </div>
 </div>
@@ -35,16 +36,16 @@
                 </div>
 
                 <p class="text-muted small mb-0">
-                    <?= e($bp->description ?? 'Standardisierter Beschaffungs- und Einführungsprozess mit abgestimmten Fachprüfungen.') ?>
+                    <?= e($bp->description ?? __('procurement.select_blueprint.default_description')) ?>
                 </p>
 
                 <div class="proc-blueprint-meta">
-                    <span class="badge badge-info"><?= e((string) $totalStages) ?> Phasen</span>
-                    <span class="badge badge-neutral"><?= e((string) $totalGates) ?> Prüfschritte</span>
+                    <span class="badge badge-info"><?= _e('procurement.select_blueprint.stages_badge', ['count' => $totalStages]) ?></span>
+                    <span class="badge badge-neutral"><?= _e('procurement.select_blueprint.gates_badge', ['count' => $totalGates]) ?></span>
                 </div>
 
                 <a href="/app-procurement/create?blueprint_id=<?= e((string) $bp->id) ?>" class="btn btn-primary" style="width: 100%; justify-content: center;">
-                    Prozess starten <?= svg_icon('arrow-right') ?>
+                    <?= _e('procurement.select_blueprint.btn_start') ?> <?= svg_icon('arrow-right') ?>
                 </a>
             </div>
         </div>

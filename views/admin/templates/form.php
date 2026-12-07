@@ -60,7 +60,7 @@ $initialSubtasksJson = (string) json_encode($item?->subtaskTemplates ?? [], JSON
 <div class="card">
     <div class="card-header flex-between justify-content-end">
         <a href="/admin/templates" class="btn btn-outline btn-sm">
-            <?= svg_icon('arrow-left') ?> Zurück
+            <?= svg_icon('arrow-left') ?> <?= _e('admin_templates.common.back') ?>
         </a>
     </div>
 
@@ -80,47 +80,47 @@ $initialSubtasksJson = (string) json_encode($item?->subtaskTemplates ?? [], JSON
             <input type="hidden" name="subtask_templates_json" id="subtask_templates_json" value="<?= e($initialSubtasksJson) ?>">
 
             <fieldset class="schema-fieldset">
-                <legend>Typ *</legend>
+                <legend><?= _e('admin_templates.templates.form.legend_type') ?></legend>
                 <div class="adm-tpl-radio-group">
                     <label class="radio-inline-label fw-bold">
                         <input type="radio" name="template_type" value="service_request" id="type_request"
                                <?= $currentType === TicketType::SERVICE_REQUEST ? 'checked' : '' ?>>
-                        <span>Anfrage</span>
+                        <span><?= _e('admin_templates.templates.index.type_request') ?></span>
                     </label>
                     <label class="radio-inline-label fw-bold">
                         <input type="radio" name="template_type" value="incident" id="type_incident"
                                <?= $currentType === TicketType::INCIDENT ? 'checked' : '' ?>>
-                        <span>Störung</span>
+                        <span><?= _e('admin_templates.templates.index.type_incident') ?></span>
                     </label>
                 </div>
             </fieldset>
 
             <fieldset class="schema-fieldset">
-                <legend>Stammdaten</legend>
+                <legend><?= _e('admin_templates.templates.form.legend_master_data') ?></legend>
                 <div class="grid-two-col">
                     <div class="form-group">
-                        <label for="name">Name *</label>
+                        <label for="name"><?= _e('admin_templates.templates.form.field_name') ?></label>
                         <input type="text" id="name" name="name" class="form-control" required minlength="3" maxlength="150"
                                value="<?= e((string) ($item?->name ?? '')) ?>"
-                               placeholder="z. B. VPN-Zugang oder Hardware-Bestellung">
+                               placeholder="<?= _e('admin_templates.templates.form.field_name_ph') ?>">
                     </div>
 
                     <div class="form-group">
-                        <label for="slug">Kürzel (Slug) *</label>
+                        <label for="slug"><?= _e('admin_templates.templates.form.field_slug') ?></label>
                         <input type="text" id="slug" name="slug" class="form-control text-mono" required maxlength="100"
                                value="<?= e((string) ($item?->slug ?? '')) ?>"
-                               placeholder="z. B. vpn-verbindungsabbruch"
+                               placeholder="<?= _e('admin_templates.templates.form.field_slug_ph') ?>"
                                pattern="^[a-z0-9]+(?:-[a-z0-9]+)*$"
-                               title="Nur Kleinbuchstaben, Zahlen und Bindestriche erlaubt.">
+                               title="<?= _e('admin_templates.templates.form.field_slug_title') ?>">
                     </div>
                 </div>
 
                 <div class="grid-two-col">
                     <div class="form-group">
-                        <label for="category">Kategorie *</label>
+                        <label for="category"><?= _e('admin_templates.templates.form.field_category') ?></label>
                         <?php if ($structuredCategories !== []): ?>
                             <select id="category" name="category" class="form-control" data-no-search="true" required>
-                                <option value="">– Kategorie auswählen –</option>
+                                <option value=""><?= _e('admin_templates.templates.form.field_category_select') ?></option>
                                 <?php
                                 $foundCurrent = false;
                                 foreach ($structuredCategories as $scat):
@@ -133,12 +133,14 @@ $initialSubtasksJson = (string) json_encode($item?->subtaskTemplates ?? [], JSON
                                             data-global="<?= $scat->isGlobal ? '1' : '0' ?>"
                                             data-centers="<?= e(implode(',', array_map('strval', $scat->serviceCenterIds))) ?>"
                                             <?= $isSelected ? 'selected' : '' ?>>
-                                        <?= e((string) $scat->name) ?><?= $scat->isGlobal ? ' (Global)' : '' ?>
+                                        <?= $scat->isGlobal
+                                            ? _e('admin_templates.templates.form.category_global_suffix', ['name' => (string) $scat->name])
+                                            : e((string) $scat->name) ?>
                                     </option>
                                 <?php endforeach; ?>
                                 <?php if ($item !== null && $item->category !== '' && !$foundCurrent): ?>
                                     <option value="<?= e((string) $item->category) ?>" selected data-global="1">
-                                        <?= e((string) $item->category) ?> (Bestand)
+                                        <?= _e('admin_templates.templates.form.category_legacy_suffix', ['name' => (string) $item->category]) ?>
                                     </option>
                                 <?php endif; ?>
                             </select>
@@ -146,7 +148,7 @@ $initialSubtasksJson = (string) json_encode($item?->subtaskTemplates ?? [], JSON
                             <input type="text" id="category" name="category" class="form-control" required maxlength="100"
                                    value="<?= e((string) ($item?->category ?? '')) ?>"
                                    list="category-suggestions"
-                                   placeholder="z. B. Netzwerk &amp; VPN, Arbeitsplatz, Cloud">
+                                   placeholder="<?= _e('admin_templates.templates.form.field_category_ph') ?>">
                             <datalist id="category-suggestions">
                                 <?php foreach ($categories as $cat): ?>
                                     <option value="<?= e((string) $cat) ?>">
@@ -156,23 +158,23 @@ $initialSubtasksJson = (string) json_encode($item?->subtaskTemplates ?? [], JSON
                     </div>
 
                     <div class="form-group">
-                        <label for="sort_order">Reihenfolge</label>
+                        <label for="sort_order"><?= _e('admin_templates.common.sort_order') ?></label>
                         <input type="number" id="sort_order" name="sort_order" class="form-control" min="0" max="99999"
                                value="<?= (int) ($item?->sortOrder ?? 100) ?>">
                     </div>
                 </div>
 
                 <div class="form-group">
-                    <label for="description">Beschreibung *</label>
+                    <label for="description"><?= _e('admin_templates.templates.form.field_description') ?></label>
                     <textarea id="description" name="description" rows="2" class="form-control" required
-                              placeholder="Kurze fachliche Erläuterung der Vorlage..."><?= e((string) ($item?->description ?? '')) ?></textarea>
+                              placeholder="<?= _e('admin_templates.templates.form.field_description_ph') ?>"><?= e((string) ($item?->description ?? '')) ?></textarea>
                 </div>
 
                 <div class="grid-two-col">
                     <div class="form-group">
-                        <label for="default_service_center_id">Standard-Service-Center (Zielzuordnung)</label>
+                        <label for="default_service_center_id"><?= _e('admin_templates.templates.form.field_service_center') ?></label>
                         <select id="default_service_center_id" name="default_service_center_id" class="form-control">
-                            <option value="">– Kein spezielles Center (Fallback) –</option>
+                            <option value=""><?= _e('admin_templates.templates.form.field_service_center_none') ?></option>
                             <?php foreach ($serviceCenters as $sc): ?>
                                 <option value="<?= (int) $sc->id ?>" <?= ($item?->defaultServiceCenterId === $sc->id) ? 'selected' : '' ?>>
                                     <?= e((string) $sc->name) ?>
@@ -182,10 +184,10 @@ $initialSubtasksJson = (string) json_encode($item?->subtaskTemplates ?? [], JSON
                     </div>
 
                     <div class="form-group">
-                        <label for="keywords">Suchbegriffe</label>
+                        <label for="keywords"><?= _e('admin_templates.templates.form.field_keywords') ?></label>
                         <input type="text" id="keywords" name="keywords" class="form-control" maxlength="500"
                                value="<?= e((string) ($item?->keywords ?? '')) ?>"
-                               placeholder="z. B. maus, tastatur, peripherie, display, vpn, homeoffice">
+                               placeholder="<?= _e('admin_templates.templates.form.field_keywords_ph') ?>">
                     </div>
                 </div>
 
@@ -193,8 +195,8 @@ $initialSubtasksJson = (string) json_encode($item?->subtaskTemplates ?? [], JSON
                     <label class="adm-tpl-check-card">
                         <input type="checkbox" name="is_public" value="1" <?= ($item?->isPublic ?? true) ? 'checked' : '' ?>>
                         <span class="adm-tpl-check-body">
-                            <strong>Im Self-Service-Portal anbieten</strong>
-                            <span class="adm-tpl-check-hint">Ermöglicht Meldern, diese Vorlage im Portal auszuwählen. Wenn deaktiviert, steht die Vorlage nur Bearbeitern zur Verfügung.</span>
+                            <strong><?= _e('admin_templates.templates.form.opt_public_title') ?></strong>
+                            <span class="adm-tpl-check-hint"><?= _e('admin_templates.templates.form.opt_public_hint') ?></span>
                         </span>
                     </label>
 
@@ -202,8 +204,8 @@ $initialSubtasksJson = (string) json_encode($item?->subtaskTemplates ?? [], JSON
                         <label class="adm-tpl-check-card">
                             <input type="checkbox" name="requires_approval" id="requires_approval" value="1" <?= ($item?->requiresApproval ?? false) ? 'checked' : '' ?>>
                             <span class="adm-tpl-check-body">
-                                <strong>Gesteuerten Workflow / Genehmigungsprozess aktivieren</strong>
-                                <span class="adm-tpl-check-hint">Aktiviert den Workflow-Editor für mehrstufige Genehmigungen, Unteraufträge und automatisierte Aktionen. Ohne eigene Schritte greift die Standard-Freigabe.</span>
+                                <strong><?= _e('admin_templates.templates.form.opt_approval_title') ?></strong>
+                                <span class="adm-tpl-check-hint"><?= _e('admin_templates.templates.form.opt_approval_hint') ?></span>
                             </span>
                         </label>
                     </div>
@@ -211,8 +213,8 @@ $initialSubtasksJson = (string) json_encode($item?->subtaskTemplates ?? [], JSON
                     <label class="adm-tpl-check-card">
                         <input type="checkbox" name="is_csat_enabled" value="1" <?= ($item?->isCsatEnabled ?? false) ? 'checked' : '' ?>>
                         <span class="adm-tpl-check-body">
-                            <strong>Zufriedenheitsbefragung (CSAT) anfordern</strong>
-                            <span class="adm-tpl-check-hint">Sendet nach Lösungsbestätigung automatisch eine Zufriedenheitsumfrage an den Melder.</span>
+                            <strong><?= _e('admin_templates.templates.form.opt_csat_title') ?></strong>
+                            <span class="adm-tpl-check-hint"><?= _e('admin_templates.templates.form.opt_csat_hint') ?></span>
                         </span>
                     </label>
 
@@ -220,36 +222,36 @@ $initialSubtasksJson = (string) json_encode($item?->subtaskTemplates ?? [], JSON
                         <input type="hidden" name="is_sla_enabled_present" value="1">
                         <input type="checkbox" name="is_sla_enabled" value="1" <?= ($item?->isSlaEnabled ?? true) ? 'checked' : '' ?>>
                         <span class="adm-tpl-check-body">
-                            <strong>Fristenüberwachung (SLA) aktivieren</strong>
-                            <span class="adm-tpl-check-hint">Wenn deaktiviert, werden für Tickets dieser Vorlage keine Reaktions- und Lösungsfristen berechnet.</span>
+                            <strong><?= _e('admin_templates.templates.form.opt_sla_title') ?></strong>
+                            <span class="adm-tpl-check-hint"><?= _e('admin_templates.templates.form.opt_sla_hint') ?></span>
                         </span>
                     </label>
                 </div>
             </fieldset>
 
             <fieldset class="schema-fieldset" id="section-incident-texts">
-                <legend>Standardtexte</legend>
+                <legend><?= _e('admin_templates.templates.form.legend_default_texts') ?></legend>
                 <div class="form-group">
-                    <label for="default_title_prefix">Standard-Betreff</label>
+                    <label for="default_title_prefix"><?= _e('admin_templates.templates.form.field_title_prefix') ?></label>
                     <input type="text" id="default_title_prefix" name="default_title_prefix" class="form-control" maxlength="150"
                            value="<?= e((string) ($item?->defaultTitlePrefix ?? '')) ?>"
-                           placeholder="z. B. [Störung] VPN-Verbindungsabbruch: ">
+                           placeholder="<?= _e('admin_templates.templates.form.field_title_prefix_ph') ?>">
                 </div>
 
                 <div class="form-group">
-                    <label for="default_description_template">Standard-Beschreibung / Checkliste</label>
+                    <label for="default_description_template"><?= _e('admin_templates.templates.form.field_description_template') ?></label>
                     <textarea id="default_description_template" name="default_description_template" rows="5" class="form-control"
-                              placeholder="Checkliste zur Fehleranalyse (z. B. Fehlermeldung, betroffenes Gerät, durchgeführte Prüfschritte)"><?= e((string) ($item?->defaultDescriptionTemplate ?? '')) ?></textarea>
+                              placeholder="<?= _e('admin_templates.templates.form.field_description_template_ph') ?>"><?= e((string) ($item?->defaultDescriptionTemplate ?? '')) ?></textarea>
                 </div>
             </fieldset>
 
             <fieldset class="schema-fieldset d-none" id="section-change-defaults">
-                <legend>Änderungs-Spezifika &amp; Standard-Pläne (RFC)</legend>
+                <legend><?= _e('admin_templates.templates.form.legend_change_defaults') ?></legend>
                 <div class="grid-two-col">
                     <div class="form-group">
-                        <label for="default_change_category">Standard-Änderungsart</label>
+                        <label for="default_change_category"><?= _e('admin_templates.templates.form.field_change_category') ?></label>
                         <select id="default_change_category" name="default_change_category" class="form-control">
-                            <option value="">– Frei wählbar –</option>
+                            <option value=""><?= _e('admin_templates.templates.form.option_freely_selectable') ?></option>
                             <?php foreach (ChangeCategory::cases() as $cc): ?>
                                 <option value="<?= e($cc->value) ?>" <?= ($item?->defaultChangeCategory === $cc) ? 'selected' : '' ?>>
                                     <?= e($cc->label()) ?>
@@ -259,9 +261,9 @@ $initialSubtasksJson = (string) json_encode($item?->subtaskTemplates ?? [], JSON
                     </div>
 
                     <div class="form-group">
-                        <label for="default_risk_level">Standard-Risikostufe</label>
+                        <label for="default_risk_level"><?= _e('admin_templates.templates.form.field_risk_level') ?></label>
                         <select id="default_risk_level" name="default_risk_level" class="form-control">
-                            <option value="">– Frei wählbar –</option>
+                            <option value=""><?= _e('admin_templates.templates.form.option_freely_selectable') ?></option>
                             <?php foreach (ChangeRiskLevel::cases() as $rl): ?>
                                 <option value="<?= e($rl->value) ?>" <?= ($item?->defaultRiskLevel === $rl) ? 'selected' : '' ?>>
                                     <?= e($rl->label()) ?>
@@ -273,9 +275,9 @@ $initialSubtasksJson = (string) json_encode($item?->subtaskTemplates ?? [], JSON
 
                 <div class="grid-two-col">
                     <div class="form-group">
-                        <label for="default_target_type">Vorausgewählte Zielzuordnung</label>
+                        <label for="default_target_type"><?= _e('admin_templates.templates.form.field_target_type') ?></label>
                         <select id="default_target_type" name="default_target_type" class="form-control">
-                            <option value="">– Standard (Inventar-Geräte) –</option>
+                            <option value=""><?= _e('admin_templates.templates.form.option_default_assets') ?></option>
                             <?php foreach (ChangeTargetType::cases() as $tt): ?>
                                 <option value="<?= e($tt->value) ?>" <?= ($item?->defaultTargetType === $tt) ? 'selected' : '' ?>>
                                     <?= e($tt->label()) ?>
@@ -285,9 +287,9 @@ $initialSubtasksJson = (string) json_encode($item?->subtaskTemplates ?? [], JSON
                     </div>
 
                     <div class="form-group">
-                        <label for="default_deployment_type_id">Standard-Ausbringungstyp</label>
+                        <label for="default_deployment_type_id"><?= _e('admin_templates.templates.form.field_deployment_type') ?></label>
                         <select id="default_deployment_type_id" name="default_deployment_type_id" class="form-control">
-                            <option value="">– Keiner vorausgewählt –</option>
+                            <option value=""><?= _e('admin_templates.templates.form.option_none_preselected') ?></option>
                             <?php foreach ($deploymentTypes as $dt): ?>
                                 <option value="<?= (int) $dt->id ?>" <?= ($item?->defaultDeploymentTypeId === $dt->id) ? 'selected' : '' ?>>
                                     <?= e((string) $dt->name) ?>
@@ -298,23 +300,23 @@ $initialSubtasksJson = (string) json_encode($item?->subtaskTemplates ?? [], JSON
                 </div>
 
                 <div class="form-group">
-                    <label for="default_rollback_template">Standard-Rückfallplan (Rollback)</label>
+                    <label for="default_rollback_template"><?= _e('admin_templates.templates.form.field_rollback_template') ?></label>
                     <textarea id="default_rollback_template" name="default_rollback_template" rows="3" class="form-control"
-                              placeholder="Vordefinierte Schritte zur Wiederherstellung des Ausgangszustands bei Fehlschlag..."><?= e((string) ($item?->defaultRollbackTemplate ?? '')) ?></textarea>
+                              placeholder="<?= _e('admin_templates.templates.form.field_rollback_template_ph') ?>"><?= e((string) ($item?->defaultRollbackTemplate ?? '')) ?></textarea>
                 </div>
 
                 <div class="form-group">
-                    <label for="default_test_plan_template">Standard-Test- &amp; Validierungsplan</label>
+                    <label for="default_test_plan_template"><?= _e('admin_templates.templates.form.field_test_plan_template') ?></label>
                     <textarea id="default_test_plan_template" name="default_test_plan_template" rows="3" class="form-control"
-                              placeholder="Vordefinierte Prüfschritte nach Durchführung der Änderung..."><?= e((string) ($item?->defaultTestPlanTemplate ?? '')) ?></textarea>
+                              placeholder="<?= _e('admin_templates.templates.form.field_test_plan_template_ph') ?>"><?= e((string) ($item?->defaultTestPlanTemplate ?? '')) ?></textarea>
                 </div>
             </fieldset>
 
             <fieldset class="schema-fieldset">
-                <legend>Priorität</legend>
+                <legend><?= _e('admin_templates.templates.form.legend_priority') ?></legend>
                 <div class="grid-two-col">
                     <div class="form-group">
-                        <label for="default_impact">Auswirkung *</label>
+                        <label for="default_impact"><?= _e('admin_templates.templates.form.field_impact') ?></label>
                         <select id="default_impact" name="default_impact" class="form-control" required>
                             <?php foreach ($impacts as $impact): ?>
                                 <option value="<?= e($impact->value) ?>" <?= $impact === $currentImpact ? 'selected' : '' ?>>
@@ -325,7 +327,7 @@ $initialSubtasksJson = (string) json_encode($item?->subtaskTemplates ?? [], JSON
                     </div>
 
                     <div class="form-group">
-                        <label for="default_urgency">Dringlichkeit *</label>
+                        <label for="default_urgency"><?= _e('admin_templates.templates.form.field_urgency') ?></label>
                         <select id="default_urgency" name="default_urgency" class="form-control" required>
                             <?php foreach ($urgencies as $urgency): ?>
                                 <option value="<?= e($urgency->value) ?>" <?= $urgency === $currentUrgency ? 'selected' : '' ?>>
@@ -337,62 +339,62 @@ $initialSubtasksJson = (string) json_encode($item?->subtaskTemplates ?? [], JSON
                 </div>
 
                 <div class="adm-tpl-priority-preview">
-                    <span class="fw-bold">Berechnete Standard-Priorität:</span>
+                    <span class="fw-bold"><?= _e('admin_templates.templates.form.calculated_priority_label') ?></span>
                     <span id="priority-preview-badge" class="badge <?= e($initialPriorityClass) ?>"><?= e($initialPriority->label()) ?></span>
                 </div>
             </fieldset>
 
             <fieldset class="schema-fieldset" id="section-form-builder">
-                <legend>Zusatzfelder</legend>
+                <legend><?= _e('admin_templates.templates.form.legend_custom_fields') ?></legend>
                 <div class="adm-tpl-builder-toolbar-end">
                     <button type="button" class="btn btn-sm btn-secondary" id="btn-add-field">
-                        <?= svg_icon('plus') ?> Zusatzfeld hinzufügen
+                        <?= svg_icon('plus') ?> <?= _e('admin_templates.templates.form.btn_add_field') ?>
                     </button>
                 </div>
 
                 <div id="fields-container" class="adm-tpl-item-list"></div>
 
                 <div id="no-fields-notice" class="adm-tpl-empty-box d-none">
-                    Keine Zusatzfelder vorhanden.
+                    <?= _e('admin_templates.templates.form.empty_fields') ?>
                 </div>
             </fieldset>
 
             <fieldset class="schema-fieldset <?= ($currentType === TicketType::INCIDENT || !($item?->requiresApproval ?? false)) ? 'd-none' : '' ?>" id="section-workflow-builder">
-                <legend>Ablauf- &amp; Genehmigungsworkflow</legend>
+                <legend><?= _e('admin_templates.templates.form.legend_workflow') ?></legend>
                 <div class="adm-tpl-builder-toolbar">
-                    <span class="form-hint text-muted">Mehrstufige Genehmigungen, Unteraufträge, Teilaufgaben und automatisierte Aktionen (Webhooks).</span>
+                    <span class="form-hint text-muted"><?= _e('admin_templates.templates.form.workflow_hint') ?></span>
                     <button type="button" class="btn btn-sm btn-secondary" id="btn-add-workflow-step">
-                        <?= svg_icon('plus') ?> Schritt hinzufügen
+                        <?= svg_icon('plus') ?> <?= _e('admin_templates.templates.form.btn_add_step') ?>
                     </button>
                 </div>
 
                 <div id="workflow-steps-container" class="adm-tpl-item-list"></div>
 
                 <div id="no-steps-notice" class="adm-tpl-empty-box d-none">
-                    Keine Workflow-Schritte definiert (Standard: einfache Rollengenehmigung).
+                    <?= _e('admin_templates.templates.form.empty_workflow') ?>
                 </div>
             </fieldset>
 
             <fieldset class="schema-fieldset" id="section-subtasks-builder">
-                <legend>Automatische Teilaufgaben</legend>
+                <legend><?= _e('admin_templates.templates.form.legend_subtasks') ?></legend>
                 <div class="adm-tpl-builder-toolbar">
-                    <span class="form-hint text-muted">Vordefinierte Teilaufgaben, die bei Erstellung eines Tickets aus dieser Vorlage automatisch angelegt werden.</span>
+                    <span class="form-hint text-muted"><?= _e('admin_templates.templates.form.subtasks_hint') ?></span>
                     <button type="button" class="btn btn-sm btn-secondary" id="btn-add-subtask">
-                        <?= svg_icon('plus') ?> Teilaufgabe hinzufügen
+                        <?= svg_icon('plus') ?> <?= _e('admin_templates.templates.form.btn_add_subtask') ?>
                     </button>
                 </div>
 
                 <div id="subtasks-container" class="adm-tpl-item-list"></div>
 
                 <div id="no-subtasks-notice" class="adm-tpl-empty-box d-none">
-                    Keine automatischen Teilaufgaben für diese Vorlage definiert.
+                    <?= _e('admin_templates.templates.form.empty_subtasks') ?>
                 </div>
             </fieldset>
 
             <div class="form-actions-end">
-                <a href="/admin/templates" class="btn btn-secondary">Abbrechen</a>
+                <a href="/admin/templates" class="btn btn-secondary"><?= _e('admin_templates.common.cancel') ?></a>
                 <button type="submit" class="btn btn-primary">
-                    <?= svg_icon('save') ?> <?= $isEdit ? 'Speichern' : 'Vorlage anlegen' ?>
+                    <?= svg_icon('save') ?> <?= $isEdit ? _e('admin_templates.common.save') : _e('admin_templates.templates.form.btn_create_template') ?>
                 </button>
             </div>
         </form>
@@ -409,15 +411,15 @@ $initialSubtasksJson = (string) json_encode($item?->subtaskTemplates ?? [], JSON
     <div class="adm-tpl-subtask-item adm-tpl-item-card">
         <div class="adm-tpl-subtask-grid">
             <div class="form-group mb-0">
-                <label>Titel der Teilaufgabe *</label>
-                <input type="text" class="form-control form-control-sm subtask-title" placeholder="z. B. Benutzerkonto einrichten oder Hardware bereitstellen" required>
+                <label><?= _e('admin_templates.templates.form.subtask_title_label') ?></label>
+                <input type="text" class="form-control form-control-sm subtask-title" placeholder="<?= _e('admin_templates.templates.form.subtask_title_ph') ?>" required>
             </div>
             <div class="form-group mb-0">
-                <label>Zuständige Gruppe / Rolle</label>
-                <input type="text" class="form-control form-control-sm subtask-group" placeholder="z. B. 1st-Level Support, IT-Infrastruktur">
+                <label><?= _e('admin_templates.templates.form.subtask_group_label') ?></label>
+                <input type="text" class="form-control form-control-sm subtask-group" placeholder="<?= _e('admin_templates.templates.form.subtask_group_ph') ?>">
             </div>
-            <button type="button" class="btn btn-sm btn-outline text-danger delete-subtask-btn" title="Teilaufgabe entfernen">
-                <?= svg_icon('trash') ?> Entfernen
+            <button type="button" class="btn btn-sm btn-outline text-danger delete-subtask-btn" title="<?= _e('admin_templates.templates.form.subtask_remove_title') ?>">
+                <?= svg_icon('trash') ?> <?= _e('admin_templates.common.remove') ?>
             </button>
         </div>
     </div>
@@ -426,30 +428,30 @@ $initialSubtasksJson = (string) json_encode($item?->subtaskTemplates ?? [], JSON
 <template id="field-row-template">
     <div class="adm-tpl-field-item adm-tpl-item-card">
         <div class="flex-between adm-tpl-item-header">
-            <span class="badge badge-neutral text-mono field-index-badge">Zusatzfeld 1</span>
-            <button type="button" class="btn btn-sm btn-outline text-danger delete-field-btn" title="Feld entfernen">
-                <?= svg_icon('trash') ?> Entfernen
+            <span class="badge badge-neutral text-mono field-index-badge"><?= _e('admin_templates.templates.form.field_index_default') ?></span>
+            <button type="button" class="btn btn-sm btn-outline text-danger delete-field-btn" title="<?= _e('admin_templates.templates.form.field_remove_title') ?>">
+                <?= svg_icon('trash') ?> <?= _e('admin_templates.common.remove') ?>
             </button>
         </div>
 
         <div class="grid-two-col">
             <div class="form-group mb-0">
-                <label>Bezeichnung *</label>
+                <label><?= _e('admin_templates.templates.form.field_label_label') ?></label>
                 <input type="text" class="form-control form-control-sm field-label" required
-                       placeholder="z. B. Kostenstelle oder Modell-Auswahl">
+                       placeholder="<?= _e('admin_templates.templates.form.field_label_ph') ?>">
             </div>
 
             <div class="form-group mb-0">
-                <label>Schlüssel (Key) *</label>
+                <label><?= _e('admin_templates.templates.form.field_key_label') ?></label>
                 <input type="text" class="form-control form-control-sm text-mono field-key" required
-                       placeholder="z. B. cost_center oder laptop_model"
+                       placeholder="<?= _e('admin_templates.templates.form.field_key_ph') ?>"
                        pattern="^[a-z0-9_]{2,50}$">
             </div>
         </div>
 
         <div class="grid-two-col">
             <div class="form-group mb-0">
-                <label>Typ *</label>
+                <label><?= _e('admin_templates.templates.form.field_type_label') ?></label>
                 <select class="form-control form-control-sm field-type">
                     <?php foreach ($customFieldTypes as $cft): ?>
                         <option value="<?= e($cft->value) ?>"><?= e($cft->label()) ?></option>
@@ -458,50 +460,50 @@ $initialSubtasksJson = (string) json_encode($item?->subtaskTemplates ?? [], JSON
             </div>
 
             <div class="form-group mb-0">
-                <label>Platzhalter</label>
+                <label><?= _e('admin_templates.templates.form.field_placeholder_label') ?></label>
                 <input type="text" class="form-control form-control-sm field-placeholder"
-                       placeholder="z. B. KST-1234">
+                       placeholder="<?= _e('admin_templates.templates.form.field_placeholder_ph') ?>">
             </div>
         </div>
 
         <div class="form-group mb-0 adm-tpl-subbox field-options-group d-none">
-            <label>Optionen (kommagetrennt) *</label>
+            <label><?= _e('admin_templates.templates.form.field_options_label') ?></label>
             <textarea class="form-control form-control-sm field-options" rows="2"
-                      placeholder="Option 1, Option 2, Option 3"></textarea>
-            <small class="text-muted">Mindestens zwei Optionen angeben.</small>
+                      placeholder="<?= _e('admin_templates.templates.form.field_options_ph') ?>"></textarea>
+            <small class="text-muted"><?= _e('admin_templates.templates.form.field_options_hint') ?></small>
         </div>
 
         <div class="adm-tpl-subbox adm-tpl-subbox-accent field-cmdb-ci-group d-none">
             <div class="form-group mb-0">
-                <label>Inventar-Objekttyp Einschränkung (CMDB, optional)</label>
+                <label><?= _e('admin_templates.templates.form.field_ci_type_label') ?></label>
                 <select class="form-control form-control-sm field-ci-type">
-                    <option value="">Alle Objekttypen</option>
-                    <option value="software">Software</option>
-                    <option value="server">Server</option>
-                    <option value="hardware">Hardware / Arbeitsplatzgerät</option>
-                    <option value="network">Netzwerk</option>
-                    <option value="database">Datenbank</option>
-                    <option value="cloud_service">Cloud-Dienst</option>
-                    <option value="service">IT-Service</option>
-                    <option value="storage">Speicher (Storage)</option>
-                    <option value="other">Sonstiges</option>
+                    <option value=""><?= _e('admin_templates.templates.form.ci_type_all') ?></option>
+                    <option value="software"><?= _e('admin_templates.templates.form.ci_type_software') ?></option>
+                    <option value="server"><?= _e('admin_templates.templates.form.ci_type_server') ?></option>
+                    <option value="hardware"><?= _e('admin_templates.templates.form.ci_type_hardware') ?></option>
+                    <option value="network"><?= _e('admin_templates.templates.form.ci_type_network') ?></option>
+                    <option value="database"><?= _e('admin_templates.templates.form.ci_type_database') ?></option>
+                    <option value="cloud_service"><?= _e('admin_templates.templates.form.ci_type_cloud_service') ?></option>
+                    <option value="service"><?= _e('admin_templates.templates.form.ci_type_service') ?></option>
+                    <option value="storage"><?= _e('admin_templates.templates.form.ci_type_storage') ?></option>
+                    <option value="other"><?= _e('admin_templates.templates.form.ci_type_other') ?></option>
                 </select>
             </div>
         </div>
 
         <div class="adm-tpl-subbox adm-tpl-subbox-accent grid-two-col field-cmdb-attr-group d-none">
             <div class="form-group mb-0">
-                <label>Quell-Inventarfeld (Schlüssel) *</label>
-                <input type="text" class="form-control form-control-sm text-mono field-source-ci" placeholder="z. B. target_ci">
+                <label><?= _e('admin_templates.templates.form.field_source_ci_label') ?></label>
+                <input type="text" class="form-control form-control-sm text-mono field-source-ci" placeholder="<?= _e('admin_templates.templates.form.field_source_ci_ph') ?>">
             </div>
             <div class="form-group mb-0">
-                <label>Inventar-Attribut (z. B. ip_address, location, owner_name) *</label>
-                <input type="text" class="form-control form-control-sm text-mono field-ci-attribute" placeholder="z. B. ip_address oder owner_name">
+                <label><?= _e('admin_templates.templates.form.field_ci_attr_label') ?></label>
+                <input type="text" class="form-control form-control-sm text-mono field-ci-attribute" placeholder="<?= _e('admin_templates.templates.form.field_ci_attr_ph') ?>">
             </div>
             <div class="form-group mb-0 adm-tpl-span-full">
                 <label class="radio-inline-label">
                     <input type="checkbox" class="field-read-only" value="1">
-                    <span>Schreibgeschützt (vom Melder nicht veränderbar)</span>
+                    <span><?= _e('admin_templates.templates.form.field_read_only') ?></span>
                 </label>
             </div>
         </div>
@@ -509,27 +511,27 @@ $initialSubtasksJson = (string) json_encode($item?->subtaskTemplates ?? [], JSON
         <div class="adm-tpl-divider-block">
             <label class="radio-inline-label">
                 <input type="checkbox" class="field-depends-enabled" value="1">
-                <span>Bedingte Sichtbarkeit (Abhängigkeit von anderem Zusatzfeld)</span>
+                <span><?= _e('admin_templates.templates.form.field_depends_toggle') ?></span>
             </label>
             <div class="adm-tpl-subbox grid-two-col field-depends-group d-none">
                 <div class="form-group mb-0">
-                    <label>Abhängig von Zusatzfeld</label>
+                    <label><?= _e('admin_templates.templates.form.cond_field_label') ?></label>
                     <select class="form-control form-control-sm field-depends-field" data-no-search="true">
-                        <option value="">– Zusatzfeld auswählen –</option>
+                        <option value=""><?= _e('admin_templates.templates.form.cond_field_select') ?></option>
                     </select>
                 </div>
                 <div class="form-group mb-0">
-                    <label>Operator</label>
+                    <label><?= _e('admin_templates.templates.form.cond_operator_label') ?></label>
                     <select class="form-control form-control-sm field-depends-operator" data-no-search="true">
-                        <option value="equals">Gleich (=)</option>
-                        <option value="not_equals">Ungleich (!=)</option>
-                        <option value="is_not_empty">Nicht leer</option>
-                        <option value="in">Enthalten in Liste</option>
+                        <option value="equals"><?= _e('admin_templates.templates.form.cond_op_equals') ?></option>
+                        <option value="not_equals"><?= _e('admin_templates.templates.form.cond_op_not_equals') ?></option>
+                        <option value="is_not_empty"><?= _e('admin_templates.templates.form.cond_op_is_not_empty') ?></option>
+                        <option value="in"><?= _e('admin_templates.templates.form.cond_op_in') ?></option>
                     </select>
                 </div>
                 <div class="form-group mb-0 adm-tpl-span-full">
-                    <label>Erwarteter Wert</label>
-                    <input type="text" class="form-control form-control-sm field-depends-value" placeholder="z. B. laptop">
+                    <label><?= _e('admin_templates.templates.form.cond_value_label') ?></label>
+                    <input type="text" class="form-control form-control-sm field-depends-value" placeholder="<?= _e('admin_templates.templates.form.cond_value_ph_field') ?>">
                 </div>
             </div>
         </div>
@@ -537,7 +539,7 @@ $initialSubtasksJson = (string) json_encode($item?->subtaskTemplates ?? [], JSON
         <div class="adm-tpl-footer-flag">
             <label class="radio-inline-label">
                 <input type="checkbox" class="field-required" value="1">
-                <span>Pflichtfeld</span>
+                <span><?= _e('admin_templates.common.required_field') ?></span>
             </label>
         </div>
     </div>
@@ -547,39 +549,39 @@ $initialSubtasksJson = (string) json_encode($item?->subtaskTemplates ?? [], JSON
     <div class="adm-tpl-step-item adm-tpl-item-card">
         <div class="flex-between adm-tpl-item-header">
             <div class="action-group">
-                <span class="badge badge-info text-mono step-index-badge">Schritt 1</span>
-                <span class="badge badge-neutral step-type-badge">Genehmigung</span>
+                <span class="badge badge-info text-mono step-index-badge"><?= _e('admin_templates.templates.form.step_index_default') ?></span>
+                <span class="badge badge-neutral step-type-badge"><?= _e('admin_templates.templates.form.step_type_default') ?></span>
             </div>
-            <button type="button" class="btn btn-sm btn-outline text-danger delete-step-btn" title="Schritt entfernen">
-                <?= svg_icon('trash') ?> Entfernen
+            <button type="button" class="btn btn-sm btn-outline text-danger delete-step-btn" title="<?= _e('admin_templates.templates.form.step_remove_title') ?>">
+                <?= svg_icon('trash') ?> <?= _e('admin_templates.common.remove') ?>
             </button>
         </div>
 
         <div class="grid-two-col">
             <div class="form-group mb-0">
-                <label>Bezeichnung *</label>
-                <input type="text" class="form-control form-control-sm step-name" required placeholder="z. B. Fachbereichsgenehmigung oder Hardware-Bereitstellung">
+                <label><?= _e('admin_templates.templates.form.field_label_label') ?></label>
+                <input type="text" class="form-control form-control-sm step-name" required placeholder="<?= _e('admin_templates.templates.form.step_name_ph') ?>">
             </div>
             <div class="form-group mb-0">
-                <label>Schlüssel (Key) *</label>
-                <input type="text" class="form-control form-control-sm text-mono step-key" required placeholder="z. B. manager_approval" pattern="^[a-z0-9_]{2,50}$">
+                <label><?= _e('admin_templates.templates.form.field_key_label') ?></label>
+                <input type="text" class="form-control form-control-sm text-mono step-key" required placeholder="<?= _e('admin_templates.templates.form.step_key_ph') ?>" pattern="^[a-z0-9_]{2,50}$">
             </div>
         </div>
 
         <div class="grid-two-col">
             <div class="form-group mb-0">
-                <label>Typ *</label>
+                <label><?= _e('admin_templates.templates.form.field_type_label') ?></label>
                 <select class="form-control form-control-sm step-type" data-no-search="true">
-                    <option value="approval">Genehmigung</option>
-                    <option value="sub_request">Unterauftrag (Folgeticket)</option>
-                    <option value="subtask">Teilaufgabe (Checkliste)</option>
-                    <option value="webhook">Automatisierte Aktion (Webhook)</option>
+                    <option value="approval"><?= _e('admin_templates.templates.form.step_type_approval') ?></option>
+                    <option value="sub_request"><?= _e('admin_templates.templates.form.step_type_sub_request') ?></option>
+                    <option value="subtask"><?= _e('admin_templates.templates.form.step_type_subtask') ?></option>
+                    <option value="webhook"><?= _e('admin_templates.templates.form.step_type_webhook') ?></option>
                 </select>
             </div>
             <div class="form-group mb-0 adm-tpl-align-bottom">
                 <label class="radio-inline-label">
                     <input type="checkbox" class="step-visible-requester" value="1" checked>
-                    <span>Für Melder sichtbar</span>
+                    <span><?= _e('admin_templates.templates.form.step_visible_requester') ?></span>
                 </label>
             </div>
         </div>
@@ -587,70 +589,70 @@ $initialSubtasksJson = (string) json_encode($item?->subtaskTemplates ?? [], JSON
         <div class="step-type-config-approval">
             <div class="grid-two-col">
                 <div class="form-group mb-0">
-                    <label>Genehmiger-Quelle *</label>
+                    <label><?= _e('admin_templates.templates.form.step_approver_source') ?></label>
                     <select class="form-control form-control-sm step-approver-source" data-no-search="true">
-                        <option value="role">Rolle (RBAC)</option>
-                        <option value="ci_owner">Inventar-Verantwortlicher (CMDB)</option>
-                        <option value="user">Fester Benutzer (Person)</option>
-                        <option value="irm_position">Organisatorische Stelle (IRM)</option>
-                        <option value="custom_group">Berechtigungsgruppe (ServiceAnker)</option>
-                        <option value="ldap_group">LDAP-Gruppe</option>
+                        <option value="role"><?= _e('admin_templates.templates.form.approver_source_role') ?></option>
+                        <option value="ci_owner"><?= _e('admin_templates.templates.form.approver_source_ci_owner') ?></option>
+                        <option value="user"><?= _e('admin_templates.templates.form.approver_source_user') ?></option>
+                        <option value="irm_position"><?= _e('admin_templates.templates.form.approver_source_irm_position') ?></option>
+                        <option value="custom_group"><?= _e('admin_templates.templates.form.approver_source_custom_group') ?></option>
+                        <option value="ldap_group"><?= _e('admin_templates.templates.form.approver_source_ldap_group') ?></option>
                     </select>
                 </div>
                 <div class="step-role-config form-group mb-0">
-                    <label>Rollen-Kürzel (Slug) *</label>
-                    <input type="text" class="form-control form-control-sm text-mono step-role-slug" placeholder="z. B. teamlead, approver, admin" value="approver">
+                    <label><?= _e('admin_templates.templates.form.step_role_slug_label') ?></label>
+                    <input type="text" class="form-control form-control-sm text-mono step-role-slug" placeholder="<?= _e('admin_templates.templates.form.step_role_slug_ph') ?>" value="approver">
                 </div>
                 <div class="step-ci-config form-group mb-0 d-none">
-                    <label>Quell-Inventarfeld (Formularfeld) *</label>
-                    <input type="text" class="form-control form-control-sm text-mono step-source-ci-field" placeholder="z. B. target_ci">
+                    <label><?= _e('admin_templates.templates.form.step_source_ci_field_label') ?></label>
+                    <input type="text" class="form-control form-control-sm text-mono step-source-ci-field" placeholder="<?= _e('admin_templates.templates.form.field_source_ci_ph') ?>">
                 </div>
                 <div class="step-user-config form-group mb-0 d-none">
-                    <label>Benutzer auswählen *</label>
+                    <label><?= _e('admin_templates.templates.form.step_user_label') ?></label>
                     <select class="form-control form-control-sm step-user-id">
-                        <option value="">– Benutzer wählen –</option>
+                        <option value=""><?= _e('admin_templates.templates.form.step_user_select') ?></option>
                         <?php foreach ($allUsers as $u): ?>
                             <option value="<?= (int) $u->id ?>"><?= e((string) $u->fullName()) ?> (<?= e((string) $u->username) ?>, <?= e((string) $u->roleName) ?>)</option>
                         <?php endforeach; ?>
                     </select>
                 </div>
                 <div class="step-deputy-config form-group mb-0 d-none">
-                    <label>Stellvertreter für diesen Schritt (optional)</label>
+                    <label><?= _e('admin_templates.templates.form.step_deputy_label') ?></label>
                     <select class="form-control form-control-sm step-deputy-user-id">
-                        <option value="">– Kein fester Schritt-Stellvertreter (nur Profil-Stellvertreter) –</option>
+                        <option value=""><?= _e('admin_templates.templates.form.step_deputy_none') ?></option>
                         <?php foreach ($allUsers as $u): ?>
                             <option value="<?= (int) $u->id ?>"><?= e((string) $u->fullName()) ?> (<?= e((string) $u->username) ?>, <?= e((string) $u->roleName) ?>)</option>
                         <?php endforeach; ?>
                     </select>
                 </div>
                 <div class="step-position-config form-group mb-0 d-none">
-                    <label>Organisatorische Stelle (IRM) *</label>
+                    <label><?= _e('admin_templates.templates.form.step_position_label') ?></label>
                     <select class="form-control form-control-sm step-position-id">
-                        <option value="">– Stelle wählen –</option>
+                        <option value=""><?= _e('admin_templates.templates.form.step_position_select') ?></option>
                         <?php foreach ($allPositions as $pos): ?>
                             <option value="<?= (int) $pos->id ?>"><?= e((string) $pos->name) ?> (<?= e((string) $pos->code) ?><?= $pos->department !== null && $pos->department !== '' ? ', ' . e((string) $pos->department) : '' ?>)</option>
                         <?php endforeach; ?>
                     </select>
                 </div>
                 <div class="step-custom-group-config form-group mb-0 d-none">
-                    <label>Berechtigungsgruppe (ServiceAnker) *</label>
+                    <label><?= _e('admin_templates.templates.form.step_custom_group_label') ?></label>
                     <select class="form-control form-control-sm step-custom-group-id">
-                        <option value="">– Berechtigungsgruppe wählen –</option>
+                        <option value=""><?= _e('admin_templates.templates.form.step_custom_group_select') ?></option>
                         <?php foreach ($allCustomGroups as $cg): ?>
-                            <option value="<?= (int) $cg->id ?>"><?= e((string) $cg->name) ?> (<?= (int) $cg->memberCount ?> Mitglieder)</option>
+                            <option value="<?= (int) $cg->id ?>"><?= _e('admin_templates.templates.form.step_custom_group_option', ['name' => (string) $cg->name, 'count' => (int) $cg->memberCount]) ?></option>
                         <?php endforeach; ?>
                     </select>
                 </div>
                 <div class="step-ldap-group-config form-group mb-0 d-none">
-                    <label>LDAP-Gruppenname *</label>
-                    <input type="text" list="ldap-groups-datalist" class="form-control form-control-sm step-ldap-group-name" placeholder="z. B. SG_ITSM_Approvers">
+                    <label><?= _e('admin_templates.templates.form.step_ldap_group_label') ?></label>
+                    <input type="text" list="ldap-groups-datalist" class="form-control form-control-sm step-ldap-group-name" placeholder="<?= _e('admin_templates.templates.form.step_ldap_group_ph') ?>">
                 </div>
             </div>
 
             <div class="adm-tpl-footer-flag">
                 <label class="radio-inline-label">
                     <input type="checkbox" class="step-auto-approve" value="1">
-                    <span>Automatisch genehmigen, wenn Melder selbst Genehmiger, Verantwortlicher oder Stelleninhaber ist</span>
+                    <span><?= _e('admin_templates.templates.form.step_auto_approve') ?></span>
                 </label>
             </div>
         </div>
@@ -658,17 +660,17 @@ $initialSubtasksJson = (string) json_encode($item?->subtaskTemplates ?? [], JSON
         <div class="step-type-config-subrequest d-none">
             <div class="grid-two-col">
                 <div class="form-group mb-0">
-                    <label>Katalog-Vorlage für Unterauftrag *</label>
+                    <label><?= _e('admin_templates.templates.form.step_subrequest_template_label') ?></label>
                     <select class="form-control form-control-sm step-subrequest-template">
-                        <option value="">– Vorlage wählen –</option>
+                        <option value=""><?= _e('admin_templates.templates.form.step_subrequest_template_select') ?></option>
                         <?php foreach ($allTemplates as $tpl): ?>
                             <option value="<?= (int) $tpl->id ?>"><?= e((string) $tpl->name) ?> (<?= e($tpl->templateType->label()) ?>)</option>
                         <?php endforeach; ?>
                     </select>
                 </div>
                 <div class="form-group mb-0">
-                    <label>Titel-Muster (optional)</label>
-                    <input type="text" class="form-control form-control-sm step-subrequest-title" placeholder="z. B. Hardwarebeschaffung für neuen Mitarbeitenden">
+                    <label><?= _e('admin_templates.templates.form.step_subrequest_title_label') ?></label>
+                    <input type="text" class="form-control form-control-sm step-subrequest-title" placeholder="<?= _e('admin_templates.templates.form.step_subrequest_title_ph') ?>">
                 </div>
             </div>
         </div>
@@ -676,12 +678,12 @@ $initialSubtasksJson = (string) json_encode($item?->subtaskTemplates ?? [], JSON
         <div class="step-type-config-subtask d-none">
             <div class="grid-two-col">
                 <div class="form-group mb-0">
-                    <label>Titel der Teilaufgabe *</label>
-                    <input type="text" class="form-control form-control-sm step-subtask-title" placeholder="z. B. Gerät im Lager kommissionieren">
+                    <label><?= _e('admin_templates.templates.form.subtask_title_label') ?></label>
+                    <input type="text" class="form-control form-control-sm step-subtask-title" placeholder="<?= _e('admin_templates.templates.form.step_subtask_title_ph') ?>">
                 </div>
                 <div class="form-group mb-0">
-                    <label>Zuständiges Team (Gruppe) *</label>
-                    <input type="text" class="form-control form-control-sm step-subtask-group" placeholder="z. B. Desktop Support, Netzwerk">
+                    <label><?= _e('admin_templates.templates.form.step_subtask_group_label') ?></label>
+                    <input type="text" class="form-control form-control-sm step-subtask-group" placeholder="<?= _e('admin_templates.templates.form.step_subtask_group_ph') ?>">
                 </div>
             </div>
         </div>
@@ -689,46 +691,46 @@ $initialSubtasksJson = (string) json_encode($item?->subtaskTemplates ?? [], JSON
         <div class="step-type-config-webhook d-none">
             <div class="grid-two-col">
                 <div class="form-group mb-0">
-                    <label>Event-Name / Aktion *</label>
-                    <input type="text" class="form-control form-control-sm text-mono step-webhook-event" placeholder="z. B. workflow.provision_user">
+                    <label><?= _e('admin_templates.templates.form.step_webhook_event_label') ?></label>
+                    <input type="text" class="form-control form-control-sm text-mono step-webhook-event" placeholder="<?= _e('admin_templates.templates.form.step_webhook_event_ph') ?>">
                 </div>
             </div>
         </div>
 
         <div class="step-depends-box adm-tpl-subbox">
             <div class="adm-tpl-subbox-title">
-                Voraussetzungen (startet erst, wenn alle markierten Schritte abgeschlossen sind):
+                <?= _e('admin_templates.templates.form.step_depends_title') ?>
             </div>
             <div class="step-depends-list adm-tpl-depends-list"></div>
             <div class="step-depends-empty text-muted adm-tpl-depends-empty">
-                Keine anderen Schritte vorhanden (Startschritt – startet sofort).
+                <?= _e('admin_templates.templates.form.step_depends_empty') ?>
             </div>
         </div>
 
         <div class="adm-tpl-divider-block">
             <label class="radio-inline-label">
                 <input type="checkbox" class="step-cond-enabled" value="1">
-                <span>Bedingte Ausführung (Abhängigkeit von Zusatzfeld)</span>
+                <span><?= _e('admin_templates.templates.form.step_cond_toggle') ?></span>
             </label>
             <div class="step-cond-group adm-tpl-subbox grid-two-col d-none">
                 <div class="form-group mb-0">
-                    <label>Abhängig von Zusatzfeld</label>
+                    <label><?= _e('admin_templates.templates.form.cond_field_label') ?></label>
                     <select class="form-control form-control-sm step-cond-field" data-no-search="true">
-                        <option value="">– Zusatzfeld auswählen –</option>
+                        <option value=""><?= _e('admin_templates.templates.form.cond_field_select') ?></option>
                     </select>
                 </div>
                 <div class="form-group mb-0">
-                    <label>Operator</label>
+                    <label><?= _e('admin_templates.templates.form.cond_operator_label') ?></label>
                     <select class="form-control form-control-sm step-cond-operator" data-no-search="true">
-                        <option value="equals">Gleich (=)</option>
-                        <option value="not_equals">Ungleich (!=)</option>
-                        <option value="is_not_empty">Nicht leer</option>
-                        <option value="in">Enthalten in Liste</option>
+                        <option value="equals"><?= _e('admin_templates.templates.form.cond_op_equals') ?></option>
+                        <option value="not_equals"><?= _e('admin_templates.templates.form.cond_op_not_equals') ?></option>
+                        <option value="is_not_empty"><?= _e('admin_templates.templates.form.cond_op_is_not_empty') ?></option>
+                        <option value="in"><?= _e('admin_templates.templates.form.cond_op_in') ?></option>
                     </select>
                 </div>
                 <div class="form-group mb-0 adm-tpl-span-full">
-                    <label>Erwarteter Wert</label>
-                    <input type="text" class="form-control form-control-sm step-cond-value" placeholder="z. B. enterprise">
+                    <label><?= _e('admin_templates.templates.form.cond_value_label') ?></label>
+                    <input type="text" class="form-control form-control-sm step-cond-value" placeholder="<?= _e('admin_templates.templates.form.step_cond_value_ph') ?>">
                 </div>
             </div>
         </div>

@@ -7,6 +7,7 @@ namespace App\Controllers\Admin;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
+use App\Core\Translator;
 use App\Core\View;
 use App\DTOs\SaveMailAccountDto;
 use App\Enums\MailPostProcessAction;
@@ -30,7 +31,7 @@ final readonly class MailAccountController
             $serviceCenters = $this->serviceCenterRepository?->findAll() ?? [];
 
             View::render('admin/mail_accounts/index', [
-                'pageTitle'      => 'E-Mail-Postfächer & Microsoft Graph – ServiceAnker',
+                'pageTitle'      => Translator::trans('emails.admin.accounts_page_title'),
                 'accounts'       => $accounts,
                 'serviceCenters' => $serviceCenters,
             ]);
@@ -45,7 +46,7 @@ final readonly class MailAccountController
         $serviceCenters = $this->serviceCenterRepository?->findAll() ?? [];
 
         View::render('admin/mail_accounts/form', [
-            'pageTitle'      => 'Neues E-Mail-Postfach einrichten – ServiceAnker',
+            'pageTitle'      => Translator::trans('emails.admin.account_create_page_title'),
             'account'        => null,
             'serviceCenters' => $serviceCenters,
         ]);
@@ -53,7 +54,7 @@ final readonly class MailAccountController
 
     public function store(Request $request): void
     {
-        $userId    = (int) (Session::get('user_id') ?? 1);
+        $userId    = (int) (Session::get('user_id') ?? 0);
         $ipAddress = (string) ($request->server['REMOTE_ADDR'] ?? '127.0.0.1');
         $userAgent = (string) ($request->server['HTTP_USER_AGENT'] ?? 'WebGUI');
 
@@ -66,13 +67,13 @@ final readonly class MailAccountController
                 userAgent: $userAgent,
             );
 
-            Session::flash('success', "E-Mail-Postfach '{$dto->name}' wurde erfolgreich eingerichtet.");
+            Session::flash('success', Translator::trans('emails.admin.messages.account_created', ['name' => $dto->name]));
             Response::redirect('/admin/mail?tab=accounts');
         } catch (ValidationException $e) {
             Session::flash('error', $e->getMessage());
             Response::redirect('/admin/mail-accounts/create');
         } catch (Throwable $e) {
-            Session::flash('error', 'Fehler beim Speichern des Postfachs: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('emails.admin.messages.account_save_error', ['message' => $e->getMessage()]));
             Response::redirect('/admin/mail-accounts/create');
         }
     }
@@ -83,13 +84,13 @@ final readonly class MailAccountController
         $account = $this->mailAccountService->getAccountById($id);
 
         if ($account === null) {
-            Response::abort($request, 404, 'E-Mail-Postfach wurde nicht gefunden.');
+            Response::abort($request, 404, Translator::trans('emails.admin.messages.account_not_found'));
         }
 
         $serviceCenters = $this->serviceCenterRepository?->findAll() ?? [];
 
         View::render('admin/mail_accounts/form', [
-            'pageTitle'      => "E-Mail-Postfach '{$account->name}' bearbeiten – ServiceAnker",
+            'pageTitle'      => Translator::trans('emails.admin.account_edit_page_title', ['name' => $account->name]),
             'account'        => $account,
             'serviceCenters' => $serviceCenters,
         ]);
@@ -98,7 +99,7 @@ final readonly class MailAccountController
     public function update(Request $request): void
     {
         $id        = (int) $request->param('id');
-        $userId    = (int) (Session::get('user_id') ?? 1);
+        $userId    = (int) (Session::get('user_id') ?? 0);
         $ipAddress = (string) ($request->server['REMOTE_ADDR'] ?? '127.0.0.1');
         $userAgent = (string) ($request->server['HTTP_USER_AGENT'] ?? 'WebGUI');
 
@@ -112,13 +113,13 @@ final readonly class MailAccountController
                 userAgent:   $userAgent,
             );
 
-            Session::flash('success', "E-Mail-Postfach '{$dto->name}' wurde erfolgreich aktualisiert.");
+            Session::flash('success', Translator::trans('emails.admin.messages.account_updated', ['name' => $dto->name]));
             Response::redirect('/admin/mail?tab=accounts');
         } catch (ValidationException $e) {
             Session::flash('error', $e->getMessage());
             Response::redirect("/admin/mail-accounts/{$id}/edit");
         } catch (Throwable $e) {
-            Session::flash('error', 'Fehler beim Aktualisieren des Postfachs: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('emails.admin.messages.account_update_error', ['message' => $e->getMessage()]));
             Response::redirect("/admin/mail-accounts/{$id}/edit");
         }
     }
@@ -127,15 +128,15 @@ final readonly class MailAccountController
     {
         $id        = (int) $request->param('id');
         $field     = (string) $request->input('field', 'is_ingest_enabled');
-        $userId    = (int) (Session::get('user_id') ?? 1);
+        $userId    = (int) (Session::get('user_id') ?? 0);
         $ipAddress = (string) ($request->server['REMOTE_ADDR'] ?? '127.0.0.1');
         $userAgent = (string) ($request->server['HTTP_USER_AGENT'] ?? 'WebGUI');
 
         try {
             $this->mailAccountService->toggleStatus($id, $field, $userId, $ipAddress, $userAgent);
-            Session::flash('success', 'Status erfolgreich aktualisiert.');
+            Session::flash('success', Translator::trans('emails.admin.messages.account_status_updated'));
         } catch (Throwable $e) {
-            Session::flash('error', 'Fehler beim Ändern des Status: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('emails.admin.messages.account_status_error', ['message' => $e->getMessage()]));
         }
 
         Response::redirect('/admin/mail?tab=accounts');
@@ -144,15 +145,15 @@ final readonly class MailAccountController
     public function delete(Request $request): void
     {
         $id        = (int) $request->param('id');
-        $userId    = (int) (Session::get('user_id') ?? 1);
+        $userId    = (int) (Session::get('user_id') ?? 0);
         $ipAddress = (string) ($request->server['REMOTE_ADDR'] ?? '127.0.0.1');
         $userAgent = (string) ($request->server['HTTP_USER_AGENT'] ?? 'WebGUI');
 
         try {
             $this->mailAccountService->deleteAccount($id, $userId, $ipAddress, $userAgent);
-            Session::flash('success', 'E-Mail-Postfach wurde erfolgreich gelöscht.');
+            Session::flash('success', Translator::trans('emails.admin.messages.account_deleted'));
         } catch (Throwable $e) {
-            Session::flash('error', 'Fehler beim Löschen des Postfachs: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('emails.admin.messages.account_delete_error', ['message' => $e->getMessage()]));
         }
 
         Response::redirect('/admin/mail?tab=accounts');
@@ -166,8 +167,9 @@ final readonly class MailAccountController
         $graphPostAction = MailPostProcessAction::tryFrom((string) $request->input('graph_post_action', 'mark_read'))
             ?? MailPostProcessAction::MARK_READ;
 
-        $targetServiceCenterId = (int) $request->input('target_service_center_id', 1);
-        $defaultCategory       = trim((string) $request->input('default_category', 'E-Mail & Kommunikation'));
+        $defaultCategoryFallback = Translator::trans('emails.admin.account_form.default_category_default');
+        $targetServiceCenterId   = (int) $request->input('target_service_center_id', 1);
+        $defaultCategory         = trim((string) $request->input('default_category', $defaultCategoryFallback));
 
         return new SaveMailAccountDto(
             name:                  trim((string) $request->input('name', '')),
@@ -175,7 +177,7 @@ final readonly class MailAccountController
             fromName:              trim((string) $request->input('from_name', 'ServiceAnker Service Desk')),
             providerType:          $providerType,
             targetServiceCenterId: $targetServiceCenterId > 0 ? $targetServiceCenterId : 1,
-            defaultCategory:       $defaultCategory !== '' ? $defaultCategory : 'E-Mail & Kommunikation',
+            defaultCategory:       $defaultCategory !== '' ? $defaultCategory : $defaultCategoryFallback,
             tenantId:              trim((string) $request->input('tenant_id', '')) ?: null,
             clientId:              trim((string) $request->input('client_id', '')) ?: null,
             clientSecret:          trim((string) $request->input('client_secret', '')) ?: null,

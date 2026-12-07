@@ -483,6 +483,14 @@ Die Benutzeroberfläche spricht konsequent **klares, verständliches Deutsch** i
 
 **Fach- & Admin-Ansichten:** In Bearbeiter- und Administrationsmasken steht stets der verständliche deutsche Begriff an erster Stelle; etablierte ITIL-/Fachkürzel dürfen zur Orientierung in Klammern ergänzt werden (z. B. *„Inventar (CMDB)“*, *„Inventarobjekt (CI)“*, *„Fristenprofil (SLA)“*, *„Änderungsbeirat (CAB)“*). Protokoll- und Software-Eigennamen (LDAP, OAuth, SCIM, IMAP, SMTP, REST API, Webhook, Ollama, Slack, Teams) bleiben unverändert als Bezeichner stehen, jedoch ohne erklärende Absätze.
 
+### 6.1 Internationalisierung (i18n) & Lokalisierung (`F-074`)
+* **Keine hartcodierten UI-Texte:** Alle sichtbaren Texte, Labels, Titel, Platzhalter, Tooltips, Flash- und API-Meldungen sowie E-Mail-/PDF-/KI-Texte müssen aus den modularen Sprachpaketen unter `lang/{locale}/*.php` bezogen werden:
+  * In PHP-Views über `_e('domain.key', [...])` (inkl. automatischem HTML-Escaping) bzw. `e(__('...'))`.
+  * In Controllern, Services und Enums über `__('domain.key', [...])` bzw. `App\Core\Translator::trans(...)`.
+  * In ES6-JavaScript-Modulen über `import { t, getLocale } from './i18n.js';` mit Keys aus `lang/{locale}/js.php`.
+* **Lokalisierte Datums-, Zeit- und Zahlenformate:** Anzeige-Zeitstempel und Kennzahlen nutzen `format_date()`, `format_datetime()`, `format_number()` und `format_currency()` (DE: `DD.MM.YYYY HH:mm` & `1.234,56`; EN: `YYYY-MM-DD HH:mm` & `1,234.56`). Technische HTML-Input-Werte (`type="date"`, `type="datetime-local"`, `type="number"`) und API-ISO-Felder bleiben sprachneutral.
+* **100 % Parität & Tonalität:** Deutsch (`de`, informelles „Du“) und Englisch (`en`, internationales US-IT-Englisch im 24h-Format) sind gleichwertige First-Party-Sprachen (`strict => true`). Jede Änderung an Sprachschlüsseln muss synchron in `lang/de/` und `lang/en/` erfolgen (identische Keys, identische `{platzhalter}`, valide ICU-Pluralmuster, keine HTML-Entities) und wird durch **Prüfung #13** in `php bin/verify_docs.php` sowie `I18nIntegrityTest` verpflichtend geprüft.
+
 ---
 
 ## 7. Sicherheits- & Architekturregeln für Views
@@ -498,4 +506,4 @@ Die Benutzeroberfläche spricht konsequent **klares, verständliches Deutsch** i
 3. **Strikte Trennung von HTML, CSS und JavaScript (Automatisierte Verifikation):**
    * In PHP-Views unter `views/` gelten **Null `<script>`-Tags**, **Null `<style>`-Tags** und **Null Inline-Event-Handler** (`onclick=`, `onerror=`, `onload=`, `onchange=`, `onsubmit=`, `oninput=` etc.) – als verbindliche Basis für die strikte Content-Security-Policy (`script-src 'self'` ohne `'unsafe-inline'`). Neue Inline-`style="..."`-Attribute sind ebenfalls untersagt; bestehende Legacy-Attribute werden schrittweise in CSS-Klassen überführt.
    * Interaktivität wird ausschließlich über modulare ES6-Dateien unter `public/assets/js/modules/` gesteuert und über `data-*`-Attribute (u. a. `data-confirm`, `data-modal-open`, `data-modal-close`, `data-modal-auto-open`, `data-modal-close-url`, `data-dismiss-alert`, `data-print-page`, `data-reload-page`, `data-copy-text`, `data-copy-target`) mit dem DOM verknüpft; globale Basis-Module werden über `public/assets/js/app.js` initialisiert, fachspezifische Module bei Bedarf dynamisch per `import()` anhand von DOM-Markern nachgeladen.
-   * Die Einhaltung sämtlicher GUI-, View- und Security-Richtlinien wird durch **Prüfungen 11 & 12** in `php bin/verify_docs.php` sowie `DocumentationIntegrityTest` automatisiert durchgesetzt.
+   * Die Einhaltung sämtlicher GUI-, View-, Security- und i18n-Richtlinien wird durch **Prüfungen 11, 12 & 13** in `php bin/verify_docs.php` sowie `DocumentationIntegrityTest` und `I18nIntegrityTest` automatisiert durchgesetzt.

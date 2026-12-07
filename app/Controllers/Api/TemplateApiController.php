@@ -6,6 +6,7 @@ namespace App\Controllers\Api;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
+use App\Core\Translator;
 use App\Exceptions\NotFoundException;
 use App\Repositories\ServiceCenterRepository;
 use App\Services\TemplateManagementService;
@@ -26,7 +27,7 @@ final readonly class TemplateApiController
     {
         $templateId = (int) $id;
         if ($templateId <= 0) {
-            Response::jsonError('Ungültige Vorlagen-ID.', 400);
+            Response::jsonError(Translator::trans('admin_templates.api.templates.invalid_id'), 400);
         }
 
         try {
@@ -38,12 +39,12 @@ final readonly class TemplateApiController
                 || Session::hasPermission('template.manage');
 
             if (!$template->isActive && !$isAdminOrTemplateMgr) {
-                Response::jsonError('Vorlage ist nicht verfügbar.', 403);
+                Response::jsonError(Translator::trans('admin_templates.api.templates.unavailable'), 403);
                 return;
             }
 
             if (!$template->isPublic && !Session::hasPermission('ticket.work') && !$isAdminOrTemplateMgr) {
-                Response::jsonError('Keine Berechtigung für interne Vorlage.', 403);
+                Response::jsonError(Translator::trans('admin_templates.api.templates.forbidden_internal'), 403);
                 return;
             }
 
@@ -58,7 +59,7 @@ final readonly class TemplateApiController
                 if ($sc !== null && $sc->isConfidential) {
                     $userId = (int) Session::get('user_id', 0);
                     if ($userId <= 0 || !$this->serviceCenterRepository->isUserAssignedToCenter($sc->id, $userId)) {
-                        Response::jsonError('Keine Berechtigung für Vorlagen dieses vertraulichen Service-Centers.', 403);
+                        Response::jsonError(Translator::trans('admin_templates.api.templates.forbidden_confidential_sc'), 403);
                         return;
                     }
                 }
@@ -93,7 +94,7 @@ final readonly class TemplateApiController
         } catch (NotFoundException $e) {
             Response::jsonError($e->getMessage(), 404);
         } catch (Throwable $e) {
-            Response::jsonError('Interner Fehler beim Laden der Vorlage: ' . $e->getMessage(), 500);
+            Response::jsonError(Translator::trans('admin_templates.api.templates.internal_error', ['message' => $e->getMessage()]), 500);
         }
     }
 }

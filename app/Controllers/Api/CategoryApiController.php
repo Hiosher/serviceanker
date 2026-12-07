@@ -5,6 +5,7 @@ namespace App\Controllers\Api;
 
 use App\Core\Request;
 use App\Core\Response;
+use App\Core\Translator;
 use App\Services\CategoryService;
 use Throwable;
 
@@ -45,7 +46,7 @@ final readonly class CategoryApiController
                 'count'      => count($data),
             ]);
         } catch (Throwable $e) {
-            Response::jsonError('Fehler beim Laden der Kategorien: ' . $e->getMessage(), 500);
+            Response::jsonError(Translator::trans('admin.categories.api_load_error', ['message' => $e->getMessage()]), 500);
         }
     }
 }

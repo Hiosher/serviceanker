@@ -3,6 +3,10 @@ declare(strict_types=1);
 
 namespace App\Events\Listeners;
 
+use App\Core\Env;
+use App\Core\LocaleContext;
+use App\Core\LocaleRegistry;
+use App\Core\Translator;
 use App\DTOs\EnqueueMailDto;
 use App\Enums\NotificationEvent;
 use App\Enums\SystemEmailTemplate;
@@ -20,6 +24,7 @@ use App\Repositories\AppProcurementGateRepository;
 use App\Repositories\SlaRepository;
 use App\Repositories\UserRepository;
 use App\Services\EmailTemplateService;
+use App\Services\LocaleService;
 use App\Services\NotificationPreferenceService;
 use PDO;
 use Throwable;
@@ -37,6 +42,7 @@ final readonly class QueueProcurementNotificationMailListener implements EventLi
         private PDO $pdo,
         private ?NotificationPreferenceService $notificationPreferenceService = null,
         private ?EmailTemplateService $emailTemplateService = null,
+        private ?LocaleService $localeService = null,
     ) {}
 
     public function handle(object $event): void
@@ -96,19 +102,22 @@ final readonly class QueueProcurementNotificationMailListener implements EventLi
                 continue;
             }
 
-            $vars = [
-                'recipient_name'   => $user->fullName(),
-                'request_number'   => $procurement->requestNumber,
-                'application_name' => $procurement->applicationName,
-                'vendor_name'      => $procurement->vendorName,
-                'stage_title'      => $gate->stageTitle,
-                'gate_title'       => $gate->gateTitle,
-                'gate_status'      => $gate->status->label(),
-                'requester_name'   => $procurement->requesterName ?? '–',
-                'gate_url'         => $gateUrl,
-            ];
+            $targetLocale = $this->resolveRecipientLocale($user->locale);
+            $rendered     = LocaleContext::runWithLocale($targetLocale, function () use ($user, $procurement, $gate, $gateUrl, $targetLocale): array {
+                $vars = [
+                    'recipient_name'   => $user->fullName(),
+                    'request_number'   => $procurement->requestNumber,
+                    'application_name' => $procurement->applicationName,
+                    'vendor_name'      => $procurement->vendorName,
+                    'stage_title'      => $gate->stageTitle,
+                    'gate_title'       => $gate->gateTitle,
+                    'gate_status'      => $gate->status->label(),
+                    'requester_name'   => $procurement->requesterName ?? '–',
+                    'gate_url'         => $gateUrl,
+                ];
 
-            $rendered = $this->renderTemplate(SystemEmailTemplate::PROCUREMENT_GATE_ASSIGNED, $vars, $procurement->serviceCenterId);
+                return $this->renderTemplate(SystemEmailTemplate::PROCUREMENT_GATE_ASSIGNED, $vars, $procurement->serviceCenterId, $targetLocale);
+            });
             if (!$rendered['shouldSend']) {
                 continue;
             }
@@ -147,18 +156,21 @@ final readonly class QueueProcurementNotificationMailListener implements EventLi
         $baseUrl = $this->getBaseUrl();
         $gateUrl = "{$baseUrl}/procurement/{$procurement->id}#gate-{$gate->id}";
 
-        $vars = [
-            'recipient_name'    => $requester->fullName(),
-            'request_number'    => $procurement->requestNumber,
-            'application_name'  => $procurement->applicationName,
-            'stage_title'       => $gate->stageTitle,
-            'gate_title'        => $gate->gateTitle,
-            'requested_by_name' => $clarification->requestedByName ?? 'Fachprüfer',
-            'question'          => $clarification->question,
-            'gate_url'          => $gateUrl,
-        ];
+        $targetLocale = $this->resolveRecipientLocale($requester->locale);
+        $rendered     = LocaleContext::runWithLocale($targetLocale, function () use ($requester, $procurement, $gate, $clarification, $gateUrl, $targetLocale): array {
+            $vars = [
+                'recipient_name'    => $requester->fullName(),
+                'request_number'    => $procurement->requestNumber,
+                'application_name'  => $procurement->applicationName,
+                'stage_title'       => $gate->stageTitle,
+                'gate_title'        => $gate->gateTitle,
+                'requested_by_name' => $clarification->requestedByName ?? Translator::trans('emails.runtime.procurement_reviewer_fallback'),
+                'question'          => $clarification->question,
+                'gate_url'          => $gateUrl,
+            ];
 
-        $rendered = $this->renderTemplate(SystemEmailTemplate::PROCUREMENT_CLARIFICATION_REQUESTED, $vars, $procurement->serviceCenterId);
+            return $this->renderTemplate(SystemEmailTemplate::PROCUREMENT_CLARIFICATION_REQUESTED, $vars, $procurement->serviceCenterId, $targetLocale);
+        });
         if (!$rendered['shouldSend']) {
             return;
         }
@@ -197,18 +209,21 @@ final readonly class QueueProcurementNotificationMailListener implements EventLi
         $baseUrl = $this->getBaseUrl();
         $gateUrl = "{$baseUrl}/procurement/{$procurement->id}#gate-{$gate->id}";
 
-        $vars = [
-            'recipient_name'   => $reviewer->fullName(),
-            'request_number'   => $procurement->requestNumber,
-            'application_name' => $procurement->applicationName,
-            'gate_title'       => $gate->gateTitle,
-            'requester_name'   => $procurement->requesterName ?? '–',
-            'question'         => $clarification->question,
-            'answer'           => (string) ($clarification->answer ?? '–'),
-            'gate_url'         => $gateUrl,
-        ];
+        $targetLocale = $this->resolveRecipientLocale($reviewer->locale);
+        $rendered     = LocaleContext::runWithLocale($targetLocale, function () use ($reviewer, $procurement, $gate, $clarification, $gateUrl, $targetLocale): array {
+            $vars = [
+                'recipient_name'   => $reviewer->fullName(),
+                'request_number'   => $procurement->requestNumber,
+                'application_name' => $procurement->applicationName,
+                'gate_title'       => $gate->gateTitle,
+                'requester_name'   => $procurement->requesterName ?? '–',
+                'question'         => $clarification->question,
+                'answer'           => (string) ($clarification->answer ?? '–'),
+                'gate_url'         => $gateUrl,
+            ];
 
-        $rendered = $this->renderTemplate(SystemEmailTemplate::PROCUREMENT_CLARIFICATION_ANSWERED, $vars, $procurement->serviceCenterId);
+            return $this->renderTemplate(SystemEmailTemplate::PROCUREMENT_CLARIFICATION_ANSWERED, $vars, $procurement->serviceCenterId, $targetLocale);
+        });
         if (!$rendered['shouldSend']) {
             return;
         }
@@ -240,17 +255,20 @@ final readonly class QueueProcurementNotificationMailListener implements EventLi
                 || $this->notificationPreferenceService->shouldSendEmail($requester->id, NotificationEvent::PROCUREMENT_COMPLETED);
 
             if ($sendRequester) {
-                $vars = [
-                    'recipient_name'     => $requester->fullName(),
-                    'request_number'     => $procurement->requestNumber,
-                    'application_name'   => $procurement->applicationName,
-                    'vendor_name'        => $procurement->vendorName,
-                    'procurement_status' => $procurement->status->label(),
-                    'conditions_text'    => $procurement->compiledConditionsText ?? 'Keine besonderen Auflagen',
-                    'procurement_url'    => $procUrl,
-                ];
+                $reqLocale = $this->resolveRecipientLocale($requester->locale);
+                $rendered  = LocaleContext::runWithLocale($reqLocale, function () use ($requester, $procurement, $procUrl, $reqLocale): array {
+                    $vars = [
+                        'recipient_name'     => $requester->fullName(),
+                        'request_number'     => $procurement->requestNumber,
+                        'application_name'   => $procurement->applicationName,
+                        'vendor_name'        => $procurement->vendorName,
+                        'procurement_status' => $procurement->status->label(),
+                        'conditions_text'    => $procurement->compiledConditionsText ?? Translator::trans('emails.runtime.procurement_no_conditions'),
+                        'procurement_url'    => $procUrl,
+                    ];
 
-                $rendered = $this->renderTemplate(SystemEmailTemplate::PROCUREMENT_COMPLETED, $vars, $procurement->serviceCenterId);
+                    return $this->renderTemplate(SystemEmailTemplate::PROCUREMENT_COMPLETED, $vars, $procurement->serviceCenterId, $reqLocale);
+                });
                 if ($rendered['shouldSend']) {
                     $messageId = sprintf('<proc-%d-completed-req-%s@serviceanker.local>', $procurement->id, $event->occurredAt->format('U'));
 
@@ -268,17 +286,21 @@ final readonly class QueueProcurementNotificationMailListener implements EventLi
             }
         }
 
-        // 2. Definierte Abschluss-Verteiler (z. B. Einkauf, Controlling) informieren
-        $distVars = [
-            'request_number'     => $procurement->requestNumber,
-            'application_name'   => $procurement->applicationName,
-            'vendor_name'        => $procurement->vendorName,
-            'procurement_status' => $procurement->status->label(),
-            'requester_name'     => $procurement->requesterName ?? '–',
-            'conditions_text'    => $procurement->compiledConditionsText ?? 'Keine besonderen Auflagen',
-            'procurement_url'    => $procUrl,
-        ];
-        $distRendered = $this->renderTemplate(SystemEmailTemplate::PROCUREMENT_COMPLETED_DISTRIBUTION, $distVars, $procurement->serviceCenterId);
+        // 2. Definierte Abschluss-Verteiler (z. B. Einkauf, Controlling) einheitlich in Instanz-Standardsprache (F-074 §5.2)
+        $distLocale   = $this->resolveInstanceDefaultLocale();
+        $distRendered = LocaleContext::runWithLocale($distLocale, function () use ($procurement, $procUrl, $distLocale): array {
+            $distVars = [
+                'request_number'     => $procurement->requestNumber,
+                'application_name'   => $procurement->applicationName,
+                'vendor_name'        => $procurement->vendorName,
+                'procurement_status' => $procurement->status->label(),
+                'requester_name'     => $procurement->requesterName ?? '–',
+                'conditions_text'    => $procurement->compiledConditionsText ?? Translator::trans('emails.runtime.procurement_no_conditions'),
+                'procurement_url'    => $procUrl,
+            ];
+
+            return $this->renderTemplate(SystemEmailTemplate::PROCUREMENT_COMPLETED_DISTRIBUTION, $distVars, $procurement->serviceCenterId, $distLocale);
+        });
         if (!$distRendered['shouldSend']) {
             return;
         }
@@ -325,17 +347,20 @@ final readonly class QueueProcurementNotificationMailListener implements EventLi
         $baseUrl = $this->getBaseUrl();
         $procUrl = "{$baseUrl}/procurement/{$procurement->id}";
 
-        $vars = [
-            'recipient_name'     => $requester->fullName(),
-            'request_number'     => $procurement->requestNumber,
-            'application_name'   => $procurement->applicationName,
-            'vendor_name'        => $procurement->vendorName,
-            'procurement_status' => $procurement->status->label(),
-            'rejection_reason'   => (string) ($event->reason ?? '– Keine Begründung angegeben –'),
-            'procurement_url'    => $procUrl,
-        ];
+        $targetLocale = $this->resolveRecipientLocale($requester->locale);
+        $rendered     = LocaleContext::runWithLocale($targetLocale, function () use ($requester, $procurement, $event, $procUrl, $targetLocale): array {
+            $vars = [
+                'recipient_name'     => $requester->fullName(),
+                'request_number'     => $procurement->requestNumber,
+                'application_name'   => $procurement->applicationName,
+                'vendor_name'        => $procurement->vendorName,
+                'procurement_status' => $procurement->status->label(),
+                'rejection_reason'   => (string) ($event->reason ?? Translator::trans('emails.runtime.procurement_no_rejection')),
+                'procurement_url'    => $procUrl,
+            ];
 
-        $rendered = $this->renderTemplate(SystemEmailTemplate::PROCUREMENT_REJECTED, $vars, $procurement->serviceCenterId);
+            return $this->renderTemplate(SystemEmailTemplate::PROCUREMENT_REJECTED, $vars, $procurement->serviceCenterId, $targetLocale);
+        });
         if (!$rendered['shouldSend']) {
             return;
         }
@@ -411,10 +436,6 @@ final readonly class QueueProcurementNotificationMailListener implements EventLi
             ? mb_substr($bodyTrimmed, 0, 500) . ' ...'
             : (strlen($bodyTrimmed) > 500 ? substr($bodyTrimmed, 0, 500) . ' ...' : $bodyTrimmed);
 
-        $attachmentsInfo = $event->importedAttachmentNames !== []
-            ? count($event->importedAttachmentNames) . ' Datei(en): ' . implode(', ', $event->importedAttachmentNames)
-            : '';
-
         $senderLower = strtolower(trim($email->fromEmail));
 
         foreach ($recipientsById as $user) {
@@ -428,21 +449,31 @@ final readonly class QueueProcurementNotificationMailListener implements EventLi
                 continue;
             }
 
-            $vars = [
-                'recipient_name'   => $user->fullName(),
-                'request_number'   => $procurement->requestNumber,
-                'application_name' => $procurement->applicationName,
-                'vendor_name'      => $procurement->vendorName,
-                'sender_email'     => $email->fromEmail,
-                'sender_display'   => $email->formattedSender(),
-                'email_subject'    => $email->subject,
-                'email_excerpt'    => $excerpt,
-                'gate_title'       => $event->gate?->gateTitle ?? '',
-                'attachments_info' => $attachmentsInfo,
-                'procurement_url'  => $procUrl,
-            ];
+            $targetLocale = $this->resolveRecipientLocale($user->locale);
+            $rendered     = LocaleContext::runWithLocale($targetLocale, function () use ($user, $procurement, $email, $excerpt, $event, $procUrl, $targetLocale): array {
+                $attachmentsInfo = $event->importedAttachmentNames !== []
+                    ? Translator::trans('emails.runtime.procurement_attachments_info', [
+                        'count' => count($event->importedAttachmentNames),
+                        'names' => implode(', ', $event->importedAttachmentNames),
+                    ])
+                    : '';
 
-            $rendered = $this->renderTemplate(SystemEmailTemplate::PROCUREMENT_EMAIL_RECEIVED, $vars, $procurement->serviceCenterId);
+                $vars = [
+                    'recipient_name'   => $user->fullName(),
+                    'request_number'   => $procurement->requestNumber,
+                    'application_name' => $procurement->applicationName,
+                    'vendor_name'      => $procurement->vendorName,
+                    'sender_email'     => $email->fromEmail,
+                    'sender_display'   => $email->formattedSender(),
+                    'email_subject'    => $email->subject,
+                    'email_excerpt'    => $excerpt,
+                    'gate_title'       => $event->gate?->gateTitle ?? '',
+                    'attachments_info' => $attachmentsInfo,
+                    'procurement_url'  => $procUrl,
+                ];
+
+                return $this->renderTemplate(SystemEmailTemplate::PROCUREMENT_EMAIL_RECEIVED, $vars, $procurement->serviceCenterId, $targetLocale);
+            });
             if (!$rendered['shouldSend']) {
                 continue;
             }
@@ -466,10 +497,14 @@ final readonly class QueueProcurementNotificationMailListener implements EventLi
      * @param array<string, string|int|float|bool|null> $variables
      * @return array{shouldSend: bool, subject: string, body: string}
      */
-    private function renderTemplate(SystemEmailTemplate $template, array $variables, ?int $serviceCenterId): array
-    {
+    private function renderTemplate(
+        SystemEmailTemplate $template,
+        array $variables,
+        ?int $serviceCenterId,
+        ?string $locale = null,
+    ): array {
         if ($this->emailTemplateService !== null) {
-            $rendered = $this->emailTemplateService->renderTemplate($template, $variables, $serviceCenterId);
+            $rendered = $this->emailTemplateService->renderTemplate($template, $variables, $serviceCenterId, $locale);
             return [
                 'shouldSend' => $rendered->shouldSend,
                 'subject'    => $rendered->subject,
@@ -477,12 +512,42 @@ final readonly class QueueProcurementNotificationMailListener implements EventLi
             ];
         }
 
-        $variables['signature'] = $template->defaultSignatureFallback();
+        $variables['signature'] = $template->defaultSignatureFallback($locale);
         return [
             'shouldSend' => true,
-            'subject'    => trim(EmailTemplateService::interpolate($template->defaultSubject(), $variables)),
-            'body'       => trim(EmailTemplateService::interpolate($template->defaultBody(), $variables)),
+            'subject'    => trim(EmailTemplateService::interpolate($template->defaultSubject($locale), $variables)),
+            'body'       => trim(EmailTemplateService::interpolate($template->defaultBody($locale), $variables)),
         ];
+    }
+
+    private function resolveRecipientLocale(?string $userLocale): string
+    {
+        if ($userLocale !== null) {
+            $clean = trim($userLocale);
+            if (LocaleRegistry::isValidCode($clean) && LocaleRegistry::has($clean)) {
+                return $clean;
+            }
+        }
+
+        return $this->resolveInstanceDefaultLocale();
+    }
+
+    private function resolveInstanceDefaultLocale(): string
+    {
+        if ($this->localeService !== null) {
+            try {
+                return $this->localeService->getSettings()->defaultLocale;
+            } catch (Throwable) {
+                // Fallback auf APP_LOCALE / de bei isolierten Unit-Tests
+            }
+        }
+
+        $envLocale = trim((string) Env::get('APP_LOCALE', LocaleRegistry::DEFAULT_FALLBACK_LOCALE));
+        if (LocaleRegistry::isValidCode($envLocale) && LocaleRegistry::has($envLocale)) {
+            return $envLocale;
+        }
+
+        return LocaleRegistry::DEFAULT_FALLBACK_LOCALE;
     }
 
     /**

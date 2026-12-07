@@ -9,6 +9,7 @@ use App\Core\Env;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
+use App\Core\Translator;
 use App\Core\View;
 use App\DTOs\DemoLoginRequestDto;
 use App\DTOs\LoginRequestDto;
@@ -54,7 +55,7 @@ final readonly class AuthController
         $oidcProviderName = $oidcConfig?->providerName ?? 'Enterprise SSO';
 
         View::render('auth/login', [
-            'pageTitle'         => 'Anmeldung – ServiceAnker',
+            'pageTitle'         => Translator::trans('auth.controller.login_page_title'),
             'oidcEnabled'       => $oidcEnabled,
             'oidcProviderName'  => $oidcProviderName,
             'demoModeEnabled'   => $demoModeEnabled,
@@ -86,11 +87,14 @@ final readonly class AuthController
             $this->establishAuthenticatedSession($user, $result['permissions']);
 
             if ($user->mustChangePassword) {
-                Session::flash('warning', "Willkommen, {$user->fullName()}! Für dein Benutzerkonto ist eine Kennwortänderung erforderlich. Bitte vergib ein neues Kennwort.");
+                Session::flash('warning', Translator::trans('auth.controller.must_change_password', ['name' => $user->fullName()]));
                 Response::redirect('/profile');
             }
 
-            Session::flash('success', "Willkommen zurück, {$user->fullName()} ({$user->role->label()})!");
+            Session::flash('success', Translator::trans('auth.controller.welcome_back_role', [
+                'name' => $user->fullName(),
+                'role' => $user->role->label(),
+            ]));
             Response::redirect(AuthMiddleware::consumeIntendedUrl('/'));
         } catch (ValidationException $e) {
             Session::flash('error', $e->getMessage());
@@ -113,14 +117,14 @@ final readonly class AuthController
             Session::remove('mfa_pending_user_id');
             Session::remove('temp_mfa_secret');
             if ($user !== null && $user->isLocked($nowUtc)) {
-                Session::flash('error', 'Das Konto ist wegen zu vieler Fehlversuche vorübergehend gesperrt.');
+                Session::flash('error', Translator::trans('auth.controller.account_locked'));
             }
             Response::redirect('/login');
         }
 
         if ($user->totpEnabled) {
             View::render('auth/mfa', [
-                'pageTitle' => 'Zwei-Faktor-Authentifizierung – ServiceAnker',
+                'pageTitle' => Translator::trans('auth.controller.mfa_page_title'),
                 'isSetup'   => false,
                 'user'      => $user,
             ], 'layouts/guest');
@@ -139,7 +143,7 @@ final readonly class AuthController
         $qrSvg  = $this->totpService->generateQrCodeSvg($otpUri, 4, 2);
 
         View::render('auth/mfa', [
-            'pageTitle' => 'Zwei-Faktor-Authentifizierung einrichten – ServiceAnker',
+            'pageTitle' => Translator::trans('auth.controller.mfa_setup_page_title'),
             'isSetup'   => true,
             'user'      => $user,
             'secret'    => $secret,
@@ -160,7 +164,7 @@ final readonly class AuthController
             Session::remove('mfa_pending_user_id');
             Session::remove('temp_mfa_secret');
             if ($user !== null && $user->isLocked($nowUtc)) {
-                Session::flash('error', 'Das Konto ist wegen zu vieler Fehlversuche vorübergehend gesperrt. Bitte später erneut versuchen.');
+                Session::flash('error', Translator::trans('auth.controller.account_locked_retry'));
             }
             Response::redirect('/login');
         }
@@ -173,10 +177,10 @@ final readonly class AuthController
                 $locked = $this->totpService->recordFailedMfaAttempt($user, $request->ip(), $request->userAgent());
                 if ($locked) {
                     Session::remove('mfa_pending_user_id');
-                    Session::flash('error', 'Zu viele ungültige MFA-Versuche. Das Konto wurde vorübergehend gesperrt.');
+                    Session::flash('error', Translator::trans('auth.controller.mfa_too_many_attempts'));
                     Response::redirect('/login');
                 }
-                Session::flash('error', 'Ungültiger Einmalkennwort- oder Wiederherstellungscode.');
+                Session::flash('error', Translator::trans('auth.controller.mfa_invalid_code'));
                 Response::redirect('/auth/mfa');
             }
 
@@ -186,11 +190,11 @@ final readonly class AuthController
             $this->establishAuthenticatedSession($user, $permissions);
 
             if ($user->mustChangePassword) {
-                Session::flash('warning', "Willkommen, {$user->fullName()}! Für dein Benutzerkonto ist eine Kennwortänderung erforderlich. Bitte vergib ein neues Kennwort.");
+                Session::flash('warning', Translator::trans('auth.controller.must_change_password', ['name' => $user->fullName()]));
                 Response::redirect('/profile');
             }
 
-            Session::flash('success', "Willkommen zurück, {$user->fullName()}!");
+            Session::flash('success', Translator::trans('auth.controller.welcome_back', ['name' => $user->fullName()]));
             Response::redirect(AuthMiddleware::consumeIntendedUrl('/'));
         }
 
@@ -216,14 +220,14 @@ final readonly class AuthController
             $permissions = $this->userRepository->findPermissionSlugsByRoleId($user->roleId);
             $this->establishAuthenticatedSession($user, $permissions);
             Session::set('new_recovery_codes', $recoveryCodes);
-            Session::flash('success', 'Zwei-Faktor-Authentifizierung wurde erfolgreich aktiviert!');
+            Session::flash('success', Translator::trans('auth.controller.mfa_enabled_success'));
             Response::redirect('/profile/mfa');
         } catch (ValidationException $e) {
             $locked = $this->totpService->recordFailedMfaAttempt($user, $request->ip(), $request->userAgent());
             if ($locked) {
                 Session::remove('mfa_pending_user_id');
                 Session::remove('temp_mfa_secret');
-                Session::flash('error', 'Zu viele ungültige MFA-Versuche. Das Konto wurde vorübergehend gesperrt.');
+                Session::flash('error', Translator::trans('auth.controller.mfa_too_many_attempts'));
                 Response::redirect('/login');
             }
             Session::flash('error', $e->getMessage());
@@ -235,7 +239,7 @@ final readonly class AuthController
     {
         $config = $this->oidcConfigRepository?->get();
         if ($config === null || !$config->isEnabled || $this->oidcAuthService === null) {
-            Session::flash('error', 'OpenID Connect Single Sign-On ist derzeit nicht aktiviert.');
+            Session::flash('error', Translator::trans('auth.controller.oidc_disabled'));
             Response::redirect('/login');
         }
 
@@ -259,7 +263,7 @@ final readonly class AuthController
 
             Response::redirect($authUrl);
         } catch (Throwable $e) {
-            Session::flash('error', 'OIDC-Initialisierung fehlgeschlagen: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('auth.controller.oidc_init_failed', ['message' => $e->getMessage()]));
             Response::redirect('/login');
         }
     }
@@ -268,7 +272,7 @@ final readonly class AuthController
     {
         $config = $this->oidcConfigRepository?->get();
         if ($config === null || !$config->isEnabled || $this->oidcAuthService === null) {
-            Session::flash('error', 'OpenID Connect Single Sign-On ist derzeit nicht aktiviert.');
+            Session::flash('error', Translator::trans('auth.controller.oidc_disabled'));
             Response::redirect('/login');
         }
 
@@ -293,12 +297,12 @@ final readonly class AuthController
         $error = $request->input('error');
         if ($error !== null) {
             $errorDesc = (string) $request->input('error_description', $error);
-            Session::flash('error', "SSO-Anmeldung vom Identity-Provider abgelehnt: {$errorDesc}");
+            Session::flash('error', Translator::trans('auth.controller.oidc_idp_rejected', ['error' => $errorDesc]));
             Response::redirect('/login');
         }
 
         if ($expectedState === '' || $codeVerifier === '' || $expectedNonce === '') {
-            Session::flash('error', 'Ungültiger oder abgelaufener SSO-Status. Bitte melde dich erneut an.');
+            Session::flash('error', Translator::trans('auth.controller.oidc_invalid_state'));
             Response::redirect('/login');
         }
 
@@ -341,17 +345,20 @@ final readonly class AuthController
             $this->establishAuthenticatedSession($user, $result['permissions']);
 
             if ($user->mustChangePassword) {
-                Session::flash('warning', "Willkommen, {$user->fullName()}! Für dein Benutzerkonto ist eine Kennwortänderung erforderlich. Bitte vergib ein neues Kennwort.");
+                Session::flash('warning', Translator::trans('auth.controller.must_change_password', ['name' => $user->fullName()]));
                 Response::redirect('/profile');
             }
 
-            Session::flash('success', "Willkommen, {$user->fullName()}! Erfolgreich angemeldet über {$config->providerName}.");
+            Session::flash('success', Translator::trans('auth.controller.oidc_welcome', [
+                'name'     => $user->fullName(),
+                'provider' => $config->providerName,
+            ]));
             Response::redirect(AuthMiddleware::consumeIntendedUrl('/'));
         } catch (ValidationException $e) {
             Session::flash('error', $e->getMessage());
             Response::redirect('/login');
         } catch (Throwable $e) {
-            Session::flash('error', 'SSO-Authentifizierung fehlgeschlagen: ' . $e->getMessage());
+            Session::flash('error', Translator::trans('auth.controller.oidc_auth_failed', ['message' => $e->getMessage()]));
             Response::redirect('/login');
         }
     }
@@ -439,7 +446,7 @@ final readonly class AuthController
 
         Session::destroy();
         Session::start();
-        Session::flash('info', 'Du wurdest erfolgreich abgemeldet.');
+        Session::flash('info', Translator::trans('auth.controller.logged_out'));
         Response::redirect('/login');
     }
 
@@ -449,7 +456,7 @@ final readonly class AuthController
     public function demoLogin(Request $request): void
     {
         if (!DemoMode::isEnabled() || $this->demoModeService === null) {
-            Response::abort($request, 404, 'Der Demo-Modus ist für diese Instanz deaktiviert.');
+            Response::abort($request, 404, Translator::trans('auth.controller.demo_disabled'));
         }
 
         $role = trim((string) $request->input('role', ''));
@@ -465,7 +472,7 @@ final readonly class AuthController
 
             $user = $result['user'];
             $this->establishAuthenticatedSession($user, $result['permissions']);
-            Session::flash('success', "Demo-Anmeldung aktiv: Du testest ServiceAnker als {$user->role->label()}.");
+            Session::flash('success', Translator::trans('auth.controller.demo_login_active', ['role' => $user->role->label()]));
             Response::redirect(AuthMiddleware::consumeIntendedUrl('/'));
         } catch (ValidationException $e) {
             Session::flash('error', $e->getMessage());
@@ -479,7 +486,7 @@ final readonly class AuthController
     public function switchDemoRole(Request $request): void
     {
         if (!DemoMode::isEnabled() || $this->demoModeService === null) {
-            Response::abort($request, 404, 'Der Demo-Modus ist für diese Instanz deaktiviert.');
+            Response::abort($request, 404, Translator::trans('auth.controller.demo_disabled'));
         }
 
         $role = trim((string) $request->input('role', ''));
@@ -498,7 +505,7 @@ final readonly class AuthController
 
             $user = $result['user'];
             $this->establishAuthenticatedSession($user, $result['permissions']);
-            Session::flash('info', "Demo-Rolle gewechselt: Du bist jetzt als {$user->role->label()} angemeldet.");
+            Session::flash('info', Translator::trans('auth.controller.demo_role_switched', ['role' => $user->role->label()]));
             Response::redirect($redirectTarget);
         } catch (ValidationException $e) {
             Session::flash('error', $e->getMessage());

@@ -19,7 +19,7 @@ $activeTab = $queueFilter !== '' ? 'queue-tab' : 'sub-tab';
     <div class="page-toolbar">
         <div class="page-toolbar-right action-group">
             <a href="/admin/webhooks" class="btn btn-outline btn-sm">
-                <?= svg_icon('refresh') ?> Aktualisieren
+                <?= svg_icon('refresh') ?> <?= _e('admin_settings.common.refresh') ?>
             </a>
         </div>
     </div>
@@ -28,19 +28,19 @@ $activeTab = $queueFilter !== '' ? 'queue-tab' : 'sub-tab';
         <div class="alert alert-warning mb-lg">
             <div class="adm-int-secret-title">
                 <?= svg_icon('warning') ?>
-                <strong>Neuer Monitoring-API-Token</strong>
+                <strong><?= _e('admin_settings.webhooks.new_token_alert_title') ?></strong>
             </div>
             <p class="adm-int-secret-desc">
-                Kopiere diesen Token jetzt. Er wird danach nicht mehr angezeigt.
+                <?= _e('admin_settings.webhooks.new_token_alert_desc') ?>
             </p>
             <div class="adm-int-copy-line">
                 <input type="text" id="new_token_field" class="form-control text-mono fw-bold adm-int-secret-input" value="<?= e((string) $newMonitoringToken) ?>" readonly>
                 <button type="button" class="btn btn-secondary" data-copy-target="new_token_field">
-                    <?= svg_icon('copy') ?> Kopieren
+                    <?= svg_icon('copy') ?> <?= _e('admin_settings.common.copy') ?>
                 </button>
             </div>
             <small class="form-hint text-muted adm-int-secret-hint">
-                Header: <code class="adm-int-code-chip text-mono">X-API-Key: <?= e((string) $newMonitoringToken) ?></code> oder <code class="adm-int-code-chip text-mono">Authorization: Bearer <?= e((string) $newMonitoringToken) ?></code>
+                <?= _e('admin_settings.webhooks.new_token_header_prefix') ?> <code class="adm-int-code-chip text-mono">X-API-Key: <?= e((string) $newMonitoringToken) ?></code> <?= _e('admin_settings.webhooks.new_token_header_or') ?> <code class="adm-int-code-chip text-mono">Authorization: Bearer <?= e((string) $newMonitoringToken) ?></code>
             </small>
         </div>
     <?php endif; ?>
@@ -51,21 +51,21 @@ $activeTab = $queueFilter !== '' ? 'queue-tab' : 'sub-tab';
                 role="tab"
                 data-wh-tab="sub-tab"
                 aria-selected="<?= $activeTab === 'sub-tab' ? 'true' : 'false' ?>">
-            <?= svg_icon('send') ?> Ausgehend (<?= (int) count($subscriptions) ?>)
+            <?= svg_icon('send') ?> <?= _e('admin_settings.webhooks.tab_outbound', ['count' => count($subscriptions)]) ?>
         </button>
         <button type="button"
                 class="adm-wh-tab-btn"
                 role="tab"
                 data-wh-tab="token-tab"
                 aria-selected="false">
-            <?= svg_icon('key') ?> Eingehend / Monitoring (<?= (int) count($tokens) ?>)
+            <?= svg_icon('key') ?> <?= _e('admin_settings.webhooks.tab_inbound', ['count' => count($tokens)]) ?>
         </button>
         <button type="button"
                 class="adm-wh-tab-btn<?= $activeTab === 'queue-tab' ? ' active' : '' ?>"
                 role="tab"
                 data-wh-tab="queue-tab"
                 aria-selected="<?= $activeTab === 'queue-tab' ? 'true' : 'false' ?>">
-            <?= svg_icon('list') ?> Warteschlange (<?= (int) count($queueItems) ?>)
+            <?= svg_icon('list') ?> <?= _e('admin_settings.webhooks.tab_queue', ['count' => count($queueItems)]) ?>
         </button>
     </div>
 
@@ -73,12 +73,12 @@ $activeTab = $queueFilter !== '' ? 'queue-tab' : 'sub-tab';
     <div id="sub-tab" class="adm-wh-tab-pane<?= $activeTab === 'sub-tab' ? '' : ' d-none' ?>">
         <div class="card mb-lg">
             <div class="card-header flex-between">
-                <h3>Abonnements</h3>
+                <h3><?= _e('admin_settings.webhooks.subscriptions_heading') ?></h3>
                 <div class="action-group">
                     <span class="badge badge-neutral"><?= (int) count($subscriptions) ?></span>
                     <?php if ($canManage): ?>
                         <button type="button" class="btn btn-primary btn-sm" data-modal-open="modal-create-webhook">
-                            <?= svg_icon('plus') ?> Neuer Webhook
+                            <?= svg_icon('plus') ?> <?= _e('admin_settings.webhooks.new_webhook_btn') ?>
                         </button>
                     <?php endif; ?>
                 </div>
@@ -88,19 +88,19 @@ $activeTab = $queueFilter !== '' ? 'queue-tab' : 'sub-tab';
                         <table class="table table-hover mb-0">
                             <thead>
                                 <tr>
-                                    <th>Name</th>
-                                    <th>Format</th>
-                                    <th>Ereignisse</th>
-                                    <th>Service-Center</th>
-                                    <th>Status</th>
-                                    <th class="text-right">Aktionen</th>
+                                    <th><?= _e('admin_settings.common.name') ?></th>
+                                    <th><?= _e('admin_settings.webhooks.col_format') ?></th>
+                                    <th><?= _e('admin_settings.webhooks.col_events') ?></th>
+                                    <th><?= _e('admin_settings.common.service_center') ?></th>
+                                    <th><?= _e('admin_settings.common.status') ?></th>
+                                    <th class="text-right"><?= _e('admin_settings.common.actions') ?></th>
                                 </tr>
                             </thead>
                             <tbody>
                                 <?php if (empty($subscriptions)): ?>
                                     <tr>
                                         <td colspan="6" class="empty-cell">
-                                            Keine Webhooks konfiguriert.
+                                            <?= _e('admin_settings.webhooks.subscriptions_empty') ?>
                                         </td>
                                     </tr>
                                 <?php else: ?>
@@ -112,7 +112,7 @@ $activeTab = $queueFilter !== '' ? 'queue-tab' : 'sub-tab';
                                                     <?= e($sub->httpMethod) ?> <?= e($sub->targetUrl) ?>
                                                 </div>
                                                 <?php if ($sub->secretToken): ?>
-                                                    <span class="badge badge-success" title="HMAC-Signatur aktiv">Signiert</span>
+                                                    <span class="badge badge-success" title="<?= _e('admin_settings.webhooks.signed_title') ?>"><?= _e('admin_settings.webhooks.signed_badge') ?></span>
                                                 <?php endif; ?>
                                             </td>
                                             <td>
@@ -126,13 +126,13 @@ $activeTab = $queueFilter !== '' ? 'queue-tab' : 'sub-tab';
                                                 </div>
                                             </td>
                                             <td>
-                                                <?= e($sub->serviceCenterName ?? 'Alle Center') ?>
+                                                <?= e($sub->serviceCenterName ?? __('admin_settings.webhooks.all_centers_fallback')) ?>
                                             </td>
                                             <td>
                                                 <?php if ($sub->isActive): ?>
-                                                    <span class="badge badge-success">Aktiv</span>
+                                                    <span class="badge badge-success"><?= _e('admin_settings.common.active') ?></span>
                                                 <?php else: ?>
-                                                    <span class="badge badge-neutral">Inaktiv</span>
+                                                    <span class="badge badge-neutral"><?= _e('admin_settings.common.inactive') ?></span>
                                                 <?php endif; ?>
                                             </td>
                                             <td class="text-right">
@@ -140,19 +140,19 @@ $activeTab = $queueFilter !== '' ? 'queue-tab' : 'sub-tab';
                                                     <div class="action-group">
                                                         <form method="post" action="/admin/webhooks/<?= (int) $sub->id ?>/test" class="inline-form">
                                                             <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
-                                                            <button type="submit" class="btn btn-outline btn-sm" title="Testaufruf absenden">
-                                                                Test
+                                                            <button type="submit" class="btn btn-outline btn-sm" title="<?= _e('admin_settings.webhooks.test_btn_title') ?>">
+                                                                <?= _e('admin_settings.webhooks.test_btn') ?>
                                                             </button>
                                                         </form>
                                                         <form method="post" action="/admin/webhooks/<?= (int) $sub->id ?>/toggle" class="inline-form">
                                                             <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
                                                             <button type="submit" class="btn btn-outline btn-sm">
-                                                                <?= $sub->isActive ? 'Deaktivieren' : 'Aktivieren' ?>
+                                                                <?= $sub->isActive ? _e('admin_settings.common.deactivate') : _e('admin_settings.common.activate') ?>
                                                             </button>
                                                         </form>
-                                                        <form method="post" action="/admin/webhooks/<?= (int) $sub->id ?>/delete" class="inline-form" data-confirm="Möchtest du dieses Webhook-Abonnement wirklich löschen?" data-confirm-title="Webhook-Abonnement löschen">
+                                                        <form method="post" action="/admin/webhooks/<?= (int) $sub->id ?>/delete" class="inline-form" data-confirm="<?= _e('admin_settings.webhooks.delete_sub_confirm') ?>" data-confirm-title="<?= _e('admin_settings.webhooks.delete_sub_title') ?>">
                                                             <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
-                                                            <button type="submit" class="btn btn-danger btn-sm">Löschen</button>
+                                                            <button type="submit" class="btn btn-danger btn-sm"><?= _e('admin_settings.common.delete') ?></button>
                                                         </form>
                                                     </div>
                                                 <?php else: ?>
@@ -174,12 +174,12 @@ $activeTab = $queueFilter !== '' ? 'queue-tab' : 'sub-tab';
         <div class="form-stack mb-lg">
             <div class="card">
                 <div class="card-header flex-between">
-                    <h3>Monitoring-Tokens</h3>
+                    <h3><?= _e('admin_settings.webhooks.tokens_heading') ?></h3>
                     <div class="action-group">
                         <span class="badge badge-neutral"><?= (int) count($tokens) ?></span>
                         <?php if ($canManage): ?>
                             <button type="button" class="btn btn-primary btn-sm" data-modal-open="modal-create-monitoring-token">
-                                <?= svg_icon('plus') ?> Neuer Monitoring-Token
+                                <?= svg_icon('plus') ?> <?= _e('admin_settings.webhooks.new_token_btn') ?>
                             </button>
                         <?php endif; ?>
                     </div>
@@ -189,19 +189,19 @@ $activeTab = $queueFilter !== '' ? 'queue-tab' : 'sub-tab';
                         <table class="table table-hover mb-0">
                             <thead>
                                 <tr>
-                                    <th>System</th>
-                                    <th>Token-Hash</th>
-                                    <th>Service-Center</th>
-                                    <th>Zuletzt genutzt</th>
-                                    <th>Status</th>
-                                    <th class="text-right">Aktionen</th>
+                                    <th><?= _e('admin_settings.webhooks.col_system') ?></th>
+                                    <th><?= _e('admin_settings.webhooks.col_token_hash') ?></th>
+                                    <th><?= _e('admin_settings.common.service_center') ?></th>
+                                    <th><?= _e('admin_settings.webhooks.col_last_used') ?></th>
+                                    <th><?= _e('admin_settings.common.status') ?></th>
+                                    <th class="text-right"><?= _e('admin_settings.common.actions') ?></th>
                                 </tr>
                             </thead>
                             <tbody>
                                 <?php if (empty($tokens)): ?>
                                     <tr>
                                         <td colspan="6" class="empty-cell">
-                                            Keine Monitoring-Tokens vorhanden.
+                                            <?= _e('admin_settings.webhooks.tokens_empty') ?>
                                         </td>
                                     </tr>
                                 <?php else: ?>
@@ -211,15 +211,15 @@ $activeTab = $queueFilter !== '' ? 'queue-tab' : 'sub-tab';
                                             <td>
                                                 <code class="adm-int-code-chip text-mono"><?= e(substr($tok->tokenHash, 0, 12)) ?>...</code>
                                             </td>
-                                            <td><?= e($tok->serviceCenterName ?? 'Standard (IT)') ?></td>
+                                            <td><?= e($tok->serviceCenterName ?? __('admin_settings.webhooks.default_center_it')) ?></td>
                                             <td class="text-mono">
-                                                <?= $tok->lastUsedAt ? e(\App\Core\View::formatLocal($tok->lastUsedAt, 'd.m.Y H:i')) : '<span class="text-muted">Nie</span>' ?>
+                                                <?= $tok->lastUsedAt ? e(format_datetime($tok->lastUsedAt)) : '<span class="text-muted">' . _e('admin_settings.common.never') . '</span>' ?>
                                             </td>
                                             <td>
                                                 <?php if ($tok->isActive): ?>
-                                                    <span class="badge badge-success">Aktiv</span>
+                                                    <span class="badge badge-success"><?= _e('admin_settings.common.active') ?></span>
                                                 <?php else: ?>
-                                                    <span class="badge badge-neutral">Inaktiv</span>
+                                                    <span class="badge badge-neutral"><?= _e('admin_settings.common.inactive') ?></span>
                                                 <?php endif; ?>
                                             </td>
                                             <td class="text-right">
@@ -228,12 +228,12 @@ $activeTab = $queueFilter !== '' ? 'queue-tab' : 'sub-tab';
                                                         <form method="post" action="/admin/webhooks/tokens/<?= (int) $tok->id ?>/toggle" class="inline-form">
                                                             <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
                                                             <button type="submit" class="btn btn-outline btn-sm">
-                                                                <?= $tok->isActive ? 'Deaktivieren' : 'Aktivieren' ?>
+                                                                <?= $tok->isActive ? _e('admin_settings.common.deactivate') : _e('admin_settings.common.activate') ?>
                                                             </button>
                                                         </form>
-                                                        <form method="post" action="/admin/webhooks/tokens/<?= (int) $tok->id ?>/delete" class="inline-form" data-confirm="Möchtest du diesen Monitoring-Token wirklich löschen?" data-confirm-title="Monitoring-Token löschen">
+                                                        <form method="post" action="/admin/webhooks/tokens/<?= (int) $tok->id ?>/delete" class="inline-form" data-confirm="<?= _e('admin_settings.webhooks.delete_token_confirm') ?>" data-confirm-title="<?= _e('admin_settings.webhooks.delete_token_title') ?>">
                                                             <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
-                                                            <button type="submit" class="btn btn-danger btn-sm">Löschen</button>
+                                                            <button type="submit" class="btn btn-danger btn-sm"><?= _e('admin_settings.common.delete') ?></button>
                                                         </form>
                                                     </div>
                                                 <?php else: ?>
@@ -251,19 +251,19 @@ $activeTab = $queueFilter !== '' ? 'queue-tab' : 'sub-tab';
 
             <div class="card">
                 <div class="card-header">
-                    <h3>Schnittstelle (REST API)</h3>
+                    <h3><?= _e('admin_settings.webhooks.rest_api_heading') ?></h3>
                 </div>
                 <div class="card-body">
                     <p class="mt-0 text-muted adm-int-subtext">
-                        HTTP-POST an den Monitoring-Endpunkt zur automatischen Ticketerstellung:
+                        <?= _e('admin_settings.webhooks.rest_api_desc') ?>
                     </p>
                     <pre class="adm-wh-code-block text-mono">POST /api/v1/inbound/monitoring-alert
 Headers: X-API-Key: &lt;TOKEN&gt; | Content-Type: application/json</pre>
-                    <strong class="adm-int-subtext">Beispiel (JSON):</strong>
+                    <strong class="adm-int-subtext"><?= _e('admin_settings.webhooks.rest_api_example_label') ?></strong>
                     <pre class="adm-wh-code-block text-mono">{
   "alert_id": "ZBX-102934",
-  "title": "CPU-Auslastung &gt; 95%",
-  "description": "Server SRV-DB-01 meldet 98% CPU-Last seit 5 Minuten.",
+  "title": "<?= _e('admin_settings.webhooks.rest_api_example_title') ?>",
+  "description": "<?= _e('admin_settings.webhooks.rest_api_example_description') ?>",
   "severity": "critical",
   "host": "srv-db-01",
   "status": "problem"
@@ -277,12 +277,12 @@ Headers: X-API-Key: &lt;TOKEN&gt; | Content-Type: application/json</pre>
     <div id="queue-tab" class="adm-wh-tab-pane<?= $activeTab === 'queue-tab' ? '' : ' d-none' ?>">
         <div class="card">
             <div class="card-header flex-between">
-                <h3>Warteschlange</h3>
+                <h3><?= _e('admin_settings.webhooks.queue_heading') ?></h3>
                 <div class="action-group">
-                    <a href="/admin/webhooks?queue_status=" class="btn btn-sm <?= $queueFilter === '' ? 'btn-secondary' : 'btn-outline' ?>">Alle</a>
-                    <a href="/admin/webhooks?queue_status=queued" class="btn btn-sm <?= $queueFilter === 'queued' ? 'btn-secondary' : 'btn-outline' ?>">Wartend</a>
-                    <a href="/admin/webhooks?queue_status=failed" class="btn btn-sm <?= $queueFilter === 'failed' ? 'btn-secondary' : 'btn-outline' ?>">Fehlgeschlagen</a>
-                    <a href="/admin/webhooks?queue_status=success" class="btn btn-sm <?= $queueFilter === 'success' ? 'btn-secondary' : 'btn-outline' ?>">Erfolgreich</a>
+                    <a href="/admin/webhooks?queue_status=" class="btn btn-sm <?= $queueFilter === '' ? 'btn-secondary' : 'btn-outline' ?>"><?= _e('admin_settings.webhooks.filter_all') ?></a>
+                    <a href="/admin/webhooks?queue_status=queued" class="btn btn-sm <?= $queueFilter === 'queued' ? 'btn-secondary' : 'btn-outline' ?>"><?= _e('admin_settings.webhooks.filter_queued') ?></a>
+                    <a href="/admin/webhooks?queue_status=failed" class="btn btn-sm <?= $queueFilter === 'failed' ? 'btn-secondary' : 'btn-outline' ?>"><?= _e('admin_settings.webhooks.filter_failed') ?></a>
+                    <a href="/admin/webhooks?queue_status=success" class="btn btn-sm <?= $queueFilter === 'success' ? 'btn-secondary' : 'btn-outline' ?>"><?= _e('admin_settings.webhooks.filter_success') ?></a>
                 </div>
             </div>
             <div class="card-body p-0">
@@ -290,21 +290,21 @@ Headers: X-API-Key: &lt;TOKEN&gt; | Content-Type: application/json</pre>
                     <table class="table table-hover mb-0">
                         <thead>
                             <tr>
-                                <th>ID</th>
-                                <th>Ereignis &amp; Ziel</th>
-                                <th>Status</th>
-                                <th>Versuche</th>
-                                <th>HTTP-Code</th>
-                                <th>Zeitpunkt</th>
-                                <th>Meldung</th>
-                                <th class="text-right">Aktion</th>
+                                <th><?= _e('admin_settings.webhooks.col_id') ?></th>
+                                <th><?= _e('admin_settings.webhooks.col_event_target') ?></th>
+                                <th><?= _e('admin_settings.common.status') ?></th>
+                                <th><?= _e('admin_settings.webhooks.col_attempts') ?></th>
+                                <th><?= _e('admin_settings.webhooks.col_http_code') ?></th>
+                                <th><?= _e('admin_settings.webhooks.col_timestamp') ?></th>
+                                <th><?= _e('admin_settings.webhooks.col_message') ?></th>
+                                <th class="text-right"><?= _e('admin_settings.common.action') ?></th>
                             </tr>
                         </thead>
                         <tbody>
                             <?php if (empty($queueItems)): ?>
                                 <tr>
                                     <td colspan="8" class="empty-cell">
-                                        Die Warteschlange ist leer.
+                                        <?= _e('admin_settings.webhooks.queue_empty') ?>
                                     </td>
                                 </tr>
                             <?php else: ?>
@@ -314,7 +314,7 @@ Headers: X-API-Key: &lt;TOKEN&gt; | Content-Type: application/json</pre>
                                         <td>
                                             <strong><?= e($q->eventName) ?></strong>
                                             <div class="text-muted text-mono adm-int-subtext">
-                                                <?= e($q->subscriptionName ?? 'Abonnement #' . $q->subscriptionId) ?>
+                                                <?= e($q->subscriptionName ?? __('admin_settings.webhooks.subscription_fallback', ['id' => $q->subscriptionId])) ?>
                                             </div>
                                         </td>
                                         <td>
@@ -331,9 +331,9 @@ Headers: X-API-Key: &lt;TOKEN&gt; | Content-Type: application/json</pre>
                                             <?php endif; ?>
                                         </td>
                                         <td class="text-mono adm-int-subtext">
-                                            <div><span class="text-muted">Geplant:</span> <?= e(\App\Core\View::formatLocal($q->scheduledAt, 'd.m. H:i:s')) ?></div>
+                                            <div><span class="text-muted"><?= _e('admin_settings.webhooks.queue_scheduled') ?></span> <?= e(format_datetime($q->scheduledAt, true)) ?></div>
                                             <?php if ($q->deliveredAt): ?>
-                                                <div><span class="text-success">Zugestellt:</span> <?= e(\App\Core\View::formatLocal($q->deliveredAt, 'd.m. H:i:s')) ?></div>
+                                                <div><span class="text-success"><?= _e('admin_settings.webhooks.queue_delivered') ?></span> <?= e(format_datetime($q->deliveredAt, true)) ?></div>
                                             <?php endif; ?>
                                         </td>
                                         <td>
@@ -349,7 +349,7 @@ Headers: X-API-Key: &lt;TOKEN&gt; | Content-Type: application/json</pre>
                                             <?php if ($canManage && $q->status->value === 'failed'): ?>
                                                 <form method="post" action="/admin/webhooks/queue/<?= (int) $q->id ?>/retry" class="inline-form">
                                                     <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
-                                                    <button type="submit" class="btn btn-secondary btn-sm">Wiederholen</button>
+                                                    <button type="submit" class="btn btn-secondary btn-sm"><?= _e('admin_settings.webhooks.retry_btn') ?></button>
                                                 </form>
                                             <?php else: ?>
                                                 <span class="text-muted">–</span>
@@ -370,37 +370,37 @@ Headers: X-API-Key: &lt;TOKEN&gt; | Content-Type: application/json</pre>
         <div id="modal-create-webhook" class="app-modal-overlay" data-modal-overlay="true" role="dialog" aria-modal="true" aria-labelledby="createWebhookModalTitle">
             <div class="app-modal-dialog app-modal-dialog-lg">
                 <div class="flex-between mb-lg">
-                    <h3 id="createWebhookModalTitle" class="mt-0 mb-0">Neuer Webhook</h3>
-                    <button type="button" class="btn btn-ghost btn-sm" data-modal-close="modal-create-webhook" aria-label="Schließen"><?= svg_icon('x') ?></button>
+                    <h3 id="createWebhookModalTitle" class="mt-0 mb-0"><?= _e('admin_settings.webhooks.modal_webhook_title') ?></h3>
+                    <button type="button" class="btn btn-ghost btn-sm" data-modal-close="modal-create-webhook" aria-label="<?= _e('admin_settings.common.close') ?>"><?= svg_icon('x') ?></button>
                 </div>
 
                 <form method="post" action="/admin/webhooks" class="form-stack">
                     <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
 
                     <div class="form-group mb-0">
-                        <label for="sub_name">Name *</label>
-                        <input type="text" id="sub_name" name="name" class="form-control" placeholder="z. B. Teams IT-Notfallrunde P1" required>
+                        <label for="sub_name"><?= _e('admin_settings.common.name_required') ?></label>
+                        <input type="text" id="sub_name" name="name" class="form-control" placeholder="<?= _e('admin_settings.webhooks.webhook_name_placeholder') ?>" required>
                     </div>
 
                     <div class="form-group mb-0">
-                        <label for="sub_url">Ziel-URL *</label>
+                        <label for="sub_url"><?= _e('admin_settings.webhooks.target_url_label') ?></label>
                         <input type="url" id="sub_url" name="target_url" class="form-control text-mono" placeholder="https://outlook.office.com/webhook/..." required>
                     </div>
 
                     <div class="grid-two-col">
                         <div class="form-group mb-0">
-                            <label for="payload_format">Format *</label>
+                            <label for="payload_format"><?= _e('admin_settings.webhooks.format_label') ?></label>
                             <select id="payload_format" name="payload_format" class="form-control">
-                                <option value="ms_teams">Microsoft Teams</option>
-                                <option value="slack">Slack / Mattermost</option>
-                                <option value="generic_json" selected>JSON</option>
+                                <option value="ms_teams"><?= _e('admin_settings.webhooks.format_ms_teams') ?></option>
+                                <option value="slack"><?= _e('admin_settings.webhooks.format_slack') ?></option>
+                                <option value="generic_json" selected><?= _e('admin_settings.webhooks.format_json') ?></option>
                             </select>
                         </div>
 
                         <div class="form-group mb-0">
-                            <label for="filter_center">Service-Center (optional)</label>
+                            <label for="filter_center"><?= _e('admin_settings.webhooks.filter_center_label') ?></label>
                             <select id="filter_center" name="filter_service_center_id" class="form-control">
-                                <option value="">Alle Service-Center</option>
+                                <option value=""><?= _e('admin_settings.common.all_service_centers') ?></option>
                                 <?php foreach ($serviceCenters as $sc): ?>
                                     <option value="<?= (int) $sc->id ?>"><?= e($sc->name) ?></option>
                                 <?php endforeach; ?>
@@ -409,12 +409,12 @@ Headers: X-API-Key: &lt;TOKEN&gt; | Content-Type: application/json</pre>
                     </div>
 
                     <div class="form-group mb-0">
-                        <label for="secret_token">Geheimer Schlüssel (HMAC, optional)</label>
-                        <input type="text" id="secret_token" name="secret_token" class="form-control text-mono" placeholder="Optionales Secret für X-ServiceAnker-Signature">
+                        <label for="secret_token"><?= _e('admin_settings.webhooks.secret_token_label') ?></label>
+                        <input type="text" id="secret_token" name="secret_token" class="form-control text-mono" placeholder="<?= _e('admin_settings.webhooks.secret_token_placeholder') ?>">
                     </div>
 
                     <div class="form-group mb-0">
-                        <label>Ereignisse</label>
+                        <label><?= _e('admin_settings.webhooks.events_label') ?></label>
                         <div class="adm-wh-events-grid">
                             <label class="radio-inline-label text-mono">
                                 <input type="checkbox" name="subscribed_events[]" value="ticket.created" checked>
@@ -438,14 +438,14 @@ Headers: X-API-Key: &lt;TOKEN&gt; | Content-Type: application/json</pre>
                             </label>
                             <label class="radio-inline-label">
                                 <input type="checkbox" name="subscribed_events[]" value="*">
-                                <span>Alle Ereignisse (*)</span>
+                                <span><?= _e('admin_settings.webhooks.all_events_option') ?></span>
                             </label>
                         </div>
                     </div>
 
                     <div class="form-actions-end">
-                        <button type="button" class="btn btn-outline" data-modal-close="modal-create-webhook">Abbrechen</button>
-                        <button type="submit" class="btn btn-primary">Webhook speichern</button>
+                        <button type="button" class="btn btn-outline" data-modal-close="modal-create-webhook"><?= _e('admin_settings.common.cancel') ?></button>
+                        <button type="submit" class="btn btn-primary"><?= _e('admin_settings.webhooks.save_webhook_btn') ?></button>
                     </div>
                 </form>
             </div>
@@ -455,22 +455,22 @@ Headers: X-API-Key: &lt;TOKEN&gt; | Content-Type: application/json</pre>
         <div id="modal-create-monitoring-token" class="app-modal-overlay" data-modal-overlay="true" role="dialog" aria-modal="true" aria-labelledby="createMonitoringTokenModalTitle">
             <div class="app-modal-dialog">
                 <div class="flex-between mb-lg">
-                    <h3 id="createMonitoringTokenModalTitle" class="mt-0 mb-0">Neuer Monitoring-Token</h3>
-                    <button type="button" class="btn btn-ghost btn-sm" data-modal-close="modal-create-monitoring-token" aria-label="Schließen"><?= svg_icon('x') ?></button>
+                    <h3 id="createMonitoringTokenModalTitle" class="mt-0 mb-0"><?= _e('admin_settings.webhooks.modal_token_title') ?></h3>
+                    <button type="button" class="btn btn-ghost btn-sm" data-modal-close="modal-create-monitoring-token" aria-label="<?= _e('admin_settings.common.close') ?>"><?= svg_icon('x') ?></button>
                 </div>
 
                 <form method="post" action="/admin/webhooks/tokens" class="form-stack">
                     <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
 
                     <div class="form-group mb-0">
-                        <label for="tok_name">System *</label>
-                        <input type="text" id="tok_name" name="name" class="form-control" placeholder="z. B. Zabbix Prod, Checkmk Cluster" required>
+                        <label for="tok_name"><?= _e('admin_settings.webhooks.system_label') ?></label>
+                        <input type="text" id="tok_name" name="name" class="form-control" placeholder="<?= _e('admin_settings.webhooks.system_placeholder') ?>" required>
                     </div>
 
                     <div class="form-group mb-0">
-                        <label for="tok_center">Service-Center</label>
+                        <label for="tok_center"><?= _e('admin_settings.common.service_center') ?></label>
                         <select id="tok_center" name="default_service_center_id" class="form-control">
-                            <option value="">Standard (Center 1)</option>
+                            <option value=""><?= _e('admin_settings.webhooks.default_center_option') ?></option>
                             <?php foreach ($serviceCenters as $sc): ?>
                                 <option value="<?= (int) $sc->id ?>"><?= e($sc->name) ?></option>
                             <?php endforeach; ?>
@@ -478,9 +478,9 @@ Headers: X-API-Key: &lt;TOKEN&gt; | Content-Type: application/json</pre>
                     </div>
 
                     <div class="form-actions-end">
-                        <button type="button" class="btn btn-outline" data-modal-close="modal-create-monitoring-token">Abbrechen</button>
+                        <button type="button" class="btn btn-outline" data-modal-close="modal-create-monitoring-token"><?= _e('admin_settings.common.cancel') ?></button>
                         <button type="submit" class="btn btn-primary">
-                            <?= svg_icon('key') ?> Token erstellen
+                            <?= svg_icon('key') ?> <?= _e('admin_settings.webhooks.create_token_btn') ?>
                         </button>
                     </div>
                 </form>

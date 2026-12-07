@@ -8,7 +8,7 @@
         <?= svg_icon('check-circle', ['style' => 'width:34px;height:34px;']) ?>
     </div>
 
-    <h1 class="guest-feedback-title">Vielen Dank für deine Bewertung!</h1>
+    <h1 class="guest-feedback-title"><?= _e('portal.feedback.success_title') ?></h1>
 
     <div class="csat-star-rating mt-sm mb-sm">
         <?php for ($i = 1; $i <= 5; $i++): ?>
@@ -19,10 +19,10 @@
     </div>
 
     <p class="text-muted mb-md">
-        Deine Rückmeldung wurde erfolgreich übermittelt. Sie hilft uns dabei, unseren IT-Service und unsere Supportprozesse kontinuierlich zu verbessern.
+        <?= _e('portal.feedback.success_body') ?>
     </p>
 
     <a href="/" class="btn btn-outline btn-sm">
-        Zurück zum Service-Portal
+        <?= _e('portal.feedback.back_to_portal') ?>
     </a>
 </div>
