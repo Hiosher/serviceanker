@@ -1,0 +1,96 @@
+# Module Manual (User): 03. CMDB, Inventory Management & SACM
+
+> **System Module:** `SystemModule::CMDB` (`cmdb`)  
+> **Target Audience:** Agent, Teamlead, Asset Manager, Approver, Auditor (Revisor)  
+> **Corresponding Admin Manual:** [`docs/en/modules/admin/03_cmdb.md`](../admin/03_cmdb.md)  
+> **Full Reference:** [`docs/en/USER_MANUAL.md`](../../USER_MANUAL.md)
+
+---
+
+## 1. Module Overview & Routes
+
+The **CMDB, Inventory Management & Service Configuration Management (`cmdb`)** module manages all Configuration Items (CIs) — such as servers, laptops, network components, databases, business applications, and IT services — across their entire lifecycle. Through integrated **Service Configuration Management (SACM)**, it also delivers frozen target baselines, automated drift detection for unauthorized configuration changes, and interactive topology and impact analysis (*Blast Radius*).
+
+| Functional Area | URL Path | Responsible Controller | Primary Target Audience |
+| :--- | :--- | :--- | :--- |
+| **CMDB Inventory & Asset Search** | `/cmdb` | `CmdbController` | Agent, Teamlead, Asset Manager, Auditor (Revisor) |
+| **Create New Configuration Item (CI)** | `/cmdb/create` | `CmdbController` | Agent, Asset Manager |
+| **CI Detail View, Attributes & History** | `/cmdb/{id}`, `/cmdb/{id}/edit` | `CmdbController` | Agent, Teamlead, Asset Manager, Auditor (Revisor) |
+| **QR Code Label & Mobile Inventory Scan** | `/cmdb/{id}/qr`, `/cmdb/scan` | `CmdbController` | Agent, Asset Manager |
+| **SACM: Interactive Topology & Blast Radius** | `/cmdb/{id}/topology` | `SacmController` | Agent, Teamlead, Approver, Asset Manager, Auditor (Revisor) |
+| **SACM: Configuration Baselines (Snapshots)** | `/cmdb/baselines` | `SacmController` | Asset Manager, Teamlead, Auditor (Revisor) |
+| **SACM: Review Configuration Drifts** | `/cmdb/drifts` | `SacmController` | Asset Manager, Teamlead, Auditor (Revisor) |
+| **SACM: Configuration Health & Compliance** | `/cmdb/health` | `SacmController` | Asset Manager, Teamlead, Auditor (Revisor) |
+| **Topology Graph JSON Endpoint** | `/api/cmdb/{id}/topology` | `CiTopologyApiController` | Agent, Teamlead, Asset Manager |
+
+---
+
+## 2. Concepts, Data Model & Status Lifecycle
+
+### 2.1 Configuration Items (CIs) & Type Templates
+* **Classification:** Every CI has a unique `asset_tag` (e.g., `SRV-2026-0042`), a CI type (*Server*, *Client*, *Network*, *Database*, *Application*, *Service*), criticality (*Low* to *Business Critical*), and accountable roles (technical owner, business owner / organizational position from IRM).
+* **Dynamic Type Attributes:** Depending on the selected CI type, the form dynamically displays tailored technical fields (e.g., CPU/RAM/OS version for servers, license model/hosting type for applications).
+* **CI Lifecycle Status (`CiStatus`):**
+  * `planned` (Planned / Onboarding)
+  * `in_stock` (In Stock / Reserve)
+  * `active` (Active in Production)
+  * `maintenance` (In Maintenance / Repair)
+  * `retired` / `decommissioned` (Retired — with optional DIN 66399 data destruction certificate for storage media).
+
+### 2.2 Relationship Model & Blast-Radius Analysis (SACM)
+CIs are linked using directed dependency relationship types:
+* `runs_on` / `hosted_on` (e.g., business application runs on database and application server)
+* `depends_on` (e.g., web store depends on payment gateway)
+* `connected_to` (e.g., server connected to core switch)
+Using this graph, `SacmController` immediately calculates the **Upstream and Downstream Impact (Blast Radius)** during Incidents or planned Changes: if a core switch or database server fails, you can see at a glance which business processes and departments are indirectly affected.
+
+### 2.3 Configuration Baselines & Drift Detection
+* **Baseline:** A cryptographically protected snapshot of a CI's approved target state (attributes + relationships) captured after a successful Change or go-live.
+* **Configuration Drift:** If an automated discovery scanner (or an external i-doit sync) reports altered actual values (e.g., changed OS version, open port, or reduced RAM) without an approved Change inside a maintenance window, ServiceAnker automatically creates a **Drift Entry** for review.
+
+---
+
+## 3. Step-by-Step Workflows by Role
+
+### 3.1 For Asset Managers & Agents: Maintaining, Linking & QR-Scanning CIs
+1. **Search CIs & Review Asset Dossier (`/cmdb`):**
+   * Filter by CI type, status, location, or criticality, or press `Ctrl + K` to search directly by hostname, serial number, or IP address.
+   * In the detail view (`/cmdb/{id}`), you can view master data, dynamic type attributes, all linked open and historical tickets, Changes, contracts, licenses, and the full change history.
+2. **Create a New CI & Define Relationships (`/cmdb/create`):**
+   * Choose the **CI Type**, assign a name and asset tag, link the accountable owner and organizational position, and save the CI.
+   * Under the **Relationships** tab, connect parent or dependent CIs (`depends_on`, `runs_on`).
+3. **Print QR Code Labels & Perform Mobile Inventory Scans (`/cmdb/{id}/qr`, `/cmdb/scan`):**
+   * Click **Print QR Label** in the CI detail view to generate a print-ready label for the physical hardware chassis.
+   * During on-site inspections, open `/cmdb/scan` on your smartphone or tablet. Scanning the sticker immediately opens the asset dossier so you can confirm an inventory check with one click (`last_verified_at`) or open an Incident ticket directly for that device.
+
+### 3.2 For Specialists, Change Reviewers & Auditors: Using SACM Topology, Baselines & Drifts
+1. **Analyze the Interactive Topology Graph (`/cmdb/{id}/topology`):**
+   * Click **Topology & Blast Radius** on any CI.
+   * The native SVG graph visualizes all multi-tier dependent systems. Active Incidents or scheduled maintenance windows on nodes are highlighted by color.
+2. **Freeze a Baseline (`/cmdb/baselines`):**
+   * Click **Create New Baseline** inside a CI dossier or under `/cmdb/baselines`, enter a version label (e.g., *"Post-Patchday Q4/2026"*), and freeze the current target state in an audit-proof snapshot.
+3. **Resolve Configuration Drifts (`/cmdb/drifts`):**
+   * Open the Drift Overview to inspect deviations between the active baseline and the reported actual state (target-vs-actual diff).
+   * Decide per drift: **Accept as New Baseline** (retroactive authorization) or **Create Incident / Remediation Ticket** to roll back the unauthorized change.
+4. **Check Configuration Health (`/cmdb/health`):**
+   * Monitor the Health Cockpit to identify CIs violating CMDB quality policies (e.g., business-critical servers without an assigned owner, orphaned CIs without a service mapping, or overdue inventory verification dates).
+
+---
+
+## 4. Module Integrations, SLAs & Notifications
+
+* **Ticketing (`01_ticketing`):** Ticket templates can embed CMDB picker fields (`cmdb_ci`). When an asset is selected in a ticket, ServiceAnker automatically pulls associated metadata (such as routing approval to the application owner).
+* **Change Management (`02_change_management`):** Changes check scheduling conflicts across CI dependencies and automatically update CI attributes and baselines after a successful rollout.
+* **Contract & License Management (`12_contract_and_license_management`):** CIs link directly to maintenance/leasing contracts and software license installations. When a storage device is retired (`retired`), the DIN 66399 destruction certificate is attached directly to the CI.
+* **Application Procurement (`13_app_procurement`):** As early as the procurement request stage, the system checks for similar CIs in the CMDB (duplicate prevention) and automatically creates the production application CI at go-live via a 1-click transition.
+
+---
+
+## 5. Best Practices & Frequently Asked Questions (FAQ)
+
+* **Why are some CI fields labeled "Externally Managed (i-doit)"?**  
+  When the bidirectional external CMDB connector is enabled in your environment, core master data is authoritatively sourced from the external system (e.g., i-doit) and synchronized regularly. Use the deep-link button to jump directly to the record in the source system.
+* **When should I create a new SACM baseline?**  
+  Creating a new baseline is recommended after every initial go-live and after every completed Normal or Emergency Change on business-critical servers and applications.
+* **How do I retroactively link a ticket to an affected device?**  
+  Open the ticket (`/tickets/{id}`), click **Add Asset** under **Linked CMDB Assets** in the right-hand sidebar, and select the device by name or asset tag.

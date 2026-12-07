@@ -6,9 +6,11 @@ on:
       - main
     paths:
       - 'mkdocs.yml'
+      - 'mkdocs.en.yml'
       - 'website/**'
       - 'docs/**'
       - 'README.md'
+      - 'README.en.md'
       - 'CHANGELOG.md'
       - 'CONTRIBUTING.md'
       - 'CODE_OF_CONDUCT.md'
@@ -29,7 +31,7 @@ concurrency:
 
 jobs:
   build:
-    name: Build MkDocs Material Site
+    name: Build MkDocs Material Site (DE & EN)
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -45,11 +47,14 @@ jobs:
           python -m pip install --upgrade pip
           pip install "mkdocs-material>=9.5,<10"
 
-      - name: Stage curated documentation & website sources
+      - name: Stage curated documentation & website sources (DE & EN)
         run: python website/prepare_docs.py
 
-      - name: Build static site
-        run: mkdocs build --clean --strict
+      - name: Build static site (German - /)
+        run: mkdocs build --config-file mkdocs.yml --clean --strict
+
+      - name: Build static site (English - /en/)
+        run: mkdocs build --config-file mkdocs.en.yml --clean --strict
 
       - name: Configure custom domain (serviceanker.org)
         run: |

@@ -1,0 +1,144 @@
+site_name: ServiceAnker
+site_url: https://serviceanker.org/en/
+site_description: >-
+  Free Enterprise ITSM, CMDB, IRM, SAM & IT Governance platform aligned with ITIL v4 –
+  Zero-Dependency PHP, Multi-DBMS, GDPR & BSI compliant under GNU AGPL-3.0-or-later.
+repo_name: Hiosher/serviceanker
+repo_url: https://github.com/Hiosher/serviceanker
+copyright: >-
+  Copyright &copy; 2026 Hiosher and ServiceAnker Contributors &middot;
+  Free Software under <a href="https://www.gnu.org/licenses/agpl-3.0.html" target="_blank" rel="noopener noreferrer">GNU AGPL-3.0-or-later</a> &middot;
+  <a href="/en/imprint/">Legal Notice</a> &middot;
+  <a href="/en/privacy/">Privacy Policy</a>
+
+docs_dir: site_src/en
+site_dir: site/en
+
+theme:
+  name: material
+  language: en
+  font: false
+  favicon: assets/favicon.svg
+  logo: assets/favicon.svg
+  features:
+    - navigation.tabs
+    - navigation.tabs.sticky
+    - navigation.sections
+    - navigation.top
+    - navigation.indexes
+    - search.suggest
+    - search.highlight
+    - content.code.copy
+    - toc.follow
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: custom
+      accent: custom
+      toggle:
+        icon: material/brightness-7
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: custom
+      accent: custom
+      toggle:
+        icon: material/brightness-4
+        name: Switch to light mode
+
+extra_css:
+  - assets/extra.css
+
+plugins:
+  - search:
+      lang:
+        - en
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - md_in_html
+  - tables
+  - toc:
+      permalink: true
+      slugify: !!python/name:markdown.extensions.toc.slugify_unicode
+  - pymdownx.details
+  - pymdownx.superfences
+  - pymdownx.highlight:
+      anchor_linenums: true
+  - pymdownx.inlinehilite
+  - pymdownx.tabbed:
+      alternate_style: true
+
+extra:
+  generator: false
+  alternate:
+    - name: Deutsch
+      link: /
+      lang: de
+    - name: English
+      link: /en/
+      lang: en
+  social:
+    - icon: fontawesome/brands/github
+      link: https://github.com/Hiosher/serviceanker
+      name: ServiceAnker on GitHub
+
+nav:
+  - Home: index.md
+  - User Manual:
+      - Complete Overview: manual/user/USER_MANUAL.md
+      - Role-Based Guides:
+          - Requester Guide: manual/user/roles/01_requester_guide.md
+          - Agent & Teamlead Guide: manual/user/roles/02_agent_guide.md
+          - Approver & CAB Guide: manual/user/roles/03_approver_guide.md
+          - ITIL Specialist & Auditor Guide: manual/user/roles/04_itil_specialist_guide.md
+      - Module Manuals (Users):
+          - Application Base: manual/user/modules/00_base.md
+          - Ticketing & Service Desk: manual/user/modules/01_ticketing.md
+          - Change Management: manual/user/modules/02_change_management.md
+          - CMDB & SACM: manual/user/modules/03_cmdb.md
+          - Identity & Rights Management (IRM): manual/user/modules/04_irm.md
+          - Knowledge Base (KB): manual/user/modules/05_knowledge_base.md
+          - Reporting & CSAT: manual/user/modules/06_reporting_csat.md
+          - Status Page & Maintenance: manual/user/modules/07_status_page.md
+          - On-Premise AI Assistant: manual/user/modules/08_ai_assistant.md
+          - Problem Management & RCA: manual/user/modules/09_problem_management.md
+          - Major Incident Management: manual/user/modules/10_major_incidents.md
+          - Canned Responses & Macros: manual/user/modules/11_canned_responses_macros.md
+          - Contracts & Licenses (SAM): manual/user/modules/12_contract_and_license_management.md
+          - Application Procurement: manual/user/modules/13_app_procurement.md
+          - SCIM 2.0 Provisioning: manual/user/modules/14_scim.md
+          - Self-Service Orders: manual/user/modules/15_self_service_orders.md
+  - Admin Manual:
+      - Complete Overview: manual/admin/ADMIN_MANUAL.md
+      - Module Manuals (Administration):
+          - Application Base: manual/admin/modules/00_base.md
+          - Ticketing & Service Desk: manual/admin/modules/01_ticketing.md
+          - Change Management: manual/admin/modules/02_change_management.md
+          - CMDB & SACM: manual/admin/modules/03_cmdb.md
+          - Identity & Rights Management (IRM): manual/admin/modules/04_irm.md
+          - Knowledge Base (KB): manual/admin/modules/05_knowledge_base.md
+          - Reporting & CSAT: manual/admin/modules/06_reporting_csat.md
+          - Status Page & Maintenance: manual/admin/modules/07_status_page.md
+          - On-Premise AI Assistant: manual/admin/modules/08_ai_assistant.md
+          - Problem Management & RCA: manual/admin/modules/09_problem_management.md
+          - Major Incident Management: manual/admin/modules/10_major_incidents.md
+          - Canned Responses & Macros: manual/admin/modules/11_canned_responses_macros.md
+          - Contracts & Licenses (SAM): manual/admin/modules/12_contract_and_license_management.md
+          - Application Procurement: manual/admin/modules/13_app_procurement.md
+          - SCIM 2.0 Provisioning: manual/admin/modules/14_scim.md
+          - Self-Service Orders: manual/admin/modules/15_self_service_orders.md
+  - Architecture & Ops:
+      - Technical Documentation: architecture/TECHNICAL_DOCUMENTATION.md
+      - Production Hardening: architecture/hardening.md
+      - Permissions Reference (RBAC): architecture/PERMISSIONS.md
+  - Project & Legal:
+      - Contributing Guide (DE): project/CONTRIBUTING.md
+      - Code of Conduct (DE): project/CODE_OF_CONDUCT.md
+      - Security Policy (DE): project/SECURITY.md
+      - Changelog: project/CHANGELOG.md
+      - License (GNU AGPL-3.0): project/LICENSE.md
+      - Third-Party Notices: project/THIRD_PARTY_NOTICES.md
+      - Legal Notice (Imprint): imprint.md
+      - Privacy Policy: privacy.md

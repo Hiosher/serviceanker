@@ -230,6 +230,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── DemoResetResultDto.php
 │   │   ├── Documentation/
 │   │   │   ├── DocumentationVisibilityItemDto.php
+│   │   │   ├── ResolvedDocumentationFileDto.php
 │   │   │   └── SaveDocumentationVisibilityDto.php
 │   │   ├── EnqueueMailDto.php
 │   │   ├── EvaluateCiPolicyResultDto.php
@@ -772,6 +773,7 @@ serviceanker/                       # Repository-Root
 │       ├── DatabaseGrantGeneratorService.php
 │       ├── DatabaseMigrationService.php
 │       ├── DemoModeService.php
+│       ├── DocumentationLocaleService.php
 │       ├── DocumentationVisibilityService.php
 │       ├── EmailTemplateService.php
 │       ├── ExportService.php
@@ -1186,6 +1188,52 @@ serviceanker/                       # Repository-Root
 │   ├── ADMIN_MANUAL.md                     # Administrator-Handbuch für Betrieb & Konfiguration
 │   ├── ai_guidelines.md                    # KI- & LLM-Governance-Leitplanken
 │   ├── architecture_decisions.md           # Architecture Decision Records (ADRs)
+│   ├── en/
+│   │   ├── ADMIN_MANUAL.md
+│   │   ├── hardening.md
+│   │   ├── modules/
+│   │   │   ├── admin/
+│   │   │   │   ├── 00_base.md
+│   │   │   │   ├── 01_ticketing.md
+│   │   │   │   ├── 02_change_management.md
+│   │   │   │   ├── 03_cmdb.md
+│   │   │   │   ├── 04_irm.md
+│   │   │   │   ├── 05_knowledge_base.md
+│   │   │   │   ├── 06_reporting_csat.md
+│   │   │   │   ├── 07_status_page.md
+│   │   │   │   ├── 08_ai_assistant.md
+│   │   │   │   ├── 09_problem_management.md
+│   │   │   │   ├── 10_major_incidents.md
+│   │   │   │   ├── 11_canned_responses_macros.md
+│   │   │   │   ├── 12_contract_and_license_management.md
+│   │   │   │   ├── 13_app_procurement.md
+│   │   │   │   ├── 14_scim.md
+│   │   │   │   └── 15_self_service_orders.md
+│   │   │   └── user/
+│   │   │       ├── 00_base.md
+│   │   │       ├── 01_ticketing.md
+│   │   │       ├── 02_change_management.md
+│   │   │       ├── 03_cmdb.md
+│   │   │       ├── 04_irm.md
+│   │   │       ├── 05_knowledge_base.md
+│   │   │       ├── 06_reporting_csat.md
+│   │   │       ├── 07_status_page.md
+│   │   │       ├── 08_ai_assistant.md
+│   │   │       ├── 09_problem_management.md
+│   │   │       ├── 10_major_incidents.md
+│   │   │       ├── 11_canned_responses_macros.md
+│   │   │       ├── 12_contract_and_license_management.md
+│   │   │       ├── 13_app_procurement.md
+│   │   │       ├── 14_scim.md
+│   │   │       └── 15_self_service_orders.md
+│   │   ├── PERMISSIONS.md
+│   │   ├── TECHNICAL_DOCUMENTATION.md
+│   │   ├── user_manual/
+│   │   │   ├── 01_requester_guide.md
+│   │   │   ├── 02_agent_guide.md
+│   │   │   ├── 03_approver_guide.md
+│   │   │   └── 04_itil_specialist_guide.md
+│   │   └── USER_MANUAL.md
 │   ├── features/                           # Modulare Feature-Spezifikationen (F-001 bis F-028)
 │   │   ├── 001-ticket-templates-webgui.md
 │   │   ├── 002-service-centers-esm.md
@@ -1363,6 +1411,7 @@ serviceanker/                       # Repository-Root
 │       ├── tickets.php
 │       └── validation.php
 ├── LICENSE                                 # GNU Affero General Public License v3.0 or later (AGPL-3.0-or-later)
+├── mkdocs.en.yml
 ├── mkdocs.yml                              # MkDocs-Material-Konfiguration für das Projektportal (serviceanker.org)
 ├── public/                                 # DOCUMENT ROOT des Webservers (einziger öffentlich erreichbarer Ordner)
 │   ├── .htaccess                           # Apache URL-Rewriting auf index.php
@@ -1410,6 +1459,7 @@ serviceanker/                       # Repository-Root
 │   ├── favicon.svg
 │   ├── index.php                           # Front-Controller (Einstiegspunkt für HTTP-Requests)
 │   └── web.config
+├── README.en.md
 ├── README.md                               # Open-Source-Projektüberblick, Schnellstart & Lizenzhinweise
 ├── SECURITY.md                             # Sicherheitsrichtlinie & Responsible Disclosure (GitHub Advisories)
 ├── storage/                                # Dateispeicher (außerhalb des Document Roots)
@@ -1467,6 +1517,7 @@ serviceanker/                       # Repository-Root
 │       ├── DeepLinkPostLoginRedirectTest.php
 │       ├── DemoModeTest.php
 │       ├── DocumentationIntegrityTest.php
+│       ├── DocumentationLocaleTest.php
 │       ├── DocumentationVisibilityServiceTest.php
 │       ├── DynamicDualControlAndPrivilegedRolesTest.php
 │       ├── DynamicTemplatesCmdbWorkflowsTest.php
@@ -1717,7 +1768,9 @@ serviceanker/                       # Repository-Root
     │   └── favicon.svg
     ├── datenschutz.md
     ├── en/
-    │   └── index.md
+    │   ├── imprint.md
+    │   ├── index.md
+    │   └── privacy.md
     ├── impressum.md
     ├── index.md
     └── prepare_docs.py                     # Staging-Skript zur Bündelung von Website & kuratierten Handbüchern für MkDocs

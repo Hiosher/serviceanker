@@ -1,0 +1,220 @@
+<?php
+declare(strict_types=1);
+
+namespace App\Services;
+
+use App\Core\LocaleContext;
+use App\Core\LocaleRegistry;
+use App\DTOs\Documentation\ResolvedDocumentationFileDto;
+use App\Enums\SystemModule;
+
+/**
+ * Domänen-Service für die mehrsprachige Auflösung von In-App-Dokumentationsdateien (`docs/{locale}/`, F-075).
+ *
+ * Architektur- & Sicherheits-Invarianten:
+ * - Deterministische Auflösungskette entlang `LocaleRegistry::resolveFallbackChain($locale)`:
+ *   1. `docs/{requestedLocale}/{canonicalPath}` (für alle Sprachen ungleich `de`)
+ *   2. Weitere Einträge der `fallback_chain` (z. B. `fr` -> `docs/en/{canonicalPath}`)
+ *   3. Deutsche Referenzfassung `docs/{canonicalPath}` (`de`)
+ * - Strikte Path-Traversal-Abwehr: Null-Bytes, `..`-Segmente, ungültige Sprachcodes und
+ *   Dateien außerhalb von `realpath(BASE_PATH . '/docs')` oder ohne `.md`-Endung werden fail-closed abgewiesen.
+ * - Weitet niemals die rollenbasierte Dokumentations-Whitelist aus (`DocumentationVisibilityService` prüft stets
+ *   gegen den sprachunabhängigen kanonischen Pfad).
+ */
+final readonly class DocumentationLocaleService
+{
+    private string $docsBaseDir;
+
+    public function __construct(?string $docsBaseDir = null)
+    {
+        $this->docsBaseDir = $docsBaseDir ?? dirname(__DIR__, 2) . '/docs';
+    }
+
+    /**
+     * Bereinigt einen angeforderten Dokumentpfad zu einem kanonischen, sprachunabhängigen Pfad.
+     * Entfernt optionale `docs/`- oder bekannte Sprachpräfixe (z. B. `en/`), ohne Path-Traversal zuzulassen.
+     */
+    public function normalizeCanonicalPath(string $rawPath): ?string
+    {
+        if (str_contains($rawPath, "\0")) {
+            return null;
+        }
+
+        $normalized = str_replace('\\', '/', trim($rawPath));
+        $normalized = ltrim($normalized, '/');
+        if ($normalized === '') {
+            return null;
+        }
+
+        if (str_starts_with($normalized, 'docs/')) {
+            $normalized = substr($normalized, 5);
+        }
+
+        // Eventuelles Sprachverzeichnis am Anfang entfernen (z. B. "en/USER_MANUAL.md" -> "USER_MANUAL.md"),
+        // damit Whitelist-Prüfungen und ?doc=-Links stets kanonisch bleiben.
+        if (preg_match('#^([a-z]{2}(?:-[A-Z]{2})?)/(.+)$#', $normalized, $m) === 1) {
+            if (LocaleRegistry::isValidCode($m[1]) && $m[1] !== LocaleRegistry::DEFAULT_FALLBACK_LOCALE) {
+                $normalized = $m[2];
+            }
+        }
+
+        $segments = explode('/', $normalized);
+        $cleanSegments = [];
+        foreach ($segments as $segment) {
+            if ($segment === '' || $segment === '.') {
+                continue;
+            }
+            if ($segment === '..') {
+                return null;
+            }
+            $cleanSegments[] = $segment;
+        }
+
+        if ($cleanSegments === []) {
+            return null;
+        }
+
+        $canonical = implode('/', $cleanSegments);
+        if (!str_ends_with(strtolower($canonical), '.md')) {
+            return null;
+        }
+
+        return $canonical;
+    }
+
+    /**
+     * Löst einen kanonischen Dokumentpfad entlang der konfigurierten Fallback-Kette der Zielsprache auf.
+     */
+    public function resolveFile(string $canonicalPath, ?string $requestedLocale = null): ?ResolvedDocumentationFileDto
+    {
+        $cleanCanonical = $this->normalizeCanonicalPath($canonicalPath);
+        if ($cleanCanonical === null) {
+            return null;
+        }
+
+        $realDocsDir = realpath($this->docsBaseDir);
+        if ($realDocsDir === false || !is_dir($realDocsDir)) {
+            return null;
+        }
+
+        $targetLocale = $requestedLocale !== null ? trim($requestedLocale) : LocaleContext::current();
+        if (!LocaleRegistry::isValidCode($targetLocale)) {
+            $targetLocale = LocaleRegistry::DEFAULT_FALLBACK_LOCALE;
+        }
+
+        $chain = LocaleRegistry::resolveFallbackChain($targetLocale);
+        if ($chain === []) {
+            $chain = [LocaleRegistry::DEFAULT_FALLBACK_LOCALE];
+        }
+
+        $docsPrefix = $realDocsDir . DIRECTORY_SEPARATOR;
+
+        foreach ($chain as $candidateLocale) {
+            if (!LocaleRegistry::isValidCode($candidateLocale)) {
+                continue;
+            }
+
+            $candidatePath = $candidateLocale === LocaleRegistry::DEFAULT_FALLBACK_LOCALE
+                ? $realDocsDir . DIRECTORY_SEPARATOR . $cleanCanonical
+                : $realDocsDir . DIRECTORY_SEPARATOR . $candidateLocale . DIRECTORY_SEPARATOR . $cleanCanonical;
+
+            $realCandidate = realpath($candidatePath);
+            if (
+                $realCandidate !== false
+                && is_file($realCandidate)
+                && str_starts_with($realCandidate, $docsPrefix)
+                && str_ends_with(strtolower($realCandidate), '.md')
+            ) {
+                return new ResolvedDocumentationFileDto(
+                    canonicalPath:    $cleanCanonical,
+                    absoluteFilePath: $realCandidate,
+                    requestedLocale:  $targetLocale,
+                    resolvedLocale:   $candidateLocale,
+                    isFallback:       $candidateLocale !== $targetLocale,
+                );
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Löst ein Dokument auf oder fällt auf das gegebene Standarddokument zurück.
+     */
+    public function resolveFileOrDefault(
+        string $requestedDoc,
+        string $defaultDoc,
+        ?string $requestedLocale = null,
+    ): ?ResolvedDocumentationFileDto {
+        $resolved = $this->resolveFile($requestedDoc, $requestedLocale);
+        if ($resolved !== null) {
+            return $resolved;
+        }
+
+        return $this->resolveFile($defaultDoc, $requestedLocale);
+    }
+
+    /**
+     * Extrahiert den H1-Titel aus einer aufgelösten Markdown-Datei (ohne `ServiceAnker – `-Präfix).
+     */
+    public function extractTitle(string $absoluteFilePath, string $fallbackName = ''): string
+    {
+        $content = (string) @file_get_contents($absoluteFilePath);
+        if (preg_match('/^#\s+(.+)$/m', $content, $m) === 1) {
+            $title = trim(strip_tags($m[1]));
+            $stripped = preg_replace('/^ServiceAnker\s*[–-]\s*/u', '', $title);
+            return ($stripped !== null && $stripped !== '') ? $stripped : $title;
+        }
+
+        return $fallbackName !== '' ? $fallbackName : basename($absoluteFilePath, '.md');
+    }
+
+    /**
+     * Liefert die erwarteten kanonischen Dokumentpfade, die in First-Party-Sprachen (`docs/en/`) gespiegelt vorliegen.
+     *
+     * @return array{
+     *     user_manuals: list<string>,
+     *     admin_manuals: list<string>,
+     *     technical: list<string>,
+     *     all: list<string>
+     * }
+     */
+    public static function getExpectedTranslatedPaths(): array
+    {
+        $moduleBasenames = ['00_base.md'];
+        foreach (SystemModule::cases() as $module) {
+            $moduleBasenames[] = $module->manualBasename();
+        }
+
+        $userManuals = [
+            'USER_MANUAL.md',
+            'user_manual/01_requester_guide.md',
+            'user_manual/02_agent_guide.md',
+            'user_manual/03_approver_guide.md',
+            'user_manual/04_itil_specialist_guide.md',
+        ];
+        foreach ($moduleBasenames as $base) {
+            $userManuals[] = 'modules/user/' . $base;
+        }
+
+        $adminManuals = [
+            'ADMIN_MANUAL.md',
+        ];
+        foreach ($moduleBasenames as $base) {
+            $adminManuals[] = 'modules/admin/' . $base;
+        }
+
+        $technical = [
+            'TECHNICAL_DOCUMENTATION.md',
+            'hardening.md',
+            'PERMISSIONS.md',
+        ];
+
+        return [
+            'user_manuals'  => $userManuals,
+            'admin_manuals' => $adminManuals,
+            'technical'     => $technical,
+            'all'           => array_merge($userManuals, $adminManuals, $technical),
+        ];
+    }
+}

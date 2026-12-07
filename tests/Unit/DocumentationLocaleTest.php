@@ -1,0 +1,279 @@
+<?php
+declare(strict_types=1);
+
+namespace Tests\Unit;
+
+use App\Controllers\DocumentationController;
+use App\Core\Autoloader;
+use App\Core\LocaleContext;
+use App\Core\LocaleRegistry;
+use App\Core\MarkdownHelper;
+use App\DTOs\Documentation\ResolvedDocumentationFileDto;
+use App\Services\DocumentationLocaleService;
+use App\Services\DocumentationVisibilityService;
+use RuntimeException;
+
+require_once dirname(__DIR__, 2) . '/app/Core/Autoloader.php';
+Autoloader::register(dirname(__DIR__, 2));
+require_once dirname(__DIR__, 2) . '/app/Core/View.php';
+
+/**
+ * Unit-Tests für mehrsprachige In-App-Dokumentationsauflösung (`docs/{locale}/`),
+ * Fallback-Kette, Path-Traversal-Abwehr, Rollen-Whitelist und Link-Erhalt (F-075).
+ */
+final class DocumentationLocaleTest
+{
+    private string $rootDir;
+    private int $assertions = 0;
+
+    public function __construct()
+    {
+        $this->rootDir = dirname(__DIR__, 2);
+    }
+
+    public function runAll(): void
+    {
+        LocaleRegistry::setBaseDir($this->rootDir . '/lang');
+        LocaleContext::reset();
+
+        $this->testCanonicalPathNormalizationAndPathTraversalDefense();
+        $this->testMultiStepFallbackChainWithTempDocsAndCommunityLocale();
+        $this->testMarkdownHelperLocaleAwareAlertsAndNestedLinks();
+        $this->testWhitelistCannotBeBypassedWithLocalePrefix();
+        $this->testRealEnglishDocsResolutionAndFallbackBanner();
+
+        LocaleRegistry::setBaseDir($this->rootDir . '/lang');
+        LocaleContext::reset();
+
+        echo "[OK] DocumentationLocaleTest: Alle {$this->assertions} Assertions erfolgreich bestanden." . PHP_EOL;
+    }
+
+    private function testCanonicalPathNormalizationAndPathTraversalDefense(): void
+    {
+        $service = new DocumentationLocaleService($this->rootDir . '/docs');
+
+        $this->assertSame('USER_MANUAL.md', $service->normalizeCanonicalPath('USER_MANUAL.md'), 'Einfacher Pfad');
+        $this->assertSame('USER_MANUAL.md', $service->normalizeCanonicalPath('docs/USER_MANUAL.md'), 'docs/-Präfix wird entfernt');
+        $this->assertSame('USER_MANUAL.md', $service->normalizeCanonicalPath('en/USER_MANUAL.md'), 'Locale-Präfix en/ wird kanonisiert');
+        $this->assertSame(
+            'modules/user/01_ticketing.md',
+            $service->normalizeCanonicalPath('/docs/en/modules/user/01_ticketing.md'),
+            'Kombinierter Präfix /docs/en/ wird kanonisiert'
+        );
+
+        // Path Traversal, Null-Bytes & Nicht-Markdown strikt ablehnen (Fail-Closed)
+        $maliciousInputs = [
+            '../.env',
+            '../../config.php',
+            'en/../../.env',
+            "USER_MANUAL.md\0.php",
+            'modules/user/../../.env',
+            'app/Config/routes.php',
+            '',
+            '   ',
+            '../README.md',
+        ];
+        foreach ($maliciousInputs as $bad) {
+            $this->assertSame(null, $service->normalizeCanonicalPath($bad), "Schadpfad abgelehnt: " . var_export($bad, true));
+            $this->assertSame(null, $service->resolveFile($bad, 'en'), "resolveFile lehnt Schadpfad ab: " . var_export($bad, true));
+        }
+
+        // Ungültiger Sprachcode (Path-Traversal über Locale-Parameter) fällt sicher auf de zurück
+        $resolvedBadLocale = $service->resolveFile('USER_MANUAL.md', '../../etc');
+        $this->assertTrue($resolvedBadLocale !== null, 'Ungültiger Locale-Code fällt sicher zurück');
+        $this->assertSame('de', $resolvedBadLocale->resolvedLocale, 'Ungültiger Locale-Code löst auf de auf');
+        $this->assertTrue(
+            str_starts_with($resolvedBadLocale->absoluteFilePath, realpath($this->rootDir . '/docs') . DIRECTORY_SEPARATOR),
+            'Aufgelöster Pfad bleibt strikt innerhalb von /docs'
+        );
+    }
+
+    private function testMultiStepFallbackChainWithTempDocsAndCommunityLocale(): void
+    {
+        $tmpRoot = sys_get_temp_dir() . '/sa_doc_locale_test_' . bin2hex(random_bytes(4));
+        $tmpLang = $tmpRoot . '/lang';
+        $tmpDocs = $tmpRoot . '/docs';
+
+        mkdir($tmpLang . '/de', 0777, true);
+        mkdir($tmpLang . '/en', 0777, true);
+        mkdir($tmpLang . '/fr', 0777, true);
+        mkdir($tmpDocs . '/en/modules/user', 0777, true);
+        mkdir($tmpDocs . '/fr/modules/user', 0777, true);
+        mkdir($tmpDocs . '/modules/user', 0777, true);
+
+        copy($this->rootDir . '/lang/de/manifest.php', $tmpLang . '/de/manifest.php');
+        copy($this->rootDir . '/lang/en/manifest.php', $tmpLang . '/en/manifest.php');
+        file_put_contents($tmpLang . '/fr/manifest.php', "<?php\ndeclare(strict_types=1);\nreturn [\n    'code' => 'fr',\n    'native_name' => 'Français',\n    'english_name' => 'French',\n    'direction' => 'ltr',\n    'intl_locale' => 'fr_FR',\n    'date_format' => 'd/m/Y',\n    'datetime_format' => 'd/m/Y H:i',\n    'datetime_seconds_format' => 'd/m/Y H:i:s',\n    'time_format' => 'H:i',\n    'fallback_chain' => ['en', 'de'],\n    'strict' => false,\n];\n");
+
+        file_put_contents($tmpDocs . '/USER_MANUAL.md', "# ServiceAnker – Deutsches Handbuch\n");
+        file_put_contents($tmpDocs . '/en/USER_MANUAL.md', "# ServiceAnker – English Manual\n");
+        file_put_contents($tmpDocs . '/modules/user/01_ticketing.md', "# Ticketing DE\n");
+        file_put_contents($tmpDocs . '/en/modules/user/01_ticketing.md', "# Ticketing EN\n");
+        file_put_contents($tmpDocs . '/fr/modules/user/01_ticketing.md', "# Ticketing FR\n");
+        file_put_contents($tmpDocs . '/roadmap.md', "# ServiceAnker – Roadmap DE\n");
+
+        try {
+            LocaleRegistry::setBaseDir($tmpLang);
+            $service = new DocumentationLocaleService($tmpDocs);
+
+            // 1. Direkter Treffer in fr (kein Fallback)
+            $frDirect = $service->resolveFile('modules/user/01_ticketing.md', 'fr');
+            $this->assertTrue($frDirect instanceof ResolvedDocumentationFileDto, 'FR Direkttreffer gefunden');
+            $this->assertSame('fr', $frDirect->resolvedLocale, 'FR löst direkt auf fr auf');
+            $this->assertSame(false, $frDirect->isFallback, 'FR Direkttreffer hat isFallback=false');
+            $this->assertSame('docs/fr/modules/user/01_ticketing.md', $frDirect->displayRelativePath(), 'FR Anzeigepfad');
+            $this->assertSame('Ticketing FR', $service->extractTitle($frDirect->absoluteFilePath), 'FR Titel extrahiert');
+
+            // 2. Fallback fr -> en (USER_MANUAL.md existiert nur in en und de)
+            $frToEn = $service->resolveFile('USER_MANUAL.md', 'fr');
+            $this->assertTrue($frToEn !== null, 'FR->EN Fallback gefunden');
+            $this->assertSame('fr', $frToEn->requestedLocale, 'Angeforderte Locale ist fr');
+            $this->assertSame('en', $frToEn->resolvedLocale, 'FR fällt auf en zurück');
+            $this->assertSame(true, $frToEn->isFallback, 'FR->EN setzt isFallback=true');
+            $this->assertSame('English Manual', $service->extractTitle($frToEn->absoluteFilePath), 'EN Titel extrahiert');
+
+            // 3. Fallback fr -> en -> de (roadmap.md existiert nur in de)
+            $frToDe = $service->resolveFile('roadmap.md', 'fr');
+            $this->assertTrue($frToDe !== null, 'FR->DE Fallback gefunden');
+            $this->assertSame('de', $frToDe->resolvedLocale, 'FR fällt für roadmap.md bis auf de zurück');
+            $this->assertSame(true, $frToDe->isFallback, 'FR->DE setzt isFallback=true');
+            $this->assertSame('docs/roadmap.md', $frToDe->displayRelativePath(), 'DE Basis-Anzeigepfad ohne Präfix');
+
+            // 4. Direkter Treffer in de
+            $deDirect = $service->resolveFile('USER_MANUAL.md', 'de');
+            $this->assertTrue($deDirect !== null, 'DE Direkttreffer gefunden');
+            $this->assertSame('de', $deDirect->resolvedLocale, 'DE löst auf de auf');
+            $this->assertSame(false, $deDirect->isFallback, 'DE Direkttreffer hat isFallback=false');
+        } finally {
+            LocaleRegistry::setBaseDir($this->rootDir . '/lang');
+            $this->removeDir($tmpRoot);
+        }
+    }
+
+    private function testMarkdownHelperLocaleAwareAlertsAndNestedLinks(): void
+    {
+        // Lokalisierte GitHub-Alerts in DE vs. EN
+        $alertMd = "> [!NOTE]\n> Test note body.\n\n> [!WARNING]\n> Watch out.";
+        $deHtml = LocaleContext::runWithLocale('de', static fn(): string => MarkdownHelper::render($alertMd, '/documentation/user', 'USER_MANUAL.md'));
+        $enHtml = LocaleContext::runWithLocale('en', static fn(): string => MarkdownHelper::render($alertMd, '/documentation/user', 'USER_MANUAL.md'));
+
+        $this->assertTrue(str_contains($deHtml, '<strong>Hinweis:</strong>'), 'DE Markdown-Alert rendert Hinweis');
+        $this->assertTrue(str_contains($deHtml, '<strong>Warnung:</strong>'), 'DE Markdown-Alert rendert Warnung');
+        $this->assertTrue(str_contains($enHtml, '<strong>Note:</strong>'), 'EN Markdown-Alert rendert Note');
+        $this->assertTrue(str_contains($enHtml, '<strong>Warning:</strong>'), 'EN Markdown-Alert rendert Warning');
+
+        // Mehrstufige relative Links & Locale-Präfix-Kanonisierung
+        $this->assertSame(
+            '/documentation/user?doc=USER_MANUAL.md',
+            MarkdownHelper::normalizeDocLink('../../USER_MANUAL.md', '/documentation/user', 'modules/user/01_ticketing.md'),
+            '../../USER_MANUAL.md aus modules/user/ löst kanonisch auf'
+        );
+        $this->assertSame(
+            '/documentation/admin?doc=modules/user/01_ticketing.md',
+            MarkdownHelper::normalizeDocLink('../user/01_ticketing.md', '/documentation/admin', 'modules/admin/01_ticketing.md'),
+            '../user/01_ticketing.md aus modules/admin/ löst kanonisch auf'
+        );
+        $this->assertSame(
+            '/documentation/admin?doc=hardening.md#tls',
+            MarkdownHelper::normalizeDocLink('docs/en/hardening.md#tls', '/documentation/admin', 'ADMIN_MANUAL.md'),
+            'docs/en/-Präfix wird für ?doc= kanonisiert inkl. Anker'
+        );
+    }
+
+    private function testWhitelistCannotBeBypassedWithLocalePrefix(): void
+    {
+        $visibility = new DocumentationVisibilityService();
+        $requesterAllowed = $visibility->getAllowedDocsForRole('requester', false);
+        $this->assertTrue(is_array($requesterAllowed), 'Requester erhält explizite Whitelist');
+
+        $docLocale = new DocumentationLocaleService($this->rootDir . '/docs');
+        $normalizedAdmin = $docLocale->normalizeCanonicalPath('en/ADMIN_MANUAL.md');
+        $this->assertSame('ADMIN_MANUAL.md', $normalizedAdmin, 'en/ADMIN_MANUAL.md wird zu ADMIN_MANUAL.md kanonisiert');
+        $this->assertTrue(
+            !in_array($normalizedAdmin, $requesterAllowed, true),
+            'Requester-Whitelist blockiert ADMIN_MANUAL.md auch mit en/-Präfix'
+        );
+    }
+
+    private function testRealEnglishDocsResolutionAndFallbackBanner(): void
+    {
+        $service = new DocumentationLocaleService($this->rootDir . '/docs');
+        $expected = DocumentationLocaleService::getExpectedTranslatedPaths();
+        $this->assertSame(41, count($expected['all']), '41 erwartete übersetzte Dokumente in docs/en/ (38 Handbücher + 3 Technik-Docs)');
+
+        // Historische Feature-Spezifikation fällt in EN sauber auf DE zurück (isFallback=true)
+        $featureDoc = $service->resolveFile('features/074-internationalization-and-multilingual-support.md', 'en');
+        $this->assertTrue($featureDoc !== null, 'Historische Feature-Spezifikation in EN auflösbar');
+        $this->assertSame('de', $featureDoc->resolvedLocale, 'Feature-Spezifikation fällt auf de zurück');
+        $this->assertSame(true, $featureDoc->isFallback, 'Feature-Spezifikation markiert isFallback=true');
+
+        // Wenn docs/en/USER_MANUAL.md vorhanden ist, prüfe auch EN-Auflösung und EN-Modulfilterung
+        if (is_file($this->rootDir . '/docs/en/USER_MANUAL.md')) {
+            $enUserManual = $service->resolveFile('USER_MANUAL.md', 'en');
+            $this->assertTrue($enUserManual !== null && $enUserManual->resolvedLocale === 'en' && !$enUserManual->isFallback, 'docs/en/USER_MANUAL.md löst direkt in EN auf');
+
+            // Dynamische Modulfilterung auf englischem USER_MANUAL.md prüfen
+            $rawEn = (string) file_get_contents($enUserManual->absoluteFilePath);
+            $ref = new \ReflectionClass(DocumentationController::class);
+            $method = $ref->getMethod('filterUserManualByEnabledModules');
+            $method->setAccessible(true);
+            $controller = $ref->newInstanceWithoutConstructor();
+
+            $_ENV['MODULE_CHANGE_MANAGEMENT_ENABLED'] = 'false';
+            \App\Services\ModuleManagementService::clearCache();
+            try {
+                $filteredEn = (string) $method->invoke($controller, $rawEn);
+                $this->assertTrue(!preg_match('/^## 5\. /m', $filteredEn), 'Englisches USER_MANUAL.md blendet Kapitel 5 bei deaktiviertem Change-Modul aus');
+                $this->assertTrue(!preg_match('/^### 4\.2 /m', $filteredEn), 'Englisches USER_MANUAL.md blendet Abschnitt 4.2 bei deaktiviertem Change-Modul aus');
+            } finally {
+                unset($_ENV['MODULE_CHANGE_MANAGEMENT_ENABLED']);
+                \App\Services\ModuleManagementService::clearCache();
+            }
+        }
+    }
+
+    private function removeDir(string $dir): void
+    {
+        if (!is_dir($dir)) {
+            return;
+        }
+        $items = scandir($dir) ?: [];
+        foreach ($items as $item) {
+            if ($item === '.' || $item === '..') {
+                continue;
+            }
+            $path = $dir . '/' . $item;
+            if (is_dir($path)) {
+                $this->removeDir($path);
+            } else {
+                @unlink($path);
+            }
+        }
+        @rmdir($dir);
+    }
+
+    private function assertSame(mixed $expected, mixed $actual, string $message): void
+    {
+        $this->assertions++;
+        if ($expected !== $actual) {
+            throw new RuntimeException(sprintf(
+                'Assertion fehlgeschlagen: %s (Erwartet: %s, Erhalten: %s)',
+                $message,
+                var_export($expected, true),
+                var_export($actual, true)
+            ));
+        }
+    }
+
+    private function assertTrue(bool $condition, string $message): void
+    {
+        $this->assertions++;
+        if (!$condition) {
+            throw new RuntimeException("Assertion fehlgeschlagen: {$message}");
+        }
+    }
+}
+
+if (PHP_SAPI === 'cli' && realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === __FILE__) {
+    (new DocumentationLocaleTest())->runAll();
+}

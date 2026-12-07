@@ -1,19 +1,22 @@
 # ServiceAnker
 
+**Deutsch** | [English](README.en.md) | [Website (DE)](https://serviceanker.org) | [Website (EN)](https://serviceanker.org/en/)
+
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPL--3.0--or--later-blue.svg)](LICENSE)
 [![Website & Docs](https://img.shields.io/badge/Website%20%26%20Doku-serviceanker.org-2563eb.svg)](https://serviceanker.org)
 [![Live Demo](https://img.shields.io/badge/Live--Demo-demo.serviceanker.org-16a34a.svg)](https://demo.serviceanker.org)
-[![PHP Version](https://img.shields.io/badge/PHP-8.2%2B%20%7C%20Docker%208.4-777BB4.svg)](#technische-architektur)
-[![Zero Dependencies](https://img.shields.io/badge/Core-Zero%20Dependencies-16a34a.svg)](#warum-serviceanker)
-[![Multi-DBMS](https://img.shields.io/badge/DB-MySQL%20%7C%20PostgreSQL%20%7C%20MS%20SQL-0f172a.svg)](#technische-architektur)
+[![PHP Version](https://img.shields.io/badge/PHP-8.2%2B%20%7C%20Docker%208.4-777BB4.svg)](#2-warum-serviceanker)
+[![Zero Dependencies](https://img.shields.io/badge/Core-Zero%20Dependencies-16a34a.svg)](#2-warum-serviceanker)
+[![Multi-DBMS](https://img.shields.io/badge/DB-MySQL%20%7C%20PostgreSQL%20%7C%20MS%20SQL-0f172a.svg)](#2-warum-serviceanker)
+[![Languages](https://img.shields.io/badge/Languages-DE%20%7C%20EN-0ea5e9.svg)](README.en.md)
 [![Documentation & Security CI](https://github.com/Hiosher/serviceanker/actions/workflows/documentation-check.yml/badge.svg)](.github/workflows/documentation-check.yml)
 
 **Sicheres, modulares Enterprise-ITSM-, CMDB-, IRM- & IT-Governance-System nach ITIL v4 – komplett ohne externe Framework-Abhängigkeiten.**
 
-* **Projekt-Website & Online-Dokumentation:** [https://serviceanker.org](https://serviceanker.org) *(durchsuchbare Handbücher, Architektur & Schnellstart)*
-* **Öffentliche Live-Demo:** [https://demo.serviceanker.org](https://demo.serviceanker.org) *(1-Klick-Rollen-Login für alle 6 ITIL-Rollen, täglicher automatischer Reset um 03:00 Uhr)*
+* **Projekt-Website & Online-Dokumentation:** [https://serviceanker.org](https://serviceanker.org) *(Deutsch)* · [https://serviceanker.org/en/](https://serviceanker.org/en/) *(English)*
+* **Öffentliche Live-Demo:** [https://demo.serviceanker.org](https://demo.serviceanker.org) *(1-Klick-Rollen-Login für alle 6 ITIL-Rollen, DE/EN-Sprachumschaltung, täglicher automatischer Reset um 03:00 Uhr)*
 
-> **Overview (English):** ServiceAnker is a self-hosted, zero-dependency PHP 8.2+ (Docker PHP 8.4) ITSM, CMDB, Identity & Rights Management (IRM), Software Asset Management (SAM), and Application Procurement platform designed around ITIL v4, GDPR/DSGVO, BSI IT-Grundschutz, and audit-proof governance. It supports MySQL/MariaDB, PostgreSQL, and Microsoft SQL Server out of one portable codebase, uses zero Composer/npm/CDN dependencies, and is released as Free Software under the **GNU AGPL-3.0-or-later**. The UI and user manuals are currently German-first (targeted at DACH enterprises and public-sector organizations).
+> **Overview (English):** ServiceAnker is a self-hosted, zero-dependency PHP 8.2+ (Docker PHP 8.4) ITSM, CMDB, Identity & Rights Management (IRM), Software Asset Management (SAM), and Application Procurement platform designed around ITIL v4, GDPR/DSGVO, BSI IT-Grundschutz, and audit-proof governance. It supports MySQL/MariaDB, PostgreSQL, and Microsoft SQL Server out of one portable codebase, ships with full **German (`de`) and English (`en`)** localization across UI, emails, exports, AI assistants, and manuals ([English README](README.en.md) · [English Docs](https://serviceanker.org/en/)), uses zero Composer/npm/CDN dependencies, and is released as Free Software under the **GNU AGPL-3.0-or-later**.
 
 ---
 
@@ -58,13 +61,13 @@ Alle Funktionsbereiche sind modular über Feature-Toggles (Admin-UI oder `.env`)
 
 ## 3. Dokumentation & Handbücher
 
-Alle Handbücher sind direkt durchsuchbar online unter **[serviceanker.org](https://serviceanker.org)** sowie als Markdown-Dateien im Repository verfügbar:
+Alle Handbücher sind direkt durchsuchbar online unter **[serviceanker.org](https://serviceanker.org)** *(Deutsch)* und **[serviceanker.org/en/](https://serviceanker.org/en/)** *(English)* sowie als Markdown-Dateien im Repository verfügbar:
 
-- **Technische Gesamtdokumentation:** Architektur, Datenmodelle, Services, Migrationen, CLI-Worker und Umgebungsvariablen – [`docs/TECHNICAL_DOCUMENTATION.md`](docs/TECHNICAL_DOCUMENTATION.md)
-- **Administrator-Handbuch:** Einrichtung, RBAC, Module, Mail, CMDB, IRM, Beschaffung und Wartung – [`docs/ADMIN_MANUAL.md`](docs/ADMIN_MANUAL.md)
-- **Benutzer-Handbuch:** Leitfäden für Endanwender, Bearbeiter, Genehmigende und Revisoren – [`docs/USER_MANUAL.md`](docs/USER_MANUAL.md)
-- **Berechtigungsreferenz (RBAC):** Vollständige Rollen- und Permission-Matrix – [`docs/PERMISSIONS.md`](docs/PERMISSIONS.md)
-- **Produktionshärtung & Security Policy:** Härtungsleitfaden (Docker, Apache, Nginx, IIS, RDBMS, TLS, CSP) und Responsible Disclosure – [`docs/hardening.md`](docs/hardening.md) & [`SECURITY.md`](SECURITY.md)
+- **Technische Gesamtdokumentation:** Architektur, Datenmodelle, Services, Migrationen, CLI-Worker und Umgebungsvariablen – [`docs/TECHNICAL_DOCUMENTATION.md`](docs/TECHNICAL_DOCUMENTATION.md) · [`docs/en/TECHNICAL_DOCUMENTATION.md`](docs/en/TECHNICAL_DOCUMENTATION.md)
+- **Administrator-Handbuch:** Einrichtung, RBAC, Module, Mail, CMDB, IRM, Beschaffung und Wartung – [`docs/ADMIN_MANUAL.md`](docs/ADMIN_MANUAL.md) · [`docs/en/ADMIN_MANUAL.md`](docs/en/ADMIN_MANUAL.md)
+- **Benutzer-Handbuch:** Leitfäden für Endanwender, Bearbeiter, Genehmigende und Revisoren – [`docs/USER_MANUAL.md`](docs/USER_MANUAL.md) · [`docs/en/USER_MANUAL.md`](docs/en/USER_MANUAL.md)
+- **Berechtigungsreferenz (RBAC):** Vollständige Rollen- und Permission-Matrix – [`docs/PERMISSIONS.md`](docs/PERMISSIONS.md) · [`docs/en/PERMISSIONS.md`](docs/en/PERMISSIONS.md)
+- **Produktionshärtung & Security Policy:** Härtungsleitfaden (Docker, Apache, Nginx, IIS, RDBMS, TLS, CSP) und Responsible Disclosure – [`docs/hardening.md`](docs/hardening.md) · [`docs/en/hardening.md`](docs/en/hardening.md) & [`SECURITY.md`](SECURITY.md)
 - **Architektur- & KI-Richtlinien:** [`docs/architecture_decisions.md`](docs/architecture_decisions.md), [`docs/gui_guidelines.md`](docs/gui_guidelines.md), [`docs/ai_guidelines.md`](docs/ai_guidelines.md), [`docs/roadmap.md`](docs/roadmap.md) & [`CHANGELOG.md`](CHANGELOG.md)
 
 ---
@@ -170,7 +173,7 @@ Beiträge aus der Community sind herzlich willkommen! Details zum Ablauf, zum ve
 # Git-Pre-Commit-Hook aktivieren (verhindert unsynchronisierte Commits)
 git config core.hooksPath .githooks
 
-# Alle 12 Dokumentations-, GUI- und Security-Prüfungen ausführen
+# Alle 13 Dokumentations-, GUI-, i18n- und Security-Prüfungen ausführen
 php bin/verify_docs.php
 
 # Gesamte Unit- & Security-Testsuite ausführen

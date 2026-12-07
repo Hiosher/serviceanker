@@ -196,8 +196,15 @@ return [
         'doc_forbidden'       => "Zugriff verweigert: Das Dokument '{doc}' ist für deine Rolle nicht freigegeben.",
         'dir_load_error'      => 'Dokumentationsverzeichnis konnte nicht geladen werden.',
         'doc_not_found'       => 'Die angeforderte Dokumentation wurde nicht gefunden.',
-        'to_admin_manual'     => 'Zum Admin-Handbuch dieses Moduls',
-        'to_user_manual'      => 'Zum Benutzer-Handbuch dieses Moduls',
+        'to_admin_manual'      => 'Zum Admin-Handbuch dieses Moduls',
+        'to_user_manual'       => 'Zum Benutzer-Handbuch dieses Moduls',
+        'alert_note'           => 'Hinweis',
+        'alert_important'      => 'Wichtig',
+        'alert_tip'            => 'Tipp',
+        'alert_warning'        => 'Warnung',
+        'alert_caution'        => 'Achtung',
+        'alert_info'           => 'Information',
+        'heading_anchor_title' => 'Direktlink zu diesem Abschnitt',
     ],
 
     'ticket_api' => [

@@ -11,7 +11,7 @@ copyright: >-
   <a href="/impressum/">Impressum</a> &middot;
   <a href="/datenschutz/">Datenschutz</a>
 
-docs_dir: site_src
+docs_dir: site_src/de
 site_dir: site
 
 theme:
@@ -53,7 +53,6 @@ plugins:
   - search:
       lang:
         - de
-        - en
 
 markdown_extensions:
   - admonition
@@ -73,6 +72,13 @@ markdown_extensions:
 
 extra:
   generator: false
+  alternate:
+    - name: Deutsch
+      link: /
+      lang: de
+    - name: English
+      link: /en/
+      lang: en
   social:
     - icon: fontawesome/brands/github
       link: https://github.com/Hiosher/serviceanker
@@ -80,7 +86,6 @@ extra:
 
 nav:
   - Startseite: index.md
-  - English: en/index.md
   - Benutzer-Handbuch:
       - Gesamtüberblick: handbuch/benutzer/USER_MANUAL.md
       - Rollen-Leitfäden:

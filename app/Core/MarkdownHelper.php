@@ -33,7 +33,7 @@ final class MarkdownHelper
             $text = str_replace('http://localhost:8080', $appUrl, $text);
         }
         if ($appUrl !== '') {
-            $text = str_replace('https://itsm.ihre-domain.de', $appUrl, $text);
+            $text = str_replace(['https://itsm.ihre-domain.de', 'https://itsm.beispiel-domain.de', 'https://itsm.example.com'], $appUrl, $text);
         }
 
         // 3. Fenced Code Blocks & Mermaid schützen (kryptografisches Nonce verhindert Platzhalter-Injektion)
@@ -101,17 +101,18 @@ final class MarkdownHelper
                 'CAUTION'   => 'alert-danger',
             ];
             $alertClass = $alertClasses[$type] ?? 'alert-info';
-            $title = match ($type) {
-                'NOTE'      => 'Hinweis',
-                'IMPORTANT' => 'Wichtig',
-                'TIP'       => 'Tipp',
-                'WARNING'   => 'Warnung',
-                'CAUTION'   => 'Achtung',
-                default     => 'Information',
+            $titleKey = match ($type) {
+                'NOTE'      => 'common.documentation.alert_note',
+                'IMPORTANT' => 'common.documentation.alert_important',
+                'TIP'       => 'common.documentation.alert_tip',
+                'WARNING'   => 'common.documentation.alert_warning',
+                'CAUTION'   => 'common.documentation.alert_caution',
+                default     => 'common.documentation.alert_info',
             };
+            $title = Translator::trans($titleKey);
 
             return '<div class="alert ' . $alertClass . ' my-3 p-3 border-start border-4 rounded">'
-                 . '<strong>' . $title . ':</strong> ' . nl2br($body)
+                 . '<strong>' . htmlspecialchars($title, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . ':</strong> ' . nl2br($body)
                  . '</div>';
         }, $text) ?? $text;
 
@@ -145,7 +146,8 @@ final class MarkdownHelper
                 default => '',
             };
 
-            $anchorLink = '<a href="#' . $slug . '" class="heading-anchor text-muted ms-2" title="Direktlink zu diesem Abschnitt" style="text-decoration:none;font-size:0.8em;opacity:0.35;">#</a>';
+            $anchorTitle = htmlspecialchars(Translator::trans('common.documentation.heading_anchor_title'), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+            $anchorLink = '<a href="#' . $slug . '" class="heading-anchor text-muted ms-2" title="' . $anchorTitle . '" style="text-decoration:none;font-size:0.8em;opacity:0.35;">#</a>';
 
             return "\n\n<h{$level} id=\"{$slug}\"{$sectionAttr} class=\"{$classes} doc-heading\">{$title}{$anchorLink}</h{$level}>\n\n";
         }, $text) ?? $text;
@@ -430,21 +432,59 @@ final class MarkdownHelper
         // Markdown-Dateireferenzen (*.md)
         if (str_contains($url, '.md')) {
             $clean = preg_replace('#^(\./|/)+#', '', $url);
+            $clean = (string) $clean;
             if (str_starts_with($clean, 'docs/')) {
                 $clean = substr($clean, 5);
             }
 
-            // Relative Pfade relativ zu $currentDoc auflösen (z.B. aus 'features/035-....md' heraus)
+            // Sprachpräfix (z. B. "en/USER_MANUAL.md") abstreifen, damit ?doc= stets kanonisch bleibt (F-075)
+            if (preg_match('#^([a-z]{2}(?:-[A-Z]{2})?)/(.+)$#', $clean, $locMatch) === 1
+                && LocaleRegistry::isValidCode($locMatch[1])
+                && $locMatch[1] !== LocaleRegistry::DEFAULT_FALLBACK_LOCALE
+            ) {
+                $clean = $locMatch[2];
+            }
+
+            // Relative Pfade inkl. mehrstufigem ../ sauber gegen $currentDoc auflösen
             if ($currentDoc !== null && str_contains($currentDoc, '/')) {
                 $currentDir = dirname($currentDoc);
                 if (str_starts_with($clean, '../')) {
-                    $clean = preg_replace('#^\.\./#', '', $clean);
-                } elseif (!str_starts_with($clean, $currentDir . '/') && !str_starts_with($clean, 'features/')) {
+                    $baseParts = explode('/', $currentDir);
+                    $relParts  = explode('/', $clean);
+                    foreach ($relParts as $seg) {
+                        if ($seg === '' || $seg === '.') {
+                            continue;
+                        }
+                        if ($seg === '..') {
+                            array_pop($baseParts);
+                        } else {
+                            $baseParts[] = $seg;
+                        }
+                    }
+                    $clean = implode('/', $baseParts);
+                } elseif (
+                    !str_starts_with($clean, $currentDir . '/')
+                    && !str_starts_with($clean, 'features/')
+                    && !str_starts_with($clean, 'modules/')
+                    && !str_starts_with($clean, 'user_manual/')
+                ) {
                     $clean = $currentDir . '/' . $clean;
                 }
+            } else {
+                $clean = (string) preg_replace('#^(?:\.\./)+#', '', $clean);
             }
 
-            $clean = ltrim((string) $clean, '/');
+            if (str_starts_with($clean, 'docs/')) {
+                $clean = substr($clean, 5);
+            }
+            if (preg_match('#^([a-z]{2}(?:-[A-Z]{2})?)/(.+)$#', $clean, $locMatch2) === 1
+                && LocaleRegistry::isValidCode($locMatch2[1])
+                && $locMatch2[1] !== LocaleRegistry::DEFAULT_FALLBACK_LOCALE
+            ) {
+                $clean = $locMatch2[2];
+            }
+
+            $clean = ltrim($clean, '/');
             return $docBasePath . '?doc=' . $clean . $hash;
         }
 
