@@ -1245,6 +1245,8 @@ serviceanker/                       # Repository-Root
 │   │   ├── 071-decouple-change-management.md
 │   │   ├── 072-procurement-email-communication.md
 │   │   ├── 073-demo-mode-and-public-portal.md
+│   │   ├── 074-internationalization-and-multilingual-support.md
+│   │   ├── 075-multilingual-documentation-and-website.md
 │   │   └── _template.md
 │   ├── FolderTree.md                       # Automatisierte Projekt- und Verzeichnisstruktur
 │   ├── gui_guidelines.md                   # GUI Design- & Gestaltungsrichtlinien

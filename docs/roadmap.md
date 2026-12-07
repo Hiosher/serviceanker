@@ -17,7 +17,10 @@ Jede geplante Erweiterung wird vor der Implementierung in einem eigenen Spezifik
 
 ## 2. Geplante funktionale Erweiterungen (Backlog & Roadmap)
 
-*Aktuell befinden sich keine offenen Erweiterungen im Backlog. Neue Features werden vor Beginn der Entwicklung hier eingetragen.*
+| ID | Feature / Erweiterung | ITIL v4 / Fachbereich | Spezifikation | Status |
+| :--- | :--- | :--- | :--- | :--- |
+| **F-074** | **Internationalisierung (i18n) & Mehrsprachigkeit der Anwendung (DE, EN & erweiterbare Sprachpakete)**<br>Zero-Dependency-i18n-Architektur mit modularen PHP-Sprachpaketen (`lang/{locale}/`, Manifest-Erkennung, ICU-Pluralisierung via `ext-intl`, internationales 24h-Englisch), hybridem Sprachmodell (Instanz-Standard & Freigaben in `/admin/settings?tab=system`, persönliche `users.locale`, Gast-/Demo-Cookie + konfigurierbare `Accept-Language`-Erkennung), CSP-konformer ES-Modul-Auslieferung (`/i18n/{locale}.js`) für alle 32 JS-Module, Übersetzung aller 94 Backed Enums & System-Slugs, sprachfähigen System-E-Mail-Vorlagen (`email_notification_templates.locale`), lokalisierten PDF-/CSV-Exporten, 6 KI-Prompt-Profilen (`{{language}}`), sprachabhängigem Seeding/Setup sowie automatisierter CI-Paritätsprüfung in 4 Meilensteinen. | Service Desk, Continual Improvement, Service Design, Architecture Management, Information Security Management | [`074-internationalization-and-multilingual-support.md`](features/074-internationalization-and-multilingual-support.md) | 📝 Konzeption / Geplant |
+| **F-075** | **Mehrsprachige In-App-Dokumentation (`docs/{locale}/`) & zweisprachiges Projektportal (`serviceanker.org`)**<br>Gespiegelte englische Dokumentation unter `docs/en/` (Benutzer- & Admin-Handbücher inkl. 4 Rollen-Leitfäden und 32 Modulhandbücher sowie `TECHNICAL_DOCUMENTATION.md`, `hardening.md`, `PERMISSIONS.md`; historische `features/001-073` verbleiben DE), sprachbewusstes In-App-Dokumentations-Center mit Fallback-Kette und Hinweisbanner sowie zweisprachiger MkDocs-Material-Website-Build (`mkdocs.yml`, `website/prepare_docs.py`) inkl. DE/EN-Sprachumschalter und Fail-Closed-Linkprüfung (Meilenstein 5). | Knowledge Management, Service Desk, Continual Improvement, Release & Deployment Management | [`075-multilingual-documentation-and-website.md`](features/075-multilingual-documentation-and-website.md) | 📝 Konzeption / Geplant |
 
 ---
 
