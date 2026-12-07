@@ -12,11 +12,8 @@ enum ChangeTargetType: string
     case CMDB_ASSETS     = 'cmdb_assets';
     case DEPLOYMENT_TYPE = 'deployment_type';
 
-    public function label(): string
+    public function label(?string $locale = null): string
     {
-        return match ($this) {
-            self::CMDB_ASSETS     => 'CMDB-Assets (1..n)',
-            self::DEPLOYMENT_TYPE => 'Ausbringungstyp',
-        };
+        return \App\Core\Translator::trans('enums.change_target_type.label.' . $this->value, [], $locale);
     }
 }

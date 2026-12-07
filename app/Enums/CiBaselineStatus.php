@@ -10,14 +10,9 @@ enum CiBaselineStatus: string
     case ACTIVE     = 'active';
     case SUPERSEDED = 'superseded';
 
-    public function label(): string
+    public function label(?string $locale = null): string
     {
-        return match ($this) {
-            self::DRAFT      => 'Entwurf',
-            self::APPROVED   => 'Freigegeben',
-            self::ACTIVE     => 'Aktiv',
-            self::SUPERSEDED => 'Abgelöst',
-        };
+        return \App\Core\Translator::trans('enums.ci_baseline_status.label.' . $this->value, [], $locale);
     }
 
     public function badgeClass(): string

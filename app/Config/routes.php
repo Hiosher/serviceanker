@@ -40,6 +40,7 @@ use App\Controllers\DocumentationController;
 use App\Controllers\FeedbackController;
 use App\Controllers\KnowledgeBaseController;
 use App\Controllers\LicenseController;
+use App\Controllers\LocaleController;
 use App\Controllers\MajorIncidentController;
 use App\Controllers\OrderController;
 use App\Controllers\PasswordResetController;
@@ -52,7 +53,9 @@ use App\Middleware\AuthMiddleware;
 
 /** @var \App\Core\Router $router */
 
-// Öffentliche Routen (Login & Kennwortreset)
+// Öffentliche Routen (Login, Kennwortreset & Sprachsteuerung F-074)
+$router->post('/locale', [LocaleController::class, 'switchLocale']);
+$router->get('/i18n/{locale}.js', [LocaleController::class, 'serveJsCatalog']);
 $router->get('/login', [AuthController::class, 'showLogin']);
 $router->post('/login', [AuthController::class, 'login']);
 $router->post('/demo/login', [AuthController::class, 'demoLogin']);
@@ -520,6 +523,7 @@ $router->post('/admin/settings/transitions', [SystemSettingsController::class, '
 $router->post('/admin/settings/transitions/reset', [SystemSettingsController::class, 'resetTransitions'], [AuthMiddleware::class, 'can:system.settings']);
 $router->post('/admin/settings/procurement-pdf', [SystemSettingsController::class, 'saveProcurementPdf'], [AuthMiddleware::class, 'can:system.settings']);
 $router->post('/admin/settings/appearance', [SystemSettingsController::class, 'saveAppearance'], [AuthMiddleware::class, 'can:system.settings']);
+$router->post('/admin/settings/localization', [SystemSettingsController::class, 'saveLocalization'], [AuthMiddleware::class, 'can:system.settings']);
 
 // F-058: Organisatorische Stellen in den Systemeinstellungen (Fallback bei deaktiviertem IRM-Modul)
 $router->get('/admin/settings/positions', [\App\Controllers\Irm\PositionController::class, 'index'], [AuthMiddleware::class, 'can:system.settings,irm.positions.manage,irm.audit.view']);

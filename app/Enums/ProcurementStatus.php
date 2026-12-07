@@ -17,21 +17,9 @@ enum ProcurementStatus: string
     case REJECTED                 = 'rejected';
     case CANCELLED                = 'cancelled';
 
-    public function label(): string
+    public function label(?string $locale = null): string
     {
-        return match ($this) {
-            self::DRAFT                    => 'Entwurf',
-            self::SUBMITTED                => 'Eingereicht',
-            self::IN_REVIEW                => 'In Fachprüfung',
-            self::CLARIFICATION_NEEDED     => 'Rückfrage offen',
-            self::APPROVED                 => 'Freigegeben',
-            self::APPROVED_WITH_CONDITIONS => 'Freigegeben mit Auflagen',
-            self::PURCHASING               => 'In Beschaffung / Einkauf',
-            self::ROLLOUT                  => 'Technische Bereitstellung',
-            self::COMPLETED                => 'Abgeschlossen (Im Betrieb)',
-            self::REJECTED                 => 'Abgelehnt',
-            self::CANCELLED                => 'Storniert',
-        };
+        return \App\Core\Translator::trans('enums.procurement_status.label.' . $this->value, [], $locale);
     }
 
     public function badgeClass(): string

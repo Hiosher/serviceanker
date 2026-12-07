@@ -10,12 +10,8 @@ enum MailPostProcessAction: string
     case MOVE_TO_ARCHIVE = 'move_to_archive';
     case DELETE          = 'delete';
 
-    public function label(): string
+    public function label(?string $locale = null): string
     {
-        return match ($this) {
-            self::MARK_READ       => 'Als gelesen markieren',
-            self::MOVE_TO_ARCHIVE => 'In Archivordner verschieben',
-            self::DELETE          => 'Nach Import löschen',
-        };
+        return \App\Core\Translator::trans('enums.mail_post_process_action.label.' . $this->value, [], $locale);
     }
 }

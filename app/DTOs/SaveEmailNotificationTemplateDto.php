@@ -14,5 +14,6 @@ final readonly class SaveEmailNotificationTemplateDto
         public string $subjectTemplate,
         public string $bodyTemplate,
         public bool $isActive,
+        public string $locale = 'de',
     ) {}
 }

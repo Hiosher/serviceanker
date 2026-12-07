@@ -9,12 +9,8 @@ enum IrmUserMappingField: string
     case USERNAME    = 'username';
     case EMPLOYEE_ID = 'employee_id';
 
-    public function label(): string
+    public function label(?string $locale = null): string
     {
-        return match ($this) {
-            self::EMAIL       => 'E-Mail-Adresse',
-            self::USERNAME    => 'Benutzername (Username)',
-            self::EMPLOYEE_ID => 'Mitarbeiternummer / ID',
-        };
+        return \App\Core\Translator::trans('enums.irm_user_mapping_field.label.' . $this->value, [], $locale);
     }
 }

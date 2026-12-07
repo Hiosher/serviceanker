@@ -11,15 +11,9 @@ enum CmdbQueueStatus: string
     case FAILED = 'failed';
     case CONFLICT = 'conflict';
 
-    public function label(): string
+    public function label(?string $locale = null): string
     {
-        return match ($this) {
-            self::PENDING => 'Ausstehend',
-            self::PROCESSING => 'In Verarbeitung',
-            self::COMPLETED => 'Erfolgreich übertragen',
-            self::FAILED => 'Fehlgeschlagen',
-            self::CONFLICT => 'Konflikt',
-        };
+        return \App\Core\Translator::trans('enums.cmdb_queue_status.label.' . $this->value, [], $locale);
     }
 }
 

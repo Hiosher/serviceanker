@@ -15,19 +15,9 @@ enum ProcurementDocumentCategory: string
     case DOSSIER_PDF          = 'dossier_pdf';
     case GENERAL              = 'general';
 
-    public function label(): string
+    public function label(?string $locale = null): string
     {
-        return match ($this) {
-            self::PRODUCT_SHEET        => 'Produktdatenblatt / Leistungsbeschreibung',
-            self::OFFER                => 'Angebot / Preis- & Lizenzblatt',
-            self::TOMS_SECURITY        => 'TOMs (Technische & Organisatorische Maßnahmen)',
-            self::AVV_GDPR             => 'AVV / Datenschutz- & Subunternehmerverzeichnis',
-            self::SECURITY_CERTIFICATE => 'Sicherheitszertifikat (ISO 27001, BSI C5, SOC 2, Pentest)',
-            self::ARCHITECTURE_DIAGRAM => 'Architektur-, Schnittstellen- & SSO-Spezifikation',
-            self::WORKS_COUNCIL        => 'Betriebs- / Personalratsunterlagen',
-            self::DOSSIER_PDF          => 'Archiviertes Freigabe- & Compliance-Dossier (PDF)',
-            self::GENERAL              => 'Sonstige Herstellerunterlage',
-        };
+        return \App\Core\Translator::trans('enums.procurement_document_category.label.' . $this->value, [], $locale);
     }
 
     public function badgeClass(): string
@@ -40,18 +30,8 @@ enum ProcurementDocumentCategory: string
         };
     }
 
-    public function targetAudienceHint(): string
+    public function targetAudienceHint(?string $locale = null): string
     {
-        return match ($this) {
-            self::PRODUCT_SHEET        => 'Für Antragsteller & Architektur',
-            self::OFFER                => 'Für Einkauf & Budgetprüfung',
-            self::TOMS_SECURITY        => 'Für Informationssicherheit (ISB)',
-            self::AVV_GDPR             => 'Für Datenschutzbeauftragten (DSB)',
-            self::SECURITY_CERTIFICATE => 'Für ISB & Revision',
-            self::ARCHITECTURE_DIAGRAM => 'Für Enterprise Architecture',
-            self::WORKS_COUNCIL        => 'Für Betriebs- / Personalrat',
-            self::DOSSIER_PDF          => 'Gesamtdossier',
-            self::GENERAL              => 'Alle Fachbereiche',
-        };
+        return \App\Core\Translator::trans('enums.procurement_document_category.target_audience_hint.' . $this->value, [], $locale);
     }
 }

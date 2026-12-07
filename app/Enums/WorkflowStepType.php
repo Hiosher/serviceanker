@@ -10,14 +10,9 @@ enum WorkflowStepType: string
     case SUBTASK = 'subtask';
     case WEBHOOK = 'webhook';
 
-    public function label(): string
+    public function label(?string $locale = null): string
     {
-        return match ($this) {
-            self::APPROVAL => 'Genehmigung',
-            self::SUB_REQUEST => 'Unterauftrag (Child-Ticket)',
-            self::SUBTASK => 'Teilaufgabe (Checkliste)',
-            self::WEBHOOK => 'Automatisierte Aktion (Webhook)',
-        };
+        return \App\Core\Translator::trans('enums.workflow_step_type.label.' . $this->value, [], $locale);
     }
 
     public function badgeClass(): string

@@ -10,14 +10,9 @@ enum IrmDecision: string
     case REVOKED     = 'revoked';
     case REGULARIZED = 'regularized';
 
-    public function label(): string
+    public function label(?string $locale = null): string
     {
-        return match ($this) {
-            self::PENDING     => 'Ausstehend',
-            self::CONFIRMED   => 'Bestätigt',
-            self::REVOKED     => 'Entzogen',
-            self::REGULARIZED => 'Legitimiert (Ausnahme)',
-        };
+        return \App\Core\Translator::trans('enums.irm_decision.label.' . $this->value, [], $locale);
     }
 
     public function badgeClass(): string

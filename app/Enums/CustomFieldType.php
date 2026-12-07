@@ -14,18 +14,9 @@ enum CustomFieldType: string
     case CMDB_CI        = 'cmdb_ci';
     case CMDB_ATTRIBUTE = 'cmdb_attribute';
 
-    public function label(): string
+    public function label(?string $locale = null): string
     {
-        return match ($this) {
-            self::TEXT           => 'Einzeiliger Text',
-            self::TEXTAREA       => 'Mehrzeiliger Text',
-            self::NUMBER         => 'Zahlenwert',
-            self::SELECT         => 'Auswahlfeld',
-            self::DATE           => 'Datum',
-            self::CHECKBOX       => 'Kontrollkästchen',
-            self::CMDB_CI        => 'CMDB-Element (Auswahl)',
-            self::CMDB_ATTRIBUTE => 'CMDB-Attribut',
-        };
+        return \App\Core\Translator::trans('enums.custom_field_type.label.' . $this->value, [], $locale);
     }
 
     public function inputType(): string

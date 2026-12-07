@@ -1,4 +1,5 @@
 import { apiRequest } from './modules/api.js';
+import { initI18n, t, getLocale } from './modules/i18n.js';
 import { initRequiredLabels, initDeclarativeUiActions } from './modules/forms.js';
 import { initSearchableSelect } from './modules/searchable_select.js';
 import { initSidebar } from './modules/sidebar.js';
@@ -9,6 +10,8 @@ import { confirm, alert, prompt, toast, initModalInterception, initServerErrorMo
 
 window.ServiceAnker = {
     apiRequest,
+    t,
+    getLocale,
     initSearchableSelect,
     setTheme,
     confirm,
@@ -28,7 +31,10 @@ const MODULE_ASSET_QUERY = (() => {
 
 const importModule = (relPath) => import(`${relPath}${MODULE_ASSET_QUERY}`);
 
-document.addEventListener('DOMContentLoaded', () => {
+document.addEventListener('DOMContentLoaded', async () => {
+    // Sprachkatalog vor der Initialisierung interaktiver Module laden (CSP-konformes ES6-Modul)
+    await initI18n();
+
     // Globale Kernmodule
     initTheme();
     initSidebar();

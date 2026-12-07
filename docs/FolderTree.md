@@ -112,6 +112,7 @@ serviceanker/                       # Repository-Root
 │   │   │   └── TargetSystemImportController.php
 │   │   ├── KnowledgeBaseController.php
 │   │   ├── LicenseController.php
+│   │   ├── LocaleController.php
 │   │   ├── MajorIncidentController.php
 │   │   ├── OrderController.php
 │   │   ├── PasswordResetController.php
@@ -140,6 +141,9 @@ serviceanker/                       # Repository-Root
 │   │   ├── Env.php
 │   │   ├── EventDispatcher.php
 │   │   ├── IconHelper.php
+│   │   ├── LocaleContext.php
+│   │   ├── LocaleFormatter.php
+│   │   ├── LocaleRegistry.php
 │   │   ├── MarkdownHelper.php
 │   │   ├── NativeDiagramRenderer.php
 │   │   ├── QueryNormalizer.php
@@ -149,6 +153,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── Session.php
 │   │   ├── SmtpClient.php
 │   │   ├── SystemClock.php
+│   │   ├── Translator.php
 │   │   ├── UrlSafetyValidator.php
 │   │   └── View.php
 │   ├── DTOs/                               # Typisierte Datentransferobjekte (readonly classes)
@@ -251,6 +256,8 @@ serviceanker/                       # Repository-Root
 │   │   ├── LinkBroadcastTicketDto.php
 │   │   ├── LinkMasterTicketDto.php
 │   │   ├── LinkTicketAssetDto.php
+│   │   ├── LocaleManifestDto.php
+│   │   ├── LocalizationSettingsDto.php
 │   │   ├── LoginRequestDto.php
 │   │   ├── Macro/
 │   │   │   ├── CreateCannedResponseDto.php
@@ -381,6 +388,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── UpdateHolidayDto.php
 │   │   ├── UpdateIrmEntitlementDto.php
 │   │   ├── UpdateLlmConfigDto.php
+│   │   ├── UpdateLocalizationSettingsDto.php
 │   │   ├── UpdateOrgPositionDto.php
 │   │   ├── UpdateRoleDto.php
 │   │   ├── UpdateRolePermissionsDto.php
@@ -388,6 +396,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── UpdateSlaProfileDto.php
 │   │   ├── UpdateTargetImportTemplateDto.php
 │   │   ├── UpdateUserDto.php
+│   │   ├── UpdateUserLocaleDto.php
 │   │   ├── UpdateWebhookSubscriptionDto.php
 │   │   ├── UploadedFileDto.php
 │   │   ├── UserNotificationPreferencesDto.php
@@ -529,6 +538,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── CsrfMiddleware.php
 │   │   ├── DemoModeRestrictionMiddleware.php
 │   │   ├── HttpsEnforcementMiddleware.php
+│   │   ├── LocaleMiddleware.php
 │   │   ├── MaintenanceModeMiddleware.php
 │   │   ├── MiddlewareInterface.php
 │   │   ├── ModuleEnabledMiddleware.php
@@ -793,6 +803,7 @@ serviceanker/                       # Repository-Root
 │       ├── Llm/                            # LLM-Clients & KI-Integration (Ollama)
 │       │   └── OllamaClient.php
 │       ├── LlmConfigurationService.php
+│       ├── LocaleService.php
 │       ├── MacroExecutionService.php
 │       ├── MailAccountService.php
 │       ├── MailAdministrationService.php
@@ -940,6 +951,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 069_harden_security_dual_control_permissions.sql
 │   │   ├── 070_cleanup_legacy_change_tickets.sql
 │   │   ├── 071_add_procurement_email_communication.sql
+│   │   ├── 072_add_internationalization_support.sql
 │   │   ├── mysql/
 │   │   │   ├── 001_init_core_rbac_audit.sql
 │   │   │   ├── 002_create_tickets_and_comments.sql
@@ -1010,7 +1022,8 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── 068_decouple_change_management.sql
 │   │   │   ├── 069_harden_security_dual_control_permissions.sql
 │   │   │   ├── 070_cleanup_legacy_change_tickets.sql
-│   │   │   └── 071_add_procurement_email_communication.sql
+│   │   │   ├── 071_add_procurement_email_communication.sql
+│   │   │   └── 072_add_internationalization_support.sql
 │   │   ├── pgsql/
 │   │   │   ├── 001_init_core_rbac_audit.sql
 │   │   │   ├── 002_create_tickets_and_comments.sql
@@ -1081,7 +1094,8 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── 068_decouple_change_management.sql
 │   │   │   ├── 069_harden_security_dual_control_permissions.sql
 │   │   │   ├── 070_cleanup_legacy_change_tickets.sql
-│   │   │   └── 071_add_procurement_email_communication.sql
+│   │   │   ├── 071_add_procurement_email_communication.sql
+│   │   │   └── 072_add_internationalization_support.sql
 │   │   └── sqlsrv/
 │   │       ├── 001_init_core_rbac_audit.sql
 │   │       ├── 002_create_tickets_and_comments.sql
@@ -1152,7 +1166,8 @@ serviceanker/                       # Repository-Root
 │   │       ├── 068_decouple_change_management.sql
 │   │       ├── 069_harden_security_dual_control_permissions.sql
 │   │       ├── 070_cleanup_legacy_change_tickets.sql
-│   │       └── 071_add_procurement_email_communication.sql
+│   │       ├── 071_add_procurement_email_communication.sql
+│   │       └── 072_add_internationalization_support.sql
 │   └── seeds/                              # Initiale Stammdaten & Entwicklungs-Testdaten
 │       ├── .gitkeep
 │       ├── DatabaseSeeder.php
@@ -1296,6 +1311,27 @@ serviceanker/                       # Repository-Root
 │   │   ├── 03_approver_guide.md            # Leitfaden für Freigabeberechtigte & Manager (Approver / CAB)
 │   │   └── 04_itil_specialist_guide.md     # Handbuch für ITIL-Spezialisten & Revisoren (ECM, MIM, Problem, CMDB & SAM)
 │   └── USER_MANUAL.md                      # Benutzer-Handbuch (Gesamtreferenz & Modul-Übersicht)
+├── lang/
+│   ├── de/
+│   │   ├── auth.php
+│   │   ├── common.php
+│   │   ├── enums.php
+│   │   ├── errors.php
+│   │   ├── js.php
+│   │   ├── manifest.php
+│   │   ├── navigation.php
+│   │   ├── roles_permissions.php
+│   │   └── validation.php
+│   └── en/
+│       ├── auth.php
+│       ├── common.php
+│       ├── enums.php
+│       ├── errors.php
+│       ├── js.php
+│       ├── manifest.php
+│       ├── navigation.php
+│       ├── roles_permissions.php
+│       └── validation.php
 ├── LICENSE                                 # GNU Affero General Public License v3.0 or later (AGPL-3.0-or-later)
 ├── mkdocs.yml                              # MkDocs-Material-Konfiguration für das Projektportal (serviceanker.org)
 ├── public/                                 # DOCUMENT ROOT des Webservers (einziger öffentlich erreichbarer Ordner)
@@ -1323,6 +1359,7 @@ serviceanker/                       # Repository-Root
 │   │       │   ├── deflection.js
 │   │       │   ├── docs.js
 │   │       │   ├── forms.js
+│   │       │   ├── i18n.js
 │   │       │   ├── irm.js
 │   │       │   ├── ldap.js
 │   │       │   ├── major_incidents.js
@@ -1410,10 +1447,12 @@ serviceanker/                       # Repository-Root
 │       ├── ExternalDatabaseSupportTest.php
 │       ├── FlexibleBlueprintWorkflowAndTriageTest.php
 │       ├── HybridErrorModalTest.php
+│       ├── I18nIntegrityTest.php
 │       ├── IdentityAndRightsManagementIrmTest.php
 │       ├── IrmSollIstReconciliationTest.php
 │       ├── KnowledgeBaseManualIntegrationTest.php
 │       ├── LdapIntegrationTest.php
+│       ├── LocaleAndTranslatorTest.php
 │       ├── MailAccountIntegrationTest.php
 │       ├── MailAdministrationAndMonitorTest.php
 │       ├── MailTicketingDecouplingTest.php

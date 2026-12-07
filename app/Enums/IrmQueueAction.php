@@ -8,11 +8,8 @@ enum IrmQueueAction: string
     case GRANT  = 'grant';
     case REVOKE = 'revoke';
 
-    public function label(): string
+    public function label(?string $locale = null): string
     {
-        return match ($this) {
-            self::GRANT  => 'Berechtigung vergeben',
-            self::REVOKE => 'Berechtigung entziehen',
-        };
+        return \App\Core\Translator::trans('enums.irm_queue_action.label.' . $this->value, [], $locale);
     }
 }

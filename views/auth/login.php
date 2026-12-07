@@ -4,7 +4,7 @@
         <h1>ServiceAnker</h1>
         <?php if (!empty($demoModeEnabled)): ?>
             <div class="auth-demo-badge-row">
-                <span class="badge badge-info"><?= svg_icon('globe') ?> Öffentliche Live-Demo</span>
+                <span class="badge badge-info"><?= svg_icon('globe') ?> <?= _e('auth.login.demo_badge') ?></span>
             </div>
         <?php endif; ?>
     </div>
@@ -12,7 +12,7 @@
     <?php if (!empty($demoModeEnabled) && !empty($demoRoles)): ?>
         <div class="demo-login-section">
             <p class="demo-login-intro">
-                Wähle eine ITIL-Rolle für den direkten 1-Klick-Einstieg. Alle Demodaten werden <?= e((string) ($demoResetSchedule ?? 'täglich um 03:00 Uhr')) ?> automatisch zurückgesetzt.
+                <?= _e('auth.login.demo_intro', ['schedule' => (string) ($demoResetSchedule ?? 'täglich um 03:00 Uhr')]) ?>
             </p>
             <div class="demo-role-grid">
                 <?php foreach ($demoRoles as $roleKey => $roleInfo): ?>
@@ -30,28 +30,28 @@
                 <?php endforeach; ?>
             </div>
             <p class="demo-login-footnote">
-                Hinweis: Ausgehende E-Mails, Webhooks, externe Verbindungen sowie Änderungen an Demo-Konten, Wartungsmodus und DB-Migration sind zum Schutz der Demo deaktiviert.
+                <?= _e('auth.login.demo_footnote') ?>
             </p>
         </div>
 
         <details class="demo-manual-login">
-            <summary>Manuell mit Benutzername &amp; Kennwort anmelden</summary>
+            <summary><?= _e('auth.login.demo_manual_summary') ?></summary>
             <form method="post" action="/login" class="form-stack demo-manual-login-form">
                 <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                 <div class="form-group">
-                    <label for="identifier">Benutzername oder E-Mail *</label>
+                    <label for="identifier"><?= _e('auth.login.identifier_label') ?></label>
                     <input
                         type="text"
                         id="identifier"
                         name="identifier"
                         class="form-control"
-                        placeholder="z.B. admin oder benutzer@serviceanker.local"
+                        placeholder="<?= _e('auth.login.identifier_ph_demo') ?>"
                         required
                         autocomplete="username"
                     >
                 </div>
                 <div class="form-group">
-                    <label for="password" class="mb-0">Passwort *</label>
+                    <label for="password" class="mb-0"><?= _e('auth.login.password_label') ?></label>
                     <input
                         type="password"
                         id="password"
@@ -62,20 +62,20 @@
                         autocomplete="current-password"
                     >
                 </div>
-                <button type="submit" class="btn btn-primary btn-block">Anmelden</button>
+                <button type="submit" class="btn btn-primary btn-block"><?= _e('auth.login.submit_btn') ?></button>
             </form>
         </details>
     <?php else: ?>
         <?php if (!empty($oidcEnabled)): ?>
             <div class="mb-md">
                 <a href="/auth/oidc/redirect" class="btn btn-secondary btn-block auth-sso-btn">
-                    <?= svg_icon('shield') ?> <?= e($oidcProviderName ?? 'Mit Single Sign-On (SSO) anmelden') ?>
+                    <?= svg_icon('shield') ?> <?= e($oidcProviderName ?? __('auth.login.sso_fallback_btn')) ?>
                 </a>
             </div>
 
             <div class="auth-divider">
                 <hr>
-                <span>oder lokal anmelden</span>
+                <span><?= _e('auth.login.or_local') ?></span>
                 <hr>
             </div>
         <?php endif; ?>
@@ -83,20 +83,20 @@
         <form method="post" action="/login" class="form-stack">
             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
             <div class="form-group">
-                <label for="identifier">Benutzername oder E-Mail *</label>
+                <label for="identifier"><?= _e('auth.login.identifier_label') ?></label>
                 <input
                     type="text"
                     id="identifier"
                     name="identifier"
                     class="form-control"
-                    placeholder="z.B. admin oder admin@serviceanker.local"
+                    placeholder="<?= _e('auth.login.identifier_ph') ?>"
                     required
                     autofocus
                     autocomplete="username"
                 >
             </div>
             <div class="form-group">
-                <label for="password" class="mb-0">Passwort *</label>
+                <label for="password" class="mb-0"><?= _e('auth.login.password_label') ?></label>
                 <input
                     type="password"
                     id="password"
@@ -107,13 +107,13 @@
                     autocomplete="current-password"
                 >
             </div>
-            <button type="submit" class="btn btn-primary btn-block">Anmelden</button>
-            <a href="/password-reset" class="auth-link">Passwort vergessen?</a>
+            <button type="submit" class="btn btn-primary btn-block"><?= _e('auth.login.submit_btn') ?></button>
+            <a href="/password-reset" class="auth-link"><?= _e('auth.login.forgot_password_link') ?></a>
         </form>
 
         <?php if (!empty($showLocalDevHint)): ?>
             <div class="auth-demo-hint">
-                <strong>Entwicklungs-Testkonten:</strong>
+                <strong><?= _e('auth.login.dev_accounts_heading') ?></strong>
                 <div class="demo-roles">
                     <code>admin</code> &bull;
                     <code>revisor</code> &bull;

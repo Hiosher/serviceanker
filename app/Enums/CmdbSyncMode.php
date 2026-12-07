@@ -8,12 +8,9 @@ enum CmdbSyncMode: string
     case READ_ONLY = 'read_only';
     case BIDIRECTIONAL = 'bidirectional';
 
-    public function label(): string
+    public function label(?string $locale = null): string
     {
-        return match ($this) {
-            self::READ_ONLY => 'Nur Lesen (Inbound-Sync)',
-            self::BIDIRECTIONAL => 'Bidirektional (Inbound & Outbound Write-Back)',
-        };
+        return \App\Core\Translator::trans('enums.cmdb_sync_mode.label.' . $this->value, [], $locale);
     }
 }
 

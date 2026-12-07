@@ -11,14 +11,8 @@ enum ReportType: string
     case AUDIT_COMPLIANCE = 'audit_compliance';
     case CSAT_FEEDBACK    = 'csat_feedback';
 
-    public function label(): string
+    public function label(?string $locale = null): string
     {
-        return match ($this) {
-            self::KPI_SUMMARY      => 'ITIL KPI-Zusammenfassung (MTTR, FCR, Netto-SLA)',
-            self::SLA_PERFORMANCE  => 'SLA-Erfüllungsgrad & Reaktionszeiten',
-            self::TICKET_VOLUME    => 'Ticketaufkommen & Backlog-Entwicklung',
-            self::AUDIT_COMPLIANCE => 'Revisions- & Compliance-Audit-Trail',
-            self::CSAT_FEEDBACK    => 'Zufriedenheit & Service-Feedback (CSAT)',
-        };
+        return \App\Core\Translator::trans('enums.report_type.label.' . $this->value, [], $locale);
     }
 }

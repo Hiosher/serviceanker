@@ -11,14 +11,8 @@ enum CiRelationType: string
     case INSTALLED_ON = 'installed_on';
     case BACKUP_OF    = 'backup_of';
 
-    public function label(): string
+    public function label(?string $locale = null): string
     {
-        return match ($this) {
-            self::DEPENDS_ON   => 'ist abhängig von (depends on)',
-            self::CONNECTS_TO  => 'verbunden mit (connects to)',
-            self::RUNS_ON      => 'läuft auf (runs on)',
-            self::INSTALLED_ON => 'installiert auf (installed on)',
-            self::BACKUP_OF    => 'Backup für (backup of)',
-        };
+        return \App\Core\Translator::trans('enums.ci_relation_type.label.' . $this->value, [], $locale);
     }
 }

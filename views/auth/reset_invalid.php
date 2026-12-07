@@ -17,10 +17,10 @@
 
     <div class="d-flex gap-xs justify-center flex-wrap">
         <a href="/password-reset" class="btn btn-primary btn-sm">
-            Neuen Zurücksetzungs-Link anfordern
+            <?= _e('auth.reset_password.request_new_link') ?>
         </a>
         <a href="/login" class="btn btn-outline btn-sm">
-            Zurück zur Anmeldung
+            <?= _e('auth.reset_password.back_to_login') ?>
         </a>
     </div>
 </div>

@@ -13,14 +13,9 @@ enum ChangeOutcome: string
     case FAILED_ROLLED_BACK     = 'failed_rolled_back';
     case CANCELLED              = 'cancelled';
 
-    public function label(): string
+    public function label(?string $locale = null): string
     {
-        return match ($this) {
-            self::SUCCESSFUL             => 'Erfolgreich durchgeführt',
-            self::SUCCESSFUL_WITH_ISSUES => 'Erfolgreich mit Abweichungen',
-            self::FAILED_ROLLED_BACK     => 'Fehlgeschlagen (Rollback durchgeführt)',
-            self::CANCELLED              => 'Vor Durchführung abgebrochen',
-        };
+        return \App\Core\Translator::trans('enums.change_outcome.label.' . $this->value, [], $locale);
     }
 
     public function badgeClass(): string

@@ -11,15 +11,9 @@ enum MajorIncidentStatus: string
     case RESOLVED   = 'resolved';
     case CLOSED     = 'closed';
 
-    public function label(): string
+    public function label(?string $locale = null): string
     {
-        return match ($this) {
-            self::ACTIVE     => 'Aktiv (Krise)',
-            self::MONITORING => 'Überwachung / Monitoring',
-            self::MITIGATED  => 'Eingedämmt (Mitigated)',
-            self::RESOLVED   => 'Behoben (Resolved)',
-            self::CLOSED     => 'Abgeschlossen (PIR freigegeben)',
-        };
+        return \App\Core\Translator::trans('enums.major_incident_status.label.' . $this->value, [], $locale);
     }
 
     public function badgeClass(): string

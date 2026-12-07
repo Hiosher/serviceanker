@@ -10,14 +10,9 @@ enum ContractStatus: string
     case EXPIRED     = 'expired';
     case CANCELLED   = 'cancelled';
 
-    public function label(): string
+    public function label(?string $locale = null): string
     {
-        return match ($this) {
-            self::ACTIVE      => 'Aktiv',
-            self::TERMINATING => 'In Kündigung',
-            self::EXPIRED     => 'Abgelaufen',
-            self::CANCELLED   => 'Gekündigt',
-        };
+        return \App\Core\Translator::trans('enums.contract_status.label.' . $this->value, [], $locale);
     }
 
     public function badgeClass(): string

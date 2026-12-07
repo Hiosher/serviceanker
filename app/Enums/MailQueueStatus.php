@@ -11,15 +11,9 @@ enum MailQueueStatus: string
     case FAILED    = 'failed';
     case CANCELLED = 'cancelled';
 
-    public function label(): string
+    public function label(?string $locale = null): string
     {
-        return match ($this) {
-            self::QUEUED    => 'In Warteschlange',
-            self::SENDING   => 'Wird gesendet',
-            self::SENT      => 'Versendet',
-            self::FAILED    => 'Fehlgeschlagen',
-            self::CANCELLED => 'Abgebrochen',
-        };
+        return \App\Core\Translator::trans('enums.mail_queue_status.label.' . $this->value, [], $locale);
     }
 
     public function badgeClass(): string

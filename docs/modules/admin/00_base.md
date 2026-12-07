@@ -13,7 +13,7 @@ Die **Anwendungs-Basis** umfasst die zentrale Systemverwaltung, das Rollen- und 
 
 | Verwaltungsbereich | URL-Pfad | Zuständiger Admin-/Kern-Controller | Kern-Services |
 | :--- | :--- | :--- | :--- |
-| **Systemeinstellungen, Module, DB & Wartung** | `/admin/settings` | `SystemSettingsController`, `DatabaseMigrationApiController`, `MaintenanceModeApiController` | `SystemHealthService`, `ModuleManagementService`, `ColorSchemeService`, `MaintenanceModeService`, `DatabaseMigrationService`, `DatabaseGrantGeneratorService`, `BareMetalSetupService` |
+| **Systemeinstellungen, Module, Sprache, DB & Wartung** | `/admin/settings` | `SystemSettingsController`, `DatabaseMigrationApiController`, `MaintenanceModeApiController` | `SystemHealthService`, `LocaleService`, `ModuleManagementService`, `ColorSchemeService`, `MaintenanceModeService`, `DatabaseMigrationService`, `DatabaseGrantGeneratorService`, `BareMetalSetupService` |
 | **Benutzerverwaltung** | `/admin/users` | `UserController` | `UserService`, `TotpService`, `PasswordResetService`, `UserDeputyService`, `NotificationPreferenceService` |
 | **Rollen, RBAC & Vier-Augen-Prinzip (4AP)** | `/admin/roles`, `/admin/roles/dual-control` | `RoleController` | `RoleService`, `NavigationService` |
 | **Service-Center (Mandanten / ESM)** | `/admin/service-centers` | `ServiceCenterController` | `ServiceCenterService` |
@@ -36,7 +36,7 @@ Die **Anwendungs-Basis** umfasst die zentrale Systemverwaltung, das Rollen- und 
 ## 2. Admin-GUI & Modul-Konfiguration
 
 ### 2.1 Systemeinstellungen & Modul-Steuerung (`/admin/settings`)
-1. **Tab „Komponenten & Lifecycle“:** Echtzeit-Überwachung von PHP-Supportstatus, Dateisystem-Schreibrechten (`storage/`), Datenbank-Migrationsstand, OPcache-Hit-Rate und Worker-Heartbeats.
+1. **Tab „Komponenten & Lifecycle“ (inkl. Sprache & Lokalisierung):** Echtzeit-Überwachung von PHP-Supportstatus, Dateisystem-Schreibrechten (`storage/`), Datenbank-Migrationsstand, OPcache-Hit-Rate und Worker-Heartbeats sowie zentrale Konfiguration von Instanz-Standardsprache, für Benutzer freigegebenen Sprachpaketen (mit Abdeckungsanzeige) und automatischer Browser-Spracherkennung (`Accept-Language`) über `POST /admin/settings/localization` (`LocaleService`).
 2. **Tab „Module & Funktionen“:**
    * Jedes der 15 Fachmodule (`App\Enums\SystemModule`) kann hier aktiviert oder deaktiviert werden.
    * **Technisches Vier-Augen-Prinzip:** Ein Administrator reicht den Änderungsantrag mit Pflichtbegründung (mind. 10 Zeichen) ein; ein **zweiter Administrator** muss den Antrag freigeben (*Selbstfreigabe technisch gesperrt*).

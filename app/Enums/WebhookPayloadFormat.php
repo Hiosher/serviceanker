@@ -9,12 +9,8 @@ enum WebhookPayloadFormat: string
     case MS_TEAMS    = 'ms_teams';
     case SLACK       = 'slack';
 
-    public function label(): string
+    public function label(?string $locale = null): string
     {
-        return match ($this) {
-            self::GENERIC_JSON => 'Generic JSON (REST/Custom API)',
-            self::MS_TEAMS    => 'Microsoft Teams (Connector / Adaptive Card)',
-            self::SLACK       => 'Slack / Mattermost (Incoming Webhook)',
-        };
+        return \App\Core\Translator::trans('enums.webhook_payload_format.label.' . $this->value, [], $locale);
     }
 }

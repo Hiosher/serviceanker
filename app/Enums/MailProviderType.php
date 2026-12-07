@@ -9,12 +9,9 @@ enum MailProviderType: string
     case MS_GRAPH  = 'ms_graph';
     case IMAP_SMTP = 'imap_smtp';
 
-    public function label(): string
+    public function label(?string $locale = null): string
     {
-        return match ($this) {
-            self::MS_GRAPH  => 'Microsoft Graph (OAuth 2.0)',
-            self::IMAP_SMTP => 'Klassisch (IMAP / SMTP)',
-        };
+        return \App\Core\Translator::trans('enums.mail_provider_type.label.' . $this->value, [], $locale);
     }
 
     public function isMsGraph(): bool

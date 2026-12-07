@@ -22,26 +22,26 @@ $showLoginPrimary = !$isLoggedIn || (int) $statusCode === 401;
             <span class="badge <?= e($badgeClass) ?>"><?= e((string) ($errorBadge ?? ('HTTP ' . $statusCode))) ?></span>
         </div>
 
-        <h2 class="http-error-title"><?= e((string) ($errorTitle ?? 'Fehler aufgetreten')) ?></h2>
+        <h2 class="http-error-title"><?= e((string) ($errorTitle ?? __('errors.http.generic_title'))) ?></h2>
 
         <p class="http-error-message">
-            <?= e((string) ($errorMessage ?? 'Die angeforderte Aktion konnte nicht ausgeführt werden.')) ?>
+            <?= e((string) ($errorMessage ?? __('errors.http.generic_message'))) ?>
         </p>
 
         <div class="http-error-actions">
             <?php if ($showLoginPrimary): ?>
                 <a href="/login" class="btn btn-primary">
-                    <?= svg_icon('lock') ?> Zur Anmeldung
+                    <?= svg_icon('lock') ?> <?= _e('errors.back_to_login') ?>
                 </a>
                 <a href="/" class="btn btn-secondary">
-                    <?= svg_icon('arrow-left') ?> Zur Startseite
+                    <?= svg_icon('arrow-left') ?> <?= _e('errors.back_to_home') ?>
                 </a>
             <?php else: ?>
                 <button type="button" class="btn btn-secondary" data-history-back="true">
-                    <?= svg_icon('arrow-left') ?> Zurück
+                    <?= svg_icon('arrow-left') ?> <?= _e('errors.go_back') ?>
                 </button>
                 <a href="/" class="btn btn-primary">
-                    Zur Startseite
+                    <?= _e('errors.back_to_home') ?>
                 </a>
             <?php endif; ?>
         </div>

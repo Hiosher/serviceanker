@@ -9,12 +9,8 @@ enum IrmProvisioningType: string
     case MANUAL_TICKET = 'manual_ticket';
     case WEBHOOK       = 'webhook';
 
-    public function label(): string
+    public function label(?string $locale = null): string
     {
-        return match ($this) {
-            self::LDAP_GROUP    => 'LDAP / Active Directory Gruppe',
-            self::MANUAL_TICKET => 'Manueller Auftrag an Berechtigungsmanager',
-            self::WEBHOOK       => 'REST Webhook / Externe Schnittstelle',
-        };
+        return \App\Core\Translator::trans('enums.irm_provisioning_type.label.' . $this->value, [], $locale);
     }
 }

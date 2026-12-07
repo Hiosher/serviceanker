@@ -37,7 +37,7 @@ Jedes neue funktionale Feature **MUSS**:
 9. Wurden neue oder geänderte RBAC-Berechtigungen in `docs/PERMISSIONS.md` dokumentiert?
 10. Wurde die Verzeichnisstruktur synchronisiert (`php bin/generate_folder_tree.php`)?
 11. Halten alle geänderten oder neuen Views, CSS- und JS-Dateien strikt [`docs/gui_guidelines.md`](docs/gui_guidelines.md) sowie alle Code- und Konfigurationsänderungen [`.agents/rules/security_guidelines.md`](.agents/rules/security_guidelines.md) ein (keine `<script>`/`<style>`/`on*=` in Views, dynamische Links via `safe_href()`, keine `#hex`-Farben außerhalb `:root`, keine Emojis/Unicode-Pfeile, keine Bootstrap-Klassen, keine nativen Browser-Dialoge, keine Service-/Repository-Aufrufe in Views, informelle „Du“-Ansprache)?
-12. Führen `php bin/verify_docs.php` (`[ERFOLG] Alle 12 Prüfungen bestanden!`) und `php bin/test.php` (`Fehlgeschlagen: 0`) ohne Fehler aus?
+12. Führen `php bin/verify_docs.php` (`[ERFOLG] Alle 13 Prüfungen bestanden!`) und `php bin/test.php` (`Fehlgeschlagen: 0`) ohne Fehler aus?
 
 Führe vor Abschluss immer folgende Befehle aus:
 ```bash

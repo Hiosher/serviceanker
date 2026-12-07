@@ -15,28 +15,14 @@ enum MacroActionType: string
     case SEND_EMAIL              = 'send_email';
     case TRANSFER_SERVICE_CENTER = 'transfer_service_center';
 
-    public function label(): string
+    public function label(?string $locale = null): string
     {
-        return match ($this) {
-            self::SET_STATUS              => 'Ticket-Status ändern',
-            self::ASSIGN_USER             => 'Bearbeiter zuweisen',
-            self::SET_PRIORITY            => 'Priorität & SLA ändern',
-            self::ADD_COMMENT             => 'Kommentar / Notiz einfügen',
-            self::SEND_EMAIL              => 'E-Mail an Melder / Empfänger senden',
-            self::TRANSFER_SERVICE_CENTER => 'An Service-Center übergeben',
-        };
+        return \App\Core\Translator::trans('enums.macro_action_type.label.' . $this->value, [], $locale);
     }
 
-    public function description(): string
+    public function description(?string $locale = null): string
     {
-        return match ($this) {
-            self::SET_STATUS              => 'Setzt den Ticket-Status unter Einhaltung der ITIL-State-Machine (inkl. optionaler Lösungszusammenfassung).',
-            self::ASSIGN_USER             => 'Weist das Ticket dem ausführenden Bearbeiter ("Mir selbst"), einem bestimmten Agenten oder niemandem zu.',
-            self::SET_PRIORITY            => 'Übersteuert Auswirkung (Impact) und Dringlichkeit (Urgency) samt Neuberechnung der Priorität.',
-            self::ADD_COMMENT             => 'Fügt einen öffentlichen Kommentar oder eine interne Agenten-Notiz mit aufgelösten Platzhaltern hinzu.',
-            self::SEND_EMAIL              => 'Versendet eine ausgehende E-Mail mit aufgelösten Platzhaltern über das Service-Center-Postfach.',
-            self::TRANSFER_SERVICE_CENTER => 'Übergibt das Ticket revisionssicher an ein anderes Service-Center.',
-        };
+        return \App\Core\Translator::trans('enums.macro_action_type.description.' . $this->value, [], $locale);
     }
 
     public function icon(): string

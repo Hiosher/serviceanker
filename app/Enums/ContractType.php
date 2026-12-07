@@ -11,15 +11,9 @@ enum ContractType: string
     case FRAMEWORK   = 'framework';
     case SUPPORT     = 'support';
 
-    public function label(): string
+    public function label(?string $locale = null): string
     {
-        return match ($this) {
-            self::MAINTENANCE => 'Wartungsvertrag',
-            self::LEASING     => 'Leasingvertrag',
-            self::SAAS        => 'SaaS-Abonnement',
-            self::FRAMEWORK   => 'Rahmenvertrag',
-            self::SUPPORT     => 'Supportvereinbarung',
-        };
+        return \App\Core\Translator::trans('enums.contract_type.label.' . $this->value, [], $locale);
     }
 
     public function badgeClass(): string

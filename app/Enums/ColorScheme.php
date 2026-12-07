@@ -16,43 +16,19 @@ enum ColorScheme: string
     case SLATE   = 'slate';
     case CUSTOM  = 'custom';
 
-    public function label(): string
+    public function label(?string $locale = null): string
     {
-        return match ($this) {
-            self::BLUE    => 'ServiceAnker Blau (Standard)',
-            self::TEAL    => 'Ozean & Petrol (Teal)',
-            self::EMERALD => 'Smaragd & Natur (Emerald)',
-            self::INDIGO  => 'Königlich Indigo (Indigo)',
-            self::AMBER   => 'Bernstein & Kupfer (Amber)',
-            self::SLATE   => 'Schiefer & Monochrom (Slate)',
-            self::CUSTOM  => 'Eigenes Corporate-Design (Benutzerdefiniert)',
-        };
+        return \App\Core\Translator::trans('enums.color_scheme.label.' . $this->value, [], $locale);
     }
 
-    public function shortLabel(): string
+    public function shortLabel(?string $locale = null): string
     {
-        return match ($this) {
-            self::BLUE    => 'Standard-Blau',
-            self::TEAL    => 'Ozean / Petrol',
-            self::EMERALD => 'Smaragd',
-            self::INDIGO  => 'Indigo',
-            self::AMBER   => 'Bernstein / Kupfer',
-            self::SLATE   => 'Schiefer / Neutral',
-            self::CUSTOM  => 'Benutzerdefiniert',
-        };
+        return \App\Core\Translator::trans('enums.color_scheme.short_label.' . $this->value, [], $locale);
     }
 
-    public function description(): string
+    public function description(?string $locale = null): string
     {
-        return match ($this) {
-            self::BLUE    => 'Klassisches, klares ITSM-Blau mit dunkelblauer Schiefer-Seitenleiste und kühler Schiefer-Typografie.',
-            self::TEAL    => 'Ruhige, augenschonende Petrol- und Meeresblautöne mit tiefdunkler Ozean-Typografie für den Schichtbetrieb.',
-            self::EMERALD => 'Souveränes Smaragdgrün mit tiefdunkler Wald-Seitenleiste und harmonisch abgestimmter Natur-Typografie.',
-            self::INDIGO  => 'Modernes Indigo-Violett mit nachtblauer Seitenleiste und kontraststarker Indigo-Schiefer-Schrift.',
-            self::AMBER   => 'Warme Kupfer- und Bernsteinausprägung mit Anthrazit-Seitenleiste und warmer Espresso-Steingrau-Schrift.',
-            self::SLATE   => 'Zurückhaltendes, fast monochromes Graphit- und Schiefer-Schema für maximalen Inhaltsfokus.',
-            self::CUSTOM  => 'Freie Wahl von Primär-, Sidebar- und Schriftfarben (Haupttext, Sidebar-Text, Button-Text) mit WCAG-Prüfung.',
-        };
+        return \App\Core\Translator::trans('enums.color_scheme.description.' . $this->value, [], $locale);
     }
 
     public function isCustom(): bool

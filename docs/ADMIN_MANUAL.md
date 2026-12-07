@@ -191,7 +191,7 @@ Der Administrationsbereich ist über das Menü oder direkt über folgende URIs e
 | **Statusseite & Wartungen** | `/admin/services` | `StatusController` | `can:system.settings` |
 | **DSGVO / GDPR Bereinigung** | `/admin/gdpr` | `GdprController` | `can:system.settings` |
 | **Webhooks & Token-Monitoring** | `/admin/webhooks` | `WebhookController` | `can:webhook.manage` |
-| **System-Health Diagnose** | `/admin/settings?tab=system` | `SystemSettingsController` (`SystemHealthService`) | `can:system.settings` |
+| **System-Health Diagnose & Sprache** | `/admin/settings?tab=system` | `SystemSettingsController` (`SystemHealthService`, `LocaleService`) | `can:system.settings` |
 
 ### 1.4 Ergonomie: Einheitliche Bestätigungsdialoge & Toast-Meldungen
 Die Administrationsoberfläche verwendet anstelle von nativen Browser-Popups ein einheitliches, barrierefreies Dialog- und Toast-System (`public/assets/js/modules/modal.js`):

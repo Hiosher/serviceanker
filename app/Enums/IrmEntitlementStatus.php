@@ -11,15 +11,9 @@ enum IrmEntitlementStatus: string
     case REVOKED              = 'revoked';
     case EXPIRED              = 'expired';
 
-    public function label(): string
+    public function label(?string $locale = null): string
     {
-        return match ($this) {
-            self::ACTIVE               => 'Aktiv',
-            self::PENDING_PROVISIONING => 'Wartet auf Provisionierung',
-            self::PENDING_REVOCATION   => 'Wartet auf Entzug',
-            self::REVOKED              => 'Entzogen',
-            self::EXPIRED              => 'Abgelaufen',
-        };
+        return \App\Core\Translator::trans('enums.irm_entitlement_status.label.' . $this->value, [], $locale);
     }
 
     public function badgeClass(): string

@@ -8,12 +8,9 @@ enum DeflectionResultType: string
     case KB_ARTICLE   = 'kb_article';
     case SERVICE_ITEM = 'service_item';
 
-    public function label(): string
+    public function label(?string $locale = null): string
     {
-        return match ($this) {
-            self::KB_ARTICLE   => 'Wissensdatenbank-Artikel',
-            self::SERVICE_ITEM => 'Service-Katalog-Leistung',
-        };
+        return \App\Core\Translator::trans('enums.deflection_result_type.label.' . $this->value, [], $locale);
     }
 
     public function icon(): string

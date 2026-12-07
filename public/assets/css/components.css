@@ -12533,4 +12533,79 @@ details.broadcast-accordion-item[open] summary .accordion-chevron {
     cursor: pointer;
 }
 
+/* =========================================================================
+   Sprach-Umschalter & Lokalisierung (F-074)
+   ========================================================================= */
+.locale-segmented-control {
+    display: flex;
+    gap: 0.25rem;
+}
+
+.locale-segment-form {
+    flex: 1 1 0;
+    display: flex;
+    margin: 0;
+}
+
+.locale-segment-form .theme-segment-btn {
+    width: 100%;
+    justify-content: center;
+}
+
+.locale-select-form {
+    margin: 0;
+}
+
+.guest-locale-switcher {
+    position: fixed;
+    top: 1rem;
+    right: 1rem;
+    z-index: 20;
+    background: var(--bg-surface);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    padding: 0.25rem;
+    box-shadow: var(--shadow-sm);
+}
+
+.profile-locale-form {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+}
+
+.locale-checkbox-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+.locale-checkbox-card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.55rem 0.75rem;
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    background: var(--bg-surface);
+    cursor: pointer;
+}
+
+.locale-checkbox-meta {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    flex: 1 1 auto;
+}
+
+.locale-checkbox-badges {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    flex-wrap: wrap;
+}
+
+
 

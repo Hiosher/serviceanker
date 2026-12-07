@@ -11,15 +11,9 @@ enum BroadcastStatus: string
     case MONITORING    = 'monitoring';
     case RESOLVED      = 'resolved';
 
-    public function label(): string
+    public function label(?string $locale = null): string
     {
-        return match ($this) {
-            self::SCHEDULED     => 'Geplant (Wartung)',
-            self::INVESTIGATING => 'Wird untersucht',
-            self::IDENTIFIED    => 'Ursache identifiziert',
-            self::MONITORING    => 'Beobachtung / Verifizierung',
-            self::RESOLVED      => 'Behoben / Abgeschlossen',
-        };
+        return \App\Core\Translator::trans('enums.broadcast_status.label.' . $this->value, [], $locale);
     }
 
     public function badgeClass(): string

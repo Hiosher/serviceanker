@@ -10,14 +10,9 @@ enum LicenseModel: string
     case PER_CORE         = 'per_core';
     case SITE_ENTERPRISE  = 'site_enterprise';
 
-    public function label(): string
+    public function label(?string $locale = null): string
     {
-        return match ($this) {
-            self::NAMED_USER      => 'Named User (Benutzer)',
-            self::DEVICE          => 'Device (Endgerät)',
-            self::PER_CORE        => 'Per Core (Prozessor-Kerne)',
-            self::SITE_ENTERPRISE => 'Site / Enterprise (Standortlizenz)',
-        };
+        return \App\Core\Translator::trans('enums.license_model.label.' . $this->value, [], $locale);
     }
 }
 

@@ -10,13 +10,9 @@ enum AuthSource: string
     case LDAP  = 'ldap';
     case OIDC  = 'oidc';
 
-    public function label(): string
+    public function label(?string $locale = null): string
     {
-        return match ($this) {
-            self::LOCAL => 'Lokal',
-            self::LDAP  => 'LDAP / Active Directory',
-            self::OIDC  => 'OIDC / Single Sign-On',
-        };
+        return \App\Core\Translator::trans('enums.auth_source.label.' . $this->value, [], $locale);
     }
 
     public function isExternal(): bool

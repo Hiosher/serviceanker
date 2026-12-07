@@ -14,6 +14,7 @@ final class MaintenanceModeMiddleware implements MiddlewareInterface
         '/login',
         '/logout',
         '/status',
+        '/locale',
     ];
 
     private string $flagFile;
@@ -54,6 +55,7 @@ final class MaintenanceModeMiddleware implements MiddlewareInterface
             str_starts_with($path, '/api/admin/database')
             || str_starts_with($path, '/api/admin/maintenance')
             || str_starts_with($path, '/admin/settings')
+            || str_starts_with($path, '/i18n/')
         ) {
             return true;
         }
@@ -72,7 +74,7 @@ final class MaintenanceModeMiddleware implements MiddlewareInterface
             Response::json([
                 'success' => false,
                 'status'  => 'maintenance',
-                'message' => 'Das System befindet sich aktuell im geplanten Wartungsmodus. Bitte versuche es in wenigen Minuten erneut.',
+                'message' => \App\Core\Translator::trans('errors.maintenance.json_message'),
             ], 503);
         }
 
@@ -87,7 +89,7 @@ final class MaintenanceModeMiddleware implements MiddlewareInterface
         }
 
         View::render('maintenance', [
-            'pageTitle' => 'Wartungsmodus – ServiceAnker',
+            'pageTitle' => \App\Core\Translator::trans('errors.maintenance.page_title') . ' – ServiceAnker',
             'details'   => $details,
         ], 'layouts/guest');
         exit;

@@ -10,14 +10,9 @@ enum IrmQueueStatus: string
     case COMPLETED  = 'completed';
     case FAILED     = 'failed';
 
-    public function label(): string
+    public function label(?string $locale = null): string
     {
-        return match ($this) {
-            self::PENDING    => 'Ausstehend',
-            self::PROCESSING => 'In Bearbeitung',
-            self::COMPLETED  => 'Abgeschlossen',
-            self::FAILED     => 'Fehlgeschlagen',
-        };
+        return \App\Core\Translator::trans('enums.irm_queue_status.label.' . $this->value, [], $locale);
     }
 
     public function badgeClass(): string

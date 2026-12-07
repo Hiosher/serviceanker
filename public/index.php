@@ -75,6 +75,7 @@ $router  = new Router();
 
 // Globale Sicherheits-Pipeline (greift bei JEDEM Request)
 $router->addGlobalMiddleware(HttpsEnforcementMiddleware::class);
+$router->addGlobalMiddleware(\App\Middleware\LocaleMiddleware::class);
 $router->addGlobalMiddleware(\App\Middleware\MaintenanceModeMiddleware::class);
 $router->addGlobalMiddleware(CsrfMiddleware::class);
 $router->addGlobalMiddleware(RevisorReadOnlyMiddleware::class);
@@ -91,6 +92,7 @@ try {
     $router->dispatch($request);
 } catch (Throwable $e) {
     error_log('[500 Internal Error] ' . $e->getMessage() . ' in ' . $e->getFile() . ':' . $e->getLine() . "\n" . $e->getTraceAsString());
-    $msg = $isDebug ? $e->getMessage() : 'Ein interner Systemfehler ist aufgetreten.';
+    $fallbackMsg = \App\Core\Translator::trans('errors.http.500_message');
+    $msg = $isDebug ? $e->getMessage() : ($fallbackMsg === 'errors.http.500_message' ? 'Ein interner Systemfehler ist aufgetreten.' : $fallbackMsg);
     Response::abort($request, 500, $msg);
 }

@@ -10,13 +10,9 @@ enum LdapSyncStatus: string
     case WARNING = 'warning';
     case FAILED = 'failed';
 
-    public function label(): string
+    public function label(?string $locale = null): string
     {
-        return match ($this) {
-            self::SUCCESS => 'Erfolgreich',
-            self::WARNING => 'Mit Warnungen abgeschlossen',
-            self::FAILED => 'Fehlgeschlagen',
-        };
+        return \App\Core\Translator::trans('enums.ldap_sync_status.label.' . $this->value, [], $locale);
     }
 
     public function badgeClass(): string

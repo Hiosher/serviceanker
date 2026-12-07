@@ -10,13 +10,9 @@ enum LdapEncryption: string
     case STARTTLS = 'starttls';
     case LDAPS = 'ldaps';
 
-    public function label(): string
+    public function label(?string $locale = null): string
     {
-        return match ($this) {
-            self::NONE => 'Keine Verschlüsselung (Klartext)',
-            self::STARTTLS => 'StartTLS (Port 389)',
-            self::LDAPS => 'LDAPS (SSL/TLS, Port 636)',
-        };
+        return \App\Core\Translator::trans('enums.ldap_encryption.label.' . $this->value, [], $locale);
     }
 
     public function defaultPort(): int

@@ -1,6 +1,6 @@
 # [F-074] Internationalisierung (i18n) & Mehrsprachigkeit der Anwendung (Deutsch, Englisch & erweiterbares Sprachpaket-System)
 
-* **Status:** 📝 Geplant
+* **Status:** 🚧 In Umsetzung
 * **ITIL v4 Practice:** Service Desk, Continual Improvement, Service Design, Architecture Management, Information Security Management
 * **Verwandte Features:** F-004, F-021, F-027, F-028, F-037, F-046, F-052, F-061, F-068, F-073, F-075
 

@@ -19,11 +19,8 @@ enum EmailDirection: string
         return $this === self::INBOUND;
     }
 
-    public function label(): string
+    public function label(?string $locale = null): string
     {
-        return match ($this) {
-            self::OUTBOUND => 'Ausgehend',
-            self::INBOUND  => 'Eingehend',
-        };
+        return \App\Core\Translator::trans('enums.email_direction.label.' . $this->value, [], $locale);
     }
 }

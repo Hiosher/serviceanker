@@ -34,50 +34,14 @@ enum SystemEmailTemplate: string
     // Sicherheit (Pflicht-Mail, nicht deaktivierbar)
     case AUTH_PASSWORD_RESET = 'auth.password_reset';
 
-    public function label(): string
+    public function label(?string $locale = null): string
     {
-        return match ($this) {
-            self::TICKET_CREATED                      => 'Ticket-Eingangsbestätigung',
-            self::TICKET_ASSIGNED                     => 'Ticket-Zuweisung an Bearbeiter',
-            self::TICKET_STATUS_CHANGED               => 'Ticket-Statusänderung',
-            self::TICKET_TRANSFERRED                  => 'Ticket-Übergabe an Service-Center',
-            self::TICKET_CSAT_SURVEY                  => 'Kundenzufriedenheits-Umfrage (CSAT)',
-            self::SLA_WARNING                         => 'SLA-Vorwarnung',
-            self::SLA_BREACHED                        => 'SLA-Bruch & Eskalation',
-            self::PROCUREMENT_GATE_ASSIGNED           => 'Beschaffung: Prüf-Gate zugewiesen',
-            self::PROCUREMENT_CLARIFICATION_REQUESTED => 'Beschaffung: Rückfrage an Antragsteller',
-            self::PROCUREMENT_CLARIFICATION_ANSWERED  => 'Beschaffung: Rückfrage beantwortet',
-            self::PROCUREMENT_COMPLETED               => 'Beschaffung: Freigabe (Antragsteller)',
-            self::PROCUREMENT_COMPLETED_DISTRIBUTION  => 'Beschaffung: Freigabedossier (Verteiler)',
-            self::PROCUREMENT_REJECTED                => 'Beschaffung: Antrag abgelehnt',
-            self::PROCUREMENT_SLA_ESCALATION          => 'Beschaffung: SLA-Eskalation',
-            self::PROCUREMENT_EMAIL_RECEIVED          => 'Beschaffung: Eingehende E-Mail-Antwort',
-            self::BROADCAST_RESOLVED                  => 'Statusseite: Störung behoben (Entwarnung)',
-            self::AUTH_PASSWORD_RESET                 => 'Kennwort zurücksetzen (Sicherheitslink)',
-        };
+        return \App\Core\Translator::trans('enums.system_email_template.label.' . str_replace('.', '_', $this->value), [], $locale);
     }
 
-    public function description(): string
+    public function description(?string $locale = null): string
     {
-        return match ($this) {
-            self::TICKET_CREATED                      => 'Eingangsbestätigung an den Melder unmittelbar nach Ticketerstellung.',
-            self::TICKET_ASSIGNED                     => 'Benachrichtigung an den zugewiesenen Bearbeiter bei direkter Zuweisung.',
-            self::TICKET_STATUS_CHANGED               => 'Informiert den Melder über Statuswechsel inkl. optionaler Mitteilung, Lösung und SLA-Pause.',
-            self::TICKET_TRANSFERRED                  => 'Informiert das Ziel-Service-Center bei Übernahme eines Vorgangs.',
-            self::TICKET_CSAT_SURVEY                  => 'Einladung zur 1-Klick-Zufriedenheitsbewertung nach Lösung eines Tickets.',
-            self::SLA_WARNING                         => 'Warnmeldung an Bearbeiter oder Teamleitung bei Erreichen der SLA-Vorwarnstufe.',
-            self::SLA_BREACHED                        => 'Eskalationsmeldung bei Überschreitung der Netto-SLA-Lösungszeit.',
-            self::PROCUREMENT_GATE_ASSIGNED           => 'Informiert zuständige Fachprüfer, sobald ein Prüf-Gate aktiv wird.',
-            self::PROCUREMENT_CLARIFICATION_REQUESTED => 'Benachrichtigt den Antragsteller über eine offene Rückfrage aus der Fachprüfung.',
-            self::PROCUREMENT_CLARIFICATION_ANSWERED  => 'Informiert den Prüfer über die eingegangene Antwort auf seine Rückfrage.',
-            self::PROCUREMENT_COMPLETED               => 'Informiert den Antragsteller über die vollständige Freigabe inkl. Auflagen.',
-            self::PROCUREMENT_COMPLETED_DISTRIBUTION  => 'Informiert hinterlegte Abschluss-Verteiler (z. B. Einkauf, Controlling) über das Freigabedossier.',
-            self::PROCUREMENT_REJECTED                => 'Informiert den Antragsteller über die Ablehnung des Beschaffungsantrags.',
-            self::PROCUREMENT_SLA_ESCALATION          => 'Mehrstufige Eskalations-E-Mail bei Überschreitung von Beschaffungs-SLA-Fristen.',
-            self::PROCUREMENT_EMAIL_RECEIVED          => 'Informiert beteiligte Prüfer bzw. den Absender, sobald eine externe E-Mail-Antwort (z. B. vom Hersteller) in der Beschaffungsakte eingeht.',
-            self::BROADCAST_RESOLVED                  => 'Entwarnungs-E-Mail an Abonnenten einer Störungsmeldung auf der Statusseite.',
-            self::AUTH_PASSWORD_RESET                 => 'Sicherheits-E-Mail mit Einmal-Link zum Zurücksetzen des Kennworts (nicht deaktivierbar).',
-        };
+        return \App\Core\Translator::trans('enums.system_email_template.description.' . str_replace('.', '_', $this->value), [], $locale);
     }
 
     public function categoryKey(): string
@@ -107,16 +71,13 @@ enum SystemEmailTemplate: string
         };
     }
 
-    public function categoryLabel(): string
+    public function categoryLabel(?string $locale = null): string
     {
-        return match ($this->categoryKey()) {
-            'ticketing'   => 'Ticketing & Service Desk',
-            'sla'         => 'SLA-Überwachung & Fristen',
-            'procurement' => 'Anwendungsbeschaffung & Onboarding',
-            'status_page' => 'Systemstatus & Dienstüberwachung',
-            'security'    => 'Sicherheit & Authentifizierung',
-            default       => 'Allgemein',
-        };
+        $key = 'enums.system_email_template.category_label.' . $this->categoryKey();
+        $translated = \App\Core\Translator::trans($key, [], $locale);
+        return $translated !== $key
+            ? $translated
+            : \App\Core\Translator::trans('enums.system_email_template.category_label.default', [], $locale);
     }
 
     public function requiredModule(): ?SystemModule

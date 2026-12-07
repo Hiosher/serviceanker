@@ -19,11 +19,8 @@ enum EmailRecipientType: string
         return $this === self::THIRD_PARTY;
     }
 
-    public function label(): string
+    public function label(?string $locale = null): string
     {
-        return match ($this) {
-            self::REQUESTER   => 'Melder (Requester)',
-            self::THIRD_PARTY => 'Externer Dritter / Lieferant',
-        };
+        return \App\Core\Translator::trans('enums.email_recipient_type.label.' . $this->value, [], $locale);
     }
 }

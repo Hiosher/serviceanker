@@ -75,6 +75,15 @@ final class Request
         return $_GET[$key] ?? $default;
     }
 
+    public function cookie(string $key, ?string $default = null): ?string
+    {
+        if (!isset($_COOKIE[$key]) || !is_scalar($_COOKIE[$key])) {
+            return $default;
+        }
+
+        return (string) $_COOKIE[$key];
+    }
+
     public function post(?string $key = null, mixed $default = null): mixed
     {
         if ($key === null) {

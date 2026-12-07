@@ -82,7 +82,8 @@ final class Router
             }
         }
 
-        Response::abort($request, 404, 'Die angeforderte Ressource wurde nicht gefunden.');
+        $notFoundMsg = Translator::trans('errors.http.404_message');
+        Response::abort($request, 404, $notFoundMsg === 'errors.http.404_message' ? 'Die angeforderte Ressource wurde nicht gefunden.' : $notFoundMsg);
     }
 
     private function runPipeline(Request $request, array $middlewares, array|callable $handler, array $params): mixed

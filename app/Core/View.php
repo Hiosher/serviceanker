@@ -21,6 +21,7 @@ final class View
         }
         if ($_viewLayout === 'layouts/app' || $_viewLayout === 'layouts/guest') {
             $_viewData = self::enrichColorSchemeData($_viewData);
+            $_viewData = self::enrichLocaleData($_viewData);
         }
 
         extract($_viewData, EXTR_SKIP);
@@ -101,16 +102,11 @@ final class View
     }
 
     /**
-     * Formatiert einen UTC-DateTimeImmutable-Zeitstempel in die lokale Anzeige-Zeitzone (Architekturregel 6)
+     * Formatiert einen UTC-DateTimeImmutable-Zeitstempel in die lokale Anzeige-Zeitzone (Architekturregel 6 & F-074)
      */
-    public static function formatLocal(?\DateTimeImmutable $utcDate, string $format = 'd.m.Y H:i:s', string $default = ''): string
+    public static function formatLocal(?\DateTimeImmutable $utcDate, ?string $format = null, string $default = ''): string
     {
-        if ($utcDate === null) {
-            return $default;
-        }
-
-        $tzName = (string) Env::get('APP_DISPLAY_TIMEZONE', 'Europe/Berlin');
-        return $utcDate->setTimezone(new \DateTimeZone($tzName))->format($format);
+        return LocaleFormatter::formatLocal($utcDate, $format, $default);
     }
 
     /**
@@ -201,6 +197,34 @@ final class View
 
         return $viewData;
     }
+
+    /**
+     * Reichert Layout-Daten zentral um aktive Sprache, Textrichtung, aktivierte Sprachpakete
+     * und die Cache-Busting-Version für `/i18n/{locale}.js` an (F-074).
+     *
+     * @param array<string, mixed> $viewData
+     * @return array<string, mixed>
+     */
+    private static function enrichLocaleData(array $viewData): array
+    {
+        $activeLocale = (string) ($viewData['activeLocale'] ?? LocaleContext::current());
+        $manifest     = LocaleContext::manifest($activeLocale);
+
+        $viewData['activeLocale']        ??= $manifest->code;
+        $viewData['activeTextDirection'] ??= $manifest->direction;
+        $viewData['i18nAssetVersion']    ??= LocaleRegistry::jsCatalogVersion($manifest->code);
+
+        if (!array_key_exists('enabledLocaleManifests', $viewData)) {
+            try {
+                $localeService = new \App\Services\LocaleService();
+                $viewData['enabledLocaleManifests'] = $localeService->getEnabledManifests();
+            } catch (\Throwable) {
+                $viewData['enabledLocaleManifests'] = [$manifest];
+            }
+        }
+
+        return $viewData;
+    }
 }
 }
 
@@ -219,13 +243,65 @@ namespace {
         }
     }
 
+    if (!function_exists('__')) {
+        /**
+         * Übersetzt einen Sprachschlüssel in die aktive oder angegebene Sprache (F-074).
+         *
+         * @param array<string, string|int|float|bool|null> $params
+         */
+        function __(string $key, array $params = [], ?string $locale = null): string
+        {
+            return \App\Core\Translator::trans($key, $params, $locale);
+        }
+    }
+
+    if (!function_exists('_e')) {
+        /**
+         * Übersetzt einen Sprachschlüssel und escapet die Ausgabe XSS-sicher für HTML-Views (F-074).
+         *
+         * @param array<string, string|int|float|bool|null> $params
+         */
+        function _e(string $key, array $params = [], ?string $locale = null): string
+        {
+            return \App\Core\View::e(\App\Core\Translator::trans($key, $params, $locale));
+        }
+    }
+
     if (!function_exists('format_local')) {
         /**
-         * Formatiert einen UTC-DateTimeImmutable-Zeitstempel in die lokale Anzeige-Zeitzone (Architekturregel 6)
+         * Formatiert einen UTC-DateTimeImmutable-Zeitstempel in die lokale Anzeige-Zeitzone (Architekturregel 6 & F-074)
          */
-        function format_local(?\DateTimeImmutable $utcDate, string $format = 'd.m.Y H:i:s', string $default = ''): string
+        function format_local(?\DateTimeImmutable $utcDate, ?string $format = null, string $default = ''): string
         {
             return \App\Core\View::formatLocal($utcDate, $format, $default);
+        }
+    }
+
+    if (!function_exists('format_date')) {
+        function format_date(?\DateTimeImmutable $utcDate, string $default = '', ?string $locale = null): string
+        {
+            return \App\Core\LocaleFormatter::formatDate($utcDate, $default, $locale);
+        }
+    }
+
+    if (!function_exists('format_datetime')) {
+        function format_datetime(?\DateTimeImmutable $utcDate, bool $withSeconds = false, string $default = '', ?string $locale = null): string
+        {
+            return \App\Core\LocaleFormatter::formatDateTime($utcDate, $withSeconds, $default, $locale);
+        }
+    }
+
+    if (!function_exists('format_number')) {
+        function format_number(int|float $value, int $decimals = 0, ?string $locale = null): string
+        {
+            return \App\Core\LocaleFormatter::formatNumber($value, $decimals, $locale);
+        }
+    }
+
+    if (!function_exists('format_currency')) {
+        function format_currency(int|float $value, string $currency = 'EUR', ?string $locale = null): string
+        {
+            return \App\Core\LocaleFormatter::formatCurrency($value, $currency, $locale);
         }
     }
 

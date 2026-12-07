@@ -610,6 +610,101 @@ if (!empty($securityViolations)) {
     $checksPassed++;
 }
 
+// 13. Prüfe Internationalisierung & Sprachpakete (lang/{locale}/, F-074)
+require_once $rootDir . '/app/Core/Autoloader.php';
+\App\Core\Autoloader::register($rootDir);
+\App\Core\LocaleRegistry::setBaseDir($rootDir . '/lang');
+
+$i18nViolations = [];
+$installedLocales = \App\Core\LocaleRegistry::all();
+if (!isset($installedLocales['de'])) {
+    $i18nViolations[] = "Referenz-Sprachpaket 'lang/de/manifest.php' wurde nicht gefunden oder ist ungültig.";
+} else {
+    $extractPlaceholders = static function (string $text): array {
+        $vars = [];
+        if (preg_match_all('/\{([a-zA-Z0-9_]+)(?:\s*,|\})/', $text, $m)) {
+            foreach ($m[1] as $varName) {
+                $vars[$varName] = true;
+            }
+        }
+        $list = array_keys($vars);
+        sort($list);
+        return $list;
+    };
+
+    $refDomains = \App\Core\LocaleRegistry::listDomains('de');
+    $refFlat = [];
+    foreach ($refDomains as $domain) {
+        $flat = \App\Core\Translator::flattenCatalog(\App\Core\LocaleRegistry::loadDomain('de', $domain));
+        foreach ($flat as $k => $v) {
+            $fullKey = $domain . '.' . $k;
+            $refFlat[$fullKey] = $v;
+            if (trim($v) === '') {
+                $i18nViolations[] = "lang/de/{$domain}.php: Leerer Übersetzungswert für '{$fullKey}'";
+            }
+            if (preg_match('/\b(Ihnen|Ihre|Ihrer|Ihren|Ihrem)\b/u', $v, $mSie)) {
+                $i18nViolations[] = "lang/de/{$domain}.php: Formelle Anrede '{$mSie[1]}' statt informellem 'Du' in '{$fullKey}'";
+            }
+            if (preg_match('/\{[a-zA-Z0-9_]+\s*,\s*(?:plural|select|selectordinal)\b/', $v) === 1 && class_exists(\MessageFormatter::class)) {
+                if (\MessageFormatter::create('de_DE', $v) === null) {
+                    $i18nViolations[] = "lang/de/{$domain}.php: Ungültige ICU-Syntax in '{$fullKey}'";
+                }
+            }
+        }
+    }
+
+    $strictCheckedLocales = ['de'];
+    foreach ($installedLocales as $locCode => $manifest) {
+        if ($locCode === 'de') {
+            continue;
+        }
+        $locDomains = \App\Core\LocaleRegistry::listDomains($locCode);
+        $locFlat = [];
+        foreach ($locDomains as $domain) {
+            $flat = \App\Core\Translator::flattenCatalog(\App\Core\LocaleRegistry::loadDomain($locCode, $domain));
+            foreach ($flat as $k => $v) {
+                $fullKey = $domain . '.' . $k;
+                $locFlat[$fullKey] = $v;
+                if (preg_match('/\{[a-zA-Z0-9_]+\s*,\s*(?:plural|select|selectordinal)\b/', $v) === 1 && class_exists(\MessageFormatter::class)) {
+                    if (\MessageFormatter::create($manifest->intlLocale, $v) === null) {
+                        $i18nViolations[] = "lang/{$locCode}/{$domain}.php: Ungültige ICU-Syntax in '{$fullKey}'";
+                    }
+                }
+            }
+        }
+
+        if ($manifest->strict) {
+            $strictCheckedLocales[] = $locCode;
+            foreach ($refFlat as $fullKey => $refVal) {
+                if (!array_key_exists($fullKey, $locFlat)) {
+                    $i18nViolations[] = "lang/{$locCode}: Fehlender Übersetzungsschlüssel '{$fullKey}'";
+                    continue;
+                }
+                $locVal = $locFlat[$fullKey];
+                if (trim($locVal) === '') {
+                    $i18nViolations[] = "lang/{$locCode}: Leerer Übersetzungswert für '{$fullKey}'";
+                    continue;
+                }
+                if ($extractPlaceholders($refVal) !== $extractPlaceholders($locVal)) {
+                    $i18nViolations[] = "lang/{$locCode}: Abweichende Platzhalter in '{$fullKey}'";
+                }
+            }
+            foreach (array_keys($locFlat) as $extraKey) {
+                if (!array_key_exists($extraKey, $refFlat)) {
+                    $i18nViolations[] = "lang/{$locCode}: Verwaister Übersetzungsschlüssel '{$extraKey}' (nicht in lang/de vorhanden)";
+                }
+            }
+        }
+    }
+
+    if (!empty($i18nViolations)) {
+        $errors[] = "Verstöße gegen i18n-Sprachpaket-Integrität (F-074):\n  - " . implode("\n  - ", array_slice($i18nViolations, 0, 25));
+    } else {
+        echo "[OK] i18n-Sprachpakete (" . implode(', ', $strictCheckedLocales) . ") mit " . count($refFlat) . " Schlüsseln verifiziert (100 % Parität, ICU & Du-Tonalität OK)." . PHP_EOL;
+        $checksPassed++;
+    }
+}
+
 echo PHP_EOL;
 
 // Auswertung

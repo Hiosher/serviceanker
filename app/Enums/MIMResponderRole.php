@@ -10,24 +10,14 @@ enum MIMResponderRole: string
     case COMMUNICATIONS = 'communications';
     case SCRIBE         = 'scribe';
 
-    public function label(): string
+    public function label(?string $locale = null): string
     {
-        return match ($this) {
-            self::COMMANDER      => 'Incident Commander (Leitung)',
-            self::TECH_LEAD      => 'Technical Lead (Technik)',
-            self::COMMUNICATIONS => 'Communications Lead (Stakeholder)',
-            self::SCRIBE         => 'Scribe (Protokollant)',
-        };
+        return \App\Core\Translator::trans('enums.mim_responder_role.label.' . $this->value, [], $locale);
     }
 
-    public function description(): string
+    public function description(?string $locale = null): string
     {
-        return match ($this) {
-            self::COMMANDER      => 'Trägt die operative Gesamtverantwortung, leitet den War-Room und trifft finale Entscheidungen.',
-            self::TECH_LEAD      => 'Koordiniert die technische Fehleranalyse, Workarounds und Systemwiederherstellung.',
-            self::COMMUNICATIONS => 'Erstellt und versendet Stakeholder-Broadcasts und pflegt die Statusseite.',
-            self::SCRIBE         => 'Dokumentiert Befunde, Timeline-Ereignisse und bereitet den Post-Incident Review vor.',
-        };
+        return \App\Core\Translator::trans('enums.mim_responder_role.description.' . $this->value, [], $locale);
     }
 
     public function badgeClass(): string

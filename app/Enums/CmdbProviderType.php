@@ -9,13 +9,9 @@ enum CmdbProviderType: string
     case SNIPEIT = 'snipeit';
     case GENERIC_REST = 'generic_rest';
 
-    public function label(): string
+    public function label(?string $locale = null): string
     {
-        return match ($this) {
-            self::IDOIT => 'i-doit (JSON-RPC 2.0)',
-            self::SNIPEIT => 'Snipe-IT (REST API)',
-            self::GENERIC_REST => 'Generischer REST-Connector',
-        };
+        return \App\Core\Translator::trans('enums.cmdb_provider_type.label.' . $this->value, [], $locale);
     }
 }
 

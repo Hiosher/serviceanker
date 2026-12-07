@@ -941,6 +941,7 @@ class UserRepository
             totpSecretEncrypted: isset($row['totp_secret_encrypted']) && $row['totp_secret_encrypted'] !== '' ? (string) $row['totp_secret_encrypted'] : null,
             totpEnabled:         (bool) ($row['totp_enabled'] ?? false),
             totpRecoveryCodesHash: isset($row['totp_recovery_codes_hash']) && $row['totp_recovery_codes_hash'] !== '' ? (string) $row['totp_recovery_codes_hash'] : null,
+            locale:              isset($row['locale']) && trim((string) $row['locale']) !== '' ? trim((string) $row['locale']) : null,
         );
     }
 
@@ -1182,6 +1183,45 @@ class UserRepository
             }
             throw $e;
         }
+    }
+
+    public function findLocaleById(int $userId): ?string
+    {
+        if ($userId <= 0) {
+            return null;
+        }
+
+        try {
+            $stmt = $this->pdo->prepare("SELECT `locale` FROM `users` WHERE `id` = :id LIMIT 1");
+            $stmt->execute([':id' => $userId]);
+            $val = $stmt->fetchColumn();
+            if (!is_string($val)) {
+                return null;
+            }
+            $trimmed = trim($val);
+            return $trimmed !== '' ? $trimmed : null;
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+
+    public function updateLocale(int $userId, ?string $locale, ?DateTimeImmutable $nowUtc = null): void
+    {
+        $ts = ($nowUtc ?? new DateTimeImmutable('now', $this->utc))
+            ->setTimezone($this->utc)
+            ->format('Y-m-d H:i:s');
+
+        $stmt = $this->pdo->prepare("
+            UPDATE `users`
+            SET `locale` = :locale,
+                `updated_at` = :updated_at
+            WHERE `id` = :id
+        ");
+        $stmt->execute([
+            ':locale'     => $locale,
+            ':updated_at' => $ts,
+            ':id'         => $userId,
+        ]);
     }
 
     /**

@@ -12,16 +12,9 @@ enum CiType: string
     case CLOUD_SERVICE = 'cloud_service';
     case DATABASE      = 'database';
 
-    public function label(): string
+    public function label(?string $locale = null): string
     {
-        return match ($this) {
-            self::SERVER        => 'Server',
-            self::WORKSTATION   => 'Arbeitsplatzrechner',
-            self::NETWORK       => 'Netzwerkkomponente',
-            self::SOFTWARE      => 'Software',
-            self::CLOUD_SERVICE => 'Cloud-Dienst',
-            self::DATABASE      => 'Datenbank',
-        };
+        return \App\Core\Translator::trans('enums.ci_type.label.' . $this->value, [], $locale);
     }
 
     public function icon(): string

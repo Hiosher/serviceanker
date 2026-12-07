@@ -31,7 +31,34 @@ final class Response
         http_response_code($statusCode);
         header('Content-Type: text/html; charset=utf-8');
         if (!headers_sent()) {
+            header('Content-Language: ' . LocaleContext::current());
             header('Cache-Control: no-store, no-cache, must-revalidate, private');
+        }
+        echo $content;
+        exit;
+    }
+
+    /** @var (\Closure(string, int, int): never)|null */
+    public static ?\Closure $javascriptHandler = null;
+
+    /**
+     * Liefert ein CSP-konformes JavaScript-ES6-Modul (z. B. `/i18n/{locale}.js`, F-074).
+     */
+    public static function javascript(string $content, int $statusCode = 200, int $maxAgeSeconds = 0): never
+    {
+        if (self::$javascriptHandler !== null) {
+            (self::$javascriptHandler)($content, $statusCode, $maxAgeSeconds);
+        }
+
+        self::sendSecurityHeaders();
+        http_response_code($statusCode);
+        header('Content-Type: application/javascript; charset=utf-8');
+        if (!headers_sent()) {
+            if ($maxAgeSeconds > 0) {
+                header('Cache-Control: public, max-age=' . $maxAgeSeconds . ', immutable');
+            } else {
+                header('Cache-Control: no-store, no-cache, must-revalidate, private');
+            }
         }
         echo $content;
         exit;
@@ -178,45 +205,52 @@ final class Response
     }
 
     /**
-     * Liefert statuscode-spezifische deutsche Metadaten für Fehler-Modal & Fehler-Karte (F-066).
+     * Liefert statuscode-spezifische lokalisierte Metadaten für Fehler-Modal & Fehler-Karte (F-066, F-074).
      *
      * @return array{title: string, badge: string, icon: string, severity: string}
      */
     public static function resolveErrorMeta(int $statusCode): array
     {
+        $translate = static function (string $key, string $fallback): string {
+            $value = Translator::trans($key);
+            return $value === $key ? $fallback : $value;
+        };
+
         return match ($statusCode) {
             401 => [
-                'title'    => 'Sitzung abgelaufen',
+                'title'    => $translate('errors.http.401_title', 'Sitzung abgelaufen'),
                 'badge'    => 'HTTP 401',
                 'icon'     => 'lock',
                 'severity' => 'warning',
             ],
             403 => [
-                'title'    => 'Zugriff verweigert',
+                'title'    => $translate('errors.http.403_title', 'Zugriff verweigert'),
                 'badge'    => 'HTTP 403',
                 'icon'     => 'shield',
                 'severity' => 'danger',
             ],
             404 => [
-                'title'    => 'Seite nicht gefunden',
+                'title'    => $translate('errors.http.404_title', 'Seite nicht gefunden'),
                 'badge'    => 'HTTP 404',
                 'icon'     => 'search',
                 'severity' => 'warning',
             ],
             419 => [
-                'title'    => 'Sitzung oder Formular abgelaufen',
+                'title'    => $translate('errors.http.419_title', 'Sitzung oder Formular abgelaufen'),
                 'badge'    => 'HTTP 419',
                 'icon'     => 'warning',
                 'severity' => 'warning',
             ],
             500 => [
-                'title'    => 'Systemfehler aufgetreten',
+                'title'    => $translate('errors.http.500_title', 'Systemfehler aufgetreten'),
                 'badge'    => 'HTTP 500',
                 'icon'     => 'alert-triangle',
                 'severity' => 'danger',
             ],
             default => [
-                'title'    => $statusCode >= 500 ? 'Systemfehler aufgetreten' : 'Fehler aufgetreten',
+                'title'    => $statusCode >= 500
+                    ? $translate('errors.http.500_title', 'Systemfehler aufgetreten')
+                    : $translate('errors.http.generic_title', 'Fehler aufgetreten'),
                 'badge'    => "HTTP {$statusCode}",
                 'icon'     => $statusCode >= 500 ? 'alert-triangle' : 'warning',
                 'severity' => $statusCode >= 500 ? 'danger' : 'warning',
@@ -343,12 +377,15 @@ final class Response
         }
 
         // Fail-Safe-Notfallseite, falls das Layout-Rendering selbst (z. B. bei kritischem 500er) fehlschlägt
+        $safeLocale = htmlspecialchars(LocaleContext::current(), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
         $safeTitle = htmlspecialchars($meta['title'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
         $safeBadge = htmlspecialchars($meta['badge'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
         $safeMsg = htmlspecialchars($message, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        $backHomeRaw = Translator::trans('errors.back_to_home');
+        $safeBackHome = htmlspecialchars($backHomeRaw === 'errors.back_to_home' ? 'Zur Startseite' : $backHomeRaw, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
         $accentColor = $meta['severity'] === 'danger' ? '#ef4444' : '#f59e0b';
         self::html(
-            "<!DOCTYPE html><html lang='de'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1.0'>"
+            "<!DOCTYPE html><html lang='{$safeLocale}'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1.0'>"
             . "<title>{$safeTitle} – ServiceAnker</title>"
             . "<style>:root{color-scheme:light dark}body{font-family:system-ui,-apple-system,sans-serif;background:#f8fafc;color:#1e293b;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;padding:1.5rem;box-sizing:border-box}"
             . ".box{background:#fff;padding:2rem;border-radius:10px;box-shadow:0 12px 32px rgba(15,23,42,.12);max-width:480px;width:100%;border-top:4px solid {$accentColor}}"
@@ -356,7 +393,7 @@ final class Response
             . "h1{margin:0 0 .5rem 0;font-size:1.25rem}p{margin:0 0 1.25rem 0;line-height:1.5;color:#475569}"
             . "a{display:inline-block;background:#2563eb;color:#fff;text-decoration:none;padding:.55rem 1rem;border-radius:6px;font-weight:500;font-size:.9rem}"
             . "@media(prefers-color-scheme:dark){body{background:#0f172a;color:#e2e8f0}.box{background:#1e293b;box-shadow:0 12px 32px rgba(0,0,0,.45)}.badge{background:#334155;color:#cbd5e1}p{color:#94a3b8}}</style></head>"
-            . "<body><div class='box'><span class='badge'>{$safeBadge}</span><h1>{$safeTitle}</h1><p>{$safeMsg}</p><a href='/'>Zur Startseite</a></div></body></html>",
+            . "<body><div class='box'><span class='badge'>{$safeBadge}</span><h1>{$safeTitle}</h1><p>{$safeMsg}</p><a href='/'>{$safeBackHome}</a></div></body></html>",
             $statusCode
         );
     }

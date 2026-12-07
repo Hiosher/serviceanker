@@ -8,11 +8,8 @@ enum IrmEntitlementMappingField: string
     case IDENTIFIER = 'identifier';
     case NAME       = 'name';
 
-    public function label(): string
+    public function label(?string $locale = null): string
     {
-        return match ($this) {
-            self::IDENTIFIER => 'Technischer Bezeichner (identifier / Gruppe / Rollen-Key)',
-            self::NAME       => 'Berechtigungsname (name / Klartext)',
-        };
+        return \App\Core\Translator::trans('enums.irm_entitlement_mapping_field.label.' . $this->value, [], $locale);
     }
 }

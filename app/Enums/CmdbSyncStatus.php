@@ -10,14 +10,9 @@ enum CmdbSyncStatus: string
     case CONFLICT = 'conflict';
     case ERROR = 'error';
 
-    public function label(): string
+    public function label(?string $locale = null): string
     {
-        return match ($this) {
-            self::SYNCED => 'Synchronisiert',
-            self::PENDING_WRITEBACK => 'Ausstehender Write-Back',
-            self::CONFLICT => 'Synchronisationskonflikt',
-            self::ERROR => 'Fehlerhaft',
-        };
+        return \App\Core\Translator::trans('enums.cmdb_sync_status.label.' . $this->value, [], $locale);
     }
 
     public function badgeClass(): string

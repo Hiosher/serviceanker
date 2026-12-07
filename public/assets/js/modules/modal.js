@@ -1,3 +1,5 @@
+import { t } from './i18n.js';
+
 /**
  * ServiceAnker – Einheitliches modales Dialog-, Bestätigungs- & Toast-System (F-041)
  *
@@ -32,9 +34,10 @@ function escapeHtml(str) {
 export function confirm(message, options = {}) {
     return new Promise((resolve) => {
         const type = options.type || 'danger';
-        const title = options.title || (type === 'danger' ? 'Löschen bestätigen' : 'Bestätigung erforderlich');
-        const confirmText = options.confirmText || (type === 'danger' ? 'Löschen' : 'Bestätigen');
-        const cancelText = options.cancelText || 'Abbrechen';
+        const title = options.title || (type === 'danger' ? t('modal.confirm_delete_title', {}, 'Löschen bestätigen') : t('modal.confirm_title', {}, 'Bestätigung erforderlich'));
+        const confirmText = options.confirmText || (type === 'danger' ? t('common.delete', {}, 'Löschen') : t('common.confirm', {}, 'Bestätigen'));
+        const cancelText = options.cancelText || t('common.cancel', {}, 'Abbrechen');
+        const closeAria = t('modal.close_aria', {}, 'Schließen');
         const iconHtml = ICONS[type] || ICONS.warning;
 
         const previousActive = document.activeElement;
@@ -55,7 +58,7 @@ export function confirm(message, options = {}) {
                         <span class="sa-modal-icon">${iconHtml}</span>
                         <h3 id="sa-modal-title" class="sa-modal-title">${escapeHtml(title)}</h3>
                     </div>
-                    <button type="button" class="sa-modal-close-btn" aria-label="Schließen">${ICONS.close}</button>
+                    <button type="button" class="sa-modal-close-btn" aria-label="${escapeHtml(closeAria)}">${ICONS.close}</button>
                 </div>
                 <div class="sa-modal-body" id="sa-modal-desc">
                     ${escapeHtml(message).replace(/\n/g, '<br>')}
@@ -140,9 +143,10 @@ export function confirm(message, options = {}) {
 export function alert(message, options = {}) {
     return new Promise((resolve) => {
         const type = options.type || 'info';
-        const title = options.title || 'Hinweis';
+        const title = options.title || t('modal.alert_title', {}, 'Hinweis');
         const badge = options.badge || '';
-        const confirmText = options.confirmText || 'OK';
+        const confirmText = options.confirmText || t('common.ok', {}, 'OK');
+        const closeAria = t('modal.close_aria', {}, 'Schließen');
         const iconHtml = ICONS[type] || ICONS.info;
         const badgeClass = type === 'danger' ? 'badge-danger' : (type === 'warning' ? 'badge-warning' : 'badge-neutral');
 
@@ -163,7 +167,7 @@ export function alert(message, options = {}) {
                         <h3 id="sa-modal-title" class="sa-modal-title">${escapeHtml(title)}</h3>
                         ${badge ? `<span class="badge ${badgeClass} sa-modal-status-badge">${escapeHtml(badge)}</span>` : ''}
                     </div>
-                    <button type="button" class="sa-modal-close-btn" aria-label="Schließen">${ICONS.close}</button>
+                    <button type="button" class="sa-modal-close-btn" aria-label="${escapeHtml(closeAria)}">${ICONS.close}</button>
                 </div>
                 <div class="sa-modal-body" id="sa-modal-desc">
                     ${escapeHtml(message).replace(/\n/g, '<br>')}
@@ -223,9 +227,10 @@ export function alert(message, options = {}) {
  */
 export function prompt(message, defaultValue = '', options = {}) {
     return new Promise((resolve) => {
-        const title = options.title || 'Eingabe erforderlich';
-        const confirmText = options.confirmText || 'Speichern';
-        const cancelText = options.cancelText || 'Abbrechen';
+        const title = options.title || t('modal.prompt_title', {}, 'Eingabe erforderlich');
+        const confirmText = options.confirmText || t('common.save', {}, 'Speichern');
+        const cancelText = options.cancelText || t('common.cancel', {}, 'Abbrechen');
+        const closeAria = t('modal.close_aria', {}, 'Schließen');
         const placeholder = options.placeholder || '';
         const required = !!options.required;
 
@@ -244,7 +249,7 @@ export function prompt(message, defaultValue = '', options = {}) {
                         <span class="sa-modal-icon">${ICONS.info}</span>
                         <h3 id="sa-modal-title" class="sa-modal-title">${escapeHtml(title)}</h3>
                     </div>
-                    <button type="button" class="sa-modal-close-btn" aria-label="Schließen">${ICONS.close}</button>
+                    <button type="button" class="sa-modal-close-btn" aria-label="${escapeHtml(closeAria)}">${ICONS.close}</button>
                 </div>
                 <div class="sa-modal-body">
                     <p style="margin:0 0 0.5rem 0;">${escapeHtml(message)}</p>
@@ -509,7 +514,7 @@ export function initServerErrorModal() {
     const trigger = document.querySelector('[data-error-modal="true"]');
     if (trigger) {
         const code = (trigger.dataset.errorCode || '').trim();
-        const title = (trigger.dataset.errorTitle || 'Fehler').trim();
+        const title = (trigger.dataset.errorTitle || t('modal.error_default_title', {}, 'Fehler')).trim();
         const message = trigger.dataset.errorMessage || '';
         const severity = trigger.dataset.errorSeverity || 'danger';
         trigger.remove();
@@ -519,7 +524,7 @@ export function initServerErrorModal() {
                 type: severity,
                 title,
                 badge: code !== '' && code !== '0' ? `HTTP ${code}` : '',
-                confirmText: 'Verstanden'
+                confirmText: t('modal.understood', {}, 'Verstanden')
             });
         }
     }

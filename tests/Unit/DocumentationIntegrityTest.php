@@ -41,6 +41,7 @@ final class DocumentationIntegrityTest
         $this->testFolderTreeIsUpToDate();
         $this->testAllViewsComplyWithGuiGuidelines();
         $this->testCoreSecurityInvariants();
+        $this->testI18nLanguagePacksIntegrity();
 
         echo "[OK] DocumentationIntegrityTest: Alle {$this->assertions} Assertions erfolgreich bestanden." . PHP_EOL;
     }
@@ -572,6 +573,72 @@ final class DocumentationIntegrityTest
                 throw new RuntimeException("Security-Verstoß in '$cspRel': Unerlaubtes 'unsafe-inline' in script-src.");
             }
             $this->assertions++;
+        }
+    }
+
+    private function testI18nLanguagePacksIntegrity(): void
+    {
+        require_once $this->rootDir . '/app/Core/Autoloader.php';
+        \App\Core\Autoloader::register($this->rootDir);
+        \App\Core\LocaleRegistry::setBaseDir($this->rootDir . '/lang');
+
+        $installed = \App\Core\LocaleRegistry::all();
+        if (!isset($installed['de']) || !isset($installed['en'])) {
+            throw new RuntimeException("i18n-Integritätsfehler: Referenzpakete 'de' und 'en' müssen unter lang/ installiert sein.");
+        }
+        $this->assertions++;
+
+        $extractPlaceholders = static function (string $text): array {
+            $vars = [];
+            if (preg_match_all('/\{([a-zA-Z0-9_]+)(?:\s*,|\})/', $text, $m)) {
+                foreach ($m[1] as $varName) {
+                    $vars[$varName] = true;
+                }
+            }
+            $list = array_keys($vars);
+            sort($list);
+            return $list;
+        };
+
+        $refFlat = [];
+        foreach (\App\Core\LocaleRegistry::listDomains('de') as $domain) {
+            foreach (\App\Core\Translator::flattenCatalog(\App\Core\LocaleRegistry::loadDomain('de', $domain)) as $k => $v) {
+                $fullKey = $domain . '.' . $k;
+                if (trim($v) === '') {
+                    throw new RuntimeException("i18n-Integritätsfehler: Leerer Wert in lang/de/{$domain}.php für '{$fullKey}'.");
+                }
+                if (preg_match('/\b(Ihnen|Ihre|Ihrer|Ihren|Ihrem)\b/u', $v, $mSie)) {
+                    throw new RuntimeException("i18n-Integritätsfehler: Formelle Anrede '{$mSie[1]}' in lang/de/{$domain}.php ('{$fullKey}').");
+                }
+                $refFlat[$fullKey] = $v;
+                $this->assertions++;
+            }
+        }
+
+        foreach ($installed as $code => $manifest) {
+            if ($code === 'de' || !$manifest->strict) {
+                continue;
+            }
+            $locFlat = [];
+            foreach (\App\Core\LocaleRegistry::listDomains($code) as $domain) {
+                foreach (\App\Core\Translator::flattenCatalog(\App\Core\LocaleRegistry::loadDomain($code, $domain)) as $k => $v) {
+                    $locFlat[$domain . '.' . $k] = $v;
+                }
+            }
+            foreach ($refFlat as $fullKey => $refVal) {
+                if (!array_key_exists($fullKey, $locFlat) || trim($locFlat[$fullKey]) === '') {
+                    throw new RuntimeException("i18n-Integritätsfehler: Fehlender oder leerer Schlüssel '{$fullKey}' in lang/{$code}.");
+                }
+                if ($extractPlaceholders($refVal) !== $extractPlaceholders($locFlat[$fullKey])) {
+                    throw new RuntimeException("i18n-Integritätsfehler: Platzhalter-Abweichung für '{$fullKey}' in lang/{$code}.");
+                }
+                $this->assertions++;
+            }
+            foreach (array_keys($locFlat) as $extraKey) {
+                if (!array_key_exists($extraKey, $refFlat)) {
+                    throw new RuntimeException("i18n-Integritätsfehler: Verwaister Schlüssel '{$extraKey}' in lang/{$code}.");
+                }
+            }
         }
     }
 }

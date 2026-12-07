@@ -10,14 +10,9 @@ enum CiDriftStatus: string
     case ACCEPTED_AS_BASELINE = 'accepted_as_baseline';
     case REVERTED             = 'reverted';
 
-    public function label(): string
+    public function label(?string $locale = null): string
     {
-        return match ($this) {
-            self::DETECTED             => 'Erkannt (Offen)',
-            self::ACKNOWLEDGED         => 'In Prüfung',
-            self::ACCEPTED_AS_BASELINE => 'Als Baseline übernommen',
-            self::REVERTED             => 'Zurückgesetzt',
-        };
+        return \App\Core\Translator::trans('enums.ci_drift_status.label.' . $this->value, [], $locale);
     }
 
     public function badgeClass(): string

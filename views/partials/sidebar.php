@@ -15,7 +15,7 @@ $_resolvedNavGroups = $navigationGroups ?? navigation_groups();
                 <div class="brand-name">ServiceAnker</div>
             </div>
         </a>
-        <button type="button" class="sidebar-toggle-btn" id="sidebar-toggle-btn" aria-label="Sidebar einklappen" title="Navigation verkleinern">
+        <button type="button" class="sidebar-toggle-btn" id="sidebar-toggle-btn" aria-label="<?= _e('navigation.sidebar_collapse_aria') ?>" title="<?= _e('navigation.sidebar_collapse_title') ?>">
             <?= svg_icon('panel-left') ?>
         </button>
     </div>
@@ -41,9 +41,9 @@ $_resolvedNavGroups = $navigationGroups ?? navigation_groups();
 
     <?php if (has_visible_documentation()): ?>
         <div class="sidebar-footer">
-            <a href="/documentation" class="sidebar-footer-link" title="ServiceAnker Dokumentation">
+            <a href="/documentation" class="sidebar-footer-link" title="<?= _e('navigation.documentation_footer') ?>">
                 <span class="sidebar-footer-icon" aria-hidden="true"><?= svg_icon('book-open') ?></span>
-                <span class="sidebar-footer-text">ServiceAnker Dokumentation</span>
+                <span class="sidebar-footer-text"><?= _e('navigation.documentation_footer') ?></span>
             </a>
         </div>
     <?php endif; ?>

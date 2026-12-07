@@ -13,17 +13,9 @@ enum UserRole: string
     case ASSET_MANAGER = 'asset_manager';
     case ADMIN         = 'admin';
 
-    public function label(): string
+    public function label(?string $locale = null): string
     {
-        return match ($this) {
-            self::REQUESTER     => 'Melder',
-            self::AGENT         => 'Bearbeiter',
-            self::TEAMLEAD      => 'Teamleitung',
-            self::APPROVER      => 'Genehmiger',
-            self::REVISOR       => 'Prüfer',
-            self::ASSET_MANAGER => 'Inventarverwaltung',
-            self::ADMIN         => 'Administrator',
-        };
+        return \App\Core\Translator::trans('enums.user_role.label.' . $this->value, [], $locale);
     }
 
     public function isReadOnly(): bool

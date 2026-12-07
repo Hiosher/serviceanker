@@ -13,6 +13,7 @@ final class RevisorReadOnlyMiddleware implements MiddlewareInterface
 
     private const ALLOWED_EXACT_POST_PATHS = [
         '/logout',
+        '/locale',
         '/reports/export',
         '/profile/password',
         '/profile/mfa/enable',

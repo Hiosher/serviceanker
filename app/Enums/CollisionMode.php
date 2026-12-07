@@ -8,11 +8,8 @@ enum CollisionMode: string
     case VIEWING = 'viewing';
     case TYPING  = 'typing';
 
-    public function label(): string
+    public function label(?string $locale = null): string
     {
-        return match ($this) {
-            self::VIEWING => 'betrachtet dieses Ticket',
-            self::TYPING  => 'verfasst gerade eine Antwort oder Statusänderung',
-        };
+        return \App\Core\Translator::trans('enums.collision_mode.label.' . $this->value, [], $locale);
     }
 }

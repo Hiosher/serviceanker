@@ -1,14 +1,23 @@
 <?php
 /**
  * @var \App\Models\User $user
+ * @var string|null $activeLocale
+ * @var array<string, \App\DTOs\LocaleManifestDto>|null $enabledLocaleManifests
  */
 $rawTheme = (string) ($_COOKIE['serviceanker_theme'] ?? 'system');
 $currentTheme = in_array($rawTheme, ['system', 'light', 'dark'], true) ? $rawTheme : 'system';
 $themeLabels = [
-    'system' => 'Systemstandard (Automatisch)',
-    'light'  => 'Heller Modus',
-    'dark'   => 'Dunkler Modus',
+    'system' => __('common.topbar.theme_system_badge'),
+    'light'  => __('common.topbar.theme_light_badge'),
+    'dark'   => __('common.topbar.theme_dark_badge'),
 ];
+$resolvedLocale = (string) ($activeLocale ?? \App\Core\LocaleContext::current());
+$resolvedManifests = is_array($enabledLocaleManifests ?? null) && $enabledLocaleManifests !== []
+    ? $enabledLocaleManifests
+    : [\App\Core\LocaleContext::manifest($resolvedLocale)];
+$activeLocaleManifest = $resolvedManifests[$resolvedLocale] ?? \App\Core\LocaleContext::manifest($resolvedLocale);
+$firstDefaultManifest = reset($resolvedManifests) ?: $activeLocaleManifest;
+$resolvedRoleDisplay = \App\Enums\UserRole::tryFrom($user->role->value)?->label() ?? $user->roleName;
 ?>
 <div class="card mb-lg">
     <div class="card-header flex-between">
@@ -17,171 +26,208 @@ $themeLabels = [
         </div>
         <div class="badge-list">
             <?php if ($user->isManagedExternally()): ?>
-                <span class="badge badge-primary" title="Über zentralen Verzeichnisdienst verwaltet">LDAP / AD</span>
+                <span class="badge badge-primary" title="<?= _e('common.profile.external_account_title') ?>"><?= _e('common.profile.external_account_badge') ?></span>
             <?php else: ?>
-                <span class="badge badge-neutral">Lokales Konto</span>
+                <span class="badge badge-neutral"><?= _e('common.profile.local_account_badge') ?></span>
             <?php endif; ?>
 
-            <span class="badge badge-permission"><?= e($user->roleName) ?></span>
+            <span class="badge badge-permission"><?= e($resolvedRoleDisplay) ?></span>
 
             <?php if ($user->mustChangePassword): ?>
-                <span class="badge badge-danger">Kennwortänderung erforderlich</span>
+                <span class="badge badge-danger"><?= _e('common.profile.must_change_pw_badge') ?></span>
             <?php endif; ?>
         </div>
     </div>
 
     <div class="card-body">
         <fieldset class="profile-fieldset">
-            <legend class="profile-legend">Benutzerinformationen</legend>
+            <legend class="profile-legend"><?= _e('common.profile.user_info_legend') ?></legend>
 
             <div class="grid-two-col">
                 <div class="form-group">
-                    <label>Vollständiger Name</label>
+                    <label><?= _e('common.profile.full_name') ?></label>
                     <input type="text" class="form-control" value="<?= e($user->fullName()) ?>" disabled>
                 </div>
                 <div class="form-group">
-                    <label>E-Mail-Adresse</label>
+                    <label><?= _e('common.profile.email') ?></label>
                     <input type="email" class="form-control" value="<?= e($user->email) ?>" disabled>
                 </div>
             </div>
 
             <div class="grid-two-col mt-md">
                 <div class="form-group">
-                    <label>Abteilung / Kostenstelle</label>
+                    <label><?= _e('common.profile.department') ?></label>
                     <input type="text" class="form-control" value="<?= e($user->department ?? '–') ?>" disabled>
                 </div>
                 <div class="form-group">
-                    <label>Telefon</label>
+                    <label><?= _e('common.profile.phone') ?></label>
                     <input type="text" class="form-control" value="<?= e($user->phone ?? '–') ?>" disabled>
                 </div>
             </div>
 
             <div class="grid-two-col mt-md">
                 <div class="form-group">
-                    <label>Rolle</label>
-                    <input type="text" class="form-control" value="<?= e($user->roleName) ?>" disabled>
+                    <label><?= _e('common.profile.role') ?></label>
+                    <input type="text" class="form-control" value="<?= e($resolvedRoleDisplay) ?>" disabled>
                 </div>
                 <div class="form-group">
-                    <label>Konto erstellt am</label>
-                    <input type="text" class="form-control" value="<?= e(\App\Core\View::formatLocal($user->createdAt)) ?>" disabled>
+                    <label><?= _e('common.profile.created_at') ?></label>
+                    <input type="text" class="form-control" value="<?= e(format_datetime($user->createdAt, true)) ?>" disabled>
                 </div>
             </div>
             <p class="text-muted text-xs mt-md mb-0">
-                Stammdaten können von deinem Systemadministrator unter <em>Administration &rarr; Benutzer</em> angepasst werden.
+                <?= _e('common.profile.master_data_hint_prefix') ?> <em><?= _e('common.profile.master_data_hint_path') ?></em> <?= _e('common.profile.master_data_hint_suffix') ?>
             </p>
         </fieldset>
 
         <fieldset class="profile-fieldset">
-            <legend class="profile-legend">Erscheinungsbild &amp; Darstellung (Design-Modus)</legend>
+            <legend class="profile-legend"><?= _e('common.profile.appearance_legend') ?></legend>
 
             <div class="profile-section-row">
                 <div>
                     <div class="profile-status-line mb-xs">
-                        <strong>Aktiver Modus:</strong>
+                        <strong><?= _e('common.profile.active_mode') ?></strong>
                         <span class="badge badge-primary" id="profile-theme-active-badge"><?= e($themeLabels[$currentTheme] ?? $themeLabels['system']) ?></span>
                     </div>
                     <p class="text-muted text-sm mb-0">
-                        Wähle zwischen dem automatischen Systemstandard deines Betriebssystems, dem hellen oder dem abgedunkelten Slate-Dark-Modus. Die Einstellung wird sofort ohne Neuladen übernommen.
+                        <?= _e('common.profile.appearance_desc') ?>
                     </p>
                 </div>
                 <div>
-                    <div class="theme-segmented-control theme-segmented-control-lg" role="group" aria-label="Darstellungsmodus wählen">
+                    <div class="theme-segmented-control theme-segmented-control-lg" role="group" aria-label="<?= _e('common.profile.appearance_select_aria') ?>">
                         <button type="button" class="theme-segment-btn<?= $currentTheme === 'system' ? ' is-active' : '' ?>" data-theme-set="system" aria-pressed="<?= $currentTheme === 'system' ? 'true' : 'false' ?>">
                             <?= svg_icon('workstation') ?>
-                            <span>System</span>
+                            <span><?= _e('common.topbar.theme_system') ?></span>
                         </button>
                         <button type="button" class="theme-segment-btn<?= $currentTheme === 'light' ? ' is-active' : '' ?>" data-theme-set="light" aria-pressed="<?= $currentTheme === 'light' ? 'true' : 'false' ?>">
                             <?= svg_icon('sun') ?>
-                            <span>Hell</span>
+                            <span><?= _e('common.topbar.theme_light') ?></span>
                         </button>
                         <button type="button" class="theme-segment-btn<?= $currentTheme === 'dark' ? ' is-active' : '' ?>" data-theme-set="dark" aria-pressed="<?= $currentTheme === 'dark' ? 'true' : 'false' ?>">
                             <?= svg_icon('moon') ?>
-                            <span>Dunkel</span>
+                            <span><?= _e('common.topbar.theme_dark') ?></span>
                         </button>
                     </div>
                 </div>
             </div>
         </fieldset>
 
+        <?php if (count($resolvedManifests) > 1): ?>
+            <fieldset class="profile-fieldset">
+                <legend class="profile-legend"><?= _e('common.profile.language_legend') ?></legend>
+
+                <div class="profile-section-row">
+                    <div>
+                        <div class="profile-status-line mb-xs">
+                            <strong><?= _e('common.profile.active_language') ?></strong>
+                            <span class="badge badge-primary"><?= e($activeLocaleManifest->nativeName) ?> (<?= e(strtoupper($activeLocaleManifest->code)) ?>)</span>
+                        </div>
+                        <p class="text-muted text-sm mb-0">
+                            <?= _e('common.profile.language_desc') ?>
+                        </p>
+                    </div>
+                    <div>
+                        <form method="post" action="/locale" class="profile-locale-form">
+                            <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                            <input type="hidden" name="return_to" value="/profile">
+                            <select name="locale" id="profile-locale-select" class="form-control" aria-label="<?= _e('common.topbar.language_aria') ?>">
+                                <option value="default"<?= $user->locale === null ? ' selected' : '' ?>>
+                                    <?= _e('common.profile.language_follow_default', ['language' => $firstDefaultManifest->nativeName]) ?>
+                                </option>
+                                <?php foreach ($resolvedManifests as $locManifest): ?>
+                                    <option value="<?= e($locManifest->code) ?>"<?= $user->locale === $locManifest->code ? ' selected' : '' ?>>
+                                        <?= e($locManifest->nativeName) ?> (<?= e(strtoupper($locManifest->code)) ?>)
+                                    </option>
+                                <?php endforeach; ?>
+                            </select>
+                            <button type="submit" class="btn btn-secondary">
+                                <?= svg_icon('globe') ?> <?= _e('common.profile.language_save_btn') ?>
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            </fieldset>
+        <?php endif; ?>
+
         <fieldset class="profile-fieldset">
-            <legend class="profile-legend">Zwei-Faktor-Authentifizierung (MFA / TOTP)</legend>
+            <legend class="profile-legend"><?= _e('common.profile.mfa_legend') ?></legend>
 
             <div class="profile-section-row">
                 <div>
-                    <div class="d-flex align-items-center gap-2 mb-xs">
-                        <strong>Status:</strong>
+                    <div class="profile-status-line mb-xs">
+                        <strong><?= _e('common.profile.status_label') ?></strong>
                         <?php if ($user->totpEnabled): ?>
-                            <span class="badge badge-success">Aktiviert</span>
+                            <span class="badge badge-success"><?= _e('common.enabled') ?></span>
                         <?php else: ?>
-                            <span class="badge badge-neutral">Deaktiviert</span>
+                            <span class="badge badge-neutral"><?= _e('common.disabled') ?></span>
                         <?php endif; ?>
                     </div>
                     <p class="text-muted text-sm mb-0">
-                        <?= $user->totpEnabled ? 'Dein Benutzerkonto ist durch zeitbasierte Einmalkennwörter (RFC 6238) geschützt.' : 'Aktiviere TOTP-Einmalkennwörter für erhöhte Kontosicherheit.' ?>
+                        <?= $user->totpEnabled ? _e('common.profile.mfa_enabled_desc') : _e('common.profile.mfa_disabled_desc') ?>
                     </p>
                 </div>
                 <div>
                     <a href="/profile/mfa" class="btn btn-secondary">
-                        <?= svg_icon('shield') ?> <?= $user->totpEnabled ? 'MFA & Notfall-Codes verwalten' : 'MFA jetzt einrichten' ?>
+                        <?= svg_icon('shield') ?> <?= $user->totpEnabled ? _e('common.profile.mfa_manage_btn') : _e('common.profile.mfa_setup_btn') ?>
                     </a>
                 </div>
             </div>
         </fieldset>
 
         <fieldset class="profile-fieldset">
-            <legend class="profile-legend">E-Mail-Benachrichtigungen</legend>
+            <legend class="profile-legend"><?= _e('common.profile.notifications_legend') ?></legend>
 
             <div class="profile-section-row">
                 <div>
-                    <div class="d-flex align-items-center gap-2 mb-xs">
-                        <strong>Steuerung:</strong>
-                        <span class="badge badge-primary">Modular nach Modul &amp; Ereignis</span>
+                    <div class="profile-status-line mb-xs">
+                        <strong><?= _e('common.profile.notifications_control') ?></strong>
+                        <span class="badge badge-primary"><?= _e('common.profile.notifications_badge') ?></span>
                     </div>
                     <p class="text-muted text-sm mb-0">
-                        Passe deine Benachrichtigungen an (z. B. nur Notfälle, Zuweisungen an mich oder vollständiger Feed) oder schalte Routine-Mails stumm.
+                        <?= _e('common.profile.notifications_desc') ?>
                     </p>
                 </div>
                 <div>
                     <a href="/profile/notifications" class="btn btn-secondary">
-                        <?= svg_icon('bell') ?> Benachrichtigungen anpassen
+                        <?= svg_icon('bell') ?> <?= _e('common.profile.notifications_btn') ?>
                     </a>
                 </div>
             </div>
         </fieldset>
 
         <fieldset class="profile-fieldset">
-            <legend class="profile-legend">Genehmigungs-Stellvertretung</legend>
+            <legend class="profile-legend"><?= _e('common.profile.deputies_legend') ?></legend>
 
             <div class="profile-section-row">
                 <div>
-                    <div class="d-flex align-items-center gap-2 mb-xs">
-                        <strong>Vertretung:</strong>
-                        <span class="badge badge-primary">Revisionssicher protokolliert</span>
+                    <div class="profile-status-line mb-xs">
+                        <strong><?= _e('common.profile.deputies_label') ?></strong>
+                        <span class="badge badge-primary"><?= _e('common.profile.deputies_badge') ?></span>
                     </div>
                     <p class="text-muted text-sm mb-0">
-                        Hinterlege Kollegen als Stellvertreter für Urlaubs- oder Abwesenheitszeiten, um Genehmigungen und Freigaben unterbrechungsfrei entscheiden zu lassen.
+                        <?= _e('common.profile.deputies_desc') ?>
                     </p>
                 </div>
                 <div>
                     <a href="/profile/deputies" class="btn btn-secondary">
-                        <?= svg_icon('shield') ?> Stellvertreter verwalten
+                        <?= svg_icon('shield') ?> <?= _e('common.profile.deputies_btn') ?>
                     </a>
                 </div>
             </div>
         </fieldset>
 
         <fieldset class="profile-fieldset">
-            <legend class="profile-legend">Kennwort ändern</legend>
+            <legend class="profile-legend"><?= _e('common.profile.password_legend') ?></legend>
 
             <?php if ($user->isManagedExternally()): ?>
                 <div class="alert alert-info mb-0">
                     <?= svg_icon('lock') ?>
-                    <span>Dieses Benutzerkonto wird über einen externen Verzeichnisdienst (LDAP / Active Directory) authentifiziert. Bitte ändere dein Kennwort über deine zentrale IT-Infrastruktur.</span>
+                    <span><?= _e('common.profile.password_external_notice') ?></span>
                 </div>
             <?php else: ?>
                 <?php if ($user->mustChangePassword): ?>
                     <div class="alert alert-warning mb-md">
-                        <strong>Sicherheitshinweis:</strong> Für dein Konto wurde eine Kennwortänderung angefordert. Bitte vergib ein neues, sicheres Kennwort.
+                        <strong><?= _e('common.profile.password_warning_prefix') ?></strong> <?= _e('common.profile.password_warning_text') ?>
                     </div>
                 <?php endif; ?>
 
@@ -189,24 +235,24 @@ $themeLabels = [
                     <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
 
                     <div class="form-group mb-md">
-                        <label for="current_password">Aktuelles Kennwort *</label>
-                        <input type="password" id="current_password" name="current_password" class="form-control" required autocomplete="current-password" placeholder="Dein bisheriges Kennwort">
+                        <label for="current_password"><?= _e('common.profile.current_password') ?></label>
+                        <input type="password" id="current_password" name="current_password" class="form-control" required autocomplete="current-password" placeholder="<?= _e('common.profile.current_password_ph') ?>">
                     </div>
 
                     <div class="grid-two-col mb-md">
                         <div class="form-group">
-                            <label for="new_password">Neues Kennwort *</label>
-                            <input type="password" id="new_password" name="new_password" class="form-control" required minlength="8" autocomplete="new-password" placeholder="Mindestens 8 Zeichen">
+                            <label for="new_password"><?= _e('common.profile.new_password') ?></label>
+                            <input type="password" id="new_password" name="new_password" class="form-control" required minlength="8" autocomplete="new-password" placeholder="<?= _e('common.profile.new_password_ph') ?>">
                         </div>
                         <div class="form-group">
-                            <label for="new_password_confirmation">Neues Kennwort wiederholen *</label>
-                            <input type="password" id="new_password_confirmation" name="new_password_confirmation" class="form-control" required minlength="8" autocomplete="new-password" placeholder="Kennwort wiederholen">
+                            <label for="new_password_confirmation"><?= _e('common.profile.confirm_password') ?></label>
+                            <input type="password" id="new_password_confirmation" name="new_password_confirmation" class="form-control" required minlength="8" autocomplete="new-password" placeholder="<?= _e('common.profile.confirm_password_ph') ?>">
                         </div>
                     </div>
 
                     <div class="flex-end">
                         <button type="submit" class="btn btn-primary">
-                            <?= svg_icon('check') ?> Kennwort aktualisieren
+                            <?= svg_icon('check') ?> <?= _e('common.profile.update_password_btn') ?>
                         </button>
                     </div>
                 </form>
