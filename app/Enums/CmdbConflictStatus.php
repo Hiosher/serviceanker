@@ -10,14 +10,9 @@ enum CmdbConflictStatus: string
     case RESOLVED_REMOTE = 'resolved_remote';
     case IGNORED = 'ignored';
 
-    public function label(): string
+    public function label(?string $locale = null): string
     {
-        return match ($this) {
-            self::OPEN => 'Offen',
-            self::RESOLVED_LOCAL => 'ServiceAnker gewinnt (Lokal)',
-            self::RESOLVED_REMOTE => 'Quellsystem gewinnt (Remote)',
-            self::IGNORED => 'Ignoriert',
-        };
+        return \App\Core\Translator::trans('enums.cmdb_conflict_status.label.' . $this->value, [], $locale);
     }
 }
 

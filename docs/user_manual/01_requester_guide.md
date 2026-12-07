@@ -61,6 +61,7 @@ Nach der Anmeldung empfängt dich dein persönliches Dashboard:
 Über das Profil-Menü oben rechts (`/profile`, `ProfileController`):
 * **Stammdaten einsehen:** Benutzername, Vor- und Nachname, E-Mail-Adresse und zugewiesene Organisationseinheit.
 * **Darstellungsmodus umschalten (System / Hell / Dunkel):** Direkt im aufgeklappten Benutzer-Dropdown oben rechts sowie unter *„Mein Profil“* kannst du über den 3-Wege-Schalter zwischen **System** (automatische Anpassung an dein Betriebssystem), **Hell** und **Dunkel** (augenschonender Slate-Dark-Modus) wählen. Die Umschaltung erfolgt sofort ohne Neuladen der Seite.
+* **Sprache wechseln (`LocaleController`, `/locale`):** Sind mehrere Sprachen freigegeben, kannst du im Benutzer-Dropdown, unter *„Mein Profil → Sprache & Region“* sowie auf Gast- und Anmeldeseiten jederzeit deine bevorzugte Anzeigesprache auswählen.
 * **Passwort ändern:** Gib dein aktuelles Kennwort sowie das gewünschte neue Kennwort ein (Mindestlänge und Komplexitätsvorgaben beachten).
 
 ### 1.4 Zwei-Faktor-Authentifizierung (MFA / TOTP) einrichten (`ProfileMfaController`, `/profile/mfa`)

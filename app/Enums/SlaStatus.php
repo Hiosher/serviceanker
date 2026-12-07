@@ -11,15 +11,9 @@ enum SlaStatus: string
     case BREACHED = 'breached';
     case MET      = 'met';
 
-    public function label(): string
+    public function label(?string $locale = null): string
     {
-        return match ($this) {
-            self::ON_TRACK => 'Im Zeitplan',
-            self::PAUSED   => 'Pausiert',
-            self::WARNING  => 'Warnstufe',
-            self::BREACHED => 'Frist überschritten',
-            self::MET      => 'Eingehalten',
-        };
+        return \App\Core\Translator::trans('enums.sla_status.label.' . $this->value, [], $locale);
     }
 
     public function badgeClass(): string

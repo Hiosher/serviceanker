@@ -10,14 +10,9 @@ enum CiStatus: string
     case MAINTENANCE    = 'maintenance';
     case DECOMMISSIONED = 'decommissioned';
 
-    public function label(): string
+    public function label(?string $locale = null): string
     {
-        return match ($this) {
-            self::OPERATIONAL    => 'In Betrieb',
-            self::DEGRADED       => 'Eingeschränkt',
-            self::MAINTENANCE    => 'Wartung',
-            self::DECOMMISSIONED => 'Außer Betrieb',
-        };
+        return \App\Core\Translator::trans('enums.ci_status.label.' . $this->value, [], $locale);
     }
 
     public function badgeClass(): string

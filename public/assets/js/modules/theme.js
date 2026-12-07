@@ -1,3 +1,5 @@
+import { t } from './i18n.js';
+
 /**
  * Verwaltet den dreistufigen Darstellungsmodus (System / Hell / Dunkel).
  * - Synchronisiert Präferenz zwischen LocalStorage und First-Party-Cookie (Zero-FOUC beim Server-Render)
@@ -38,9 +40,9 @@ function updateThemeControls(activeTheme) {
     const badgeEl = document.getElementById('profile-theme-active-badge');
     if (badgeEl) {
         const labels = {
-            system: 'Systemstandard (Automatisch)',
-            light: 'Heller Modus',
-            dark: 'Dunkler Modus'
+            system: t('theme.system', {}, 'Systemstandard (Automatisch)'),
+            light: t('theme.light', {}, 'Heller Modus'),
+            dark: t('theme.dark', {}, 'Dunkler Modus')
         };
         badgeEl.textContent = labels[activeTheme] || labels.system;
     }

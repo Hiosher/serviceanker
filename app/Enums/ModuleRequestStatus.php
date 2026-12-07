@@ -9,13 +9,9 @@ enum ModuleRequestStatus: string
     case APPROVED = 'approved';
     case REJECTED = 'rejected';
 
-    public function label(): string
+    public function label(?string $locale = null): string
     {
-        return match ($this) {
-            self::PENDING  => 'Ausstehend (Vier-Augen-Prüfung)',
-            self::APPROVED => 'Genehmigt',
-            self::REJECTED => 'Abgelehnt',
-        };
+        return \App\Core\Translator::trans('enums.module_request_status.label.' . $this->value, [], $locale);
     }
 
     public function badgeClass(): string

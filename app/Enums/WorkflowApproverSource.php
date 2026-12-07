@@ -12,15 +12,8 @@ enum WorkflowApproverSource: string
     case CUSTOM_GROUP = 'custom_group';
     case LDAP_GROUP = 'ldap_group';
 
-    public function label(): string
+    public function label(?string $locale = null): string
     {
-        return match ($this) {
-            self::ROLE => 'Rolle (RBAC)',
-            self::CI_OWNER => 'CI-Dataowner aus CMDB',
-            self::USER => 'Fester Benutzer',
-            self::IRM_POSITION => 'IRM-Stelle (Organisatorische Stelle)',
-            self::CUSTOM_GROUP => 'Berechtigungsgruppe (ServiceAnker)',
-            self::LDAP_GROUP => 'LDAP-Gruppe',
-        };
+        return \App\Core\Translator::trans('enums.workflow_approver_source.label.' . $this->value, [], $locale);
     }
 }

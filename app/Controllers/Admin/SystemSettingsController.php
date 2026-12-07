@@ -17,6 +17,7 @@ use App\DTOs\SaveAppearanceSettingsDto;
 use App\DTOs\SaveHttpsEnforcementDto;
 use App\DTOs\SaveSslCertificateDto;
 use App\DTOs\TicketStateMachineConfigDto;
+use App\DTOs\UpdateLocalizationSettingsDto;
 use App\Enums\ColorScheme;
 use App\Enums\DeploymentEnvironment;
 use App\Enums\ModuleRequestStatus;
@@ -30,6 +31,7 @@ use App\Services\ColorSchemeService;
 use App\Services\CsatService;
 use App\Services\DatabaseGrantGeneratorService;
 use App\Services\DocumentationVisibilityService;
+use App\Services\LocaleService;
 use App\Services\MaintenanceModeService;
 use App\Services\ModuleManagementService;
 use App\Services\SslCertificateService;
@@ -46,6 +48,7 @@ final class SystemSettingsController
     private AppProcurementPdfService $procurementPdfService;
     private ColorSchemeService $colorSchemeService;
     private DocumentationVisibilityService $documentationVisibilityService;
+    private LocaleService $localeService;
     private ?IrmRepository $irmRepository;
 
     public function __construct(
@@ -61,6 +64,7 @@ final class SystemSettingsController
         ?IrmRepository $irmRepository = null,
         ?ColorSchemeService $colorSchemeService = null,
         ?DocumentationVisibilityService $documentationVisibilityService = null,
+        ?LocaleService $localeService = null,
     ) {
         $this->systemHealthService            = $systemHealthService ?? new SystemHealthService();
         $this->maintenanceService             = $maintenanceService ?? new MaintenanceModeService(null, $auditLogger);
@@ -69,6 +73,7 @@ final class SystemSettingsController
         $this->procurementPdfService          = $procurementPdfService ?? new AppProcurementPdfService();
         $this->colorSchemeService             = $colorSchemeService ?? new ColorSchemeService();
         $this->documentationVisibilityService = $documentationVisibilityService ?? new DocumentationVisibilityService(null, null, $this->moduleService, $auditLogger);
+        $this->localeService                  = $localeService ?? new LocaleService();
         if ($ticketStateMachine !== null) {
             $this->ticketStateMachine = $ticketStateMachine;
         } else {
@@ -187,6 +192,8 @@ final class SystemSettingsController
 
         $procurementPdfSettings = $this->procurementPdfService->getPdfSettings();
         $appearanceSettings     = $this->colorSchemeService->getSettings();
+        $localizationSettings   = $this->localeService->getSettings();
+        $localeCoverageStats    = $this->localeService->getLocaleCoverageStats();
 
         try {
             $docVisibilityItems = $this->documentationVisibilityService->getConfigurableItems();
@@ -222,6 +229,8 @@ final class SystemSettingsController
             'activeTab'                   => in_array($activeTab, $allowedTabs, true) ? $activeTab : 'system',
             'procurementPdfSettings'      => $procurementPdfSettings,
             'appearanceSettings'          => $appearanceSettings,
+            'localizationSettings'        => $localizationSettings,
+            'localeCoverageStats'         => $localeCoverageStats,
             'colorSchemeCases'            => ColorScheme::cases(),
             'dbInfo'                      => $migrationService->getMaskedActiveDatabaseInfo(),
             'dbHardening'                 => $this->grantGeneratorService->getHardeningStatus(),
@@ -870,5 +879,39 @@ final class SystemSettingsController
         }
 
         Response::redirect('/admin/settings?tab=appearance');
+    }
+
+    /**
+     * Speichert die globale Sprach- und Lokalisierungskonfiguration der Instanz (F-074).
+     */
+    public function saveLocalization(Request $request): void
+    {
+        $userId = (int) Session::get('user_id', 0);
+
+        $defaultLocale = trim((string) $request->input('default_locale', 'de'));
+        $rawEnabled    = $request->post('enabled_locales', []);
+        $enabledList   = is_array($rawEnabled)
+            ? array_values(array_map(static fn(mixed $v): string => trim((string) $v), $rawEnabled))
+            : [];
+        $detectBrowser = in_array((string) $request->input('detect_browser_locale', '0'), ['1', 'true', 'on', 'yes'], true);
+
+        try {
+            $this->localeService->updateSettings(new UpdateLocalizationSettingsDto(
+                defaultLocale:       $defaultLocale,
+                enabledLocales:      $enabledList,
+                detectBrowserLocale: $detectBrowser,
+                actorUserId:         $userId,
+                ipAddress:           $request->ip(),
+                userAgent:           $request->userAgent(),
+            ));
+
+            Session::flash('success', \App\Core\Translator::trans('common.localization_settings_saved'));
+        } catch (ValidationException $e) {
+            Session::flash('error', $e->getMessage());
+        } catch (Throwable $e) {
+            Session::flash('error', \App\Core\Translator::trans('common.localization_settings_error', ['message' => $e->getMessage()]));
+        }
+
+        Response::redirect('/admin/settings?tab=system');
     }
 }

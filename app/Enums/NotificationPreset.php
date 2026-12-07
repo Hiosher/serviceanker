@@ -15,26 +15,14 @@ enum NotificationPreset: string
     case NONE        = 'none';
     case CUSTOM      = 'custom';
 
-    public function label(): string
+    public function label(?string $locale = null): string
     {
-        return match ($this) {
-            self::URGENT_ONLY => 'Nur Notfälle & Zuweisungen',
-            self::MY_WORK     => 'Standard (Meine Vorgänge)',
-            self::ALL         => 'Vollständiger Feed (Alles)',
-            self::NONE        => 'Keine E-Mails (Stumm)',
-            self::CUSTOM      => 'Individuell angepasst',
-        };
+        return \App\Core\Translator::trans('enums.notification_preset.label.' . $this->value, [], $locale);
     }
 
-    public function description(): string
+    public function description(?string $locale = null): string
     {
-        return match ($this) {
-            self::URGENT_ONLY => 'Empfohlen für 2nd/3rd-Level: Nur Zuweisungen an mich, SLA-Eskalationen, Genehmigungsanträge und Major Incidents.',
-            self::MY_WORK     => 'Empfohlen für aktive Bearbeiter: Alle Vorgänge, bei denen ich Bearbeiter, Melder oder Genehmiger bin.',
-            self::ALL         => 'Alle Benachrichtigungen inklusive Center-Transfers und Statusänderungen aktivieren.',
-            self::NONE        => 'E-Mail-Benachrichtigungen vollständig deaktivieren (außer sicherheitsrelevante System-Mails).',
-            self::CUSTOM      => 'Benutzerdefinierte Auswahl einzelner Benachrichtigungs-Ereignisse.',
-        };
+        return \App\Core\Translator::trans('enums.notification_preset.description.' . $this->value, [], $locale);
     }
 }
 

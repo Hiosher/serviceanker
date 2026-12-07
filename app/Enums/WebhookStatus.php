@@ -10,14 +10,9 @@ enum WebhookStatus: string
     case SUCCESS = 'success';
     case FAILED  = 'failed';
 
-    public function label(): string
+    public function label(?string $locale = null): string
     {
-        return match ($this) {
-            self::QUEUED  => 'In Warteschlange',
-            self::SENDING => 'Wird übertragen',
-            self::SUCCESS => 'Erfolgreich',
-            self::FAILED  => 'Fehlgeschlagen',
-        };
+        return \App\Core\Translator::trans('enums.webhook_status.label.' . $this->value, [], $locale);
     }
 
     public function badgeClass(): string

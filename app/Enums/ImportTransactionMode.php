@@ -8,19 +8,13 @@ enum ImportTransactionMode: string
     case ROLLBACK_ON_ERROR = 'rollback_on_error';
     case SKIP_ERRORS = 'skip_errors';
 
-    public function label(): string
+    public function label(?string $locale = null): string
     {
-        return match ($this) {
-            self::ROLLBACK_ON_ERROR => 'Strikte Transaktion (All-or-Nothing / Rollback bei Fehlern)',
-            self::SKIP_ERRORS => 'Fehlerhafte Zeilen überspringen (Best-Effort mit Fehlerprotokoll)',
-        };
+        return \App\Core\Translator::trans('enums.import_transaction_mode.label.' . $this->value, [], $locale);
     }
 
-    public function description(): string
+    public function description(?string $locale = null): string
     {
-        return match ($this) {
-            self::ROLLBACK_ON_ERROR => 'Bricht den gesamten Import ab und stellt den Ursprungszustand wieder her, sobald mindestens ein Datensatz fehlerhaft ist (Standard).',
-            self::SKIP_ERRORS => 'Importiert alle validen Datensätze und erzeugt eine herunterladbare Fehler-Datei mit den abgewiesenen Zeilen.',
-        };
+        return \App\Core\Translator::trans('enums.import_transaction_mode.description.' . $this->value, [], $locale);
     }
 }

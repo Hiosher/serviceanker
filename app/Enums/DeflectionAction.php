@@ -10,13 +10,8 @@ enum DeflectionAction: string
     case INCIDENT_CREATED = 'incident_created';
     case ABANDONED        = 'abandoned';
 
-    public function label(): string
+    public function label(?string $locale = null): string
     {
-        return match ($this) {
-            self::RESOLVED_BY_KB   => 'Gelöst durch Wissensdatenbank (Deflected)',
-            self::SERVICE_SELECTED => 'Katalog-Service ausgewählt',
-            self::INCIDENT_CREATED => 'Störungsmeldung eröffnet (Incident)',
-            self::ABANDONED        => 'Suche ohne Aktion abgebrochen',
-        };
+        return \App\Core\Translator::trans('enums.deflection_action.label.' . $this->value, [], $locale);
     }
 }

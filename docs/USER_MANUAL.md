@@ -150,6 +150,7 @@ Hast du dein Kennwort vergessen, kannst du es selbstständig zurücksetzen:
 Unter **Mein Profil** (`/profile`, `ProfileController`) sowie direkt im Benutzer-Dropdown oben rechts:
 * **Stammdaten:** Hier siehst du deinen Benutzernamen, deine E-Mail-Adresse, deine zugewiesene Rolle sowie deine Organisationsposition.
 * **Erscheinungsbild & Darstellung (System / Hell / Dunkel):** Über den dreistufigen Umschalter im aufgeklappten Benutzer-Menü oben rechts oder im Abschnitt *„Erscheinungsbild & Darstellung“* unter `/profile` wechselst du verzögerungsfrei ohne Seiten-Reload zwischen **System** (Standard – folgt automatisch der Hell-/Dunkel-Einstellung deines Betriebssystems), **Hell** und **Dunkel** (kontraststarkes Slate-Dark-Theme). Druckansichten und PDF-Dossiers werden automatisch immer im hellen Drucklayout ausgegeben.
+* **Anzeigesprache wechseln (`LocaleController`, `POST /locale`):** Sofern mehrere Sprachen in der Instanz freigegeben sind, kannst du deine persönliche Anzeigesprache direkt im Benutzer-Dropdown, unter *„Mein Profil → Sprache & Region“*, auf der Anmeldeseite oder im Demo-Banner umschalten. Die Auswahl wird für angemeldete Konten dauerhaft gespeichert (im Demo- und Prüfmodus isoliert per Session/Cookie).
 * **Kennwort ändern:** Gib dein aktuelles Kennwort und zweimal das neue Kennwort ein. Das Kennwort muss den betrieblichen Komplexitätsanforderungen genügen.
 
 ### 1.3.1 Zwei-Faktor-Authentifizierung (MFA / TOTP) einrichten
@@ -202,6 +203,7 @@ Zur Orientierung für Anwender und Entwickler bildet die folgende Übersicht die
 | **Anmeldung & Authentifizierung** | `/login`, `/logout` | `AuthController` | Alle Benutzer |
 | **Kennwort-Zurücksetzen** | `/password-reset` | `PasswordResetController` | Alle Benutzer |
 | **Persönliches Profil** | `/profile` | `ProfileController` | Alle Benutzer |
+| **Sprachwechsel & Frontend-Katalog** | `/locale`, `/i18n/{locale}.js` | `LocaleController` | Alle Benutzer & Gäste |
 | **Zwei-Faktor-Authentifizierung (MFA / TOTP)** | `/profile/mfa` | `ProfileMfaController` | Alle Benutzer |
 | **Benachrichtigungs-Präferenzen** | `/profile/notifications` | `ProfileNotificationController` | Alle Benutzer |
 | **Stellvertreter-Verwaltung (Freigaben)** | `/profile/deputies` | `ProfileDeputyController` | Alle Benutzer |

@@ -13,14 +13,9 @@ enum ChangeCategory: string
     case MAINTENANCE     = 'maintenance';
     case EMERGENCY_PATCH = 'emergency_patch';
 
-    public function label(): string
+    public function label(?string $locale = null): string
     {
-        return match ($this) {
-            self::RELEASE         => 'Release',
-            self::UPDATE          => 'Update',
-            self::MAINTENANCE     => 'Wartung',
-            self::EMERGENCY_PATCH => 'Notfallpatch',
-        };
+        return \App\Core\Translator::trans('enums.change_category.label.' . $this->value, [], $locale);
     }
 
     public function badgeClass(): string

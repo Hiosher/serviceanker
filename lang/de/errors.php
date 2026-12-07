@@ -1,0 +1,44 @@
+<?php
+declare(strict_types=1);
+
+/**
+ * Fehlerseiten, HTTP-Metadaten, Wartungsmodus & Modul-deaktiviert-Hinweise (DE, F-074).
+ */
+return [
+    'back_to_home'  => 'Zur Startseite',
+    'back_to_login' => 'Zur Anmeldung',
+    'go_back'       => 'Zurück',
+
+    'http' => [
+        '401_title'        => 'Sitzung abgelaufen',
+        '403_title'        => 'Zugriff verweigert',
+        '404_title'        => 'Seite nicht gefunden',
+        '404_message'      => 'Die angeforderte Ressource wurde nicht gefunden.',
+        '419_title'        => 'Sitzung oder Formular abgelaufen',
+        '500_title'        => 'Systemfehler aufgetreten',
+        '500_message'      => 'Ein interner Systemfehler ist aufgetreten.',
+        'generic_title'    => 'Fehler aufgetreten',
+        'generic_message'  => 'Die angeforderte Aktion konnte nicht ausgeführt werden.',
+    ],
+
+    'module_disabled' => [
+        'heading'           => 'Funktion nicht aktiviert',
+        'module_inactive'   => 'Das Modul {module} ist in deiner ServiceAnker-Instanz derzeit nicht aktiviert.',
+        'contact_admin'     => 'Wenn du Zugriff auf diese Funktion benötigst, wende dich bitte an deinen zuständigen Systemadministrator.',
+        'admin_hint_title'  => 'Hinweis für Administratoren',
+        'admin_hint_body'   => 'Du kannst dieses Modul in den Systemeinstellungen unter Module & Funktionen aktivieren. Die Aktivierung unterliegt dem technischen Vier-Augen-Prinzip.',
+        'goto_modules_btn'  => 'Zur Modulverwaltung',
+        'back_home_btn'     => 'Zurück zur Startseite',
+    ],
+
+    'maintenance' => [
+        'page_title'       => 'Wartungsmodus',
+        'heading'          => 'Wartungsarbeiten im Gange',
+        'description'      => 'ServiceAnker befindet sich aktuell im geplanten Wartungsmodus. Um Datenverluste und Inkonsistenzen während der laufenden Systemarbeiten zu verhindern, werden alle Zugriffe vorübergehend auf diese Hinweisseite umgeleitet.',
+        'reason_label'     => 'Grund:',
+        'reload_btn'       => 'Seite neu laden',
+        'status_btn'       => 'Systemstatus',
+        'eta_note'         => 'Voraussichtliche Dauer: wenige Minuten. Vielen Dank für deine Geduld!',
+        'json_message'     => 'Das System befindet sich aktuell im geplanten Wartungsmodus. Bitte versuche es in wenigen Minuten erneut.',
+    ],
+];

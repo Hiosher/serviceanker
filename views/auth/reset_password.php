@@ -1,9 +1,9 @@
 <section class="auth-card card">
     <div class="auth-header">
         <div class="auth-logo"><?= svg_icon('anchor') ?></div>
-        <h1>Neues Kennwort festlegen</h1>
+        <h1><?= _e('auth.reset_password.heading') ?></h1>
         <p class="text-muted small mt-xs mb-0">
-            Für Benutzerkonto: <strong><?= e($user->fullName()) ?> (<?= e($user->username) ?>)</strong>
+            <?= _e('auth.reset_password.for_account') ?> <strong><?= e($user->fullName()) ?> (<?= e($user->username) ?>)</strong>
         </p>
     </div>
 
@@ -11,7 +11,7 @@
         <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
 
         <div class="form-group">
-            <label for="password">Neues Kennwort (mind. 8 Zeichen) *</label>
+            <label for="password"><?= _e('auth.reset_password.new_password_label') ?></label>
             <input
                 type="password"
                 id="password"
@@ -26,7 +26,7 @@
         </div>
 
         <div class="form-group">
-            <label for="password_confirmation">Kennwort wiederholen *</label>
+            <label for="password_confirmation"><?= _e('auth.reset_password.confirm_label') ?></label>
             <input
                 type="password"
                 id="password_confirmation"
@@ -40,13 +40,13 @@
         </div>
 
         <button type="submit" class="btn btn-primary btn-block">
-            <?= svg_icon('check') ?> Neues Kennwort speichern
+            <?= svg_icon('check') ?> <?= _e('auth.reset_password.submit_btn') ?>
         </button>
     </form>
 
     <div class="text-center mt-md">
         <a href="/login" class="auth-link">
-            &larr; Zurück zur Anmeldung
+            &larr; <?= _e('auth.reset_password.back_to_login') ?>
         </a>
     </div>
 </section>

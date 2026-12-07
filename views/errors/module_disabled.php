@@ -12,31 +12,31 @@ $isLoggedIn = \App\Core\Session::has('user_id');
         </div>
 
         <?php if ($isLoggedIn): ?>
-            <h2 class="mb-xs">Funktion nicht aktiviert</h2>
+            <h2 class="mb-xs"><?= _e('errors.module_disabled.heading') ?></h2>
         <?php else: ?>
-            <h1 class="guest-feedback-title">Funktion nicht aktiviert</h1>
+            <h1 class="guest-feedback-title"><?= _e('errors.module_disabled.heading') ?></h1>
         <?php endif; ?>
 
         <p class="text-muted mb-sm">
-            Das Modul <strong><?= e($module->label()) ?></strong> ist in deiner ServiceAnker-Instanz derzeit nicht aktiviert.
+            <?= _e('errors.module_disabled.module_inactive', ['module' => $module->label()]) ?>
         </p>
 
         <p class="small text-muted mb-lg">
             <?= e($module->description()) ?><br>
-            Wenn du Zugriff auf diese Funktion benötigst, wende dich bitte an deinen zuständigen Systemadministrator.
+            <?= _e('errors.module_disabled.contact_admin') ?>
         </p>
 
         <?php if ($isAdmin): ?>
             <div class="module-disabled-admin-box">
                 <div class="fw-bold small mb-xs">
-                    Hinweis für Administratoren
+                    <?= _e('errors.module_disabled.admin_hint_title') ?>
                 </div>
                 <div class="small text-muted">
-                    Du kannst dieses Modul in den Systemeinstellungen unter <strong>Module &amp; Funktionen</strong> aktivieren. Die Aktivierung unterliegt dem technischen Vier-Augen-Prinzip.
+                    <?= _e('errors.module_disabled.admin_hint_body') ?>
                 </div>
                 <div class="mt-sm">
                     <a href="/admin/settings?tab=modules" class="btn btn-secondary btn-sm">
-                        Zur Modulverwaltung
+                        <?= _e('errors.module_disabled.goto_modules_btn') ?>
                     </a>
                 </div>
             </div>
@@ -44,7 +44,7 @@ $isLoggedIn = \App\Core\Session::has('user_id');
 
         <div class="d-flex gap-xs justify-center">
             <a href="/" class="btn btn-primary">
-                <?= svg_icon('arrow-left') ?> Zurück zur Startseite
+                <?= svg_icon('arrow-left') ?> <?= _e('errors.module_disabled.back_home_btn') ?>
             </a>
         </div>
     </div>

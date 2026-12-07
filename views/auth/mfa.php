@@ -1,15 +1,15 @@
 <section class="auth-card card">
     <div class="auth-header">
         <div class="auth-logo text-primary"><?= svg_icon('shield') ?></div>
-        <h1>Zwei-Faktor-Authentifizierung</h1>
+        <h1><?= _e('auth.mfa.heading') ?></h1>
         <p class="text-muted small mt-xs mb-0">
-            <?= $isSetup ? 'MFA-Einrichtung für dein Konto erforderlich' : 'Sicherheitsüberprüfung für ' . e($user->username) ?>
+            <?= $isSetup ? _e('auth.mfa.subtitle_setup') : _e('auth.mfa.subtitle_verify', ['username' => $user->username]) ?>
         </p>
     </div>
 
     <?php if (!empty($isSetup)): ?>
         <div class="alert alert-warning mb-md">
-            <strong>MFA-Pflicht:</strong> Für deine Rolle (<strong><?= e($user->role->label()) ?></strong>) ist die Zwei-Faktor-Authentifizierung verpflichtend. Bitte scanne den QR-Code mit einer Authenticator-App (z.&nbsp;B. Microsoft Authenticator, Google Authenticator, FreeOTP).
+            <strong><?= _e('auth.mfa.mandatory_prefix') ?></strong> <?= _e('auth.mfa.mandatory_text', ['role' => $user->role->label()]) ?>
         </div>
 
         <div class="mfa-qr-card d-block text-center mb-md">
@@ -17,7 +17,7 @@
                 <?= $qrSvg ?>
             </div>
             <div class="mt-sm">
-                <span class="text-muted small fw-bold">Manuelle Eingabe:</span>
+                <span class="text-muted small fw-bold"><?= _e('auth.mfa.manual_entry') ?></span>
                 <div class="mfa-secret-code mt-xs">
                     <?= chunk_split(e($secret ?? ''), 4, ' ') ?>
                 </div>
@@ -25,7 +25,7 @@
         </div>
     <?php else: ?>
         <p class="small text-center mb-md">
-            Bitte gib den 6-stelligen Bestätigungscode aus deiner Authenticator-App oder einen Notfall-Wiederherstellungscode ein.
+            <?= _e('auth.mfa.verify_prompt') ?>
         </p>
     <?php endif; ?>
 
@@ -34,7 +34,7 @@
 
         <div class="form-group">
             <label for="code" class="text-center d-block">
-                <?= $isSetup ? '6-stelliger Bestätigungscode zur Aktivierung *' : 'Einmalkennwort oder Notfall-Code *' ?>
+                <?= $isSetup ? _e('auth.mfa.code_label_setup') : _e('auth.mfa.code_label_verify') ?>
             </label>
             <input
                 type="text"
@@ -50,13 +50,13 @@
         </div>
 
         <button type="submit" class="btn btn-primary btn-block">
-            <?= svg_icon('check') ?> <?= $isSetup ? 'MFA aktivieren &amp; weiter' : 'Verifizieren &amp; Anmelden' ?>
+            <?= svg_icon('check') ?> <?= $isSetup ? _e('auth.mfa.submit_setup') : _e('auth.mfa.submit_verify') ?>
         </button>
     </form>
 
     <div class="text-center mt-md">
         <a href="/login" class="auth-link">
-            &larr; Zurück zur Anmeldemaske
+            &larr; <?= _e('auth.mfa.back_to_login') ?>
         </a>
     </div>
 </section>

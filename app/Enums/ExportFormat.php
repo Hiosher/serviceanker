@@ -27,12 +27,8 @@ enum ExportFormat: string
         };
     }
 
-    public function label(): string
+    public function label(?string $locale = null): string
     {
-        return match ($this) {
-            self::CSV => 'CSV (Trennzeichen-getrennt)',
-            self::PDF => 'PDF / Druckversion',
-            self::JSON => 'JSON (Strukturiertes Datenformat)',
-        };
+        return \App\Core\Translator::trans('enums.export_format.label.' . $this->value, [], $locale);
     }
 }

@@ -10,14 +10,9 @@ enum CiPolicyRuleType: string
     case UNLINKED_CONTRACT    = 'unlinked_contract';
     case LIFECYCLE_STALE      = 'lifecycle_stale';
 
-    public function label(): string
+    public function label(?string $locale = null): string
     {
-        return match ($this) {
-            self::MISSING_OWNER        => 'Fehlender Verantwortlicher',
-            self::MISSING_RELATIONSHIP => 'Keine CI-Beziehungen',
-            self::UNLINKED_CONTRACT    => 'Fehlender Wartungsvertrag',
-            self::LIFECYCLE_STALE      => 'Veralteter Lebenszyklus / Kein Sync',
-        };
+        return \App\Core\Translator::trans('enums.ci_policy_rule_type.label.' . $this->value, [], $locale);
     }
 }
 

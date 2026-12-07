@@ -12,16 +12,9 @@ enum WorkflowStepStatus: string
     case ABORTED = 'aborted';
     case SKIPPED = 'skipped';
 
-    public function label(): string
+    public function label(?string $locale = null): string
     {
-        return match ($this) {
-            self::WAITING => 'Wartend',
-            self::IN_PROGRESS => 'In Bearbeitung',
-            self::COMPLETED => 'Abgeschlossen',
-            self::FAILED => 'Fehlgeschlagen / Abgelehnt',
-            self::ABORTED => 'Abgebrochen',
-            self::SKIPPED => 'Übersprungen',
-        };
+        return \App\Core\Translator::trans('enums.workflow_step_status.label.' . $this->value, [], $locale);
     }
 
     public function badgeClass(): string

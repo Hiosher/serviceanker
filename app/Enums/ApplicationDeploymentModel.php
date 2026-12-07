@@ -11,15 +11,9 @@ enum ApplicationDeploymentModel: string
     case DESKTOP_CLIENT = 'desktop_client';
     case MOBILE_APP     = 'mobile_app';
 
-    public function label(): string
+    public function label(?string $locale = null): string
     {
-        return match ($this) {
-            self::SAAS           => 'Cloud / SaaS (Software-as-a-Service)',
-            self::ON_PREMISE     => 'On-Premise (Eigenes Rechenzentrum)',
-            self::HYBRID         => 'Hybrid (Lokaler Server + Cloud-Dienste)',
-            self::DESKTOP_CLIENT => 'Lokale Arbeitsplatz-Software (Fat Client)',
-            self::MOBILE_APP     => 'Mobile Applikation (iOS / Android)',
-        };
+        return \App\Core\Translator::trans('enums.application_deployment_model.label.' . $this->value, [], $locale);
     }
 }
 

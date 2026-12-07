@@ -10,13 +10,8 @@ enum ImportExportDomain: string
     case KNOWLEDGE = 'knowledge';
     case USERS = 'users';
 
-    public function label(): string
+    public function label(?string $locale = null): string
     {
-        return match ($this) {
-            self::CMDB => 'Inventar (CMDB)',
-            self::IRM => 'Identitäten & Berechtigungen (IRM)',
-            self::KNOWLEDGE => 'Wissensdatenbank (Knowledge)',
-            self::USERS => 'Benutzer & Konten',
-        };
+        return \App\Core\Translator::trans('enums.import_export_domain.label.' . $this->value, [], $locale);
     }
 }

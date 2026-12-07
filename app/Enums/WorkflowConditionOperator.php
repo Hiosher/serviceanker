@@ -10,14 +10,9 @@ enum WorkflowConditionOperator: string
     case IN = 'in';
     case IS_NOT_EMPTY = 'is_not_empty';
 
-    public function label(): string
+    public function label(?string $locale = null): string
     {
-        return match ($this) {
-            self::EQUALS => 'Gleich (=)',
-            self::NOT_EQUALS => 'Ungleich (!=)',
-            self::IN => 'Enthalten in Liste',
-            self::IS_NOT_EMPTY => 'Nicht leer',
-        };
+        return \App\Core\Translator::trans('enums.workflow_condition_operator.label.' . $this->value, [], $locale);
     }
 
     public function evaluate(mixed $actual, mixed $expected): bool

@@ -9,13 +9,9 @@ enum CiDriftType: string
     case BASELINE_DIVERGENCE  = 'baseline_divergence';
     case MISSING_CI           = 'missing_ci';
 
-    public function label(): string
+    public function label(?string $locale = null): string
     {
-        return match ($this) {
-            self::UNAUTHORIZED_CHANGE  => 'Unautorisierte Änderung',
-            self::BASELINE_DIVERGENCE  => 'Baseline-Abweichung',
-            self::MISSING_CI           => 'Fehlendes Asset',
-        };
+        return \App\Core\Translator::trans('enums.ci_drift_type.label.' . $this->value, [], $locale);
     }
 }
 

@@ -40,6 +40,7 @@ final readonly class User
         public ?string $totpSecretEncrypted = null,
         public bool $totpEnabled = false,
         public ?string $totpRecoveryCodesHash = null,
+        public ?string $locale = null,
     ) {}
 
     public function fullName(): string

@@ -12,28 +12,14 @@ enum AiTask: string
     case KB_DRAFT        = 'kb_draft';
     case PROCUREMENT_DOC_ANALYSIS = 'procurement_doc_analysis';
 
-    public function label(): string
+    public function label(?string $locale = null): string
     {
-        return match ($this) {
-            self::SMART_SEARCH   => 'Suche & Ticket-Deflection',
-            self::TICKET_REPLY   => 'E-Mail- & Antwortvorschläge',
-            self::TICKET_SUMMARY => 'Ticket-Zusammenfassung',
-            self::TICKET_TRIAGE  => 'Triage & Auto-Klassifikation',
-            self::KB_DRAFT       => 'Wissensartikel-Entwurf (KB)',
-            self::PROCUREMENT_DOC_ANALYSIS => 'Dokumenten- & Herstelleranalyse (Anwendungsbeschaffung)',
-        };
+        return \App\Core\Translator::trans('enums.ai_task.label.' . $this->value, [], $locale);
     }
 
-    public function description(): string
+    public function description(?string $locale = null): string
     {
-        return match ($this) {
-            self::SMART_SEARCH   => 'Analysiert Freitext-Eingaben des Melders zur Keyword- und Intent-Extraktion im Portal.',
-            self::TICKET_REPLY   => 'Erstellt formulierte, empathische Antwortentwürfe für Bearbeiter im Ticket-Editor.',
-            self::TICKET_SUMMARY => 'Erstellt eine strukturierte 3-Punkte-Kompaktübersicht über lange Ticketverläufe.',
-            self::TICKET_TRIAGE  => 'Schlägt passenden ITIL-Typ, Priorität und CMDB-Assets bei Ticketeingang vor.',
-            self::KB_DRAFT       => 'Generiert aus der Lösung eines Tickets einen anonymisierten Entwurf für die Wissensdatenbank.',
-            self::PROCUREMENT_DOC_ANALYSIS => 'Wertet hochgeladene Herstellerunterlagen (Produktblätter, Angebote, TOMs, AVV, Zertifikate) aus und befüllt Antrags- sowie Fach-Gate-Checklisten (z. B. ISB/Datenschutz) inkl. Quellenbelegen vor.',
-        };
+        return \App\Core\Translator::trans('enums.ai_task.description.' . $this->value, [], $locale);
     }
 
     public function defaultModel(): string

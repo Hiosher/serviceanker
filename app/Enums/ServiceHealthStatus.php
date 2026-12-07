@@ -11,15 +11,9 @@ enum ServiceHealthStatus: string
     case MAJOR_OUTAGE   = 'major_outage';
     case MAINTENANCE    = 'maintenance';
 
-    public function label(): string
+    public function label(?string $locale = null): string
     {
-        return match ($this) {
-            self::OPERATIONAL    => 'Betriebsbereit',
-            self::DEGRADED       => 'Leistungsbeeinträchtigung',
-            self::PARTIAL_OUTAGE => 'Teilausfall',
-            self::MAJOR_OUTAGE   => 'Großstörung',
-            self::MAINTENANCE    => 'Wartungsarbeiten',
-        };
+        return \App\Core\Translator::trans('enums.service_health_status.label.' . $this->value, [], $locale);
     }
 
     public function badgeClass(): string

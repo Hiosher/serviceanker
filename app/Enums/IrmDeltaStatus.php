@@ -10,24 +10,14 @@ enum IrmDeltaStatus: string
     case MISSING      = 'missing';
     case ORPHAN       = 'orphan';
 
-    public function label(): string
+    public function label(?string $locale = null): string
     {
-        return match ($this) {
-            self::CONFORM      => 'Konform (Soll = Ist)',
-            self::UNAUTHORIZED => 'Unberechtigt / Wildwuchs (Ist ohne Soll)',
-            self::MISSING      => 'Fehlend (Soll ohne Ist)',
-            self::ORPHAN       => 'Verwaistes Konto (Orphan Account)',
-        };
+        return \App\Core\Translator::trans('enums.irm_delta_status.label.' . $this->value, [], $locale);
     }
 
-    public function shortLabel(): string
+    public function shortLabel(?string $locale = null): string
     {
-        return match ($this) {
-            self::CONFORM      => 'Konform',
-            self::UNAUTHORIZED => 'Unberechtigt',
-            self::MISSING      => 'Fehlend',
-            self::ORPHAN       => 'Verwaist',
-        };
+        return \App\Core\Translator::trans('enums.irm_delta_status.short_label.' . $this->value, [], $locale);
     }
 
     public function badgeClass(): string

@@ -18,22 +18,14 @@ enum TicketType: string
         };
     }
 
-    public function label(): string
+    public function label(?string $locale = null): string
     {
-        return match ($this) {
-            self::INCIDENT        => 'Störung',
-            self::SERVICE_REQUEST => 'Anfrage',
-            self::PROBLEM         => 'Problem',
-        };
+        return \App\Core\Translator::trans('enums.ticket_type.label.' . $this->value, [], $locale);
     }
 
-    public function shortLabel(): string
+    public function shortLabel(?string $locale = null): string
     {
-        return match ($this) {
-            self::INCIDENT        => 'Störung',
-            self::SERVICE_REQUEST => 'Anfrage',
-            self::PROBLEM         => 'Problem',
-        };
+        return \App\Core\Translator::trans('enums.ticket_type.short_label.' . $this->value, [], $locale);
     }
 
     public function requiresCatalogItem(): bool

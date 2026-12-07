@@ -19,19 +19,9 @@ enum ChangePhase: string
     case REJECTED     = 'rejected';
     case CANCELLED    = 'cancelled';
 
-    public function label(): string
+    public function label(?string $locale = null): string
     {
-        return match ($this) {
-            self::DRAFT        => 'Entwurf',
-            self::SUBMITTED    => 'Eingereicht',
-            self::CAB_REVIEW   => 'In Freigabeprüfung',
-            self::SCHEDULED    => 'Eingeplant',
-            self::IMPLEMENTING => 'In Durchführung',
-            self::PIR_REVIEW   => 'Nachprüfung (PIR)',
-            self::COMPLETED    => 'Abgeschlossen',
-            self::REJECTED     => 'Abgelehnt',
-            self::CANCELLED    => 'Abgebrochen',
-        };
+        return \App\Core\Translator::trans('enums.change_phase.label.' . $this->value, [], $locale);
     }
 
     public function badgeClass(): string

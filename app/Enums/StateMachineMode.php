@@ -11,12 +11,9 @@ enum StateMachineMode: string
     case ITIL   = 'itil';
     case CUSTOM = 'custom';
 
-    public function label(): string
+    public function label(?string $locale = null): string
     {
-        return match ($this) {
-            self::ITIL   => 'Striktes ITIL-v4-Regelwerk (Standard)',
-            self::CUSTOM => 'Individuell steuerbare Statusübergänge (Praxis / Flexibel)',
-        };
+        return \App\Core\Translator::trans('enums.state_machine_mode.label.' . $this->value, [], $locale);
     }
 
     public function isCustom(): bool

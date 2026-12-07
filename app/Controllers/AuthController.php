@@ -526,6 +526,7 @@ final readonly class AuthController
             'role_slug'  => $user->role->value,
             'role_label' => $user->role->label(),
             'department' => $user->department,
+            'locale'     => $user->locale,
         ]);
     }
 

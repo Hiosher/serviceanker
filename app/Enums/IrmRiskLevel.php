@@ -10,14 +10,9 @@ enum IrmRiskLevel: string
     case HIGH     = 'high';
     case CRITICAL = 'critical';
 
-    public function label(): string
+    public function label(?string $locale = null): string
     {
-        return match ($this) {
-            self::LOW      => 'Niedrig',
-            self::MEDIUM   => 'Mittel',
-            self::HIGH     => 'Hoch',
-            self::CRITICAL => 'Kritisch',
-        };
+        return \App\Core\Translator::trans('enums.irm_risk_level.label.' . $this->value, [], $locale);
     }
 
     public function badgeClass(): string

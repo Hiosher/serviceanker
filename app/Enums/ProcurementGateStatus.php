@@ -14,18 +14,9 @@ enum ProcurementGateStatus: string
     case REJECTED                 = 'rejected';
     case SKIPPED_BY_CONDITION     = 'skipped_by_condition';
 
-    public function label(): string
+    public function label(?string $locale = null): string
     {
-        return match ($this) {
-            self::LOCKED                   => 'Wartet auf Vorstufe',
-            self::PENDING                  => 'Bereit zur Prüfung',
-            self::IN_PROGRESS              => 'In Prüfung',
-            self::CLARIFICATION_REQUESTED  => 'Rückfrage an Antragsteller',
-            self::APPROVED                 => 'Freigegeben',
-            self::APPROVED_WITH_CONDITIONS => 'Freigegeben unter Auflagen',
-            self::REJECTED                 => 'Abgelehnt',
-            self::SKIPPED_BY_CONDITION     => 'Nicht erforderlich (Bedingt übersprungen)',
-        };
+        return \App\Core\Translator::trans('enums.procurement_gate_status.label.' . $this->value, [], $locale);
     }
 
     public function badgeClass(): string

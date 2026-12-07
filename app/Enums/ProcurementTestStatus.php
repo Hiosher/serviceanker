@@ -10,14 +10,9 @@ enum ProcurementTestStatus: string
     case PASSED_WITH_CONDITIONS = 'passed_with_conditions';
     case FAILED                 = 'failed';
 
-    public function label(): string
+    public function label(?string $locale = null): string
     {
-        return match ($this) {
-            self::PENDING                => 'Offen',
-            self::PASSED                 => 'Bestanden',
-            self::PASSED_WITH_CONDITIONS => 'Bestanden mit Mängeln',
-            self::FAILED                 => 'Fehlgeschlagen',
-        };
+        return \App\Core\Translator::trans('enums.procurement_test_status.label.' . $this->value, [], $locale);
     }
 
     public function badgeClass(): string

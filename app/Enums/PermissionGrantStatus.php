@@ -10,14 +10,9 @@ enum PermissionGrantStatus: string
     case REJECTED = 'rejected';
     case REVOKED  = 'revoked';
 
-    public function label(): string
+    public function label(?string $locale = null): string
     {
-        return match ($this) {
-            self::PENDING  => 'Ausstehend (Vier-Augen-Prüfung)',
-            self::APPROVED => 'Genehmigt',
-            self::REJECTED => 'Abgelehnt',
-            self::REVOKED  => 'Widerrufen',
-        };
+        return \App\Core\Translator::trans('enums.permission_grant_status.label.' . $this->value, [], $locale);
     }
 
     public function badgeClass(): string

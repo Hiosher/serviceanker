@@ -8,11 +8,8 @@ enum LlmProvider: string
     case OLLAMA            = 'ollama';
     case OPENAI_COMPATIBLE = 'openai_compatible';
 
-    public function label(): string
+    public function label(?string $locale = null): string
     {
-        return match ($this) {
-            self::OLLAMA            => 'Ollama (On-Premise / Local Daemon)',
-            self::OPENAI_COMPATIBLE => 'OpenAI-Kompatibel (v1/chat/completions)',
-        };
+        return \App\Core\Translator::trans('enums.llm_provider.label.' . $this->value, [], $locale);
     }
 }

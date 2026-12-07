@@ -10,14 +10,9 @@ enum Priority: string
     case P3_MEDIUM   = 'p3_medium';
     case P4_LOW      = 'p4_low';
 
-    public function label(): string
+    public function label(?string $locale = null): string
     {
-        return match ($this) {
-            self::P1_CRITICAL => 'P1 – Kritisch',
-            self::P2_HIGH     => 'P2 – Hoch',
-            self::P3_MEDIUM   => 'P3 – Mittel',
-            self::P4_LOW      => 'P4 – Niedrig',
-        };
+        return \App\Core\Translator::trans('enums.priority.label.' . $this->value, [], $locale);
     }
 
     public function badgeClass(): string

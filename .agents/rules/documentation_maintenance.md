@@ -22,7 +22,7 @@ Bei jeder Änderung an Code- oder Konfigurationsdateien in ServiceAnker gilt:
    ```bash
    php bin/verify_docs.php
    ```
-   Dieser Befehl prüft, ob alle Migrationen, CLI-Skripte, Services, Umgebungsvariablen, Admin-Controller, Fach-Controller, Feature-Dokumente, die Verzeichnisstruktur, alle RBAC-Berechtigungen, die **GUI- und View-Richtlinien (`docs/gui_guidelines.md`)** sowie zentrale **Security- & Hardening-Invarianten (`.agents/rules/security_guidelines.md`)** synchronisiert und eingehalten sind.
+   Dieser Befehl prüft, ob alle Migrationen, CLI-Skripte, Services, Umgebungsvariablen, Admin-Controller, Fach-Controller, Feature-Dokumente, die Verzeichnisstruktur, alle RBAC-Berechtigungen, die **GUI- und View-Richtlinien (`docs/gui_guidelines.md`)**, zentrale **Security- & Hardening-Invarianten (`.agents/rules/security_guidelines.md`)** sowie die **i18n-Sprachpakete (`lang/{locale}/`)** synchronisiert und eingehalten sind.
 
 5. **Akzeptanzkriterium:**
-   Der Task ist erst abgeschlossen, wenn `php bin/verify_docs.php` mit Exit-Code 0 und `[ERFOLG] Alle 12 Prüfungen bestanden!` terminiert.
+   Der Task ist erst abgeschlossen, wenn `php bin/verify_docs.php` mit Exit-Code 0 und `[ERFOLG] Alle 13 Prüfungen bestanden!` terminiert.

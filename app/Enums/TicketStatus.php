@@ -42,17 +42,9 @@ enum TicketStatus: string
         };
     }
 
-    public function label(): string
+    public function label(?string $locale = null): string
     {
-        return match ($this) {
-            self::NEW              => 'Neu',
-            self::ASSIGNED         => 'Zugewiesen',
-            self::IN_PROGRESS      => 'In Bearbeitung',
-            self::PENDING_CUSTOMER => 'Warten auf Kunde',
-            self::PENDING_VENDOR   => 'Warten auf Drittanbieter',
-            self::RESOLVED         => 'Gelöst',
-            self::CLOSED           => 'Geschlossen',
-        };
+        return \App\Core\Translator::trans('enums.ticket_status.label.' . $this->value, [], $locale);
     }
 
     public function badgeClass(): string

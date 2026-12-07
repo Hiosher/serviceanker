@@ -12,16 +12,9 @@ enum ProblemStatus: string
     case RESOLVED             = 'resolved';
     case CLOSED               = 'closed';
 
-    public function label(): string
+    public function label(?string $locale = null): string
     {
-        return match ($this) {
-            self::DRAFT               => 'Entwurf',
-            self::UNDER_INVESTIGATION => 'In Untersuchung',
-            self::WORKAROUND_FOUND    => 'Workaround gefunden',
-            self::KNOWN_ERROR         => 'Bekannter Fehler (KEDB)',
-            self::RESOLVED            => 'Gelöst',
-            self::CLOSED              => 'Geschlossen',
-        };
+        return \App\Core\Translator::trans('enums.problem_status.label.' . $this->value, [], $locale);
     }
 
     public function badgeClass(): string

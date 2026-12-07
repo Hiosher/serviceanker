@@ -9,21 +9,13 @@ enum ImportMode: string
     case INSERT_ONLY = 'insert_only';
     case UPDATE_ONLY = 'update_only';
 
-    public function label(): string
+    public function label(?string $locale = null): string
     {
-        return match ($this) {
-            self::UPSERT => 'Abgleich & Aktualisierung (Upsert)',
-            self::INSERT_ONLY => 'Nur neue Datensätze anlegen (Insert Only)',
-            self::UPDATE_ONLY => 'Nur bestehende Datensätze aktualisieren (Update Only)',
-        };
+        return \App\Core\Translator::trans('enums.import_mode.label.' . $this->value, [], $locale);
     }
 
-    public function description(): string
+    public function description(?string $locale = null): string
     {
-        return match ($this) {
-            self::UPSERT => 'Legt neue Einträge an und aktualisiert bestehende anhand des Identifikators.',
-            self::INSERT_ONLY => 'Erstellt ausschließlich neue Datensätze. Bereits vorhandene Identifikatoren werden abgewiesen.',
-            self::UPDATE_ONLY => 'Aktualisiert ausschließlich existierende Datensätze. Unbekannte Datensätze werden ignoriert oder als Fehler markiert.',
-        };
+        return \App\Core\Translator::trans('enums.import_mode.description.' . $this->value, [], $locale);
     }
 }

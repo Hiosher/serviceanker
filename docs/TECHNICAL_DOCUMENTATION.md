@@ -335,6 +335,7 @@ ServiceAnker unterstützt **MySQL**, **PostgreSQL** und **Microsoft SQL Server**
 | `069_harden_security_dual_control_permissions.sql` | Erweiterung des technischen Vier-Augen-Prinzips (`requires_dual_control = 1`) auf sicherheitskritische Infrastruktur- und Integrationsrechte (`auth_security.manage`, `ldap.manage`, `scim.manage`, `admin.database.manage`, `mail_account.manage`, `webhook.manage`, `cmdb.external.manage`, `system.modules.manage`) |
 | `070_cleanup_legacy_change_tickets.sql` | Clean-Cut-Nachbereinigung zu F-071: löst Abhängigkeiten und entfernt verwaiste Legacy-Change-Einträge (`type = 'change'`) aus `tickets` (MySQL/MariaDB, PostgreSQL, MS SQL Server), ohne die Append-Only-Tabelle `audit_logs` anzutasten |
 | `071_add_procurement_email_communication.sql` | Bidirektionale E-Mail-Kommunikation in der Anwendungsbeschaffung (F-072): neue Tabelle `app_procurement_emails`, optionale Hersteller-Kontaktdaten (`vendor_contact_name`, `vendor_contact_email`) an `app_procurement_requests`, Anhang-Verknüpfung (`procurement_email_id`) an `app_procurement_attachments` sowie RBAC-Permission `procurement.email.send` (synchron für MySQL/MariaDB, PostgreSQL & MS SQL Server) |
+| `072_add_internationalization_support.sql` | Internationalisierung & Mehrsprachigkeit (F-074): neue optionale Spalte `users.locale` für persönliche Sprachpräferenzen sowie `email_notification_templates.locale` inkl. Erweiterung von `scope_key` auf `VARCHAR(96)` und Index `idx_email_tpl_key_sc_locale` (synchron für MySQL/MariaDB, PostgreSQL & MS SQL Server) |
 
 ---
 
@@ -669,6 +670,9 @@ Die Konfiguration des Systems erfolgt über standardisierte Umgebungsvariablen b
 | **DEMO_RESET_SCHEDULE_LABEL** | string | `täglich um 03:00 Uhr` | Menschnlesbarer Hinweistext für das automatische Reset-Intervall im Demo-Banner und auf der Demo-Login-Seite. |
 | **APP_TIMEZONE** | string | `UTC` | Zeitzone des PHP-Backends und der Datenbank. Gemäß Architekturregel 6 strikt `UTC`. |
 | **APP_DISPLAY_TIMEZONE**| string | `Europe/Berlin` | Lokale Zeitzone zur formatierten Darstellung von Datums- und Uhrzeitwerten in den Views. |
+| **APP_LOCALE** | string | `de` | Instanz-Standardsprache für Neuinstallationen, Hintergrund-Worker und Fallback bei nicht gesetzter Systemeinstellung (F-074). |
+| **APP_FALLBACK_LOCALE** | string | `de` | Technische Rückfallebene für fehlende Sprachschlüssel in Übersetzungskatalogen (`lang/{locale}/`, F-074). |
+| **APP_ENABLED_LOCALES** | string | *(leer)* | Optionaler `.env`-Override freigegebener Sprachen (kommagetrennt, z. B. `de,en`); leer = Steuerung über `/admin/settings?tab=system` (F-074). |
 | **APP_KEY** | string | *(leer)* | 32-Byte kryptografischer Schlüssel für AES-256-GCM (`openssl rand -hex 32`). Verpflichtend in Produktion! |
 | **AUTO_MIGRATE** | bool | `true` | Führt beim Container-Start automatisch alle neuen SQL-Migrationen via `cli/migrate.php` aus. |
 | **AUTO_SEED** | bool | `true` | Initialisiert Standard-Rollen, Berechtigungen und Stammdaten via `cli/seed.php`. In Produktion optional `false`. |
@@ -770,6 +774,7 @@ Zur Sicherstellung der Wartbarkeit und Dokumentationsintegrität listet die folg
 | `GdprAnonymizerService` | BSI-/DSGVO-Pseudonymisierung geschlossener Altdaten | `UserRepository`, `TicketRepository` |
 | `GlobalSearchService` | Modulübergreifende Spotlight-Schnellsuche über alle aktiven Module (Tickets, Service-Katalog, Major Incidents, Beschaffung, Verträge, Lizenzen, CMDB, Wissensdatenbank, Benutzer, Changes, Problems, IRM, Systemstatus) unter strikter Berücksichtigung von Modulaktivierung, RBAC und Mandantengrenzen | `ServiceCenterRepository`, `ModuleManagementService`, `MajorIncidentRepository` (`tickets`, `service_catalog_items`, `major_incidents`, `app_procurement_requests`, `contracts`, `software_licenses`, `configuration_items`, `kb_articles`, `users`, `change_request_details`, `problems`, `org_positions`, `irm_certification_campaigns`, `monitored_services`, `service_centers`) |
 | `ImapIngestService` | Automatisiertes E-Mail-Parsing & Ticket-Erstellung via IMAP | `MailAccountRepository`, `MailIngestLog` |
+| `LocaleService` | Hybride Sprach- & Lokalisierungssteuerung (F-074): Auflösungskette (Demo/Cookie, `users.locale`, `Accept-Language`, Instanz-Standard), Admin-Konfiguration in `system_settings` inkl. Audit-Trail sowie Abdeckungsstatistik installierter Sprachpakete (`lang/*/manifest.php`) | `LocaleRegistry`, `LocaleContext`, `Translator`, `LocaleFormatter`, `LocaleMiddleware`, `LocaleController`, `UserRepository`, `AuditLogRepository` |
 | `ImportService` | CSV- & JSON-Importe mit Validierung & Konfliktbehandlung | `ImportJobRepository`, `ImportExportRegistry` |
 | `ImportExportTemplateService` | Verwaltung von Feld-Mapping-Vorlagen für Datenaustausch | `ImportExportTemplateRepository` |
 | `IrmLifecycleService` | Überwachung von befristeten Rollen & Rezertifizierungsfristen | `IrmRepository`, `IrmTargetSystemRepository` |

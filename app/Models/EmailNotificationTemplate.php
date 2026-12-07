@@ -21,6 +21,7 @@ final readonly class EmailNotificationTemplate
         public DateTimeImmutable $createdAt,
         public DateTimeImmutable $updatedAt,
         public ?string $updatedByUserName = null,
+        public string $locale = 'de',
     ) {}
 
     /**
@@ -32,6 +33,7 @@ final readonly class EmailNotificationTemplate
             'id'                 => $this->id,
             'template_key'       => $this->templateKey->value,
             'service_center_id'  => $this->serviceCenterId,
+            'locale'             => $this->locale,
             'scope_key'          => $this->scopeKey,
             'subject_template'   => $this->subjectTemplate,
             'body_template'      => $this->bodyTemplate,

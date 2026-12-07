@@ -9,13 +9,9 @@ enum PermissionGrantType: string
     case ROLE_ASSIGNMENT      = 'role_assignment';
     case DUAL_CONTROL_REMOVAL = 'dual_control_removal';
 
-    public function label(): string
+    public function label(?string $locale = null): string
     {
-        return match ($this) {
-            self::PERMISSION           => 'Berechtigungsvergabe',
-            self::ROLE_ASSIGNMENT      => 'Privilegierte Rollenzuweisung',
-            self::DUAL_CONTROL_REMOVAL => 'Aufhebung 4-Augen-Prinzip',
-        };
+        return \App\Core\Translator::trans('enums.permission_grant_type.label.' . $this->value, [], $locale);
     }
 
     public function badgeClass(): string

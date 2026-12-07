@@ -265,6 +265,95 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
             </div>
         <?php endif; ?>
 
+        <?php
+        /** @var \App\DTOs\LocalizationSettingsDto|null $localizationSettings */
+        /** @var array<string, array{manifest: \App\DTOs\LocaleManifestDto, translatedKeys: int, referenceKeys: int, coveragePercent: int}>|null $localeCoverageStats */
+        $locCfg   = $localizationSettings ?? null;
+        $locStats = is_array($localeCoverageStats ?? null) ? $localeCoverageStats : [];
+        ?>
+        <?php if ($locCfg !== null && $locStats !== []): ?>
+            <div class="card bg-subtle mb-lg" id="system-localization-card">
+                <div class="card-header flex-between">
+                    <h3 class="adm-set-card-title"><?= svg_icon('globe') ?> <?= _e('common.localization_admin.card_title') ?></h3>
+                    <span class="badge badge-info">
+                        <?= _e('common.localization_admin.active_badge', ['count' => count($locCfg->enabledLocales)]) ?>
+                    </span>
+                </div>
+                <div class="card-body">
+                    <form method="post" action="/admin/settings/localization" class="form-stack">
+                        <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+
+                        <div class="grid-two-col">
+                            <div class="form-group">
+                                <label for="default_locale"><?= _e('common.localization_admin.default_locale_label') ?></label>
+                                <select id="default_locale" name="default_locale" class="form-control">
+                                    <?php foreach ($locStats as $code => $stat): ?>
+                                        <?php $m = $stat['manifest']; ?>
+                                        <option value="<?= e($code) ?>"<?= $locCfg->defaultLocale === $code ? ' selected' : '' ?>>
+                                            <?= e($m->nativeName) ?> (<?= e(strtoupper($code)) ?>)
+                                        </option>
+                                    <?php endforeach; ?>
+                                </select>
+                                <p class="form-help"><?= _e('common.localization_admin.default_locale_help') ?></p>
+                            </div>
+
+                            <div class="form-group">
+                                <label><?= _e('common.localization_admin.enabled_locales_label') ?></label>
+                                <div class="locale-checkbox-grid">
+                                    <?php foreach ($locStats as $code => $stat): ?>
+                                        <?php
+                                        $m = $stat['manifest'];
+                                        $isChecked = in_array($code, $locCfg->enabledLocales, true);
+                                        $isDisabled = $locCfg->isEnabledLocalesEnvLocked;
+                                        ?>
+                                        <label class="locale-checkbox-card">
+                                            <input
+                                                type="checkbox"
+                                                name="enabled_locales[]"
+                                                value="<?= e($code) ?>"
+                                                <?= $isChecked ? 'checked' : '' ?>
+                                                <?= $isDisabled ? 'disabled' : '' ?>
+                                            >
+                                            <span class="locale-checkbox-meta">
+                                                <strong><?= e($m->nativeName) ?></strong>
+                                                <span class="text-mono text-muted"><?= e(strtoupper($code)) ?></span>
+                                            </span>
+                                            <span class="locale-checkbox-badges">
+                                                <span class="badge <?= $stat['coveragePercent'] >= 100 ? 'badge-success' : 'badge-warning' ?>">
+                                                    <?= _e('common.localization_admin.coverage_badge', ['percent' => $stat['coveragePercent']]) ?>
+                                                </span>
+                                                <span class="badge badge-neutral">
+                                                    <?= $m->strict ? _e('common.localization_admin.strict_badge') : _e('common.localization_admin.community_badge') ?>
+                                                </span>
+                                            </span>
+                                        </label>
+                                    <?php endforeach; ?>
+                                </div>
+                                <?php if ($locCfg->isEnabledLocalesEnvLocked): ?>
+                                    <p class="form-help"><?= _e('common.localization_admin.enabled_locales_env_note') ?></p>
+                                <?php endif; ?>
+                            </div>
+                        </div>
+
+                        <div class="form-group">
+                            <label class="proc-email-checkbox-row">
+                                <input type="hidden" name="detect_browser_locale" value="0">
+                                <input type="checkbox" name="detect_browser_locale" value="1"<?= $locCfg->detectBrowserLocale ? ' checked' : '' ?>>
+                                <span><?= _e('common.localization_admin.detect_browser_label') ?></span>
+                            </label>
+                            <p class="form-help"><?= _e('common.localization_admin.detect_browser_help') ?></p>
+                        </div>
+
+                        <div class="flex-end">
+                            <button type="submit" class="btn btn-primary">
+                                <?= svg_icon('check') ?> <?= _e('common.localization_admin.save_btn') ?>
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        <?php endif; ?>
+
         <?php $php = is_array($health['php'] ?? null) ? $health['php'] : []; ?>
         <div class="card bg-subtle mb-lg">
             <div class="card-header flex-between">

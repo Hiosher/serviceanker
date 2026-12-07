@@ -7,9 +7,17 @@ $currentUser = (array) \App\Core\Session::get('user', []);
 $currentRole = (string) \App\Core\Session::get('role_slug', 'guest');
 $rawTitle = (string) ($pageTitle ?? 'ServiceAnker');
 $locationTitle = trim(explode(' – ', $rawTitle)[0]);
-if ($locationTitle === 'Dashboard') {
-    $locationTitle = 'Startseite';
+if ($locationTitle === 'Dashboard' || $locationTitle === 'Startseite') {
+    $locationTitle = __('common.topbar.home_title');
 }
+$activeLocale = (string) ($activeLocale ?? \App\Core\LocaleContext::current());
+$activeTextDirection = (string) ($activeTextDirection ?? \App\Core\LocaleContext::direction($activeLocale));
+$i18nAssetVersion = (string) ($i18nAssetVersion ?? \App\Core\LocaleRegistry::jsCatalogVersion($activeLocale));
+$enabledLocaleManifests = is_array($enabledLocaleManifests ?? null) && $enabledLocaleManifests !== []
+    ? $enabledLocaleManifests
+    : [\App\Core\LocaleContext::manifest($activeLocale)];
+$resolvedRoleLabel = \App\Enums\UserRole::tryFrom($currentRole)?->label()
+    ?? (string) ($currentUser['role_label'] ?? $currentRole);
 $baseDirForFlag = dirname(__DIR__, 2);
 $isMaintenanceActive = file_exists($baseDirForFlag . '/storage/maintenance.flag')
     || file_exists($baseDirForFlag . '/app/storage/maintenance.flag');
@@ -47,11 +55,13 @@ $demoResetSchedule = $isDemoModeActive ? \App\Core\DemoMode::resetScheduleLabel(
 $currentUsername = (string) ($currentUser['username'] ?? '');
 ?>
 <!DOCTYPE html>
-<html lang="de" data-theme="<?= e($currentTheme) ?>" data-color-scheme="<?= e($activeColorScheme) ?>">
+<html lang="<?= e($activeLocale) ?>" dir="<?= e($activeTextDirection) ?>" data-theme="<?= e($currentTheme) ?>" data-color-scheme="<?= e($activeColorScheme) ?>">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+    <meta name="app-locale" content="<?= e($activeLocale) ?>">
+    <meta name="i18n-url" content="/i18n/<?= e($activeLocale) ?>.js?v=<?= e($i18nAssetVersion) ?>">
     <title><?= e($pageTitle ?? 'ServiceAnker') ?></title>
     <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
     <link rel="stylesheet" href="/assets/css/main.css?v=<?= file_exists(dirname(__DIR__, 2) . '/public/assets/css/main.css') ? filemtime(dirname(__DIR__, 2) . '/public/assets/css/main.css') : '1' ?>">
@@ -67,25 +77,25 @@ $currentUsername = (string) ($currentUser['username'] ?? '');
             <div class="topbar-location">
                 <h1 class="topbar-title-text"><?= e($locationTitle) ?></h1>
                 <?php if ($currentRole === 'revisor'): ?>
-                    <span class="badge badge-revisor" title="Nur Lesezugriff">
-                        <?= svg_icon('lock') ?> Prüfmodus (nur Lesen)
+                    <span class="badge badge-revisor" title="<?= _e('common.topbar.revisor_readonly_title') ?>">
+                        <?= svg_icon('lock') ?> <?= _e('common.topbar.revisor_badge') ?>
                     </span>
                 <?php endif; ?>
                 <?php if ($userId > 0): ?>
-                    <button type="button" class="topbar-pin-btn<?= $isCurrentPinned ? ' is-pinned' : '' ?>" id="topbar-pin-current-btn" title="<?= $isCurrentPinned ? 'Aus Schnellzugriffen entfernen' : 'Aktuelle Ansicht als Schnellzugriff anheften' ?>" aria-label="Aktuelle Ansicht anheften" data-current-title="<?= e($locationTitle) ?>" data-current-url="<?= e($currentPath) ?>" data-is-pinned="<?= $isCurrentPinned ? '1' : '0' ?>">
+                    <button type="button" class="topbar-pin-btn<?= $isCurrentPinned ? ' is-pinned' : '' ?>" id="topbar-pin-current-btn" title="<?= $isCurrentPinned ? _e('common.topbar.pin_remove_title') : _e('common.topbar.pin_add_title') ?>" aria-label="<?= _e('common.topbar.pin_aria') ?>" data-current-title="<?= e($locationTitle) ?>" data-current-url="<?= e($currentPath) ?>" data-is-pinned="<?= $isCurrentPinned ? '1' : '0' ?>">
                         <?= svg_icon('pin') ?>
                     </button>
                 <?php endif; ?>
             </div>
 
             <div class="topbar-center">
-                <button type="button" class="topbar-search-trigger" id="global-search-trigger" aria-label="Globale Suche öffnen (Strg + K)" title="Globale Suche (Strg + K)">
+                <button type="button" class="topbar-search-trigger" id="global-search-trigger" aria-label="<?= _e('common.topbar.global_search_aria') ?>" title="<?= _e('common.topbar.global_search_title') ?>">
                     <span class="search-trigger-icon"><?= svg_icon('search') ?></span>
-                    <span class="search-trigger-placeholder">Suchen...</span>
-                    <kbd class="search-trigger-kbd"><abbr title="Strg">Ctrl</abbr> K</kbd>
+                    <span class="search-trigger-placeholder"><?= _e('common.search') ?></span>
+                    <kbd class="search-trigger-kbd"><abbr title="<?= _e('common.topbar.shortcut_modifier_title') ?>"><?= _e('common.topbar.shortcut_modifier') ?></abbr> K</kbd>
                 </button>
 
-                <nav class="topbar-quick-links" id="topbar-quick-links-nav" aria-label="Persönliche Schnellzugriffe">
+                <nav class="topbar-quick-links" id="topbar-quick-links-nav" aria-label="<?= _e('common.topbar.quick_links_aria') ?>">
                     <?php foreach ($quickLinks as $link): ?>
                         <a href="<?= safe_href($link->url) ?>" class="quick-link-chip<?= $currentPath === $link->url ? ' active' : '' ?>" title="<?= e($link->title) ?>">
                             <span class="chip-icon"><?= svg_icon($link->icon ?: 'bookmark') ?></span>
@@ -95,55 +105,87 @@ $currentUsername = (string) ($currentUser['username'] ?? '');
                 </nav>
 
                 <?php if ($userId > 0): ?>
-                    <button type="button" class="topbar-manage-links-btn" id="quick-links-manage-trigger" title="Schnellzugriffe verwalten" aria-label="Schnellzugriffe verwalten">
+                    <button type="button" class="topbar-manage-links-btn" id="quick-links-manage-trigger" title="<?= _e('common.topbar.quick_links_manage') ?>" aria-label="<?= _e('common.topbar.quick_links_manage') ?>">
                         <?= svg_icon('plus') ?>
                     </button>
                 <?php endif; ?>
             </div>
 
             <div class="topbar-actions">
-                <a href="/kb" class="topbar-icon-btn" title="Hilfe &amp; Wissensdatenbank" aria-label="Hilfe">
+                <a href="/kb" class="topbar-icon-btn" title="<?= _e('common.topbar.help_kb_title') ?>" aria-label="<?= _e('common.topbar.help_aria') ?>">
                     <?= svg_icon('help-circle') ?>
                 </a>
 
                 <div class="topbar-dropdown" id="user-menu-container">
-                    <button type="button" class="topbar-avatar-btn" id="user-menu-toggle" aria-haspopup="true" aria-expanded="false" title="Benutzerkonto: <?= e($currentUser['full_name'] ?? 'Benutzer') ?>">
+                    <button type="button" class="topbar-avatar-btn" id="user-menu-toggle" aria-haspopup="true" aria-expanded="false" title="<?= _e('common.topbar.account_title', ['name' => (string) ($currentUser['full_name'] ?? __('common.user_fallback'))]) ?>">
                         <span class="avatar-icon"><?= svg_icon('user') ?></span>
                     </button>
                     <div class="dropdown-menu dropdown-menu-end" id="user-dropdown-menu" role="menu">
                         <div class="dropdown-user-header">
-                            <strong class="dropdown-user-name"><?= e($currentUser['full_name'] ?? 'Unbekannt') ?></strong>
-                            <span class="dropdown-user-role"><?= e($currentUser['role_label'] ?? $currentRole) ?></span>
+                            <strong class="dropdown-user-name"><?= e($currentUser['full_name'] ?? __('common.unknown')) ?></strong>
+                            <span class="dropdown-user-role"><?= e($resolvedRoleLabel) ?></span>
                         </div>
                         <div class="dropdown-divider"></div>
                         <a href="/profile" class="dropdown-item" role="menuitem">
                             <?= svg_icon('user') ?>
-                            <span>Mein Profil &amp; Kennwort</span>
+                            <span><?= _e('common.topbar.my_profile') ?></span>
                         </a>
                         <div class="dropdown-divider"></div>
-                        <div class="dropdown-theme-section" role="group" aria-label="Darstellungsmodus">
-                            <span class="dropdown-theme-label">Darstellung</span>
+                        <div class="dropdown-theme-section" role="group" aria-label="<?= _e('common.topbar.appearance_aria') ?>">
+                            <span class="dropdown-theme-label"><?= _e('common.topbar.appearance_label') ?></span>
                             <div class="theme-segmented-control">
-                                <button type="button" class="theme-segment-btn<?= $currentTheme === 'system' ? ' is-active' : '' ?>" data-theme-set="system" aria-pressed="<?= $currentTheme === 'system' ? 'true' : 'false' ?>" title="Systemstandard (automatisch nach Betriebssystem)">
+                                <button type="button" class="theme-segment-btn<?= $currentTheme === 'system' ? ' is-active' : '' ?>" data-theme-set="system" aria-pressed="<?= $currentTheme === 'system' ? 'true' : 'false' ?>" title="<?= _e('common.topbar.theme_system_title') ?>">
                                     <?= svg_icon('workstation') ?>
-                                    <span>System</span>
+                                    <span><?= _e('common.topbar.theme_system') ?></span>
                                 </button>
-                                <button type="button" class="theme-segment-btn<?= $currentTheme === 'light' ? ' is-active' : '' ?>" data-theme-set="light" aria-pressed="<?= $currentTheme === 'light' ? 'true' : 'false' ?>" title="Heller Modus">
+                                <button type="button" class="theme-segment-btn<?= $currentTheme === 'light' ? ' is-active' : '' ?>" data-theme-set="light" aria-pressed="<?= $currentTheme === 'light' ? 'true' : 'false' ?>" title="<?= _e('common.topbar.theme_light_title') ?>">
                                     <?= svg_icon('sun') ?>
-                                    <span>Hell</span>
+                                    <span><?= _e('common.topbar.theme_light') ?></span>
                                 </button>
-                                <button type="button" class="theme-segment-btn<?= $currentTheme === 'dark' ? ' is-active' : '' ?>" data-theme-set="dark" aria-pressed="<?= $currentTheme === 'dark' ? 'true' : 'false' ?>" title="Dunkler Modus">
+                                <button type="button" class="theme-segment-btn<?= $currentTheme === 'dark' ? ' is-active' : '' ?>" data-theme-set="dark" aria-pressed="<?= $currentTheme === 'dark' ? 'true' : 'false' ?>" title="<?= _e('common.topbar.theme_dark_title') ?>">
                                     <?= svg_icon('moon') ?>
-                                    <span>Dunkel</span>
+                                    <span><?= _e('common.topbar.theme_dark') ?></span>
                                 </button>
                             </div>
                         </div>
+                        <?php if (count($enabledLocaleManifests) > 1): ?>
+                            <div class="dropdown-divider"></div>
+                            <div class="dropdown-theme-section" role="group" aria-label="<?= _e('common.topbar.language_aria') ?>">
+                                <span class="dropdown-theme-label"><?= _e('common.topbar.language_label') ?></span>
+                                <?php if (count($enabledLocaleManifests) <= 3): ?>
+                                    <div class="theme-segmented-control locale-segmented-control">
+                                        <?php foreach ($enabledLocaleManifests as $locManifest): ?>
+                                            <form method="post" action="/locale" class="locale-segment-form">
+                                                <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                                                <input type="hidden" name="locale" value="<?= e($locManifest->code) ?>">
+                                                <input type="hidden" name="return_to" value="<?= e($currentPath) ?>">
+                                                <button type="submit" class="theme-segment-btn<?= $activeLocale === $locManifest->code ? ' is-active' : '' ?>" aria-pressed="<?= $activeLocale === $locManifest->code ? 'true' : 'false' ?>" title="<?= e($locManifest->nativeName) ?>">
+                                                    <span><?= e(strtoupper($locManifest->code)) ?></span>
+                                                </button>
+                                            </form>
+                                        <?php endforeach; ?>
+                                    </div>
+                                <?php else: ?>
+                                    <form method="post" action="/locale" class="locale-select-form">
+                                        <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                                        <input type="hidden" name="return_to" value="<?= e($currentPath) ?>">
+                                        <select name="locale" class="form-control form-control-sm" aria-label="<?= _e('common.topbar.language_aria') ?>" data-submit-on-change="true">
+                                            <?php foreach ($enabledLocaleManifests as $locManifest): ?>
+                                                <option value="<?= e($locManifest->code) ?>"<?= $activeLocale === $locManifest->code ? ' selected' : '' ?>>
+                                                    <?= e($locManifest->nativeName) ?> (<?= e(strtoupper($locManifest->code)) ?>)
+                                                </option>
+                                            <?php endforeach; ?>
+                                        </select>
+                                    </form>
+                                <?php endif; ?>
+                            </div>
+                        <?php endif; ?>
                         <div class="dropdown-divider"></div>
                         <form method="post" action="/logout" class="dropdown-logout-form">
                             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                             <button type="submit" class="dropdown-item dropdown-item-danger" role="menuitem">
                                 <?= svg_icon('ban') ?>
-                                <span>Abmelden</span>
+                                <span><?= _e('common.topbar.logout') ?></span>
                             </button>
                         </form>
                     </div>
@@ -152,18 +194,18 @@ $currentUsername = (string) ($currentUser['username'] ?? '');
         </header>
 
         <?php if ($isDemoModeActive): ?>
-            <div id="global-demo-banner" class="demo-mode-banner" role="region" aria-label="Hinweis zum öffentlichen Demo-Modus">
+            <div id="global-demo-banner" class="demo-mode-banner" role="region" aria-label="<?= _e('common.demo_banner.aria') ?>">
                 <div class="demo-mode-banner-info">
-                    <span class="badge badge-info"><?= svg_icon('globe') ?> Live-Demo</span>
+                    <span class="badge badge-info"><?= svg_icon('globe') ?> <?= _e('common.demo_banner.badge') ?></span>
                     <span>
-                        Reset <?= e($demoResetSchedule) ?> &middot; Ausgehende Verbindungen &amp; Kontoschutz aktiv
+                        <?= _e('common.demo_banner.reset_info', ['schedule' => $demoResetSchedule]) ?>
                     </span>
                 </div>
                 <div class="demo-mode-banner-actions">
                     <form method="post" action="/demo/switch-role" class="demo-role-switch-form">
                         <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                         <input type="hidden" name="return_to" value="<?= e($currentPath) ?>">
-                        <label for="demo-role-switcher" class="demo-role-switch-label">Rolle wechseln:</label>
+                        <label for="demo-role-switcher" class="demo-role-switch-label"><?= _e('common.demo_banner.switch_role_label') ?></label>
                         <select id="demo-role-switcher" name="role" class="form-control demo-role-select" data-submit-on-change="true">
                             <?php foreach ($demoRoleAccounts as $demoKey => $demoRoleInfo): ?>
                                 <option value="<?= e((string) $demoKey) ?>"<?= $currentUsername === $demoRoleInfo['username'] ? ' selected' : '' ?>>
@@ -172,14 +214,28 @@ $currentUsername = (string) ($currentUser['username'] ?? '');
                             <?php endforeach; ?>
                         </select>
                     </form>
+                    <?php if (count($enabledLocaleManifests) > 1): ?>
+                        <form method="post" action="/locale" class="demo-role-switch-form demo-locale-switch-form">
+                            <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                            <input type="hidden" name="return_to" value="<?= e($currentPath) ?>">
+                            <label for="demo-locale-switcher" class="demo-role-switch-label"><?= _e('common.demo_banner.language_label') ?></label>
+                            <select id="demo-locale-switcher" name="locale" class="form-control demo-role-select" data-submit-on-change="true">
+                                <?php foreach ($enabledLocaleManifests as $locManifest): ?>
+                                    <option value="<?= e($locManifest->code) ?>"<?= $activeLocale === $locManifest->code ? ' selected' : '' ?>>
+                                        <?= e($locManifest->nativeName) ?>
+                                    </option>
+                                <?php endforeach; ?>
+                            </select>
+                        </form>
+                    <?php endif; ?>
                     <?php if ($safeHomepageUrl !== '#'): ?>
                         <a href="<?= $safeHomepageUrl ?>" class="demo-banner-link" target="_blank" rel="noopener noreferrer">
-                            <?= svg_icon('book-open') ?> Doku &amp; Infos
+                            <?= svg_icon('book-open') ?> <?= _e('common.demo_banner.docs_link') ?>
                         </a>
                     <?php endif; ?>
                     <?php if ($safeSourceUrl !== '#'): ?>
                         <a href="<?= $safeSourceUrl ?>" class="demo-banner-link" target="_blank" rel="noopener noreferrer">
-                            <?= svg_icon('code') ?> GitHub
+                            <?= svg_icon('code') ?> <?= _e('common.demo_banner.github_link') ?>
                         </a>
                     <?php endif; ?>
                 </div>
@@ -191,11 +247,11 @@ $currentUsername = (string) ($currentUser['username'] ?? '');
                 <div class="maintenance-banner-info">
                     <?= svg_icon('warning', ['class' => 'maintenance-banner-icon']) ?>
                     <span>
-                        <strong>Wartungsmodus aktiv</strong> (<code>/storage/maintenance.flag</code> gesetzt) – Alle regulären Benutzer werden auf die Wartungsseite umgeleitet und Hintergrund-Worker sind pausiert.
+                        <strong><?= _e('common.maintenance_banner.active_title') ?></strong> <?= _e('common.maintenance_banner.active_desc', ['flag' => '/storage/maintenance.flag']) ?>
                     </span>
                 </div>
                 <a href="/admin/settings?tab=maintenance" class="btn btn-sm btn-maintenance">
-                    Wartungsmodus verwalten &rarr;
+                    <?= _e('common.maintenance_banner.manage_btn') ?> &rarr;
                 </a>
             </div>
         <?php endif; ?>
@@ -206,30 +262,30 @@ $currentUsername = (string) ($currentUser['username'] ?? '');
                 <?php if ($isDemoModeActive && \App\Core\DemoMode::isReadOnlyIntegrationPath($currentPath)): ?>
                     <div class="alert alert-warning mb-lg" role="status">
                         <?= svg_icon('lock') ?>
-                        <strong>Demo-Schreibschutz aktiv:</strong> Schnittstellen, Webhooks, Verzeichnisdienste (LDAP/SSO/SCIM), E-Mail-Postfächer und externe Integrationen stehen in der öffentlichen Live-Demo ausschließlich als Leseansicht zur Verfügung.
+                        <strong><?= _e('common.demo_banner.readonly_prefix') ?></strong> <?= _e('common.demo_banner.readonly_text') ?>
                     </div>
                 <?php endif; ?>
                 <?= $content ?>
             </main>
-            <footer class="app-legal-footer" aria-label="Lizenz- und Quellcode-Hinweis">
+            <footer class="app-legal-footer" aria-label="<?= _e('common.footer.aria') ?>">
                 <span>ServiceAnker</span>
                 <span class="app-legal-sep" aria-hidden="true">&middot;</span>
-                <span>Freie Software unter <a href="https://www.gnu.org/licenses/agpl-3.0.html" target="_blank" rel="noopener noreferrer">GNU AGPL-3.0-or-later</a></span>
+                <span><?= _e('common.footer.free_software') ?> <a href="https://www.gnu.org/licenses/agpl-3.0.html" target="_blank" rel="noopener noreferrer">GNU AGPL-3.0-or-later</a></span>
                 <?php if ($safeHomepageUrl !== '#'): ?>
                     <span class="app-legal-sep" aria-hidden="true">&middot;</span>
-                    <a href="<?= $safeHomepageUrl ?>" target="_blank" rel="noopener noreferrer">Projektseite</a>
+                    <a href="<?= $safeHomepageUrl ?>" target="_blank" rel="noopener noreferrer"><?= _e('common.footer.homepage') ?></a>
                 <?php endif; ?>
                 <?php if ($safeSourceUrl !== '#'): ?>
                     <span class="app-legal-sep" aria-hidden="true">&middot;</span>
-                    <a href="<?= $safeSourceUrl ?>" target="_blank" rel="noopener noreferrer">Quellcode</a>
+                    <a href="<?= $safeSourceUrl ?>" target="_blank" rel="noopener noreferrer"><?= _e('common.footer.source_code') ?></a>
                 <?php endif; ?>
                 <?php if ($safeImprintUrl !== '#'): ?>
                     <span class="app-legal-sep" aria-hidden="true">&middot;</span>
-                    <a href="<?= $safeImprintUrl ?>" target="_blank" rel="noopener noreferrer">Impressum</a>
+                    <a href="<?= $safeImprintUrl ?>" target="_blank" rel="noopener noreferrer"><?= _e('common.footer.imprint') ?></a>
                 <?php endif; ?>
                 <?php if ($safePrivacyUrl !== '#'): ?>
                     <span class="app-legal-sep" aria-hidden="true">&middot;</span>
-                    <a href="<?= $safePrivacyUrl ?>" target="_blank" rel="noopener noreferrer">Datenschutz</a>
+                    <a href="<?= $safePrivacyUrl ?>" target="_blank" rel="noopener noreferrer"><?= _e('common.footer.privacy') ?></a>
                 <?php endif; ?>
             </footer>
         </div>
@@ -240,21 +296,21 @@ $currentUsername = (string) ($currentUser['username'] ?? '');
         <div class="spotlight-card">
             <div class="spotlight-header">
                 <span class="spotlight-search-icon"><?= svg_icon('search') ?></span>
-                <input type="text" id="global-search-input" class="spotlight-input" placeholder="Tickets (#123), Katalog, Beschaffung, Verträge, Inventar (CI), Wissen..." autocomplete="off" spellcheck="false">
-                <button type="button" class="spotlight-close-btn" id="global-search-close-btn" title="Schließen (Esc)" aria-label="Schließen">
+                <input type="text" id="global-search-input" class="spotlight-input" placeholder="<?= _e('common.spotlight.placeholder') ?>" autocomplete="off" spellcheck="false">
+                <button type="button" class="spotlight-close-btn" id="global-search-close-btn" title="<?= _e('common.spotlight.close_title') ?>" aria-label="<?= _e('common.close') ?>">
                     <?= svg_icon('x') ?>
                 </button>
             </div>
             <div class="spotlight-body" id="global-search-results">
                 <div class="spotlight-hint">
-                    Gib mindestens 2 Zeichen ein, um aktive und für dich freigegebene Module zu durchsuchen.
+                    <?= _e('common.spotlight.hint') ?>
                 </div>
             </div>
             <div class="spotlight-footer">
                 <div class="spotlight-keys-guide">
-                    <span><kbd class="mini-kbd">&uarr;</kbd> <kbd class="mini-kbd">&darr;</kbd> Navigieren</span>
-                    <span><kbd class="mini-kbd">&crarr;</kbd> Öffnen</span>
-                    <span><kbd class="mini-kbd">Esc</kbd> Schließen</span>
+                    <span><kbd class="mini-kbd">&uarr;</kbd> <kbd class="mini-kbd">&darr;</kbd> <?= _e('common.spotlight.key_navigate') ?></span>
+                    <span><kbd class="mini-kbd">&crarr;</kbd> <?= _e('common.spotlight.key_open') ?></span>
+                    <span><kbd class="mini-kbd">Esc</kbd> <?= _e('common.spotlight.key_close') ?></span>
                 </div>
             </div>
         </div>
@@ -266,9 +322,9 @@ $currentUsername = (string) ($currentUser['username'] ?? '');
             <div class="modal-card-header">
                 <div class="modal-title-wrap">
                     <span class="modal-title-icon"><?= svg_icon('pin') ?></span>
-                    <h3 class="modal-title">Meine Schnellzugriffe</h3>
+                    <h3 class="modal-title"><?= _e('common.quick_links_modal.title') ?></h3>
                 </div>
-                <button type="button" class="spotlight-close-btn" id="quick-links-modal-close" aria-label="Schließen">
+                <button type="button" class="spotlight-close-btn" id="quick-links-modal-close" aria-label="<?= _e('common.close') ?>">
                     <?= svg_icon('x') ?>
                 </button>
             </div>
@@ -278,35 +334,35 @@ $currentUsername = (string) ($currentUser['username'] ?? '');
                 </div>
 
                 <div class="quick-links-add-form">
-                    <h4 class="form-section-title">Schnellzugriff konfigurieren</h4>
+                    <h4 class="form-section-title"><?= _e('common.quick_links_modal.configure_title') ?></h4>
                     <form id="quick-link-form" class="ql-form">
                         <input type="hidden" id="ql-id" name="id" value="">
                         <div class="ql-form-row">
-                            <label for="ql-title">Name</label>
-                            <input type="text" id="ql-title" name="title" class="form-control form-control-sm" placeholder="z. B. Meine offenen Tickets" maxlength="60" required>
+                            <label for="ql-title"><?= _e('common.quick_links_modal.name_label') ?></label>
+                            <input type="text" id="ql-title" name="title" class="form-control form-control-sm" placeholder="<?= _e('common.quick_links_modal.name_placeholder') ?>" maxlength="60" required>
                         </div>
                         <div class="ql-form-row">
-                            <label for="ql-url">Pfad / URL (relativ)</label>
-                            <input type="text" id="ql-url" name="url" class="form-control form-control-sm" placeholder="/tickets" maxlength="255" required>
+                            <label for="ql-url"><?= _e('common.quick_links_modal.url_label') ?></label>
+                            <input type="text" id="ql-url" name="url" class="form-control form-control-sm" placeholder="<?= _e('common.quick_links_modal.url_placeholder') ?>" maxlength="255" required>
                         </div>
                         <div class="ql-form-row">
-                            <label for="ql-icon">Icon</label>
+                            <label for="ql-icon"><?= _e('common.quick_links_modal.icon_label') ?></label>
                             <select id="ql-icon" name="icon" class="form-control form-control-sm">
-                                <option value="bookmark">Lesezeichen (Standard)</option>
-                                <option value="ticket">Ticket</option>
-                                <option value="server">Server / Gerät (CI)</option>
-                                <option value="book-open">Wissen / Dokumentation</option>
-                                <option value="users">Benutzer / Team</option>
-                                <option value="git-branch">Änderung (Change)</option>
-                                <option value="alert-triangle">Problem / Störung</option>
-                                <option value="shield">Berechtigungen (IRM)</option>
-                                <option value="star">Favorit / Stern</option>
-                                <option value="activity">Systemstatus / Aktivität</option>
+                                <option value="bookmark"><?= _e('common.quick_links_modal.icon_bookmark') ?></option>
+                                <option value="ticket"><?= _e('common.quick_links_modal.icon_ticket') ?></option>
+                                <option value="server"><?= _e('common.quick_links_modal.icon_server') ?></option>
+                                <option value="book-open"><?= _e('common.quick_links_modal.icon_book_open') ?></option>
+                                <option value="users"><?= _e('common.quick_links_modal.icon_users') ?></option>
+                                <option value="git-branch"><?= _e('common.quick_links_modal.icon_git_branch') ?></option>
+                                <option value="alert-triangle"><?= _e('common.quick_links_modal.icon_alert_triangle') ?></option>
+                                <option value="shield"><?= _e('common.quick_links_modal.icon_shield') ?></option>
+                                <option value="star"><?= _e('common.quick_links_modal.icon_star') ?></option>
+                                <option value="activity"><?= _e('common.quick_links_modal.icon_activity') ?></option>
                             </select>
                         </div>
                         <div class="ql-form-actions">
-                            <button type="button" class="btn btn-secondary btn-sm" id="ql-cancel-edit-btn" style="display:none;">Abbrechen</button>
-                            <button type="submit" class="btn btn-primary btn-sm" id="ql-submit-btn">Speichern</button>
+                            <button type="button" class="btn btn-secondary btn-sm" id="ql-cancel-edit-btn" style="display:none;"><?= _e('common.cancel') ?></button>
+                            <button type="submit" class="btn btn-primary btn-sm" id="ql-submit-btn"><?= _e('common.save') ?></button>
                         </div>
                     </form>
                 </div>

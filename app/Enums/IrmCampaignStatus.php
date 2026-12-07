@@ -9,13 +9,9 @@ enum IrmCampaignStatus: string
     case COMPLETED = 'completed';
     case CANCELLED = 'cancelled';
 
-    public function label(): string
+    public function label(?string $locale = null): string
     {
-        return match ($this) {
-            self::ACTIVE    => 'Aktiv',
-            self::COMPLETED => 'Abgeschlossen',
-            self::CANCELLED => 'Abgebrochen',
-        };
+        return \App\Core\Translator::trans('enums.irm_campaign_status.label.' . $this->value, [], $locale);
     }
 
     public function badgeClass(): string

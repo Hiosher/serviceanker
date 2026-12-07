@@ -8,12 +8,9 @@ enum IrmAssignmentType: string
     case POSITION_BASED   = 'position_based';
     case DIRECT_EXCEPTION = 'direct_exception';
 
-    public function label(): string
+    public function label(?string $locale = null): string
     {
-        return match ($this) {
-            self::POSITION_BASED   => 'Stellenbasiert (Sollkonzept)',
-            self::DIRECT_EXCEPTION => 'Direkte Sonderberechtigung (Ausnahme)',
-        };
+        return \App\Core\Translator::trans('enums.irm_assignment_type.label.' . $this->value, [], $locale);
     }
 
     public function isException(): bool

@@ -16,24 +16,14 @@ enum DeploymentEnvironment: string
     case LINUX_BARE_METAL = 'linux_bare_metal';
     case WINDOWS_IIS      = 'windows_iis';
 
-    public function label(): string
+    public function label(?string $locale = null): string
     {
-        return match ($this) {
-            self::DOCKER_LOCAL     => 'Docker Compose (Integrierte DB: local-db)',
-            self::DOCKER_EXTERNAL  => 'Docker Compose (Externe DB)',
-            self::LINUX_BARE_METAL => 'Linux Bare-Metal (Apache / Nginx)',
-            self::WINDOWS_IIS      => 'Windows Server (IIS & PHP-FastCGI)',
-        };
+        return \App\Core\Translator::trans('enums.deployment_environment.label.' . $this->value, [], $locale);
     }
 
-    public function shortLabel(): string
+    public function shortLabel(?string $locale = null): string
     {
-        return match ($this) {
-            self::DOCKER_LOCAL     => 'Docker (Integrierte DB)',
-            self::DOCKER_EXTERNAL  => 'Docker (Externe DB)',
-            self::LINUX_BARE_METAL => 'Linux Bare-Metal',
-            self::WINDOWS_IIS      => 'Windows Server (IIS)',
-        };
+        return \App\Core\Translator::trans('enums.deployment_environment.short_label.' . $this->value, [], $locale);
     }
 
     public function isDocker(): bool

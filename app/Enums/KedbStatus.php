@@ -10,14 +10,9 @@ enum KedbStatus: string
     case PERMANENTLY_FIXED    = 'permanently_fixed';
     case CLOSED               = 'closed';
 
-    public function label(): string
+    public function label(?string $locale = null): string
     {
-        return match ($this) {
-            self::OPEN                 => 'In Analyse',
-            self::WORKAROUND_AVAILABLE => 'Übergangslösung verfügbar',
-            self::PERMANENTLY_FIXED    => 'Dauerhaft behoben',
-            self::CLOSED               => 'Geschlossen',
-        };
+        return \App\Core\Translator::trans('enums.kedb_status.label.' . $this->value, [], $locale);
     }
 
     public function badgeClass(): string

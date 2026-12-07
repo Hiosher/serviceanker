@@ -11,15 +11,9 @@ enum MajorIncidentEventType: string
     case DECISION       = 'decision';
     case BROADCAST_SENT = 'broadcast_sent';
 
-    public function label(): string
+    public function label(?string $locale = null): string
     {
-        return match ($this) {
-            self::STATUS_UPDATE  => 'Status-Update',
-            self::ACTION_TAKEN   => 'Aktion durchgeführt',
-            self::FINDING        => 'Erkenntnis / Diagnose',
-            self::DECISION       => 'Entscheidung getroffen',
-            self::BROADCAST_SENT => 'Stakeholder-Broadcast',
-        };
+        return \App\Core\Translator::trans('enums.major_incident_event_type.label.' . $this->value, [], $locale);
     }
 
     public function icon(): string

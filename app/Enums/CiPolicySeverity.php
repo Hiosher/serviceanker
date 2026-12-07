@@ -9,13 +9,9 @@ enum CiPolicySeverity: string
     case WARNING  = 'warning';
     case CRITICAL = 'critical';
 
-    public function label(): string
+    public function label(?string $locale = null): string
     {
-        return match ($this) {
-            self::INFO     => 'Information',
-            self::WARNING  => 'Warnung',
-            self::CRITICAL => 'Kritisch',
-        };
+        return \App\Core\Translator::trans('enums.ci_policy_severity.label.' . $this->value, [], $locale);
     }
 
     public function badgeClass(): string

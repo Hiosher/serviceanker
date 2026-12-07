@@ -21,18 +21,27 @@ class EmailNotificationTemplateRepository
         $this->utc = new DateTimeZone('UTC');
     }
 
-    public static function buildScopeKey(SystemEmailTemplate $templateKey, ?int $serviceCenterId): string
+    public static function buildScopeKey(SystemEmailTemplate $templateKey, ?int $serviceCenterId, string $locale = 'de'): string
     {
+        $normalizedLocale = trim($locale) !== '' ? trim($locale) : 'de';
         if ($serviceCenterId !== null && $serviceCenterId > 0) {
-            return 'sc:' . $serviceCenterId . ':' . $templateKey->value;
+            return 'sc:' . $serviceCenterId . ':' . $templateKey->value . ':' . $normalizedLocale;
         }
 
-        return 'global:' . $templateKey->value;
+        return 'global:' . $templateKey->value . ':' . $normalizedLocale;
     }
 
     public function findByKeyAndScope(SystemEmailTemplate $templateKey, ?int $serviceCenterId): ?EmailNotificationTemplate
     {
-        $scopeKey = self::buildScopeKey($templateKey, $serviceCenterId);
+        return $this->findByKeyScopeAndLocale($templateKey, $serviceCenterId, 'de');
+    }
+
+    public function findByKeyScopeAndLocale(
+        SystemEmailTemplate $templateKey,
+        ?int $serviceCenterId,
+        string $locale = 'de',
+    ): ?EmailNotificationTemplate {
+        $scopeKey = self::buildScopeKey($templateKey, $serviceCenterId, $locale);
 
         $stmt = $this->pdo->prepare("
             SELECT
@@ -82,9 +91,10 @@ class EmailNotificationTemplateRepository
         DateTimeImmutable $nowUtc,
     ): EmailNotificationTemplate {
         $timestamp = $nowUtc->setTimezone($this->utc)->format('Y-m-d H:i:s');
-        $scopeKey  = self::buildScopeKey($dto->templateKey, $dto->serviceCenterId);
+        $locale    = trim($dto->locale) !== '' ? trim($dto->locale) : 'de';
+        $scopeKey  = self::buildScopeKey($dto->templateKey, $dto->serviceCenterId, $locale);
 
-        $existing = $this->findByKeyAndScope($dto->templateKey, $dto->serviceCenterId);
+        $existing = $this->findByKeyScopeAndLocale($dto->templateKey, $dto->serviceCenterId, $locale);
         if ($existing !== null) {
             $stmt = $this->pdo->prepare("
                 UPDATE `email_notification_templates`
@@ -108,6 +118,7 @@ class EmailNotificationTemplateRepository
                 INSERT INTO `email_notification_templates` (
                     `template_key`,
                     `service_center_id`,
+                    `locale`,
                     `scope_key`,
                     `subject_template`,
                     `body_template`,
@@ -118,6 +129,7 @@ class EmailNotificationTemplateRepository
                 ) VALUES (
                     :template_key,
                     :service_center_id,
+                    :locale,
                     :scope_key,
                     :subject_template,
                     :body_template,
@@ -130,6 +142,7 @@ class EmailNotificationTemplateRepository
             $stmt->execute([
                 ':template_key'       => $dto->templateKey->value,
                 ':service_center_id'  => $dto->serviceCenterId,
+                ':locale'             => $locale,
                 ':scope_key'          => $scopeKey,
                 ':subject_template'   => $dto->subjectTemplate,
                 ':body_template'      => $dto->bodyTemplate,
@@ -140,7 +153,7 @@ class EmailNotificationTemplateRepository
             ]);
         }
 
-        $saved = $this->findByKeyAndScope($dto->templateKey, $dto->serviceCenterId);
+        $saved = $this->findByKeyScopeAndLocale($dto->templateKey, $dto->serviceCenterId, $locale);
         if ($saved === null) {
             throw new \RuntimeException("E-Mail-Vorlage '{$scopeKey}' konnte nach dem Speichern nicht geladen werden.");
         }
@@ -150,7 +163,15 @@ class EmailNotificationTemplateRepository
 
     public function deleteByKeyAndScope(SystemEmailTemplate $templateKey, ?int $serviceCenterId): bool
     {
-        $scopeKey = self::buildScopeKey($templateKey, $serviceCenterId);
+        return $this->deleteByKeyScopeAndLocale($templateKey, $serviceCenterId, 'de');
+    }
+
+    public function deleteByKeyScopeAndLocale(
+        SystemEmailTemplate $templateKey,
+        ?int $serviceCenterId,
+        string $locale = 'de',
+    ): bool {
+        $scopeKey = self::buildScopeKey($templateKey, $serviceCenterId, $locale);
         $stmt = $this->pdo->prepare("
             DELETE FROM `email_notification_templates`
             WHERE `scope_key` = :scope_key
@@ -189,6 +210,7 @@ class EmailNotificationTemplateRepository
             createdAt:         new DateTimeImmutable((string) $row['created_at'], $this->utc),
             updatedAt:         new DateTimeImmutable((string) $row['updated_at'], $this->utc),
             updatedByUserName: $updatedByName,
+            locale:            isset($row['locale']) && trim((string) $row['locale']) !== '' ? trim((string) $row['locale']) : 'de',
         );
     }
 }

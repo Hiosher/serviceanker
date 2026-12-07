@@ -1,0 +1,977 @@
+<?php
+declare(strict_types=1);
+
+/**
+ * Zentrale deutsche Übersetzungen für alle 94 Backed Enums in App\Enums\* (F-074).
+ */
+return [
+    'ai_task' => [
+        'label' => [
+            'smart_search' => 'Suche & Ticket-Deflection',
+            'ticket_reply' => 'E-Mail- & Antwortvorschläge',
+            'ticket_summary' => 'Ticket-Zusammenfassung',
+            'ticket_triage' => 'Triage & Auto-Klassifikation',
+            'kb_draft' => 'Wissensartikel-Entwurf (KB)',
+            'procurement_doc_analysis' => 'Dokumenten- & Herstelleranalyse (Anwendungsbeschaffung)',
+        ],
+        'description' => [
+            'smart_search' => 'Analysiert Freitext-Eingaben des Melders zur Keyword- und Intent-Extraktion im Portal.',
+            'ticket_reply' => 'Erstellt formulierte, empathische Antwortentwürfe für Bearbeiter im Ticket-Editor.',
+            'ticket_summary' => 'Erstellt eine strukturierte 3-Punkte-Kompaktübersicht über lange Ticketverläufe.',
+            'ticket_triage' => 'Schlägt passenden ITIL-Typ, Priorität und CMDB-Assets bei Ticketeingang vor.',
+            'kb_draft' => 'Generiert aus der Lösung eines Tickets einen anonymisierten Entwurf für die Wissensdatenbank.',
+            'procurement_doc_analysis' => 'Wertet hochgeladene Herstellerunterlagen (Produktblätter, Angebote, TOMs, AVV, Zertifikate) aus und befüllt Antrags- sowie Fach-Gate-Checklisten (z. B. ISB/Datenschutz) inkl. Quellenbelegen vor.',
+        ],
+    ],
+    'application_deployment_model' => [
+        'label' => [
+            'saas' => 'Cloud / SaaS (Software-as-a-Service)',
+            'on_premise' => 'On-Premise (Eigenes Rechenzentrum)',
+            'hybrid' => 'Hybrid (Lokaler Server + Cloud-Dienste)',
+            'desktop_client' => 'Lokale Arbeitsplatz-Software (Fat Client)',
+            'mobile_app' => 'Mobile Applikation (iOS / Android)',
+        ],
+    ],
+    'approval_status' => [
+        'label' => [
+            'pending' => 'Ausstehend',
+            'approved' => 'Genehmigt',
+            'rejected' => 'Abgelehnt',
+        ],
+    ],
+    'auth_source' => [
+        'label' => [
+            'local' => 'Lokal',
+            'ldap' => 'LDAP / Active Directory',
+            'oidc' => 'OIDC / Single Sign-On',
+        ],
+    ],
+    'broadcast_severity' => [
+        'label' => [
+            'info' => 'Information',
+            'warning' => 'Warnung',
+            'critical' => 'Kritisch (Großstörung)',
+        ],
+    ],
+    'broadcast_status' => [
+        'label' => [
+            'scheduled' => 'Geplant (Wartung)',
+            'investigating' => 'Wird untersucht',
+            'identified' => 'Ursache identifiziert',
+            'monitoring' => 'Beobachtung / Verifizierung',
+            'resolved' => 'Behoben / Abgeschlossen',
+        ],
+    ],
+    'change_category' => [
+        'label' => [
+            'release' => 'Release',
+            'update' => 'Update',
+            'maintenance' => 'Wartung',
+            'emergency_patch' => 'Notfallpatch',
+        ],
+    ],
+    'change_outcome' => [
+        'label' => [
+            'successful' => 'Erfolgreich durchgeführt',
+            'successful_with_issues' => 'Erfolgreich mit Abweichungen',
+            'failed_rolled_back' => 'Fehlgeschlagen (Rollback durchgeführt)',
+            'cancelled' => 'Vor Durchführung abgebrochen',
+        ],
+    ],
+    'change_phase' => [
+        'label' => [
+            'draft' => 'Entwurf',
+            'submitted' => 'Eingereicht',
+            'cab_review' => 'In Freigabeprüfung',
+            'scheduled' => 'Eingeplant',
+            'implementing' => 'In Durchführung',
+            'pir_review' => 'Nachprüfung (PIR)',
+            'completed' => 'Abgeschlossen',
+            'rejected' => 'Abgelehnt',
+            'cancelled' => 'Abgebrochen',
+        ],
+    ],
+    'change_risk_level' => [
+        'label' => [
+            'low' => 'Niedrig',
+            'medium' => 'Mittel',
+            'high' => 'Hoch',
+            'critical' => 'Kritisch',
+        ],
+    ],
+    'change_target_type' => [
+        'label' => [
+            'cmdb_assets' => 'CMDB-Assets (1..n)',
+            'deployment_type' => 'Ausbringungstyp',
+        ],
+    ],
+    'ci_baseline_status' => [
+        'label' => [
+            'draft' => 'Entwurf',
+            'approved' => 'Freigegeben',
+            'active' => 'Aktiv',
+            'superseded' => 'Abgelöst',
+        ],
+    ],
+    'ci_drift_status' => [
+        'label' => [
+            'detected' => 'Erkannt (Offen)',
+            'acknowledged' => 'In Prüfung',
+            'accepted_as_baseline' => 'Als Baseline übernommen',
+            'reverted' => 'Zurückgesetzt',
+        ],
+    ],
+    'ci_drift_type' => [
+        'label' => [
+            'unauthorized_change' => 'Unautorisierte Änderung',
+            'baseline_divergence' => 'Baseline-Abweichung',
+            'missing_ci' => 'Fehlendes Asset',
+        ],
+    ],
+    'ci_policy_rule_type' => [
+        'label' => [
+            'missing_owner' => 'Fehlender Verantwortlicher',
+            'missing_relationship' => 'Keine CI-Beziehungen',
+            'unlinked_contract' => 'Fehlender Wartungsvertrag',
+            'lifecycle_stale' => 'Veralteter Lebenszyklus / Kein Sync',
+        ],
+    ],
+    'ci_policy_severity' => [
+        'label' => [
+            'info' => 'Information',
+            'warning' => 'Warnung',
+            'critical' => 'Kritisch',
+        ],
+    ],
+    'ci_relation_type' => [
+        'label' => [
+            'depends_on' => 'ist abhängig von (depends on)',
+            'connects_to' => 'verbunden mit (connects to)',
+            'runs_on' => 'läuft auf (runs on)',
+            'installed_on' => 'installiert auf (installed on)',
+            'backup_of' => 'Backup für (backup of)',
+        ],
+    ],
+    'ci_status' => [
+        'label' => [
+            'operational' => 'In Betrieb',
+            'degraded' => 'Eingeschränkt',
+            'maintenance' => 'Wartung',
+            'decommissioned' => 'Außer Betrieb',
+        ],
+    ],
+    'ci_type' => [
+        'label' => [
+            'server' => 'Server',
+            'workstation' => 'Arbeitsplatzrechner',
+            'network' => 'Netzwerkkomponente',
+            'software' => 'Software',
+            'cloud_service' => 'Cloud-Dienst',
+            'database' => 'Datenbank',
+        ],
+    ],
+    'cmdb_conflict_status' => [
+        'label' => [
+            'open' => 'Offen',
+            'resolved_local' => 'ServiceAnker gewinnt (Lokal)',
+            'resolved_remote' => 'Quellsystem gewinnt (Remote)',
+            'ignored' => 'Ignoriert',
+        ],
+    ],
+    'cmdb_provider_type' => [
+        'label' => [
+            'idoit' => 'i-doit (JSON-RPC 2.0)',
+            'snipeit' => 'Snipe-IT (REST API)',
+            'generic_rest' => 'Generischer REST-Connector',
+        ],
+    ],
+    'cmdb_queue_status' => [
+        'label' => [
+            'pending' => 'Ausstehend',
+            'processing' => 'In Verarbeitung',
+            'completed' => 'Erfolgreich übertragen',
+            'failed' => 'Fehlgeschlagen',
+            'conflict' => 'Konflikt',
+        ],
+    ],
+    'cmdb_sync_mode' => [
+        'label' => [
+            'read_only' => 'Nur Lesen (Inbound-Sync)',
+            'bidirectional' => 'Bidirektional (Inbound & Outbound Write-Back)',
+        ],
+    ],
+    'cmdb_sync_status' => [
+        'label' => [
+            'synced' => 'Synchronisiert',
+            'pending_writeback' => 'Ausstehender Write-Back',
+            'conflict' => 'Synchronisationskonflikt',
+            'error' => 'Fehlerhaft',
+        ],
+    ],
+    'collision_mode' => [
+        'label' => [
+            'viewing' => 'betrachtet dieses Ticket',
+            'typing' => 'verfasst gerade eine Antwort oder Statusänderung',
+        ],
+    ],
+    'color_scheme' => [
+        'label' => [
+            'blue' => 'ServiceAnker Blau (Standard)',
+            'teal' => 'Ozean & Petrol (Teal)',
+            'emerald' => 'Smaragd & Natur (Emerald)',
+            'indigo' => 'Königlich Indigo (Indigo)',
+            'amber' => 'Bernstein & Kupfer (Amber)',
+            'slate' => 'Schiefer & Monochrom (Slate)',
+            'custom' => 'Eigenes Corporate-Design (Benutzerdefiniert)',
+        ],
+        'short_label' => [
+            'blue' => 'Standard-Blau',
+            'teal' => 'Ozean / Petrol',
+            'emerald' => 'Smaragd',
+            'indigo' => 'Indigo',
+            'amber' => 'Bernstein / Kupfer',
+            'slate' => 'Schiefer / Neutral',
+            'custom' => 'Benutzerdefiniert',
+        ],
+        'description' => [
+            'blue' => 'Klassisches, klares ITSM-Blau mit dunkelblauer Schiefer-Seitenleiste und kühler Schiefer-Typografie.',
+            'teal' => 'Ruhige, augenschonende Petrol- und Meeresblautöne mit tiefdunkler Ozean-Typografie für den Schichtbetrieb.',
+            'emerald' => 'Souveränes Smaragdgrün mit tiefdunkler Wald-Seitenleiste und harmonisch abgestimmter Natur-Typografie.',
+            'indigo' => 'Modernes Indigo-Violett mit nachtblauer Seitenleiste und kontraststarker Indigo-Schiefer-Schrift.',
+            'amber' => 'Warme Kupfer- und Bernsteinausprägung mit Anthrazit-Seitenleiste und warmer Espresso-Steingrau-Schrift.',
+            'slate' => 'Zurückhaltendes, fast monochromes Graphit- und Schiefer-Schema für maximalen Inhaltsfokus.',
+            'custom' => 'Freie Wahl von Primär-, Sidebar- und Schriftfarben (Haupttext, Sidebar-Text, Button-Text) mit WCAG-Prüfung.',
+        ],
+    ],
+    'contract_status' => [
+        'label' => [
+            'active' => 'Aktiv',
+            'terminating' => 'In Kündigung',
+            'expired' => 'Abgelaufen',
+            'cancelled' => 'Gekündigt',
+        ],
+    ],
+    'contract_type' => [
+        'label' => [
+            'maintenance' => 'Wartungsvertrag',
+            'leasing' => 'Leasingvertrag',
+            'saas' => 'SaaS-Abonnement',
+            'framework' => 'Rahmenvertrag',
+            'support' => 'Supportvereinbarung',
+        ],
+    ],
+    'custom_field_type' => [
+        'label' => [
+            'text' => 'Einzeiliger Text',
+            'textarea' => 'Mehrzeiliger Text',
+            'number' => 'Zahlenwert',
+            'select' => 'Auswahlfeld',
+            'date' => 'Datum',
+            'checkbox' => 'Kontrollkästchen',
+            'cmdb_ci' => 'CMDB-Element (Auswahl)',
+            'cmdb_attribute' => 'CMDB-Attribut',
+        ],
+    ],
+    'deflection_action' => [
+        'label' => [
+            'resolved_by_kb' => 'Gelöst durch Wissensdatenbank (Deflected)',
+            'service_selected' => 'Katalog-Service ausgewählt',
+            'incident_created' => 'Störungsmeldung eröffnet (Incident)',
+            'abandoned' => 'Suche ohne Aktion abgebrochen',
+        ],
+    ],
+    'deflection_result_type' => [
+        'label' => [
+            'kb_article' => 'Wissensdatenbank-Artikel',
+            'service_item' => 'Service-Katalog-Leistung',
+        ],
+    ],
+    'deployment_environment' => [
+        'label' => [
+            'docker_local' => 'Docker Compose (Integrierte DB: local-db)',
+            'docker_external' => 'Docker Compose (Externe DB)',
+            'linux_bare_metal' => 'Linux Bare-Metal (Apache / Nginx)',
+            'windows_iis' => 'Windows Server (IIS & PHP-FastCGI)',
+        ],
+        'short_label' => [
+            'docker_local' => 'Docker (Integrierte DB)',
+            'docker_external' => 'Docker (Externe DB)',
+            'linux_bare_metal' => 'Linux Bare-Metal',
+            'windows_iis' => 'Windows Server (IIS)',
+        ],
+    ],
+    'email_direction' => [
+        'label' => [
+            'outbound' => 'Ausgehend',
+            'inbound' => 'Eingehend',
+        ],
+    ],
+    'email_recipient_type' => [
+        'label' => [
+            'requester' => 'Melder (Requester)',
+            'third_party' => 'Externer Dritter / Lieferant',
+        ],
+    ],
+    'export_format' => [
+        'label' => [
+            'csv' => 'CSV (Trennzeichen-getrennt)',
+            'pdf' => 'PDF / Druckversion',
+            'json' => 'JSON (Strukturiertes Datenformat)',
+        ],
+    ],
+    'impact' => [
+        'label' => [
+            'low' => 'Niedrig',
+            'medium' => 'Mittel',
+            'high' => 'Hoch',
+            'critical' => 'Kritisch',
+        ],
+    ],
+    'import_export_domain' => [
+        'label' => [
+            'cmdb' => 'Inventar (CMDB)',
+            'irm' => 'Identitäten & Berechtigungen (IRM)',
+            'knowledge' => 'Wissensdatenbank (Knowledge)',
+            'users' => 'Benutzer & Konten',
+        ],
+    ],
+    'import_export_type' => [
+        'label' => [
+            'import' => 'Import',
+            'export' => 'Export',
+        ],
+    ],
+    'import_job_status' => [
+        'label' => [
+            'previewed' => 'Geprüft (Vorschau)',
+            'running' => 'In Ausführung',
+            'completed' => 'Erfolgreich abgeschlossen',
+            'failed' => 'Fehlgeschlagen',
+            'rolled_back' => 'Zurückgerollt (Fehler)',
+        ],
+    ],
+    'import_mode' => [
+        'label' => [
+            'upsert' => 'Abgleich & Aktualisierung (Upsert)',
+            'insert_only' => 'Nur neue Datensätze anlegen (Insert Only)',
+            'update_only' => 'Nur bestehende Datensätze aktualisieren (Update Only)',
+        ],
+        'description' => [
+            'upsert' => 'Legt neue Einträge an und aktualisiert bestehende anhand des Identifikators.',
+            'insert_only' => 'Erstellt ausschließlich neue Datensätze. Bereits vorhandene Identifikatoren werden abgewiesen.',
+            'update_only' => 'Aktualisiert ausschließlich existierende Datensätze. Unbekannte Datensätze werden ignoriert oder als Fehler markiert.',
+        ],
+    ],
+    'import_transaction_mode' => [
+        'label' => [
+            'rollback_on_error' => 'Strikte Transaktion (All-or-Nothing / Rollback bei Fehlern)',
+            'skip_errors' => 'Fehlerhafte Zeilen überspringen (Best-Effort mit Fehlerprotokoll)',
+        ],
+        'description' => [
+            'rollback_on_error' => 'Bricht den gesamten Import ab und stellt den Ursprungszustand wieder her, sobald mindestens ein Datensatz fehlerhaft ist (Standard).',
+            'skip_errors' => 'Importiert alle validen Datensätze und erzeugt eine herunterladbare Fehler-Datei mit den abgewiesenen Zeilen.',
+        ],
+    ],
+    'irm_assignment_type' => [
+        'label' => [
+            'position_based' => 'Stellenbasiert (Sollkonzept)',
+            'direct_exception' => 'Direkte Sonderberechtigung (Ausnahme)',
+        ],
+    ],
+    'irm_campaign_status' => [
+        'label' => [
+            'active' => 'Aktiv',
+            'completed' => 'Abgeschlossen',
+            'cancelled' => 'Abgebrochen',
+        ],
+    ],
+    'irm_campaign_type' => [
+        'label' => [
+            'soll_soll' => 'Soll-Soll Rezertifizierung (Interne Dokumentation)',
+            'soll_ist' => 'Soll-Ist Rezertifizierung (Abgleich Zielsystem-Export)',
+        ],
+        'short_label' => [
+            'soll_soll' => 'Soll-Soll',
+            'soll_ist' => 'Soll-Ist',
+        ],
+    ],
+    'irm_decision' => [
+        'label' => [
+            'pending' => 'Ausstehend',
+            'confirmed' => 'Bestätigt',
+            'revoked' => 'Entzogen',
+            'regularized' => 'Legitimiert (Ausnahme)',
+        ],
+    ],
+    'irm_delta_status' => [
+        'label' => [
+            'conform' => 'Konform (Soll = Ist)',
+            'unauthorized' => 'Unberechtigt / Wildwuchs (Ist ohne Soll)',
+            'missing' => 'Fehlend (Soll ohne Ist)',
+            'orphan' => 'Verwaistes Konto (Orphan Account)',
+        ],
+        'short_label' => [
+            'conform' => 'Konform',
+            'unauthorized' => 'Unberechtigt',
+            'missing' => 'Fehlend',
+            'orphan' => 'Verwaist',
+        ],
+    ],
+    'irm_entitlement_mapping_field' => [
+        'label' => [
+            'identifier' => 'Technischer Bezeichner (identifier / Gruppe / Rollen-Key)',
+            'name' => 'Berechtigungsname (name / Klartext)',
+        ],
+    ],
+    'irm_entitlement_status' => [
+        'label' => [
+            'active' => 'Aktiv',
+            'pending_provisioning' => 'Wartet auf Provisionierung',
+            'pending_revocation' => 'Wartet auf Entzug',
+            'revoked' => 'Entzogen',
+            'expired' => 'Abgelaufen',
+        ],
+    ],
+    'irm_provisioning_type' => [
+        'label' => [
+            'ldap_group' => 'LDAP / Active Directory Gruppe',
+            'manual_ticket' => 'Manueller Auftrag an Berechtigungsmanager',
+            'webhook' => 'REST Webhook / Externe Schnittstelle',
+        ],
+    ],
+    'irm_queue_action' => [
+        'label' => [
+            'grant' => 'Berechtigung vergeben',
+            'revoke' => 'Berechtigung entziehen',
+        ],
+    ],
+    'irm_queue_status' => [
+        'label' => [
+            'pending' => 'Ausstehend',
+            'processing' => 'In Bearbeitung',
+            'completed' => 'Abgeschlossen',
+            'failed' => 'Fehlgeschlagen',
+        ],
+    ],
+    'irm_risk_level' => [
+        'label' => [
+            'low' => 'Niedrig',
+            'medium' => 'Mittel',
+            'high' => 'Hoch',
+            'critical' => 'Kritisch',
+        ],
+    ],
+    'irm_user_mapping_field' => [
+        'label' => [
+            'email' => 'E-Mail-Adresse',
+            'username' => 'Benutzername (Username)',
+            'employee_id' => 'Mitarbeiternummer / ID',
+        ],
+    ],
+    'kedb_status' => [
+        'label' => [
+            'open' => 'In Analyse',
+            'workaround_available' => 'Übergangslösung verfügbar',
+            'permanently_fixed' => 'Dauerhaft behoben',
+            'closed' => 'Geschlossen',
+        ],
+    ],
+    'ldap_encryption' => [
+        'label' => [
+            'none' => 'Keine Verschlüsselung (Klartext)',
+            'starttls' => 'StartTLS (Port 389)',
+            'ldaps' => 'LDAPS (SSL/TLS, Port 636)',
+        ],
+    ],
+    'ldap_sync_status' => [
+        'label' => [
+            'success' => 'Erfolgreich',
+            'warning' => 'Mit Warnungen abgeschlossen',
+            'failed' => 'Fehlgeschlagen',
+        ],
+    ],
+    'license_model' => [
+        'label' => [
+            'named_user' => 'Named User (Benutzer)',
+            'device' => 'Device (Endgerät)',
+            'per_core' => 'Per Core (Prozessor-Kerne)',
+            'site_enterprise' => 'Site / Enterprise (Standortlizenz)',
+        ],
+    ],
+    'llm_provider' => [
+        'label' => [
+            'ollama' => 'Ollama (On-Premise / Local Daemon)',
+            'openai_compatible' => 'OpenAI-Kompatibel (v1/chat/completions)',
+        ],
+    ],
+    'mim_responder_role' => [
+        'label' => [
+            'commander' => 'Incident Commander (Leitung)',
+            'tech_lead' => 'Technical Lead (Technik)',
+            'communications' => 'Communications Lead (Stakeholder)',
+            'scribe' => 'Scribe (Protokollant)',
+        ],
+        'description' => [
+            'commander' => 'Trägt die operative Gesamtverantwortung, leitet den War-Room und trifft finale Entscheidungen.',
+            'tech_lead' => 'Koordiniert die technische Fehleranalyse, Workarounds und Systemwiederherstellung.',
+            'communications' => 'Erstellt und versendet Stakeholder-Broadcasts und pflegt die Statusseite.',
+            'scribe' => 'Dokumentiert Befunde, Timeline-Ereignisse und bereitet den Post-Incident Review vor.',
+        ],
+    ],
+    'macro_action_type' => [
+        'label' => [
+            'set_status' => 'Ticket-Status ändern',
+            'assign_user' => 'Bearbeiter zuweisen',
+            'set_priority' => 'Priorität & SLA ändern',
+            'add_comment' => 'Kommentar / Notiz einfügen',
+            'send_email' => 'E-Mail an Melder / Empfänger senden',
+            'transfer_service_center' => 'An Service-Center übergeben',
+        ],
+        'description' => [
+            'set_status' => 'Setzt den Ticket-Status unter Einhaltung der ITIL-State-Machine (inkl. optionaler Lösungszusammenfassung).',
+            'assign_user' => 'Weist das Ticket dem ausführenden Bearbeiter ("Mir selbst"), einem bestimmten Agenten oder niemandem zu.',
+            'set_priority' => 'Übersteuert Auswirkung (Impact) und Dringlichkeit (Urgency) samt Neuberechnung der Priorität.',
+            'add_comment' => 'Fügt einen öffentlichen Kommentar oder eine interne Agenten-Notiz mit aufgelösten Platzhaltern hinzu.',
+            'send_email' => 'Versendet eine ausgehende E-Mail mit aufgelösten Platzhaltern über das Service-Center-Postfach.',
+            'transfer_service_center' => 'Übergibt das Ticket revisionssicher an ein anderes Service-Center.',
+        ],
+    ],
+    'mail_post_process_action' => [
+        'label' => [
+            'mark_read' => 'Als gelesen markieren',
+            'move_to_archive' => 'In Archivordner verschieben',
+            'delete' => 'Nach Import löschen',
+        ],
+    ],
+    'mail_provider_type' => [
+        'label' => [
+            'ms_graph' => 'Microsoft Graph (OAuth 2.0)',
+            'imap_smtp' => 'Klassisch (IMAP / SMTP)',
+        ],
+    ],
+    'mail_queue_status' => [
+        'label' => [
+            'queued' => 'In Warteschlange',
+            'sending' => 'Wird gesendet',
+            'sent' => 'Versendet',
+            'failed' => 'Fehlgeschlagen',
+            'cancelled' => 'Abgebrochen',
+        ],
+    ],
+    'mail_sync_status' => [
+        'label' => [
+            'success' => 'Erfolgreich',
+            'warning' => 'Warnung',
+            'failed' => 'Fehlgeschlagen',
+        ],
+    ],
+    'major_incident_event_type' => [
+        'label' => [
+            'status_update' => 'Status-Update',
+            'action_taken' => 'Aktion durchgeführt',
+            'finding' => 'Erkenntnis / Diagnose',
+            'decision' => 'Entscheidung getroffen',
+            'broadcast_sent' => 'Stakeholder-Broadcast',
+        ],
+    ],
+    'major_incident_status' => [
+        'label' => [
+            'active' => 'Aktiv (Krise)',
+            'monitoring' => 'Überwachung / Monitoring',
+            'mitigated' => 'Eingedämmt (Mitigated)',
+            'resolved' => 'Behoben (Resolved)',
+            'closed' => 'Abgeschlossen (PIR freigegeben)',
+        ],
+    ],
+    'module_request_status' => [
+        'label' => [
+            'pending' => 'Ausstehend (Vier-Augen-Prüfung)',
+            'approved' => 'Genehmigt',
+            'rejected' => 'Abgelehnt',
+        ],
+    ],
+    'notification_event' => [
+        'label' => [
+            'ticket_assigned' => 'Ticket-Zuweisung an mich',
+            'ticket_commented' => 'Neue Melder-Rückmeldung / Kommentar',
+            'ticket_created' => 'Ticket-Eingangsbestätigung',
+            'ticket_status_changed' => 'Ticket-Statusänderung',
+            'ticket_transferred' => 'Ticket-Übernahme ins Service-Center',
+            'sla_warning' => 'SLA-Vorwarnstufe erreicht',
+            'sla_breached' => 'SLA-Bruch & Eskalation',
+            'approval_requested' => 'Offene Genehmigungsanfrage',
+            'approval_decided' => 'Genehmigungsentscheidung erfolgt',
+            'change_cab_review' => 'CAB-Begutachtung für Change',
+            'change_decided' => 'Change genehmigt oder abgelehnt',
+            'major_incident_broadcast' => 'Großstörungs-Alarm & Krisen-Updates',
+            'contract_cancellation_warning' => 'Vertragskündigungs-Fristenwarnung',
+            'procurement_gate_assigned' => 'Prüf-Gate Zuweisung & Aufforderung',
+            'procurement_clarification_requested' => 'Rückfrage zu Beschaffungsantrag',
+            'procurement_clarification_answered' => 'Rückfrage beantwortet',
+            'procurement_completed' => 'Beschaffungsantrag vollständig genehmigt',
+            'procurement_rejected' => 'Beschaffungsantrag abgelehnt',
+            'procurement_email_received' => 'Eingehende E-Mail-Antwort in Beschaffungsakte',
+            'auth_password_reset' => 'Kennwort-Zurücksetzung & Sicherheitslinks',
+        ],
+        'description' => [
+            'ticket_assigned' => 'Benachrichtigt den Bearbeiter, sobald ein Incident oder Request direkt zugewiesen wird.',
+            'ticket_commented' => 'Benachrichtigt den zugewiesenen Bearbeiter, wenn der Melder eine neue Nachricht hinterlegt.',
+            'ticket_created' => 'Eingangsbestätigung mit Vorgangsnummer und Betreff an den Ticketersteller.',
+            'ticket_status_changed' => 'Informiert den Melder über Statuswechsel (z. B. In Bearbeitung, Warten auf Kunde, Gelöst).',
+            'ticket_transferred' => 'Informiert das Ziel-Service-Center über ein übergebenes Ticket.',
+            'sla_warning' => 'Warnt den Bearbeiter oder Teamlead vor drohendem SLA-Ablauf (z. B. bei 80% Zeitverbrauch).',
+            'sla_breached' => 'Eskalationsnachricht bei Überschreitung der garantierten Lösungszeit.',
+            'approval_requested' => 'Informiert Vorgesetzte oder Fachverantwortliche über anstehende Freigaben.',
+            'approval_decided' => 'Informiert Melder und Bearbeiter über Genehmigung oder Ablehnung eines Antrags.',
+            'change_cab_review' => 'Fordert Mitglieder des Change Advisory Boards zur formalen Begutachtung auf.',
+            'change_decided' => 'Informiert Change-Owner und Teams über das Ergebnis der CAB-Entscheidung.',
+            'major_incident_broadcast' => 'Eilt-Alarmierung bei Ausrufung einer Großstörung (P1) und Live-Statusberichte.',
+            'contract_cancellation_warning' => 'Erinnert Vertragsverantwortliche rechtzeitig vor Ablauf von Kündigungsfristen.',
+            'procurement_gate_assigned' => 'Informiert Prüfer (Architektur, ISB, DSB, Betriebsrat, Einkauf), sobald ein Prüf-Gate aktiv wird.',
+            'procurement_clarification_requested' => 'Benachrichtigt den Antragsteller, wenn ein Prüfer eine Rückfrage zu den Angaben oder Dokumenten stellt.',
+            'procurement_clarification_answered' => 'Informiert den zuständigen Prüfer, sobald der Antragsteller die offene Rückfrage beantwortet hat.',
+            'procurement_completed' => 'Benachrichtigt Antragsteller, Prüfer und hinterlegte Verteiler über die Freigabe und Auflagen.',
+            'procurement_rejected' => 'Informiert den Antragsteller über die Ablehnung des Beschaffungsverfahrens inklusive Begründung.',
+            'procurement_email_received' => 'Informiert den ursprünglichen Absender bzw. zuständige Fachprüfer, sobald eine E-Mail-Antwort (z. B. vom Hersteller) in der Beschaffungsakte eingeht.',
+            'auth_password_reset' => 'Transaktionale Sicherheitsnachricht bei Kennwort-Rücksetzungen (nicht abwählbar).',
+        ],
+        'category_label' => [
+            'ticketing' => 'Ticketing & Service Desk',
+            'sla' => 'SLA-Überwachung & Fristen',
+            'approval' => 'Genehmigungen & Freigaben',
+            'change' => 'Change Management (CAB)',
+            'major_incident' => 'Major Incident Management (MIM)',
+            'contract' => 'Verträge & Lizenzfristen',
+            'procurement' => 'Anwendungsbeschaffung & Onboarding',
+            'security' => 'Sicherheit & Authentifizierung',
+            'default' => 'Allgemein',
+        ],
+    ],
+    'notification_preset' => [
+        'label' => [
+            'urgent_only' => 'Nur Notfälle & Zuweisungen',
+            'my_work' => 'Standard (Meine Vorgänge)',
+            'all' => 'Vollständiger Feed (Alles)',
+            'none' => 'Keine E-Mails (Stumm)',
+            'custom' => 'Individuell angepasst',
+        ],
+        'description' => [
+            'urgent_only' => 'Empfohlen für 2nd/3rd-Level: Nur Zuweisungen an mich, SLA-Eskalationen, Genehmigungsanträge und Major Incidents.',
+            'my_work' => 'Empfohlen für aktive Bearbeiter: Alle Vorgänge, bei denen ich Bearbeiter, Melder oder Genehmiger bin.',
+            'all' => 'Alle Benachrichtigungen inklusive Center-Transfers und Statusänderungen aktivieren.',
+            'none' => 'E-Mail-Benachrichtigungen vollständig deaktivieren (außer sicherheitsrelevante System-Mails).',
+            'custom' => 'Benutzerdefinierte Auswahl einzelner Benachrichtigungs-Ereignisse.',
+        ],
+    ],
+    'permission_grant_status' => [
+        'label' => [
+            'pending' => 'Ausstehend (Vier-Augen-Prüfung)',
+            'approved' => 'Genehmigt',
+            'rejected' => 'Abgelehnt',
+            'revoked' => 'Widerrufen',
+        ],
+    ],
+    'permission_grant_type' => [
+        'label' => [
+            'permission' => 'Berechtigungsvergabe',
+            'role_assignment' => 'Privilegierte Rollenzuweisung',
+            'dual_control_removal' => 'Aufhebung 4-Augen-Prinzip',
+        ],
+    ],
+    'priority' => [
+        'label' => [
+            'p1_critical' => 'P1 – Kritisch',
+            'p2_high' => 'P2 – Hoch',
+            'p3_medium' => 'P3 – Mittel',
+            'p4_low' => 'P4 – Niedrig',
+        ],
+    ],
+    'problem_status' => [
+        'label' => [
+            'draft' => 'Entwurf',
+            'under_investigation' => 'In Untersuchung',
+            'workaround_found' => 'Workaround gefunden',
+            'known_error' => 'Bekannter Fehler (KEDB)',
+            'resolved' => 'Gelöst',
+            'closed' => 'Geschlossen',
+        ],
+    ],
+    'procurement_document_category' => [
+        'label' => [
+            'product_sheet' => 'Produktdatenblatt / Leistungsbeschreibung',
+            'offer' => 'Angebot / Preis- & Lizenzblatt',
+            'toms_security' => 'TOMs (Technische & Organisatorische Maßnahmen)',
+            'avv_gdpr' => 'AVV / Datenschutz- & Subunternehmerverzeichnis',
+            'security_certificate' => 'Sicherheitszertifikat (ISO 27001, BSI C5, SOC 2, Pentest)',
+            'architecture_diagram' => 'Architektur-, Schnittstellen- & SSO-Spezifikation',
+            'works_council' => 'Betriebs- / Personalratsunterlagen',
+            'dossier_pdf' => 'Archiviertes Freigabe- & Compliance-Dossier (PDF)',
+            'general' => 'Sonstige Herstellerunterlage',
+        ],
+        'target_audience_hint' => [
+            'product_sheet' => 'Für Antragsteller & Architektur',
+            'offer' => 'Für Einkauf & Budgetprüfung',
+            'toms_security' => 'Für Informationssicherheit (ISB)',
+            'avv_gdpr' => 'Für Datenschutzbeauftragten (DSB)',
+            'security_certificate' => 'Für ISB & Revision',
+            'architecture_diagram' => 'Für Enterprise Architecture',
+            'works_council' => 'Für Betriebs- / Personalrat',
+            'dossier_pdf' => 'Gesamtdossier',
+            'general' => 'Alle Fachbereiche',
+        ],
+    ],
+    'procurement_gate_status' => [
+        'label' => [
+            'locked' => 'Wartet auf Vorstufe',
+            'pending' => 'Bereit zur Prüfung',
+            'in_progress' => 'In Prüfung',
+            'clarification_requested' => 'Rückfrage an Antragsteller',
+            'approved' => 'Freigegeben',
+            'approved_with_conditions' => 'Freigegeben unter Auflagen',
+            'rejected' => 'Abgelehnt',
+            'skipped_by_condition' => 'Nicht erforderlich (Bedingt übersprungen)',
+        ],
+    ],
+    'procurement_sla_status' => [
+        'label' => [
+            'on_track' => 'Im Zeitplan',
+            'warning' => 'Vorwarnstufe erreicht',
+            'breached' => 'Frist überschritten',
+            'paused' => 'Frist pausiert (Warten auf Zuarbeit)',
+            'completed' => 'Abgeschlossen',
+        ],
+    ],
+    'procurement_status' => [
+        'label' => [
+            'draft' => 'Entwurf',
+            'submitted' => 'Eingereicht',
+            'in_review' => 'In Fachprüfung',
+            'clarification_needed' => 'Rückfrage offen',
+            'approved' => 'Freigegeben',
+            'approved_with_conditions' => 'Freigegeben mit Auflagen',
+            'purchasing' => 'In Beschaffung / Einkauf',
+            'rollout' => 'Technische Bereitstellung',
+            'completed' => 'Abgeschlossen (Im Betrieb)',
+            'rejected' => 'Abgelehnt',
+            'cancelled' => 'Storniert',
+        ],
+    ],
+    'procurement_test_status' => [
+        'label' => [
+            'pending' => 'Offen',
+            'passed' => 'Bestanden',
+            'passed_with_conditions' => 'Bestanden mit Mängeln',
+            'failed' => 'Fehlgeschlagen',
+        ],
+    ],
+    'report_type' => [
+        'label' => [
+            'kpi_summary' => 'ITIL KPI-Zusammenfassung (MTTR, FCR, Netto-SLA)',
+            'sla_performance' => 'SLA-Erfüllungsgrad & Reaktionszeiten',
+            'ticket_volume' => 'Ticketaufkommen & Backlog-Entwicklung',
+            'audit_compliance' => 'Revisions- & Compliance-Audit-Trail',
+            'csat_feedback' => 'Zufriedenheit & Service-Feedback (CSAT)',
+        ],
+    ],
+    'service_health_status' => [
+        'label' => [
+            'operational' => 'Betriebsbereit',
+            'degraded' => 'Leistungsbeeinträchtigung',
+            'partial_outage' => 'Teilausfall',
+            'major_outage' => 'Großstörung',
+            'maintenance' => 'Wartungsarbeiten',
+        ],
+    ],
+    'sla_status' => [
+        'label' => [
+            'on_track' => 'Im Zeitplan',
+            'paused' => 'Pausiert',
+            'warning' => 'Warnstufe',
+            'breached' => 'Frist überschritten',
+            'met' => 'Eingehalten',
+        ],
+    ],
+    'state_machine_mode' => [
+        'label' => [
+            'itil' => 'Striktes ITIL-v4-Regelwerk (Standard)',
+            'custom' => 'Individuell steuerbare Statusübergänge (Praxis / Flexibel)',
+        ],
+    ],
+    'system_email_template' => [
+        'label' => [
+            'ticket_created' => 'Ticket-Eingangsbestätigung',
+            'ticket_assigned' => 'Ticket-Zuweisung an Bearbeiter',
+            'ticket_status_changed' => 'Ticket-Statusänderung',
+            'ticket_transferred' => 'Ticket-Übergabe an Service-Center',
+            'ticket_csat_survey' => 'Kundenzufriedenheits-Umfrage (CSAT)',
+            'sla_warning' => 'SLA-Vorwarnung',
+            'sla_breached' => 'SLA-Bruch & Eskalation',
+            'procurement_gate_assigned' => 'Beschaffung: Prüf-Gate zugewiesen',
+            'procurement_clarification_requested' => 'Beschaffung: Rückfrage an Antragsteller',
+            'procurement_clarification_answered' => 'Beschaffung: Rückfrage beantwortet',
+            'procurement_completed' => 'Beschaffung: Freigabe (Antragsteller)',
+            'procurement_completed_distribution' => 'Beschaffung: Freigabedossier (Verteiler)',
+            'procurement_rejected' => 'Beschaffung: Antrag abgelehnt',
+            'procurement_sla_escalation' => 'Beschaffung: SLA-Eskalation',
+            'procurement_email_received' => 'Beschaffung: Eingehende E-Mail-Antwort',
+            'broadcast_resolved' => 'Statusseite: Störung behoben (Entwarnung)',
+            'auth_password_reset' => 'Kennwort zurücksetzen (Sicherheitslink)',
+        ],
+        'description' => [
+            'ticket_created' => 'Eingangsbestätigung an den Melder unmittelbar nach Ticketerstellung.',
+            'ticket_assigned' => 'Benachrichtigung an den zugewiesenen Bearbeiter bei direkter Zuweisung.',
+            'ticket_status_changed' => 'Informiert den Melder über Statuswechsel inkl. optionaler Mitteilung, Lösung und SLA-Pause.',
+            'ticket_transferred' => 'Informiert das Ziel-Service-Center bei Übernahme eines Vorgangs.',
+            'ticket_csat_survey' => 'Einladung zur 1-Klick-Zufriedenheitsbewertung nach Lösung eines Tickets.',
+            'sla_warning' => 'Warnmeldung an Bearbeiter oder Teamleitung bei Erreichen der SLA-Vorwarnstufe.',
+            'sla_breached' => 'Eskalationsmeldung bei Überschreitung der Netto-SLA-Lösungszeit.',
+            'procurement_gate_assigned' => 'Informiert zuständige Fachprüfer, sobald ein Prüf-Gate aktiv wird.',
+            'procurement_clarification_requested' => 'Benachrichtigt den Antragsteller über eine offene Rückfrage aus der Fachprüfung.',
+            'procurement_clarification_answered' => 'Informiert den Prüfer über die eingegangene Antwort auf seine Rückfrage.',
+            'procurement_completed' => 'Informiert den Antragsteller über die vollständige Freigabe inkl. Auflagen.',
+            'procurement_completed_distribution' => 'Informiert hinterlegte Abschluss-Verteiler (z. B. Einkauf, Controlling) über das Freigabedossier.',
+            'procurement_rejected' => 'Informiert den Antragsteller über die Ablehnung des Beschaffungsantrags.',
+            'procurement_sla_escalation' => 'Mehrstufige Eskalations-E-Mail bei Überschreitung von Beschaffungs-SLA-Fristen.',
+            'procurement_email_received' => 'Informiert beteiligte Prüfer bzw. den Absender, sobald eine externe E-Mail-Antwort (z. B. vom Hersteller) in der Beschaffungsakte eingeht.',
+            'broadcast_resolved' => 'Entwarnungs-E-Mail an Abonnenten einer Störungsmeldung auf der Statusseite.',
+            'auth_password_reset' => 'Sicherheits-E-Mail mit Einmal-Link zum Zurücksetzen des Kennworts (nicht deaktivierbar).',
+        ],
+        'category_label' => [
+            'ticketing' => 'Ticketing & Service Desk',
+            'sla' => 'SLA-Überwachung & Fristen',
+            'procurement' => 'Anwendungsbeschaffung & Onboarding',
+            'status_page' => 'Systemstatus & Dienstüberwachung',
+            'security' => 'Sicherheit & Authentifizierung',
+            'default' => 'Allgemein',
+        ],
+    ],
+    'system_module' => [
+        'label' => [
+            'ticketing' => 'Incident- & Request-Management',
+            'change_management' => 'Enterprise Change Management',
+            'cmdb' => 'CMDB & Inventarverwaltung',
+            'irm' => 'Identity & Rights Management (IRM)',
+            'knowledge_base' => 'Wissensdatenbank (Knowledge Base)',
+            'reporting_csat' => 'Berichte, Kennzahlen & CSAT',
+            'status_page' => 'Systemstatus & Dienstüberwachung',
+            'ai_assistant' => 'Künstliche Intelligenz & LLM-Assistenz',
+            'problem_management' => 'Problem Management & Ursachenanalyse (RCA)',
+            'major_incidents' => 'Major Incident Management & Live-War-Room',
+            'canned_responses_macros' => 'Textbausteine & Aktions-Makros',
+            'contract_and_license_management' => 'IT-Vertragsmanagement & Lizenz-Compliance (SAM)',
+            'app_procurement' => 'Anwendungsbeschaffung & Software-Onboarding',
+            'scim' => 'SCIM 2.0 Identity Provisioning',
+            'self_service_orders' => 'Self-Service-Aufträge & Anträge',
+        ],
+        'description' => [
+            'ticketing' => 'Erfassung und Bearbeitung von Störungen, Serviceanfragen, SLAs und eingehendem Ticket-E-Mail-Abruf.',
+            'change_management' => 'Planung, CAB-Genehmigungen und Ausbringung von Changes inkl. Change-Kalender.',
+            'cmdb' => 'Verwaltung von Configuration Items (CIs), Beziehungen, QR-Codes und Discovery.',
+            'irm' => 'Soll-Berechtigungskonzepte, Rezertifizierung, Ist-Imports und Provisionierungs-Queue.',
+            'knowledge_base' => 'Artikel- und FAQ-Verwaltung zur Lösungsfindung und Ticket-Deflection.',
+            'reporting_csat' => 'Statistische Kennzahlen, Kundenzufriedenheitsbefragungen und Revisions-Cockpit.',
+            'status_page' => 'Öffentliche und interne Dienststatusanzeige für IT-Services und Wartungsfenster.',
+            'ai_assistant' => 'Task-basierte Sprachmodelle für Suche, Mail-Antworten, Ticket-Zusammenfassungen und Triage.',
+            'problem_management' => 'Bündelung wiederkehrender Incidents, strukturierte 5-Why-Ursachenanalyse, KEDB-Kopplung und Workaround-Broadcasting.',
+            'major_incidents' => 'Krisen-Workflow für Großstörungen (P1), Incident-Swarming, Stakeholder-Broadcasts und sekundengenauer Live-War-Room.',
+            'canned_responses_macros' => 'Wiederverwendbare Antwortvorlagen mit dynamischen Platzhaltern (/Shortcut) sowie 1-Klick-Aktionsketten für die Ticketbearbeitung.',
+            'contract_and_license_management' => 'Wartungs-, Leasing- und SaaS-Verträge mit automatischem Fristen-Monitor (90/60/30 Tage), Software-Lizenz-Cockpit und DIN-66399-Ausmusterungsnachweisen.',
+            'app_procurement' => 'Mehrphasiges Software-Onboarding mit flexiblem GUI-Blueprint-Designer, parallelen Fach-Gates (ISB, Datenschutz, Architektur, Einkauf), KI-Dokumentenauswertung (TOMs/AVV), 1-Klick-Transition und PDF-Freigabedossier.',
+            'scim' => 'Standardisierte REST-API (RFC 7643 / 7644) zur automatisierten Benutzer- und Gruppenbereitstellung aus Cloud-IdPs (Entra ID, Okta).',
+            'self_service_orders' => 'Schlanke Auftragsansicht (/orders) für Endanwender bei inaktivem Ticketing: eigene Anträge und Berechtigungen, Genehmigungen und Bereitstellungs-Queue. Deaktivierbar, wenn Aufträge nicht genutzt werden.',
+        ],
+    ],
+    'ticket_status' => [
+        'label' => [
+            'new' => 'Neu',
+            'assigned' => 'Zugewiesen',
+            'in_progress' => 'In Bearbeitung',
+            'pending_customer' => 'Warten auf Kunde',
+            'pending_vendor' => 'Warten auf Drittanbieter',
+            'resolved' => 'Gelöst',
+            'closed' => 'Geschlossen',
+        ],
+    ],
+    'ticket_type' => [
+        'label' => [
+            'incident' => 'Störung',
+            'service_request' => 'Anfrage',
+            'problem' => 'Problem',
+        ],
+        'short_label' => [
+            'incident' => 'Störung',
+            'service_request' => 'Anfrage',
+            'problem' => 'Problem',
+        ],
+    ],
+    'urgency' => [
+        'label' => [
+            'low' => 'Niedrig',
+            'medium' => 'Mittel',
+            'high' => 'Hoch',
+            'critical' => 'Kritisch',
+        ],
+    ],
+    'user_role' => [
+        'label' => [
+            'requester' => 'Melder',
+            'agent' => 'Bearbeiter',
+            'teamlead' => 'Teamleitung',
+            'approver' => 'Genehmiger',
+            'revisor' => 'Prüfer',
+            'asset_manager' => 'Inventarverwaltung',
+            'admin' => 'Administrator',
+        ],
+    ],
+    'webhook_payload_format' => [
+        'label' => [
+            'generic_json' => 'Generic JSON (REST/Custom API)',
+            'ms_teams' => 'Microsoft Teams (Connector / Adaptive Card)',
+            'slack' => 'Slack / Mattermost (Incoming Webhook)',
+        ],
+    ],
+    'webhook_status' => [
+        'label' => [
+            'queued' => 'In Warteschlange',
+            'sending' => 'Wird übertragen',
+            'success' => 'Erfolgreich',
+            'failed' => 'Fehlgeschlagen',
+        ],
+    ],
+    'workflow_approver_source' => [
+        'label' => [
+            'role' => 'Rolle (RBAC)',
+            'ci_owner' => 'CI-Dataowner aus CMDB',
+            'user' => 'Fester Benutzer',
+            'irm_position' => 'IRM-Stelle (Organisatorische Stelle)',
+            'custom_group' => 'Berechtigungsgruppe (ServiceAnker)',
+            'ldap_group' => 'LDAP-Gruppe',
+        ],
+    ],
+    'workflow_condition_operator' => [
+        'label' => [
+            'equals' => 'Gleich (=)',
+            'not_equals' => 'Ungleich (!=)',
+            'in' => 'Enthalten in Liste',
+            'is_not_empty' => 'Nicht leer',
+        ],
+    ],
+    'workflow_step_status' => [
+        'label' => [
+            'waiting' => 'Wartend',
+            'in_progress' => 'In Bearbeitung',
+            'completed' => 'Abgeschlossen',
+            'failed' => 'Fehlgeschlagen / Abgelehnt',
+            'aborted' => 'Abgebrochen',
+            'skipped' => 'Übersprungen',
+        ],
+    ],
+    'workflow_step_type' => [
+        'label' => [
+            'approval' => 'Genehmigung',
+            'sub_request' => 'Unterauftrag (Child-Ticket)',
+            'subtask' => 'Teilaufgabe (Checkliste)',
+            'webhook' => 'Automatisierte Aktion (Webhook)',
+        ],
+    ],
+];

@@ -11,15 +11,9 @@ enum ProcurementSlaStatus: string
     case PAUSED    = 'paused';
     case COMPLETED = 'completed';
 
-    public function label(): string
+    public function label(?string $locale = null): string
     {
-        return match ($this) {
-            self::ON_TRACK  => 'Im Zeitplan',
-            self::WARNING   => 'Vorwarnstufe erreicht',
-            self::BREACHED  => 'Frist überschritten',
-            self::PAUSED    => 'Frist pausiert (Warten auf Zuarbeit)',
-            self::COMPLETED => 'Abgeschlossen',
-        };
+        return \App\Core\Translator::trans('enums.procurement_sla_status.label.' . $this->value, [], $locale);
     }
 
     public function badgeClass(): string

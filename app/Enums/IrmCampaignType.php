@@ -8,20 +8,14 @@ enum IrmCampaignType: string
     case SOLL_SOLL = 'soll_soll';
     case SOLL_IST  = 'soll_ist';
 
-    public function label(): string
+    public function label(?string $locale = null): string
     {
-        return match ($this) {
-            self::SOLL_SOLL => 'Soll-Soll Rezertifizierung (Interne Dokumentation)',
-            self::SOLL_IST  => 'Soll-Ist Rezertifizierung (Abgleich Zielsystem-Export)',
-        };
+        return \App\Core\Translator::trans('enums.irm_campaign_type.label.' . $this->value, [], $locale);
     }
 
-    public function shortLabel(): string
+    public function shortLabel(?string $locale = null): string
     {
-        return match ($this) {
-            self::SOLL_SOLL => 'Soll-Soll',
-            self::SOLL_IST  => 'Soll-Ist',
-        };
+        return \App\Core\Translator::trans('enums.irm_campaign_type.short_label.' . $this->value, [], $locale);
     }
 
     public function badgeClass(): string

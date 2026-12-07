@@ -11,15 +11,9 @@ enum ImportJobStatus: string
     case FAILED = 'failed';
     case ROLLED_BACK = 'rolled_back';
 
-    public function label(): string
+    public function label(?string $locale = null): string
     {
-        return match ($this) {
-            self::PREVIEWED => 'Geprüft (Vorschau)',
-            self::RUNNING => 'In Ausführung',
-            self::COMPLETED => 'Erfolgreich abgeschlossen',
-            self::FAILED => 'Fehlgeschlagen',
-            self::ROLLED_BACK => 'Zurückgerollt (Fehler)',
-        };
+        return \App\Core\Translator::trans('enums.import_job_status.label.' . $this->value, [], $locale);
     }
 
     public function badgeClass(): string
