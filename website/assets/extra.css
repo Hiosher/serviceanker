@@ -14,12 +14,27 @@
     --md-code-font: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
 }
 
-[data-md-color-scheme="slate"] {
+[data-md-color-scheme="slate"],
+[data-md-color-scheme="slate"][data-md-color-primary="custom"] {
     --md-primary-fg-color: #1e293b;
     --md-primary-fg-color--light: #334155;
     --md-primary-fg-color--dark: #0f172a;
-    --md-accent-fg-color: #60a5fa;
+    /* Entkoppelt Links & aktive Navigation vom dunklen Header-Slate (WCAG AA >= 5,9:1) */
+    --md-typeset-a-color: #60a5fa;
+    --md-accent-fg-color: #93c5fd;
+    --md-accent-fg-color--transparent: rgba(96, 165, 250, 0.14);
+    --md-accent-bg-color: #0f172a;
     --sa-card-bg: rgba(30, 41, 59, 0.55);
+}
+
+[data-md-color-scheme="slate"] .md-nav__item .md-nav__link--active,
+[data-md-color-scheme="slate"] .md-nav__item .md-nav__link--active code {
+    color: var(--md-typeset-a-color);
+}
+
+[data-md-color-scheme="slate"] .md-nav__item .md-nav__link--active:focus,
+[data-md-color-scheme="slate"] .md-nav__item .md-nav__link--active:hover {
+    color: var(--md-accent-fg-color);
 }
 
 .sa-hero {
