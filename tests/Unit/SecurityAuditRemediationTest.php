@@ -274,7 +274,7 @@ final class SecurityAuditRemediationTest
         foreach (['apache2handler', 'fpm-fcgi', 'litespeed', 'cli-server', 'embed'] as $webSapi) {
             $this->assertTrue(
                 !CliGuard::isCliExecution($webSapi, []),
-                "CliGuard blockiert Web-/Embed-SAPI {$webSapi} auch ohne $_SERVER"
+                "CliGuard blockiert Web-/Embed-SAPI {$webSapi} auch ohne \$_SERVER"
             );
         }
     }
