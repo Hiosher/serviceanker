@@ -152,12 +152,9 @@ foreach ($files as $file) {
 
     echo "⏳ Führe Migration aus [{$driver}]: {$filename} ... ";
     $rawSql = (string) file_get_contents($file);
-    $cleanSql = trim(preg_replace('/--.*$/m', '', $rawSql));
 
     try {
-        if ($cleanSql !== '') {
-            $pdo->exec($rawSql);
-        }
+        \App\Core\Database::executeMigrationSql($pdo, $driver, $rawSql);
         $insertStmt = $pdo->prepare("INSERT INTO schema_migrations (version) VALUES (:version)");
         $insertStmt->execute(['version' => $filename]);
         echo "✅ OK" . PHP_EOL;

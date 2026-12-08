@@ -497,11 +497,7 @@ final class DatabaseMigrationService
             }
 
             $rawSql = (string) file_get_contents($file);
-            $cleanSql = trim(preg_replace('/--.*$/m', '', $rawSql));
-
-            if ($cleanSql !== '') {
-                $targetPdo->exec($rawSql);
-            }
+            Database::executeMigrationSql($targetPdo, $driver, $rawSql);
 
             $stmt = $targetPdo->prepare("INSERT INTO schema_migrations (version) VALUES (:version)");
             $stmt->execute(['version' => $fn]);

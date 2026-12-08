@@ -5,6 +5,7 @@ namespace App\Core;
 
 use PDO;
 use PDOException;
+use PDOStatement;
 use RuntimeException;
 use Throwable;
 
@@ -364,6 +365,240 @@ final class Database
                 'driver'         => $driver,
             ];
         }
+    }
+
+    /**
+     * Führt eine SQL-Migrationsdatei portabel über alle unterstützten Dialekte aus.
+     *
+     * Warum MySQL/MariaDB gesondert behandelt wird:
+     * `Database::buildDsnAndOptions()` erzwingt `PDO::ATTR_EMULATE_PREPARES => false`
+     * (native Prepared Statements via `COM_STMT_PREPARE`). MySQL lehnt jedoch sowohl
+     * Multi-Statement-Skripte (SQLSTATE 42000 / 1064) als auch dynamische `PREPARE`/`EXECUTE`/
+     * `DEALLOCATE PREPARE`-Anweisungen (SQLSTATE HY000 / 1295) im Binary-Prepared-Protokoll ab,
+     * während `PDO::exec()` erzeugte Resultsets (z. B. `SELECT 1` aus idempotenten
+     * `IF(..., 'ALTER ...', 'SELECT 1')`-Blöcken) nicht entleert und PDO Error 2014 auslöst.
+     * MySQL-Migrationen werden daher lexikalisch in Einzelstatements zerlegt, mit temporär
+     * aktiviertem `ATTR_EMULATE_PREPARES = true` über das MySQL-Textprotokoll (`COM_QUERY`)
+     * ausgeführt und sämtliche Resultsets sauber geleert.
+     */
+    public static function executeMigrationSql(PDO $pdo, string $driver, string $rawSql): void
+    {
+        $normalizedDriver = strtolower(trim($driver));
+        if ($normalizedDriver === 'mariadb') {
+            $normalizedDriver = 'mysql';
+        }
+
+        if ($normalizedDriver !== 'mysql') {
+            $cleanSql = trim((string) preg_replace('/--.*$/m', '', $rawSql));
+            if ($cleanSql !== '') {
+                $pdo->exec($rawSql);
+            }
+            return;
+        }
+
+        $statements = self::splitMysqlStatements($rawSql);
+        if ($statements === []) {
+            return;
+        }
+
+        $previousEmulate = false;
+        try {
+            $attr = $pdo->getAttribute(PDO::ATTR_EMULATE_PREPARES);
+            if (is_bool($attr) || is_int($attr)) {
+                $previousEmulate = (bool) $attr;
+            }
+        } catch (Throwable) {
+            $previousEmulate = false;
+        }
+
+        $emulateChanged = false;
+        if (!$previousEmulate) {
+            try {
+                $emulateChanged = $pdo->setAttribute(PDO::ATTR_EMULATE_PREPARES, true);
+            } catch (Throwable) {
+                $emulateChanged = false;
+            }
+        }
+
+        try {
+            foreach ($statements as $statement) {
+                $stmt = $pdo->query($statement);
+                if ($stmt instanceof PDOStatement) {
+                    try {
+                        do {
+                            if ($stmt->columnCount() > 0) {
+                                $stmt->fetchAll(PDO::FETCH_NUM);
+                            }
+                        } while ($stmt->nextRowset());
+                    } finally {
+                        $stmt->closeCursor();
+                    }
+                }
+            }
+        } finally {
+            if ($emulateChanged) {
+                try {
+                    $pdo->setAttribute(PDO::ATTR_EMULATE_PREPARES, false);
+                } catch (Throwable) {
+                    // Best-Effort-Wiederherstellung bei Verbindungsabbruch
+                }
+            }
+        }
+    }
+
+    /**
+     * Zerlegt eine MySQL/MariaDB-Migrationsdatei lexikalisch in einzelne SQL-Statements.
+     *
+     * Berücksichtigt Single-/Double-Quotes (inkl. `\`-Escapes und verdoppelter Quotes),
+     * Backtick-Identifier, `--`-, `#`- und Block-Kommentare (unter Erhalt ausführbarer
+     * MySQL-Kommentare `/*! ... *\/`) sowie einen optionalen UTF-8-BOM.
+     *
+     * @return list<string>
+     */
+    public static function splitMysqlStatements(string $sql): array
+    {
+        if (str_starts_with($sql, "\xEF\xBB\xBF")) {
+            $sql = substr($sql, 3);
+        }
+
+        $statements = [];
+        $buffer = '';
+        $len = strlen($sql);
+        $inSingle = false;
+        $inDouble = false;
+        $inBacktick = false;
+        $inLineComment = false;
+        $inBlockComment = false;
+
+        for ($i = 0; $i < $len; $i++) {
+            $ch = $sql[$i];
+            $next = ($i + 1 < $len) ? $sql[$i + 1] : '';
+
+            if ($inLineComment) {
+                if ($ch === "\n") {
+                    $inLineComment = false;
+                    $buffer .= "\n";
+                }
+                continue;
+            }
+
+            if ($inBlockComment) {
+                if ($ch === '*' && $next === '/') {
+                    $inBlockComment = false;
+                    $i++;
+                    $buffer .= ' ';
+                }
+                continue;
+            }
+
+            if ($inSingle) {
+                $buffer .= $ch;
+                if ($ch === '\\' && $next !== '') {
+                    $buffer .= $next;
+                    $i++;
+                    continue;
+                }
+                if ($ch === "'") {
+                    if ($next === "'") {
+                        $buffer .= $next;
+                        $i++;
+                        continue;
+                    }
+                    $inSingle = false;
+                }
+                continue;
+            }
+
+            if ($inDouble) {
+                $buffer .= $ch;
+                if ($ch === '\\' && $next !== '') {
+                    $buffer .= $next;
+                    $i++;
+                    continue;
+                }
+                if ($ch === '"') {
+                    if ($next === '"') {
+                        $buffer .= $next;
+                        $i++;
+                        continue;
+                    }
+                    $inDouble = false;
+                }
+                continue;
+            }
+
+            if ($inBacktick) {
+                $buffer .= $ch;
+                if ($ch === '`') {
+                    if ($next === '`') {
+                        $buffer .= $next;
+                        $i++;
+                        continue;
+                    }
+                    $inBacktick = false;
+                }
+                continue;
+            }
+
+            if ($ch === '-' && $next === '-') {
+                $third = ($i + 2 < $len) ? $sql[$i + 2] : '';
+                if ($third === ' ' || $third === "\t" || $third === "\r" || $third === "\n" || $third === '' || $third === '-') {
+                    $inLineComment = true;
+                    $i++;
+                    continue;
+                }
+            }
+
+            if ($ch === '#') {
+                $inLineComment = true;
+                continue;
+            }
+
+            if ($ch === '/' && $next === '*') {
+                $third = ($i + 2 < $len) ? $sql[$i + 2] : '';
+                if ($third !== '!') {
+                    $inBlockComment = true;
+                    $i++;
+                    continue;
+                }
+            }
+
+            if ($ch === "'") {
+                $inSingle = true;
+                $buffer .= $ch;
+                continue;
+            }
+
+            if ($ch === '"') {
+                $inDouble = true;
+                $buffer .= $ch;
+                continue;
+            }
+
+            if ($ch === '`') {
+                $inBacktick = true;
+                $buffer .= $ch;
+                continue;
+            }
+
+            if ($ch === ';') {
+                $trimmed = trim($buffer);
+                if ($trimmed !== '') {
+                    $statements[] = $trimmed;
+                }
+                $buffer = '';
+                continue;
+            }
+
+            $buffer .= $ch;
+        }
+
+        $trimmed = trim($buffer);
+        if ($trimmed !== '') {
+            $statements[] = $trimmed;
+        }
+
+        return $statements;
     }
 
     /**

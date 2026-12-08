@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Core\ClockInterface;
+use App\Core\Database;
 use App\Core\DemoMode;
 use App\Core\Env;
 use App\DTOs\DemoLoginRequestDto;
@@ -15,7 +16,6 @@ use App\Repositories\AuditLogRepository;
 use App\Repositories\UserRepository;
 use Database\Seeds\DatabaseSeeder;
 use PDO;
-use PDOStatement;
 use RuntimeException;
 use Throwable;
 
@@ -608,9 +608,14 @@ final class DemoModeService
         foreach ($files as $file) {
             $version = basename($file);
             $rawSql = (string) file_get_contents($file);
-            $cleanSql = trim((string) preg_replace('/--.*$/m', '', $rawSql));
-            if ($cleanSql !== '') {
-                $this->executeMigrationSql($driver, $rawSql);
+            try {
+                Database::executeMigrationSql($this->pdo, $driver, $rawSql);
+            } catch (Throwable $e) {
+                throw new RuntimeException(
+                    "Migration '{$version}' fehlgeschlagen: " . $e->getMessage(),
+                    (int) $e->getCode(),
+                    $e
+                );
             }
             $insertMig = $this->pdo->prepare('INSERT INTO schema_migrations (version) VALUES (:version)');
             $insertMig->execute([':version' => $version]);
@@ -619,31 +624,6 @@ final class DemoModeService
 
         $log("[Demo-Reset] {$cleared} Tabellen zurückgesetzt und {$migrationsExecuted} Migrationen eingespielt.");
         return $cleared;
-    }
-
-    /**
-     * Führt eine Multi-Statement-Migrationsdatei aus und leert unter MySQL sämtliche
-     * Resultsets (z. B. `SELECT 1` aus dynamischem `PREPARE/EXECUTE`), um PDO Error 2014 zu vermeiden.
-     */
-    private function executeMigrationSql(string $driver, string $rawSql): void
-    {
-        if ($driver === 'mysql') {
-            $stmt = $this->pdo->query($rawSql);
-            if ($stmt instanceof PDOStatement) {
-                try {
-                    do {
-                        if ($stmt->columnCount() > 0) {
-                            $stmt->fetchAll(PDO::FETCH_NUM);
-                        }
-                    } while ($stmt->nextRowset());
-                } finally {
-                    $stmt->closeCursor();
-                }
-            }
-            return;
-        }
-
-        $this->pdo->exec($rawSql);
     }
 
     private function normalizeDemoSeedAccounts(): void

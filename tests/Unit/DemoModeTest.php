@@ -6,6 +6,7 @@ namespace Tests\Unit;
 use App\Controllers\Api\DemoApiController;
 use App\Core\Autoloader;
 use App\Core\ClockInterface;
+use App\Core\Database;
 use App\Core\DemoMode;
 use App\Core\Request;
 use App\Core\Response;
@@ -26,6 +27,7 @@ use App\Services\MaintenanceModeService;
 use DateTimeImmutable;
 use DateTimeZone;
 use PDO;
+use PDOException;
 use PDOStatement;
 use RuntimeException;
 
@@ -129,6 +131,12 @@ final class MockDemoResetPdo extends PDO
     private int $nextId = 1;
     private int $lastId = 0;
     public string $driver = 'mysql';
+    public bool $emulatePrepares = false;
+
+    /** @var list<bool> */
+    public array $emulatePreparesHistory = [];
+
+    public ?string $failOnQuerySubstring = null;
 
     /** @var list<string> */
     public array $execLog = [];
@@ -202,7 +210,20 @@ final class MockDemoResetPdo extends PDO
         if ($attribute === PDO::ATTR_DRIVER_NAME) {
             return $this->driver;
         }
+        if ($attribute === PDO::ATTR_EMULATE_PREPARES) {
+            return $this->emulatePrepares;
+        }
         return null;
+    }
+
+    public function setAttribute(int $attribute, mixed $value): bool
+    {
+        if ($attribute === PDO::ATTR_EMULATE_PREPARES) {
+            $this->emulatePrepares = (bool) $value;
+            $this->emulatePreparesHistory[] = $this->emulatePrepares;
+            return true;
+        }
+        return true;
     }
 
     public function exec(string $statement): int|false
@@ -219,6 +240,25 @@ final class MockDemoResetPdo extends PDO
         $trimmed = trim($query);
         $this->queryLog[] = $trimmed;
         $norm = strtolower(str_replace('`', '', preg_replace('/\s+/', ' ', $trimmed) ?? ''));
+
+        if ($this->failOnQuerySubstring !== null && str_contains($norm, strtolower($this->failOnQuerySubstring))) {
+            throw new PDOException("SQLSTATE[42000]: Simulated SQL error on '{$this->failOnQuerySubstring}'");
+        }
+
+        // Realistisches MySQL-Verhalten bei PDO::ATTR_EMULATE_PREPARES => false (COM_STMT_PREPARE):
+        // Multi-Statement-SQL und PREPARE/EXECUTE/DEALLOCATE/SET NAMES werden von MySQL abgelehnt (1064 / 1295).
+        if ($this->driver === 'mysql' && !$this->emulatePrepares) {
+            if (count(Database::splitMysqlStatements($trimmed)) > 1) {
+                throw new PDOException(
+                    "SQLSTATE[42000]: Syntax error or access violation: 1064 Multi-statement query rejected in native COM_STMT_PREPARE mode"
+                );
+            }
+            if (preg_match('/^(prepare|execute|deallocate\s+prepare|set\s+names)\b/i', $trimmed)) {
+                throw new PDOException(
+                    "SQLSTATE[HY000]: General error: 1295 This command is not supported in the prepared statement protocol yet"
+                );
+            }
+        }
 
         if ($norm === 'show full tables') {
             return new MockDemoStmt([
@@ -275,8 +315,8 @@ final class MockDemoResetPdo extends PDO
             return new MockDemoStmt([['c' => 0]]);
         }
 
-        // Multi-Statement-Migration unter MySQL (inkl. simuliertem SELECT-1-Rowset)
-        if ($this->driver === 'mysql' && str_contains($norm, 'create table')) {
+        // Einzelstatement-Migration unter MySQL (inkl. simuliertem SELECT-1-Rowset bei EXECUTE/CREATE)
+        if ($this->driver === 'mysql' && (str_contains($norm, 'create table') || str_starts_with($norm, 'execute '))) {
             return new MockDemoStmt([['1' => 1]]);
         }
 
@@ -581,6 +621,7 @@ final class DemoModeTest
             $this->testMiddlewareDemoExceptions();
             $this->testIntegrationWebhookDirectoryRestrictions();
             $this->testDemoResetExecutionCleanupLockAndCredentials();
+            $this->testMysqlMigrationSqlSplitterAndExecutor();
             $this->testDemoResetSqlitePreservesMigrationSeedTables();
             $this->testDemoApiControllerResponses();
         } finally {
@@ -1096,6 +1137,8 @@ final class DemoModeTest
             $this->assertSame(['001_mysql_test.sql', '002_mysql_test.sql'], $pdo->executedMigrations, 'MySQL-Reset bevorzugt database/migrations/mysql/');
             $this->assertSame(2, $result->migrationsExecuted, 'DemoResetResultDto zählt ausgeführte Migrationen');
             $this->assertSame(2, $result->tablesCleared, 'DemoResetResultDto zählt bereinigte Basistabellen');
+            $this->assertFalse($pdo->emulatePrepares, 'PDO::ATTR_EMULATE_PREPARES wird nach MySQL-Migrationen sauber auf false zurückgesetzt');
+            $this->assertTrue(in_array(true, $pdo->emulatePreparesHistory, true), 'MySQL-Migrationen aktivieren ATTR_EMULATE_PREPARES temporär für Textprotokoll (COM_QUERY)');
 
             // 3. Rollen-Metadaten, vollständige Berechtigungen, 4AP-Flags & Datenschutz-Sperre (audit.view_ip)
             $this->assertSame(1, $pdo->roles['admin']['is_system'] ?? 0, 'Nach Demo-Reset ist admin is_system=1');
@@ -1146,6 +1189,95 @@ final class DemoModeTest
                 fclose($lockHandle);
             }
             $this->assertTrue($blockedByLock, 'Paralleler Demo-Reset wird per flock mit ValidationException abgewiesen');
+        } finally {
+            $this->removeDirectoryRecursive($tmpDir);
+        }
+    }
+
+    private function testMysqlMigrationSqlSplitterAndExecutor(): void
+    {
+        // 1. Lexer-Test: Kommentare, Strings mit Semikolons, Escapes (\', \\, ''), Backticks, BOM & ausführbare MySQL-Kommentare
+        $complexSql = "\xEF\xBB\xBF-- Header-Kommentar; kein Statement\n"
+            . "SET NAMES utf8mb4;\n"
+            . "SET FOREIGN_KEY_CHECKS = 0;\n"
+            . "# Hash-Kommentar mit ;\n"
+            . "/* Block-Kommentar ; über\nmehrere Zeilen */\n"
+            . "CREATE TABLE `t_demo` (\n"
+            . "    `delimiter` VARCHAR(5) NOT NULL DEFAULT ';',\n"
+            . "    `note` VARCHAR(255) DEFAULT 'it\\'s; fine''still;here',\n"
+            . "    `trail` VARCHAR(32) DEFAULT 'path\\\\',\n"
+            . "    `sig` TEXT COMMENT '--\\nKein Kommentar; in String'\n"
+            . ");\n"
+            . "SET @sql = IF(1 = 1, 'ALTER TABLE `t_demo` ADD COLUMN `x` INT;', 'SELECT 1;');\n"
+            . "PREPARE stmt_x FROM @sql; EXECUTE stmt_x; DEALLOCATE PREPARE stmt_x;\n"
+            . "/*!40101 SET @OLD_MODE = @@SQL_MODE */;\n"
+            . "-- Abschließender Kommentar ohne Statement\n";
+
+        $parts = Database::splitMysqlStatements($complexSql);
+        $this->assertSame(8, count($parts), 'splitMysqlStatements zerlegt komplexe MySQL-Migration in exakt 8 Einzelstatements');
+        $this->assertSame('SET NAMES utf8mb4', $parts[0], 'Erstes Statement (ohne BOM) korrekt erkannt');
+        $this->assertSame('SET FOREIGN_KEY_CHECKS = 0', $parts[1], 'Zweites Statement korrekt erkannt');
+        $this->assertTrue(str_starts_with($parts[2], 'CREATE TABLE `t_demo`') && str_contains($parts[2], "DEFAULT ';'"), 'Semikolons und Quotes innerhalb von CREATE TABLE bleiben intakt');
+        $this->assertTrue(str_contains($parts[2], "'path\\\\'"), 'Escaped Backslash vor schließendem Quote wird korrekt verarbeitet');
+        $this->assertTrue(str_contains($parts[2], "'--\\nKein Kommentar; in String'"), 'Bindestriche im String-Literal werden nicht als SQL-Kommentar abgeschnitten');
+        $this->assertSame("SET @sql = IF(1 = 1, 'ALTER TABLE `t_demo` ADD COLUMN `x` INT;', 'SELECT 1;')", $parts[3], 'Dynamisches PREPARE-SQL bleibt unversehrt');
+        $this->assertSame('PREPARE stmt_x FROM @sql', $parts[4], 'PREPARE-Statement separat extrahiert');
+        $this->assertSame('EXECUTE stmt_x', $parts[5], 'EXECUTE-Statement separat extrahiert');
+        $this->assertSame('DEALLOCATE PREPARE stmt_x', $parts[6], 'DEALLOCATE PREPARE separat extrahiert');
+        $this->assertSame('/*!40101 SET @OLD_MODE = @@SQL_MODE */', $parts[7], 'Ausführbarer MySQL-Kommentar /*! ... */ bleibt erhalten');
+
+        $this->assertSame([], Database::splitMysqlStatements("-- nur kommentar\n/* block */\n   "), 'Kommentar-only SQL liefert leeres Statement-Array');
+
+        // 2. Produktions-Parität: Alle realen MySQL-Migrationsdateien sauber zerlegbar
+        $mysqlMigrationFiles = glob(dirname(__DIR__, 2) . '/database/migrations/mysql/*.sql') ?: [];
+        sort($mysqlMigrationFiles);
+        $this->assertTrue(count($mysqlMigrationFiles) >= 70, 'Alle realen MySQL-Migrationsdateien sind vorhanden');
+        $allowedKeywords = ['SET', 'CREATE', 'ALTER', 'INSERT', 'UPDATE', 'DELETE', 'DROP', 'PREPARE', 'EXECUTE', 'DEALLOCATE', 'REPLACE', 'TRUNCATE', 'RENAME', 'USE'];
+        foreach ($mysqlMigrationFiles as $migFile) {
+            $stmts = Database::splitMysqlStatements((string) file_get_contents($migFile));
+            $this->assertTrue(count($stmts) >= 1, 'Reale Migration ' . basename($migFile) . ' liefert mindestens ein SQL-Statement');
+            foreach ($stmts as $stmtSql) {
+                $matched = preg_match('/^([A-Z]+)/i', $stmtSql, $m) === 1
+                    && in_array(strtoupper($m[1]), $allowedKeywords, true);
+                $this->assertTrue($matched, 'Gültiger SQL-Beginn in ' . basename($migFile) . ': ' . substr($stmtSql, 0, 60));
+            }
+        }
+
+        // 3. Regressions-Test: PDO::ATTR_EMULATE_PREPARES => false (COM_STMT_PREPARE) wird temporär
+        //    auf true umgeschaltet und sowohl nach Erfolg als auch nach Fehler zuverlässig restauriert.
+        $pdo = new MockDemoResetPdo('mysql');
+        $this->assertFalse($pdo->emulatePrepares, 'Ausgangszustand entspricht Database::buildDsnAndOptions() (ATTR_EMULATE_PREPARES=false)');
+        Database::executeMigrationSql($pdo, 'mysql', $complexSql);
+        $this->assertFalse($pdo->emulatePrepares, 'ATTR_EMULATE_PREPARES wird nach erfolgreicher Migration auf false zurückgesetzt');
+        $this->assertSame(8, count($pdo->queryLog), 'Alle 8 Einzelstatements wurden über COM_QUERY ausgeführt');
+        $this->assertSame([true, false], $pdo->emulatePreparesHistory, 'ATTR_EMULATE_PREPARES exakt einmal auf true und zurück auf false geschaltet');
+
+        $pdoFail = new MockDemoResetPdo('mysql');
+        $pdoFail->failOnQuerySubstring = 'execute stmt_x';
+        $threwOnError = false;
+        try {
+            Database::executeMigrationSql($pdoFail, 'mysql', $complexSql);
+        } catch (PDOException) {
+            $threwOnError = true;
+        }
+        $this->assertTrue($threwOnError, 'SQL-Fehler in Einzelstatement wird nicht verschluckt');
+        $this->assertFalse($pdoFail->emulatePrepares, 'ATTR_EMULATE_PREPARES wird auch bei Migrationsfehler im finally-Block auf false zurückgesetzt');
+
+        // 4. DemoModeService reichert Migrationsfehler mit dem Dateinamen an und lässt maintenance.flag stehen
+        $this->setEnv('APP_DEMO_MODE', 'true');
+        $tmpDir = $this->createTemporaryDemoWorkspace();
+        try {
+            $pdoResetFail = new MockDemoResetPdo('mysql');
+            $pdoResetFail->failOnQuerySubstring = 'create table t2';
+            $service = $this->createService($pdoResetFail, $tmpDir);
+            $errorMsg = '';
+            try {
+                $service->resetDemoInstance('fail_test');
+            } catch (RuntimeException $e) {
+                $errorMsg = $e->getMessage();
+            }
+            $this->assertTrue(str_contains($errorMsg, '002_mysql_test.sql'), 'Migrationsfehler benennt die betroffene Migrationsdatei');
+            $this->assertTrue(is_file($tmpDir . '/storage/maintenance.flag'), 'Bei unterbrochenem Demo-Reset bleibt maintenance.flag zum Schutz aktiv');
         } finally {
             $this->removeDirectoryRecursive($tmpDir);
         }
@@ -1265,8 +1397,23 @@ final class DemoModeTest
         file_put_contents($tmpDir . '/storage/maintenance.flag', '{"reason":"stale"}');
         file_put_contents($tmpDir . '/app/storage/maintenance.flag', '{"reason":"stale_alt"}');
         file_put_contents($tmpDir . '/public/assets/css/custom-scheme.css', ':root { --swatch-custom-primary: #ff00aa; }');
-        file_put_contents($tmpDir . '/database/migrations/mysql/001_mysql_test.sql', "CREATE TABLE `t1` (`id` INT);");
-        file_put_contents($tmpDir . '/database/migrations/mysql/002_mysql_test.sql', "CREATE TABLE `t2` (`id` INT);");
+        file_put_contents(
+            $tmpDir . '/database/migrations/mysql/001_mysql_test.sql',
+            "-- Multi-Statement-Migration analog 001_init_core_rbac_audit.sql\n"
+            . "SET NAMES utf8mb4;\n"
+            . "SET FOREIGN_KEY_CHECKS = 0;\n"
+            . "CREATE TABLE `t1` (`id` INT, `sep` VARCHAR(5) DEFAULT ';');\n"
+            . "SET FOREIGN_KEY_CHECKS = 1;\n"
+        );
+        file_put_contents(
+            $tmpDir . '/database/migrations/mysql/002_mysql_test.sql',
+            "SET NAMES utf8mb4;\n"
+            . "CREATE TABLE `t2` (`id` INT);\n"
+            . "SET @sql_t2 = 'SELECT 1';\n"
+            . "PREPARE stmt_t2 FROM @sql_t2;\n"
+            . "EXECUTE stmt_t2;\n"
+            . "DEALLOCATE PREPARE stmt_t2;\n"
+        );
         $realSeeder = dirname(__DIR__, 2) . '/database/seeds/DatabaseSeeder.php';
         file_put_contents($tmpDir . '/database/seeds/DatabaseSeeder.php', "<?php\nrequire_once " . var_export($realSeeder, true) . ";\n");
 
