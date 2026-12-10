@@ -208,6 +208,8 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
                 <div class="adm-set-status-headline"><?= e((string) ($health['overall_label'] ?? __('admin_settings.system.diagnosis_fallback'))) ?></div>
             </div>
             <div class="adm-set-status-time text-mono">
+                <?= _e('admin_settings.system.app_version_value', ['version' => (string) ($health['app_version'] ?? \App\Core\AppVersion::current())]) ?>
+                &middot;
                 <?= _e('admin_settings.system.checked_at', ['time' => (string) ($health['checked_at'] ?? '–')]) ?>
             </div>
         </div>

@@ -42,6 +42,7 @@ final class DocumentationIntegrityTest
         $this->testAllViewsComplyWithGuiGuidelines();
         $this->testCoreSecurityInvariants();
         $this->testI18nLanguagePacksIntegrity();
+        $this->testProjectVersionAndUnifiedDocumentationHeaders();
 
         echo "[OK] DocumentationIntegrityTest: Alle {$this->assertions} Assertions erfolgreich bestanden." . PHP_EOL;
     }
@@ -777,6 +778,47 @@ final class DocumentationIntegrityTest
             };
             if (!is_file($absEnDoc) || (filesize($absEnDoc) ?: 0) < $minBytes) {
                 throw new RuntimeException("i18n-Dokumentationsfehler: docs/en/{$canonicalRel} fehlt oder ist < {$minBytes} Bytes.");
+            }
+            $this->assertions++;
+        }
+    }
+
+    private function testProjectVersionAndUnifiedDocumentationHeaders(): void
+    {
+        require_once $this->rootDir . '/app/Core/Autoloader.php';
+        \App\Core\Autoloader::register($this->rootDir);
+
+        $version = \App\Core\AppVersion::readFromFile(\App\Core\AppVersion::versionFilePath($this->rootDir));
+        if ($version === null) {
+            throw new RuntimeException('VERSION fehlt oder enthält kein gültiges SemVer.');
+        }
+        $this->assertions++;
+
+        $changelogPath = $this->rootDir . '/CHANGELOG.md';
+        if (!is_file($changelogPath)) {
+            throw new RuntimeException('CHANGELOG.md existiert nicht.');
+        }
+        $changelogVersion = \App\Core\DocumentationHeaderValidator::extractLatestChangelogVersion((string) file_get_contents($changelogPath));
+        if ($changelogVersion !== $version) {
+            throw new RuntimeException("VERSION ({$version}) stimmt nicht mit dem obersten Release in CHANGELOG.md (" . ($changelogVersion ?? 'null') . ") überein.");
+        }
+        $this->assertions++;
+
+        $managedDocs = \App\Core\DocumentationHeaderValidator::managedDocuments();
+        if (count($managedDocs) < 86) {
+            throw new RuntimeException('Erwartet wurden mindestens 86 verwaltete Dokumente, gefunden: ' . count($managedDocs));
+        }
+        $this->assertions++;
+
+        foreach ($managedDocs as $docSpec) {
+            $violations = \App\Core\DocumentationHeaderValidator::validateDocument(
+                $this->rootDir,
+                $docSpec['relativePath'],
+                $docSpec['locale'],
+                $version
+            );
+            if ($violations !== []) {
+                throw new RuntimeException("Dokumentations-Kopfbereich-Verstoß: " . implode(' | ', $violations));
             }
             $this->assertions++;
         }

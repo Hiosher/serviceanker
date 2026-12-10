@@ -1,9 +1,9 @@
 # User Module Manual: 14. SCIM 2.0 Identity Provisioning
 
-> **System Module:** `SystemModule::SCIM` (`scim`)  
+> **Version:** 1.1.0  
 > **Target Audience:** All Users (Automatically Managed Cloud Identities), Teamlead, Auditor, Administrator  
-> **Corresponding Admin Manual:** [`docs/en/modules/admin/14_scim.md`](../admin/14_scim.md)  
-> **Complete Reference:** [`docs/en/USER_MANUAL.md`](../../USER_MANUAL.md)
+> **Scope:** Operational use of system module `SystemModule::SCIM` (`scim`)  
+> **Related Documents:** [Admin Manual: SCIM 2.0](../admin/14_scim.md) · [User Manual](../../USER_MANUAL.md)
 
 ---
 

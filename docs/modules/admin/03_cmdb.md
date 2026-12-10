@@ -1,10 +1,9 @@
 # Modul-Handbuch (Administration): 03. CMDB, Inventarverwaltung & SACM
 
-> **Systemmodul:** `SystemModule::CMDB` (`cmdb`)  
-> **Modul-Schalter:** `module.cmdb.enabled` · `.env`: `MODULE_CMDB_ENABLED`  
+> **Version:** 1.1.0  
 > **Zielgruppe:** Systemadministratoren (`admin`), Asset- & Configuration-Manager (`asset_manager`), Revisoren (`revisor`)  
-> **Korrespondierendes Benutzer-Handbuch:** [`docs/modules/user/03_cmdb.md`](../user/03_cmdb.md)  
-> **Master-Referenzen:** [`docs/ADMIN_MANUAL.md`](../../ADMIN_MANUAL.md) · [`docs/TECHNICAL_DOCUMENTATION.md`](../../TECHNICAL_DOCUMENTATION.md)
+> **Gültigkeitsbereich:** Administration des Systemmoduls `SystemModule::CMDB` (`cmdb`) – Schalter: `module.cmdb.enabled` · `.env`: `MODULE_CMDB_ENABLED`  
+> **Verwandte Dokumente:** [Benutzer-Handbuch: CMDB & SACM](../user/03_cmdb.md) · [Administrator-Handbuch](../../ADMIN_MANUAL.md) · [Technische Gesamtdokumentation](../../TECHNICAL_DOCUMENTATION.md)
 
 ---
 

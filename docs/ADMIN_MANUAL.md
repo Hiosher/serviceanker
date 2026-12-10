@@ -1,8 +1,9 @@
 # ServiceAnker – Administrator-Handbuch
 
-> **Version:** 1.0 Enterprise Edition  
+> **Version:** 1.1.0  
 > **Zielgruppe:** Systemadministratoren, IT-Betriebsleiter, Sicherheitsbeauftragte & ESM-Fachadministratoren  
-> **Gültigkeitsbereich:** Administration, Konfiguration, Sicherheit und Betrieb von ServiceAnker
+> **Gültigkeitsbereich:** Administration, Konfiguration, Sicherheit und Betrieb von ServiceAnker  
+> **Verwandte Dokumente:** [Benutzer-Handbuch](USER_MANUAL.md) · [Berechtigungs- & Rollenreferenz](PERMISSIONS.md) · [Sicherheits- & Härtungsleitfaden](hardening.md) · [Technische Gesamtdokumentation](TECHNICAL_DOCUMENTATION.md)
 
 ---
 
@@ -220,6 +221,7 @@ APP_FALLBACK_LOCALE=de
 APP_ENABLED_LOCALES=
 ```
 
+* **Anwendungsversion & Systemdiagnose (`/admin/settings?tab=system`):** Die aktuell installierte ServiceAnker-Version wird zentral aus der Datei `VERSION` gelesen und sowohl im Diagnose-Banner der Systemeinstellungen als auch im Footer für angemeldete Benutzer angezeigt. Auf der öffentlichen Login-Seite wird die Versionsnummer aus Härtungsgründen bewusst nicht ausgegeben.
 * **Sprache & Lokalisierung (`/admin/settings?tab=system`):** In der Karte *„Sprache & Lokalisierung“* legst du die Instanz-Standardsprache fest, aktivierst oder deaktivierst installierte Sprachpakete (standardmäßig sind **Deutsch** und **Englisch** aktiv, inkl. Anzeige des Abdeckungsgrads) und steuerst optional die automatische Browser-Spracherkennung (`Accept-Language`) für Gäste und die Demo-Umgebung. Jede Änderung wird im Änderungsprotokoll (Audit-Log) protokolliert. Ist `APP_ENABLED_LOCALES` in `.env` gesetzt, hat diese Vorgabe Vorrang vor den Datenbank-Schaltern.
 
 ### 2.2 Kryptografischer Schlüssel (APP_KEY)

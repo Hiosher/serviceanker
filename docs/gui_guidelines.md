@@ -1,5 +1,12 @@
 # ServiceAnker – GUI Design- & Gestaltungsrichtlinien
 
+> **Version:** 1.1.0  
+> **Zielgruppe:** Frontend- & Backend-Entwickler, UI-/UX-Designer, Reviewer & KI-Coding-Agenten  
+> **Gültigkeitsbereich:** Verbindliche Design-, CSS-Token-, Komponenten-, Barrierefreiheits-, Tonalitäts- und View-Richtlinien der WebGUI  
+> **Verwandte Dokumente:** [Architektur- & Projektregeln](architecture_decisions.md) · [Technische Gesamtdokumentation](TECHNICAL_DOCUMENTATION.md) · [Benutzer-Handbuch](USER_MANUAL.md)
+
+---
+
 Dieses Dokument definiert die verbindlichen Gestaltungs-, Layout- und Usability-Regeln für die Benutzeroberfläche (**WebGUI**) von **ServiceAnker**.
 Ziel ist eine ruhige, aufgeräumte, barrierefreie und intuitive Arbeitsumgebung für Melder, Bearbeiter und Administratoren – ohne visuelle Überladung, ohne Framework-Ballast und mit schnellen Ladezeiten.
 

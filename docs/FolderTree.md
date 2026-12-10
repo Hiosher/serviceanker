@@ -129,6 +129,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── TicketController.php
 │   │   └── UserQuickLinkController.php
 │   ├── Core/                               # Mini-Framework / Infrastruktur (Container, Router, View, DB)
+│   │   ├── AppVersion.php                  # Zentrale SemVer-Versionsquelle (liest VERSION)
 │   │   ├── Autoloader.php
 │   │   ├── CliGuard.php
 │   │   ├── ClockInterface.php
@@ -139,6 +140,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── Database.php
 │   │   ├── DatabaseConnection.php
 │   │   ├── DemoMode.php
+│   │   ├── DocumentationHeaderValidator.php  # Validator & Synchronisations-Helper für das 4-Zeilen-Doku-Kopfbereich-Schema
 │   │   ├── Env.php
 │   │   ├── EventDispatcher.php
 │   │   ├── IconHelper.php
@@ -853,6 +855,7 @@ serviceanker/                       # Repository-Root
 │   ├── generate_folder_tree.php            # Automatisierter FolderTree-Generator
 │   ├── install-hooks.sh                    # Aktiviert Git-Pre-Commit-Hooks lokal
 │   ├── migrate.php
+│   ├── sync_doc_version.php                # Synchronisiert Versionszeilen aller verwalteten DE/EN-Dokumente mit VERSION
 │   ├── test.php                            # CLI-Test-Runner für PHP-Unit-Tests
 │   ├── verify_docs.php                     # Documentation-as-Code Integritätsprüfer
 │   └── worker.php                          # Hintergrund-Worker für asynchrone Tasks
@@ -1498,6 +1501,7 @@ serviceanker/                       # Repository-Root
 │       ├── AppProcurementRestartTest.php
 │       ├── AppProcurementServiceTest.php
 │       ├── AppProcurementTestDocumentationTest.php
+│       ├── AppVersionAndDocHeaderTest.php
 │       ├── AuditViewIpAndDualControlTest.php
 │       ├── BareMetalSetupServiceTest.php
 │       ├── BlueprintDesignerNavigationAndColorCodingTest.php
@@ -1585,6 +1589,7 @@ serviceanker/                       # Repository-Root
 │       ├── ViewTimezoneFormatTest.php
 │       └── WebhookEventAutomationTest.php
 ├── THIRD_PARTY_NOTICES.md                  # Drittanbieter-Attribution (SVG-Icons) & Hinweise zu optionalen Komponenten
+├── VERSION                                 # Zentrale SemVer-Projektversion (Single Source of Truth für App & Dokumentation)
 ├── views/                                  # Serverseitige HTML-Templates (PHP Views)
 │   ├── admin/                              # Admin-Oberflächen & Verwaltungstemplates
 │   │   ├── canned_responses/

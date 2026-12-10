@@ -1,9 +1,9 @@
 # Modul-Handbuch (Benutzer): 09. Problem Management & Ursachenanalyse (RCA)
 
-> **Systemmodul:** `SystemModule::PROBLEM_MANAGEMENT` (`problem_management`)  
+> **Version:** 1.1.0  
 > **Zielgruppe:** Agent, Teamlead, Problem Manager, Asset Manager, Revisor  
-> **Korrespondierendes Admin-Handbuch:** [`docs/modules/admin/09_problem_management.md`](../admin/09_problem_management.md)  
-> **Gesamtreferenz:** [`docs/USER_MANUAL.md`](../../USER_MANUAL.md)
+> **Gültigkeitsbereich:** Fachliche Nutzung des Systemmoduls `SystemModule::PROBLEM_MANAGEMENT` (`problem_management`)  
+> **Verwandte Dokumente:** [Admin-Handbuch: Problem Management](../admin/09_problem_management.md) · [Benutzer-Handbuch](../../USER_MANUAL.md)
 
 ---
 

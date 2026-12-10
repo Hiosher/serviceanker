@@ -1,10 +1,9 @@
 # Module Manual (Administration): 07. System Status & Service Monitoring (Status Page)
 
-> **System Module:** `SystemModule::STATUS_PAGE` (`status_page`)  
-> **Module Switch:** `module.status_page.enabled` · `.env`: `MODULE_STATUS_PAGE_ENABLED`  
+> **Version:** 1.1.0  
 > **Target Audience:** System Administrators (`admin`), Service Owners (`teamlead`), Incident Commanders, Auditors (`revisor`)  
-> **Corresponding User Manual:** [`docs/en/modules/user/07_status_page.md`](../user/07_status_page.md)  
-> **Master References:** [`docs/en/ADMIN_MANUAL.md`](../../ADMIN_MANUAL.md) · [`docs/en/TECHNICAL_DOCUMENTATION.md`](../../TECHNICAL_DOCUMENTATION.md)
+> **Scope:** Administration of system module `SystemModule::STATUS_PAGE` (`status_page`) – Switch: `module.status_page.enabled` · `.env`: `MODULE_STATUS_PAGE_ENABLED`  
+> **Related Documents:** [User Manual: Status Page](../user/07_status_page.md) · [Administrator Manual](../../ADMIN_MANUAL.md) · [Complete Technical Documentation](../../TECHNICAL_DOCUMENTATION.md)
 
 ---
 

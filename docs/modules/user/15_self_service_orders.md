@@ -1,9 +1,9 @@
 # Modul-Handbuch (Benutzer): 15. Self-Service-Aufträge & Anträge (`/orders`)
 
-> **Systemmodul:** `SystemModule::SELF_SERVICE_ORDERS` (`self_service_orders`)  
+> **Version:** 1.1.0  
 > **Zielgruppe:** Requester, Approver, Agent, Teamlead, Revisor  
-> **Korrespondierendes Admin-Handbuch:** [`docs/modules/admin/15_self_service_orders.md`](../admin/15_self_service_orders.md)  
-> **Gesamtreferenz:** [`docs/USER_MANUAL.md`](../../USER_MANUAL.md)
+> **Gültigkeitsbereich:** Fachliche Nutzung des Systemmoduls `SystemModule::SELF_SERVICE_ORDERS` (`self_service_orders`)  
+> **Verwandte Dokumente:** [Admin-Handbuch: Self-Service-Aufträge](../admin/15_self_service_orders.md) · [Benutzer-Handbuch](../../USER_MANUAL.md)
 
 ---
 

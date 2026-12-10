@@ -1,8 +1,9 @@
 # ServiceAnker – Handbuch für ITIL-Spezialisten & Revisoren (ECM, MIM, Problem, CMDB, SAM & Revision)
 
-> **Version:** 1.0 Enterprise Edition  
+> **Version:** 1.1.0  
 > **Zielgruppe:** Change Manager, Problem Manager, Incident Commander, Asset- & Lizenzmanager, Auditoren & Revisoren  
-> **Gültigkeitsbereich:** Enterprise Change Management (ECM), Major Incident Management (MIM), Root Cause Analysis (RCA), CMDB, Software Asset Management (SAM) & Revisionsprüfungen
+> **Gültigkeitsbereich:** Enterprise Change Management (ECM), Major Incident Management (MIM), Root Cause Analysis (RCA), CMDB, Software Asset Management (SAM) & Revisionsprüfungen  
+> **Verwandte Dokumente:** [Benutzer-Handbuch (Gesamtreferenz)](../USER_MANUAL.md) · [Modul-Handbuch: Change Management](../modules/user/02_change_management.md) · [Modul-Handbuch: CMDB & SACM](../modules/user/03_cmdb.md) · [Modul-Handbuch: Problem Management](../modules/user/09_problem_management.md) · [Administrator-Handbuch](../ADMIN_MANUAL.md)
 
 ---
 

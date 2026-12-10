@@ -1,8 +1,9 @@
 # ServiceAnker – End-User & Requester Guide (Self-Service)
 
-> **Version:** 1.0 Enterprise Edition  
+> **Version:** 1.1.0  
 > **Target Audience:** End Users, Customers, Requesters, Employees using the Self-Service Portal  
-> **Scope:** Self-Service, Incident Reporting, Service Catalog Orders, Status Tracking, Knowledge Base & Feedback
+> **Scope:** Self-Service, Incident Reporting, Service Catalog Orders, Status Tracking, Knowledge Base & Feedback  
+> **Related Documents:** [User Manual (Complete Reference)](../USER_MANUAL.md) · [Module Manual: Application Base](../modules/user/00_base.md) · [Module Manual: Ticketing](../modules/user/01_ticketing.md) · [Module Manual: Self-Service Orders](../modules/user/15_self_service_orders.md)
 
 ---
 

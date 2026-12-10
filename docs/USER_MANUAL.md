@@ -1,8 +1,9 @@
 # ServiceAnker – Benutzer-Handbuch (Gesamtreferenz & Modul-Übersicht)
 
-> **Version:** 1.0 Enterprise Edition  
+> **Version:** 1.1.0  
 > **Zielgruppe:** Endanwender (Requester), Support-Mitarbeiter (Agents), Teamleiter (Teamleads), Freigabeberechtigte (Approver / CAB) & Auditoren (Revisoren)  
-> **Gültigkeitsbereich:** Bedienung aller Fachfunktionen der ServiceAnker Web-Oberfläche sowie modulare Rollen-Leitfäden
+> **Gültigkeitsbereich:** Bedienung aller Fachfunktionen der ServiceAnker Web-Oberfläche sowie modulare Rollen-Leitfäden  
+> **Verwandte Dokumente:** [Leitfaden Endanwender](user_manual/01_requester_guide.md) · [Handbuch Ticketbearbeiter](user_manual/02_agent_guide.md) · [Leitfaden Freigabeberechtigte](user_manual/03_approver_guide.md) · [Handbuch ITIL-Spezialisten](user_manual/04_itil_specialist_guide.md) · [Administrator-Handbuch](ADMIN_MANUAL.md)
 
 ---
 

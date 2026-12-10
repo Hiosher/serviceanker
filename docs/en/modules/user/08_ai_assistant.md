@@ -1,9 +1,9 @@
 # User Module Manual: 08. Artificial Intelligence & LLM Assistance
 
-> **System Module:** `SystemModule::AI_ASSISTANT` (`ai_assistant`)  
+> **Version:** 1.1.0  
 > **Target Audience:** Requester (Semantic Search), Agent, Teamlead, Approver (Procurement Departmental Reviewer), Auditor  
-> **Corresponding Admin Manual:** [`docs/en/modules/admin/08_ai_assistant.md`](../admin/08_ai_assistant.md)  
-> **Complete Reference:** [`docs/en/USER_MANUAL.md`](../../USER_MANUAL.md)
+> **Scope:** Operational use of system module `SystemModule::AI_ASSISTANT` (`ai_assistant`)  
+> **Related Documents:** [Admin Manual: AI & LLM Assistance](../admin/08_ai_assistant.md) · [User Manual](../../USER_MANUAL.md)
 
 ---
 

@@ -268,7 +268,7 @@ $currentUsername = (string) ($currentUser['username'] ?? '');
                 <?= $content ?>
             </main>
             <footer class="app-legal-footer" aria-label="<?= _e('common.footer.aria') ?>">
-                <span>ServiceAnker</span>
+                <span>ServiceAnker <?= e(\App\Core\AppVersion::prefixed()) ?></span>
                 <span class="app-legal-sep" aria-hidden="true">&middot;</span>
                 <span><?= _e('common.footer.free_software') ?> <a href="https://www.gnu.org/licenses/agpl-3.0.html" target="_blank" rel="noopener noreferrer">GNU AGPL-3.0-or-later</a></span>
                 <?php if ($safeHomepageUrl !== '#'): ?>

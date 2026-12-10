@@ -1,9 +1,9 @@
 # Module Manual (User): 03. CMDB, Inventory Management & SACM
 
-> **System Module:** `SystemModule::CMDB` (`cmdb`)  
+> **Version:** 1.1.0  
 > **Target Audience:** Agent, Teamlead, Asset Manager, Approver, Auditor (Revisor)  
-> **Corresponding Admin Manual:** [`docs/en/modules/admin/03_cmdb.md`](../admin/03_cmdb.md)  
-> **Full Reference:** [`docs/en/USER_MANUAL.md`](../../USER_MANUAL.md)
+> **Scope:** Operational use of system module `SystemModule::CMDB` (`cmdb`)  
+> **Related Documents:** [Admin Manual: CMDB & SACM](../admin/03_cmdb.md) · [User Manual](../../USER_MANUAL.md)
 
 ---
 

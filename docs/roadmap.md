@@ -1,5 +1,12 @@
 # ServiceAnker – Produkt-Roadmap & Geplante Erweiterungen
 
+> **Version:** 1.1.0  
+> **Zielgruppe:** Projektbeteiligte, Entwickler, Architekten, Product Owner & Community  
+> **Gültigkeitsbereich:** Zentrale Übersicht geplanter, laufender und abgeschlossener Feature-Erweiterungen  
+> **Verwandte Dokumente:** [Architektur- & Projektregeln](architecture_decisions.md) · [Technische Gesamtdokumentation](TECHNICAL_DOCUMENTATION.md) · [Administrator-Handbuch](ADMIN_MANUAL.md) · [Benutzer-Handbuch](USER_MANUAL.md)
+
+---
+
 Dieses Dokument bildet die zentrale Übersicht über alle abgeschlossenen Meilensteine sowie geplante funktionale Erweiterungen von **ServiceAnker**.
 Jede geplante Erweiterung wird vor der Implementierung in einem eigenen Spezifikationsdokument unter [`docs/features/`](features/) detailliert ausgearbeitet und gegen die verbindlichen Architekturregeln [`docs/architecture_decisions.md`](architecture_decisions.md) geprüft.
 

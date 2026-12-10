@@ -1,9 +1,9 @@
 # Modul-Handbuch (Benutzer): 10. Major Incident Management (MIM) & Live-War-Room
 
-> **Systemmodul:** `SystemModule::MAJOR_INCIDENTS` (`major_incidents`)  
+> **Version:** 1.1.0  
 > **Zielgruppe:** Agent, Teamlead, Incident Commander, Approver, Revisor  
-> **Korrespondierendes Admin-Handbuch:** [`docs/modules/admin/10_major_incidents.md`](../admin/10_major_incidents.md)  
-> **Gesamtreferenz:** [`docs/USER_MANUAL.md`](../../USER_MANUAL.md)
+> **Gültigkeitsbereich:** Fachliche Nutzung des Systemmoduls `SystemModule::MAJOR_INCIDENTS` (`major_incidents`)  
+> **Verwandte Dokumente:** [Admin-Handbuch: Major Incidents](../admin/10_major_incidents.md) · [Benutzer-Handbuch](../../USER_MANUAL.md)
 
 ---
 

@@ -1,9 +1,9 @@
 # User Module Manual: 13. Application Procurement & Software Onboarding
 
-> **System Module:** `SystemModule::APP_PROCUREMENT` (`app_procurement`)  
+> **Version:** 1.1.0  
 > **Target Audience:** Requester, Agent, Teamlead, Approver (Triage, Architecture, InfoSec, Data Protection, Works Council, Purchasing), Asset Manager, Auditor  
-> **Corresponding Admin Manual:** [`docs/en/modules/admin/13_app_procurement.md`](../admin/13_app_procurement.md)  
-> **Complete Reference:** [`docs/en/USER_MANUAL.md`](../../USER_MANUAL.md)
+> **Scope:** Operational use of system module `SystemModule::APP_PROCUREMENT` (`app_procurement`)  
+> **Related Documents:** [Admin Manual: Application Procurement](../admin/13_app_procurement.md) · [User Manual](../../USER_MANUAL.md)
 
 ---
 

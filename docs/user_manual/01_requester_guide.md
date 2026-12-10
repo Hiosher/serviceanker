@@ -1,8 +1,9 @@
 # ServiceAnker – Leitfaden für Endanwender & Ticketersteller (Self-Service)
 
-> **Version:** 1.0 Enterprise Edition  
+> **Version:** 1.1.0  
 > **Zielgruppe:** Endanwender, Kunden, Melder (Requester), Mitarbeiter im Self-Service-Portal  
-> **Gültigkeitsbereich:** Self-Service, Incident-Meldung, Katalogbestellungen, Statusverfolgung, Wissensdatenbank & Feedback
+> **Gültigkeitsbereich:** Self-Service, Incident-Meldung, Katalogbestellungen, Statusverfolgung, Wissensdatenbank & Feedback  
+> **Verwandte Dokumente:** [Benutzer-Handbuch (Gesamtreferenz)](../USER_MANUAL.md) · [Modul-Handbuch: Anwendungs-Basis](../modules/user/00_base.md) · [Modul-Handbuch: Ticketing](../modules/user/01_ticketing.md) · [Modul-Handbuch: Self-Service-Aufträge](../modules/user/15_self_service_orders.md)
 
 ---
 

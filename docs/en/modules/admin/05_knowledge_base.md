@@ -1,10 +1,9 @@
 # Module Manual (Administration): 05. Knowledge Base
 
-> **System Module:** `SystemModule::KNOWLEDGE_BASE` (`knowledge_base`)  
-> **Module Switch:** `module.knowledge_base.enabled` · `.env`: `MODULE_KNOWLEDGE_BASE_ENABLED`  
+> **Version:** 1.1.0  
 > **Target Audience:** System Administrators (`admin`), Knowledge Managers (`teamlead`), Auditors (`revisor`)  
-> **Corresponding User Manual:** [`docs/en/modules/user/05_knowledge_base.md`](../user/05_knowledge_base.md)  
-> **Master References:** [`docs/en/ADMIN_MANUAL.md`](../../ADMIN_MANUAL.md) · [`docs/en/TECHNICAL_DOCUMENTATION.md`](../../TECHNICAL_DOCUMENTATION.md)
+> **Scope:** Administration of system module `SystemModule::KNOWLEDGE_BASE` (`knowledge_base`) – Switch: `module.knowledge_base.enabled` · `.env`: `MODULE_KNOWLEDGE_BASE_ENABLED`  
+> **Related Documents:** [User Manual: Knowledge Base](../user/05_knowledge_base.md) · [Administrator Manual](../../ADMIN_MANUAL.md) · [Complete Technical Documentation](../../TECHNICAL_DOCUMENTATION.md)
 
 ---
 

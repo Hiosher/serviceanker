@@ -1,10 +1,9 @@
 # Modul-Handbuch (Administration): 08. Künstliche Intelligenz & LLM-Assistenz
 
-> **Systemmodul:** `SystemModule::AI_ASSISTANT` (`ai_assistant`)  
-> **Modul-Schalter:** `module.ai_assistant.enabled` · `.env`: `MODULE_AI_ASSISTANT_ENABLED`  
+> **Version:** 1.1.0  
 > **Zielgruppe:** Systemadministratoren (`admin`), KI-Governance- & Datenschutzbeauftragte, Revisoren (`revisor`)  
-> **Korrespondierendes Benutzer-Handbuch:** [`docs/modules/user/08_ai_assistant.md`](../user/08_ai_assistant.md)  
-> **Master-Referenzen:** [`docs/ADMIN_MANUAL.md`](../../ADMIN_MANUAL.md) · [`docs/ai_guidelines.md`](../../ai_guidelines.md) · [`docs/TECHNICAL_DOCUMENTATION.md`](../../TECHNICAL_DOCUMENTATION.md)
+> **Gültigkeitsbereich:** Administration des Systemmoduls `SystemModule::AI_ASSISTANT` (`ai_assistant`) – Schalter: `module.ai_assistant.enabled` · `.env`: `MODULE_AI_ASSISTANT_ENABLED`  
+> **Verwandte Dokumente:** [Benutzer-Handbuch: KI & LLM-Assistenz](../user/08_ai_assistant.md) · [Administrator-Handbuch](../../ADMIN_MANUAL.md) · [Technische Gesamtdokumentation](../../TECHNICAL_DOCUMENTATION.md) · [KI- & LLM-Leitplanken](../../ai_guidelines.md)
 
 ---
 

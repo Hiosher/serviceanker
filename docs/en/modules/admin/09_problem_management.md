@@ -1,10 +1,9 @@
 # Module Manual (Administration): 09. Problem Management & Root Cause Analysis (RCA)
 
-> **System Module:** `SystemModule::PROBLEM_MANAGEMENT` (`problem_management`)  
-> **Module Switch:** `module.problem_management.enabled` · `.env`: `MODULE_PROBLEM_MANAGEMENT_ENABLED`  
+> **Version:** 1.1.0  
 > **Target Audience:** System Administrators (`admin`), Problem Managers (`teamlead`), Auditors (`revisor`)  
-> **Corresponding User Manual:** [`docs/en/modules/user/09_problem_management.md`](../user/09_problem_management.md)  
-> **Master References:** [`docs/en/ADMIN_MANUAL.md`](../../ADMIN_MANUAL.md) · [`docs/en/TECHNICAL_DOCUMENTATION.md`](../../TECHNICAL_DOCUMENTATION.md)
+> **Scope:** Administration of system module `SystemModule::PROBLEM_MANAGEMENT` (`problem_management`) – Switch: `module.problem_management.enabled` · `.env`: `MODULE_PROBLEM_MANAGEMENT_ENABLED`  
+> **Related Documents:** [User Manual: Problem Management](../user/09_problem_management.md) · [Administrator Manual](../../ADMIN_MANUAL.md) · [Complete Technical Documentation](../../TECHNICAL_DOCUMENTATION.md)
 
 ---
 

@@ -1,9 +1,9 @@
 # Module Manual (User): 06. Reports, KPIs & CSAT
 
-> **System Module:** `SystemModule::REPORTING_CSAT` (`reporting_csat`)  
+> **Version:** 1.1.0  
 > **Target Audience:** Requester (CSAT Feedback), Teamlead, Auditor (Revisor), Administrator  
-> **Corresponding Admin Manual:** [`docs/en/modules/admin/06_reporting_csat.md`](../admin/06_reporting_csat.md)  
-> **Full Reference:** [`docs/en/USER_MANUAL.md`](../../USER_MANUAL.md)
+> **Scope:** Operational use of system module `SystemModule::REPORTING_CSAT` (`reporting_csat`)  
+> **Related Documents:** [Admin Manual: Reports & CSAT](../admin/06_reporting_csat.md) · [User Manual](../../USER_MANUAL.md)
 
 ---
 

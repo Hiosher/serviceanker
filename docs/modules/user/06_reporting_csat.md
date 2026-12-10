@@ -1,9 +1,9 @@
 # Modul-Handbuch (Benutzer): 06. Berichte, Kennzahlen & CSAT
 
-> **Systemmodul:** `SystemModule::REPORTING_CSAT` (`reporting_csat`)  
+> **Version:** 1.1.0  
 > **Zielgruppe:** Requester (CSAT-Feedback), Teamlead, Revisor, Admin  
-> **Korrespondierendes Admin-Handbuch:** [`docs/modules/admin/06_reporting_csat.md`](../admin/06_reporting_csat.md)  
-> **Gesamtreferenz:** [`docs/USER_MANUAL.md`](../../USER_MANUAL.md)
+> **Gültigkeitsbereich:** Fachliche Nutzung des Systemmoduls `SystemModule::REPORTING_CSAT` (`reporting_csat`)  
+> **Verwandte Dokumente:** [Admin-Handbuch: Berichte & CSAT](../admin/06_reporting_csat.md) · [Benutzer-Handbuch](../../USER_MANUAL.md)
 
 ---
 

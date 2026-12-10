@@ -1,5 +1,12 @@
 # Hardening: PHP, Apache, IIS & Docker
 
+> **Version:** 1.1.0  
+> **Target Audience:** System Administrators, Information Security Officers, DevOps Engineers & Auditors (Revisors)  
+> **Scope:** Production hardening for Docker, Linux (Apache/Nginx), Windows Server (IIS/PHP-FastCGI), databases & transport/session security  
+> **Related Documents:** [Administrator Manual](ADMIN_MANUAL.md) · [Complete Technical Documentation](TECHNICAL_DOCUMENTATION.md) · [Permissions & Roles Reference](PERMISSIONS.md)
+
+---
+
 This document describes the security hardening measures for running ServiceAnker in Docker as well as natively on Linux (Apache/Nginx) and Windows Server (IIS 10+ & PHP-FastCGI).
 
 | File | Purpose |

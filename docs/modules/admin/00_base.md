@@ -1,9 +1,9 @@
 # Modul-Handbuch (Administration): 00. Anwendungs-Basis & Kernfunktionen
 
-> **Modultyp:** Systemkern (Immer aktiv)  
+> **Version:** 1.1.0  
 > **Zielgruppe:** Systemadministratoren (`admin`), Sicherheitsbeauftragte, Revisoren (`revisor`)  
-> **Korrespondierendes Benutzer-Handbuch:** [`docs/modules/user/00_base.md`](../user/00_base.md)  
-> **Master-Referenzen:** [`docs/ADMIN_MANUAL.md`](../../ADMIN_MANUAL.md) · [`docs/TECHNICAL_DOCUMENTATION.md`](../../TECHNICAL_DOCUMENTATION.md)
+> **Gültigkeitsbereich:** Administration der Anwendungs-Basis & Kernfunktionen (Systemkern, immer aktiv)  
+> **Verwandte Dokumente:** [Benutzer-Handbuch: Anwendungs-Basis](../user/00_base.md) · [Administrator-Handbuch](../../ADMIN_MANUAL.md) · [Technische Gesamtdokumentation](../../TECHNICAL_DOCUMENTATION.md)
 
 ---
 
@@ -36,7 +36,7 @@ Die **Anwendungs-Basis** umfasst die zentrale Systemverwaltung, das Rollen- und 
 ## 2. Admin-GUI & Modul-Konfiguration
 
 ### 2.1 Systemeinstellungen & Modul-Steuerung (`/admin/settings`)
-1. **Tab „Komponenten & Lifecycle“ (inkl. Sprache & Lokalisierung):** Echtzeit-Überwachung von PHP-Supportstatus, Dateisystem-Schreibrechten (`storage/`), Datenbank-Migrationsstand, OPcache-Hit-Rate und Worker-Heartbeats sowie zentrale Konfiguration von Instanz-Standardsprache, für Benutzer freigegebenen Sprachpaketen (mit Abdeckungsanzeige) und automatischer Browser-Spracherkennung (`Accept-Language`) über `POST /admin/settings/localization` (`LocaleService`).
+1. **Tab „Komponenten & Lifecycle“ (inkl. Anwendungsversion, Sprache & Lokalisierung):** Echtzeit-Überwachung der installierten ServiceAnker-Version (zentral aus `VERSION`, zusätzlich im angemeldeten App-Footer sichtbar; der öffentliche Login-Footer legt aus Härtungsgründen bewusst keine Versionsnummer offen), des PHP-Supportstatus, der Dateisystem-Schreibrechte (`storage/`), des Datenbank-Migrationsstands, der OPcache-Hit-Rate und der Worker-Heartbeats sowie zentrale Konfiguration von Instanz-Standardsprache, für Benutzer freigegebenen Sprachpaketen (mit Abdeckungsanzeige) und automatischer Browser-Spracherkennung (`Accept-Language`) über `POST /admin/settings/localization` (`LocaleService`).
 2. **Tab „Module & Funktionen“:**
    * Jedes der 15 Fachmodule (`App\Enums\SystemModule`) kann hier aktiviert oder deaktiviert werden.
    * **Technisches Vier-Augen-Prinzip:** Ein Administrator reicht den Änderungsantrag mit Pflichtbegründung (mind. 10 Zeichen) ein; ein **zweiter Administrator** muss den Antrag freigeben (*Selbstfreigabe technisch gesperrt*).

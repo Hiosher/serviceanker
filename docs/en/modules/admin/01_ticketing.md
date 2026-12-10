@@ -1,10 +1,9 @@
 # Module Manual (Administration): 01. Incident & Request Management (Ticketing)
 
-> **System Module:** `SystemModule::TICKETING` (`ticketing`)  
-> **Module Switch:** `module.ticketing.enabled` · `.env`: `MODULE_TICKETING_ENABLED`  
+> **Version:** 1.1.0  
 > **Target Audience:** System Administrators (`admin`), Service Desk Managers (`teamlead`), Auditors (`revisor`)  
-> **Corresponding User Manual:** [`docs/en/modules/user/01_ticketing.md`](../user/01_ticketing.md)  
-> **Master References:** [`docs/en/ADMIN_MANUAL.md`](../../ADMIN_MANUAL.md) · [`docs/en/TECHNICAL_DOCUMENTATION.md`](../../TECHNICAL_DOCUMENTATION.md)
+> **Scope:** Administration of system module `SystemModule::TICKETING` (`ticketing`) – Switch: `module.ticketing.enabled` · `.env`: `MODULE_TICKETING_ENABLED`  
+> **Related Documents:** [User Manual: Ticketing](../user/01_ticketing.md) · [Administrator Manual](../../ADMIN_MANUAL.md) · [Complete Technical Documentation](../../TECHNICAL_DOCUMENTATION.md)
 
 ---
 

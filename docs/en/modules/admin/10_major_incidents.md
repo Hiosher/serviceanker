@@ -1,10 +1,9 @@
 # Module Manual (Administration): 10. Major Incident Management (MIM) & Live War Room
 
-> **System Module:** `SystemModule::MAJOR_INCIDENTS` (`major_incidents`)  
-> **Module Switch:** `module.major_incidents.enabled` · `.env`: `MODULE_MAJOR_INCIDENTS_ENABLED`  
+> **Version:** 1.1.0  
 > **Target Audience:** System Administrators (`admin`), Incident Commanders, Service Desk Leads (`teamlead`), Auditors (`revisor`)  
-> **Corresponding User Manual:** [`docs/en/modules/user/10_major_incidents.md`](../user/10_major_incidents.md)  
-> **Master References:** [`docs/en/ADMIN_MANUAL.md`](../../ADMIN_MANUAL.md) · [`docs/en/TECHNICAL_DOCUMENTATION.md`](../../TECHNICAL_DOCUMENTATION.md)
+> **Scope:** Administration of system module `SystemModule::MAJOR_INCIDENTS` (`major_incidents`) – Switch: `module.major_incidents.enabled` · `.env`: `MODULE_MAJOR_INCIDENTS_ENABLED`  
+> **Related Documents:** [User Manual: Major Incidents](../user/10_major_incidents.md) · [Administrator Manual](../../ADMIN_MANUAL.md) · [Complete Technical Documentation](../../TECHNICAL_DOCUMENTATION.md)
 
 ---
 

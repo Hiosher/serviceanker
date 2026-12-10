@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Core\AppVersion;
 use App\Core\Database;
 use PDO;
 use Throwable;
@@ -73,6 +74,7 @@ final class SystemHealthService
         $actionItems = $this->buildActionItems($phpInfo, $extensionsInfo, $databaseInfo, $storageInfo);
 
         return [
+            'app_version'    => AppVersion::current($this->basePath),
             'overall_status' => $overallStatus,
             'overall_label'  => $overallLabel,
             'warnings_count' => $warningsCount,

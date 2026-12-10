@@ -1,9 +1,9 @@
 # User Module Manual: 12. IT Contract Management & License Compliance (SAM)
 
-> **System Module:** `SystemModule::CONTRACT_AND_LICENSE_MANAGEMENT` (`contract_and_license_management`)  
+> **Version:** 1.1.0  
 > **Target Audience:** Asset Manager, Teamlead, License Manager, Approver, Auditor  
-> **Corresponding Admin Manual:** [`docs/en/modules/admin/12_contract_and_license_management.md`](../admin/12_contract_and_license_management.md)  
-> **Complete Reference:** [`docs/en/USER_MANUAL.md`](../../USER_MANUAL.md)
+> **Scope:** Operational use of system module `SystemModule::CONTRACT_AND_LICENSE_MANAGEMENT` (`contract_and_license_management`)  
+> **Related Documents:** [Admin Manual: Contracts & Licenses (SAM)](../admin/12_contract_and_license_management.md) · [User Manual](../../USER_MANUAL.md)
 
 ---
 

@@ -23,6 +23,7 @@ declare(strict_types=1);
  * 11. Einhaltung der GUI- & View-Richtlinien (docs/gui_guidelines.md) über alle PHP-Views unter views/
  * 12. Einhaltung zentraler Security- & Code-Hardening-Invarianten (CLI-Guards, Fail-Closed-Session, TLS-Verifikation, Strikte CSP)
  * 13. Integrität der i18n-Sprachpakete (lang/{locale}/) sowie der lokalisierten Kerndokumentation (docs/en/)
+ * 14. Einheitlicher Dokumentations-Kopfbereich (4-Zeilen-Schema DE & EN), zentrale Projektversion (VERSION <-> CHANGELOG.md) & Querverweis-Integrität
  *
  * Exit-Codes:
  * 0 = Alle Prüfungen erfolgreich bestanden
@@ -831,6 +832,49 @@ if (!isset($installedLocales['de'])) {
         $errors[] = "Verstöße gegen i18n-Sprachpaket- & Dokumentations-Integrität (F-074/F-075):\n  - " . implode("\n  - ", array_slice($i18nViolations, 0, 25));
     } else {
         echo "[OK] i18n-Sprachpakete (" . implode(', ', $strictCheckedLocales) . ") mit " . count($refFlat) . " Schlüsseln sowie " . count($expectedEnDocs) . " englische Dokumentationsdateien (docs/en/) verifiziert (100 % Parität, ICU & Du-Tonalität OK)." . PHP_EOL;
+        $checksPassed++;
+    }
+}
+
+// 14. Prüfe zentrale Projektversion (VERSION <-> CHANGELOG.md) sowie einheitlichen 4-Zeilen-Kopfbereich aller verwalteten Dokumente (DE & EN)
+{
+    require_once $rootDir . '/app/Core/Autoloader.php';
+    \App\Core\Autoloader::register($rootDir);
+
+    $headerViolations = [];
+    $versionFile = \App\Core\AppVersion::versionFilePath($rootDir);
+    $projectVersion = \App\Core\AppVersion::readFromFile($versionFile);
+
+    if ($projectVersion === null) {
+        $headerViolations[] = "VERSION fehlt oder enthält keine gültige SemVer-Version (erwartet X.Y.Z)";
+    } else {
+        $changelogPath = $rootDir . '/CHANGELOG.md';
+        if (!is_file($changelogPath)) {
+            $headerViolations[] = "CHANGELOG.md fehlt – Versionsabgleich mit VERSION ({$projectVersion}) nicht möglich";
+        } else {
+            $changelogVersion = \App\Core\DocumentationHeaderValidator::extractLatestChangelogVersion((string) file_get_contents($changelogPath));
+            if ($changelogVersion === null) {
+                $headerViolations[] = "CHANGELOG.md enthält keine gültige Release-Überschrift `## [X.Y.Z]`";
+            } elseif ($changelogVersion !== $projectVersion) {
+                $headerViolations[] = "VERSION ({$projectVersion}) stimmt nicht mit dem obersten Release in CHANGELOG.md ({$changelogVersion}) überein";
+            }
+        }
+
+        $managedDocs = \App\Core\DocumentationHeaderValidator::managedDocuments();
+        foreach ($managedDocs as $docSpec) {
+            foreach (\App\Core\DocumentationHeaderValidator::validateDocument($rootDir, $docSpec['relativePath'], $docSpec['locale'], $projectVersion) as $violation) {
+                $headerViolations[] = $violation;
+            }
+        }
+    }
+
+    if (!empty($headerViolations)) {
+        $errors[] = "Verstöße gegen zentrale Projektversionierung & einheitlichen Dokumentations-Kopfbereich (VERSION / 4-Zeilen-Schema):\n  - "
+            . implode("\n  - ", array_slice($headerViolations, 0, 25))
+            . (count($headerViolations) > 25 ? "\n  ... (+" . (count($headerViolations) - 25) . " weitere)" : '');
+    } else {
+        $managedCount = count(\App\Core\DocumentationHeaderValidator::managedDocuments());
+        echo "[OK] Projektversion ({$projectVersion}, synchron zu CHANGELOG.md) & einheitlicher 4-Zeilen-Kopfbereich inkl. Querverweisen für alle {$managedCount} verwalteten DE/EN-Dokumente verifiziert." . PHP_EOL;
         $checksPassed++;
     }
 }

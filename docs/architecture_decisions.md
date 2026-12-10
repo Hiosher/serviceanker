@@ -1,5 +1,12 @@
 # Architektur- & Projektregeln (ServiceAnker)
 
+> **Version:** 1.1.0  
+> **Zielgruppe:** Entwickler, Softwarearchitekten, Reviewer & KI-Coding-Agenten  
+> **Gültigkeitsbereich:** Verbindliche Architektur-, Code-, Transaktions-, Multi-DBMS- und Sicherheitsregeln  
+> **Verwandte Dokumente:** [Technische Gesamtdokumentation](TECHNICAL_DOCUMENTATION.md) · [GUI Design- & Gestaltungsrichtlinien](gui_guidelines.md) · [KI- & LLM-Leitplanken](ai_guidelines.md) · [Produkt-Roadmap](roadmap.md)
+
+---
+
 Dieses Dokument definiert die verbindlichen Architektur-, Code- und Sicherheitsregeln für **ServiceAnker**. Ziel ist es, die komplexe ITIL-v4-Domänenlogik (State-Machine, Netto-SLA-Berechnung, Revisionssicherheit, DSGVO-Pseudonymisierung) langfristig wartbar, testbar und strikt getrennt von Infrastruktur- und Darstellungslogik zu halten.
 
 ---

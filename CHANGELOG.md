@@ -8,7 +8,8 @@ Das Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1
 
 ## [Unreleased]
 
-- Noch keine unveröffentlichten Änderungen.
+### Hinzugefügt & Vereinheitlicht
+- **Zentrale Projektversion (`VERSION`, `AppVersion`) & einheitliche Dokumentations-Kopfbereiche:** Einführung der zentralen SemVer-Datei [`VERSION`](VERSION) als Single Source of Truth (`App\Core\AppVersion`) mit Anzeige im angemeldeten App-Footer (`ServiceAnker v1.1.0`) und im Systemdiagnose-Banner (`/admin/settings`, `SystemHealthService`) bei bewusst gehärtetem, versionsfreiem Login-/Gast-Footer. Alle 86 verwalteten DE- und EN-Handbücher, Referenzen und Richtlinien tragen nun ein einheitliches 4-Zeilen-Metadaten-Schema (`Version`, `Zielgruppe`/`Target Audience`, `Gültigkeitsbereich`/`Scope`, `Verwandte Dokumente`/`Related Documents`) ohne Editions-Zusatz, automatisierbar über `php bin/sync_doc_version.php` und abgesichert durch CI-Prüfung #14 (`DocumentationHeaderValidator`, `bin/verify_docs.php`, `DocumentationIntegrityTest` und `AppVersionAndDocHeaderTest`).
 
 ---
 

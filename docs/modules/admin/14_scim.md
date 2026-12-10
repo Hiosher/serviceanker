@@ -1,10 +1,9 @@
 # Modul-Handbuch (Administration): 14. SCIM 2.0 Identity Provisioning
 
-> **Systemmodul:** `SystemModule::SCIM` (`scim`)  
-> **Modul-Schalter:** `module.scim.enabled` · `.env`: `MODULE_SCIM_ENABLED`  
+> **Version:** 1.1.0  
 > **Zielgruppe:** Systemadministratoren (`admin`), Identity- & Security-Architekten, Revisoren (`revisor`)  
-> **Korrespondierendes Benutzer-Handbuch:** [`docs/modules/user/14_scim.md`](../user/14_scim.md)  
-> **Master-Referenzen:** [`docs/ADMIN_MANUAL.md`](../../ADMIN_MANUAL.md) · [`docs/TECHNICAL_DOCUMENTATION.md`](../../TECHNICAL_DOCUMENTATION.md)
+> **Gültigkeitsbereich:** Administration des Systemmoduls `SystemModule::SCIM` (`scim`) – Schalter: `module.scim.enabled` · `.env`: `MODULE_SCIM_ENABLED`  
+> **Verwandte Dokumente:** [Benutzer-Handbuch: SCIM 2.0](../user/14_scim.md) · [Administrator-Handbuch](../../ADMIN_MANUAL.md) · [Technische Gesamtdokumentation](../../TECHNICAL_DOCUMENTATION.md)
 
 ---
 

@@ -1,9 +1,9 @@
 # Modul-Handbuch (Benutzer): 11. Textbausteine (Canned Responses) & Aktions-Makros
 
-> **Systemmodul:** `SystemModule::CANNED_RESPONSES_MACROS` (`canned_responses_macros`)  
+> **Version:** 1.1.0  
 > **Zielgruppe:** Agent, Teamlead, Revisor, Admin  
-> **Korrespondierendes Admin-Handbuch:** [`docs/modules/admin/11_canned_responses_macros.md`](../admin/11_canned_responses_macros.md)  
-> **Gesamtreferenz:** [`docs/USER_MANUAL.md`](../../USER_MANUAL.md)
+> **Gültigkeitsbereich:** Fachliche Nutzung des Systemmoduls `SystemModule::CANNED_RESPONSES_MACROS` (`canned_responses_macros`)  
+> **Verwandte Dokumente:** [Admin-Handbuch: Textbausteine & Makros](../admin/11_canned_responses_macros.md) · [Benutzer-Handbuch](../../USER_MANUAL.md)
 
 ---
 

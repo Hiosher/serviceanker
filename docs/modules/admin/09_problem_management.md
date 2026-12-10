@@ -1,10 +1,9 @@
 # Modul-Handbuch (Administration): 09. Problem Management & Ursachenanalyse (RCA)
 
-> **Systemmodul:** `SystemModule::PROBLEM_MANAGEMENT` (`problem_management`)  
-> **Modul-Schalter:** `module.problem_management.enabled` · `.env`: `MODULE_PROBLEM_MANAGEMENT_ENABLED`  
+> **Version:** 1.1.0  
 > **Zielgruppe:** Systemadministratoren (`admin`), Problem Manager (`teamlead`), Revisoren (`revisor`)  
-> **Korrespondierendes Benutzer-Handbuch:** [`docs/modules/user/09_problem_management.md`](../user/09_problem_management.md)  
-> **Master-Referenzen:** [`docs/ADMIN_MANUAL.md`](../../ADMIN_MANUAL.md) · [`docs/TECHNICAL_DOCUMENTATION.md`](../../TECHNICAL_DOCUMENTATION.md)
+> **Gültigkeitsbereich:** Administration des Systemmoduls `SystemModule::PROBLEM_MANAGEMENT` (`problem_management`) – Schalter: `module.problem_management.enabled` · `.env`: `MODULE_PROBLEM_MANAGEMENT_ENABLED`  
+> **Verwandte Dokumente:** [Benutzer-Handbuch: Problem Management](../user/09_problem_management.md) · [Administrator-Handbuch](../../ADMIN_MANUAL.md) · [Technische Gesamtdokumentation](../../TECHNICAL_DOCUMENTATION.md)
 
 ---
 

@@ -1,9 +1,9 @@
 # Modul-Handbuch (Benutzer): 07. Systemstatus & Dienstüberwachung (Status-Page)
 
-> **Systemmodul:** `SystemModule::STATUS_PAGE` (`status_page`)  
+> **Version:** 1.1.0  
 > **Zielgruppe:** Alle Rollen (Requester, Agent, Teamlead, Approver, Asset Manager, Revisor, Admin)  
-> **Korrespondierendes Admin-Handbuch:** [`docs/modules/admin/07_status_page.md`](../admin/07_status_page.md)  
-> **Gesamtreferenz:** [`docs/USER_MANUAL.md`](../../USER_MANUAL.md)
+> **Gültigkeitsbereich:** Fachliche Nutzung des Systemmoduls `SystemModule::STATUS_PAGE` (`status_page`)  
+> **Verwandte Dokumente:** [Admin-Handbuch: Status-Page](../admin/07_status_page.md) · [Benutzer-Handbuch](../../USER_MANUAL.md)
 
 ---
 

@@ -1,5 +1,12 @@
 # Härtung: PHP, Apache, IIS & Docker
 
+> **Version:** 1.1.0  
+> **Zielgruppe:** Systemadministratoren, IT-Sicherheitsbeauftragte, DevOps-Ingenieure & Revisoren  
+> **Gültigkeitsbereich:** Produktions-Härtung für Docker, Linux (Apache/Nginx), Windows Server (IIS/PHP-FastCGI), Datenbanken & Transport-/Session-Sicherheit  
+> **Verwandte Dokumente:** [Administrator-Handbuch](ADMIN_MANUAL.md) · [Technische Gesamtdokumentation](TECHNICAL_DOCUMENTATION.md) · [Berechtigungs- & Rollenreferenz](PERMISSIONS.md)
+
+---
+
 Dieses Dokument beschreibt die Sicherheitsmaßnahmen für den Betrieb von ServiceAnker in Docker sowie nativ unter Linux (Apache/Nginx) und Windows Server (IIS 10+ & PHP-FastCGI).
 
 | Datei | Zweck |

@@ -78,14 +78,17 @@ ServiceAnker verfolgt eine strenge **Zero-Dependency-** und **Documentation-as-C
    # Bei neuen, umbenannten oder gelöschten Dateien:
    php bin/generate_folder_tree.php
 
-   # Alle 13 Dokumentations-, GUI-, Security- und i18n-Prüfungen:
+   # Bei Release-Versionsänderungen (VERSION <-> 86 verwaltete DE/EN-Dokumente):
+   php bin/sync_doc_version.php --check
+
+   # Alle 14 Dokumentations-, GUI-, Security-, i18n- und Header-/Versions-Prüfungen:
    php bin/verify_docs.php
 
    # Gesamte Unit- & Security-Testsuite:
    php bin/test.php
    ```
 
-Ein Pull Request ist erst merge-bereit, wenn `php bin/verify_docs.php` mit `[ERFOLG] Alle 13 Prüfungen bestanden!` und `php bin/test.php` mit `Fehlgeschlagen: 0` sowie der DCO-Check grün durchlaufen.
+Ein Pull Request ist erst merge-bereit, wenn `php bin/verify_docs.php` mit `[ERFOLG] Alle 14 Prüfungen bestanden!` und `php bin/test.php` mit `Fehlgeschlagen: 0` sowie der DCO-Check grün durchlaufen.
 
 ---
 

@@ -1,8 +1,9 @@
 # ServiceAnker – Complete Technical Documentation
 
-> **Version:** 1.0 Enterprise Edition  
-> **Status:** Production / Authoritative  
-> **Scope:** Entire System (Web App, API, CLI Workers, Databases, Container Infrastructure)
+> **Version:** 1.1.0  
+> **Target Audience:** Software Developers, System Architects, DevOps Engineers & System Administrators  
+> **Scope:** Entire system (architecture, web app, API, services, CLI workers, databases & container infrastructure)  
+> **Related Documents:** [Administrator Manual](ADMIN_MANUAL.md) · [Permissions & Roles Reference](PERMISSIONS.md) · [Security & Hardening Guide](hardening.md) · [User Manual](USER_MANUAL.md)
 
 ---
 
@@ -891,12 +892,15 @@ Technical documentation is an integral part of the source code (**Documentation-
 > On every code change affecting controllers, services, repositories, models, migrations, CLI scripts, or environment variables, this documentation (`docs/TECHNICAL_DOCUMENTATION.md` and `docs/en/TECHNICAL_DOCUMENTATION.md`) **must** be updated in the same commit or turn!
 
 #### Automated Verification of Documentation, GUI & Security Integrity
-The script `bin/verify_docs.php` automatically validates across 13 criteria that all classes, CLI workers, migrations, configuration parameters, manuals, features, RBAC permissions, project structure (`docs/FolderTree.md`), GUI & view guidelines (`docs/gui_guidelines.md`), core security & hardening invariants (CLI SAPI guards, Fail-Closed session, TLS verification, strict CSP), and i18n language packs (`lang/{locale}/`) remain synchronized and compliant:
+The script `bin/verify_docs.php` automatically validates across **14 criteria** that all classes, CLI workers, migrations, configuration parameters, manuals, features, RBAC permissions, project structure (`docs/FolderTree.md`), GUI & view guidelines (`docs/gui_guidelines.md`), core security & hardening invariants (CLI SAPI guards, Fail-Closed session, TLS verification, strict CSP), i18n language packs (`lang/{locale}/`), and the **central SemVer project version (`VERSION` ↔ `CHANGELOG.md`) together with the unified 4-line header schema across all 86 managed DE/EN documents (`App\Core\AppVersion`, `App\Core\DocumentationHeaderValidator`)** remain synchronized and compliant:
 ```bash
 php bin/verify_docs.php
 ```
-The complete directory and file structure is maintained automatically via the generator:
+The central project version (`VERSION`) serves as the single source of truth for both the running application (`App\Core\AppVersion`, surfaced in the authenticated app footer and in `/admin/settings` via `SystemHealthService`, while the unauthenticated login/guest footer intentionally omits version banners for hardening) and all managed documentation files. On releases, all 86 DE/EN document headers and `docs/FolderTree.md` can be synchronized atomically:
 ```bash
+php bin/sync_doc_version.php              # Synchronizes all 86 managed documents with VERSION
+php bin/sync_doc_version.php --check      # Verifies version alignment without modifying files
+php bin/sync_doc_version.php --set=X.Y.Z  # Updates VERSION and synchronizes all 86 documents
 php bin/generate_folder_tree.php          # Regenerates docs/FolderTree.md
 php bin/generate_folder_tree.php --check  # Verifies up-to-date status (exit 0 or 1)
 ```

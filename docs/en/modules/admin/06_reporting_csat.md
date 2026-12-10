@@ -1,10 +1,9 @@
 # Module Manual (Administration): 06. Reports, KPIs & CSAT
 
-> **System Module:** `SystemModule::REPORTING_CSAT` (`reporting_csat`)  
-> **Module Switch:** `module.reporting_csat.enabled` · `.env`: `MODULE_REPORTING_CSAT_ENABLED`  
+> **Version:** 1.1.0  
 > **Target Audience:** System Administrators (`admin`), Quality & Service Desk Managers (`teamlead`), Auditors (`revisor`)  
-> **Corresponding User Manual:** [`docs/en/modules/user/06_reporting_csat.md`](../user/06_reporting_csat.md)  
-> **Master References:** [`docs/en/ADMIN_MANUAL.md`](../../ADMIN_MANUAL.md) · [`docs/en/TECHNICAL_DOCUMENTATION.md`](../../TECHNICAL_DOCUMENTATION.md)
+> **Scope:** Administration of system module `SystemModule::REPORTING_CSAT` (`reporting_csat`) – Switch: `module.reporting_csat.enabled` · `.env`: `MODULE_REPORTING_CSAT_ENABLED`  
+> **Related Documents:** [User Manual: Reports & CSAT](../user/06_reporting_csat.md) · [Administrator Manual](../../ADMIN_MANUAL.md) · [Complete Technical Documentation](../../TECHNICAL_DOCUMENTATION.md)
 
 ---
 

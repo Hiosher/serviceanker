@@ -1,10 +1,9 @@
 # Module Manual (Administration): 13. Application Procurement & Software Onboarding
 
-> **System Module:** `SystemModule::APP_PROCUREMENT` (`app_procurement`)  
-> **Module Switch:** `module.app_procurement.enabled` · `.env`: `MODULE_APP_PROCUREMENT_ENABLED`  
+> **Version:** 1.1.0  
 > **Target Audience:** System Administrators (`admin`), Process & Enterprise Architects, Auditors (`revisor`)  
-> **Corresponding User Manual:** [`docs/en/modules/user/13_app_procurement.md`](../user/13_app_procurement.md)  
-> **Master References:** [`docs/en/ADMIN_MANUAL.md`](../../ADMIN_MANUAL.md) · [`docs/en/TECHNICAL_DOCUMENTATION.md`](../../TECHNICAL_DOCUMENTATION.md)
+> **Scope:** Administration of system module `SystemModule::APP_PROCUREMENT` (`app_procurement`) – Switch: `module.app_procurement.enabled` · `.env`: `MODULE_APP_PROCUREMENT_ENABLED`  
+> **Related Documents:** [User Manual: Application Procurement](../user/13_app_procurement.md) · [Administrator Manual](../../ADMIN_MANUAL.md) · [Complete Technical Documentation](../../TECHNICAL_DOCUMENTATION.md)
 
 ---
 

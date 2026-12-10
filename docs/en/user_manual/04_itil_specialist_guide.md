@@ -1,8 +1,9 @@
 # ServiceAnker – ITIL Specialist & Auditor Guide (ECM, MIM, Problem, CMDB, SAM & Audit)
 
-> **Version:** 1.0 Enterprise Edition  
+> **Version:** 1.1.0  
 > **Target Audience:** Change Managers, Problem Managers, Incident Commanders, Asset & License Managers, Auditors (Revisors)  
-> **Scope:** Enterprise Change Management (ECM), Major Incident Management (MIM), Root Cause Analysis (RCA), CMDB, Software Asset Management (SAM) & Compliance Audits
+> **Scope:** Enterprise Change Management (ECM), Major Incident Management (MIM), Root Cause Analysis (RCA), CMDB, Software Asset Management (SAM) & Compliance Audits  
+> **Related Documents:** [User Manual (Complete Reference)](../USER_MANUAL.md) · [Module Manual: Change Management](../modules/user/02_change_management.md) · [Module Manual: CMDB & SACM](../modules/user/03_cmdb.md) · [Module Manual: Problem Management](../modules/user/09_problem_management.md) · [Administrator Manual](../ADMIN_MANUAL.md)
 
 ---
 

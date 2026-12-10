@@ -71,6 +71,7 @@ return [
 
     'system' => [
         'diagnosis_fallback'              => 'Systemdiagnose',
+        'app_version_value'               => 'ServiceAnker v{version}',
         'checked_at'                      => 'Geprüft: {time}',
         'remediation_heading'             => 'Empfohlene Handlungsschritte',
         'action_count_badge'              => '{count, plural, one {1 Maßnahme} other {# Maßnahmen}}',

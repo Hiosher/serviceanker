@@ -1,8 +1,9 @@
 # ServiceAnker – Administrator Manual
 
-> **Version:** 1.0 Enterprise Edition  
+> **Version:** 1.1.0  
 > **Target Audience:** System Administrators, IT Operations Managers, Security Officers & ESM Functional Administrators  
-> **Scope:** Administration, configuration, security, and operations of ServiceAnker
+> **Scope:** Administration, configuration, security, and operations of ServiceAnker  
+> **Related Documents:** [User Manual](USER_MANUAL.md) · [Permissions & Roles Reference](PERMISSIONS.md) · [Security & Hardening Guide](hardening.md) · [Complete Technical Documentation](TECHNICAL_DOCUMENTATION.md)
 
 ---
 
@@ -227,6 +228,7 @@ APP_FALLBACK_LOCALE=en
 APP_ENABLED_LOCALES=
 ```
 
+* **Application Version & System Diagnostics (`/admin/settings?tab=system`):** The currently installed ServiceAnker version is read centrally from the `VERSION` file and displayed in the System Health diagnostics banner as well as in the footer for authenticated users. For security hardening, the public login screen intentionally omits the version number.
 * **Language & Localization (`/admin/settings?tab=system`):** In the *"Language & Localization"* card, you set the instance default language, enable or disable installed language packs (**German** and **English** are enabled by default, including a translation coverage indicator), and optionally control automatic browser language detection (`Accept-Language`) for guests and the demo environment. Every change is logged in the Audit Log. If `APP_ENABLED_LOCALES` is set in `.env`, it takes precedence over the database toggles.
 
 ### 2.2 Cryptographic Key (APP_KEY)

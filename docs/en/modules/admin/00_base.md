@@ -1,9 +1,9 @@
 # Module Manual (Administration): 00. Application Base & Core Functions
 
-> **Module Type:** System Core (Always active)  
+> **Version:** 1.1.0  
 > **Target Audience:** System Administrators (`admin`), Security Officers, Auditors (`revisor`)  
-> **Corresponding User Manual:** [`docs/en/modules/user/00_base.md`](../user/00_base.md)  
-> **Master References:** [`docs/en/ADMIN_MANUAL.md`](../../ADMIN_MANUAL.md) · [`docs/en/TECHNICAL_DOCUMENTATION.md`](../../TECHNICAL_DOCUMENTATION.md)
+> **Scope:** Administration of the Application Base & Core Functions (System Core, always active)  
+> **Related Documents:** [User Manual: Application Base](../user/00_base.md) · [Administrator Manual](../../ADMIN_MANUAL.md) · [Complete Technical Documentation](../../TECHNICAL_DOCUMENTATION.md)
 
 ---
 
@@ -36,7 +36,7 @@ The **Application Base** encompasses central system administration, the Role-Bas
 ## 2. Admin GUI & Module Configuration
 
 ### 2.1 System Settings & Module Controls (`/admin/settings`)
-1. **“Components & Lifecycle” Tab (incl. Language & Localization):** Real-time monitoring of PHP support status, filesystem write permissions (`storage/`), database migration status, OPcache hit rate, and worker heartbeats, as well as central configuration of the instance default language, language packs enabled for users (with translation coverage indicator), and automatic browser language detection (`Accept-Language`) via `POST /admin/settings/localization` (`LocaleService`).
+1. **“Components & Lifecycle” Tab (incl. Application Version, Language & Localization):** Real-time monitoring of the installed ServiceAnker version (read centrally from `VERSION`, also displayed in the authenticated app footer while intentionally omitted from the public login footer for hardening), PHP support status, filesystem write permissions (`storage/`), database migration status, OPcache hit rate, and worker heartbeats, as well as central configuration of the instance default language, language packs enabled for users (with translation coverage indicator), and automatic browser language detection (`Accept-Language`) via `POST /admin/settings/localization` (`LocaleService`).
 2. **“Modules & Features” Tab:**
    * Each of the 15 functional modules (`App\Enums\SystemModule`) can be enabled or disabled here.
    * **Technical Dual Control (4-Eyes Principle):** One Administrator submits the change request with a mandatory justification (at least 10 characters); a **second Administrator** must approve the request (*self-approval is technically blocked*).

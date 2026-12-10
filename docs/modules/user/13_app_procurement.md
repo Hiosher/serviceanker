@@ -1,9 +1,9 @@
 # Modul-Handbuch (Benutzer): 13. Anwendungsbeschaffung & Software-Onboarding
 
-> **Systemmodul:** `SystemModule::APP_PROCUREMENT` (`app_procurement`)  
+> **Version:** 1.1.0  
 > **Zielgruppe:** Requester, Agent, Teamlead, Approver (Triage, Architektur, ISB, Datenschutz, Betriebsrat, Einkauf), Asset Manager, Revisor  
-> **Korrespondierendes Admin-Handbuch:** [`docs/modules/admin/13_app_procurement.md`](../admin/13_app_procurement.md)  
-> **Gesamtreferenz:** [`docs/USER_MANUAL.md`](../../USER_MANUAL.md)
+> **Gültigkeitsbereich:** Fachliche Nutzung des Systemmoduls `SystemModule::APP_PROCUREMENT` (`app_procurement`)  
+> **Verwandte Dokumente:** [Admin-Handbuch: Anwendungsbeschaffung](../admin/13_app_procurement.md) · [Benutzer-Handbuch](../../USER_MANUAL.md)
 
 ---
 

@@ -1,9 +1,9 @@
 # ServiceAnker – Berechtigungs- & Rollenreferenz (RBAC-Handbuch)
 
-> **Version:** 1.0 (Enterprise Edition)  
-> **Status:** Produktiv / Verbindliche Referenz (Documentation-as-Code)  
-> **Umfang:** 133 aktive Berechtigungen in 22 Funktionsmodulen, 7 ITIL-Basistypen & Governance-Prozess für Roadmap-Erweiterungen  
-> **Verwandte Dokumente:** [`Technische Gesamtdokumentation`](TECHNICAL_DOCUMENTATION.md) | [`Administrator-Handbuch`](ADMIN_MANUAL.md) | [`Benutzer-Handbuch`](USER_MANUAL.md) | [`Sicherheits- & Härtungsleitfaden`](hardening.md)
+> **Version:** 1.1.0  
+> **Zielgruppe:** Systemadministratoren, Sicherheitsbeauftragte, Revisoren & Entwickler  
+> **Gültigkeitsbereich:** RBAC-Berechtigungsmodell (136 aktive Berechtigungen in 22 Funktionsmodulen, 7 ITIL-Basistypen & 4-Augen-Prinzip)  
+> **Verwandte Dokumente:** [Technische Gesamtdokumentation](TECHNICAL_DOCUMENTATION.md) · [Administrator-Handbuch](ADMIN_MANUAL.md) · [Benutzer-Handbuch](USER_MANUAL.md) · [Sicherheits- & Härtungsleitfaden](hardening.md)
 
 ---
 

@@ -1,8 +1,9 @@
 # ServiceAnker – Leitfaden für Freigabeberechtigte & Manager (Approver / CAB)
 
-> **Version:** 1.0 Enterprise Edition  
+> **Version:** 1.1.0  
 > **Zielgruppe:** Disziplinarische Vorgesetzte, Kostenstellen- und Budgetverantwortliche, Mitglieder des Change Advisory Boards (CAB) & IRM-Prüfer  
-> **Gültigkeitsbereich:** Freigaben von Service Requests, RFC-Genehmigungen im CAB, Berechtigungs-Rezertifizierung & Stellvertreter
+> **Gültigkeitsbereich:** Freigaben von Service Requests, RFC-Genehmigungen im CAB, Berechtigungs-Rezertifizierung & Stellvertreter  
+> **Verwandte Dokumente:** [Benutzer-Handbuch (Gesamtreferenz)](../USER_MANUAL.md) · [Modul-Handbuch: Change Management](../modules/user/02_change_management.md) · [Modul-Handbuch: IRM](../modules/user/04_irm.md) · [Modul-Handbuch: Anwendungsbeschaffung](../modules/user/13_app_procurement.md)
 
 ---
 

@@ -14,15 +14,16 @@ Bei jeder Änderung an Code- oder Konfigurationsdateien in ServiceAnker gilt:
 2. **Feature-Erfassung & Roadmap-Pflicht:**
    Jedes neue funktionale Feature **muss** vorab anhand der Vorlage `docs/features/_template.md` unter `docs/features/XXX-feature-name.md` konzipiert und sofort in `docs/roadmap.md` registriert werden (nach Fertigstellung als `✅ Abgeschlossen`).
 
-3. **Verzeichnisstruktur-Synchronisation:**
-   Bei neuen oder gelöschten Dateien/Verzeichnissen muss `docs/FolderTree.md` über `php bin/generate_folder_tree.php` aktualisiert werden.
+3. **Verzeichnisstruktur- & Versions-Synchronisation:**
+   - Bei neuen oder gelöschten Dateien/Verzeichnissen muss `docs/FolderTree.md` über `php bin/generate_folder_tree.php` aktualisiert werden.
+   - Alle verwalteten DE-/EN-Handbücher, technischen Referenzen und Richtlinien (ausgenommen `FolderTree.md`, `specifications_v3.md` und `docs/features/*.md`) müssen den einheitlichen 4-Zeilen-Kopfbereich (`Version`, `Zielgruppe`/`Target Audience`, `Gültigkeitsbereich`/`Scope`, `Verwandte Dokumente`/`Related Documents`) mit sprechenden, durch ` · ` getrennten Markdown-Links und der exakten SemVer-Version aus `VERSION` tragen. Bei Release-Erhöhungen werden alle Kopfbereiche über `php bin/sync_doc_version.php` (bzw. `--set=X.Y.Z`) synchronisiert.
 
 4. **Automatisierte Verifikation (Dokumentation, GUI- & Security-Richtlinien):**
    Führe vor Beendigung der Arbeit den Verifikations-Befehl aus:
    ```bash
    php bin/verify_docs.php
    ```
-   Dieser Befehl prüft, ob alle Migrationen, CLI-Skripte, Services, Umgebungsvariablen, Admin-Controller, Fach-Controller, Feature-Dokumente, die Verzeichnisstruktur, alle RBAC-Berechtigungen, die **GUI- und View-Richtlinien (`docs/gui_guidelines.md`)**, zentrale **Security- & Hardening-Invarianten (`.agents/rules/security_guidelines.md`)** sowie die **i18n-Sprachpakete (`lang/{locale}/`)** synchronisiert und eingehalten sind.
+   Dieser Befehl prüft, ob alle Migrationen, CLI-Skripte, Services, Umgebungsvariablen, Admin-Controller, Fach-Controller, Feature-Dokumente, die Verzeichnisstruktur, alle RBAC-Berechtigungen, die **GUI- und View-Richtlinien (`docs/gui_guidelines.md`)**, zentrale **Security- & Hardening-Invarianten (`.agents/rules/security_guidelines.md`)**, die **i18n-Sprachpakete (`lang/{locale}/`)** sowie die **zentrale Projektversion (`VERSION` ↔ `CHANGELOG.md`) und einheitlichen 4-Zeilen-Kopfbereiche inkl. Querverweisen** synchronisiert und eingehalten sind.
 
 5. **Akzeptanzkriterium:**
-   Der Task ist erst abgeschlossen, wenn `php bin/verify_docs.php` mit Exit-Code 0 und `[ERFOLG] Alle 13 Prüfungen bestanden!` terminiert.
+   Der Task ist erst abgeschlossen, wenn `php bin/verify_docs.php` mit Exit-Code 0 und `[ERFOLG] Alle 14 Prüfungen bestanden!` terminiert.

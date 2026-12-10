@@ -1,8 +1,9 @@
 # ServiceAnker – Vollständige Technische Dokumentation
 
-> **Version:** 1.0 Enterprise Edition  
-> **Status:** Produktiv / Verbindlich  
-> **Gültigkeitsbereich:** Gesamtsystem (Web-App, API, CLI-Worker, Datenbanken, Container-Infrastruktur)
+> **Version:** 1.1.0  
+> **Zielgruppe:** Softwareentwickler, Systemarchitekten, DevOps-Ingenieure & Systemadministratoren  
+> **Gültigkeitsbereich:** Gesamtsystem (Architektur, Web-App, API, Services, CLI-Worker, Datenbanken & Container-Infrastruktur)  
+> **Verwandte Dokumente:** [Administrator-Handbuch](ADMIN_MANUAL.md) · [Berechtigungs- & Rollenreferenz](PERMISSIONS.md) · [Sicherheits- & Härtungsleitfaden](hardening.md) · [Architektur- & Projektregeln](architecture_decisions.md) · [Produkt-Roadmap](roadmap.md)
 
 ---
 
@@ -889,12 +890,15 @@ Die technische Dokumentation ist integraler Bestandteil des Quellcodes (**Docume
 > Bei jeder Code-Änderung an Controllern, Services, Repositories, Modellen, Migrationen, CLI-Skripten oder Umgebungsvariablen **muss** die vorliegende Dokumentation (`docs/TECHNICAL_DOCUMENTATION.md`) im selben Commit bzw. Turn aktualisiert werden!
 
 #### Automatisierte Verifikation der Dokumentations-, GUI- & Security-Integrität
-Das Skript `bin/verify_docs.php` prüft automatisiert über 12 Kriterien, ob alle Klassen, CLI-Worker, Migrationen, Konfigurationsparameter, Handbücher, Features, RBAC-Berechtigungen, die Projektstruktur (`docs/FolderTree.md`), die GUI- & View-Richtlinien (`docs/gui_guidelines.md`) sowie die zentralen Security- & Hardening-Invarianten (CLI-SAPI-Guards, Fail-Closed-Session, TLS-Prüfung, strikte CSP) synchron und regelkonform gehalten sind:
+Das Skript `bin/verify_docs.php` prüft automatisiert über **14 Kriterien**, ob alle Klassen, CLI-Worker, Migrationen, Konfigurationsparameter, Handbücher, Features, RBAC-Berechtigungen, die Projektstruktur (`docs/FolderTree.md`), die GUI- & View-Richtlinien (`docs/gui_guidelines.md`), die zentralen Security- & Hardening-Invarianten (CLI-SAPI-Guards, Fail-Closed-Session, TLS-Prüfung, strikte CSP), die i18n-Sprachpakete (`lang/{locale}/`) sowie die **zentrale SemVer-Projektversion (`VERSION` ↔ `CHANGELOG.md`) und der einheitliche 4-Zeilen-Kopfbereich aller 86 verwalteten DE-/EN-Dokumente (`App\Core\AppVersion`, `App\Core\DocumentationHeaderValidator`)** synchron und regelkonform gehalten sind:
 ```bash
 php bin/verify_docs.php
 ```
-Die vollständige Verzeichnis- und Dateistruktur wird automatisiert über den Generator gepflegt:
+Die zentrale Projektversion (`VERSION`) wird sowohl von der Anwendung (`App\Core\AppVersion`, Anzeige im angemeldeten App-Footer und in `/admin/settings` über `SystemHealthService`, während der unauthentifizierte Login-Footer aus Härtungsgründen bewusst keine Versionsnummer offenlegt) als auch für alle verwalteten Dokumente genutzt. Bei einem Release lassen sich die Kopfbereiche aller 86 DE-/EN-Dokumente sowie `docs/FolderTree.md` atomar synchronisieren:
 ```bash
+php bin/sync_doc_version.php              # Synchronisiert alle 86 verwalteten Dokumente mit VERSION
+php bin/sync_doc_version.php --check      # Verifiziert Versions-Synchronität ohne Schreibzugriff
+php bin/sync_doc_version.php --set=X.Y.Z  # Setzt VERSION und synchronisiert alle 86 Dokumente
 php bin/generate_folder_tree.php          # Regeneriert docs/FolderTree.md
 php bin/generate_folder_tree.php --check  # Verifiziert Aktualität (Exit 0 oder 1)
 ```

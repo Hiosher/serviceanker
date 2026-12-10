@@ -1,9 +1,9 @@
 # User Module Manual: 09. Problem Management & Root Cause Analysis (RCA)
 
-> **System Module:** `SystemModule::PROBLEM_MANAGEMENT` (`problem_management`)  
+> **Version:** 1.1.0  
 > **Target Audience:** Agent, Teamlead, Problem Manager, Asset Manager, Auditor  
-> **Corresponding Admin Manual:** [`docs/en/modules/admin/09_problem_management.md`](../admin/09_problem_management.md)  
-> **Complete Reference:** [`docs/en/USER_MANUAL.md`](../../USER_MANUAL.md)
+> **Scope:** Operational use of system module `SystemModule::PROBLEM_MANAGEMENT` (`problem_management`)  
+> **Related Documents:** [Admin Manual: Problem Management](../admin/09_problem_management.md) · [User Manual](../../USER_MANUAL.md)
 
 ---
 

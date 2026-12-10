@@ -1,9 +1,9 @@
 # User Module Manual: 15. Self-Service Orders & Requests (`/orders`)
 
-> **System Module:** `SystemModule::SELF_SERVICE_ORDERS` (`self_service_orders`)  
+> **Version:** 1.1.0  
 > **Target Audience:** Requester, Approver, Agent, Teamlead, Auditor  
-> **Corresponding Admin Manual:** [`docs/en/modules/admin/15_self_service_orders.md`](../admin/15_self_service_orders.md)  
-> **Complete Reference:** [`docs/en/USER_MANUAL.md`](../../USER_MANUAL.md)
+> **Scope:** Operational use of system module `SystemModule::SELF_SERVICE_ORDERS` (`self_service_orders`)  
+> **Related Documents:** [Admin Manual: Self-Service Orders](../admin/15_self_service_orders.md) · [User Manual](../../USER_MANUAL.md)
 
 ---
 
