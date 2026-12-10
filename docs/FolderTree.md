@@ -92,6 +92,7 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── TemplateApiController.php
 │   │   │   ├── TicketAiApiController.php
 │   │   │   └── TicketApiController.php
+│   │   ├── AppearanceController.php        # CSP-konforme, Read-Only-fähige Auslieferung von storage/appearance/custom-scheme.css
 │   │   ├── AppProcurementController.php
 │   │   ├── AuditLogController.php
 │   │   ├── AuthController.php
@@ -1418,7 +1419,6 @@ serviceanker/                       # Repository-Root
 │   ├── assets/                             # Statische Web-Assets (CSS, JS, Icons)
 │   │   ├── css/
 │   │   │   ├── components.css
-│   │   │   ├── custom-scheme.css
 │   │   │   └── main.css
 │   │   ├── favicon.svg
 │   │   └── js/

@@ -724,6 +724,7 @@ final class SystemHealthService
     {
         $directories = [
             'storage'             => $this->basePath . '/storage',
+            'storage/appearance'  => $this->basePath . '/storage/appearance',
             'storage/attachments' => $this->basePath . '/storage/attachments',
             'storage/logs'        => $this->basePath . '/storage/logs',
             'storage/locks'       => $this->basePath . '/storage/locks',
@@ -736,6 +737,9 @@ final class SystemHealthService
         $allWritable = true;
 
         foreach ($directories as $name => $fullPath) {
+            if ($name === 'storage/appearance' && !is_dir($fullPath) && is_writable($this->basePath . '/storage')) {
+                @mkdir($fullPath, 0775, true);
+            }
             $exists   = is_dir($fullPath);
             $writable = $exists && is_writable($fullPath);
 

@@ -91,7 +91,7 @@ foreach ($groupedPermissions as $perms) {
                                 <td>
                                     <span class="badge badge-warning"><?= _e('admin.roles.pending.badge_remove_dc') ?></span>
                                     <code><?= e((string) $grant->permissionSlug) ?></code>
-                                    <div class="adm-rbac-subtext"><?= e((string) ($grant->permissionDescription ?? __('admin.roles.pending.remove_dc_fallback_desc'))) ?></div>
+                                    <div class="adm-rbac-subtext"><?= e(\App\Models\Permission::translateDescription($grant->permissionSlug, $grant->permissionDescription) ?: __('admin.roles.pending.remove_dc_fallback_desc')) ?></div>
                                 </td>
                                 <td>
                                     <?= e((string) ($grant->requesterName ?? __('admin.common.user_fallback', ['id' => (int) $grant->requestedByUserId]))) ?>
@@ -231,7 +231,7 @@ foreach ($groupedPermissions as $perms) {
                                             </div>
                                         </div>
                                         <div class="adm-rbac-perm-desc">
-                                            <?= e((string) $perm->description) ?>
+                                            <?= e($perm->localizedDescription()) ?>
                                         </div>
                                         <?php if ($pendingRemoval !== null): ?>
                                             <div class="adm-rbac-pending-note">

@@ -193,7 +193,7 @@ $moduleLabels = [
                                             </div>
                                         </div>
                                         <div class="adm-rbac-perm-desc">
-                                            <?= e((string) $perm->description) ?>
+                                            <?= e($perm->localizedDescription()) ?>
                                         </div>
                                         <?php if ($pendingGrant !== null): ?>
                                             <div class="adm-rbac-pending-note">

@@ -15,6 +15,8 @@ final class MaintenanceModeMiddleware implements MiddlewareInterface
         '/logout',
         '/status',
         '/locale',
+        '/appearance/custom-scheme.css',
+        '/assets/css/custom-scheme.css',
     ];
 
     private string $flagFile;

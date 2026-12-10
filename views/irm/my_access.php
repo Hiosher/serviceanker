@@ -133,8 +133,12 @@ $uniqueCount = (int) ($responsibleCis['unique_ci_count'] ?? 0);
     <div class="card-header flex-between">
         <h2><?= _e('irm.my_access.ci_responsibilities_heading', ['count' => $uniqueCount]) ?></h2>
         <div class="action-group">
-            <a href="/cmdb" class="btn btn-outline btn-sm"><?= _e('irm.my_access.btn_cmdb') ?></a>
-            <a href="/irm/certification" class="btn btn-outline btn-sm"><?= _e('irm.common.btn_certifications') ?></a>
+            <?php if (\App\Core\Session::hasPermission('cmdb.view') || \App\Core\Session::hasPermission('cmdb.manage')): ?>
+                <a href="/cmdb" class="btn btn-outline btn-sm"><?= _e('irm.my_access.btn_cmdb') ?></a>
+            <?php endif; ?>
+            <?php if (\App\Core\Session::hasPermission('irm.certification.review') || \App\Core\Session::hasPermission('irm.audit.view')): ?>
+                <a href="/irm/certification" class="btn btn-outline btn-sm"><?= _e('irm.common.btn_certifications') ?></a>
+            <?php endif; ?>
         </div>
     </div>
 

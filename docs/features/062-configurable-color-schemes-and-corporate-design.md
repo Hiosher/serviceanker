@@ -47,7 +47,7 @@ Die Konfiguration des globalen Farbschemas erfolgt innerhalb der Systemeinstellu
 * `appearance.custom_text_sidebar_color`: Hex-Farbwert `#RRGGBB` für die benutzerdefinierte Sidebar-Schriftfarbe (`--text-sidebar-main`, leitet `--text-sidebar-muted` ab; Standard: `'#f8fafc'`).
 * `appearance.custom_text_on_primary_color`: Hex-Farbwert `#RRGGBB` für die benutzerdefinierte Button-Schriftfarbe auf Primärfarbe (`--text-on-primary`; Standard: `'#ffffff'`).
 
-Zur Vermeidung von Datenbankabfragen beim Rendern jedes Seitenaufrufs (insbesondere auf öffentlichen Gast-Seiten wie `/login`) synchronisiert der Service die aktive Konfiguration zusätzlich in den lokalen Laufzeit-Cache `storage/appearance.json` sowie die abgeleiteten Custom-Properties in `public/assets/css/custom-scheme.css`.
+Zur Vermeidung von Datenbankabfragen beim Rendern jedes Seitenaufrufs (insbesondere auf öffentlichen Gast-Seiten wie `/login`) synchronisiert der Service die aktive Konfiguration zusätzlich in den lokalen Laufzeit-Cache `storage/appearance.json` sowie die abgeleiteten Custom-Properties in `storage/appearance/custom-scheme.css` (im beschreibbaren Laufzeit-Speicher außerhalb des schreibgeschützten `public/`-Codes).
 
 ---
 
@@ -77,7 +77,7 @@ Zur Vermeidung von Datenbankabfragen beim Rendern jedes Seitenaufrufs (insbesond
   * `saveSettings(SaveAppearanceSettingsDto $dto, int $actorUserId, ?string $ip = null, ?string $ua = null): AppearanceSettingsDto`:
     * Validiert beide Hex-Farbwerte strikt gegen `/^#[0-9a-fA-F]{6}$/` (wirft `ValidationException` bei ungültigen Eingaben).
     * Öffnet eine Datenbank-Transaktion (`beginTransaction`), speichert `appearance.color_scheme`, `appearance.custom_primary_color` und `appearance.custom_sidebar_color` in `system_settings` und schreibt atomar einen `audit_logs`-Eintrag (`entity_type = 'system_settings'`, `action = 'appearance.settings.updated'`, `old_values`, `new_values`).
-    * Aktualisiert `storage/appearance.json` und generiert `public/assets/css/custom-scheme.css` mit allen abgeleiteten Hell- und Dunkel-Modus-Variablen.
+    * Aktualisiert `storage/appearance.json` und generiert `storage/appearance/custom-scheme.css` mit allen abgeleiteten Hell- und Dunkel-Modus-Variablen.
   * `computeDerivedTokens(string $primaryHex, string $sidebarHex): array`: Berechnet aus Primär- und Sidebar-Farbe sämtliche CSS-Variablen (`--primary`, `--primary-hover`, `--primary-light`, `--primary-subtle`, `--primary-border`, `--primary-text-strong`, `--text-on-primary`, `--bg-sidebar`, `--bg-sidebar-elevated`, `--border-sidebar`, `--text-sidebar-main`, `--text-sidebar-muted`) für Light- und Dark-Mode inkl. relativer Luminanz nach WCAG 2.1.
   * `resolveLayoutData(): array{colorScheme: string, customCssVersion: string}`: Schneller Lesezugriff für `App\Core\View` zur Übergabe an `views/layouts/app.php` und `views/layouts/guest.php`.
 
@@ -90,7 +90,7 @@ Zur Vermeidung von Datenbankabfragen beim Rendern jedes Seitenaufrufs (insbesond
   * Neue Action `POST /admin/settings/appearance` (`saveAppearance`) zum Speichern des Farbschemas.
 * **View-Integration (`App\Core\View`, `views/layouts/app.php`, `views/layouts/guest.php`, `views/admin/settings/index.php`):**
   * `App\Core\View` reichert sowohl `layouts/app` als auch `layouts/guest` zentral um `$activeColorScheme` und `$customSchemeCssVersion` an (keine Service-Aufrufe in Views).
-  * `views/layouts/app.php` und `views/layouts/guest.php` setzen `data-color-scheme="<?= e($activeColorScheme) ?>"` am `<html>`-Element und binden `/assets/css/custom-scheme.css` ein.
+  * `views/layouts/app.php` und `views/layouts/guest.php` setzen `data-color-scheme="<?= e($activeColorScheme) ?>"` am `<html>`-Element und binden `/appearance/custom-scheme.css` (`App\Controllers\AppearanceController`, inkl. Legacy-Alias `/assets/css/custom-scheme.css`) ein.
   * `views/admin/settings/index.php` erhält den Reiter *„Erscheinungsbild & Farbschema“* ohne Inline-Styles, ohne `<script>`-Tags und ohne direkte `#hex`-Literale im Template.
 * **ES6-Modul (`public/assets/js/modules/admin_settings.js`):**
   * `initAppearanceSettings()` steuert die Auswahlkarten, synchronisiert Color-Picker und Hex-Eingabefelder, berechnet live die WCAG-Kontrastrate sowie die Vorschau-Variablen im Browser und erlaubt das Zurücksetzen auf die Standardwerte.

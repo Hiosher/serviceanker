@@ -195,7 +195,7 @@ final class DemoModeService
             $storageFilesRemoved = $this->cleanupDemoStorage($baseDir) + $preexistingMaintenanceFlags;
             if ($this->resetCustomSchemeCss($baseDir)) {
                 $storageFilesRemoved++;
-                $log('[Demo-Reset] public/assets/css/custom-scheme.css auf Standard-Farbschema zurückgesetzt.');
+                $log('[Demo-Reset] storage/appearance/custom-scheme.css auf Standard-Farbschema zurückgesetzt.');
             }
             $log("[Demo-Reset] {$storageFilesRemoved} temporäre Demo-Dateien/Artefakte bereinigt.");
 
@@ -368,12 +368,12 @@ final class DemoModeService
     }
 
     /**
-     * Setzt ein durch Demo-Besucher angepasstes `public/assets/css/custom-scheme.css`
+     * Setzt ein durch Demo-Besucher angepasstes `storage/appearance/custom-scheme.css`
      * wieder auf die ServiceAnker-Standardfarbtokens zurück.
      */
     private function resetCustomSchemeCss(string $baseDir): bool
     {
-        $cssPath = rtrim($baseDir, '/\\') . '/public/assets/css/custom-scheme.css';
+        $cssPath = rtrim($baseDir, '/\\') . '/' . ColorSchemeService::CUSTOM_CSS_RELATIVE_PATH;
         if (!is_file($cssPath)) {
             return false;
         }

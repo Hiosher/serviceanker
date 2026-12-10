@@ -30,34 +30,46 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
 ?>
 <div class="page-toolbar">
     <div class="page-toolbar-left">
-        <a href="/cmdb" class="btn btn-outline btn-sm"><?= svg_icon('arrow-left') ?> <?= _e('cmdb.show.btn_back_inventory') ?></a>
+        <?php if (\App\Core\Session::hasPermission('cmdb.view') || \App\Core\Session::hasPermission('cmdb.manage')): ?>
+            <a href="/cmdb" class="btn btn-outline btn-sm"><?= svg_icon('arrow-left') ?> <?= _e('cmdb.show.btn_back_inventory') ?></a>
+        <?php endif; ?>
     </div>
     <div class="page-toolbar-right action-group">
-        <a href="/cmdb/<?= (int) $ci->id ?>/topology" class="btn btn-secondary btn-sm">
-            <?= _e('cmdb.show.btn_topology_impact') ?>
-        </a>
-        <a href="/cmdb/drifts?ci_id=<?= (int) $ci->id ?>" class="btn btn-outline btn-sm">
-            <?= _e('cmdb.common.btn_drifts') ?>
-        </a>
+        <?php if (\App\Core\Session::hasPermission('cmdb.topology_view')): ?>
+            <a href="/cmdb/<?= (int) $ci->id ?>/topology" class="btn btn-secondary btn-sm">
+                <?= _e('cmdb.show.btn_topology_impact') ?>
+            </a>
+        <?php endif; ?>
+        <?php if (\App\Core\Session::hasPermission('cmdb.drift_view') || \App\Core\Session::hasPermission('cmdb.drift_manage')): ?>
+            <a href="/cmdb/drifts?ci_id=<?= (int) $ci->id ?>" class="btn btn-outline btn-sm">
+                <?= _e('cmdb.common.btn_drifts') ?>
+            </a>
+        <?php endif; ?>
         <?php if ($disposal === null && $ci->status !== \App\Enums\CiStatus::DECOMMISSIONED && \App\Core\Session::hasPermission('asset.dispose')): ?>
             <button type="button" class="btn btn-outline text-danger btn-sm" data-modal-open="modal-dispose-asset">
                 <?= svg_icon('trash') ?> <?= _e('cmdb.show.btn_dispose') ?>
             </button>
         <?php endif; ?>
-        <a href="/cmdb/scan/<?= e($ci->assetTag ?: $ci->ciNumber) ?>" class="btn btn-outline btn-sm">
-            <?= svg_icon('smartphone') ?> <?= _e('cmdb.show.btn_mobile_view') ?>
-        </a>
+        <?php if (\App\Core\Session::hasPermission('cmdb.view')): ?>
+            <a href="/cmdb/scan/<?= e($ci->assetTag ?: $ci->ciNumber) ?>" class="btn btn-outline btn-sm">
+                <?= svg_icon('smartphone') ?> <?= _e('cmdb.show.btn_mobile_view') ?>
+            </a>
+        <?php endif; ?>
         <?php if (!empty($ci->externalUrl)): ?>
             <a href="<?= safe_href($ci->externalUrl) ?>" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm">
                 <?= svg_icon('link') ?> <?= _e('cmdb.show.btn_open_external') ?>
             </a>
         <?php endif; ?>
-        <a href="/cmdb/<?= (int) $ci->id ?>/label" class="btn btn-outline btn-sm">
-            <?= svg_icon('tag') ?> <?= _e('cmdb.common.btn_print_label') ?>
-        </a>
-        <button type="button" class="btn btn-primary btn-sm" data-modal-open="modal-edit-ci">
-            <?= svg_icon('edit') ?> <?= _e('cmdb.common.btn_edit') ?>
-        </button>
+        <?php if (\App\Core\Session::hasPermission('cmdb.view')): ?>
+            <a href="/cmdb/<?= (int) $ci->id ?>/label" class="btn btn-outline btn-sm">
+                <?= svg_icon('tag') ?> <?= _e('cmdb.common.btn_print_label') ?>
+            </a>
+        <?php endif; ?>
+        <?php if (\App\Core\Session::hasPermission('ticket.work') && \App\Core\Session::get('role_slug') !== 'revisor'): ?>
+            <button type="button" class="btn btn-primary btn-sm" data-modal-open="modal-edit-ci">
+                <?= svg_icon('edit') ?> <?= _e('cmdb.common.btn_edit') ?>
+            </button>
+        <?php endif; ?>
     </div>
 </div>
 

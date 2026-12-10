@@ -75,6 +75,7 @@ final class LocaleAndTranslatorTest
         $this->testMilestone2PortalTicketKbAndJsDomains();
         $this->testMilestone3SpecializedModulesI18n();
         $this->testMilestone4AdminEmailsPdfAiAndGoLive();
+        $this->testRbacPermissionDescriptionsLocalizationParity();
 
         LocaleRegistry::setBaseDir(dirname(__DIR__, 2) . '/lang');
         LocaleContext::reset();
@@ -703,6 +704,71 @@ final class LocaleAndTranslatorTest
         }
         $this->assertSame('Copy', $enJsPayload['docs']['copy'] ?? null, 'EN JS docs.copy');
         $this->assertSame('WCAG AA passed', $enJsPayload['admin_settings']['wcag_aa_passed'] ?? null, 'EN JS admin_settings.wcag_aa_passed');
+    }
+
+    private function testRbacPermissionDescriptionsLocalizationParity(): void
+    {
+        $rootDir = dirname(__DIR__, 2);
+
+        // 1. Model-Helper löst DE, EN und Custom-Fallback sauber auf
+        $perm = new \App\Models\Permission(
+            id: 1,
+            slug: 'cmdb.external.resolve_conflicts',
+            module: 'cmdb',
+            description: 'DB-Fallback-Text',
+            createdAt: new DateTimeImmutable('2026-01-01 00:00:00'),
+        );
+        $this->assertSame(
+            'CMDB-Attributkonflikte einsehen und auflösen',
+            $perm->localizedDescription('de'),
+            'DE Permission::localizedDescription löst mehrstufigen Slug auf'
+        );
+        $this->assertSame(
+            'View and resolve CMDB attribute conflicts',
+            $perm->localizedDescription('en'),
+            'EN Permission::localizedDescription löst mehrstufigen Slug auf'
+        );
+
+        $customPerm = new \App\Models\Permission(
+            id: 999,
+            slug: 'custom.plugin.action',
+            module: 'custom',
+            description: 'Eigene Plugin-Beschreibung aus DB',
+            createdAt: new DateTimeImmutable('2026-01-01 00:00:00'),
+        );
+        $this->assertSame(
+            'Eigene Plugin-Beschreibung aus DB',
+            $customPerm->localizedDescription('en'),
+            'Unbekannter Custom-Slug fällt deterministisch auf DB-Beschreibung zurück'
+        );
+
+        // 2. Alle 136 RBAC-Berechtigungen aus DatabaseSeeder besitzen nicht-leere DE- und EN-Übersetzungen
+        $seeder = (string) file_get_contents($rootDir . '/database/seeds/DatabaseSeeder.php');
+        $start  = strpos($seeder, '$permissions = [');
+        $end    = strpos($seeder, 'if ($isEn) {', (int) $start);
+        $this->assertTrue($start !== false && $end !== false, 'DatabaseSeeder enthält $permissions-Definition');
+        preg_match_all("/'slug'\s*=>\s*'([^']+)'/", substr($seeder, (int) $start, (int) $end - (int) $start), $matches);
+        $slugs = array_values(array_unique($matches[1]));
+        $this->assertTrue(count($slugs) >= 136, 'Mindestens 136 RBAC-Berechtigungen im Seeder vorhanden');
+
+        foreach ($slugs as $slug) {
+            $key = 'roles_permissions.permissions.' . \App\Models\Permission::slugToTranslationKey($slug);
+            $this->assertTrue(Translator::has($key, 'de'), "DE-Übersetzung vorhanden für Berechtigung '{$slug}'");
+            $this->assertTrue(Translator::has($key, 'en'), "EN-Übersetzung vorhanden für Berechtigung '{$slug}'");
+            $deText = Translator::trans($key, [], 'de');
+            $enText = Translator::trans($key, [], 'en');
+            $this->assertTrue($deText !== '' && $deText !== $key, "DE-Text für '{$slug}' ist nicht leer");
+            $this->assertTrue($enText !== '' && $enText !== $key, "EN-Text für '{$slug}' ist nicht leer");
+        }
+
+        // 3. Alle drei RBAC-Views nutzen die lokalisierten Berechtigungsbeschreibungen
+        $rolePermsView   = (string) file_get_contents($rootDir . '/views/admin/role_permissions.php');
+        $dualControlView = (string) file_get_contents($rootDir . '/views/admin/role_dual_control.php');
+        $rolesView       = (string) file_get_contents($rootDir . '/views/admin/roles.php');
+        $this->assertTrue(str_contains($rolePermsView, '$perm->localizedDescription()'), 'role_permissions.php nutzt $perm->localizedDescription()');
+        $this->assertTrue(str_contains($dualControlView, '$perm->localizedDescription()'), 'role_dual_control.php nutzt $perm->localizedDescription()');
+        $this->assertTrue(str_contains($dualControlView, 'Permission::translateDescription('), 'role_dual_control.php lokalisiert offene 4AP-Entfernungsanträge');
+        $this->assertTrue(str_contains($rolesView, 'Permission::translateDescription('), 'roles.php lokalisiert offene 4AP-Anträge');
     }
 
     private function assertSame(mixed $expected, mixed $actual, string $message): void

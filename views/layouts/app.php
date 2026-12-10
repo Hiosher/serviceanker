@@ -34,7 +34,7 @@ if ($resolvedScheme === '' && is_file($baseDirForFlag . '/storage/appearance.jso
     }
 }
 $activeColorScheme = in_array($resolvedScheme, $allowedColorSchemes, true) ? $resolvedScheme : 'blue';
-$customSchemeCssPath = $baseDirForFlag . '/public/assets/css/custom-scheme.css';
+$customSchemeCssPath = $baseDirForFlag . '/storage/appearance/custom-scheme.css';
 $customSchemeCssVersion = (string) ($customSchemeCssVersion ?? (file_exists($customSchemeCssPath) ? filemtime($customSchemeCssPath) : '1'));
 
 $userId = (int) ($currentUser['id'] ?? \App\Core\Session::get('user_id', 0));
@@ -66,7 +66,7 @@ $currentUsername = (string) ($currentUser['username'] ?? '');
     <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
     <link rel="stylesheet" href="/assets/css/main.css?v=<?= file_exists(dirname(__DIR__, 2) . '/public/assets/css/main.css') ? filemtime(dirname(__DIR__, 2) . '/public/assets/css/main.css') : '1' ?>">
     <link rel="stylesheet" href="/assets/css/components.css?v=<?= file_exists(dirname(__DIR__, 2) . '/public/assets/css/components.css') ? filemtime(dirname(__DIR__, 2) . '/public/assets/css/components.css') : '1' ?>">
-    <link rel="stylesheet" href="/assets/css/custom-scheme.css?v=<?= e($customSchemeCssVersion) ?>">
+    <link rel="stylesheet" href="/appearance/custom-scheme.css?v=<?= e($customSchemeCssVersion) ?>">
 </head>
 <body class="layout-app<?= $isSidebarCollapsed ? ' sidebar-collapsed' : '' ?>" id="app-layout">
     <div class="sidebar-backdrop" id="sidebar-backdrop"></div>

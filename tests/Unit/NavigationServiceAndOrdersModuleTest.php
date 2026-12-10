@@ -32,6 +32,7 @@ final class NavigationServiceAndOrdersModuleTest
         $this->testDashboardFilterExcludesStartseite();
         $this->testDashboardFilterExcludesEmptyGroups();
         $this->testRbacFilteringInNavigation();
+        $this->testCmdbNavigationAndRouteRbacForRequesterAndRoles();
 
         echo "[OK] NavigationServiceAndOrdersModuleTest: Alle {$this->assertions} Assertions erfolgreich bestanden.\n";
     }
@@ -224,5 +225,123 @@ final class NavigationServiceAndOrdersModuleTest
 
         unset($_ENV['MODULE_TICKETING_ENABLED']);
         ModuleManagementService::clearCache();
+    }
+
+    private function testCmdbNavigationAndRouteRbacForRequesterAndRoles(): void
+    {
+        $_ENV['MODULE_CMDB_ENABLED'] = 'true';
+        ModuleManagementService::clearCache();
+
+        try {
+            // 1. Requester ohne CMDB-Berechtigungen darf keinerlei CMDB-Navigationsgruppe sehen
+            $requesterNav = new NavigationService(
+                permissionChecker: static fn (string $perm): bool => in_array($perm, ['ticket.create', 'ticket.view.own', 'kb.view', 'deflection.use', 'irm.catalog.request'], true)
+            );
+            $reqGroups = $requesterNav->buildForContext(new NavigationContextDto('/', '', 'requester', 5));
+            $reqGroupMap = [];
+            foreach ($reqGroups as $g) {
+                $reqGroupMap[$g->id] = $g;
+            }
+            $this->assert(!isset($reqGroupMap['cmdb']), 'Requester sieht keine CMDB-Gruppe in der Sidebar');
+
+            // 2. Agent mit cmdb.view, cmdb.manage, cmdb.drift_view sieht Inventar, Baselines, Drift-Cockpit & Vorlagen, aber NICHT Health & Policies
+            $agentPerms = ['cmdb.view', 'cmdb.manage', 'cmdb.drift_view', 'cmdb.topology_view'];
+            $agentNav = new NavigationService(
+                permissionChecker: static fn (string $perm): bool => in_array($perm, $agentPerms, true)
+            );
+            $agentGroups = $agentNav->buildForContext(new NavigationContextDto('/cmdb', '', 'agent', 2));
+            $agentCmdb = null;
+            foreach ($agentGroups as $g) {
+                if ($g->id === 'cmdb') {
+                    $agentCmdb = $g;
+                    break;
+                }
+            }
+            $this->assert($agentCmdb !== null, 'Agent sieht CMDB-Gruppe');
+            $agentHrefs = array_map(static fn (NavigationItemDto $i): string => $i->href, $agentCmdb->items);
+            $this->assert(in_array('/cmdb', $agentHrefs, true), 'Agent sieht Inventar (/cmdb)');
+            $this->assert(in_array('/cmdb/baselines', $agentHrefs, true), 'Agent sieht Baselines (/cmdb/baselines)');
+            $this->assert(in_array('/cmdb/drifts', $agentHrefs, true), 'Agent sieht Drift-Cockpit (/cmdb/drifts)');
+            $this->assert(!in_array('/cmdb/health', $agentHrefs, true), 'Agent ohne cmdb.policy_manage sieht Health & Policies NICHT');
+            $this->assert(in_array('/admin/cmdb/templates', $agentHrefs, true), 'Agent mit cmdb.manage sieht CMDB-Vorlagen');
+
+            // 3. Approver mit cmdb.view & cmdb.baseline_manage sieht weder Drift-Cockpit noch Health & Policies
+            $approverNav = new NavigationService(
+                permissionChecker: static fn (string $perm): bool => in_array($perm, ['cmdb.view', 'cmdb.baseline_manage'], true)
+            );
+            $approverGroups = $approverNav->buildForContext(new NavigationContextDto('/', '', 'approver', 3));
+            $approverCmdb = null;
+            foreach ($approverGroups as $g) {
+                if ($g->id === 'cmdb') {
+                    $approverCmdb = $g;
+                    break;
+                }
+            }
+            $this->assert($approverCmdb !== null, 'Approver mit cmdb.view sieht CMDB-Gruppe');
+            $approverHrefs = array_map(static fn (NavigationItemDto $i): string => $i->href, $approverCmdb->items);
+            $this->assert(in_array('/cmdb', $approverHrefs, true), 'Approver sieht Inventar');
+            $this->assert(in_array('/cmdb/baselines', $approverHrefs, true), 'Approver sieht Baselines');
+            $this->assert(!in_array('/cmdb/drifts', $approverHrefs, true), 'Approver ohne cmdb.drift_view sieht Drift-Cockpit NICHT');
+            $this->assert(!in_array('/cmdb/health', $approverHrefs, true), 'Approver ohne cmdb.policy_manage sieht Health & Policies NICHT');
+
+            // 4. Admin sieht alle CMDB-Einträge inkl. Health & Policies
+            $adminNav = new NavigationService(
+                permissionChecker: static fn (string $perm): bool => true
+            );
+            $adminGroups = $adminNav->buildForContext(new NavigationContextDto('/', '', 'admin', 1));
+            $adminCmdb = null;
+            foreach ($adminGroups as $g) {
+                if ($g->id === 'cmdb') {
+                    $adminCmdb = $g;
+                    break;
+                }
+            }
+            $this->assert($adminCmdb !== null, 'Admin sieht CMDB-Gruppe');
+            $adminHrefs = array_map(static fn (NavigationItemDto $i): string => $i->href, $adminCmdb->items);
+            $this->assert(in_array('/cmdb/health', $adminHrefs, true), 'Admin sieht Health & Policies (/cmdb/health)');
+
+            // 5. Routen-Middleware in routes.php schützt GET /cmdb per can:cmdb.view,cmdb.manage
+            $routesContent = (string) file_get_contents(dirname(__DIR__, 2) . '/app/Config/routes.php');
+            $this->assert(
+                str_contains($routesContent, "\$router->get('/cmdb', [CmdbController::class, 'index'], [AuthMiddleware::class, 'can:cmdb.view,cmdb.manage', 'module:cmdb']);"),
+                'GET /cmdb ist per RBAC-Middleware can:cmdb.view,cmdb.manage geschützt'
+            );
+
+            // 6. CmdbController::index() blockiert Requester zusätzlich per Defense-in-Depth (HTTP 403)
+            $_SESSION = [];
+            \App\Core\Session::set('user_id', 99);
+            \App\Core\Session::set('role_slug', 'requester');
+            \App\Core\Session::set('base_role', 'requester');
+            \App\Core\Session::set('permissions', ['ticket.create', 'ticket.view.own']);
+
+            $capturedStatus = 0;
+            \App\Core\Response::$jsonHandler = static function (array $payload, int $status) use (&$capturedStatus): never {
+                $capturedStatus = $status;
+                throw new RuntimeException('HTTP_ABORT_' . $status);
+            };
+
+            try {
+                $ref = new \ReflectionClass(\App\Controllers\CmdbController::class);
+                /** @var \App\Controllers\CmdbController $ctrl */
+                $ctrl = $ref->newInstanceWithoutConstructor();
+                $_SERVER['REQUEST_METHOD'] = 'GET';
+                $_SERVER['REQUEST_URI']    = '/cmdb';
+                $_SERVER['HTTP_ACCEPT']    = 'application/json';
+                $req = new \App\Core\Request();
+                try {
+                    $ctrl->index($req);
+                } catch (RuntimeException $e) {
+                    $this->assert($e->getMessage() === 'HTTP_ABORT_403', 'CmdbController::index() bricht für Requester mit HTTP 403 ab');
+                }
+                $this->assert($capturedStatus === 403, 'HTTP-Statuscode für Requester auf /cmdb ist 403');
+            } finally {
+                \App\Core\Response::$jsonHandler = null;
+                unset($_SERVER['HTTP_ACCEPT']);
+                $_SESSION = [];
+            }
+        } finally {
+            unset($_ENV['MODULE_CMDB_ENABLED']);
+            ModuleManagementService::clearCache();
+        }
     }
 }

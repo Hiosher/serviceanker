@@ -60,7 +60,7 @@ Nach der Anmeldung empfängt dich dein persönliches Dashboard:
 ### 1.3 Eigenes Profil, Darstellungsmodus (Dark-Mode) & Kennwort ändern (`ProfileController`, `/profile`)
 Über das Profil-Menü oben rechts (`/profile`, `ProfileController`):
 * **Stammdaten einsehen:** Benutzername, Vor- und Nachname, E-Mail-Adresse und zugewiesene Organisationseinheit.
-* **Darstellungsmodus umschalten (System / Hell / Dunkel):** Direkt im aufgeklappten Benutzer-Dropdown oben rechts sowie unter *„Mein Profil“* kannst du über den 3-Wege-Schalter zwischen **System** (automatische Anpassung an dein Betriebssystem), **Hell** und **Dunkel** (augenschonender Slate-Dark-Modus) wählen. Die Umschaltung erfolgt sofort ohne Neuladen der Seite.
+* **Darstellungsmodus umschalten (System / Hell / Dunkel):** Direkt im aufgeklappten Benutzer-Dropdown oben rechts sowie unter *„Mein Profil“* kannst du über den 3-Wege-Schalter zwischen **System** (automatische Anpassung an dein Betriebssystem), **Hell** und **Dunkel** (augenschonender Slate-Dark-Modus) wählen. Die Umschaltung erfolgt sofort ohne Neuladen der Seite; das globale Corporate-Farbschema wird dabei automatisch über `AppearanceController` (`/appearance/custom-scheme.css`) bereitgestellt.
 * **Sprache wechseln (`LocaleController`, `/locale`):** Sind mehrere Sprachen freigegeben, kannst du im Benutzer-Dropdown, unter *„Mein Profil → Sprache & Region“* sowie auf Gast- und Anmeldeseiten jederzeit deine bevorzugte Anzeigesprache auswählen.
 * **Passwort ändern:** Gib dein aktuelles Kennwort sowie das gewünschte neue Kennwort ein (Mindestlänge und Komplexitätsvorgaben beachten).
 

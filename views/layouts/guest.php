@@ -15,7 +15,7 @@ if ($resolvedScheme === '' && is_file($guestBaseDir . '/storage/appearance.json'
     }
 }
 $activeColorScheme = in_array($resolvedScheme, $allowedColorSchemes, true) ? $resolvedScheme : 'blue';
-$customSchemeCssPath = $guestBaseDir . '/public/assets/css/custom-scheme.css';
+$customSchemeCssPath = $guestBaseDir . '/storage/appearance/custom-scheme.css';
 $customSchemeCssVersion = (string) ($customSchemeCssVersion ?? (file_exists($customSchemeCssPath) ? filemtime($customSchemeCssPath) : '1'));
 $appSourceUrl = trim((string) \App\Core\Env::get('APP_SOURCE_URL', 'https://github.com/Hiosher/serviceanker'));
 $safeSourceUrl = safe_href($appSourceUrl, '#');
@@ -46,7 +46,7 @@ $guestCurrentPath = parse_url($_SERVER['REQUEST_URI'] ?? '/login', PHP_URL_PATH)
     <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
     <link rel="stylesheet" href="/assets/css/main.css?v=<?= file_exists(dirname(__DIR__, 2) . '/public/assets/css/main.css') ? filemtime(dirname(__DIR__, 2) . '/public/assets/css/main.css') : '1' ?>">
     <link rel="stylesheet" href="/assets/css/components.css?v=<?= file_exists(dirname(__DIR__, 2) . '/public/assets/css/components.css') ? filemtime(dirname(__DIR__, 2) . '/public/assets/css/components.css') : '1' ?>">
-    <link rel="stylesheet" href="/assets/css/custom-scheme.css?v=<?= e($customSchemeCssVersion) ?>">
+    <link rel="stylesheet" href="/appearance/custom-scheme.css?v=<?= e($customSchemeCssVersion) ?>">
 </head>
 <body class="layout-guest">
     <?php if (count($enabledLocaleManifests) > 1): ?>

@@ -22,11 +22,16 @@ use Throwable;
  * - Persistiert Einstellungen revisionssicher in `system_settings` und `audit_logs`.
  * - Berechnet automatisch alle abgeleiteten Hell- und Dunkel-Modus-Farbvariablen (inkl. Sekundär-/Muted-Schriftfarben
  *   und intelligenter Dark-Mode-Adaption mit Farbton-Erhalt) sowie die 3-fachen WCAG-2.1-Kontrastwerte.
- * - Synchronisiert `storage/appearance.json` und `public/assets/css/custom-scheme.css`
+ * - Synchronisiert `storage/appearance.json` und `storage/appearance/custom-scheme.css`
+ *   (im beschreibbaren Laufzeit-Speicher außerhalb des schreibgeschützten `public/`-Codes)
  *   für flackerfreies Server-Rendering (Zero-FOUC) ohne Inline-Styles in Views.
  */
 final class ColorSchemeService
 {
+    public const CACHE_RELATIVE_PATH      = 'storage/appearance.json';
+    public const CUSTOM_CSS_RELATIVE_PATH = 'storage/appearance/custom-scheme.css';
+    public const CUSTOM_CSS_URL           = '/appearance/custom-scheme.css';
+
     public const DEFAULT_PRIMARY_COLOR         = '#2563eb';
     public const DEFAULT_SIDEBAR_COLOR         = '#0f172a';
     public const DEFAULT_TEXT_MAIN_COLOR       = '#0f172a';
@@ -51,8 +56,8 @@ final class ColorSchemeService
         $this->utc   = new DateTimeZone('UTC');
 
         $rootDir = dirname(__DIR__, 2);
-        $this->cacheFilePath     = $cacheFilePath ?? ($rootDir . '/storage/appearance.json');
-        $this->customCssFilePath = $customCssFilePath ?? ($rootDir . '/public/assets/css/custom-scheme.css');
+        $this->cacheFilePath     = $cacheFilePath ?? ($rootDir . '/' . self::CACHE_RELATIVE_PATH);
+        $this->customCssFilePath = $customCssFilePath ?? ($rootDir . '/' . self::CUSTOM_CSS_RELATIVE_PATH);
 
         if ($pdo !== null) {
             $this->pdo = $pdo;
@@ -156,7 +161,7 @@ final class ColorSchemeService
 
     /**
      * Speichert das globale Farbschema inkl. Schriftfarben atomar in `system_settings`,
-     * schreibt einen Audit-Log-Eintrag und aktualisiert `storage/appearance.json` sowie `public/assets/css/custom-scheme.css`.
+     * schreibt einen Audit-Log-Eintrag und aktualisiert `storage/appearance.json` sowie `storage/appearance/custom-scheme.css`.
      *
      * @throws ValidationException
      */
@@ -286,21 +291,66 @@ final class ColorSchemeService
             $cached = @json_decode((string) file_get_contents($this->cacheFilePath), true);
             if (is_array($cached) && isset($cached['color_scheme']) && is_string($cached['color_scheme'])) {
                 $scheme = ColorScheme::tryFrom($cached['color_scheme']) ?? ColorScheme::BLUE;
-                $cssVer = is_file($this->customCssFilePath) ? (string) filemtime($this->customCssFilePath) : '1';
                 return [
                     'colorScheme'      => $scheme->value,
-                    'customCssVersion' => $cssVer,
+                    'customCssVersion' => $this->resolveCustomCssVersion(),
                 ];
             }
         }
 
         $dto = $this->getSettings();
-        $cssVer = is_file($this->customCssFilePath) ? (string) filemtime($this->customCssFilePath) : '1';
 
         return [
             'colorScheme'      => $dto->colorScheme->value,
-            'customCssVersion' => $cssVer,
+            'customCssVersion' => $this->resolveCustomCssVersion(),
         ];
+    }
+
+    /**
+     * Liefert das generierte Corporate-Design-Stylesheet aus `storage/appearance/custom-scheme.css`.
+     * Existiert die Datei noch nicht (z. B. frisches Volume oder nach Demo-Reset), wird sie aus
+     * den aktiven Einstellungen bzw. Standardfarben generiert und nicht-blockierend gecacht.
+     */
+    public function getCustomSchemeCss(): string
+    {
+        if (is_file($this->customCssFilePath) && is_readable($this->customCssFilePath)) {
+            $content = @file_get_contents($this->customCssFilePath);
+            if (is_string($content) && trim($content) !== '') {
+                return $content;
+            }
+        }
+
+        $dto = $this->getSettings();
+        $css = self::generateCustomSchemeCss(
+            $dto->customPrimaryColor,
+            $dto->customSidebarColor,
+            $dto->customTextMainColor,
+            $dto->customTextSidebarColor,
+            $dto->customTextOnPrimaryColor,
+        );
+
+        $this->writeFileAtomically($this->customCssFilePath, $css);
+
+        return $css;
+    }
+
+    private function resolveCustomCssVersion(): string
+    {
+        if (is_file($this->customCssFilePath)) {
+            $mtime = @filemtime($this->customCssFilePath);
+            if ($mtime !== false) {
+                return (string) $mtime;
+            }
+        }
+
+        if (is_file($this->cacheFilePath)) {
+            $mtime = @filemtime($this->cacheFilePath);
+            if ($mtime !== false) {
+                return (string) $mtime;
+            }
+        }
+
+        return '1';
     }
 
     // =========================================================================
@@ -485,7 +535,7 @@ final class ColorSchemeService
     }
 
     /**
-     * Erzeugt den vollständigen CSS-Inhalt für `public/assets/css/custom-scheme.css`.
+     * Erzeugt den vollständigen CSS-Inhalt für `storage/appearance/custom-scheme.css`.
      */
     public static function generateCustomSchemeCss(
         string $primaryHex,
@@ -621,36 +671,55 @@ CSS . "\n";
         string $textOnPrimaryHex,
         string $updatedAt,
     ): void {
-        try {
-            $cacheDir = dirname($this->cacheFilePath);
-            if (!is_dir($cacheDir)) {
-                @mkdir($cacheDir, 0775, true);
-            }
-            @file_put_contents(
-                $this->cacheFilePath,
-                json_encode([
-                    'color_scheme'                 => $scheme->value,
-                    'custom_primary_color'         => $primaryHex,
-                    'custom_sidebar_color'         => $sidebarHex,
-                    'custom_text_main_color'       => $textMainHex,
-                    'custom_text_sidebar_color'    => $textSidebarHex,
-                    'custom_text_on_primary_color' => $textOnPrimaryHex,
-                    'updated_at'                   => $updatedAt,
-                ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES)
-            );
-        } catch (Throwable) {
-            // Nicht-blockierend bei schreibgeschütztem Dateisystem
+        $jsonPayload = json_encode([
+            'color_scheme'                 => $scheme->value,
+            'custom_primary_color'         => $primaryHex,
+            'custom_sidebar_color'         => $sidebarHex,
+            'custom_text_main_color'       => $textMainHex,
+            'custom_text_sidebar_color'    => $textSidebarHex,
+            'custom_text_on_primary_color' => $textOnPrimaryHex,
+            'updated_at'                   => $updatedAt,
+        ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
+
+        if (is_string($jsonPayload)) {
+            $this->writeFileAtomically($this->cacheFilePath, $jsonPayload);
         }
 
+        $cssPayload = self::generateCustomSchemeCss(
+            $primaryHex,
+            $sidebarHex,
+            $textMainHex,
+            $textSidebarHex,
+            $textOnPrimaryHex,
+        );
+        $this->writeFileAtomically($this->customCssFilePath, $cssPayload);
+    }
+
+    /**
+     * Atomares, nicht-blockierendes Schreiben von Laufzeit-Artefakten (verhindert Teil-Reads
+     * bei parallelen Requests und bricht bei schreibgeschütztem Dateisystem nicht ab).
+     */
+    private function writeFileAtomically(string $path, string $content): void
+    {
         try {
-            $cssDir = dirname($this->customCssFilePath);
-            if (!is_dir($cssDir)) {
-                @mkdir($cssDir, 0775, true);
+            $dir = dirname($path);
+            if (!is_dir($dir)) {
+                @mkdir($dir, 0775, true);
             }
-            @file_put_contents(
-                $this->customCssFilePath,
-                self::generateCustomSchemeCss($primaryHex, $sidebarHex, $textMainHex, $textSidebarHex, $textOnPrimaryHex)
-            );
+            if (!is_dir($dir)) {
+                return;
+            }
+
+            $tmpPath = $path . '.tmp.' . bin2hex(random_bytes(4));
+            if (@file_put_contents($tmpPath, $content) !== false) {
+                if (!@rename($tmpPath, $path)) {
+                    @unlink($tmpPath);
+                    @file_put_contents($path, $content);
+                }
+                return;
+            }
+
+            @file_put_contents($path, $content);
         } catch (Throwable) {
             // Nicht-blockierend bei schreibgeschütztem Dateisystem
         }
