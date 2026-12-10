@@ -67,7 +67,7 @@ $resolveRoleDesc = static function (\App\Models\Role $role): ?string {
                                 <?php if ($grant->grantType === \App\Enums\PermissionGrantType::DUAL_CONTROL_REMOVAL): ?>
                                     <span class="badge badge-warning"><?= _e('admin.roles.pending.badge_remove_dc') ?></span>
                                     <code><?= e((string) $grant->permissionSlug) ?></code>
-                                    <div class="adm-rbac-subtext"><?= e((string) ($grant->permissionDescription ?? __('admin.roles.pending.remove_dc_fallback_desc'))) ?></div>
+                                    <div class="adm-rbac-subtext"><?= e(\App\Models\Permission::translateDescription($grant->permissionSlug, $grant->permissionDescription) ?: __('admin.roles.pending.remove_dc_fallback_desc')) ?></div>
                                 <?php elseif ($grant->grantType === \App\Enums\PermissionGrantType::ROLE_ASSIGNMENT): ?>
                                     <span class="badge badge-revisor"><?= _e('admin.roles.pending.badge_privileged_role') ?></span>
                                     <div class="adm-rbac-subtext">
@@ -75,7 +75,7 @@ $resolveRoleDesc = static function (\App\Models\Role $role): ?string {
                                     </div>
                                 <?php else: ?>
                                     <code><?= e((string) $grant->permissionSlug) ?></code>
-                                    <div class="adm-rbac-subtext"><?= e((string) ($grant->permissionDescription ?? __('admin.roles.pending.sensitive_perm_fallback'))) ?></div>
+                                    <div class="adm-rbac-subtext"><?= e(\App\Models\Permission::translateDescription($grant->permissionSlug, $grant->permissionDescription) ?: __('admin.roles.pending.sensitive_perm_fallback')) ?></div>
                                 <?php endif; ?>
                             </td>
                             <td>

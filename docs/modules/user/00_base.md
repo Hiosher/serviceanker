@@ -17,6 +17,7 @@ Die **Anwendungs-Basis** bildet das Fundament von ServiceAnker. Sie stellt die A
 | **Kennwort vergessen & Reset** | `/password-reset`, `/password-reset/confirm` | `PasswordResetController` | Alle Benutzer (lokale Konten) |
 | **Persönliches Profil & Passwort** | `/profile` | `ProfileController` | Alle Benutzer |
 | **Sprachauswahl & Lokalisierung** | `/locale`, `/i18n/{locale}.js` | `LocaleController` | Alle Benutzer & Gäste |
+| **Corporate-Design-Stylesheet** | `/appearance/custom-scheme.css` | `AppearanceController` | Alle Benutzer & Gäste |
 | **Zwei-Faktor-Authentifizierung (TOTP)** | `/profile/mfa` | `ProfileMfaController` | Alle Benutzer |
 | **Benachrichtigungs-Präferenzen** | `/profile/notifications` | `ProfileNotificationController` | Alle Benutzer |
 | **Persönliche Stellvertreter-Regelung** | `/profile/deputies` | `ProfileDeputyController` | Alle Benutzer (insb. Approver) |
@@ -58,7 +59,7 @@ ServiceAnker verzichtet vollständig auf native Browser-Dialoge:
 
 ### 3.1 Für alle Benutzer: Konto, Darstellungsmodus, MFA, Benachrichtigungen & Stellvertreter
 1. **Passwort & Darstellungsmodus (Dark-Mode) anpassen (`/profile`):**
-   * Klicke oben rechts auf das Benutzer-Symbol: Direkt im Dropdown-Menü kannst du über den 3-Wege-Schalter (**System**, **Hell**, **Dunkel**) den Helligkeitsmodus sofort ohne Seiten-Reload wechseln (Standard ist *System*, wodurch ServiceAnker automatisch der Einstellung deines Betriebssystems folgt). Das übergeordnete Corporate-Farbschema der Plattform wird zentral durch deinen Systemadministrator in den Systemeinstellungen vorgegeben und passt sich automatisch an deinen gewählten Helligkeitsmodus an.
+   * Klicke oben rechts auf das Benutzer-Symbol: Direkt im Dropdown-Menü kannst du über den 3-Wege-Schalter (**System**, **Hell**, **Dunkel**) den Helligkeitsmodus sofort ohne Seiten-Reload wechseln (Standard ist *System*, wodurch ServiceAnker automatisch der Einstellung deines Betriebssystems folgt). Das übergeordnete Corporate-Farbschema der Plattform wird zentral durch deinen Systemadministrator in den Systemeinstellungen vorgegeben, über `AppearanceController` (`/appearance/custom-scheme.css`) ausgeliefert und passt sich automatisch an deinen gewählten Helligkeitsmodus an.
    * Wähle **Mein Profil & Kennwort** (`/profile`), um den Darstellungsmodus oder deine Anzeigesprache (`LocaleController`) einzusehen bzw. anzupassen, oder dein aktuelles Kennwort sowie zweimal das neue Kennwort einzugeben und auf **Kennwort aktualisieren** zu klicken.
 2. **Zwei-Faktor-Authentifizierung aktivieren (`/profile/mfa`):**
    * Öffne im Profil den Bereich **Zwei-Faktor-Authentifizierung (MFA)**.

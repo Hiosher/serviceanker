@@ -127,7 +127,8 @@ fi
 sed -i "s/^display_errors = .*/display_errors = ${PHP_DISP}/" /usr/local/etc/php/conf.d/serviceanker.ini 2>/dev/null || true
 
 # Storage-Ordner sicherstellen & restriktive Schreibrechte vergeben
-mkdir -p /var/www/html/storage/attachments \
+mkdir -p /var/www/html/storage/appearance \
+         /var/www/html/storage/attachments \
          /var/www/html/storage/exports \
          /var/www/html/storage/install \
          /var/www/html/storage/locks \
@@ -210,7 +211,7 @@ RUN chmod 755 /usr/local/bin/serviceanker-entrypoint.sh \
 WORKDIR /var/www/html
 COPY --chown=root:www-data . /var/www/html
 RUN chmod -R u=rwX,g=rX,o= /var/www/html \
-    && mkdir -p storage/attachments storage/exports storage/install storage/locks storage/logs storage/ssl storage/uploads \
+    && mkdir -p storage/appearance storage/attachments storage/exports storage/install storage/locks storage/logs storage/ssl storage/uploads \
     && chown -R www-data:www-data storage \
     && chmod -R 770 storage
 

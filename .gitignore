@@ -5,6 +5,8 @@
 serviceanker_grants.sql
 
 # Laufzeitdaten (Anhänge, Exporte, Importe, Logs, Cron-Locks, Wartungsflags) ausschließen
+/storage/appearance/*
+!/storage/appearance/.gitkeep
 /storage/attachments/*
 !/storage/attachments/.gitkeep
 !/storage/attachments/procurement/

@@ -64,6 +64,34 @@ final class Response
         exit;
     }
 
+    /** @var (\Closure(string, int, int): never)|null */
+    public static ?\Closure $cssHandler = null;
+
+    /**
+     * Liefert ein CSP-konformes Stylesheet aus dem Laufzeit-Speicher (z. B. `/appearance/custom-scheme.css`, F-062).
+     */
+    public static function css(string $content, int $statusCode = 200, int $maxAgeSeconds = 0): never
+    {
+        if (self::$cssHandler !== null) {
+            (self::$cssHandler)($content, $statusCode, $maxAgeSeconds);
+        }
+
+        self::sendSecurityHeaders();
+        http_response_code($statusCode);
+        header('Content-Type: text/css; charset=utf-8');
+        if (!headers_sent()) {
+            if ($maxAgeSeconds >= 86400) {
+                header('Cache-Control: public, max-age=' . $maxAgeSeconds . ', immutable');
+            } elseif ($maxAgeSeconds > 0) {
+                header('Cache-Control: public, max-age=' . $maxAgeSeconds);
+            } else {
+                header('Cache-Control: no-store, no-cache, must-revalidate, private');
+            }
+        }
+        echo $content;
+        exit;
+    }
+
     /** @var (\Closure(array, int, array): never)|null */
     public static ?\Closure $scimHandler = null;
 

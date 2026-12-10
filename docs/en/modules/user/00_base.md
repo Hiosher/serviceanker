@@ -17,6 +17,7 @@ The **Application Base** forms the foundation of ServiceAnker. It provides authe
 | **Forgot Password & Reset** | `/password-reset`, `/password-reset/confirm` | `PasswordResetController` | All Users (local accounts) |
 | **Personal Profile & Password** | `/profile` | `ProfileController` | All Users |
 | **Language Selection & Localization** | `/locale`, `/i18n/{locale}.js` | `LocaleController` | All Users & Guests |
+| **Corporate Design Stylesheet** | `/appearance/custom-scheme.css` | `AppearanceController` | All Users & Guests |
 | **Two-Factor Authentication (TOTP)** | `/profile/mfa` | `ProfileMfaController` | All Users |
 | **Notification Preferences** | `/profile/notifications` | `ProfileNotificationController` | All Users |
 | **Personal Deputy Management** | `/profile/deputies` | `ProfileDeputyController` | All Users (esp. Approvers) |
@@ -58,7 +59,7 @@ ServiceAnker completely avoids native browser dialogs:
 
 ### 3.1 For All Users: Account, Appearance Mode, MFA, Notifications & Deputies
 1. **Adjust Password & Appearance Mode (Dark Mode) (`/profile`):**
-   * Click the user icon in the top-right corner: right inside the dropdown menu, you can use the 3-way toggle (**System**, **Light**, **Dark**) to switch brightness mode immediately without reloading the page (default is *System*, meaning ServiceAnker automatically follows your operating system preference). The platform's overarching corporate color theme is configured centrally by your System Administrator in System Settings and automatically adapts to your chosen brightness mode.
+   * Click the user icon in the top-right corner: right inside the dropdown menu, you can use the 3-way toggle (**System**, **Light**, **Dark**) to switch brightness mode immediately without reloading the page (default is *System*, meaning ServiceAnker automatically follows your operating system preference). The platform's overarching corporate color theme is configured centrally by your System Administrator in System Settings, delivered via `AppearanceController` (`/appearance/custom-scheme.css`), and automatically adapts to your chosen brightness mode.
    * Select **My Profile & Password** (`/profile`) to view or change your appearance mode or display language (`LocaleController`), or enter your current password along with your new password twice and click **Update Password**.
 2. **Enable Two-Factor Authentication (`/profile/mfa`):**
    * Open the **Two-Factor Authentication (MFA)** section in your profile.

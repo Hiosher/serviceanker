@@ -145,6 +145,7 @@ final class BareMetalSetupService
 
         // Zu prüfende Speicherverzeichnisse
         $directoriesToCheck = [
+            'storage/appearance',
             'storage/logs',
             'storage/attachments',
             'storage/exports',

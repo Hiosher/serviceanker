@@ -184,12 +184,19 @@ final class NavigationService
         }
 
         if ($cmdb) {
-            $items = [
-                new NavigationItemDto(Translator::trans('navigation.items.inventory'), '/cmdb', $path === '/cmdb'),
-                new NavigationItemDto(Translator::trans('navigation.items.baselines'), '/cmdb/baselines', str_starts_with($path, '/cmdb/baselines')),
-                new NavigationItemDto(Translator::trans('navigation.items.drift_cockpit'), '/cmdb/drifts', str_starts_with($path, '/cmdb/drifts')),
-                new NavigationItemDto(Translator::trans('navigation.items.health_policies'), '/cmdb/health', str_starts_with($path, '/cmdb/health')),
-            ];
+            $items = [];
+            if ($isAdmin || $this->can('cmdb.view', 'cmdb.manage')) {
+                $items[] = new NavigationItemDto(Translator::trans('navigation.items.inventory'), '/cmdb', $path === '/cmdb');
+            }
+            if ($isAdmin || $this->can('cmdb.view', 'cmdb.baseline_manage')) {
+                $items[] = new NavigationItemDto(Translator::trans('navigation.items.baselines'), '/cmdb/baselines', str_starts_with($path, '/cmdb/baselines'));
+            }
+            if ($isAdmin || $this->can('cmdb.drift_view', 'cmdb.drift_manage')) {
+                $items[] = new NavigationItemDto(Translator::trans('navigation.items.drift_cockpit'), '/cmdb/drifts', str_starts_with($path, '/cmdb/drifts'));
+            }
+            if ($isAdmin || $this->can('cmdb.policy_manage')) {
+                $items[] = new NavigationItemDto(Translator::trans('navigation.items.health_policies'), '/cmdb/health', str_starts_with($path, '/cmdb/health'));
+            }
             if ($isAdmin || $this->can('cmdb.manage', 'system.settings')) {
                 $items[] = new NavigationItemDto(Translator::trans('navigation.items.cmdb_templates'), '/admin/cmdb/templates', str_starts_with($path, '/admin/cmdb/templates'));
             }
@@ -203,7 +210,9 @@ final class NavigationService
             if ($isAdmin || $this->can('cmdb.external.resolve_conflicts')) {
                 $items[] = new NavigationItemDto(Translator::trans('navigation.items.cmdb_conflicts'), '/admin/cmdb/external/conflicts', str_starts_with($path, '/admin/cmdb/external/conflicts'));
             }
-            $groups[] = new NavigationGroupDto('cmdb', Translator::trans('navigation.groups.cmdb'), 'server', $items, str_starts_with($path, '/cmdb') || str_starts_with($path, '/admin/cmdb'));
+            if ($items !== []) {
+                $groups[] = new NavigationGroupDto('cmdb', Translator::trans('navigation.groups.cmdb'), 'server', $items, str_starts_with($path, '/cmdb') || str_starts_with($path, '/admin/cmdb'));
+            }
         }
 
         if ($contracts && $this->can('contract.view', 'license.view')) {

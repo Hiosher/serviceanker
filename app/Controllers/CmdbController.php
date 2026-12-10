@@ -42,6 +42,11 @@ final readonly class CmdbController
 
     public function index(Request $request): void
     {
+        if (!Session::hasPermission('cmdb.view') && !Session::hasPermission('cmdb.manage')) {
+            Response::abort($request, 403, Translator::trans('cmdb.messages.ci_access_denied'));
+            return;
+        }
+
         $typeRaw   = trim((string) $request->input('type', ''));
         $statusRaw = trim((string) $request->input('status', ''));
         $search    = trim((string) $request->input('q', ''));

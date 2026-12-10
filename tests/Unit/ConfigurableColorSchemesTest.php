@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Tests\Unit;
 
 use App\Controllers\Admin\SystemSettingsController;
+use App\Controllers\AppearanceController;
 use App\Core\Autoloader;
 use App\Core\ClockInterface;
 use App\Core\Request;
@@ -14,6 +15,7 @@ use App\DTOs\SaveAppearanceSettingsDto;
 use App\Enums\ColorScheme;
 use App\Exceptions\HttpRedirectException;
 use App\Exceptions\ValidationException;
+use App\Middleware\MaintenanceModeMiddleware;
 use App\Repositories\AuditLogRepository;
 use App\Services\ColorSchemeService;
 use DateTimeImmutable;
@@ -51,6 +53,7 @@ final class ConfigurableColorSchemesTest
         $this->testSaveAndGetSettingsWithAuditTrailAndRuntimeFiles();
         $this->testValidationRejectsInvalidHexColors();
         $this->testControllerSaveAppearanceAndLayoutIntegration();
+        $this->testReadOnlyStorageDirectoryAndAppearanceControllerDelivery();
 
         echo "[OK] ConfigurableColorSchemesTest: Alle {$this->assertions} Assertions erfolgreich bestanden." . PHP_EOL;
     }
@@ -316,6 +319,118 @@ final class ConfigurableColorSchemesTest
             @rmdir($tmpDir);
         }
     }
+
+    private function testReadOnlyStorageDirectoryAndAppearanceControllerDelivery(): void
+    {
+        $rootDir = dirname(__DIR__, 2);
+
+        // 1. Statische Datei unter public/assets/css/ existiert nicht mehr (public/ bleibt 100 % schreibgeschützt)
+        $this->assert(
+            !is_file($rootDir . '/public/assets/css/custom-scheme.css'),
+            'public/assets/css/custom-scheme.css wurde aus dem schreibgeschützten public/-Verzeichnis entfernt'
+        );
+        $this->assert(
+            ColorSchemeService::CUSTOM_CSS_RELATIVE_PATH === 'storage/appearance/custom-scheme.css',
+            'ColorSchemeService speichert generiertes CSS standardmäßig unter storage/appearance/custom-scheme.css'
+        );
+
+        // 2. Layouts binden /appearance/custom-scheme.css ein
+        $appLayout   = (string) file_get_contents($rootDir . '/views/layouts/app.php');
+        $guestLayout = (string) file_get_contents($rootDir . '/views/layouts/guest.php');
+        $this->assert(str_contains($appLayout, 'href="/appearance/custom-scheme.css?v='), 'layouts/app.php verweist auf /appearance/custom-scheme.css');
+        $this->assert(str_contains($guestLayout, 'href="/appearance/custom-scheme.css?v='), 'layouts/guest.php verweist auf /appearance/custom-scheme.css');
+
+        // 3. MaintenanceModeMiddleware erlaubt CSS-Route auch im Wartungsmodus
+        $flagTmp = sys_get_temp_dir() . '/sa_maint_css_' . uniqid() . '.flag';
+        file_put_contents($flagTmp, '{"reason":"test"}');
+        try {
+            $_SESSION = [];
+            $mw = new MaintenanceModeMiddleware($flagTmp);
+            $_SERVER['REQUEST_METHOD'] = 'GET';
+            $_SERVER['REQUEST_URI']    = '/appearance/custom-scheme.css?v=123';
+            $_GET                      = ['v' => '123'];
+            $this->assert(
+                $mw->isAllowed(new Request()),
+                'MaintenanceModeMiddleware erlaubt /appearance/custom-scheme.css'
+            );
+            $_SERVER['REQUEST_URI'] = '/assets/css/custom-scheme.css';
+            $_GET                   = [];
+            $this->assert(
+                $mw->isAllowed(new Request()),
+                'MaintenanceModeMiddleware erlaubt Legacy-Alias /assets/css/custom-scheme.css'
+            );
+        } finally {
+            @unlink($flagTmp);
+            $_GET = [];
+        }
+
+        // 4. AppearanceController liefert gecachtes CSS und generiert fehlendes CSS automatisch (inkl. Cache-Header)
+        $tmpDir    = sys_get_temp_dir() . '/serviceanker_appearance_ctrl_' . uniqid();
+        $cacheFile = $tmpDir . '/storage/appearance.json';
+        $cssFile   = $tmpDir . '/storage/appearance/custom-scheme.css';
+        @mkdir($tmpDir . '/storage', 0775, true);
+
+        $captured = ['content' => '', 'status' => 0, 'maxAge' => -1];
+        Response::$cssHandler = static function (string $content, int $status, int $maxAge) use (&$captured): never {
+            $captured = ['content' => $content, 'status' => $status, 'maxAge' => $maxAge];
+            throw new RuntimeException('CSS_CAPTURED');
+        };
+
+        try {
+            $pdo = new MockColorSchemePdo();
+            $service = new ColorSchemeService($pdo, null, $this->clock, $cacheFile, $cssFile);
+            $service->saveSettings(
+                new SaveAppearanceSettingsDto(
+                    colorScheme:              ColorScheme::CUSTOM,
+                    customPrimaryColor:       '#7c3aed',
+                    customSidebarColor:       '#1e1b4b',
+                    customTextMainColor:      '#0f172a',
+                    customTextSidebarColor:   '#f8fafc',
+                    customTextOnPrimaryColor: '#ffffff',
+                ),
+                actorUserId: 1,
+            );
+
+            $this->assert(is_file($cssFile), 'ColorSchemeService erzeugt storage/appearance/custom-scheme.css');
+
+            // 4a. Auslieferung mit ?v= nutzt 1-Jahr-Cache (31536000)
+            $ctrl = new AppearanceController($service, $cssFile);
+            $_SERVER['REQUEST_METHOD'] = 'GET';
+            $_SERVER['REQUEST_URI']    = '/appearance/custom-scheme.css?v=1700000000';
+            $_GET                      = ['v' => '1700000000'];
+            try {
+                $ctrl->serveCustomSchemeCss(new Request());
+            } catch (RuntimeException $e) {
+                $this->assert($e->getMessage() === 'CSS_CAPTURED', 'Response::css wurde aufgerufen');
+            }
+            $this->assert($captured['status'] === 200, 'AppearanceController liefert HTTP 200');
+            $this->assert($captured['maxAge'] === 31536000, 'Mit ?v= wird 1-Jahr-Cache gesetzt');
+            $this->assert(str_contains($captured['content'], '--primary: #7c3aed;'), 'Ausgeliefertes CSS enthält gespeicherte Primärfarbe');
+
+            // 4b. Fehlt die Datei (z. B. nach frischem Volume-Mount), wird sie automatisch aus DB/Settings regeneriert
+            @unlink($cssFile);
+            $this->assert(!is_file($cssFile), 'CSS-Datei wurde entfernt um frisches Volume zu simulieren');
+            $captured = ['content' => '', 'status' => 0, 'maxAge' => -1];
+            $_SERVER['REQUEST_URI'] = '/appearance/custom-scheme.css';
+            $_GET                   = [];
+            try {
+                $ctrl->serveCustomSchemeCss(new Request());
+            } catch (RuntimeException $e) {
+                $this->assert($e->getMessage() === 'CSS_CAPTURED', 'Response::css wurde im Fallback-Pfad aufgerufen');
+            }
+            $this->assert($captured['status'] === 200, 'Fallback liefert HTTP 200');
+            $this->assert($captured['maxAge'] === 300, 'Ohne ?v= wird Kurzzeit-Cache (300s) gesetzt');
+            $this->assert(str_contains($captured['content'], '--primary: #7c3aed;'), 'Fallback regeneriert gespeicherte Primärfarbe');
+            $this->assert(is_file($cssFile), 'Fallback schreibt Cache-Datei unter storage/appearance/custom-scheme.css neu');
+        } finally {
+            Response::$cssHandler = null;
+            @unlink($cssFile);
+            @unlink($cacheFile);
+            @rmdir($tmpDir . '/storage/appearance');
+            @rmdir($tmpDir . '/storage');
+            @rmdir($tmpDir);
+        }
+    }
 }
 
 final class MockColorSchemePdo extends PDO
@@ -359,6 +474,11 @@ final class MockColorSchemePdo extends PDO
     public function prepare(string $query, array $options = []): PDOStatement|false
     {
         return new MockColorSchemePreparedStmt($this);
+    }
+
+    public function lastInsertId(?string $name = null): string|false
+    {
+        return '1';
     }
 }
 

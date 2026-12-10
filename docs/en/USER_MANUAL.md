@@ -152,7 +152,7 @@ If you have forgotten your password, you can reset it yourself:
 ### 1.3 Personal Profile, Appearance Mode (Dark Mode) & Changing Your Password
 Under **My Profile** (`/profile`, `ProfileController`) and directly in the user dropdown at the top right:
 * **Master Data:** View your username, email address, assigned role, and organizational position.
-* **Appearance & Theme (System / Light / Dark):** Use the three-state toggle in the expanded user menu at the top right or under *"Appearance & Theme"* at `/profile` to switch instantaneously without a page reload between **System** (default – automatically follows your operating system's light/dark preference), **Light**, and **Dark** (high-contrast Slate dark theme). Print views and PDF dossiers are always automatically rendered in the light print layout.
+* **Appearance & Theme (System / Light / Dark):** Use the three-state toggle in the expanded user menu at the top right or under *"Appearance & Theme"* at `/profile` to switch instantaneously without a page reload between **System** (default – automatically follows your operating system's light/dark preference), **Light**, and **Dark** (high-contrast Slate dark theme). The centrally configured corporate color scheme is automatically delivered via `AppearanceController` (`/appearance/custom-scheme.css`). Print views and PDF dossiers are always automatically rendered in the light print layout.
 * **Switching Display Language (`LocaleController`, `POST /locale`):** ServiceAnker is available in German and English by default (depending on the languages enabled by administration). You can switch your personal display language at any time directly from the user dropdown, under *"My Profile → Language & Region"*, on the login page, or in the demo banner. Your selection is persisted permanently for signed-in accounts (and isolated per session/cookie in demo and audit modes) and controls not only the interface but also date/number formats, personal email notifications, interactive PDF/CSV exports, and AI reply drafts.
 * **Change Password:** Enter your current password and your new password twice. The new password must meet your organization's password complexity requirements.
 
@@ -207,6 +207,7 @@ For orientation for both users and developers, the following overview maps each 
 | **Password Reset** | `/password-reset` | `PasswordResetController` | All Users |
 | **Personal Profile** | `/profile` | `ProfileController` | All Users |
 | **Language Switch & Frontend Catalog** | `/locale`, `/i18n/{locale}.js` | `LocaleController` | All Users & Guests |
+| **Corporate Design Stylesheet** | `/appearance/custom-scheme.css` | `AppearanceController` | All Users & Guests |
 | **Two-Factor Authentication (MFA / TOTP)** | `/profile/mfa` | `ProfileMfaController` | All Users |
 | **Notification Preferences** | `/profile/notifications` | `ProfileNotificationController` | All Users |
 | **Approval Deputies Management** | `/profile/deputies` | `ProfileDeputyController` | All Users |

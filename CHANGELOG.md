@@ -12,6 +12,21 @@ Das Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1
 
 ---
 
+## [1.1.0] – 2026-12-10
+
+### Hinzugefügt
+- **Vollständige Internationalisierung & Mehrsprachigkeit (DE / EN):** Zero-Dependency-i18n-Engine (`LocaleRegistry`, `LocaleContext`, `Translator` mit ICU-Pluralisierung via `ext-intl`, `LocaleFormatter`, `LocaleMiddleware`, `LocaleController` inkl. `/i18n/{locale}.js`), 23 Sprach-Domains unter `lang/{de,en}/`, Lokalisierung aller 94 Enums, aller 17 System-E-Mail-Vorlagen, PDF-/CSV-Exporte, KI-Prompts (`{{language}}`) sowie des Sprachumschalters für angemeldete Benutzer und Gäste.
+- **Mehrsprachige In-App-Dokumentation & zweisprachiges Projektportal:** 41 vollständig ins Englische übersetzte Kerndokumente unter `docs/en/` (Benutzer-, Admin-, Rollen- und Modulhandbücher sowie Technik-, Härtungs- und Berechtigungsreferenz), `DocumentationLocaleService` mit `realpath()`-Containment, `README.en.md` sowie zweisprachiger MkDocs-Dual-Build (`/` & `/en/`).
+- **Öffentlicher Demo-Modus & Projektportal:** Fail-Closed 1-Klick-Rollen-Login, Demo-Rollenwechsel mit Schutzsperren (Outbound, Standardkonten, Systemrollen, `audit.view_ip`), automatisierter Multi-DBMS-Demo-Reset (`cli/reset_demo.php`, `POST /api/demo/reset` mit `flock`-Lock und temporärem Wartungs-Flag) sowie konfigurierbare rechtliche Footer-Links.
+
+### Behoben & Gehärtet
+- **Schreibschutz-kompatibles Corporate-Design-Stylesheet (#5):** Das generierte Stylesheet `custom-scheme.css` wird nicht mehr in das schreibgeschützte `public/assets/css/`-Verzeichnis geschrieben, sondern atomar im beschreibbaren Laufzeitverzeichnis `storage/appearance/custom-scheme.css` abgelegt und über `AppearanceController` (`GET /appearance/custom-scheme.css` inkl. Legacy-Alias `GET /assets/css/custom-scheme.css`, `Response::css()`, Wartungsmodus-Ausnahme und automatischer Fallback-Generierung) ausgeliefert. `public/assets/css/custom-scheme.css` wurde entfernt; `Dockerfile`, `.gitignore`, `BareMetalSetupService`, `SystemHealthService` und `DemoModeService` wurden entsprechend aktualisiert.
+- **Lokalisierte RBAC-Berechtigungsbeschreibungen (#6):** Alle 136 granularen RBAC-Berechtigungsbeschreibungen sind nun vollständig und paritätisch in `lang/de/roles_permissions.php` und `lang/en/roles_permissions.php` hinterlegt und werden über `Permission::localizedDescription()` / `Permission::translateDescription()` (mit DB-Fallback für Custom-Berechtigungen) konsistent unter `/admin/roles/{id}/permissions`, `/admin/roles/dual-control` und `/admin/roles` angezeigt.
+- **CMDB-Navigation & RBAC-Zugriffsschutz für `requester` (#7):** `NavigationService` filtert alle CMDB-Navigationspunkte (`Inventar`, `Baselines`, `Drift-Cockpit`, `Health & Policies`, Vorlagen, externe CMDB) strikt nach den zugehörigen RBAC-Berechtigungen und blendet die CMDB-Gruppe aus, wenn keine Einträge sichtbar sind. `GET /cmdb` ist nun per `can:cmdb.view,cmdb.manage` (inkl. Defense-in-Depth-Prüfung in `CmdbController::index()`) abgesichert, `GET /cmdb/drifts` erlaubt `cmdb.drift_view,cmdb.drift_manage`, und CMDB-Toolbar-Buttons in `views/cmdb/index.php`, `views/cmdb/show.php` sowie `views/irm/my_access.php` respektieren dieselben Berechtigungen.
+- **Portabler MySQL/MariaDB-Migrations-Executor & Härtung:** Lexikalisches Statement-Splitting (`Database::splitMysqlStatements()` / `executeMigrationSql()` mit temporärem `COM_QUERY`-Protokoll trotz `ATTR_EMULATE_PREPARES=false`), zusätzliches Output-Escaping auf `$_SERVER`-Werten sowie verbesserter Dark-Mode-Linkkontrast auf dem Dokumentationsportal.
+
+---
+
 ## [1.0.0] – 2026-12-05
 
 Erstes öffentliches Open-Source-Release von **ServiceAnker** unter der **GNU Affero General Public License v3.0 or later (`AGPL-3.0-or-later`)**.

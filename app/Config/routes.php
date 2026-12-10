@@ -28,6 +28,7 @@ use App\Controllers\Api\KpiController;
 use App\Controllers\Api\ScimApiController;
 use App\Controllers\Api\TemplateApiController;
 use App\Controllers\Api\TicketApiController;
+use App\Controllers\AppearanceController;
 use App\Controllers\AuditLogController;
 use App\Controllers\AuthController;
 use App\Controllers\ChangeController;
@@ -53,9 +54,11 @@ use App\Middleware\AuthMiddleware;
 
 /** @var \App\Core\Router $router */
 
-// Öffentliche Routen (Login, Kennwortreset & Sprachsteuerung F-074)
+// Öffentliche Routen (Login, Kennwortreset, Corporate-Design-CSS F-062 & Sprachsteuerung F-074)
 $router->post('/locale', [LocaleController::class, 'switchLocale']);
 $router->get('/i18n/{locale}.js', [LocaleController::class, 'serveJsCatalog']);
+$router->get('/appearance/custom-scheme.css', [AppearanceController::class, 'serveCustomSchemeCss']);
+$router->get('/assets/css/custom-scheme.css', [AppearanceController::class, 'serveCustomSchemeCss']);
 $router->get('/login', [AuthController::class, 'showLogin']);
 $router->post('/login', [AuthController::class, 'login']);
 $router->post('/demo/login', [AuthController::class, 'demoLogin']);
@@ -206,7 +209,7 @@ $router->post('/api/tickets/{id}/apply-macro', [\App\Controllers\Api\MacroApiCon
 $router->post('/tickets/{id}/apply-macro', [\App\Controllers\Api\MacroApiController::class, 'applyMacro'], [AuthMiddleware::class, 'can:macro.use,macro.manage,ticket.work', 'module:canned_responses_macros']);
 
 // Meilenstein 4: CMDB & Configuration Items
-$router->get('/cmdb', [CmdbController::class, 'index'], [AuthMiddleware::class, 'module:cmdb']);
+$router->get('/cmdb', [CmdbController::class, 'index'], [AuthMiddleware::class, 'can:cmdb.view,cmdb.manage', 'module:cmdb']);
 $router->post('/cmdb', [CmdbController::class, 'store'], [AuthMiddleware::class, 'can:ticket.work', 'module:cmdb']);
 
 // F-043: Service Configuration Management (SACM) – Spezifische Routen vor Wildcard /cmdb/{id}
@@ -215,7 +218,7 @@ $router->post('/cmdb/baselines', [SacmController::class, 'createBaseline'], [Aut
 $router->get('/cmdb/baselines/{id}', [SacmController::class, 'showBaseline'], [AuthMiddleware::class, 'can:cmdb.view,cmdb.baseline_manage', 'module:cmdb']);
 $router->get('/cmdb/baselines/{id}/diff', [SacmController::class, 'diffBaseline'], [AuthMiddleware::class, 'can:cmdb.view,cmdb.baseline_manage', 'module:cmdb']);
 $router->post('/cmdb/baselines/{id}/approve', [SacmController::class, 'approveBaseline'], [AuthMiddleware::class, 'can:cmdb.baseline_manage', 'module:cmdb']);
-$router->get('/cmdb/drifts', [SacmController::class, 'drifts'], [AuthMiddleware::class, 'can:cmdb.drift_view', 'module:cmdb']);
+$router->get('/cmdb/drifts', [SacmController::class, 'drifts'], [AuthMiddleware::class, 'can:cmdb.drift_view,cmdb.drift_manage', 'module:cmdb']);
 $router->post('/cmdb/drifts/{id}/resolve', [SacmController::class, 'resolveDrift'], [AuthMiddleware::class, 'can:cmdb.drift_manage', 'module:cmdb']);
 $router->get('/cmdb/health', [SacmController::class, 'health'], [AuthMiddleware::class, 'can:cmdb.policy_manage', 'module:cmdb']);
 $router->post('/cmdb/health/run', [SacmController::class, 'runHealthAudit'], [AuthMiddleware::class, 'can:cmdb.policy_manage', 'module:cmdb']);

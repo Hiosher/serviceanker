@@ -23,9 +23,15 @@ $templatesJson = json_encode($typeTemplatesData, JSON_UNESCAPED_UNICODE | JSON_H
         <span class="badge badge-neutral"><?= _e('cmdb.index.count_badge', ['count' => count($cis)]) ?></span>
     </div>
     <div class="page-toolbar-right action-group">
-        <a href="/cmdb/baselines" class="btn btn-outline btn-sm"><?= _e('cmdb.common.btn_baselines') ?></a>
-        <a href="/cmdb/drifts" class="btn btn-outline btn-sm"><?= _e('cmdb.common.btn_drifts') ?></a>
-        <a href="/cmdb/health" class="btn btn-outline btn-sm"><?= _e('cmdb.common.btn_health') ?></a>
+        <?php if (\App\Core\Session::hasPermission('cmdb.view') || \App\Core\Session::hasPermission('cmdb.baseline_manage')): ?>
+            <a href="/cmdb/baselines" class="btn btn-outline btn-sm"><?= _e('cmdb.common.btn_baselines') ?></a>
+        <?php endif; ?>
+        <?php if (\App\Core\Session::hasPermission('cmdb.drift_view') || \App\Core\Session::hasPermission('cmdb.drift_manage')): ?>
+            <a href="/cmdb/drifts" class="btn btn-outline btn-sm"><?= _e('cmdb.common.btn_drifts') ?></a>
+        <?php endif; ?>
+        <?php if (\App\Core\Session::hasPermission('cmdb.policy_manage')): ?>
+            <a href="/cmdb/health" class="btn btn-outline btn-sm"><?= _e('cmdb.common.btn_health') ?></a>
+        <?php endif; ?>
         <?php if (\App\Core\Session::hasPermission('cmdb.manage') || \App\Core\Session::hasPermission('system.settings')): ?>
             <a href="/admin/cmdb/templates" class="btn btn-outline btn-sm"><?= _e('cmdb.common.btn_templates') ?></a>
             <a href="/admin/cmdb/api-keys" class="btn btn-outline btn-sm"><?= _e('cmdb.common.btn_api_keys') ?></a>
@@ -134,8 +140,12 @@ $templatesJson = json_encode($typeTemplatesData, JSON_UNESCAPED_UNICODE | JSON_H
                             <td class="text-right cell-nowrap">
                                 <div class="action-group">
                                     <a href="/cmdb/<?= (int) $ci->id ?>" class="btn btn-outline btn-xs"><?= _e('cmdb.common.btn_details') ?></a>
-                                    <a href="/cmdb/<?= (int) $ci->id ?>/edit" class="btn btn-outline btn-xs" title="<?= _e('cmdb.common.btn_edit') ?>"><?= svg_icon('edit') ?></a>
-                                    <a href="/cmdb/<?= (int) $ci->id ?>/label" class="btn btn-outline btn-xs" title="<?= _e('cmdb.common.btn_print_label') ?>"><?= svg_icon('tag') ?></a>
+                                    <?php if (\App\Core\Session::hasPermission('ticket.work') && \App\Core\Session::get('role_slug') !== 'revisor'): ?>
+                                        <a href="/cmdb/<?= (int) $ci->id ?>/edit" class="btn btn-outline btn-xs" title="<?= _e('cmdb.common.btn_edit') ?>"><?= svg_icon('edit') ?></a>
+                                    <?php endif; ?>
+                                    <?php if (\App\Core\Session::hasPermission('cmdb.view')): ?>
+                                        <a href="/cmdb/<?= (int) $ci->id ?>/label" class="btn btn-outline btn-xs" title="<?= _e('cmdb.common.btn_print_label') ?>"><?= svg_icon('tag') ?></a>
+                                    <?php endif; ?>
                                 </div>
                             </td>
                         </tr>

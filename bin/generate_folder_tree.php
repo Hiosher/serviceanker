@@ -70,6 +70,7 @@ final class FolderTreeGenerator
         'app/Config/database.php' => 'PDO-Datenbankkonfiguration aus .env',
         'app/Config/routes.php' => 'Zentrale Definition aller HTTP- & API-Routen',
         'app/Controllers' => 'Controller (Request-Handling, Service-Aufrufe, HTML/JSON)',
+        'app/Controllers/AppearanceController.php' => 'CSP-konforme, Read-Only-fähige Auslieferung von storage/appearance/custom-scheme.css',
         'app/Controllers/Admin' => 'Admin-spezifische Controller für Systemverwaltung',
         'app/Controllers/Api' => 'API- & Fetch-Endpunkte (JSON-Responses)',
         'app/Controllers/Irm' => 'Identity & Role Management (IRM) Controller',

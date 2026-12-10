@@ -60,7 +60,7 @@ After signing in, you are greeted by your personal dashboard:
 ### 1.3 Your Profile, Appearance Mode (Dark Mode) & Changing Your Password (`ProfileController`, `/profile`)
 Via the profile menu in the top-right corner (`/profile`, `ProfileController`):
 * **View master data:** Username, first and last name, email address, and assigned organizational unit.
-* **Switch appearance mode (System / Light / Dark):** Directly in the expanded user dropdown in the top-right corner as well as under *"My Profile"*, you can use the 3-way toggle to switch between **System** (automatically matches your operating system), **Light**, and **Dark** (eye-friendly Slate Dark Mode). The switch takes effect immediately without reloading the page.
+* **Switch appearance mode (System / Light / Dark):** Directly in the expanded user dropdown in the top-right corner as well as under *"My Profile"*, you can use the 3-way toggle to switch between **System** (automatically matches your operating system), **Light**, and **Dark** (eye-friendly Slate Dark Mode). The switch takes effect immediately without reloading the page; the global corporate color scheme is automatically delivered via `AppearanceController` (`/appearance/custom-scheme.css`).
 * **Switch language (`LocaleController`, `/locale`):** If multiple languages are enabled, you can select your preferred display language at any time in the user dropdown, under *"My Profile → Language & Region"*, as well as on guest and sign-in pages.
 * **Change password:** Enter your current password and your desired new password (observe minimum length and complexity requirements).
 

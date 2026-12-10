@@ -1125,7 +1125,7 @@ final class DemoModeTest
             $this->assertFalse(is_file($tmpDir . '/app/storage/maintenance.flag'), 'Demo-Reset entfernt alternatives app/storage/maintenance.flag');
             $this->assertTrue($pdo->maintenanceFlagWasActiveDuringDrop, 'Temporäres Wartungs-Flag war während des DB-Drops aktiv');
 
-            $resetCss = (string) file_get_contents($tmpDir . '/public/assets/css/custom-scheme.css');
+            $resetCss = (string) file_get_contents($tmpDir . '/storage/appearance/custom-scheme.css');
             $this->assertFalse(str_contains($resetCss, '#ff00aa'), 'custom-scheme.css enthält nach Reset keine Besucher-Farbe mehr');
             $this->assertTrue(str_contains($resetCss, '#2563eb'), 'custom-scheme.css wurde auf ServiceAnker-Standardblau zurückgesetzt');
 
@@ -1380,12 +1380,12 @@ final class DemoModeTest
     private function createTemporaryDemoWorkspace(): string
     {
         $tmpDir = sys_get_temp_dir() . '/sa_demo_reset_test_' . uniqid('', true);
+        @mkdir($tmpDir . '/storage/appearance', 0775, true);
         @mkdir($tmpDir . '/storage/attachments', 0775, true);
         @mkdir($tmpDir . '/storage/uploads/changes', 0775, true);
         @mkdir($tmpDir . '/storage/procurement_attachments', 0775, true);
         @mkdir($tmpDir . '/storage/locks', 0775, true);
         @mkdir($tmpDir . '/app/storage', 0775, true);
-        @mkdir($tmpDir . '/public/assets/css', 0775, true);
         @mkdir($tmpDir . '/database/migrations/mysql', 0775, true);
         @mkdir($tmpDir . '/database/seeds', 0775, true);
 
@@ -1396,7 +1396,7 @@ final class DemoModeTest
         file_put_contents($tmpDir . '/storage/appearance.json', '{"color_scheme":"custom"}');
         file_put_contents($tmpDir . '/storage/maintenance.flag', '{"reason":"stale"}');
         file_put_contents($tmpDir . '/app/storage/maintenance.flag', '{"reason":"stale_alt"}');
-        file_put_contents($tmpDir . '/public/assets/css/custom-scheme.css', ':root { --swatch-custom-primary: #ff00aa; }');
+        file_put_contents($tmpDir . '/storage/appearance/custom-scheme.css', ':root { --swatch-custom-primary: #ff00aa; }');
         file_put_contents(
             $tmpDir . '/database/migrations/mysql/001_mysql_test.sql',
             "-- Multi-Statement-Migration analog 001_init_core_rbac_audit.sql\n"
