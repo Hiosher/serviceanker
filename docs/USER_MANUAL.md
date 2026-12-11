@@ -372,27 +372,28 @@ Unter **IRM → Berechtigung anfordern** (`/irm/request`, `AccessRequestControll
 
 ### 3.1 Ticket-Warteschlangen, Aktivitätstracking & Ergonomie der Ticket-Übersicht
 In der Ticket-Übersicht (`/tickets`) haben Bearbeiter stets die volle Transparenz über aktuelle Aktivitäten und ausstehende Rückmeldungen:
-* **Einzeilige Kennzahlenleiste mit Direkt-Drilldown:**
-  * Kompakte Kennzahlen (*Tickets gesamt*, *Offene Störungen*, *Offene Anfragen*, *Frist pausiert*) am oberen Rand.
-  * Jeder Bereich ist direkt klickbar und filtert die Tabelle sofort nach den jeweiligen Vorgängen (1-Klick-Drilldown).
-* **Fokus auf der Tabelle & Einklappbare Filter:**
-  * Die Detail-Filterkarte ist standardmäßig eingeklappt, sodass die Tabelle ohne Scrollen direkt im sichtbaren Bereich liegt.
-  * Aktive Filter werden durch ein Badge (z. B. *„2 aktiv“*) und einen Link *„Filter zurücksetzen“* direkt in der Kopfzeile signalisiert.
-* **Inline-Schnellsuche direkt über der Tabelle (mit Such-Historie & Session-Persistence):**
-  * Über das Schnellsuche-Feld rechts neben den Ansichts-Buttons kann sofort nach Ticketnummer oder Betreff gefiltert werden.
-  * **Session-Persistence:** Der zuletzt eingegebene Suchbegriff bleibt während der gesamten Arbeitssitzung gemerkt (z. B. beim Öffnen eines Tickets und anschließendem Zurückkehren zur Liste).
-  * **Historie & Vorschläge:** Kürzliche Suchanfragen werden browserseitig hinterlegt und per Klick im Suchfeld automatisch vorgeschlagen.
-  * **Schnelles Zurücksetzen:** Über den `×`-Button direkt im Suchfeld oder „Filter zurücksetzen“ wird die Suche sofort aufgehoben.
-  * Tastatur-Shortcut: Drücken von `/` oder `Strg+K` fokussiert das Suchfeld automatisch.
+* **Einheitliches Suchfeld links oben (mit Such-Historie & Session-Persistence):**
+  * Direkt links in der oberen Seiten-Aktionsleiste suchst du in einem einzigen Feld nach Ticketnummer, Betreff oder Beschreibung (`Enter` startet die Suche).
+  * **Session-Persistence & Historie:** Der zuletzt eingegebene Suchbegriff bleibt während deiner Arbeitssitzung erhalten; frühere Suchbegriffe werden automatisch als Vorschläge angeboten.
+  * **Schnelles Zurücksetzen & Shortcut:** Über den `×`-Button im Suchfeld (oder den entsprechenden Filter-Chip) leerst du die Suche sofort. Drücken von `/` fokussiert das Suchfeld direkt (`Strg + K` bleibt exklusiv für die globale Suche in der Topbar).
+* **Sichtbarkeits-konforme Kennzahlenleiste mit 1:1-Direkt-Drilldown:**
+  * Die einzeilige Kennzahlenleiste (*Tickets gesamt*, *Offene Störungen*, *Offene Anfragen*, *Frist pausiert*) zählt strikt nur Tickets innerhalb deines Sichtbarkeitsbereichs (zugewiesene Service-Center bzw. das aktuell gefilterte Service-Center; für Melder nur eigene Tickets).
+  * Jeder Bereich ist direkt klickbar und filtert die Tabelle exakt auf die gezählte Ticketmenge (z. B. nur offene Störungen oder Tickets mit pausierter Frist).
+* **1-Klick-Filter direkt in den Spaltenköpfen & aktive Filter-Chips:**
+  * Über das Filter-Symbol direkt in den Tabellen-Spaltenköpfen filterst du mit einem Klick nach **Service-Center** (ab zwei zugewiesenen Centern), **Typ**, **Priorität**, **Status** (inkl. der Sammelgruppen *Alle offenen* und *Frist pausiert*) sowie **Bearbeiter** (*Alle*, *Mir zugewiesen*, *Nicht zugewiesen* oder gezielt nach Kolleginnen/Kollegen).
+  * Sobald mindestens ein Filter aktiv ist, zeigt eine kompakte Chip-Leiste unter dem Tabellenkopf alle aktiven Filter (auch für aktuell ausgeblendete Spalten) zum gezielten Einzel-Entfernen sowie **„Alle zurücksetzen“**.
+* **Individualisierbare Tabellenansicht (Spalten ein-/ausblenden & Reihenfolge):**
+  * Über den Button **„Spalten“** rechts im Tabellenkopf blendest du Spalten nach Bedarf ein oder aus (z. B. *Service-Center*, *Frist*, *Melder*, *Bearbeiter*, *Aktion* oder die optional verfügbare Spalte *Erstellt am*; *Nummer* und *Betreff* bleiben als Pflichtspalten immer sichtbar).
+  * Die Spaltenreihenfolge lässt sich per **Drag & Drop** oder über die **Hoch-/Runter-Buttons** frei festlegen und per **„Standard“** jederzeit zurücksetzen. Alle Anpassungen werden direkt an deinem Benutzerkonto gespeichert und stehen geräteübergreifend sofort bereit.
 * **Sortierbare Spaltenköpfe (Click-to-Sort):**
-  * Spaltenköpfe (*Nummer & Center*, *Priorität*, *Status & Aktivität*, *Frist*, *Aktualisiert*) können direkt per Klick aufsteigend und absteigend sortiert werden.
+  * Spaltenköpfe (*Nummer*, *Priorität*, *Status & Aktivität*, *Frist*, *Erstellt am*, *Aktualisiert*) können direkt per Klick aufsteigend und absteigend sortiert werden.
 * **Ganze Zeile klickbar & Visueller SLA-Dringlichkeitsstreifen:**
   * Ein Klick auf eine beliebige Stelle der Tabellenzeile öffnet direkt das Ticket (barrierefrei mit Tastatur-Navigation).
   * Ein 3,5px breiter Farbstreifen am linken Zeilenrand signalisiert sofort die Dringlichkeit (Rot = Frist überschritten / Notfall, Gelb/Orange = Warnung vor Fristablauf / Pausiert).
 * **Standardsortierung nach letzter Aktivität (`updated_at`):** Tickets mit kürzlichen Änderungen, neuen Kundenantworten oder internen Updates stehen automatisch ganz oben.
-* **Aktivitäts-Schnellfilter (Ansichts-Buttons mit Session-Persistence):**
-  * **Persistente Ansichtswahl:** Die gewählte Ansicht (*Alle Tickets*, *Aktion erforderlich*, *Warten auf Rückmeldung*, *Ungelesen*) bleibt während der gesamten Arbeitssitzung erhalten – z. B. wenn du ein Ticket öffnest, bearbeitest und über die Navigation oder Zurück-Funktion zur Liste zurückkehrst.
-  * **Alle Tickets:** Gesamter Arbeitsvorrat deines Service-Centers (hebt die Ansichtsbeschränkung wieder auf).
+* **Aktivitäts-Schnellfilter (Ansichts-Tabs mit Session-Persistence):**
+  * **Persistente Ansichtswahl:** Die gewählte Ansicht (*Alle Tickets*, *Aktion erforderlich*, *Warten auf Rückmeldung*, *Ungelesen*) im Tabellenkopf bleibt während der gesamten Arbeitssitzung erhalten – z. B. wenn du ein Ticket öffnest, bearbeitest und zur Liste zurückkehrst.
+  * **Alle Tickets:** Gesamter Arbeitsvorrat deines Sichtbarkeitsbereichs (hebt die Ansichtsbeschränkung wieder auf).
   * **Aktion erforderlich:** Hebt alle Tickets hervor, bei denen eine neue Kundenrückmeldung eingegangen ist oder ungelesene Änderungen vorliegen.
   * **Warten auf Rückmeldung:** Zeigt Tickets im Status *„Warten auf Kunde“* oder *„Warten auf Drittanbieter“*, bei denen der Ball noch beim Anfragenden liegt.
   * **Ungelesen:** Filtert auf Vorgänge mit seit deinem letzten Aufruf ungesehenen Updates.
@@ -400,7 +401,6 @@ In der Ticket-Übersicht (`/tickets`) haben Bearbeiter stets die volle Transpare
   * **Blauer Punkt:** Kennzeichnet Tickets mit neuen, von dir noch nicht geöffneten Aktivitäten.
   * **Badge `Kundenantwort`:** Signalisiert sofort, dass der Melder auf eine Rückfrage geantwortet hat – ideal, um aus mehreren pausierten Tickets sofort diejenigen mit neuem Klärungsstand zu erfassen.
   * **Badge `Warten auf Antwort`:** Signalisiert, dass das Ticket auf die Zuarbeit des Melders wartet.
-* **Erweiterte Filter:** Filtere nach Status, Priorität (P1–P4), Service-Center, Typ sowie Sortierung nach Erstelldatum oder Priorität.
 
 ### 3.2 Ticket übernehmen & Zuweisung steuern
 * **Ticket übernehmen:** In der fixen Schnellaktions-Fußzeile am unteren Bildschirmrand genügt ein Klick auf **„Mir zuweisen“**. Das Ticket wird sofort atomar auf dein Benutzerkonto gebucht.

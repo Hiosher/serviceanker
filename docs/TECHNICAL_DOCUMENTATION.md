@@ -338,6 +338,7 @@ ServiceAnker unterstützt **MySQL**, **PostgreSQL** und **Microsoft SQL Server**
 | `070_cleanup_legacy_change_tickets.sql` | Clean-Cut-Nachbereinigung zu F-071: löst Abhängigkeiten und entfernt verwaiste Legacy-Change-Einträge (`type = 'change'`) aus `tickets` (MySQL/MariaDB, PostgreSQL, MS SQL Server), ohne die Append-Only-Tabelle `audit_logs` anzutasten |
 | `071_add_procurement_email_communication.sql` | Bidirektionale E-Mail-Kommunikation in der Anwendungsbeschaffung (F-072): neue Tabelle `app_procurement_emails`, optionale Hersteller-Kontaktdaten (`vendor_contact_name`, `vendor_contact_email`) an `app_procurement_requests`, Anhang-Verknüpfung (`procurement_email_id`) an `app_procurement_attachments` sowie RBAC-Permission `procurement.email.send` (synchron für MySQL/MariaDB, PostgreSQL & MS SQL Server) |
 | `072_add_internationalization_support.sql` | Internationalisierung & Mehrsprachigkeit (F-074): neue optionale Spalte `users.locale` für persönliche Sprachpräferenzen sowie `email_notification_templates.locale` inkl. Erweiterung von `scope_key` auf `VARCHAR(96)` und Index `idx_email_tpl_key_sc_locale` (synchron für MySQL/MariaDB, PostgreSQL & MS SQL Server) |
+| `073_add_user_ui_preferences.sql` | Ticket-Übersicht Ergonomie & persönliche Tabellen-Präferenzen (F-076): neue optionale JSON-Spalte `users.ui_preferences` (`TEXT` / `NVARCHAR(MAX)`) für geräteübergreifend gespeicherte Spaltensichtbarkeit & -reihenfolge (synchron für MySQL/MariaDB, PostgreSQL & MS SQL Server) |
 
 ---
 
@@ -572,6 +573,7 @@ Wichtige API-Endpunkte und zugehörige Controller unter `App\Controllers\Api\`:
 * `POST /api/tickets/{id}/*` (`TicketApiController`) & `POST /api/tickets/{id}/ai/*` (`TicketAiApiController`): Asynchrone Ticket-Aktionen und KI-Assistenz (Antwortentwurf, 3-Punkte-Zusammenfassung, Triage, KB-Entwurf).
 * `GET /api/deflection` & `POST /api/deflection/track` (`DeflectionController`) sowie `GET /api/smart-search` (`SmartSearchApiController`): Smart-Search Ticket Deflection Vorschläge und Vermeidungstracking.
 * `GET /api/search/global` (`GlobalSearchController`) & `GET|POST|DELETE /api/quick-links*` (`UserQuickLinkController`): Spotlight-Suche und persönliche Topbar-Schnellzugriffe.
+* `POST /api/ui-preferences/tables/{tableKey}` & `POST /api/ui-preferences/tables/{tableKey}/reset` (`UserUiPreferenceApiController`, F-076): Speichern und Zurücksetzen persönlicher Tabellen-Spaltenauswahl & -reihenfolge (`users.ui_preferences`, auch für `RevisorReadOnlyMiddleware` freigegeben).
 * `GET /api/kpi` (`KpiController`): Aggregierte Kennzahlen (MTTR, SLA-Compliance).
 * `POST /api/v1/inbound/monitoring-alert` (`MonitoringAlertApiController`): Ingestion von Monitoring-Alerts (Nagios, Zabbix, Prometheus).
 * `GET|POST|PUT|PATCH|DELETE /api/scim/v2/*` (`ScimApiController`): SCIM 2.0 Enterprise Identity Provisioning.
@@ -840,6 +842,7 @@ Zur Sicherstellung der Wartbarkeit und Dokumentationsintegrität listet die folg
 | `UserDeputyService` | Verwaltung persönlicher und zeitlich befristeter Stellvertreter-Regelungen für Genehmigungen und Freigaben (F-039) | `UserDeputyRepository`, `UserRepository`, `AuditLoggerService` |
 | `UserService` | Benutzerverwaltung, Selbstsperrenschutz, Zurücksetzen des Fehlbedienungszählers (`resetFailedLoginAttempts`) & Profilpflege | `UserRepository`, `User`, `ResetFailedLoginAttemptsDto` |
 | `UserQuickLinkService` | Verwaltung benutzerspezifischer Schnellzugriffe (Quick-Links / Pins) in der Topbar, URL-Sicherheitsvalidierung, Sortierung und Audit-Logging (F-040) | `UserQuickLinkRepository`, `AuditLoggerService`, `UserQuickLink` |
+| `UserUiPreferenceService` | Verwaltung, Whitelist-Validierung, Pflichtspalten-Schutz und Reset benutzerspezifischer UI-Tabellenpräferenzen (Spaltensichtbarkeit & -reihenfolge, `TablePreferencesDto`, F-076) | `UserRepository`, `TablePreferencesDto` |
 | `WebhookQueueService` | SSRF-gesicherter asynchroner Versand von Webhook-Ereignissen | `WebhookRepository`, `WebhookQueueItem` |
 
 ---

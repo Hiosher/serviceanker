@@ -105,11 +105,48 @@ final readonly class TicketService
     }
 
     /**
+     * Ermittelt die für einen Benutzer zulässigen Service-Center-IDs (`null` = keine Center-Beschränkung).
+     * Verhindert Informationsabfluss aus vertraulichen oder fremden Service-Centern in Listen und Statistiken (F-002 / F-076).
+     *
+     * @return list<int>|null
+     */
+    private function resolveAllowedServiceCenterIds(int $viewerUserId, bool $canViewAll): ?array
+    {
+        if (!$canViewAll) {
+            return null;
+        }
+
+        $user = $this->userRepository->findById($viewerUserId);
+        $hasGlobalView = false;
+        if ($user !== null) {
+            if ($user->role === UserRole::ADMIN || $user->role === UserRole::REVISOR) {
+                $hasGlobalView = true;
+            } else {
+                $perms = $this->userRepository->findPermissionSlugsByRoleId($user->roleId);
+                $hasGlobalView = in_array('service_center.view_all', $perms, true);
+            }
+        }
+
+        if (!$hasGlobalView && $this->serviceCenterRepository !== null) {
+            $centers = $this->serviceCenterRepository->findCentersForUser($viewerUserId);
+            return array_map(fn(ServiceCenter $c) => $c->id, $centers);
+        }
+
+        return null;
+    }
+
+    /**
      * @return array{total: int, open_incidents: int, open_requests: int, pending: int}
      */
-    public function getSummaryStatsForUser(int $userId, bool $canViewAll): array
+    public function getSummaryStatsForUser(int $userId, bool $canViewAll, ?int $serviceCenterId = null): array
     {
-        return $this->ticketRepository->getSummaryStats($canViewAll ? null : $userId);
+        $allowedCenterIds = $this->resolveAllowedServiceCenterIds($userId, $canViewAll);
+
+        return $this->ticketRepository->getSummaryStats(
+            requesterId:             $canViewAll ? null : $userId,
+            allowedServiceCenterIds: $allowedCenterIds,
+            serviceCenterId:         $serviceCenterId,
+        );
     }
 
     /**
@@ -122,27 +159,7 @@ final readonly class TicketService
         int $viewerUserId,
         bool $canViewAll,
     ): array {
-        $allowedCenterIds = null;
-
-        if ($canViewAll) {
-            // Prüfen, ob der Benutzer globale Service-Center-Sicht hat (service_center.view_all oder Admin/Revisor)
-            $user = $this->userRepository->findById($viewerUserId);
-            $hasGlobalView = false;
-            if ($user !== null) {
-                if ($user->role === UserRole::ADMIN || $user->role === UserRole::REVISOR) {
-                    $hasGlobalView = true;
-                } else {
-                    $perms = $this->userRepository->findPermissionSlugsByRoleId($user->roleId);
-                    $hasGlobalView = in_array('service_center.view_all', $perms, true);
-                }
-            }
-
-            if (!$hasGlobalView && $this->serviceCenterRepository !== null) {
-                // Agent/Teamlead sieht standardmäßig nur Tickets seiner zugewiesenen Center (Schutz vertraulicher Center)
-                $centers = $this->serviceCenterRepository->findCentersForUser($viewerUserId);
-                $allowedCenterIds = array_map(fn(ServiceCenter $c) => $c->id, $centers);
-            }
-        }
+        $allowedCenterIds = $this->resolveAllowedServiceCenterIds($viewerUserId, $canViewAll);
 
         $effectiveFilter = $canViewAll
             ? new TicketFilterDto(
@@ -160,13 +177,15 @@ final readonly class TicketService
                 sortOrder:               $filter->sortOrder,
                 activityFilter:          $filter->activityFilter,
                 viewerUserId:            $viewerUserId,
+                statusGroup:             $filter->statusGroup,
+                onlyUnassigned:          $filter->onlyUnassigned,
             )
             : new TicketFilterDto(
                 type:                    $filter->type,
                 status:                  $filter->status,
                 priority:                $filter->priority,
                 requesterId:             $viewerUserId,
-                assignedAgentId:         $filter->assignedAgentId,
+                assignedAgentId:         null,
                 searchQuery:             $filter->searchQuery,
                 limit:                   $filter->limit,
                 serviceCenterId:         $filter->serviceCenterId,
@@ -175,6 +194,8 @@ final readonly class TicketService
                 sortOrder:               $filter->sortOrder,
                 activityFilter:          $filter->activityFilter,
                 viewerUserId:            $viewerUserId,
+                statusGroup:             $filter->statusGroup,
+                onlyUnassigned:          false,
             );
 
         return $this->ticketRepository->findByFilter($effectiveFilter);

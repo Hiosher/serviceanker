@@ -71,8 +71,9 @@ stateDiagram-v2
    * Ist das Ticket *Gelöst*, klicke auf **„Lösung bestätigen & Schließen“** oder bei fortbestehendem Problem auf **„Problem besteht weiterhin (Wiedereröffnen)“**.
 
 ### 3.2 Für Bearbeiter & Teamleads (Agents & Teamleads): Effiziente Ticketbearbeitung
-1. **Warteschlange & Aktivitätstracking nutzen (`/tickets`):**
-   * Nutze die Schnellfilter **„Aktion erforderlich“** (hebt Tickets mit dem Badge *Kundenantwort* hervor), **„Ungelesen“** (blauer Punkt) oder **„Warten auf Rückmeldung“**.
+1. **Warteschlange, Spaltenkopf-Filter & individuelle Spalten nutzen (`/tickets`):**
+   * Suche über das einheitliche Suchfeld links oben (Tastenkürzel `/`), filtere per 1-Klick direkt in den Spaltenköpfen (*Service-Center*, *Typ*, *Priorität*, *Status* inkl. *Alle offenen* / *Frist pausiert*, *Bearbeiter*) und nutze die Ansichts-Tabs **„Aktion erforderlich“** (Badge *Kundenantwort*), **„Ungelesen“** (blauer Punkt) oder **„Warten auf Rückmeldung“**.
+   * Über **„Spalten“** im Tabellenkopf passt du sichtbare Spalten (inkl. optionaler Spalte *Erstellt am*) und deren Reihenfolge per Drag & Drop oder Hoch-/Runter-Buttons dauerhaft für dein Benutzerkonto an. Die Kennzahlenleiste zählt dabei exakt die für dich sichtbaren Tickets inkl. aktiv gewähltem Service-Center.
 2. **Ticket übernehmen & Kollisionsschutz beachten (`/tickets/{id}`):**
    * Klicke in der fixierten Schnellaktions-Fußzeile (Sticky Action Bar) unten auf **„Mir zuweisen“**.
    * Bearbeitet bereits ein Kollege dasselbe Ticket, warnt dich ein gelbes Banner (*Agent Collision Detection*) in Echtzeit.

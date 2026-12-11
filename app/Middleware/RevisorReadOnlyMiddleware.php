@@ -52,12 +52,13 @@ final class RevisorReadOnlyMiddleware implements MiddlewareInterface
             return $next($request);
         }
 
-        // Erlaube dynamische Mitarbeiter- und Genehmigungspfade (Kommentare zu Tickets, Freigaben, Feedback, Stellvertreter)
+        // Erlaube dynamische Mitarbeiter- und Genehmigungspfade (Kommentare zu Tickets, Freigaben, Feedback, Stellvertreter, persönliche UI-Präferenzen)
         if (
             preg_match('#^/tickets/\d+/comments$#', $path) === 1
             || preg_match('#^/tickets/\d+/approvals/decide$#', $path) === 1
             || preg_match('#^/feedback/[a-zA-Z0-9_-]+$#', $path) === 1
             || preg_match('#^/profile/deputies/\d+/(?:toggle|delete)$#', $path) === 1
+            || preg_match('#^/api/ui-preferences/tables/[a-z0-9_-]+(?:/reset)?$#', $path) === 1
         ) {
             return $next($request);
         }

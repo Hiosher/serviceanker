@@ -43,6 +43,7 @@ use App\Services\TemplateManagementService;
 use App\Services\TicketEmailService;
 use App\Services\TicketService;
 use App\Services\TicketTransferService;
+use App\Services\UserUiPreferenceService;
 use Throwable;
 use ValueError;
 
@@ -69,6 +70,7 @@ final readonly class TicketController
         private ?\App\Services\MacroExecutionService $macroExecutionService = null,
         private ?\App\Repositories\UserRepository $userRepository = null,
         private ?\App\Services\TicketAiAssistantService $ticketAiAssistantService = null,
+        private ?UserUiPreferenceService $uiPreferenceService = null,
     ) {}
 
     public function index(Request $request): void
@@ -79,8 +81,33 @@ final readonly class TicketController
         $typeRaw     = trim((string) $request->input('type', ''));
         $statusRaw   = trim((string) $request->input('status', ''));
         $priorityRaw = trim((string) $request->input('priority', ''));
+        $assigneeRaw = trim((string) $request->input('assignee', ''));
 
-        // Zuletzt gewählte Inline-Schnellsuche merken (Session-Persistence)
+        $statusGroup = null;
+        $statusEnum  = null;
+        if ($statusRaw === 'open' || $statusRaw === 'pending') {
+            $statusGroup = $statusRaw;
+        } elseif ($statusRaw !== '') {
+            $statusEnum = TicketStatus::tryFrom($statusRaw);
+        }
+
+        $onlyUnassigned  = false;
+        $assignedAgentId = null;
+        $selectedAssigneeFilter = '';
+        if ($canViewAll && $assigneeRaw !== '') {
+            if ($assigneeRaw === 'unassigned') {
+                $onlyUnassigned = true;
+                $selectedAssigneeFilter = 'unassigned';
+            } elseif ($assigneeRaw === 'me' && $userId > 0) {
+                $assignedAgentId = $userId;
+                $selectedAssigneeFilter = 'me';
+            } elseif (ctype_digit($assigneeRaw) && (int) $assigneeRaw > 0) {
+                $assignedAgentId = (int) $assigneeRaw;
+                $selectedAssigneeFilter = (string) $assignedAgentId;
+            }
+        }
+
+        // Zuletzt gewählte Suche merken (Session-Persistence)
         $isReset = $request->input('reset') !== null;
         if ($isReset) {
             Session::remove('ticket_last_quick_search');
@@ -103,9 +130,15 @@ final readonly class TicketController
             ? (int) $request->input('center_id')
             : null;
 
+        $roleSlug = (string) Session::get('role_slug', '');
+        $baseRole = (string) Session::get('base_role', '');
+        $hasGlobalCenterView = Session::hasPermission('service_center.view_all')
+            || in_array($baseRole, ['admin', 'revisor'], true)
+            || in_array($roleSlug, ['admin', 'revisor'], true);
+
         $userCenters = [];
         if ($this->serviceCenterService !== null) {
-            $userCenters = Session::hasPermission('service_center.view_all') || Session::get('role_slug') === 'admin'
+            $userCenters = $hasGlobalCenterView
                 ? $this->serviceCenterService->listActiveCenters()
                 : $this->serviceCenterService->getCentersForUser($userId);
         }
@@ -131,13 +164,14 @@ final readonly class TicketController
             $activityFilterRaw = '';
         }
 
-        $sortByRaw         = trim((string) $request->input('sort_by', 'updated_at'));
-        $sortOrderRaw      = trim((string) $request->input('sort_order', 'desc'));
+        $sortByRaw    = trim((string) $request->input('sort_by', 'updated_at'));
+        $sortOrderRaw = trim((string) $request->input('sort_order', 'desc'));
 
         $filter = new TicketFilterDto(
             type:            $typeRaw !== '' ? TicketType::tryFrom($typeRaw) : null,
-            status:          $statusRaw !== '' ? TicketStatus::tryFrom($statusRaw) : null,
+            status:          $statusEnum,
             priority:        $priorityRaw !== '' ? Priority::tryFrom($priorityRaw) : null,
+            assignedAgentId: $assignedAgentId,
             searchQuery:     $searchQuery !== '' ? $searchQuery : null,
             limit:           100,
             serviceCenterId: $selectedCenterId,
@@ -145,21 +179,41 @@ final readonly class TicketController
             sortOrder:       $sortOrderRaw === 'asc' ? 'asc' : 'desc',
             activityFilter:  $activityFilterRaw !== '' ? $activityFilterRaw : null,
             viewerUserId:    $userId > 0 ? $userId : null,
+            statusGroup:     $statusGroup,
+            onlyUnassigned:  $onlyUnassigned,
         );
 
         $tickets = $this->ticketService->listTicketsForUser($filter, $userId, $canViewAll);
-        $stats   = $this->ticketService->getSummaryStatsForUser($userId, $canViewAll);
+        $stats   = $this->ticketService->getSummaryStatsForUser($userId, $canViewAll, $selectedCenterId);
+        $assignableStaff = $canViewAll ? $this->ticketService->listAssignableStaff() : [];
+
+        $prefService = $this->uiPreferenceService;
+        if ($prefService === null && $this->userRepository !== null) {
+            $prefService = new UserUiPreferenceService($this->userRepository);
+        }
+        $tableContext = ['has_multiple_centers' => count($userCenters) > 1];
+        $columnDefinitions = $prefService !== null
+            ? $prefService->getColumnDefinitions(UserUiPreferenceService::TABLE_TICKETS, $tableContext)
+            : [];
+        $tablePreferences = $prefService !== null
+            ? $prefService->getTablePreferences($userId, UserUiPreferenceService::TABLE_TICKETS, $tableContext)
+            : null;
 
         View::render('tickets/index', [
-            'pageTitle'        => $canViewAll
+            'pageTitle'              => $canViewAll
                 ? Translator::trans('tickets.page_titles.index_all')
                 : Translator::trans('tickets.page_titles.index_own'),
-            'tickets'          => $tickets,
-            'stats'            => $stats,
-            'filter'           => $filter,
-            'canViewAll'       => $canViewAll,
-            'userCenters'      => $userCenters,
-            'selectedCenterId' => $selectedCenterId,
+            'tickets'                => $tickets,
+            'stats'                  => $stats,
+            'filter'                 => $filter,
+            'canViewAll'             => $canViewAll,
+            'currentUserId'          => $userId,
+            'userCenters'            => $userCenters,
+            'selectedCenterId'       => $selectedCenterId,
+            'assignableStaff'        => $assignableStaff,
+            'selectedAssigneeFilter' => $selectedAssigneeFilter,
+            'columnDefinitions'      => $columnDefinitions,
+            'tablePreferences'       => $tablePreferences,
         ]);
     }
 

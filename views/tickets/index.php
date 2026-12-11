@@ -4,190 +4,94 @@
  * @var array{total: int, open_incidents: int, open_requests: int, pending: int} $stats
  * @var \App\DTOs\TicketFilterDto $filter
  * @var bool $canViewAll
+ * @var int $currentUserId
  * @var list<\App\Models\ServiceCenter> $userCenters
  * @var int|null $selectedCenterId
+ * @var list<\App\Models\User> $assignableStaff
+ * @var string $selectedAssigneeFilter
+ * @var array<string, array{key: string, label_key: string, required: bool, default_visible: bool}> $columnDefinitions
+ * @var \App\DTOs\TablePreferencesDto|null $tablePreferences
  */
 use App\Enums\Priority;
 use App\Enums\TicketStatus;
 use App\Enums\TicketType;
 
-$userCenters = $userCenters ?? [];
-$selectedCenterId = $selectedCenterId ?? null;
+$userCenters            = $userCenters ?? [];
+$selectedCenterId       = $selectedCenterId ?? null;
+$assignableStaff        = $assignableStaff ?? [];
+$selectedAssigneeFilter = $selectedAssigneeFilter ?? '';
+$currentUserId          = $currentUserId ?? 0;
+$hasMultipleCenters     = count($userCenters) > 1;
 
-$hasActiveFilters = !empty($filter->searchQuery)
-    || !empty($filter->type)
-    || !empty($filter->status)
-    || !empty($filter->priority)
-    || !empty($selectedCenterId)
-    || (!empty($filter->sortBy) && $filter->sortBy !== 'updated_at');
+$selectedCenterObj = null;
+foreach ($userCenters as $uc) {
+    if ($selectedCenterId !== null && $uc->id === $selectedCenterId) {
+        $selectedCenterObj = $uc;
+        break;
+    }
+}
 
-$activeFiltersCount = 0;
-if (!empty($filter->searchQuery)) $activeFiltersCount++;
-if (!empty($filter->type)) $activeFiltersCount++;
-if (!empty($filter->status)) $activeFiltersCount++;
-if (!empty($filter->priority)) $activeFiltersCount++;
-if (!empty($selectedCenterId)) $activeFiltersCount++;
-if (!empty($filter->sortBy) && $filter->sortBy !== 'updated_at') $activeFiltersCount++;
+$statusFilterValue = '';
+if ($filter->status !== null) {
+    $statusFilterValue = $filter->status->value;
+} elseif ($filter->statusGroup !== null) {
+    $statusFilterValue = $filter->statusGroup;
+}
 
-$baseCenterParams = !empty($selectedCenterId) ? ['center_id' => $selectedCenterId] : [];
-$drillAllUrl = '/tickets?' . http_build_query(array_merge(['reset' => 1], $baseCenterParams));
-$drillIncidentsUrl = '/tickets?' . http_build_query(array_merge($baseCenterParams, ['type' => TicketType::INCIDENT->value]));
-$drillRequestsUrl = '/tickets?' . http_build_query(array_merge($baseCenterParams, ['type' => TicketType::SERVICE_REQUEST->value]));
-$drillPendingUrl = '/tickets?' . http_build_query(array_merge($baseCenterParams, ['activity' => 'waiting_on_others']));
-?>
-
-<!-- 1. Einheitliche Seiten-Aktionsleiste -->
-<div class="page-toolbar">
-    <div class="page-toolbar-left">
-        <span class="badge badge-neutral"><?= _e('tickets.index.count_badge', ['count' => $stats['total']]) ?></span>
-    </div>
-    <?php if (\App\Core\Session::hasPermission('ticket.create')): ?>
-        <div class="page-toolbar-right action-group">
-            <a href="/tickets/create-request" class="btn btn-outline btn-sm"><?= _e('tickets.index.btn_create_request') ?></a>
-            <a href="/tickets/create-incident" class="btn btn-primary btn-sm"><?= svg_icon('plus') ?> <?= _e('tickets.index.btn_create_incident') ?></a>
-        </div>
-    <?php endif; ?>
-</div>
-
-<!-- 2. Einzeilige Kennzahlen-Leiste mit direktem 1-Klick-Drilldown -->
-<div class="card stat-bar mb-md">
-    <a href="<?= e($drillAllUrl) ?>" class="stat-bar-item <?= (empty($filter->type) && empty($filter->activityFilter) && empty($filter->status)) ? 'active' : '' ?>" title="<?= _e('tickets.index.stat_total_title') ?>">
-        <span class="stat-bar-label"><?= _e('tickets.index.stat_total_label') ?></span>
-        <div class="stat-bar-metric">
-            <span class="stat-bar-value"><?= e($stats['total']) ?></span>
-            <span class="stat-bar-meta"><?= $canViewAll ? _e('tickets.index.stat_total_meta_all') : _e('tickets.index.stat_total_meta_mine') ?></span>
-        </div>
-    </a>
-    <div class="stat-bar-divider"></div>
-    <a href="<?= e($drillIncidentsUrl) ?>" class="stat-bar-item <?= ($filter->type === TicketType::INCIDENT) ? 'active' : '' ?>" title="<?= _e('tickets.index.stat_incidents_title') ?>">
-        <span class="stat-bar-label"><?= _e('tickets.index.stat_incidents_label') ?></span>
-        <div class="stat-bar-metric">
-            <span class="stat-bar-value stat-bar-value-danger"><?= e($stats['open_incidents']) ?></span>
-            <span class="stat-bar-meta"><?= _e('tickets.index.stat_incidents_meta') ?></span>
-        </div>
-    </a>
-    <div class="stat-bar-divider"></div>
-    <a href="<?= e($drillRequestsUrl) ?>" class="stat-bar-item <?= ($filter->type === TicketType::SERVICE_REQUEST) ? 'active' : '' ?>" title="<?= _e('tickets.index.stat_requests_title') ?>">
-        <span class="stat-bar-label"><?= _e('tickets.index.stat_requests_label') ?></span>
-        <div class="stat-bar-metric">
-            <span class="stat-bar-value stat-bar-value-primary"><?= e($stats['open_requests']) ?></span>
-            <span class="stat-bar-meta"><?= _e('tickets.index.stat_requests_meta') ?></span>
-        </div>
-    </a>
-    <div class="stat-bar-divider"></div>
-    <a href="<?= e($drillPendingUrl) ?>" class="stat-bar-item <?= ($filter->activityFilter === 'waiting_on_others') ? 'active' : '' ?>" title="<?= _e('tickets.index.stat_pending_title') ?>">
-        <span class="stat-bar-label"><?= _e('tickets.index.stat_pending_label') ?></span>
-        <div class="stat-bar-metric">
-            <span class="stat-bar-value stat-bar-value-warning"><?= e($stats['pending']) ?></span>
-            <span class="stat-bar-meta"><?= _e('tickets.index.stat_pending_meta') ?></span>
-        </div>
-    </a>
-</div>
-
-<!-- 3. Einheitliche Such- & Filterleiste -->
-<div class="card filter-card mb-md">
-    <form method="get" action="/tickets" class="filter-bar">
-        <div class="form-group filter-field-search">
-            <label for="filter-q"><?= _e('tickets.index.filter_search_label') ?></label>
-            <input type="text" id="filter-q" name="q" class="form-control form-control-sm"
-                   value="<?= e($filter->searchQuery ?? '') ?>"
-                   placeholder="<?= _e('tickets.index.filter_search_placeholder') ?>">
-        </div>
-
-        <?php if (!empty($userCenters) && count($userCenters) > 1): ?>
-            <div class="form-group filter-field">
-                <label for="filter-center"><?= _e('tickets.index.filter_center_label') ?></label>
-                <select id="filter-center" name="center_id" class="form-control form-control-sm" data-submit-on-change="true">
-                    <option value=""><?= _e('tickets.index.filter_center_all') ?></option>
-                    <?php foreach ($userCenters as $uc): ?>
-                        <option value="<?= e($uc->id) ?>" <?= ($selectedCenterId === $uc->id) ? 'selected' : '' ?>>
-                            <?= e($uc->name) ?> (<?= e($uc->codePrefix) ?>)<?= $uc->isConfidential ? _e('tickets.common.confidential_suffix') : '' ?>
-                        </option>
-                    <?php endforeach; ?>
-                </select>
-            </div>
-        <?php endif; ?>
-
-        <div class="form-group filter-field">
-            <label for="filter-type"><?= _e('tickets.index.filter_type_label') ?></label>
-            <select id="filter-type" name="type" class="form-control form-control-sm" data-submit-on-change="true">
-                <option value=""><?= _e('tickets.index.filter_type_all') ?></option>
-                <?php foreach ([TicketType::INCIDENT, TicketType::SERVICE_REQUEST] as $t): ?>
-                    <option value="<?= e($t->value) ?>" <?= $filter->type === $t ? 'selected' : '' ?>>
-                        <?= e($t->label()) ?>
-                    </option>
-                <?php endforeach; ?>
-            </select>
-        </div>
-
-        <div class="form-group filter-field">
-            <label for="filter-status"><?= _e('tickets.index.filter_status_label') ?></label>
-            <select id="filter-status" name="status" class="form-control form-control-sm" data-submit-on-change="true">
-                <option value=""><?= _e('tickets.index.filter_status_all') ?></option>
-                <?php foreach (TicketStatus::cases() as $s): ?>
-                    <option value="<?= e($s->value) ?>" <?= $filter->status === $s ? 'selected' : '' ?>>
-                        <?= e($s->label()) ?>
-                    </option>
-                <?php endforeach; ?>
-            </select>
-        </div>
-
-        <div class="form-group filter-field">
-            <label for="filter-priority"><?= _e('tickets.index.filter_priority_label') ?></label>
-            <select id="filter-priority" name="priority" class="form-control form-control-sm" data-submit-on-change="true">
-                <option value=""><?= _e('tickets.index.filter_priority_all') ?></option>
-                <?php foreach (Priority::cases() as $p): ?>
-                    <option value="<?= e($p->value) ?>" <?= $filter->priority === $p ? 'selected' : '' ?>>
-                        <?= e($p->label()) ?>
-                    </option>
-                <?php endforeach; ?>
-            </select>
-        </div>
-
-        <div class="form-group filter-field">
-            <label for="filter-sort"><?= _e('tickets.index.filter_sort_label') ?></label>
-            <select id="filter-sort" name="sort_by" class="form-control form-control-sm" data-submit-on-change="true">
-                <option value="updated_at" <?= ($filter->sortBy ?? 'updated_at') === 'updated_at' ? 'selected' : '' ?>><?= _e('tickets.index.sort_updated_at') ?></option>
-                <option value="created_at" <?= ($filter->sortBy ?? '') === 'created_at' ? 'selected' : '' ?>><?= _e('tickets.index.sort_created_at') ?></option>
-                <option value="priority" <?= ($filter->sortBy ?? '') === 'priority' ? 'selected' : '' ?>><?= _e('tickets.index.sort_priority') ?></option>
-                <option value="due_date" <?= ($filter->sortBy ?? '') === 'due_date' ? 'selected' : '' ?>><?= _e('tickets.index.sort_due_date') ?></option>
-                <option value="number" <?= ($filter->sortBy ?? '') === 'number' ? 'selected' : '' ?>><?= _e('tickets.index.sort_number') ?></option>
-            </select>
-        </div>
-
-        <?php if (!empty($filter->activityFilter)): ?>
-            <input type="hidden" name="activity" value="<?= e($filter->activityFilter) ?>">
-        <?php endif; ?>
-
-        <div class="filter-actions">
-            <button type="submit" class="btn btn-secondary btn-sm"><?= svg_icon('search') ?> <?= _e('tickets.index.btn_filter') ?></button>
-            <?php if ($hasActiveFilters): ?>
-                <a href="/tickets?reset=1" class="btn btn-outline btn-sm"><?= _e('tickets.index.btn_reset') ?></a>
-            <?php endif; ?>
-        </div>
-    </form>
-</div>
-
-<?php
+// Aktuelle Query-Parameter als gemeinsame Basis für Suche, Sortierung, Filter-Popovers und Chips
 $currentParams = [];
-if (!empty($selectedCenterId)) $currentParams['center_id'] = $selectedCenterId;
-if (!empty($filter->type)) $currentParams['type'] = $filter->type->value;
-if (!empty($filter->status)) $currentParams['status'] = $filter->status->value;
-if (!empty($filter->priority)) $currentParams['priority'] = $filter->priority->value;
-if (!empty($filter->searchQuery)) $currentParams['q'] = $filter->searchQuery;
-if (!empty($filter->sortBy)) $currentParams['sort_by'] = $filter->sortBy;
-if (!empty($filter->sortOrder)) $currentParams['sort_order'] = $filter->sortOrder;
+if ($selectedCenterId !== null) {
+    $currentParams['center_id'] = $selectedCenterId;
+}
+if ($filter->type !== null) {
+    $currentParams['type'] = $filter->type->value;
+}
+if ($statusFilterValue !== '') {
+    $currentParams['status'] = $statusFilterValue;
+}
+if ($filter->priority !== null) {
+    $currentParams['priority'] = $filter->priority->value;
+}
+if ($selectedAssigneeFilter !== '') {
+    $currentParams['assignee'] = $selectedAssigneeFilter;
+}
+if (!empty($filter->searchQuery)) {
+    $currentParams['q'] = $filter->searchQuery;
+}
+if (!empty($filter->sortBy) && $filter->sortBy !== 'updated_at') {
+    $currentParams['sort_by'] = $filter->sortBy;
+}
+if (!empty($filter->sortOrder) && strtolower($filter->sortOrder) !== 'desc') {
+    $currentParams['sort_order'] = $filter->sortOrder;
+} elseif (!empty($filter->sortBy) && $filter->sortBy !== 'updated_at') {
+    $currentParams['sort_order'] = $filter->sortOrder;
+}
+if (!empty($filter->activityFilter)) {
+    $currentParams['activity'] = $filter->activityFilter;
+}
 
-$currentParamsWithoutActivity = $currentParams;
-if (!empty($filter->activityFilter)) $currentParams['activity'] = $filter->activityFilter;
-
-$searchBaseParams = $currentParams;
-unset($searchBaseParams['q']);
-
-// Helper für klickbare Tabellen-Sortierung
-$buildSortUrl = function(string $column) use ($currentParams, $filter): string {
+/**
+ * Erzeugt eine Ziel-URL unter Beibehaltung aller übrigen Filter.
+ * Leere Werte für 'q' oder 'activity' bleiben explizit in der Query, damit die Session-Persistenz geleert wird.
+ *
+ * @param array<string, mixed> $overrides
+ */
+$buildFilterUrl = static function (array $overrides) use ($currentParams): string {
     $params = $currentParams;
-    $currentSort = $filter->sortBy ?? 'updated_at';
+    foreach ($overrides as $key => $val) {
+        if ($val === null || ($val === '' && !in_array($key, ['q', 'activity'], true))) {
+            unset($params[$key]);
+        } else {
+            $params[$key] = $val;
+        }
+    }
+    $query = http_build_query($params);
+    return $query !== '' ? '/tickets?' . $query : '/tickets';
+};
+
+$buildSortUrl = static function (string $column) use ($currentParams, $filter): string {
+    $params       = $currentParams;
+    $currentSort  = $filter->sortBy ?? 'updated_at';
     $currentOrder = strtolower($filter->sortOrder ?? 'desc');
 
     if ($currentSort === $column) {
@@ -198,118 +102,676 @@ $buildSortUrl = function(string $column) use ($currentParams, $filter): string {
     $params['sort_by'] = $column;
     return '/tickets?' . http_build_query($params);
 };
+
+// Suchformular-Hidden-Felder (alle Filter außer 'q')
+$searchHiddenParams = $currentParams;
+unset($searchHiddenParams['q']);
+
+// Stat-Bar 1-Klick-Drilldowns (exakt 1:1 zu den angezeigten Kachel-Zahlen, mit aktivem Center-Scope)
+$baseCenterParams  = $selectedCenterId !== null ? ['center_id' => $selectedCenterId] : [];
+$drillAllUrl       = '/tickets?' . http_build_query(array_merge(['reset' => 1], $baseCenterParams));
+$drillIncidentsUrl = '/tickets?' . http_build_query(array_merge($baseCenterParams, [
+    'type'     => TicketType::INCIDENT->value,
+    'status'   => 'open',
+    'activity' => '',
+    'q'        => '',
+]));
+$drillRequestsUrl  = '/tickets?' . http_build_query(array_merge($baseCenterParams, [
+    'type'     => TicketType::SERVICE_REQUEST->value,
+    'status'   => 'open',
+    'activity' => '',
+    'q'        => '',
+]));
+$drillPendingUrl   = '/tickets?' . http_build_query(array_merge($baseCenterParams, [
+    'status'   => 'pending',
+    'activity' => '',
+    'q'        => '',
+]));
+
+$isStatAllActive = $filter->type === null
+    && $filter->status === null
+    && $filter->statusGroup === null
+    && $filter->priority === null
+    && empty($filter->activityFilter)
+    && empty($filter->searchQuery)
+    && $selectedAssigneeFilter === '';
+$isStatIncidentsActive = $filter->type === TicketType::INCIDENT
+    && $filter->statusGroup === 'open'
+    && empty($filter->activityFilter);
+$isStatRequestsActive = $filter->type === TicketType::SERVICE_REQUEST
+    && $filter->statusGroup === 'open'
+    && empty($filter->activityFilter);
+$isStatPendingActive = $filter->statusGroup === 'pending'
+    && $filter->type === null
+    && empty($filter->activityFilter);
+
+// Aktive Filter-Chips zusammenstellen (bleiben auch sichtbar, falls die jeweilige Spalte ausgeblendet ist)
+$activeFilterChips = [];
+if (!empty($filter->searchQuery)) {
+    $activeFilterChips[] = [
+        'label'     => __('tickets.index.chip_search'),
+        'value'     => $filter->searchQuery,
+        'removeUrl' => $buildFilterUrl(['q' => '']),
+        'isSearch'  => true,
+    ];
+}
+if ($selectedCenterId !== null) {
+    $centerLabel = $selectedCenterObj !== null
+        ? $selectedCenterObj->name
+        : ('#' . $selectedCenterId);
+    $activeFilterChips[] = [
+        'label'     => __('tickets.index.col_service_center'),
+        'value'     => $centerLabel,
+        'removeUrl' => $buildFilterUrl(['center_id' => null]),
+        'isSearch'  => false,
+    ];
+}
+if ($filter->type !== null) {
+    $activeFilterChips[] = [
+        'label'     => __('tickets.index.th_type'),
+        'value'     => $filter->type->label(),
+        'removeUrl' => $buildFilterUrl(['type' => null]),
+        'isSearch'  => false,
+    ];
+}
+if ($filter->priority !== null) {
+    $activeFilterChips[] = [
+        'label'     => __('tickets.index.th_priority'),
+        'value'     => $filter->priority->label(),
+        'removeUrl' => $buildFilterUrl(['priority' => null]),
+        'isSearch'  => false,
+    ];
+}
+if ($filter->status !== null) {
+    $activeFilterChips[] = [
+        'label'     => __('tickets.index.filter_status_label'),
+        'value'     => $filter->status->label(),
+        'removeUrl' => $buildFilterUrl(['status' => null]),
+        'isSearch'  => false,
+    ];
+} elseif ($filter->statusGroup === 'open') {
+    $activeFilterChips[] = [
+        'label'     => __('tickets.index.filter_status_label'),
+        'value'     => __('tickets.index.filter_status_open_group'),
+        'removeUrl' => $buildFilterUrl(['status' => null]),
+        'isSearch'  => false,
+    ];
+} elseif ($filter->statusGroup === 'pending') {
+    $activeFilterChips[] = [
+        'label'     => __('tickets.index.filter_status_label'),
+        'value'     => __('tickets.index.filter_status_pending_group'),
+        'removeUrl' => $buildFilterUrl(['status' => null]),
+        'isSearch'  => false,
+    ];
+}
+if ($selectedAssigneeFilter !== '') {
+    $assigneeChipValue = match ($selectedAssigneeFilter) {
+        'me'         => __('tickets.index.filter_assignee_me'),
+        'unassigned' => __('tickets.index.filter_assignee_unassigned'),
+        default      => '#' . $selectedAssigneeFilter,
+    };
+    if (ctype_digit($selectedAssigneeFilter)) {
+        foreach ($assignableStaff as $staff) {
+            if ($staff->id === (int) $selectedAssigneeFilter) {
+                $assigneeChipValue = $staff->fullName();
+                break;
+            }
+        }
+    }
+    $activeFilterChips[] = [
+        'label'     => __('tickets.index.th_assignee'),
+        'value'     => $assigneeChipValue,
+        'removeUrl' => $buildFilterUrl(['assignee' => null]),
+        'isSearch'  => false,
+    ];
+}
+
+// Spalten-Definitionen & gespeicherte Benutzer-Konfiguration (Zero-FOUC Server-Side-Rendering)
+$columnDefinitions = $columnDefinitions ?? [
+    'number'         => ['key' => 'number', 'label_key' => 'tickets.index.col_number', 'required' => true, 'default_visible' => true],
+    'service_center' => ['key' => 'service_center', 'label_key' => 'tickets.index.col_service_center', 'required' => false, 'default_visible' => $hasMultipleCenters],
+    'type'           => ['key' => 'type', 'label_key' => 'tickets.index.th_type', 'required' => false, 'default_visible' => true],
+    'subject'        => ['key' => 'subject', 'label_key' => 'tickets.index.th_subject_category', 'required' => true, 'default_visible' => true],
+    'priority'       => ['key' => 'priority', 'label_key' => 'tickets.index.th_priority', 'required' => false, 'default_visible' => true],
+    'status'         => ['key' => 'status', 'label_key' => 'tickets.index.th_status_activity', 'required' => false, 'default_visible' => true],
+    'due_date'       => ['key' => 'due_date', 'label_key' => 'tickets.index.th_due', 'required' => false, 'default_visible' => true],
+    'requester'      => ['key' => 'requester', 'label_key' => 'tickets.index.th_requester', 'required' => false, 'default_visible' => true],
+    'assignee'       => ['key' => 'assignee', 'label_key' => 'tickets.index.th_assignee', 'required' => false, 'default_visible' => true],
+    'created_at'     => ['key' => 'created_at', 'label_key' => 'tickets.index.col_created_at', 'required' => false, 'default_visible' => false],
+    'updated_at'     => ['key' => 'updated_at', 'label_key' => 'tickets.index.th_updated', 'required' => false, 'default_visible' => true],
+    'actions'        => ['key' => 'actions', 'label_key' => 'tickets.index.th_action', 'required' => false, 'default_visible' => true],
+];
+
+$columnOrder = $tablePreferences !== null
+    ? $tablePreferences->order
+    : array_keys($columnDefinitions);
+
+$visibleColumns = $tablePreferences !== null
+    ? $tablePreferences->visible
+    : array_values(array_keys(array_filter(
+        $columnDefinitions,
+        static fn(array $def): bool => $def['required'] || $def['default_visible']
+    )));
+
+$visibleColumnSet  = array_flip($visibleColumns);
+$visibleColCount   = max(1, count($visibleColumns));
+$totalMetaLabel    = $selectedCenterObj !== null
+    ? $selectedCenterObj->name
+    : ($canViewAll ? __('tickets.index.stat_total_meta_all') : __('tickets.index.stat_total_meta_mine'));
 ?>
 
-<!-- Quick-Filter & Direkte Inline-Schnellsuche -->
-<div class="activity-quick-filters mb-md" style="display:flex;gap:0.75rem;flex-wrap:wrap;align-items:center;justify-content:space-between;">
-    <div style="display:flex;gap:0.5rem;flex-wrap:wrap;align-items:center;">
-        <span class="text-muted" style="font-size:0.85rem;font-weight:600;margin-right:0.25rem;"><?= _e('tickets.index.view_label') ?></span>
-        <a href="/tickets?<?= http_build_query(array_merge($currentParamsWithoutActivity, ['activity' => ''])) ?>" 
-           class="btn btn-sm <?= empty($filter->activityFilter) ? 'btn-primary' : 'btn-outline' ?>"
-           title="<?= _e('tickets.index.view_all_title') ?>">
-            <?= _e('tickets.index.view_all') ?>
-        </a>
-        <a href="/tickets?<?= http_build_query(array_merge($currentParamsWithoutActivity, ['activity' => 'needs_attention'])) ?>" 
-           class="btn btn-sm <?= $filter->activityFilter === 'needs_attention' ? 'btn-primary' : 'btn-outline' ?>"
-           title="<?= _e('tickets.index.view_needs_attention_title') ?>">
-            <?= \App\Core\IconHelper::render('zap', ['style' => 'width:13px;height:13px;vertical-align:-2px;margin-right:4px;']) ?><?= _e('tickets.index.view_needs_attention') ?>
-        </a>
-        <a href="/tickets?<?= http_build_query(array_merge($currentParamsWithoutActivity, ['activity' => 'waiting_on_others'])) ?>" 
-           class="btn btn-sm <?= $filter->activityFilter === 'waiting_on_others' ? 'btn-primary' : 'btn-outline' ?>"
-           title="<?= _e('tickets.index.view_waiting_title') ?>">
-            <?= \App\Core\IconHelper::render('hourglass', ['style' => 'width:13px;height:13px;vertical-align:-2px;margin-right:4px;']) ?><?= _e('tickets.index.view_waiting') ?>
-        </a>
-        <a href="/tickets?<?= http_build_query(array_merge($currentParamsWithoutActivity, ['activity' => 'unread'])) ?>" 
-           class="btn btn-sm <?= $filter->activityFilter === 'unread' ? 'btn-primary' : 'btn-outline' ?>"
-           title="<?= _e('tickets.index.view_unread_title') ?>">
-            <?= \App\Core\IconHelper::render('inbox', ['style' => 'width:13px;height:13px;vertical-align:-2px;margin-right:4px;']) ?><?= _e('tickets.index.view_unread') ?>
-        </a>
+<!-- 1. Einheitliche Seiten-Aktionsleiste mit zusammengeführter Suche links & Hauptaktionen rechts -->
+<div class="page-toolbar">
+    <div class="page-toolbar-left">
+        <form method="get" action="/tickets" class="ticket-toolbar-search" role="search">
+            <?php foreach ($searchHiddenParams as $key => $val): ?>
+                <input type="hidden" name="<?= e($key) ?>" value="<?= e((string) $val) ?>">
+            <?php endforeach; ?>
+            <div class="ticket-search-wrapper">
+                <span class="ticket-search-icon" aria-hidden="true">
+                    <?= svg_icon('search') ?>
+                </span>
+                <input type="text"
+                       id="ticket-search-input"
+                       name="q"
+                       class="form-control form-control-sm ticket-search-input"
+                       value="<?= e($filter->searchQuery ?? '') ?>"
+                       placeholder="<?= _e('tickets.index.search_placeholder') ?>"
+                       autocomplete="off"
+                       aria-label="<?= _e('tickets.index.search_aria') ?>"
+                       list="recent-ticket-searches">
+                <datalist id="recent-ticket-searches"></datalist>
+                <?php if (!empty($filter->searchQuery)): ?>
+                    <a href="<?= e($buildFilterUrl(['q' => ''])) ?>"
+                       class="ticket-search-clear"
+                       title="<?= _e('tickets.index.quick_search_clear_title') ?>"
+                       aria-label="<?= _e('tickets.index.quick_search_clear_title') ?>">
+                        <?= svg_icon('x') ?>
+                    </a>
+                <?php else: ?>
+                    <kbd class="ticket-search-kbd" aria-hidden="true">/</kbd>
+                <?php endif; ?>
+            </div>
+            <button type="submit" class="btn btn-secondary btn-sm ticket-search-submit">
+                <?= svg_icon('search') ?>
+                <span><?= _e('tickets.index.btn_search') ?></span>
+            </button>
+        </form>
     </div>
 
-    <!-- Inline-Schnellsuche direkt über der Tabelle -->
-    <form method="get" action="/tickets" class="table-inline-search" style="margin-left:auto;">
-        <?php foreach ($searchBaseParams as $key => $val): ?>
-            <input type="hidden" name="<?= e($key) ?>" value="<?= e((string) $val) ?>">
-        <?php endforeach; ?>
-        <div class="inline-search-input-wrapper">
-            <span class="inline-search-icon">
-                <?= \App\Core\IconHelper::render('search', ['style' => 'width:13px;height:13px;color:var(--text-muted);']) ?>
-            </span>
-            <input type="text" name="q" id="table-quick-search-input" class="inline-search-input"
-                   placeholder="<?= _e('tickets.index.quick_search_placeholder') ?>" value="<?= e($filter->searchQuery ?? '') ?>"
-                   autocomplete="off" aria-label="<?= _e('tickets.index.quick_search_aria') ?>"
-                   list="recent-ticket-searches">
-            <datalist id="recent-ticket-searches"></datalist>
-            <?php if (!empty($filter->searchQuery)): ?>
-                <a href="/tickets?<?= http_build_query(array_merge($searchBaseParams, ['q' => ''])) ?>"
-                   class="inline-search-clear" title="<?= _e('tickets.index.quick_search_reset_title') ?>">&times;</a>
-            <?php endif; ?>
+    <?php if (\App\Core\Session::hasPermission('ticket.create')): ?>
+        <div class="page-toolbar-right action-group">
+            <a href="/tickets/create-request" class="btn btn-outline btn-sm"><?= _e('tickets.index.btn_create_request') ?></a>
+            <a href="/tickets/create-incident" class="btn btn-primary btn-sm"><?= svg_icon('plus') ?> <?= _e('tickets.index.btn_create_incident') ?></a>
         </div>
-    </form>
+    <?php endif; ?>
 </div>
 
-<!-- 3. Haupt-Tabelle mit Click-to-Sort, Zeilen-Navigation & Dringlichkeitsindikator -->
-<section class="card">
-    <div class="card-header flex-between">
-        <div style="display:flex;align-items:center;gap:0.75rem;flex-wrap:wrap;">
-            <span class="badge badge-neutral"><?= _e('tickets.index.count_badge', ['count' => count($tickets)]) ?></span>
-            <?php if (!empty($filter->searchQuery)): ?>
-                <span class="text-muted" style="font-size:0.85rem;display:inline-flex;align-items:center;gap:0.4rem;">
-                    <?= _e('tickets.index.active_search_label') ?> <strong>&ldquo;<?= e($filter->searchQuery) ?>&rdquo;</strong>
-                    <a href="/tickets?<?= http_build_query(array_merge($searchBaseParams, ['q' => ''])) ?>"
-                       class="inline-search-clear" style="position:static;font-size:1.05rem;" title="<?= _e('tickets.index.quick_search_clear_title') ?>">&times;</a>
-                </span>
-            <?php endif; ?>
+<!-- 2. Einzeilige Kennzahlen-Leiste (sichtbarkeits- & center-konform mit 1:1-Drilldown) -->
+<div class="card stat-bar mb-md">
+    <a href="<?= e($drillAllUrl) ?>" class="stat-bar-item<?= $isStatAllActive ? ' active' : '' ?>" title="<?= _e('tickets.index.stat_total_title') ?>">
+        <span class="stat-bar-label"><?= _e('tickets.index.stat_total_label') ?></span>
+        <div class="stat-bar-metric">
+            <span class="stat-bar-value"><?= e($stats['total']) ?></span>
+            <span class="stat-bar-meta"><?= e($totalMetaLabel) ?></span>
+        </div>
+    </a>
+    <div class="stat-bar-divider"></div>
+    <a href="<?= e($drillIncidentsUrl) ?>" class="stat-bar-item<?= $isStatIncidentsActive ? ' active' : '' ?>" title="<?= _e('tickets.index.stat_incidents_title') ?>">
+        <span class="stat-bar-label"><?= _e('tickets.index.stat_incidents_label') ?></span>
+        <div class="stat-bar-metric">
+            <span class="stat-bar-value stat-bar-value-danger"><?= e($stats['open_incidents']) ?></span>
+            <span class="stat-bar-meta"><?= _e('tickets.index.stat_incidents_meta') ?></span>
+        </div>
+    </a>
+    <div class="stat-bar-divider"></div>
+    <a href="<?= e($drillRequestsUrl) ?>" class="stat-bar-item<?= $isStatRequestsActive ? ' active' : '' ?>" title="<?= _e('tickets.index.stat_requests_title') ?>">
+        <span class="stat-bar-label"><?= _e('tickets.index.stat_requests_label') ?></span>
+        <div class="stat-bar-metric">
+            <span class="stat-bar-value stat-bar-value-primary"><?= e($stats['open_requests']) ?></span>
+            <span class="stat-bar-meta"><?= _e('tickets.index.stat_requests_meta') ?></span>
+        </div>
+    </a>
+    <div class="stat-bar-divider"></div>
+    <a href="<?= e($drillPendingUrl) ?>" class="stat-bar-item<?= $isStatPendingActive ? ' active' : '' ?>" title="<?= _e('tickets.index.stat_pending_title') ?>">
+        <span class="stat-bar-label"><?= _e('tickets.index.stat_pending_label') ?></span>
+        <div class="stat-bar-metric">
+            <span class="stat-bar-value stat-bar-value-warning"><?= e($stats['pending']) ?></span>
+            <span class="stat-bar-meta"><?= _e('tickets.index.stat_pending_meta') ?></span>
+        </div>
+    </a>
+</div>
+
+<!-- 3. Ticket-Tabelle mit integrierter Ansichts-/Spalten-Leiste, aktiven Filter-Chips & Spaltenkopf-Filtern -->
+<section class="card ticket-list-card">
+    <div class="card-header ticket-table-toolbar">
+        <nav class="ticket-view-tabs" aria-label="<?= _e('tickets.index.view_aria') ?>">
+            <a href="<?= e($buildFilterUrl(['activity' => ''])) ?>"
+               class="ticket-view-tab<?= empty($filter->activityFilter) ? ' is-active' : '' ?>"
+               title="<?= _e('tickets.index.view_all_title') ?>">
+                <?= _e('tickets.index.view_all') ?>
+            </a>
+            <a href="<?= e($buildFilterUrl(['activity' => 'needs_attention'])) ?>"
+               class="ticket-view-tab<?= $filter->activityFilter === 'needs_attention' ? ' is-active' : '' ?>"
+               title="<?= _e('tickets.index.view_needs_attention_title') ?>">
+                <?= svg_icon('zap') ?>
+                <span><?= _e('tickets.index.view_needs_attention') ?></span>
+            </a>
+            <a href="<?= e($buildFilterUrl(['activity' => 'waiting_on_others'])) ?>"
+               class="ticket-view-tab<?= $filter->activityFilter === 'waiting_on_others' ? ' is-active' : '' ?>"
+               title="<?= _e('tickets.index.view_waiting_title') ?>">
+                <?= svg_icon('hourglass') ?>
+                <span><?= _e('tickets.index.view_waiting') ?></span>
+            </a>
+            <a href="<?= e($buildFilterUrl(['activity' => 'unread'])) ?>"
+               class="ticket-view-tab<?= $filter->activityFilter === 'unread' ? ' is-active' : '' ?>"
+               title="<?= _e('tickets.index.view_unread_title') ?>">
+                <?= svg_icon('inbox') ?>
+                <span><?= _e('tickets.index.view_unread') ?></span>
+            </a>
+        </nav>
+
+        <div class="ticket-table-toolbar-right">
+            <div class="ticket-columns-picker"
+                 data-columns-picker
+                 data-table-key="tickets"
+                 data-save-url="/api/ui-preferences/tables/tickets"
+                 data-reset-url="/api/ui-preferences/tables/tickets/reset">
+                <button type="button"
+                        class="btn btn-outline btn-sm ticket-columns-trigger"
+                        data-columns-trigger
+                        aria-haspopup="dialog"
+                        aria-expanded="false">
+                    <?= svg_icon('columns') ?>
+                    <span><?= _e('tickets.index.btn_columns') ?></span>
+                </button>
+                <div class="ticket-popover ticket-columns-popover"
+                     data-columns-popover
+                     hidden
+                     role="dialog"
+                     aria-label="<?= _e('tickets.index.columns_popover_aria') ?>">
+                    <div class="ticket-popover-header">
+                        <span class="ticket-popover-title"><?= _e('tickets.index.columns_popover_title') ?></span>
+                        <button type="button" class="btn btn-link btn-xs ticket-columns-reset" data-columns-reset>
+                            <?= svg_icon('rotate-ccw') ?>
+                            <span><?= _e('tickets.index.columns_reset') ?></span>
+                        </button>
+                    </div>
+                    <p class="ticket-columns-hint"><?= _e('tickets.index.columns_reorder_hint') ?></p>
+                    <ul class="ticket-columns-list" data-columns-list>
+                        <?php foreach ($columnOrder as $colKey): ?>
+                            <?php
+                            if (!isset($columnDefinitions[$colKey])) {
+                                continue;
+                            }
+                            $colDef = $columnDefinitions[$colKey];
+                            $isVis  = isset($visibleColumnSet[$colKey]);
+                            $isReq  = (bool) $colDef['required'];
+                            ?>
+                            <li class="ticket-column-item<?= $isReq ? ' is-required' : '' ?>"
+                                draggable="true"
+                                data-col-item="<?= e($colKey) ?>"
+                                data-col-required="<?= $isReq ? '1' : '0' ?>">
+                                <span class="ticket-column-drag" title="<?= _e('tickets.index.columns_drag_title') ?>" aria-hidden="true">
+                                    <?= svg_icon('grip-vertical') ?>
+                                </span>
+                                <label class="ticket-column-toggle">
+                                    <input type="checkbox"
+                                           data-col-checkbox="<?= e($colKey) ?>"
+                                           <?= $isVis ? 'checked' : '' ?>
+                                           <?= $isReq ? 'disabled' : '' ?>>
+                                    <span class="ticket-column-label"><?= _e($colDef['label_key']) ?></span>
+                                    <?php if ($isReq): ?>
+                                        <span class="ticket-column-req-tag"><?= _e('tickets.index.columns_required_tag') ?></span>
+                                    <?php endif; ?>
+                                </label>
+                                <span class="ticket-column-move-btns">
+                                    <button type="button"
+                                            class="ticket-col-move-btn"
+                                            data-col-move="up"
+                                            title="<?= _e('tickets.index.columns_move_up') ?>"
+                                            aria-label="<?= _e('tickets.index.columns_move_up_aria', ['column' => __($colDef['label_key'])]) ?>">
+                                        <?= svg_icon('chevron-up') ?>
+                                    </button>
+                                    <button type="button"
+                                            class="ticket-col-move-btn"
+                                            data-col-move="down"
+                                            title="<?= _e('tickets.index.columns_move_down') ?>"
+                                            aria-label="<?= _e('tickets.index.columns_move_down_aria', ['column' => __($colDef['label_key'])]) ?>">
+                                        <?= svg_icon('chevron-down') ?>
+                                    </button>
+                                </span>
+                            </li>
+                        <?php endforeach; ?>
+                    </ul>
+                </div>
+            </div>
         </div>
     </div>
 
+    <?php if ($activeFilterChips !== []): ?>
+        <div class="ticket-active-filters" role="region" aria-label="<?= _e('tickets.index.active_filters_aria') ?>">
+            <div class="ticket-filter-chips">
+                <?php foreach ($activeFilterChips as $chip): ?>
+                    <a href="<?= e($chip['removeUrl']) ?>"
+                       class="ticket-filter-chip<?= $chip['isSearch'] ? ' ticket-filter-chip-search' : '' ?>"
+                       title="<?= _e('tickets.index.chip_remove_title', ['label' => $chip['label']]) ?>">
+                        <span class="ticket-filter-chip-label"><?= e($chip['label']) ?>:</span>
+                        <span class="ticket-filter-chip-value"><?= e($chip['value']) ?></span>
+                        <span class="ticket-filter-chip-x" aria-hidden="true"><?= svg_icon('x') ?></span>
+                    </a>
+                <?php endforeach; ?>
+            </div>
+            <a href="/tickets?reset=1" class="btn btn-outline btn-xs ticket-filter-reset-all">
+                <?= svg_icon('rotate-ccw') ?>
+                <span><?= _e('tickets.index.btn_reset_all') ?></span>
+            </a>
+        </div>
+    <?php endif; ?>
+
     <div class="table-responsive">
-        <table class="table table-hover ticket-table-main">
+        <table class="table table-hover ticket-table-main" data-ticket-table>
             <thead>
                 <tr>
-                    <th class="th-sortable">
-                        <a href="<?= e($buildSortUrl('number')) ?>" class="th-sort-link <?= ($filter->sortBy === 'number') ? 'active' : '' ?>" title="<?= _e('tickets.index.th_number_sort_title') ?>">
-                            <?= _e('tickets.index.th_number_center') ?>
-                            <span class="sort-indicator"><?= ($filter->sortBy === 'number') ? ($filter->sortOrder === 'asc' ? svg_icon('arrow-up') : svg_icon('arrow-down')) : svg_icon('chevrons-up-down') ?></span>
-                        </a>
-                    </th>
-                    <th><?= _e('tickets.index.th_type') ?></th>
-                    <th><?= _e('tickets.index.th_subject_category') ?></th>
-                    <th class="th-sortable">
-                        <a href="<?= e($buildSortUrl('priority')) ?>" class="th-sort-link <?= ($filter->sortBy === 'priority') ? 'active' : '' ?>" title="<?= _e('tickets.index.th_priority_sort_title') ?>">
-                            <?= _e('tickets.index.th_priority') ?>
-                            <span class="sort-indicator"><?= ($filter->sortBy === 'priority') ? ($filter->sortOrder === 'asc' ? svg_icon('arrow-up') : svg_icon('arrow-down')) : svg_icon('chevrons-up-down') ?></span>
-                        </a>
-                    </th>
-                    <th class="th-sortable">
-                        <a href="<?= e($buildSortUrl('status')) ?>" class="th-sort-link <?= ($filter->sortBy === 'status') ? 'active' : '' ?>" title="<?= _e('tickets.index.th_status_sort_title') ?>">
-                            <?= _e('tickets.index.th_status_activity') ?>
-                            <span class="sort-indicator"><?= ($filter->sortBy === 'status') ? ($filter->sortOrder === 'asc' ? svg_icon('arrow-up') : svg_icon('arrow-down')) : svg_icon('chevrons-up-down') ?></span>
-                        </a>
-                    </th>
-                    <th class="th-sortable">
-                        <a href="<?= e($buildSortUrl('due_date')) ?>" class="th-sort-link <?= ($filter->sortBy === 'due_date') ? 'active' : '' ?>" title="<?= _e('tickets.index.th_due_sort_title') ?>">
-                            <?= _e('tickets.index.th_due') ?>
-                            <span class="sort-indicator"><?= ($filter->sortBy === 'due_date') ? ($filter->sortOrder === 'asc' ? svg_icon('arrow-up') : svg_icon('arrow-down')) : svg_icon('chevrons-up-down') ?></span>
-                        </a>
-                    </th>
-                    <th><?= _e('tickets.index.th_requester') ?></th>
-                    <th><?= _e('tickets.index.th_assignee') ?></th>
-                    <th class="th-sortable">
-                        <a href="<?= e($buildSortUrl('updated_at')) ?>" class="th-sort-link <?= ($filter->sortBy === 'updated_at' || empty($filter->sortBy)) ? 'active' : '' ?>" title="<?= _e('tickets.index.th_updated_sort_title') ?>">
-                            <?= _e('tickets.index.th_updated') ?>
-                            <span class="sort-indicator"><?= ($filter->sortBy === 'updated_at' || empty($filter->sortBy)) ? ($filter->sortOrder === 'asc' ? svg_icon('arrow-up') : svg_icon('arrow-down')) : svg_icon('chevrons-up-down') ?></span>
-                        </a>
-                    </th>
-                    <th><?= _e('tickets.index.th_action') ?></th>
+                    <?php foreach ($columnOrder as $colKey): ?>
+                        <?php
+                        if (!isset($columnDefinitions[$colKey])) {
+                            continue;
+                        }
+                        $hiddenClass = isset($visibleColumnSet[$colKey]) ? '' : ' ticket-col-hidden';
+                        $sortBy      = $filter->sortBy ?? 'updated_at';
+                        $sortOrder   = strtolower($filter->sortOrder ?? 'desc');
+                        ?>
+
+                        <?php if ($colKey === 'number'): ?>
+                            <th class="th-sortable<?= $hiddenClass ?>" data-col="number">
+                                <a href="<?= e($buildSortUrl('number')) ?>"
+                                   class="th-sort-link<?= $sortBy === 'number' ? ' active' : '' ?>"
+                                   title="<?= _e('tickets.index.th_number_sort_title') ?>">
+                                    <span><?= _e('tickets.index.col_number') ?></span>
+                                    <span class="sort-indicator"><?= $sortBy === 'number' ? ($sortOrder === 'asc' ? svg_icon('arrow-up') : svg_icon('arrow-down')) : svg_icon('chevrons-up-down') ?></span>
+                                </a>
+                            </th>
+
+                        <?php elseif ($colKey === 'service_center'): ?>
+                            <th class="th-filterable<?= $hiddenClass ?>" data-col="service_center">
+                                <?php if ($hasMultipleCenters): ?>
+                                    <div class="th-header-inner">
+                                        <button type="button"
+                                                class="th-filter-btn th-filter-btn-labeled<?= $selectedCenterId !== null ? ' is-active' : '' ?>"
+                                                data-th-filter-trigger="service_center"
+                                                aria-haspopup="menu"
+                                                aria-expanded="false"
+                                                title="<?= _e('tickets.index.filter_center_trigger_title') ?>">
+                                            <span><?= _e('tickets.index.col_service_center') ?></span>
+                                            <span class="th-filter-icon"><?= svg_icon('filter') ?></span>
+                                        </button>
+                                    </div>
+                                    <div class="ticket-popover th-filter-popover" data-th-filter-popover="service_center" hidden role="menu">
+                                        <a href="<?= e($buildFilterUrl(['center_id' => null])) ?>"
+                                           class="th-filter-option<?= $selectedCenterId === null ? ' is-selected' : '' ?>"
+                                           role="menuitemradio"
+                                           aria-checked="<?= $selectedCenterId === null ? 'true' : 'false' ?>">
+                                            <span class="th-filter-check"><?= $selectedCenterId === null ? svg_icon('check') : '' ?></span>
+                                            <span><?= _e('tickets.index.filter_center_all') ?></span>
+                                        </a>
+                                        <div class="th-filter-divider"></div>
+                                        <?php foreach ($userCenters as $uc): ?>
+                                            <?php $isSel = ($selectedCenterId === $uc->id); ?>
+                                            <a href="<?= e($buildFilterUrl(['center_id' => $uc->id])) ?>"
+                                               class="th-filter-option<?= $isSel ? ' is-selected' : '' ?>"
+                                               role="menuitemradio"
+                                               aria-checked="<?= $isSel ? 'true' : 'false' ?>">
+                                                <span class="th-filter-check"><?= $isSel ? svg_icon('check') : '' ?></span>
+                                                <span><?= e($uc->name) ?> (<?= e($uc->codePrefix) ?>)<?= $uc->isConfidential ? _e('tickets.common.confidential_suffix') : '' ?></span>
+                                            </a>
+                                        <?php endforeach; ?>
+                                    </div>
+                                <?php else: ?>
+                                    <span><?= _e('tickets.index.col_service_center') ?></span>
+                                <?php endif; ?>
+                            </th>
+
+                        <?php elseif ($colKey === 'type'): ?>
+                            <th class="th-filterable<?= $hiddenClass ?>" data-col="type">
+                                <div class="th-header-inner">
+                                    <button type="button"
+                                            class="th-filter-btn th-filter-btn-labeled<?= $filter->type !== null ? ' is-active' : '' ?>"
+                                            data-th-filter-trigger="type"
+                                            aria-haspopup="menu"
+                                            aria-expanded="false"
+                                            title="<?= _e('tickets.index.filter_type_trigger_title') ?>">
+                                        <span><?= _e('tickets.index.th_type') ?></span>
+                                        <span class="th-filter-icon"><?= svg_icon('filter') ?></span>
+                                    </button>
+                                </div>
+                                <div class="ticket-popover th-filter-popover" data-th-filter-popover="type" hidden role="menu">
+                                    <a href="<?= e($buildFilterUrl(['type' => null])) ?>"
+                                       class="th-filter-option<?= $filter->type === null ? ' is-selected' : '' ?>"
+                                       role="menuitemradio"
+                                       aria-checked="<?= $filter->type === null ? 'true' : 'false' ?>">
+                                        <span class="th-filter-check"><?= $filter->type === null ? svg_icon('check') : '' ?></span>
+                                        <span><?= _e('tickets.index.filter_type_all') ?></span>
+                                    </a>
+                                    <div class="th-filter-divider"></div>
+                                    <?php foreach ([TicketType::INCIDENT, TicketType::SERVICE_REQUEST] as $t): ?>
+                                        <?php $isSel = ($filter->type === $t); ?>
+                                        <a href="<?= e($buildFilterUrl(['type' => $t->value])) ?>"
+                                           class="th-filter-option<?= $isSel ? ' is-selected' : '' ?>"
+                                           role="menuitemradio"
+                                           aria-checked="<?= $isSel ? 'true' : 'false' ?>">
+                                            <span class="th-filter-check"><?= $isSel ? svg_icon('check') : '' ?></span>
+                                            <span><?= e($t->label()) ?></span>
+                                        </a>
+                                    <?php endforeach; ?>
+                                </div>
+                            </th>
+
+                        <?php elseif ($colKey === 'subject'): ?>
+                            <th class="<?= trim($hiddenClass) ?>" data-col="subject">
+                                <?= _e('tickets.index.th_subject_category') ?>
+                            </th>
+
+                        <?php elseif ($colKey === 'priority'): ?>
+                            <th class="th-sortable th-filterable<?= $hiddenClass ?>" data-col="priority">
+                                <div class="th-header-inner">
+                                    <a href="<?= e($buildSortUrl('priority')) ?>"
+                                       class="th-sort-link<?= $sortBy === 'priority' ? ' active' : '' ?>"
+                                       title="<?= _e('tickets.index.th_priority_sort_title') ?>">
+                                        <span><?= _e('tickets.index.th_priority') ?></span>
+                                        <span class="sort-indicator"><?= $sortBy === 'priority' ? ($sortOrder === 'asc' ? svg_icon('arrow-up') : svg_icon('arrow-down')) : svg_icon('chevrons-up-down') ?></span>
+                                    </a>
+                                    <button type="button"
+                                            class="th-filter-btn<?= $filter->priority !== null ? ' is-active' : '' ?>"
+                                            data-th-filter-trigger="priority"
+                                            aria-haspopup="menu"
+                                            aria-expanded="false"
+                                            title="<?= _e('tickets.index.filter_priority_trigger_title') ?>"
+                                            aria-label="<?= _e('tickets.index.filter_priority_trigger_title') ?>">
+                                        <span class="th-filter-icon"><?= svg_icon('filter') ?></span>
+                                    </button>
+                                </div>
+                                <div class="ticket-popover th-filter-popover" data-th-filter-popover="priority" hidden role="menu">
+                                    <a href="<?= e($buildFilterUrl(['priority' => null])) ?>"
+                                       class="th-filter-option<?= $filter->priority === null ? ' is-selected' : '' ?>"
+                                       role="menuitemradio"
+                                       aria-checked="<?= $filter->priority === null ? 'true' : 'false' ?>">
+                                        <span class="th-filter-check"><?= $filter->priority === null ? svg_icon('check') : '' ?></span>
+                                        <span><?= _e('tickets.index.filter_priority_all') ?></span>
+                                    </a>
+                                    <div class="th-filter-divider"></div>
+                                    <?php foreach (Priority::cases() as $p): ?>
+                                        <?php $isSel = ($filter->priority === $p); ?>
+                                        <a href="<?= e($buildFilterUrl(['priority' => $p->value])) ?>"
+                                           class="th-filter-option<?= $isSel ? ' is-selected' : '' ?>"
+                                           role="menuitemradio"
+                                           aria-checked="<?= $isSel ? 'true' : 'false' ?>">
+                                            <span class="th-filter-check"><?= $isSel ? svg_icon('check') : '' ?></span>
+                                            <span><?= e($p->label()) ?></span>
+                                        </a>
+                                    <?php endforeach; ?>
+                                </div>
+                            </th>
+
+                        <?php elseif ($colKey === 'status'): ?>
+                            <th class="th-sortable th-filterable<?= $hiddenClass ?>" data-col="status">
+                                <div class="th-header-inner">
+                                    <a href="<?= e($buildSortUrl('status')) ?>"
+                                       class="th-sort-link<?= $sortBy === 'status' ? ' active' : '' ?>"
+                                       title="<?= _e('tickets.index.th_status_sort_title') ?>">
+                                        <span><?= _e('tickets.index.th_status_activity') ?></span>
+                                        <span class="sort-indicator"><?= $sortBy === 'status' ? ($sortOrder === 'asc' ? svg_icon('arrow-up') : svg_icon('arrow-down')) : svg_icon('chevrons-up-down') ?></span>
+                                    </a>
+                                    <button type="button"
+                                            class="th-filter-btn<?= $statusFilterValue !== '' ? ' is-active' : '' ?>"
+                                            data-th-filter-trigger="status"
+                                            aria-haspopup="menu"
+                                            aria-expanded="false"
+                                            title="<?= _e('tickets.index.filter_status_trigger_title') ?>"
+                                            aria-label="<?= _e('tickets.index.filter_status_trigger_title') ?>">
+                                        <span class="th-filter-icon"><?= svg_icon('filter') ?></span>
+                                    </button>
+                                </div>
+                                <div class="ticket-popover th-filter-popover" data-th-filter-popover="status" hidden role="menu">
+                                    <a href="<?= e($buildFilterUrl(['status' => null])) ?>"
+                                       class="th-filter-option<?= $statusFilterValue === '' ? ' is-selected' : '' ?>"
+                                       role="menuitemradio"
+                                       aria-checked="<?= $statusFilterValue === '' ? 'true' : 'false' ?>">
+                                        <span class="th-filter-check"><?= $statusFilterValue === '' ? svg_icon('check') : '' ?></span>
+                                        <span><?= _e('tickets.index.filter_status_all') ?></span>
+                                    </a>
+                                    <a href="<?= e($buildFilterUrl(['status' => 'open'])) ?>"
+                                       class="th-filter-option<?= $statusFilterValue === 'open' ? ' is-selected' : '' ?>"
+                                       role="menuitemradio"
+                                       aria-checked="<?= $statusFilterValue === 'open' ? 'true' : 'false' ?>">
+                                        <span class="th-filter-check"><?= $statusFilterValue === 'open' ? svg_icon('check') : '' ?></span>
+                                        <span><?= _e('tickets.index.filter_status_open_group') ?></span>
+                                    </a>
+                                    <a href="<?= e($buildFilterUrl(['status' => 'pending'])) ?>"
+                                       class="th-filter-option<?= $statusFilterValue === 'pending' ? ' is-selected' : '' ?>"
+                                       role="menuitemradio"
+                                       aria-checked="<?= $statusFilterValue === 'pending' ? 'true' : 'false' ?>">
+                                        <span class="th-filter-check"><?= $statusFilterValue === 'pending' ? svg_icon('check') : '' ?></span>
+                                        <span><?= _e('tickets.index.filter_status_pending_group') ?></span>
+                                    </a>
+                                    <div class="th-filter-divider"></div>
+                                    <?php foreach (TicketStatus::cases() as $s): ?>
+                                        <?php $isSel = ($filter->status === $s); ?>
+                                        <a href="<?= e($buildFilterUrl(['status' => $s->value])) ?>"
+                                           class="th-filter-option<?= $isSel ? ' is-selected' : '' ?>"
+                                           role="menuitemradio"
+                                           aria-checked="<?= $isSel ? 'true' : 'false' ?>">
+                                            <span class="th-filter-check"><?= $isSel ? svg_icon('check') : '' ?></span>
+                                            <span><?= e($s->label()) ?></span>
+                                        </a>
+                                    <?php endforeach; ?>
+                                </div>
+                            </th>
+
+                        <?php elseif ($colKey === 'due_date'): ?>
+                            <th class="th-sortable<?= $hiddenClass ?>" data-col="due_date">
+                                <a href="<?= e($buildSortUrl('due_date')) ?>"
+                                   class="th-sort-link<?= $sortBy === 'due_date' ? ' active' : '' ?>"
+                                   title="<?= _e('tickets.index.th_due_sort_title') ?>">
+                                    <span><?= _e('tickets.index.th_due') ?></span>
+                                    <span class="sort-indicator"><?= $sortBy === 'due_date' ? ($sortOrder === 'asc' ? svg_icon('arrow-up') : svg_icon('arrow-down')) : svg_icon('chevrons-up-down') ?></span>
+                                </a>
+                            </th>
+
+                        <?php elseif ($colKey === 'requester'): ?>
+                            <th class="<?= trim($hiddenClass) ?>" data-col="requester">
+                                <?= _e('tickets.index.th_requester') ?>
+                            </th>
+
+                        <?php elseif ($colKey === 'assignee'): ?>
+                            <th class="th-filterable<?= $hiddenClass ?>" data-col="assignee">
+                                <?php if ($canViewAll): ?>
+                                    <div class="th-header-inner">
+                                        <button type="button"
+                                                class="th-filter-btn th-filter-btn-labeled<?= $selectedAssigneeFilter !== '' ? ' is-active' : '' ?>"
+                                                data-th-filter-trigger="assignee"
+                                                aria-haspopup="menu"
+                                                aria-expanded="false"
+                                                title="<?= _e('tickets.index.filter_assignee_trigger_title') ?>">
+                                            <span><?= _e('tickets.index.th_assignee') ?></span>
+                                            <span class="th-filter-icon"><?= svg_icon('filter') ?></span>
+                                        </button>
+                                    </div>
+                                    <div class="ticket-popover th-filter-popover th-filter-popover-scrollable" data-th-filter-popover="assignee" hidden role="menu">
+                                        <a href="<?= e($buildFilterUrl(['assignee' => null])) ?>"
+                                           class="th-filter-option<?= $selectedAssigneeFilter === '' ? ' is-selected' : '' ?>"
+                                           role="menuitemradio"
+                                           aria-checked="<?= $selectedAssigneeFilter === '' ? 'true' : 'false' ?>">
+                                            <span class="th-filter-check"><?= $selectedAssigneeFilter === '' ? svg_icon('check') : '' ?></span>
+                                            <span><?= _e('tickets.index.filter_assignee_all') ?></span>
+                                        </a>
+                                        <a href="<?= e($buildFilterUrl(['assignee' => 'me'])) ?>"
+                                           class="th-filter-option<?= $selectedAssigneeFilter === 'me' ? ' is-selected' : '' ?>"
+                                           role="menuitemradio"
+                                           aria-checked="<?= $selectedAssigneeFilter === 'me' ? 'true' : 'false' ?>">
+                                            <span class="th-filter-check"><?= $selectedAssigneeFilter === 'me' ? svg_icon('check') : '' ?></span>
+                                            <span><?= _e('tickets.index.filter_assignee_me') ?></span>
+                                        </a>
+                                        <a href="<?= e($buildFilterUrl(['assignee' => 'unassigned'])) ?>"
+                                           class="th-filter-option<?= $selectedAssigneeFilter === 'unassigned' ? ' is-selected' : '' ?>"
+                                           role="menuitemradio"
+                                           aria-checked="<?= $selectedAssigneeFilter === 'unassigned' ? 'true' : 'false' ?>">
+                                            <span class="th-filter-check"><?= $selectedAssigneeFilter === 'unassigned' ? svg_icon('check') : '' ?></span>
+                                            <span><?= _e('tickets.index.filter_assignee_unassigned') ?></span>
+                                        </a>
+                                        <?php if ($assignableStaff !== []): ?>
+                                            <div class="th-filter-divider"></div>
+                                            <?php foreach ($assignableStaff as $staff): ?>
+                                                <?php $isSel = ($selectedAssigneeFilter === (string) $staff->id); ?>
+                                                <a href="<?= e($buildFilterUrl(['assignee' => $staff->id])) ?>"
+                                                   class="th-filter-option<?= $isSel ? ' is-selected' : '' ?>"
+                                                   role="menuitemradio"
+                                                   aria-checked="<?= $isSel ? 'true' : 'false' ?>">
+                                                    <span class="th-filter-check"><?= $isSel ? svg_icon('check') : '' ?></span>
+                                                    <span><?= e($staff->fullName()) ?></span>
+                                                </a>
+                                            <?php endforeach; ?>
+                                        <?php endif; ?>
+                                    </div>
+                                <?php else: ?>
+                                    <span><?= _e('tickets.index.th_assignee') ?></span>
+                                <?php endif; ?>
+                            </th>
+
+                        <?php elseif ($colKey === 'created_at'): ?>
+                            <th class="th-sortable<?= $hiddenClass ?>" data-col="created_at">
+                                <a href="<?= e($buildSortUrl('created_at')) ?>"
+                                   class="th-sort-link<?= $sortBy === 'created_at' ? ' active' : '' ?>"
+                                   title="<?= _e('tickets.index.th_created_sort_title') ?>">
+                                    <span><?= _e('tickets.index.col_created_at') ?></span>
+                                    <span class="sort-indicator"><?= $sortBy === 'created_at' ? ($sortOrder === 'asc' ? svg_icon('arrow-up') : svg_icon('arrow-down')) : svg_icon('chevrons-up-down') ?></span>
+                                </a>
+                            </th>
+
+                        <?php elseif ($colKey === 'updated_at'): ?>
+                            <th class="th-sortable<?= $hiddenClass ?>" data-col="updated_at">
+                                <a href="<?= e($buildSortUrl('updated_at')) ?>"
+                                   class="th-sort-link<?= ($sortBy === 'updated_at' || $sortBy === '') ? ' active' : '' ?>"
+                                   title="<?= _e('tickets.index.th_updated_sort_title') ?>">
+                                    <span><?= _e('tickets.index.th_updated') ?></span>
+                                    <span class="sort-indicator"><?= ($sortBy === 'updated_at' || $sortBy === '') ? ($sortOrder === 'asc' ? svg_icon('arrow-up') : svg_icon('arrow-down')) : svg_icon('chevrons-up-down') ?></span>
+                                </a>
+                            </th>
+
+                        <?php elseif ($colKey === 'actions'): ?>
+                            <th class="text-right<?= $hiddenClass ?>" data-col="actions">
+                                <?= _e('tickets.index.th_action') ?>
+                            </th>
+                        <?php endif; ?>
+                    <?php endforeach; ?>
                 </tr>
             </thead>
             <tbody>
                 <?php if ($tickets === []): ?>
-                    <tr>
-                        <td colspan="10" class="text-center text-muted" style="padding:2.5rem 1rem;">
-                            <div style="font-size:1.05rem;margin-bottom:0.35rem;"><?= _e('tickets.index.empty_title') ?></div>
-                            <div style="font-size:0.85rem;"><?= _e('tickets.index.empty_hint') ?></div>
+                    <tr data-empty-row>
+                        <td colspan="<?= e((string) $visibleColCount) ?>" class="text-center text-muted ticket-empty-cell" data-empty-colspan>
+                            <div class="ticket-empty-title"><?= _e('tickets.index.empty_title') ?></div>
+                            <div class="ticket-empty-hint"><?= _e('tickets.index.empty_hint') ?></div>
                         </td>
                     </tr>
                 <?php else: ?>
@@ -326,102 +788,140 @@ $buildSortUrl = function(string $column) use ($currentParams, $filter): string {
                             $urgencyClass = 'urgency-paused';
                         }
                         ?>
-                        <tr class="ticket-table-row ticket-clickable-row <?= $urgencyClass ?> <?= $ticket->hasUnreadUpdate ? 'ticket-row-unread' : '' ?>"
+                        <tr class="ticket-table-row ticket-clickable-row <?= e($urgencyClass) ?><?= $ticket->hasUnreadUpdate ? ' ticket-row-unread' : '' ?>"
                             data-href="/tickets/<?= e($ticket->id) ?>"
                             tabindex="0"
                             role="link"
                             aria-label="<?= _e('tickets.index.row_aria', ['number' => $ticket->ticketNumber, 'title' => $ticket->title]) ?>">
-                            <td class="text-mono">
-                                <div style="display:flex;flex-direction:column;gap:3px;">
-                                    <div style="display:flex;align-items:center;gap:6px;">
-                                        <?php if ($ticket->hasUnreadUpdate): ?>
-                                            <span class="unread-dot" title="<?= _e('tickets.index.unread_dot_title') ?>"></span>
-                                        <?php endif; ?>
-                                        <a href="/tickets/<?= e($ticket->id) ?>" class="ticket-link">
-                                            <strong><?= e($ticket->ticketNumber) ?></strong>
-                                        </a>
-                                    </div>
-                                    <div>
+                            <?php foreach ($columnOrder as $colKey): ?>
+                                <?php
+                                if (!isset($columnDefinitions[$colKey])) {
+                                    continue;
+                                }
+                                $hiddenClass = isset($visibleColumnSet[$colKey]) ? '' : ' ticket-col-hidden';
+                                ?>
+
+                                <?php if ($colKey === 'number'): ?>
+                                    <td class="text-mono ticket-cell-number<?= $hiddenClass ?>" data-col="number">
+                                        <div class="ticket-number-inline">
+                                            <?php if ($ticket->hasUnreadUpdate): ?>
+                                                <span class="unread-dot" title="<?= _e('tickets.index.unread_dot_title') ?>"></span>
+                                            <?php endif; ?>
+                                            <a href="/tickets/<?= e($ticket->id) ?>" class="ticket-link">
+                                                <strong><?= e($ticket->ticketNumber) ?></strong>
+                                            </a>
+                                        </div>
+                                    </td>
+
+                                <?php elseif ($colKey === 'service_center'): ?>
+                                    <td class="ticket-cell-center<?= $hiddenClass ?>" data-col="service_center">
                                         <span class="badge-center" title="<?= _e('tickets.index.center_title', ['name' => $ticket->serviceCenterName ?? __('tickets.common.default_center')]) ?>">
                                             <?= e($ticket->serviceCenterName ?? __('tickets.common.default_center')) ?>
                                         </span>
-                                    </div>
-                                </div>
-                            </td>
-                            <td>
-                                <span class="badge <?= e($ticket->type->badgeClass()) ?>">
-                                    <?= e($ticket->type->shortLabel()) ?>
-                                </span>
-                            </td>
-                            <td>
-                                <a href="/tickets/<?= e($ticket->id) ?>" class="ticket-title-link" style="<?= $ticket->hasUnreadUpdate ? 'font-weight:600;' : '' ?>">
-                                    <?= e($ticket->title) ?>
-                                </a>
-                                <div class="text-muted" style="font-size:0.78rem;">
-                                    <?= e($ticket->category) ?>
-                                    <?php if ($ticket->catalogItemName !== null): ?>
-                                        &bull; <?= _e('tickets.index.catalog_prefix') ?> <strong><?= e($ticket->catalogItemName) ?></strong>
-                                    <?php endif; ?>
-                                </div>
-                            </td>
-                            <td>
-                                <span class="badge <?= e($ticket->priority->badgeClass()) ?>">
-                                    <?= e($ticket->priority->label()) ?>
-                                </span>
-                            </td>
-                            <td>
-                                <?php $status = $ticket->status; require dirname(__DIR__) . '/partials/status_badge.php'; ?>
-                                <?php if ($ticket->hasCustomerResponse()): ?>
-                                    <div style="margin-top:4px;">
-                                        <span class="badge badge-success" style="font-size:0.70rem;letter-spacing:0.02em;" title="<?= _e('tickets.index.badge_customer_response_title') ?>">
-                                            <?= \App\Core\IconHelper::render('check', ['style' => 'width:11px;height:11px;vertical-align:-1px;margin-right:2px;']) ?><?= _e('tickets.index.badge_customer_response') ?>
+                                    </td>
+
+                                <?php elseif ($colKey === 'type'): ?>
+                                    <td class="<?= trim($hiddenClass) ?>" data-col="type">
+                                        <span class="badge <?= e($ticket->type->badgeClass()) ?>">
+                                            <?= e($ticket->type->shortLabel()) ?>
                                         </span>
-                                    </div>
-                                <?php elseif ($ticket->isWaitingForResponse()): ?>
-                                    <div style="margin-top:4px;">
-                                        <span class="badge badge-warning" style="font-size:0.70rem;letter-spacing:0.02em;" title="<?= _e('tickets.index.badge_waiting_response_title') ?>">
-                                            <?= \App\Core\IconHelper::render('hourglass', ['style' => 'width:11px;height:11px;vertical-align:-1px;margin-right:2px;']) ?><?= _e('tickets.index.badge_waiting_response') ?>
+                                    </td>
+
+                                <?php elseif ($colKey === 'subject'): ?>
+                                    <td class="<?= trim($hiddenClass) ?>" data-col="subject">
+                                        <a href="/tickets/<?= e($ticket->id) ?>" class="ticket-title-link<?= $ticket->hasUnreadUpdate ? ' is-unread' : '' ?>">
+                                            <?= e($ticket->title) ?>
+                                        </a>
+                                        <div class="text-muted ticket-cell-submeta">
+                                            <?= e($ticket->category) ?>
+                                            <?php if ($ticket->catalogItemName !== null): ?>
+                                                &bull; <?= _e('tickets.index.catalog_prefix') ?> <strong><?= e($ticket->catalogItemName) ?></strong>
+                                            <?php endif; ?>
+                                        </div>
+                                    </td>
+
+                                <?php elseif ($colKey === 'priority'): ?>
+                                    <td class="<?= trim($hiddenClass) ?>" data-col="priority">
+                                        <span class="badge <?= e($ticket->priority->badgeClass()) ?>">
+                                            <?= e($ticket->priority->label()) ?>
                                         </span>
-                                    </div>
+                                    </td>
+
+                                <?php elseif ($colKey === 'status'): ?>
+                                    <td class="<?= trim($hiddenClass) ?>" data-col="status">
+                                        <?php $status = $ticket->status; require dirname(__DIR__) . '/partials/status_badge.php'; ?>
+                                        <?php if ($ticket->hasCustomerResponse()): ?>
+                                            <div class="ticket-activity-badge-wrap">
+                                                <span class="badge badge-success ticket-activity-badge" title="<?= _e('tickets.index.badge_customer_response_title') ?>">
+                                                    <?= svg_icon('check') ?>
+                                                    <span><?= _e('tickets.index.badge_customer_response') ?></span>
+                                                </span>
+                                            </div>
+                                        <?php elseif ($ticket->isWaitingForResponse()): ?>
+                                            <div class="ticket-activity-badge-wrap">
+                                                <span class="badge badge-warning ticket-activity-badge" title="<?= _e('tickets.index.badge_waiting_response_title') ?>">
+                                                    <?= svg_icon('hourglass') ?>
+                                                    <span><?= _e('tickets.index.badge_waiting_response') ?></span>
+                                                </span>
+                                            </div>
+                                        <?php endif; ?>
+                                    </td>
+
+                                <?php elseif ($colKey === 'due_date'): ?>
+                                    <td class="text-mono ticket-cell-datetime<?= $hiddenClass ?>" data-col="due_date">
+                                        <?php if ($ticket->isSlaExempt): ?>
+                                            <span class="text-muted" title="<?= _e('tickets.index.sla_exempt_title') ?>">–</span>
+                                        <?php elseif ($ticket->slaBreachedAt !== null): ?>
+                                            <span class="badge badge-danger"><?= _e('tickets.index.sla_breached') ?></span>
+                                        <?php elseif ($ticket->isSlaPaused()): ?>
+                                            <span class="badge badge-warning"><?= _e('tickets.index.sla_paused') ?></span>
+                                        <?php elseif ($ticket->slaWarningSentAt !== null): ?>
+                                            <span class="badge badge-warning"><?= _e('tickets.index.sla_warning') ?></span>
+                                        <?php elseif ($ticket->resolutionDueAt !== null): ?>
+                                            <?= e(format_datetime($ticket->resolutionDueAt)) ?>
+                                        <?php else: ?>
+                                            –
+                                        <?php endif; ?>
+                                    </td>
+
+                                <?php elseif ($colKey === 'requester'): ?>
+                                    <td class="<?= trim($hiddenClass) ?>" data-col="requester">
+                                        <div><?= e($ticket->requesterName) ?></div>
+                                        <?php if ($ticket->requesterDepartment !== null): ?>
+                                            <div class="text-muted ticket-cell-meta-xs"><?= e($ticket->requesterDepartment) ?></div>
+                                        <?php endif; ?>
+                                    </td>
+
+                                <?php elseif ($colKey === 'assignee'): ?>
+                                    <td class="<?= trim($hiddenClass) ?>" data-col="assignee">
+                                        <?= e($ticket->assignedAgentName ?? __('tickets.common.open_unassigned')) ?>
+                                    </td>
+
+                                <?php elseif ($colKey === 'created_at'): ?>
+                                    <td class="text-mono ticket-cell-datetime<?= $hiddenClass ?>" data-col="created_at">
+                                        <?= e(format_datetime($ticket->createdAt)) ?>
+                                    </td>
+
+                                <?php elseif ($colKey === 'updated_at'): ?>
+                                    <td class="text-mono ticket-cell-datetime<?= $hiddenClass ?>" data-col="updated_at">
+                                        <div><?= e(format_datetime($ticket->effectiveLastActivityAt())) ?></div>
+                                        <?php if ($ticket->lastActivityAuthorName !== null): ?>
+                                            <div class="text-muted ticket-cell-meta-xs">
+                                                <?= $ticket->lastActivityIsRequester ? _e('tickets.index.author_requester') : _e('tickets.index.author_support') ?>: <?= e($ticket->lastActivityAuthorName) ?>
+                                            </div>
+                                        <?php else: ?>
+                                            <div class="text-muted ticket-cell-meta-xs">
+                                                <?= _e('tickets.index.created_prefix', ['date' => format_date($ticket->createdAt)]) ?>
+                                            </div>
+                                        <?php endif; ?>
+                                    </td>
+
+                                <?php elseif ($colKey === 'actions'): ?>
+                                    <td class="table-actions<?= $hiddenClass ?>" data-col="actions">
+                                        <a href="/tickets/<?= e($ticket->id) ?>" class="btn btn-outline btn-sm"><?= _e('tickets.index.btn_open') ?></a>
+                                    </td>
                                 <?php endif; ?>
-                            </td>
-                            <td class="text-mono" style="font-size:0.78rem;">
-                                <?php if ($ticket->isSlaExempt): ?>
-                                    <span class="text-muted" title="<?= _e('tickets.index.sla_exempt_title') ?>">–</span>
-                                <?php elseif ($ticket->slaBreachedAt !== null): ?>
-                                    <span class="badge badge-danger"><?= _e('tickets.index.sla_breached') ?></span>
-                                <?php elseif ($ticket->isSlaPaused()): ?>
-                                    <span class="badge badge-warning"><?= _e('tickets.index.sla_paused') ?></span>
-                                <?php elseif ($ticket->slaWarningSentAt !== null): ?>
-                                    <span class="badge badge-warning"><?= _e('tickets.index.sla_warning') ?></span>
-                                <?php elseif ($ticket->resolutionDueAt !== null): ?>
-                                    <?= e(format_datetime($ticket->resolutionDueAt)) ?>
-                                <?php else: ?>
-                                    –
-                                <?php endif; ?>
-                            </td>
-                            <td>
-                                <div><?= e($ticket->requesterName) ?></div>
-                                <?php if ($ticket->requesterDepartment !== null): ?>
-                                    <div class="text-muted" style="font-size:0.75rem;"><?= e($ticket->requesterDepartment) ?></div>
-                                <?php endif; ?>
-                            </td>
-                            <td><?= e($ticket->assignedAgentName ?? __('tickets.common.open_unassigned')) ?></td>
-                            <td class="text-mono" style="font-size:0.78rem;">
-                                <div><?= e(format_datetime($ticket->effectiveLastActivityAt())) ?></div>
-                                <?php if ($ticket->lastActivityAuthorName !== null): ?>
-                                    <div class="text-muted" style="font-size:0.72rem;">
-                                        <?= $ticket->lastActivityIsRequester ? _e('tickets.index.author_requester') : _e('tickets.index.author_support') ?>: <?= e($ticket->lastActivityAuthorName) ?>
-                                    </div>
-                                <?php else: ?>
-                                    <div class="text-muted" style="font-size:0.72rem;">
-                                        <?= _e('tickets.index.created_prefix', ['date' => format_date($ticket->createdAt)]) ?>
-                                    </div>
-                                <?php endif; ?>
-                            </td>
-                            <td>
-                                <a href="/tickets/<?= e($ticket->id) ?>" class="btn btn-outline btn-sm"><?= _e('tickets.index.btn_open') ?></a>
-                            </td>
+                            <?php endforeach; ?>
                         </tr>
                     <?php endforeach; ?>
                 <?php endif; ?>
@@ -429,4 +929,3 @@ $buildSortUrl = function(string $column) use ($currentParams, $filter): string {
         </table>
     </div>
 </section>
-

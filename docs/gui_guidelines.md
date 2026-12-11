@@ -175,7 +175,7 @@ Abstände zwischen Komponenten folgen festen Werten:
 Jede Arbeitsansicht (Listen-, Detail-, Formular- und Administrationsansicht) folgt einer **verbindlichen vertikalen Reihenfolge**, sodass Aktions-Buttons und Filter auf jeder Seite an exakt demselben visuellen Ankerpunkt liegen:
 
 1. **Seiten-Aktionsleiste (`.page-toolbar`):** Steht **immer ganz oben** direkt über allen Karten.
-   * **Listen-Ansichten:** Links optional Schnellansichts-Tabs oder kompakter Zähler-Badge (`.badge-neutral`); rechts `.action-group` mit Sekundäraktionen und genau einem `.btn-primary` ganz außen rechts.
+   * **Listen-Ansichten:** Links optional ein kompaktes Suchfeld (`.ticket-toolbar-search`), Schnellansichts-Tabs oder kompakter Zähler-Badge (`.badge-neutral`); rechts `.action-group` mit Sekundäraktionen und genau einem `.btn-primary` ganz außen rechts.
    * **Detail- & Formular-Ansichten:** Links der `← Zurück`-Button (`.btn-outline.btn-sm`); rechts `.action-group` mit kontextuellen Aktionen (destruktive Aktionen links in der Gruppe, Hauptaktion `.btn-primary` ganz außen rechts).
 2. **Optionale KPI-/Kennzahlen-Leiste:** `.stat-bar` oder `.grid-stats` direkt unterhalb der `.page-toolbar`.
 3. **Optionale Such- & Filterleiste (`.card.filter-card`):** Immer offen sichtbar direkt oberhalb der Tabelle/Liste.
@@ -335,6 +335,10 @@ Such- und Filterleisten folgen in allen Listen- und Admin-Views exakt demselben 
       <td colspan="5" class="text-center text-muted" style="padding: 2rem;">Keine Tickets vorhanden.</td>
   </tr>
   ```
+* **Spaltenkopf-Filter & individualisierbare Spalten für datenintensive Tabellen (`/tickets`, `F-076`):**
+  * Für datenintensive Arbeitslisten (wie `/tickets`) dürfen Auswahllisten-Filter als kompakte 1-Klick-Popovers (`.th-filter-btn` + `.ticket-popover.th-filter-popover`) direkt in die Spaltenköpfe integriert werden, sodass die separate `.filter-card` entfällt und das einheitliche Suchfeld links oben in `.page-toolbar-left` sitzt.
+  * Aktive Filter werden in diesem Muster direkt unter dem Tabellen-`.card-header` als einzeln abwählbare Filter-Chips (`.ticket-active-filters` / `.ticket-filter-chip`) inkl. **„Alle zurücksetzen“** angezeigt – so bleiben aktive Filter auch bei ausgeblendeten Spalten jederzeit transparent.
+  * Benutzerkonfigurierbare Spalten (`.ticket-columns-picker` mit Ein-/Ausblenden, Drag & Drop sowie barrierefreien Hoch-/Runter-Buttons und „Standard“-Reset) werden serverseitig pro Benutzerkonto in `users.ui_preferences` gespeichert und flackerfrei (Zero-FOUC) gerendert. Schwebende Popovers nutzen viewport-geklemmtes `position: fixed`, um Overflow-Clipping innerhalb von `.table-responsive` zuverlässig zu vermeiden.
 
 ### 5.5 Status-Badges (`.badge`)
 * Badges sind abgerundete Pills mit festen semantischen Modifikatorklassen (nackte `class="badge"` sowie Bootstrap-Klassen wie `.badge-secondary` sind untersagt):

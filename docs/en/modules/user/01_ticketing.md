@@ -71,8 +71,9 @@ stateDiagram-v2
    * Once the ticket is *Resolved*, click **"Confirm Solution & Close"** or, if the issue persists, click **"Problem still persists (Reopen)"**.
 
 ### 3.2 For Agents & Teamleads: Efficient Ticket Handling
-1. **Use Queues & Activity Tracking (`/tickets`):**
-   * Use the quick filters **"Action Required"** (highlights tickets with the *Customer Reply* badge), **"Unread"** (blue dot), or **"Waiting for Reply"**.
+1. **Use Queues, Column-Header Filters & Custom Columns (`/tickets`):**
+   * Search via the unified search field in the top-left toolbar (shortcut `/`), filter in one click directly inside the column headers (*Service Center*, *Type*, *Priority*, *Status* incl. *All Open* / *SLA Paused*, *Assignee*), and switch view tabs (**"Action Required"** with *Customer Reply* badge, **"Unread"** with blue dot, or **"Waiting for Reply"**).
+   * Click **"Columns"** in the table header to toggle optional columns (including *Created*) and reorder columns via Drag & Drop or Up/Down buttons, saved per user account. The KPI bar strictly reflects the tickets visible to you (including any selected Service Center).
 2. **Claim Tickets & Observe Collision Protection (`/tickets/{id}`):**
    * Click **"Assign to Me"** in the Sticky Action Bar at the bottom of the screen.
    * If a colleague is already viewing or editing the same ticket, a yellow warning banner (*Agent Collision Detection*) alerts you in real time.

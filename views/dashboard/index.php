@@ -109,13 +109,13 @@ $canUseDeflection = \App\Core\Session::hasPermission('deflection.use') || $roleS
         <div class="card stat-card">
             <div class="stat-label"><?= _e('portal.dashboard.stat_open_incidents') ?></div>
             <div class="stat-value"><?= e($stats['open_incidents']) ?></div>
-            <div class="stat-meta"><a href="/tickets?type=incident"><?= _e('portal.dashboard.stat_show_incidents') ?> &rarr;</a></div>
+            <div class="stat-meta"><a href="/tickets?type=incident&amp;status=open&amp;activity=&amp;q="><?= _e('portal.dashboard.stat_show_incidents') ?> &rarr;</a></div>
         </div>
 
         <div class="card stat-card">
             <div class="stat-label"><?= _e('portal.dashboard.stat_open_requests') ?></div>
             <div class="stat-value"><?= e($stats['open_requests']) ?></div>
-            <div class="stat-meta"><a href="/tickets?type=service_request"><?= _e('portal.dashboard.stat_show_requests') ?> &rarr;</a></div>
+            <div class="stat-meta"><a href="/tickets?type=service_request&amp;status=open&amp;activity=&amp;q="><?= _e('portal.dashboard.stat_show_requests') ?> &rarr;</a></div>
         </div>
 
         <div class="card stat-card">

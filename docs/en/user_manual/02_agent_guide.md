@@ -37,35 +37,34 @@
 
 In the ticket overview (`/tickets`, `TicketController`), agents always have full transparency into current activity and pending responses:
 
-* **Single-Row KPI Bar with Direct Drill-Down:**
-  * Compact metrics (*Total Tickets*, *Open Incidents*, *Open Service Requests*, *SLA Paused*) along the top bar.
-  * Each metric is directly clickable and immediately filters the table to the corresponding records (1-click drill-down).
-* **Table-First Layout & Collapsible Filters:**
-  * The detailed filter card is collapsed by default so the ticket table is immediately visible above the fold without scrolling.
-  * Active filters are indicated directly in the header via a badge (e.g., *"2 active"*) and a *"Reset Filters"* link.
-* **Inline Quick Search Above the Table (with Search History & Session Persistence):**
-  * The quick-search input next to the view buttons lets you filter instantly by ticket number or subject.
-  * **Session Persistence:** The last entered search term is remembered throughout your working session (e.g., when opening a ticket and returning to the list).
-  * **History & Suggestions:** Recent search queries are stored in the browser and automatically suggested when clicking the search box.
-  * **Quick Reset:** Clicking the `×` button inside the search field or *"Reset Filters"* clears the search immediately.
-  * Keyboard shortcut: Pressing `/` or `Ctrl+K` automatically focuses the search input.
+* **Unified Search Input in the Top-Left Toolbar (with Search History & Session Persistence):**
+  * Directly in the top-left page toolbar, one unified search field searches by ticket number, subject, or description (press `Enter` to submit).
+  * **Session Persistence & History:** The last entered search term stays active across your working session; recent queries are suggested automatically.
+  * **Quick Reset & Shortcut:** Clicking the `×` button inside the search field or dismissing the search chip clears the search immediately. Pressing `/` focuses the ticket search input (`Ctrl + K` remains reserved for the global Spotlight search).
+* **Visibility-Aware KPI Bar with Exact 1-Click Drill-Down:**
+  * The single-row KPI bar (*Total Tickets*, *Open Incidents*, *Open Requests*, *SLA Paused*) strictly counts tickets within your visible scope (assigned Service Centers or the currently selected Service Center).
+  * Each metric is clickable and filters the table to the exact ticket count shown on the tile.
+* **1-Click Column-Header Filters & Active Filter Chips:**
+  * Click the filter icon directly in the column headers to filter in a single click by **Service Center** (when assigned to more than one center), **Type**, **Priority**, **Status** (including *All Open* and *SLA Paused* groups), and **Assignee** (*All*, *Assigned to Me*, *Unassigned*, or specific colleagues).
+  * Active filters are shown as individually dismissible chips below the table header (with **"Reset all"**) — even if the filtered column is currently hidden.
+* **Customizable Columns (Visibility & Ordering):**
+  * Click **"Columns"** on the right side of the table header to toggle optional columns (including the optional *Created* column; *Number* and *Subject* remain required) and change column order via **Drag & Drop** or **Up/Down buttons**. Settings are saved to your user account and can be restored anytime with **"Reset"**.
 * **Sortable Column Headers (Click-to-Sort):**
-  * Column headers (*Number & Center*, *Priority*, *Status & Activity*, *Deadline*, *Updated*) can be sorted ascending or descending with a single click.
+  * Column headers (*Number*, *Priority*, *Status & Activity*, *Due*, *Created*, *Updated*) can be sorted ascending or descending with a single click.
 * **Full-Row Click Target & Visual SLA Urgency Strip:**
   * Clicking anywhere on a table row opens the ticket directly (accessible via keyboard navigation).
   * A 3.5px color indicator strip along the left edge of each row immediately signals urgency (Red = SLA breached / Emergency, Yellow/Orange = SLA warning / Paused).
 * **Default Sorting by Latest Activity (`updated_at`):** Tickets with recent changes, new customer replies, or internal updates automatically appear at the top.
-* **Activity Quick Filters (View Buttons with Session Persistence):**
-  * **Persistent View Selection:** Your chosen view (*All Tickets*, *Action Required*, *Waiting for Response*, *Unread*) persists throughout your working session—for example, when you open and work on a ticket and then return to the list via navigation or the browser Back button.
-  * **All Tickets:** Complete backlog of your Service Center (clears any view filter).
+* **Activity Quick Filters (View Tabs with Session Persistence):**
+  * **Persistent View Selection:** Your chosen view (*All Tickets*, *Action Required*, *Waiting for Reply*, *Unread*) in the table header persists throughout your working session—for example, when you open and work on a ticket and then return to the list.
+  * **All Tickets:** Complete backlog of your visible scope (clears any view filter).
   * **Action Required:** Highlights all tickets with a new customer response or unread updates.
-  * **Waiting for Response:** Shows tickets in *"Pending Customer"* or *"Pending Vendor"* status where the ball is currently with the requester or third party.
+  * **Waiting for Reply:** Shows tickets in *"Pending Customer"* or *"Pending Vendor"* status where the ball is currently with the requester or third party.
   * **Unread:** Filters for tickets with updates you have not yet viewed since your last visit.
 * **Visual Reply & Unread Indicators:**
   * **Blue dot:** Marks tickets with new activity you have not yet opened.
   * **`Customer Reply` badge:** Immediately signals that the requester has responded to a follow-up question—ideal for spotting which paused tickets have new information.
   * **`Waiting for Reply` badge:** Signals that the ticket is waiting for input from the requester.
-* **Advanced Filters:** Filter by status, priority (P1–P4), Service Center, type, and sort by creation date or priority.
 
 ---
 

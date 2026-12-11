@@ -25,5 +25,8 @@ final readonly class TicketFilterDto
         public string $sortOrder = 'desc',
         public ?string $activityFilter = null,
         public ?int $viewerUserId = null,
+        /** @var 'open'|'pending'|null */
+        public ?string $statusGroup = null,
+        public bool $onlyUnassigned = false,
     ) {}
 }

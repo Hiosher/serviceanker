@@ -134,6 +134,10 @@ class TicketRepository
         if ($filter->status !== null) {
             $sql .= " AND t.`status` = :status";
             $params[':status'] = $filter->status->value;
+        } elseif ($filter->statusGroup === 'open') {
+            $sql .= " AND t.`status` NOT IN ('resolved', 'closed')";
+        } elseif ($filter->statusGroup === 'pending') {
+            $sql .= " AND t.`status` IN ('pending_customer', 'pending_vendor')";
         }
 
         if ($filter->priority !== null) {
@@ -146,17 +150,24 @@ class TicketRepository
             $params[':requester_id'] = $filter->requesterId;
         }
 
-        if ($filter->assignedAgentId !== null) {
+        if ($filter->onlyUnassigned) {
+            $sql .= " AND t.`assigned_agent_id` IS NULL";
+        } elseif ($filter->assignedAgentId !== null) {
             $sql .= " AND t.`assigned_agent_id` = :assigned_agent_id";
             $params[':assigned_agent_id'] = $filter->assignedAgentId;
         }
 
-        if ($filter->serviceCenterId !== null) {
-            $sql .= " AND t.`service_center_id` = :service_center_id";
-            $params[':service_center_id'] = $filter->serviceCenterId;
-        } elseif ($filter->allowedServiceCenterIds !== null) {
+        // Strikte Schnittmenge: ein manuelles center_id darf allowedServiceCenterIds niemals umgehen (Security-Invariante)
+        if ($filter->allowedServiceCenterIds !== null) {
             if ($filter->allowedServiceCenterIds === []) {
                 $sql .= " AND 1 = 0";
+            } elseif ($filter->serviceCenterId !== null) {
+                if (in_array($filter->serviceCenterId, $filter->allowedServiceCenterIds, true)) {
+                    $sql .= " AND t.`service_center_id` = :service_center_id";
+                    $params[':service_center_id'] = $filter->serviceCenterId;
+                } else {
+                    $sql .= " AND 1 = 0";
+                }
             } else {
                 $scPlaceholders = [];
                 foreach (array_values($filter->allowedServiceCenterIds) as $idx => $scId) {
@@ -166,10 +177,14 @@ class TicketRepository
                 }
                 $sql .= " AND t.`service_center_id` IN (" . implode(', ', $scPlaceholders) . ")";
             }
+        } elseif ($filter->serviceCenterId !== null) {
+            $sql .= " AND t.`service_center_id` = :service_center_id";
+            $params[':service_center_id'] = $filter->serviceCenterId;
         }
 
         if ($filter->searchQuery !== null && trim($filter->searchQuery) !== '') {
-            $q = '%' . trim($filter->searchQuery) . '%';
+            $escaped = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], trim($filter->searchQuery));
+            $q = '%' . $escaped . '%';
             $sql .= " AND (t.`ticket_number` LIKE :q1 OR t.`title` LIKE :q2 OR t.`description` LIKE :q3)";
             $params[':q1'] = $q;
             $params[':q2'] = $q;
@@ -862,15 +877,56 @@ class TicketRepository
     }
 
     /**
+     * Berechnet Kennzahlen strikt innerhalb des sichtbaren Bereichs (Melder, erlaubte Service-Center
+     * sowie optional aktiv gefiltertes Service-Center, F-076).
+     *
+     * @param list<int>|null $allowedServiceCenterIds
      * @return array{total: int, open_incidents: int, open_requests: int, pending: int}
      */
-    public function getSummaryStats(?int $requesterId = null): array
-    {
+    public function getSummaryStats(
+        ?int $requesterId = null,
+        ?array $allowedServiceCenterIds = null,
+        ?int $serviceCenterId = null,
+    ): array {
         $where = " WHERE `type` IN (" . $this->validTicketTypesSql() . ")";
         $params = [];
         if ($requesterId !== null) {
             $where .= " AND `requester_id` = :requester_id";
             $params[':requester_id'] = $requesterId;
+        }
+
+        if ($allowedServiceCenterIds !== null) {
+            if ($allowedServiceCenterIds === []) {
+                return [
+                    'total'          => 0,
+                    'open_incidents' => 0,
+                    'open_requests'  => 0,
+                    'pending'        => 0,
+                ];
+            }
+            if ($serviceCenterId !== null) {
+                if (!in_array($serviceCenterId, $allowedServiceCenterIds, true)) {
+                    return [
+                        'total'          => 0,
+                        'open_incidents' => 0,
+                        'open_requests'  => 0,
+                        'pending'        => 0,
+                    ];
+                }
+                $where .= " AND `service_center_id` = :service_center_id";
+                $params[':service_center_id'] = $serviceCenterId;
+            } else {
+                $scPlaceholders = [];
+                foreach (array_values($allowedServiceCenterIds) as $idx => $scId) {
+                    $key = ':sc_stats_' . $idx;
+                    $scPlaceholders[] = $key;
+                    $params[$key] = (int) $scId;
+                }
+                $where .= " AND `service_center_id` IN (" . implode(', ', $scPlaceholders) . ")";
+            }
+        } elseif ($serviceCenterId !== null) {
+            $where .= " AND `service_center_id` = :service_center_id";
+            $params[':service_center_id'] = $serviceCenterId;
         }
 
         $stmt = $this->pdo->prepare("

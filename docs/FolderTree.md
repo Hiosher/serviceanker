@@ -92,7 +92,8 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── StatusApiController.php
 │   │   │   ├── TemplateApiController.php
 │   │   │   ├── TicketAiApiController.php
-│   │   │   └── TicketApiController.php
+│   │   │   ├── TicketApiController.php
+│   │   │   └── UserUiPreferenceApiController.php
 │   │   ├── AppearanceController.php        # CSP-konforme, Read-Only-fähige Auslieferung von storage/appearance/custom-scheme.css
 │   │   ├── AppProcurementController.php
 │   │   ├── AuditLogController.php
@@ -376,6 +377,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── SslCertificateDetailsDto.php
 │   │   ├── SslSettingsDto.php
 │   │   ├── SubscribeBroadcastDto.php
+│   │   ├── TablePreferencesDto.php
 │   │   ├── TestLdapBindDto.php
 │   │   ├── TestLdapConnectionDto.php
 │   │   ├── TestMsGraphConnectionDto.php
@@ -851,6 +853,7 @@ serviceanker/                       # Repository-Root
 │       ├── UserDeputyService.php
 │       ├── UserQuickLinkService.php
 │       ├── UserService.php
+│       ├── UserUiPreferenceService.php
 │       └── WebhookQueueService.php
 ├── bin/                                    # Wartungs-, Test- & Dokumentationsskripte
 │   ├── generate_db_grants.php
@@ -960,6 +963,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 070_cleanup_legacy_change_tickets.sql
 │   │   ├── 071_add_procurement_email_communication.sql
 │   │   ├── 072_add_internationalization_support.sql
+│   │   ├── 073_add_user_ui_preferences.sql
 │   │   ├── mysql/
 │   │   │   ├── 001_init_core_rbac_audit.sql
 │   │   │   ├── 002_create_tickets_and_comments.sql
@@ -1031,7 +1035,8 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── 069_harden_security_dual_control_permissions.sql
 │   │   │   ├── 070_cleanup_legacy_change_tickets.sql
 │   │   │   ├── 071_add_procurement_email_communication.sql
-│   │   │   └── 072_add_internationalization_support.sql
+│   │   │   ├── 072_add_internationalization_support.sql
+│   │   │   └── 073_add_user_ui_preferences.sql
 │   │   ├── pgsql/
 │   │   │   ├── 001_init_core_rbac_audit.sql
 │   │   │   ├── 002_create_tickets_and_comments.sql
@@ -1103,7 +1108,8 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── 069_harden_security_dual_control_permissions.sql
 │   │   │   ├── 070_cleanup_legacy_change_tickets.sql
 │   │   │   ├── 071_add_procurement_email_communication.sql
-│   │   │   └── 072_add_internationalization_support.sql
+│   │   │   ├── 072_add_internationalization_support.sql
+│   │   │   └── 073_add_user_ui_preferences.sql
 │   │   └── sqlsrv/
 │   │       ├── 001_init_core_rbac_audit.sql
 │   │       ├── 002_create_tickets_and_comments.sql
@@ -1175,7 +1181,8 @@ serviceanker/                       # Repository-Root
 │   │       ├── 069_harden_security_dual_control_permissions.sql
 │   │       ├── 070_cleanup_legacy_change_tickets.sql
 │   │       ├── 071_add_procurement_email_communication.sql
-│   │       └── 072_add_internationalization_support.sql
+│   │       ├── 072_add_internationalization_support.sql
+│   │       └── 073_add_user_ui_preferences.sql
 │   └── seeds/                              # Initiale Stammdaten & Entwicklungs-Testdaten
 │       ├── .gitkeep
 │       ├── DatabaseSeeder.php
@@ -1316,6 +1323,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 073-demo-mode-and-public-portal.md
 │   │   ├── 074-internationalization-and-multilingual-support.md
 │   │   ├── 075-multilingual-documentation-and-website.md
+│   │   ├── 076-ticket-list-ergonomics-column-filters-and-customization.md
 │   │   └── _template.md
 │   ├── FolderTree.md                       # Automatisierte Projekt- und Verzeichnisstruktur
 │   ├── gui_guidelines.md                   # GUI Design- & Gestaltungsrichtlinien
@@ -1586,6 +1594,7 @@ serviceanker/                       # Repository-Root
 │       ├── TemplateManagementTest.php
 │       ├── TicketActivityTrackingTest.php
 │       ├── TicketEmailCommunicationTest.php
+│       ├── TicketListErgonomicsTest.php
 │       ├── TicketNumberingSchemeTest.php
 │       ├── TopbarQuickAccessAndGlobalSearchTest.php
 │       ├── UserRoleManagementTest.php

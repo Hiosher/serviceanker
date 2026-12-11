@@ -130,6 +130,8 @@ return [
         'forward_initial_banner'  => 'Weiterleitung der Ticket-Erstanfrage von {sender}',
         'btn_send_email'          => 'E-Mail senden',
         'subject_prefix_re'       => 'Re:',
+        'columns_save_error'      => 'Spaltenkonfiguration konnte nicht gespeichert werden.',
+        'columns_reset_success'   => 'Standardspalten wurden wiederhergestellt.',
         'subject_prefix_fwd'      => 'WG:',
         'collapse_all'            => 'Alle einklappen',
         'expand_all'              => 'Alle aufklappen',

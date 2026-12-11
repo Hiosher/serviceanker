@@ -1225,6 +1225,61 @@ class UserRepository
     }
 
     /**
+     * Lädt die JSON-kodierten persönlichen UI-Präferenzen eines Benutzers (F-076).
+     *
+     * @return array<string, mixed>
+     */
+    public function findUiPreferencesById(int $userId): array
+    {
+        if ($userId <= 0) {
+            return [];
+        }
+
+        try {
+            $stmt = $this->pdo->prepare("SELECT `ui_preferences` FROM `users` WHERE `id` = :id LIMIT 1");
+            $stmt->execute([':id' => $userId]);
+            $raw = $stmt->fetchColumn();
+            if (!is_string($raw) || trim($raw) === '') {
+                return [];
+            }
+
+            $decoded = json_decode($raw, true);
+            return is_array($decoded) ? $decoded : [];
+        } catch (\Throwable) {
+            // Tolerant vor Ausführen von Migration 073
+            return [];
+        }
+    }
+
+    /**
+     * Speichert die JSON-kodierten persönlichen UI-Präferenzen eines Benutzers (F-076).
+     *
+     * @param array<string, mixed> $preferences
+     */
+    public function updateUiPreferences(int $userId, array $preferences, ?DateTimeImmutable $nowUtc = null): void
+    {
+        $ts = ($nowUtc ?? new DateTimeImmutable('now', $this->utc))
+            ->setTimezone($this->utc)
+            ->format('Y-m-d H:i:s');
+
+        $encoded = $preferences === []
+            ? null
+            : json_encode($preferences, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+
+        $stmt = $this->pdo->prepare("
+            UPDATE `users`
+            SET `ui_preferences` = :ui_preferences,
+                `updated_at` = :updated_at
+            WHERE `id` = :id
+        ");
+        $stmt->execute([
+            ':ui_preferences' => $encoded,
+            ':updated_at'     => $ts,
+            ':id'             => $userId,
+        ]);
+    }
+
+    /**
      * @param array<string, mixed> $row
      */
     private function hydrate(array $row): User

@@ -10,6 +10,8 @@
  */
 
 import { t } from './i18n.js';
+import { apiRequest } from './api.js';
+import { toast } from './modal.js';
 import { initTicketAiAssistant } from '../ticket-ai-assistant.js';
 
 function escapeHtml(str) {
@@ -116,15 +118,20 @@ export function enableScreenshotPaste(textareaId, fileInputId, previewContainerI
 }
 
 function initTicketList() {
-    const searchInput = document.getElementById('table-quick-search-input');
+    const searchInput = document.getElementById('ticket-search-input');
     const table = document.querySelector('.ticket-table-main');
     if (!searchInput && !table) return;
 
+    // '/' fokussiert das Ticket-Suchfeld (Strg+K bleibt exklusiv für das globale Spotlight in topbar.js)
     window.addEventListener('keydown', (e) => {
         if (
-            (e.key === '/' || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k')) &&
+            e.key === '/' &&
+            !e.ctrlKey &&
+            !e.metaKey &&
+            !e.altKey &&
             document.activeElement &&
-            !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)
+            !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName) &&
+            !document.activeElement.isContentEditable
         ) {
             e.preventDefault();
             if (searchInput) {
@@ -188,7 +195,7 @@ function initTicketList() {
         }
     }
 
-    document.querySelectorAll('.inline-search-clear, a[href*="reset=1"]').forEach((btn) => {
+    document.querySelectorAll('.ticket-search-clear, .ticket-filter-chip-search, a[href*="reset=1"]').forEach((btn) => {
         btn.addEventListener('click', () => {
             localStorage.removeItem(LAST_SEARCH_KEY);
             if (btn.matches('a[href*="reset=1"]')) {
@@ -197,7 +204,7 @@ function initTicketList() {
         });
     });
 
-    document.querySelectorAll('.activity-quick-filters a[href*="activity="]').forEach((link) => {
+    document.querySelectorAll('.ticket-view-tabs a[href*="activity="]').forEach((link) => {
         link.addEventListener('click', () => {
             const url = new URL(link.href, window.location.origin);
             const act = url.searchParams.get('activity') || '';
@@ -209,9 +216,361 @@ function initTicketList() {
         });
     });
 
+    // Gemeinsamer Popover-Manager für Spaltenkopf-Filter und Spalten-Konfigurator (fixed-positioniert gegen Overflow-Clipping)
+    let activePopover = null;
+    let activeTrigger = null;
+
+    function positionPopover(trigger, popover, alignRight = false) {
+        const rect = trigger.getBoundingClientRect();
+        const margin = 12;
+        const popRect = popover.getBoundingClientRect();
+        const popWidth = popRect.width || 240;
+        const popHeight = popRect.height || 260;
+
+        let left = alignRight ? rect.right - popWidth : rect.left;
+        if (left + popWidth > window.innerWidth - margin) {
+            left = window.innerWidth - popWidth - margin;
+        }
+        if (left < margin) {
+            left = margin;
+        }
+
+        const spaceBelow = window.innerHeight - rect.bottom - margin;
+        const spaceAbove = rect.top - margin;
+        let top = rect.bottom + 6;
+        if (spaceBelow < popHeight && spaceAbove > spaceBelow) {
+            top = Math.max(margin, rect.top - popHeight - 6);
+        }
+
+        popover.style.left = `${Math.round(left)}px`;
+        popover.style.top = `${Math.round(top)}px`;
+    }
+
+    function closeActivePopover(returnFocus = false) {
+        if (!activePopover || !activeTrigger) return;
+        activePopover.hidden = true;
+        activeTrigger.setAttribute('aria-expanded', 'false');
+        const prevTrigger = activeTrigger;
+        activePopover = null;
+        activeTrigger = null;
+        if (returnFocus) {
+            prevTrigger.focus();
+        }
+    }
+
+    function openPopover(trigger, popover, alignRight = false) {
+        if (activePopover === popover) {
+            closeActivePopover(false);
+            return;
+        }
+        closeActivePopover(false);
+        popover.hidden = false;
+        trigger.setAttribute('aria-expanded', 'true');
+        activePopover = popover;
+        activeTrigger = trigger;
+        positionPopover(trigger, popover, alignRight);
+    }
+
+    // Spaltenkopf-Filter-Popovers
+    document.querySelectorAll('[data-th-filter-trigger]').forEach((trigger) => {
+        const key = trigger.getAttribute('data-th-filter-trigger');
+        const popover = document.querySelector(`[data-th-filter-popover="${key}"]`);
+        if (!popover) return;
+
+        trigger.addEventListener('click', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            openPopover(trigger, popover, false);
+        });
+
+        popover.addEventListener('keydown', (e) => {
+            const options = Array.from(popover.querySelectorAll('.th-filter-option'));
+            if (options.length === 0) return;
+            const currentIdx = options.indexOf(document.activeElement);
+
+            if (e.key === 'ArrowDown') {
+                e.preventDefault();
+                const next = options[(currentIdx + 1) % options.length];
+                next.focus();
+            } else if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                const prev = options[(currentIdx - 1 + options.length) % options.length];
+                prev.focus();
+            } else if (e.key === 'Home') {
+                e.preventDefault();
+                options[0].focus();
+            } else if (e.key === 'End') {
+                e.preventDefault();
+                options[options.length - 1].focus();
+            }
+        });
+    });
+
+    // Spalten-Konfigurator (Ein-/Ausblenden + Drag & Drop + Hoch/Runter + Persistenz)
+    const columnsPicker = document.querySelector('[data-columns-picker]');
+    if (columnsPicker && table) {
+        const columnsTrigger = columnsPicker.querySelector('[data-columns-trigger]');
+        const columnsPopover = columnsPicker.querySelector('[data-columns-popover]');
+        const columnsList = columnsPicker.querySelector('[data-columns-list]');
+        const resetBtn = columnsPicker.querySelector('[data-columns-reset]');
+        const saveUrl = columnsPicker.getAttribute('data-save-url') || '';
+        const resetUrl = columnsPicker.getAttribute('data-reset-url') || '';
+        let saveTimer = null;
+        let draggedItem = null;
+
+        function readStateFromList() {
+            const items = Array.from(columnsList.querySelectorAll('[data-col-item]'));
+            const order = [];
+            const visible = [];
+            items.forEach((item) => {
+                const colKey = item.getAttribute('data-col-item');
+                const isReq = item.getAttribute('data-col-required') === '1';
+                const cb = item.querySelector('[data-col-checkbox]');
+                if (!colKey) return;
+                order.push(colKey);
+                if (isReq || (cb && cb.checked)) {
+                    visible.push(colKey);
+                }
+            });
+            return { order, visible };
+        }
+
+        function updateMoveButtons() {
+            const items = Array.from(columnsList.querySelectorAll('[data-col-item]'));
+            items.forEach((item, idx) => {
+                const upBtn = item.querySelector('[data-col-move="up"]');
+                const downBtn = item.querySelector('[data-col-move="down"]');
+                if (upBtn) upBtn.disabled = idx === 0;
+                if (downBtn) downBtn.disabled = idx === items.length - 1;
+            });
+        }
+
+        function applyColumnStateToTable(order, visible) {
+            const visibleSet = new Set(visible);
+            const headRow = table.querySelector('thead tr');
+            if (headRow) {
+                const thMap = new Map();
+                headRow.querySelectorAll('th[data-col]').forEach((th) => {
+                    thMap.set(th.getAttribute('data-col'), th);
+                });
+                order.forEach((colKey) => {
+                    const th = thMap.get(colKey);
+                    if (!th) return;
+                    th.classList.toggle('ticket-col-hidden', !visibleSet.has(colKey));
+                    headRow.appendChild(th);
+                });
+            }
+
+            table.querySelectorAll('tbody tr').forEach((row) => {
+                if (row.hasAttribute('data-empty-row')) {
+                    const emptyCell = row.querySelector('[data-empty-colspan]');
+                    if (emptyCell) {
+                        emptyCell.setAttribute('colspan', String(Math.max(1, visible.length)));
+                    }
+                    return;
+                }
+                const tdMap = new Map();
+                row.querySelectorAll('td[data-col]').forEach((td) => {
+                    tdMap.set(td.getAttribute('data-col'), td);
+                });
+                order.forEach((colKey) => {
+                    const td = tdMap.get(colKey);
+                    if (!td) return;
+                    td.classList.toggle('ticket-col-hidden', !visibleSet.has(colKey));
+                    row.appendChild(td);
+                });
+            });
+
+            updateMoveButtons();
+        }
+
+        function applyPreferencesToList(order, visible) {
+            const visibleSet = new Set(visible);
+            const itemMap = new Map();
+            columnsList.querySelectorAll('[data-col-item]').forEach((item) => {
+                itemMap.set(item.getAttribute('data-col-item'), item);
+            });
+            order.forEach((colKey) => {
+                const item = itemMap.get(colKey);
+                if (!item) return;
+                const isReq = item.getAttribute('data-col-required') === '1';
+                const cb = item.querySelector('[data-col-checkbox]');
+                if (cb) {
+                    cb.checked = isReq || visibleSet.has(colKey);
+                }
+                columnsList.appendChild(item);
+            });
+        }
+
+        function persistColumnState() {
+            if (!saveUrl) return;
+            clearTimeout(saveTimer);
+            saveTimer = setTimeout(async () => {
+                const { order, visible } = readStateFromList();
+                try {
+                    await apiRequest(saveUrl, {
+                        method: 'POST',
+                        body: { order, visible },
+                    });
+                } catch (err) {
+                    toast.error(
+                        err?.message ||
+                        t('tickets.columns_save_error', {}, 'Spaltenkonfiguration konnte nicht gespeichert werden.')
+                    );
+                }
+            }, 180);
+        }
+
+        function syncAndPersist() {
+            const { order, visible } = readStateFromList();
+            applyColumnStateToTable(order, visible);
+            persistColumnState();
+        }
+
+        if (columnsTrigger && columnsPopover) {
+            columnsTrigger.addEventListener('click', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                openPopover(columnsTrigger, columnsPopover, true);
+            });
+        }
+
+        if (columnsList) {
+            columnsList.addEventListener('change', (e) => {
+                if (e.target.matches('[data-col-checkbox]')) {
+                    syncAndPersist();
+                }
+            });
+
+            columnsList.addEventListener('click', (e) => {
+                const moveBtn = e.target.closest('[data-col-move]');
+                if (!moveBtn) return;
+                e.preventDefault();
+                const dir = moveBtn.getAttribute('data-col-move');
+                const item = moveBtn.closest('[data-col-item]');
+                if (!item) return;
+
+                if (dir === 'up' && item.previousElementSibling) {
+                    columnsList.insertBefore(item, item.previousElementSibling);
+                    syncAndPersist();
+                    moveBtn.focus();
+                } else if (dir === 'down' && item.nextElementSibling) {
+                    columnsList.insertBefore(item.nextElementSibling, item);
+                    syncAndPersist();
+                    moveBtn.focus();
+                }
+            });
+
+            columnsList.addEventListener('dragstart', (e) => {
+                const item = e.target.closest('[data-col-item]');
+                if (!item) return;
+                draggedItem = item;
+                item.classList.add('is-dragging');
+                if (e.dataTransfer) {
+                    e.dataTransfer.effectAllowed = 'move';
+                    e.dataTransfer.setData('text/plain', item.getAttribute('data-col-item') || '');
+                }
+            });
+
+            columnsList.addEventListener('dragover', (e) => {
+                if (!draggedItem) return;
+                e.preventDefault();
+                const targetItem = e.target.closest('[data-col-item]');
+                columnsList.querySelectorAll('.is-drag-over-before, .is-drag-over-after').forEach((el) => {
+                    el.classList.remove('is-drag-over-before', 'is-drag-over-after');
+                });
+                if (!targetItem || targetItem === draggedItem) return;
+                const rect = targetItem.getBoundingClientRect();
+                const isAfter = e.clientY > rect.top + rect.height / 2;
+                targetItem.classList.add(isAfter ? 'is-drag-over-after' : 'is-drag-over-before');
+            });
+
+            columnsList.addEventListener('drop', (e) => {
+                if (!draggedItem) return;
+                e.preventDefault();
+                const targetItem = e.target.closest('[data-col-item]');
+                columnsList.querySelectorAll('.is-drag-over-before, .is-drag-over-after').forEach((el) => {
+                    el.classList.remove('is-drag-over-before', 'is-drag-over-after');
+                });
+                if (!targetItem || targetItem === draggedItem) return;
+
+                const rect = targetItem.getBoundingClientRect();
+                const isAfter = e.clientY > rect.top + rect.height / 2;
+                if (isAfter) {
+                    columnsList.insertBefore(draggedItem, targetItem.nextElementSibling);
+                } else {
+                    columnsList.insertBefore(draggedItem, targetItem);
+                }
+                syncAndPersist();
+            });
+
+            columnsList.addEventListener('dragend', () => {
+                if (draggedItem) {
+                    draggedItem.classList.remove('is-dragging');
+                    draggedItem = null;
+                }
+                columnsList.querySelectorAll('.is-drag-over-before, .is-drag-over-after').forEach((el) => {
+                    el.classList.remove('is-drag-over-before', 'is-drag-over-after');
+                });
+            });
+
+            updateMoveButtons();
+        }
+
+        if (resetBtn && resetUrl) {
+            resetBtn.addEventListener('click', async () => {
+                clearTimeout(saveTimer);
+                resetBtn.disabled = true;
+                try {
+                    const data = await apiRequest(resetUrl, { method: 'POST', body: {} });
+                    const prefs = data?.preferences;
+                    if (prefs && Array.isArray(prefs.order) && Array.isArray(prefs.visible)) {
+                        applyPreferencesToList(prefs.order, prefs.visible);
+                        applyColumnStateToTable(prefs.order, prefs.visible);
+                    }
+                    toast.success(
+                        t('tickets.columns_reset_success', {}, 'Standardspalten wurden wiederhergestellt.')
+                    );
+                } catch (err) {
+                    toast.error(
+                        err?.message ||
+                        t('tickets.columns_save_error', {}, 'Spaltenkonfiguration konnte nicht gespeichert werden.')
+                    );
+                } finally {
+                    resetBtn.disabled = false;
+                }
+            });
+        }
+    }
+
+    // Popovers bei Außenklick, Escape, Resize oder äußerem Scroll schließen
+    document.addEventListener('click', (e) => {
+        if (!activePopover || !activeTrigger) return;
+        if (!activePopover.contains(e.target) && !activeTrigger.contains(e.target)) {
+            closeActivePopover(false);
+        }
+    });
+
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && activePopover) {
+            e.preventDefault();
+            closeActivePopover(true);
+        }
+    });
+
+    window.addEventListener('resize', () => closeActivePopover(false));
+
+    const scrollContainers = [
+        document.querySelector('.app-scroll-area'),
+        table?.closest('.table-responsive'),
+    ].filter(Boolean);
+    scrollContainers.forEach((sc) => {
+        sc.addEventListener('scroll', () => closeActivePopover(false), { passive: true });
+    });
+
     if (table) {
         table.addEventListener('click', (e) => {
-            if (e.target.closest('a, button, input, select, textarea, label')) {
+            if (e.target.closest('a, button, input, select, textarea, label, .ticket-popover')) {
                 return;
             }
             const row = e.target.closest('tr[data-href]');

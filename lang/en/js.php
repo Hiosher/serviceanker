@@ -130,6 +130,8 @@ return [
         'forward_initial_banner'  => 'Forwarding initial ticket request from {sender}',
         'btn_send_email'          => 'Send Email',
         'subject_prefix_re'       => 'Re:',
+        'columns_save_error'      => 'Could not save column configuration.',
+        'columns_reset_success'   => 'Default columns have been restored.',
         'subject_prefix_fwd'      => 'Fwd:',
         'collapse_all'            => 'Collapse All',
         'expand_all'              => 'Expand All',

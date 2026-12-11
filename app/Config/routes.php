@@ -97,6 +97,10 @@ $router->post('/api/quick-links/{id}/update', [\App\Controllers\UserQuickLinkCon
 $router->post('/api/quick-links/{id}/delete', [\App\Controllers\UserQuickLinkController::class, 'destroy'], [AuthMiddleware::class, 'can:user.quick_links.manage']);
 $router->post('/api/quick-links/reorder', [\App\Controllers\UserQuickLinkController::class, 'reorder'], [AuthMiddleware::class, 'can:user.quick_links.manage']);
 
+// Feature F-076: Persönliche UI-Präferenzen (Tabellen-Spaltenauswahl & -reihenfolge)
+$router->post('/api/ui-preferences/tables/{tableKey}', [\App\Controllers\Api\UserUiPreferenceApiController::class, 'saveTable'], [AuthMiddleware::class]);
+$router->post('/api/ui-preferences/tables/{tableKey}/reset', [\App\Controllers\Api\UserUiPreferenceApiController::class, 'resetTable'], [AuthMiddleware::class]);
+
 // Universelle Auftrags- & Antragsverwaltung (F-019), abschaltbar über Modul „self_service_orders“ (F-054)
 $router->get('/orders', [OrderController::class, 'index'], [AuthMiddleware::class, 'module:self_service_orders']);
 
