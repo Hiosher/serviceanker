@@ -36,6 +36,20 @@ if echo "$CHANGED_FILES" | grep -qE '^(app/|database/|cli/|views/|public/|docs/|
         fi
     done < <(echo "$CHANGED_FILES" | grep -E '\.php$' || true)
 
+    # Changelog-Pflicht bei substantiellen Code-/Schema-/CLI-/Konfigurationsänderungen
+    if [ "${SKIP_CHANGELOG_CHECK:-0}" != "1" ] && echo "$CHANGED_FILES" | grep -qE '^(app/|database/|cli/|views/|public/|bin/|\.env\.example)'; then
+        if ! echo "$CHANGED_FILES" | grep -qx 'CHANGELOG.md'; then
+            echo ""
+            echo "=========================================================================="
+            echo " [ABBRUCH] Commit verweigert: CHANGELOG.md wurde nicht aktualisiert!"
+            echo " Bitte dokumentiere die Änderung unter '## [Unreleased]' in CHANGELOG.md"
+            echo " (Keep a Changelog) und stage die Datei mit 'git add CHANGELOG.md'."
+            echo " (Für reine interne Refactorings/WIP: SKIP_CHANGELOG_CHECK=1 git commit ...)"
+            echo "=========================================================================="
+            exit 1
+        fi
+    fi
+
     # Schnelle Security-Regressions-Tests bei Code-/Infrastruktur-Änderungen
     if echo "$CHANGED_FILES" | grep -qE '^(app/|views/|public/|cli/|bin/|docker/|database/)'; then
         echo "==> Führe schnelle Sicherheits-Regressionstests aus..."

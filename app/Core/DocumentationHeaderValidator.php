@@ -91,6 +91,15 @@ final class DocumentationHeaderValidator
     }
 
     /**
+     * Prüft, ob `CHANGELOG.md` den dauerhaften Abschnitt `## [Unreleased]` für laufende Änderungen enthält.
+     */
+    public static function hasUnreleasedChangelogSection(string $changelogContent): bool
+    {
+        $normalized = str_replace(["\r\n", "\r"], "\n", $changelogContent);
+        return preg_match('/^##\s+\[Unreleased\]\s*$/m', $normalized) === 1;
+    }
+
+    /**
      * Validiert das vollständige 4-Zeilen-Kopfbereich-Schema, die Versionsübereinstimmung
      * und sämtliche relativen Markdown-Querverweise eines verwalteten Dokuments.
      *

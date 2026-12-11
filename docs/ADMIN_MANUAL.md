@@ -144,7 +144,7 @@ Beim Deployment (via `./deploy.sh`, `deploy.ps1`, `php cli/setup_baremetal.php` 
    * **Empfohlen für den Produktivbetrieb:** Initialisiert ausschließlich die 6 ITIL-Standardrollen, Berechtigungen und das System-Admin-Konto `admin` (sowie operative Vorlagen, Blueprints und SLA-Profile in der gewählten Initialsprache).
    * **Keine Testdaten:** Es werden keine Test-Benutzer, keine Beispiel-Tickets, keine CMDB-Assets und keine IRM-Testdaten eingespielt.
 2. **Option 2: Vollständig mit Testdaten (`SEED_TEST_DATA=true` bzw. `php cli/seed.php --with-test-data --locale=de|en`):**
-   * **Empfohlen für Entwicklungs-, Demo- und Staging-Umgebungen:** Initialisiert alle 6 vorkonfigurierten Rollenkonten, 2 Beispiel-Tickets (`INC-2026-00001` und `SRQ-2026-00002`), 4 CMDB-Assets, KEDB-Einträge, Wissensdatenbank-Artikel und IRM-Testdaten.
+   * **Empfohlen für Entwicklungs-, Demo- und Staging-Umgebungen:** Initialisiert alle 6 vorkonfigurierten Rollenkonten, 2 Beispiel-Tickets (`INC-2026-00001` und `SRQ-2026-00002`), 24 CMDB-Assets über alle 6 Asset-Typen inkl. 46 Topologie-Abhängigkeiten, Querverknüpfungen (Tickets, Changes, Verträge, Status-Page) sowie einer Beispiel-Baseline mit Konfigurations-Drifts, KEDB-Einträge, Wissensdatenbank-Artikel und IRM-Testdaten.
 
 * **URL:** `http://localhost:8080/login`
 * **Initialpasswort (`admin`):** Über `ADMIN_INITIAL_PASSWORD=...` festlegbar; bleibt die Variable leer, generiert das Seeding automatisch ein zufälliges Einmalpasswort (Ausgabe in der CLI/Log-Ausgabe beim ersten Start) und erzwingt einen Passwortwechsel beim ersten Login (`SEED_TEST_DATA=true` legt optionale Demo-Testkonten für die übrigen Rollen an).

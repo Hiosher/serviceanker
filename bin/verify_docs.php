@@ -852,7 +852,11 @@ if (!isset($installedLocales['de'])) {
         if (!is_file($changelogPath)) {
             $headerViolations[] = "CHANGELOG.md fehlt – Versionsabgleich mit VERSION ({$projectVersion}) nicht möglich";
         } else {
-            $changelogVersion = \App\Core\DocumentationHeaderValidator::extractLatestChangelogVersion((string) file_get_contents($changelogPath));
+            $changelogContent = (string) file_get_contents($changelogPath);
+            if (!\App\Core\DocumentationHeaderValidator::hasUnreleasedChangelogSection($changelogContent)) {
+                $headerViolations[] = "CHANGELOG.md fehlt der Abschnitt `## [Unreleased]` für laufende Änderungen (Keep a Changelog)";
+            }
+            $changelogVersion = \App\Core\DocumentationHeaderValidator::extractLatestChangelogVersion($changelogContent);
             if ($changelogVersion === null) {
                 $headerViolations[] = "CHANGELOG.md enthält keine gültige Release-Überschrift `## [X.Y.Z]`";
             } elseif ($changelogVersion !== $projectVersion) {

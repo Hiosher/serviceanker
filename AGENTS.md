@@ -13,11 +13,15 @@ Dieses Projekt folgt strikten Architektur-, Code- und Dokumentationsprinzipien. 
 > - Services (`app/Services/`)
 > - Controllern & Routen (`app/Controllers/`, `app/Config/routes.php`)
 > - Modellen & Repositories (`app/Models/`, `app/Repositories/`)
-> - Datenbank-Migrationen (`database/migrations/`)
+> - Datenbank-Migrationen & Seeder (`database/migrations/`, `database/seeds/`)
 > - CLI-Workern & Cronjobs (`cli/`, `bin/`)
 > - Konfigurationsparametern & Umgebungsvariablen (`.env.example`)
 > 
-> **MUSS** im selben Arbeitsgang die technische Gesamtdokumentation in [`docs/TECHNICAL_DOCUMENTATION.md`](docs/TECHNICAL_DOCUMENTATION.md), bei administrativen Funktionen das Administrator-Handbuch in [`docs/ADMIN_MANUAL.md`](docs/ADMIN_MANUAL.md), bei Fach-, Bearbeiter- und Endanwenderfunktionen das Benutzer-Handbuch in [`docs/USER_MANUAL.md`](docs/USER_MANUAL.md) und den modularen Rollen-Handbüchern (`docs/user_manual/`), bei neuen oder geänderten Berechtigungen die Berechtigungsreferenz in [`docs/PERMISSIONS.md`](docs/PERMISSIONS.md) sowie die relevanten Feature-Dokumente (`docs/features/`) und die Roadmap ([`docs/roadmap.md`](docs/roadmap.md)) aktualisiert werden!
+> **MUSS** im selben Arbeitsgang die technische Gesamtdokumentation in [`docs/TECHNICAL_DOCUMENTATION.md`](docs/TECHNICAL_DOCUMENTATION.md), bei administrativen Funktionen das Administrator-Handbuch in [`docs/ADMIN_MANUAL.md`](docs/ADMIN_MANUAL.md), bei Fach-, Bearbeiter- und Endanwenderfunktionen das Benutzer-Handbuch in [`docs/USER_MANUAL.md`](docs/USER_MANUAL.md) und den modularen Rollen-Handbüchern (`docs/user_manual/`), bei neuen oder geänderten Berechtigungen die Berechtigungsreferenz in [`docs/PERMISSIONS.md`](docs/PERMISSIONS.md), die relevanten Feature-Dokumente (`docs/features/`) und die Roadmap ([`docs/roadmap.md`](docs/roadmap.md)) sowie der Änderungsverlauf in [`CHANGELOG.md`](CHANGELOG.md) unter `## [Unreleased]` aktualisiert werden!
+
+### Changelog-Pflicht (`CHANGELOG.md`, PFLICHT):
+- Jede wesentliche Code-, Seeding-, Migrations-, CLI-, Sicherheits-, UI- oder Konfigurationsänderung **MUSS** im selben Arbeitsgang in [`CHANGELOG.md`](CHANGELOG.md) unter `## [Unreleased]` in der passenden *Keep-a-Changelog*-Kategorie (`### Hinzugefügt`, `### Geändert`, `### Behoben`, `### Gehärtet`, `### Entfernt`) dokumentiert werden.
+- Der Abschnitt `## [Unreleased]` muss dauerhaft am Dateianfang von `CHANGELOG.md` erhalten bleiben (bei einem Release werden die Einträge in `## [X.Y.Z] – YYYY-MM-DD` verschoben und ein neuer leerer `## [Unreleased]`-Abschnitt beibehalten).
 
 ### Konzeptions- & Roadmap-Pflicht für neue Features (PFLICHT):
 Jedes neue funktionale Feature **MUSS**:
@@ -38,7 +42,8 @@ Jedes neue funktionale Feature **MUSS**:
 10. Wurde die Verzeichnisstruktur synchronisiert (`php bin/generate_folder_tree.php`)?
 11. Halten alle geänderten oder neuen Views, CSS- und JS-Dateien strikt [`docs/gui_guidelines.md`](docs/gui_guidelines.md) sowie alle Code- und Konfigurationsänderungen [`.agents/rules/security_guidelines.md`](.agents/rules/security_guidelines.md) ein (keine `<script>`/`<style>`/`on*=` in Views, dynamische Links via `safe_href()`, keine `#hex`-Farben außerhalb `:root`, keine Emojis/Unicode-Pfeile, keine Bootstrap-Klassen, keine nativen Browser-Dialoge, keine Service-/Repository-Aufrufe in Views, informelle „Du“-Ansprache)?
 12. Tragen alle verwalteten DE-/EN-Handbücher, Referenzen und Richtlinien den einheitlichen 4-Zeilen-Kopfbereich (`Version`, `Zielgruppe`/`Target Audience`, `Gültigkeitsbereich`/`Scope`, `Verwandte Dokumente`/`Related Documents`) synchron zur zentralen [`VERSION`](VERSION)-Datei (`php bin/sync_doc_version.php`) und zu `CHANGELOG.md`?
-13. Führen `php bin/verify_docs.php` (`[ERFOLG] Alle 14 Prüfungen bestanden!`) und `php bin/test.php` (`Fehlgeschlagen: 0`) ohne Fehler aus?
+13. Wurde jede wesentliche Änderung im selben Arbeitsgang in [`CHANGELOG.md`](CHANGELOG.md) unter `## [Unreleased]` (Keep a Changelog) eingetragen?
+14. Führen `php bin/verify_docs.php` (`[ERFOLG] Alle 14 Prüfungen bestanden!`) und `php bin/test.php` (`Fehlgeschlagen: 0`) ohne Fehler aus?
 
 Führe vor Abschluss immer folgende Befehle aus:
 ```bash

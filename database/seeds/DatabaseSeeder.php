@@ -21,7 +21,7 @@ use Throwable;
  *    - Test-Benutzer für alle übrigen Rollen ('revisor', 'teamlead', 'agent', 'approver', 'requester')
  *    - Service-Center-Zuweisung für Agenten & Teamleads
  *    - Beispiel-Tickets (Incident & Service Request) inkl. Notizen, SLA-Pausen & Subtasks
- *    - CMDB-Assets (Server, DB, Switch, Gateway) & Topologie-Beziehungen
+ *    - CMDB-Assets aller 6 Typen (Server, Datenbanken, Netzwerk, Software, Cloud, Workstations), Topologie-Beziehungen, Ticket-/Change-/Vertrags-Links sowie SACM-Baseline & Drifts
  *    - KEDB Known Error Testdaten
  *    - Wissensdatenbank (KB) Test-Artikel
  *    - Identity & Rights Management (IRM) Testdaten via IrmSeeder
@@ -122,8 +122,9 @@ final class DatabaseSeeder
             'catalog_items'    => 0,
             'sla_profiles'     => 0,
             'tickets_created'  => 0,
-            'cmdb_cis'         => 0,
-            'with_test_data'   => $withTestData ? 1 : 0,
+            'cmdb_cis'           => 0,
+            'cmdb_relationships' => 0,
+            'with_test_data'     => $withTestData ? 1 : 0,
         ];
 
         $inExternalTx = $pdo->inTransaction();
@@ -1398,88 +1399,7 @@ final class DatabaseSeeder
             if ($withTestData) {
                 $seedNowUtc = (new \DateTimeImmutable('now', new \DateTimeZone('UTC')))->format('Y-m-d H:i:s');
 
-                if (self::tableExists($pdo, 'configuration_items')) {
-                    $ciCount = (int) $pdo->query("SELECT COUNT(*) FROM `configuration_items`")->fetchColumn();
-                    if ($ciCount === 0) {
-                        $userMap = $pdo->query("SELECT `username`, `id` FROM `users`")->fetchAll(PDO::FETCH_KEY_PAIR);
-                        $adminId = isset($userMap['admin']) ? (int) $userMap['admin'] : 1;
-
-                        $stmtCi = $pdo->prepare("
-                            INSERT INTO `configuration_items` (`ci_number`, `name`, `type`, `status`, `owner_id`, `location`, `ip_address`, `attributes`, `created_at`)
-                            VALUES (:ci_number, :name, :type, :status, :owner_id, :location, :ip_address, :attributes, :created_at)
-                        ");
-
-                        $dcPrefix = $isEn ? 'DC-Frankfurt-1' : 'RZ-Frankfurt-1';
-
-                        $stmtCi->execute([
-                            ':ci_number'  => 'CI-SRV-001',
-                            ':name'       => 'ERP Core Application Server',
-                            ':type'       => 'server',
-                            ':status'     => 'operational',
-                            ':owner_id'   => $adminId,
-                            ':location'   => "{$dcPrefix} / Rack 12",
-                            ':ip_address' => '10.100.1.15',
-                            ':attributes' => json_encode(['os' => 'Ubuntu 24.04 LTS', 'cores' => 16, 'ram_gb' => 64]),
-                            ':created_at' => $seedNowUtc,
-                        ]);
-                        $srvId = (int) $pdo->lastInsertId();
-                        $stats['cmdb_cis']++;
-
-                        $stmtCi->execute([
-                            ':ci_number'  => 'CI-DB-001',
-                            ':name'       => 'PostgreSQL Primary Cluster',
-                            ':type'       => 'database',
-                            ':status'     => 'operational',
-                            ':owner_id'   => $adminId,
-                            ':location'   => "{$dcPrefix} / Rack 14",
-                            ':ip_address' => '10.100.2.10',
-                            ':attributes' => json_encode(['engine' => 'PostgreSQL 16', 'storage_tb' => 4]),
-                            ':created_at' => $seedNowUtc,
-                        ]);
-                        $dbId = (int) $pdo->lastInsertId();
-                        $stats['cmdb_cis']++;
-
-                        $stmtCi->execute([
-                            ':ci_number'  => 'CI-NET-001',
-                            ':name'       => 'Core Spine Switch A',
-                            ':type'       => 'network',
-                            ':status'     => 'operational',
-                            ':owner_id'   => $adminId,
-                            ':location'   => "{$dcPrefix} / Core Rack",
-                            ':ip_address' => '10.100.0.1',
-                            ':attributes' => json_encode(['model' => 'Cisco Nexus 9300', 'ports' => 48]),
-                            ':created_at' => $seedNowUtc,
-                        ]);
-                        $netId = (int) $pdo->lastInsertId();
-                        $stats['cmdb_cis']++;
-
-                        $stmtCi->execute([
-                            ':ci_number'  => 'CI-GW-001',
-                            ':name'       => 'Corporate VPN Gateway',
-                            ':type'       => 'network',
-                            ':status'     => 'operational',
-                            ':owner_id'   => $adminId,
-                            ':location'   => 'DMZ Frankfurt',
-                            ':ip_address' => '203.0.113.10',
-                            ':attributes' => json_encode(['firmware' => 'v9.4.2', 'max_tunnels' => 500]),
-                            ':created_at' => $seedNowUtc,
-                        ]);
-                        $stats['cmdb_cis']++;
-
-                        if (self::tableExists($pdo, 'ci_relationships')) {
-                            $stmtRel = $pdo->prepare("
-                                INSERT INTO `ci_relationships` (`parent_ci_id`, `child_ci_id`, `relation_type`, `created_at`)
-                                VALUES (:parent, :child, :rel, :created_at)
-                            ");
-                            $stmtRel->execute([':parent' => $srvId, ':child' => $dbId, ':rel' => 'depends_on', ':created_at' => $seedNowUtc]);
-                            $stmtRel->execute([':parent' => $srvId, ':child' => $netId, ':rel' => 'connects_to', ':created_at' => $seedNowUtc]);
-                        }
-
-                        $log($isEn
-                            ? "[OK] 4 CMDB assets & topology relationships created."
-                            : "[OK] 4 CMDB-Assets & Topologie-Beziehungen angelegt.");
-                    }
-                }
+                self::seedCmdbDemoData($pdo, $locale, $log, $stats);
 
                 if (self::tableExists($pdo, 'known_errors')) {
                     $kedbCount = (int) $pdo->query("SELECT COUNT(*) FROM `known_errors`")->fetchColumn();
@@ -1567,6 +1487,9 @@ final class DatabaseSeeder
 
                 // Erweiterte Demo-Daten: Broadcast/Wartung, Problem, Change, Vertrag/Lizenz & Beispiel-Beschaffung
                 self::seedExtendedDemoData($pdo, $locale, $log);
+
+                // CMDB Querverknüpfungen (Tickets, Changes, Verträge, Status-Page) & SACM Demo-Daten (Baseline & Drifts)
+                self::seedCmdbCrossLinksAndSacmDemoData($pdo, $locale, $log);
             } else {
                 $log($isEn
                     ? "[-] Additional test data skipped (Core mode: no demo tickets, CIs, KEDB, or KB test records)."
@@ -1584,6 +1507,7 @@ final class DatabaseSeeder
                     $log($isEn
                         ? "[OK] IRM test and target-model data synchronized."
                         : "[OK] IRM Test- und Sollkonzeptdaten synchronisiert.");
+                    self::seedCmdbPostIrmRelationships($pdo, $locale, $log, $stats);
                 }
             } else {
                 $log($isEn
@@ -2914,6 +2838,1063 @@ final class DatabaseSeeder
                 }
             } catch (Throwable) {
                 // Nicht-blockierend
+            }
+        }
+    }
+
+    /**
+     * Legt ein realitätsnahes CMDB-Inventar über alle 6 CI-Typen und 4 Lebenszyklus-Status
+     * sowie eine mehrstufige Abhängigkeits-Topologie (alle 5 Relationstypen) idempotent an.
+     *
+     * @param callable(string): void $log
+     * @param array<string, int> $stats
+     */
+    private static function seedCmdbDemoData(PDO $pdo, string $locale, callable $log, array &$stats): void
+    {
+        if (!self::tableExists($pdo, 'configuration_items')) {
+            return;
+        }
+
+        $isEn = ($locale === 'en');
+        $nowUtc = new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
+        $nowUtcStr = $nowUtc->format('Y-m-d H:i:s');
+        $recentSyncStr = $nowUtc->modify('-2 hours')->format('Y-m-d H:i:s');
+
+        $userMap = $pdo->query("SELECT `username`, `id` FROM `users`")->fetchAll(PDO::FETCH_KEY_PAIR);
+        $adminId    = isset($userMap['admin']) ? (int) $userMap['admin'] : 1;
+        $teamleadId = isset($userMap['teamlead']) ? (int) $userMap['teamlead'] : $adminId;
+        $agentId    = isset($userMap['agent']) ? (int) $userMap['agent'] : $adminId;
+
+        $dc1 = $isEn ? 'DC-Frankfurt-1' : 'RZ-Frankfurt-1';
+        $dc2 = $isEn ? 'DC-Frankfurt-2' : 'RZ-Frankfurt-2';
+        $hq  = $isEn ? 'Frankfurt HQ' : 'Standort Frankfurt';
+
+        $hasDiscoveryCols = self::columnExists($pdo, 'configuration_items', 'asset_tag')
+            && self::columnExists($pdo, 'configuration_items', 'barcode_data')
+            && self::columnExists($pdo, 'configuration_items', 'last_discovery_sync_at')
+            && self::columnExists($pdo, 'configuration_items', 'discovery_source');
+
+        $ciDefinitions = [
+            // --- Netzwerk & Sicherheit (network) ---
+            [
+                'ci_number'        => 'CI-NET-001',
+                'name'             => 'Core Spine Switch A',
+                'type'             => 'network',
+                'status'           => 'operational',
+                'owner_id'         => $adminId,
+                'location'         => "{$dc1} / Core Rack",
+                'ip_address'       => '10.100.0.1',
+                'asset_tag'        => 'AST-NET-001',
+                'barcode_data'     => 'SA-NET-001',
+                'discovery_source' => 'snmp_scanner',
+                'last_sync'        => $recentSyncStr,
+                'attributes'       => [
+                    'device_model'     => 'Cisco Nexus 9300',
+                    'port_count'       => 48,
+                    'management_vlan'  => 10,
+                    'firmware_version' => '10.3.4a',
+                ],
+            ],
+            [
+                'ci_number'        => 'CI-NET-002',
+                'name'             => $isEn ? 'Core Spine Switch B (Redundancy)' : 'Core Spine Switch B (Redundanz)',
+                'type'             => 'network',
+                'status'           => 'operational',
+                'owner_id'         => $adminId,
+                'location'         => "{$dc1} / Core Rack",
+                'ip_address'       => '10.100.0.2',
+                'asset_tag'        => 'AST-NET-002',
+                'barcode_data'     => 'SA-NET-002',
+                'discovery_source' => 'snmp_scanner',
+                'last_sync'        => $recentSyncStr,
+                'attributes'       => [
+                    'device_model'     => 'Cisco Nexus 9300',
+                    'port_count'       => 48,
+                    'management_vlan'  => 10,
+                    'firmware_version' => '10.3.4a',
+                ],
+            ],
+            [
+                'ci_number'        => 'CI-NET-003',
+                'name'             => 'Perimeter Firewall Cluster',
+                'type'             => 'network',
+                'status'           => 'operational',
+                'owner_id'         => $teamleadId,
+                'location'         => 'DMZ Frankfurt / Rack 01',
+                'ip_address'       => '198.51.100.1',
+                'asset_tag'        => 'AST-NET-011',
+                'barcode_data'     => 'SA-FW-001',
+                'discovery_source' => 'snmp_scanner',
+                'last_sync'        => $recentSyncStr,
+                'attributes'       => [
+                    'device_model'     => 'Palo Alto PA-3420 HA',
+                    'port_count'       => 16,
+                    'management_vlan'  => 99,
+                    'firmware_version' => '11.1.4-h2',
+                ],
+            ],
+            [
+                'ci_number'        => 'CI-GW-001',
+                'name'             => 'Corporate VPN Gateway',
+                'type'             => 'network',
+                'status'           => 'operational',
+                'owner_id'         => $adminId,
+                'location'         => 'DMZ Frankfurt',
+                'ip_address'       => '203.0.113.10',
+                'asset_tag'        => 'AST-NET-010',
+                'barcode_data'     => 'SA-GW-001',
+                'discovery_source' => 'snmp_scanner',
+                'last_sync'        => $recentSyncStr,
+                'attributes'       => [
+                    'device_model'     => 'FortiGate 600F',
+                    'port_count'       => 24,
+                    'management_vlan'  => 99,
+                    'firmware_version' => 'v9.4.2',
+                    'max_tunnels'      => 500,
+                ],
+            ],
+
+            // --- Server & Virtualisierung (server) ---
+            [
+                'ci_number'        => 'CI-SRV-002',
+                'name'             => 'VMware ESXi Host 01 (Prod)',
+                'type'             => 'server',
+                'status'           => 'operational',
+                'owner_id'         => $adminId,
+                'location'         => "{$dc1} / Rack 10",
+                'ip_address'       => '10.100.1.10',
+                'asset_tag'        => 'AST-SRV-010',
+                'barcode_data'     => 'SA-ESXI-001',
+                'discovery_source' => 'vcenter_sync',
+                'last_sync'        => $recentSyncStr,
+                'attributes'       => [
+                    'os'         => 'VMware ESXi 8.0 U3',
+                    'cpu_cores'  => 64,
+                    'ram_gb'     => 512,
+                    'storage_tb' => 16,
+                    'is_virtual' => false,
+                ],
+            ],
+            [
+                'ci_number'        => 'CI-SRV-003',
+                'name'             => 'VMware ESXi Host 02 (Prod)',
+                'type'             => 'server',
+                'status'           => 'operational',
+                'owner_id'         => $adminId,
+                'location'         => "{$dc1} / Rack 10",
+                'ip_address'       => '10.100.1.11',
+                'asset_tag'        => 'AST-SRV-011',
+                'barcode_data'     => 'SA-ESXI-002',
+                'discovery_source' => 'vcenter_sync',
+                'last_sync'        => $recentSyncStr,
+                'attributes'       => [
+                    'os'         => 'VMware ESXi 8.0 U3',
+                    'cpu_cores'  => 64,
+                    'ram_gb'     => 512,
+                    'storage_tb' => 16,
+                    'is_virtual' => false,
+                ],
+            ],
+            [
+                'ci_number'        => 'CI-SRV-001',
+                'name'             => 'ERP Core Application Server',
+                'type'             => 'server',
+                'status'           => 'operational',
+                'owner_id'         => $adminId,
+                'location'         => "{$dc1} / Rack 12",
+                'ip_address'       => '10.100.1.15',
+                'asset_tag'        => 'AST-SRV-001',
+                'barcode_data'     => 'SA-SRV-001',
+                'discovery_source' => 'agent_linux',
+                'last_sync'        => $recentSyncStr,
+                'attributes'       => [
+                    'os'         => 'Ubuntu 24.04 LTS',
+                    'cpu_cores'  => 16,
+                    'ram_gb'     => 64,
+                    'storage_tb' => 2,
+                    'is_virtual' => true,
+                ],
+            ],
+            [
+                'ci_number'        => 'CI-SRV-004',
+                'name'             => 'Web Reverse Proxy & Load Balancer',
+                'type'             => 'server',
+                'status'           => 'operational',
+                'owner_id'         => $adminId,
+                'location'         => 'DMZ Frankfurt / Rack 02',
+                'ip_address'       => '10.100.1.20',
+                'asset_tag'        => 'AST-SRV-020',
+                'barcode_data'     => 'SA-WEB-001',
+                'discovery_source' => 'agent_linux',
+                'last_sync'        => $recentSyncStr,
+                'attributes'       => [
+                    'os'         => 'Debian 12 Bookworm',
+                    'cpu_cores'  => 8,
+                    'ram_gb'     => 16,
+                    'storage_tb' => 1,
+                    'is_virtual' => true,
+                ],
+            ],
+            [
+                'ci_number'        => 'CI-SRV-005',
+                'name'             => 'Backup & Archive Storage Server',
+                'type'             => 'server',
+                'status'           => 'maintenance',
+                'owner_id'         => $adminId,
+                'location'         => "{$dc2} / Rack 04",
+                'ip_address'       => '10.100.3.10',
+                'asset_tag'        => 'AST-SRV-030',
+                'barcode_data'     => 'SA-BKP-001',
+                'discovery_source' => 'agent_linux',
+                'last_sync'        => $recentSyncStr,
+                'attributes'       => [
+                    'os'         => 'Rocky Linux 9.4',
+                    'cpu_cores'  => 16,
+                    'ram_gb'     => 128,
+                    'storage_tb' => 64,
+                    'is_virtual' => false,
+                ],
+            ],
+            [
+                'ci_number'        => 'CI-SRV-099',
+                'name'             => $isEn ? 'Legacy File Server (Decommissioned)' : 'Legacy File Server (Altbestand)',
+                'type'             => 'server',
+                'status'           => 'decommissioned',
+                'owner_id'         => $adminId,
+                'location'         => $isEn ? 'Storage Room Frankfurt' : 'Lager Frankfurt',
+                'ip_address'       => '10.100.9.99',
+                'asset_tag'        => 'AST-SRV-099',
+                'barcode_data'     => 'SA-LEG-099',
+                'discovery_source' => null,
+                'last_sync'        => null,
+                'attributes'       => [
+                    'os'         => 'Windows Server 2016 Standard',
+                    'cpu_cores'  => 8,
+                    'ram_gb'     => 32,
+                    'storage_tb' => 4,
+                    'is_virtual' => false,
+                ],
+            ],
+
+            // --- Datenbanken & Caching (database) ---
+            [
+                'ci_number'        => 'CI-DB-001',
+                'name'             => 'PostgreSQL Primary Cluster',
+                'type'             => 'database',
+                'status'           => 'operational',
+                'owner_id'         => $adminId,
+                'location'         => "{$dc1} / Rack 14",
+                'ip_address'       => '10.100.2.10',
+                'asset_tag'        => 'AST-DB-001',
+                'barcode_data'     => 'SA-DB-001',
+                'discovery_source' => 'db_discovery',
+                'last_sync'        => $recentSyncStr,
+                'attributes'       => [
+                    'engine'                => 'PostgreSQL',
+                    'version'               => '16.4',
+                    'port'                  => 5432,
+                    'backup_retention_days' => 30,
+                    'storage_tb'            => 4,
+                ],
+            ],
+            [
+                'ci_number'        => 'CI-DB-002',
+                'name'             => 'PostgreSQL Standby Replica (DR)',
+                'type'             => 'database',
+                'status'           => 'degraded',
+                'owner_id'         => $adminId,
+                'location'         => "{$dc2} / Rack 04",
+                'ip_address'       => '10.100.2.11',
+                'asset_tag'        => 'AST-DB-002',
+                'barcode_data'     => 'SA-DB-002',
+                'discovery_source' => 'db_discovery',
+                'last_sync'        => $recentSyncStr,
+                'attributes'       => [
+                    'engine'                => 'PostgreSQL',
+                    'version'               => '16.4',
+                    'port'                  => 5432,
+                    'backup_retention_days' => 30,
+                    'replication_mode'      => 'async-streaming',
+                ],
+            ],
+            [
+                'ci_number'        => 'CI-DB-003',
+                'name'             => 'Redis Session & Cache Cluster',
+                'type'             => 'database',
+                'status'           => 'operational',
+                'owner_id'         => $teamleadId,
+                'location'         => "{$dc1} / Rack 14",
+                'ip_address'       => '10.100.2.20',
+                'asset_tag'        => 'AST-DB-003',
+                'barcode_data'     => 'SA-REDIS-001',
+                'discovery_source' => 'db_discovery',
+                'last_sync'        => $recentSyncStr,
+                'attributes'       => [
+                    'engine'                => 'Redis',
+                    'version'               => '7.2.5',
+                    'port'                  => 6379,
+                    'backup_retention_days' => 7,
+                ],
+            ],
+
+            // --- Software & Middleware (software) ---
+            [
+                'ci_number'        => 'CI-SW-001',
+                'name'             => 'ProxySQL Connection Pooler',
+                'type'             => 'software',
+                'status'           => 'operational',
+                'owner_id'         => $agentId,
+                'location'         => "{$dc1} / Rack 12",
+                'ip_address'       => '10.100.1.16',
+                'asset_tag'        => null,
+                'barcode_data'     => null,
+                'discovery_source' => 'agent_linux',
+                'last_sync'        => $recentSyncStr,
+                'attributes'       => [
+                    'version'         => '2.6.3',
+                    'license_type'    => 'Open Source',
+                    'license_key'     => 'GPL-3.0',
+                    'max_connections' => 2000,
+                ],
+            ],
+            [
+                'ci_number'        => 'CI-SW-002',
+                'name'             => 'ServiceAnker ITSM Portal',
+                'type'             => 'software',
+                'status'           => 'operational',
+                'owner_id'         => $teamleadId,
+                'location'         => "{$dc1} / Rack 12",
+                'ip_address'       => '10.100.1.25',
+                'asset_tag'        => null,
+                'barcode_data'     => null,
+                'discovery_source' => null,
+                'last_sync'        => null,
+                'attributes'       => [
+                    'version'        => '1.1.0',
+                    'license_type'   => 'Kauf-Lizenz',
+                    'license_key'    => 'SA-ENT-2026-001',
+                    'license_expiry' => '2027-12-31',
+                ],
+            ],
+            [
+                'ci_number'        => 'CI-SW-003',
+                'name'             => 'Prometheus & Grafana Monitoring Stack',
+                'type'             => 'software',
+                'status'           => 'operational',
+                'owner_id'         => $agentId,
+                'location'         => "{$dc1} / Rack 11",
+                'ip_address'       => '10.100.1.30',
+                'asset_tag'        => null,
+                'barcode_data'     => null,
+                'discovery_source' => 'agent_linux',
+                'last_sync'        => $recentSyncStr,
+                'attributes'       => [
+                    'version'             => '2.53.1 / 11.2',
+                    'license_type'        => 'Open Source',
+                    'scrape_interval_sec' => 15,
+                ],
+            ],
+
+            // --- Cloud-Dienste (cloud_service) ---
+            [
+                'ci_number'        => 'CI-CLD-001',
+                'name'             => 'Microsoft 365 & Exchange Online',
+                'type'             => 'cloud_service',
+                'status'           => 'operational',
+                'owner_id'         => $teamleadId,
+                'location'         => 'Microsoft Cloud Germany (Frankfurt)',
+                'ip_address'       => null,
+                'asset_tag'        => null,
+                'barcode_data'     => null,
+                'discovery_source' => 'cloud_api',
+                'last_sync'        => $recentSyncStr,
+                'attributes'       => [
+                    'provider'     => 'Microsoft Azure',
+                    'region'       => 'germanywestcentral',
+                    'tenant_id'    => '7a9c-serviceanker-prod',
+                    'service_tier' => 'Enterprise E3',
+                ],
+            ],
+            [
+                'ci_number'        => 'CI-CLD-002',
+                'name'             => 'Entra ID / OIDC Identity Provider',
+                'type'             => 'cloud_service',
+                'status'           => 'operational',
+                'owner_id'         => $adminId,
+                'location'         => 'Microsoft Cloud EU',
+                'ip_address'       => null,
+                'asset_tag'        => null,
+                'barcode_data'     => null,
+                'discovery_source' => 'cloud_api',
+                'last_sync'        => $recentSyncStr,
+                'attributes'       => [
+                    'provider'     => 'Microsoft Azure',
+                    'region'       => 'eu-central',
+                    'tenant_id'    => '7a9c-serviceanker-idp',
+                    'service_tier' => 'Entra ID P2',
+                ],
+            ],
+
+            // --- Arbeitsplatzrechner (workstation) ---
+            [
+                'ci_number'        => 'CI-WKS-001',
+                'name'             => $isEn
+                    ? 'Corporate Laptop ThinkPad T14s (Finance)'
+                    : 'Dienst-Notebook ThinkPad T14s (Finanzen)',
+                'type'             => 'workstation',
+                'status'           => 'operational',
+                'owner_id'         => $agentId,
+                'location'         => $isEn ? "{$hq} / Office 3.12" : "{$hq} / Büro 3.12",
+                'ip_address'       => '10.100.50.42',
+                'asset_tag'        => 'AST-WKS-101',
+                'barcode_data'     => 'SA-NB-0101',
+                'discovery_source' => 'intune_mdm',
+                'last_sync'        => $recentSyncStr,
+                'attributes'       => [
+                    'os'            => 'Windows 11 Enterprise 24H2',
+                    'serial_number' => 'PF4X9K2L',
+                    'ram_gb'        => 32,
+                    'primary_user'  => $isEn ? 'Sabine Miller' : 'Sabine Musterfrau',
+                ],
+            ],
+            [
+                'ci_number'        => 'CI-WKS-002',
+                'name'             => $isEn
+                    ? 'Admin Workstation MacBook Pro 16 (IT Ops)'
+                    : 'Admin-Workstation MacBook Pro 16 (IT-Betrieb)',
+                'type'             => 'workstation',
+                'status'           => 'operational',
+                'owner_id'         => $adminId,
+                'location'         => $isEn ? "{$hq} / Office 2.04" : "{$hq} / Büro 2.04",
+                'ip_address'       => '10.100.50.15',
+                'asset_tag'        => 'AST-WKS-102',
+                'barcode_data'     => 'SA-NB-0102',
+                'discovery_source' => 'jamf_mdm',
+                'last_sync'        => $recentSyncStr,
+                'attributes'       => [
+                    'os'            => 'macOS Sequoia 15.1',
+                    'serial_number' => 'C02ZX89QMD6T',
+                    'ram_gb'        => 36,
+                    'primary_user'  => 'Alex Support',
+                ],
+            ],
+        ];
+
+        $stmtFindCi = $pdo->prepare("SELECT `id` FROM `configuration_items` WHERE `ci_number` = :ci_number LIMIT 1");
+        $stmtInsertCi = $hasDiscoveryCols
+            ? $pdo->prepare("
+                INSERT INTO `configuration_items` (
+                    `ci_number`, `asset_tag`, `barcode_data`, `name`, `type`, `status`,
+                    `owner_id`, `location`, `ip_address`, `attributes`,
+                    `created_at`, `last_discovery_sync_at`, `discovery_source`
+                ) VALUES (
+                    :ci_number, :asset_tag, :barcode_data, :name, :type, :status,
+                    :owner_id, :location, :ip_address, :attributes,
+                    :created_at, :last_sync, :discovery_source
+                )
+            ")
+            : $pdo->prepare("
+                INSERT INTO `configuration_items` (
+                    `ci_number`, `name`, `type`, `status`, `owner_id`, `location`, `ip_address`, `attributes`, `created_at`
+                ) VALUES (
+                    :ci_number, :name, :type, :status, :owner_id, :location, :ip_address, :attributes, :created_at
+                )
+            ");
+
+        $stmtCheckTag = $hasDiscoveryCols
+            ? $pdo->prepare("SELECT `id` FROM `configuration_items` WHERE `asset_tag` = :asset_tag LIMIT 1")
+            : null;
+        $stmtBackfillTag = $hasDiscoveryCols
+            ? $pdo->prepare("
+                UPDATE `configuration_items`
+                SET `asset_tag` = :asset_tag, `barcode_data` = :barcode_data,
+                    `discovery_source` = :discovery_source, `last_discovery_sync_at` = :last_sync
+                WHERE `id` = :id AND `asset_tag` IS NULL
+            ")
+            : null;
+
+        $ciIdMap = [];
+        $createdCis = 0;
+
+        foreach ($ciDefinitions as $ci) {
+            $stmtFindCi->execute([':ci_number' => $ci['ci_number']]);
+            $existingId = $stmtFindCi->fetchColumn();
+
+            if ($existingId !== false && $existingId !== null && (int) $existingId > 0) {
+                $ciIdMap[$ci['ci_number']] = (int) $existingId;
+                // Bei Upgrade einer bereits geseedeten Dev-DB fehlende Asset-Tags/Barcodes vorsichtig nachziehen
+                if ($hasDiscoveryCols && $ci['asset_tag'] !== null && $stmtCheckTag !== null && $stmtBackfillTag !== null) {
+                    try {
+                        $stmtCheckTag->execute([':asset_tag' => $ci['asset_tag']]);
+                        if ($stmtCheckTag->fetchColumn() === false) {
+                            $stmtBackfillTag->execute([
+                                ':asset_tag'        => $ci['asset_tag'],
+                                ':barcode_data'     => $ci['barcode_data'],
+                                ':discovery_source' => $ci['discovery_source'],
+                                ':last_sync'        => $ci['last_sync'],
+                                ':id'               => (int) $existingId,
+                            ]);
+                        }
+                    } catch (Throwable) {
+                        // Nicht-blockierend bei Minimal-/Mock-Schema
+                    }
+                }
+                continue;
+            }
+
+            $params = [
+                ':ci_number'  => $ci['ci_number'],
+                ':name'       => $ci['name'],
+                ':type'       => $ci['type'],
+                ':status'     => $ci['status'],
+                ':owner_id'   => $ci['owner_id'],
+                ':location'   => $ci['location'],
+                ':ip_address' => $ci['ip_address'],
+                ':attributes' => json_encode($ci['attributes'], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE),
+                ':created_at' => $nowUtcStr,
+            ];
+            if ($hasDiscoveryCols) {
+                $params[':asset_tag']        = $ci['asset_tag'];
+                $params[':barcode_data']     = $ci['barcode_data'];
+                $params[':last_sync']        = $ci['last_sync'];
+                $params[':discovery_source'] = $ci['discovery_source'];
+            }
+
+            $stmtInsertCi->execute($params);
+            $ciIdMap[$ci['ci_number']] = (int) $pdo->lastInsertId();
+            $stats['cmdb_cis']++;
+            $createdCis++;
+        }
+
+        // Mehrstufige CMDB-Abhängigkeits-Topologie (alle 5 CiRelationType-Werte, keine überlappenden Knotenpaare)
+        $coreRelationships = [
+            // ERP & Datenbank-Stack
+            ['CI-SRV-001', 'CI-DB-001', 'depends_on'],
+            ['CI-SRV-001', 'CI-NET-001', 'connects_to'],
+            ['CI-SRV-001', 'CI-SRV-002', 'runs_on'],
+            ['CI-SRV-001', 'CI-SW-001', 'depends_on'],
+            ['CI-SRV-001', 'CI-DB-003', 'depends_on'],
+            ['CI-SW-001',  'CI-SRV-002', 'runs_on'],
+            ['CI-SW-001',  'CI-DB-001', 'connects_to'],
+            ['CI-SW-001',  'CI-DB-002', 'connects_to'],
+            ['CI-DB-002',  'CI-DB-001', 'backup_of'],
+            ['CI-DB-001',  'CI-SRV-003', 'runs_on'],
+            ['CI-DB-001',  'CI-NET-001', 'connects_to'],
+            ['CI-DB-002',  'CI-NET-002', 'connects_to'],
+            ['CI-DB-003',  'CI-SRV-002', 'runs_on'],
+            // Web-, ITSM- & Monitoring-Stack
+            ['CI-SW-002',  'CI-SRV-004', 'installed_on'],
+            ['CI-SW-002',  'CI-DB-001', 'depends_on'],
+            ['CI-SW-002',  'CI-CLD-002', 'depends_on'],
+            ['CI-SRV-004', 'CI-SRV-002', 'runs_on'],
+            ['CI-SRV-004', 'CI-NET-003', 'connects_to'],
+            ['CI-SRV-004', 'CI-SRV-001', 'connects_to'],
+            ['CI-SW-003',  'CI-SRV-003', 'installed_on'],
+            ['CI-SW-003',  'CI-SRV-001', 'connects_to'],
+            ['CI-SW-003',  'CI-DB-001', 'connects_to'],
+            // Virtualisierung, Netzwerk-Backbone, Firewall & Backup
+            ['CI-SRV-002', 'CI-NET-001', 'connects_to'],
+            ['CI-SRV-002', 'CI-NET-002', 'connects_to'],
+            ['CI-SRV-003', 'CI-NET-001', 'connects_to'],
+            ['CI-SRV-003', 'CI-NET-002', 'connects_to'],
+            ['CI-NET-002', 'CI-NET-001', 'backup_of'],
+            ['CI-GW-001',  'CI-NET-003', 'connects_to'],
+            ['CI-NET-003', 'CI-NET-001', 'connects_to'],
+            ['CI-SRV-005', 'CI-DB-001', 'backup_of'],
+            ['CI-SRV-005', 'CI-SRV-002', 'backup_of'],
+            ['CI-SRV-005', 'CI-NET-002', 'connects_to'],
+            // Cloud & Arbeitsplatz-Clients
+            ['CI-CLD-001', 'CI-CLD-002', 'depends_on'],
+            ['CI-WKS-001', 'CI-GW-001', 'connects_to'],
+            ['CI-WKS-001', 'CI-CLD-001', 'depends_on'],
+            ['CI-WKS-002', 'CI-GW-001', 'connects_to'],
+            ['CI-WKS-002', 'CI-SW-003', 'connects_to'],
+        ];
+
+        $createdRels = self::seedCiRelationships($pdo, $coreRelationships, $ciIdMap, $nowUtcStr, $stats);
+
+        if ($createdCis > 0 || $createdRels > 0) {
+            $log($isEn
+                ? "[OK] {$createdCis} CMDB assets & {$createdRels} topology relationships created."
+                : "[OK] {$createdCis} CMDB-Assets & {$createdRels} Topologie-Beziehungen angelegt.");
+        }
+    }
+
+    /**
+     * Verknüpft die durch IrmSeeder angelegten Fach- und Identitäts-CIs (AD, SAP, Jira, Personio)
+     * idempotent mit der Kern-Infrastruktur-Topologie.
+     *
+     * @param callable(string): void $log
+     * @param array<string, int> $stats
+     */
+    private static function seedCmdbPostIrmRelationships(PDO $pdo, string $locale, callable $log, array &$stats): void
+    {
+        if (!self::tableExists($pdo, 'configuration_items') || !self::tableExists($pdo, 'ci_relationships')) {
+            return;
+        }
+
+        $isEn = ($locale === 'en');
+        $nowUtcStr = (new \DateTimeImmutable('now', new \DateTimeZone('UTC')))->format('Y-m-d H:i:s');
+        $ciIdMap = [];
+
+        $irmTopologyRelationships = [
+            ['CI-DIR-AD',   'CI-SRV-003', 'runs_on'],
+            ['CI-DIR-AD',   'CI-NET-001', 'connects_to'],
+            ['CI-CLD-002',  'CI-DIR-AD',  'connects_to'],
+            ['CI-GW-001',   'CI-DIR-AD',  'depends_on'],
+            ['CI-APP-SAP',  'CI-DIR-AD',  'depends_on'],
+            ['CI-APP-SAP',  'CI-SRV-001', 'connects_to'],
+            ['CI-APP-JIRA', 'CI-CLD-002', 'depends_on'],
+            ['CI-APP-HR',   'CI-CLD-002', 'depends_on'],
+            ['CI-WKS-001',  'CI-APP-SAP', 'depends_on'],
+        ];
+
+        $created = self::seedCiRelationships($pdo, $irmTopologyRelationships, $ciIdMap, $nowUtcStr, $stats);
+        if ($created > 0) {
+            $log($isEn
+                ? "[OK] {$created} cross-domain CMDB/IRM topology relationships created."
+                : "[OK] {$created} bereichsübergreifende CMDB/IRM-Topologie-Beziehungen angelegt.");
+        }
+    }
+
+    /**
+     * Legt eine Liste gerichteter CI-Beziehungen `(parent_ci_number, child_ci_number, relation_type)`
+     * portabel und idempotent an.
+     *
+     * @param list<array{0: string, 1: string, 2: string}> $relationships
+     * @param array<string, int> $ciIdMap
+     * @param array<string, int> $stats
+     */
+    private static function seedCiRelationships(
+        PDO $pdo,
+        array $relationships,
+        array &$ciIdMap,
+        string $nowUtcStr,
+        array &$stats,
+    ): int {
+        if (!self::tableExists($pdo, 'ci_relationships')) {
+            return 0;
+        }
+
+        $stmtFindCi = $pdo->prepare("SELECT `id` FROM `configuration_items` WHERE `ci_number` = :ci_number LIMIT 1");
+        $stmtCheckRel = $pdo->prepare("
+            SELECT 1 FROM `ci_relationships`
+            WHERE `parent_ci_id` = :parent AND `child_ci_id` = :child AND `relation_type` = :rel
+            LIMIT 1
+        ");
+        $stmtInsertRel = $pdo->prepare("
+            INSERT INTO `ci_relationships` (`parent_ci_id`, `child_ci_id`, `relation_type`, `created_at`)
+            VALUES (:parent, :child, :rel, :created_at)
+        ");
+
+        $resolveCiId = static function (string $ciNumber) use (&$ciIdMap, $stmtFindCi): int {
+            if (isset($ciIdMap[$ciNumber])) {
+                return $ciIdMap[$ciNumber];
+            }
+            $stmtFindCi->execute([':ci_number' => $ciNumber]);
+            $id = $stmtFindCi->fetchColumn();
+            $resolved = ($id !== false && $id !== null) ? (int) $id : 0;
+            if ($resolved > 0) {
+                $ciIdMap[$ciNumber] = $resolved;
+            }
+            return $resolved;
+        };
+
+        $created = 0;
+        foreach ($relationships as [$parentNum, $childNum, $relType]) {
+            $parentId = $resolveCiId($parentNum);
+            $childId  = $resolveCiId($childNum);
+            if ($parentId <= 0 || $childId <= 0 || $parentId === $childId) {
+                continue;
+            }
+
+            $stmtCheckRel->execute([
+                ':parent' => $parentId,
+                ':child'  => $childId,
+                ':rel'    => $relType,
+            ]);
+            $relExists = $stmtCheckRel->fetchColumn();
+            if ($relExists !== false && $relExists !== null) {
+                continue;
+            }
+
+            $stmtInsertRel->execute([
+                ':parent'     => $parentId,
+                ':child'      => $childId,
+                ':rel'        => $relType,
+                ':created_at' => $nowUtcStr,
+            ]);
+            $stats['cmdb_relationships']++;
+            $created++;
+        }
+
+        return $created;
+    }
+
+    /**
+     * Verknüpft Demo-CMDB-Assets mit Tickets, Changes, Verträgen und Status-Page-Diensten
+     * und legt eine freigegebene SACM-Produktions-Baseline sowie zwei realistische Drifts an.
+     *
+     * @param callable(string): void $log
+     */
+    private static function seedCmdbCrossLinksAndSacmDemoData(PDO $pdo, string $locale, callable $log): void
+    {
+        if (!self::tableExists($pdo, 'configuration_items')) {
+            return;
+        }
+
+        $isEn = ($locale === 'en');
+        $nowUtc = new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
+        $nowUtcStr = $nowUtc->format('Y-m-d H:i:s');
+        $baselineTimeStr = $nowUtc->modify('-7 days')->format('Y-m-d H:i:s');
+
+        $userMap = $pdo->query("SELECT `username`, `id` FROM `users`")->fetchAll(PDO::FETCH_KEY_PAIR);
+        $adminId    = isset($userMap['admin']) ? (int) $userMap['admin'] : 1;
+        $teamleadId = isset($userMap['teamlead']) ? (int) $userMap['teamlead'] : $adminId;
+        $approverId = isset($userMap['approver']) ? (int) $userMap['approver'] : $adminId;
+
+        $ciCache = [];
+        $stmtFindCi = $pdo->prepare("SELECT `id` FROM `configuration_items` WHERE `ci_number` = :ci_number LIMIT 1");
+        $findCiId = static function (string $ciNumber) use (&$ciCache, $stmtFindCi): int {
+            if (array_key_exists($ciNumber, $ciCache)) {
+                return $ciCache[$ciNumber];
+            }
+            $stmtFindCi->execute([':ci_number' => $ciNumber]);
+            $val = $stmtFindCi->fetchColumn();
+            $ciCache[$ciNumber] = ($val !== false && $val !== null) ? (int) $val : 0;
+            return $ciCache[$ciNumber];
+        };
+
+        // 1. Ticket <-> Asset Links (ticket_asset_links)
+        if (self::tableExists($pdo, 'ticket_asset_links') && self::tableExists($pdo, 'tickets')) {
+            try {
+                $stmtFindTicket = $pdo->prepare("SELECT `id` FROM `tickets` WHERE `ticket_number` = :num LIMIT 1");
+                $stmtCheckTal = $pdo->prepare("SELECT 1 FROM `ticket_asset_links` WHERE `ticket_id` = :tid AND `ci_id` = :cid LIMIT 1");
+                $stmtInsTal = $pdo->prepare("
+                    INSERT INTO `ticket_asset_links` (`ticket_id`, `ci_id`, `impact_type`, `created_at`)
+                    VALUES (:tid, :cid, :impact, :created_at)
+                ");
+
+                $ticketLinks = [
+                    ['INC-2026-00001', 'CI-SRV-001', 'affected'],
+                    ['INC-2026-00001', 'CI-DB-001',  'caused_by'],
+                    ['INC-2026-00001', 'CI-SW-001',  'affected'],
+                    ['SRQ-2026-00002', 'CI-GW-001',  'affected'],
+                    ['SRQ-2026-00002', 'CI-WKS-001', 'affected'],
+                ];
+
+                $ticketCache = [];
+                foreach ($ticketLinks as [$ticketNum, $ciNum, $impact]) {
+                    if (!array_key_exists($ticketNum, $ticketCache)) {
+                        $stmtFindTicket->execute([':num' => $ticketNum]);
+                        $tVal = $stmtFindTicket->fetchColumn();
+                        $ticketCache[$ticketNum] = ($tVal !== false && $tVal !== null) ? (int) $tVal : 0;
+                    }
+                    $tid = $ticketCache[$ticketNum];
+                    $cid = $findCiId($ciNum);
+                    if ($tid <= 0 || $cid <= 0) {
+                        continue;
+                    }
+                    $stmtCheckTal->execute([':tid' => $tid, ':cid' => $cid]);
+                    $exists = $stmtCheckTal->fetchColumn();
+                    if ($exists === false || $exists === null) {
+                        $stmtInsTal->execute([
+                            ':tid'        => $tid,
+                            ':cid'        => $cid,
+                            ':impact'     => $impact,
+                            ':created_at' => $nowUtcStr,
+                        ]);
+                    }
+                }
+            } catch (Throwable) {
+                // Nicht-blockierend bei Minimal-/Mock-Schema
+            }
+        }
+
+        // 2. Change <-> Asset Links (change_asset_links)
+        $demoChangeId = 0;
+        if (self::tableExists($pdo, 'change_asset_links') && self::tableExists($pdo, 'changes')) {
+            try {
+                $stmtFindChg = $pdo->prepare("SELECT `id` FROM `changes` WHERE `change_number` = :num LIMIT 1");
+                $stmtFindChg->execute([':num' => 'CHG#2026-10-20-0001']);
+                $chgVal = $stmtFindChg->fetchColumn();
+                $demoChangeId = ($chgVal !== false && $chgVal !== null) ? (int) $chgVal : 0;
+
+                if ($demoChangeId > 0) {
+                    $stmtCheckCal = $pdo->prepare("SELECT 1 FROM `change_asset_links` WHERE `change_id` = :chg_id AND `ci_id` = :cid LIMIT 1");
+                    $stmtInsCal = $pdo->prepare("
+                        INSERT INTO `change_asset_links` (`change_id`, `ci_id`, `created_at`)
+                        VALUES (:chg_id, :cid, :created_at)
+                    ");
+                    foreach (['CI-DB-001', 'CI-DB-002', 'CI-SRV-005'] as $ciNum) {
+                        $cid = $findCiId($ciNum);
+                        if ($cid <= 0) {
+                            continue;
+                        }
+                        $stmtCheckCal->execute([':chg_id' => $demoChangeId, ':cid' => $cid]);
+                        $exists = $stmtCheckCal->fetchColumn();
+                        if ($exists === false || $exists === null) {
+                            $stmtInsCal->execute([
+                                ':chg_id'     => $demoChangeId,
+                                ':cid'        => $cid,
+                                ':created_at' => $nowUtcStr,
+                            ]);
+                        }
+                    }
+                }
+            } catch (Throwable) {
+                // Nicht-blockierend
+            }
+        }
+
+        // 3. Vertrag <-> Asset Links (contract_asset_links)
+        if (self::tableExists($pdo, 'contract_asset_links') && self::tableExists($pdo, 'contracts')) {
+            try {
+                $stmtFindCtr = $pdo->prepare("SELECT `id` FROM `contracts` WHERE `contract_number` = :num LIMIT 1");
+                $stmtFindCtr->execute([':num' => 'CTR-2026-0001']);
+                $ctrVal = $stmtFindCtr->fetchColumn();
+                $ctrId = ($ctrVal !== false && $ctrVal !== null) ? (int) $ctrVal : 0;
+
+                if ($ctrId > 0) {
+                    $stmtCheckLink = $pdo->prepare("SELECT 1 FROM `contract_asset_links` WHERE `contract_id` = :ctr_id AND `ci_item_id` = :cid LIMIT 1");
+                    $stmtInsLink = $pdo->prepare("
+                        INSERT INTO `contract_asset_links` (`contract_id`, `ci_item_id`, `created_at`)
+                        VALUES (:ctr_id, :cid, :created_at)
+                    ");
+                    foreach (['CI-CLD-001', 'CI-CLD-002'] as $ciNum) {
+                        $cid = $findCiId($ciNum);
+                        if ($cid <= 0) {
+                            continue;
+                        }
+                        $stmtCheckLink->execute([':ctr_id' => $ctrId, ':cid' => $cid]);
+                        $exists = $stmtCheckLink->fetchColumn();
+                        if ($exists === false || $exists === null) {
+                            $stmtInsLink->execute([
+                                ':ctr_id'     => $ctrId,
+                                ':cid'        => $cid,
+                                ':created_at' => $nowUtcStr,
+                            ]);
+                        }
+                    }
+                }
+            } catch (Throwable) {
+                // Nicht-blockierend
+            }
+        }
+
+        // 4. Status-Page Monitored Services mit Kern-CIs verknüpfen (nur wo ci_id IS NULL)
+        if (self::tableExists($pdo, 'monitored_services')) {
+            try {
+                $stmtLinkSvc = $pdo->prepare("
+                    UPDATE `monitored_services`
+                    SET `ci_id` = :cid
+                    WHERE `display_order` = :ord AND `ci_id` IS NULL
+                ");
+                foreach ([10 => 'CI-CLD-001', 20 => 'CI-GW-001', 30 => 'CI-SRV-001'] as $order => $ciNum) {
+                    $cid = $findCiId($ciNum);
+                    if ($cid > 0) {
+                        $stmtLinkSvc->execute([':cid' => $cid, ':ord' => $order]);
+                    }
+                }
+            } catch (Throwable) {
+                // Nicht-blockierend
+            }
+        }
+
+        // 5. SACM Produktions-Baseline & Configuration Drifts (ci_baselines, ci_baseline_items, ci_drifts)
+        if (self::tableExists($pdo, 'ci_baselines') && self::tableExists($pdo, 'ci_baseline_items')) {
+            try {
+                $baselineNum = 'BASE#20261001-0001';
+                $stmtFindBase = $pdo->prepare("SELECT `id` FROM `ci_baselines` WHERE `baseline_number` = :num LIMIT 1");
+                $stmtFindBase->execute([':num' => $baselineNum]);
+                $baseVal = $stmtFindBase->fetchColumn();
+                $baselineId = ($baseVal !== false && $baseVal !== null) ? (int) $baseVal : 0;
+
+                $erpCiId = $findCiId('CI-SRV-001');
+                if ($baselineId === 0 && $erpCiId > 0) {
+                    $pdo->prepare("
+                        INSERT INTO `ci_baselines` (
+                            `baseline_number`, `name`, `description`, `service_ci_id`,
+                            `status`, `approved_by`, `approved_at`, `created_by`, `created_at`, `updated_at`
+                        ) VALUES (
+                            :num, :name, :desc, :service_ci_id,
+                            'active', :approved_by, :approved_at, :created_by, :created_at, :updated_at
+                        )
+                    ")->execute([
+                        ':num'           => $baselineNum,
+                        ':name'          => $isEn
+                            ? 'ERP & Core Infrastructure Production Baseline (Q4/2026)'
+                            : 'ERP & Kern-Infrastruktur Produktions-Baseline (Q4/2026)',
+                        ':desc'          => $isEn
+                            ? 'Approved target configuration of the ERP production stack (application server, PostgreSQL primary/replica, ProxySQL pooler, and core switch).'
+                            : 'Freigegebener Soll-Konfigurationsstand des ERP-Produktionsstacks (Applikationsserver, PostgreSQL Primary/Replica, ProxySQL-Pooler und Core-Switch).',
+                        ':service_ci_id' => $erpCiId,
+                        ':approved_by'   => $approverId,
+                        ':approved_at'   => $baselineTimeStr,
+                        ':created_by'    => $teamleadId,
+                        ':created_at'    => $baselineTimeStr,
+                        ':updated_at'    => $baselineTimeStr,
+                    ]);
+                    $baselineId = (int) $pdo->lastInsertId();
+
+                    if ($baselineId > 0) {
+                        $stmtLoadCi = $pdo->prepare("SELECT * FROM `configuration_items` WHERE `id` = :id LIMIT 1");
+                        $stmtLoadRels = self::tableExists($pdo, 'ci_relationships')
+                            ? $pdo->prepare("
+                                SELECT `parent_ci_id`, `child_ci_id`, `relation_type`
+                                FROM `ci_relationships`
+                                WHERE `parent_ci_id` = :p_id OR `child_ci_id` = :c_id
+                            ")
+                            : null;
+                        $stmtCheckItem = $pdo->prepare("SELECT 1 FROM `ci_baseline_items` WHERE `baseline_id` = :bid AND `ci_id` = :cid LIMIT 1");
+                        $stmtInsItem = $pdo->prepare("
+                            INSERT INTO `ci_baseline_items` (`baseline_id`, `ci_id`, `snapshot_data`, `created_at`)
+                            VALUES (:bid, :cid, :snap, :created_at)
+                        ");
+
+                        foreach (['CI-SRV-001', 'CI-DB-001', 'CI-DB-002', 'CI-SW-001', 'CI-NET-001'] as $ciNum) {
+                            $cid = $findCiId($ciNum);
+                            if ($cid <= 0) {
+                                continue;
+                            }
+                            $stmtLoadCi->execute([':id' => $cid]);
+                            $row = $stmtLoadCi->fetch(PDO::FETCH_ASSOC);
+                            if (!is_array($row)) {
+                                continue;
+                            }
+                            $attrs = !empty($row['attributes']) && is_string($row['attributes'])
+                                ? (json_decode($row['attributes'], true) ?: [])
+                                : [];
+
+                            // Bewusste Baseline-Sollwerte passend zu den Demo-Drifts (Live-Diff in /cmdb/baselines)
+                            $snapStatus = (string) ($row['status'] ?? 'operational');
+                            if ($ciNum === 'CI-SRV-001') {
+                                $attrs['ram_gb'] = 32;
+                            } elseif ($ciNum === 'CI-DB-002') {
+                                $snapStatus = 'operational';
+                            }
+
+                            $relSnap = [];
+                            if ($stmtLoadRels !== null) {
+                                $stmtLoadRels->execute([':p_id' => $cid, ':c_id' => $cid]);
+                                $relRows = $stmtLoadRels->fetchAll(PDO::FETCH_ASSOC);
+                                if (is_array($relRows)) {
+                                    foreach ($relRows as $rr) {
+                                        if (isset($rr['parent_ci_id'], $rr['child_ci_id'], $rr['relation_type'])) {
+                                            $relSnap[] = [
+                                                'parent_ci_id'  => (int) $rr['parent_ci_id'],
+                                                'child_ci_id'   => (int) $rr['child_ci_id'],
+                                                'relation_type' => (string) $rr['relation_type'],
+                                            ];
+                                        }
+                                    }
+                                }
+                            }
+
+                            $snapshot = [
+                                'ci_id'         => $cid,
+                                'ci_number'     => (string) ($row['ci_number'] ?? $ciNum),
+                                'name'          => (string) ($row['name'] ?? ''),
+                                'type'          => (string) ($row['type'] ?? 'server'),
+                                'status'        => $snapStatus,
+                                'owner_id'      => isset($row['owner_id']) ? (int) $row['owner_id'] : null,
+                                'location'      => $row['location'] ?? null,
+                                'ip_address'    => $row['ip_address'] ?? null,
+                                'asset_tag'     => $row['asset_tag'] ?? null,
+                                'attributes'    => $attrs,
+                                'relationships' => $relSnap,
+                                'snapshot_at'   => $baselineTimeStr,
+                            ];
+
+                            $stmtCheckItem->execute([':bid' => $baselineId, ':cid' => $cid]);
+                            $itemExists = $stmtCheckItem->fetchColumn();
+                            if ($itemExists === false || $itemExists === null) {
+                                $stmtInsItem->execute([
+                                    ':bid'        => $baselineId,
+                                    ':cid'        => $cid,
+                                    ':snap'       => json_encode($snapshot, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE),
+                                    ':created_at' => $baselineTimeStr,
+                                ]);
+                            }
+                        }
+
+                        $log($isEn
+                            ? "[OK] 1 active SACM baseline ({$baselineNum}) with 5 CI snapshots created."
+                            : "[OK] 1 aktive SACM-Baseline ({$baselineNum}) mit 5 CI-Snapshots angelegt.");
+                    }
+                }
+
+                // 2 realistische Demo-Drifts passend zur Baseline
+                if (self::tableExists($pdo, 'ci_drifts') && $baselineId > 0) {
+                    $stmtCheckDrift = $pdo->prepare("SELECT 1 FROM `ci_drifts` WHERE `ci_id` = :cid AND `field_name` = :field LIMIT 1");
+                    $stmtInsDrift = $pdo->prepare("
+                        INSERT INTO `ci_drifts` (
+                            `ci_id`, `baseline_id`, `change_id`, `drift_type`, `field_name`,
+                            `expected_value`, `actual_value`, `status`, `detected_at`, `resolution_notes`
+                        ) VALUES (
+                            :cid, :bid, :chg_id, :dtype, :field,
+                            :expected, :actual, :status, :detected_at, :notes
+                        )
+                    ");
+
+                    $drifts = [
+                        [
+                            'ci_number' => 'CI-SRV-001',
+                            'change_id' => null,
+                            'type'      => 'baseline_divergence',
+                            'field'     => 'attributes.ram_gb',
+                            'expected'  => '32',
+                            'actual'    => '64',
+                            'status'    => 'detected',
+                            'notes'     => null,
+                        ],
+                        [
+                            'ci_number' => 'CI-DB-002',
+                            'change_id' => $demoChangeId > 0 ? $demoChangeId : null,
+                            'type'      => 'unauthorized_change',
+                            'field'     => 'status',
+                            'expected'  => 'operational',
+                            'actual'    => 'degraded',
+                            'status'    => 'acknowledged',
+                            'notes'     => $isEn
+                                ? 'Replication lag detected during backup lock investigation; scheduled remediation via CHG#2026-10-20-0001.'
+                                : 'Replikations-Lag während Backup-Lock-Analyse festgestellt; Bereinigung über CHG#2026-10-20-0001 eingeplant.',
+                        ],
+                    ];
+
+                    $createdDrifts = 0;
+                    foreach ($drifts as $d) {
+                        $cid = $findCiId($d['ci_number']);
+                        if ($cid <= 0) {
+                            continue;
+                        }
+                        $stmtCheckDrift->execute([':cid' => $cid, ':field' => $d['field']]);
+                        $dExists = $stmtCheckDrift->fetchColumn();
+                        if ($dExists === false || $dExists === null) {
+                            $stmtInsDrift->execute([
+                                ':cid'         => $cid,
+                                ':bid'         => $baselineId,
+                                ':chg_id'      => $d['change_id'],
+                                ':dtype'       => $d['type'],
+                                ':field'       => $d['field'],
+                                ':expected'    => $d['expected'],
+                                ':actual'      => $d['actual'],
+                                ':status'      => $d['status'],
+                                ':detected_at' => $nowUtcStr,
+                                ':notes'       => $d['notes'],
+                            ]);
+                            $createdDrifts++;
+                        }
+                    }
+
+                    if ($createdDrifts > 0) {
+                        $log($isEn
+                            ? "[OK] {$createdDrifts} SACM configuration drifts seeded."
+                            : "[OK] {$createdDrifts} SACM-Konfigurations-Drifts angelegt.");
+                    }
+                }
+            } catch (Throwable) {
+                // Nicht-blockierend bei Minimal-/Mock-Schema
             }
         }
     }

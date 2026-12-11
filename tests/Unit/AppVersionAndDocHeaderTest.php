@@ -109,6 +109,19 @@ final class AppVersionAndDocHeaderTest
             DocumentationHeaderValidator::extractLatestChangelogVersion($onlyUnreleased),
             'Gibt null zurück ohne veröffentlichtes SemVer-Release'
         );
+        $this->assertTrue(
+            DocumentationHeaderValidator::hasUnreleasedChangelogSection($sample),
+            'Erkennt Abschnitt ## [Unreleased] in CHANGELOG.md'
+        );
+        $this->assertTrue(
+            !DocumentationHeaderValidator::hasUnreleasedChangelogSection("# Changelog\n\n## [1.1.0] – 2026-12-10\n"),
+            'Meldet fehlenden Abschnitt ## [Unreleased]'
+        );
+        $realChangelog = (string) file_get_contents($this->rootDir . '/CHANGELOG.md');
+        $this->assertTrue(
+            DocumentationHeaderValidator::hasUnreleasedChangelogSection($realChangelog),
+            'Projekt-CHANGELOG.md enthält dauerhaft ## [Unreleased]'
+        );
     }
 
     private function testHeaderValidationAndSync(): void
