@@ -41,13 +41,27 @@ final class SystemSettingsDocumentationIntegrationTest
         $controller = $ref->newInstanceWithoutConstructor();
         $method = $ref->getMethod('getDocumentationCatalog');
         $method->setAccessible(true);
-        /** @var array<string, array<int, array{path: string, filename: string, title: string, size: int}>> $catalog */
+        /** @var array<string, array<int, array{path: string, filename: string, title: string, display_title: string, badge: ?string, size: int}>> $catalog */
         $catalog = $method->invoke($controller);
 
         if (empty($catalog['master']) || count($catalog['master']) < 3) {
             throw new RuntimeException("Master-Dokumentation im Katalog ist leer oder unvollständig.");
         }
         $this->assertions++;
+
+        if (empty($catalog['user_manuals']) || count($catalog['user_manuals']) < 4) {
+            throw new RuntimeException("Rollen-Handbücher im Katalog sind unvollständig.");
+        }
+        $this->assertions++;
+
+        if (empty($catalog['module_user_manuals'])) {
+            throw new RuntimeException("Modul-Handbücher (Anwender) im Katalog fehlen.");
+        }
+        $firstModUser = $catalog['module_user_manuals'][0];
+        if (str_contains((string) ($firstModUser['display_title'] ?? ''), 'Modul-Handbuch')) {
+            throw new RuntimeException("Redundantes Kategorie-Präfix wurde in display_title nicht entfernt.");
+        }
+        $this->assertions += 2;
 
         if (empty($catalog['architecture']) || count($catalog['architecture']) < 4) {
             throw new RuntimeException("Architektur-Dokumentation im Katalog ist unvollständig.");
@@ -57,16 +71,34 @@ final class SystemSettingsDocumentationIntegrationTest
         if (empty($catalog['features']) || count($catalog['features']) < 25) {
             throw new RuntimeException("Feature-Spezifikationen im Katalog sind unvollständig (< 25 Features).");
         }
-        $this->assertions++;
+        $firstFeature = $catalog['features'][0];
+        if (($firstFeature['badge'] ?? null) === null || !str_starts_with((string) $firstFeature['badge'], 'F-')) {
+            throw new RuntimeException("Feature-Spezifikation enthält kein kompaktes Feature-ID-Badge.");
+        }
+        $this->assertions += 2;
     }
 
     private function testDocumentationTabIncludesExplorerListAndSearch(): void
     {
-        $viewContent = (string) file_get_contents($this->rootDir . '/views/admin/settings/index.php');
-        if (!str_contains($viewContent, 'doc-explorer-container') || !str_contains($viewContent, 'doc-filter-input')) {
-            throw new RuntimeException("views/admin/settings/index.php enthält nicht den 2-Spalten Dokumenten-Explorer.");
+        $settingsView = (string) file_get_contents($this->rootDir . '/views/admin/settings/index.php');
+        if (!str_contains($settingsView, 'doc-explorer-container') || !str_contains($settingsView, 'doc_explorer_sidebar.php')) {
+            throw new RuntimeException("views/admin/settings/index.php bindet das gemeinsame Dokumenten-Explorer-Partial nicht ein.");
         }
         $this->assertions += 2;
+
+        $standaloneView = (string) file_get_contents($this->rootDir . '/views/admin/settings/documentation.php');
+        if (!str_contains($standaloneView, 'doc-explorer-container') || !str_contains($standaloneView, 'doc_explorer_sidebar.php')) {
+            throw new RuntimeException("views/admin/settings/documentation.php bindet das gemeinsame Dokumenten-Explorer-Partial nicht ein.");
+        }
+        $this->assertions += 2;
+
+        $partialContent = (string) file_get_contents($this->rootDir . '/views/partials/doc_explorer_sidebar.php');
+        foreach (['doc-filter-input', 'data-doc-sidebar', 'data-doc-category-toggle', 'data-doc-sidebar-toggle', 'doc-filter-empty'] as $marker) {
+            if (!str_contains($partialContent, $marker)) {
+                throw new RuntimeException("views/partials/doc_explorer_sidebar.php fehlt der erwartete Marker '{$marker}'.");
+            }
+            $this->assertions++;
+        }
     }
 
     private function testSystemSettingsControllerHasDocumentationMethod(): void

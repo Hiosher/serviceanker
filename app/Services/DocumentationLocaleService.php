@@ -155,18 +155,108 @@ final readonly class DocumentationLocaleService
     }
 
     /**
-     * Extrahiert den H1-Titel aus einer aufgelösten Markdown-Datei (ohne `ServiceAnker – `-Präfix).
+     * Extrahiert den H1-Titel aus einer aufgelösten Markdown-Datei (ohne `ServiceAnker – `-Präfix
+     * und ohne rohe Markdown-Inline-Code-Backticks).
      */
     public function extractTitle(string $absoluteFilePath, string $fallbackName = ''): string
     {
         $content = (string) @file_get_contents($absoluteFilePath);
         if (preg_match('/^#\s+(.+)$/m', $content, $m) === 1) {
-            $title = trim(strip_tags($m[1]));
+            $title = trim(str_replace('`', '', strip_tags($m[1])));
             $stripped = preg_replace('/^ServiceAnker\s*[–-]\s*/u', '', $title);
             return ($stripped !== null && $stripped !== '') ? $stripped : $title;
         }
 
         return $fallbackName !== '' ? $fallbackName : basename($absoluteFilePath, '.md');
+    }
+
+    /**
+     * Bereitet einen Dokumenttitel für die übersichtliche Anzeige in der Dokumenten-Sidebar auf:
+     * - Entfernt redundante Kategorie-Präfixe (DE & EN) sowie führende Modulnummern (`00.`–`99.`)
+     *   bei Modul-Handbüchern, da die Kategorie darüber steht und Nummernlücken bei Meldern/deaktivierten
+     *   Modulen sonst verwirren.
+     * - Extrahiert bei Feature-Spezifikationen die Feature-ID (`F-001`) als separates kompaktes Kennzeichen.
+     *
+     * @return array{title: string, badge: ?string}
+     */
+    public function formatSidebarEntryTitle(string $fullTitle, string $category): array
+    {
+        $clean = trim(str_replace('`', '', $fullTitle));
+        $badge = null;
+
+        if ($category === 'module_user_manuals' || $category === 'module_admin_manuals') {
+            $stripped = preg_replace(
+                '/^(?:Modul-Handbuch\s*\([^)]+\)|(?:User|Admin(?:istration)?)\s+Module\s+Manual|Module\s+Manual\s*\([^)]+\))\s*:\s*/iu',
+                '',
+                $clean
+            );
+            if ($stripped !== null && $stripped !== '') {
+                $clean = trim($stripped);
+            }
+
+            $withoutNum = preg_replace('/^\d{1,2}\.\s+/u', '', $clean);
+            if ($withoutNum !== null && $withoutNum !== '') {
+                $clean = trim($withoutNum);
+            }
+        } elseif ($category === 'features') {
+            if (preg_match('/^(?:(?:Feature-Spezifikation|Feature Specification)\s*:\s*)?\[?(F-\d+)\]?\s*(?:[–:\-]\s*)?(.+)$/iu', $clean, $m) === 1) {
+                $badge = strtoupper($m[1]);
+                $clean = trim($m[2]);
+            }
+        }
+
+        return [
+            'title' => $clean !== '' ? $clean : $fullTitle,
+            'badge' => $badge,
+        ];
+    }
+
+    /**
+     * Erzeugt einen einheitlichen Katalog-Eintrag für die Dokumentations-Sidebar inkl. aufbereitetem Kurztitel.
+     *
+     * @return array{path: string, filename: string, title: string, display_title: string, badge: ?string, size: int}|null
+     */
+    public function buildCatalogEntry(
+        string $canonicalFile,
+        string $category,
+        bool $useBasename,
+        ?string $locale = null,
+    ): ?array {
+        $resolved = $this->resolveFile($canonicalFile, $locale);
+        if ($resolved === null) {
+            return null;
+        }
+
+        return $this->buildCatalogEntryFromAbsolutePath(
+            canonicalFile:    $canonicalFile,
+            absoluteFilePath: $resolved->absoluteFilePath,
+            category:         $category,
+            useBasename:      $useBasename,
+        );
+    }
+
+    /**
+     * Erzeugt einen Katalog-Eintrag direkt aus einem bereits aufgelösten Dateipfad (z. B. historische Feature-Specs).
+     *
+     * @return array{path: string, filename: string, title: string, display_title: string, badge: ?string, size: int}
+     */
+    public function buildCatalogEntryFromAbsolutePath(
+        string $canonicalFile,
+        string $absoluteFilePath,
+        string $category,
+        bool $useBasename,
+    ): array {
+        $fullTitle = $this->extractTitle($absoluteFilePath, basename($canonicalFile, '.md'));
+        $formatted = $this->formatSidebarEntryTitle($fullTitle, $category);
+
+        return [
+            'path'          => $canonicalFile,
+            'filename'      => $useBasename ? basename($canonicalFile) : $canonicalFile,
+            'title'         => $fullTitle,
+            'display_title' => $formatted['title'],
+            'badge'         => $formatted['badge'],
+            'size'          => filesize($absoluteFilePath) ?: 0,
+        ];
     }
 
     /**

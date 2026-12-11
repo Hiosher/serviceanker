@@ -2418,6 +2418,7 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
     <div id="tab-documentation" class="tab-content adm-set-panel <?= $activeTab === 'documentation' ? 'active' : '' ?>">
         <?php
         $tabDocCount = count($docCatalog['master'] ?? [])
+            + count($docCatalog['user_manuals'] ?? [])
             + count($docCatalog['module_user_manuals'] ?? [])
             + count($docCatalog['module_admin_manuals'] ?? [])
             + count($docCatalog['architecture'] ?? [])
@@ -2530,80 +2531,13 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
         </div>
 
         <div class="doc-explorer-container">
-            <div class="doc-explorer-sidebar">
-                <div class="doc-explorer-sidebar-header">
-                    <strong class="doc-explorer-sidebar-title"><?= svg_icon('book-open') ?> <?= _e('admin_settings.docs.sidebar_title') ?></strong>
-                    <span class="badge badge-neutral"><?= _e('admin_settings.docs.file_count_badge', ['count' => $tabDocCount]) ?></span>
-                </div>
-                <input type="search" id="doc-filter-input" class="form-control form-control-sm doc-explorer-search" placeholder="<?= _e('admin_settings.docs.filter_placeholder') ?>" aria-label="<?= _e('admin_settings.docs.filter_placeholder') ?>">
-
-                <div class="doc-explorer-list" id="doc-catalog-list">
-                    <?php if (!empty($docCatalog['master'])): ?>
-                        <div class="doc-category-title"><?= svg_icon('book-open') ?> <?= _e('admin_settings.docs.cat_master') ?></div>
-                        <?php foreach ($docCatalog['master'] as $doc): ?>
-                            <a href="/admin/settings?tab=documentation&doc=<?= urlencode((string) $doc['path']) ?>" class="doc-item-link <?= $tabSelectedDoc === $doc['path'] ? 'active' : '' ?>" data-name="<?= e(strtolower((string) $doc['title'] . ' ' . (string) $doc['filename'])) ?>">
-                                <span class="doc-item-title"><?= e((string) $doc['title']) ?></span>
-                                <div class="doc-item-meta">
-                                    <span><?= e((string) $doc['filename']) ?></span>
-                                    <span><?= _e('admin_settings.docs.size_kb', ['size' => format_number(((int) $doc['size']) / 1024, 1)]) ?></span>
-                                </div>
-                            </a>
-                        <?php endforeach; ?>
-                    <?php endif; ?>
-
-                    <?php if (!empty($docCatalog['module_user_manuals'])): ?>
-                        <div class="doc-category-title"><?= svg_icon('layers') ?> <?= _e('admin_settings.docs.cat_module_user') ?></div>
-                        <?php foreach ($docCatalog['module_user_manuals'] as $doc): ?>
-                            <a href="/admin/settings?tab=documentation&doc=<?= urlencode((string) $doc['path']) ?>" class="doc-item-link <?= $tabSelectedDoc === $doc['path'] ? 'active' : '' ?>" data-name="<?= e(strtolower((string) $doc['title'] . ' ' . (string) $doc['filename'])) ?>">
-                                <span class="doc-item-title"><?= e((string) $doc['title']) ?></span>
-                                <div class="doc-item-meta">
-                                    <span><?= e((string) $doc['filename']) ?></span>
-                                    <span><?= _e('admin_settings.docs.size_kb', ['size' => format_number(((int) $doc['size']) / 1024, 1)]) ?></span>
-                                </div>
-                            </a>
-                        <?php endforeach; ?>
-                    <?php endif; ?>
-
-                    <?php if (!empty($docCatalog['module_admin_manuals'])): ?>
-                        <div class="doc-category-title"><?= svg_icon('settings') ?> <?= _e('admin_settings.docs.cat_module_admin') ?></div>
-                        <?php foreach ($docCatalog['module_admin_manuals'] as $doc): ?>
-                            <a href="/admin/settings?tab=documentation&doc=<?= urlencode((string) $doc['path']) ?>" class="doc-item-link <?= $tabSelectedDoc === $doc['path'] ? 'active' : '' ?>" data-name="<?= e(strtolower((string) $doc['title'] . ' ' . (string) $doc['filename'])) ?>">
-                                <span class="doc-item-title"><?= e((string) $doc['title']) ?></span>
-                                <div class="doc-item-meta">
-                                    <span><?= e((string) $doc['filename']) ?></span>
-                                    <span><?= _e('admin_settings.docs.size_kb', ['size' => format_number(((int) $doc['size']) / 1024, 1)]) ?></span>
-                                </div>
-                            </a>
-                        <?php endforeach; ?>
-                    <?php endif; ?>
-
-                    <?php if (!empty($docCatalog['architecture'])): ?>
-                        <div class="doc-category-title"><?= svg_icon('shield') ?> <?= _e('admin_settings.docs.cat_architecture') ?></div>
-                        <?php foreach ($docCatalog['architecture'] as $doc): ?>
-                            <a href="/admin/settings?tab=documentation&doc=<?= urlencode((string) $doc['path']) ?>" class="doc-item-link <?= $tabSelectedDoc === $doc['path'] ? 'active' : '' ?>" data-name="<?= e(strtolower((string) $doc['title'] . ' ' . (string) $doc['filename'])) ?>">
-                                <span class="doc-item-title"><?= e((string) $doc['title']) ?></span>
-                                <div class="doc-item-meta">
-                                    <span><?= e((string) $doc['filename']) ?></span>
-                                    <span><?= _e('admin_settings.docs.size_kb', ['size' => format_number(((int) $doc['size']) / 1024, 1)]) ?></span>
-                                </div>
-                            </a>
-                        <?php endforeach; ?>
-                    <?php endif; ?>
-
-                    <?php if (!empty($docCatalog['features'])): ?>
-                        <div class="doc-category-title"><?= svg_icon('sparkles') ?> <?= _e('admin_settings.docs.cat_features') ?></div>
-                        <?php foreach ($docCatalog['features'] as $doc): ?>
-                            <a href="/admin/settings?tab=documentation&doc=<?= urlencode((string) $doc['path']) ?>" class="doc-item-link <?= $tabSelectedDoc === $doc['path'] ? 'active' : '' ?>" data-name="<?= e(strtolower((string) $doc['title'] . ' ' . (string) $doc['filename'])) ?>">
-                                <span class="doc-item-title"><?= e((string) $doc['title']) ?></span>
-                                <div class="doc-item-meta">
-                                    <span><?= e((string) $doc['filename']) ?></span>
-                                    <span><?= _e('admin_settings.docs.size_kb', ['size' => format_number(((int) $doc['size']) / 1024, 1)]) ?></span>
-                                </div>
-                            </a>
-                        <?php endforeach; ?>
-                    <?php endif; ?>
-                </div>
-            </div>
+            <?php
+            $sidebarSelectedDoc = $tabSelectedDoc;
+            $sidebarLinkPrefix = '/admin/settings?tab=documentation&doc=';
+            $sidebarSearchPlaceholderKey = 'admin_settings.docs.filter_placeholder';
+            $sidebarScope = 'settings';
+            require dirname(__DIR__, 2) . '/partials/doc_explorer_sidebar.php';
+            ?>
 
             <div class="doc-viewer-wrapper">
                 <div id="techdoc-viewer" class="card markdown-body adm-set-techdoc-viewer">

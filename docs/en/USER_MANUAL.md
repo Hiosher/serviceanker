@@ -350,7 +350,7 @@ Under **Knowledge Base** (`/kb`):
 * Browse guides, software tips, and documented solutions organized by category.
 * Use full-text search to find answers on your own without waiting.
 * **Integrated Documentation Center (`DocumentationController`, `/documentation`):** Via the tile *"Open Documentation Center & Manuals"* or the *"ServiceAnker Documentation"* link at the very bottom of the navigation sidebar, you enter the modern 2-column Documentation Center:
-  * **End Users & Agents (`/documentation/user`):** Displays the User Manual, permissions reference, and roadmap with convenient quick search and a print-optimized reading view.
+  * **End Users & Agents (`/documentation/user`):** Displays the User Manual, role guides, and enabled module manuals in a clean, collapsible navigation sidebar with wrapped short titles, collapsible category groups, live multi-word search (automatically expanding matching categories), and a print-optimized reading view. On narrow screens, the document list starts collapsed into a compact bar above the article.
   * **Administrators & Auditors (`/documentation/admin`):** Provides comprehensive access to master manuals, architecture documents, guidelines, and feature specifications.
   * **Multilingual Manuals:** The Documentation Center automatically renders all user, role, and module manuals in your active display language (English or German); if a specialized document is only available in a fallback language, a compact notice banner above the document informs you clearly.
   * All internal cross-references and Markdown links are automatically standardized dynamically.

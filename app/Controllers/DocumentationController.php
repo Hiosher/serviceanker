@@ -331,7 +331,7 @@ final class DocumentationController
      * Filtert den Dokumentenkatalog anhand der für die Rolle erlaubten Whitelist und löst Titel/Größe sprachabhängig auf.
      *
      * @param list<string>|null $allowedDocs
-     * @return array<string, array<int, array{path: string, filename: string, title: string, size: int}>>
+     * @return array<string, array<int, array{path: string, filename: string, title: string, display_title: string, badge: ?string, size: int}>>
      */
     private function getFilteredCatalog(string $docsDir, ?array $allowedDocs, ?string $locale = null): array
     {
@@ -371,24 +371,11 @@ final class DocumentationController
             'features'             => [],
         ];
 
-        $buildEntry = static function (string $canonicalFile, bool $useBasename) use ($docLocaleService, $activeLocale): ?array {
-            $resolved = $docLocaleService->resolveFile($canonicalFile, $activeLocale);
-            if ($resolved === null) {
-                return null;
-            }
-            return [
-                'path'     => $canonicalFile,
-                'filename' => $useBasename ? basename($canonicalFile) : $canonicalFile,
-                'title'    => $docLocaleService->extractTitle($resolved->absoluteFilePath, basename($canonicalFile, '.md')),
-                'size'     => filesize($resolved->absoluteFilePath) ?: 0,
-            ];
-        };
-
         foreach ($masterDocs as $file) {
             if ($allowedDocs !== null && !in_array($file, $allowedDocs, true)) {
                 continue;
             }
-            $entry = $buildEntry($file, false);
+            $entry = $docLocaleService->buildCatalogEntry($file, 'master', false, $activeLocale);
             if ($entry !== null) {
                 $catalog['master'][] = $entry;
             }
@@ -398,7 +385,7 @@ final class DocumentationController
             if ($allowedDocs !== null && !in_array($file, $allowedDocs, true)) {
                 continue;
             }
-            $entry = $buildEntry($file, true);
+            $entry = $docLocaleService->buildCatalogEntry($file, 'user_manuals', true, $activeLocale);
             if ($entry !== null) {
                 $catalog['user_manuals'][] = $entry;
             }
@@ -408,7 +395,7 @@ final class DocumentationController
             if ($allowedDocs !== null && !in_array($file, $allowedDocs, true)) {
                 continue;
             }
-            $entry = $buildEntry($file, true);
+            $entry = $docLocaleService->buildCatalogEntry($file, 'module_user_manuals', true, $activeLocale);
             if ($entry !== null) {
                 $catalog['module_user_manuals'][] = $entry;
             }
@@ -418,7 +405,7 @@ final class DocumentationController
             if ($allowedDocs !== null && !in_array($file, $allowedDocs, true)) {
                 continue;
             }
-            $entry = $buildEntry($file, true);
+            $entry = $docLocaleService->buildCatalogEntry($file, 'module_admin_manuals', true, $activeLocale);
             if ($entry !== null) {
                 $catalog['module_admin_manuals'][] = $entry;
             }
@@ -428,7 +415,7 @@ final class DocumentationController
             if ($allowedDocs !== null && !in_array($file, $allowedDocs, true)) {
                 continue;
             }
-            $entry = $buildEntry($file, false);
+            $entry = $docLocaleService->buildCatalogEntry($file, 'architecture', false, $activeLocale);
             if ($entry !== null) {
                 $catalog['architecture'][] = $entry;
             }
@@ -444,12 +431,12 @@ final class DocumentationController
                     continue;
                 }
                 $relPath = 'features/' . $filename;
-                $catalog['features'][] = [
-                    'path'     => $relPath,
-                    'filename' => $filename,
-                    'title'    => $docLocaleService->extractTitle($filePath, basename($filename, '.md')),
-                    'size'     => filesize($filePath) ?: 0,
-                ];
+                $catalog['features'][] = $docLocaleService->buildCatalogEntryFromAbsolutePath(
+                    canonicalFile:    $relPath,
+                    absoluteFilePath: $filePath,
+                    category:         'features',
+                    useBasename:      true,
+                );
             }
         }
 

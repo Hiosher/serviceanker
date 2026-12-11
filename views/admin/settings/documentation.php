@@ -6,7 +6,7 @@ declare(strict_types=1);
  * @var string $htmlContent
  * @var string $rawMarkdown
  * @var int $docSize
- * @var array<string, array<int, array{path: string, filename: string, title: string, size: int}>>|null $docCatalog
+ * @var array<string, array<int, array{path: string, filename: string, title: string, display_title?: string, badge?: ?string, size: int}>>|null $docCatalog
  * @var string|null $selectedDoc
  * @var string|null $selectedDocTitle
  * @var string|null $docBasePath
@@ -43,93 +43,13 @@ $todayFormatted = format_date(new \DateTimeImmutable('now', new \DateTimeZone('U
     </div>
 <?php else: ?>
 <div class="doc-explorer-container doc-explorer-viewport" data-admin-settings>
-    <div class="doc-explorer-sidebar">
-        <div class="doc-explorer-sidebar-header">
-            <strong class="doc-explorer-sidebar-title"><?= svg_icon('book-open') ?> <?= _e('admin_settings.docs.sidebar_title') ?></strong>
-            <span class="badge badge-neutral"><?= _e('admin_settings.docs.file_count_badge', ['count' => $totalDocCount]) ?></span>
-        </div>
-        <input type="search" id="doc-filter-input" class="form-control form-control-sm doc-explorer-search" placeholder="<?= _e('admin_settings.docs.search_placeholder') ?>" aria-label="<?= _e('admin_settings.docs.search_placeholder') ?>">
-
-        <div class="doc-explorer-list" id="doc-catalog-list">
-            <?php if (!empty($docCatalog['master'])): ?>
-                <div class="doc-category-title"><?= svg_icon('book-open') ?> <?= _e('admin_settings.docs.cat_master') ?></div>
-                <?php foreach ($docCatalog['master'] as $doc): ?>
-                    <a href="<?= safe_href($currentBasePath . '?doc=' . urlencode((string) $doc['path'])) ?>" class="doc-item-link <?= $selectedDocKey === $doc['path'] ? 'active' : '' ?>" data-name="<?= e(strtolower((string) $doc['title'] . ' ' . (string) $doc['filename'])) ?>">
-                        <span class="doc-item-title"><?= e((string) $doc['title']) ?></span>
-                        <div class="doc-item-meta">
-                            <span><?= e((string) $doc['filename']) ?></span>
-                            <span><?= _e('admin_settings.docs.size_kb', ['size' => format_number(((int) $doc['size']) / 1024, 1)]) ?></span>
-                        </div>
-                    </a>
-                <?php endforeach; ?>
-            <?php endif; ?>
-
-            <?php if (!empty($docCatalog['user_manuals'])): ?>
-                <div class="doc-category-title"><?= svg_icon('users') ?> <?= _e('admin_settings.docs.cat_user_manuals') ?></div>
-                <?php foreach ($docCatalog['user_manuals'] as $doc): ?>
-                    <a href="<?= safe_href($currentBasePath . '?doc=' . urlencode((string) $doc['path'])) ?>" class="doc-item-link <?= $selectedDocKey === $doc['path'] ? 'active' : '' ?>" data-name="<?= e(strtolower((string) $doc['title'] . ' ' . (string) $doc['filename'])) ?>">
-                        <span class="doc-item-title"><?= e((string) $doc['title']) ?></span>
-                        <div class="doc-item-meta">
-                            <span><?= e((string) $doc['filename']) ?></span>
-                            <span><?= _e('admin_settings.docs.size_kb', ['size' => format_number(((int) $doc['size']) / 1024, 1)]) ?></span>
-                        </div>
-                    </a>
-                <?php endforeach; ?>
-            <?php endif; ?>
-
-            <?php if (!empty($docCatalog['module_user_manuals'])): ?>
-                <div class="doc-category-title"><?= svg_icon('layers') ?> <?= _e('admin_settings.docs.cat_module_user') ?></div>
-                <?php foreach ($docCatalog['module_user_manuals'] as $doc): ?>
-                    <a href="<?= safe_href($currentBasePath . '?doc=' . urlencode((string) $doc['path'])) ?>" class="doc-item-link <?= $selectedDocKey === $doc['path'] ? 'active' : '' ?>" data-name="<?= e(strtolower((string) $doc['title'] . ' ' . (string) $doc['filename'])) ?>">
-                        <span class="doc-item-title"><?= e((string) $doc['title']) ?></span>
-                        <div class="doc-item-meta">
-                            <span><?= e((string) $doc['filename']) ?></span>
-                            <span><?= _e('admin_settings.docs.size_kb', ['size' => format_number(((int) $doc['size']) / 1024, 1)]) ?></span>
-                        </div>
-                    </a>
-                <?php endforeach; ?>
-            <?php endif; ?>
-
-            <?php if (!empty($docCatalog['module_admin_manuals'])): ?>
-                <div class="doc-category-title"><?= svg_icon('settings') ?> <?= _e('admin_settings.docs.cat_module_admin') ?></div>
-                <?php foreach ($docCatalog['module_admin_manuals'] as $doc): ?>
-                    <a href="<?= safe_href($currentBasePath . '?doc=' . urlencode((string) $doc['path'])) ?>" class="doc-item-link <?= $selectedDocKey === $doc['path'] ? 'active' : '' ?>" data-name="<?= e(strtolower((string) $doc['title'] . ' ' . (string) $doc['filename'])) ?>">
-                        <span class="doc-item-title"><?= e((string) $doc['title']) ?></span>
-                        <div class="doc-item-meta">
-                            <span><?= e((string) $doc['filename']) ?></span>
-                            <span><?= _e('admin_settings.docs.size_kb', ['size' => format_number(((int) $doc['size']) / 1024, 1)]) ?></span>
-                        </div>
-                    </a>
-                <?php endforeach; ?>
-            <?php endif; ?>
-
-            <?php if (!empty($docCatalog['architecture'])): ?>
-                <div class="doc-category-title"><?= svg_icon('shield') ?> <?= _e('admin_settings.docs.cat_architecture') ?></div>
-                <?php foreach ($docCatalog['architecture'] as $doc): ?>
-                    <a href="<?= safe_href($currentBasePath . '?doc=' . urlencode((string) $doc['path'])) ?>" class="doc-item-link <?= $selectedDocKey === $doc['path'] ? 'active' : '' ?>" data-name="<?= e(strtolower((string) $doc['title'] . ' ' . (string) $doc['filename'])) ?>">
-                        <span class="doc-item-title"><?= e((string) $doc['title']) ?></span>
-                        <div class="doc-item-meta">
-                            <span><?= e((string) $doc['filename']) ?></span>
-                            <span><?= _e('admin_settings.docs.size_kb', ['size' => format_number(((int) $doc['size']) / 1024, 1)]) ?></span>
-                        </div>
-                    </a>
-                <?php endforeach; ?>
-            <?php endif; ?>
-
-            <?php if (!empty($docCatalog['features'])): ?>
-                <div class="doc-category-title"><?= svg_icon('sparkles') ?> <?= _e('admin_settings.docs.cat_features') ?></div>
-                <?php foreach ($docCatalog['features'] as $doc): ?>
-                    <a href="<?= safe_href($currentBasePath . '?doc=' . urlencode((string) $doc['path'])) ?>" class="doc-item-link <?= $selectedDocKey === $doc['path'] ? 'active' : '' ?>" data-name="<?= e(strtolower((string) $doc['title'] . ' ' . (string) $doc['filename'])) ?>">
-                        <span class="doc-item-title"><?= e((string) $doc['title']) ?></span>
-                        <div class="doc-item-meta">
-                            <span><?= e((string) $doc['filename']) ?></span>
-                            <span><?= _e('admin_settings.docs.size_kb', ['size' => format_number(((int) $doc['size']) / 1024, 1)]) ?></span>
-                        </div>
-                    </a>
-                <?php endforeach; ?>
-            <?php endif; ?>
-        </div>
-    </div>
+    <?php
+    $sidebarSelectedDoc = $selectedDocKey;
+    $sidebarLinkPrefix = $currentBasePath . '?doc=';
+    $sidebarSearchPlaceholderKey = 'admin_settings.docs.search_placeholder';
+    $sidebarScope = 'center';
+    require dirname(__DIR__, 2) . '/partials/doc_explorer_sidebar.php';
+    ?>
 
     <div class="doc-viewer-wrapper">
         <div class="card doc-viewer-card">

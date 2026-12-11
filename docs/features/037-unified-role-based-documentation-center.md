@@ -68,7 +68,7 @@ Ziel dieser Erweiterung ist:
   * `GET /kb/manual/user`: Kompatibilitäts-Weiterleitung auf `/documentation/user?doc=USER_MANUAL.md`.
   * `GET /kb/manual/admin`: Kompatibilitäts-Weiterleitung auf `/documentation/admin?doc=ADMIN_MANUAL.md`.
 * **Views & Layout:**
-  * `views/documentation/index.php`: Zentraler, responsiver 2-Spalten-Dokumentations-Explorer für Admin und User.
+  * `views/admin/settings/documentation.php` & `views/partials/doc_explorer_sidebar.php`: Zentraler, responsiver 2-Spalten-Dokumentations-Explorer (geteilt mit `/admin/settings?tab=documentation`) mit einklappbarer Navigations-Sidebar (`localStorage`), auf-/zuklappbaren Kategorien mit Zähler-Badges und intelligentem Startzustand, mehrzeiligen bereinigten Kurztiteln (ohne redundante Kategorie-/Modulnummern-Präfixe via `DocumentationLocaleService::formatSidebarEntryTitle()`), kompaktem Feature-ID-Kennzeichen, mehrwortfähiger Live-Suche inkl. Auto-Expand und mobilem Kompakt-Startzustand (`<= 992px`).
   * `views/kb/index.php`: Vereinheitlichte Kachel für das Dokumentations-Center.
   * `views/partials/sidebar.php` & `public/assets/css/main.css`: Klickbarer Footer-Link mit SVG-Icon (eingeklappt und ausgeklappt).
 

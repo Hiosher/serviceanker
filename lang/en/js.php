@@ -596,6 +596,12 @@ return [
         'copy_code_title'                 => 'Copy code to clipboard',
         'copy'                            => 'Copy',
         'copied'                          => 'Copied!',
+        'sidebar_collapse'                => 'Collapse document list',
+        'sidebar_expand'                  => 'Expand document list',
+        'files_count_one'                 => '1 file',
+        'files_count_other'               => '{count} files',
+        'matches_count_one'               => '1 match',
+        'matches_count_other'             => '{count} matches',
     ],
     'ldap' => [
         'testing_connection'              => 'Testing connection...',

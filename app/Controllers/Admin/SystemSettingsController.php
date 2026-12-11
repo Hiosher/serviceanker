@@ -447,7 +447,7 @@ final class SystemSettingsController
     /**
      * Ermittelt den strukturierten Dokumentationskatalog sprachbewusst aus `/docs` bzw. `/docs/{locale}` (F-075).
      *
-     * @return array<string, array<int, array{path: string, filename: string, title: string, size: int}>>
+     * @return array<string, array<int, array{path: string, filename: string, title: string, display_title: string, badge: ?string, size: int}>>
      */
     private function getDocumentationCatalog(): array
     {
@@ -467,6 +467,13 @@ final class SystemSettingsController
             'roadmap.md',
         ];
 
+        $userManualDocs = [
+            'user_manual/01_requester_guide.md',
+            'user_manual/02_agent_guide.md',
+            'user_manual/03_approver_guide.md',
+            'user_manual/04_itil_specialist_guide.md',
+        ];
+
         $architectureDocs = [
             'architecture_decisions.md',
             'specifications_v3.md',
@@ -478,29 +485,24 @@ final class SystemSettingsController
 
         $catalog = [
             'master'               => [],
+            'user_manuals'         => [],
             'module_user_manuals'  => [],
             'module_admin_manuals' => [],
             'architecture'         => [],
             'features'             => [],
         ];
 
-        $buildEntry = static function (string $canonicalFile, bool $useBasename) use ($docLocaleService, $activeLocale): ?array {
-            $resolved = $docLocaleService->resolveFile($canonicalFile, $activeLocale);
-            if ($resolved === null) {
-                return null;
-            }
-            return [
-                'path'     => $canonicalFile,
-                'filename' => $useBasename ? basename($canonicalFile) : $canonicalFile,
-                'title'    => $docLocaleService->extractTitle($resolved->absoluteFilePath, basename($canonicalFile, '.md')),
-                'size'     => filesize($resolved->absoluteFilePath) ?: 0,
-            ];
-        };
-
         foreach ($masterDocs as $file) {
-            $entry = $buildEntry($file, false);
+            $entry = $docLocaleService->buildCatalogEntry($file, 'master', false, $activeLocale);
             if ($entry !== null) {
                 $catalog['master'][] = $entry;
+            }
+        }
+
+        foreach ($userManualDocs as $file) {
+            $entry = $docLocaleService->buildCatalogEntry($file, 'user_manuals', true, $activeLocale);
+            if ($entry !== null) {
+                $catalog['user_manuals'][] = $entry;
             }
         }
 
@@ -508,7 +510,7 @@ final class SystemSettingsController
         sort($moduleUserFiles);
         foreach ($moduleUserFiles as $filePath) {
             $relPath = 'modules/user/' . basename($filePath);
-            $entry = $buildEntry($relPath, true);
+            $entry = $docLocaleService->buildCatalogEntry($relPath, 'module_user_manuals', true, $activeLocale);
             if ($entry !== null) {
                 $catalog['module_user_manuals'][] = $entry;
             }
@@ -518,14 +520,14 @@ final class SystemSettingsController
         sort($moduleAdminFiles);
         foreach ($moduleAdminFiles as $filePath) {
             $relPath = 'modules/admin/' . basename($filePath);
-            $entry = $buildEntry($relPath, true);
+            $entry = $docLocaleService->buildCatalogEntry($relPath, 'module_admin_manuals', true, $activeLocale);
             if ($entry !== null) {
                 $catalog['module_admin_manuals'][] = $entry;
             }
         }
 
         foreach ($architectureDocs as $file) {
-            $entry = $buildEntry($file, false);
+            $entry = $docLocaleService->buildCatalogEntry($file, 'architecture', false, $activeLocale);
             if ($entry !== null) {
                 $catalog['architecture'][] = $entry;
             }
@@ -539,12 +541,12 @@ final class SystemSettingsController
                 continue;
             }
             $relPath = 'features/' . $filename;
-            $catalog['features'][] = [
-                'path'     => $relPath,
-                'filename' => $filename,
-                'title'    => $docLocaleService->extractTitle($filePath, basename($filename, '.md')),
-                'size'     => filesize($filePath) ?: 0,
-            ];
+            $catalog['features'][] = $docLocaleService->buildCatalogEntryFromAbsolutePath(
+                canonicalFile:    $relPath,
+                absoluteFilePath: $filePath,
+                category:         'features',
+                useBasename:      true,
+            );
         }
 
         return $catalog;

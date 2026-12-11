@@ -44,15 +44,293 @@ function initProgressBars() {
 }
 
 function initDocExplorer() {
+    const sidebar = document.querySelector('[data-doc-sidebar]');
+    const catalogList = document.getElementById('doc-catalog-list');
     const filterInput = document.getElementById('doc-filter-input');
-    if (filterInput instanceof HTMLInputElement) {
-        filterInput.addEventListener('input', () => {
-            const q = filterInput.value.toLowerCase().trim();
-            document.querySelectorAll('#doc-catalog-list .doc-item-link').forEach((item) => {
-                const name = (item.getAttribute('data-name') || '').toLowerCase();
-                item.classList.toggle('d-none', q !== '' && !name.includes(q));
-            });
+    const filterClearBtn = document.getElementById('doc-filter-clear');
+    const filterEmptyEl = document.getElementById('doc-filter-empty');
+    const totalBadge = document.getElementById('doc-total-count-badge');
+    const sidebarToggleBtn = document.querySelector('[data-doc-sidebar-toggle]');
+    const sidebarHeader = document.querySelector('[data-doc-sidebar-header]');
+
+    const SIDEBAR_STORAGE_KEY = 'sa_doc_sidebar_collapsed_v1';
+    const catalogMode = sidebar?.getAttribute('data-catalog-mode') || 'full';
+    const CAT_STORAGE_KEY = `sa_doc_cats_v1_${catalogMode}`;
+    const mobileMedia = window.matchMedia('(max-width: 992px)');
+
+    function readStorageJson(key) {
+        try {
+            const raw = window.localStorage.getItem(key);
+            if (!raw) {
+                return {};
+            }
+            const parsed = JSON.parse(raw);
+            return parsed && typeof parsed === 'object' ? parsed : {};
+        } catch {
+            return {};
+        }
+    }
+
+    function writeStorage(key, value) {
+        try {
+            window.localStorage.setItem(key, value);
+        } catch {
+            // Ignoriere Speicherfehler (z. B. strikter Private-Mode)
+        }
+    }
+
+    function setCategoryExpanded(group, expanded) {
+        const toggle = group.querySelector('[data-doc-category-toggle]');
+        const panel = group.querySelector('.doc-category-items');
+        group.classList.toggle('is-collapsed', !expanded);
+        if (toggle) {
+            toggle.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+        }
+        if (panel instanceof HTMLElement) {
+            panel.hidden = !expanded;
+        }
+    }
+
+    function isCategoryExpanded(group) {
+        return !group.classList.contains('is-collapsed');
+    }
+
+    function syncSidebarToggleA11y() {
+        if (!sidebar || !sidebarToggleBtn) {
+            return;
+        }
+        const isCollapsed = mobileMedia.matches
+            ? sidebar.classList.contains('is-mobile-collapsed')
+            : sidebar.classList.contains('is-collapsed');
+        const label = isCollapsed ? t('docs.sidebar_expand') : t('docs.sidebar_collapse');
+        sidebarToggleBtn.setAttribute('aria-expanded', isCollapsed ? 'false' : 'true');
+        sidebarToggleBtn.setAttribute('title', label);
+        sidebarToggleBtn.setAttribute('aria-label', label);
+    }
+
+    function scrollActiveDocIntoSidebarView() {
+        if (!catalogList || !sidebar) {
+            return;
+        }
+        const isCollapsed = mobileMedia.matches
+            ? sidebar.classList.contains('is-mobile-collapsed')
+            : sidebar.classList.contains('is-collapsed');
+        if (isCollapsed) {
+            return;
+        }
+        const activeItem = catalogList.querySelector('.doc-item-link.active');
+        if (!(activeItem instanceof HTMLElement)) {
+            return;
+        }
+        window.requestAnimationFrame(() => {
+            const listRect = catalogList.getBoundingClientRect();
+            const itemRect = activeItem.getBoundingClientRect();
+            if (listRect.height <= 0 || itemRect.height <= 0) {
+                return;
+            }
+            if (itemRect.top < listRect.top || itemRect.bottom > listRect.bottom) {
+                const offsetTop = (itemRect.top - listRect.top) + catalogList.scrollTop;
+                const targetTop = Math.max(0, offsetTop - (catalogList.clientHeight / 2) + (itemRect.height / 2));
+                catalogList.scrollTop = targetTop;
+            }
         });
+    }
+
+    // 1. Gespeicherten Desktop-Zustand der Sidebar wiederherstellen
+    if (sidebar) {
+        try {
+            if (window.localStorage.getItem(SIDEBAR_STORAGE_KEY) === '1') {
+                sidebar.classList.add('is-collapsed');
+            }
+        } catch {
+            // Ignoriere Speicherfehler
+        }
+        syncSidebarToggleA11y();
+
+        const toggleSidebar = () => {
+            if (mobileMedia.matches) {
+                sidebar.classList.toggle('is-mobile-collapsed');
+            } else {
+                const nextCollapsed = !sidebar.classList.contains('is-collapsed');
+                sidebar.classList.toggle('is-collapsed', nextCollapsed);
+                writeStorage(SIDEBAR_STORAGE_KEY, nextCollapsed ? '1' : '0');
+            }
+            syncSidebarToggleA11y();
+            scrollActiveDocIntoSidebarView();
+        };
+
+        if (sidebarToggleBtn) {
+            sidebarToggleBtn.addEventListener('click', (event) => {
+                event.stopPropagation();
+                toggleSidebar();
+            });
+        }
+
+        if (sidebarHeader) {
+            sidebarHeader.addEventListener('click', () => {
+                if (mobileMedia.matches) {
+                    toggleSidebar();
+                }
+            });
+        }
+
+        if (typeof mobileMedia.addEventListener === 'function') {
+            mobileMedia.addEventListener('change', syncSidebarToggleA11y);
+        }
+    }
+
+    // 2. Einklappbare Kategorien initialisieren (Smart Defaults + localStorage + aktive Kategorie)
+    const categoryGroups = catalogList
+        ? Array.from(catalogList.querySelectorAll('.doc-category-group'))
+        : [];
+    const storedCategoryMap = readStorageJson(CAT_STORAGE_KEY);
+
+    categoryGroups.forEach((group) => {
+        const catKey = group.getAttribute('data-doc-category') || '';
+        const defaultExpanded = group.getAttribute('data-default-expanded') === '1';
+        const hasActive = group.getAttribute('data-has-active') === '1';
+
+        let initialExpanded = defaultExpanded;
+        if (hasActive) {
+            initialExpanded = true;
+        } else if (catKey && Object.prototype.hasOwnProperty.call(storedCategoryMap, catKey)) {
+            initialExpanded = Boolean(storedCategoryMap[catKey]);
+        }
+        setCategoryExpanded(group, initialExpanded);
+
+        const toggleBtn = group.querySelector('[data-doc-category-toggle]');
+        if (toggleBtn) {
+            toggleBtn.addEventListener('click', () => {
+                const nextExpanded = !isCategoryExpanded(group);
+                setCategoryExpanded(group, nextExpanded);
+
+                // Während aktiver Suche den Benutzerspeicher nicht überschreiben
+                const hasQuery = filterInput instanceof HTMLInputElement && filterInput.value.trim() !== '';
+                if (!hasQuery && catKey) {
+                    storedCategoryMap[catKey] = nextExpanded;
+                    writeStorage(CAT_STORAGE_KEY, JSON.stringify(storedCategoryMap));
+                }
+            });
+        }
+    });
+
+    // 3. Aktives Dokument in der Sidebar sichtbar scrollen (auch bei Tab-Wechsel in den Systemeinstellungen)
+    scrollActiveDocIntoSidebarView();
+    document.querySelectorAll('.tab-btn[data-tab="tab-documentation"]').forEach((tabBtn) => {
+        tabBtn.addEventListener('click', () => {
+            window.setTimeout(scrollActiveDocIntoSidebarView, 50);
+        });
+    });
+
+    // 4. Live-Suche mit Auto-Expand, Zähler-Aktualisierung, Leerzustand & State-Restore
+    if (filterInput instanceof HTMLInputElement && catalogList) {
+        let preSearchStates = null;
+        const totalDocsCount = Number(totalBadge?.getAttribute('data-total-count') || 0);
+
+        const updateTotalBadge = (count, isFiltering) => {
+            if (!totalBadge) {
+                return;
+            }
+            if (isFiltering) {
+                totalBadge.textContent = count === 1
+                    ? t('docs.matches_count_one')
+                    : t('docs.matches_count_other', { count });
+            } else {
+                totalBadge.textContent = totalDocsCount === 1
+                    ? t('docs.files_count_one')
+                    : t('docs.files_count_other', { count: totalDocsCount });
+            }
+        };
+
+        const applyFilter = () => {
+            const rawQuery = filterInput.value.toLowerCase().trim();
+            const tokens = rawQuery === '' ? [] : rawQuery.split(/\s+/).filter(Boolean);
+            const isFiltering = tokens.length > 0;
+
+            if (filterClearBtn instanceof HTMLElement) {
+                filterClearBtn.hidden = !isFiltering;
+            }
+
+            if (isFiltering && preSearchStates === null) {
+                preSearchStates = new Map();
+                categoryGroups.forEach((group) => {
+                    preSearchStates.set(group, isCategoryExpanded(group));
+                });
+            }
+
+            let totalVisible = 0;
+
+            categoryGroups.forEach((group) => {
+                const items = Array.from(group.querySelectorAll('.doc-item-link'));
+                const countEl = group.querySelector('[data-doc-cat-count]');
+                const catTotal = Number(countEl?.getAttribute('data-doc-cat-count') || items.length);
+                let catVisible = 0;
+
+                items.forEach((item) => {
+                    if (!(item instanceof HTMLElement)) {
+                        return;
+                    }
+                    if (!isFiltering) {
+                        item.hidden = false;
+                        catVisible++;
+                        return;
+                    }
+                    const haystack = (item.getAttribute('data-name') || '').toLowerCase();
+                    const matches = tokens.every((tok) => haystack.includes(tok));
+                    item.hidden = !matches;
+                    if (matches) {
+                        catVisible++;
+                    }
+                });
+
+                totalVisible += catVisible;
+
+                if (isFiltering) {
+                    group.hidden = catVisible === 0;
+                    if (catVisible > 0) {
+                        setCategoryExpanded(group, true);
+                    }
+                    if (countEl) {
+                        countEl.textContent = catVisible === catTotal ? String(catVisible) : `${catVisible}/${catTotal}`;
+                    }
+                } else {
+                    group.hidden = false;
+                    if (countEl) {
+                        countEl.textContent = String(catTotal);
+                    }
+                    if (preSearchStates && preSearchStates.has(group)) {
+                        setCategoryExpanded(group, Boolean(preSearchStates.get(group)));
+                    }
+                }
+            });
+
+            if (!isFiltering) {
+                preSearchStates = null;
+            }
+
+            if (filterEmptyEl instanceof HTMLElement) {
+                filterEmptyEl.hidden = !isFiltering || totalVisible > 0;
+            }
+
+            updateTotalBadge(totalVisible, isFiltering);
+        };
+
+        filterInput.addEventListener('input', applyFilter);
+        filterInput.addEventListener('keydown', (event) => {
+            if (event.key === 'Escape' && filterInput.value !== '') {
+                event.preventDefault();
+                filterInput.value = '';
+                applyFilter();
+            }
+        });
+
+        if (filterClearBtn instanceof HTMLElement) {
+            filterClearBtn.addEventListener('click', () => {
+                filterInput.value = '';
+                applyFilter();
+                filterInput.focus();
+            });
+        }
     }
 
     document.querySelectorAll('[data-doc-scroll-top]').forEach((btn) => {

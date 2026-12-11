@@ -346,7 +346,7 @@ Unter **Wissensdatenbank** (`/kb`):
 * Finde Anleitungen, Software-Hilfen und bekannte Problemlösungen geordnet nach Kategorien.
 * Nutze die Volltextsuche, um selbstständig und ohne Wartezeit Hilfe zu finden.
 * **Integriertes Dokumentations-Center (`DocumentationController`, `/documentation`):** Über die Kachel *„Dokumentations-Center & Handbücher öffnen“* oder über den Link *„ServiceAnker Dokumentation“* ganz unten in der Navigationsleiste gelangst du direkt in das moderne 2-Spalten-Dokumentations-Center:
-  * **Endanwender & Bearbeiter (`/documentation/user`):** Zeigt das Benutzer-Handbuch, Berechtigungen und Roadmap mit komfortabler Schnellsuche und druckoptimierter Leseansicht.
+  * **Endanwender & Bearbeiter (`/documentation/user`):** Zeigt das Benutzer-Handbuch, Rollen-Leitfäden und freigegebene Modul-Handbücher in einer übersichtlichen, einklappbaren Seitenleiste mit mehrzeiligen Kurztiteln, auf-/zuklappbaren Kategorien, Live-Schnellsuche (inkl. automatischem Aufklappen passender Gruppen) und druckoptimierter Leseansicht. Auf schmalen Bildschirmen startet die Dokumentenliste kompakt eingeklappt oberhalb des Texts.
   * **Administratoren & Revisoren (`/documentation/admin`):** Bietet vollumfänglichen Zugriff auf Master-, Architektur-, Richtlinien- und Feature-Spezifikationen.
   * **Mehrsprachige Handbücher:** Das Dokumentations-Center zeigt alle Benutzer-, Rollen- und Modulhandbücher automatisch in deiner eingestellten Sprache (Deutsch oder Englisch) an; liegt ein Spezialdokument nur in einer Fallback-Sprache vor, weist ein kompaktes Banner oberhalb des Textes darauf hin.
   * Alle internen Querverweise und Markdown-Links werden automatisch dynamisch standardisiert.

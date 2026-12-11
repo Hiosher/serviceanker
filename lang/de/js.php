@@ -596,6 +596,12 @@ return [
         'copy_code_title'                 => 'Code in die Zwischenablage kopieren',
         'copy'                            => 'Kopieren',
         'copied'                          => 'Kopiert!',
+        'sidebar_collapse'                => 'Dokumentenliste einklappen',
+        'sidebar_expand'                  => 'Dokumentenliste ausklappen',
+        'files_count_one'                 => '1 Datei',
+        'files_count_other'               => '{count} Dateien',
+        'matches_count_one'               => '1 Treffer',
+        'matches_count_other'             => '{count} Treffer',
     ],
     'ldap' => [
         'testing_connection'              => 'Verbindung wird geprüft...',

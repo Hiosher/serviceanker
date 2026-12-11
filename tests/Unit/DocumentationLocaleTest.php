@@ -41,6 +41,7 @@ final class DocumentationLocaleTest
         $this->testMarkdownHelperLocaleAwareAlertsAndNestedLinks();
         $this->testWhitelistCannotBeBypassedWithLocalePrefix();
         $this->testRealEnglishDocsResolutionAndFallbackBanner();
+        $this->testSidebarTitleFormattingAcrossLanguagesAndCategories();
 
         LocaleRegistry::setBaseDir($this->rootDir . '/lang');
         LocaleContext::reset();
@@ -230,6 +231,63 @@ final class DocumentationLocaleTest
                 \App\Services\ModuleManagementService::clearCache();
             }
         }
+    }
+
+    private function testSidebarTitleFormattingAcrossLanguagesAndCategories(): void
+    {
+        $service = new DocumentationLocaleService($this->rootDir . '/docs');
+
+        $deUserMod = $service->formatSidebarEntryTitle(
+            'Modul-Handbuch (Benutzer): 01. Incident- & Request-Management (Ticketing)',
+            'module_user_manuals'
+        );
+        $this->assertSame('Incident- & Request-Management (Ticketing)', $deUserMod['title'], 'DE Modul-Handbuch (Benutzer) ohne Präfix & Nummer');
+        $this->assertSame(null, $deUserMod['badge'], 'Modul-Handbuch trägt kein Badge');
+
+        $deAdminMod = $service->formatSidebarEntryTitle(
+            'Modul-Handbuch (Administration): 15. Self-Service-Aufträge & Anträge (`/orders`)',
+            'module_admin_manuals'
+        );
+        $this->assertSame('Self-Service-Aufträge & Anträge (/orders)', $deAdminMod['title'], 'DE Modul-Handbuch (Admin) bereinigt Backticks, Präfix & Nummer');
+
+        $enUserModA = $service->formatSidebarEntryTitle(
+            'Module Manual (User): 00. Application Base & Core Features',
+            'module_user_manuals'
+        );
+        $this->assertSame('Application Base & Core Features', $enUserModA['title'], 'EN Module Manual (User) ohne Präfix & Nummer');
+
+        $enUserModB = $service->formatSidebarEntryTitle(
+            'User Module Manual: 08. Artificial Intelligence & LLM Assistance',
+            'module_user_manuals'
+        );
+        $this->assertSame('Artificial Intelligence & LLM Assistance', $enUserModB['title'], 'EN User Module Manual ohne Präfix & Nummer');
+
+        $enAdminMod = $service->formatSidebarEntryTitle(
+            'Module Manual (Administration): 15. Self-Service Orders & Requests (`/orders`)',
+            'module_admin_manuals'
+        );
+        $this->assertSame('Self-Service Orders & Requests (/orders)', $enAdminMod['title'], 'EN Module Manual (Administration) bereinigt');
+
+        $featureBracket = $service->formatSidebarEntryTitle(
+            '[F-001] Vorlagen für Service- und Incident-Tickets über die Web-GUI erstellen und verwalten',
+            'features'
+        );
+        $this->assertSame('F-001', $featureBracket['badge'], 'Standard-Feature-ID wird als Badge extrahiert');
+        $this->assertSame('Vorlagen für Service- und Incident-Tickets über die Web-GUI erstellen und verwalten', $featureBracket['title'], 'Standard-Feature-Titel ohne ID-Präfix');
+
+        $featureAlt = $service->formatSidebarEntryTitle(
+            'Feature-Spezifikation: F-056 – Flexibler Blueprint-Workflow, Triage-Konfiguration & Erweiterte Bedingungs-Engine',
+            'features'
+        );
+        $this->assertSame('F-056', $featureAlt['badge'], 'Abweichendes Feature-Spezifikation-Präfix extrahiert ID');
+        $this->assertSame('Flexibler Blueprint-Workflow, Triage-Konfiguration & Erweiterte Bedingungs-Engine', $featureAlt['title'], 'Abweichendes Feature-Spezifikation-Präfix bereinigt Titel');
+
+        $masterDoc = $service->formatSidebarEntryTitle(
+            'Benutzer-Handbuch (Gesamtreferenz & Modul-Übersicht)',
+            'master'
+        );
+        $this->assertSame('Benutzer-Handbuch (Gesamtreferenz & Modul-Übersicht)', $masterDoc['title'], 'Master-Dokumenttitel bleibt unverändert');
+        $this->assertSame(null, $masterDoc['badge'], 'Master-Dokument hat kein Badge');
     }
 
     private function removeDir(string $dir): void

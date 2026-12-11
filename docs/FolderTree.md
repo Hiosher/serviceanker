@@ -1733,6 +1733,7 @@ serviceanker/                       # Repository-Root
 │   │   └── index.php
 │   ├── partials/                           # Wiederverwendbare UI-Komponenten & Partials
 │   │   ├── broadcast_banner.php
+│   │   ├── doc_explorer_sidebar.php
 │   │   ├── flash_messages.php
 │   │   ├── sidebar.php
 │   │   └── status_badge.php
