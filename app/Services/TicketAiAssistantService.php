@@ -26,6 +26,7 @@ use App\Models\Ticket;
 use App\Repositories\ServiceCenterRepository;
 use App\Repositories\TicketRepository;
 use App\Repositories\UserRepository;
+use App\Services\Llm\AiPromptSanitizer;
 use App\Services\Llm\OllamaClient;
 use PDO;
 use Throwable;
@@ -128,29 +129,16 @@ final readonly class TicketAiAssistantService
     }
 
     /**
-     * Maskiert personenbezogene Daten (PII) vor der Übergabe an das Sprachmodell (Leitplanke 2).
+     * Maskiert personenbezogene Daten (PII) und neutralisiert XML-Delimiter vor der Übergabe an das Sprachmodell (Leitplanke 2 & 4).
      */
     public function sanitizeContext(string $text, ?string $locale = null): string
     {
-        $effectiveLocale = $locale ?? LocaleContext::current();
-
-        // 1. E-Mail-Adressen maskieren
-        $text = preg_replace('/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/', Translator::trans('ai.pii.email_masked', [], $effectiveLocale), $text) ?? $text;
-
-        // 2. IPv4-Adressen maskieren
-        $text = preg_replace('/\b(?:\d{1,3}\.){3}\d{1,3}\b/', Translator::trans('ai.pii.ip_masked', [], $effectiveLocale), $text) ?? $text;
-
-        // 3. Telefonnummern maskieren (deutsche und internationale Muster)
-        $text = preg_replace('/(?:\+49|0049|0)[\s\/\-]?[1-9][0-9\s\/\-]{4,14}[0-9]/', Translator::trans('ai.pii.phone_masked', [], $effectiveLocale), $text) ?? $text;
-
-        // 3b. IBAN-Nummern maskieren
-        $text = preg_replace('/\b[A-Z]{2}\d{2}(?:[\s\-]?[A-Z0-9]{4}){2,7}(?:[\s\-]?[A-Z0-9]{1,4})?\b/', Translator::trans('ai.pii.iban_masked', [], $effectiveLocale), $text) ?? $text;
-
-        // 4. XML-/Prompt-Delimiter-Tags neutralisieren (Schutz vor Prompt-Injection, Leitplanke 4)
-        $text = preg_replace('/<\/?[a-zA-Z0-9_\-:]+(?:\s[^>]*)?>/', '', $text) ?? $text;
-        $text = str_replace(['<', '>'], '', $text);
-
-        return $text;
+        return AiPromptSanitizer::sanitizeUntrustedInput(
+            text:            $text,
+            locale:          $locale ?? LocaleContext::current(),
+            maskPii:         true,
+            stripAllXmlTags: true,
+        );
     }
 
     /**
@@ -191,7 +179,14 @@ final readonly class TicketAiAssistantService
         $comments = $this->ticketRepository->findCommentsByTicketId($ticket->id, false);
         $historyLines = [];
         foreach ($comments as $c) {
-            $author = $c->isEmail ? Translator::trans('ai.ticket.requester_email_author', [], $effectiveLocale) : $c->authorName;
+            $safeAuthorName = trim($this->sanitizeContext($c->authorName, $effectiveLocale));
+            if ($c->authorRole->isStaff()) {
+                $author = Translator::trans('ai.ticket.support_author_prefix', ['name' => $safeAuthorName], $effectiveLocale);
+            } elseif ($c->isEmail) {
+                $author = Translator::trans('ai.ticket.requester_email_author', [], $effectiveLocale);
+            } else {
+                $author = Translator::trans('ai.ticket.requester_stream_prefix', ['name' => $safeAuthorName], $effectiveLocale);
+            }
             $body = $this->sanitizeContext($c->body, $effectiveLocale);
             $historyLines[] = "[{$author}]: {$body}";
         }
@@ -209,29 +204,42 @@ final readonly class TicketAiAssistantService
             ], $effectiveLocale);
         }
 
-        // Delimiter-Isolation gegen Prompt-Injection (Leitplanke 4)
+        $languageName = AiConfigurationService::resolveLanguageName($effectiveLocale);
+        $resolutionXml = '';
+        if ($ticket->resolutionSummary !== null && trim($ticket->resolutionSummary) !== '') {
+            $resolutionXml = '<resolution_summary>' . $this->sanitizeContext($ticket->resolutionSummary, $effectiveLocale) . "</resolution_summary>\n";
+        }
+
+        // Delimiter-Isolation gegen Prompt-Injection (Leitplanke 4):
+        // Nur unvertrauenswürdige Ticketdaten liegen in <ticket_context>; die vertrauenswürdige Bearbeiter-Aufgabe
+        // steht bewusst außerhalb der XML-Tags, damit das Modell sie befolgt und nicht als Untrusted Input ignoriert.
         $userPrompt = "<ticket_context>\n"
+            . "<ticket_number>" . $this->sanitizeContext($ticket->ticketNumber, $effectiveLocale) . "</ticket_number>\n"
+            . "<ticket_status>" . $this->sanitizeContext($ticket->status->label($effectiveLocale), $effectiveLocale) . "</ticket_status>\n"
             . "<ticket_title>" . $this->sanitizeContext($ticket->title, $effectiveLocale) . "</ticket_title>\n"
             . "<customer_name>" . $this->sanitizeContext($ticket->requesterName, $effectiveLocale) . "</customer_name>\n"
             . "<initial_description>" . $this->sanitizeContext($ticket->description, $effectiveLocale) . "</initial_description>\n"
+            . $resolutionXml
             . "<conversation_history>\n" . ($historyText !== '' ? $historyText : Translator::trans('ai.ticket.no_previous_comments', [], $effectiveLocale)) . "\n</conversation_history>\n"
-            . "<task_instructions>\n" . $presetInstructions . "\n</task_instructions>\n"
-            . "</ticket_context>";
+            . "</ticket_context>\n\n"
+            . Translator::trans('ai.ticket.reply_task_header', [], $effectiveLocale) . "\n"
+            . $presetInstructions . "\n"
+            . Translator::trans('ai.ticket.reply_output_cue', ['language' => $languageName], $effectiveLocale);
 
         $systemPrompt = AiConfigurationService::resolveEffectiveSystemPrompt($taskConfig->systemPrompt, AiTask::TICKET_REPLY, $effectiveLocale);
         $global = $this->aiConfigService->getGlobalConfig();
-        $apiUrl = $taskConfig->apiUrl ?? $global->apiUrl;
+        $endpoint = AiConfigurationService::resolveEndpointForTask($taskConfig, $global);
 
         $res = $this->llmClient->executePrompt(
-            apiUrl:         $apiUrl,
+            apiUrl:         $endpoint['apiUrl'],
             modelName:      $taskConfig->modelName,
             systemPrompt:   $systemPrompt,
             userPrompt:     $userPrompt,
             temperature:    $taskConfig->temperature,
             maxTokens:      $taskConfig->maxTokens,
             timeoutSeconds: $taskConfig->timeoutSeconds,
-            apiKey:         $global->apiKey,
-            provider:       $taskConfig->provider,
+            apiKey:         $endpoint['apiKey'],
+            provider:       $endpoint['provider'],
             jsonFormat:     false
         );
 
@@ -245,9 +253,20 @@ final readonly class TicketAiAssistantService
             );
         }
 
+        $cleanDraft = AiPromptSanitizer::cleanReplyDraft($res->textResult);
+        if ($cleanDraft === null) {
+            return new AiReplySuggestionResponseDto(
+                success:       false,
+                suggestedText: '',
+                modelUsed:     $res->modelUsed,
+                durationMs:    $res->durationMs,
+                error:         Translator::trans('ai.errors.invalid_llm_output', [], $effectiveLocale)
+            );
+        }
+
         return new AiReplySuggestionResponseDto(
             success:       true,
-            suggestedText: trim($res->textResult),
+            suggestedText: $cleanDraft,
             modelUsed:     $res->modelUsed,
             durationMs:    $res->durationMs
         );
@@ -278,9 +297,14 @@ final readonly class TicketAiAssistantService
         }
         $this->assertActorCanAccessTicket($ticket, $actorUserId);
 
-        // Caching-Prüfung (sofern nicht explizit neu angefordert)
+        // Caching-Prüfung (sofern nicht explizit neu angefordert und Cache keinen defekten Prompt-Echo-Eintrag enthält)
         $isOutdated = false;
-        if ($ticket->aiSummary !== null && $ticket->aiSummaryGeneratedAt !== null) {
+        if (
+            $ticket->aiSummary !== null
+            && trim($ticket->aiSummary) !== ''
+            && !AiPromptSanitizer::containsPromptDelimiterEcho($ticket->aiSummary)
+            && $ticket->aiSummaryGeneratedAt !== null
+        ) {
             $lastAct = $ticket->lastActivityAt ?? $ticket->updatedAt;
             $isOutdated = ($lastAct > $ticket->aiSummaryGeneratedAt);
 
@@ -307,32 +331,48 @@ final readonly class TicketAiAssistantService
         }
 
         $comments = $this->ticketRepository->findCommentsByTicketId($ticket->id, true);
+        $safeRequesterName = trim($this->sanitizeContext($ticket->requesterName, $effectiveLocale));
         $stream = [];
-        $stream[] = Translator::trans('ai.ticket.requester_stream_prefix', ['name' => $ticket->requesterName], $effectiveLocale)
+        $stream[] = Translator::trans('ai.ticket.requester_stream_prefix', ['name' => $safeRequesterName], $effectiveLocale)
             . ': ' . $this->sanitizeContext($ticket->description, $effectiveLocale);
         foreach ($comments as $c) {
-            $stream[] = "[{$c->authorName}]: " . $this->sanitizeContext($c->body, $effectiveLocale);
+            $safeAuthor = trim($this->sanitizeContext($c->authorName, $effectiveLocale));
+            $authorLabel = $c->authorRole->isStaff()
+                ? Translator::trans('ai.ticket.support_author_prefix', ['name' => $safeAuthor], $effectiveLocale)
+                : $safeAuthor;
+            $stream[] = "[{$authorLabel}]: " . $this->sanitizeContext($c->body, $effectiveLocale);
         }
 
-        $userPrompt = "<ticket_stream>\n"
+        $languageName = AiConfigurationService::resolveLanguageName($effectiveLocale);
+        $resolutionXml = '';
+        if ($ticket->resolutionSummary !== null && trim($ticket->resolutionSummary) !== '') {
+            $resolutionXml = '<resolution_summary>' . $this->sanitizeContext($ticket->resolutionSummary, $effectiveLocale) . "</resolution_summary>\n";
+        }
+
+        $userPrompt = Translator::trans('ai.ticket.summary_intro', ['language' => $languageName], $effectiveLocale) . "\n\n"
+            . "<ticket_stream>\n"
+            . "<ticket_number>" . $this->sanitizeContext($ticket->ticketNumber, $effectiveLocale) . "</ticket_number>\n"
+            . "<ticket_status>" . $this->sanitizeContext($ticket->status->label($effectiveLocale), $effectiveLocale) . "</ticket_status>\n"
             . "<ticket_title>" . $this->sanitizeContext($ticket->title, $effectiveLocale) . "</ticket_title>\n"
+            . $resolutionXml
             . implode("\n---\n", $stream) . "\n"
-            . "</ticket_stream>";
+            . "</ticket_stream>\n\n"
+            . Translator::trans('ai.ticket.summary_output_cue', ['language' => $languageName], $effectiveLocale);
 
         $systemPrompt = AiConfigurationService::resolveEffectiveSystemPrompt($taskConfig->systemPrompt, AiTask::TICKET_SUMMARY, $effectiveLocale);
         $global = $this->aiConfigService->getGlobalConfig();
-        $apiUrl = $taskConfig->apiUrl ?? $global->apiUrl;
+        $endpoint = AiConfigurationService::resolveEndpointForTask($taskConfig, $global);
 
         $res = $this->llmClient->executePrompt(
-            apiUrl:         $apiUrl,
+            apiUrl:         $endpoint['apiUrl'],
             modelName:      $taskConfig->modelName,
             systemPrompt:   $systemPrompt,
             userPrompt:     $userPrompt,
             temperature:    $taskConfig->temperature,
             maxTokens:      $taskConfig->maxTokens,
             timeoutSeconds: $taskConfig->timeoutSeconds,
-            apiKey:         $global->apiKey,
-            provider:       $taskConfig->provider,
+            apiKey:         $endpoint['apiKey'],
+            provider:       $endpoint['provider'],
             jsonFormat:     false
         );
 
@@ -346,10 +386,20 @@ final readonly class TicketAiAssistantService
             );
         }
 
-        $summaryText = trim($res->textResult);
+        $summaryText = AiPromptSanitizer::cleanSummaryOutput($res->textResult);
+        if ($summaryText === null) {
+            return new AiSummaryResponseDto(
+                success:    false,
+                summary:    '',
+                modelUsed:  $res->modelUsed,
+                durationMs: $res->durationMs,
+                error:      Translator::trans('ai.errors.invalid_llm_output', [], $effectiveLocale)
+            );
+        }
+
         $now = $this->clock->now();
 
-        // Im Ticket persistieren (Leitplanke 3 & Performance)
+        // Nur validierte Zusammenfassungen im Ticket persistieren (Leitplanke 3 & Performance)
         $this->ticketRepository->updateAiSummary($ticket->id, $summaryText, $now);
 
         return new AiSummaryResponseDto(
@@ -403,22 +453,23 @@ final readonly class TicketAiAssistantService
             . "<title>" . $this->sanitizeContext($ticket->title, $effectiveLocale) . "</title>\n"
             . "<description>" . $this->sanitizeContext($ticket->description, $effectiveLocale) . "</description>\n"
             . "<current_category>" . $this->sanitizeContext($ticket->category, $effectiveLocale) . "</current_category>\n"
-            . "</ticket_data>";
+            . "</ticket_data>\n\n"
+            . Translator::trans('ai.ticket.triage_output_cue', [], $effectiveLocale);
 
         $systemPrompt = AiConfigurationService::resolveEffectiveSystemPrompt($taskConfig->systemPrompt, AiTask::TICKET_TRIAGE, $effectiveLocale);
         $global = $this->aiConfigService->getGlobalConfig();
-        $apiUrl = $taskConfig->apiUrl ?? $global->apiUrl;
+        $endpoint = AiConfigurationService::resolveEndpointForTask($taskConfig, $global);
 
         $res = $this->llmClient->executePrompt(
-            apiUrl:         $apiUrl,
+            apiUrl:         $endpoint['apiUrl'],
             modelName:      $taskConfig->modelName,
             systemPrompt:   $systemPrompt,
             userPrompt:     $userPrompt,
             temperature:    $taskConfig->temperature,
             maxTokens:      $taskConfig->maxTokens,
             timeoutSeconds: $taskConfig->timeoutSeconds,
-            apiKey:         $global->apiKey,
-            provider:       $taskConfig->provider,
+            apiKey:         $endpoint['apiKey'],
+            provider:       $endpoint['provider'],
             jsonFormat:     true
         );
 
@@ -437,6 +488,9 @@ final readonly class TicketAiAssistantService
         $suggestedCategory = isset($data['suggested_category']) && is_string($data['suggested_category'])
             ? trim($data['suggested_category'])
             : null;
+        if ($suggestedCategory === '') {
+            $suggestedCategory = null;
+        }
         $reasoning = isset($data['reasoning']) && is_string($data['reasoning'])
             ? trim($data['reasoning'])
             : '';
@@ -455,6 +509,15 @@ final readonly class TicketAiAssistantService
             'low', 'p4', 'p4_low', 'niedrig'            => Priority::P4_LOW,
             default                                     => null,
         };
+
+        if ($ticketType === null && $priority === null && $suggestedCategory === null) {
+            return new AiTriageResponseDto(
+                success:    false,
+                modelUsed:  $res->modelUsed,
+                durationMs: $res->durationMs,
+                error:      Translator::trans('ai.errors.invalid_json_response', [], $effectiveLocale)
+            );
+        }
 
         return new AiTriageResponseDto(
             success:           true,
@@ -574,27 +637,29 @@ final readonly class TicketAiAssistantService
             );
         }
 
+        $languageName = AiConfigurationService::resolveLanguageName($effectiveLocale);
         $userPrompt = "<resolved_ticket>\n"
             . "<title>" . $this->sanitizeContext($ticket->title, $effectiveLocale) . "</title>\n"
             . "<category>" . $this->sanitizeContext($ticket->category, $effectiveLocale) . "</category>\n"
             . "<problem_description>" . $this->sanitizeContext($ticket->description, $effectiveLocale) . "</problem_description>\n"
             . "<resolution_notes>" . $this->sanitizeContext($resolution, $effectiveLocale) . "</resolution_notes>\n"
-            . "</resolved_ticket>";
+            . "</resolved_ticket>\n\n"
+            . Translator::trans('ai.ticket.kb_draft_output_cue', ['language' => $languageName], $effectiveLocale);
 
         $systemPrompt = AiConfigurationService::resolveEffectiveSystemPrompt($taskConfig->systemPrompt, AiTask::KB_DRAFT, $effectiveLocale);
         $global = $this->aiConfigService->getGlobalConfig();
-        $apiUrl = $taskConfig->apiUrl ?? $global->apiUrl;
+        $endpoint = AiConfigurationService::resolveEndpointForTask($taskConfig, $global);
 
         $res = $this->llmClient->executePrompt(
-            apiUrl:         $apiUrl,
+            apiUrl:         $endpoint['apiUrl'],
             modelName:      $taskConfig->modelName,
             systemPrompt:   $systemPrompt,
             userPrompt:     $userPrompt,
             temperature:    $taskConfig->temperature,
             maxTokens:      $taskConfig->maxTokens,
             timeoutSeconds: $taskConfig->timeoutSeconds,
-            apiKey:         $global->apiKey,
-            provider:       $taskConfig->provider,
+            apiKey:         $endpoint['apiKey'],
+            provider:       $endpoint['provider'],
             jsonFormat:     false
         );
 
@@ -607,12 +672,33 @@ final readonly class TicketAiAssistantService
             );
         }
 
-        $content = trim($res->textResult);
+        $content = AiPromptSanitizer::cleanKbDraftOutput($res->textResult);
+        if ($content === null) {
+            return new AiKbDraftResponseDto(
+                success:    false,
+                modelUsed:  $res->modelUsed,
+                durationMs: $res->durationMs,
+                error:      Translator::trans('ai.errors.invalid_llm_output', [], $effectiveLocale)
+            );
+        }
+
         $title = $ticket->title;
-        // Falls das Modell mit einer Markdown-Überschrift # Titel beginnt, diese als Titel extrahieren
+        // Falls das Modell mit einer aussagekräftigen H1-Überschrift beginnt, diese als Titel extrahieren
+        // (generische Abschnittsüberschriften wie "# Problembeschreibung" werden ignoriert)
         if (preg_match('/^#\s+(.+)$/m', $content, $m)) {
             $extractedTitle = trim($m[1]);
-            if ($extractedTitle !== '') {
+            $genericHeadings = [
+                'problembeschreibung',
+                'problem description',
+                'ursache',
+                'root cause',
+                'lösung',
+                'resolution',
+                'schritt-für-schritt-lösung',
+                'step-by-step resolution',
+            ];
+            $lowerTitle = function_exists('mb_strtolower') ? mb_strtolower($extractedTitle) : strtolower($extractedTitle);
+            if ($extractedTitle !== '' && !in_array($lowerTitle, $genericHeadings, true)) {
                 $title = $extractedTitle;
             }
         }

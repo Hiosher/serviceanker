@@ -15,6 +15,7 @@ declare(strict_types=1);
  * @var list<\App\Enums\LlmProvider> $providers
  * @var list<\App\Enums\AiTask> $tasks
  * @var array<string, \App\Models\AiTaskConfiguration> $taskConfigs
+ * @var array<string, string> $taskDisplayPrompts
  * @var bool $isAiModuleEnabled
  * @var list<\App\DTOs\AiModelDto> $installedModels
  */
@@ -135,7 +136,7 @@ $csrfToken = Session::getCsrfToken();
                     <div class="grid-two-col">
                         <div class="form-group mb-0">
                             <label for="timeout_seconds"><?= _e('admin_settings.llm.timeout_label') ?></label>
-                            <input type="number" id="timeout_seconds" name="timeout_seconds" class="form-control" min="1" max="15" required
+                            <input type="number" id="timeout_seconds" name="timeout_seconds" class="form-control" min="1" max="30" required
                                    value="<?= (int) $config->timeoutSeconds ?>">
                             <small class="form-hint text-muted"><?= _e('admin_settings.llm.timeout_hint') ?></small>
                         </div>
@@ -241,7 +242,7 @@ $csrfToken = Session::getCsrfToken();
             $temperature = $tc ? $tc->temperature : $task->defaultTemperature();
             $maxTokens = $tc ? $tc->maxTokens : $task->defaultMaxTokens();
             $timeout = $tc ? $tc->timeoutSeconds : $task->defaultTimeoutSeconds();
-            $systemPrompt = $tc ? $tc->systemPrompt : $task->defaultSystemPrompt();
+            $systemPrompt = $taskDisplayPrompts[$task->value] ?? ($tc ? $tc->systemPrompt : $task->defaultSystemPrompt());
             ?>
             <div class="card" id="task-<?= e($task->value) ?>">
                 <div class="card-header flex-between">

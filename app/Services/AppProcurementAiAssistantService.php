@@ -13,6 +13,7 @@ use App\Enums\LlmProvider;
 use App\Models\AppProcurementAttachment;
 use App\Repositories\AppProcurementRepository;
 use App\Repositories\ServiceCenterRepository;
+use App\Services\Llm\AiPromptSanitizer;
 use App\Services\Llm\OllamaClient;
 use PDO;
 use Throwable;
@@ -190,8 +191,9 @@ class AppProcurementAiAssistantService
         }
 
         if ($taskConfig !== null && $globalLlm !== null) {
-            $apiUrl   = $taskConfig->apiUrl ?: $globalLlm->apiUrl;
-            $provider = $taskConfig->provider;
+            $endpoint = AiConfigurationService::resolveEndpointForTask($taskConfig, $globalLlm);
+            $apiUrl   = $endpoint['apiUrl'];
+            $provider = $endpoint['provider'];
 
             // Leitplanke 2 & 4 (docs/ai_guidelines.md):
             // 1. Bei externen Providern (Nicht-Ollama) werden personenbezogene Daten (E-Mail, IP, Telefon, IBAN) vorab maskiert.
@@ -201,7 +203,13 @@ class AppProcurementAiAssistantService
             foreach ($docBlocks as $blk) {
                 $safeText = $provider !== LlmProvider::OLLAMA
                     ? $this->sanitizePii($blk['text'], $effectiveLocale)
-                    : (preg_replace('/<\/?(?:vendor_document|target_form_schema)\b[^>]*>/i', '', $blk['text']) ?? $blk['text']);
+                    : AiPromptSanitizer::sanitizeUntrustedInput(
+                        text:            $blk['text'],
+                        locale:          $effectiveLocale,
+                        maskPii:         false,
+                        stripAllXmlTags: false,
+                        delimiterTags:   ['vendor_document', 'target_form_schema'],
+                    );
                 $truncated = substr($safeText, 0, 12000);
                 $isolatedDocsXml .= sprintf(
                     "<vendor_document filename=\"%s\" category=\"%s\">\n%s\n</vendor_document>\n\n",
@@ -234,7 +242,7 @@ class AppProcurementAiAssistantService
                 temperature:    $taskConfig->temperature,
                 maxTokens:      $taskConfig->maxTokens,
                 timeoutSeconds: $taskConfig->timeoutSeconds,
-                apiKey:         $globalLlm->apiKey,
+                apiKey:         $endpoint['apiKey'],
                 provider:       $provider,
                 jsonFormat:     true
             );
@@ -588,12 +596,11 @@ class AppProcurementAiAssistantService
 
     private function sanitizePii(string $text, ?string $locale = null): string
     {
-        $effectiveLocale = $locale ?? LocaleContext::current();
-        $text = preg_replace('/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/', Translator::trans('ai.pii.email_masked', [], $effectiveLocale), $text) ?? $text;
-        $text = preg_replace('/\b(?:\d{1,3}\.){3}\d{1,3}\b/', Translator::trans('ai.pii.ip_masked', [], $effectiveLocale), $text) ?? $text;
-        $text = preg_replace('/(?:\+49|0049|0)[\s\/\-]?[1-9][0-9\s\/\-]{4,14}[0-9]/', Translator::trans('ai.pii.phone_masked', [], $effectiveLocale), $text) ?? $text;
-        $text = preg_replace('/\b[A-Z]{2}\d{2}(?:[\s\-]?[A-Z0-9]{4}){2,7}(?:[\s\-]?[A-Z0-9]{1,4})?\b/', Translator::trans('ai.pii.iban_masked', [], $effectiveLocale), $text) ?? $text;
-        $text = preg_replace('/<\/?[a-zA-Z0-9_\-:]+(?:\s[^>]*)?>/', '', $text) ?? $text;
-        return str_replace(['<', '>'], '', $text);
+        return AiPromptSanitizer::sanitizeUntrustedInput(
+            text:            $text,
+            locale:          $locale ?? LocaleContext::current(),
+            maskPii:         true,
+            stripAllXmlTags: true,
+        );
     }
 }

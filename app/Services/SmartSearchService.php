@@ -71,27 +71,52 @@ final readonly class SmartSearchService
         $extractedKeywords = [];
 
         if ($aiModuleActive && $taskActive && $scAiAllowed && $config !== null && $config->isEnabled) {
-            // Falls spezifischer Task-Model/Prompt konfiguriert ist, diese verwenden
+            // Falls spezifisches Task-Model/Prompt konfiguriert ist, diese verwenden (inkl. {{language}}-Auflösung & Endpoint-Vererbung)
             if ($taskConfig !== null) {
+                $endpoint = AiConfigurationService::resolveEndpointForTask($taskConfig, $config);
+                $effectivePrompt = AiConfigurationService::resolveEffectiveSystemPrompt(
+                    $taskConfig->systemPrompt,
+                    AiTask::SMART_SEARCH
+                );
                 $mergedConfig = new \App\Models\LlmConfiguration(
                     id:              $config->id,
                     isEnabled:       $config->isEnabled,
-                    provider:        $taskConfig->provider,
-                    apiUrl:          $taskConfig->apiUrl ?? $config->apiUrl,
+                    provider:        $endpoint['provider'],
+                    apiUrl:          $endpoint['apiUrl'],
                     modelName:       $taskConfig->modelName,
-                    apiKey:          $config->apiKey,
+                    apiKey:          $endpoint['apiKey'],
                     timeoutSeconds:  $taskConfig->timeoutSeconds,
                     temperature:     $taskConfig->temperature,
-                    systemPrompt:    $taskConfig->systemPrompt,
+                    systemPrompt:    $effectivePrompt,
                     lastTestedAt:    $config->lastTestedAt,
                     lastTestStatus:  $config->lastTestStatus,
                     lastTestMessage: $config->lastTestMessage,
                     createdAt:       $config->createdAt,
                     updatedAt:       $config->updatedAt,
                 );
-                $analysis = $this->llmClient->analyzeIntentAndKeywords($query, $mergedConfig);
+                $analysis = $this->llmClient->analyzeIntentAndKeywords($query, $mergedConfig, $taskConfig->maxTokens);
             } else {
-                $analysis = $this->llmClient->analyzeIntentAndKeywords($query, $config);
+                $effectivePrompt = AiConfigurationService::resolveEffectiveSystemPrompt(
+                    $config->systemPrompt ?? '',
+                    AiTask::SMART_SEARCH
+                );
+                $resolvedConfig = new \App\Models\LlmConfiguration(
+                    id:              $config->id,
+                    isEnabled:       $config->isEnabled,
+                    provider:        $config->provider,
+                    apiUrl:          $config->apiUrl,
+                    modelName:       $config->modelName,
+                    apiKey:          $config->apiKey,
+                    timeoutSeconds:  $config->timeoutSeconds,
+                    temperature:     $config->temperature,
+                    systemPrompt:    $effectivePrompt,
+                    lastTestedAt:    $config->lastTestedAt,
+                    lastTestStatus:  $config->lastTestStatus,
+                    lastTestMessage: $config->lastTestMessage,
+                    createdAt:       $config->createdAt,
+                    updatedAt:       $config->updatedAt,
+                );
+                $analysis = $this->llmClient->analyzeIntentAndKeywords($query, $resolvedConfig);
             }
 
             $detectedIntent = $analysis['intent'];

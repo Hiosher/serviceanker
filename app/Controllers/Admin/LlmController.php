@@ -33,16 +33,24 @@ final readonly class LlmController
         $taskConfigs = $this->aiConfigService->getAllTaskConfigs();
         $isAiModuleEnabled = $this->aiConfigService->isAiModuleEnabled();
         $installedModels = $this->aiConfigService->listInstalledModels();
+        $taskDisplayPrompts = [];
+        foreach (AiTask::cases() as $task) {
+            $tc = $taskConfigs[$task->value] ?? null;
+            $taskDisplayPrompts[$task->value] = $tc !== null
+                ? AiConfigurationService::resolveDisplaySystemPrompt($tc->systemPrompt, $task)
+                : AiConfigurationService::getDefaultSystemPrompt($task);
+        }
 
         View::render('admin/llm/index', [
-            'pageTitle'         => Translator::trans('admin_settings.llm.page_title'),
-            'config'            => $config,
-            'stats'             => $stats,
-            'providers'         => LlmProvider::cases(),
-            'tasks'             => AiTask::cases(),
-            'taskConfigs'       => $taskConfigs,
-            'isAiModuleEnabled' => $isAiModuleEnabled,
-            'installedModels'   => $installedModels,
+            'pageTitle'          => Translator::trans('admin_settings.llm.page_title'),
+            'config'             => $config,
+            'stats'              => $stats,
+            'providers'          => LlmProvider::cases(),
+            'tasks'              => AiTask::cases(),
+            'taskConfigs'        => $taskConfigs,
+            'taskDisplayPrompts' => $taskDisplayPrompts,
+            'isAiModuleEnabled'  => $isAiModuleEnabled,
+            'installedModels'    => $installedModels,
         ]);
     }
 
@@ -93,15 +101,26 @@ final readonly class LlmController
                 throw new ValidationException(Translator::trans('admin_settings.llm.flash.invalid_task', ['task' => $taskRaw]));
             }
 
-            $providerRaw = (string) $request->input('provider', LlmProvider::OLLAMA->value);
-            $provider = LlmProvider::tryFrom($providerRaw) ?? LlmProvider::OLLAMA;
+            $globalConfig = $this->aiConfigService->getGlobalConfig();
+            $existingTask = $this->aiConfigService->getTaskConfig($task);
 
-            $apiUrl = trim((string) $request->input('api_url', ''));
+            $providerInput = $request->input('provider');
+            $apiUrlInput   = $request->input('api_url');
+
+            // Wenn das Formular keinen eigenen Endpunkt sendet, bleiben bestehende Custom-URLs bzw. der globale Provider erhalten
+            $apiUrl = $apiUrlInput !== null
+                ? (trim((string) $apiUrlInput) !== '' ? trim((string) $apiUrlInput) : null)
+                : $existingTask?->apiUrl;
+
+            $provider = $providerInput !== null && trim((string) $providerInput) !== ''
+                ? (LlmProvider::tryFrom((string) $providerInput) ?? $globalConfig->provider)
+                : ($apiUrl !== null && $existingTask !== null ? $existingTask->provider : $globalConfig->provider);
+
             $dto = new UpdateAiTaskConfigDto(
                 task:           $task,
                 isEnabled:      !empty($request->input('is_enabled')),
                 provider:       $provider,
-                apiUrl:         $apiUrl !== '' ? $apiUrl : null,
+                apiUrl:         $apiUrl,
                 modelName:      trim((string) $request->input('model_name', $task->defaultModel())),
                 temperature:    max(0.0, min(1.0, (float) $request->input('temperature', $task->defaultTemperature()))),
                 maxTokens:      max(10, min(4096, (int) $request->input('max_tokens', $task->defaultMaxTokens()))),

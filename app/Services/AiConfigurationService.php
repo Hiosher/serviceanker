@@ -19,6 +19,7 @@ use App\Models\AiTaskConfiguration;
 use App\Models\LlmConfiguration;
 use App\Repositories\AiTaskConfigurationRepository;
 use App\Repositories\LlmConfigurationRepository;
+use App\Services\Llm\AiPromptSanitizer;
 use App\Services\Llm\OllamaClient;
 use PDO;
 use Throwable;
@@ -87,18 +88,18 @@ final readonly class AiConfigurationService
     }
 
     /**
-     * Löst den Sprachnamen für den Prompt-Platzhalter `{{language}}` aus `LocaleRegistry` auf (z. B. `German` / `English`).
+     * Löst den Sprachnamen für den Prompt-Platzhalter `{{language}}` aus `LocaleRegistry` auf (z. B. `Deutsch` / `English`).
      */
     public static function resolveLanguageName(?string $locale = null): string
     {
         $manifest = LocaleContext::manifest($locale);
-        $english  = trim($manifest->englishName);
-        if ($english !== '') {
-            return $english;
+        $native   = trim($manifest->nativeName);
+        if ($native !== '') {
+            return $native;
         }
 
-        $native = trim($manifest->nativeName);
-        return $native !== '' ? $native : 'German';
+        $english = trim($manifest->englishName);
+        return $english !== '' ? $english : 'Deutsch';
     }
 
     /**
@@ -133,7 +134,25 @@ final readonly class AiConfigurationService
         return self::interpolateLanguagePlaceholder($prompt, $locale);
     }
 
-    private static function isBuiltInDefaultPrompt(AiTask $task, string $prompt): bool
+    /**
+     * Liefert den anzuzeigenden System-Prompt für die Admin-Oberfläche (`/admin/llm`).
+     * Unveränderte Legacy- oder Vorversions-Standardprompts werden automatisch in der aktuellen
+     * lokalisierten Fassung (mit erhaltenem `{{language}}`-Platzhalter) angezeigt.
+     */
+    public static function resolveDisplaySystemPrompt(
+        string $configuredPrompt,
+        AiTask $task,
+        ?string $locale = null
+    ): string {
+        $prompt = trim($configuredPrompt);
+        if ($prompt === '' || self::isBuiltInDefaultPrompt($task, $prompt)) {
+            return self::getDefaultSystemPrompt($task, $locale);
+        }
+
+        return $configuredPrompt;
+    }
+
+    public static function isBuiltInDefaultPrompt(AiTask $task, string $prompt): bool
     {
         $normalize = static fn(string $value): string => str_replace(["\r\n", "\r"], "\n", trim($value));
         $normalizedPrompt = $normalize($prompt);
@@ -145,6 +164,12 @@ final readonly class AiConfigurationService
             return true;
         }
 
+        foreach ($task->previousDefaultSystemPrompts() as $previousDefault) {
+            if ($normalizedPrompt === $normalize($previousDefault)) {
+                return true;
+            }
+        }
+
         $key = 'ai.prompts.' . $task->value;
         foreach (array_keys(LocaleRegistry::all()) as $code) {
             $candidate = Translator::trans($key, [], $code);
@@ -154,6 +179,61 @@ final readonly class AiConfigurationService
         }
 
         return false;
+    }
+
+    /**
+     * Löst effektiven Provider, Ziel-URL und API-Key für einen Task auf.
+     *
+     * Sicherheits- & Protokollinvarianten:
+     * - Besitzt der Task keine eigene `apiUrl`, erbt er sowohl URL als auch Provider-Protokoll (`ollama` vs.
+     *   `openai_compatible`) der globalen Konfiguration – verhindert 404/Protokollfehler bei globalem OpenAI-Backend.
+     * - Anti-Credential-Rebinding: Der globale API-Key wird bei abweichender Task-URL nur dann weitergegeben,
+     *   wenn Host, Port und TLS-Niveau identisch zur globalen Konfiguration sind.
+     *
+     * @return array{provider: \App\Enums\LlmProvider, apiUrl: string, apiKey: ?string}
+     */
+    public static function resolveEndpointForTask(AiTaskConfiguration $taskConfig, LlmConfiguration $global): array
+    {
+        $customUrl = $taskConfig->apiUrl !== null ? trim($taskConfig->apiUrl) : '';
+        if ($customUrl === '') {
+            return [
+                'provider' => $global->provider,
+                'apiUrl'   => $global->apiUrl,
+                'apiKey'   => $global->apiKey,
+            ];
+        }
+
+        $apiKey = null;
+        if ($global->apiKey !== null && $global->apiKey !== '' && self::isSameEndpoint($global->apiUrl, $customUrl)) {
+            $apiKey = $global->apiKey;
+        }
+
+        return [
+            'provider' => $taskConfig->provider,
+            'apiUrl'   => $customUrl,
+            'apiKey'   => $apiKey,
+        ];
+    }
+
+    private static function isSameEndpoint(string $baseUrl, string $targetUrl): bool
+    {
+        $oldUrl = parse_url(trim($baseUrl));
+        $newUrl = parse_url(trim($targetUrl));
+        if (!is_array($oldUrl) || !is_array($newUrl)) {
+            return false;
+        }
+
+        $oldScheme = strtolower((string) ($oldUrl['scheme'] ?? ''));
+        $newScheme = strtolower((string) ($newUrl['scheme'] ?? ''));
+        $oldHost   = strtolower((string) ($oldUrl['host'] ?? ''));
+        $newHost   = strtolower((string) ($newUrl['host'] ?? ''));
+        $oldPort   = (int) ($oldUrl['port'] ?? ($oldScheme === 'https' ? 443 : 80));
+        $newPort   = (int) ($newUrl['port'] ?? ($newScheme === 'https' ? 443 : 80));
+
+        return $oldHost !== ''
+            && $oldHost === $newHost
+            && $oldPort === $newPort
+            && !($oldScheme === 'https' && $newScheme !== 'https');
     }
 
     /**
@@ -178,6 +258,11 @@ final readonly class AiConfigurationService
     public function getActiveTaskConfig(AiTask $task): ?AiTaskConfiguration
     {
         if (!$this->isAiModuleEnabled()) {
+            return null;
+        }
+
+        $global = $this->globalRepository->findConfig();
+        if ($global !== null && !$global->isEnabled) {
             return null;
         }
 
@@ -308,6 +393,15 @@ final readonly class AiConfigurationService
             throw new ValidationException(Translator::trans('ai.validation.system_prompt_required'));
         }
 
+        if ($dto->apiUrl !== null && trim($dto->apiUrl) !== '') {
+            \App\Core\UrlSafetyValidator::assertSafeOutgoingUrl(
+                url:          trim($dto->apiUrl),
+                allowPrivate: $dto->provider === \App\Enums\LlmProvider::OLLAMA,
+                resolveDns:   true,
+                contextLabel: Translator::trans('ai.validation.api_url_context'),
+            );
+        }
+
         $existing = $this->taskRepository->findByTask($dto->task);
 
         $this->pdo->beginTransaction();
@@ -407,7 +501,12 @@ final readonly class AiConfigurationService
         );
 
         $now = $this->clock->now();
-        $this->globalRepository->updateTestResult(1, $now, $res['status'], $res['message']);
+        $this->globalRepository->updateTestStatus(
+            id:       1,
+            status:   $res['status'],
+            message:  $res['message'],
+            testedAt: $now
+        );
 
         return $res;
     }
@@ -432,21 +531,25 @@ final readonly class AiConfigurationService
             );
         }
 
-        $apiUrl = $taskConfig->apiUrl ?? $global->apiUrl;
-        $apiKey = $global->apiKey;
+        $endpoint = self::resolveEndpointForTask($taskConfig, $global);
         $isJson = ($task === AiTask::SMART_SEARCH || $task === AiTask::TICKET_TRIAGE || $task === AiTask::PROCUREMENT_DOC_ANALYSIS);
         $effectiveSystemPrompt = self::resolveEffectiveSystemPrompt($taskConfig->systemPrompt, $task, $effectiveLocale);
+        $safeSampleInput = AiPromptSanitizer::sanitizeUntrustedInput(
+            text:    $sampleInput,
+            locale:  $effectiveLocale,
+            maskPii: $endpoint['provider'] !== \App\Enums\LlmProvider::OLLAMA,
+        );
 
         return $this->llmClient->executePrompt(
-            apiUrl:         $apiUrl,
+            apiUrl:         $endpoint['apiUrl'],
             modelName:      $taskConfig->modelName,
             systemPrompt:   $effectiveSystemPrompt,
-            userPrompt:     $sampleInput,
+            userPrompt:     $safeSampleInput,
             temperature:    $taskConfig->temperature,
             maxTokens:      $taskConfig->maxTokens,
             timeoutSeconds: $taskConfig->timeoutSeconds,
-            apiKey:         $apiKey,
-            provider:       $taskConfig->provider,
+            apiKey:         $endpoint['apiKey'],
+            provider:       $endpoint['provider'],
             jsonFormat:     $isJson
         );
     }

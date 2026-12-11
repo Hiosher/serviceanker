@@ -917,7 +917,7 @@ return [
         'api_key_stored'            => 'API key stored (leave blank to keep)',
         'api_key_placeholder'       => 'Only required for external APIs',
         'timeout_label'             => 'Timeout in seconds *',
-        'timeout_hint'              => '1 to 15 seconds',
+        'timeout_hint'              => '1 to 30 seconds',
         'temperature_label'         => 'Temperature *',
         'temperature_hint'          => '0.00 to 1.00',
         'system_prompt_label'       => 'Default prompt (fallback)',

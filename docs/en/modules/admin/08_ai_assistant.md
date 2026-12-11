@@ -50,7 +50,7 @@ For each task, you can:
 ### 2.3 Technical Enforcement of the 6 AI Guardrails (`docs/ai_guidelines.md`)
 1. **Human-in-the-Loop:** AI endpoints return exclusively JSON suggestions to the frontend and never perform direct database updates on business records.
 2. **Prompt Delimiter Isolation:** User inputs and document text are strictly wrapped in XML delimiters (`<user_input>...</user_input>`) to mitigate prompt injection attacks.
-3. **PII Redaction:** Before sending payloads to the model, the service masks sensitive patterns (such as passwords, tokens, credit card numbers, and IBAN patterns).
+3. **PII Redaction & Output Hygiene:** Before sending payloads to the model, the service masks sensitive patterns (email addresses, IBANs, IPv4 addresses, and phone numbers) while preserving reference numbers (`INC#`, `CHG#`, `APP#`) and ISO dates. After generation, reasoning `<think>` blocks, chatty preambles, and erroneous XML prompt echoes are stripped or rejected so broken summaries are never cached.
 
 ---
 
@@ -73,5 +73,5 @@ All AI assistants run **interactively upon explicit user request (on-demand)**; 
 ## 5. Operations, Audit Logging & Troubleshooting
 
 * **Audit Trail:** Every configuration change to a task profile (`ai.task.updated`) as well as every production AI invocation (`ai.task.executed` including task name, model, duration in ms, and success status) is recorded in the `audit_logs` stream.
-* **Troubleshooting – AI assistant reports "Timeout / Model unreachable":**  
-  Run the *Connection Test* under `/admin/llm` to verify that the Ollama service is running and that the model selected in the respective task profile has already been pulled into storage (`ollama pull <model>`). For large PDF documents in `procurement_doc_analysis`, a timeout of at least 30 seconds is recommended.
+* **Troubleshooting – AI assistant reports "Timeout / Model unreachable" or "Token limit exhausted during reasoning":**  
+  Run the *Connection Test* under `/admin/llm` to verify that the Ollama service or configured OpenAI-compatible backend is reachable and that the model selected in the respective task profile has already been pulled (`ollama pull <model>`). For large PDF documents in `procurement_doc_analysis`, a timeout of up to 30 seconds is recommended. If a reasoning/thinking model (such as `qwen3` or `deepseek-r1`) exhausts the token budget during internal reasoning, increase *Max Tokens* in the respective task profile or select a fast non-thinking model.

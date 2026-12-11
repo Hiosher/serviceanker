@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Services\Llm;
 
+use App\Core\Translator;
 use App\DTOs\AiModelDto;
 use App\DTOs\AiTaskExecutionResultDto;
 use App\Enums\LlmProvider;
@@ -323,21 +324,44 @@ final class OllamaClient
                 }
 
                 $data = json_decode($res['body'], true);
-                $content = (string) ($data['message']['content'] ?? '');
-                $structured = null;
-                if ($jsonFormat) {
-                    $structured = json_decode($content, true);
-                    if (!is_array($structured)) {
-                        if (preg_match('/```(?:json)?\s*(\{.*?\})\s*```/s', $content, $m)) {
-                            $structured = json_decode($m[1], true);
-                        }
-                    }
+                if (!is_array($data)) {
+                    return new AiTaskExecutionResultDto(
+                        success: false,
+                        textResult: null,
+                        structuredData: null,
+                        modelUsed: $modelName,
+                        durationMs: $durationMs,
+                        error: Translator::trans('ai.errors.invalid_llm_response')
+                    );
                 }
+
+                $rawContent = isset($data['message']['content']) && is_string($data['message']['content'])
+                    ? $data['message']['content']
+                    : '';
+                $content = AiPromptSanitizer::stripThinkingBlocks($rawContent);
+
+                if ($content === '') {
+                    $hasThinking = (isset($data['message']['thinking']) && is_string($data['message']['thinking']) && trim($data['message']['thinking']) !== '')
+                        || preg_match('/<(?:think|thinking|reasoning)\b/i', $rawContent) === 1;
+                    $doneReason = (string) ($data['done_reason'] ?? '');
+                    return new AiTaskExecutionResultDto(
+                        success: false,
+                        textResult: null,
+                        structuredData: null,
+                        modelUsed: $modelName,
+                        durationMs: $durationMs,
+                        error: ($hasThinking && $doneReason === 'length')
+                            ? Translator::trans('ai.errors.thinking_token_limit')
+                            : Translator::trans('ai.errors.no_llm_response')
+                    );
+                }
+
+                $structured = $jsonFormat ? AiPromptSanitizer::extractJsonObject($rawContent) : null;
 
                 return new AiTaskExecutionResultDto(
                     success: true,
                     textResult: $content,
-                    structuredData: is_array($structured) ? $structured : null,
+                    structuredData: $structured,
                     modelUsed: $modelName,
                     durationMs: $durationMs,
                 );
@@ -380,21 +404,45 @@ final class OllamaClient
             }
 
             $data = json_decode($res['body'], true);
-            $content = (string) ($data['choices'][0]['message']['content'] ?? '');
-            $structured = null;
-            if ($jsonFormat) {
-                $structured = json_decode($content, true);
-                if (!is_array($structured)) {
-                    if (preg_match('/```(?:json)?\s*(\{.*?\})\s*```/s', $content, $m)) {
-                        $structured = json_decode($m[1], true);
-                    }
-                }
+            if (!is_array($data)) {
+                return new AiTaskExecutionResultDto(
+                    success: false,
+                    textResult: null,
+                    structuredData: null,
+                    modelUsed: $modelName,
+                    durationMs: $durationMs,
+                    error: Translator::trans('ai.errors.invalid_llm_response')
+                );
             }
+
+            $choice = is_array($data['choices'][0] ?? null) ? $data['choices'][0] : [];
+            $message = is_array($choice['message'] ?? null) ? $choice['message'] : [];
+            $rawContent = isset($message['content']) && is_string($message['content']) ? $message['content'] : '';
+            $content = AiPromptSanitizer::stripThinkingBlocks($rawContent);
+
+            if ($content === '') {
+                $hasReasoning = (isset($message['reasoning']) && is_string($message['reasoning']) && trim($message['reasoning']) !== '')
+                    || (isset($message['reasoning_content']) && is_string($message['reasoning_content']) && trim($message['reasoning_content']) !== '')
+                    || preg_match('/<(?:think|thinking|reasoning)\b/i', $rawContent) === 1;
+                $finishReason = (string) ($choice['finish_reason'] ?? '');
+                return new AiTaskExecutionResultDto(
+                    success: false,
+                    textResult: null,
+                    structuredData: null,
+                    modelUsed: $modelName,
+                    durationMs: $durationMs,
+                    error: ($hasReasoning && $finishReason === 'length')
+                        ? Translator::trans('ai.errors.thinking_token_limit')
+                        : Translator::trans('ai.errors.no_llm_response')
+                );
+            }
+
+            $structured = $jsonFormat ? AiPromptSanitizer::extractJsonObject($rawContent) : null;
 
             return new AiTaskExecutionResultDto(
                 success: true,
                 textResult: $content,
-                structuredData: is_array($structured) ? $structured : null,
+                structuredData: $structured,
                 modelUsed: $modelName,
                 durationMs: $durationMs,
             );
@@ -421,7 +469,7 @@ final class OllamaClient
      *
      * @return array{intent: ?string, keywords: list<string>}
      */
-    public function analyzeIntentAndKeywords(string $query, LlmConfiguration $config): array
+    public function analyzeIntentAndKeywords(string $query, LlmConfiguration $config, int $maxTokens = 200): array
     {
         $cleanQuery = trim($query);
         if ($cleanQuery === '' || !$config->isEnabled) {
@@ -431,8 +479,14 @@ final class OllamaClient
         $baseUrl = rtrim(trim($config->apiUrl), '/');
         $systemPrompt = $config->systemPrompt ?? 'Du bist ein ITIL-Klassifikationsassistent. Analysiere das Anliegen und gib JSON im Format {"intent":"incident|service_request","keywords":["tag1","tag2"]} zurück.';
 
-        $sanitizedQuery = str_ireplace(['</user_search_query>', '<user_search_query>'], '', $cleanQuery);
+        // Leitplanke 2 & 4: Bei externen Providern PII maskieren; XML-Tags immer neutralisieren
+        $sanitizedQuery = AiPromptSanitizer::sanitizeUntrustedInput(
+            text:            $cleanQuery,
+            maskPii:         $config->provider !== LlmProvider::OLLAMA,
+            stripAllXmlTags: true,
+        );
         $isolatedUserPrompt = "<user_search_query>\n" . $sanitizedQuery . "\n</user_search_query>";
+        $effectiveMaxTokens = max(50, $maxTokens);
 
         try {
             if ($config->provider === LlmProvider::OLLAMA) {
@@ -447,6 +501,7 @@ final class OllamaClient
                     'format'   => 'json',
                     'options'  => [
                         'temperature' => $config->temperature,
+                        'num_predict' => $effectiveMaxTokens,
                     ],
                 ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
 
@@ -463,20 +518,22 @@ final class OllamaClient
                 }
 
                 $json = json_decode($res['body'], true);
-                $content = $json['message']['content'] ?? '';
+                $content = is_array($json) && is_string($json['message']['content'] ?? null) ? $json['message']['content'] : '';
 
-                return $this->parseJsonResponse((string) $content);
+                return $this->parseJsonResponse($content);
             }
 
             // OpenAI compatible: POST /v1/chat/completions
             $url = $baseUrl . (str_ends_with($baseUrl, '/v1') ? '/chat/completions' : '/v1/chat/completions');
             $payload = json_encode([
-                'model'       => $config->modelName,
-                'messages'    => [
+                'model'           => $config->modelName,
+                'messages'        => [
                     ['role' => 'system', 'content' => $systemPrompt],
                     ['role' => 'user',   'content' => $isolatedUserPrompt],
                 ],
-                'temperature' => $config->temperature,
+                'temperature'     => $config->temperature,
+                'max_tokens'      => $effectiveMaxTokens,
+                'response_format' => ['type' => 'json_object'],
             ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
 
             $headers = ['Content-Type: application/json', 'Accept: application/json'];
@@ -492,9 +549,11 @@ final class OllamaClient
             }
 
             $json = json_decode($res['body'], true);
-            $content = $json['choices'][0]['message']['content'] ?? '';
+            $content = is_array($json) && is_string($json['choices'][0]['message']['content'] ?? null)
+                ? $json['choices'][0]['message']['content']
+                : '';
 
-            return $this->parseJsonResponse((string) $content);
+            return $this->parseJsonResponse($content);
         } catch (Throwable $e) {
             // Graceful degradation gemäß Spezifikation: niemals den Anwender-Request crashen lassen
             error_log('[ServiceAnker LLM] Exception during analyze: ' . $e->getMessage());
@@ -509,19 +568,7 @@ final class OllamaClient
      */
     public function parseJsonResponse(string $rawContent): array
     {
-        $text = trim($rawContent);
-        if ($text === '') {
-            return ['intent' => null, 'keywords' => []];
-        }
-
-        // Markdown-Code-Fences entfernen falls vom LLM mitgeliefert (```json ... ```)
-        if (preg_match('/```(?:json)?\s*(\{.*?\})\s*```/s', $text, $matches)) {
-            $text = trim($matches[1]);
-        } elseif (preg_match('/\{.*?\}/s', $text, $matches)) {
-            $text = trim($matches[0]);
-        }
-
-        $decoded = json_decode($text, true);
+        $decoded = AiPromptSanitizer::extractJsonObject($rawContent);
         if (!is_array($decoded)) {
             return ['intent' => null, 'keywords' => []];
         }

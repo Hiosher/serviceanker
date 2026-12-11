@@ -807,6 +807,7 @@ serviceanker/                       # Repository-Root
 │       ├── LdapSyncService.php
 │       ├── LicenseComplianceService.php
 │       ├── Llm/                            # LLM-Clients & KI-Integration (Ollama)
+│       │   ├── AiPromptSanitizer.php
 │       │   └── OllamaClient.php
 │       ├── LlmConfigurationService.php
 │       ├── LocaleService.php
@@ -1497,6 +1498,7 @@ serviceanker/                       # Repository-Root
 ├── tests/                                  # Automatisierte Tests
 │   └── Unit/                               # Unit-Tests für ITIL-Logik & Dokumentationsintegrität
 │       ├── AiDomainIntegrationAndAssistantsTest.php
+│       ├── AiIntegrationHardeningTest.php
 │       ├── AppProcurementAccessTest.php
 │       ├── AppProcurementProgressiveDossierTest.php
 │       ├── AppProcurementRestartTest.php

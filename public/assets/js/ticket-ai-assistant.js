@@ -119,15 +119,15 @@ async function runAiReplySuggestion(ticketId) {
  */
 async function runAiSummarize(ticketId, forceRefresh = false) {
     const btn = document.getElementById('btn-ai-summarize');
-    const btnText = document.getElementById('btn-ai-summarize-text');
     const content = document.getElementById('ai-summary-content');
     const textBox = document.getElementById('ai-summary-text');
     const timeBox = document.getElementById('ai-summary-time');
     const badgeContainer = document.getElementById('ai-summary-badge-container');
 
-    if (!btn || !textBox) return;
+    if (!btn || !textBox) return false;
 
     const originalHtml = btn.innerHTML;
+    let succeeded = false;
     btn.disabled = true;
     btn.innerHTML = `${AI_SPINNER_SVG} ${escapeHtml(t('ai.loading', {}, 'Lädt...'))}`;
 
@@ -172,9 +172,7 @@ async function runAiSummarize(ticketId, forceRefresh = false) {
         if (content) {
             content.style.display = 'block';
         }
-        if (btnText) {
-            btnText.innerText = t('ai.btn_refresh', {}, 'Aktualisieren');
-        }
+        succeeded = true;
     } catch (err) {
         if (window.ServiceAnker?.toast?.error) {
             window.ServiceAnker.toast.error(t('ai.summary_toast_prefix', { message: err.message }, `KI-Zusammenfassung: ${err.message}`));
@@ -184,7 +182,15 @@ async function runAiSummarize(ticketId, forceRefresh = false) {
     } finally {
         btn.disabled = false;
         btn.innerHTML = originalHtml;
+        if (succeeded) {
+            const updatedBtnText = document.getElementById('btn-ai-summarize-text');
+            if (updatedBtnText) {
+                updatedBtnText.innerText = t('ai.btn_refresh', {}, 'Aktualisieren');
+            }
+        }
     }
+
+    return succeeded;
 }
 
 /**
@@ -378,12 +384,14 @@ function escapeHtml(str) {
 export function initTicketAiAssistant() {
     const summarizeBtn = document.getElementById('btn-ai-summarize');
     if (summarizeBtn) {
-        summarizeBtn.addEventListener('click', () => {
+        summarizeBtn.addEventListener('click', async () => {
             const ticketId = parseInt(summarizeBtn.dataset.ticketId || '0', 10);
             const forceRefresh = summarizeBtn.dataset.forceRefresh === '1';
             if (ticketId > 0) {
-                runAiSummarize(ticketId, forceRefresh);
-                summarizeBtn.dataset.forceRefresh = '1';
+                const ok = await runAiSummarize(ticketId, forceRefresh);
+                if (ok) {
+                    summarizeBtn.dataset.forceRefresh = '1';
+                }
             }
         });
     }
