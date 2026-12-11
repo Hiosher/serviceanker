@@ -1159,11 +1159,11 @@ class TicketRepository
                 sci.`name` AS `catalog_item_name`,
                 sp.`name` AS `sla_profile_name`,
                 sc.`name` AS `service_center_name`,
-                CONCAT(req.`first_name`, ' ', req.`last_name`) AS `requester_name`,
+                TRIM(CONCAT(COALESCE(req.`first_name`, ''), ' ', COALESCE(req.`last_name`, ''))) AS `requester_name`,
                 req.`department` AS `requester_department`,
                 req.`email` AS `requester_email`,
                 CASE
-                    WHEN ag.`id` IS NOT NULL THEN CONCAT(ag.`first_name`, ' ', ag.`last_name`)
+                    WHEN ag.`id` IS NOT NULL THEN TRIM(CONCAT(COALESCE(ag.`first_name`, ''), ' ', COALESCE(ag.`last_name`, '')))
                     ELSE NULL
                 END AS `assigned_agent_name`,
                 {$turSelect}

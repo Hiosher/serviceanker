@@ -65,3 +65,4 @@ Thumbs.db
 *.swo
 *~
 
+.help_local

@@ -26,7 +26,8 @@ The **Canned Responses & Action Macros (`canned_responses_macros`)** module enab
    * **Title & Category:** Clear, descriptive name for the selection menu.
    * **Slash Shortcut (`shortcut`):** Unique shorthand without spaces (e.g., `greeting`, `remote-support`, `pw-reset`), allowing Agents to insert the template directly inside the editor by typing `/remote-support`.
    * **Scope (Service Center):** Select *Global (All Service Centers)* or restrict the Canned Response to a specific Service Center.
-   * **Content with Dynamic Variables:** Use the supported placeholders `{{ticket.number}}`, `{{ticket.title}}`, `{{ticket.status}}`, `{{requester.name}}`, `{{requester.email}}`, `{{agent.name}}`, and `{{service_center.name}}`.
+   * **Content with Dynamic Variables:** Use the supported placeholders `{{ticket.number}}`, `{{ticket.title}}`, `{{ticket.status}}`, `{{ticket.priority}}`, `{{ticket.category}}`, `{{ticket.service_center}}`, `{{requester.name}}`, `{{requester.first_name}}`, `{{requester.email}}`, `{{requester.department}}`, `{{agent.name}}`, `{{agent.first_name}}`, `{{agent.email}}`, and `{{date.today}}` (backward-compatible aliases such as `{{requester_name}}`, `{{ticket_number}}`, `{{agent_name}}`, and `{{service_center.name}}` are also resolved).
+   * Both the canned response modal and the macro modal include a collapsible click-to-insert placeholder picker.
 
 ### 2.2 Configuring 1-Click Macros (`/admin/macros`)
 1. Open `/admin/macros` and click **New Macro**.

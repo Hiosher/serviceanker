@@ -37,7 +37,7 @@ $placeholders     = $placeholders ?? [];
 $editMacro        = $editMacro ?? null;
 $selectedCenterId = $selectedCenterId ?? null;
 $canManage        = $canManage ?? false;
-$roleSlug         = (string) \App\Core\Session::get('role_slug', 'agent');
+$roleSlug         = (string) \App\Core\Session::get('base_role', \App\Core\Session::get('role_slug', 'agent'));
 $csrfToken        = \App\Core\Session::getCsrfToken();
 
 $initialActions = [];
@@ -276,6 +276,23 @@ $initialActionsJson = json_encode($initialActions, JSON_UNESCAPED_UNICODE);
                         </div>
                         <div id="macro-steps-container" class="adm-macro-steps"></div>
                     </div>
+
+                    <?php if ($placeholders !== []): ?>
+                        <details class="cmdb-extra-details">
+                            <summary><?= _e('admin_templates.canned_responses.modal.placeholders_summary') ?></summary>
+                            <div class="adm-cr-placeholder-list mt-sm">
+                                <?php foreach ($placeholders as $phKey => $phDesc): ?>
+                                    <div class="adm-cr-placeholder-item">
+                                        <button type="button" class="btn btn-outline btn-xs text-mono"
+                                                data-macro-insert-placeholder="<?= e((string) $phKey) ?>">
+                                            <?= e((string) $phKey) ?>
+                                        </button>
+                                        <span class="text-muted adm-cr-placeholder-desc"><?= e((string) $phDesc) ?></span>
+                                    </div>
+                                <?php endforeach; ?>
+                            </div>
+                        </details>
+                    <?php endif; ?>
 
                     <div class="form-group mb-0">
                         <label class="adm-macro-check-label">

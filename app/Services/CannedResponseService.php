@@ -4,6 +4,8 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Core\ClockInterface;
+use App\Core\LocaleFormatter;
+use App\Core\Translator;
 use App\DTOs\Macro\CreateCannedResponseDto;
 use App\DTOs\Macro\UpdateCannedResponseDto;
 use App\DTOs\RecordAuditLogDto;
@@ -382,6 +384,32 @@ final readonly class CannedResponseService
     // =========================================================================
 
     /**
+     * Abwärtskompatible Alias-Zuordnung für häufige Schreibweisen (z. B. Unterstrich-Syntax
+     * aus Seed-Daten/E-Mail-Vorlagen sowie `service_center.name` → `ticket.service_center`).
+     *
+     * @var array<string, string>
+     */
+    private const PLACEHOLDER_ALIASES = [
+        'requester_name'        => 'requester.name',
+        'requester_first_name'  => 'requester.first_name',
+        'requester_email'       => 'requester.email',
+        'requester_department'  => 'requester.department',
+        'ticket_number'         => 'ticket.number',
+        'ticket_id'             => 'ticket.id',
+        'ticket_title'          => 'ticket.title',
+        'ticket_status'         => 'ticket.status',
+        'ticket_priority'       => 'ticket.priority',
+        'ticket_category'       => 'ticket.category',
+        'ticket_service_center' => 'ticket.service_center',
+        'service_center.name'   => 'ticket.service_center',
+        'service_center_name'   => 'ticket.service_center',
+        'agent_name'            => 'agent.name',
+        'agent_first_name'      => 'agent.first_name',
+        'agent_email'           => 'agent.email',
+        'date_today'            => 'date.today',
+    ];
+
+    /**
      * Liefert die Übersicht aller unterstützten dynamischen Platzhalter für das UI.
      *
      * @return array<string, string>
@@ -389,21 +417,21 @@ final readonly class CannedResponseService
     public function getSupportedPlaceholders(): array
     {
         return [
-            '{{requester.name}}'       => 'Vollständiger Name des Melders (z. B. Max Mustermann)',
-            '{{requester.first_name}}' => 'Vorname des Melders (z. B. Max)',
-            '{{requester.email}}'      => 'E-Mail-Adresse des Melders',
-            '{{requester.department}}' => 'Abteilung des Melders',
-            '{{ticket.number}}'        => 'Ticket-Nummer (z. B. INC#2026-10-31-0001)',
-            '{{ticket.id}}'            => 'Interne Ticket-ID',
-            '{{ticket.title}}'         => 'Betreff / Titel des Tickets',
-            '{{ticket.status}}'        => 'Aktueller Ticket-Status (Label)',
-            '{{ticket.priority}}'      => 'Priorität des Tickets (z. B. P2 – Hoch)',
-            '{{ticket.category}}'      => 'Kategorie des Tickets',
-            '{{ticket.service_center}}'=> 'Zuständiges Service-Center',
-            '{{agent.name}}'           => 'Vollständiger Name des Bearbeiters',
-            '{{agent.first_name}}'     => 'Vorname des Bearbeiters',
-            '{{agent.email}}'          => 'E-Mail-Adresse des Bearbeiters',
-            '{{date.today}}'           => 'Aktuelles Datum (TT.MM.JJJJ)',
+            '{{requester.name}}'        => Translator::trans('admin_templates.canned_responses.placeholders.requester_name'),
+            '{{requester.first_name}}'  => Translator::trans('admin_templates.canned_responses.placeholders.requester_first_name'),
+            '{{requester.email}}'       => Translator::trans('admin_templates.canned_responses.placeholders.requester_email'),
+            '{{requester.department}}'  => Translator::trans('admin_templates.canned_responses.placeholders.requester_department'),
+            '{{ticket.number}}'         => Translator::trans('admin_templates.canned_responses.placeholders.ticket_number'),
+            '{{ticket.id}}'             => Translator::trans('admin_templates.canned_responses.placeholders.ticket_id'),
+            '{{ticket.title}}'          => Translator::trans('admin_templates.canned_responses.placeholders.ticket_title'),
+            '{{ticket.status}}'         => Translator::trans('admin_templates.canned_responses.placeholders.ticket_status'),
+            '{{ticket.priority}}'       => Translator::trans('admin_templates.canned_responses.placeholders.ticket_priority'),
+            '{{ticket.category}}'       => Translator::trans('admin_templates.canned_responses.placeholders.ticket_category'),
+            '{{ticket.service_center}}' => Translator::trans('admin_templates.canned_responses.placeholders.ticket_service_center'),
+            '{{agent.name}}'            => Translator::trans('admin_templates.canned_responses.placeholders.agent_name'),
+            '{{agent.first_name}}'      => Translator::trans('admin_templates.canned_responses.placeholders.agent_first_name'),
+            '{{agent.email}}'           => Translator::trans('admin_templates.canned_responses.placeholders.agent_email'),
+            '{{date.today}}'            => Translator::trans('admin_templates.canned_responses.placeholders.date_today'),
         ];
     }
 
@@ -411,34 +439,124 @@ final readonly class CannedResponseService
      * Erzeugt die aufgelöste Schlüssel-Wert-Map für einen konkreten Ticket- und Bearbeiter-Kontext.
      * Alle Werte werden gegen HTML-/Script-Injektionen bereinigt.
      *
+     * Warum bedingte Befüllung: Ohne Ticket-Kontext (`$ticket === null`) dürfen Ticket-/Melder-Platzhalter
+     * nicht durch leere Strings überschrieben werden, damit Vorlagen bei Kontext-losen API-Abrufen lesbar bleiben.
+     *
      * @return array<string, string>
      */
     public function buildPlaceholderMap(?Ticket $ticket = null, ?User $agent = null, bool $escapeHtml = false): array
     {
-        $requesterName = $ticket?->requesterName ?? 'Kunde';
-        $requesterParts = preg_split('/\s+/', trim($requesterName)) ?: [];
-        $requesterFirstName = $requesterParts[0] ?? $requesterName;
-
-        $agentName = $agent !== null ? $agent->fullName() : ($ticket?->assignedAgentName ?? 'Service Desk');
-        $agentFirstName = $agent !== null ? $agent->firstName : ((preg_split('/\s+/', trim($agentName)) ?: [])[0] ?? $agentName);
-
         $rawMap = [
-            'requester.name'        => $requesterName,
-            'requester.first_name'  => $requesterFirstName,
-            'requester.email'       => (string) ($ticket?->requesterEmail ?? ''),
-            'requester.department'  => (string) ($ticket?->requesterDepartment ?? ''),
-            'ticket.number'         => (string) ($ticket?->ticketNumber ?? ''),
-            'ticket.id'             => $ticket !== null ? (string) $ticket->id : '',
-            'ticket.title'          => (string) ($ticket?->title ?? ''),
-            'ticket.status'         => $ticket !== null ? $ticket->status->label() : '',
-            'ticket.priority'       => $ticket !== null ? $ticket->priority->label() : '',
-            'ticket.category'       => (string) ($ticket?->category ?? ''),
-            'ticket.service_center' => (string) ($ticket?->serviceCenterName ?? 'Service Desk'),
-            'agent.name'            => $agentName,
-            'agent.first_name'      => $agentFirstName,
-            'agent.email'           => (string) ($agent?->email ?? ''),
-            'date.today'            => $this->clock->now()->format('d.m.Y'),
+            'date.today' => LocaleFormatter::formatDate($this->clock->now()),
         ];
+
+        $resolvedAgent = $agent;
+        if (
+            $resolvedAgent === null
+            && $ticket !== null
+            && $ticket->assignedAgentId !== null
+            && $ticket->assignedAgentId > 0
+            && $this->userRepository !== null
+        ) {
+            try {
+                $resolvedAgent = $this->userRepository->findById($ticket->assignedAgentId);
+            } catch (Throwable) {
+                $resolvedAgent = null;
+            }
+        }
+
+        if ($ticket !== null) {
+            $requesterName       = trim($ticket->requesterName);
+            $requesterEmail      = trim((string) ($ticket->requesterEmail ?? ''));
+            $requesterDepartment = trim((string) ($ticket->requesterDepartment ?? ''));
+            $requesterFirstName  = '';
+
+            if (
+                $ticket->requesterId > 0
+                && $this->userRepository !== null
+                && ($requesterName === '' || $requesterEmail === '' || $requesterDepartment === '')
+            ) {
+                try {
+                    $requesterUser = $this->userRepository->findById($ticket->requesterId);
+                    if ($requesterUser !== null) {
+                        if ($requesterName === '') {
+                            $full = trim($requesterUser->fullName());
+                            $requesterName = $full !== '' ? $full : trim($requesterUser->username);
+                        }
+                        if ($requesterFirstName === '' && trim($requesterUser->firstName) !== '') {
+                            $requesterFirstName = trim($requesterUser->firstName);
+                        }
+                        if ($requesterEmail === '') {
+                            $requesterEmail = trim($requesterUser->email);
+                        }
+                        if ($requesterDepartment === '' && $requesterUser->department !== null) {
+                            $requesterDepartment = trim($requesterUser->department);
+                        }
+                    }
+                } catch (Throwable) {
+                    // Fallback auf vorhandene Ticket-Daten
+                }
+            }
+
+            if ($requesterName === '') {
+                $requesterName = Translator::trans('admin_templates.canned_responses.fallbacks.requester');
+            }
+            if ($requesterFirstName === '') {
+                $requesterParts     = preg_split('/\s+/', $requesterName) ?: [];
+                $requesterFirstName = $requesterParts[0] ?? $requesterName;
+            }
+
+            $serviceCenterName = trim((string) ($ticket->serviceCenterName ?? ''));
+            if ($serviceCenterName === '' && $ticket->serviceCenterId > 0 && $this->serviceCenterRepository !== null) {
+                try {
+                    $sc = $this->serviceCenterRepository->findById($ticket->serviceCenterId);
+                    if ($sc !== null) {
+                        $serviceCenterName = trim($sc->name);
+                    }
+                } catch (Throwable) {
+                    // Fallback unten
+                }
+            }
+            if ($serviceCenterName === '') {
+                $serviceCenterName = 'Service Desk';
+            }
+
+            $rawMap['requester.name']        = $requesterName;
+            $rawMap['requester.first_name']  = $requesterFirstName;
+            $rawMap['requester.email']       = $requesterEmail;
+            $rawMap['requester.department']  = $requesterDepartment;
+            $rawMap['ticket.number']         = $ticket->ticketNumber;
+            $rawMap['ticket.id']             = (string) $ticket->id;
+            $rawMap['ticket.title']          = $ticket->title;
+            $rawMap['ticket.status']         = $ticket->status->label();
+            $rawMap['ticket.priority']       = $ticket->priority->label();
+            $rawMap['ticket.category']       = $ticket->category;
+            $rawMap['ticket.service_center'] = $serviceCenterName;
+        }
+
+        if ($resolvedAgent !== null || $ticket !== null) {
+            $agentName = '';
+            if ($resolvedAgent !== null) {
+                $agentName = trim($resolvedAgent->fullName());
+                if ($agentName === '') {
+                    $agentName = trim($resolvedAgent->username);
+                }
+            }
+            if ($agentName === '' && $ticket !== null) {
+                $agentName = trim((string) ($ticket->assignedAgentName ?? ''));
+            }
+            if ($agentName === '') {
+                $agentName = 'Service Desk';
+            }
+
+            $agentFirstName = ($resolvedAgent !== null && trim($resolvedAgent->firstName) !== '')
+                ? trim($resolvedAgent->firstName)
+                : ((preg_split('/\s+/', $agentName) ?: [])[0] ?? $agentName);
+
+            $rawMap['agent.name']       = $agentName;
+            $rawMap['agent.first_name'] = $agentFirstName;
+            $rawMap['agent.email']      = trim((string) ($resolvedAgent?->email ?? ''));
+        }
 
         $sanitized = [];
         foreach ($rawMap as $key => $val) {
@@ -449,7 +567,8 @@ final readonly class CannedResponseService
     }
 
     /**
-     * Löst alle bekannten {{placeholder}}-Variablen in einem Vorlagentext in einem einzigen Durchgang auf
+     * Löst alle bekannten {{placeholder}}-Variablen (inkl. abwärtskompatibler Aliase)
+     * in einem Vorlagentext in einem einzigen Durchgang auf
      * (verhindert rekursive Placeholder-Injection und neutralisiert HTML-Injections).
      */
     public function interpolate(
@@ -467,7 +586,8 @@ final readonly class CannedResponseService
         $result = preg_replace_callback(
             '/\{\{\s*([a-zA-Z0-9_.-]+)\s*\}\}/',
             static function (array $matches) use ($map): string {
-                $key = strtolower(trim($matches[1]));
+                $rawKey = strtolower(trim($matches[1]));
+                $key    = self::PLACEHOLDER_ALIASES[$rawKey] ?? $rawKey;
                 if (array_key_exists($key, $map)) {
                     return $map[$key];
                 }

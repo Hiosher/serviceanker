@@ -295,6 +295,28 @@ return [
             'btn_save_create'      => 'Save Canned Response',
         ],
 
+        'placeholders' => [
+            'requester_name'        => 'Full name of the requester (e.g., Alex Taylor)',
+            'requester_first_name'  => 'First name of the requester (e.g., Alex)',
+            'requester_email'       => 'Email address of the requester',
+            'requester_department'  => 'Department of the requester',
+            'ticket_number'         => 'Ticket number (e.g., INC#2026-10-31-0001)',
+            'ticket_id'             => 'Internal ticket ID',
+            'ticket_title'          => 'Subject / title of the ticket',
+            'ticket_status'         => 'Current ticket status (label)',
+            'ticket_priority'       => 'Ticket priority (e.g., P2 – High)',
+            'ticket_category'       => 'Ticket category',
+            'ticket_service_center' => 'Responsible Service Center',
+            'agent_name'            => 'Full name of the agent',
+            'agent_first_name'      => 'First name of the agent',
+            'agent_email'           => 'Email address of the agent',
+            'date_today'            => 'Current date (YYYY-MM-DD)',
+        ],
+
+        'fallbacks' => [
+            'requester' => 'Requester',
+        ],
+
         'messages' => [
             'created'      => 'Canned response "{title}" was created successfully.',
             'create_error' => 'Error creating canned response: {message}',

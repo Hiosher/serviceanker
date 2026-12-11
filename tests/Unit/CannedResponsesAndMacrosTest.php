@@ -131,11 +131,13 @@ final class CannedResponsesAndMacrosTest
         $this->testEnumsAndMigrations();
         $this->testModelsAndDtos();
         $this->testPlaceholderInterpolationAndXssProtection();
+        $this->testPlaceholderAliasesFallbacksAndSeederConsistency();
         $this->testCannedResponseCrudAndRbacScopes();
         $this->testMacroCrudAndMultiStepExecution();
         $this->testMacroAtomicRollbackOnValidationOrStateFailure();
         $this->testModuleDisabledBlocksOperationsAndHidesItems();
         $this->testTicketShowViewRendersWithCannedResponsesAndMacros();
+        $this->testAdminMacroViewRendersPlaceholderPicker();
 
         echo "[OK] CannedResponsesAndMacrosTest: Alle {$this->assertions} Assertions erfolgreich bestanden.\n";
     }
@@ -365,6 +367,195 @@ final class CannedResponsesAndMacrosTest
         $this->assertFalse(str_contains($safeOutput, '<img'), 'Keine HTML-Img-Tags in interpoliertem Text');
         $this->assertTrue(str_contains($safeOutput, '{{requester.email}}'), 'Keine rekursive Interpolation von Platzhaltern aus Ticketdaten');
         $this->assertTrue(str_contains($safeOutput, '{{unknown.token}}'), 'Unbekannte Platzhalter bleiben unverändert erhalten');
+    }
+
+    private function testPlaceholderAliasesFallbacksAndSeederConsistency(): void
+    {
+        $env = $this->createTestEnvironment();
+        /** @var CannedResponseService $cannedService */
+        $cannedService = $env['cannedService'];
+        /** @var MacroExecutionService $macroService */
+        $macroService = $env['macroService'];
+        /** @var Ticket $ticket */
+        $ticket = $env['tickets'][100];
+        /** @var User $agent */
+        $agent = $env['users'][3];
+
+        // 1. Abwärtskompatible Aliase (Unterstrich-Schreibweise & service_center.name) in Textbausteinen
+        $aliasTpl = "Hallo {{requester_name}} ({{requester_first_name}}, {{requester_email}}, {{requester_department}}),\n"
+            . "Ticket {{ticket_number}} (#{{ticket_id}}: {{ticket_title}}, {{service_center.name}} / {{service_center_name}})\n"
+            . "Bearbeiter: {{agent_name}} ({{agent_first_name}}, {{agent_email}}) am {{date_today}}.";
+        $aliasRendered = $cannedService->interpolate($aliasTpl, $ticket, $agent);
+
+        $this->assertTrue(
+            str_contains($aliasRendered, 'Hallo Max Mustermann (Max, max.mustermann@example.org, Buchhaltung)'),
+            'Unterstrich-Aliase für Melder aufgelöst'
+        );
+        $this->assertTrue(
+            str_contains($aliasRendered, 'Ticket IT-2026-0100 (#100: VPN-Verbindung bricht ab, IT-Service-Desk / IT-Service-Desk)'),
+            'Unterstrich-Aliase und {{service_center.name}} für Ticket/Service-Center aufgelöst'
+        );
+        $this->assertTrue(
+            str_contains($aliasRendered, 'Bearbeiter: Anna Bearbeiterin (Anna, agent@serviceanker.local) am 31.10.2026.'),
+            'Unterstrich-Aliase für Bearbeiter und Datum aufgelöst'
+        );
+
+        // 2. Alias-Auflösung in Makro-Ausführung (z. B. Bestandsdatenbanken mit Seed-Platzhaltern)
+        $legacyMacro = $macroService->createMacro(new CreateTicketMacroDto(
+            serviceCenterId: 1,
+            name: 'Legacy-Alias-Makro',
+            description: 'Prüft Abwärtskompatibilität von {{requester_name}} und {{ticket_number}} in Makros',
+            actions: [
+                new MacroActionDefinitionDto(
+                    actionType: MacroActionType::ADD_COMMENT,
+                    actionValue: [
+                        'is_internal' => false,
+                        'body'        => 'Hallo {{requester_name}}, Rückfrage zu {{ticket_number}} im {{service_center.name}} von {{agent_name}}.',
+                    ],
+                    sortOrder: 1,
+                ),
+            ],
+            actorUserId: 1,
+            actorRole: UserRole::ADMIN,
+        ));
+        $macroService->executeMacro(new ExecuteMacroDto(
+            ticketId: 100,
+            macroId: $legacyMacro->id,
+            actorUserId: 3,
+            actorRole: UserRole::AGENT,
+        ));
+        $latestComment = $env['comments'][100][array_key_last($env['comments'][100])]['body'] ?? '';
+        $this->assertSame(
+            'Hallo Max Mustermann, Rückfrage zu IT-2026-0100 im IT-Service-Desk von Anna Bearbeiterin.',
+            $latestComment,
+            'Makro-Kommentar löst auch Unterstrich- und service_center.name-Aliase vollständig auf'
+        );
+
+        // 3. Ohne Ticket-Kontext ($ticket === null) dürfen Ticket-/Melder-Platzhalter nicht zu "" geleert werden
+        $withoutTicket = $cannedService->interpolate(
+            'Hallo {{requester.name}}, zu Ticket {{ticket.number}} meldet sich {{agent.name}} am {{date.today}}.',
+            null,
+            $agent
+        );
+        $this->assertSame(
+            'Hallo {{requester.name}}, zu Ticket {{ticket.number}} meldet sich Anna Bearbeiterin am 31.10.2026.',
+            $withoutTicket,
+            'Ohne Ticket-Kontext bleiben Ticket- und Melder-Platzhalter erhalten statt leer ersetzt zu werden'
+        );
+
+        // 4. Repository-Fallback bei leeren Ticket-Feldern (z. B. nach NULL-CONCAT oder fehlendem ServiceCenter-Namen)
+        $env['users'][10] = $this->createDummyUser(10, UserRole::REQUESTER, 'Erika', 'Musterfrau', 'erika@example.org');
+        $sparseTicket = new Ticket(
+            id: 101,
+            ticketNumber: 'IT-2026-0101',
+            type: TicketType::INCIDENT,
+            catalogItemId: null,
+            catalogItemName: null,
+            requesterId: 10,
+            requesterName: '   ',
+            requesterDepartment: null,
+            assignedAgentId: 3,
+            assignedAgentName: null,
+            masterTicketId: null,
+            title: 'Fallback-Test',
+            description: 'Test',
+            category: 'Allgemein',
+            status: TicketStatus::NEW,
+            impact: Impact::MEDIUM,
+            urgency: Urgency::MEDIUM,
+            priority: Priority::P3_MEDIUM,
+            customFields: null,
+            resolutionSummary: null,
+            version: 1,
+            resolvedAt: null,
+            closedAt: null,
+            createdAt: $this->now,
+            updatedAt: $this->now,
+            isSlaExempt: true,
+            serviceCenterId: 1,
+            serviceCenterName: '',
+            requesterEmail: null,
+        );
+        $fallbackRendered = $cannedService->interpolate(
+            '{{requester.name}}|{{requester.first_name}}|{{requester.email}}|{{requester.department}}|{{ticket.service_center}}|{{agent.name}}|{{agent.email}}',
+            $sparseTicket,
+            null
+        );
+        $this->assertSame(
+            'Erika Musterfrau|Erika|erika@example.org|IT|IT-Service-Desk|Anna Bearbeiterin|agent@serviceanker.local',
+            $fallbackRendered,
+            'Leere Ticket-Felder und fehlender Agent werden über User-/ServiceCenter-Repository sauber befüllt'
+        );
+
+        // 5. Lokalisierte Platzhalter-Beschreibungen in DE & EN
+        $dePlaceholders = \App\Core\LocaleContext::runWithLocale('de', static fn(): array => $cannedService->getSupportedPlaceholders());
+        $enPlaceholders = \App\Core\LocaleContext::runWithLocale('en', static fn(): array => $cannedService->getSupportedPlaceholders());
+        $this->assertSame(15, count($dePlaceholders), 'DE bietet 15 unterstützte Platzhalter');
+        $this->assertSame(15, count($enPlaceholders), 'EN bietet 15 unterstützte Platzhalter');
+        $this->assertTrue(
+            str_contains($dePlaceholders['{{ticket.service_center}}'] ?? '', 'Service-Center'),
+            'DE Platzhalter-Beschreibung lokalisiert'
+        );
+        $this->assertTrue(
+            str_contains($enPlaceholders['{{ticket.service_center}}'] ?? '', 'Service Center'),
+            'EN Platzhalter-Beschreibung lokalisiert'
+        );
+
+        // 6. DatabaseSeeder nutzt kanonische Punkt-Platzhalter (keine veralteten Unterstrich-Tokens)
+        $seederSql = (string) file_get_contents($this->rootDir . '/database/seeds/DatabaseSeeder.php');
+        $this->assertFalse(str_contains($seederSql, '{{requester_name}}'), 'DatabaseSeeder enthält kein veraltetes {{requester_name}}');
+        $this->assertFalse(str_contains($seederSql, '{{ticket_number}}'), 'DatabaseSeeder enthält kein veraltetes {{ticket_number}}');
+        $this->assertFalse(str_contains($seederSql, '{{agent_name}}'), 'DatabaseSeeder enthält kein veraltetes {{agent_name}}');
+        $this->assertTrue(str_contains($seederSql, '{{requester.name}}'), 'DatabaseSeeder verwendet kanonisches {{requester.name}}');
+        $this->assertTrue(str_contains($seederSql, '{{ticket.number}}'), 'DatabaseSeeder verwendet kanonisches {{ticket.number}}');
+        $this->assertTrue(str_contains($seederSql, '{{agent.name}}'), 'DatabaseSeeder verwendet kanonisches {{agent.name}}');
+    }
+
+    private function testAdminMacroViewRendersPlaceholderPicker(): void
+    {
+        require_once $this->rootDir . '/app/Core/View.php';
+        $env = $this->createTestEnvironment();
+        /** @var CannedResponseService $cannedService */
+        $cannedService = $env['cannedService'];
+
+        $previousSession = $_SESSION ?? [];
+        $_SESSION = [
+            'user_id'    => 1,
+            'role_slug'  => 'admin',
+            'base_role'  => 'admin',
+            'csrf_token' => 'test-csrf',
+        ];
+
+        $macros = [];
+        $cannedResponses = [];
+        $serviceCenters = [];
+        $assignableStaff = [];
+        $actionTypes = MacroActionType::cases();
+        $statuses = TicketStatus::cases();
+        $impacts = Impact::cases();
+        $urgencies = Urgency::cases();
+        $placeholders = $cannedService->getSupportedPlaceholders();
+        $editMacro = null;
+        $selectedCenterId = null;
+        $canManage = true;
+
+        $level = ob_get_level();
+        ob_start();
+        $error = null;
+        try {
+            require $this->rootDir . '/views/admin/macros/index.php';
+        } catch (\Throwable $e) {
+            $error = $e;
+        }
+        $html = (string) ob_get_clean();
+        while (ob_get_level() > $level) {
+            ob_end_clean();
+        }
+        $_SESSION = $previousSession;
+
+        $this->assertTrue($error === null, 'views/admin/macros/index.php rendert ohne Fehler: ' . ($error?->getMessage() ?? ''));
+        $this->assertTrue(str_contains($html, 'data-macro-insert-placeholder="{{requester.name}}"'), 'Makro-Modal rendert klickbare Platzhalter-Einfügehilfe');
+        $this->assertTrue(str_contains($html, 'data-macro-insert-placeholder="{{ticket.service_center}}"'), 'Makro-Modal enthält {{ticket.service_center}}');
     }
 
     private function testCannedResponseCrudAndRbacScopes(): void

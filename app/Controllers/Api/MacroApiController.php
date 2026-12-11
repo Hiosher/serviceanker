@@ -46,7 +46,7 @@ final readonly class MacroApiController
         }
 
         $userId = (int) Session::get('user_id', 0);
-        $role   = UserRole::tryFrom((string) Session::get('role_slug', 'requester')) ?? UserRole::REQUESTER;
+        $role   = UserRole::tryFrom((string) Session::get('base_role', Session::get('role_slug', 'requester'))) ?? UserRole::REQUESTER;
         if (!$role->isStaff() && $role !== UserRole::REVISOR) {
             Response::jsonError(Translator::trans('admin_templates.api.macros.forbidden_canned'), 403);
         }
@@ -124,7 +124,7 @@ final readonly class MacroApiController
         }
 
         $userId = (int) Session::get('user_id', 0);
-        $role = UserRole::tryFrom((string) Session::get('role_slug', 'requester')) ?? UserRole::REQUESTER;
+        $role = UserRole::tryFrom((string) Session::get('base_role', Session::get('role_slug', 'requester'))) ?? UserRole::REQUESTER;
         if (!$role->isStaff() && $role !== UserRole::REVISOR) {
             Response::jsonError(Translator::trans('admin_templates.api.macros.forbidden_macros'), 403);
         }
@@ -168,7 +168,7 @@ final readonly class MacroApiController
         }
 
         $actorUserId = (int) Session::get('user_id', 0);
-        $actorRole   = UserRole::tryFrom((string) Session::get('role_slug', 'requester')) ?? UserRole::REQUESTER;
+        $actorRole   = UserRole::tryFrom((string) Session::get('base_role', Session::get('role_slug', 'requester'))) ?? UserRole::REQUESTER;
         $macroId     = (int) $request->input('macro_id', 0);
 
         $versionRaw = $request->input('expected_version') ?? $request->input('version');

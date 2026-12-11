@@ -604,8 +604,9 @@ Zur Beschleunigung wiederkehrender Anfragen und Standard-Arbeitsabläufe stellt 
 * **Modul-Steuerung:** Das Modul `canned_responses_macros` (`SystemModule::CANNED_RESPONSES_MACROS`) kann unter **Administration → Einstellungen → Module & Funktionen** (`/admin/settings?tab=modules`) über das Vier-Augen-Prinzip oder per `.env` (`MODULE_CANNED_RESPONSES_MACROS_ENABLED=true|false`) aktiviert bzw. deaktiviert werden.
 * **Verwaltung von Textbausteinen (`CannedResponseAdminController`, `/admin/canned-responses`):**
   * Administratoren pflegen globale sowie Service-Center-spezifische Textbausteine; Teamleiter (`teamlead`) verwalten Vorlagen für ihre zugewiesenen Service-Center.
-  * Jedem Textbaustein können eine Kategorie, ein optionaler Schnellbefehl (z. B. `/pwdreset`, `/asklogs`) und dynamische Platzhalter (`{{requester.name}}`, `{{requester.first_name}}`, `{{ticket.number}}`, `{{ticket.title}}`, `{{agent.name}}`, `{{date.today}}`) zugewiesen werden.
+  * Jedem Textbaustein können eine Kategorie, ein optionaler Schnellbefehl (z. B. `/pwdreset`, `/asklogs`) und dynamische Platzhalter (`{{requester.name}}`, `{{requester.first_name}}`, `{{ticket.number}}`, `{{ticket.title}}`, `{{ticket.service_center}}`, `{{agent.name}}`, `{{date.today}}`; abwärtskompatible Aliase wie `{{requester_name}}`, `{{ticket_number}}`, `{{agent_name}}` und `{{service_center.name}}` werden ebenfalls aufgelöst) zugewiesen werden.
 * **Verwaltung von 1-Klick-Aktions-Makros (`MacroAdminController`, `/admin/macros`):**
+  * Im Makro-Modal steht zusätzlich eine ausklappbare Platzhalter-Auswahl bereit, um Variablen per Klick in Kommentar-, E-Mail- oder Lösungsfelder einzufügen.
   * Ein Makro bündelt 1..n geordnete Aktionsschritte (`MacroActionType`):
     1. `set_status`: Ticket-Status ändern (inkl. Prüfung durch `TicketStateMachine` und optionalem Lösungstext).
     2. `assign_user`: Ticket dem ausführenden Bearbeiter (`current_user`), einem bestimmten Mitarbeiter zuweisen oder Zuweisung aufheben.

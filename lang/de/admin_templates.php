@@ -295,6 +295,28 @@ return [
             'btn_save_create'      => 'Textbaustein speichern',
         ],
 
+        'placeholders' => [
+            'requester_name'        => 'Vollständiger Name des Melders (z. B. Max Mustermann)',
+            'requester_first_name'  => 'Vorname des Melders (z. B. Max)',
+            'requester_email'       => 'E-Mail-Adresse des Melders',
+            'requester_department'  => 'Abteilung des Melders',
+            'ticket_number'         => 'Ticket-Nummer (z. B. INC#2026-10-31-0001)',
+            'ticket_id'             => 'Interne Ticket-ID',
+            'ticket_title'          => 'Betreff / Titel des Tickets',
+            'ticket_status'         => 'Aktueller Ticket-Status (Label)',
+            'ticket_priority'       => 'Priorität des Tickets (z. B. P2 – Hoch)',
+            'ticket_category'       => 'Kategorie des Tickets',
+            'ticket_service_center' => 'Zuständiges Service-Center',
+            'agent_name'            => 'Vollständiger Name des Bearbeiters',
+            'agent_first_name'      => 'Vorname des Bearbeiters',
+            'agent_email'           => 'E-Mail-Adresse des Bearbeiters',
+            'date_today'            => 'Aktuelles Datum (TT.MM.JJJJ)',
+        ],
+
+        'fallbacks' => [
+            'requester' => 'Kunde',
+        ],
+
         'messages' => [
             'created'      => 'Textbaustein „{title}“ wurde erfolgreich angelegt.',
             'create_error' => 'Fehler beim Anlegen des Textbausteins: {message}',

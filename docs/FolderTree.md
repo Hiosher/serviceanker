@@ -29,6 +29,7 @@ serviceanker/                       # Repository-Root
 │       ├── documentation-check.yml         # CI-Prüfung für Documentation-as-Code, GUI- & Security-Tests
 │       └── pages.yml                       # GitHub-Pages-Build & -Deployment für serviceanker.org (MkDocs Material)
 ├── .gitignore                              # Ausschlussregeln für Git (Secrets, Runtime-Logs)
+├── .help_local
 ├── AGENTS.md                               # Richtlinien für KI-Agenten & Entwickler
 ├── app/                                    # Gesamter PHP-Anwendungscode (Namespace: App\)
 │   ├── Config/                             # Konfigurationsdateien (App, Datenbank, Routen)

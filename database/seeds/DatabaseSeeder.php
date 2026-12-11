@@ -2475,38 +2475,38 @@ final class DatabaseSeeder
                             'category' => 'General',
                             'title'    => 'Initial Acknowledgement',
                             'shortcut' => '/ack',
-                            'content'  => "Hello {{requester_name}},\n\nThank you for contacting IT Support regarding ticket {{ticket_number}}. We have received your request and are reviewing it now.\n\nBest regards,\n{{agent_name}}",
+                            'content'  => "Hello {{requester.name}},\n\nThank you for contacting IT Support regarding ticket {{ticket.number}}. We have received your request and are reviewing it now.\n\nBest regards,\n{{agent.name}}",
                         ],
                         [
                             'category' => 'Follow-Up',
                             'title'    => 'Request Additional Information',
                             'shortcut' => '/needinfo',
-                            'content'  => "Hello {{requester_name}},\n\nTo continue investigating {{ticket_number}}, could you please share a screenshot of the error message and the approximate time it occurred?\n\nBest regards,\n{{agent_name}}",
+                            'content'  => "Hello {{requester.name}},\n\nTo continue investigating {{ticket.number}}, could you please share a screenshot of the error message and the approximate time it occurred?\n\nBest regards,\n{{agent.name}}",
                         ],
                         [
                             'category' => 'Resolution',
                             'title'    => 'Resolution Confirmation',
                             'shortcut' => '/resolved',
-                            'content'  => "Hello {{requester_name}},\n\nWe have resolved ticket {{ticket_number}}. Please let us know if everything is working as expected.\n\nBest regards,\n{{agent_name}}",
+                            'content'  => "Hello {{requester.name}},\n\nWe have resolved ticket {{ticket.number}}. Please let us know if everything is working as expected.\n\nBest regards,\n{{agent.name}}",
                         ],
                     ] : [
                         [
                             'category' => 'Allgemein',
                             'title'    => 'Eingangsbestätigung',
                             'shortcut' => '/ack',
-                            'content'  => "Hallo {{requester_name}},\n\nvielen Dank für deine Meldung zu Ticket {{ticket_number}}. Wir haben dein Anliegen übernommen und prüfen es aktuell.\n\nViele Grüße\n{{agent_name}}",
+                            'content'  => "Hallo {{requester.name}},\n\nvielen Dank für deine Meldung zu Ticket {{ticket.number}}. Wir haben dein Anliegen übernommen und prüfen es aktuell.\n\nViele Grüße\n{{agent.name}}",
                         ],
                         [
                             'category' => 'Rückfrage',
                             'title'    => 'Weitere Informationen anfordern',
                             'shortcut' => '/needinfo',
-                            'content'  => "Hallo {{requester_name}},\n\nfür die weitere Analyse von {{ticket_number}} benötigen wir bitte noch einen Screenshot der Fehlermeldung sowie den ungefähren Zeitpunkt des Auftretens.\n\nViele Grüße\n{{agent_name}}",
+                            'content'  => "Hallo {{requester.name}},\n\nfür die weitere Analyse von {{ticket.number}} benötigen wir bitte noch einen Screenshot der Fehlermeldung sowie den ungefähren Zeitpunkt des Auftretens.\n\nViele Grüße\n{{agent.name}}",
                         ],
                         [
                             'category' => 'Abschluss',
                             'title'    => 'Lösungsbestätigung',
                             'shortcut' => '/resolved',
-                            'content'  => "Hallo {{requester_name}},\n\nwir haben Ticket {{ticket_number}} gelöst. Gib uns gerne kurz Bescheid, falls noch etwas offen ist.\n\nViele Grüße\n{{agent_name}}",
+                            'content'  => "Hallo {{requester.name}},\n\nwir haben Ticket {{ticket.number}} gelöst. Gib uns gerne kurz Bescheid, falls noch etwas offen ist.\n\nViele Grüße\n{{agent.name}}",
                         ],
                     ];
 
@@ -2570,8 +2570,8 @@ final class DatabaseSeeder
                             ':action_type'  => 'add_comment',
                             ':action_value' => json_encode([
                                 'body'        => $isEn
-                                    ? 'Hello {{requester_name}}, please provide the requested details so we can proceed with ticket {{ticket_number}}.'
-                                    : 'Hallo {{requester_name}}, bitte ergänze noch die angefragten Details, damit wir Ticket {{ticket_number}} weiterbearbeiten können.',
+                                    ? 'Hello {{requester.name}}, please provide the requested details so we can proceed with ticket {{ticket.number}}.'
+                                    : 'Hallo {{requester.name}}, bitte ergänze noch die angefragten Details, damit wir Ticket {{ticket.number}} weiterbearbeiten können.',
                                 'is_internal' => false,
                             ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE),
                             ':sort_order'   => 20,

@@ -29,7 +29,7 @@ When inserted into the comment or email field, ServiceAnker automatically replac
 * `{{requester.name}}` – Full name of the Requester
 * `{{requester.email}}` – Email address of the Requester
 * `{{agent.name}}` – Name of the currently signed-in Agent
-* `{{service_center.name}}` – Name of the responsible Service Center
+* `{{ticket.service_center}}` – Name of the responsible Service Center (alias: `{{service_center.name}}`)
 
 ### 2.2 1-Click Action Macros (`Macro`)
 While a Canned Response only inserts text into your editor, a **Macro** executes a predefined **action chain** at the click of a button, for example:

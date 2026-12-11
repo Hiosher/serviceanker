@@ -166,7 +166,7 @@ final readonly class CannedResponseAdminController
     {
         $itemId      = (int) $id;
         $actorUserId = (int) Session::get('user_id', 0);
-        $actorRole   = UserRole::tryFrom((string) Session::get('role_slug', 'requester')) ?? UserRole::REQUESTER;
+        $actorRole   = UserRole::tryFrom((string) Session::get('base_role', Session::get('role_slug', 'requester'))) ?? UserRole::REQUESTER;
 
         try {
             $existing = $this->cannedResponseService->requireById($itemId);
@@ -204,7 +204,7 @@ final readonly class CannedResponseAdminController
     {
         $itemId      = (int) $id;
         $actorUserId = (int) Session::get('user_id', 0);
-        $actorRole   = UserRole::tryFrom((string) Session::get('role_slug', 'requester')) ?? UserRole::REQUESTER;
+        $actorRole   = UserRole::tryFrom((string) Session::get('base_role', Session::get('role_slug', 'requester'))) ?? UserRole::REQUESTER;
 
         try {
             $this->cannedResponseService->deleteCannedResponse(

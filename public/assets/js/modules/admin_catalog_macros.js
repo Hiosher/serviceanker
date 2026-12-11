@@ -474,6 +474,51 @@ function initMacroBuilder() {
         }
     });
 
+    const macroPlaceholderTargetSelector =
+        'textarea[name$="[body]"], input[name$="[subject]"], input[name$="[resolution_summary]"]';
+    let lastFocusedMacroTextField = null;
+    container.addEventListener('focusin', (event) => {
+        const target = event.target;
+        if (
+            (target instanceof HTMLTextAreaElement || (target instanceof HTMLInputElement && target.type === 'text')) &&
+            target.matches(macroPlaceholderTargetSelector)
+        ) {
+            lastFocusedMacroTextField = target;
+        }
+    });
+
+    form.addEventListener('click', (event) => {
+        const btn = event.target.closest('[data-macro-insert-placeholder]');
+        if (!btn) {
+            return;
+        }
+        event.preventDefault();
+        const placeholder = btn.getAttribute('data-macro-insert-placeholder') || '';
+        if (!placeholder) {
+            return;
+        }
+
+        const targetField =
+            lastFocusedMacroTextField && container.contains(lastFocusedMacroTextField)
+                ? lastFocusedMacroTextField
+                : container.querySelector(macroPlaceholderTargetSelector);
+
+        if (
+            !(targetField instanceof HTMLTextAreaElement) &&
+            !(targetField instanceof HTMLInputElement && targetField.type === 'text')
+        ) {
+            return;
+        }
+
+        const start = targetField.selectionStart ?? targetField.value.length;
+        const end = targetField.selectionEnd ?? targetField.value.length;
+        const val = targetField.value;
+        targetField.value = val.substring(0, start) + placeholder + val.substring(end);
+        targetField.focus();
+        const newPos = start + placeholder.length;
+        targetField.setSelectionRange(newPos, newPos);
+    });
+
     if (Array.isArray(initialActions) && initialActions.length > 0) {
         initialActions.forEach((step) => {
             addMacroStep(step);

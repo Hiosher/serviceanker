@@ -125,7 +125,7 @@ CREATE TABLE IF NOT EXISTS `ticket_macro_actions` (
   * `CannedResponseRepository`: Abruf nach Service-Center, Suche nach Titel/Shortcut.
   * `TicketMacroRepository`: Abruf aktiver Makros mit zugehörigen Aktionen.
 * **Services (`App\Services\*`):**
-  * `CannedResponseService`: Interpolation dynamischer Platzhalter (`PlaceholderEngine`).
+  * `CannedResponseService`: Interpolation dynamischer Platzhalter (`PlaceholderEngine`, inkl. abwärtskompatibler Unterstrich- und `service_center.name`-Aliase sowie Erhalt von Ticket-/Melder-Platzhaltern bei fehlendem Ticket-Kontext).
   * `MacroExecutionService`: Atomare Transaktionssteuerung bei der Makro-Ausführung, Validierung von Statusübergängen (`TicketStateMachine`), Auslösen von E-Mails und Schreiben des aggregierten Audit-Log-Eintrags.
 
 ---

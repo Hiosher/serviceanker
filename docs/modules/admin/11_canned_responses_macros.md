@@ -26,7 +26,8 @@ Das Modul **Textbausteine & Aktions-Makros (`canned_responses_macros`)** ermögl
    * **Titel & Kategorie:** Übersichtliche Bezeichnung für das Auswahlmenü.
    * **Slash-Shortcut (`shortcut`):** Eindeutiges Kürzel ohne Leerzeichen (z. B. `begruessung`, `fernwartung`, `pw-reset`), über das Bearbeiter den Baustein im Editor direkt per `/fernwartung` abrufen können.
    * **Geltungsbereich (Service-Center):** Wähle *Global (Alle Service-Center)* oder schränke den Baustein auf ein bestimmtes Service-Center ein.
-   * **Inhalt mit dynamischen Variablen:** Nutze die unterstützten Platzhalter `{{ticket.number}}`, `{{ticket.title}}`, `{{ticket.status}}`, `{{requester.name}}`, `{{requester.email}}`, `{{agent.name}}` und `{{service_center.name}}`.
+   * **Inhalt mit dynamischen Variablen:** Nutze die unterstützten Platzhalter `{{ticket.number}}`, `{{ticket.title}}`, `{{ticket.status}}`, `{{ticket.priority}}`, `{{ticket.category}}`, `{{ticket.service_center}}`, `{{requester.name}}`, `{{requester.first_name}}`, `{{requester.email}}`, `{{requester.department}}`, `{{agent.name}}`, `{{agent.first_name}}`, `{{agent.email}}` und `{{date.today}}` (abwärtskompatible Aliase wie `{{requester_name}}`, `{{ticket_number}}`, `{{agent_name}}` und `{{service_center.name}}` werden ebenfalls aufgelöst).
+   * Sowohl im Textbaustein- als auch im Makro-Dialog steht eine ausklappbare Platzhalter-Liste zum direkten Einfügen per Klick bereit.
 
 ### 2.2 1-Klick-Aktions-Makros konfigurieren (`/admin/macros`)
 1. Öffne `/admin/macros` und klicke auf **Neues Makro erstellen**.

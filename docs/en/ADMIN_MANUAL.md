@@ -611,8 +611,9 @@ To speed up recurring inquiries and standard workflows, ServiceAnker provides tw
 * **Module Control:** The `canned_responses_macros` module (`SystemModule::CANNED_RESPONSES_MACROS`) can be enabled or disabled under **Administration → System Settings → Modules & Features** (`/admin/settings?tab=modules`) via Dual Control or via `.env` (`MODULE_CANNED_RESPONSES_MACROS_ENABLED=true|false`).
 * **Managing Canned Responses (`CannedResponseAdminController`, `/admin/canned-responses`):**
   * Administrators maintain global and Service-Center-specific canned responses; Teamleads (`teamlead`) manage templates for their assigned Service Centers.
-  * Each canned response supports a category, an optional slash shortcut (e.g., `/pwdreset`, `/asklogs`), and dynamic placeholders (`{{requester.name}}`, `{{requester.first_name}}`, `{{ticket.number}}`, `{{ticket.title}}`, `{{agent.name}}`, `{{date.today}}`).
+  * Each canned response supports a category, an optional slash shortcut (e.g., `/pwdreset`, `/asklogs`), and dynamic placeholders (`{{requester.name}}`, `{{requester.first_name}}`, `{{ticket.number}}`, `{{ticket.title}}`, `{{ticket.service_center}}`, `{{agent.name}}`, `{{date.today}}`; backward-compatible aliases such as `{{requester_name}}`, `{{ticket_number}}`, `{{agent_name}}`, and `{{service_center.name}}` are also resolved).
 * **Managing 1-Click Action Macros (`MacroAdminController`, `/admin/macros`):**
+  * The macro modal also provides a collapsible placeholder picker to insert variables with one click into comment, email, or resolution fields.
   * A macro bundles 1..n ordered action steps (`MacroActionType`):
     1. `set_status`: Change ticket status (including `TicketStateMachine` validation and optional resolution summary).
     2. `assign_user`: Assign ticket to the executing agent (`current_user`), to a specific user, or unassign.

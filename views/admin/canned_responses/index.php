@@ -25,7 +25,7 @@ $selectedCenterId = $selectedCenterId ?? null;
 $selectedCategory = $selectedCategory ?? null;
 $searchQuery      = $searchQuery ?? null;
 $canManage        = $canManage ?? false;
-$roleSlug         = (string) \App\Core\Session::get('role_slug', 'agent');
+$roleSlug         = (string) \App\Core\Session::get('base_role', \App\Core\Session::get('role_slug', 'agent'));
 $csrfToken        = \App\Core\Session::getCsrfToken();
 ?>
 <?php

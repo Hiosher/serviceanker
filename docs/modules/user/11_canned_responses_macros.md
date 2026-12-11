@@ -29,7 +29,7 @@ Beim Einfügen in das Kommentar- oder E-Mail-Feld ersetzt ServiceAnker folgende 
 * `{{requester.name}}` – Vollständiger Name des Melders
 * `{{requester.email}}` – E-Mail-Adresse des Melders
 * `{{agent.name}}` – Name des aktuell angemeldeten Bearbeiters
-* `{{service_center.name}}` – Name des zuständigen Service-Centers
+* `{{ticket.service_center}}` – Name des zuständigen Service-Centers (Alias: `{{service_center.name}}`)
 
 ### 2.2 1-Klick-Aktions-Makros (`Macro`)
 Während ein Textbaustein lediglich Text in deinen Editor einfügt, führt ein **Makro** auf Knopfdruck eine vordefinierte **Aktionskette** aus, beispielsweise:
