@@ -777,11 +777,20 @@ final class DocumentationIntegrityTest
             }
             $relApp = str_replace('\\', '/', substr($appFile->getPathname(), strlen($this->rootDir) + 1));
             $appContent = (string) file_get_contents($appFile->getPathname());
-            if (preg_match("/Session::get\(\s*['\"]user_id['\"]\s*,\s*1\s*\)/", $appContent)) {
-                throw new RuntimeException("Security-Verstoß in '$relApp': Fail-open Fallback Session::get('user_id', 1).");
+            if (preg_match("/Session::get\(\s*['\"]user_id['\"]\s*,\s*1\s*\)|Session::get\(\s*['\"]user_id['\"][^)]*\)\s*(?:\?:|\?\?)\s*1\b/", $appContent)) {
+                throw new RuntimeException("Security-Verstoß in '$relApp': Fail-open Fallback auf user_id = 1.");
             }
             if (preg_match('/CURLOPT_SSL_VERIFYPEER\s*=>\s*(?:false|0)|CURLOPT_SSL_VERIFYHOST\s*=>\s*(?:false|0)\b/i', $appContent)) {
                 throw new RuntimeException("Security-Verstoß in '$relApp': Deaktivierte TLS-Verifikation gefunden.");
+            }
+            if (preg_match('/Crypto::decrypt\([^;]+\)\s*\?\?\s*\$/', $appContent)) {
+                throw new RuntimeException("Security-Verstoß in '$relApp': Fail-open Crypto::decrypt()-Fallback auf Chiffretext-Variable gefunden.");
+            }
+            if (preg_match('/Response::abort\(\s*[45]\d{2}\b/', $appContent)) {
+                throw new RuntimeException("Security-Verstoß in '$relApp': Fehlerhafter Response::abort()-Aufruf ohne \$request als ersten Parameter.");
+            }
+            if (str_starts_with($relApp, 'app/Controllers/') && preg_match('/\$_FILES\s*\[/', $appContent)) {
+                throw new RuntimeException("Security-Verstoß in '$relApp': Direkter \$_FILES-Zugriff im Controller gefunden (stets \$request->file() nutzen).");
             }
             $this->assertions++;
         }
@@ -796,6 +805,27 @@ final class DocumentationIntegrityTest
             $cspContent = (string) file_get_contents($this->rootDir . '/' . $cspRel);
             if (preg_match("/script-src[^;\n]*unsafe-inline/", $cspContent)) {
                 throw new RuntimeException("Security-Verstoß in '$cspRel': Unerlaubtes 'unsafe-inline' in script-src.");
+            }
+            if (in_array($cspRel, ['docker/apache-security.conf', 'public/.htaccess', 'app/Services/BareMetalSetupService.php'], true)
+                && preg_match('/Header\s+always\s+set\s+Content-Security-Policy\b/i', $cspContent)) {
+                throw new RuntimeException("Security-Verstoß in '$cspRel': Apache nutzt 'Header always set Content-Security-Policy' statt 'Header setifempty'.");
+            }
+            $this->assertions++;
+        }
+
+        foreach ([
+            'deploy.sh',
+            'docker-compose.yml',
+            'docker-compose.prod.yml',
+            'Dockerfile',
+        ] as $infraRel) {
+            $infraPath = $this->rootDir . '/' . $infraRel;
+            if (!is_file($infraPath)) {
+                continue;
+            }
+            $infraContent = (string) file_get_contents($infraPath);
+            if (preg_match('/mysql(?:admin)?\b[^\n]*\s-p[\"\']?\$/i', $infraContent)) {
+                throw new RuntimeException("Security-Verstoß in '$infraRel': MySQL-Klartext-Passwort per CLI-Flag (-p\$...) gefunden (stets MYSQL_PWD verwenden).");
             }
             $this->assertions++;
         }

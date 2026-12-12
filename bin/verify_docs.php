@@ -689,7 +689,7 @@ foreach (['cli', 'bin'] as $cliSubdir) {
     }
 }
 
-// 12b. Keine fail-open Session::get('user_id', 1) Fallbacks und keine deaktivierte TLS-Prüfung unter app/
+// 12b. Fail-Closed Auth/Crypto/Upload/Abort-Invarianten & TLS-Verifikation unter app/
 $appIter = new RecursiveIteratorIterator(
     new RecursiveDirectoryIterator($rootDir . '/app', FilesystemIterator::SKIP_DOTS)
 );
@@ -699,15 +699,24 @@ foreach ($appIter as $appFile) {
     }
     $relApp = str_replace('\\', '/', substr($appFile->getPathname(), strlen($rootDir) + 1));
     $appContent = (string) file_get_contents($appFile->getPathname());
-    if (preg_match("/Session::get\(\s*['\"]user_id['\"]\s*,\s*1\s*\)/", $appContent)) {
-        $securityViolations[] = "$relApp: Fail-open Fallback Session::get('user_id', 1) gefunden";
+    if (preg_match("/Session::get\(\s*['\"]user_id['\"]\s*,\s*1\s*\)|Session::get\(\s*['\"]user_id['\"][^)]*\)\s*(?:\?:|\?\?)\s*1\b/", $appContent)) {
+        $securityViolations[] = "$relApp: Fail-open Fallback auf user_id = 1 gefunden";
     }
     if (preg_match('/CURLOPT_SSL_VERIFYPEER\s*=>\s*(?:false|0)|CURLOPT_SSL_VERIFYHOST\s*=>\s*(?:false|0)\b/i', $appContent)) {
         $securityViolations[] = "$relApp: Deaktivierte cURL TLS-Verifikation (VERIFYPEER/VERIFYHOST) gefunden";
     }
+    if (preg_match('/Crypto::decrypt\([^;]+\)\s*\?\?\s*\$/', $appContent)) {
+        $securityViolations[] = "$relApp: Fail-open Crypto::decrypt()-Fallback auf Chiffretext-Variable gefunden";
+    }
+    if (preg_match('/Response::abort\(\s*[45]\d{2}\b/', $appContent)) {
+        $securityViolations[] = "$relApp: Fehlerhafter Response::abort()-Aufruf ohne \$request als ersten Parameter gefunden";
+    }
+    if (str_starts_with($relApp, 'app/Controllers/') && preg_match('/\$_FILES\s*\[/', $appContent)) {
+        $securityViolations[] = "$relApp: Direkter \$_FILES-Zugriff im Controller gefunden (stets \$request->file() nutzen)";
+    }
 }
 
-// 12c. Strikte CSP ohne 'unsafe-inline' in script-src
+// 12c. Strikte CSP ohne 'unsafe-inline' in script-src sowie Apache Header setifempty (Schutz von CSP: sandbox)
 foreach ([
     'app/Core/Response.php',
     'docker/apache-security.conf',
@@ -718,6 +727,27 @@ foreach ([
     $cspContent = (string) file_get_contents($rootDir . '/' . $cspRel);
     if (preg_match("/script-src[^;\n]*unsafe-inline/", $cspContent)) {
         $securityViolations[] = "$cspRel: Unerlaubtes 'unsafe-inline' in script-src Direktive";
+    }
+    if (in_array($cspRel, ['docker/apache-security.conf', 'public/.htaccess', 'app/Services/BareMetalSetupService.php'], true)
+        && preg_match('/Header\s+always\s+set\s+Content-Security-Policy\b/i', $cspContent)) {
+        $securityViolations[] = "$cspRel: Apache nutzt 'Header always set Content-Security-Policy' statt 'Header setifempty' (überschreibt/dupliziert PHP CSP: sandbox)";
+    }
+}
+
+// 12d. Keine MySQL-Klartext-Passwort-Flags (-p$...) in Deployment-/Compose-Dateien
+foreach ([
+    'deploy.sh',
+    'docker-compose.yml',
+    'docker-compose.prod.yml',
+    'Dockerfile',
+] as $infraRel) {
+    $infraPath = $rootDir . '/' . $infraRel;
+    if (!is_file($infraPath)) {
+        continue;
+    }
+    $infraContent = (string) file_get_contents($infraPath);
+    if (preg_match('/mysql(?:admin)?\b[^\n]*\s-p[\"\']?\$/i', $infraContent)) {
+        $securityViolations[] = "$infraRel: MySQL-Klartext-Passwort per CLI-Flag (-p\$...) gefunden (stets MYSQL_PWD verwenden)";
     }
 }
 
