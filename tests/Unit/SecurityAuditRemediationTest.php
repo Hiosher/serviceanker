@@ -153,12 +153,13 @@ final class SecurityAuditRemediationTest
     private function testMarkdownAndViewXssHardening(): void
     {
         $rendered = MarkdownHelper::render(
-            "Hallo <script>alert(1)</script><img/src=x/onerror=alert(1)> [klick](javascript:alert(1))",
+            "Hallo <script>alert(1)</script><img/src=x/onerror=alert(1)><img/src=\"x\"/onerror=alert(1)><a/href=x/onclick=alert(1)>X</a> [klick](javascript:alert(1))",
             '/admin',
             'README.md'
         );
         $this->assertTrue(!str_contains(strtolower($rendered), '<script'), 'Script-Tag wird aus Markdown entfernt');
         $this->assertTrue(!str_contains(strtolower($rendered), 'onerror'), 'Slash-getrennter Event-Handler wird entfernt');
+        $this->assertTrue(!str_contains(strtolower($rendered), 'onclick'), 'Slash-getrennter onclick-Handler in href wird entfernt');
         $this->assertTrue(!str_contains(strtolower($rendered), 'javascript:'), 'javascript:-Schema wird auch bei /admin docBasePath entfernt');
 
         $this->assertSame('#', View::safeHref('javascript:alert(1)'), 'View::safeHref blockiert javascript:');

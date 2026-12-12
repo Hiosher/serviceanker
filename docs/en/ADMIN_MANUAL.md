@@ -154,11 +154,12 @@ During deployment (via `./deploy.sh`, `deploy.ps1`, `php cli/setup_baremetal.php
    * **Recommended for development, demo, and staging environments:** Initializes all 6 preconfigured role accounts, 2 sample tickets (`INC-2026-00001` and `SRQ-2026-00002`), 24 CMDB assets across all 6 asset types including 46 topology dependencies, cross-links (tickets, changes, contracts, status page) as well as a sample baseline with configuration drifts, KEDB entries, Knowledge Base articles, and IRM test data.
 
 * **URL:** `http://localhost:8080/login`
-* **Initial Password (`admin`):** Can be configured via `ADMIN_INITIAL_PASSWORD=...`; if left empty, seeding automatically generates a random one-time password (printed to CLI/log output on first startup) and enforces a password change at first login (`SEED_TEST_DATA=true` creates optional demo test accounts for the remaining roles).
+* **Initial Passwords (`admin` & `admin2`):** Can be configured via `ADMIN_INITIAL_PASSWORD=...` (and optionally `ADMIN2_INITIAL_PASSWORD=...`); if left empty, seeding automatically generates two independent random one-time passwords and enforces a password change on first login (`must_change_password = 1`). During an interactive initial installation, `./deploy.sh` and `deploy.ps1` display these one-time passwords directly in the terminal summary (in non-interactive/CI runs, only the `docker compose logs app` retrieval command is shown; passwords are never written to the installation report). `SEED_TEST_DATA=true` additionally creates optional demo test accounts for the remaining roles.
 
 | Username | Role | Default Email | Provided In | Purpose |
 | :--- | :--- | :--- | :--- | :--- |
 | `admin` | **Administrator** | `admin@serviceanker.local` | Base & Test Data | Full system administration & configuration |
+| `admin2` | **Administrator** | `admin2@serviceanker.local` | Base & Test Data | Second system administrator account for Dual Control |
 | `revisor` | **Auditor (Revisor)** | `revisor@serviceanker.local` | Test Data Only | Immutable audit inspection & compliance review |
 | `teamlead` | **Teamlead** | `teamlead@serviceanker.local` | Test Data Only | Functional leadership, ticket assignments & escalations |
 | `agent` | **Agent** | `agent@serviceanker.local` | Test Data Only | Ticket processing, CI maintenance & Knowledge Base articles |

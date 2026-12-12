@@ -611,6 +611,24 @@ function Wait-ForAppReady([string[]]$ComposeArgs) {
     return $false
 }
 
+function Get-InitialAdminPasswords([string[]]$ComposeArgs, [string[]]$SeedOutputLines) {
+    $pattern = '\[!\] (Einmal-Initialpasswort|One-time initial password)'
+    $matches = @()
+    if ($SeedOutputLines -and $SeedOutputLines.Count -gt 0) {
+        $matches = @($SeedOutputLines | ForEach-Object { ([string]$_).TrimEnd("`r") } | Where-Object { $_ -match $pattern })
+    }
+    if ($matches.Count -eq 0) {
+        $logLines = & {
+            $ErrorActionPreference = "Continue"
+            docker compose @ComposeArgs logs --no-log-prefix app 2>$null
+        }
+        if ($logLines) {
+            $matches = @($logLines | ForEach-Object { ([string]$_).TrimEnd("`r") } | Where-Object { $_ -match $pattern })
+        }
+    }
+    return $matches
+}
+
 # 4.4 Container bereinigen & neu starten (im Produktivbetrieb zwingend mit docker-compose.prod.yml)
 $composeFileArgs = @()
 $composeCmdHint = "docker compose"
@@ -841,16 +859,16 @@ if ($lpApplied -and (-not [string]::IsNullOrWhiteSpace($activeRootPw))) {
 }
 
 # Idempotentes Seeding explizit mit gewählter Initialsprache sicherstellen (erst nach erfolgreicher Migration)
+$seedOutputLines = @()
 $autoSeedVal = Get-EnvVar "AUTO_SEED" "true"
 if ($autoSeedVal -eq "true") {
     $seedFlag = if ((Get-EnvVar "SEED_TEST_DATA" "false") -eq "true") { "--with-test-data" } else { "--core-only" }
     Write-Host "Synchronisiere Stammdaten & Initialsprache (--locale=$AppLocale)..." -ForegroundColor Cyan
-    $seedOk = & {
+    $seedOutputLines = & {
         $ErrorActionPreference = "Continue"
-        docker compose @composeFileArgs exec -T app php cli/seed.php $seedFlag "--locale=$AppLocale" 2>&1 | Out-Null
-        return ($LASTEXITCODE -eq 0)
+        docker compose @composeFileArgs exec -T app php cli/seed.php $seedFlag "--locale=$AppLocale" 2>&1
     }
-    if (-not $seedOk) {
+    if ($LASTEXITCODE -ne 0) {
         Write-Host "[WARN] Stammdaten-Seeding meldete einen Fehler. Prüfe Details via '$composeCmdHint exec app php cli/seed.php $seedFlag --locale=$AppLocale'." -ForegroundColor Yellow
     }
 }
@@ -881,6 +899,28 @@ if ($lpApplied) {
         Write-Host "DB-Härtung:     Stufe C (Least-Privilege + Revisor: $dbUser / $dbMigUser / $dbAudUser)"
     } else {
         Write-Host "DB-Härtung:     Stufe B (Least-Privilege: $dbUser / $dbMigUser)"
+    }
+}
+
+$initialAdminPasswords = Get-InitialAdminPasswords $composeFileArgs $seedOutputLines
+if ($initialAdminPasswords -and $initialAdminPasswords.Count -gt 0) {
+    $outputRedirected = $false
+    try { $outputRedirected = [Console]::IsOutputRedirected } catch { $outputRedirected = $false }
+    $isInteractiveStdout = (-not $outputRedirected) -and [string]::IsNullOrWhiteSpace($env:CI) -and [string]::IsNullOrWhiteSpace($env:GITHUB_ACTIONS)
+
+    Write-Host ""
+    if ($isInteractiveStdout) {
+        Write-Host "[KEY] Initial-Zugangsdaten (Erstinstallation - bitte sicher ablegen):" -ForegroundColor Yellow
+        foreach ($pwLine in $initialAdminPasswords) {
+            if (-not [string]::IsNullOrWhiteSpace($pwLine)) {
+                Write-Host "   - $pwLine" -ForegroundColor Yellow
+            }
+        }
+        Write-Host "   [INFO] Passwortwechsel beim ersten Login erzwungen; nicht im Installationsbericht gespeichert." -ForegroundColor Gray
+    } else {
+        Write-Host "[KEY] Initial-Zugangsdaten (Erstinstallation):" -ForegroundColor Yellow
+        Write-Host "   - Aus Sicherheitsgründen nicht in nicht-interaktiven/CI-Logs ausgegeben." -ForegroundColor Yellow
+        Write-Host "   - Abruf im Terminal: $composeCmdHint logs app | Select-String -Pattern 'Initialpasswort|initial password'" -ForegroundColor Yellow
     }
 }
 

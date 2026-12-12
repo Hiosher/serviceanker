@@ -605,6 +605,21 @@ wait_for_app_ready() {
     return 1
 }
 
+extract_initial_admin_passwords() {
+    local seed_out="$1"
+    local raw_lines=""
+    if [ -n "$seed_out" ]; then
+        raw_lines=$(printf '%s\n' "$seed_out" | grep -E '\[!\] (Einmal-Initialpasswort|One-time initial password)' || true)
+    fi
+    if [ -z "$raw_lines" ]; then
+        raw_lines=$(docker compose "${COMPOSE_ARGS[@]}" logs --no-log-prefix app 2>/dev/null \
+            | grep -E '\[!\] (Einmal-Initialpasswort|One-time initial password)' || true)
+    fi
+    if [ -n "$raw_lines" ]; then
+        printf '%s\n' "$raw_lines" | tr -d '\r'
+    fi
+}
+
 COMPOSE_ARGS=()
 COMPOSE_CMD_HINT="docker compose"
 if [ "$IS_DEV" != "true" ] && [ -f "docker-compose.prod.yml" ]; then
@@ -769,6 +784,7 @@ elif [ "${db_choice:-1}" = "1" ] && [ "$HAS_LP_AUDITOR" = "true" ] && [ -n "$ACT
 fi
 
 # 4.7 Idempotentes Seeding explizit mit gewählter Initialsprache sicherstellen (erst nach erfolgreicher Migration)
+SEED_OUTPUT=""
 AUTO_SEED_VAL=$(get_env_var "AUTO_SEED" "true")
 if [ "$AUTO_SEED_VAL" = "true" ]; then
     SEED_FLAG="--core-only"
@@ -776,7 +792,7 @@ if [ "$AUTO_SEED_VAL" = "true" ]; then
         SEED_FLAG="--with-test-data"
     fi
     echo "🌱 Synchronisiere Stammdaten & Initialsprache (--locale=${APP_LOCALE})..."
-    if ! docker compose "${COMPOSE_ARGS[@]}" exec -T app php cli/seed.php "$SEED_FLAG" --locale="$APP_LOCALE" >/dev/null; then
+    if ! SEED_OUTPUT=$(docker compose "${COMPOSE_ARGS[@]}" exec -T app php cli/seed.php "$SEED_FLAG" --locale="$APP_LOCALE" 2>&1); then
         echo "⚠️  Hinweis: Stammdaten-Seeding meldete einen Fehler. Prüfe Details via '${COMPOSE_CMD_HINT} exec app php cli/seed.php ${SEED_FLAG} --locale=${APP_LOCALE}'." >&2
     fi
 fi
@@ -807,6 +823,22 @@ if [ "$LP_APPLIED" = "true" ]; then
         echo "🔐 DB-Härtung:     Stufe C (Least-Privilege + Revisor: ${DB_USER} / ${DB_MIG_USER} / ${DB_AUD_USER})"
     else
         echo "🔐 DB-Härtung:     Stufe B (Least-Privilege: ${DB_USER} / ${DB_MIG_USER})"
+    fi
+fi
+
+INITIAL_ADMIN_PASSWORDS=$(extract_initial_admin_passwords "$SEED_OUTPUT")
+if [ -n "$INITIAL_ADMIN_PASSWORDS" ]; then
+    echo ""
+    if [ -t 1 ] && [ -z "${CI:-}" ] && [ -z "${GITHUB_ACTIONS:-}" ]; then
+        echo "🔑 Initial-Zugangsdaten (Erstinstallation – bitte sicher ablegen):"
+        while IFS= read -r pw_line; do
+            [ -n "$pw_line" ] && echo "   • ${pw_line}"
+        done <<< "$INITIAL_ADMIN_PASSWORDS"
+        echo "   ℹ️  Passwortwechsel beim ersten Login erzwungen; nicht im Installationsbericht gespeichert."
+    else
+        echo "🔑 Initial-Zugangsdaten (Erstinstallation):"
+        echo "   • Aus Sicherheitsgründen nicht in nicht-interaktiven/CI-Logs ausgegeben."
+        echo "   • Abruf im Terminal: ${COMPOSE_CMD_HINT} logs app | grep -E \"Initialpasswort|initial password\""
     fi
 fi
 

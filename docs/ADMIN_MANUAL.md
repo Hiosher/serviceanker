@@ -147,11 +147,12 @@ Beim Deployment (via `./deploy.sh`, `deploy.ps1`, `php cli/setup_baremetal.php` 
    * **Empfohlen für Entwicklungs-, Demo- und Staging-Umgebungen:** Initialisiert alle 6 vorkonfigurierten Rollenkonten, 2 Beispiel-Tickets (`INC-2026-00001` und `SRQ-2026-00002`), 24 CMDB-Assets über alle 6 Asset-Typen inkl. 46 Topologie-Abhängigkeiten, Querverknüpfungen (Tickets, Changes, Verträge, Status-Page) sowie einer Beispiel-Baseline mit Konfigurations-Drifts, KEDB-Einträge, Wissensdatenbank-Artikel und IRM-Testdaten.
 
 * **URL:** `http://localhost:8080/login`
-* **Initialpasswort (`admin`):** Über `ADMIN_INITIAL_PASSWORD=...` festlegbar; bleibt die Variable leer, generiert das Seeding automatisch ein zufälliges Einmalpasswort (Ausgabe in der CLI/Log-Ausgabe beim ersten Start) und erzwingt einen Passwortwechsel beim ersten Login (`SEED_TEST_DATA=true` legt optionale Demo-Testkonten für die übrigen Rollen an).
+* **Initialpasswörter (`admin` & `admin2`):** Über `ADMIN_INITIAL_PASSWORD=...` (und optional `ADMIN2_INITIAL_PASSWORD=...`) festlegbar; bleiben die Variablen leer, generiert das Seeding automatisch zwei unabhängige zufällige Einmalpasswörter und erzwingt beim ersten Login einen Passwortwechsel (`must_change_password = 1`). `./deploy.sh` und `deploy.ps1` zeigen diese Einmalpasswörter bei einer interaktiven Erstinstallation direkt am Ende im Terminal an (im nicht-interaktiven/CI-Modus stattdessen den Abruf-Befehl über `docker compose logs app`; sie werden niemals im Installationsbericht gespeichert). `SEED_TEST_DATA=true` legt zusätzlich optionale Demo-Testkonten für die übrigen Rollen an.
 
 | Benutzername | Rolle | Standard-E-Mail | Bereitgestellt in | Verwendungszweck |
 | :--- | :--- | :--- | :--- | :--- |
 | `admin` | **Admin** | `admin@serviceanker.local` | Basis & Testdaten | Vollständige Systemadministration & Konfiguration |
+| `admin2` | **Admin** | `admin2@serviceanker.local` | Basis & Testdaten | Zweites System-Admin-Konto für das 4-Augen-Prinzip |
 | `revisor` | **Revisor** | `revisor@serviceanker.local` | Nur Testdaten | Unveränderbare Revisionseinsicht & Compliance-Audit |
 | `teamlead` | **Teamlead** | `teamlead@serviceanker.local` | Nur Testdaten | Fachliche Leitung, Ticketzuweisungen & Eskalationen |
 | `agent` | **Agent** | `agent@serviceanker.local` | Nur Testdaten | Ticketbearbeitung, CI-Verwaltung & Wissensartikel |

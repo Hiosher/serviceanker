@@ -597,6 +597,8 @@ final class DatabasePrivilegeHardeningTest
         $this->assertStringContains('DB_MIGRATION_USERNAME', $deploySh, 'deploy.sh muss vorkonfigurierte DB_MIGRATION_USERNAME-Konten erkennen.');
         $this->assertStringContains('DB_AUDIT_READONLY_USERNAME', $deploySh, 'deploy.sh muss vorkonfigurierte DB_AUDIT_READONLY_USERNAME-Konten erkennen.');
         $this->assertStringContains('cp app:/var/www/html/storage/install/installation_report.md', $deploySh, 'deploy.sh muss den Installationsbericht im Prod-Modus vom Container-Volume kopieren.');
+        $this->assertStringContains('extract_initial_admin_passwords', $deploySh, 'deploy.sh muss bei Erstinstallation generierte Admin-Einmalpasswörter auslesen können.');
+        $this->assertStringContains('[ -t 1 ] && [ -z "${CI:-}" ] && [ -z "${GITHUB_ACTIONS:-}" ]', $deploySh, 'deploy.sh darf Einmalpasswörter nur im interaktiven Terminal außerhalb von CI ausgeben.');
 
         // deploy.ps1: Parität zu deploy.sh
         $this->assertStringContains('up -d db', $deployPs1, 'deploy.ps1 muss den integrierten DB-Container zuerst starten.');
@@ -605,6 +607,8 @@ final class DatabasePrivilegeHardeningTest
         $this->assertStringContains('Invoke-ApplyMysqlLeastPrivilegeGrants $composeFileArgs "exec"', $deployPs1, 'deploy.ps1 muss Tabellen-Grants nach Erst-Migrationen finalisieren (Pass 2).');
         $this->assertStringContains('Wait-ForAppReady', $deployPs1, 'deploy.ps1 muss vor der Erfolgsmeldung auf die Web-App-Bereitschaft warten.');
         $this->assertStringContains('http://127.0.0.1:8080/login', $deployPs1, 'deploy.ps1 muss die Erreichbarkeit von /login im App-Container prüfen.');
+        $this->assertStringContains('Get-InitialAdminPasswords', $deployPs1, 'deploy.ps1 muss bei Erstinstallation generierte Admin-Einmalpasswörter auslesen können.');
+        $this->assertStringContains('[Console]::IsOutputRedirected', $deployPs1, 'deploy.ps1 darf Einmalpasswörter nur im interaktiven Terminal außerhalb von CI ausgeben.');
 
         // cli/migrate.php: synchronisiert Revisor-SELECT auf audit_logs und behandelt FLUSH PRIVILEGES Best-Effort
         $this->assertStringContains('DB_AUDIT_READONLY_USERNAME', $migratePhp, 'cli/migrate.php muss Revisor-SELECT-Grants auf audit_logs mit synchronisieren.');

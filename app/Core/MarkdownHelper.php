@@ -620,10 +620,11 @@ final class MarkdownHelper
             }
 
             if ($attrName === 'href' || $attrName === 'src') {
-                if ($attrName === 'href' && $docBasePath !== null) {
-                    $out[$attrName] = self::normalizeDocLink($rawVal, $docBasePath, $currentDoc);
+                $sanitizedUrl = self::sanitizeUrlAttribute($rawVal);
+                if ($attrName === 'href' && $docBasePath !== null && $sanitizedUrl !== '#') {
+                    $out[$attrName] = self::normalizeDocLink($sanitizedUrl, $docBasePath, $currentDoc);
                 } else {
-                    $out[$attrName] = self::sanitizeUrlAttribute($rawVal);
+                    $out[$attrName] = $sanitizedUrl;
                 }
             } elseif ($attrName === 'target') {
                 $cleanTarget = strtolower(trim($rawVal));
@@ -697,6 +698,9 @@ final class MarkdownHelper
             || str_starts_with($decoded, '//')
             || str_starts_with($decoded, '/\\')
             || str_starts_with(strtolower($decoded), '/%5c')
+            // Unquoted HTML5-Attribute wie <img/src=x/onerror=alert(1)> binden '/on*=' in den URL-Wert ein:
+            // unabhängig vom Parser (Dom\HTMLDocument vs. State-Machine) strikt verwerfen.
+            || preg_match('#(?:^|/)on[a-z]+\s*=#i', $decoded) === 1
         ) {
             return '#';
         }
