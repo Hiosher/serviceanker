@@ -74,7 +74,27 @@ $cfg = new \App\DTOs\BareMetalSetupConfigDto(
 );
 
 $preflight = $service->runPreFlightCheck($dbDriver);
-$dbTest    = $service->testDatabaseConnection($cfg);
+$migrationUser = trim((string) \App\Core\Env::get('DB_MIGRATION_USERNAME', ''));
+if ($migrationUser !== '' && $migrationUser !== $dbUsername) {
+    // Im Least-Privilege-Betrieb darf der Runtime-User kein DDL (CREATE/DROP TABLE) ausführen:
+    // Runtime per SELECT 1 prüfen und DDL gegen DB_MIGRATION_USERNAME validieren (F-030).
+    try {
+        $runtimePdo = \App\Core\Database::createConnection(\App\Core\Database::getDefaultConfig());
+        $runtimePdo->query('SELECT 1');
+        $dbTest = \App\Core\Database::testConnection(\App\Core\Database::getMigrationConfig($dbDriver));
+    } catch (\Throwable $e) {
+        $dbTest = [
+            'success'        => false,
+            'message'        => $e->getMessage(),
+            'server_version' => null,
+            'driver'         => $dbDriver,
+        ];
+    }
+} else {
+    $dbTest = $service->testDatabaseConnection($cfg);
+}
+
+$appKeyEnv = trim((string) \App\Core\Env::get('APP_KEY', ''));
 
 $report = $service->createInstallationReport(
     config:          $cfg,
@@ -86,6 +106,7 @@ $report = $service->createInstallationReport(
         'Nginx Serverblock'  => $baseDir . '/storage/install/serviceanker-nginx.conf',
         'Systemd Worker'     => $baseDir . '/storage/install/serviceanker-worker.service',
     ],
+    appKey:          $appKeyEnv !== '' ? $appKeyEnv : null,
 );
 
 $written = $service->writeInstallationReport($report);

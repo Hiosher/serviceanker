@@ -187,7 +187,8 @@ try {
     $pdo = \App\Core\Database::createConnection($dbConfig);
 } catch (Throwable $e) {
     fwrite(STDERR, "[FEHLER] Datenbankverbindung fehlgeschlagen ({$driver}): " . $e->getMessage() . PHP_EOL);
-    if (!$envFound) {
+    $hasRuntimeEnv = $envFound || getenv('DB_HOST') !== false || getenv('DB_USERNAME') !== false || file_exists('/.dockerenv');
+    if (!$hasRuntimeEnv) {
         fwrite(STDERR, PHP_EOL . "⚠️  Hinweis: Die Konfigurationsdatei '.env' wurde nicht gefunden ({$envFile})." . PHP_EOL);
     } else {
         fwrite(STDERR, PHP_EOL . "ℹ️  Verwendete Verbindungsdaten:" . PHP_EOL);

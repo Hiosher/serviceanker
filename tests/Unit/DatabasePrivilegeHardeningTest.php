@@ -60,6 +60,7 @@ final class DatabasePrivilegeHardeningTest
         $this->testDeploymentEnvironmentDetectionAndDefaults();
         $this->testEnvironmentAwareGrantAndInstructionGeneration();
         $this->testCliEnvironmentFlagsAndOutput();
+        $this->testDeployScriptsLeastPrivilegeAndReadinessHardening();
 
         echo "✅ [OK] DatabasePrivilegeHardeningTest: Alle {$this->assertions} Assertions erfolgreich bestanden.\n";
     }
@@ -576,6 +577,42 @@ final class DatabasePrivilegeHardeningTest
         $this->assertFalse(str_contains($fileSql, '--- .env-Konfiguration ---'), 'SQL-Datei enthält keine Nicht-SQL-Texte');
         $this->assertStringContains('--- .env-Konfiguration ---', $out2);
         $this->assertStringContains('docker compose exec app php bin/migrate.php', $out2);
+    }
+
+    private function testDeployScriptsLeastPrivilegeAndReadinessHardening(): void
+    {
+        $root = dirname(__DIR__, 2);
+        $deploySh  = (string) file_get_contents($root . '/deploy.sh');
+        $deployPs1 = (string) file_get_contents($root . '/deploy.ps1');
+        $migratePhp = (string) file_get_contents($root . '/cli/migrate.php');
+        $reportPhp = (string) file_get_contents($root . '/cli/generate_install_report.php');
+
+        // deploy.sh: startet DB zuerst, provisioniert Least-Privilege in 2 Durchläufen (vor & nach Migration), prüft App-Readiness & Report-Sync
+        $this->assertStringContains('up -d db', $deploySh, 'deploy.sh muss den integrierten DB-Container zuerst starten.');
+        $this->assertStringContains('cli/generate_db_grants.php --driver=mysql --env=docker-local', $deploySh, 'deploy.sh muss Least-Privilege-Grants über cli/generate_db_grants.php provisionieren.');
+        $this->assertStringContains('apply_mysql_least_privilege_grants "run"', $deploySh, 'deploy.sh muss Least-Privilege-User vor dem App-Start anlegen (Pass 1).');
+        $this->assertStringContains('apply_mysql_least_privilege_grants "exec"', $deploySh, 'deploy.sh muss Tabellen-Grants nach Erst-Migrationen finalisieren (Pass 2).');
+        $this->assertStringContains('wait_for_app_ready', $deploySh, 'deploy.sh muss vor der Erfolgsmeldung auf die Web-App-Bereitschaft warten.');
+        $this->assertStringContains('http://127.0.0.1:8080/login', $deploySh, 'deploy.sh muss die Erreichbarkeit von /login im App-Container prüfen.');
+        $this->assertStringContains('DB_MIGRATION_USERNAME', $deploySh, 'deploy.sh muss vorkonfigurierte DB_MIGRATION_USERNAME-Konten erkennen.');
+        $this->assertStringContains('DB_AUDIT_READONLY_USERNAME', $deploySh, 'deploy.sh muss vorkonfigurierte DB_AUDIT_READONLY_USERNAME-Konten erkennen.');
+        $this->assertStringContains('cp app:/var/www/html/storage/install/installation_report.md', $deploySh, 'deploy.sh muss den Installationsbericht im Prod-Modus vom Container-Volume kopieren.');
+
+        // deploy.ps1: Parität zu deploy.sh
+        $this->assertStringContains('up -d db', $deployPs1, 'deploy.ps1 muss den integrierten DB-Container zuerst starten.');
+        $this->assertStringContains('cli/generate_db_grants.php --driver=mysql --env=docker-local', $deployPs1, 'deploy.ps1 muss Least-Privilege-Grants über cli/generate_db_grants.php provisionieren.');
+        $this->assertStringContains('Invoke-ApplyMysqlLeastPrivilegeGrants $composeFileArgs "run"', $deployPs1, 'deploy.ps1 muss Least-Privilege-User vor dem App-Start anlegen (Pass 1).');
+        $this->assertStringContains('Invoke-ApplyMysqlLeastPrivilegeGrants $composeFileArgs "exec"', $deployPs1, 'deploy.ps1 muss Tabellen-Grants nach Erst-Migrationen finalisieren (Pass 2).');
+        $this->assertStringContains('Wait-ForAppReady', $deployPs1, 'deploy.ps1 muss vor der Erfolgsmeldung auf die Web-App-Bereitschaft warten.');
+        $this->assertStringContains('http://127.0.0.1:8080/login', $deployPs1, 'deploy.ps1 muss die Erreichbarkeit von /login im App-Container prüfen.');
+
+        // cli/migrate.php: synchronisiert Revisor-SELECT auf audit_logs und behandelt FLUSH PRIVILEGES Best-Effort
+        $this->assertStringContains('DB_AUDIT_READONLY_USERNAME', $migratePhp, 'cli/migrate.php muss Revisor-SELECT-Grants auf audit_logs mit synchronisieren.');
+        $this->assertStringContains('GRANT SELECT ON `{$escapedDb}`.`audit_logs`', $migratePhp, 'cli/migrate.php muss SELECT auf audit_logs für den Revisor-User nachziehen.');
+
+        // cli/generate_install_report.php: trennt Runtime-Check & Migrator-DDL unter Least-Privilege und übernimmt APP_KEY aus ENV
+        $this->assertStringContains('Database::getMigrationConfig($dbDriver)', $reportPhp, 'cli/generate_install_report.php muss DDL-Prüfungen bei aktivem DB_MIGRATION_USERNAME über den Migrator ausführen.');
+        $this->assertStringContains("Env::get('APP_KEY'", $reportPhp, 'cli/generate_install_report.php muss APP_KEY im Container-Modus aus ENV übergeben.');
     }
 
     private function assertSame(mixed $expected, mixed $actual, string $message = ''): void

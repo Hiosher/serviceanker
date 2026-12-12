@@ -1055,7 +1055,7 @@ php bin/generate_db_grants.php --driver=sqlsrv --db=serviceanker --app-user=sa_a
 ```
 
 > [!TIP]
-> **Rückwärtskompatibilität:** Bleiben `DB_MIGRATION_USERNAME` und `DB_MIGRATION_PASSWORD` in `.env` leer, führt `bin/migrate.php` Schema-Migrationen transparent wie bisher über `DB_USERNAME` aus. Es entsteht kein Migrationszwang für bestehende Entwicklungs- oder Single-User-Umgebungen.
+> **Automatisches Docker-Provisioning & Rückwärtskompatibilität:** Sind `DB_MIGRATION_USERNAME`/`DB_MIGRATION_PASSWORD` (sowie optional `DB_AUDIT_READONLY_USERNAME`/`DB_AUDIT_READONLY_PASSWORD`) bereits vor dem Start in `.env` hinterlegt, legen `./deploy.sh` und `deploy.ps1` diese Least-Privilege-Benutzer beim Einsatz der integrierten Docker-MySQL-Datenbank automatisch in zwei Durchläufen an (vor dem App-Start für Migrationen und anschließend zur Finalisierung der Tabellen-Grants inkl. Append-Only-Schutz auf `audit_logs`) und prüfen die Erreichbarkeit der Web-App. Bleiben die Migrations-Variablen in `.env` leer, führt `bin/migrate.php` Schema-Migrationen transparent wie bisher über `DB_USERNAME` aus. Es entsteht kein Migrationszwang für bestehende Entwicklungs- oder Single-User-Umgebungen.
 
 ---
 

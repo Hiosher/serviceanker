@@ -69,7 +69,8 @@ try {
     $pdo = \App\Core\Database::getMigrationConnection($dbConfig);
 } catch (Throwable $e) {
     fwrite(STDERR, "❌ Datenbankverbindung fehlgeschlagen ({$driver}): " . $e->getMessage() . PHP_EOL);
-    if (!$envFound) {
+    $hasRuntimeEnv = $envFound || getenv('DB_HOST') !== false || getenv('DB_USERNAME') !== false || file_exists('/.dockerenv');
+    if (!$hasRuntimeEnv) {
         fwrite(STDERR, PHP_EOL . "⚠️  Hinweis: Die Konfigurationsdatei '.env' wurde nicht gefunden ({$envFile})." . PHP_EOL);
     } else {
         fwrite(STDERR, PHP_EOL . "ℹ️  Verwendete Verbindungsdaten:" . PHP_EOL);
@@ -217,10 +218,52 @@ if ($driver === 'mysql' && ($count > 0 || $forceSyncGrants)) {
                     $granted++;
                 }
             }
-            if ($granted > 0) {
-                $pdo->exec("FLUSH PRIVILEGES");
+            $auditUser = trim((string) \App\Core\Env::get('DB_AUDIT_READONLY_USERNAME', ''));
+            $auditGranted = 0;
+            if ($auditUser !== '' && $auditUser !== $user && $auditUser !== $runtimeUser) {
+                try {
+                    $auditTblStmt = $pdo->prepare("
+                        SELECT COUNT(*)
+                        FROM `information_schema`.`tables`
+                        WHERE `table_schema` = :db
+                          AND `table_name` = 'audit_logs'
+                    ");
+                    $auditTblStmt->execute([':db' => $db]);
+                    if ((int) $auditTblStmt->fetchColumn() > 0) {
+                        $auditHosts = [];
+                        try {
+                            $auditHostStmt = $pdo->prepare("SELECT `Host` FROM `mysql`.`user` WHERE `User` = :u");
+                            $auditHostStmt->execute([':u' => $auditUser]);
+                            $auditHosts = array_values(array_filter(array_map('strval', $auditHostStmt->fetchAll(PDO::FETCH_COLUMN) ?: [])));
+                        } catch (Throwable) {
+                            // Kein Lesezugriff auf mysql.user -> Fallback auf '%' bzw. DB_GRANT_HOST
+                        }
+                        if ($auditHosts === []) {
+                            $fallbackHost = trim((string) \App\Core\Env::get('DB_GRANT_HOST', '%'));
+                            $auditHosts = [$fallbackHost !== '' ? $fallbackHost : '%'];
+                        }
+                        $quotedAuditUser = $pdo->quote($auditUser);
+                        foreach ($auditHosts as $auditHost) {
+                            $quotedAuditHost = $pdo->quote($auditHost);
+                            $pdo->exec("GRANT SELECT ON `{$escapedDb}`.`audit_logs` TO {$quotedAuditUser}@{$quotedAuditHost}");
+                            $auditGranted++;
+                        }
+                    }
+                } catch (Throwable) {
+                    // Best-Effort: Revisor-User existiert ggf. noch nicht oder hat abweichenden Host
+                }
             }
-            echo "✅ OK ({$granted} Tabellen-Grants aktualisiert)." . PHP_EOL;
+
+            if ($granted > 0 || $auditGranted > 0) {
+                // GRANT wirkt in MySQL sofort; FLUSH PRIVILEGES erfordert globales RELOAD-Recht und bleibt daher Best-Effort.
+                try {
+                    $pdo->exec("FLUSH PRIVILEGES");
+                } catch (Throwable) {
+                    // Erwartet bei Least-Privilege-Migrations-Usern ohne globale RELOAD-Berechtigung
+                }
+            }
+            $auditSuffix = $auditGranted > 0 ? ", Revisor-SELECT auf audit_logs bestätigt" : "";
+            echo "✅ OK ({$granted} Tabellen-Grants aktualisiert{$auditSuffix})." . PHP_EOL;
         } catch (Throwable $grantErr) {
             echo "⚠️  Übersprungen (Migrations-User besitzt keine GRANT-Berechtigung)." . PHP_EOL;
             echo "   Hinweis: Falls neue Tabellen erstellt wurden, aktualisiere die Rechte einmalig als root via 'php cli/generate_db_grants.php'." . PHP_EOL;

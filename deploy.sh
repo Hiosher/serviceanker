@@ -4,6 +4,7 @@ set -eo pipefail
 ENV_FILE=".env"
 ENV_EXAMPLE=".env.example"
 ENV_APP_LOCALE="${APP_LOCALE:-}"
+ENV_SEED_TEST_DATA="${SEED_TEST_DATA:-}"
 
 echo "=================================================="
 echo "⚓ ServiceAnker – Zero-Touch Deployment & Setup"
@@ -255,7 +256,18 @@ if [ -t 0 ]; then
     read -r -p "Auswahl [1/2] (Standard: ${default_seed}): " seed_choice
     seed_choice="${seed_choice:-$default_seed}"
 else
-    if [ "$IS_DEV" = "true" ]; then
+    if [ -n "$ENV_SEED_TEST_DATA" ]; then
+        case "$(printf '%s' "$ENV_SEED_TEST_DATA" | tr '[:upper:]' '[:lower:]' | tr -d '[:space:]')" in
+            1|true|yes|on)
+                echo "-> Nicht-interaktiver Modus: Testdaten-Seeding aus Umgebungsvariable übernommen (SEED_TEST_DATA=true)."
+                seed_choice="2"
+                ;;
+            *)
+                echo "-> Nicht-interaktiver Modus: Basis-Seeding aus Umgebungsvariable übernommen (SEED_TEST_DATA=false)."
+                seed_choice="1"
+                ;;
+        esac
+    elif [ "$IS_DEV" = "true" ]; then
         echo "-> Nicht-interaktiver Modus (Entwicklung): Testdaten-Seeding aktiviert."
         seed_choice="2"
     else
@@ -313,9 +325,11 @@ if [ "$IS_DEV" = "true" ]; then
     check_and_configure_port "MAILPIT_UI_PORT" "Mailpit Web-UI" 8025
     check_and_configure_port "MAILPIT_SMTP_PORT" "Mailpit SMTP" 1025
 else
-    # Im Produktivbetrieb: MySQL an 127.0.0.1 binden
+    # Im Produktivbetrieb: MySQL an 127.0.0.1 binden (bei docker-compose.prod.yml gar nicht am Host veröffentlicht)
     set_env_var "DB_BIND_IP" "127.0.0.1"
-    check_and_configure_port "DB_EXTERNAL_PORT" "MySQL lokal (127.0.0.1)" 3306
+    if [ ! -f "docker-compose.prod.yml" ]; then
+        check_and_configure_port "DB_EXTERNAL_PORT" "MySQL lokal (127.0.0.1)" 3306
+    fi
 fi
 echo "✅ Alle benötigten Ports sind frei und konfiguriert."
 
@@ -490,61 +504,271 @@ else
 fi
 
 # ---------------------------------------------------------
-# SCHRITT 4: Docker Compose starten
+# SCHRITT 4: Docker Compose starten, DB-Härtung & Readiness-Check
 # ---------------------------------------------------------
+is_placeholder_secret() {
+    local val="$1"
+    if [ -z "$val" ] || [ "$val" = "secret_password" ] || [ "$val" = "root_secret" ]; then
+        return 0
+    fi
+    case "$val" in
+        StarkesPasswort_*) return 0 ;;
+    esac
+    return 1
+}
+
+sql_escape_literal() {
+    local val="$1"
+    val=${val//\\/\\\\}
+    val=${val//\'/\'\'}
+    printf '%s' "$val"
+}
+
+wait_for_db_ready() {
+    echo "⏳ Warte auf Datenbank-Bereitschaft (serviceanker_db)..."
+    local i status
+    for i in $(seq 1 60); do
+        status=$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' serviceanker_db 2>/dev/null || echo "starting")
+        if [ "$status" = "healthy" ]; then
+            return 0
+        fi
+        if [ "$status" = "exited" ] || [ "$status" = "dead" ] || [ "$status" = "unhealthy" ]; then
+            return 1
+        fi
+        sleep 1
+    done
+    return 1
+}
+
+find_working_root_password() {
+    local candidate
+    for candidate in "$@"; do
+        if [ -n "$candidate" ] && docker compose "${COMPOSE_ARGS[@]}" exec -T -e MYSQL_PWD="$candidate" db mysql -u root -e "SELECT 1;" >/dev/null 2>&1; then
+            printf '%s' "$candidate"
+            return 0
+        fi
+    done
+    return 1
+}
+
+apply_mysql_least_privilege_grants() {
+    local mode="$1"
+    local root_pw="$2"
+    shift 2
+    if [ "$mode" = "exec" ]; then
+        docker compose "${COMPOSE_ARGS[@]}" exec -T app php \
+            cli/generate_db_grants.php --driver=mysql --env=docker-local "$@" \
+            | docker compose "${COMPOSE_ARGS[@]}" exec -T -e MYSQL_PWD="$root_pw" db mysql -u root >/dev/null
+    else
+        docker compose "${COMPOSE_ARGS[@]}" run --rm -T --no-deps --entrypoint php app \
+            cli/generate_db_grants.php --driver=mysql --env=docker-local "$@" \
+            | docker compose "${COMPOSE_ARGS[@]}" exec -T -e MYSQL_PWD="$root_pw" db mysql -u root >/dev/null
+    fi
+}
+
+wait_for_app_ready() {
+    echo "⏳ Warte auf Start, Migrationen und Erreichbarkeit der Web-App (serviceanker_app)..."
+    local i state restarts http_code
+    for i in $(seq 1 45); do
+        state=$(docker inspect -f '{{.State.Status}}' serviceanker_app 2>/dev/null || echo "unknown")
+        restarts=$(docker inspect -f '{{.RestartCount}}' serviceanker_app 2>/dev/null || echo "0")
+
+        if [ "$state" = "restarting" ] || [ "$state" = "exited" ] || [ "$state" = "dead" ] || [ "${restarts:-0}" -gt 0 ]; then
+            echo ""
+            echo "❌ Fehler: Container 'serviceanker_app' wurde unerwartet beendet (Status: ${state}, Restarts: ${restarts})." >&2
+            echo "📋 Letzte Protokollausgaben (serviceanker_app):" >&2
+            docker compose "${COMPOSE_ARGS[@]}" logs --tail=40 app >&2 || true
+            return 1
+        fi
+
+        if [ "$state" = "running" ]; then
+            http_code=$(docker compose "${COMPOSE_ARGS[@]}" exec -T app curl -sS -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/login 2>/dev/null || true)
+            if [[ "$http_code" =~ ^[23][0-9][0-9]$ ]]; then
+                return 0
+            fi
+            if [[ "$http_code" =~ ^5[0-9][0-9]$ ]]; then
+                echo ""
+                echo "❌ Fehler: Web-App antwortet mit HTTP ${http_code} auf /login." >&2
+                echo "📋 Letzte Protokollausgaben (serviceanker_app):" >&2
+                docker compose "${COMPOSE_ARGS[@]}" logs --tail=40 app >&2 || true
+                return 1
+            fi
+        fi
+
+        sleep 2
+    done
+
+    echo ""
+    echo "❌ Fehler: Web-App war innerhalb von 90 Sekunden nicht erreichbar." >&2
+    echo "📋 Letzte Protokollausgaben (serviceanker_app):" >&2
+    docker compose "${COMPOSE_ARGS[@]}" logs --tail=40 app >&2 || true
+    return 1
+}
+
 COMPOSE_ARGS=()
+COMPOSE_CMD_HINT="docker compose"
 if [ "$IS_DEV" != "true" ] && [ -f "docker-compose.prod.yml" ]; then
     COMPOSE_ARGS=(-f docker-compose.yml -f docker-compose.prod.yml)
+    COMPOSE_CMD_HINT="docker compose -f docker-compose.yml -f docker-compose.prod.yml"
     echo ""
     echo "🚀 [4/4] Starte gehärteten Produktions-Stack (docker-compose.yml + docker-compose.prod.yml)..."
 else
     echo ""
     echo "🚀 [4/4] Starte Container mit Docker Compose..."
 fi
-docker compose "${COMPOSE_ARGS[@]}" down --remove-orphans >/dev/null 2>&1 || true
-docker compose "${COMPOSE_ARGS[@]}" up -d --build
 
-# 4.1 Falls das Passwort geändert wurde, mit bestehendem MySQL-Datenvolumen synchronisieren
-if [ "$PASSWORD_CHANGED" = "true" ] && [ "${db_choice:-1}" = "1" ]; then
-    echo "⏳ Warte auf Datenbank-Bereitschaft zur Passwort-Prüfung..."
-    for i in $(seq 1 30); do
-        if docker compose "${COMPOSE_ARGS[@]}" exec -T -e MYSQL_PWD="${NEW_ROOT_PASSWORD}" db mysqladmin ping -h localhost -u root >/dev/null 2>&1 || \
-           docker compose "${COMPOSE_ARGS[@]}" exec -T -e MYSQL_PWD="${OLD_ROOT_PASSWORD}" db mysqladmin ping -h localhost -u root >/dev/null 2>&1 || \
-           docker compose "${COMPOSE_ARGS[@]}" exec -T -e MYSQL_PWD="root_secret" db mysqladmin ping -h localhost -u root >/dev/null 2>&1; then
-            break
+DB_NAME=$(get_env_var "DB_DATABASE" "serviceanker")
+DB_USER=$(get_env_var "DB_USERNAME" "serviceanker_user")
+DB_PASS=$(get_env_var "DB_PASSWORD" "secret_password")
+DB_ROOT_PASS=$(get_env_var "DB_ROOT_PASSWORD" "root_secret")
+DB_MIG_USER=$(get_env_var "DB_MIGRATION_USERNAME" "")
+DB_MIG_PASS=$(get_env_var "DB_MIGRATION_PASSWORD" "")
+DB_AUD_USER=$(get_env_var "DB_AUDIT_READONLY_USERNAME" "")
+DB_AUD_PASS=$(get_env_var "DB_AUDIT_READONLY_PASSWORD" "")
+
+HAS_LP_MIGRATOR=false
+HAS_LP_AUDITOR=false
+GRANT_EXTRA_ARGS=(--no-auditor)
+
+if [ "${db_choice:-1}" = "1" ]; then
+    if [ -n "$DB_MIG_USER" ] && [ "$DB_MIG_USER" != "$DB_USER" ]; then
+        if is_placeholder_secret "$DB_MIG_PASS"; then
+            echo "❌ Fehler: DB_MIGRATION_USERNAME='${DB_MIG_USER}' ist in ${ENV_FILE} gesetzt, aber DB_MIGRATION_PASSWORD fehlt oder ist ein Platzhalter." >&2
+            exit 1
         fi
-        sleep 1
-    done
-
-    # Prüfen ob MySQL das neue Passwort akzeptiert oder noch das alte hat
-    CHECK_USER=$(get_env_var "DB_USERNAME" "serviceanker_user")
-    SAFE_SQL_USER=${CHECK_USER//\\/\\\\}
-    SAFE_SQL_USER=${SAFE_SQL_USER//\'/\'\'}
-    SAFE_SQL_PW=${NEW_DB_PASSWORD//\\/\\\\}
-    SAFE_SQL_PW=${SAFE_SQL_PW//\'/\'\'}
-    SAFE_SQL_ROOT_PW=${NEW_ROOT_PASSWORD//\\/\\\\}
-    SAFE_SQL_ROOT_PW=${SAFE_SQL_ROOT_PW//\'/\'\'}
-    if ! docker compose "${COMPOSE_ARGS[@]}" exec -T -e MYSQL_PWD="$NEW_DB_PASSWORD" db mysql -u "$CHECK_USER" -e "SELECT 1;" >/dev/null 2>&1; then
-        echo "🔄 Bestehendes MySQL-Datenvolumen erkannt. Synchronisiere Benutzer-Passwort..."
-        SYNC_OK=false
-        for r_pw in "${OLD_ROOT_PASSWORD}" "root_secret" "${OLD_DB_PASSWORD}_root" "${NEW_ROOT_PASSWORD}"; do
-            if [ -n "$r_pw" ] && printf "ALTER USER '%s'@'%%' IDENTIFIED BY '%s'; ALTER USER 'root'@'%%' IDENTIFIED BY '%s'; ALTER USER 'root'@'localhost' IDENTIFIED BY '%s'; FLUSH PRIVILEGES;\n" "$SAFE_SQL_USER" "$SAFE_SQL_PW" "$SAFE_SQL_ROOT_PW" "$SAFE_SQL_ROOT_PW" | docker compose "${COMPOSE_ARGS[@]}" exec -T -e MYSQL_PWD="$r_pw" db mysql -u root >/dev/null 2>&1; then
-                SYNC_OK=true
-                echo "✅ Datenbank-Passwörter im bestehenden MySQL-Volumen erfolgreich synchronisiert."
-                break
-            fi
-        done
-
-        if [ "$SYNC_OK" = "true" ]; then
-            echo "🔄 Starte Anwendungs-Container neu..."
-            docker compose "${COMPOSE_ARGS[@]}" restart app worker >/dev/null 2>&1 || true
-        else
-            echo "⚠️  Automatischer Abgleich fehlgeschlagen. Bitte altes Root-Passwort manuell prüfen."
+        HAS_LP_MIGRATOR=true
+    fi
+    if [ -n "$DB_AUD_USER" ]; then
+        if is_placeholder_secret "$DB_AUD_PASS"; then
+            echo "❌ Fehler: DB_AUDIT_READONLY_USERNAME='${DB_AUD_USER}' ist in ${ENV_FILE} gesetzt, aber DB_AUDIT_READONLY_PASSWORD fehlt oder ist ein Platzhalter." >&2
+            exit 1
         fi
+        HAS_LP_AUDITOR=true
+        GRANT_EXTRA_ARGS=()
     fi
 fi
 
-# 4.2 Idempotentes Seeding explizit mit gewählter Initialsprache sicherstellen
+docker compose "${COMPOSE_ARGS[@]}" down --remove-orphans >/dev/null 2>&1 || true
+
+ACTIVE_ROOT_PW=""
+LP_APPLIED=false
+
+if [ "${db_choice:-1}" = "1" ]; then
+    # 4.1 Images bauen und MySQL zuerst starten, damit Zugangsdaten & Least-Privilege-User vor dem App-Start existieren
+    docker compose "${COMPOSE_ARGS[@]}" build
+    docker compose "${COMPOSE_ARGS[@]}" up -d db
+
+    if ! wait_for_db_ready; then
+        echo "❌ Fehler: Datenbank-Container 'serviceanker_db' ist nicht bereit." >&2
+        docker compose "${COMPOSE_ARGS[@]}" logs --tail=30 db >&2 || true
+        exit 1
+    fi
+
+    ACTIVE_ROOT_PW=$(find_working_root_password "$DB_ROOT_PASS" "$OLD_ROOT_PASSWORD" "$NEW_ROOT_PASSWORD" "root_secret" "${OLD_DB_PASSWORD}_root" || true)
+
+    # 4.2 Zugangsdaten gegen das MySQL-Volumen prüfen & bei Bedarf synchronisieren
+    NEED_DB_SYNC=false
+    if [ "$PASSWORD_CHANGED" = "true" ]; then
+        NEED_DB_SYNC=true
+    elif ! docker compose "${COMPOSE_ARGS[@]}" exec -T -e MYSQL_PWD="$DB_PASS" db mysql -u "$DB_USER" -e "SELECT 1;" >/dev/null 2>&1; then
+        NEED_DB_SYNC=true
+    fi
+
+    if [ "$NEED_DB_SYNC" = "true" ]; then
+        if [ -n "$ACTIVE_ROOT_PW" ]; then
+            echo "🔄 Synchronisiere Datenbank-Zugangsdaten im MySQL-Volumen..."
+            SAFE_SQL_DB=${DB_NAME//\`/\`\`}
+            SAFE_SQL_USER=$(sql_escape_literal "$DB_USER")
+            SAFE_SQL_PW=$(sql_escape_literal "$DB_PASS")
+            SAFE_SQL_ROOT_PW=$(sql_escape_literal "$DB_ROOT_PASS")
+            SYNC_SQL="CREATE DATABASE IF NOT EXISTS \`${SAFE_SQL_DB}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci; CREATE USER IF NOT EXISTS '${SAFE_SQL_USER}'@'%' IDENTIFIED BY '${SAFE_SQL_PW}'; ALTER USER '${SAFE_SQL_USER}'@'%' IDENTIFIED BY '${SAFE_SQL_PW}';"
+            if [ "$HAS_LP_MIGRATOR" != "true" ]; then
+                SYNC_SQL="${SYNC_SQL} GRANT ALL PRIVILEGES ON \`${SAFE_SQL_DB}\`.* TO '${SAFE_SQL_USER}'@'%';"
+            fi
+            SYNC_SQL="${SYNC_SQL} ALTER USER 'root'@'%' IDENTIFIED BY '${SAFE_SQL_ROOT_PW}'; ALTER USER 'root'@'localhost' IDENTIFIED BY '${SAFE_SQL_ROOT_PW}'; FLUSH PRIVILEGES;"
+            if printf '%s\n' "$SYNC_SQL" | docker compose "${COMPOSE_ARGS[@]}" exec -T -e MYSQL_PWD="$ACTIVE_ROOT_PW" db mysql -u root >/dev/null 2>&1; then
+                ACTIVE_ROOT_PW="$DB_ROOT_PASS"
+                echo "✅ Datenbank-Passwörter im MySQL-Volumen erfolgreich synchronisiert."
+            else
+                echo "❌ Fehler: Automatischer Passwort-Abgleich gegen das MySQL-Volumen fehlgeschlagen." >&2
+                exit 1
+            fi
+        else
+            echo "" >&2
+            echo "❌ Fehler: Anmeldung an der integrierten MySQL-Datenbank fehlgeschlagen!" >&2
+            echo "   Ein bestehendes Docker-Volume (db_data) enthält andere Zugangsdaten als in ${ENV_FILE}." >&2
+            echo "   Lösungswege:" >&2
+            echo "   • Für eine komplette Neuinstallation (löscht alte DB-Daten):" >&2
+            echo "     ${COMPOSE_CMD_HINT} down -v && ./deploy.sh" >&2
+            echo "   • Zum Erhalt bestehender Daten: DB_PASSWORD / DB_ROOT_PASSWORD in ${ENV_FILE} an das Volume anpassen." >&2
+            exit 1
+        fi
+    fi
+
+    # 4.3 Least-Privilege-Benutzer aus .env vor dem App-Start anlegen (Pass 1: Migration-User, Runtime-User, optional Revisor)
+    if [ "$HAS_LP_MIGRATOR" = "true" ]; then
+        LP_DESC="Migration: ${DB_MIG_USER}, Runtime: ${DB_USER}"
+        if [ "$HAS_LP_AUDITOR" = "true" ]; then
+            LP_DESC="${LP_DESC}, Revisor: ${DB_AUD_USER}"
+        fi
+        if [ -n "$ACTIVE_ROOT_PW" ]; then
+            echo "🔐 Provisioniere Least-Privilege-Datenbankbenutzer aus ${ENV_FILE} (${LP_DESC})..."
+            if ! apply_mysql_least_privilege_grants "run" "$ACTIVE_ROOT_PW" "${GRANT_EXTRA_ARGS[@]}"; then
+                echo "❌ Fehler: Anlegen der Least-Privilege-Benutzer über cli/generate_db_grants.php fehlgeschlagen." >&2
+                exit 1
+            fi
+            if ! docker compose "${COMPOSE_ARGS[@]}" exec -T -e MYSQL_PWD="$DB_MIG_PASS" db mysql -u "$DB_MIG_USER" -e "SELECT 1;" >/dev/null 2>&1; then
+                echo "❌ Fehler: Anmeldung des Migrations-Users '${DB_MIG_USER}' nach Provisionierung fehlgeschlagen." >&2
+                exit 1
+            fi
+            LP_APPLIED=true
+            echo "✅ Least-Privilege-Datenbankbenutzer erfolgreich angelegt."
+        elif docker compose "${COMPOSE_ARGS[@]}" exec -T -e MYSQL_PWD="$DB_MIG_PASS" db mysql -u "$DB_MIG_USER" -e "SELECT 1;" >/dev/null 2>&1; then
+            echo "ℹ️  Migrations-User '${DB_MIG_USER}' ist bereits aktiv (ohne Root-Abgleich)."
+        else
+            echo "❌ Fehler: DB_MIGRATION_USERNAME='${DB_MIG_USER}' ist gesetzt, konnte aber ohne gültiges DB_ROOT_PASSWORD nicht angelegt werden." >&2
+            exit 1
+        fi
+    fi
+
+    # 4.4 Web-App, Worker (und ggf. Mailpit) starten
+    docker compose "${COMPOSE_ARGS[@]}" up -d
+else
+    docker compose "${COMPOSE_ARGS[@]}" up -d --build
+fi
+
+# 4.5 Warten, bis Migrationen & Apache im App-Container stabil laufen
+if ! wait_for_app_ready; then
+    exit 1
+fi
+
+# 4.6 Least-Privilege Pass 2: Nach Erst-Migrationen Tabellen-Grants (UPDATE/DELETE außer audit_logs & Revisor-SELECT) finalisieren
+if [ "$LP_APPLIED" = "true" ] && [ -n "$ACTIVE_ROOT_PW" ]; then
+    echo "🔐 Finalisiere Tabellen-Grants & Audit-Trail-Härtung (audit_logs strikt Append-Only)..."
+    if ! apply_mysql_least_privilege_grants "exec" "$ACTIVE_ROOT_PW" "${GRANT_EXTRA_ARGS[@]}"; then
+        echo "❌ Fehler: Finalisierung der Least-Privilege-Tabellen-Grants fehlgeschlagen." >&2
+        exit 1
+    fi
+    if [ "$HAS_LP_AUDITOR" = "true" ]; then
+        if ! docker compose "${COMPOSE_ARGS[@]}" exec -T -e MYSQL_PWD="$DB_AUD_PASS" db mysql -u "$DB_AUD_USER" "$DB_NAME" -e "SELECT COUNT(*) FROM audit_logs;" >/dev/null 2>&1; then
+            echo "⚠️  Hinweis: Revisor-Lesezugriff für '${DB_AUD_USER}' auf audit_logs konnte nicht bestätigt werden." >&2
+        fi
+    fi
+    echo "✅ Least-Privilege-Rechte aktiv (Runtime ohne DDL, audit_logs Append-Only)."
+elif [ "${db_choice:-1}" = "1" ] && [ "$HAS_LP_AUDITOR" = "true" ] && [ -n "$ACTIVE_ROOT_PW" ]; then
+    echo "🔐 Provisioniere Read-Only Revisor-User '${DB_AUD_USER}' auf audit_logs..."
+    SAFE_SQL_DB=${DB_NAME//\`/\`\`}
+    SAFE_SQL_AUD_USER=$(sql_escape_literal "$DB_AUD_USER")
+    SAFE_SQL_AUD_PW=$(sql_escape_literal "$DB_AUD_PASS")
+    AUD_SQL="CREATE USER IF NOT EXISTS '${SAFE_SQL_AUD_USER}'@'%' IDENTIFIED BY '${SAFE_SQL_AUD_PW}'; ALTER USER '${SAFE_SQL_AUD_USER}'@'%' IDENTIFIED BY '${SAFE_SQL_AUD_PW}'; REVOKE ALL PRIVILEGES, GRANT OPTION FROM '${SAFE_SQL_AUD_USER}'@'%'; GRANT SELECT ON \`${SAFE_SQL_DB}\`.\`audit_logs\` TO '${SAFE_SQL_AUD_USER}'@'%'; FLUSH PRIVILEGES;"
+    if printf '%s\n' "$AUD_SQL" | docker compose "${COMPOSE_ARGS[@]}" exec -T -e MYSQL_PWD="$ACTIVE_ROOT_PW" db mysql -u root >/dev/null 2>&1; then
+        echo "✅ Revisor-User '${DB_AUD_USER}' erfolgreich eingerichtet."
+    else
+        echo "⚠️  Hinweis: Revisor-User '${DB_AUD_USER}' konnte nicht automatisch eingerichtet werden." >&2
+    fi
+fi
+
+# 4.7 Idempotentes Seeding explizit mit gewählter Initialsprache sicherstellen (erst nach erfolgreicher Migration)
 AUTO_SEED_VAL=$(get_env_var "AUTO_SEED" "true")
 if [ "$AUTO_SEED_VAL" = "true" ]; then
     SEED_FLAG="--core-only"
@@ -552,14 +776,14 @@ if [ "$AUTO_SEED_VAL" = "true" ]; then
         SEED_FLAG="--with-test-data"
     fi
     echo "🌱 Synchronisiere Stammdaten & Initialsprache (--locale=${APP_LOCALE})..."
-    docker compose "${COMPOSE_ARGS[@]}" exec -T app php database/seeds/seed.php "$SEED_FLAG" --locale="$APP_LOCALE" >/dev/null 2>&1 || true
+    if ! docker compose "${COMPOSE_ARGS[@]}" exec -T app php cli/seed.php "$SEED_FLAG" --locale="$APP_LOCALE" >/dev/null; then
+        echo "⚠️  Hinweis: Stammdaten-Seeding meldete einen Fehler. Prüfe Details via '${COMPOSE_CMD_HINT} exec app php cli/seed.php ${SEED_FLAG} --locale=${APP_LOCALE}'." >&2
+    fi
 fi
 
 APP_P=$(get_env_var "APP_PORT" "8080")
 MAIL_P=$(get_env_var "MAILPIT_UI_PORT" "8025")
 DB_P=$(get_env_var "DB_EXTERNAL_PORT" "3306")
-DB_USER=$(get_env_var "DB_USERNAME" "serviceanker_user")
-DB_NAME=$(get_env_var "DB_DATABASE" "serviceanker")
 
 echo ""
 echo "=================================================="
@@ -578,11 +802,26 @@ else
     echo "🗄️  MySQL:          Nur intern im Docker-Netzwerk (nicht am Host veröffentlicht)"
 fi
 
-# Automatischen Installationsbericht erzeugen
+if [ "$LP_APPLIED" = "true" ]; then
+    if [ "$HAS_LP_AUDITOR" = "true" ]; then
+        echo "🔐 DB-Härtung:     Stufe C (Least-Privilege + Revisor: ${DB_USER} / ${DB_MIG_USER} / ${DB_AUD_USER})"
+    else
+        echo "🔐 DB-Härtung:     Stufe B (Least-Privilege: ${DB_USER} / ${DB_MIG_USER})"
+    fi
+fi
+
+# Automatischen Installationsbericht im laufenden App-Container erzeugen & im Prod-Modus auf Host synchronisieren
 echo ""
 echo "📄 Erstelle automatischen Installationsbericht..."
-docker compose "${COMPOSE_ARGS[@]}" exec -T app php cli/generate_install_report.php --type=docker --quiet 2>/dev/null || \
-    php cli/generate_install_report.php --type=docker --quiet 2>/dev/null || true
+if docker compose "${COMPOSE_ARGS[@]}" exec -T app php cli/generate_install_report.php --type=docker --quiet; then
+    if [ "$IS_DEV" != "true" ] && [ -f "docker-compose.prod.yml" ]; then
+        mkdir -p storage/install
+        docker compose "${COMPOSE_ARGS[@]}" cp app:/var/www/html/storage/install/installation_report.md storage/install/installation_report.md >/dev/null 2>&1 || true
+        docker compose "${COMPOSE_ARGS[@]}" cp app:/var/www/html/storage/install/installation_report.json storage/install/installation_report.json >/dev/null 2>&1 || true
+    fi
+else
+    echo "⚠️  Hinweis: Installationsbericht konnte im App-Container nicht erstellt werden." >&2
+fi
 
 if [ -f "storage/install/installation_report.md" ]; then
     echo "✅ Installationsbericht abgelegt unter:"

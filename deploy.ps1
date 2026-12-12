@@ -316,7 +316,9 @@ if ($isDev) {
     Check-Port "MAILPIT_SMTP_PORT" "Mailpit SMTP" 1025
 } else {
     Set-EnvVar "DB_BIND_IP" "127.0.0.1"
-    Check-Port "DB_EXTERNAL_PORT" "MySQL lokal (127.0.0.1)" 3306
+    if (-not (Test-Path "docker-compose.prod.yml")) {
+        Check-Port "DB_EXTERNAL_PORT" "MySQL lokal (127.0.0.1)" 3306
+    }
 }
 Write-Host "[OK] Alle benötigten Ports sind frei und vorkonfiguriert." -ForegroundColor Green
 
@@ -491,11 +493,162 @@ if (-not $dockerRunning) {
     exit 1
 }
 
-# 4.3 Container bereinigen & neu starten (im Produktivbetrieb zwingend mit docker-compose.prod.yml)
+# 4.3 Hilfsfunktionen für DB-Härtung & Readiness-Prüfung
+function Test-IsPlaceholderSecret([string]$val) {
+    if ([string]::IsNullOrWhiteSpace($val)) { return $true }
+    if ($val -eq "secret_password" -or $val -eq "root_secret") { return $true }
+    if ($val.StartsWith("StarkesPasswort_")) { return $true }
+    return $false
+}
+
+function ConvertTo-MysqlLiteral([string]$val) {
+    return $val.Replace('\', '\\').Replace("'", "''")
+}
+
+function Wait-ForDbReady {
+    Write-Host "Warte auf Datenbank-Bereitschaft (serviceanker_db)..." -ForegroundColor Cyan
+    for ($i = 0; $i -lt 60; $i++) {
+        $status = & {
+            $ErrorActionPreference = "Continue"
+            docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' serviceanker_db 2>$null
+        }
+        $status = if ($status) { ($status | Out-String).Trim() } else { "starting" }
+        if ($status -eq "healthy") {
+            return $true
+        }
+        if ($status -in @("exited", "dead", "unhealthy")) {
+            return $false
+        }
+        Start-Sleep -Seconds 1
+    }
+    return $false
+}
+
+function Find-WorkingRootPassword([string[]]$ComposeArgs, [string[]]$Candidates) {
+    foreach ($cand in $Candidates) {
+        if (-not [string]::IsNullOrWhiteSpace($cand)) {
+            $ok = & {
+                $ErrorActionPreference = "Continue"
+                docker compose @ComposeArgs exec -T -e "MYSQL_PWD=$cand" db mysql -u root -e "SELECT 1;" 2>&1 | Out-Null
+                return ($LASTEXITCODE -eq 0)
+            }
+            if ($ok) {
+                return $cand
+            }
+        }
+    }
+    return ""
+}
+
+function Invoke-ApplyMysqlLeastPrivilegeGrants([string[]]$ComposeArgs, [string]$Mode, [string]$RootPw, [string[]]$ExtraArgs) {
+    $genOutput = & {
+        $ErrorActionPreference = "Continue"
+        if ($Mode -eq "exec") {
+            docker compose @ComposeArgs exec -T app php cli/generate_db_grants.php --driver=mysql --env=docker-local @ExtraArgs 2>$null
+        } else {
+            docker compose @ComposeArgs run --rm -T --no-deps --entrypoint php app cli/generate_db_grants.php --driver=mysql --env=docker-local @ExtraArgs 2>$null
+        }
+    }
+    if ($LASTEXITCODE -ne 0 -or -not $genOutput) {
+        return $false
+    }
+    $sqlPayload = ($genOutput -join "`n") + "`n"
+    $applied = & {
+        $ErrorActionPreference = "Continue"
+        $sqlPayload | docker compose @ComposeArgs exec -T -e "MYSQL_PWD=$RootPw" db mysql -u root 2>&1 | Out-Null
+        return ($LASTEXITCODE -eq 0)
+    }
+    return $applied
+}
+
+function Wait-ForAppReady([string[]]$ComposeArgs) {
+    Write-Host "Warte auf Start, Migrationen und Erreichbarkeit der Web-App (serviceanker_app)..." -ForegroundColor Cyan
+    for ($i = 0; $i -lt 45; $i++) {
+        $state = & {
+            $ErrorActionPreference = "Continue"
+            docker inspect -f '{{.State.Status}}' serviceanker_app 2>$null
+        }
+        $restartsRaw = & {
+            $ErrorActionPreference = "Continue"
+            docker inspect -f '{{.RestartCount}}' serviceanker_app 2>$null
+        }
+        $state = if ($state) { ($state | Out-String).Trim() } else { "unknown" }
+        $restarts = 0
+        if ($restartsRaw) { [int]::TryParse(($restartsRaw | Out-String).Trim(), [ref]$restarts) | Out-Null }
+
+        if ($state -in @("restarting", "exited", "dead") -or $restarts -gt 0) {
+            Write-Host ""
+            Write-Host "[FEHLER] Container 'serviceanker_app' wurde unerwartet beendet (Status: $state, Restarts: $restarts)." -ForegroundColor Red
+            Write-Host "Letzte Protokollausgaben (serviceanker_app):" -ForegroundColor Yellow
+            & { $ErrorActionPreference = "Continue"; docker compose @ComposeArgs logs --tail=40 app }
+            return $false
+        }
+
+        if ($state -eq "running") {
+            $httpCode = & {
+                $ErrorActionPreference = "Continue"
+                docker compose @ComposeArgs exec -T app curl -sS -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/login 2>$null
+            }
+            $httpCode = if ($httpCode) { ($httpCode | Out-String).Trim() } else { "" }
+            if ($httpCode -match '^[23]\d\d$') {
+                return $true
+            }
+            if ($httpCode -match '^5\d\d$') {
+                Write-Host ""
+                Write-Host "[FEHLER] Web-App antwortet mit HTTP $httpCode auf /login." -ForegroundColor Red
+                Write-Host "Letzte Protokollausgaben (serviceanker_app):" -ForegroundColor Yellow
+                & { $ErrorActionPreference = "Continue"; docker compose @ComposeArgs logs --tail=40 app }
+                return $false
+            }
+        }
+        Start-Sleep -Seconds 2
+    }
+
+    Write-Host ""
+    Write-Host "[FEHLER] Web-App war innerhalb von 90 Sekunden nicht erreichbar." -ForegroundColor Red
+    Write-Host "Letzte Protokollausgaben (serviceanker_app):" -ForegroundColor Yellow
+    & { $ErrorActionPreference = "Continue"; docker compose @ComposeArgs logs --tail=40 app }
+    return $false
+}
+
+# 4.4 Container bereinigen & neu starten (im Produktivbetrieb zwingend mit docker-compose.prod.yml)
 $composeFileArgs = @()
+$composeCmdHint = "docker compose"
 if ((-not $isDev) -and (Test-Path "docker-compose.prod.yml")) {
     $composeFileArgs = @("-f", "docker-compose.yml", "-f", "docker-compose.prod.yml")
+    $composeCmdHint = "docker compose -f docker-compose.yml -f docker-compose.prod.yml"
     Write-Host "Starte gehärteten Produktions-Stack (docker-compose.yml + docker-compose.prod.yml)..." -ForegroundColor Cyan
+}
+
+$dbName = Get-EnvVar "DB_DATABASE" "serviceanker"
+$dbUser = Get-EnvVar "DB_USERNAME" "serviceanker_user"
+$dbPass = Get-EnvVar "DB_PASSWORD" "secret_password"
+$dbRootPass = Get-EnvVar "DB_ROOT_PASSWORD" "root_secret"
+$dbMigUser = Get-EnvVar "DB_MIGRATION_USERNAME" ""
+$dbMigPass = Get-EnvVar "DB_MIGRATION_PASSWORD" ""
+$dbAudUser = Get-EnvVar "DB_AUDIT_READONLY_USERNAME" ""
+$dbAudPass = Get-EnvVar "DB_AUDIT_READONLY_PASSWORD" ""
+
+$hasLpMigrator = $false
+$hasLpAuditor = $false
+$grantExtraArgs = @("--no-auditor")
+
+if ($dbChoice -eq "1") {
+    if ((-not [string]::IsNullOrWhiteSpace($dbMigUser)) -and ($dbMigUser -ne $dbUser)) {
+        if (Test-IsPlaceholderSecret $dbMigPass) {
+            Write-Host "[FEHLER] DB_MIGRATION_USERNAME='$dbMigUser' ist in .env gesetzt, aber DB_MIGRATION_PASSWORD fehlt oder ist ein Platzhalter." -ForegroundColor Red
+            exit 1
+        }
+        $hasLpMigrator = $true
+    }
+    if (-not [string]::IsNullOrWhiteSpace($dbAudUser)) {
+        if (Test-IsPlaceholderSecret $dbAudPass) {
+            Write-Host "[FEHLER] DB_AUDIT_READONLY_USERNAME='$dbAudUser' ist in .env gesetzt, aber DB_AUDIT_READONLY_PASSWORD fehlt oder ist ein Platzhalter." -ForegroundColor Red
+            exit 1
+        }
+        $hasLpAuditor = $true
+        $grantExtraArgs = @()
+    }
 }
 
 $tempOut = [System.IO.Path]::GetTempFileName()
@@ -510,63 +663,201 @@ try {
     Remove-Item $tempOut, $tempErr -ErrorAction SilentlyContinue
 }
 
-# Container bauen und im Hintergrund starten (Ausgabe für Anwender sichtbar)
-& {
-    $ErrorActionPreference = "Continue"
-    docker compose @composeFileArgs up -d --build
-}
+$activeRootPw = ""
+$lpApplied = $false
 
-if ($LASTEXITCODE -ne 0) {
-    Write-Host ""
-    Write-Host "[FEHLER] Fehler beim Ausführen von 'docker compose up' (Exit-Code: $LASTEXITCODE)!" -ForegroundColor Red
-    exit 1
-}
-
-# Passwort im bestehenden Datenvolumen synchronisieren falls geändert
-if ($script:PasswordChanged -and ($dbChoice -eq "1")) {
-    Write-Host "Warte auf Datenbank-Bereitschaft zur Passwort-Prüfung..." -ForegroundColor Cyan
-    Start-Sleep -Seconds 5
-    $checkUser = Get-EnvVar "DB_USERNAME" "serviceanker_user"
-    $testLogin = docker compose @composeFileArgs exec -T -e "MYSQL_PWD=$($script:NewDbPassword)" db mysql -u $checkUser -e "SELECT 1;" 2>&1
+if ($dbChoice -eq "1") {
+    # Images bauen und MySQL zuerst starten, damit Zugangsdaten & Least-Privilege-User vor dem App-Start existieren
+    & {
+        $ErrorActionPreference = "Continue"
+        docker compose @composeFileArgs build
+    }
     if ($LASTEXITCODE -ne 0) {
-        Write-Host "Bestehendes MySQL-Datenvolumen erkannt. Synchronisiere Benutzer-Passwort..." -ForegroundColor Yellow
-        $syncOk = $false
-        foreach ($rPw in @($script:OldRootPassword, "root_secret", "$($script:OldDbPassword)_root", $script:NewRootPassword)) {
-            if (-not [string]::IsNullOrWhiteSpace($rPw)) {
-                $safeUser = $checkUser.Replace('\', '\\').Replace("'", "''")
-                $safeNewPw = $script:NewDbPassword.Replace('\', '\\').Replace("'", "''")
-                $safeRootPw = $script:NewRootPassword.Replace('\', '\\').Replace("'", "''")
-                $syncSql = "ALTER USER '$safeUser'@'%' IDENTIFIED BY '$safeNewPw'; ALTER USER 'root'@'%' IDENTIFIED BY '$safeRootPw'; ALTER USER 'root'@'localhost' IDENTIFIED BY '$safeRootPw'; FLUSH PRIVILEGES;"
-                $res = $syncSql | docker compose @composeFileArgs exec -T -e "MYSQL_PWD=$rPw" db mysql -u root 2>&1
-                if ($LASTEXITCODE -eq 0) {
-                    $syncOk = $true
-                    Write-Host "[OK] Datenbank-Passwörter im bestehenden MySQL-Volumen erfolgreich synchronisiert." -ForegroundColor Green
-                    break
-                }
+        Write-Host "[FEHLER] Fehler beim Bauen der Docker-Images (Exit-Code: $LASTEXITCODE)!" -ForegroundColor Red
+        exit 1
+    }
+
+    & {
+        $ErrorActionPreference = "Continue"
+        docker compose @composeFileArgs up -d db
+    }
+    if ($LASTEXITCODE -ne 0) {
+        Write-Host "[FEHLER] Fehler beim Starten des Datenbank-Containers (Exit-Code: $LASTEXITCODE)!" -ForegroundColor Red
+        exit 1
+    }
+
+    if (-not (Wait-ForDbReady)) {
+        Write-Host "[FEHLER] Datenbank-Container 'serviceanker_db' ist nicht bereit." -ForegroundColor Red
+        & { $ErrorActionPreference = "Continue"; docker compose @composeFileArgs logs --tail=30 db }
+        exit 1
+    }
+
+    $activeRootPw = Find-WorkingRootPassword $composeFileArgs @($dbRootPass, $script:OldRootPassword, $script:NewRootPassword, "root_secret", "$($script:OldDbPassword)_root")
+
+    # Zugangsdaten gegen das MySQL-Volumen prüfen & bei Bedarf synchronisieren
+    $needDbSync = $script:PasswordChanged
+    if (-not $needDbSync) {
+        $loginOk = & {
+            $ErrorActionPreference = "Continue"
+            docker compose @composeFileArgs exec -T -e "MYSQL_PWD=$dbPass" db mysql -u $dbUser -e "SELECT 1;" 2>&1 | Out-Null
+            return ($LASTEXITCODE -eq 0)
+        }
+        if (-not $loginOk) { $needDbSync = $true }
+    }
+
+    if ($needDbSync) {
+        if (-not [string]::IsNullOrWhiteSpace($activeRootPw)) {
+            Write-Host "Synchronisiere Datenbank-Zugangsdaten im MySQL-Volumen..." -ForegroundColor Yellow
+            $safeDb = $dbName.Replace('`', '``')
+            $safeUser = ConvertTo-MysqlLiteral $dbUser
+            $safePw = ConvertTo-MysqlLiteral $dbPass
+            $safeRootPw = ConvertTo-MysqlLiteral $dbRootPass
+            $syncSql = "CREATE DATABASE IF NOT EXISTS ``$safeDb`` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci; CREATE USER IF NOT EXISTS '$safeUser'@'%' IDENTIFIED BY '$safePw'; ALTER USER '$safeUser'@'%' IDENTIFIED BY '$safePw';"
+            if (-not $hasLpMigrator) {
+                $syncSql += " GRANT ALL PRIVILEGES ON ``$safeDb``.* TO '$safeUser'@'%';"
+            }
+            $syncSql += " ALTER USER 'root'@'%' IDENTIFIED BY '$safeRootPw'; ALTER USER 'root'@'localhost' IDENTIFIED BY '$safeRootPw'; FLUSH PRIVILEGES;"
+            $syncOk = & {
+                $ErrorActionPreference = "Continue"
+                $syncSql | docker compose @composeFileArgs exec -T -e "MYSQL_PWD=$activeRootPw" db mysql -u root 2>&1 | Out-Null
+                return ($LASTEXITCODE -eq 0)
+            }
+            if ($syncOk) {
+                $activeRootPw = $dbRootPass
+                Write-Host "[OK] Datenbank-Passwörter im MySQL-Volumen erfolgreich synchronisiert." -ForegroundColor Green
+            } else {
+                Write-Host "[FEHLER] Automatischer Passwort-Abgleich gegen das MySQL-Volumen fehlgeschlagen." -ForegroundColor Red
+                exit 1
+            }
+        } else {
+            Write-Host ""
+            Write-Host "[FEHLER] Anmeldung an der integrierten MySQL-Datenbank fehlgeschlagen!" -ForegroundColor Red
+            Write-Host "   Ein bestehendes Docker-Volume (db_data) enthält andere Zugangsdaten als in .env." -ForegroundColor Yellow
+            Write-Host "   Lösungswege:" -ForegroundColor Yellow
+            Write-Host "   - Für eine komplette Neuinstallation (löscht alte DB-Daten): $composeCmdHint down -v" -ForegroundColor Yellow
+            Write-Host "   - Zum Erhalt bestehender Daten: DB_PASSWORD / DB_ROOT_PASSWORD in .env an das Volume anpassen." -ForegroundColor Yellow
+            exit 1
+        }
+    }
+
+    # Least-Privilege-Benutzer aus .env vor dem App-Start anlegen (Pass 1)
+    if ($hasLpMigrator) {
+        $lpDesc = "Migration: $dbMigUser, Runtime: $dbUser"
+        if ($hasLpAuditor) { $lpDesc += ", Revisor: $dbAudUser" }
+        if (-not [string]::IsNullOrWhiteSpace($activeRootPw)) {
+            Write-Host "Provisioniere Least-Privilege-Datenbankbenutzer aus .env ($lpDesc)..." -ForegroundColor Cyan
+            if (-not (Invoke-ApplyMysqlLeastPrivilegeGrants $composeFileArgs "run" $activeRootPw $grantExtraArgs)) {
+                Write-Host "[FEHLER] Anlegen der Least-Privilege-Benutzer über cli/generate_db_grants.php fehlgeschlagen." -ForegroundColor Red
+                exit 1
+            }
+            $migOk = & {
+                $ErrorActionPreference = "Continue"
+                docker compose @composeFileArgs exec -T -e "MYSQL_PWD=$dbMigPass" db mysql -u $dbMigUser -e "SELECT 1;" 2>&1 | Out-Null
+                return ($LASTEXITCODE -eq 0)
+            }
+            if (-not $migOk) {
+                Write-Host "[FEHLER] Anmeldung des Migrations-Users '$dbMigUser' nach Provisionierung fehlgeschlagen." -ForegroundColor Red
+                exit 1
+            }
+            $lpApplied = $true
+            Write-Host "[OK] Least-Privilege-Datenbankbenutzer erfolgreich angelegt." -ForegroundColor Green
+        } else {
+            $migAlreadyOk = & {
+                $ErrorActionPreference = "Continue"
+                docker compose @composeFileArgs exec -T -e "MYSQL_PWD=$dbMigPass" db mysql -u $dbMigUser -e "SELECT 1;" 2>&1 | Out-Null
+                return ($LASTEXITCODE -eq 0)
+            }
+            if ($migAlreadyOk) {
+                Write-Host "[INFO] Migrations-User '$dbMigUser' ist bereits aktiv (ohne Root-Abgleich)." -ForegroundColor Yellow
+            } else {
+                Write-Host "[FEHLER] DB_MIGRATION_USERNAME='$dbMigUser' ist gesetzt, konnte aber ohne gültiges DB_ROOT_PASSWORD nicht angelegt werden." -ForegroundColor Red
+                exit 1
             }
         }
-        if ($syncOk) {
-            docker compose @composeFileArgs restart app worker | Out-Null
-        }
+    }
+
+    # Web-App, Worker (und ggf. Mailpit) starten
+    & {
+        $ErrorActionPreference = "Continue"
+        docker compose @composeFileArgs up -d
+    }
+    if ($LASTEXITCODE -ne 0) {
+        Write-Host ""
+        Write-Host "[FEHLER] Fehler beim Ausführen von 'docker compose up' (Exit-Code: $LASTEXITCODE)!" -ForegroundColor Red
+        exit 1
+    }
+} else {
+    # Externe Datenbank: Container bauen und starten
+    & {
+        $ErrorActionPreference = "Continue"
+        docker compose @composeFileArgs up -d --build
+    }
+    if ($LASTEXITCODE -ne 0) {
+        Write-Host ""
+        Write-Host "[FEHLER] Fehler beim Ausführen von 'docker compose up' (Exit-Code: $LASTEXITCODE)!" -ForegroundColor Red
+        exit 1
     }
 }
 
-# Idempotentes Seeding explizit mit gewählter Initialsprache sicherstellen
+# Warten, bis Migrationen & Apache im App-Container stabil laufen
+if (-not (Wait-ForAppReady $composeFileArgs)) {
+    exit 1
+}
+
+# Least-Privilege Pass 2: Tabellen-Grants & Audit-Trail-Härtung nach Migrationen finalisieren
+if ($lpApplied -and (-not [string]::IsNullOrWhiteSpace($activeRootPw))) {
+    Write-Host "Finalisiere Tabellen-Grants & Audit-Trail-Härtung (audit_logs strikt Append-Only)..." -ForegroundColor Cyan
+    if (-not (Invoke-ApplyMysqlLeastPrivilegeGrants $composeFileArgs "exec" $activeRootPw $grantExtraArgs)) {
+        Write-Host "[FEHLER] Finalisierung der Least-Privilege-Tabellen-Grants fehlgeschlagen." -ForegroundColor Red
+        exit 1
+    }
+    if ($hasLpAuditor) {
+        $audOk = & {
+            $ErrorActionPreference = "Continue"
+            docker compose @composeFileArgs exec -T -e "MYSQL_PWD=$dbAudPass" db mysql -u $dbAudUser $dbName -e "SELECT COUNT(*) FROM audit_logs;" 2>&1 | Out-Null
+            return ($LASTEXITCODE -eq 0)
+        }
+        if (-not $audOk) {
+            Write-Host "[WARN] Revisor-Lesezugriff für '$dbAudUser' auf audit_logs konnte nicht bestätigt werden." -ForegroundColor Yellow
+        }
+    }
+    Write-Host "[OK] Least-Privilege-Rechte aktiv (Runtime ohne DDL, audit_logs Append-Only)." -ForegroundColor Green
+} elseif (($dbChoice -eq "1") -and $hasLpAuditor -and (-not [string]::IsNullOrWhiteSpace($activeRootPw))) {
+    Write-Host "Provisioniere Read-Only Revisor-User '$dbAudUser' auf audit_logs..." -ForegroundColor Cyan
+    $safeDb = $dbName.Replace('`', '``')
+    $safeAudUser = ConvertTo-MysqlLiteral $dbAudUser
+    $safeAudPw = ConvertTo-MysqlLiteral $dbAudPass
+    $audSql = "CREATE USER IF NOT EXISTS '$safeAudUser'@'%' IDENTIFIED BY '$safeAudPw'; ALTER USER '$safeAudUser'@'%' IDENTIFIED BY '$safeAudPw'; REVOKE ALL PRIVILEGES, GRANT OPTION FROM '$safeAudUser'@'%'; GRANT SELECT ON ``$safeDb``.``audit_logs`` TO '$safeAudUser'@'%'; FLUSH PRIVILEGES;"
+    $audCreated = & {
+        $ErrorActionPreference = "Continue"
+        $audSql | docker compose @composeFileArgs exec -T -e "MYSQL_PWD=$activeRootPw" db mysql -u root 2>&1 | Out-Null
+        return ($LASTEXITCODE -eq 0)
+    }
+    if ($audCreated) {
+        Write-Host "[OK] Revisor-User '$dbAudUser' erfolgreich eingerichtet." -ForegroundColor Green
+    } else {
+        Write-Host "[WARN] Revisor-User '$dbAudUser' konnte nicht automatisch eingerichtet werden." -ForegroundColor Yellow
+    }
+}
+
+# Idempotentes Seeding explizit mit gewählter Initialsprache sicherstellen (erst nach erfolgreicher Migration)
 $autoSeedVal = Get-EnvVar "AUTO_SEED" "true"
 if ($autoSeedVal -eq "true") {
     $seedFlag = if ((Get-EnvVar "SEED_TEST_DATA" "false") -eq "true") { "--with-test-data" } else { "--core-only" }
     Write-Host "Synchronisiere Stammdaten & Initialsprache (--locale=$AppLocale)..." -ForegroundColor Cyan
-    & {
+    $seedOk = & {
         $ErrorActionPreference = "Continue"
-        docker compose @composeFileArgs exec -T app php database/seeds/seed.php $seedFlag "--locale=$AppLocale" 2>&1 | Out-Null
+        docker compose @composeFileArgs exec -T app php cli/seed.php $seedFlag "--locale=$AppLocale" 2>&1 | Out-Null
+        return ($LASTEXITCODE -eq 0)
+    }
+    if (-not $seedOk) {
+        Write-Host "[WARN] Stammdaten-Seeding meldete einen Fehler. Prüfe Details via '$composeCmdHint exec app php cli/seed.php $seedFlag --locale=$AppLocale'." -ForegroundColor Yellow
     }
 }
 
 $appP = Get-EnvVar "APP_PORT" "8080"
 $mailP = Get-EnvVar "MAILPIT_UI_PORT" "8025"
 $dbP = Get-EnvVar "DB_EXTERNAL_PORT" "3306"
-$dbUser = Get-EnvVar "DB_USERNAME" "serviceanker_user"
-$dbName = Get-EnvVar "DB_DATABASE" "serviceanker"
 
 Write-Host ""
 Write-Host "==================================================" -ForegroundColor Green
@@ -583,5 +874,34 @@ if ($isDev) {
     Write-Host "Modus:          Produktivbetrieb (gehärtet: read-only, 127.0.0.1:$appP, display_errors=Off)"
     Write-Host "Dev-Tools:      Deaktiviert (Mailpit offline)"
     Write-Host "MySQL:          Nur intern im Docker-Netzwerk (nicht am Host veröffentlicht)"
+}
+
+if ($lpApplied) {
+    if ($hasLpAuditor) {
+        Write-Host "DB-Härtung:     Stufe C (Least-Privilege + Revisor: $dbUser / $dbMigUser / $dbAudUser)"
+    } else {
+        Write-Host "DB-Härtung:     Stufe B (Least-Privilege: $dbUser / $dbMigUser)"
+    }
+}
+
+Write-Host ""
+Write-Host "Erstelle automatischen Installationsbericht..." -ForegroundColor Cyan
+$reportOk = & {
+    $ErrorActionPreference = "Continue"
+    docker compose @composeFileArgs exec -T app php cli/generate_install_report.php --type=docker --quiet 2>&1 | Out-Null
+    return ($LASTEXITCODE -eq 0)
+}
+if ($reportOk -and (-not $isDev) -and (Test-Path "docker-compose.prod.yml")) {
+    New-Item -ItemType Directory -Force -Path "storage\install" | Out-Null
+    & {
+        $ErrorActionPreference = "Continue"
+        docker compose @composeFileArgs cp app:/var/www/html/storage/install/installation_report.md storage/install/installation_report.md 2>&1 | Out-Null
+        docker compose @composeFileArgs cp app:/var/www/html/storage/install/installation_report.json storage/install/installation_report.json 2>&1 | Out-Null
+    }
+}
+if (Test-Path "storage\install\installation_report.md") {
+    Write-Host "[OK] Installationsbericht abgelegt unter:" -ForegroundColor Green
+    Write-Host "   - storage/install/installation_report.md"
+    Write-Host "   - storage/install/installation_report.json"
 }
 Write-Host "=================================================="

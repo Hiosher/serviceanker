@@ -1059,7 +1059,7 @@ php bin/generate_db_grants.php --driver=sqlsrv --db=serviceanker --app-user=sa_a
 ```
 
 > [!TIP]
-> **Backward Compatibility:** If `DB_MIGRATION_USERNAME` and `DB_MIGRATION_PASSWORD` are left blank in `.env`, `bin/migrate.php` transparently executes schema migrations using `DB_USERNAME` as before. Existing development or single-user environments are not forced to migrate.
+> **Automatic Docker Provisioning & Backward Compatibility:** When `DB_MIGRATION_USERNAME`/`DB_MIGRATION_PASSWORD` (and optionally `DB_AUDIT_READONLY_USERNAME`/`DB_AUDIT_READONLY_PASSWORD`) are already configured in `.env`, `./deploy.sh` and `deploy.ps1` automatically provision these Least-Privilege accounts on the integrated Docker MySQL database in two passes (before starting `app` for migrations and afterward to finalize per-table grants including append-only protection on `audit_logs`) and verify web app reachability. If the migration variables are left blank in `.env`, `bin/migrate.php` transparently executes schema migrations using `DB_USERNAME` as before. Existing development or single-user environments are not forced to migrate.
 
 ### 15.6 Module Management & Home Page Widgets
 Under **Administration → System Settings → Modules & Features** (`/admin/settings?tab=modules`), Administrators can enable or disable all core modules of ServiceAnker via technical Dual Control:
