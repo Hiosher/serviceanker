@@ -310,6 +310,28 @@ final class RoleService
     }
 
     /**
+     * Prüft, ob eine Rolle als privilegiert gilt (System-/Basisrolle `admin`/`revisor`
+     * oder Zuweisung mindestens einer aktiven 4-Augen-Berechtigung).
+     */
+    public function isRolePrivileged(Role $role): bool
+    {
+        if (
+            in_array(strtolower($role->slug), ['admin', 'revisor'], true)
+            || $role->baseRole === UserRole::ADMIN
+            || $role->baseRole === UserRole::REVISOR
+        ) {
+            return true;
+        }
+
+        $dualControlSlugs = $this->getDualControlPermissionSlugs();
+        $rolePerms = $role->permissionSlugs !== []
+            ? $role->permissionSlugs
+            : $this->roleRepository->findPermissionSlugsByRoleId($role->id);
+
+        return array_intersect($rolePerms, $dualControlSlugs) !== [];
+    }
+
+    /**
      * Aktualisiert die 4-Augen-Prinzip (Dual Control) Konfiguration für Berechtigungen atomar.
      *
      * Sicherheitsinvariante (F-070):
@@ -629,11 +651,18 @@ final class RoleService
 
     /**
      * Entscheidet über einen Vier-Augen-Freigabeantrag (Genehmigen / Ablehnen).
-     * Erzwingt strikt das technische Vier-Augen-Prinzip:
-     * Der Antragsteller darf seinen eigenen Antrag niemals selbst freigeben!
+     * Erzwingt strikt das technische Vier-Augen-Prinzip und Freigeber-Privilegienparität:
+     * - Weder der Antragsteller noch der begünstigte Ziel-Benutzer dürfen den Antrag freigeben.
+     * - Privilegierte 4AP-Anträge (`DUAL_CONTROL_REMOVAL`, privilegierte Rollenzuweisungen,
+     *   4AP-/Strict-Rechte) dürfen ausschließlich durch einen aktiven System-Administrator
+     *   (`roles.slug === 'admin'`) entschieden werden.
      */
     public function decidePermissionGrant(DecidePermissionGrantDto $dto): PermissionGrantRequest
     {
+        if ($dto->reviewerUserId <= 0) {
+            throw new AuthorizationException('Zugriff verweigert: Keine gültige Freigeber-Sitzung vorhanden.');
+        }
+
         $request = $this->permissionGrantRepo->findById($dto->requestId);
         if ($request === null) {
             throw new ValidationException('Freigabeantrag nicht gefunden.');
@@ -643,16 +672,24 @@ final class RoleService
             throw new ValidationException("Der Freigabeantrag wurde bereits entschieden (Status: {$request->status->label()}).");
         }
 
-        // Striktes technisches Vier-Augen-Prinzip (Dual Control)
+        // Striktes technisches Vier-Augen-Prinzip (Dual Control): weder Antragsteller noch Ziel-Benutzer
         if ($dto->reviewerUserId === $request->requestedByUserId) {
             throw new ValidationException(
                 'Vier-Augen-Prinzip verletzt: Der Antragsteller kann seinen eigenen Freigabeantrag nicht selbst genehmigen oder bearbeiten.'
             );
         }
 
+        if ($request->targetUserId !== null && $dto->reviewerUserId === $request->targetUserId) {
+            throw new ValidationException(
+                'Vier-Augen-Prinzip verletzt: Der begünstigte Ziel-Benutzer darf eine eigene Rollenzuweisung nicht selbst genehmigen oder bearbeiten.'
+            );
+        }
+
         if ($dto->decision !== PermissionGrantStatus::APPROVED && $dto->decision !== PermissionGrantStatus::REJECTED) {
             throw new ValidationException('Ungültige Entscheidung.');
         }
+
+        $this->assertReviewerAuthorizedForGrant($dto->reviewerUserId, $request);
 
         $now = $this->clock->now();
 
@@ -811,6 +848,81 @@ final class RoleService
         }
 
         return $updated;
+    }
+
+    /**
+     * Erzwingt Fail-Closed-Privilegienparität für 4AP-Freigeber direkt gegen den DB-Benutzerbestand.
+     *
+     * Warum: Die Route prüft lediglich `can:role.manage`. Ohne diese Prüfung könnten zwei
+     * nicht-administrative Benutzer mit `role.manage` sich selbst `admin`/`revisor` oder
+     * `DUAL_CONTROL_REMOVAL` freigeben.
+     */
+    private function assertReviewerAuthorizedForGrant(int $reviewerUserId, PermissionGrantRequest $request): void
+    {
+        $reviewer = $this->userRepository->findById($reviewerUserId);
+        if ($reviewer === null || !$reviewer->isActive || $reviewer->isAnonymized) {
+            throw new AuthorizationException(
+                'Zugriff verweigert: Der Freigeber ist kein aktives Benutzerkonto.'
+            );
+        }
+
+        if ($reviewer->isSystemAdmin()) {
+            return;
+        }
+
+        $reviewerPerms = $this->userRepository->findPermissionSlugsByRoleId($reviewer->roleId);
+        if (!in_array('role.manage', $reviewerPerms, true)) {
+            throw new AuthorizationException(
+                'Zugriff verweigert: Fehlende Berechtigung (role.manage) zur Entscheidung über Freigabeanträge.'
+            );
+        }
+
+        if ($request->grantType === PermissionGrantType::DUAL_CONTROL_REMOVAL) {
+            throw new AuthorizationException(
+                'Zugriff verweigert: Nur Systemadministratoren dürfen über die Aufhebung des Vier-Augen-Prinzips entscheiden.'
+            );
+        }
+
+        if ($request->grantType === PermissionGrantType::ROLE_ASSIGNMENT) {
+            $targetRole = $request->roleId !== null ? $this->roleRepository->findById($request->roleId) : null;
+            if ($targetRole === null || $this->isRolePrivileged($targetRole)) {
+                throw new AuthorizationException(
+                    'Zugriff verweigert: Nur Systemadministratoren dürfen über privilegierte Rollenzuweisungen entscheiden.'
+                );
+            }
+            if (!in_array('user.manage', $reviewerPerms, true)) {
+                throw new AuthorizationException(
+                    'Zugriff verweigert: Fehlende Berechtigung (user.manage) zur Freigabe von Rollenzuweisungen.'
+                );
+            }
+            return;
+        }
+
+        // PermissionGrantType::PERMISSION
+        $targetRole = $request->roleId !== null ? $this->roleRepository->findById($request->roleId) : null;
+        if ($targetRole === null || $this->isRolePrivileged($targetRole)) {
+            throw new AuthorizationException(
+                'Zugriff verweigert: Nur Systemadministratoren dürfen Berechtigungsanträge für privilegierte Rollen entscheiden.'
+            );
+        }
+
+        $permSlug = (string) ($request->permissionSlug ?? '');
+        $dualControlSlugs = $this->getDualControlPermissionSlugs();
+        if (
+            $permSlug === ''
+            || in_array($permSlug, $dualControlSlugs, true)
+            || in_array($permSlug, \App\Core\Session::STRICT_PERMISSIONS, true)
+        ) {
+            throw new AuthorizationException(
+                'Zugriff verweigert: Nur Systemadministratoren dürfen über 4-Augen-geschützte Berechtigungen entscheiden.'
+            );
+        }
+
+        if (!in_array($permSlug, $reviewerPerms, true)) {
+            throw new AuthorizationException(
+                "Zugriff verweigert: Du darfst keine Berechtigung ({$permSlug}) freigeben, die du selbst nicht besitzt."
+            );
+        }
     }
 
     /**

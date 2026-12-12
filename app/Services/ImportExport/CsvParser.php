@@ -14,6 +14,9 @@ use RuntimeException;
  */
 class CsvParser
 {
+    public const MAX_FILE_BYTES = 10 * 1024 * 1024; // 10 MB
+    public const MAX_ROWS = 50000;
+
     /**
      * @return array{headers: list<string>, rows: list<array<string, string>>}
      */
@@ -21,6 +24,12 @@ class CsvParser
     {
         if (!file_exists($filePath) || !is_readable($filePath)) {
             throw new RuntimeException("CSV-Datei nicht lesbar: {$filePath}");
+        }
+
+        // Größenlimit vor dem Einlesen gegen Memory-/DoS-Exhaustion (LOW-05)
+        $fileBytes = @filesize($filePath);
+        if ($fileBytes !== false && $fileBytes > self::MAX_FILE_BYTES) {
+            throw new RuntimeException('CSV-Datei überschreitet das zulässige Größenlimit von 10 MB.');
         }
 
         $handle = fopen($filePath, 'rb');
@@ -73,6 +82,11 @@ class CsvParser
             // Leerzeilen ignorieren
             if (count($data) === 1 && ($data[0] === null || trim((string) $data[0]) === '')) {
                 continue;
+            }
+
+            if (count($rows) >= self::MAX_ROWS) {
+                fclose($handle);
+                throw new RuntimeException('CSV-Datei überschreitet das zulässige Limit von ' . self::MAX_ROWS . ' Datenzeilen.');
             }
 
             $row = [];

@@ -860,6 +860,7 @@ return [
             'btn_retry'                    => 'Wiederholen',
             'btn_cancel'                   => 'Abbrechen',
             'btn_details'                  => 'Details',
+            'sensitive_body_redacted'      => '[Aus Sicherheitsgründen verborgen – enthält zeitlich begrenzte Zugangs- oder Feedback-Tokens.]',
             'btn_reprocess'                => 'Als Ticket freigeben',
             'btn_headers'                  => 'Kopfzeilen',
             'reprocess_title_active'       => 'Unterdrückte E-Mail manuell als Ticket freigeben',

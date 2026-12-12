@@ -157,12 +157,17 @@ final readonly class AppProcurementController
             $accessibleForUser = $accessCtx;
         }
 
+        $confidentialScope = (!$accessCtx->isAdmin && !$accessCtx->hasServiceCenterViewAll)
+            ? $accessCtx
+            : null;
+
         $requests = $this->procurementService->getAllRequests(
             $statusFilter,
             $search !== '' ? $search : null,
             $requesterFilter,
             $pendingForUser,
-            $accessibleForUser
+            $accessibleForUser,
+            $confidentialScope
         );
 
         View::render('procurement/index', [
@@ -382,8 +387,7 @@ final readonly class AppProcurementController
 
             $actorId = (int) Session::get('user_id', 0);
             if ($actorId <= 0) {
-                Response::abort(403, Translator::trans('procurement.messages.not_authenticated'));
-                return;
+                Response::abort($request, 403, Translator::trans('procurement.messages.not_authenticated'));
             }
 
             $dto = new CreateProcurementRequestDto(
@@ -667,8 +671,7 @@ final readonly class AppProcurementController
 
             $actorId = (int) Session::get('user_id', 0);
             if ($actorId <= 0) {
-                Response::abort(403, Translator::trans('procurement.messages.not_authenticated'));
-                return;
+                Response::abort($request, 403, Translator::trans('procurement.messages.not_authenticated'));
             }
 
             $dto = new UpdateProcurementRequestDto(
@@ -1691,9 +1694,12 @@ final readonly class AppProcurementController
             $safeNum   = preg_replace('/[^A-Za-z0-9\-_]/', '_', $proc->requestNumber) ?: 'Dossier';
             $filename  = Translator::trans('procurement.common.pdf_filename_prefix') . "_{$safeNum}.pdf";
 
+            Response::sendSecurityHeaders();
+            header('Content-Security-Policy: sandbox');
             header('Content-Type: application/pdf');
             header('Content-Disposition: attachment; filename="' . $filename . '"');
             header('X-Content-Type-Options: nosniff');
+            header('Cache-Control: private, no-transform, no-store, must-revalidate');
             header('Content-Length: ' . (string) strlen($pdfBytes));
             echo $pdfBytes;
             exit;
@@ -1826,14 +1832,19 @@ final readonly class AppProcurementController
             if (is_string($dataUri) && str_starts_with($dataUri, 'data:')) {
                 if (preg_match('/^data:([^;]+);base64,(.*)$/', $dataUri, $matches)) {
                     $declaredMime = strtolower(trim($matches[1]));
+                    // Base64-Größenlimit VOR Dekodierung/Temp-Write (10 MB Rohdaten ≈ 14 MB Base64, MED-09)
+                    if (strlen($matches[2]) > 14 * 1024 * 1024) {
+                        throw new ValidationException('Der Screenshot überschreitet das maximale Größenlimit von 10 MB.');
+                    }
                     $data = base64_decode($matches[2], true);
-                    if ($data === false || $data === '') {
+                    if ($data === false || $data === '' || strlen($data) > 10 * 1024 * 1024) {
                         throw new ValidationException(Translator::trans('procurement.messages.screenshot_invalid_clipboard'));
                     }
                     $tmpPasteFile = tempnam(sys_get_temp_dir(), 'test_paste_');
                     if ($tmpPasteFile === false) {
                         throw new \RuntimeException(Translator::trans('procurement.messages.screenshot_temp_file_failed'));
                     }
+                    @chmod($tmpPasteFile, 0600);
                     file_put_contents($tmpPasteFile, $data);
                     $tmpFile = $tmpPasteFile;
                     $inputFilename = trim((string) $request->input('filename', ''));

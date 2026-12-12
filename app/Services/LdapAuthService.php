@@ -64,6 +64,13 @@ final readonly class LdapAuthService
 
         // Determine target role based on group mappings (ordered by priority DESC)
         $roleId = $this->resolveRoleId($config, $ldapUser);
+        if ($this->isPrivilegedRoleId($roleId)) {
+            if (!$this->isPrivilegedRoleId($config->defaultRoleId)) {
+                $roleId = $config->defaultRoleId;
+            } else {
+                throw new ValidationException('Privilegierte Rollen oder 4AP-Rollen dürfen nicht automatisch über LDAP vergeben werden.');
+            }
+        }
 
         // Find existing local user by GUID, username, or email
         $user = $this->userRepository->findByLdapGuid($ldapUser->guid)
@@ -71,8 +78,15 @@ final readonly class LdapAuthService
             ?? $this->userRepository->findByIdentifier($ldapUser->email);
 
         if ($user !== null) {
-            if ($user->authSource !== 'ldap' && in_array($user->role->value, ['admin', 'revisor'], true)) {
-                throw new ValidationException('Lokale Administrator- oder Prüferkonten können nicht durch LDAP-Logins übernommen werden.');
+            if (
+                $user->authSource !== 'ldap'
+                && (
+                    in_array($user->role->value, ['admin', 'revisor'], true)
+                    || in_array($user->roleSlug, ['admin', 'revisor'], true)
+                    || $this->isPrivilegedRoleId($user->roleId)
+                )
+            ) {
+                throw new ValidationException('Lokale Administrator-, Prüfer- oder 4AP-Konten können nicht durch LDAP-Logins übernommen werden.');
             }
             if ($user->isLocked($now)) {
                 throw new ValidationException('Dieses Benutzerkonto ist wegen zu vieler Fehlversuche vorübergehend gesperrt.');
@@ -151,6 +165,15 @@ final readonly class LdapAuthService
             $this->pdo->beginTransaction();
             try {
                 if ($config->syncOnLogin) {
+                    $effectiveRoleId = $roleId;
+                    if (
+                        $user->isActive
+                        && $user->isSystemAdmin()
+                        && $effectiveRoleId !== $user->roleId
+                        && $this->userRepository->countActiveAdmins() <= UserService::MIN_ACTIVE_ADMINS
+                    ) {
+                        $effectiveRoleId = $user->roleId;
+                    }
                     $this->userRepository->updateLdapUserData(
                         userId:     $user->id,
                         email:      $ldapUser->email,
@@ -158,7 +181,7 @@ final readonly class LdapAuthService
                         lastName:   $ldapUser->lastName,
                         department: $ldapUser->department,
                         phone:      $ldapUser->phone,
-                        roleId:     $roleId,
+                        roleId:     $effectiveRoleId,
                         ldapDn:     $ldapUser->dn,
                         nowUtc:     $now,
                     );
@@ -233,5 +256,39 @@ final readonly class LdapAuthService
         }
 
         return $config->defaultRoleId;
+    }
+
+    private function isPrivilegedRoleId(int $roleId): bool
+    {
+        try {
+            $repo = new \App\Repositories\RoleRepository($this->pdo);
+            $role = $repo->findById($roleId);
+            if ($role === null) {
+                return false;
+            }
+            if (
+                $role->baseRole === \App\Enums\UserRole::ADMIN
+                || $role->baseRole === \App\Enums\UserRole::REVISOR
+                || in_array($role->slug, ['admin', 'revisor'], true)
+            ) {
+                return true;
+            }
+            $dualControlSlugs = RoleService::DUAL_CONTROL_PERMISSIONS;
+            try {
+                $stmt = $this->pdo->query("SELECT `slug` FROM `permissions` WHERE `requires_dual_control` = 1");
+                if ($stmt !== false) {
+                    $dbSlugs = array_values(array_map('strval', $stmt->fetchAll(PDO::FETCH_COLUMN) ?: []));
+                    if ($dbSlugs !== []) {
+                        $dualControlSlugs = array_values(array_unique(array_merge($dualControlSlugs, $dbSlugs)));
+                    }
+                }
+            } catch (Throwable) {
+                // Fallback auf Konstantenliste bei Mock-PDO
+            }
+            $perms = $role->permissionSlugs !== [] ? $role->permissionSlugs : $repo->findPermissionSlugsByRoleId($role->id);
+            return array_intersect($perms, $dualControlSlugs) !== [];
+        } catch (Throwable) {
+            return false;
+        }
     }
 }

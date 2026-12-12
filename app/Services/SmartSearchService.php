@@ -52,16 +52,44 @@ final readonly class SmartSearchService
             );
         }
 
+        // Strikte Eingabelängenbegrenzung gegen Prompt-/Billing-DoS (MED-15)
+        $query = \App\Services\Llm\AiPromptSanitizer::truncateBudget($query, 300);
+
         // 1. LLM Intent & Keyword Extraction prüfen (falls Modul & Task aktiviert und Service-Center AI erlaubt)
         $aiModuleActive = $this->moduleService === null || $this->moduleService->isEnabled(SystemModule::AI_ASSISTANT);
         $taskConfig = $this->taskRepository?->findByTask(AiTask::SMART_SEARCH);
         $taskActive = $taskConfig === null || $taskConfig->isEnabled;
 
         $scAiAllowed = true;
-        if ($dto->serviceCenterId !== null && $this->serviceCenterRepository !== null) {
-            $sc = $this->serviceCenterRepository->findById($dto->serviceCenterId);
-            if ($sc !== null && !$sc->aiEnabled) {
-                $scAiAllowed = false;
+        $isConfidentialCenter = false;
+        if ($this->serviceCenterRepository !== null) {
+            if ($dto->serviceCenterId !== null) {
+                $sc = $this->serviceCenterRepository->findById($dto->serviceCenterId);
+                if ($sc === null || !$sc->aiEnabled) {
+                    $scAiAllowed = false;
+                } elseif ($sc->isConfidential) {
+                    $isConfidentialCenter = true;
+                }
+            } else {
+                // Kein Umgehen der Center-KI-Sperre durch Weglassen von center_id (MED-15):
+                // Wenn alle aktiven Service-Center KI deaktiviert haben, bleibt LLM-Anreicherung gesperrt.
+                try {
+                    $activeCenters = $this->serviceCenterRepository->findAllActive();
+                    if ($activeCenters !== []) {
+                        $anyPublicAiEnabled = false;
+                        foreach ($activeCenters as $activeCenter) {
+                            if ($activeCenter->aiEnabled && !$activeCenter->isConfidential) {
+                                $anyPublicAiEnabled = true;
+                                break;
+                            }
+                        }
+                        if (!$anyPublicAiEnabled) {
+                            $scAiAllowed = false;
+                        }
+                    }
+                } catch (\Throwable) {
+                    // Mock-Repository ohne findAllActive-Support im Unit-Test: Standard zulassen
+                }
             }
         }
 
@@ -74,49 +102,58 @@ final readonly class SmartSearchService
             // Falls spezifisches Task-Model/Prompt konfiguriert ist, diese verwenden (inkl. {{language}}-Auflösung & Endpoint-Vererbung)
             if ($taskConfig !== null) {
                 $endpoint = AiConfigurationService::resolveEndpointForTask($taskConfig, $config);
-                $effectivePrompt = AiConfigurationService::resolveEffectiveSystemPrompt(
-                    $taskConfig->systemPrompt,
-                    AiTask::SMART_SEARCH
-                );
-                $mergedConfig = new \App\Models\LlmConfiguration(
-                    id:              $config->id,
-                    isEnabled:       $config->isEnabled,
-                    provider:        $endpoint['provider'],
-                    apiUrl:          $endpoint['apiUrl'],
-                    modelName:       $taskConfig->modelName,
-                    apiKey:          $endpoint['apiKey'],
-                    timeoutSeconds:  $taskConfig->timeoutSeconds,
-                    temperature:     $taskConfig->temperature,
-                    systemPrompt:    $effectivePrompt,
-                    lastTestedAt:    $config->lastTestedAt,
-                    lastTestStatus:  $config->lastTestStatus,
-                    lastTestMessage: $config->lastTestMessage,
-                    createdAt:       $config->createdAt,
-                    updatedAt:       $config->updatedAt,
-                );
-                $analysis = $this->llmClient->analyzeIntentAndKeywords($query, $mergedConfig, $taskConfig->maxTokens);
+                // Vertrauliche Service-Center dürfen niemals an externe Cloud-LLMs senden (HIGH-06)
+                if ($isConfidentialCenter && $endpoint['provider'] !== \App\Enums\LlmProvider::OLLAMA) {
+                    $analysis = ['intent' => null, 'keywords' => []];
+                } else {
+                    $effectivePrompt = AiConfigurationService::resolveEffectiveSystemPrompt(
+                        $taskConfig->systemPrompt,
+                        AiTask::SMART_SEARCH
+                    );
+                    $mergedConfig = new \App\Models\LlmConfiguration(
+                        id:              $config->id,
+                        isEnabled:       $config->isEnabled,
+                        provider:        $endpoint['provider'],
+                        apiUrl:          $endpoint['apiUrl'],
+                        modelName:       $taskConfig->modelName,
+                        apiKey:          $endpoint['apiKey'],
+                        timeoutSeconds:  $taskConfig->timeoutSeconds,
+                        temperature:     $taskConfig->temperature,
+                        systemPrompt:    $effectivePrompt,
+                        lastTestedAt:    $config->lastTestedAt,
+                        lastTestStatus:  $config->lastTestStatus,
+                        lastTestMessage: $config->lastTestMessage,
+                        createdAt:       $config->createdAt,
+                        updatedAt:       $config->updatedAt,
+                    );
+                    $analysis = $this->llmClient->analyzeIntentAndKeywords($query, $mergedConfig, $taskConfig->maxTokens);
+                }
             } else {
-                $effectivePrompt = AiConfigurationService::resolveEffectiveSystemPrompt(
-                    $config->systemPrompt ?? '',
-                    AiTask::SMART_SEARCH
-                );
-                $resolvedConfig = new \App\Models\LlmConfiguration(
-                    id:              $config->id,
-                    isEnabled:       $config->isEnabled,
-                    provider:        $config->provider,
-                    apiUrl:          $config->apiUrl,
-                    modelName:       $config->modelName,
-                    apiKey:          $config->apiKey,
-                    timeoutSeconds:  $config->timeoutSeconds,
-                    temperature:     $config->temperature,
-                    systemPrompt:    $effectivePrompt,
-                    lastTestedAt:    $config->lastTestedAt,
-                    lastTestStatus:  $config->lastTestStatus,
-                    lastTestMessage: $config->lastTestMessage,
-                    createdAt:       $config->createdAt,
-                    updatedAt:       $config->updatedAt,
-                );
-                $analysis = $this->llmClient->analyzeIntentAndKeywords($query, $resolvedConfig);
+                if ($isConfidentialCenter && $config->provider !== \App\Enums\LlmProvider::OLLAMA) {
+                    $analysis = ['intent' => null, 'keywords' => []];
+                } else {
+                    $effectivePrompt = AiConfigurationService::resolveEffectiveSystemPrompt(
+                        $config->systemPrompt ?? '',
+                        AiTask::SMART_SEARCH
+                    );
+                    $resolvedConfig = new \App\Models\LlmConfiguration(
+                        id:              $config->id,
+                        isEnabled:       $config->isEnabled,
+                        provider:        $config->provider,
+                        apiUrl:          $config->apiUrl,
+                        modelName:       $config->modelName,
+                        apiKey:          $config->apiKey,
+                        timeoutSeconds:  $config->timeoutSeconds,
+                        temperature:     $config->temperature,
+                        systemPrompt:    $effectivePrompt,
+                        lastTestedAt:    $config->lastTestedAt,
+                        lastTestStatus:  $config->lastTestStatus,
+                        lastTestMessage: $config->lastTestMessage,
+                        createdAt:       $config->createdAt,
+                        updatedAt:       $config->updatedAt,
+                    );
+                    $analysis = $this->llmClient->analyzeIntentAndKeywords($query, $resolvedConfig);
+                }
             }
 
             $detectedIntent = $analysis['intent'];

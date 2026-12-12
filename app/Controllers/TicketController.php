@@ -1455,6 +1455,15 @@ final readonly class TicketController
             Response::redirect('/tickets/' . $ticketId);
         }
 
+        // Vertrauliche Service-Center-Isolation für Ticket UND Problem prüfen
+        $ticket = $this->ticketRepository?->findById($ticketId);
+        if (
+            ($ticket !== null && !$this->canAccessConfidentialServiceCenter($ticket->serviceCenterId, $userId))
+            || !$this->canAccessConfidentialServiceCenter($problem->serviceCenterId, $userId)
+        ) {
+            Response::abort($request, 403, Translator::trans('tickets.messages.confidential_center_denied'));
+        }
+
         try {
             $this->problemService?->linkIncident(new \App\DTOs\Problem\LinkIncidentDto(
                 problemId:   $problem->id,
@@ -1486,6 +1495,15 @@ final readonly class TicketController
         }
 
         if ($problemId > 0) {
+            $ticket = $this->ticketRepository?->findById($ticketId);
+            $problem = $this->problemService?->getProblemById($problemId);
+            if (
+                ($ticket !== null && !$this->canAccessConfidentialServiceCenter($ticket->serviceCenterId, $userId))
+                || ($problem !== null && !$this->canAccessConfidentialServiceCenter($problem->serviceCenterId, $userId))
+            ) {
+                Response::abort($request, 403, Translator::trans('tickets.messages.confidential_center_denied'));
+            }
+
             try {
                 $this->problemService?->unlinkIncident(new \App\DTOs\Problem\UnlinkIncidentDto(
                     problemId:   $problemId,
@@ -1499,6 +1517,37 @@ final readonly class TicketController
         }
 
         Response::redirect('/tickets/' . $ticketId);
+    }
+
+    private function canAccessConfidentialServiceCenter(?int $serviceCenterId, int $userId): bool
+    {
+        if ($serviceCenterId === null || $serviceCenterId <= 0) {
+            return true;
+        }
+        $roleSlug = (string) Session::get('role_slug', 'requester');
+        if (in_array($roleSlug, ['admin', 'revisor'], true) || Session::hasPermission('service_center.view_all')) {
+            return true;
+        }
+        if ($this->serviceCenterService === null) {
+            return false;
+        }
+        try {
+            $center = $this->serviceCenterService->getCenterById($serviceCenterId);
+            if (!$center->isConfidential) {
+                return true;
+            }
+            if ($userId <= 0) {
+                return false;
+            }
+            foreach ($this->serviceCenterService->getCentersForUser($userId) as $assigned) {
+                if ((int) $assigned->id === $serviceCenterId) {
+                    return true;
+                }
+            }
+            return false;
+        } catch (Throwable) {
+            return false;
+        }
     }
 
     private function currentUserRole(): UserRole

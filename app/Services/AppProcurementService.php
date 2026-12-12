@@ -172,15 +172,21 @@ class AppProcurementService
         ?string $search = null,
         ?int $requesterUserId = null,
         \App\DTOs\Procurement\ProcurementAccessContextDto|array|null $pendingForUser = null,
-        ?\App\DTOs\Procurement\ProcurementAccessContextDto $accessibleForUser = null
+        ?\App\DTOs\Procurement\ProcurementAccessContextDto $accessibleForUser = null,
+        ?\App\DTOs\Procurement\ProcurementAccessContextDto $confidentialScopeForUser = null
     ): array {
-        if ($pendingForUser instanceof \App\DTOs\Procurement\ProcurementAccessContextDto || $accessibleForUser !== null) {
+        if (
+            $pendingForUser instanceof \App\DTOs\Procurement\ProcurementAccessContextDto
+            || $accessibleForUser !== null
+            || $confidentialScopeForUser !== null
+        ) {
             return $this->procurementRepository->findAllWithAccessContext(
                 $status,
                 $search,
                 $requesterUserId,
                 $pendingForUser instanceof \App\DTOs\Procurement\ProcurementAccessContextDto ? $pendingForUser : null,
-                $accessibleForUser
+                $accessibleForUser,
+                $confidentialScopeForUser
             );
         }
 
@@ -1669,6 +1675,23 @@ class AppProcurementService
             throw new ValidationException('Bitte wählen Sie einen gültigen Zuständigkeitsempfänger aus.', ['assignee_value' => 'Pflichtfeld']);
         }
 
+        // Vier-Augen-Prinzip: Ein reguläres Prüf-Gate darf weder vom Antragsteller selbst umdelegiert
+        // noch nachträglich auf den Antragsteller (Typ 'requester' oder dessen User-ID) umgebogen werden.
+        if ($gate->assigneeType !== 'requester') {
+            if ($dto->actorUserId === $req->requesterUserId) {
+                throw new ValidationException(
+                    'Vier-Augen-Prinzip verletzt: Als Antragsteller kannst du fremde Prüf-Gates deines eigenen Verfahrens nicht neu zuweisen.',
+                    ['actor_user_id' => 'Selbst-Delegation unzulässig']
+                );
+            }
+            if ($type === 'requester' || ($type === 'user' && (int) $val === $req->requesterUserId)) {
+                throw new ValidationException(
+                    'Vier-Augen-Prinzip verletzt: Ein unabhängiges Prüf-Gate darf nicht an den Antragsteller zugewiesen werden.',
+                    ['assignee_type' => 'Delegation an Antragsteller unzulässig']
+                );
+            }
+        }
+
         $nowStr = $this->clock->now()->format('Y-m-d H:i:s.v');
         $inTx = $this->pdo->inTransaction();
         if (!$inTx) {
@@ -2116,25 +2139,57 @@ class AppProcurementService
             @mkdir($this->storageBaseDir, 0750, true);
         }
 
-        $safeExt = preg_replace('/[^a-z0-9]/', '', strtolower(pathinfo($dto->originalFilename, PATHINFO_EXTENSION))) ?: 'bin';
-        $blockedExts = ['php', 'phtml', 'php3', 'php4', 'php5', 'php7', 'php8', 'phar', 'html', 'htm', 'svg', 'js', 'mjs', 'sh', 'bash', 'bat', 'cmd', 'ps1', 'exe', 'dll', 'com', 'msi'];
-        if (in_array($safeExt, $blockedExts, true)) {
-            throw new ValidationException("Dateityp '.{$safeExt}' ist aus Sicherheitsgründen nicht zulässig.");
+        // Strikte Extension- & Magic-Byte-Allowlist (MED-09 / LOW-05)
+        $cleanOrigName = basename(str_replace(['\\', "\0"], ['/', ''], $dto->originalFilename));
+        $rawExt = strtolower(pathinfo($cleanOrigName, PATHINFO_EXTENSION));
+        $allowedExtensions = [
+            'pdf', 'png', 'jpg', 'jpeg', 'webp', 'gif', 'txt', 'csv', 'json', 'zip',
+            'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'odt', 'ods', 'odp', 'rtf', 'md',
+        ];
+        if ($rawExt === '' || !in_array($rawExt, $allowedExtensions, true)) {
+            throw new ValidationException("Dateityp '.{$rawExt}' ist aus Sicherheitsgründen nicht zulässig.");
         }
 
-        $detectedMime = $dto->mimeType;
+        $detectedMime = strtolower(trim($dto->mimeType));
         if (class_exists(\finfo::class)) {
             $finfo = new \finfo(FILEINFO_MIME_TYPE);
             $probe = $finfo->file($dto->tmpFilePath);
             if (is_string($probe) && $probe !== '') {
-                $detectedMime = $probe;
+                $detectedMime = strtolower(trim($probe));
             }
         }
-        $blockedMimeFragments = ['application/x-php', 'text/x-php', 'application/x-httpd-php', 'text/html', 'image/svg+xml', 'application/javascript', 'text/javascript'];
-        foreach ($blockedMimeFragments as $blockedMime) {
-            if (str_contains(strtolower($detectedMime), $blockedMime)) {
-                throw new ValidationException('Dieser MIME-Typ ist aus Sicherheitsgründen nicht zulässig.');
-            }
+        $allowedMimeToExt = [
+            'application/pdf'                                                           => 'pdf',
+            'image/png'                                                                 => 'png',
+            'image/jpeg'                                                                => 'jpg',
+            'image/webp'                                                                => 'webp',
+            'image/gif'                                                                 => 'gif',
+            'text/plain'                                                                => 'txt',
+            'text/csv'                                                                  => 'csv',
+            'text/markdown'                                                             => 'md',
+            'application/json'                                                          => 'json',
+            'application/zip'                                                           => 'zip',
+            'application/msword'                                                        => 'doc',
+            'application/vnd.openxmlformats-officedocument.wordprocessingml.document'   => 'docx',
+            'application/vnd.ms-excel'                                                  => 'xls',
+            'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'         => 'xlsx',
+            'application/vnd.ms-powerpoint'                                             => 'ppt',
+            'application/vnd.openxmlformats-officedocument.presentationml.presentation' => 'pptx',
+            'application/vnd.oasis.opendocument.text'                                   => 'odt',
+            'application/vnd.oasis.opendocument.spreadsheet'                            => 'ods',
+            'application/vnd.oasis.opendocument.presentation'                           => 'odp',
+            'application/rtf'                                                           => 'rtf',
+            'text/rtf'                                                                  => 'rtf',
+        ];
+        if (!isset($allowedMimeToExt[$detectedMime])) {
+            throw new ValidationException('Dieser MIME-Typ ist aus Sicherheitsgründen nicht zulässig.');
+        }
+
+        $safeExt = $allowedMimeToExt[$detectedMime];
+        if ($safeExt === 'zip' && in_array($rawExt, ['docx', 'xlsx', 'pptx', 'odt', 'ods', 'odp'], true)) {
+            $safeExt = $rawExt;
+        } elseif ($safeExt === 'txt' && in_array($rawExt, ['csv', 'json', 'md'], true)) {
+            $safeExt = $rawExt;
         }
 
         $storedFilename = sprintf('proc_%d_%s.%s', $req->id, bin2hex(random_bytes(8)), $safeExt);

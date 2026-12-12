@@ -106,6 +106,8 @@ final readonly class ChangeEmailService
                 );
             }
 
+            $cleanCc = $this->validateAndNormalizeCc($dto->ccEmails);
+
             $emailId = $this->changeEmailRepository->insert(
                 changeId:         $change->id,
                 commentId:        $commentId,
@@ -113,7 +115,7 @@ final readonly class ChangeEmailService
                 recipientType:    $dto->recipientType,
                 fromEmail:        $sender['email'],
                 toEmail:          $toEmail,
-                ccEmails:         $dto->ccEmails !== null && trim($dto->ccEmails) !== '' ? trim($dto->ccEmails) : null,
+                ccEmails:         $cleanCc,
                 subject:          $subject,
                 bodyText:         $fullBody,
                 messageId:        $messageId,
@@ -135,7 +137,7 @@ final readonly class ChangeEmailService
                 inReplyToHeader: $dto->inReplyTo,
                 mailAccountId:   $sender['accountId'],
                 serviceCenterId: $change->serviceCenterId,
-                ccEmails:        $dto->ccEmails !== null && trim($dto->ccEmails) !== '' ? trim($dto->ccEmails) : null,
+                ccEmails:        $cleanCc,
             ));
 
             $this->auditLogRepository->insert(
@@ -353,5 +355,31 @@ final readonly class ChangeEmailService
             'accountId'     => null,
             'signatureText' => null,
         ];
+    }
+
+    private function validateAndNormalizeCc(?string $ccEmails): ?string
+    {
+        if ($ccEmails === null || trim($ccEmails) === '') {
+            return null;
+        }
+
+        $parts = array_map('trim', preg_split('/[,;]+/', $ccEmails) ?: []);
+        $valid = [];
+        $seen  = [];
+        foreach ($parts as $part) {
+            if ($part === '') {
+                continue;
+            }
+            if (preg_match('/[\s<>"\'\\\\]/', $part) === 1 || filter_var($part, FILTER_VALIDATE_EMAIL) === false) {
+                throw new ValidationException("Ungültige CC-E-Mail-Adresse: {$part}", ['cc_emails' => 'Ungültige E-Mail-Adresse']);
+            }
+            $lower = strtolower($part);
+            if (!isset($seen[$lower])) {
+                $seen[$lower] = true;
+                $valid[]      = $part;
+            }
+        }
+
+        return $valid !== [] ? implode(', ', $valid) : null;
     }
 }

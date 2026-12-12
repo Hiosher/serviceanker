@@ -95,15 +95,18 @@ final readonly class ChangeController
         $selectedTargetType = $targetRaw !== '' ? ChangeTargetType::tryFrom($targetRaw) : null;
 
         $requesterScope = $isRequesterOnly ? $userId : null;
+        $allowedScIds   = $this->resolveAllowedServiceCenterIds($userId);
 
         $changes = $this->changeService->listChanges(
-            category:    $selectedCategory,
-            phase:       $selectedPhase,
-            riskLevel:   $selectedRisk,
-            targetType:  $selectedTargetType,
-            searchQuery: $search !== '' ? $search : null,
-            requesterId: $requesterScope,
-            limit:       150,
+            category:                $selectedCategory,
+            phase:                   $selectedPhase,
+            riskLevel:               $selectedRisk,
+            targetType:              $selectedTargetType,
+            searchQuery:             $search !== '' ? $search : null,
+            requesterId:             $requesterScope,
+            limit:                   150,
+            allowedServiceCenterIds: $allowedScIds,
+            viewerUserId:            $userId,
         );
 
         $pendingApprovals = [];
@@ -111,14 +114,15 @@ final readonly class ChangeController
             $pendingApprovals = $this->workflowRepository->findPendingApprovalsForUser(
                 $userId,
                 $roleSlug,
-                in_array($roleSlug, ['admin', 'teamlead'], true)
+                in_array($roleSlug, ['admin', 'teamlead'], true),
+                $allowedScIds
             );
         }
 
         View::render('changes/index', [
             'pageTitle'          => Translator::trans('changes.page_titles.index'),
             'changes'            => $changes,
-            'kpis'               => $this->changeService->getKpis($requesterScope),
+            'kpis'               => $this->changeService->getKpis($requesterScope, $allowedScIds, $userId),
             'pendingApprovals'   => $pendingApprovals,
             'isRequesterOnly'    => $isRequesterOnly,
             'activeFilter'       => $filter,
@@ -154,11 +158,13 @@ final readonly class ChangeController
         $selectedPhase    = $phaseRaw !== '' ? ChangePhase::tryFrom($phaseRaw) : null;
 
         $entries = $this->changeService->getCalendarEntries(
-            fromUtc:     $firstOfMonth->modify('-7 days'),
-            toUtc:       $lastOfMonth->modify('+7 days'),
-            category:    $selectedCategory,
-            phase:       $selectedPhase,
-            requesterId: $requesterScope,
+            fromUtc:                 $firstOfMonth->modify('-7 days'),
+            toUtc:                   $lastOfMonth->modify('+7 days'),
+            category:                $selectedCategory,
+            phase:                   $selectedPhase,
+            requesterId:             $requesterScope,
+            allowedServiceCenterIds: $this->resolveAllowedServiceCenterIds($userId),
+            viewerUserId:            $userId,
         );
 
         View::render('changes/calendar', [
@@ -193,13 +199,28 @@ final readonly class ChangeController
             $selectedTemplate = $changeTemplates[0];
         }
 
-        $problems = !$isRequesterOnly && $this->moduleService->isEnabled(SystemModule::PROBLEM_MANAGEMENT)
-            ? ($this->problemRepository?->findAll([], 100) ?? [])
-            : [];
+        $userId = (int) Session::get('user_id', 0);
+        $allowedScIds = $this->resolveAllowedServiceCenterIds($userId);
+        $canViewProblems = !$isRequesterOnly
+            && $this->moduleService->isEnabled(SystemModule::PROBLEM_MANAGEMENT)
+            && (in_array($roleSlug, ['admin', 'revisor'], true) || Session::hasPermission('problem.view'));
+
+        $problems = [];
+        if ($canViewProblems && $this->problemRepository !== null) {
+            foreach ($this->problemRepository->findAll([], 100) as $prob) {
+                if ($this->canAccessChangeServiceCenter($prob->serviceCenterId, $userId)) {
+                    $problems[] = $prob;
+                }
+            }
+        }
         $prefilledProblemId = (int) $request->input('problem_id', 0);
-        $prefilledProblem = $prefilledProblemId > 0 && $this->problemRepository !== null
-            ? $this->problemRepository->findById($prefilledProblemId)
-            : null;
+        $prefilledProblem = null;
+        if ($prefilledProblemId > 0 && $canViewProblems && $this->problemRepository !== null) {
+            $candidateProblem = $this->problemRepository->findById($prefilledProblemId);
+            if ($candidateProblem !== null && $this->canAccessChangeServiceCenter($candidateProblem->serviceCenterId, $userId)) {
+                $prefilledProblem = $candidateProblem;
+            }
+        }
 
         $prefilledAssetIds = [];
         if ($prefilledProblem !== null && $this->problemLinkRepository !== null) {
@@ -209,6 +230,21 @@ final readonly class ChangeController
         }
 
         $prefilledTicketId = (int) $request->input('ticket_id', 0);
+        if ($prefilledTicketId > 0) {
+            try {
+                $this->assertCanReadTicket($prefilledTicketId, $userId);
+            } catch (Throwable) {
+                $prefilledTicketId = 0;
+            }
+        }
+
+        $visibleServiceCenters = $this->serviceCenterRepository?->findAllActive() ?? [];
+        if ($allowedScIds !== null) {
+            $visibleServiceCenters = array_values(array_filter(
+                $visibleServiceCenters,
+                static fn($sc): bool => in_array((int) $sc->id, $allowedScIds, true)
+            ));
+        }
 
         View::render('changes/create', [
             'pageTitle'          => Translator::trans('changes.page_titles.create'),
@@ -219,12 +255,12 @@ final readonly class ChangeController
             'assets'             => $this->moduleService->isEnabled(SystemModule::CMDB) ? $this->cmdbRepository->findAll() : [],
             'services'           => $this->moduleService->isEnabled(SystemModule::STATUS_PAGE) ? ($this->statusPageRepository?->findAllServices(publicOnly: false) ?? []) : [],
             'problems'           => $problems,
-            'prefilledProblemId' => $prefilledProblemId,
+            'prefilledProblemId' => $prefilledProblem !== null ? $prefilledProblem->id : 0,
             'prefilledProblem'   => $prefilledProblem,
             'prefilledAssetIds'  => $prefilledAssetIds,
             'prefilledTicketId'  => $prefilledTicketId > 0 ? $prefilledTicketId : null,
             'knownErrors'        => !$isRequesterOnly ? $this->cmdbRepository->findAllKnownErrors() : [],
-            'serviceCenters'     => $this->serviceCenterRepository?->findAllActive() ?? [],
+            'serviceCenters'     => $visibleServiceCenters,
             'impacts'            => Impact::cases(),
             'urgencies'          => Urgency::cases(),
         ]);
@@ -274,14 +310,32 @@ final readonly class ChangeController
                 $uploadedFile = $rawFile;
             }
 
-            $baseRole = (string) Session::get('base_role', $roleSlug);
-            $canPublishMaintenance = in_array($baseRole, ['admin'], true)
+            $isSystemAdmin = ($roleSlug === 'admin');
+            $canPublishMaintenance = $isSystemAdmin
                 || Session::hasPermission('change.manage')
                 || Session::hasPermission('service_status.manage');
-            $canEmergencyFastTrack = in_array($baseRole, ['admin'], true)
+            $canEmergencyFastTrack = $isSystemAdmin
                 || Session::hasPermission('change.approve_emergency')
                 || Session::hasPermission('change.manage')
                 || Session::hasPermission('change.edit');
+
+            if ($scId > 0 && !$this->canAccessChangeServiceCenter($scId, $userId)) {
+                throw new AuthorizationException(Translator::trans('changes.messages.confidential_center_denied'));
+            }
+            if ($linkedTid > 0) {
+                $this->assertCanReadTicket($linkedTid, $userId);
+            }
+            if ($problemId > 0) {
+                if (!$isSystemAdmin && $roleSlug !== 'revisor' && !Session::hasPermission('problem.view') && !Session::hasPermission('problem.edit') && !Session::hasPermission('problem.create')) {
+                    throw new AuthorizationException(Translator::trans('changes.messages.no_permission'));
+                }
+                if ($this->problemRepository !== null) {
+                    $relatedProblem = $this->problemRepository->findById($problemId);
+                    if ($relatedProblem !== null && !$this->canAccessChangeServiceCenter($relatedProblem->serviceCenterId, $userId)) {
+                        throw new AuthorizationException(Translator::trans('changes.messages.confidential_center_denied'));
+                    }
+                }
+            }
 
             $dto = new CreateChangeRequestDto(
                 requesterId:              $userId,
@@ -322,7 +376,7 @@ final readonly class ChangeController
             $change = $this->changeService->createChange($dto);
 
             // Falls Change aus einem Problem heraus erstellt wurde, Problem verknüpfen (nur bei Problem-Berechtigung)
-            $canLinkProblem = in_array($baseRole, ['admin'], true)
+            $canLinkProblem = $isSystemAdmin
                 || Session::hasPermission('problem.edit')
                 || Session::hasPermission('problem.create');
             if ($problemId > 0 && $canLinkProblem && $this->problemRepository !== null) {
@@ -364,7 +418,7 @@ final readonly class ChangeController
             Response::redirect('/changes');
             return;
         }
-        if (!$this->canAccessChangeServiceCenter($change->serviceCenterId, $userId)) {
+        if ($change->requesterId !== $userId && !$this->canAccessChangeServiceCenter($change->serviceCenterId, $userId)) {
             Response::abort($request, 403, Translator::trans('changes.messages.confidential_center_denied'));
             return;
         }
@@ -448,6 +502,7 @@ final readonly class ChangeController
         $outcome = $outcomeRaw !== '' ? ChangeOutcome::tryFrom($outcomeRaw) : null;
 
         try {
+            $this->assertCanAccessChange($changeId, $userId);
             $this->changeService->advancePhase(new AdvanceChangePhaseDto(
                 changeId:               $changeId,
                 actorUserId:            $userId,
@@ -474,6 +529,7 @@ final readonly class ChangeController
         $assignee = (int) $request->input('assigned_user_id', 0);
 
         try {
+            $this->assertCanAccessChange($changeId, $actorId);
             $this->changeService->assignChange($changeId, $assignee > 0 ? $assignee : null, $actorId, $request->ip(), $request->userAgent());
             Session::flash('success', Translator::trans('changes.messages.assignment_updated'));
         } catch (Throwable $e) {
@@ -497,13 +553,19 @@ final readonly class ChangeController
         }
 
         try {
+            $actorUserId = (int) Session::get('user_id', 0);
             $approval = $this->workflowRepository->findApprovalById($approvalId);
             if ($approval === null || $approval->changeId !== $changeId) {
                 throw new NotFoundException(Translator::trans('changes.messages.approval_not_found_for_change'));
             }
+            // Direkte Genehmiger / Stellvertreter oder berechtigte Mitglieder des Service-Centers
+            $isDirectApprover = ($approval->approverId === $actorUserId || $approval->deputyUserId === $actorUserId);
+            if (!$isDirectApprover) {
+                $this->assertCanAccessChange($changeId, $actorUserId);
+            }
             $this->workflowService->decideApproval(new DecideChangeApprovalDto(
                 approvalId:    $approvalId,
-                actorUserId:   (int) Session::get('user_id', 0),
+                actorUserId:   $actorUserId,
                 actorRoleSlug: (string) Session::get('base_role', Session::get('role_slug', 'requester')),
                 decision:      $decision,
                 comment:       (string) $request->input('comment', ''),
@@ -531,7 +593,7 @@ final readonly class ChangeController
         $isRequesterOnly = $this->isRequesterOnly($roleSlug);
 
         try {
-            $change = $this->changeService->getById($changeId);
+            $change = $this->assertCanAccessChange($changeId, $userId, allowRequester: true);
             if ($isRequesterOnly && $change->requesterId !== $userId) {
                 throw new AuthorizationException(Translator::trans('changes.messages.no_permission_change'));
             }
@@ -629,6 +691,7 @@ final readonly class ChangeController
         $assignee = (int) $request->input('assigned_user_id', 0);
 
         try {
+            $this->assertCanAccessChange($changeId, $userId);
             $this->changeService->addSubtask(
                 new CreateChangeSubtaskDto(
                     changeId:       $changeId,
@@ -654,6 +717,7 @@ final readonly class ChangeController
         $userId    = (int) Session::get('user_id', 0);
 
         try {
+            $this->assertCanAccessChange($changeId, $userId);
             $this->changeService->toggleSubtask($changeId, $subtaskId, $userId);
         } catch (Throwable $e) {
             Session::flash('error', $e->getMessage());
@@ -669,6 +733,7 @@ final readonly class ChangeController
         $userId    = (int) Session::get('user_id', 0);
 
         try {
+            $this->assertCanAccessChange($changeId, $userId);
             $this->changeService->deleteSubtask($changeId, $subtaskId, $userId);
             Session::flash('success', Translator::trans('changes.messages.subtask_removed'));
         } catch (Throwable $e) {
@@ -684,6 +749,7 @@ final readonly class ChangeController
         $userId   = (int) Session::get('user_id', 0);
 
         try {
+            $this->assertCanAccessChange($changeId, $userId);
             $this->emailService->sendEmail(new SendChangeEmailDto(
                 changeId:         $changeId,
                 actorUserId:      $userId,
@@ -719,6 +785,7 @@ final readonly class ChangeController
 
         $ticketRef = trim((string) $request->input('ticket_ref', ''));
         try {
+            $this->assertCanAccessChange($changeId, $userId);
             $ticketId = 0;
             if (ctype_digit($ticketRef)) {
                 $ticketId = (int) $ticketRef;
@@ -731,6 +798,7 @@ final readonly class ChangeController
             if ($ticketId <= 0) {
                 throw new ValidationException(Translator::trans('changes.messages.invalid_ticket_ref'));
             }
+            $this->assertCanReadTicket($ticketId, $userId);
             $this->changeService->linkTicket($changeId, $ticketId, $userId);
             Session::flash('success', Translator::trans('changes.messages.ticket_linked'));
         } catch (Throwable $e) {
@@ -747,6 +815,7 @@ final readonly class ChangeController
         $userId   = (int) Session::get('user_id', 0);
 
         try {
+            $this->assertCanAccessChange($changeId, $userId);
             if ($ticketId > 0) {
                 $this->changeService->unlinkTicket($changeId, $ticketId, $userId);
                 Session::flash('success', Translator::trans('changes.messages.ticket_unlinked'));
@@ -763,14 +832,79 @@ final readonly class ChangeController
         Response::redirect('/changes/create');
     }
 
+    private function assertCanAccessChange(int $changeId, int $userId, bool $allowRequester = false): \App\Models\ChangeRequest
+    {
+        $change = $this->changeService->getById($changeId);
+        if ($allowRequester && $change->requesterId === $userId && $userId > 0) {
+            return $change;
+        }
+        if (!$this->canAccessChangeServiceCenter($change->serviceCenterId, $userId)) {
+            throw new AuthorizationException(Translator::trans('changes.messages.confidential_center_denied'));
+        }
+        return $change;
+    }
+
+    private function assertCanReadTicket(int $ticketId, int $userId): void
+    {
+        if ($userId <= 0) {
+            throw new AuthorizationException(Translator::trans('changes.messages.no_permission'));
+        }
+        if ($this->ticketRepository === null) {
+            throw new AuthorizationException(Translator::trans('changes.messages.no_permission'));
+        }
+        $ticket = $this->ticketRepository->findById($ticketId);
+        if ($ticket === null) {
+            throw new NotFoundException(Translator::trans('changes.messages.invalid_ticket_ref'));
+        }
+        if ($ticket->requesterId === $userId) {
+            return;
+        }
+        $roleSlug = (string) Session::get('role_slug', 'requester');
+        $hasTicketStaffRead = in_array($roleSlug, ['admin', 'revisor'], true)
+            || Session::hasPermission('ticket.view.all')
+            || Session::hasPermission('ticket.work');
+        if (!$hasTicketStaffRead || !$this->canAccessChangeServiceCenter($ticket->serviceCenterId, $userId)) {
+            throw new AuthorizationException(Translator::trans('changes.messages.confidential_center_denied'));
+        }
+    }
+
+    /**
+     * @return list<int>|null
+     */
+    private function resolveAllowedServiceCenterIds(int $userId): ?array
+    {
+        $roleSlug = (string) Session::get('role_slug', 'requester');
+        if (in_array($roleSlug, ['admin', 'revisor'], true) || Session::hasPermission('service_center.view_all')) {
+            return null;
+        }
+        if ($this->serviceCenterRepository === null) {
+            return [];
+        }
+        $visible = [];
+        foreach ($this->serviceCenterRepository->findAllActive() as $sc) {
+            if (!$sc->isConfidential) {
+                $visible[(int) $sc->id] = true;
+            }
+        }
+        if ($userId > 0) {
+            foreach ($this->serviceCenterRepository->findCentersForUser($userId) as $sc) {
+                $visible[(int) $sc->id] = true;
+            }
+        }
+        return array_values(array_map('intval', array_keys($visible)));
+    }
+
     private function canAccessChangeServiceCenter(?int $serviceCenterId, int $userId): bool
     {
-        if ($serviceCenterId === null || $serviceCenterId <= 0 || $this->serviceCenterRepository === null) {
+        if ($serviceCenterId === null || $serviceCenterId <= 0) {
             return true;
         }
-        $baseRole = (string) Session::get('base_role', Session::get('role_slug', 'requester'));
-        if (in_array($baseRole, ['admin', 'revisor'], true) || Session::hasPermission('service_center.view_all')) {
+        $roleSlug = (string) Session::get('role_slug', 'requester');
+        if (in_array($roleSlug, ['admin', 'revisor'], true) || Session::hasPermission('service_center.view_all')) {
             return true;
+        }
+        if ($this->serviceCenterRepository === null) {
+            return false;
         }
         $sc = $this->serviceCenterRepository->findById($serviceCenterId);
         if ($sc === null || !$sc->isConfidential) {
@@ -781,8 +915,7 @@ final readonly class ChangeController
 
     private function isRequesterOnly(string $roleSlug): bool
     {
-        $baseRole = (string) Session::get('base_role', $roleSlug);
-        return !in_array($baseRole, ['admin', 'revisor'], true)
+        return !in_array($roleSlug, ['admin', 'revisor'], true)
             && !Session::hasPermission('change.view')
             && !Session::hasPermission('change.edit')
             && !Session::hasPermission('change.manage');

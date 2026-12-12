@@ -93,19 +93,26 @@ class AppProcurementAccessService
         $effectiveUserIds = [];
         $serviceCenterIds = [];
         $positionIds      = [];
+        $isSystemAdmin    = ($normalizedSessionRole === 'admin');
 
         if ($userId > 0) {
             $effectiveUserIds[$userId] = true;
 
-            // Echte Rolle (roles.slug) + Basisrolle (roles.base_role) direkt aus der DB laden,
-            // da Session::get('role_slug') aus Kompatibilitätsgründen die Basisrolle hält.
+            // Echten Rollen-Slug (roles.slug) direkt aus der DB laden; Basisrolle 'admin' darf
+            // benutzerdefinierten Rollen niemals eine System-Admin-Wildcard verleihen.
             try {
                 $user = $this->userRepository->findById($userId);
                 if ($user !== null) {
-                    $baseSlug = strtolower(trim($user->role->value));
-                    if ($baseSlug !== '') {
+                    $actualSlug = strtolower(trim($user->roleSlug));
+                    $baseSlug   = strtolower(trim($user->role->value));
+                    if ($actualSlug !== '') {
+                        $matchedRoleSlugs[$actualSlug] = true;
+                    }
+                    if ($baseSlug !== '' && $baseSlug !== 'admin') {
                         $matchedRoleSlugs[$baseSlug] = true;
                     }
+                    $isSystemAdmin = ($actualSlug === 'admin');
+
                     $role = $this->roleRepository->findById($user->roleId);
                     if ($role !== null) {
                         $customSlug = strtolower(trim($role->slug));
@@ -113,8 +120,12 @@ class AppProcurementAccessService
                         if ($customSlug !== '') {
                             $matchedRoleSlugs[$customSlug] = true;
                         }
-                        if ($roleBase !== '') {
+                        if ($roleBase !== '' && $roleBase !== 'admin') {
                             $matchedRoleSlugs[$roleBase] = true;
+                        }
+                        $isSystemAdmin = ($customSlug === 'admin');
+                        if (!$isSystemAdmin) {
+                            unset($matchedRoleSlugs['admin']);
                         }
                     }
                 }
@@ -160,7 +171,7 @@ class AppProcurementAccessService
         }
 
         $roleList = array_values(array_keys($matchedRoleSlugs));
-        $isAdmin  = in_array('admin', $roleList, true);
+        $isAdmin  = $isSystemAdmin;
 
         $permSet = array_flip($permissions);
         $hasManage = $isAdmin || isset($permSet['procurement.manage']);
@@ -168,6 +179,9 @@ class AppProcurementAccessService
             || isset($permSet['procurement.view.all'])
             || isset($permSet['procurement.reporting']);
         $hasGlobalDecide = $hasManage || isset($permSet['procurement.gate.decide']);
+        $hasServiceCenterViewAll = $isAdmin
+            || in_array('revisor', $roleList, true)
+            || isset($permSet['service_center.view_all']);
 
         return new ProcurementAccessContextDto(
             userId:                        $userId,
@@ -180,6 +194,7 @@ class AppProcurementAccessService
             hasViewAllPermission:          $hasViewAll,
             hasManagePermission:           $hasManage,
             hasGlobalGateDecidePermission: $hasGlobalDecide,
+            hasServiceCenterViewAll:       $hasServiceCenterViewAll,
         );
     }
 
@@ -197,12 +212,17 @@ class AppProcurementAccessService
             return false;
         }
 
-        if (
-            $ctx->isAdmin
-            || $ctx->hasManagePermission
-            || $proc->requesterUserId === $ctx->userId
-            || $ctx->hasViewAllPermission
-        ) {
+        if ($ctx->isAdmin || $proc->requesterUserId === $ctx->userId) {
+            return true;
+        }
+
+        // Vertrauliche Service-Center-Isolation: Globale Beschaffungsrechte umgehen niemals die Vertraulichkeitssperre;
+        // ohne service_center.view_all ist nur Zugriff bei Center-Mitgliedschaft oder expliziter Gate-Zuweisung erlaubt.
+        $isConfidentialRestricted = $this->isConfidentialCenterRestrictedForContext($proc->serviceCenterId, $ctx);
+        if (!$isConfidentialRestricted && ($ctx->hasManagePermission || $ctx->hasViewAllPermission)) {
+            return true;
+        }
+        if ($isConfidentialRestricted && in_array((int) $proc->serviceCenterId, $ctx->serviceCenterIds, true) && ($ctx->hasManagePermission || $ctx->hasViewAllPermission)) {
             return true;
         }
 
@@ -233,7 +253,12 @@ class AppProcurementAccessService
             return false;
         }
 
-        if ($ctx->isAdmin || $ctx->hasManagePermission) {
+        if ($ctx->isAdmin) {
+            return true;
+        }
+
+        $isConfidentialRestricted = $this->isConfidentialCenterRestrictedForContext($proc->serviceCenterId, $ctx);
+        if ($ctx->hasManagePermission && (!$isConfidentialRestricted || in_array((int) $proc->serviceCenterId, $ctx->serviceCenterIds, true))) {
             return true;
         }
 
@@ -267,6 +292,22 @@ class AppProcurementAccessService
         }
 
         return false;
+    }
+
+    private function isConfidentialCenterRestrictedForContext(?int $serviceCenterId, ProcurementAccessContextDto $ctx): bool
+    {
+        if ($serviceCenterId === null || $serviceCenterId <= 0) {
+            return false;
+        }
+        if ($ctx->isAdmin || $ctx->hasServiceCenterViewAll) {
+            return false;
+        }
+        try {
+            $center = $this->serviceCenterRepository->findById($serviceCenterId);
+            return $center !== null && $center->isConfidential;
+        } catch (Throwable) {
+            return false;
+        }
     }
 
     /**

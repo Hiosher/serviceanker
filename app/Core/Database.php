@@ -30,6 +30,9 @@ final class Database
      */
     public static function getDefaultConfig(): array
     {
+        $appEnv = strtolower(trim((string) Env::get('APP_ENV', 'production')));
+        $isDevOrTest = in_array($appEnv, ['local', 'dev', 'development', 'testing'], true);
+
         return [
             'driver'                   => (string) Env::get('DB_DRIVER', 'mysql'),
             'host'                     => (string) Env::get('DB_HOST', '127.0.0.1'),
@@ -38,9 +41,10 @@ final class Database
             'username'                 => (string) Env::get('DB_USERNAME', 'serviceanker_user'),
             'password'                 => (string) Env::get('DB_PASSWORD', 'secret_password'),
             'socket'                   => Env::get('DB_SOCKET'),
-            'trust_server_certificate' => Env::get('DB_TRUST_SERVER_CERTIFICATE', 'true'),
+            'trust_server_certificate' => Env::get('DB_TRUST_SERVER_CERTIFICATE', $isDevOrTest ? 'true' : 'false'),
             'encrypt'                  => Env::get('DB_ENCRYPT', 'true'),
-            'ssl_mode'                 => Env::get('DB_SSL_MODE', 'prefer'),
+            'ssl_mode'                 => Env::get('DB_SSL_MODE', $isDevOrTest ? 'prefer' : 'require'),
+            'ssl_ca'                   => Env::get('DB_SSL_CA'),
         ];
     }
 
@@ -184,13 +188,14 @@ final class Database
             $driver = 'mysql';
         }
 
-        // Invariant (F-030 / Hardening): Im Produktionsbetrieb darf keine Netzwerk-Datenbank
-        // mit bekannten Entwicklungs-Defaults oder leerem Passwort geöffnet werden.
-        $appEnv = strtolower((string) Env::get('APP_ENV', ''));
+        // Invariant (F-030 / Hardening): Außerhalb expliziter Dev-/Test-Modi darf keine Netzwerk-Datenbank
+        // mit bekannten Entwicklungs-Defaults oder leerem Passwort geöffnet werden (Fail-Closed).
+        $appEnv = strtolower(trim((string) Env::get('APP_ENV', 'production')));
+        $isDevOrTest = in_array($appEnv, ['local', 'dev', 'development', 'testing'], true);
         $rawPassword = (string) ($config['password'] ?? '');
-        if ($appEnv === 'production' && $driver !== 'sqlite' && in_array($rawPassword, ['secret_password', 'root_secret', ''], true)) {
+        if (!$isDevOrTest && $driver !== 'sqlite' && in_array($rawPassword, ['secret_password', 'root_secret', ''], true)) {
             throw new RuntimeException(
-                'Sicherheitsfehler: Standard- oder leeres Datenbank-Passwort ist im Produktionsmodus (APP_ENV=production) unzulässig.'
+                'Sicherheitsfehler: Standard- oder leeres Datenbank-Passwort ist außerhalb expliziter Dev-/Test-Umgebungen unzulässig.'
             );
         }
 
@@ -238,12 +243,36 @@ final class Database
         $user     = isset($config['username']) ? (string) $config['username'] : null;
         $pass     = isset($config['password']) ? (string) $config['password'] : null;
         $socket   = $config['socket'] ?? null;
-        $sslMode  = (string) ($config['ssl_mode'] ?? 'prefer');
+        $appEnv      = strtolower(trim((string) Env::get('APP_ENV', 'production')));
+        $isDevOrTest = in_array($appEnv, ['local', 'dev', 'development', 'testing'], true);
+        $sslMode     = (string) ($config['ssl_mode'] ?? ($isDevOrTest ? 'prefer' : 'require'));
+        $sslCa       = isset($config['ssl_ca']) && is_string($config['ssl_ca']) ? trim($config['ssl_ca']) : '';
 
         if ($driver !== 'sqlite') {
             foreach (['host' => $host, 'database' => $database, 'ssl_mode' => $sslMode] as $field => $val) {
                 if ($val !== '' && strpbrk($val, ";\0\r\n") !== false) {
                     throw new RuntimeException("Ungültige Zeichen im Datenbank-Parameter '{$field}'.");
+                }
+            }
+            if ($host !== '') {
+                $lowerHost = strtolower(trim($host));
+                if (
+                    strpbrk($host, " \t='\",{}") !== false
+                    || str_starts_with($lowerHost, 'np:')
+                    || str_starts_with($lowerHost, 'lpc:')
+                    || ($driver !== 'sqlsrv' && str_contains($host, '\\'))
+                ) {
+                    throw new RuntimeException("Ungültige Zeichen oder Protokoll-Präfix im Datenbank-Parameter 'host'.");
+                }
+            }
+            if ($database !== '' && strpbrk($database, " \t='\"") !== false) {
+                throw new RuntimeException("Ungültige Zeichen im Datenbank-Parameter 'database'.");
+            }
+            if ($sslMode !== '') {
+                $allowedSslModes = ['disable', 'allow', 'prefer', 'require', 'verify-ca', 'verify-full'];
+                $sslMode = strtolower(trim($sslMode));
+                if (!in_array($sslMode, $allowedSslModes, true)) {
+                    throw new RuntimeException("Ungültiger Datenbank-Parameter 'ssl_mode'.");
                 }
             }
             if ($socket !== null && $socket !== '' && strpbrk((string) $socket, ";\0\r\n") !== false) {
@@ -264,9 +293,12 @@ final class Database
                 $portPart = (!empty($port) && (string) $port !== '0') ? ',' . (int) $port : '';
                 $dsn = "sqlsrv:Server={$host}{$portPart};Database={$database}";
 
-                $trustCert = $config['trust_server_certificate'] ?? true;
+                // Produktiv-Standard Fail-Closed: Server-Zertifikat prüfen, sofern nicht explizit aktiviert (MED-16)
+                $trustCert = $config['trust_server_certificate'] ?? $isDevOrTest;
                 if ($trustCert === true || $trustCert === 'true' || $trustCert === '1' || $trustCert === 1) {
                     $dsn .= ";TrustServerCertificate=true";
+                } else {
+                    $dsn .= ";TrustServerCertificate=false";
                 }
 
                 $encrypt = $config['encrypt'] ?? true;
@@ -299,6 +331,15 @@ final class Database
                 $options[PDO::ATTR_TIMEOUT] = 5;
                 if (defined('PDO::MYSQL_ATTR_LOCAL_INFILE')) {
                     $options[PDO::MYSQL_ATTR_LOCAL_INFILE] = false;
+                }
+                // Optionale TLS-CA-Zertifikatsprüfung für MySQL/MariaDB-Produktionsverbindungen (MED-16)
+                if ($sslCa !== '' && strpbrk($sslCa, "\0\r\n") === false) {
+                    if (defined('PDO::MYSQL_ATTR_SSL_CA')) {
+                        $options[PDO::MYSQL_ATTR_SSL_CA] = $sslCa;
+                    }
+                    if (defined('PDO::MYSQL_ATTR_SSL_VERIFY_SERVER_CERT')) {
+                        $options[PDO::MYSQL_ATTR_SSL_VERIFY_SERVER_CERT] = true;
+                    }
                 }
                 if (!empty($socket)) {
                     $dsn = "mysql:unix_socket={$socket};dbname={$database};charset=utf8mb4";

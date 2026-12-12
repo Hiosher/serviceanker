@@ -29,27 +29,38 @@ final class RevisorReadOnlyMiddleware implements MiddlewareInterface
 
     public function handle(Request $request, callable $next): mixed
     {
+        self::enforce($request);
+
+        return $next($request);
+    }
+
+    /**
+     * Erzwingt den Revisor-Schreibschutz gegen die aktuell in der Session synchronisierte Rolle.
+     * Wird sowohl global als auch unmittelbar nach der Live-DB-Revalidierung in AuthMiddleware aufgerufen (MED-01).
+     */
+    public static function enforce(Request $request): void
+    {
         $currentRole = (string) Session::get('role_slug', '');
         $baseRole = (string) Session::get('base_role', '');
 
         if ($currentRole !== 'revisor' && $baseRole !== 'revisor') {
-            return $next($request);
+            return;
         }
 
         if (in_array($request->method(), self::READ_METHODS, true)) {
-            return $next($request);
+            return;
         }
 
         $path = $request->path();
 
         if (in_array($path, self::ALLOWED_EXACT_POST_PATHS, true)) {
-            return $next($request);
+            return;
         }
 
         // Im öffentlichen Demo-Modus (F-073) darf der Revisor über den Demo-Banner die Demo-Rolle wechseln;
         // zudem bleibt der Token-geschützte Demo-Reset-Endpunkt unabhängig von einer etwaigen Revisor-Session erreichbar.
         if (($path === '/demo/switch-role' || $path === '/api/demo/reset') && \App\Core\DemoMode::isEnabled()) {
-            return $next($request);
+            return;
         }
 
         // Erlaube dynamische Mitarbeiter- und Genehmigungspfade (Kommentare zu Tickets, Freigaben, Feedback, Stellvertreter, persönliche UI-Präferenzen)
@@ -61,7 +72,7 @@ final class RevisorReadOnlyMiddleware implements MiddlewareInterface
             || preg_match('#^/profile/deputies/\d+/(?:toggle|delete)$#', $path) === 1
             || preg_match('#^/api/ui-preferences/tables/[a-z0-9_-]+(?:/reset)?$#', $path) === 1
         ) {
-            return $next($request);
+            return;
         }
 
         Response::abort(

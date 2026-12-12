@@ -68,13 +68,7 @@ $container->bind(
     static fn(): \App\Controllers\Api\DemoApiController => new \App\Controllers\Api\DemoApiController()
 );
 
-// 4. Gehärtete Session starten & initiales CSRF-Token sicherstellen
-Session::start();
-if (!Session::has('csrf_token')) {
-    Session::set('csrf_token', bin2hex(random_bytes(32)));
-}
-
-// 5. Request erfassen & Router mit globalen Schutz-Middlewares bestücken
+// 4. Request erfassen & Router mit globalen Schutz-Middlewares bestücken
 $request = Request::capture();
 $router  = new Router();
 
@@ -86,10 +80,26 @@ $router->addGlobalMiddleware(CsrfMiddleware::class);
 $router->addGlobalMiddleware(RevisorReadOnlyMiddleware::class);
 $router->addGlobalMiddleware(\App\Middleware\DemoModeRestrictionMiddleware::class);
 
-// 6. Routen aus app/Config/routes.php laden
+// 5. Routen aus app/Config/routes.php laden
 $routesFile = BASE_PATH . '/app/Config/routes.php';
 if (file_exists($routesFile)) {
     require_once $routesFile;
+}
+
+// 6. Gehärtete Session nur bei zustandsbehafteten Routen (oder bestehendem Session-Cookie) starten
+// Verhindert Session-Datei-Floods in /tmp durch zustandslose APIs (/api/v1/*, /api/scim/*) oder 404-Scanner.
+$requestPath = $request->path();
+$isStatelessMachineApi = str_starts_with($requestPath, '/api/v1/')
+    || str_starts_with($requestPath, '/api/scim/')
+    || $requestPath === '/api/cmdb/external/webhook'
+    || $requestPath === '/api/demo/reset';
+$hasExistingSessionCookie = isset($_COOKIE['SERVICEANKER_SID']) && trim((string) $_COOKIE['SERVICEANKER_SID']) !== '';
+
+if (!$isStatelessMachineApi && ($hasExistingSessionCookie || $router->matches($request))) {
+    Session::start();
+    if (!Session::has('csrf_token')) {
+        Session::set('csrf_token', bin2hex(random_bytes(32)));
+    }
 }
 
 // 7. Request durch die Pipeline schicken

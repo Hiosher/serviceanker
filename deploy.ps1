@@ -1,4 +1,4 @@
-﻿# ServiceAnker – Zero-Touch Deployment & Setup (Windows / PowerShell)
+# ServiceAnker – Zero-Touch Deployment & Setup (Windows / PowerShell)
 $ErrorActionPreference = "Stop"
 Set-Location $PSScriptRoot
 
@@ -177,10 +177,14 @@ function Check-Port($varName, $label, $defaultPort) {
                 Set-EnvVar $varName $suggested
             }
             "2" {
-                $custom = Read-Host "Bitte gewünschten Port eingeben"
-                while (Test-PortInUse [int]$custom) {
-                    Write-Host "[FEHLER] Port $custom ist ebenfalls belegt!" -ForegroundColor Red
-                    $custom = Read-Host "Bitte einen anderen Port eingeben"
+                $custom = Read-Host "Bitte gewünschten Port eingeben (1-65535)"
+                while (($custom -notmatch '^\d+$') -or ([int]$custom -lt 1) -or ([int]$custom -gt 65535) -or (Test-PortInUse ([int]$custom))) {
+                    if (($custom -notmatch '^\d+$') -or ([int]$custom -lt 1) -or ([int]$custom -gt 65535)) {
+                        Write-Host "[FEHLER] Ungültige Portnummer! Bitte eine Zahl zwischen 1 und 65535 eingeben." -ForegroundColor Red
+                    } else {
+                        Write-Host "[FEHLER] Port $custom ist ebenfalls belegt!" -ForegroundColor Red
+                    }
+                    $custom = Read-Host "Bitte einen anderen Port eingeben (1-65535)"
                 }
                 Write-Host "   Setze $varName=$custom" -ForegroundColor Green
                 Set-EnvVar $varName $custom
@@ -197,6 +201,13 @@ $script:OldDbPassword = Get-EnvVar "DB_PASSWORD" "secret_password"
 $script:OldRootPassword = Get-EnvVar "DB_ROOT_PASSWORD" "root_secret"
 $script:PasswordChanged = $false
 $script:NewDbPassword = ""
+$script:NewRootPassword = ""
+
+function New-RandomHexSecret([int]$byteCount = 24) {
+    $bytes = New-Object byte[] $byteCount
+    [System.Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
+    return ([System.BitConverter]::ToString($bytes) -replace '-', '').ToLowerInvariant()
+}
 
 function Prompt-NewPassword {
     while ($true) {
@@ -214,9 +225,11 @@ function Prompt-NewPassword {
         } else {
             $script:PasswordChanged = $true
             $script:NewDbPassword = $newPw
+            # Unabhängiges kryptografisches Root-Passwort erzeugen statt deterministischer Ableitung (LOW-10)
+            $script:NewRootPassword = New-RandomHexSecret 24
             Set-EnvVar "DB_PASSWORD" $newPw
-            Set-EnvVar "DB_ROOT_PASSWORD" "${newPw}_root"
-            Write-Host "[OK] Datenbank-Passwort in .env aktualisiert." -ForegroundColor Green
+            Set-EnvVar "DB_ROOT_PASSWORD" $script:NewRootPassword
+            Write-Host "[OK] Datenbank-Passwort und unabhängiges Root-Passwort in .env aktualisiert." -ForegroundColor Green
             break
         }
     }
@@ -478,12 +491,19 @@ if (-not $dockerRunning) {
     exit 1
 }
 
-# 4.3 Container bereinigen & neu starten
+# 4.3 Container bereinigen & neu starten (im Produktivbetrieb zwingend mit docker-compose.prod.yml)
+$composeFileArgs = @()
+if ((-not $isDev) -and (Test-Path "docker-compose.prod.yml")) {
+    $composeFileArgs = @("-f", "docker-compose.yml", "-f", "docker-compose.prod.yml")
+    Write-Host "Starte gehärteten Produktions-Stack (docker-compose.yml + docker-compose.prod.yml)..." -ForegroundColor Cyan
+}
+
 $tempOut = [System.IO.Path]::GetTempFileName()
 $tempErr = [System.IO.Path]::GetTempFileName()
 try {
     # Evtl. bestehende Container stoppen (ohne Konsolenrauschen)
-    Start-Process -FilePath "docker" -ArgumentList "compose", "down", "--remove-orphans" -NoNewWindow -Wait -RedirectStandardOutput $tempOut -RedirectStandardError $tempErr
+    $downArgs = @("compose") + $composeFileArgs + @("down", "--remove-orphans")
+    Start-Process -FilePath "docker" -ArgumentList $downArgs -NoNewWindow -Wait -RedirectStandardOutput $tempOut -RedirectStandardError $tempErr
 } catch {
     # Ignorieren
 } finally {
@@ -493,7 +513,7 @@ try {
 # Container bauen und im Hintergrund starten (Ausgabe für Anwender sichtbar)
 & {
     $ErrorActionPreference = "Continue"
-    docker compose up -d --build
+    docker compose @composeFileArgs up -d --build
 }
 
 if ($LASTEXITCODE -ne 0) {
@@ -507,16 +527,17 @@ if ($script:PasswordChanged -and ($dbChoice -eq "1")) {
     Write-Host "Warte auf Datenbank-Bereitschaft zur Passwort-Prüfung..." -ForegroundColor Cyan
     Start-Sleep -Seconds 5
     $checkUser = Get-EnvVar "DB_USERNAME" "serviceanker_user"
-    $testLogin = docker compose exec -T db mysql -u $checkUser "-p$($script:NewDbPassword)" -e "SELECT 1;" 2>&1
+    $testLogin = docker compose @composeFileArgs exec -T -e "MYSQL_PWD=$($script:NewDbPassword)" db mysql -u $checkUser -e "SELECT 1;" 2>&1
     if ($LASTEXITCODE -ne 0) {
         Write-Host "Bestehendes MySQL-Datenvolumen erkannt. Synchronisiere Benutzer-Passwort..." -ForegroundColor Yellow
         $syncOk = $false
-        foreach ($rPw in @($script:OldRootPassword, "root_secret", "$($script:OldDbPassword)_root", "$($script:NewDbPassword)_root")) {
+        foreach ($rPw in @($script:OldRootPassword, "root_secret", "$($script:OldDbPassword)_root", $script:NewRootPassword)) {
             if (-not [string]::IsNullOrWhiteSpace($rPw)) {
                 $safeUser = $checkUser.Replace('\', '\\').Replace("'", "''")
                 $safeNewPw = $script:NewDbPassword.Replace('\', '\\').Replace("'", "''")
-                $syncSql = "ALTER USER '$safeUser'@'%' IDENTIFIED BY '$safeNewPw'; ALTER USER 'root'@'%' IDENTIFIED BY '${safeNewPw}_root'; ALTER USER 'root'@'localhost' IDENTIFIED BY '${safeNewPw}_root'; FLUSH PRIVILEGES;"
-                $res = docker compose exec -T -e "MYSQL_PWD=$rPw" db mysql -u root -e $syncSql 2>&1
+                $safeRootPw = $script:NewRootPassword.Replace('\', '\\').Replace("'", "''")
+                $syncSql = "ALTER USER '$safeUser'@'%' IDENTIFIED BY '$safeNewPw'; ALTER USER 'root'@'%' IDENTIFIED BY '$safeRootPw'; ALTER USER 'root'@'localhost' IDENTIFIED BY '$safeRootPw'; FLUSH PRIVILEGES;"
+                $res = $syncSql | docker compose @composeFileArgs exec -T -e "MYSQL_PWD=$rPw" db mysql -u root 2>&1
                 if ($LASTEXITCODE -eq 0) {
                     $syncOk = $true
                     Write-Host "[OK] Datenbank-Passwörter im bestehenden MySQL-Volumen erfolgreich synchronisiert." -ForegroundColor Green
@@ -525,7 +546,7 @@ if ($script:PasswordChanged -and ($dbChoice -eq "1")) {
             }
         }
         if ($syncOk) {
-            docker compose restart app worker | Out-Null
+            docker compose @composeFileArgs restart app worker | Out-Null
         }
     }
 }
@@ -537,7 +558,7 @@ if ($autoSeedVal -eq "true") {
     Write-Host "Synchronisiere Stammdaten & Initialsprache (--locale=$AppLocale)..." -ForegroundColor Cyan
     & {
         $ErrorActionPreference = "Continue"
-        docker compose exec -T app php database/seeds/seed.php $seedFlag "--locale=$AppLocale" 2>&1 | Out-Null
+        docker compose @composeFileArgs exec -T app php database/seeds/seed.php $seedFlag "--locale=$AppLocale" 2>&1 | Out-Null
     }
 }
 
@@ -559,8 +580,8 @@ if ($isDev) {
     Write-Host "MySQL (extern): localhost:$dbP (DB: $dbName, User: $dbUser)"
     Write-Host "Modus:          Entwicklung (Debug aktiv, Dev-Tools online)"
 } else {
-    Write-Host "Modus:          Produktivbetrieb (gehärtet, display_errors=Off)"
+    Write-Host "Modus:          Produktivbetrieb (gehärtet: read-only, 127.0.0.1:$appP, display_errors=Off)"
     Write-Host "Dev-Tools:      Deaktiviert (Mailpit offline)"
-    Write-Host "MySQL:          Lokal gebunden (127.0.0.1:$dbP)"
+    Write-Host "MySQL:          Nur intern im Docker-Netzwerk (nicht am Host veröffentlicht)"
 }
 Write-Host "=================================================="

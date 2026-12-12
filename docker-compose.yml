@@ -13,6 +13,8 @@ services:
       - "${APP_PORT:-8080}:8080"
     cap_drop:
       - ALL
+    security_opt:
+      - no-new-privileges:true
     pids_limit: 256
     volumes:
       - ./:/var/www/html
@@ -35,9 +37,10 @@ services:
       DB_DATABASE: ${DB_DATABASE:-serviceanker}
       DB_USERNAME: ${DB_USERNAME:-serviceanker_user}
       DB_PASSWORD: ${DB_PASSWORD:-secret_password}
-      DB_TRUST_SERVER_CERTIFICATE: ${DB_TRUST_SERVER_CERTIFICATE:-true}
+      DB_TRUST_SERVER_CERTIFICATE: ${DB_TRUST_SERVER_CERTIFICATE:-false}
       DB_ENCRYPT: ${DB_ENCRYPT:-true}
-      DB_SSL_MODE: ${DB_SSL_MODE:-prefer}
+      DB_SSL_MODE: ${DB_SSL_MODE:-require}
+      DB_SSL_CA: ${DB_SSL_CA:-}
       SMTP_HOST: ${SMTP_HOST:-mailpit}
       SMTP_PORT: ${SMTP_PORT:-1025}
     healthcheck:
@@ -63,6 +66,8 @@ services:
     restart: unless-stopped
     cap_drop:
       - ALL
+    security_opt:
+      - no-new-privileges:true
     pids_limit: 256
     volumes:
       - ./:/var/www/html
@@ -79,9 +84,10 @@ services:
       DB_DATABASE: ${DB_DATABASE:-serviceanker}
       DB_USERNAME: ${DB_USERNAME:-serviceanker_user}
       DB_PASSWORD: ${DB_PASSWORD:-secret_password}
-      DB_TRUST_SERVER_CERTIFICATE: ${DB_TRUST_SERVER_CERTIFICATE:-true}
+      DB_TRUST_SERVER_CERTIFICATE: ${DB_TRUST_SERVER_CERTIFICATE:-false}
       DB_ENCRYPT: ${DB_ENCRYPT:-true}
-      DB_SSL_MODE: ${DB_SSL_MODE:-prefer}
+      DB_SSL_MODE: ${DB_SSL_MODE:-require}
+      DB_SSL_CA: ${DB_SSL_CA:-}
       SMTP_HOST: ${SMTP_HOST:-mailpit}
       SMTP_PORT: ${SMTP_PORT:-1025}
     depends_on:
@@ -95,9 +101,21 @@ services:
   db:
     profiles: ["local-db"]
     platform: linux/amd64
-    image: mysql:8.4
+    image: mysql:8.4.4
     container_name: serviceanker_db
     restart: unless-stopped
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - SETGID
+      - SETUID
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 256
+    mem_limit: 1g
     ports:
       - "${DB_BIND_IP:-127.0.0.1}:${DB_EXTERNAL_PORT:-3306}:3306"
     environment:
@@ -113,19 +131,21 @@ services:
     volumes:
       - db_data:/var/lib/mysql
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p$${MYSQL_ROOT_PASSWORD}"]
+      test: ["CMD-SHELL", "MYSQL_PWD=\"$$MYSQL_ROOT_PASSWORD\" mysqladmin ping -h localhost -u root --silent"]
       interval: 5s
       timeout: 5s
       retries: 10
 
   # 4. Mailpit (Lokaler SMTP-Fänger & Webmail-UI für Ticket-Benachrichtigungen) – Dev-Tool
   mailpit:
-    image: axllent/mailpit:v1.22
+    image: axllent/mailpit:v1.22.3
     container_name: serviceanker_mail
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
     ports:
-      - "${MAILPIT_UI_PORT:-8025}:8025"   # Web-Oberfläche unter http://localhost:8025
-      - "${MAILPIT_SMTP_PORT:-1025}:1025" # SMTP-Port
+      - "127.0.0.1:${MAILPIT_UI_PORT:-8025}:8025"   # Web-Oberfläche nur lokal unter http://127.0.0.1:8025
+      - "127.0.0.1:${MAILPIT_SMTP_PORT:-1025}:1025" # SMTP-Port nur lokal
     profiles:
       - dev
 

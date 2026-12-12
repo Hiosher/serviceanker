@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Controllers\Api;
 
+use App\Core\RateLimiter;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
@@ -34,6 +35,7 @@ final readonly class TicketAiApiController
     {
         $ticketId = (int) $id;
         $actorUserId = (int) Session::get('user_id', 0);
+        $this->enforceAiRateLimit($request, $actorUserId);
         $preset = $request->input('intent_preset') !== null ? (string) $request->input('intent_preset') : null;
         $customNote = $request->input('custom_note') !== null ? (string) $request->input('custom_note') : null;
 
@@ -66,6 +68,7 @@ final readonly class TicketAiApiController
     {
         $ticketId = (int) $id;
         $actorUserId = (int) Session::get('user_id', 0);
+        $this->enforceAiRateLimit($request, $actorUserId);
         $forceRefresh = !empty($request->input('force_refresh'));
 
         try {
@@ -91,6 +94,7 @@ final readonly class TicketAiApiController
     {
         $ticketId = (int) $id;
         $actorUserId = (int) Session::get('user_id', 0);
+        $this->enforceAiRateLimit($request, $actorUserId);
 
         try {
             $res = $this->aiAssistantService->suggestTriage($ticketId, $actorUserId);
@@ -165,6 +169,7 @@ final readonly class TicketAiApiController
     {
         $ticketId = (int) $id;
         $actorUserId = (int) Session::get('user_id', 0);
+        $this->enforceAiRateLimit($request, $actorUserId);
 
         try {
             $res = $this->aiAssistantService->draftKnowledgeArticle($ticketId, $actorUserId);
@@ -179,6 +184,18 @@ final readonly class TicketAiApiController
             Response::jsonError($e->getMessage(), 403);
         } catch (Throwable $e) {
             Response::jsonError(Translator::trans('tickets.messages.ai_kb_draft_error', ['message' => $e->getMessage()]), 500);
+        }
+    }
+
+    private function enforceAiRateLimit(Request $request, int $actorUserId): void
+    {
+        $subjectKey = $actorUserId > 0 ? 'u:' . $actorUserId : 'ip:' . $request->ip();
+        $limit = RateLimiter::attempt('ai_ticket', $subjectKey, maxAttempts: 20, windowSeconds: 300);
+        if (!$limit['allowed']) {
+            if (!headers_sent()) {
+                header('Retry-After: ' . $limit['retry_after']);
+            }
+            Response::jsonError(Translator::trans('ai.errors.rate_limited'), 429);
         }
     }
 }

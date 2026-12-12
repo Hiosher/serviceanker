@@ -791,24 +791,35 @@ final readonly class ImapIngestService
             $password = $decrypted;
         }
 
-        $safeHost = trim(str_replace(["\r", "\n", "\0", '{', '}'], '', $account->imapHost));
-        if ($safeHost === '' || !preg_match('/^[a-zA-Z0-9.\-:\[\]]+$/', $safeHost)) {
+        try {
+            $safeHost = \App\Core\UrlSafetyValidator::assertSafeHost(
+                (string) $account->imapHost,
+                allowPrivate: true,
+                contextLabel: 'IMAP-Host',
+                resolveDns: true,
+                requireDnsResolution: false
+            );
+        } catch (Throwable $e) {
             $this->mailAccountRepository?->updatePollStatus(
                 id:          $account->id,
                 status:      MailSyncStatus::FAILED,
-                message:     'Ungültiger IMAP-Hostname.',
+                message:     $e->getMessage(),
                 polledAtUtc: $this->clock->now(),
             );
             return $stats;
         }
 
-        $flags = match ($account->imapEncryption) {
-            'ssl'      => '/imap/ssl',
-            'starttls' => '/imap/tls',
+        $flags = match (strtolower((string) ($account->imapEncryption ?? 'ssl'))) {
+            'ssl'      => '/imap/ssl/validate-cert',
+            'starttls' => '/imap/tls/validate-cert',
             default    => '/imap/notls',
         };
 
-        $mailboxStr = sprintf('{%s:%d%s}INBOX', $safeHost, $account->imapPort ?? 993, $flags);
+        $imapPort = (int) ($account->imapPort ?? 993);
+        if ($imapPort < 1 || $imapPort > 65535) {
+            $imapPort = 993;
+        }
+        $mailboxStr = sprintf('{%s:%d%s}INBOX', $safeHost, $imapPort, $flags);
         $inbox = @imap_open($mailboxStr, $account->imapUsername, $password);
         if ($inbox === false) {
             $this->mailAccountRepository?->updatePollStatus(
@@ -901,13 +912,26 @@ final readonly class ImapIngestService
         $imapUser = trim((string) Env::get('IMAP_USERNAME', ''));
         $imapPass = (string) Env::get('IMAP_PASSWORD', '');
         $imapPort = (int) Env::get('IMAP_PORT', '143');
-        $imapFlags = trim((string) Env::get('IMAP_FLAGS', '/imap/notls'));
+        $rawFlags = strtolower(trim((string) Env::get('IMAP_FLAGS', '/imap/notls')));
 
         if ($imapHost === '' || $imapUser === '' || !function_exists('imap_open')) {
             return ['polled' => 0, 'created' => 0, 'commented' => 0, 'suppressed' => 0];
         }
 
-        $mailbox = sprintf('{%s:%d%s}INBOX', $imapHost, $imapPort, $imapFlags);
+        $safeHost = \App\Core\UrlSafetyValidator::assertSafeHost($imapHost, allowPrivate: true, contextLabel: 'IMAP-Host', resolveDns: true, requireDnsResolution: false);
+        if ($imapPort < 1 || $imapPort > 65535) {
+            return ['polled' => 0, 'created' => 0, 'commented' => 0, 'suppressed' => 0];
+        }
+
+        // Strikte Allowlist für IMAP-Flags (verhindert Flag-Injection und unsicheres /novalidate-cert)
+        $imapFlags = match ($rawFlags) {
+            '/imap/ssl', '/imap/ssl/validate-cert' => '/imap/ssl/validate-cert',
+            '/imap/tls', '/imap/tls/validate-cert' => '/imap/tls/validate-cert',
+            '/imap/notls'                          => '/imap/notls',
+            default                                => throw new \App\Exceptions\ValidationException('Ungültige IMAP_FLAGS-Konfiguration.'),
+        };
+
+        $mailbox = sprintf('{%s:%d%s}INBOX', $safeHost, $imapPort, $imapFlags);
         $inbox   = @imap_open($mailbox, $imapUser, $imapPass);
         if ($inbox === false) {
             return ['polled' => 0, 'created' => 0, 'commented' => 0, 'suppressed' => 0];

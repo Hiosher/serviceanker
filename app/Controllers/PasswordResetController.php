@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Controllers;
 
+use App\Core\RateLimiter;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
@@ -30,6 +31,15 @@ final readonly class PasswordResetController
 
     public function sendForgotPassword(Request $request): void
     {
+        $limit = RateLimiter::attempt('auth_forgot_password', $request->ip(), maxAttempts: 5, windowSeconds: 900);
+        if (!$limit['allowed']) {
+            if (!headers_sent()) {
+                header('Retry-After: ' . $limit['retry_after']);
+            }
+            Session::flash('error', Translator::trans('auth.controller.rate_limited'));
+            Response::redirect('/forgot-password');
+        }
+
         $identifier = (string) $request->input('identifier', '');
 
         $this->passwordResetService->requestSelfServiceReset(

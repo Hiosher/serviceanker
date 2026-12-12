@@ -104,5 +104,6 @@ return [
         'demo_reset_disabled'         => 'The demo reset endpoint is disabled for this instance.',
         'demo_reset_invalid_token'    => 'Invalid or missing demo reset token.',
         'demo_reset_failed'           => 'Demo reset failed: {message}',
+        'rate_limited'                => 'Too many requests from your IP address. Please wait a moment and try again.',
     ],
 ];

@@ -1762,7 +1762,7 @@ final readonly class IrmService
 
         $actor = $actorUserId > 0 ? $this->userRepository->findById($actorUserId) : null;
         if ($actor !== null && $actor->isActive) {
-            if ($actor->role === \App\Enums\UserRole::ADMIN) {
+            if ($actor->isSystemAdmin()) {
                 return;
             }
             $perms = $this->userRepository->findPermissionSlugsByRoleId($actor->roleId);

@@ -56,10 +56,19 @@ final class SmtpClient
 
         $scheme  = ($cleanEncryption === 'ssl') ? 'ssl://' : 'tcp://';
         $target  = sprintf('%s%s:%d', $scheme, $cleanHost, $port);
+        $cryptoMethod = STREAM_CRYPTO_METHOD_TLSv1_2_CLIENT;
+        if (defined('STREAM_CRYPTO_METHOD_TLSv1_3_CLIENT')) {
+            $cryptoMethod |= STREAM_CRYPTO_METHOD_TLSv1_3_CLIENT;
+        }
         $context = stream_context_create([
             'ssl' => [
-                'peer_name'   => $cleanHost,
-                'SNI_enabled' => true,
+                'peer_name'           => $cleanHost,
+                'SNI_enabled'         => true,
+                'verify_peer'         => true,
+                'verify_peer_name'    => true,
+                'allow_self_signed'   => false,
+                'disable_compression' => true,
+                'crypto_method'       => $cryptoMethod,
             ],
         ]);
 
@@ -453,7 +462,12 @@ final class SmtpClient
     private function sanitizeEmailAddress(string $email, string $label): string
     {
         $clean = $this->sanitizeHeader($email);
-        if ($clean === '' || filter_var($clean, FILTER_VALIDATE_EMAIL) === false) {
+        // Ablehnung von RFC-5322-gequoteten Sonderzeichen, Leerzeichen und spitzen Klammern (LOW-07)
+        if (
+            $clean === ''
+            || preg_match('/[\s<>"\'\\\\]/', $clean) === 1
+            || filter_var($clean, FILTER_VALIDATE_EMAIL) === false
+        ) {
             throw new RuntimeException("Ungültige {$label} im E-Mail-Versand: {$clean}");
         }
         return $clean;

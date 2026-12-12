@@ -302,6 +302,7 @@ class ModuleRepository
                 `review_comment` = :review_comment,
                 `updated_at` = :updated_at
             WHERE `id` = :id
+              AND `status` = 'pending'
         ");
 
         $stmt->execute([
@@ -312,6 +313,10 @@ class ModuleRepository
             ':review_comment'      => $comment,
             ':updated_at'          => $timestamp,
         ]);
+
+        if ($stmt->rowCount() === 0) {
+            throw new \DomainException("Der Freigabeantrag ID #{$requestId} wurde bereits bearbeitet.");
+        }
     }
 
     private function baseSelect(): string

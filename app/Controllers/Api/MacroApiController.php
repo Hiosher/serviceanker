@@ -176,14 +176,17 @@ final readonly class MacroApiController
             ? (int) $versionRaw
             : null;
 
+        $actorPermissions = array_values(array_map('strval', (array) Session::get('permissions', [])));
+
         $dto = new ExecuteMacroDto(
-            ticketId:        $ticketId,
-            macroId:         $macroId,
-            actorUserId:     $actorUserId,
-            actorRole:       $actorRole,
-            expectedVersion: $expectedVersion,
-            ipAddress:       $request->ip(),
-            userAgent:       $request->userAgent(),
+            ticketId:         $ticketId,
+            macroId:          $macroId,
+            actorUserId:      $actorUserId,
+            actorRole:        $actorRole,
+            expectedVersion:  $expectedVersion,
+            ipAddress:        $request->ip(),
+            userAgent:        $request->userAgent(),
+            actorPermissions: $actorPermissions,
         );
 
         try {

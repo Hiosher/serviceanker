@@ -239,13 +239,14 @@ final readonly class DataManagementController
         $mode = ImportMode::tryFrom($modeStr) ?? ImportMode::UPSERT;
         $txMode = ImportTransactionMode::tryFrom($txModeStr) ?? ImportTransactionMode::ROLLBACK_ON_ERROR;
 
-        if (empty($_FILES['import_file']['tmp_name'])) {
+        $uploadedFile = $request->file('import_file');
+        if ($uploadedFile === null || !$uploadedFile->isValidUpload() || !is_uploaded_file($uploadedFile->tmpPath)) {
             Session::flash('error', Translator::trans('admin_templates.data.messages.select_import_file'));
             Response::redirect('/data/import');
         }
 
-        $tmpPath = (string) $_FILES['import_file']['tmp_name'];
-        $originalFilename = (string) $_FILES['import_file']['name'];
+        $tmpPath = $uploadedFile->tmpPath;
+        $originalFilename = $uploadedFile->originalName;
 
         $dto = new ImportPreviewRequestDto(
             templateId: $templateId,
@@ -427,8 +428,8 @@ final readonly class DataManagementController
 
     private function assertDomainPermission(Request $request, ImportExportDomain $domain, string $action): void
     {
-        $baseRole = (string) Session::get('base_role', Session::get('role_slug', 'requester'));
-        if (in_array($baseRole, ['admin'], true)) {
+        $roleSlug = (string) Session::get('role_slug', 'requester');
+        if ($roleSlug === 'admin') {
             return;
         }
         $requiredPerm = match ($domain) {

@@ -136,6 +136,11 @@ final class UserService
                     'password' => 'Mindestens 8 Zeichen',
                 ]);
             }
+            if (strlen($dto->newPassword) > AuthService::MAX_PASSWORD_BYTES) {
+                throw new ValidationException('Das neue Passwort darf maximal ' . AuthService::MAX_PASSWORD_BYTES . ' Zeichen lang sein.', [
+                    'password' => 'Maximal ' . AuthService::MAX_PASSWORD_BYTES . ' Zeichen',
+                ]);
+            }
             $algo = defined('PASSWORD_ARGON2ID') ? PASSWORD_ARGON2ID : PASSWORD_BCRYPT;
             $passwordHash = password_hash($dto->newPassword, $algo);
         }
@@ -409,6 +414,11 @@ final class UserService
         if (strlen($dto->newPassword) < 8) {
             throw new ValidationException('Das neue Kennwort muss mindestens 8 Zeichen lang sein.', [
                 'new_password' => 'Mindestens 8 Zeichen',
+            ]);
+        }
+        if (strlen($dto->newPassword) > AuthService::MAX_PASSWORD_BYTES) {
+            throw new ValidationException('Das neue Kennwort darf maximal ' . AuthService::MAX_PASSWORD_BYTES . ' Zeichen lang sein.', [
+                'new_password' => 'Maximal ' . AuthService::MAX_PASSWORD_BYTES . ' Zeichen',
             ]);
         }
 

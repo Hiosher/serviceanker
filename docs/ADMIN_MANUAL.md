@@ -473,6 +473,7 @@ Für hochsensible Berechtigungen erzwingt ServiceAnker ein striktes technisches 
 2. **Privilegierte Rollen (Kaskadierender Schutz / Inherited Dual Control):**
    * Jede Rolle, die mindestens eine 4AP-geschützte Berechtigung enthält, wird vom System automatisch als **privilegierte 4AP-Rolle** (`🛡️ 4AP-Rolle`) markiert.
    * Werden an einer solchen privilegierten Rolle Berechtigungen hinzugefügt oder geändert, entsteht zwingend ein 4AP-Freigabeantrag.
+   * **Strikte 4-Augen-Freigabe & Privilegienparität:** Weder Antragsteller noch der begünstigte Ziel-Benutzer dürfen einen offenen Freigabeantrag selbst genehmigen. Über die Aufhebung von 4-Augen-Pflichten, privilegierte Rollenzuweisungen sowie 4-Augen-Berechtigungen dürfen ausschließlich aktive Systemadministratoren entscheiden. Benutzerdefinierte Rollen erhalten unabhängig von ihrer Basisrolle stets nur ihre explizit zugewiesenen Berechtigungen, und rollenbasierte MFA-Pflichten greifen exakt auf den jeweiligen Rollen-Slug.
 
 3. **Schutz vor Privilege Escalation bei der Benutzerzuweisung:**
    * Weist ein Administrator in der Benutzerverwaltung (`/admin/users/{id}/edit`) einem Benutzer eine privilegierte 4AP-Rolle zu, wird dieser Rollenwechsel **nicht sofort aktiv**, sondern erzeugt einen Zuweisungsantrag (`permission_grant_requests` mit `grant_type = 'role_assignment'`).
@@ -821,6 +822,7 @@ Im Tab **Warteschlange & Ingest** (`/admin/mail?tab=queue`) siehst du:
 * Verbindungsstatus aller Postfächer und ausstehende Versandaufträge in Echtzeit.
 * Fehlerhafte E-Mails können einzeln oder per Batch (*„Alle Fehlerhaften wiederholen“*) erneut eingereiht werden.
 * Protokoll importierter E-Mails mit Ticket-Zuordnung sowie Möglichkeit zur Freigabe unterdrückter E-Mails als Ticket.
+* **Schutz sensibler Einmal-Tokens & vertraulicher Service-Center:** Der Textkörper sicherheitsrelevanter Versandaufträge (insbesondere Kennwort-Reset-Links und Feedback-Einmallinks) wird im Mail-Monitor für alle Rollen verborgen und nach erfolgreichem Versand automatisch aus der Warteschlange entfernt. E-Mails vertraulicher Service-Center sind ausschließlich für berechtigte Mitglieder bzw. Rollen mit globaler Service-Center-Sicht einsehbar.
 
 ### 10.4 SMTP-Versand & E-Mail-Templates
 * Im Tab **Einstellungen** (`/admin/mail?tab=settings`) verwaltest du globale Absenderdaten (`MAIL_FROM_ADDRESS`, `MAIL_FROM_NAME`) sowie systemweite Disclaimer.
@@ -846,9 +848,10 @@ Unter **Administration → LDAP** (`/admin/ldap`) bindest du dein Unternehmens-V
 
 ### 11.2 Gruppen-Mapping auf ServiceAnker-Rollen
 Unter `/admin/ldap/mappings` mappst du Active Directory Sicherheitsgruppen auf ServiceAnker-Rollen:
-* `CN=IT-Admins,OU=Gruppen...` → Rolle `Admin`
 * `CN=IT-Support,OU=Gruppen...` → Rolle `Agent`
 * `CN=Alle-Mitarbeiter,OU=Gruppen...` → Rolle `Requester`
+* **Sicherheitshinweis:** Privilegierte Systemrollen (`admin`, `revisor`) sowie benutzerdefinierte Rollen mit Vier-Augen-Berechtigungen können weder über LDAP-Mappings noch über SCIM-Gruppenmappings oder OIDC-Claims automatisch vergeben werden; ihre Zuweisung erfolgt ausschließlich kontrolliert innerhalb von ServiceAnker.
+* **Zugangsdatenschutz bei Konfigurationsänderungen:** Werden bei LDAP, OIDC SSO oder E-Mail-Postfächern Zielserver, Port, Bind-DN, Client-ID, CA-Zertifikat oder die TLS-Verschlüsselung geändert, muss das zugehörige Passwort bzw. Client-Secret aus Sicherheitsgründen neu eingegeben werden (Schutz vor unbefugter Weiterleitung gespeicherter Zugangsdaten). Gespeicherte OAuth-Zugriffstoken werden bei Änderungen automatisch verworfen.
 
 ### 11.3 Synchronisations-Diagnose & CLI-Lauf
 * **Verbindungstest:** Klicke auf *„Verbindung testen“*, um BIND und Zertifikatsvalidierung zu prüfen.
@@ -865,7 +868,8 @@ Unter **Administration → SSO & MFA** (`/admin/security/sso`, `OidcSecurityCont
 * **Redirect-URI:** `https://<domain>/auth/oidc/callback` muss im Identity Provider als autorisierte Umleitungs-URI hinterlegt sein.
 * **Just-in-Time (JIT) Provisioning & Claim-Mapping:** Automatische Benutzeranlage beim Erstlogin. Zuordnung von E-Mail, Vor- und Nachname sowie Ableitung von Rollen aus IdP-Gruppen oder Zuweisung einer Standardrolle.
 * **MFA-Erzwingung bei lokalem Login:** Festlegung von Rollen (z. B. `admin`, `revisor`), für die bei lokaler Authentifizierung ein zweiter Faktor (**TOTP nach RFC 6238**) zwingend vorgeschrieben ist.
-* **MFA für Benutzer zurücksetzen:** Sollte ein Benutzer sein Smartphone oder die Authenticator-App verlieren, können Administratoren unter `/admin/users` über die Schaltfläche *„MFA-Reset“* (`POST /admin/users/{id}/reset-mfa`) den Zweitfaktor revisionssicher zurücksetzen.
+* **MFA für Benutzer zurücksetzen:** Sollte ein Benutzer sein Smartphone oder die Authenticator-App verlieren, können berechtigte Administratoren unter `/admin/users` über die Schaltfläche *„MFA-Reset“* (`POST /admin/users/{id}/reset-mfa`) den Zweitfaktor revisionssicher zurücksetzen. Für privilegierte Konten (Systemadministratoren, Prüfer sowie Konten mit Vier-Augen-Berechtigungen) ist der MFA-Reset strikt aktiven Systemadministratoren vorbehalten.
+* **HTTPS-Pflicht für Produktiv-SSO:** Außerhalb lokaler Entwicklungs- und Testumgebungen akzeptiert die OIDC-Anbindung ausschließlich `https://`-Endpunkte; der PKCE-Transaktionszustand wird verschlüsselt im HttpOnly-Cookie abgelegt.
 
 ### 11.5 SCIM 2.0 Enterprise Identity Provisioning
 ServiceAnker implementiert das standardisierte SCIM 2.0-Protokoll (System for Cross-domain Identity Management, RFC 7643 und RFC 7644) zur automatisierten Benutzer- und Gruppenbereitstellung aus führenden Identity Providern (z. B. Microsoft Entra ID / Azure AD, Okta, PingFederate, Keycloak).
@@ -1037,8 +1041,8 @@ Direkt in der Web-Oberfläche unter **Administration → Einstellungen → Daten
 Administratoren können passende Berechtigungsskripte, `.env`-Snippets und umgebungsspezifische Schritte für ihr spezifisches RDBMS automatisiert generieren:
 
 ```bash
-# Docker Compose (integrierte DB) – SQL in Datei schreiben + .env & Schritte anzeigen:
-php bin/generate_db_grants.php --driver=mysql --db=serviceanker --env=docker-local --output=/tmp/serviceanker_grants.sql
+# Docker Compose (integrierte DB) – SQL in geschütztes Verzeichnis (0600) schreiben + .env & Schritte anzeigen:
+php bin/generate_db_grants.php --driver=mysql --db=serviceanker --env=docker-local --output=./storage/locks/serviceanker_grants.sql
 
 # Docker Compose (direkte Pipe in MySQL-Container):
 php bin/generate_db_grants.php --driver=mysql --db=serviceanker --env=docker-local | docker compose exec -T db sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysql -u root'
@@ -1078,7 +1082,7 @@ Unter **Administration → Webhooks → Monitoring-Tokens** (`/admin/webhooks`):
 
 ### 16.2 Outbound Webhooks, Retry-Queue & SSRF-Schutz
 * Unter `/admin/webhooks` registrierst du ausgehende Webhooks für Events (z. B. `ticket.created`, `change.approved`).
-* **SSRF-Schutz:** Das System blockiert ausgehende Ziel-URLs auf private IP-Netze (`127.0.0.0/8`, `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`), Redirects, eingebettete URL-Zugangsdaten sowie Cloud-Metadaten-Endpunkte (`169.254.169.254`). Für interne On-Premise-Endpunkte können gezielte IPs, CIDR-Subnetze oder Hostnamen über `PRIVATE_NETWORK_ALLOWLIST` (bzw. `ALLOW_PRIVATE_NETWORK_URLS=true`) in der `.env` freigeschaltet werden; Reverse-Proxy-Header (`X-Forwarded-Proto`) werden nur für `TRUSTED_PROXIES` akzeptiert.
+* **SSRF-Schutz, Proxy- & Sitzungshärtung:** Das System blockiert ausgehende Ziel-URLs auf private IP-Netze (`127.0.0.0/8`, `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`), Redirects, eingebettete URL-Zugangsdaten sowie Cloud-Metadaten-Endpunkte (`169.254.169.254`). Für interne On-Premise-Endpunkte können gezielte IPs, CIDR-Subnetze oder Hostnamen über `PRIVATE_NETWORK_ALLOWLIST` (bzw. `ALLOW_PRIVATE_NETWORK_URLS=true`) in der `.env` freigeschaltet werden; Reverse-Proxy-Header (`X-Forwarded-Proto` und `X-Forwarded-For`) werden ausschließlich für `TRUSTED_PROXIES` akzeptiert, erlaubte Redirect-Hosts lassen sich über `TRUSTED_HOSTS` einschränken, und serverseitige Sitzungsfristen werden über `SESSION_IDLE_TIMEOUT` (Standard: 3600 s) sowie `SESSION_ABSOLUTE_TIMEOUT` (Standard: 43200 s) gesteuert. API-Schlüssel für Discovery- und Monitoring-Endpunkte werden aus Sicherheitsgründen ausschließlich über HTTP-Header (`Authorization: Bearer` oder `X-API-Key`) angenommen. Externe Cloud-Sprachmodelle sind für vertrauliche Service-Center standardmäßig gesperrt (nur lokaler On-Premise-Betrieb mit Ollama zulässig).
 * **Retry-Queue:** Schlägt ein Webhook-Aufruf fehl, wird er mit Exponential Backoff bis zu 5-mal wiederholt (`cron_webhook_queue.php`).
 
 ---

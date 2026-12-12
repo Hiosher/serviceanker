@@ -673,8 +673,9 @@ final class DatabaseGrantGeneratorService
         $cleanDb   = $this->quotePgIdent($database);
         $cleanSch  = $this->quotePgIdent($schema);
         $cleanUser = $this->quotePgIdent($user);
-        $rawUser   = str_replace("'", "''", $user);
-        $cleanPass = str_replace("'", "''", $password);
+        $rawUser   = str_replace("'", "''", str_replace(["\0", "\r", "\n"], '', $user));
+        $cleanPass = str_replace("'", "''", str_replace(["\0", "\r", "\n"], '', $password));
+        $dollarTag = $this->buildSafePgDollarTag([$database, $schema, $user, $password, $rawUser, $cleanPass]);
 
         $out = [];
         $out[] = "-- ==============================================================================";
@@ -685,7 +686,7 @@ final class DatabaseGrantGeneratorService
         }
         $out[] = "-- ==============================================================================";
         $out[] = "";
-        $out[] = "DO $$";
+        $out[] = "DO {$dollarTag}";
         $out[] = "BEGIN";
         $out[] = "    IF NOT EXISTS (SELECT FROM pg_catalog.pg_roles WHERE rolname = '{$rawUser}') THEN";
         $out[] = "        CREATE USER {$cleanUser} WITH PASSWORD '{$cleanPass}';";
@@ -695,7 +696,7 @@ final class DatabaseGrantGeneratorService
         }
         $out[] = "    END IF;";
         $out[] = "END";
-        $out[] = "$$;";
+        $out[] = "{$dollarTag};";
         $out[] = "GRANT ALL PRIVILEGES ON DATABASE {$cleanDb} TO {$cleanUser};";
         $out[] = "GRANT ALL PRIVILEGES ON SCHEMA {$cleanSch} TO {$cleanUser};";
         $out[] = "GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA {$cleanSch} TO {$cleanUser};";
@@ -708,10 +709,10 @@ final class DatabaseGrantGeneratorService
 
     private function generateSingleUserSqlsrv(string $database, string $user, string $password, ?DeploymentEnvironment $environment = null): string
     {
-        $cleanDb   = str_replace(']', ']]', $database);
-        $cleanUser = str_replace(']', ']]', $user);
-        $rawUser   = str_replace("'", "''", $user);
-        $cleanPass = str_replace("'", "''", $password);
+        $cleanDb   = $this->escapeSqlsrvIdent($database);
+        $cleanUser = $this->escapeSqlsrvIdent($user);
+        $rawUser   = $this->escapeSqlsrvString($user);
+        $cleanPass = $this->escapeSqlsrvString($password);
 
         $out = [];
         $out[] = "-- ==============================================================================";

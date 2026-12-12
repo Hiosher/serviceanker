@@ -681,24 +681,57 @@ final readonly class ProcurementEmailService
             return ['imported' => false, 'filename' => $origName, 'reason' => "Größenlimit ({$maxMb} MB) überschritten oder leer", 'storedPath' => null];
         }
 
-        $safeExt = preg_replace('/[^a-z0-9]/', '', strtolower(pathinfo($origName, PATHINFO_EXTENSION))) ?: 'bin';
-        if (in_array($safeExt, self::BLOCKED_EXTENSIONS, true)) {
-            return ['imported' => false, 'filename' => $origName, 'reason' => "Dateityp .{$safeExt} aus Sicherheitsgründen blockiert", 'storedPath' => null];
+        // Strikte Extension- & Magic-Byte-Allowlist für eingehende E-Mail-Anhänge (LOW-05)
+        $rawExt = strtolower(pathinfo($origName, PATHINFO_EXTENSION));
+        $allowedExtensions = [
+            'pdf', 'png', 'jpg', 'jpeg', 'webp', 'gif', 'txt', 'csv', 'json', 'zip',
+            'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'odt', 'ods', 'odp', 'rtf', 'md',
+        ];
+        if ($rawExt === '' || !in_array($rawExt, $allowedExtensions, true)) {
+            return ['imported' => false, 'filename' => $origName, 'reason' => "Dateityp .{$rawExt} aus Sicherheitsgründen blockiert", 'storedPath' => null];
         }
 
-        $detectedMime = $attachment->mimeType !== '' ? $attachment->mimeType : 'application/octet-stream';
+        $detectedMime = strtolower(trim($attachment->mimeType !== '' ? $attachment->mimeType : 'application/octet-stream'));
         if (class_exists(\finfo::class)) {
             $finfo = new \finfo(FILEINFO_MIME_TYPE);
             $probe = $finfo->buffer($bytes);
             if (is_string($probe) && $probe !== '') {
-                $detectedMime = $probe;
+                $detectedMime = strtolower(trim($probe));
             }
         }
 
-        foreach (self::BLOCKED_MIME_FRAGMENTS as $blocked) {
-            if (str_contains(strtolower($detectedMime), $blocked)) {
-                return ['imported' => false, 'filename' => $origName, 'reason' => "MIME-Typ {$detectedMime} aus Sicherheitsgründen blockiert", 'storedPath' => null];
-            }
+        $allowedMimeToExt = [
+            'application/pdf'                                                           => 'pdf',
+            'image/png'                                                                 => 'png',
+            'image/jpeg'                                                                => 'jpg',
+            'image/webp'                                                                => 'webp',
+            'image/gif'                                                                 => 'gif',
+            'text/plain'                                                                => 'txt',
+            'text/csv'                                                                  => 'csv',
+            'text/markdown'                                                             => 'md',
+            'application/json'                                                          => 'json',
+            'application/zip'                                                           => 'zip',
+            'application/msword'                                                        => 'doc',
+            'application/vnd.openxmlformats-officedocument.wordprocessingml.document'   => 'docx',
+            'application/vnd.ms-excel'                                                  => 'xls',
+            'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'         => 'xlsx',
+            'application/vnd.ms-powerpoint'                                             => 'ppt',
+            'application/vnd.openxmlformats-officedocument.presentationml.presentation' => 'pptx',
+            'application/vnd.oasis.opendocument.text'                                   => 'odt',
+            'application/vnd.oasis.opendocument.spreadsheet'                            => 'ods',
+            'application/vnd.oasis.opendocument.presentation'                           => 'odp',
+            'application/rtf'                                                           => 'rtf',
+            'text/rtf'                                                                  => 'rtf',
+        ];
+        if (!isset($allowedMimeToExt[$detectedMime])) {
+            return ['imported' => false, 'filename' => $origName, 'reason' => "MIME-Typ {$detectedMime} aus Sicherheitsgründen blockiert", 'storedPath' => null];
+        }
+
+        $safeExt = $allowedMimeToExt[$detectedMime];
+        if ($safeExt === 'zip' && in_array($rawExt, ['docx', 'xlsx', 'pptx', 'odt', 'ods', 'odp'], true)) {
+            $safeExt = $rawExt;
+        } elseif ($safeExt === 'txt' && in_array($rawExt, ['csv', 'json', 'md'], true)) {
+            $safeExt = $rawExt;
         }
 
         if (!is_dir($this->storageBaseDir)) {

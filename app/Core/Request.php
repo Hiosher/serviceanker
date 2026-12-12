@@ -193,9 +193,36 @@ final class Request
         return $this->routeParams[$key] ?? $default;
     }
 
-    public function ip(): string
+    public function remoteAddr(): string
     {
         return (string) ($this->server('REMOTE_ADDR') ?? '0.0.0.0');
+    }
+
+    public function ip(): string
+    {
+        $remoteAddr = $this->remoteAddr();
+        if (!$this->isFromTrustedProxy()) {
+            return $remoteAddr;
+        }
+
+        $trusted = trim((string) Env::get('TRUSTED_PROXIES', ''));
+        $xff = trim((string) ($this->server('HTTP_X_FORWARDED_FOR') ?? ''));
+        if ($xff === '') {
+            return $remoteAddr;
+        }
+
+        // Right-most non-trusted hop aus X-Forwarded-For auflösen (Schutz vor Client-seitigem XFF-Spoofing)
+        $hops = array_reverse(array_map('trim', explode(',', $xff)));
+        foreach ($hops as $hop) {
+            if ($hop === '' || filter_var($hop, FILTER_VALIDATE_IP) === false) {
+                continue;
+            }
+            if (!UrlSafetyValidator::ipMatchesAllowlist($hop, $trusted)) {
+                return $hop;
+            }
+        }
+
+        return $remoteAddr;
     }
 
     public function userAgent(): string
@@ -210,7 +237,7 @@ final class Request
             return false;
         }
 
-        return UrlSafetyValidator::ipMatchesAllowlist($this->ip(), $trusted);
+        return UrlSafetyValidator::ipMatchesAllowlist($this->remoteAddr(), $trusted);
     }
 
     public function isSecure(): bool

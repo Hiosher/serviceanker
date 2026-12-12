@@ -218,7 +218,13 @@ final readonly class UserQuickLinkService
             throw new ValidationException('Die URL darf nicht leer sein.');
         }
 
-        if (!str_starts_with($trimmedUrl, '/') || str_starts_with($trimmedUrl, '//')) {
+        if (
+            !str_starts_with($trimmedUrl, '/')
+            || str_starts_with($trimmedUrl, '//')
+            || str_starts_with($trimmedUrl, '/\\')
+            || str_starts_with(strtolower($trimmedUrl), '/%5c')
+            || preg_match('/[\x00-\x1F\x7F]/', $trimmedUrl) === 1
+        ) {
             throw new ValidationException('Aus Sicherheitsgründen sind nur relative, anwendungsinterne Pfade zulässig (z. B. /tickets).');
         }
 

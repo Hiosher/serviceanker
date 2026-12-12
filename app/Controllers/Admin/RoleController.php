@@ -169,7 +169,7 @@ final readonly class RoleController
 
     public function updateDualControlSettings(Request $request): void
     {
-        if ($this->resolveActorBaseRole() !== UserRole::ADMIN) {
+        if (!$this->isActorSystemAdmin()) {
             Response::abort($request, 403, Translator::trans('admin.roles.flash.dual_control_forbidden'));
         }
 
@@ -210,6 +210,9 @@ final readonly class RoleController
     {
         $requestId = (int) $id;
         $actorUserId = (int) Session::get('user_id', 0);
+        if ($actorUserId <= 0) {
+            Response::abort($request, 403, Translator::trans('errors.http.403_message'));
+        }
         $comment = trim((string) $request->input('comment', ''));
 
         $dto = new DecidePermissionGrantDto(
@@ -239,6 +242,8 @@ final readonly class RoleController
                     'permission' => (string) $grant->permissionSlug,
                 ]));
             }
+        } catch (\App\Exceptions\AuthorizationException $e) {
+            Response::abort($request, 403, $e->getMessage());
         } catch (ValidationException $e) {
             Session::flash('error', $e->getMessage());
         }
@@ -254,6 +259,9 @@ final readonly class RoleController
     {
         $requestId = (int) $id;
         $actorUserId = (int) Session::get('user_id', 0);
+        if ($actorUserId <= 0) {
+            Response::abort($request, 403, Translator::trans('errors.http.403_message'));
+        }
         $comment = trim((string) $request->input('comment', ''));
 
         $dto = new DecidePermissionGrantDto(
@@ -283,6 +291,8 @@ final readonly class RoleController
                     'permission' => (string) $grant->permissionSlug,
                 ]));
             }
+        } catch (\App\Exceptions\AuthorizationException $e) {
+            Response::abort($request, 403, $e->getMessage());
         } catch (ValidationException $e) {
             Session::flash('error', $e->getMessage());
         }
@@ -300,8 +310,8 @@ final readonly class RoleController
         $targetRole = $this->roleRepository->findById($roleId);
         if (
             $targetRole !== null
-            && $this->resolveActorBaseRole() !== UserRole::ADMIN
-            && ($targetRole->baseRole === UserRole::ADMIN || $targetRole->baseRole === UserRole::REVISOR)
+            && !$this->isActorSystemAdmin()
+            && $this->roleService->isRolePrivileged($targetRole)
         ) {
             Response::abort($request, 403, Translator::trans('admin.roles.flash.delete_privileged_forbidden'));
         }
@@ -343,10 +353,22 @@ final readonly class RoleController
         return $roleName ?? Translator::trans('admin.common.role_fallback', ['id' => (int) $roleId]);
     }
 
+    private function isActorSystemAdmin(): bool
+    {
+        return (string) Session::get('role_slug', '') === 'admin';
+    }
+
     private function resolveActorBaseRole(): UserRole
     {
-        $base = (string) Session::get('base_role', '');
+        // Nur die echte Systemrolle 'admin' gilt als Admin; Custom-Rollen mit base_role='admin' erhalten keine Admin-Sonderrechte
         $slug = (string) Session::get('role_slug', '');
+        if ($slug === 'admin') {
+            return UserRole::ADMIN;
+        }
+        $base = (string) Session::get('base_role', '');
+        if ($base === 'admin') {
+            return UserRole::AGENT;
+        }
         return UserRole::tryFrom($base) ?? UserRole::tryFrom($slug) ?? UserRole::REQUESTER;
     }
 

@@ -151,6 +151,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── MarkdownHelper.php
 │   │   ├── NativeDiagramRenderer.php
 │   │   ├── QueryNormalizer.php
+│   │   ├── RateLimiter.php
 │   │   ├── Request.php
 │   │   ├── Response.php
 │   │   ├── Router.php
@@ -1596,6 +1597,9 @@ serviceanker/                       # Repository-Root
 │       ├── SacmServiceTest.php
 │       ├── ScimProvisioningTest.php
 │       ├── SecurityAndPortabilityRegressionTest.php
+│       ├── SecurityAuditPhase1HardeningTest.php
+│       ├── SecurityAuditPhase2HardeningTest.php
+│       ├── SecurityAuditPhase3HardeningTest.php
 │       ├── SecurityAuditRemediationTest.php
 │       ├── SecurityHardeningTest.php
 │       ├── SelectiveSeedingTest.php

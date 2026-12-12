@@ -1045,8 +1045,8 @@ Directly inside the web interface under **Administration → System Settings →
 Administrators can generate matching SQL grant scripts, `.env` snippets, and environment-specific instructions for their RDBMS automatically:
 
 ```bash
-# Docker Compose (integrated DB) – write SQL to file + display .env & steps:
-php bin/generate_db_grants.php --driver=mysql --db=serviceanker --env=docker-local --output=/tmp/serviceanker_grants.sql
+# Docker Compose (integrated DB) – write SQL to restricted directory (0600) + display .env & steps:
+php bin/generate_db_grants.php --driver=mysql --db=serviceanker --env=docker-local --output=./storage/locks/serviceanker_grants.sql
 
 # Docker Compose (pipe directly into MySQL container):
 php bin/generate_db_grants.php --driver=mysql --db=serviceanker --env=docker-local | docker compose exec -T db sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysql -u root'
@@ -1084,7 +1084,7 @@ Under **Automation & AI → Interfaces & Webhooks → Monitoring Tokens** (`/adm
 
 ### 16.2 Outbound Webhooks, Retry Queue & SSRF Protection
 * Under `/admin/webhooks`, register outbound webhooks for domain events (e.g., `ticket.created`, `change.approved`).
-* **SSRF Protection:** The platform blocks outbound target URLs pointing to private IP ranges (`127.0.0.0/8`, `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`), HTTP redirects, embedded URL credentials, and cloud metadata endpoints (`169.254.169.254`). For internal on-premises endpoints, specific IPs, CIDR subnets, or hostnames can be allowlisted via `PRIVATE_NETWORK_ALLOWLIST` (or `ALLOW_PRIVATE_NETWORK_URLS=true`) in `.env`; reverse-proxy headers (`X-Forwarded-Proto`) are trusted exclusively from `TRUSTED_PROXIES`.
+* **SSRF Protection, Proxy & Session Hardening:** The platform blocks outbound target URLs pointing to private IP ranges (`127.0.0.0/8`, `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`), HTTP redirects, embedded URL credentials, and cloud metadata endpoints (`169.254.169.254`). For internal on-premises endpoints, specific IPs, CIDR subnets, or hostnames can be allowlisted via `PRIVATE_NETWORK_ALLOWLIST` (or `ALLOW_PRIVATE_NETWORK_URLS=true`) in `.env`; reverse-proxy headers (`X-Forwarded-Proto` and `X-Forwarded-For`) are trusted exclusively from `TRUSTED_PROXIES`, allowed redirect hosts can be restricted via `TRUSTED_HOSTS`, and server-side session lifetimes are controlled via `SESSION_IDLE_TIMEOUT` (default: 3600 s) and `SESSION_ABSOLUTE_TIMEOUT` (default: 43200 s). API keys for Discovery and Monitoring endpoints are accepted exclusively via HTTP headers (`Authorization: Bearer` or `X-API-Key`). External cloud LLMs are blocked by default for confidential Service Centers (only local on-premises operation with Ollama is permitted).
 * **Retry Queue:** If a webhook delivery fails, it is retried with exponential backoff up to 5 times (`cron_webhook_queue.php`).
 
 ---

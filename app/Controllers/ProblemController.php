@@ -154,6 +154,12 @@ final readonly class ProblemController
             if ($serviceCenterId > 0 && !$this->canAccessServiceCenterId($serviceCenterId)) {
                 Response::abort($request, 403, Translator::trans('problems.messages.confidential_center_denied'));
             }
+            if ($incidentId > 0 && $this->ticketRepository !== null) {
+                $linkedIncident = $this->ticketRepository->findById($incidentId);
+                if ($linkedIncident !== null && !$this->canAccessServiceCenterId($linkedIncident->serviceCenterId)) {
+                    Response::abort($request, 403, Translator::trans('problems.messages.confidential_center_denied'));
+                }
+            }
             $dto = new CreateProblemDto(
                 serviceCenterId:  $serviceCenterId,
                 title:            $title,

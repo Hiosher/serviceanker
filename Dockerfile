@@ -1,4 +1,6 @@
-FROM php:8.4-apache-bookworm
+# Optionales Image-/Digest-Pinning per Build-Arg (z. B. php:8.4.4-apache-bookworm@sha256:...)
+ARG PHP_BASE_IMAGE=php:8.4.4-apache-bookworm
+FROM ${PHP_BASE_IMAGE}
 
 # Optionaler proprietärer MS-SQL-Treiber (msodbcsql18): Standardmäßig deaktiviert, damit das
 # Basis-Image zu 100 % aus freier Software (MySQL, PostgreSQL, SQLite) besteht.
@@ -23,7 +25,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         intl \
         zip \
         opcache \
-    && pecl install imap \
+    && pecl install imap-1.0.3 \
     && docker-php-ext-enable imap \
     && if [ "$INSTALL_MSSQL" = "true" ]; then \
         if [ "$ACCEPT_MSSQL_EULA" != "Y" ]; then \
@@ -38,7 +40,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         && curl -fsSL https://packages.microsoft.com/config/debian/12/prod.list > /etc/apt/sources.list.d/mssql-release.list \
         && apt-get update \
         && ACCEPT_EULA=Y apt-get install -y --no-install-recommends msodbcsql18 \
-        && pecl install sqlsrv pdo_sqlsrv \
+        && pecl install sqlsrv-5.12.0 pdo_sqlsrv-5.12.0 \
         && docker-php-ext-enable sqlsrv pdo_sqlsrv; \
     fi \
     && apt-get clean \
@@ -59,10 +61,11 @@ RUN sed -i '/<Directory \/var\/www\/>/,/<\/Directory>/ s/AllowOverride None/Allo
     && chown -R www-data:www-data /var/run/apache2 /var/lock/apache2 /var/log/apache2 \
     && chmod -R 775 /var/run/apache2 /var/lock/apache2 /var/log/apache2
 
-# 4. PHP-Konfiguration (UTC als Standard gemäß Architekturregel 6, display_errors standardmäßig Off)
-RUN printf "date.timezone = UTC\ndisplay_errors = Off\nerror_reporting = E_ALL\nupload_max_filesize = 20M\npost_max_size = 25M\n" \
+# 4. PHP-Konfiguration (UTC als Standard gemäß Architekturregel 6, display_errors über ENV ohne Laufzeit-Schreibzugriff)
+RUN printf "date.timezone = UTC\ndisplay_errors = \${DISPLAY_ERRORS}\nerror_reporting = E_ALL\nupload_max_filesize = 20M\npost_max_size = 25M\n" \
     > /usr/local/etc/php/conf.d/serviceanker.ini \
-    && chown www-data:www-data /usr/local/etc/php/conf.d/serviceanker.ini
+    && chown root:root /usr/local/etc/php/conf.d/serviceanker.ini \
+    && chmod 644 /usr/local/etc/php/conf.d/serviceanker.ini
 
 # 4a. Sicherheits-Härtung: Produktions-php.ini als Basis, zusätzliche PHP-/Apache-Hardening-Konfiguration
 RUN cp "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini"
@@ -84,10 +87,17 @@ if [ ! -f /var/www/html/.env ] && [ -f /var/www/html/.env.example ]; then
     cp /var/www/html/.env.example /var/www/html/.env 2>/dev/null || true
 fi
 
-# Abbruch bei unsicheren Standard-Zugangsdaten oder fehlendem APP_KEY im Produktivbetrieb
-if [ "${APP_ENV:-production}" = "production" ]; then
+# Fail-Closed außerhalb expliziter Dev-/Test-Umgebungen (local|dev|development|testing)
+APP_ENV_LOWER=$(printf '%s' "${APP_ENV:-production}" | tr '[:upper:]' '[:lower:]' | tr -d '[:space:]')
+IS_DEV_ENV=false
+case "$APP_ENV_LOWER" in
+    local|dev|development|testing) IS_DEV_ENV=true ;;
+esac
+
+# Abbruch bei unsicheren Standard-Zugangsdaten oder fehlendem APP_KEY außerhalb von Dev/Test
+if [ "$IS_DEV_ENV" != "true" ]; then
     if [ "${DB_PASSWORD:-}" = "secret_password" ] || [ "${DB_ROOT_PASSWORD:-}" = "root_secret" ] || { [ "${DB_DRIVER:-mysql}" != "sqlite" ] && [ -z "${DB_PASSWORD:-}" ]; }; then
-        echo "❌ [SICHERHEIT] Unsichere oder leere DB-Passwörter (secret_password/root_secret/leer) sind bei APP_ENV=production unzulässig!" >&2
+        echo "❌ [SICHERHEIT] Unsichere oder leere DB-Passwörter (secret_password/root_secret/leer) sind außerhalb von Dev-/Test-Umgebungen unzulässig!" >&2
         exit 1
     fi
 fi
@@ -110,42 +120,46 @@ if [ -z "$EFFECTIVE_APP_KEY" ] && [ -f /var/www/html/.env ]; then
         EFFECTIVE_APP_KEY="$CURRENT_KEY"
     fi
 fi
-if [ "${APP_ENV:-production}" = "production" ] && [ -z "$EFFECTIVE_APP_KEY" ]; then
-    echo "❌ [SICHERHEIT] APP_KEY fehlt im Produktivbetrieb (APP_ENV=production) und konnte nicht in .env generiert werden!" >&2
+if [ "$IS_DEV_ENV" != "true" ] && [ -z "$EFFECTIVE_APP_KEY" ]; then
+    echo "❌ [SICHERHEIT] APP_KEY fehlt außerhalb von Dev-/Test-Umgebungen und konnte nicht in .env generiert werden!" >&2
     exit 1
 fi
 
-# Dynamische PHP-Konfiguration anhand APP_ENV / DISPLAY_ERRORS
-PHP_DISP="${DISPLAY_ERRORS}"
+# Dynamische PHP-Konfiguration über exportierte ENV-Variable (serviceanker.ini bleibt unveränderlich root:root)
+PHP_DISP="${DISPLAY_ERRORS:-}"
 if [ -z "$PHP_DISP" ]; then
-    if [ "${APP_ENV:-production}" = "production" ]; then
-        PHP_DISP="Off"
-    else
+    if [ "$IS_DEV_ENV" = "true" ]; then
         PHP_DISP="On"
+    else
+        PHP_DISP="Off"
     fi
 fi
-sed -i "s/^display_errors = .*/display_errors = ${PHP_DISP}/" /usr/local/etc/php/conf.d/serviceanker.ini 2>/dev/null || true
+export DISPLAY_ERRORS="${PHP_DISP}"
 
-# Storage-Ordner sicherstellen & restriktive Schreibrechte vergeben
+# Storage-Ordner sicherstellen & restriktive Schreibrechte vergeben (SSL-Keys strikt 0700/0600, LOW-08)
 mkdir -p /var/www/html/storage/appearance \
          /var/www/html/storage/attachments \
+         /var/www/html/storage/cache/rate_limits \
          /var/www/html/storage/exports \
          /var/www/html/storage/install \
          /var/www/html/storage/locks \
          /var/www/html/storage/logs \
+         /var/www/html/storage/procurement_attachments \
          /var/www/html/storage/ssl \
          /var/www/html/storage/uploads 2>/dev/null || true
 if [ "$(id -u)" = "0" ]; then
     chown -R www-data:www-data /var/www/html/storage 2>/dev/null || true
     chmod -R 770 /var/www/html/storage 2>/dev/null || true
+    chmod 700 /var/www/html/storage/ssl 2>/dev/null || true
+    find /var/www/html/storage/ssl -type f -exec chmod 600 {} + 2>/dev/null || true
 fi
 
-# Socket-Check für konfigurierte Datenbank (DB_HOST:DB_PORT)
+# Socket-Check für konfigurierte Datenbank (DB_HOST:DB_PORT) ohne Shell-zu-PHP-Interpolation
 DB_H="${DB_HOST:-db}"
 DB_P="${DB_PORT:-3306}"
 echo "⏳ [ServiceAnker] Prüfe Erreichbarkeit der Datenbank unter ${DB_H}:${DB_P}..."
 for i in $(seq 1 30); do
-    if php -r "@fsockopen('${DB_H}', (int)'${DB_P}', \$errno, \$errstr, 1) ? exit(0) : exit(1);" 2>/dev/null; then
+    if DB_H="${DB_H}" DB_P="${DB_P}" php -r '@fsockopen((string) getenv("DB_H"), (int) getenv("DB_P"), $errno, $errstr, 1) ? exit(0) : exit(1);' 2>/dev/null; then
         echo "✅ Datenbank erreichbar (${DB_H}:${DB_P})."
         break
     fi
@@ -204,7 +218,7 @@ else
 fi
 EOF
 RUN chmod 755 /usr/local/bin/serviceanker-entrypoint.sh \
-    && chown www-data:www-data /usr/local/bin/serviceanker-entrypoint.sh
+    && chown root:root /usr/local/bin/serviceanker-entrypoint.sh
 
 # 6. Anwendungscode in das Image einbetten (für Produktion ohne Bind-Mount; im Dev-Betrieb überdeckt vom Volume).
 #    Code gehört root und ist für www-data nur lesbar, schreibbar bleibt ausschließlich storage/.

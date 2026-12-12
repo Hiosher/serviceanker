@@ -190,7 +190,7 @@ final readonly class GlobalSearchService
     {
         try {
             $lowerQuery = $this->toLower($query);
-            $likeQuery = '%' . $lowerQuery . '%';
+            $likeQuery = '%' . $this->escapeLike($lowerQuery) . '%';
             $numQuery = ltrim($query, '#');
             $lowerNumQuery = $this->toLower($numQuery);
             $numericTicketId = ($numQuery !== '' && ctype_digit($numQuery) && (int) $numQuery > 0)
@@ -219,9 +219,9 @@ final readonly class GlobalSearchService
             $sql .= "
                 WHERE t.type IN ('incident', 'service_request')
                   AND (
-                      LOWER(t.ticket_number) LIKE :q1
-                      OR LOWER(t.title) LIKE :q2
-                      OR LOWER(t.description) LIKE :q3
+                      LOWER(t.ticket_number) LIKE :q1 ESCAPE '!'
+                      OR LOWER(t.title) LIKE :q2 ESCAPE '!'
+                      OR LOWER(t.description) LIKE :q3 ESCAPE '!'
             ";
             $params = [
                 ':q1' => $likeQuery,
@@ -230,8 +230,8 @@ final readonly class GlobalSearchService
             ];
 
             if ($numQuery !== '' && $numQuery !== $query) {
-                $sql .= " OR LOWER(t.ticket_number) LIKE :num_q";
-                $params[':num_q'] = '%' . $lowerNumQuery . '%';
+                $sql .= " OR LOWER(t.ticket_number) LIKE :num_q ESCAPE '!'";
+                $params[':num_q'] = '%' . $this->escapeLike($lowerNumQuery) . '%';
             }
 
             if ($numericTicketId !== null) {
@@ -303,18 +303,18 @@ final readonly class GlobalSearchService
     private function searchCmdb(string $query): array
     {
         try {
-            $likeQuery = '%' . $this->toLower($query) . '%';
+            $likeQuery = '%' . $this->escapeLike($this->toLower($query)) . '%';
 
             $stmt = $this->pdo->prepare("
                 SELECT ci.id, ci.ci_number, ci.asset_tag, ci.name, ci.type, ci.status, ci.ip_address
                 FROM configuration_items ci
                 WHERE (
-                    LOWER(ci.name) LIKE :q1
-                    OR LOWER(ci.ci_number) LIKE :q2
-                    OR LOWER(ci.asset_tag) LIKE :q3
-                    OR LOWER(ci.ip_address) LIKE :q4
-                    OR LOWER(ci.location) LIKE :q5
-                    OR LOWER(ci.barcode_data) LIKE :q6
+                    LOWER(ci.name) LIKE :q1 ESCAPE '!'
+                    OR LOWER(ci.ci_number) LIKE :q2 ESCAPE '!'
+                    OR LOWER(ci.asset_tag) LIKE :q3 ESCAPE '!'
+                    OR LOWER(ci.ip_address) LIKE :q4 ESCAPE '!'
+                    OR LOWER(ci.location) LIKE :q5 ESCAPE '!'
+                    OR LOWER(ci.barcode_data) LIKE :q6 ESCAPE '!'
                 )
                 ORDER BY ci.id DESC
                 LIMIT 5
@@ -374,7 +374,7 @@ final readonly class GlobalSearchService
     private function searchKb(string $query, string $roleSlug, array $userPermissions): array
     {
         try {
-            $likeQuery = '%' . $this->toLower($query) . '%';
+            $likeQuery = '%' . $this->escapeLike($this->toLower($query)) . '%';
             $canSeeInternal = ($roleSlug === 'admin')
                 || ($roleSlug === 'revisor')
                 || in_array('kb.manage', $userPermissions, true)
@@ -391,11 +391,11 @@ final readonly class GlobalSearchService
             }
             $sql .= "
                   AND (
-                      LOWER(kb.title) LIKE :q1
-                      OR LOWER(kb.keywords) LIKE :q2
-                      OR LOWER(kb.category) LIKE :q3
-                      OR LOWER(kb.content) LIKE :q4
-                      OR LOWER(kb.solution) LIKE :q5
+                      LOWER(kb.title) LIKE :q1 ESCAPE '!'
+                      OR LOWER(kb.keywords) LIKE :q2 ESCAPE '!'
+                      OR LOWER(kb.category) LIKE :q3 ESCAPE '!'
+                      OR LOWER(kb.content) LIKE :q4 ESCAPE '!'
+                      OR LOWER(kb.solution) LIKE :q5 ESCAPE '!'
                   )
                 ORDER BY kb.id DESC
                 LIMIT 5
@@ -437,7 +437,7 @@ final readonly class GlobalSearchService
     {
         try {
             $lowerQuery = $this->toLower($query);
-            $likeQuery = '%' . $lowerQuery . '%';
+            $likeQuery = '%' . $this->escapeLike($lowerQuery) . '%';
             $tokens = preg_split('/\s+/', $lowerQuery, -1, PREG_SPLIT_NO_EMPTY) ?: [];
 
             $sql = "
@@ -447,10 +447,10 @@ final readonly class GlobalSearchService
                 WHERE u.is_active = 1
                   AND u.is_anonymized = 0
                   AND (
-                      LOWER(u.first_name) LIKE :q1
-                      OR LOWER(u.last_name) LIKE :q2
-                      OR LOWER(u.email) LIKE :q3
-                      OR LOWER(u.username) LIKE :q4
+                      LOWER(u.first_name) LIKE :q1 ESCAPE '!'
+                      OR LOWER(u.last_name) LIKE :q2 ESCAPE '!'
+                      OR LOWER(u.email) LIKE :q3 ESCAPE '!'
+                      OR LOWER(u.username) LIKE :q4 ESCAPE '!'
             ";
             $params = [
                 ':q1' => $likeQuery,
@@ -461,10 +461,10 @@ final readonly class GlobalSearchService
 
             // Mehrwort-Suche ("Vorname Nachname") ohne dialektabhängiges CONCAT
             if (count($tokens) >= 2) {
-                $p1 = '%' . $tokens[0] . '%';
-                $p2 = '%' . $tokens[1] . '%';
-                $sql .= " OR (LOWER(u.first_name) LIKE :fn1 AND LOWER(u.last_name) LIKE :ln1)"
-                    . " OR (LOWER(u.first_name) LIKE :fn2 AND LOWER(u.last_name) LIKE :ln2)";
+                $p1 = '%' . $this->escapeLike($tokens[0]) . '%';
+                $p2 = '%' . $this->escapeLike($tokens[1]) . '%';
+                $sql .= " OR (LOWER(u.first_name) LIKE :fn1 ESCAPE '!' AND LOWER(u.last_name) LIKE :ln1 ESCAPE '!')"
+                    . " OR (LOWER(u.first_name) LIKE :fn2 ESCAPE '!' AND LOWER(u.last_name) LIKE :ln2 ESCAPE '!')";
                 $params[':fn1'] = $p1;
                 $params[':ln1'] = $p2;
                 $params[':fn2'] = $p2;
@@ -513,7 +513,7 @@ final readonly class GlobalSearchService
     {
         try {
             $lowerQuery = $this->toLower($query);
-            $likeQuery = '%' . $lowerQuery . '%';
+            $likeQuery = '%' . $this->escapeLike($lowerQuery) . '%';
             $numQuery = ltrim($query, '#');
             $lowerNumQuery = $this->toLower($numQuery);
             $numericTicketId = ($numQuery !== '' && ctype_digit($numQuery) && (int) $numQuery > 0)
@@ -535,9 +535,9 @@ final readonly class GlobalSearchService
             }
             $sql .= "
                 WHERE (
-                      LOWER(c.change_number) LIKE :q1
-                      OR LOWER(c.title) LIKE :q2
-                      OR LOWER(c.description) LIKE :q3
+                      LOWER(c.change_number) LIKE :q1 ESCAPE '!'
+                      OR LOWER(c.title) LIKE :q2 ESCAPE '!'
+                      OR LOWER(c.description) LIKE :q3 ESCAPE '!'
             ";
             $params = [
                 ':q1' => $likeQuery,
@@ -546,8 +546,8 @@ final readonly class GlobalSearchService
             ];
 
             if ($numQuery !== '' && $numQuery !== $query) {
-                $sql .= " OR LOWER(c.change_number) LIKE :num_q";
-                $params[':num_q'] = '%' . $lowerNumQuery . '%';
+                $sql .= " OR LOWER(c.change_number) LIKE :num_q ESCAPE '!'";
+                $params[':num_q'] = '%' . $this->escapeLike($lowerNumQuery) . '%';
             }
 
             if ($numericTicketId !== null) {
@@ -609,7 +609,7 @@ final readonly class GlobalSearchService
     {
         try {
             $lowerQuery = $this->toLower($query);
-            $likeQuery = '%' . $lowerQuery . '%';
+            $likeQuery = '%' . $this->escapeLike($lowerQuery) . '%';
             $numQuery = ltrim($query, '#');
             $lowerNumQuery = $this->toLower($numQuery);
             $numericProblemId = ($numQuery !== '' && ctype_digit($numQuery) && (int) $numQuery > 0)
@@ -629,9 +629,9 @@ final readonly class GlobalSearchService
             }
             $sql .= "
                 WHERE (
-                    LOWER(p.problem_number) LIKE :q1
-                    OR LOWER(p.title) LIKE :q2
-                    OR LOWER(p.description) LIKE :q3
+                    LOWER(p.problem_number) LIKE :q1 ESCAPE '!'
+                    OR LOWER(p.title) LIKE :q2 ESCAPE '!'
+                    OR LOWER(p.description) LIKE :q3 ESCAPE '!'
             ";
             $params = [
                 ':q1' => $likeQuery,
@@ -640,8 +640,8 @@ final readonly class GlobalSearchService
             ];
 
             if ($numQuery !== '' && $numQuery !== $query) {
-                $sql .= " OR LOWER(p.problem_number) LIKE :num_q";
-                $params[':num_q'] = '%' . $lowerNumQuery . '%';
+                $sql .= " OR LOWER(p.problem_number) LIKE :num_q ESCAPE '!'";
+                $params[':num_q'] = '%' . $this->escapeLike($lowerNumQuery) . '%';
             }
 
             if ($numericProblemId !== null) {
@@ -698,6 +698,14 @@ final readonly class GlobalSearchService
     private function toLower(string $value): string
     {
         return function_exists('mb_strtolower') ? mb_strtolower($value, 'UTF-8') : strtolower($value);
+    }
+
+    /**
+     * Maskiert LIKE-Wildcards portabel über MySQL/MariaDB, PostgreSQL und MS SQL Server (LOW-06).
+     */
+    private function escapeLike(string $value): string
+    {
+        return str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $value);
     }
 
     private function isModuleActive(SystemModule $module): bool
@@ -760,14 +768,14 @@ final readonly class GlobalSearchService
             return [];
         }
 
-        $like = '%' . $this->toLowerSearch($stripped) . '%';
+        $like = '%' . $this->escapeLike($this->toLowerSearch($stripped)) . '%';
         $numericId = $this->parsePositiveIntQuery($query);
         $hasGlobalMim = ($roleSlug === 'admin') || in_array('major_incident.view', $userPermissions, true);
 
         $matchParts = [
-            'LOWER(t.ticket_number) LIKE :mim_q1',
-            'LOWER(t.title) LIKE :mim_q2',
-            "LOWER(COALESCE(mi.current_status, '')) LIKE :mim_q3",
+            "LOWER(t.ticket_number) LIKE :mim_q1 ESCAPE '!'",
+            "LOWER(t.title) LIKE :mim_q2 ESCAPE '!'",
+            "LOWER(COALESCE(mi.current_status, '')) LIKE :mim_q3 ESCAPE '!'",
         ];
         $params = [
             ':mim_q1' => $like,
@@ -834,7 +842,7 @@ final readonly class GlobalSearchService
             return [];
         }
 
-        $like = '%' . $this->toLowerSearch($stripped) . '%';
+        $like = '%' . $this->escapeLike($this->toLowerSearch($stripped)) . '%';
         $canViewInternal = ($roleSlug === 'admin')
             || in_array('template.view', $userPermissions, true)
             || in_array('template.manage', $userPermissions, true);
@@ -843,11 +851,11 @@ final readonly class GlobalSearchService
             "sci.template_type = 'service_request'",
             'sci.is_active = 1',
             '('
-            . 'LOWER(sci.name) LIKE :sci_q1 '
-            . "OR LOWER(COALESCE(sci.category, '')) LIKE :sci_q2 "
-            . "OR LOWER(COALESCE(sci.description, '')) LIKE :sci_q3 "
-            . "OR LOWER(COALESCE(sci.keywords, '')) LIKE :sci_q4 "
-            . "OR LOWER(COALESCE(sci.slug, '')) LIKE :sci_q5"
+            . 'LOWER(sci.name) LIKE :sci_q1 ESCAPE \'!\' '
+            . "OR LOWER(COALESCE(sci.category, '')) LIKE :sci_q2 ESCAPE '!' "
+            . "OR LOWER(COALESCE(sci.description, '')) LIKE :sci_q3 ESCAPE '!' "
+            . "OR LOWER(COALESCE(sci.keywords, '')) LIKE :sci_q4 ESCAPE '!' "
+            . "OR LOWER(COALESCE(sci.slug, '')) LIKE :sci_q5 ESCAPE '!'"
             . ')',
         ];
         if (!$canViewInternal) {
@@ -896,15 +904,15 @@ final readonly class GlobalSearchService
             return [];
         }
 
-        $like = '%' . $this->toLowerSearch($stripped) . '%';
+        $like = '%' . $this->escapeLike($this->toLowerSearch($stripped)) . '%';
         $numericId = $this->parsePositiveIntQuery($query);
         $canViewAll = $this->canViewAllProcurement($roleSlug, $userPermissions);
 
         $matchParts = [
-            'LOWER(r.request_number) LIKE :proc_q1',
-            'LOWER(r.title) LIKE :proc_q2',
-            'LOWER(r.application_name) LIKE :proc_q3',
-            "LOWER(COALESCE(r.vendor_name, '')) LIKE :proc_q4",
+            "LOWER(r.request_number) LIKE :proc_q1 ESCAPE '!'",
+            "LOWER(r.title) LIKE :proc_q2 ESCAPE '!'",
+            "LOWER(r.application_name) LIKE :proc_q3 ESCAPE '!'",
+            "LOWER(COALESCE(r.vendor_name, '')) LIKE :proc_q4 ESCAPE '!'",
         ];
         $params = [
             ':proc_q1' => $like,
@@ -1050,15 +1058,15 @@ final readonly class GlobalSearchService
             return [];
         }
 
-        $like = '%' . $this->toLowerSearch($stripped) . '%';
+        $like = '%' . $this->escapeLike($this->toLowerSearch($stripped)) . '%';
         $numericId = $this->parsePositiveIntQuery($query);
 
         $matchParts = [
-            'LOWER(c.contract_number) LIKE :ctr_q1',
-            'LOWER(c.title) LIKE :ctr_q2',
-            "LOWER(COALESCE(c.vendor_name, '')) LIKE :ctr_q3",
-            "LOWER(COALESCE(c.cost_center, '')) LIKE :ctr_q4",
-            "LOWER(COALESCE(c.contract_type, '')) LIKE :ctr_q5",
+            "LOWER(c.contract_number) LIKE :ctr_q1 ESCAPE '!'",
+            "LOWER(c.title) LIKE :ctr_q2 ESCAPE '!'",
+            "LOWER(COALESCE(c.vendor_name, '')) LIKE :ctr_q3 ESCAPE '!'",
+            "LOWER(COALESCE(c.cost_center, '')) LIKE :ctr_q4 ESCAPE '!'",
+            "LOWER(COALESCE(c.contract_type, '')) LIKE :ctr_q5 ESCAPE '!'",
         ];
         $params = [
             ':ctr_q1' => $like,
@@ -1112,13 +1120,13 @@ final readonly class GlobalSearchService
             return [];
         }
 
-        $like = '%' . $this->toLowerSearch($stripped) . '%';
+        $like = '%' . $this->escapeLike($this->toLowerSearch($stripped)) . '%';
         $numericId = $this->parsePositiveIntQuery($query);
 
         $matchParts = [
-            'LOWER(sl.name) LIKE :lic_q1',
-            "LOWER(COALESCE(sl.publisher, '')) LIKE :lic_q2",
-            "LOWER(COALESCE(sl.license_model, '')) LIKE :lic_q3",
+            "LOWER(sl.name) LIKE :lic_q1 ESCAPE '!'",
+            "LOWER(COALESCE(sl.publisher, '')) LIKE :lic_q2 ESCAPE '!'",
+            "LOWER(COALESCE(sl.license_model, '')) LIKE :lic_q3 ESCAPE '!'",
         ];
         $params = [
             ':lic_q1' => $like,
@@ -1173,15 +1181,15 @@ final readonly class GlobalSearchService
             return [];
         }
 
-        $like = '%' . $this->toLowerSearch($stripped) . '%';
+        $like = '%' . $this->escapeLike($this->toLowerSearch($stripped)) . '%';
         $numericId = $this->parsePositiveIntQuery($query);
         $results = [];
 
         if ($this->hasIrmPositionAccess($roleSlug, $userPermissions)) {
             $posMatchParts = [
-                'LOWER(op.name) LIKE :pos_q1',
-                "LOWER(COALESCE(op.code, '')) LIKE :pos_q2",
-                "LOWER(COALESCE(op.department, '')) LIKE :pos_q3",
+                "LOWER(op.name) LIKE :pos_q1 ESCAPE '!'",
+                "LOWER(COALESCE(op.code, '')) LIKE :pos_q2 ESCAPE '!'",
+                "LOWER(COALESCE(op.department, '')) LIKE :pos_q3 ESCAPE '!'",
             ];
             $posParams = [
                 ':pos_q1' => $like,
@@ -1220,8 +1228,8 @@ final readonly class GlobalSearchService
 
         if ($this->hasIrmCertificationAccess($roleSlug, $userPermissions) && count($results) < 5) {
             $certMatchParts = [
-                'LOWER(icc.name) LIKE :cert_q1',
-                "LOWER(COALESCE(icc.status, '')) LIKE :cert_q2",
+                "LOWER(icc.name) LIKE :cert_q1 ESCAPE '!'",
+                "LOWER(COALESCE(icc.status, '')) LIKE :cert_q2 ESCAPE '!'",
             ];
             $certParams = [
                 ':cert_q1' => $like,
@@ -1271,16 +1279,16 @@ final readonly class GlobalSearchService
             return [];
         }
 
-        $like = '%' . $this->toLowerSearch($stripped) . '%';
+        $like = '%' . $this->escapeLike($this->toLowerSearch($stripped)) . '%';
         $canViewHidden = ($roleSlug === 'admin')
             || in_array('service_status.view', $userPermissions, true)
             || in_array('service_status.manage', $userPermissions, true);
 
         $whereParts = [
             '('
-            . 'LOWER(ms.name) LIKE :sts_q1 '
-            . "OR LOWER(COALESCE(ms.description, '')) LIKE :sts_q2 "
-            . "OR LOWER(COALESCE(ms.current_status, '')) LIKE :sts_q3"
+            . 'LOWER(ms.name) LIKE :sts_q1 ESCAPE \'!\' '
+            . "OR LOWER(COALESCE(ms.description, '')) LIKE :sts_q2 ESCAPE '!' "
+            . "OR LOWER(COALESCE(ms.current_status, '')) LIKE :sts_q3 ESCAPE '!'"
             . ')',
         ];
         if (!$canViewHidden) {

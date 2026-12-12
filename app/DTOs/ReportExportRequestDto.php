@@ -14,5 +14,7 @@ final readonly class ReportExportRequestDto
         public ?string $startDate = null,
         public ?string $endDate = null,
         public int $userId = 0,
+        public ?string $ipAddress = null,
+        public ?string $userAgent = null,
     ) {}
 }

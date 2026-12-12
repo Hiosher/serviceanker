@@ -12,6 +12,8 @@ serviceanker_grants.sql
 !/storage/attachments/procurement/
 /storage/attachments/procurement/*
 !/storage/attachments/procurement/.gitkeep
+/storage/cache/*
+!/storage/cache/.gitkeep
 /storage/exports/*
 !/storage/exports/.gitkeep
 /storage/imports/*

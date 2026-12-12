@@ -34,18 +34,42 @@ final readonly class ReportingService
         private ClockInterface $clock,
     ) {}
 
-    public function getKpiDashboard(): KpiDashboardDto
+    public function getKpiDashboard(?int $userId = null): KpiDashboardDto
     {
-        $mttrMinutes = $this->reportingRepository->calculateMttrMinutes();
-        $mttrHours   = round($mttrMinutes / 60, 1);
-        $fcrPercent  = $this->reportingRepository->calculateFcrRate();
-        $slaPercent  = $this->reportingRepository->calculateSlaComplianceRate();
+        $allowedCenterIds = null;
+        if (
+            \App\Core\Session::has('user_id')
+            && (string) \App\Core\Session::get('role_slug', '') !== 'admin'
+            && (string) \App\Core\Session::get('role_slug', '') !== 'revisor'
+            && !\App\Core\Session::hasPermission('service_center.view_all')
+        ) {
+            $effectiveUserId = $userId !== null && $userId > 0 ? $userId : (int) \App\Core\Session::get('user_id', 0);
+            $allowedCenterIds = $this->reportingRepository->findVisibleServiceCenterIdsForUser($effectiveUserId);
+        }
 
-        $totals      = $this->reportingRepository->getTicketStatusTotals();
-        $byPriority  = $this->reportingRepository->getBacklogByPriority();
-        $byStatus    = $this->reportingRepository->getBacklogByStatus();
-        $byType      = $this->reportingRepository->getVolumeByType();
-        $exemptStats = $this->reportingRepository->getSlaExemptStats();
+        if ($allowedCenterIds !== null) {
+            $scoped = $this->reportingRepository->getScopedKpiMetrics($allowedCenterIds);
+            $mttrMinutes = $scoped['mttrMinutes'];
+            $mttrHours   = round($mttrMinutes / 60, 1);
+            $fcrPercent  = $scoped['fcrPercent'];
+            $slaPercent  = $scoped['slaPercent'];
+            $totals      = $scoped['totals'];
+            $byPriority  = $scoped['byPriority'];
+            $byStatus    = $scoped['byStatus'];
+            $byType      = $scoped['byType'];
+            $exemptStats = $scoped['exemptStats'];
+        } else {
+            $mttrMinutes = $this->reportingRepository->calculateMttrMinutes();
+            $mttrHours   = round($mttrMinutes / 60, 1);
+            $fcrPercent  = $this->reportingRepository->calculateFcrRate();
+            $slaPercent  = $this->reportingRepository->calculateSlaComplianceRate();
+
+            $totals      = $this->reportingRepository->getTicketStatusTotals();
+            $byPriority  = $this->reportingRepository->getBacklogByPriority();
+            $byStatus    = $this->reportingRepository->getBacklogByStatus();
+            $byType      = $this->reportingRepository->getVolumeByType();
+            $exemptStats = $this->reportingRepository->getSlaExemptStats();
+        }
 
         return new KpiDashboardDto(
             mttrHours:                        $mttrHours,
@@ -124,8 +148,8 @@ final readonly class ReportingService
                 'rows_count' => count($rows),
                 'filename'   => $filename,
             ],
-            ipAddress:   '127.0.0.1',
-            userAgent:   'CLI/App',
+            ipAddress:   ($dto->ipAddress !== null && trim($dto->ipAddress) !== '') ? $dto->ipAddress : '127.0.0.1',
+            userAgent:   ($dto->userAgent !== null && trim($dto->userAgent) !== '') ? $dto->userAgent : 'CLI/App',
         ));
 
         return new ExportDocumentDto(
@@ -235,10 +259,8 @@ final readonly class ReportingService
         <h1>ServiceAnker – {$title}</h1>
         <div class="meta">{$metaLine}</div>
     </div>
-    <div class="no-print" style="margin-bottom: 15px;">
-        <button onclick="window.print()" style="display:inline-flex;align-items:center;padding: 8px 16px; background:#2563eb; color:#fff; border:none; border-radius:4px; cursor:pointer;">
-            {$printIcon} {$printButtonLabel}
-        </button>
+    <div class="no-print" style="margin-bottom: 15px; padding: 8px 12px; background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 4px; font-size: 0.85em; color: #1e40af; display: inline-flex; align-items: center;">
+        {$printIcon} {$printButtonLabel} (Strg+P / Cmd+P)
     </div>
     <table>
         <thead><tr>{$tableHeaders}</tr></thead>

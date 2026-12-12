@@ -275,7 +275,7 @@ final class AiIntegrationHardeningTest
             'provider'   => 'openai_compatible',
             'api_url'    => 'https://api.example.com',
             'model_name' => 'gpt-4o-mini',
-            'api_key'    => 'sk-secret-key',
+            'api_key'    => \App\Core\Crypto::encrypt('sk-secret-key'),
         ]);
         $inheritingTask = AiTaskConfiguration::fromDatabaseRow([
             'id'              => 1,
@@ -383,7 +383,7 @@ final class AiIntegrationHardeningTest
             'provider'   => 'openai_compatible',
             'api_url'    => 'https://api.example.com',
             'model_name' => 'gpt-4o-mini',
-            'api_key'    => 'sk-live',
+            'api_key'    => \App\Core\Crypto::encrypt('sk-live'),
         ]);
         $globalRepo = new class($globalOpenAi) extends LlmConfigurationRepository {
             public function __construct(private LlmConfiguration $cfg) {}
@@ -529,7 +529,8 @@ final class AiIntegrationHardeningTest
         $this->assert(!str_contains($replyRes->suggestedText, 'XML-Tags') && !str_contains($replyRes->suggestedText, 'Steuerbefehle'), 'Geleakte Fußnote aus Antwort entfernt');
         $this->assert(str_starts_with($replyRes->suggestedText, 'Hallo Sven,'), 'Chat-Einleitung aus Antwort entfernt');
         $this->assert(!str_contains((string) $capturedReplyPayload, '<task_instructions>'), 'Task-Anweisungen liegen außerhalb von <ticket_context>');
-        $this->assert(str_contains((string) $capturedReplyPayload, 'Support [Agent Müller]'), 'Agenten-E-Mail-Kommentar wird als Support (nicht Melder) gekennzeichnet');
+        $this->assert(str_contains((string) $capturedReplyPayload, '[Agent]:'), 'Agenten-E-Mail-Kommentar wird als Support/Agent (nicht Melder) gekennzeichnet');
+        $this->assert(!str_contains((string) $capturedReplyPayload, 'Agent Müller') && !str_contains((string) $capturedReplyPayload, 'Sven Muster'), 'Externe Cloud-LLMs erhalten keine Klartext-Personennamen (HIGH-06)');
         $this->assert(str_contains((string) $capturedReplyPayload, '<resolution_summary>'), 'Lösungstext wird bei Antwortentwurf mitgegeben');
 
         // 3. KB-Draft: Generisches "# Problembeschreibung" überschreibt nicht den Ticket-Titel
@@ -580,7 +581,7 @@ final class AiIntegrationHardeningTest
             'provider'   => 'openai_compatible',
             'api_url'    => 'https://api.example.com',
             'model_name' => 'gpt-4o-mini',
-            'api_key'    => 'sk-key',
+            'api_key'    => \App\Core\Crypto::encrypt('sk-key'),
         ]);
         $llmRepo = new class($globalOpenAi) extends LlmConfigurationRepository {
             public function __construct(private LlmConfiguration $cfg) {}

@@ -534,17 +534,21 @@ final readonly class AiConfigurationService
         $endpoint = self::resolveEndpointForTask($taskConfig, $global);
         $isJson = ($task === AiTask::SMART_SEARCH || $task === AiTask::TICKET_TRIAGE || $task === AiTask::PROCUREMENT_DOC_ANALYSIS);
         $effectiveSystemPrompt = self::resolveEffectiveSystemPrompt($taskConfig->systemPrompt, $task, $effectiveLocale);
+        $boundedSample = AiPromptSanitizer::truncateBudget($sampleInput, 4000);
         $safeSampleInput = AiPromptSanitizer::sanitizeUntrustedInput(
-            text:    $sampleInput,
-            locale:  $effectiveLocale,
-            maskPii: $endpoint['provider'] !== \App\Enums\LlmProvider::OLLAMA,
+            text:            $boundedSample,
+            locale:          $effectiveLocale,
+            maskPii:         $endpoint['provider'] !== \App\Enums\LlmProvider::OLLAMA,
+            stripAllXmlTags: true,
         );
+        // Delimiter-Isolation auch für Admin-Testläufe (MED-15, Leitplanke 4)
+        $delimitedPrompt = "<sample_input>\n{$safeSampleInput}\n</sample_input>";
 
         return $this->llmClient->executePrompt(
             apiUrl:         $endpoint['apiUrl'],
             modelName:      $taskConfig->modelName,
             systemPrompt:   $effectiveSystemPrompt,
-            userPrompt:     $safeSampleInput,
+            userPrompt:     $delimitedPrompt,
             temperature:    $taskConfig->temperature,
             maxTokens:      $taskConfig->maxTokens,
             timeoutSeconds: $taskConfig->timeoutSeconds,

@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace App\Controllers\Api;
 
 use App\Core\Database;
+use App\Core\RateLimiter;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
@@ -83,7 +84,7 @@ final readonly class AppProcurementApiController
                     }
                 }
             } catch (Throwable) {
-                $allowedCenterIds = null;
+                $allowedCenterIds = [];
             }
         }
 
@@ -102,6 +103,8 @@ final readonly class AppProcurementApiController
      */
     public function aiPrefillIntake(Request $request): void
     {
+        $this->enforceAiRateLimit($request);
+
         try {
             $blueprintId     = (int) $request->input('blueprint_id', 0);
             $serviceCenterId = (int) $request->input('service_center_id', 0);
@@ -128,7 +131,8 @@ final readonly class AppProcurementApiController
                 try {
                     $bp = $this->blueprintService->getBlueprintById($blueprintId);
                     $intakeSchema = $bp->intakeFormSchema;
-                    if ($serviceCenterId <= 0 && $bp->defaultServiceCenterId !== null) {
+                    // Blueprint-Center hat stets Vorrang vor Client-Parameter (verhindert Center-AI-Policy-Bypass, MED-15)
+                    if ($bp->defaultServiceCenterId !== null && $bp->defaultServiceCenterId > 0) {
                         $serviceCenterId = $bp->defaultServiceCenterId;
                     }
                 } catch (Throwable) {
@@ -177,6 +181,8 @@ final readonly class AppProcurementApiController
      */
     public function aiPrefillGate(Request $request, string $id, string $gateId): void
     {
+        $this->enforceAiRateLimit($request);
+
         try {
             $procId = (int) $id;
             $gId    = (int) $gateId;
@@ -192,7 +198,10 @@ final readonly class AppProcurementApiController
             }
 
             $accessCtx = $this->accessService->buildContextFromSession();
-            if (!$this->accessService->isAuthorizedForGate($gate, $proc, $accessCtx) && !$accessCtx->hasGlobalGateDecidePermission) {
+            if (
+                !$this->accessService->canViewProcurement($proc, $accessCtx)
+                || (!$this->accessService->isAuthorizedForGate($gate, $proc, $accessCtx) && !$accessCtx->hasGlobalGateDecidePermission)
+            ) {
                 Response::json([
                     'success' => false,
                     'data'    => null,
@@ -246,6 +255,23 @@ final readonly class AppProcurementApiController
                 'data'    => null,
                 'error'   => Translator::trans('procurement.messages.ai_gate_error', ['error' => $e->getMessage()]),
             ], 500);
+        }
+    }
+
+    private function enforceAiRateLimit(Request $request): void
+    {
+        $userId = (int) Session::get('user_id', 0);
+        $subjectKey = $userId > 0 ? 'u:' . $userId : 'ip:' . $request->ip();
+        $limit = RateLimiter::attempt('ai_procurement', $subjectKey, maxAttempts: 20, windowSeconds: 300);
+        if (!$limit['allowed']) {
+            if (!headers_sent()) {
+                header('Retry-After: ' . $limit['retry_after']);
+            }
+            Response::json([
+                'success' => false,
+                'data'    => null,
+                'error'   => Translator::trans('ai.errors.rate_limited'),
+            ], 429);
         }
     }
 }

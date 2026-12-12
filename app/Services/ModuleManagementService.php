@@ -275,6 +275,16 @@ class ModuleManagementService
         $now = $this->clock->now();
         $this->pdo->beginTransaction();
         try {
+            // Atomare Status-Transition (WHERE status = 'pending') zuerst durchführen,
+            // damit bei parallelen Freigaben nur ein Request den Zustand ändern kann.
+            $this->repository->updateRequestDecision(
+                requestId:      $request->id,
+                decision:       $dto->decision,
+                reviewerUserId: $dto->reviewerUserId,
+                comment:        $dto->comment,
+                nowUtc:         $now
+            );
+
             if ($dto->decision === ModuleRequestStatus::APPROVED) {
                 // Modul-Setting in system_settings persistieren
                 $this->repository->setModuleSetting($request->module->value, $request->requestedState, $now);
@@ -290,15 +300,6 @@ class ModuleManagementService
                     userAgent:   $dto->userAgent,
                 ));
             }
-
-            // Antrag aktualisieren
-            $this->repository->updateRequestDecision(
-                requestId:      $request->id,
-                decision:       $dto->decision,
-                reviewerUserId: $dto->reviewerUserId,
-                comment:        $dto->comment,
-                nowUtc:         $now
-            );
 
             // Audit-Log für die Entscheidung
             $this->auditLogger->log(new RecordAuditLogDto(

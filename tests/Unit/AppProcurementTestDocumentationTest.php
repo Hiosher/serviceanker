@@ -322,10 +322,11 @@ class AppProcurementTestDocumentationTest
             actorUserId:      1
         ));
 
-        // Dummy-Bilddatei erstellen
+        // Gültige minimale 1x1 PNG-Datei für echte finfo-Magic-Byte-Prüfung (MED-09)
         $tmpImg = tempnam(sys_get_temp_dir(), 'test_img_');
-        file_put_contents($tmpImg, "FAKE_IMAGE_DATA_PNG_BYTES_12345");
-        $expectedHash = hash('sha256', "FAKE_IMAGE_DATA_PNG_BYTES_12345");
+        $pngBytes = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', true);
+        file_put_contents($tmpImg, (string) $pngBytes);
+        $expectedHash = hash('sha256', (string) $pngBytes);
 
         $att = $this->testService->attachScreenshot(
             testCaseId:       $tc->id,
@@ -356,7 +357,7 @@ class AppProcurementTestDocumentationTest
             assigneeType:   'user',
             assigneeValue:  '42',
             reason:         'Fachkollege übernimmt Spezialtests',
-            actorUserId:    1
+            actorUserId:    99
         );
 
         $this->testService->delegateTestGate($delegateDto);

@@ -261,6 +261,13 @@ class AppProcurementGateRepository
 
     public function reopenGate(int $id, int $reopenedByUserId, string $nowStr): void
     {
+        // Alte Stimmen des abgeschlossenen Zyklus verwerfen (Historie bleibt im Audit-Log & Kommentarverlauf erhalten),
+        // damit das Quorum nach Wiedereröffnung wieder bei 0 startet und uq_proc_gate_user_vote eine erneute Prüfung erlaubt.
+        $clearVotesStmt = $this->pdo->prepare(
+            'DELETE FROM app_procurement_gate_votes WHERE gate_instance_id = :gid'
+        );
+        $clearVotesStmt->execute([':gid' => $id]);
+
         $stmt = $this->pdo->prepare(
             'UPDATE app_procurement_gate_instances
              SET status = :status,
@@ -396,9 +403,12 @@ class AppProcurementGateRepository
     public function countApprovalsForGate(int $gateInstanceId): int
     {
         $stmt = $this->pdo->prepare(
-            'SELECT COUNT(*) FROM app_procurement_gate_votes
-             WHERE gate_instance_id = :gid
-               AND vote_status IN (\'approved\', \'approved_with_conditions\')'
+            'SELECT COUNT(*)
+             FROM app_procurement_gate_votes v
+             INNER JOIN app_procurement_gate_instances g ON g.id = v.gate_instance_id
+             WHERE v.gate_instance_id = :gid
+               AND v.vote_status IN (\'approved\', \'approved_with_conditions\')
+               AND (g.reopened_at IS NULL OR v.created_at >= g.reopened_at)'
         );
         $stmt->execute([':gid' => $gateInstanceId]);
         return (int) $stmt->fetchColumn();
@@ -406,11 +416,20 @@ class AppProcurementGateRepository
 
     public function hasUserVotedOnGate(int $gateInstanceId, int $userId): bool
     {
+        // Prüft sowohl direkte Stimmabgabe als auch Vertretungsstimmen (verhindert Doppelstimme durch Prinzipal + Vertreter)
         $stmt = $this->pdo->prepare(
-            'SELECT COUNT(*) FROM app_procurement_gate_votes
-             WHERE gate_instance_id = :gid AND user_id = :uid'
+            'SELECT COUNT(*)
+             FROM app_procurement_gate_votes v
+             INNER JOIN app_procurement_gate_instances g ON g.id = v.gate_instance_id
+             WHERE v.gate_instance_id = :gid
+               AND (v.user_id = :uid_voter OR v.on_behalf_of_user_id = :uid_behalf)
+               AND (g.reopened_at IS NULL OR v.created_at >= g.reopened_at)'
         );
-        $stmt->execute([':gid' => $gateInstanceId, ':uid' => $userId]);
+        $stmt->execute([
+            ':gid'        => $gateInstanceId,
+            ':uid_voter'  => $userId,
+            ':uid_behalf' => $userId,
+        ]);
         return ((int) $stmt->fetchColumn()) > 0;
     }
 

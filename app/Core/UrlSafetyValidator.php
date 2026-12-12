@@ -132,10 +132,15 @@ final class UrlSafetyValidator
     }
 
     /**
-     * Validiert einen Hostnamen oder eine IP-Adresse für Nicht-HTTP-Verbindungen (z. B. LDAP, SMTP, IMAP).
+     * Validiert einen Hostnamen oder eine IP-Adresse für Nicht-HTTP-Verbindungen (z. B. LDAP, SMTP, IMAP, DB).
      */
-    public static function assertSafeHost(string $host, bool $allowPrivate = true, string $contextLabel = 'Host'): string
-    {
+    public static function assertSafeHost(
+        string $host,
+        bool $allowPrivate = true,
+        string $contextLabel = 'Host',
+        bool $resolveDns = true,
+        bool $requireDnsResolution = false,
+    ): string {
         DemoMode::assertOutboundAllowed($contextLabel);
 
         $clean = trim($host);
@@ -145,8 +150,14 @@ final class UrlSafetyValidator
         if (
             $normalized === ''
             || str_contains($normalized, '://')
-            || strpbrk($normalized, " \t\r\n\0/\\@") !== false
+            || str_starts_with($normalized, '-')
+            || strpbrk($normalized, " \t\r\n\0/\\@?#;,'\"={}") !== false
         ) {
+            throw new ValidationException("Der angegebene {$contextLabel} ist ungültig.");
+        }
+
+        // Doppelpunkte sind ausschließlich für gültige IPv6-Literale zulässig (verhindert Host:Port- oder Scheme-Smuggling)
+        if (str_contains($normalized, ':') && filter_var($normalized, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) === false) {
             throw new ValidationException("Der angegebene {$contextLabel} ist ungültig.");
         }
 
@@ -157,9 +168,20 @@ final class UrlSafetyValidator
         $literalIp = self::normalizeIpLiteral($normalized);
         if ($literalIp !== null) {
             self::assertIpAllowed($literalIp, $normalized, $allowPrivate);
-        } elseif (in_array($normalized, self::LOOPBACK_HOSTNAMES, true) || str_ends_with($normalized, '.localhost')) {
-            if (!$allowPrivate && !self::isHostAllowlisted($normalized)) {
-                throw new ValidationException("Zugriff auf lokale Loopback-Endpunkte ({$contextLabel}) ist untersagt.");
+        } else {
+            if (in_array($normalized, self::LOOPBACK_HOSTNAMES, true) || str_ends_with($normalized, '.localhost')) {
+                if (!$allowPrivate && !self::isHostAllowlisted($normalized)) {
+                    throw new ValidationException("Zugriff auf lokale Loopback-Endpunkte ({$contextLabel}) ist untersagt.");
+                }
+            }
+            if ($resolveDns) {
+                $resolvedIps = self::resolveHostIps($normalized);
+                if ($requireDnsResolution && $resolvedIps === []) {
+                    throw new ValidationException("Der Hostname '{$clean}' ({$contextLabel}) konnte nicht über DNS aufgelöst werden.");
+                }
+                foreach ($resolvedIps as $ip) {
+                    self::assertIpAllowed($ip, $normalized, $allowPrivate);
+                }
             }
         }
 
@@ -234,6 +256,52 @@ final class UrlSafetyValidator
             $formattedIp = str_contains($pinIp, ':') ? '[' . $pinIp . ']' : $pinIp;
             curl_setopt($ch, CURLOPT_RESOLVE, ["{$host}:{$port}:{$formattedIp}"]);
         }
+    }
+
+    /**
+     * Führt einen konfigurierten cURL-Handle mit harter Obergrenze für die Antwortgröße aus (Memory-Exhaustion-Schutz).
+     *
+     * @return array{body: string|false, http_code: int, error: string, errno: int, truncated: bool}
+     */
+    public static function execCurlBounded(\CurlHandle $ch, int $maxBytes = 5242880): array
+    {
+        $buffer = '';
+        $truncated = false;
+        $safeMax = max(1024, $maxBytes);
+
+        curl_setopt($ch, CURLOPT_RETURNTRANSFER, false);
+        curl_setopt($ch, CURLOPT_WRITEFUNCTION, static function ($handle, string $chunk) use (&$buffer, &$truncated, $safeMax): int {
+            $chunkLen = strlen($chunk);
+            if ((strlen($buffer) + $chunkLen) > $safeMax) {
+                $truncated = true;
+                return 0;
+            }
+            $buffer .= $chunk;
+            return $chunkLen;
+        });
+
+        $ok = curl_exec($ch);
+        $httpCode = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $errno = curl_errno($ch);
+        $error = $errno !== 0 ? curl_error($ch) : '';
+
+        if ($truncated) {
+            return [
+                'body'      => false,
+                'http_code' => $httpCode,
+                'error'     => 'Maximale zulässige HTTP-Antwortgröße überschritten.',
+                'errno'     => $errno,
+                'truncated' => true,
+            ];
+        }
+
+        return [
+            'body'      => $ok === false ? false : $buffer,
+            'http_code' => $httpCode,
+            'error'     => $error,
+            'errno'     => $errno,
+            'truncated' => false,
+        ];
     }
 
     /**

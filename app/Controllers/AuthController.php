@@ -6,6 +6,7 @@ namespace App\Controllers;
 use App\Core\Crypto;
 use App\Core\DemoMode;
 use App\Core\Env;
+use App\Core\RateLimiter;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
@@ -67,6 +68,15 @@ final readonly class AuthController
 
     public function login(Request $request): void
     {
+        $limit = RateLimiter::attempt('auth_login', $request->ip(), maxAttempts: 20, windowSeconds: 300);
+        if (!$limit['allowed']) {
+            if (!headers_sent()) {
+                header('Retry-After: ' . $limit['retry_after']);
+            }
+            Session::flash('error', Translator::trans('auth.controller.rate_limited'));
+            Response::redirect('/login');
+        }
+
         $dto = new LoginRequestDto(
             identifier: (string) $request->input('identifier', ''),
             password:   (string) $request->input('password', ''),
@@ -153,6 +163,15 @@ final readonly class AuthController
 
     public function verifyMfaChallenge(Request $request): void
     {
+        $limit = RateLimiter::attempt('auth_mfa', $request->ip(), maxAttempts: 15, windowSeconds: 300);
+        if (!$limit['allowed']) {
+            if (!headers_sent()) {
+                header('Retry-After: ' . $limit['retry_after']);
+            }
+            Session::flash('error', Translator::trans('auth.controller.rate_limited'));
+            Response::redirect('/auth/mfa');
+        }
+
         $userId = (int) Session::get('mfa_pending_user_id', 0);
         if ($userId <= 0 || $this->userRepository === null || $this->totpService === null) {
             Response::redirect('/login');
@@ -334,7 +353,7 @@ final readonly class AuthController
 
             // Auch bei OIDC-Logins lokale MFA-Pflicht (TOTP aktiv oder Rolle in enforceMfaRoles) durchsetzen
             $mfaRequired = $user->totpEnabled
-                || in_array($user->role->value, $config->enforceMfaRoles, true);
+                || in_array($user->roleSlug, $config->enforceMfaRoles, true);
 
             if ($mfaRequired) {
                 Session::regenerate();
@@ -368,18 +387,22 @@ final readonly class AuthController
         if (headers_sent()) {
             return;
         }
-        $payload = rtrim(strtr(base64_encode(json_encode([
+        // AES-256-GCM authentifizierte Verschlüsselung schützt PKCE code_verifier, state und nonce im Cookie
+        $plaintext = json_encode([
             'state'    => $state,
             'verifier' => $verifier,
             'nonce'    => $nonce,
             'exp'      => time() + 300,
-        ], JSON_THROW_ON_ERROR)), '+/', '-_'), '=');
-        $sig = Crypto::signHmac($payload, 'oidc_tx');
+        ], JSON_THROW_ON_ERROR);
+        $encrypted = Crypto::encrypt($plaintext, Crypto::derivePurposeKey('oidc_tx'));
+        if ($encrypted === null || $encrypted === '') {
+            throw new \RuntimeException('OIDC-Transaktions-Cookie konnte nicht verschlüsselt werden.');
+        }
 
-        setcookie(self::OIDC_TX_COOKIE, $payload . '.' . $sig, [
+        setcookie(self::OIDC_TX_COOKIE, $encrypted, [
             'expires'  => time() + 300,
             'path'     => '/',
-            'secure'   => $request->isSecure(),
+            'secure'   => $this->isCookieSecure($request),
             'httponly' => true,
             'samesite' => 'Lax',
         ]);
@@ -391,17 +414,12 @@ final readonly class AuthController
     private function readAndVerifyOidcTransactionCookie(): ?array
     {
         $raw = (string) ($_COOKIE[self::OIDC_TX_COOKIE] ?? '');
-        if (!str_contains($raw, '.')) {
+        if ($raw === '') {
             return null;
         }
 
-        [$payload, $sig] = explode('.', $raw, 2);
-        if ($payload === '' || !Crypto::verifyHmac($payload, $sig, 'oidc_tx')) {
-            return null;
-        }
-
-        $json = base64_decode(strtr($payload, '-_', '+/'), true);
-        if ($json === false) {
+        $json = Crypto::decrypt($raw, Crypto::derivePurposeKey('oidc_tx'));
+        if ($json === null || $json === '') {
             return null;
         }
 
@@ -429,12 +447,21 @@ final readonly class AuthController
             setcookie(self::OIDC_TX_COOKIE, '', [
                 'expires'  => time() - 3600,
                 'path'     => '/',
-                'secure'   => $request->isSecure(),
+                'secure'   => $this->isCookieSecure($request),
                 'httponly' => true,
                 'samesite' => 'Lax',
             ]);
         }
         unset($_COOKIE[self::OIDC_TX_COOKIE]);
+    }
+
+    private function isCookieSecure(Request $request): bool
+    {
+        if ($request->isSecure()) {
+            return true;
+        }
+        $appUrl = strtolower(trim((string) \App\Core\Env::get('APP_URL', '')));
+        return str_starts_with($appUrl, 'https://');
     }
 
     public function logout(Request $request): void
@@ -518,9 +545,11 @@ final readonly class AuthController
         $effectivePermissions = DemoMode::filterRuntimePermissions($permissions);
 
         Session::regenerate();
+        Session::markAuthenticated();
         Session::set('user_id', $user->id);
         Session::set('role_id', $user->roleId);
-        Session::set('role_slug', $user->role->value);
+        Session::set('role_slug', $user->roleSlug);
+        Session::set('role_name', $user->roleName);
         Session::set('base_role', $user->role->value);
         Session::set('permissions', $effectivePermissions);
         Session::set('must_change_password', $user->mustChangePassword);
@@ -530,8 +559,8 @@ final readonly class AuthController
             'username'   => $user->username,
             'email'      => $user->email,
             'full_name'  => $user->fullName(),
-            'role_slug'  => $user->role->value,
-            'role_label' => $user->role->label(),
+            'role_slug'  => $user->roleSlug,
+            'role_label' => $user->roleName !== '' ? $user->roleName : $user->role->label(),
             'department' => $user->department,
             'locale'     => $user->locale,
         ]);

@@ -424,6 +424,30 @@ final class DatabaseMigrationService
         return self::TRANSFER_ORDER;
     }
 
+    /**
+     * Zentrale Zielkonfigurations-Prüfung (Demo-Sperre, Treiber-Allowlist, Host-SSRF-Schutz)
+     * für alle Live-Migrationsschritte (Schema, Datentransfer, Finalisierung).
+     *
+     * @param array<string, mixed> $targetConfig
+     */
+    private function validateTargetConfig(array $targetConfig, string $contextLabel): void
+    {
+        \App\Core\DemoMode::assertNotDemoMode($contextLabel);
+
+        $driver = strtolower(trim((string) ($targetConfig['driver'] ?? '')));
+        if ($driver === 'mariadb') {
+            $driver = 'mysql';
+        }
+        if (!in_array($driver, ['mysql', 'pgsql', 'sqlsrv'], true)) {
+            throw new RuntimeException('Ungültiger oder blockierter Ziel-Datenbanktreiber. Erlaubt sind ausschließlich mysql, pgsql und sqlsrv.');
+        }
+
+        $host = trim((string) ($targetConfig['host'] ?? ''));
+        if ($host !== '') {
+            \App\Core\UrlSafetyValidator::assertSafeHost($host, allowPrivate: true, contextLabel: 'Datenbank-Host');
+        }
+    }
+
     // =========================================================================
     // 2. SCHEMA-MIGRATION & CHUNK-BASIERTER ETL-DATENTRANSFER
     // =========================================================================
@@ -436,7 +460,7 @@ final class DatabaseMigrationService
      */
     public function migrateSchema(array $targetConfig): array
     {
-        \App\Core\DemoMode::assertNotDemoMode('Live-Datenbank-Migration (Schema-Migration)');
+        $this->validateTargetConfig($targetConfig, 'Live-Datenbank-Migration (Schema-Migration)');
 
         $driver = strtolower((string) ($targetConfig['driver'] ?? 'mysql'));
         if ($driver === 'mariadb') {
@@ -529,6 +553,10 @@ final class DatabaseMigrationService
     ): array {
         if (!in_array($table, self::TRANSFER_ORDER, true)) {
             throw new RuntimeException("Ungültige Tabelle für Datentransfer: {$table}");
+        }
+
+        if ($targetPdo === null) {
+            $this->validateTargetConfig($targetConfig, 'Live-Datenbank-Migration (Datentransfer)');
         }
 
         $source = $sourcePdo ?? Database::getConnection();
@@ -682,6 +710,10 @@ final class DatabaseMigrationService
         ?PDO $sourcePdo = null,
         ?PDO $targetPdo = null
     ): array {
+        if ($targetPdo === null) {
+            $this->validateTargetConfig($targetConfig, 'Live-Datenbank-Migration (Finalisierung)');
+        }
+
         $source = $sourcePdo ?? Database::getConnection();
         $target = $targetPdo ?? Database::createConnection($targetConfig);
         $targetDriver = strtolower((string) ($targetConfig['driver'] ?? 'mysql'));
@@ -886,13 +918,27 @@ final class DatabaseMigrationService
 
         $envContent = implode("\n", $newLines) . "\n";
         $tmpEnvPath = $envPath . '.tmp.' . bin2hex(random_bytes(6));
-        $written = @file_put_contents($tmpEnvPath, $envContent);
-        if ($written === false) {
-            return false;
+        // TOCTOU-Schutz (MED-16): Temp-Datei vor dem Schreiben von Secrets restriktiv mit 0600 anlegen
+        $oldUmask = umask(0077);
+        try {
+            $fp = @fopen($tmpEnvPath, 'xb');
+            if ($fp === false) {
+                return false;
+            }
+            @chmod($tmpEnvPath, 0600);
+            $written = fwrite($fp, $envContent);
+            fflush($fp);
+            fclose($fp);
+            if ($written === false) {
+                @unlink($tmpEnvPath);
+                return false;
+            }
+        } finally {
+            umask($oldUmask);
         }
-        @chmod($tmpEnvPath, 0600);
         if (!@rename($tmpEnvPath, $envPath)) {
             @unlink($tmpEnvPath);
+            @chmod($envPath, 0600);
             $written = @file_put_contents($envPath, $envContent);
             if ($written === false) {
                 return false;

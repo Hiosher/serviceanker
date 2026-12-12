@@ -24,6 +24,10 @@ final class Session
 
         ini_set('session.use_strict_mode', '1');
         ini_set('session.use_only_cookies', '1');
+        $idleTimeout = self::idleTimeoutSeconds();
+        ini_set('session.gc_maxlifetime', (string) max($idleTimeout, 1440));
+        ini_set('session.gc_probability', '1');
+        ini_set('session.gc_divisor', '100');
 
         session_set_cookie_params([
             'lifetime' => 0,
@@ -48,6 +52,68 @@ final class Session
             session_regenerate_id(true);
         }
         $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+    }
+
+    public static function idleTimeoutSeconds(): int
+    {
+        $raw = trim((string) Env::get('SESSION_IDLE_TIMEOUT', '3600'));
+        if ($raw === '' || !ctype_digit($raw)) {
+            return 3600;
+        }
+        $val = (int) $raw;
+        return $val > 0 ? max(60, $val) : 3600;
+    }
+
+    public static function absoluteTimeoutSeconds(): int
+    {
+        $raw = trim((string) Env::get('SESSION_ABSOLUTE_TIMEOUT', '43200'));
+        if ($raw === '' || !ctype_digit($raw)) {
+            return 43200;
+        }
+        $val = (int) $raw;
+        return $val > 0 ? max(300, $val) : 43200;
+    }
+
+    public static function markAuthenticated(?int $nowTs = null): void
+    {
+        $now = $nowTs ?? time();
+        $_SESSION['auth_created_at'] = $now;
+        $_SESSION['auth_last_activity'] = $now;
+    }
+
+    public static function touchActivity(?int $nowTs = null): void
+    {
+        $now = $nowTs ?? time();
+        if (!isset($_SESSION['auth_created_at'])) {
+            $_SESSION['auth_created_at'] = $now;
+        }
+        $_SESSION['auth_last_activity'] = $now;
+    }
+
+    /**
+     * Prüft serverseitige Idle- und Absolute-Session-Timeouts.
+     *
+     * @return 'idle'|'absolute'|null Grund des Ablaufs oder null bei gültiger Sitzung
+     */
+    public static function checkExpiration(?int $nowTs = null): ?string
+    {
+        if (!self::has('user_id')) {
+            return null;
+        }
+
+        $now = $nowTs ?? time();
+        $createdAt = isset($_SESSION['auth_created_at']) ? (int) $_SESSION['auth_created_at'] : null;
+        $lastActivity = isset($_SESSION['auth_last_activity']) ? (int) $_SESSION['auth_last_activity'] : null;
+
+        if ($createdAt !== null && ($now - $createdAt) > self::absoluteTimeoutSeconds()) {
+            return 'absolute';
+        }
+
+        if ($lastActivity !== null && ($now - $lastActivity) > self::idleTimeoutSeconds()) {
+            return 'idle';
+        }
+
+        return null;
     }
 
     public static function getCsrfToken(): string

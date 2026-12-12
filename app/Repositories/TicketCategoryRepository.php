@@ -146,8 +146,12 @@ class TicketCategoryRepository
         }
 
         if ($searchQuery !== null && trim($searchQuery) !== '') {
-            $where[] = "(tc.`name` LIKE :q OR tc.`slug` LIKE :q OR tc.`description` LIKE :q)";
-            $params[':q'] = '%' . trim($searchQuery) . '%';
+            $escaped = str_replace(['!', '%', '_'], ['!!', '!%', '!_'], trim($searchQuery));
+            $like = '%' . $escaped . '%';
+            $where[] = "(tc.`name` LIKE :q1 ESCAPE '!' OR tc.`slug` LIKE :q2 ESCAPE '!' OR tc.`description` LIKE :q3 ESCAPE '!')";
+            $params[':q1'] = $like;
+            $params[':q2'] = $like;
+            $params[':q3'] = $like;
         }
 
         if (!empty($where)) {

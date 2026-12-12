@@ -713,6 +713,7 @@ return [
         'save_btn'                  => 'Sicherheitskonfiguration speichern',
         'flash' => [
             'discovery_client_required' => 'Discovery-URL und Client-ID müssen angegeben werden, um SSO zu aktivieren.',
+            'secret_reenter_required'   => 'Aus Sicherheitsgründen muss das Client-Secret neu eingegeben werden, wenn Discovery-URL (Host, Port oder HTTPS-Protokoll) oder Client-ID geändert werden.',
             'default_role_not_found'    => 'Die ausgewählte OIDC-Standardrolle existiert nicht.',
             'privileged_default_role'   => 'Privilegierte Rollen (Admin, Revisor oder Rollen mit 4AP-Rechten) dürfen aus Sicherheitsgründen nicht als OIDC-Standardrolle konfiguriert werden.',
             'saved'                     => 'Sicherheitskonfiguration (OIDC SSO & MFA-Richtlinien) erfolgreich gespeichert.',

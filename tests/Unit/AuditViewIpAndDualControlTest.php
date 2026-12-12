@@ -20,11 +20,13 @@ use App\Exceptions\ValidationException;
 use App\Models\AuditLog;
 use App\Models\PermissionGrantRequest;
 use App\Models\Role;
+use App\Models\User;
 use App\Repositories\AuditLogRepository;
 use App\Repositories\PermissionGrantRequestRepository;
 use App\Repositories\PermissionRepository;
 use App\Repositories\ReportingRepository;
 use App\Repositories\RoleRepository;
+use App\Repositories\UserRepository;
 use App\Services\AuditLoggerService;
 use App\Services\ReportingService;
 use App\Services\RoleService;
@@ -422,7 +424,8 @@ final class AuditViewIpAndDualControlTest
 
         $audits = [];
         $auditLogger = $this->createMockAuditLogger($audits);
-        $roleService = new RoleService($this->pdo, $roleRepo, $permRepo, $auditLogger, $this->clock, $grantRepo);
+        $userRepo = $this->createMockAdminUserRepo(2);
+        $roleService = new RoleService($this->pdo, $roleRepo, $permRepo, $auditLogger, $this->clock, $grantRepo, $userRepo);
 
         // Admin 2 (Zweites Auge!) genehmigt den Antrag
         $dto = new DecidePermissionGrantDto(
@@ -504,7 +507,8 @@ final class AuditViewIpAndDualControlTest
 
         $audits = [];
         $auditLogger = $this->createMockAuditLogger($audits);
-        $roleService = new RoleService($this->pdo, $roleRepo, $permRepo, $auditLogger, $this->clock, $grantRepo);
+        $userRepo = $this->createMockAdminUserRepo(2);
+        $roleService = new RoleService($this->pdo, $roleRepo, $permRepo, $auditLogger, $this->clock, $grantRepo, $userRepo);
 
         $dto = new DecidePermissionGrantDto(
             requestId: 42,
@@ -581,6 +585,41 @@ final class AuditViewIpAndDualControlTest
         $this->assertFalse($result['dual_control_requested'], 'Kein neuer 4-Augen-Antrag bei Entzug.');
         $this->assertSame([10], $syncedIds, 'Nur noch audit.view aktiv.');
         $this->assertSame([['role_id' => 5, 'perm' => 'audit.view_ip']], $revokedCalls, 'revokeForRoleAndPermission muss aufgerufen worden sein.');
+    }
+
+    private function createMockAdminUserRepo(int $adminUserId): UserRepository
+    {
+        $admin = new User(
+            id:                  $adminUserId,
+            roleId:              1,
+            role:                UserRole::ADMIN,
+            roleName:            'Administrator',
+            username:            'admin' . $adminUserId,
+            email:               "admin{$adminUserId}@example.com",
+            passwordHash:        'hash',
+            firstName:           'Admin',
+            lastName:            'Zwei',
+            department:          'IT',
+            phone:               null,
+            isActive:            true,
+            isAnonymized:        false,
+            anonymizedAt:        null,
+            failedLoginAttempts: 0,
+            lockedUntil:         null,
+            lastLoginAt:         null,
+            createdAt:           $this->clock->now(),
+            updatedAt:           $this->clock->now(),
+            roleSlug:            'admin',
+        );
+
+        return new class($this->pdo, $admin) extends UserRepository {
+            public function __construct(PDO $pdo, private User $admin) {
+                parent::__construct($pdo);
+            }
+            public function findById(int $id): ?User {
+                return $id === $this->admin->id ? $this->admin : null;
+            }
+        };
     }
 
     private function createMockAuditLogger(array &$audits): AuditLoggerService

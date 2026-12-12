@@ -347,14 +347,14 @@ final class SecurityAndPortabilityRegressionTest
                 throw new RuntimeException('JSON_CAPTURED');
             };
 
-            // 1. Connector ohne Webhook-Secret wird abgewiesen (403)
+            // 1. Connector ohne Webhook-Secret wird einheitlich mit HTTP 401 abgewiesen (kein Connector-Enumeration-Leak, LOW-07)
             $_POST = ['connector_id' => 2];
             $_GET = [];
             $_SERVER = [];
             try {
                 $controller->webhook(new Request());
             } catch (RuntimeException) {}
-            $this->assertSame(403, $capturedStatus, 'Connector ohne Webhook-Secret liefert HTTP 403');
+            $this->assertSame(401, $capturedStatus, 'Connector ohne Webhook-Secret liefert einheitliches HTTP 401');
 
             // 2. Falscher Bearer-Token wird abgewiesen (401)
             $_POST = ['connector_id' => 1];

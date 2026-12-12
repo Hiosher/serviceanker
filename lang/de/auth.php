@@ -104,5 +104,6 @@ return [
         'demo_reset_disabled'         => 'Der Demo-Reset-Endpunkt ist für diese Instanz deaktiviert.',
         'demo_reset_invalid_token'    => 'Ungültiges oder fehlendes Demo-Reset-Token.',
         'demo_reset_failed'           => 'Demo-Reset fehlgeschlagen: {message}',
+        'rate_limited'                => 'Zu viele Anfragen von deiner IP-Adresse. Bitte warte einen Moment und versuche es erneut.',
     ],
 ];

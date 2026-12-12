@@ -10,6 +10,9 @@ use App\Enums\UserRole;
  */
 final readonly class ExecuteMacroDto
 {
+    /**
+     * @param list<string>|null $actorPermissions
+     */
     public function __construct(
         public int $ticketId,
         public int $macroId,
@@ -18,6 +21,7 @@ final readonly class ExecuteMacroDto
         public ?int $expectedVersion = null,
         public ?string $ipAddress = null,
         public ?string $userAgent = null,
+        public ?array $actorPermissions = null,
     ) {}
 }
 

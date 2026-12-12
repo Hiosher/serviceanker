@@ -7,6 +7,7 @@ namespace App\Services;
 use App\Core\ClockInterface;
 use App\Core\Crypto;
 use App\DTOs\RecordAuditLogDto;
+use App\Exceptions\AuthorizationException;
 use App\Exceptions\ValidationException;
 use App\Models\User;
 use App\Repositories\UserRepository;
@@ -237,7 +238,8 @@ final class TotpService
         string $ipAddress,
         string $userAgent
     ): array {
-        if (!$this->verifyCode($secret, $confirmationCode)) {
+        $matchedStep = $this->verifyCodeMatchedStep($secret, $confirmationCode);
+        if ($matchedStep === null) {
             throw new ValidationException('Ungültiger Bestätigungscode. Bitte überprüfe den 6-stelligen Code in deiner Authenticator-App.');
         }
 
@@ -276,7 +278,25 @@ final class TotpService
                 userAgent:   $userAgent,
             ));
 
+            // Zeitfenster des Einrichtungs-Codes für Anti-Replay sperren, damit derselbe Code nicht sofort beim Login wiederverwendet werden kann
+            $this->auditLogger->record(new RecordAuditLogDto(
+                actorUserId: $userId,
+                entityType:  'auth',
+                entityId:    $userId,
+                action:      'mfa_totp_verified',
+                oldValues:   null,
+                newValues:   [
+                    'auth_method' => 'totp_setup',
+                    'time_step'   => $matchedStep,
+                ],
+                ipAddress:   $ipAddress,
+                userAgent:   $userAgent,
+            ));
+
             $this->pdo->commit();
+            if (session_status() === PHP_SESSION_ACTIVE) {
+                $_SESSION['totp_last_step_' . $userId] = $matchedStep;
+            }
         } catch (Throwable $e) {
             if ($this->pdo->inTransaction()) {
                 $this->pdo->rollBack();
@@ -326,9 +346,26 @@ final class TotpService
      */
     public function resetTotpByAdmin(int $targetUserId, int $adminUserId, string $ipAddress, string $userAgent): void
     {
+        if ($adminUserId <= 0) {
+            throw new AuthorizationException('Ungültiger ausführender Benutzer für den MFA-Reset.');
+        }
+
+        $actor = $this->userRepository->findById($adminUserId);
+        if ($actor === null || !$actor->isActive || $actor->isAnonymized) {
+            throw new AuthorizationException('Ausführender Benutzer ist nicht aktiv oder nicht berechtigt, MFA zurückzusetzen.');
+        }
+
         $user = $this->userRepository->findById($targetUserId);
         if ($user !== null) {
             \App\Core\DemoMode::assertDemoAccountMutable($user->username, 'der MFA-Reset');
+
+            // Privilegierte Konten (Admin, Revisor oder Rollen mit 4AP-Rechten) dürfen ausschließlich
+            // von einem aktiven Built-in Systemadministrator zurückgesetzt werden (Anti-Privilege-Takeover).
+            if (!$actor->isSystemAdmin() && $this->isTargetUserPrivileged($user)) {
+                throw new AuthorizationException(
+                    'Nur aktive Systemadministratoren dürfen die Zwei-Faktor-Authentifizierung für privilegierte Konten (Administrator, Prüfer oder 4AP-Rollen) zurücksetzen.'
+                );
+            }
         }
 
         $this->pdo->beginTransaction();
@@ -472,28 +509,52 @@ final class TotpService
 
             $matchedStep = $this->verifyCodeMatchedStep($secret, $cleaned);
             if ($matchedStep !== null) {
-                $lastStep = $this->getLastVerifiedTimeStep($user->id);
-                if ($lastStep !== null && $matchedStep <= $lastStep) {
-                    return false;
+                $startedTx = false;
+                try {
+                    if (!$this->pdo->inTransaction()) {
+                        $this->pdo->beginTransaction();
+                        $startedTx = true;
+                    }
+                } catch (Throwable) {
+                    $startedTx = false;
+                }
+
+                try {
+                    $lastStep = $this->getLastVerifiedTimeStep($user->id);
+                    if ($lastStep !== null && $matchedStep <= $lastStep) {
+                        if ($startedTx && $this->pdo->inTransaction()) {
+                            $this->pdo->rollBack();
+                        }
+                        return false;
+                    }
+
+                    $this->auditLogger->record(new RecordAuditLogDto(
+                        actorUserId: $user->id,
+                        entityType:  'auth',
+                        entityId:    $user->id,
+                        action:      'mfa_totp_verified',
+                        oldValues:   null,
+                        newValues:   [
+                            'auth_method' => 'totp',
+                            'time_step'   => $matchedStep,
+                        ],
+                        ipAddress:   $ipAddress,
+                        userAgent:   $userAgent,
+                    ));
+
+                    if ($startedTx && $this->pdo->inTransaction()) {
+                        $this->pdo->commit();
+                    }
+                } catch (Throwable $e) {
+                    if ($startedTx && $this->pdo->inTransaction()) {
+                        $this->pdo->rollBack();
+                    }
+                    throw $e;
                 }
 
                 if (session_status() === PHP_SESSION_ACTIVE) {
                     $_SESSION['totp_last_step_' . $user->id] = $matchedStep;
                 }
-
-                $this->auditLogger->record(new RecordAuditLogDto(
-                    actorUserId: $user->id,
-                    entityType:  'auth',
-                    entityId:    $user->id,
-                    action:      'mfa_totp_verified',
-                    oldValues:   null,
-                    newValues:   [
-                        'auth_method' => 'totp',
-                        'time_step'   => $matchedStep,
-                    ],
-                    ipAddress:   $ipAddress,
-                    userAgent:   $userAgent,
-                ));
                 return true;
             }
 
@@ -552,6 +613,41 @@ final class TotpService
         }
 
         return $sessionStep;
+    }
+
+    private function isTargetUserPrivileged(User $target): bool
+    {
+        if (
+            $target->isSystemAdmin()
+            || in_array($target->role->value, ['admin', 'revisor'], true)
+            || in_array($target->roleSlug, ['admin', 'revisor'], true)
+        ) {
+            return true;
+        }
+
+        $dualControlSlugs = RoleService::DUAL_CONTROL_PERMISSIONS;
+        try {
+            $dcStmt = $this->pdo->query("SELECT `slug` FROM `permissions` WHERE `requires_dual_control` = 1");
+            if ($dcStmt !== false) {
+                $dbSlugs = array_values(array_map('strval', $dcStmt->fetchAll(PDO::FETCH_COLUMN) ?: []));
+                if ($dbSlugs !== []) {
+                    $dualControlSlugs = array_values(array_unique(array_merge($dualControlSlugs, $dbSlugs)));
+                }
+            }
+        } catch (Throwable) {
+            // Fallback auf Konstantenliste bei Mock-PDO
+        }
+
+        try {
+            $perms = $this->userRepository->findPermissionSlugsByRoleId($target->roleId);
+            if (array_intersect($perms, $dualControlSlugs) !== []) {
+                return true;
+            }
+        } catch (Throwable) {
+            // Tolerieren falls Mock-Repository keine Rechte liefert
+        }
+
+        return false;
     }
 }
 

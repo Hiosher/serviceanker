@@ -290,6 +290,17 @@ class MailAccountRepository
         ]);
     }
 
+    public function clearCachedToken(int $id): void
+    {
+        $stmt = $this->pdo->prepare("
+            UPDATE `mail_accounts`
+            SET cached_access_token_encrypted = NULL,
+                token_expires_at              = NULL
+            WHERE id = :id
+        ");
+        $stmt->execute([':id' => $id]);
+    }
+
     public function updatePollStatus(int $id, MailSyncStatus $status, string $message, DateTimeImmutable $polledAtUtc): void
     {
         $stmt = $this->pdo->prepare("

@@ -82,7 +82,8 @@ final class Crypto
 
     public static function signHmac(string $data, string $purpose = 'default'): string
     {
-        $key = self::resolveKey(null);
+        // Zweckgebunden abgeleiteter Schlüssel trennt HMAC kryptografisch vom AES-Master-Key (LOW-07)
+        $key = self::derivePurposeKey('hmac:' . $purpose);
         return hash_hmac('sha256', $purpose . '|' . $data, $key);
     }
 
@@ -106,7 +107,7 @@ final class Crypto
             $key = (string) Env::get('APP_KEY', '');
             if ($key === '') {
                 $appEnv = strtolower(trim((string) Env::get('APP_ENV', 'production')));
-                if (!in_array($appEnv, ['local', 'development', 'testing'], true)) {
+                if (!in_array($appEnv, ['local', 'dev', 'development', 'testing'], true)) {
                     throw new \RuntimeException(
                         'Kritischer Sicherheitsfehler: APP_KEY ist nicht in der Konfiguration definiert. Bitte einen 32-Byte-Schlüssel in der .env-Datei setzen.'
                     );

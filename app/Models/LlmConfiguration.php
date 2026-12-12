@@ -52,7 +52,12 @@ final readonly class LlmConfiguration
                 if (!is_string($raw) || $raw === '') {
                     return null;
                 }
-                return \App\Core\Crypto::decrypt($raw) ?? $raw;
+                $decrypted = \App\Core\Crypto::decrypt($raw);
+                if ($decrypted === null) {
+                    error_log('LlmConfiguration: Entschlüsselung von api_key fehlgeschlagen (APP_KEY prüfen).');
+                    return null;
+                }
+                return $decrypted;
             })($data['api_key'] ?? null),
             timeoutSeconds:    (int) ($data['timeout_seconds'] ?? 2),
             temperature:       (float) ($data['temperature'] ?? 0.10),

@@ -78,7 +78,14 @@ final class View
         }
 
         $trimmed = trim(html_entity_decode($url, ENT_QUOTES | ENT_HTML5, 'UTF-8'));
-        if ($trimmed === '' || preg_match('/[\x00-\x1F\x7F]/', $trimmed) === 1 || str_starts_with($trimmed, '//')) {
+        $lowerTrimmed = strtolower($trimmed);
+        if (
+            $trimmed === ''
+            || preg_match('/[\x00-\x1F\x7F]/', $trimmed) === 1
+            || str_starts_with($trimmed, '//')
+            || str_starts_with($trimmed, '/\\')
+            || str_starts_with($lowerTrimmed, '/%5c')
+        ) {
             return htmlspecialchars($fallback, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
         }
 

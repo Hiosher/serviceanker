@@ -60,6 +60,23 @@ final class Router
         return $this;
     }
 
+    public function matches(Request $request): bool
+    {
+        $method = $request->method();
+        if ($method === 'HEAD') {
+            $method = 'GET';
+        }
+        $path = $request->path();
+
+        foreach ($this->routes as $route) {
+            if ($route['method'] === $method && preg_match($route['pattern'], $path) === 1) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     public function dispatch(Request $request): mixed
     {
         $method = $request->method();

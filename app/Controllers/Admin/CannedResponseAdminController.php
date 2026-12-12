@@ -74,7 +74,7 @@ final readonly class CannedResponseAdminController
             'selectedCenterId'   => $serviceCenterId,
             'selectedCategory'   => $categoryFilter,
             'searchQuery'        => $searchQuery,
-            'canManage'          => Session::hasPermission('canned_response.manage') || Session::get('base_role', Session::get('role_slug')) === 'admin',
+            'canManage'          => Session::hasPermission('canned_response.manage') || Session::get('role_slug') === 'admin',
         ]);
     }
 

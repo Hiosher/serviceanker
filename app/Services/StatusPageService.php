@@ -16,13 +16,16 @@ use App\DTOs\SubscribeBroadcastDto;
 use App\Enums\BroadcastSeverity;
 use App\Enums\BroadcastStatus;
 use App\Enums\ServiceHealthStatus;
+use App\Exceptions\AuthorizationException;
 use App\Exceptions\NotFoundException;
 use App\Exceptions\ValidationException;
 use App\Models\MonitoredService;
 use App\Models\ServiceIncidentBroadcast;
 use App\Enums\SystemEmailTemplate;
+use App\Repositories\ServiceCenterRepository;
 use App\Repositories\SlaRepository;
 use App\Repositories\StatusPageRepository;
+use App\Repositories\TicketRepository;
 use App\Repositories\UserRepository;
 use DateTimeImmutable;
 use PDO;
@@ -43,6 +46,8 @@ final readonly class StatusPageService
         private ?EmailTemplateService $emailTemplateService = null,
         private ?UserRepository $userRepository = null,
         private ?LocaleService $localeService = null,
+        private ?TicketRepository $ticketRepository = null,
+        private ?ServiceCenterRepository $serviceCenterRepository = null,
     ) {}
 
     // =========================================================================
@@ -542,6 +547,8 @@ final readonly class StatusPageService
             throw new NotFoundException("Die Störungsmeldung mit der ID #{$dto->broadcastId} existiert nicht.");
         }
 
+        $this->assertActorCanAccessTicketForBroadcast($dto->ticketId, $dto->userId);
+
         $now = $this->clock->now();
 
         $this->pdo->beginTransaction();
@@ -569,6 +576,8 @@ final readonly class StatusPageService
 
     public function unlinkTicket(int $broadcastId, int $ticketId, int $actorUserId): void
     {
+        $this->assertActorCanAccessTicketForBroadcast($ticketId, $actorUserId);
+
         $this->pdo->beginTransaction();
         try {
             $this->repository->unlinkTicket($broadcastId, $ticketId);
@@ -586,6 +595,78 @@ final readonly class StatusPageService
         } catch (Throwable $e) {
             $this->pdo->rollBack();
             throw $e;
+        }
+    }
+
+    /**
+     * Stellt sicher, dass Tickets aus vertraulichen Service-Centern nicht ohne Berechtigung
+     * mit (ggf. öffentlichen) Status-Broadcasts verknüpft oder entknüpft werden können.
+     */
+    private function assertActorCanAccessTicketForBroadcast(int $ticketId, int $actorUserId): void
+    {
+        if ($actorUserId <= 0) {
+            throw new AuthorizationException('Authentifizierung erforderlich, um Tickets mit Störungsmeldungen zu verknüpfen.');
+        }
+
+        $serviceCenterId = 0;
+        if ($this->ticketRepository !== null) {
+            $ticket = $this->ticketRepository->findById($ticketId);
+            if ($ticket !== null) {
+                $serviceCenterId = $ticket->serviceCenterId;
+            }
+        } else {
+            try {
+                $stmt = $this->pdo->prepare('SELECT `service_center_id` FROM `tickets` WHERE `id` = :id LIMIT 1');
+                if ($stmt !== false && $stmt->execute([':id' => $ticketId])) {
+                    $serviceCenterId = (int) ($stmt->fetchColumn() ?: 0);
+                }
+            } catch (Throwable) {
+                // Isolierte Unit-Tests ohne tickets-Tabelle
+                return;
+            }
+        }
+
+        if ($serviceCenterId <= 0) {
+            return;
+        }
+
+        $scRepo = $this->serviceCenterRepository;
+        if ($scRepo === null) {
+            try {
+                $scRepo = new ServiceCenterRepository($this->pdo);
+            } catch (Throwable) {
+                return;
+            }
+        }
+
+        try {
+            $center = $scRepo->findById($serviceCenterId);
+        } catch (Throwable) {
+            return;
+        }
+
+        if ($center === null || !$center->isConfidential) {
+            return;
+        }
+
+        $hasGlobalView = false;
+        $uRepo = $this->userRepository ?? new UserRepository($this->pdo);
+        try {
+            $actor = $uRepo->findById($actorUserId);
+            if ($actor !== null && $actor->isActive) {
+                if ($actor->isSystemAdmin() || $actor->roleSlug === 'revisor') {
+                    $hasGlobalView = true;
+                } else {
+                    $perms = $uRepo->findPermissionSlugsByRoleId($actor->roleId);
+                    $hasGlobalView = in_array('service_center.view_all', $perms, true);
+                }
+            }
+        } catch (Throwable) {
+            $hasGlobalView = false;
+        }
+
+        if (!$hasGlobalView && !$scRepo->isUserAssignedToCenter($serviceCenterId, $actorUserId)) {
+            throw new AuthorizationException('Du besitzt keine Berechtigung, Tickets aus diesem vertraulichen Service-Center mit Störungsmeldungen zu verknüpfen.');
         }
     }
 

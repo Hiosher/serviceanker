@@ -29,15 +29,31 @@ if [ ! -f "$ENV_FILE" ]; then
 fi
 chmod 600 "$ENV_FILE" 2>/dev/null || true
 
-# Hilfsfunktion: Wert in .env setzen / aktualisieren
+# Hilfsfunktion: Wert in .env sicher & atomar setzen ohne sed-Sonderzeichen-Interpolation (MED-16)
 set_env_var() {
     local key="$1"
     local value="$2"
-    if grep -q "^${key}=" "$ENV_FILE"; then
-        sed -i "s|^${key}=.*|${key}=${value}|" "$ENV_FILE"
-    else
-        printf "\n%s=%s\n" "${key}" "${value}" >> "$ENV_FILE"
-    fi
+    local tmp_file
+    tmp_file="${ENV_FILE}.tmp.$$"
+    (
+        umask 077
+        : > "$tmp_file"
+        chmod 600 "$tmp_file" 2>/dev/null || true
+        local found=false
+        while IFS= read -r line || [ -n "$line" ]; do
+            if [ "${line%%=*}" = "$key" ] && [ "$line" != "${line#*=}" ]; then
+                printf '%s=%s\n' "$key" "$value" >> "$tmp_file"
+                found=true
+            else
+                printf '%s\n' "$line" >> "$tmp_file"
+            fi
+        done < "$ENV_FILE"
+        if [ "$found" != "true" ]; then
+            printf '%s=%s\n' "$key" "$value" >> "$tmp_file"
+        fi
+    )
+    mv "$tmp_file" "$ENV_FILE"
+    chmod 600 "$ENV_FILE" 2>/dev/null || true
 }
 
 get_env_var() {
@@ -71,9 +87,18 @@ if [ -z "$CURRENT_APP_KEY" ]; then
     fi
 fi
 
+# Hilfsfunktion: Prüfen ob ein Port eine gültige Portnummer (1-65535) ist (MED-16)
+is_valid_port() {
+    local port="$1"
+    [[ "$port" =~ ^[0-9]+$ ]] && [ "$port" -ge 1 ] && [ "$port" -le 65535 ]
+}
+
 # Hilfsfunktion: Prüfen ob ein Port auf dem Host belegt ist
 is_port_in_use() {
     local port="$1"
+    if ! is_valid_port "$port"; then
+        return 1
+    fi
     if command -v ss >/dev/null 2>&1; then
         ss -tuln | grep -q ":${port} "
     elif command -v lsof >/dev/null 2>&1; then
@@ -81,7 +106,7 @@ is_port_in_use() {
     elif command -v nc >/dev/null 2>&1; then
         nc -z 127.0.0.1 "$port" >/dev/null 2>&1
     else
-        (timeout 1 bash -c "cat < /dev/null > /dev/tcp/127.0.0.1/${port}") >/dev/null 2>&1
+        (timeout 1 bash -c 'cat < /dev/null > "/dev/tcp/127.0.0.1/$1"' _ "$port") >/dev/null 2>&1
     fi
 }
 
@@ -126,10 +151,14 @@ check_and_configure_port() {
                 set_env_var "$var_name" "$suggested_port"
                 ;;
             2)
-                read -r -p "Bitte gewünschten Port eingeben: " custom_port
-                while is_port_in_use "$custom_port"; do
-                    echo "❌ Port ${custom_port} ist ebenfalls belegt!"
-                    read -r -p "Bitte einen anderen Port eingeben: " custom_port
+                read -r -p "Bitte gewünschten Port eingeben (1-65535): " custom_port
+                while ! is_valid_port "$custom_port" || is_port_in_use "$custom_port"; do
+                    if ! is_valid_port "$custom_port"; then
+                        echo "❌ Ungültige Portnummer! Bitte eine Zahl zwischen 1 und 65535 eingeben."
+                    else
+                        echo "❌ Port ${custom_port} ist ebenfalls belegt!"
+                    fi
+                    read -r -p "Bitte einen anderen Port eingeben (1-65535): " custom_port
                 done
                 echo "-> Setze ${var_name}=${custom_port} in ${ENV_FILE}"
                 set_env_var "$var_name" "$custom_port"
@@ -146,6 +175,13 @@ OLD_DB_PASSWORD=$(get_env_var "DB_PASSWORD" "secret_password")
 OLD_ROOT_PASSWORD=$(get_env_var "DB_ROOT_PASSWORD" "root_secret")
 PASSWORD_CHANGED=false
 NEW_DB_PASSWORD=""
+NEW_ROOT_PASSWORD=""
+
+generate_random_secret() {
+    openssl rand -hex 24 2>/dev/null \
+        || php -r 'echo bin2hex(random_bytes(24));' 2>/dev/null \
+        || tr -dc 'A-Za-z0-9' < /dev/urandom | head -c 32
+}
 
 prompt_new_password() {
     while true; do
@@ -163,9 +199,11 @@ prompt_new_password() {
         else
             PASSWORD_CHANGED=true
             NEW_DB_PASSWORD="$new_pw"
+            # Unabhängiges kryptografisches Root-Passwort erzeugen statt deterministischer Ableitung (LOW-10)
+            NEW_ROOT_PASSWORD=$(generate_random_secret)
             set_env_var "DB_PASSWORD" "$new_pw"
-            set_env_var "DB_ROOT_PASSWORD" "${new_pw}_root"
-            echo "✅ Datenbank-Passwort in ${ENV_FILE} aktualisiert."
+            set_env_var "DB_ROOT_PASSWORD" "$NEW_ROOT_PASSWORD"
+            echo "✅ Datenbank-Passwort und unabhängiges Root-Passwort in ${ENV_FILE} aktualisiert."
             break
         fi
     done
@@ -454,18 +492,25 @@ fi
 # ---------------------------------------------------------
 # SCHRITT 4: Docker Compose starten
 # ---------------------------------------------------------
-echo ""
-echo "🚀 [4/4] Starte Container mit Docker Compose..."
-docker compose down --remove-orphans >/dev/null 2>&1 || true
-docker compose up -d --build
+COMPOSE_ARGS=()
+if [ "$IS_DEV" != "true" ] && [ -f "docker-compose.prod.yml" ]; then
+    COMPOSE_ARGS=(-f docker-compose.yml -f docker-compose.prod.yml)
+    echo ""
+    echo "🚀 [4/4] Starte gehärteten Produktions-Stack (docker-compose.yml + docker-compose.prod.yml)..."
+else
+    echo ""
+    echo "🚀 [4/4] Starte Container mit Docker Compose..."
+fi
+docker compose "${COMPOSE_ARGS[@]}" down --remove-orphans >/dev/null 2>&1 || true
+docker compose "${COMPOSE_ARGS[@]}" up -d --build
 
 # 4.1 Falls das Passwort geändert wurde, mit bestehendem MySQL-Datenvolumen synchronisieren
 if [ "$PASSWORD_CHANGED" = "true" ] && [ "${db_choice:-1}" = "1" ]; then
     echo "⏳ Warte auf Datenbank-Bereitschaft zur Passwort-Prüfung..."
     for i in $(seq 1 30); do
-        if docker compose exec -T db mysqladmin ping -h localhost -u root -p"${NEW_DB_PASSWORD}_root" >/dev/null 2>&1 || \
-           docker compose exec -T db mysqladmin ping -h localhost -u root -p"${OLD_ROOT_PASSWORD}" >/dev/null 2>&1 || \
-           docker compose exec -T db mysqladmin ping -h localhost -u root -proot_secret >/dev/null 2>&1; then
+        if docker compose "${COMPOSE_ARGS[@]}" exec -T -e MYSQL_PWD="${NEW_ROOT_PASSWORD}" db mysqladmin ping -h localhost -u root >/dev/null 2>&1 || \
+           docker compose "${COMPOSE_ARGS[@]}" exec -T -e MYSQL_PWD="${OLD_ROOT_PASSWORD}" db mysqladmin ping -h localhost -u root >/dev/null 2>&1 || \
+           docker compose "${COMPOSE_ARGS[@]}" exec -T -e MYSQL_PWD="root_secret" db mysqladmin ping -h localhost -u root >/dev/null 2>&1; then
             break
         fi
         sleep 1
@@ -477,11 +522,13 @@ if [ "$PASSWORD_CHANGED" = "true" ] && [ "${db_choice:-1}" = "1" ]; then
     SAFE_SQL_USER=${SAFE_SQL_USER//\'/\'\'}
     SAFE_SQL_PW=${NEW_DB_PASSWORD//\\/\\\\}
     SAFE_SQL_PW=${SAFE_SQL_PW//\'/\'\'}
-    if ! docker compose exec -T -e MYSQL_PWD="$NEW_DB_PASSWORD" db mysql -u "$CHECK_USER" -e "SELECT 1;" >/dev/null 2>&1; then
+    SAFE_SQL_ROOT_PW=${NEW_ROOT_PASSWORD//\\/\\\\}
+    SAFE_SQL_ROOT_PW=${SAFE_SQL_ROOT_PW//\'/\'\'}
+    if ! docker compose "${COMPOSE_ARGS[@]}" exec -T -e MYSQL_PWD="$NEW_DB_PASSWORD" db mysql -u "$CHECK_USER" -e "SELECT 1;" >/dev/null 2>&1; then
         echo "🔄 Bestehendes MySQL-Datenvolumen erkannt. Synchronisiere Benutzer-Passwort..."
         SYNC_OK=false
-        for r_pw in "${OLD_ROOT_PASSWORD}" "root_secret" "${OLD_DB_PASSWORD}_root" "${NEW_DB_PASSWORD}_root"; do
-            if [ -n "$r_pw" ] && docker compose exec -T -e MYSQL_PWD="$r_pw" db mysql -u root -e "ALTER USER '${SAFE_SQL_USER}'@'%' IDENTIFIED BY '${SAFE_SQL_PW}'; ALTER USER 'root'@'%' IDENTIFIED BY '${SAFE_SQL_PW}_root'; ALTER USER 'root'@'localhost' IDENTIFIED BY '${SAFE_SQL_PW}_root'; FLUSH PRIVILEGES;" >/dev/null 2>&1; then
+        for r_pw in "${OLD_ROOT_PASSWORD}" "root_secret" "${OLD_DB_PASSWORD}_root" "${NEW_ROOT_PASSWORD}"; do
+            if [ -n "$r_pw" ] && printf "ALTER USER '%s'@'%%' IDENTIFIED BY '%s'; ALTER USER 'root'@'%%' IDENTIFIED BY '%s'; ALTER USER 'root'@'localhost' IDENTIFIED BY '%s'; FLUSH PRIVILEGES;\n" "$SAFE_SQL_USER" "$SAFE_SQL_PW" "$SAFE_SQL_ROOT_PW" "$SAFE_SQL_ROOT_PW" | docker compose "${COMPOSE_ARGS[@]}" exec -T -e MYSQL_PWD="$r_pw" db mysql -u root >/dev/null 2>&1; then
                 SYNC_OK=true
                 echo "✅ Datenbank-Passwörter im bestehenden MySQL-Volumen erfolgreich synchronisiert."
                 break
@@ -490,7 +537,7 @@ if [ "$PASSWORD_CHANGED" = "true" ] && [ "${db_choice:-1}" = "1" ]; then
 
         if [ "$SYNC_OK" = "true" ]; then
             echo "🔄 Starte Anwendungs-Container neu..."
-            docker compose restart app worker >/dev/null 2>&1 || true
+            docker compose "${COMPOSE_ARGS[@]}" restart app worker >/dev/null 2>&1 || true
         else
             echo "⚠️  Automatischer Abgleich fehlgeschlagen. Bitte altes Root-Passwort manuell prüfen."
         fi
@@ -505,7 +552,7 @@ if [ "$AUTO_SEED_VAL" = "true" ]; then
         SEED_FLAG="--with-test-data"
     fi
     echo "🌱 Synchronisiere Stammdaten & Initialsprache (--locale=${APP_LOCALE})..."
-    docker compose exec -T app php database/seeds/seed.php "$SEED_FLAG" --locale="$APP_LOCALE" >/dev/null 2>&1 || true
+    docker compose "${COMPOSE_ARGS[@]}" exec -T app php database/seeds/seed.php "$SEED_FLAG" --locale="$APP_LOCALE" >/dev/null 2>&1 || true
 fi
 
 APP_P=$(get_env_var "APP_PORT" "8080")
@@ -526,15 +573,15 @@ if [ "$IS_DEV" = "true" ]; then
     echo "🗄️  MySQL (extern): localhost:${DB_P} (DB: ${DB_NAME}, User: ${DB_USER})"
     echo "🛠️  Modus:          Entwicklung (Debug aktiv, Dev-Tools online)"
 else
-    echo "🔒 Modus:          Produktivbetrieb (gehärtet, display_errors=Off)"
+    echo "🔒 Modus:          Produktivbetrieb (gehärtet: read-only, 127.0.0.1:${APP_P}, display_errors=Off)"
     echo "🛡️  Dev-Tools:      Deaktiviert (Mailpit offline)"
-    echo "🗄️  MySQL:          Lokal gebunden (127.0.0.1:${DB_P})"
+    echo "🗄️  MySQL:          Nur intern im Docker-Netzwerk (nicht am Host veröffentlicht)"
 fi
 
 # Automatischen Installationsbericht erzeugen
 echo ""
 echo "📄 Erstelle automatischen Installationsbericht..."
-docker compose exec -T app php cli/generate_install_report.php --type=docker --quiet 2>/dev/null || \
+docker compose "${COMPOSE_ARGS[@]}" exec -T app php cli/generate_install_report.php --type=docker --quiet 2>/dev/null || \
     php cli/generate_install_report.php --type=docker --quiet 2>/dev/null || true
 
 if [ -f "storage/install/installation_report.md" ]; then

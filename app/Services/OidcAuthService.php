@@ -72,6 +72,7 @@ final class OidcAuthService
         }
 
         \App\Core\UrlSafetyValidator::assertSafeOutgoingUrl($url, allowPrivate: false, resolveDns: ($this->httpTransport === null), contextLabel: 'OIDC Discovery-URL');
+        $this->assertHttpsInProduction($url, 'OIDC Discovery-URL');
 
         $response = $this->httpRequest($url, 'GET', ['Accept: application/json']);
         if ($response['status'] < 200 || $response['status'] >= 300) {
@@ -90,15 +91,20 @@ final class OidcAuthService
         $endSessionEndpoint = isset($data['end_session_endpoint']) && $data['end_session_endpoint'] !== '' ? (string) $data['end_session_endpoint'] : null;
 
         \App\Core\UrlSafetyValidator::assertSafeHttpUrl($authEndpoint, 'OIDC authorization_endpoint');
+        $this->assertHttpsInProduction($authEndpoint, 'OIDC authorization_endpoint');
         \App\Core\UrlSafetyValidator::assertSafeOutgoingUrl($tokenEndpoint, allowPrivate: false, resolveDns: false, contextLabel: 'OIDC token_endpoint');
+        $this->assertHttpsInProduction($tokenEndpoint, 'OIDC token_endpoint');
         if ($userinfoEndpoint !== null) {
             \App\Core\UrlSafetyValidator::assertSafeOutgoingUrl($userinfoEndpoint, allowPrivate: false, resolveDns: false, contextLabel: 'OIDC userinfo_endpoint');
+            $this->assertHttpsInProduction($userinfoEndpoint, 'OIDC userinfo_endpoint');
         }
         if ($jwksUri !== null) {
             \App\Core\UrlSafetyValidator::assertSafeOutgoingUrl($jwksUri, allowPrivate: false, resolveDns: false, contextLabel: 'OIDC jwks_uri');
+            $this->assertHttpsInProduction($jwksUri, 'OIDC jwks_uri');
         }
         if ($endSessionEndpoint !== null) {
             \App\Core\UrlSafetyValidator::assertSafeHttpUrl($endSessionEndpoint, 'OIDC end_session_endpoint');
+            $this->assertHttpsInProduction($endSessionEndpoint, 'OIDC end_session_endpoint');
         }
 
         return new OidcDiscoveryDto(
@@ -272,8 +278,11 @@ final class OidcAuthService
                 if ($userinfoResp['status'] >= 200 && $userinfoResp['status'] < 300) {
                     $userinfoData = json_decode($userinfoResp['body'], true);
                     if (is_array($userinfoData)) {
+                        // OIDC Core 5.3.2: UserInfo-Claims dürfen ausschließlich übernommen werden,
+                        // wenn das UserInfo-sub-Claim vorhanden ist und exakt dem ID-Token-sub entspricht.
                         $idTokenSub = (string) ($claims['sub'] ?? '');
-                        if (!isset($userinfoData['sub']) || (string) $userinfoData['sub'] === $idTokenSub) {
+                        $userInfoSub = isset($userinfoData['sub']) && is_string($userinfoData['sub']) ? $userinfoData['sub'] : '';
+                        if ($idTokenSub !== '' && $userInfoSub !== '' && hash_equals($idTokenSub, $userInfoSub)) {
                             $claims = array_merge($userinfoData, $claims);
                         }
                     }
@@ -323,24 +332,24 @@ final class OidcAuthService
         $phone      = isset($claims['phone_number']) ? (string) $claims['phone_number'] : null;
 
         // Rollen-Bestimmung anhand von Claims (ohne automatische Erhebung auf privilegierte 4AP-/Admin-/Revisor-Rollen)
+        $dualControlSlugs = RoleService::DUAL_CONTROL_PERMISSIONS;
+        try {
+            $dcStmt = $this->pdo->query("SELECT `slug` FROM `permissions` WHERE `requires_dual_control` = 1");
+            if ($dcStmt !== false) {
+                $dbDual = array_values(array_map('strval', $dcStmt->fetchAll(PDO::FETCH_COLUMN) ?: []));
+                if ($dbDual !== []) {
+                    $dualControlSlugs = array_values(array_unique(array_merge($dualControlSlugs, $dbDual)));
+                }
+            }
+        } catch (Throwable) {
+            // In Tests ohne Live-PDO Fallback nutzen
+        }
+
         $roleId = $config->defaultRoleId;
         $roleClaimKey = $mapping['roles'] ?? 'roles';
         $idpRoles = (array) ($claims[$roleClaimKey] ?? $claims['groups'] ?? []);
 
         if (!empty($idpRoles)) {
-            $dualControlSlugs = RoleService::DUAL_CONTROL_PERMISSIONS;
-            try {
-                $dcStmt = $this->pdo->query("SELECT `slug` FROM `permissions` WHERE `requires_dual_control` = 1");
-                if ($dcStmt !== false) {
-                    $dbDual = array_values(array_map('strval', $dcStmt->fetchAll(PDO::FETCH_COLUMN) ?: []));
-                    if ($dbDual !== []) {
-                        $dualControlSlugs = $dbDual;
-                    }
-                }
-            } catch (Throwable) {
-                // In Tests ohne Live-PDO Fallback nutzen
-            }
-
             $allRoles = $this->roleRepository->findAll();
             foreach ($allRoles as $r) {
                 $slugStr = is_string($r->slug) ? $r->slug : (isset($r->slug->value) ? $r->slug->value : '');
@@ -386,8 +395,18 @@ final class OidcAuthService
                     if ($existingByIdentifier->isAnonymized || !$existingByIdentifier->isActive) {
                         throw new ValidationException('Dieses Benutzerkonto ist deaktiviert oder anonymisiert.');
                     }
-                    if (in_array($existingByIdentifier->role->value, ['admin', 'revisor'], true)) {
-                        throw new ValidationException('Administrator- oder Prüferkonten dürfen aus Sicherheitsgründen nicht automatisch per OIDC-E-Mail verknüpft werden.');
+                    $existingPerms = [];
+                    try {
+                        $existingPerms = $this->roleRepository->findPermissionSlugsByRoleId($existingByIdentifier->roleId);
+                    } catch (Throwable) {
+                        $existingPerms = [];
+                    }
+                    if (
+                        in_array($existingByIdentifier->role->value, ['admin', 'revisor'], true)
+                        || in_array($existingByIdentifier->roleSlug, ['admin', 'revisor'], true)
+                        || array_intersect($existingPerms, $dualControlSlugs) !== []
+                    ) {
+                        throw new ValidationException('Administrator-, Prüfer- oder 4AP-Konten dürfen aus Sicherheitsgründen nicht automatisch per OIDC-E-Mail verknüpft werden.');
                     }
                     $this->userRepository->updateOidcSub($existingByIdentifier->id, $oidcSub);
                     $user = $existingByIdentifier;
@@ -435,7 +454,7 @@ final class OidcAuthService
                 throw new ValidationException('Dieses Benutzerkonto ist wegen zu vieler Fehlversuche vorübergehend gesperrt.');
             }
 
-            $willRequireMfa = $user->totpEnabled || in_array($user->role->value, $config->enforceMfaRoles, true);
+            $willRequireMfa = $user->totpEnabled || in_array($user->roleSlug, $config->enforceMfaRoles, true);
 
             // Erfolgreichen Login erst abschließen, wenn keine MFA-Challenge mehr folgt (Lockout-Schutz)
             if (!$willRequireMfa) {
@@ -446,13 +465,14 @@ final class OidcAuthService
                 actorUserId: $user->id,
                 entityType:  'auth',
                 entityId:    $user->id,
-                action:      'login_succeeded',
+                action:      $willRequireMfa ? 'oidc_primary_auth_mfa_pending' : 'login_succeeded',
                 oldValues:   null,
                 newValues:   [
                     'username'    => $user->username,
                     'auth_method' => 'oidc',
                     'provider'    => $config->providerName,
                     'oidc_sub'    => $oidcSub,
+                    'mfa_pending' => $willRequireMfa,
                 ],
                 ipAddress:   $dto->ipAddress,
                 userAgent:   $dto->userAgent,
@@ -592,6 +612,12 @@ final class OidcAuthService
     private function resolvePublicKeyPemFromJwks(array $keys, ?string $kid, string $alg): string
     {
         $expectedKty = str_starts_with($alg, 'RS') ? 'RSA' : 'EC';
+        $expectedEcCurve = match ($alg) {
+            'ES256' => 'P-256',
+            'ES384' => 'P-384',
+            'ES512' => 'P-521',
+            default => null,
+        };
 
         foreach ($keys as $jwk) {
             if (!is_array($jwk)) {
@@ -603,7 +629,13 @@ final class OidcAuthService
             if (isset($jwk['use']) && $jwk['use'] !== 'sig') {
                 continue;
             }
+            if (isset($jwk['alg']) && strtoupper((string) $jwk['alg']) !== $alg) {
+                continue;
+            }
             if (isset($jwk['kty']) && strtoupper((string) $jwk['kty']) !== $expectedKty) {
+                continue;
+            }
+            if ($expectedEcCurve !== null && isset($jwk['crv']) && (string) $jwk['crv'] !== $expectedEcCurve) {
                 continue;
             }
 
@@ -625,6 +657,9 @@ final class OidcAuthService
             }
 
             if ($expectedKty === 'EC' && !empty($jwk['crv']) && !empty($jwk['x']) && !empty($jwk['y'])) {
+                if ($expectedEcCurve !== null && (string) $jwk['crv'] !== $expectedEcCurve) {
+                    continue;
+                }
                 return $this->ecJwkToPem((string) $jwk['crv'], (string) $jwk['x'], (string) $jwk['y']);
             }
         }
@@ -766,6 +801,8 @@ final class OidcAuthService
      */
     private function httpRequest(string $url, string $method, array $headers = [], ?string $body = null): array
     {
+        $this->assertHttpsInProduction($url, 'OIDC Endpunkt-URL');
+
         if ($this->httpTransport !== null) {
             \App\Core\UrlSafetyValidator::assertSafeOutgoingUrl($url, allowPrivate: false, resolveDns: false, contextLabel: 'OIDC Endpunkt-URL');
             return ($this->httpTransport)($url, $method, $headers, $body);
@@ -779,7 +816,6 @@ final class OidcAuthService
         }
 
         curl_setopt_array($ch, [
-            CURLOPT_RETURNTRANSFER => true,
             CURLOPT_TIMEOUT        => 10,
             CURLOPT_CONNECTTIMEOUT => 5,
             CURLOPT_CUSTOMREQUEST  => strtoupper($method),
@@ -791,19 +827,33 @@ final class OidcAuthService
             curl_setopt($ch, CURLOPT_POSTFIELDS, $body);
         }
 
-        $responseBody = curl_exec($ch);
-        $status = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        $curlError = curl_error($ch);
+        $execResult = \App\Core\UrlSafetyValidator::execCurlBounded($ch, 2 * 1024 * 1024);
         curl_close($ch);
 
-        if ($responseBody === false) {
-            throw new RuntimeException("HTTP-Verbindungsfehler bei {$url}: {$curlError}");
+        if ($execResult['truncated']) {
+            throw new RuntimeException("HTTP-Antwort von {$url} überschreitet die maximal zulässige Größe.");
+        }
+
+        if ($execResult['body'] === false) {
+            throw new RuntimeException("HTTP-Verbindungsfehler bei {$url}: {$execResult['error']}");
         }
 
         return [
-            'status'  => $status,
-            'body'    => (string) $responseBody,
+            'status'  => $execResult['http_code'],
+            'body'    => $execResult['body'],
             'headers' => [],
         ];
+    }
+
+    private function assertHttpsInProduction(string $url, string $label): void
+    {
+        $appEnv = strtolower(trim((string) \App\Core\Env::get('APP_ENV', 'production')));
+        if (in_array($appEnv, ['local', 'dev', 'development', 'testing'], true)) {
+            return;
+        }
+        $scheme = strtolower((string) parse_url(trim($url), PHP_URL_SCHEME));
+        if ($scheme !== 'https') {
+            throw new ValidationException("{$label} muss außerhalb von Dev-/Test-Umgebungen zwingend HTTPS verwenden.");
+        }
     }
 }

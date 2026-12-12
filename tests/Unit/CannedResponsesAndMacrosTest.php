@@ -991,6 +991,14 @@ final class CannedResponsesAndMacrosTest
             {
                 return $this->users[$id] ?? null;
             }
+            public function findPermissionSlugsByRoleId(int $roleId): array
+            {
+                return match ($roleId) {
+                    1 => ['ticket.work', 'ticket.assign', 'sla.override', 'ticket.transfer_center', 'ticket.email.send', 'service_center.view_all'],
+                    2, 3 => ['ticket.work', 'ticket.assign', 'sla.override', 'ticket.transfer_center', 'ticket.email.send'],
+                    default => [],
+                };
+            }
         };
 
         $cannedRepo = new class($pdo, $cannedResponses) extends CannedResponseRepository {

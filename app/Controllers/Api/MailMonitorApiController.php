@@ -22,7 +22,10 @@ final readonly class MailMonitorApiController
     {
         $id        = (int) $request->param('id');
         $userId    = (int) (Session::get('user_id') ?? 0);
-        $userRole  = (string) (Session::get('role_slug') ?? 'agent');
+        if ($userId <= 0) {
+            Response::jsonError(Translator::trans('errors.http.401_message'), 401);
+        }
+        $userRole  = (string) (Session::get('role_slug') ?? 'requester');
         $ipAddress = (string) ($request->server['REMOTE_ADDR'] ?? '127.0.0.1');
         $userAgent = (string) ($request->server['HTTP_USER_AGENT'] ?? 'WebGUI');
 
@@ -54,7 +57,10 @@ final readonly class MailMonitorApiController
     public function retryFailedBatch(Request $request): void
     {
         $userId    = (int) (Session::get('user_id') ?? 0);
-        $userRole  = (string) (Session::get('role_slug') ?? 'agent');
+        if ($userId <= 0) {
+            Response::jsonError(Translator::trans('errors.http.401_message'), 401);
+        }
+        $userRole  = (string) (Session::get('role_slug') ?? 'requester');
         $ipAddress = (string) ($request->server['REMOTE_ADDR'] ?? '127.0.0.1');
         $userAgent = (string) ($request->server['HTTP_USER_AGENT'] ?? 'WebGUI');
 
@@ -85,7 +91,10 @@ final readonly class MailMonitorApiController
     {
         $id        = (int) $request->param('id');
         $userId    = (int) (Session::get('user_id') ?? 0);
-        $userRole  = (string) (Session::get('role_slug') ?? 'agent');
+        if ($userId <= 0) {
+            Response::jsonError(Translator::trans('errors.http.401_message'), 401);
+        }
+        $userRole  = (string) (Session::get('role_slug') ?? 'requester');
         $reason    = trim((string) $request->input('reason', '')) ?: null;
         $ipAddress = (string) ($request->server['REMOTE_ADDR'] ?? '127.0.0.1');
         $userAgent = (string) ($request->server['HTTP_USER_AGENT'] ?? 'WebGUI');
@@ -120,7 +129,10 @@ final readonly class MailMonitorApiController
     {
         $id        = (int) $request->param('id');
         $userId    = (int) (Session::get('user_id') ?? 0);
-        $userRole  = (string) (Session::get('role_slug') ?? 'agent');
+        if ($userId <= 0) {
+            Response::jsonError(Translator::trans('errors.http.401_message'), 401);
+        }
+        $userRole  = (string) (Session::get('role_slug') ?? 'requester');
         $ipAddress = (string) ($request->server['REMOTE_ADDR'] ?? '127.0.0.1');
         $userAgent = (string) ($request->server['HTTP_USER_AGENT'] ?? 'WebGUI');
 

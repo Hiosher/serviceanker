@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Controllers\Api;
 
+use App\Core\RateLimiter;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
@@ -19,7 +20,18 @@ final readonly class SmartSearchApiController
 
     public function search(Request $request): void
     {
+        $userId = (int) Session::get('user_id', 0) ?: null;
+        $subjectKey = $userId !== null ? 'u:' . $userId : 'ip:' . $request->ip();
+        $limit = RateLimiter::attempt('ai_smart_search', $subjectKey, maxAttempts: 30, windowSeconds: 300);
+        if (!$limit['allowed']) {
+            if (!headers_sent()) {
+                header('Retry-After: ' . $limit['retry_after']);
+            }
+            Response::jsonError(Translator::trans('ai.errors.rate_limited'), 429);
+        }
+
         $rawQuery = (string) ($request->query('q') ?? $request->input('q') ?? $request->query('query') ?? $request->input('query', ''));
+        $rawQuery = \App\Services\Llm\AiPromptSanitizer::truncateBudget(trim($rawQuery), 300);
         $centerId = $request->query('center_id') !== null ? (int) $request->query('center_id') : null;
         if ($centerId === 0) {
             $centerId = null;
@@ -27,7 +39,6 @@ final readonly class SmartSearchApiController
 
         $limitKb = max(1, min(20, (int) ($request->query('limit_kb') ?? 4)));
         $limitServices = max(1, min(20, (int) ($request->query('limit_services') ?? 4)));
-        $userId = (int) Session::get('user_id', 0) ?: null;
 
         try {
             $dto = new SmartSearchRequestDto(

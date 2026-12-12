@@ -296,16 +296,21 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
     </div>
 </div>
 
-<?php if (!empty($isContractModuleActive)): ?>
+<?php if (!empty($isContractModuleActive) && (!empty($canViewContracts) || !empty($canViewLicenses))): ?>
     <div class="card mb-lg">
         <div class="card-header flex-between">
             <h3><?= _e('cmdb.show.contracts_licenses_title') ?></h3>
             <div class="action-group">
-                <a href="/contracts" class="btn btn-outline btn-xs"><?= _e('cmdb.show.btn_all_contracts') ?></a>
-                <a href="/licenses" class="btn btn-outline btn-xs"><?= _e('cmdb.show.btn_license_management') ?></a>
+                <?php if (!empty($canViewContracts)): ?>
+                    <a href="/contracts" class="btn btn-outline btn-xs"><?= _e('cmdb.show.btn_all_contracts') ?></a>
+                <?php endif; ?>
+                <?php if (!empty($canViewLicenses)): ?>
+                    <a href="/licenses" class="btn btn-outline btn-xs"><?= _e('cmdb.show.btn_license_management') ?></a>
+                <?php endif; ?>
             </div>
         </div>
         <div class="card-body">
+            <?php if (!empty($canViewContracts)): ?>
             <h4><?= _e('cmdb.show.linked_contracts_heading', ['count' => count($linkedContracts)]) ?></h4>
             <div class="table-responsive mb-lg">
                 <table class="table table-hover mb-0">
@@ -337,7 +342,9 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
                     </tbody>
                 </table>
             </div>
+            <?php endif; ?>
 
+            <?php if (!empty($canViewLicenses)): ?>
             <h4><?= _e('cmdb.show.assigned_licenses_heading', ['count' => count($assignedLicenses)]) ?></h4>
             <div class="table-responsive">
                 <table class="table table-hover mb-0">
@@ -363,6 +370,7 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
                     </tbody>
                 </table>
             </div>
+            <?php endif; ?>
         </div>
     </div>
 <?php endif; ?>

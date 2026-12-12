@@ -107,6 +107,8 @@ final readonly class StatusApiController
                 'linked'  => true,
                 'message' => Translator::trans('admin.services.api.link_success', ['ticketId' => $ticketId]),
             ]);
+        } catch (\App\Exceptions\AuthorizationException $e) {
+            Response::jsonError($e->getMessage(), 403);
         } catch (Throwable $e) {
             Response::jsonError(Translator::trans('admin.services.api.link_error', ['message' => $e->getMessage()]), 500);
         }

@@ -50,6 +50,27 @@ class LdapSyncService
         UrlSafetyValidator::assertSafeHost($dto->host, allowPrivate: true, contextLabel: 'LDAP-Host');
         $this->assertNonPrivilegedRoleId($dto->defaultRoleId, 'LDAP-Standardrolle');
 
+        // Anti-Credential-Rebinding: Wenn das gespeicherte Bind-Passwort wiederverwendet werden soll,
+        // dürfen Host, Port, Bind-DN, CA-Zertifikat, Verschlüsselung (Downgrade) oder TLS-Prüfung nicht verändert werden.
+        if ($dto->bindPassword === null || $dto->bindPassword === '') {
+            $existing = $this->configRepository->findConfig();
+            if ($existing !== null && !empty($existing->bindPasswordEncrypted)) {
+                $hostMatches = strcasecmp($dto->host, $existing->host) === 0;
+                $portMatches = $dto->port === $existing->port;
+                $bindDnMatches = trim((string) ($dto->bindDn ?? '')) === trim((string) ($existing->bindDn ?? ''));
+                $caMatches = ($dto->caCertPath ?? '') === ($existing->caCertPath ?? '');
+                $encSafe = ($dto->encryption === $existing->encryption)
+                    || (!$existing->encryption->isSecure() && $dto->encryption->isSecure());
+                $verifyCertSafe = !$existing->verifyCert || $dto->verifyCert;
+                if (!$hostMatches || !$portMatches || !$bindDnMatches || !$caMatches || !$encSafe || !$verifyCertSafe) {
+                    throw new ValidationException(
+                        'Aus Sicherheitsgründen muss das Bind-Passwort neu eingegeben werden, wenn LDAP-Host, Port, Bind-DN, CA-Zertifikat, Verschlüsselung oder Zertifikatsprüfung geändert werden.',
+                        ['bind_password' => 'Passwort neu eingeben']
+                    );
+                }
+            }
+        }
+
         $this->pdo->beginTransaction();
         try {
             $config = $this->configRepository->save($dto, $existingId);
@@ -243,6 +264,15 @@ class LdapSyncService
 
             $seenGuids[$record->guid] = true;
             $targetRoleId = $this->resolveRoleId($config, $groupMappings, $record);
+            if ($this->isPrivilegedRoleId($targetRoleId)) {
+                $warnings[] = "Zielrolle für '{$record->username}' übersprungen (privilegierte/4AP-Rolle darf nicht per LDAP vergeben werden).";
+                if (!$this->isPrivilegedRoleId($config->defaultRoleId)) {
+                    $targetRoleId = $config->defaultRoleId;
+                } else {
+                    $skipped++;
+                    continue;
+                }
+            }
 
             $existing = $existingByGuid[$record->guid]
                 ?? $existingByUsername[strtolower($record->username)]
@@ -294,11 +324,30 @@ class LdapSyncService
                     $errors[] = "Fehler beim Anlegen von '{$record->username}': " . $e->getMessage();
                 }
             } else {
-                // Lokale Administrator- oder Prüferkonten dürfen niemals per LDAP-Sync überschrieben werden
-                if ($existing->authSource !== 'ldap' && in_array($existing->role->value, ['admin', 'revisor'], true)) {
-                    $warnings[] = "Konto '{$existing->username}' übersprungen (lokales Admin-/Prüferkonto vor Übernahme geschützt).";
+                // Lokale Administrator-, Prüfer- oder 4AP-Konten dürfen niemals per LDAP-Sync überschrieben werden
+                if (
+                    $existing->authSource !== 'ldap'
+                    && (
+                        in_array($existing->role->value, ['admin', 'revisor'], true)
+                        || in_array($existing->roleSlug, ['admin', 'revisor'], true)
+                        || $this->isPrivilegedRoleId($existing->roleId)
+                    )
+                ) {
+                    $warnings[] = "Konto '{$existing->username}' übersprungen (lokales Admin-/Prüfer-/4AP-Konto vor Übernahme geschützt).";
                     $skipped++;
                     continue;
+                }
+
+                // Schutz der Mindestanzahl aktiver Systemadministratoren vor Rollen-Downgrade durch LDAP-Sync
+                $effectiveRoleId = $targetRoleId;
+                if (
+                    $existing->isActive
+                    && $existing->isSystemAdmin()
+                    && $effectiveRoleId !== $existing->roleId
+                    && $this->userRepository->countActiveAdmins() <= UserService::MIN_ACTIVE_ADMINS
+                ) {
+                    $effectiveRoleId = $existing->roleId;
+                    $warnings[] = "Rolle von Systemadministrator '{$existing->username}' wurde beibehalten (mindestens zwei aktive Administratoren für 4AP erforderlich).";
                 }
 
                 // Update existing user
@@ -311,13 +360,13 @@ class LdapSyncService
                         lastName:   $record->lastName,
                         department: $record->department,
                         phone:      $record->phone,
-                        roleId:     $targetRoleId,
+                        roleId:     $effectiveRoleId,
                         ldapDn:     $record->dn,
                         nowUtc:     $now,
                     );
 
                     if (!$record->isActive && $existing->isActive) {
-                        if ($existing->role->value === 'admin' && $this->userRepository->countActiveAdmins() <= UserService::MIN_ACTIVE_ADMINS) {
+                        if ($existing->isSystemAdmin() && $this->userRepository->countActiveAdmins() <= UserService::MIN_ACTIVE_ADMINS) {
                             $warnings[] = "Systemadministrator '{$existing->username}' darf nicht deaktiviert werden (mindestens zwei aktive Administratoren für 4AP erforderlich).";
                         } else {
                             $this->userRepository->deactivateUser($existing->id, $now);
@@ -334,7 +383,7 @@ class LdapSyncService
                             'email'   => $existing->email,
                         ],
                         newValues:   [
-                            'role_id'   => $targetRoleId,
+                            'role_id'   => $effectiveRoleId,
                             'email'     => $record->email,
                             'is_active' => $record->isActive,
                         ],
@@ -494,23 +543,48 @@ class LdapSyncService
 
     private function assertNonPrivilegedRoleId(int $roleId, string $context): void
     {
+        if ($this->isPrivilegedRoleId($roleId)) {
+            throw new ValidationException("Privilegierte Rollen oder Rollen mit 4AP-Berechtigungen dürfen nicht als {$context} verwendet werden.");
+        }
+    }
+
+    private function isPrivilegedRoleId(int $roleId): bool
+    {
         try {
             $repo = $this->roleRepository ?? new RoleRepository($this->pdo);
             $role = $repo->findById($roleId);
             if ($role === null) {
-                return;
+                return false;
             }
             if ($role->baseRole === UserRole::ADMIN || $role->baseRole === UserRole::REVISOR || in_array($role->slug, ['admin', 'revisor'], true)) {
-                throw new ValidationException("Privilegierte Rollen dürfen nicht als {$context} verwendet werden.");
+                return true;
             }
+            $dualControlSlugs = $this->loadDualControlPermissionSlugs();
             $perms = $role->permissionSlugs !== [] ? $role->permissionSlugs : $repo->findPermissionSlugsByRoleId($role->id);
-            if (array_intersect($perms, RoleService::DUAL_CONTROL_PERMISSIONS) !== []) {
-                throw new ValidationException("Rollen mit 4AP-Berechtigungen dürfen nicht als {$context} verwendet werden.");
-            }
-        } catch (ValidationException $e) {
-            throw $e;
+            return array_intersect($perms, $dualControlSlugs) !== [];
         } catch (Throwable) {
             // In isolierten Tests mit Mock-PDO ohne roles-Tabelle tolerieren
+            return false;
         }
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function loadDualControlPermissionSlugs(): array
+    {
+        $slugs = RoleService::DUAL_CONTROL_PERMISSIONS;
+        try {
+            $stmt = $this->pdo->query("SELECT `slug` FROM `permissions` WHERE `requires_dual_control` = 1");
+            if ($stmt !== false) {
+                $dbSlugs = array_values(array_map('strval', $stmt->fetchAll(PDO::FETCH_COLUMN) ?: []));
+                if ($dbSlugs !== []) {
+                    $slugs = array_values(array_unique(array_merge($slugs, $dbSlugs)));
+                }
+            }
+        } catch (Throwable) {
+            // Fallback auf Konstantenliste bei Mock-PDO ohne permissions-Tabelle
+        }
+        return $slugs;
     }
 }

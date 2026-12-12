@@ -734,7 +734,7 @@ final readonly class TicketService
         }
 
         $cleanComment = trim((string) $dto->comment);
-        $isInternalComment = $dto->actorRole->isStaff() ? $dto->isInternalComment : false;
+        $isInternalComment = $effectiveRole->isStaff() ? $dto->isInternalComment : false;
 
         $this->pdo->beginTransaction();
         try {

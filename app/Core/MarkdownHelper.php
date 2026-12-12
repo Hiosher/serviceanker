@@ -71,9 +71,6 @@ final class MarkdownHelper
             return $key;
         }, $text) ?? $text;
 
-        // 4.2 Gefährliche Roh-HTML-Tags und Inline-Event-Handler vor weiterer Verarbeitung neutralisieren (XSS-Schutz)
-        $text = self::sanitizeRawHtml($text);
-
         // 4.5 Mathematische Formeln & LaTeX-Symbole ($$display$$ und $inline$)
         $text = preg_replace_callback('/\$\$(.+?)\$\$/s', function ($matches): string {
             return self::renderMath($matches[1], true);
@@ -258,6 +255,12 @@ final class MarkdownHelper
             $text = str_replace($key, $html, $text);
         }
 
+        // 15.5 Abschließendes HTML5-Allowlist-Post-Sanitizing (MED-08):
+        // Läuft bewusst NACH Link-Expansion und Inline-Code-Wiedereinsetzung (schließt Attribut-Breakouts
+        // und Unmatched-Quote-Bypasses wie <svg/onload=... x=">) und VOR Wiedereinsetzung der
+        // kryptografisch geschützten Code-/Mermaid-SVG-Platzhalter ($codeBlocks).
+        $text = self::sanitizeRenderedHtml($text, $docBasePath, $currentDoc);
+
         // 16. Code-Blöcke & Mermaid wieder einsetzen
         foreach ($codeBlocks as $key => $html) {
             $text = str_replace($key, $html, $text);
@@ -267,104 +270,434 @@ final class MarkdownHelper
     }
 
     /**
-     * Entfernt gefährliche HTML-Tags und Inline-Event-Handler aus Markdown-Text über mehrere Pässe
-     * und einen quote-bewussten Tag-/Attribut-Sanitizer (Schutz gegen verschachtelte Tags, gequotetes '>' und Slash-Separatoren).
+     * Erlaubte HTML-Tags für die gerenderte Markdown-Ausgabe.
      */
-    private static function sanitizeRawHtml(string $text): string
-    {
-        $dangerousPairPattern = '#<\s*(script|style|iframe|object|embed|svg|math|form|applet|frameset)\b(?:[^>"\']|"[^"]*"|\'[^\']*\')*>.*?</\s*\1\s*>#is';
-        $dangerousSinglePattern = '#</?\s*(script|style|iframe|object|embed|svg|math|form|input|button|textarea|select|meta|link|base|applet|frame|frameset)\b(?:[^>"\']|"[^"]*"|\'[^\']*\')*>#is';
+    private const ALLOWED_HTML_TAGS = [
+        'p', 'br', 'strong', 'b', 'em', 'i', 'u', 's', 'del', 'code', 'pre',
+        'blockquote', 'ul', 'ol', 'li', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
+        'hr', 'table', 'thead', 'tbody', 'tr', 'th', 'td', 'a', 'img', 'span',
+        'div', 'details', 'summary', 'sup', 'sub', 'kbd', 'mark', 'input',
+    ];
 
-        for ($pass = 0; $pass < 5; $pass++) {
-            $prev = $text;
-            $text = preg_replace($dangerousPairPattern, '', $text) ?? $text;
-            $text = preg_replace($dangerousSinglePattern, '', $text) ?? $text;
-            if ($text === $prev) {
-                break;
+    /**
+     * Gefährliche HTML-Container-Tags, deren gesamter Inhalt samt Kinderknoten verworfen wird.
+     */
+    private const STRIP_WITH_CONTENT_TAGS = [
+        'script', 'style', 'iframe', 'object', 'embed', 'svg', 'math',
+        'applet', 'frameset', 'noscript', 'template', 'title', 'textarea',
+    ];
+
+    private const VOID_HTML_TAGS = ['br', 'hr', 'img', 'input'];
+
+    private const ALLOWED_HTML_ATTRS = [
+        'href', 'src', 'alt', 'title', 'class', 'id', 'colspan', 'rowspan',
+        'align', 'width', 'height', 'open', 'target', 'rel', 'data-section',
+        'style', 'type', 'disabled', 'checked',
+    ];
+
+    private const ALLOWED_STYLE_PROPERTIES = [
+        'text-align', 'line-height', 'font-size', 'opacity', 'text-decoration',
+        'font-family', 'font-weight', 'color', 'letter-spacing', 'overflow-x',
+    ];
+
+    /**
+     * Post-Sanitizer für gerendertes HTML (MED-08):
+     * Nutzt primär PHP 8.4+ Dom\HTMLDocument (nativer HTML5-Parser) und fällt auf minimalen
+     * Hosts ohne ext-dom auf eine zeichenbasierte HTML5-Tokenizer-Zustandsmaschine zurück.
+     */
+    private static function sanitizeRenderedHtml(string $html, ?string $docBasePath = null, ?string $currentDoc = null): string
+    {
+        if (class_exists(\Dom\HTMLDocument::class)) {
+            $domResult = self::sanitizeHtmlWithDomDocument($html, $docBasePath, $currentDoc);
+            if ($domResult !== null) {
+                return $domResult;
             }
         }
 
-        // Alle verbliebenen HTML-Tags strikt per Allowlist und quote-bewusstem Attribut-Parser bereinigen
-        $text = preg_replace_callback('#</?[a-zA-Z][a-zA-Z0-9-]*(?:\s|/)(?:[^>"\']|"[^"]*"|\'[^\']*\')*>|</?[a-zA-Z][a-zA-Z0-9-]*\s*/?>#', static function (array $m): string {
-            return self::sanitizeHtmlTag($m[0]);
-        }, $text) ?? $text;
+        return self::sanitizeHtmlWithStateMachine($html, $docBasePath, $currentDoc);
+    }
 
-        return $text;
+    /**
+     * HTML5-DOM-basierter Allowlist-Sanitizer über PHP 8.4+ \Dom\HTMLDocument.
+     */
+    private static function sanitizeHtmlWithDomDocument(string $html, ?string $docBasePath, ?string $currentDoc): ?string
+    {
+        try {
+            $doc = \Dom\HTMLDocument::createFromString(
+                '<!DOCTYPE html><html><head><meta charset="UTF-8"></head><body>' . $html . '</body></html>',
+                LIBXML_NOERROR
+            );
+            $body = $doc->body;
+            if ($body === null) {
+                return null;
+            }
+
+            self::sanitizeDomNodeChildren($body, $docBasePath, $currentDoc);
+            return $body->innerHTML;
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+
+    private static function sanitizeDomNodeChildren(\Dom\Node $parent, ?string $docBasePath, ?string $currentDoc): void
+    {
+        $children = [];
+        foreach ($parent->childNodes as $child) {
+            $children[] = $child;
+        }
+
+        foreach ($children as $node) {
+            if ($node instanceof \Dom\Comment) {
+                $parent->removeChild($node);
+                continue;
+            }
+            if (!($node instanceof \Dom\Element)) {
+                continue;
+            }
+
+            $tagName = strtolower($node->localName);
+            if (in_array($tagName, self::STRIP_WITH_CONTENT_TAGS, true)) {
+                $parent->removeChild($node);
+                continue;
+            }
+
+            if (!in_array($tagName, self::ALLOWED_HTML_TAGS, true)) {
+                self::sanitizeDomNodeChildren($node, $docBasePath, $currentDoc);
+                while ($node->firstChild !== null) {
+                    $parent->insertBefore($node->firstChild, $node);
+                }
+                $parent->removeChild($node);
+                continue;
+            }
+
+            // <input> ausschließlich als deaktivierte GFM-Tasklist-Checkbox zulassen
+            if ($tagName === 'input') {
+                $inputType = strtolower(trim((string) $node->getAttribute('type')));
+                if ($inputType !== 'checkbox') {
+                    $parent->removeChild($node);
+                    continue;
+                }
+            }
+
+            $rawAttrs = [];
+            foreach ($node->attributes as $attr) {
+                $rawAttrs[strtolower($attr->name)] = (string) $attr->value;
+            }
+            while ($node->attributes->length > 0) {
+                $firstAttr = $node->attributes->item(0);
+                if ($firstAttr === null) {
+                    break;
+                }
+                $node->removeAttribute($firstAttr->name);
+            }
+
+            $cleanAttrs = self::filterAllowedAttributes($tagName, $rawAttrs, $docBasePath, $currentDoc);
+            foreach ($cleanAttrs as $attrName => $attrVal) {
+                $node->setAttribute($attrName, $attrVal);
+            }
+
+            self::sanitizeDomNodeChildren($node, $docBasePath, $currentDoc);
+        }
+    }
+
+    /**
+     * Zeichenbasierte HTML5-Tokenizer-Zustandsmaschine (Fallback ohne ext-dom).
+     * Verarbeitet Unmatched Quotes (<svg/onload=x x=">), Slash-Trenner (<img/src=x/onerror=y>)
+     * und ungeschlossene Tags deterministisch ohne Regex-Backtracking-Fallen.
+     */
+    private static function sanitizeHtmlWithStateMachine(string $html, ?string $docBasePath, ?string $currentDoc): string
+    {
+        $len = strlen($html);
+        $i = 0;
+        $out = '';
+        $skipUntilCloseTag = null;
+
+        while ($i < $len) {
+            if ($skipUntilCloseTag !== null) {
+                $closePattern = '/<\/\s*' . preg_quote($skipUntilCloseTag, '/') . '\b[^>]*>/i';
+                if (preg_match($closePattern, $html, $cm, PREG_OFFSET_CAPTURE, $i) === 1) {
+                    $i = (int) $cm[0][1] + strlen($cm[0][0]);
+                    $skipUntilCloseTag = null;
+                    continue;
+                }
+                // Ungeschlossener gefährlicher Container-Tag (z. B. <style a=">...) -> Rest verwerfen
+                break;
+            }
+
+            $ltPos = strpos($html, '<', $i);
+            if ($ltPos === false) {
+                $out .= substr($html, $i);
+                break;
+            }
+
+            if ($ltPos > $i) {
+                $out .= substr($html, $i, $ltPos - $i);
+            }
+
+            // HTML-Kommentare vollständig entfernen
+            if (substr($html, $ltPos, 4) === '<!--') {
+                $endComment = strpos($html, '-->', $ltPos + 4);
+                $i = $endComment === false ? $len : $endComment + 3;
+                continue;
+            }
+
+            // Prüfen, ob es ein Tag-Start (<tag oder </tag) ist
+            $p = $ltPos + 1;
+            $isClosing = false;
+            if ($p < $len && $html[$p] === '/') {
+                $isClosing = true;
+                $p++;
+            }
+
+            if ($p >= $len || !ctype_alpha($html[$p])) {
+                // Kein HTML-Tag (z. B. "a < b") -> sicher escapen
+                $out .= '&lt;';
+                $i = $ltPos + 1;
+                continue;
+            }
+
+            // Tag-Name lesen
+            $nameStart = $p;
+            while ($p < $len && (ctype_alnum($html[$p]) || $html[$p] === '-' || $html[$p] === ':')) {
+                $p++;
+            }
+            $tagName = strtolower(substr($html, $nameStart, $p - $nameStart));
+
+            // Attribute mit echtem Quote-Zustand parsen bis schließendes '>' oder EOF
+            $rawAttrs = [];
+            $selfClosing = false;
+            $closedProperly = false;
+
+            while ($p < $len) {
+                // Whitespace & '/' Trenner überspringen
+                while ($p < $len && (ctype_space($html[$p]) || $html[$p] === '/')) {
+                    if ($html[$p] === '/') {
+                        $selfClosing = true;
+                    }
+                    $p++;
+                }
+                if ($p >= $len) {
+                    break;
+                }
+                if ($html[$p] === '>') {
+                    $closedProperly = true;
+                    $p++;
+                    break;
+                }
+                $selfClosing = false;
+
+                // Attributname lesen
+                $attrStart = $p;
+                while ($p < $len && !ctype_space($html[$p]) && $html[$p] !== '=' && $html[$p] !== '>' && $html[$p] !== '/') {
+                    $p++;
+                }
+                $attrName = strtolower(substr($html, $attrStart, $p - $attrStart));
+                if ($attrName === '') {
+                    $p++;
+                    continue;
+                }
+
+                // Whitespace nach Attributname
+                while ($p < $len && ctype_space($html[$p])) {
+                    $p++;
+                }
+
+                $attrVal = '';
+                if ($p < $len && $html[$p] === '=') {
+                    $p++;
+                    while ($p < $len && ctype_space($html[$p])) {
+                        $p++;
+                    }
+                    if ($p < $len && ($html[$p] === '"' || $html[$p] === "'")) {
+                        $quote = $html[$p];
+                        $p++;
+                        $valStart = $p;
+                        $quoteEnd = strpos($html, $quote, $p);
+                        if ($quoteEnd === false) {
+                            // Unmatched Quote! Tag ist defekt -> restlichen Tag bis '>' oder EOF verwerfen
+                            $gtFallback = strpos($html, '>', $p);
+                            $p = $gtFallback === false ? $len : $gtFallback + 1;
+                            $closedProperly = false;
+                            break;
+                        }
+                        $attrVal = substr($html, $valStart, $quoteEnd - $valStart);
+                        $p = $quoteEnd + 1;
+                    } else {
+                        $valStart = $p;
+                        while ($p < $len && !ctype_space($html[$p]) && $html[$p] !== '>') {
+                            // Slash-getrennte Folgeattribute wie <img/src=x/onerror=alert(1)> sauber trennen
+                            if ($html[$p] === '/' && preg_match('/^\/[a-zA-Z][a-zA-Z0-9:-]*\s*=/', substr($html, $p, 64)) === 1) {
+                                break;
+                            }
+                            $p++;
+                        }
+                        $attrVal = substr($html, $valStart, $p - $valStart);
+                    }
+                }
+
+                $rawAttrs[$attrName] = html_entity_decode($attrVal, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+            }
+
+            $i = $p;
+
+            // Defekter / ungeschlossener Tag (inkl. Unmatched Quote wie <svg/onload=1 x=">) -> bei verbotenem Tag komplett verwerfen!
+            if (!$closedProperly) {
+                if (!$isClosing && in_array($tagName, self::STRIP_WITH_CONTENT_TAGS, true)) {
+                    $skipUntilCloseTag = $tagName;
+                }
+                continue;
+            }
+
+            if (in_array($tagName, self::STRIP_WITH_CONTENT_TAGS, true)) {
+                if (!$isClosing && !$selfClosing) {
+                    $skipUntilCloseTag = $tagName;
+                }
+                continue;
+            }
+
+            if (!in_array($tagName, self::ALLOWED_HTML_TAGS, true)) {
+                continue;
+            }
+
+            if ($isClosing) {
+                if (!in_array($tagName, self::VOID_HTML_TAGS, true)) {
+                    $out .= "</{$tagName}>";
+                }
+                continue;
+            }
+
+            if ($tagName === 'input') {
+                $inputType = strtolower(trim($rawAttrs['type'] ?? ''));
+                if ($inputType !== 'checkbox') {
+                    continue;
+                }
+            }
+
+            $cleanAttrs = self::filterAllowedAttributes($tagName, $rawAttrs, $docBasePath, $currentDoc);
+            $renderedAttrs = '';
+            foreach ($cleanAttrs as $k => $v) {
+                if (($k === 'open' || $k === 'disabled' || $k === 'checked') && $v === '') {
+                    $renderedAttrs .= ' ' . $k;
+                } else {
+                    $renderedAttrs .= ' ' . $k . '="' . htmlspecialchars($v, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '"';
+                }
+            }
+
+            $out .= "<{$tagName}{$renderedAttrs}>";
+        }
+
+        return $out;
+    }
+
+    /**
+     * Filtert und normalisiert HTML-Attribute streng nach Allowlist.
+     *
+     * @param array<string, string> $rawAttrs
+     * @return array<string, string>
+     */
+    private static function filterAllowedAttributes(string $tagName, array $rawAttrs, ?string $docBasePath, ?string $currentDoc): array
+    {
+        $out = [];
+
+        if ($tagName === 'input') {
+            $out['type'] = 'checkbox';
+            $out['disabled'] = '';
+            if (array_key_exists('checked', $rawAttrs)) {
+                $out['checked'] = '';
+            }
+            if (isset($rawAttrs['class'])) {
+                $out['class'] = trim($rawAttrs['class']);
+            }
+            return $out;
+        }
+
+        foreach ($rawAttrs as $attrName => $rawVal) {
+            if (str_starts_with($attrName, 'on') || !in_array($attrName, self::ALLOWED_HTML_ATTRS, true)) {
+                continue;
+            }
+            if (in_array($attrName, ['type', 'disabled', 'checked'], true)) {
+                continue;
+            }
+
+            if ($attrName === 'href' || $attrName === 'src') {
+                if ($attrName === 'href' && $docBasePath !== null) {
+                    $out[$attrName] = self::normalizeDocLink($rawVal, $docBasePath, $currentDoc);
+                } else {
+                    $out[$attrName] = self::sanitizeUrlAttribute($rawVal);
+                }
+            } elseif ($attrName === 'target') {
+                $cleanTarget = strtolower(trim($rawVal));
+                if (in_array($cleanTarget, ['_blank', '_self'], true)) {
+                    $out['target'] = $cleanTarget;
+                    if ($cleanTarget === '_blank') {
+                        $out['rel'] = 'noopener noreferrer';
+                    }
+                }
+            } elseif ($attrName === 'style') {
+                $safeStyle = self::sanitizeInlineStyle($rawVal);
+                if ($safeStyle !== '') {
+                    $out['style'] = $safeStyle;
+                }
+            } elseif ($attrName === 'open') {
+                if ($tagName === 'details') {
+                    $out['open'] = '';
+                }
+            } else {
+                $out[$attrName] = $rawVal;
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * Erlaubt ausschließlich harmlose, vom Markdown-Renderer selbst genutzte Inline-CSS-Eigenschaften.
+     */
+    private static function sanitizeInlineStyle(string $rawStyle): string
+    {
+        $cleanDecls = [];
+        foreach (explode(';', $rawStyle) as $decl) {
+            $decl = trim($decl);
+            if ($decl === '' || !str_contains($decl, ':')) {
+                continue;
+            }
+            [$prop, $val] = explode(':', $decl, 2);
+            $prop = strtolower(trim($prop));
+            $val = trim($val);
+            if (!in_array($prop, self::ALLOWED_STYLE_PROPERTIES, true)) {
+                continue;
+            }
+            $valLower = strtolower(preg_replace('/\s+/', '', $val) ?? '');
+            if (
+                $val === ''
+                || str_contains($valLower, 'url(')
+                || str_contains($valLower, 'expression(')
+                || str_contains($valLower, 'javascript:')
+                || str_contains($valLower, '@import')
+                || strpbrk($val, "<>\"\\") !== false
+            ) {
+                continue;
+            }
+            $cleanDecls[] = $prop . ':' . $val;
+        }
+        return implode(';', $cleanDecls);
     }
 
     private static function sanitizeHtmlTag(string $tagFragment, ?string $docBasePath = null, ?string $currentDoc = null): string
     {
-        if (preg_match('#^<\s*(/?)\s*([a-zA-Z][a-zA-Z0-9-]*)(.*?)(/?)\s*>$#s', $tagFragment, $m) !== 1) {
-            return htmlspecialchars($tagFragment, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-        }
-
-        $isClosing = $m[1] === '/';
-        $tagName = strtolower($m[2]);
-        $attrPart = $m[3];
-        $selfClose = $m[4] === '/' ? ' /' : '';
-
-        $allowedTags = [
-            'p', 'br', 'strong', 'b', 'em', 'i', 'u', 's', 'del', 'code', 'pre',
-            'blockquote', 'ul', 'ol', 'li', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
-            'hr', 'table', 'thead', 'tbody', 'tr', 'th', 'td', 'a', 'img', 'span',
-            'div', 'details', 'summary', 'sup', 'sub', 'kbd', 'mark',
-        ];
-        if (!in_array($tagName, $allowedTags, true)) {
-            return '';
-        }
-        if ($isClosing) {
-            return "</{$tagName}>";
-        }
-
-        $allowedAttrs = [
-            'href', 'src', 'alt', 'title', 'class', 'id', 'colspan', 'rowspan',
-            'align', 'width', 'height', 'open', 'target', 'rel', 'data-section',
-        ];
-
-        $attrsOut = [];
-        // Attribute mit Leerzeichen oder '/' als Trenner erkennen (z. B. <img/src=x/onerror=...>)
-        if (preg_match_all('#(?:^|[\s/]+)([a-zA-Z][a-zA-Z0-9:-]*)(?:\s*=\s*(?:"([^"]*)"|\'([^\']*)\'|([^\s/>]+)))?#', $attrPart, $attrMatches, PREG_SET_ORDER)) {
-            foreach ($attrMatches as $am) {
-                $attrName = strtolower($am[1]);
-                if (str_starts_with($attrName, 'on') || !in_array($attrName, $allowedAttrs, true)) {
-                    continue;
-                }
-                $rawVal = $am[2] !== '' ? $am[2] : ($am[3] !== '' ? $am[3] : ($am[4] ?? ''));
-
-                if ($attrName === 'href' || $attrName === 'src') {
-                    if ($attrName === 'href' && $docBasePath !== null) {
-                        $safeVal = self::normalizeDocLink($rawVal, $docBasePath, $currentDoc);
-                    } else {
-                        $safeVal = self::sanitizeUrlAttribute($rawVal);
-                    }
-                    $attrsOut[$attrName] = htmlspecialchars($safeVal, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-                } elseif ($attrName === 'target') {
-                    $cleanTarget = strtolower(trim($rawVal));
-                    if (in_array($cleanTarget, ['_blank', '_self'], true)) {
-                        $attrsOut['target'] = $cleanTarget;
-                        if ($cleanTarget === '_blank') {
-                            $attrsOut['rel'] = 'noopener noreferrer';
-                        }
-                    }
-                } else {
-                    $attrsOut[$attrName] = htmlspecialchars($rawVal, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-                }
-            }
-        }
-
-        $renderedAttrs = '';
-        foreach ($attrsOut as $k => $v) {
-            $renderedAttrs .= ($k === 'open' && $v === '') ? ' open' : " {$k}=\"{$v}\"";
-        }
-
-        return "<{$tagName}{$renderedAttrs}{$selfClose}>";
+        return self::sanitizeHtmlWithStateMachine($tagFragment, $docBasePath, $currentDoc);
     }
 
     private static function sanitizeUrlAttribute(string $rawUrl): string
     {
         $decoded = trim(html_entity_decode($rawUrl, ENT_QUOTES | ENT_HTML5, 'UTF-8'));
         $schemeCheck = preg_replace('/[\x00-\x20]+/', '', strtolower($decoded)) ?? '';
-        if (preg_match('/^(?:javascript|vbscript|data|file):/i', $schemeCheck) === 1) {
+        if (
+            preg_match('/^(?:javascript|vbscript|data|file):/i', $schemeCheck) === 1
+            || str_starts_with($decoded, '//')
+            || str_starts_with($decoded, '/\\')
+            || str_starts_with(strtolower($decoded), '/%5c')
+        ) {
             return '#';
         }
         return $decoded === '' ? '#' : $decoded;

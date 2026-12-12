@@ -94,10 +94,15 @@ class ChangeWorkflowRepository
     /**
      * Liefert offene Change-Genehmigungen für einen Benutzer (direkt, als Stellvertreter oder über Rolle).
      *
+     * @param list<int>|null $allowedServiceCenterIds
      * @return list<array{approval: ChangeApproval, change_number: string, change_title: string, change_phase: string, planned_start_at: string}>
      */
-    public function findPendingApprovalsForUser(int $userId, string $roleSlug, bool $canApproveAny = false): array
-    {
+    public function findPendingApprovalsForUser(
+        int $userId,
+        string $roleSlug,
+        bool $canApproveAny = false,
+        ?array $allowedServiceCenterIds = null,
+    ): array {
         $sql = "
             SELECT ca.*,
                    ua.`first_name` AS app_first, ua.`last_name` AS app_last,
@@ -125,6 +130,26 @@ class ChangeWorkflowRepository
             $params[':uid1'] = $userId;
             $params[':uid2'] = $userId;
             $params[':role_slug'] = $roleSlug;
+        }
+
+        if ($allowedServiceCenterIds !== null) {
+            $scClauses = [
+                'c.`service_center_id` IS NULL',
+                'ca.`approver_id` = :sc_appr_uid',
+                'ca.`deputy_user_id` = :sc_dep_uid',
+            ];
+            $params[':sc_appr_uid'] = $userId;
+            $params[':sc_dep_uid'] = $userId;
+            if ($allowedServiceCenterIds !== []) {
+                $placeholders = [];
+                foreach (array_values($allowedServiceCenterIds) as $idx => $scId) {
+                    $key = ':appr_sc_' . $idx;
+                    $placeholders[] = $key;
+                    $params[$key] = (int) $scId;
+                }
+                $scClauses[] = 'c.`service_center_id` IN (' . implode(', ', $placeholders) . ')';
+            }
+            $sql .= ' AND (' . implode(' OR ', $scClauses) . ')';
         }
 
         $sql .= " ORDER BY c.`planned_start_at` ASC, ca.`step_order` ASC";
@@ -160,6 +185,7 @@ class ChangeWorkflowRepository
                 `decided_by_user_id` = :decider,
                 `decided_at` = :decided_at
             WHERE `id` = :id
+              AND `status` = 'pending'
         ");
         $stmt->execute([
             ':id'         => $approvalId,
@@ -168,6 +194,9 @@ class ChangeWorkflowRepository
             ':decider'    => $decidedByUserId,
             ':decided_at' => $now->setTimezone($this->utc)->format('Y-m-d H:i:s'),
         ]);
+        if ($stmt->rowCount() === 0) {
+            throw new \App\Exceptions\ValidationException('Diese Genehmigung wurde bereits entschieden.');
+        }
     }
 
     public function abortPendingApprovals(int $changeId, string $reason, int $actorUserId, DateTimeImmutable $now): void

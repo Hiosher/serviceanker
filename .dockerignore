@@ -11,6 +11,8 @@ site/
 site_src/
 mkdocs.yml
 GEMINI.md
+AGENTS.md
+.agents/
 
 # Tests & Dev-Tooling
 tests/
@@ -22,21 +24,36 @@ tests/
 .env.*
 !.env.example
 *.sql
+*.sqlite
+*.db
 *.key
 *.pem
+*.crt
+*.p12
+*.pfx
 serviceanker_grants.sql
+storage/appearance/*
+!storage/appearance/.gitkeep
 storage/attachments/*
 !storage/attachments/.gitkeep
+storage/cache/*
+!storage/cache/.gitkeep
 storage/exports/*
 !storage/exports/.gitkeep
 storage/imports/*
 !storage/imports/.gitkeep
+storage/install/*
+!storage/install/.gitkeep
+storage/locks/*
+!storage/locks/.gitkeep
+storage/logs/*
+!storage/logs/.gitkeep
+storage/procurement_attachments/*
+!storage/procurement_attachments/.gitkeep
 storage/ssl/*
 !storage/ssl/.gitkeep
 storage/uploads/*
 !storage/uploads/.gitkeep
-storage/logs/*
-!storage/logs/.gitkeep
 storage/*.lock
 
 # Editor & OS Artefakte

@@ -472,12 +472,11 @@ final class MsGraphClientService implements MsGraphClientInterface
             throw new RuntimeException('PHP curl extension ist nicht installiert.');
         }
 
-        $validatedUrl = \App\Core\UrlSafetyValidator::assertSafeOutgoingUrl($url, allowPrivate: false, resolveDns: true, contextLabel: 'Microsoft Graph API');
+        $validatedUrl = \App\Core\UrlSafetyValidator::assertSafeOutgoingUrl($url, allowPrivate: false, resolveDns: true, contextLabel: 'Microsoft Graph API', requireDnsResolution: true);
 
         $ch = curl_init();
         curl_setopt($ch, CURLOPT_URL, $url);
         curl_setopt($ch, CURLOPT_CUSTOMREQUEST, $method);
-        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
         curl_setopt($ch, CURLOPT_HTTPHEADER, $headers);
         curl_setopt($ch, CURLOPT_TIMEOUT, 20);
         curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 10);
@@ -489,18 +488,20 @@ final class MsGraphClientService implements MsGraphClientInterface
             curl_setopt($ch, CURLOPT_POSTFIELDS, $body);
         }
 
-        $responseBody = curl_exec($ch);
-        $httpCode     = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        $curlError    = curl_error($ch);
+        $execResult = \App\Core\UrlSafetyValidator::execCurlBounded($ch, 25 * 1024 * 1024);
         curl_close($ch);
 
-        if ($curlError !== '') {
-            throw new RuntimeException("HTTP-Verbindung fehlgeschlagen: {$curlError}");
+        if ($execResult['truncated']) {
+            throw new RuntimeException('Antwort der Microsoft Graph API überschreitet die maximale Größe.');
+        }
+
+        if ($execResult['error'] !== '') {
+            throw new RuntimeException("HTTP-Verbindung fehlgeschlagen: {$execResult['error']}");
         }
 
         return [
-            'status'  => $httpCode,
-            'body'    => is_string($responseBody) ? $responseBody : '',
+            'status'  => $execResult['http_code'],
+            'body'    => is_string($execResult['body']) ? $execResult['body'] : '',
             'headers' => [],
         ];
     }

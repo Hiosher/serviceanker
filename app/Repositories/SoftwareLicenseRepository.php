@@ -122,8 +122,11 @@ class SoftwareLicenseRepository
         $params = [];
 
         if ($search !== null && trim($search) !== '') {
-            $sql .= " AND (sl.`name` LIKE :q OR sl.`publisher` LIKE :q)";
-            $params[':q'] = '%' . trim($search) . '%';
+            $escaped = str_replace(['!', '%', '_'], ['!!', '!%', '!_'], trim($search));
+            $like = '%' . $escaped . '%';
+            $sql .= " AND (sl.`name` LIKE :q1 ESCAPE '!' OR sl.`publisher` LIKE :q2 ESCAPE '!')";
+            $params[':q1'] = $like;
+            $params[':q2'] = $like;
         }
 
         $sql .= " ORDER BY sl.`name` ASC";

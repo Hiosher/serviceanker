@@ -49,13 +49,18 @@ return [
         'triage_active_staff_only'      => 'Nur aktive IT-Service-Desk-Mitarbeiter dürfen Triage-Empfehlungen übernehmen.',
         'triage_staff_only'             => 'Nur IT-Service-Desk-Mitarbeiter dürfen Triage-Empfehlungen übernehmen.',
         'confidential_center_forbidden' => 'Du besitzt keine Berechtigung für vertrauliche Tickets dieses Service-Centers.',
+        'confidential_cloud_llm_blocked'=> 'Externe Cloud-LLMs sind für vertrauliche Service-Center aus Datenschutzgründen gesperrt (nur lokales Ollama zulässig).',
+        'rate_limited'                  => 'KI-Anfragelimit erreicht. Bitte warte einen Moment und versuche es erneut.',
     ],
 
     'pii' => [
-        'email_masked' => '[E-Mail-Adresse maskiert]',
-        'ip_masked'    => '[IP-Adresse maskiert]',
-        'phone_masked' => '[Telefonnummer maskiert]',
-        'iban_masked'  => '[IBAN maskiert]',
+        'email_masked'  => '[E-Mail-Adresse maskiert]',
+        'ip_masked'     => '[IP-Adresse maskiert]',
+        'phone_masked'  => '[Telefonnummer maskiert]',
+        'iban_masked'   => '[IBAN maskiert]',
+        'token_masked'  => '[Token/Geheimnis maskiert]',
+        'card_masked'   => '[Kartendaten maskiert]',
+        'person_masked' => '[Person maskiert]',
     ],
 
     'ticket' => [

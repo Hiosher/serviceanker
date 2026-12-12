@@ -234,8 +234,12 @@ class ContractRepository
         }
 
         if ($search !== null && trim($search) !== '') {
-            $sql .= " AND (c.`contract_number` LIKE :q OR c.`title` LIKE :q OR c.`vendor_name` LIKE :q)";
-            $params[':q'] = '%' . trim($search) . '%';
+            $escaped = str_replace(['!', '%', '_'], ['!!', '!%', '!_'], trim($search));
+            $like = '%' . $escaped . '%';
+            $sql .= " AND (c.`contract_number` LIKE :q1 ESCAPE '!' OR c.`title` LIKE :q2 ESCAPE '!' OR c.`vendor_name` LIKE :q3 ESCAPE '!')";
+            $params[':q1'] = $like;
+            $params[':q2'] = $like;
+            $params[':q3'] = $like;
         }
 
         $sql .= " ORDER BY c.`end_date` ASC, c.`id` DESC";

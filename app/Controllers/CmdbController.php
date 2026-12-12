@@ -86,9 +86,23 @@ final readonly class CmdbController
             return;
         }
 
+        $roleSlug = (string) Session::get('role_slug', 'requester');
+        $isGlobalPrivileged = in_array($roleSlug, ['admin', 'revisor'], true);
+        $canViewFullCmdb = $isGlobalPrivileged
+            || Session::hasPermission('cmdb.view')
+            || Session::hasPermission('cmdb.manage')
+            || Session::hasPermission('ticket.work');
+        $canViewContracts = $isGlobalPrivileged
+            || Session::hasPermission('contract.view')
+            || Session::hasPermission('contract.manage');
+        $canViewLicenses = $isGlobalPrivileged
+            || Session::hasPermission('license.view')
+            || Session::hasPermission('license.manage');
+
         $relationships = $this->cmdbService->getCiRelationships($id);
-        $allCis        = $this->cmdbService->getAllCis();
-        $recentTickets = $this->cmdbService->getRecentTicketsForCi($id, 5);
+        $allCis        = $canViewFullCmdb ? $this->cmdbService->getAllCis() : [];
+        [$allowedScIds, $onlyRequesterId, $viewerUserId] = $this->resolveTicketVisibilityScope();
+        $recentTickets = $this->cmdbService->getRecentTicketsForCi($id, 5, $allowedScIds, $onlyRequesterId, $viewerUserId);
         $positions     = $this->cmdbService->getAllOrgPositions();
         $typeTemplates = $this->cmdbService->getAllTypeTemplates();
 
@@ -97,11 +111,14 @@ final readonly class CmdbController
         $linkedContracts = [];
         $assignedLicenses = [];
         if ($isContractModuleActive) {
-            $contractService = $this->contractService ?? new ContractService();
-            $linkedContracts = $contractService->getContractsForCi($id);
-
-            $licRepo = $this->licenseRepository ?? new SoftwareLicenseRepository(Database::getConnection());
-            $assignedLicenses = $licRepo->getAssignmentsForCi($id);
+            if ($canViewContracts) {
+                $contractService = $this->contractService ?? new ContractService();
+                $linkedContracts = $contractService->getContractsForCi($id);
+            }
+            if ($canViewLicenses) {
+                $licRepo = $this->licenseRepository ?? new SoftwareLicenseRepository(Database::getConnection());
+                $assignedLicenses = $licRepo->getAssignmentsForCi($id);
+            }
         }
 
         $dispService = $this->disposalService ?? new AssetDisposalService();
@@ -118,6 +135,8 @@ final readonly class CmdbController
             'positions'              => $positions,
             'typeTemplates'          => $typeTemplates,
             'isContractModuleActive' => $isContractModuleActive,
+            'canViewContracts'       => $canViewContracts,
+            'canViewLicenses'        => $canViewLicenses,
             'linkedContracts'        => $linkedContracts,
             'assignedLicenses'       => $assignedLicenses,
             'disposal'               => $disposal,
@@ -127,6 +146,11 @@ final readonly class CmdbController
     public function dispose(Request $request, string $id): void
     {
         $ciId = (int) $id;
+        $actorUserId = (int) Session::get('user_id', 0);
+        if ($actorUserId <= 0) {
+            Response::abort($request, 403, Translator::trans('cmdb.messages.ci_access_denied'));
+            return;
+        }
 
         try {
             $disposalCompany   = trim((string) $request->input('disposal_company', ''));
@@ -135,7 +159,6 @@ final readonly class CmdbController
             $disposalDateStr   = trim((string) $request->input('disposal_date', ''));
 
             $disposalDate = $disposalDateStr !== '' ? new DateTimeImmutable($disposalDateStr) : new DateTimeImmutable('now');
-            $actorUserId  = (int) Session::get('user_id', 0) ?: 1;
 
             $dto = new RecordAssetDisposalDto(
                 ciItemId:          $ciId,
@@ -430,8 +453,13 @@ final readonly class CmdbController
             Response::redirect('/cmdb');
             return;
         }
+        if (!$this->canAccessCi($ci)) {
+            Response::abort($request, 403, Translator::trans('cmdb.messages.ci_access_denied'));
+            return;
+        }
 
-        $recentTickets = $this->cmdbService->getRecentTicketsForCi($ci->id, 10);
+        [$allowedScIds, $onlyRequesterId, $viewerUserId] = $this->resolveTicketVisibilityScope();
+        $recentTickets = $this->cmdbService->getRecentTicketsForCi($ci->id, 10, $allowedScIds, $onlyRequesterId, $viewerUserId);
 
         View::render('cmdb/mobile_scan', [
             'pageTitle'     => Translator::trans('cmdb.page_titles.mobile_scan', ['name' => $ci->name]),
@@ -502,8 +530,9 @@ final readonly class CmdbController
 
     private function canAccessCi(\App\Models\ConfigurationItem $ci): bool
     {
-        $baseRole = (string) Session::get('base_role', Session::get('role_slug', 'requester'));
-        if (in_array($baseRole, ['admin', 'revisor'], true)) {
+        $roleSlug = (string) Session::get('role_slug', 'requester');
+        $baseRole = (string) Session::get('base_role', $roleSlug);
+        if ($roleSlug === 'admin' || $roleSlug === 'revisor' || $baseRole === 'revisor') {
             return true;
         }
         if (Session::hasPermission('cmdb.view') || Session::hasPermission('cmdb.manage') || Session::hasPermission('ticket.work')) {
@@ -511,5 +540,45 @@ final readonly class CmdbController
         }
         $userId = (int) Session::get('user_id', 0);
         return $userId > 0 && $ci->ownerId === $userId;
+    }
+
+    /**
+     * Ermittelt die Ticket-Sichtbarkeit für CMDB-Detailansichten (vertrauliche Service-Center & Melder-Isolation).
+     *
+     * @return array{0: list<int>|null, 1: int|null, 2: int}
+     */
+    private function resolveTicketVisibilityScope(): array
+    {
+        $userId   = (int) Session::get('user_id', 0);
+        $roleSlug = (string) Session::get('role_slug', 'requester');
+        $hasStaffTicketRead = in_array($roleSlug, ['admin', 'revisor'], true)
+            || Session::hasPermission('ticket.view.all')
+            || Session::hasPermission('ticket.work');
+
+        if (!$hasStaffTicketRead) {
+            return [null, max(0, $userId), $userId];
+        }
+
+        if (in_array($roleSlug, ['admin', 'revisor'], true) || Session::hasPermission('service_center.view_all')) {
+            return [null, null, $userId];
+        }
+
+        try {
+            $scRepo = new \App\Repositories\ServiceCenterRepository(Database::getConnection());
+            $visible = [];
+            foreach ($scRepo->findAllActive() as $sc) {
+                if (!$sc->isConfidential) {
+                    $visible[(int) $sc->id] = true;
+                }
+            }
+            if ($userId > 0) {
+                foreach ($scRepo->findCentersForUser($userId) as $sc) {
+                    $visible[(int) $sc->id] = true;
+                }
+            }
+            return [array_values(array_map('intval', array_keys($visible))), null, $userId];
+        } catch (Throwable) {
+            return [[], null, $userId];
+        }
     }
 }

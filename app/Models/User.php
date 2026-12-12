@@ -8,6 +8,8 @@ use DateTimeImmutable;
 
 final readonly class User
 {
+    public string $roleSlug;
+
     public function __construct(
         public int $id,
         public int $roleId,
@@ -41,7 +43,22 @@ final readonly class User
         public bool $totpEnabled = false,
         public ?string $totpRecoveryCodesHash = null,
         public ?string $locale = null,
-    ) {}
+        ?string $roleSlug = null,
+    ) {
+        // Warum: Trennt den echten Rollen-Slug (`roles.slug`) strikt von der Basisrolle (`roles.base_role`),
+        // damit benutzerdefinierte Rollen mit `base_role = 'admin'` keine Admin-Wildcard erhalten und
+        // rollenbasierte MFA-Pflichten (`enforce_mfa_roles`) exakt auf Custom-Rollen greifen.
+        $normalizedSlug = $roleSlug !== null ? strtolower(trim($roleSlug)) : '';
+        $this->roleSlug = $normalizedSlug !== '' ? $normalizedSlug : $role->value;
+    }
+
+    /**
+     * Prüft, ob der Benutzer die eingebaute System-Administrator-Rolle (`roles.slug === 'admin'`) besitzt.
+     */
+    public function isSystemAdmin(): bool
+    {
+        return $this->roleSlug === 'admin';
+    }
 
     public function fullName(): string
     {

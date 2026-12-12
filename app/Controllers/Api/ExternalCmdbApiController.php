@@ -29,20 +29,13 @@ final readonly class ExternalCmdbApiController
         }
 
         $connector = $this->connectorRepository->findById($connectorId);
-        if ($connector === null) {
-            Response::jsonError(Translator::trans('cmdb.messages.external_not_found', ['id' => $connectorId]), 404);
-        }
-        if (!$connector->isActive) {
-            Response::jsonError(Translator::trans('cmdb.messages.api_webhook_connector_disabled', ['id' => $connectorId]), 403);
-        }
-
-        $rawSecret = $connector->webhookSecretEncrypted ?? '';
+        $rawSecret = ($connector !== null && $connector->isActive)
+            ? ($connector->webhookSecretEncrypted ?? '')
+            : '';
         $secret = $rawSecret !== '' ? (Crypto::decrypt($rawSecret) ?? '') : '';
-        if ($secret === '') {
-            Response::jsonError(Translator::trans('cmdb.messages.api_webhook_no_secret'), 403);
-        }
 
-        if (!$this->verifyWebhookAuth($request, $secret)) {
+        // Einheitliches HTTP 401 vor Existenz-/Status-/Secret-Prüfung verhindert Connector-Enumeration (LOW-07)
+        if ($connector === null || !$connector->isActive || $secret === '' || !$this->verifyWebhookAuth($request, $secret)) {
             Response::jsonError(Translator::trans('cmdb.messages.api_webhook_invalid_auth'), 401);
         }
 

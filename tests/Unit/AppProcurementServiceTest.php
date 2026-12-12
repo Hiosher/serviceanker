@@ -3259,11 +3259,11 @@ final class AppProcurementServiceTest
         $this->assertSame('role', $gate->assigneeType);
         $this->assertSame('security_officer', $gate->assigneeValue);
 
-        // Reassign to position
+        // Reassign to position (durch unabhängigen Bearbeiter != Antragsteller 1)
         $dto = new ReassignProcurementGateDto(
             procurementId:  $req->id,
             gateInstanceId: $gate->id,
-            actorUserId:    1,
+            actorUserId:    99,
             assigneeType:   'position',
             assigneeValue:  '42',
             reason:         'Fachliche Delegation an IRM-Stelle',

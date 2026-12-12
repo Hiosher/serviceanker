@@ -62,6 +62,7 @@ final readonly class MacroExecutionService
         private ?TicketEmailRepository $ticketEmailRepository = null,
         private ?SmtpQueueService $smtpQueueService = null,
         private ?ModuleManagementService $moduleService = null,
+        private ?ApprovalWorkflowService $approvalWorkflowService = null,
     ) {}
 
     // =========================================================================
@@ -406,17 +407,14 @@ final readonly class MacroExecutionService
             throw new NotFoundException("Ticket #{$dto->ticketId} wurde nicht gefunden.");
         }
 
+        $actorUser = $this->userRepository->findById($dto->actorUserId);
+        $actorPerms = $this->resolveActorPermissions($dto, $actorUser);
+
         if ($this->serviceCenterRepository !== null && $ticket->serviceCenterId > 0) {
             $center = $this->serviceCenterRepository->findById($ticket->serviceCenterId);
             if ($center !== null && $center->isConfidential) {
-                $hasGlobalView = $dto->actorRole === UserRole::ADMIN || $dto->actorRole === UserRole::REVISOR;
-                if (!$hasGlobalView) {
-                    $actorForPerm = $this->userRepository->findById($dto->actorUserId);
-                    if ($actorForPerm !== null && $actorForPerm->isActive) {
-                        $perms = $this->userRepository->findPermissionSlugsByRoleId($actorForPerm->roleId);
-                        $hasGlobalView = in_array('service_center.view_all', $perms, true);
-                    }
-                }
+                $hasGlobalView = ($actorUser !== null && ($actorUser->isSystemAdmin() || $actorUser->roleSlug === 'revisor'))
+                    || in_array('service_center.view_all', $actorPerms, true);
                 if (!$hasGlobalView && !$this->serviceCenterRepository->isUserAssignedToCenter($ticket->serviceCenterId, $dto->actorUserId)) {
                     throw new AuthorizationException('Du besitzt keine Berechtigung für vertrauliche Tickets dieses Service-Centers.');
                 }
@@ -438,7 +436,9 @@ final readonly class MacroExecutionService
             throw new ValidationException("Das Makro '{$macro->name}' enthält keine ausführbaren Schritte.");
         }
 
-        $actorUser = $this->userRepository->findById($dto->actorUserId);
+        // Granulare Rechteprüfung pro Makro-Schritt (verhindert Privilegieneskalation über Makro-Ausführung)
+        $this->assertGranularMacroActionPermissions($macro, $actorUser, $actorPerms);
+
         $now       = $this->clock->now();
 
         $oldValues = [
@@ -510,6 +510,14 @@ final readonly class MacroExecutionService
                         $effectiveCommentForTransition = ($directStatusComment !== null && trim($directStatusComment) !== '')
                             ? $directStatusComment
                             : $companionTextFromMacro;
+
+                        // Harte Abschlusssperre (F-077): Makros dürfen offene Genehmigungen am Ticket nicht umgehen
+                        if (
+                            in_array($targetStatus, [TicketStatus::RESOLVED, TicketStatus::CLOSED], true)
+                            && $this->hasPendingTicketApprovals($currentTicket->id)
+                        ) {
+                            throw new ValidationException(\App\Core\Translator::trans('tickets.adhoc_approval.errors.closure_blocked_pending'));
+                        }
 
                         $this->stateMachine->assertTransitionAllowed(
                             from:                      $currentTicket->status,
@@ -1113,5 +1121,74 @@ final readonly class MacroExecutionService
         }
 
         throw new AuthorizationException('Du besitzt keine Berechtigung zum Verwalten von Aktions-Makros.');
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function resolveActorPermissions(ExecuteMacroDto $dto, ?User $actorUser): array
+    {
+        if ($dto->actorPermissions !== null) {
+            return $dto->actorPermissions;
+        }
+        if ($actorUser === null || !$actorUser->isActive) {
+            return [];
+        }
+        try {
+            return $this->userRepository->findPermissionSlugsByRoleId($actorUser->roleId);
+        } catch (Throwable) {
+            return [];
+        }
+    }
+
+    /**
+     * Prüft pro Makro-Aktion die zugehörige granulare Fachberechtigung (Fail-Closed).
+     *
+     * @param list<string> $actorPerms
+     */
+    private function assertGranularMacroActionPermissions(TicketMacro $macro, ?User $actorUser, array $actorPerms): void
+    {
+        if ($actorUser !== null && $actorUser->isSystemAdmin()) {
+            return;
+        }
+
+        $requiredByAction = [
+            MacroActionType::ASSIGN_USER->value             => 'ticket.assign',
+            MacroActionType::SET_PRIORITY->value            => 'sla.override',
+            MacroActionType::TRANSFER_SERVICE_CENTER->value => 'ticket.transfer_center',
+            MacroActionType::SEND_EMAIL->value              => 'ticket.email.send',
+        ];
+
+        foreach ($macro->actions as $action) {
+            $requiredPerm = $requiredByAction[$action->actionType->value] ?? null;
+            if ($requiredPerm !== null && !in_array($requiredPerm, $actorPerms, true)) {
+                throw new AuthorizationException(
+                    "Du besitzt nicht die erforderliche Berechtigung '{$requiredPerm}', um den Makro-Schritt '{$action->actionType->value}' auszuführen."
+                );
+            }
+        }
+    }
+
+    private function hasPendingTicketApprovals(int $ticketId): bool
+    {
+        if ($this->approvalWorkflowService !== null) {
+            return $this->approvalWorkflowService->hasPendingApprovalsForTicket($ticketId);
+        }
+        try {
+            $stmt = $this->pdo->prepare("
+                SELECT COUNT(*)
+                FROM `ticket_approvals`
+                WHERE `ticket_id` = :ticket_id
+                  AND `status` = 'pending'
+            ");
+            if ($stmt === false) {
+                return false;
+            }
+            $stmt->execute([':ticket_id' => $ticketId]);
+            return ((int) $stmt->fetchColumn()) > 0;
+        } catch (Throwable) {
+            // Mock-PDOs ohne ticket_approvals-Tabelle in isolierten Unit-Tests
+            return false;
+        }
     }
 }

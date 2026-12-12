@@ -146,11 +146,19 @@ class WebhookRepository
             )
         ");
 
+        $encryptedSecret = null;
+        if ($secretToken !== null && $secretToken !== '') {
+            $encryptedSecret = \App\Core\Crypto::encrypt($secretToken);
+            if ($encryptedSecret === null) {
+                throw new \RuntimeException('Verschlüsselung des Webhook-Secret-Tokens fehlgeschlagen.');
+            }
+        }
+
         $stmt->execute([
             ':name'                     => $name,
             ':target_url'                => $targetUrl,
             ':http_method'               => strtoupper($httpMethod),
-            ':secret_token'              => $secretToken !== null && $secretToken !== '' ? (\App\Core\Crypto::encrypt($secretToken) ?? $secretToken) : null,
+            ':secret_token'              => $encryptedSecret,
             ':subscribed_events'         => json_encode(array_values($subscribedEvents), JSON_THROW_ON_ERROR),
             ':filter_service_center_id'  => $filterServiceCenterId,
             ':payload_format'            => $payloadFormat->value,
@@ -188,12 +196,20 @@ class WebhookRepository
             WHERE `id` = :id
         ");
 
+        $encryptedSecret = null;
+        if ($secretToken !== null && $secretToken !== '') {
+            $encryptedSecret = \App\Core\Crypto::encrypt($secretToken);
+            if ($encryptedSecret === null) {
+                throw new \RuntimeException('Verschlüsselung des Webhook-Secret-Tokens fehlgeschlagen.');
+            }
+        }
+
         $stmt->execute([
             ':id'                        => $id,
             ':name'                     => $name,
             ':target_url'                => $targetUrl,
             ':http_method'               => strtoupper($httpMethod),
-            ':secret_token'              => $secretToken !== null && $secretToken !== '' ? (\App\Core\Crypto::encrypt($secretToken) ?? $secretToken) : null,
+            ':secret_token'              => $encryptedSecret,
             ':subscribed_events'         => json_encode(array_values($subscribedEvents), JSON_THROW_ON_ERROR),
             ':filter_service_center_id'  => $filterServiceCenterId,
             ':payload_format'            => $payloadFormat->value,

@@ -95,10 +95,14 @@ final class MaintenanceModeMiddleware implements MiddlewareInterface
             }
         }
 
+        if (!headers_sent()) {
+            header('Retry-After: 300');
+        }
+
         View::render('maintenance', [
             'pageTitle' => \App\Core\Translator::trans('errors.maintenance.page_title') . ' – ServiceAnker',
             'details'   => $details,
-        ], 'layouts/guest');
+        ], 'layouts/guest', 503);
         exit;
     }
 }

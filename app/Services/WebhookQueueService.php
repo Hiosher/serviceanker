@@ -644,71 +644,43 @@ final readonly class WebhookQueueService
         }
 
         // Erneute SSRF-/DNS-Validierung unmittelbar vor dem Netzwerkzugriff (Schutz vor DNS-Rebinding)
-        $validatedUrl = \App\Core\UrlSafetyValidator::assertSafeOutgoingUrl($url, allowPrivate: false, resolveDns: true, contextLabel: 'Webhook');
+        $validatedUrl = \App\Core\UrlSafetyValidator::assertSafeOutgoingUrl($url, allowPrivate: false, resolveDns: true, contextLabel: 'Webhook', requireDnsResolution: true);
 
-        // Standard HTTP-Client via cURL
-        if (function_exists('curl_init')) {
-            $ch = curl_init($url);
-            $formattedHeaders = [];
-            foreach ($headers as $k => $v) {
-                $safeHeaderVal = str_replace(["\r", "\n", "\0"], '', (string) $v);
-                $formattedHeaders[] = "{$k}: {$safeHeaderVal}";
-            }
-
-            curl_setopt($ch, CURLOPT_CUSTOMREQUEST, strtoupper($method));
-            curl_setopt($ch, CURLOPT_POSTFIELDS, $payloadJson);
-            curl_setopt($ch, CURLOPT_HTTPHEADER, $formattedHeaders);
-            curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-            curl_setopt($ch, CURLOPT_TIMEOUT, 5);
-            curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 3);
-            \App\Core\UrlSafetyValidator::applyCurlOptions($ch, $validatedUrl['host'], $validatedUrl['port'], $validatedUrl['resolved_ips']);
-
-            $response = curl_exec($ch);
-            $httpCode = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
-            $error    = curl_error($ch);
-            curl_close($ch);
-
-            if ($response === false) {
-                throw new RuntimeException("cURL-Verbindungsfehler: {$error}");
-            }
-
-            return [
-                'http_code' => $httpCode,
-                'response'  => (string) $response,
-            ];
+        // Standard HTTP-Client via cURL (Fail-Closed: kein unsicherer file_get_contents()-Fallback ohne DNS-Pinning)
+        if (!function_exists('curl_init')) {
+            throw new RuntimeException('PHP cURL-Erweiterung (ext-curl) ist für den sicheren Webhook-Versand erforderlich.');
         }
 
-        // Fallback via file_get_contents (ohne Weiterleitungen / Redirect-SSRF-Schutz)
-        $headerLines = '';
+        $ch = curl_init($url);
+        if ($ch === false) {
+            throw new RuntimeException('cURL-Initialisierung für Webhook-Versand fehlgeschlagen.');
+        }
+        $formattedHeaders = [];
         foreach ($headers as $k => $v) {
             $safeHeaderVal = str_replace(["\r", "\n", "\0"], '', (string) $v);
-            $headerLines .= "{$k}: {$safeHeaderVal}\r\n";
+            $formattedHeaders[] = "{$k}: {$safeHeaderVal}";
         }
 
-        $context = stream_context_create([
-            'http' => [
-                'method'          => strtoupper($method),
-                'header'          => $headerLines,
-                'content'         => $payloadJson,
-                'timeout'         => 5,
-                'ignore_errors'   => true,
-                'follow_location' => 0,
-                'max_redirects'   => 0,
-            ],
-        ]);
+        curl_setopt($ch, CURLOPT_CUSTOMREQUEST, strtoupper($method));
+        curl_setopt($ch, CURLOPT_POSTFIELDS, $payloadJson);
+        curl_setopt($ch, CURLOPT_HTTPHEADER, $formattedHeaders);
+        curl_setopt($ch, CURLOPT_TIMEOUT, 5);
+        curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 3);
+        \App\Core\UrlSafetyValidator::applyCurlOptions($ch, $validatedUrl['host'], $validatedUrl['port'], $validatedUrl['resolved_ips']);
 
-        $response = @file_get_contents($url, false, $context);
-        $statusLine = $http_response_header[0] ?? '';
-        preg_match('{HTTP\/\S*\s(\d{3})}', $statusLine, $matches);
-        $httpCode = isset($matches[1]) ? (int) $matches[1] : 0;
+        $execResult = \App\Core\UrlSafetyValidator::execCurlBounded($ch, 2 * 1024 * 1024);
+        curl_close($ch);
 
-        if ($response === false && $httpCode === 0) {
-            throw new RuntimeException('HTTP-Stream-Verbindungsfehler.');
+        if ($execResult['truncated']) {
+            throw new RuntimeException('Webhook-Antwort überschreitet die maximal zulässige Größe.');
+        }
+        if ($execResult['body'] === false) {
+            throw new RuntimeException("cURL-Verbindungsfehler: {$execResult['error']}");
         }
 
         return [
-            'http_code' => $httpCode,
-            'response'  => (string) $response,
+            'http_code' => $execResult['http_code'],
+            'response'  => $execResult['body'],
         ];
     }
 

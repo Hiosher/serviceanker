@@ -35,46 +35,80 @@ final class AuthMiddleware implements MiddlewareInterface
             Response::redirect('/login');
         }
 
-        // Live-Session-Revalidierung gegen Datenbank (sofortige Sperrung, Passwort-Invalidierung & RBAC-Sync)
+        // Serverseitige Idle- und Absolute-Session-Timeouts prüfen (MED-02)
+        $expiredReason = Session::checkExpiration();
+        if ($expiredReason !== null) {
+            Session::destroy();
+            if ($request->wantsJson()) {
+                Response::abort($request, 401, 'Sitzung abgelaufen. Bitte neu anmelden.');
+            }
+            Session::start();
+            self::rememberIntendedUrl($request);
+            Session::flash('warning', 'Deine Sitzung ist aus Sicherheitsgründen abgelaufen. Bitte melde dich erneut an.');
+            Response::redirect('/login');
+        }
+
+        // Live-Session-Revalidierung gegen Datenbank (Fail-Closed: keine Umgehung bei fehlender DB-Verbindung, LOW-01)
         $userRepo = $this->userRepository;
-        if ($userRepo === null && Database::hasConnection()) {
+        if ($userRepo === null) {
             try {
                 $userRepo = new UserRepository(Database::getConnection());
-            } catch (Throwable) {
-                $userRepo = null;
+            } catch (Throwable $e) {
+                error_log('[Security/AuthMiddleware] DB revalidation unavailable (fail-closed): ' . $e->getMessage());
+                Response::abort($request, 503, 'Authentifizierungsdienst vorübergehend nicht verfügbar.');
             }
         }
 
-        if ($userRepo !== null) {
-            $userId = (int) Session::get('user_id');
-            $user = $userRepo->findById($userId);
-            if ($user === null || !$user->isActive || $user->isAnonymized) {
+        $userId = (int) Session::get('user_id');
+        $user = $userRepo->findById($userId);
+        if ($user === null || !$user->isActive || $user->isAnonymized) {
+            Session::destroy();
+            if ($request->wantsJson()) {
+                Response::abort($request, 401, 'Benutzerkonto ist deaktiviert oder nicht mehr gültig.');
+            }
+            Response::redirect('/login');
+        }
+
+        $storedPwdSig = Session::get('auth_password_sig');
+        if (is_string($storedPwdSig) && $storedPwdSig !== '') {
+            $currentPwdSig = hash('sha256', $user->passwordHash);
+            if (!hash_equals($storedPwdSig, $currentPwdSig)) {
                 Session::destroy();
                 if ($request->wantsJson()) {
-                    Response::abort($request, 401, 'Benutzerkonto ist deaktiviert oder nicht mehr gültig.');
+                    Response::abort($request, 401, 'Passwort wurde geändert. Bitte erneut anmelden.');
                 }
                 Response::redirect('/login');
             }
+        }
 
-            $storedPwdSig = Session::get('auth_password_sig');
-            if (is_string($storedPwdSig) && $storedPwdSig !== '') {
-                $currentPwdSig = hash('sha256', $user->passwordHash);
-                if (!hash_equals($storedPwdSig, $currentPwdSig)) {
-                    Session::destroy();
-                    if ($request->wantsJson()) {
-                        Response::abort($request, 401, 'Passwort wurde geändert. Bitte erneut anmelden.');
-                    }
-                    Response::redirect('/login');
-                }
-            }
+        // Aktuelle Rolle (echter Slug getrennt von Basisrolle), Berechtigungen und Benutzer-Snapshot synchronisieren
+        Session::set('role_id', $user->roleId);
+        Session::set('role_slug', $user->roleSlug);
+        Session::set('role_name', $user->roleName);
+        Session::set('base_role', $user->role->value);
+        Session::set('permissions', \App\Core\DemoMode::filterRuntimePermissions(
+            $userRepo->findPermissionSlugsByRoleId($user->roleId)
+        ));
+        Session::set('must_change_password', $user->mustChangePassword);
+        Session::set('user', [
+            'id'         => $user->id,
+            'username'   => $user->username,
+            'email'      => $user->email,
+            'full_name'  => $user->fullName(),
+            'role_slug'  => $user->roleSlug,
+            'role_label' => $user->roleName !== '' ? $user->roleName : $user->role->label(),
+            'department' => $user->department,
+            'locale'     => $user->locale,
+        ]);
 
-            // Aktuelle Rolle und Berechtigungen synchronisieren
-            Session::set('role_id', $user->roleId);
-            Session::set('role_slug', $user->roleSlug ?? $user->role->value);
-            Session::set('role_name', $user->roleName);
-            Session::set('base_role', $user->role->value);
-            Session::set('permissions', $userRepo->findPermissionSlugsByRoleId($user->roleId));
-            Session::set('must_change_password', $user->mustChangePassword);
+        // Revisor-Schreibschutz direkt NACH Live-DB-Rollensync erzwingen (verhindert Stale-Session-Bypass, MED-01)
+        RevisorReadOnlyMiddleware::enforce($request);
+
+        // Idle-Timer nur bei aktiven Benutzeraktionen aktualisieren (Hintergrund-Polls verlängern Sitzungen nicht)
+        if (!self::isBackgroundPollPath($request->path())) {
+            Session::touchActivity();
+        } elseif (!Session::has('auth_created_at')) {
+            Session::markAuthenticated();
         }
 
         if ((bool) Session::get('must_change_password', false) === true) {
@@ -89,6 +123,13 @@ final class AuthMiddleware implements MiddlewareInterface
         }
 
         return $next($request);
+    }
+
+    private static function isBackgroundPollPath(string $path): bool
+    {
+        return preg_match('#^/api/tickets/\d+/heartbeat$#', $path) === 1
+            || str_starts_with($path, '/api/notifications/')
+            || $path === '/api/status/active';
     }
 
     /**

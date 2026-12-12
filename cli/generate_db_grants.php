@@ -99,7 +99,10 @@ Optionen:
 
 Beispiele:
   php bin/generate_db_grants.php --driver=mysql --db=serviceanker --app-user=sa_app --migrator-user=sa_migrator
-  php bin/generate_db_grants.php --env=docker-local --output=/tmp/serviceanker_grants.sql
+  php bin/generate_db_grants.php --env=docker-local --output=storage/install/serviceanker_grants.sql
+
+Sicherheitshinweis: Passwörter bevorzugt über Umgebungsvariablen (DB_PASSWORD, DB_MIGRATION_PASSWORD,
+DB_AUDIT_READONLY_PASSWORD) übergeben statt über CLI-Parameter (--app-pass etc., sichtbar in ps aux).
 
 HELP;
     exit(0);
@@ -111,6 +114,10 @@ $rawDriver   = (string) ($cliOpts['driver'] ?? \App\Core\Env::get('DB_DRIVER', '
 $database    = (string) ($cliOpts['db'] ?? ($cliOpts['database'] ?? \App\Core\Env::get('DB_DATABASE', 'serviceanker')));
 $envOption   = isset($cliOpts['env']) && is_string($cliOpts['env']) ? trim($cliOpts['env']) : null;
 $targetEnv   = \App\Enums\DeploymentEnvironment::fromString($envOption) ?? $service->detectEnvironment();
+
+if (isset($cliOpts['app-pass']) || isset($cliOpts['migrator-pass']) || isset($cliOpts['auditor-pass'])) {
+    fwrite(STDERR, "⚠️  [SICHERHEIT] Passwörter wurden per CLI-Parameter übergeben (sichtbar in Prozesslisten). Nutze bevorzugt Umgebungsvariablen (DB_PASSWORD, DB_MIGRATION_PASSWORD, DB_AUDIT_READONLY_PASSWORD)." . PHP_EOL);
+}
 
 $appUser     = (string) ($cliOpts['app-user'] ?? \App\Core\Env::get('DB_USERNAME', 'serviceanker_app'));
 $appPass     = (string) ($cliOpts['app-pass'] ?? \App\Core\Env::get('DB_PASSWORD', ''));
@@ -176,12 +183,27 @@ $renderCliGuide = static function (array $res) use ($targetEnv): string {
 };
 
 if ($output !== null && $output !== '') {
-    $written = @file_put_contents($output, $sql);
+    // Datei mit 0600-Rechten anlegen BEVOR Klartext-Passwörter geschrieben werden (LOW-10)
+    $oldUmask = umask(0077);
+    try {
+        $fp = @fopen($output, 'wb');
+        if ($fp === false) {
+            fwrite(STDERR, "❌ Fehler: Konnte SQL-Skript nicht in Datei '{$output}' schreiben." . PHP_EOL);
+            exit(1);
+        }
+        @chmod($output, 0600);
+        $written = fwrite($fp, $sql);
+        fflush($fp);
+        fclose($fp);
+    } finally {
+        umask($oldUmask);
+    }
     if ($written === false) {
         fwrite(STDERR, "❌ Fehler: Konnte SQL-Skript nicht in Datei '{$output}' schreiben." . PHP_EOL);
         exit(1);
     }
-    echo "✅ SQL-Berechtigungsskript erfolgreich in '{$output}' gespeichert (" . number_format($written, 0, ',', '.') . " Bytes)." . PHP_EOL . PHP_EOL;
+    @chmod($output, 0600);
+    echo "✅ SQL-Berechtigungsskript erfolgreich (0600) in '{$output}' gespeichert (" . number_format($written, 0, ',', '.') . " Bytes)." . PHP_EOL . PHP_EOL;
     echo "--- .env-Konfiguration ---" . PHP_EOL;
     echo $result['env_snippet'] . PHP_EOL;
     echo $renderCliGuide($result);

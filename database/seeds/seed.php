@@ -69,6 +69,10 @@ $longopts = [
 ];
 $options = getopt('h', $longopts);
 
+if (isset($options['admin-password']) && is_string($options['admin-password']) && trim($options['admin-password']) !== '') {
+    fwrite(STDERR, "⚠️  [SICHERHEIT] --admin-password wurde per CLI-Argument übergeben (sichtbar in Prozesslisten). Nutze bevorzugt die Umgebungsvariable ADMIN_INITIAL_PASSWORD." . PHP_EOL);
+}
+
 if (isset($options['help']) || isset($options['h'])) {
     echo "=============================================================" . PHP_EOL;
     echo " ServiceAnker Database Seeder" . PHP_EOL;
@@ -138,7 +142,8 @@ if (isset($options['admin-password']) && is_string($options['admin-password']) &
 }
 
 // 3. Datenbankverbindung herstellen (unterstützt MySQL, MS-SQL & PostgreSQL)
-$appEnv = strtolower((string) \App\Core\Env::get('APP_ENV', 'production'));
+$appEnv = strtolower(trim((string) \App\Core\Env::get('APP_ENV', 'production')));
+$isDevOrTest = in_array($appEnv, ['local', 'dev', 'development', 'testing'], true);
 $driver = strtolower((string) \App\Core\Env::get('DB_DRIVER', 'mysql'));
 if ($driver === 'mariadb') {
     $driver = 'mysql';
@@ -147,20 +152,20 @@ $host      = (string) \App\Core\Env::get('DB_HOST', '127.0.0.1');
 $port      = \App\Core\Env::get('DB_PORT');
 $db        = (string) \App\Core\Env::get('DB_DATABASE', 'serviceanker');
 $user      = (string) \App\Core\Env::get('DB_USERNAME', 'serviceanker_user');
-$pass      = (string) \App\Core\Env::get('DB_PASSWORD', $appEnv === 'production' ? '' : 'secret_password');
+$pass      = (string) \App\Core\Env::get('DB_PASSWORD', !$isDevOrTest ? '' : 'secret_password');
 $socket    = \App\Core\Env::get('DB_SOCKET');
 $trustCert = \App\Core\Env::get('DB_TRUST_SERVER_CERTIFICATE', 'true');
 $encrypt   = \App\Core\Env::get('DB_ENCRYPT', 'true');
 $sslMode   = \App\Core\Env::get('DB_SSL_MODE', 'prefer');
 
-if ($appEnv === 'production') {
+if (!$isDevOrTest) {
     if ($pass === 'secret_password' || $pass === 'root_secret' || ($driver !== 'sqlite' && $pass === '')) {
-        fwrite(STDERR, "❌ [SICHERHEIT] Standard- oder leeres DB_PASSWORD ist im Produktivbetrieb (APP_ENV=production) unzulässig." . PHP_EOL);
+        fwrite(STDERR, "❌ [SICHERHEIT] Standard- oder leeres DB_PASSWORD ist außerhalb expliziter Dev-/Test-Umgebungen unzulässig." . PHP_EOL);
         exit(1);
     }
     $appKey = trim((string) \App\Core\Env::get('APP_KEY', ''));
     if ($appKey === '') {
-        fwrite(STDERR, "❌ [SICHERHEIT] APP_KEY darf im Produktivbetrieb (APP_ENV=production) nicht leer sein." . PHP_EOL);
+        fwrite(STDERR, "❌ [SICHERHEIT] APP_KEY darf außerhalb expliziter Dev-/Test-Umgebungen nicht leer sein." . PHP_EOL);
         exit(1);
     }
 }

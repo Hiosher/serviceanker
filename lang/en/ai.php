@@ -49,13 +49,18 @@ return [
         'triage_active_staff_only'        => 'Only active IT Service Desk staff may apply triage recommendations.',
         'triage_staff_only'               => 'Only IT Service Desk staff may apply triage recommendations.',
         'confidential_center_forbidden'   => 'You do not have permission to access confidential tickets in this service center.',
+        'confidential_cloud_llm_blocked'  => 'External cloud LLMs are blocked for confidential service centers for privacy reasons (local Ollama only).',
+        'rate_limited'                    => 'AI request rate limit reached. Please wait a moment and try again.',
     ],
 
     'pii' => [
-        'email_masked' => '[Email address redacted]',
-        'ip_masked'    => '[IP address redacted]',
-        'phone_masked' => '[Phone number redacted]',
-        'iban_masked'  => '[IBAN redacted]',
+        'email_masked'  => '[Email address redacted]',
+        'ip_masked'     => '[IP address redacted]',
+        'phone_masked'  => '[Phone number redacted]',
+        'iban_masked'   => '[IBAN redacted]',
+        'token_masked'  => '[Token/Secret redacted]',
+        'card_masked'   => '[Card number redacted]',
+        'person_masked' => '[Person redacted]',
     ],
 
     'ticket' => [

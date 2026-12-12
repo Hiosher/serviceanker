@@ -38,14 +38,22 @@ final readonly class MailAdministrationController
 
     public function index(Request $request): void
     {
-        $userId   = (int) (Session::get('user_id') ?? 0);
-        $userRole = (string) (Session::get('role_slug') ?? 'agent');
+        $userId = (int) (Session::get('user_id') ?? 0);
+        if ($userId <= 0) {
+            Response::abort($request, 403, Translator::trans('errors.http.403_message'));
+        }
 
-        $canManageMail     = Session::hasPermission('mail.manage') && $userRole !== 'revisor';
-        $canManageAccounts = Session::hasPermission('mail_account.manage') && $userRole !== 'revisor';
-        $canViewAccounts   = Session::hasPermission('mail_account.view') || $canManageAccounts || $userRole === 'admin';
-        $canViewMonitor    = Session::hasPermission('mail_monitor.view') || $userRole === 'admin';
-        $canManageQueue    = Session::hasPermission('mail_queue.manage') && $userRole !== 'revisor';
+        $userRole = (string) (Session::get('role_slug') ?? 'requester');
+        $baseRole = (string) (Session::get('base_role') ?? $userRole);
+        $isSystemAdmin = ($userRole === 'admin');
+        $isRevisor     = ($userRole === 'revisor' || $baseRole === 'revisor');
+        $isTeamlead    = ($userRole === 'teamlead' || $baseRole === 'teamlead') && !$isSystemAdmin;
+
+        $canManageMail     = Session::hasPermission('mail.manage') && !$isRevisor;
+        $canManageAccounts = Session::hasPermission('mail_account.manage') && !$isRevisor;
+        $canViewAccounts   = Session::hasPermission('mail_account.view') || $canManageAccounts || $isSystemAdmin;
+        $canViewMonitor    = Session::hasPermission('mail_monitor.view') || $isSystemAdmin;
+        $canManageQueue    = Session::hasPermission('mail_queue.manage') && !$isRevisor;
 
         // Bestimme Default-Tab basierend auf Berechtigungen
         $defaultTab = 'overview';
@@ -68,10 +76,13 @@ final readonly class MailAdministrationController
         if (!in_array($activeTab, $validTabs, true)) {
             $activeTab = $defaultTab;
         }
+        if ($activeTab === 'queue' && !$canViewMonitor) {
+            $activeTab = $defaultTab;
+        }
 
-        $canViewTemplates = $canManageMail || $userRole === 'revisor' || $userRole === 'admin';
+        $canViewTemplates = $canManageMail || $isRevisor || $isSystemAdmin;
 
-        // Filter & Scoping für Queue/Ingest
+        // Filter & Scoping für Queue/Ingest inkl. strikter Isolation vertraulicher Service-Center
         $rawStatus          = (string) $request->input('status', '');
         $actionTaken        = (string) $request->input('action', '');
         $search             = trim((string) $request->input('search', '')) ?: null;
@@ -79,16 +90,37 @@ final readonly class MailAdministrationController
         $serviceCenterIdRaw = $request->input('service_center_id');
         $serviceCenterId    = ($serviceCenterIdRaw !== null && $serviceCenterIdRaw !== '') ? (int) $serviceCenterIdRaw : null;
 
-        $allowedCenters = $this->serviceCenterRepository->findAll();
-        if ($userRole === 'teamlead') {
-            $userCenters = $this->serviceCenterRepository->findCentersForUser($userId);
-            if (!empty($userCenters)) {
-                $allowedCenterIds = array_map(static fn($c) => $c->id, $userCenters);
-                if ($serviceCenterId === null || !in_array($serviceCenterId, $allowedCenterIds, true)) {
-                    $serviceCenterId = $userCenters[0]->id;
-                }
-                $allowedCenters = $userCenters;
+        $hasGlobalCenterView = $isSystemAdmin || $isRevisor || Session::hasPermission('service_center.view_all');
+        $allCenters          = $this->serviceCenterRepository->findAll();
+        $userCenters         = $this->serviceCenterRepository->findCentersForUser($userId);
+        $memberCenterIds     = array_values(array_map(static fn($c) => (int) $c->id, $userCenters));
+
+        $allowedServiceCenterIds    = null;
+        $restrictConfidential       = false;
+        $includeUnscopedSystemMails = $isSystemAdmin || $isRevisor;
+
+        if ($isTeamlead && !$hasGlobalCenterView) {
+            // Fail-Closed: Ein Teamlead ohne zugeordnete Service-Center sieht keine fremden Queue-Daten
+            $allowedCenters = $userCenters;
+            $allowedServiceCenterIds = $memberCenterIds;
+            $includeUnscopedSystemMails = false;
+            if ($memberCenterIds === []) {
+                $serviceCenterId = null;
+            } elseif ($serviceCenterId === null || !in_array($serviceCenterId, $memberCenterIds, true)) {
+                $serviceCenterId = $memberCenterIds[0];
             }
+        } elseif (!$hasGlobalCenterView) {
+            $restrictConfidential = true;
+            $allowedCenters = array_values(array_filter(
+                $allCenters,
+                static fn($c): bool => !$c->isConfidential || in_array((int) $c->id, $memberCenterIds, true)
+            ));
+            $visibleIds = array_map(static fn($c): int => (int) $c->id, $allowedCenters);
+            if ($serviceCenterId !== null && !in_array($serviceCenterId, $visibleIds, true)) {
+                $serviceCenterId = null;
+            }
+        } else {
+            $allowedCenters = $allCenters;
         }
 
         $statusEnum = null;
@@ -96,9 +128,18 @@ final readonly class MailAdministrationController
             $statusEnum = \App\Enums\MailQueueStatus::tryFrom($rawStatus);
         }
 
-        $stats          = $this->mailMonitorService->getStats($serviceCenterId);
-        $accounts       = $this->mailAccountRepository->findAll();
-        $serviceCenters = $this->serviceCenterRepository->findAll();
+        $stats = $canViewMonitor
+            ? $this->mailMonitorService->getStats(
+                serviceCenterId:            $serviceCenterId,
+                allowedServiceCenterIds:    $allowedServiceCenterIds,
+                restrictConfidential:       $restrictConfidential,
+                memberServiceCenterIds:     $memberCenterIds,
+                includeUnscopedSystemMails: $includeUnscopedSystemMails,
+            )
+            : new \App\DTOs\MailMonitorStatsDto(0, 0, 0, 0, 0, 0, 0, 0);
+
+        $accounts       = $canViewAccounts ? $this->mailAccountRepository->findAll() : [];
+        $serviceCenters = $hasGlobalCenterView ? $allCenters : $allowedCenters;
         $centerProfiles = $this->mailAdminService->getAllCenterProfiles();
         $globalSettings = $this->mailAdminService->getGlobalSettings();
 
@@ -112,32 +153,50 @@ final readonly class MailAdministrationController
         $ingestLogs = [];
         $totalItems = 0;
 
-        if ($queueSubtab === 'ingest') {
-            $ingestLogs = $this->mailMonitorService->getIngestLogs(
-                actionTaken:     $actionTaken !== '' ? $actionTaken : null,
-                serviceCenterId: $serviceCenterId,
-                search:          $search,
-                limit:           25,
-                offset:          $offset,
-            );
-            $totalItems = $this->mailMonitorService->countIngestLogs(
-                actionTaken:     $actionTaken !== '' ? $actionTaken : null,
-                serviceCenterId: $serviceCenterId,
-                search:          $search,
-            );
-        } else {
-            $queueItems = $this->mailMonitorService->getQueueItems(
-                status:          $statusEnum,
-                serviceCenterId: $serviceCenterId,
-                search:          $search,
-                limit:           25,
-                offset:          $offset,
-            );
-            $totalItems = $this->mailMonitorService->countQueueItems(
-                status:          $statusEnum,
-                serviceCenterId: $serviceCenterId,
-                search:          $search,
-            );
+        if ($canViewMonitor) {
+            if ($queueSubtab === 'ingest') {
+                $ingestLogs = $this->mailMonitorService->getIngestLogs(
+                    actionTaken:                $actionTaken !== '' ? $actionTaken : null,
+                    serviceCenterId:            $serviceCenterId,
+                    search:                     $search,
+                    limit:                      25,
+                    offset:                     $offset,
+                    allowedServiceCenterIds:    $allowedServiceCenterIds,
+                    restrictConfidential:       $restrictConfidential,
+                    memberServiceCenterIds:     $memberCenterIds,
+                    includeUnscopedSystemMails: $includeUnscopedSystemMails,
+                );
+                $totalItems = $this->mailMonitorService->countIngestLogs(
+                    actionTaken:                $actionTaken !== '' ? $actionTaken : null,
+                    serviceCenterId:            $serviceCenterId,
+                    search:                     $search,
+                    allowedServiceCenterIds:    $allowedServiceCenterIds,
+                    restrictConfidential:       $restrictConfidential,
+                    memberServiceCenterIds:     $memberCenterIds,
+                    includeUnscopedSystemMails: $includeUnscopedSystemMails,
+                );
+            } else {
+                $queueItems = $this->mailMonitorService->getQueueItems(
+                    status:                     $statusEnum,
+                    serviceCenterId:            $serviceCenterId,
+                    search:                     $search,
+                    limit:                      25,
+                    offset:                     $offset,
+                    allowedServiceCenterIds:    $allowedServiceCenterIds,
+                    restrictConfidential:       $restrictConfidential,
+                    memberServiceCenterIds:     $memberCenterIds,
+                    includeUnscopedSystemMails: $includeUnscopedSystemMails,
+                );
+                $totalItems = $this->mailMonitorService->countQueueItems(
+                    status:                     $statusEnum,
+                    serviceCenterId:            $serviceCenterId,
+                    search:                     $search,
+                    allowedServiceCenterIds:    $allowedServiceCenterIds,
+                    restrictConfidential:       $restrictConfidential,
+                    memberServiceCenterIds:     $memberCenterIds,
+                    includeUnscopedSystemMails: $includeUnscopedSystemMails,
+                );
+            }
         }
 
         $totalPages = max(1, (int) ceil($totalItems / 25));
@@ -148,7 +207,7 @@ final readonly class MailAdministrationController
             : null;
 
         $allowedCenterIds = array_map(static fn($c) => $c->id, $allowedCenters);
-        if ($templateScopeCenterId !== null && $userRole === 'teamlead' && !in_array($templateScopeCenterId, $allowedCenterIds, true)) {
+        if ($templateScopeCenterId !== null && $isTeamlead && !in_array($templateScopeCenterId, $allowedCenterIds, true)) {
             $templateScopeCenterId = $allowedCenterIds[0] ?? null;
         }
 

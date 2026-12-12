@@ -112,6 +112,27 @@ class ProblemRepository
     }
 
     /**
+     * Explizite Spalten-Allowlist für dynamische Updates (Schutz gegen SQL-Identifier-Injection, LOW-06).
+     */
+    private const ALLOWED_UPDATE_COLUMNS = [
+        'title',
+        'description',
+        'status',
+        'priority',
+        'category',
+        'service_center_id',
+        'assigned_user_id',
+        'root_cause',
+        'workaround',
+        'resolution_notes',
+        'kedb_article_id',
+        'change_id',
+        'resolved_at',
+        'closed_at',
+        'updated_at',
+    ];
+
+    /**
      * @param array<string, mixed> $fields
      */
     public function update(int $id, array $fields, DateTimeImmutable $now): bool
@@ -126,6 +147,9 @@ class ProblemRepository
         $params = [':id' => $id];
 
         foreach ($fields as $col => $val) {
+            if (!in_array($col, self::ALLOWED_UPDATE_COLUMNS, true)) {
+                throw new \InvalidArgumentException("Unzulässige Spalte für Problem-Update: {$col}");
+            }
             $paramName = ':' . $col;
             $sets[] = "`{$col}` = {$paramName}";
             $params[$paramName] = $val;

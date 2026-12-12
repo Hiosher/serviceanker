@@ -614,46 +614,30 @@ final class OllamaClient
         int $timeoutSeconds,
         bool $allowPrivate = false,
     ): array {
+        // CRLF-/NUL-Stripping auf sämtlichen ausgehenden HTTP-Headern inkl. Authorization: Bearer (LOW-07)
+        $headers = array_values(array_map(
+            static fn(string $h): string => str_replace(["\r", "\n", "\0"], '', $h),
+            $headers
+        ));
+
         if ($this->httpTransport !== null) {
             \App\Core\UrlSafetyValidator::assertSafeOutgoingUrl($url, allowPrivate: $allowPrivate, resolveDns: false, contextLabel: 'LLM API-URL');
             return ($this->httpTransport)($method, $url, $headers, $payload, $timeoutSeconds);
         }
 
-        $validatedUrl = \App\Core\UrlSafetyValidator::assertSafeOutgoingUrl($url, allowPrivate: $allowPrivate, resolveDns: true, contextLabel: 'LLM API-URL');
+        $validatedUrl = \App\Core\UrlSafetyValidator::assertSafeOutgoingUrl($url, allowPrivate: $allowPrivate, resolveDns: true, contextLabel: 'LLM API-URL', requireDnsResolution: true);
 
+        // Fail-Closed: Keine unsichere file_get_contents()-Verbindung ohne DNS-Pinning
         if (!function_exists('curl_init')) {
-            // Fallback via file_get_contents wenn kein curl vorhanden (ohne Redirects wegen SSRF-Schutz)
-            $opts = [
-                'http' => [
-                    'method'          => $method,
-                    'header'          => implode("\r\n", $headers),
-                    'content'         => $payload,
-                    'timeout'         => $timeoutSeconds,
-                    'ignore_errors'   => true,
-                    'follow_location' => 0,
-                    'max_redirects'   => 0,
-                ],
-                'ssl' => [
-                    'verify_peer'      => true,
-                    'verify_peer_name' => true,
-                ],
-            ];
-            $ctx = stream_context_create($opts);
-            $body = @file_get_contents($url, false, $ctx, 0, 2 * 1024 * 1024);
-            $code = 0;
-            if (isset($http_response_header) && isset($http_response_header[0]) && preg_match('/HTTP\/\S+\s+(\d+)/', $http_response_header[0], $m)) {
-                $code = (int) $m[1];
-            }
             return [
-                'code'  => $code,
-                'body'  => is_string($body) ? $body : '',
-                'error' => $body === false ? 'Stream connection failed' : null,
+                'code'  => 0,
+                'body'  => '',
+                'error' => 'PHP cURL-Erweiterung (ext-curl) ist für sichere LLM-Verbindungen erforderlich.',
             ];
         }
 
         $ch = curl_init();
         curl_setopt($ch, CURLOPT_URL, $url);
-        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
         curl_setopt($ch, CURLOPT_TIMEOUT, $timeoutSeconds);
         curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, min(2, $timeoutSeconds));
         curl_setopt($ch, CURLOPT_HTTPHEADER, $headers);
@@ -668,11 +652,12 @@ final class OllamaClient
             curl_setopt($ch, CURLOPT_CUSTOMREQUEST, $method);
         }
 
-        $body = curl_exec($ch);
-        $errNo = curl_errno($ch);
-        $errMsg = $errNo !== 0 ? curl_error($ch) : null;
-        $httpCode = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $execResult = \App\Core\UrlSafetyValidator::execCurlBounded($ch, 5 * 1024 * 1024);
         curl_close($ch);
+
+        $body = $execResult['body'];
+        $errMsg = $execResult['error'] !== '' ? $execResult['error'] : null;
+        $httpCode = $execResult['http_code'];
 
         return [
             'code'  => $httpCode,

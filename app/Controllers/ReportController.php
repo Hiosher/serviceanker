@@ -21,7 +21,8 @@ final readonly class ReportController
 
     public function index(Request $request): void
     {
-        $kpis = $this->reportingService->getKpiDashboard();
+        $userId = (int) Session::get('user_id', 0);
+        $kpis = $this->reportingService->getKpiDashboard($userId > 0 ? $userId : null);
 
         View::render('reports/index', [
             'pageTitle'   => Translator::trans('reports.page_title'),
@@ -48,14 +49,19 @@ final readonly class ReportController
             startDate:  $start,
             endDate:    $end,
             userId:     $userId,
+            ipAddress:  $request->ip(),
+            userAgent:  $request->userAgent(),
         );
 
         $document = $this->reportingService->generateExport($dto);
 
+        Response::sendSecurityHeaders();
+        header('Content-Security-Policy: sandbox');
+        header('X-Content-Type-Options: nosniff');
         header('Content-Type: ' . $document->mimeType);
         header('Content-Disposition: attachment; filename="' . $document->filename . '"');
         header('Content-Length: ' . $document->sizeBytes);
-        header('Cache-Control: no-cache, no-store, must-revalidate');
+        header('Cache-Control: private, no-transform, no-cache, no-store, must-revalidate');
         header('Pragma: no-cache');
         header('Expires: 0');
 

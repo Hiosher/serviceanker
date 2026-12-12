@@ -72,23 +72,24 @@ Gesetzt in `public/.htaccess`, `docker/apache-security.conf` und `app/Core/Respo
 | `session.use_strict_mode`, `use_only_cookies`, `use_trans_sid=0` | Kein Session-Fixation über URL/fremde IDs |
 | `session.cookie_httponly`, `cookie_samesite=Strict` | Cookie-Schutz, strikte Session-Sicherheit |
 | `max_execution_time=30`, `max_input_time=30`, `max_input_vars=2000`, `memory_limit=256M`, `max_file_uploads=10` | Ressourcenlimits |
-| `zend.assertions = -1` | Keine Assertions in Produktion |
+| `zend.assertions = -1`, `zend.exception_ignore_args = On` | Keine Assertions und keine Funktionsargumente in Exception-Stacktraces in Produktion |
+| `imap.enable_insecure_rsh = Off` | Deaktiviert unsicheres IMAP-rsh/ssh-Tunneling auf PHP-Ebene |
 
-Das `secure`-Flag des Session-Cookies setzt `app/Core/Session.php` abhängig von HTTPS, `APP_URL=https://…` oder `X-Forwarded-Proto: https` – Letzteres (ebenso wie in `app/Core/Request::isSecure()`) jedoch ausschließlich, wenn `REMOTE_ADDR` in `TRUSTED_PROXIES` (IPs/CIDR-Netze über `UrlSafetyValidator::ipMatchesAllowlist()`) gelistet ist.
+Das `secure`-Flag des Session-Cookies setzt `app/Core/Session.php` abhängig von HTTPS, `APP_URL=https://…` oder `X-Forwarded-Proto: https` – Letzteres (ebenso wie `Request::isSecure()` und die Auflösung der realen Client-IP über den rechten nicht-vertrauenswürdigen Hop in `X-Forwarded-For`) jedoch ausschließlich, wenn `REMOTE_ADDR` in `TRUSTED_PROXIES` (IPs/CIDR-Netze über `UrlSafetyValidator::ipMatchesAllowlist()`) gelistet ist. Zusätzlich erzwingt `AuthMiddleware` serverseitige Idle- (`SESSION_IDLE_TIMEOUT`, Standard 60 Min., ohne Verlängerung durch Hintergrund-Polls) und Absolute-Session-Timeouts (`SESSION_ABSOLUTE_TIMEOUT`, Standard 12 Std.), prüft `RevisorReadOnlyMiddleware::enforce()` unmittelbar nach dem Live-DB-Rollensync und verhindert `public/index.php` das Anlegen von Session-Dateien für zustandslose APIs (`/api/v1/*`, `/api/scim/*`) sowie unauthentifizierte 404-Anfragen. `App\Core\RateLimiter` begrenzt zusätzlich Anmelde-, MFA-, Passwort-Reset- und KI-Anfragen per Sliding-Window.
 
 > [!WARNING]
-> `allow_url_fopen=Off` schaltet die `file_get_contents($url)`-Fallbacks in `OllamaClient` und `WebhookQueueService` ab. Diese greifen nur ohne cURL, und cURL ist im Image enthalten. Passt ein Feature nicht zu `open_basedir`, muss die Zeile in `docker/php-security.ini` erweitert werden.
+> `allow_url_fopen=Off` unterbindet direkte URL-Wrapper; sämtliche ausgehenden HTTP-Verbindungen in `OllamaClient` und `WebhookQueueService` nutzen ausschließlich gehärtetes cURL mit `UrlSafetyValidator` (DNS-Pinning, `execCurlBounded()`, keine `file_get_contents()`-Fallbacks). Passt ein Feature nicht zu `open_basedir`, muss die Zeile in `docker/php-security.ini` erweitert werden.
 
 ---
 
 ## 3. Docker-Image
 
 - Das Image enthält kein `git` und kein `unzip` mehr, damit weniger Werkzeuge für Angreifer verfügbar sind.
-- Der Anwendungscode wird ins Image kopiert (`COPY --chown=root:www-data`). Er gehört root und ist für `www-data` nur lesbar (`u=rwX,g=rX,o=`).
-- Schreibbar ist ausschließlich `storage/` (Owner `www-data`, Modus `770`).
+- Der Anwendungscode, `/usr/local/etc/php/conf.d/serviceanker.ini` (`display_errors = ${DISPLAY_ERRORS}` ohne Laufzeit-`sed`) und `/usr/local/bin/serviceanker-entrypoint.sh` gehören `root` und sind für `www-data` ausschließlich les- bzw. ausführbar (`u=rwX,g=rX,o=` bzw. `644`/`755`).
+- Schreibbar ist ausschließlich `storage/` (Owner `www-data`, Modus `770`; `storage/ssl/` wird beim Start strikt auf `700` und enthaltene Zertifikate/Keys auf `600` beschränkt).
 - Der Container läuft standardmäßig vollständig als Nicht-Root-Benutzer (`USER www-data`). Apache lauscht auf Port `8080` (kein `NET_BIND_SERVICE` erforderlich).
-- `.dockerignore` hält `.env`, `.git`, `docs/`, `tests/` und Laufzeitdaten aus dem Image.
-- Der Entrypoint bricht in `APP_ENV=production` hart mit Exit-Code `1` ab, wenn Standard-/leere Datenbankpasswörter (`secret_password`, `root_secret`, leer) oder kein `APP_KEY` gesetzt sind, und überspringt `chown`-Aufrufe im unprivilegierten Modus. Ebenso verweigern `Database::createConnection()`, `cli/seed_irm.php` und `database/seeds/seed.php` im Produktionsmodus Standard- oder leere DB-Passwörter per `RuntimeException`/Exit `1`.
+- `.dockerignore` hält `.env`, `.git`, `docs/`, `tests/`, `.agents/`, `storage/install/*`, `storage/procurement_attachments/*`, `storage/appearance/*`, `*.sqlite`/`*.db`, `*.crt`/`*.p12`/`*.pfx` und Laufzeitdaten aus dem Image.
+- Der Entrypoint bricht außerhalb expliziter Dev-/Test-Modi (`local`, `dev`, `development`, `testing`) fail-closed mit Exit-Code `1` ab, wenn Standard-/leere Datenbankpasswörter (`secret_password`, `root_secret`, leer) oder kein `APP_KEY` gesetzt sind, liest `DB_HOST`/`DB_PORT` im Socket-Check über `getenv()` ohne Shell-Interpolation und überspringt `chown`-Aufrufe im unprivilegierten Modus. Ebenso verweigern `Database::createConnection()`, `cli/seed_irm.php` und `database/seeds/seed.php` im Produktionsmodus Standard- oder leere DB-Passwörter per `RuntimeException`/Exit `1`.
 - Das Basis-Image regelmäßig neu bauen (`docker compose build --pull --no-cache`) und scannen, z. B. mit Trivy.
 
 ---
@@ -99,11 +100,13 @@ Das `secure`-Flag des Session-Cookies setzt `app/Core/Session.php` abhängig von
 
 | Maßnahme | Wirkung |
 |---|---|
-| `cap_drop: ALL` | Vollständiger Entzug aller Linux-Capabilities inkl. Leerung des Bounding-Sets (verhindert Privilegieneskalation über `setuid`-Binaries und bleibt kompatibel mit dem AppArmor-Profilübergang `runc -> docker-default` unter Ubuntu 24.04+/26.04) |
-| `pids_limit: 256` | Schutz gegen Fork-Bombs |
-| `DB_PASSWORD`, `DB_ROOT_PASSWORD` in `.env` + Entrypoint-Check | Für lokale Entwicklungs-Starts greift `docker-compose.yml` auf Dev-Defaults zurück; in `APP_ENV=production` brechen Container-Entrypoint, `Database::createConnection()` und Seeder bei Standard- oder leeren Passwörtern sowie fehlendem `APP_KEY` strikt mit Fehler ab |
+| `cap_drop: ALL` & `security_opt: no-new-privileges:true` | Vollständiger Entzug aller Linux-Capabilities (inkl. Bounding-Set) und Blockade von Privilegienerweiterungen (`setuid`/`setgid`) auf allen Services (`app`, `worker`, `db`, `mailpit`) |
+| `pids_limit: 256` & `mem_limit` | Schutz gegen Fork-Bombs und Speichererschöpfung (inkl. `db` mit `1g` Limit und minimalen MySQL-Capabilities) |
+| `DB_PASSWORD`, `DB_ROOT_PASSWORD` in `.env` + Entrypoint-Check & `MYSQL_PWD`-Healthcheck | Unabhängige kryptografische Passwörter (`deploy.sh`/`deploy.ps1`); in `APP_ENV=production` brechen Entrypoint, `Database::createConnection()` und Seeder bei Standard- oder leeren Passwörtern sowie fehlendem `APP_KEY` strikt ab; der DB-Healthcheck nutzt `MYSQL_PWD` statt CLI-`-p`-Argumenten |
 | Datenbank-Port an `127.0.0.1` gebunden (`DB_BIND_IP`) | DB nicht von außen erreichbar |
-| Mailpit nur im Profil `dev` & gepinnt (`v1.22`) | Kein Mailpit in Produktion; reproduzierbare Builds ohne Breaking Changes |
+| Mailpit nur im Profil `dev`, an `127.0.0.1` gebunden & gepinnt (`v1.22.3`) | Kein Mailpit in Produktion; auch im Dev-Modus nur lokal erreichbar |
+| Begrenztes `tmpfs` (`docker-compose.prod.yml`) | `/tmp:rw,noexec,nosuid,nodev,size=64m` (`app`) bzw. `size=32m` (`worker`) verhindert Speicher-/Inode-DoS |
+| Harmonisierte Security-Header & `Header setifempty` | Einheitliches `X-Frame-Options: DENY` und `frame-ancestors 'none'` über PHP (`Response`), Apache (`.htaccess`/`apache-security.conf` via `Header setifempty`, bewahrt `CSP: sandbox` bei Downloads) und IIS (`web.config`) |
 | Healthcheck für die App | Erkennt ausgefallene Container (Port 8080 `/login`) |
 
 ### Produktion (`docker-compose.prod.yml`)
@@ -112,7 +115,7 @@ Das `secure`-Flag des Session-Cookies setzt `app/Core/Session.php` abhängig von
 docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
 ```
 
-Voraussetzung ist Docker Compose ab Version 2.24 (wegen `!override` und `!reset`).
+Die Deployment-Skripte `deploy.sh` und `deploy.ps1` aktivieren `docker-compose.prod.yml` bei Auswahl des Produktivbetriebs automatisch (und übergeben MySQL-Passwörter ausschließlich über `MYSQL_PWD`/Stdin statt per `-p` auf der Kommandozeile). Voraussetzung ist Docker Compose ab Version 2.24 (wegen `!override` und `!reset`).
 
 | Maßnahme | Wirkung |
 |---|---|
@@ -191,7 +194,9 @@ DB_AUDIT_READONLY_PASSWORD=StarkesAuditorPasswort123!
 - [ ] RDBMS-Privilegientrennung (F-030) über `php bin/generate_db_grants.php` generieren und in der Datenbank ausführen.
 - [ ] `DB_MIGRATION_USERNAME` und `DB_MIGRATION_PASSWORD` in `.env` hinterlegen und `bin/migrate.php` testen.
 - [ ] `APP_ENV=production`, `APP_DEBUG=false`, `DISPLAY_ERRORS=Off`, `COMPOSE_PROFILES` leer.
-- [ ] Reverse Proxy (Traefik, Caddy oder nginx) mit TLS vorschalten, `X-Forwarded-Proto` setzen und Proxy-IP bzw. Subnetz zwingend in `TRUSTED_PROXIES` eintragen. `APP_URL=https://…` setzen, damit das `secure`-Cookie-Flag greift.
+- [ ] Reverse Proxy (Traefik, Caddy oder nginx) mit TLS vorschalten, `X-Forwarded-Proto` sowie `X-Forwarded-For` setzen und Proxy-IP bzw. Subnetz zwingend in `TRUSTED_PROXIES` eintragen. `APP_URL=https://…` und bei Bedarf `TRUSTED_HOSTS` sowie `SESSION_IDLE_TIMEOUT`/`SESSION_ABSOLUTE_TIMEOUT` konfigurieren.
+- [ ] Produktive Datenbank-TLS-Parameter prüfen (`DB_TRUST_SERVER_CERTIFICATE=false` für MSSQL, `DB_SSL_MODE=require` oder `verify-full` für PostgreSQL, optional `DB_SSL_CA` für MySQL/MariaDB).
+- [ ] Bei aktiviertem KI-Modul sicherstellen, dass vertrauliche Service-Center ausschließlich mit lokalem Ollama betrieben werden (externe Cloud-LLMs werden für vertrauliche Center automatisch blockiert; bei nicht-vertraulichen Centern maskiert `AiPromptSanitizer` zusätzlich IPv6, Tokens, Karten und Personennamen und schließt interne Notizen aus).
 - [ ] HTTPS-Erzwingung und HSTS in den Systemeinstellungen aktivieren, sobald TLS stabil läuft.
 - [ ] Für ausgehende Webhooks/Konnektoren in On-Premise-Netzen `ALLOW_PRIVATE_NETWORK_URLS=false` belassen und interne Ziele gezielt über `PRIVATE_NETWORK_ALLOWLIST` freigeben (Cloud-Metadaten bleiben immer blockiert).
 - [ ] Für jeden aktiven externen CMDB-Connector ein verschlüsseltes Webhook-Secret (`webhook_secret_encrypted`) hinterlegen (`POST /api/cmdb/external/webhook` prüft HMAC-SHA256 / Bearer).
@@ -250,7 +255,21 @@ Wenn ServiceAnker öffentlich als Evaluierungs- oder Demo-Instanz (z. B. `demo.s
 
 ---
 
-## 9. Offene Punkte & Roadmap
+## 9. Anwendungs-, Identitäts- & Transport-Invarianten (Security-Audit Phase 1 & 2)
+
+Über die Container- und Webserver-Härtung hinaus erzwingt ServiceAnker im Anwendungskern folgende produktive Sicherheitsinvarianten:
+
+| Bereich | Produktive Sicherheitsinvariante |
+|---|---|
+| **Fail-Closed Kryptografie & DB** | `Crypto`, `Database::createConnection()`, Seeder (`database/seeds/seed.php`, `cli/seed_irm.php`) und Container-Entrypoint verweigern fehlende `APP_KEY`- oder Standard-Passwörter einheitlich außerhalb expliziter Dev-/Test-Umgebungen (`local`, `dev`, `development`, `testing`). Entschlüsselungsfehler in LLM-, Webhook- und i-doit-Konnektoren schlagen strikt fail-closed fehl (kein Klartext-/Chiffretext-Fallback). |
+| **Anti-Credential-Rebinding** | Gespeicherte Secrets für OIDC, LDAP und E-Mail-Postfächer werden bei Host-, Port-, Client-ID-, Bind-DN-, CA- oder TLS-Downgrade-Änderungen verworfen bzw. blockiert; OAuth-Token-Caches werden bei Client-/Secret-Wechsel geleert. |
+| **OIDC & MFA** | OIDC erzwingt außerhalb Dev/Test strikt `https://`, bindet JWKs an `alg` und EC-Kurve (`ES256`/`P-256`, `ES384`/`P-384`, `ES512`/`P-521`), übernimmt UserInfo nur bei exaktem `sub`-Treffer (OIDC Core 5.3.2) und verschlüsselt das `SERVICEANKER_OIDC_TX`-Cookie per AES-256-GCM. MFA-Resets privilegierter Konten erfordern einen aktiven Systemadministrator; TOTP-Setup-Codes sind sofort gegen Replay gesperrt. |
+| **Ausgehender Transport & SSRF** | Ausgehende HTTP-Clients nutzen ausschließlich cURL mit DNS-Auflösungspflicht (`requireDnsResolution: true`), IP-Pinning (`CURLOPT_RESOLVE`), Redirect-Sperre und Antwortgrößen-Obergrenzen (`UrlSafetyValidator::execCurlBounded()`). `ImapIngestService` nutzt `/validate-cert` + Flag-Allowlist; `SmtpClient` erzwingt explizit TLS 1.2+/1.3 mit Zertifikatsprüfung; `Database::buildDsnAndOptions()` prüft `ssl_mode`, `host` und `database` strikt. |
+| **4AP, Rollen & Vertrauliche Center** | `User::$roleSlug` trennt System-Admin (`roles.slug === 'admin'`) strikt von `base_role`; SCIM/LDAP/OIDC können keine 4AP-Rollen automatisch vergeben; 4AP-Übergänge laufen atomar (`WHERE status = 'pending'`). Vertrauliche Service-Center (`is_confidential = 1`) sind fail-closed über Tickets, Changes, Problems, Beschaffung, CMDB, Status-Broadcasts, Mail-Monitor, KI-Zusammenfassungen und KPI-Reporting isoliert. |
+
+---
+
+## 10. Offene Punkte & Roadmap
 
 - [x] **Eliminierung von Inline-JS & Strikte Script-CSP:** Vollständig umgesetzt über alle PHP-Views (`0` `<script>`, `0` `<style>`, `0` `on*=`-Handler; automatisiert geprüft durch Check 11 & 12 in `bin/verify_docs.php`). Bestehende Legacy-`style="..."`-Attribute werden sukzessive abgebaut, bis `style-src 'unsafe-inline'` ebenfalls entfallen kann.
 - **Web Application Firewall (WAF):** ModSecurity / OWASP Core Rule Set bzw. Coraza WAF sollte am **Reverse Proxy** (Caddy/Nginx) implementiert werden, um den Anwendungscontainer schlank zu halten.

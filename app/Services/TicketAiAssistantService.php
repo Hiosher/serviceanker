@@ -13,6 +13,7 @@ use App\DTOs\AiSummaryResponseDto;
 use App\DTOs\AiTriageResponseDto;
 use App\DTOs\RecordAuditLogDto;
 use App\Enums\AiTask;
+use App\Enums\LlmProvider;
 use App\Enums\Priority;
 use App\Enums\SystemModule;
 use App\Enums\TicketType;
@@ -43,6 +44,11 @@ use Throwable;
  */
 final readonly class TicketAiAssistantService
 {
+    private const MAX_DESCRIPTION_CHARS = 4000;
+    private const MAX_HISTORY_CHARS     = 12000;
+    private const MAX_CUSTOM_NOTE_CHARS = 1000;
+    private const MAX_COMMENTS_COUNT    = 30;
+
     public function __construct(
         private AiConfigurationService $aiConfigService,
         private TicketRepository $ticketRepository,
@@ -130,15 +136,54 @@ final readonly class TicketAiAssistantService
 
     /**
      * Maskiert personenbezogene Daten (PII) und neutralisiert XML-Delimiter vor der Übergabe an das Sprachmodell (Leitplanke 2 & 4).
+     *
+     * @param list<string> $redactNames Optional: bekannte Personennamen zur Redaktion bei Cloud-LLMs (HIGH-06).
      */
-    public function sanitizeContext(string $text, ?string $locale = null): string
+    public function sanitizeContext(string $text, ?string $locale = null, array $redactNames = []): string
     {
         return AiPromptSanitizer::sanitizeUntrustedInput(
             text:            $text,
             locale:          $locale ?? LocaleContext::current(),
             maskPii:         true,
             stripAllXmlTags: true,
+            redactNames:     $redactNames,
         );
+    }
+
+    /**
+     * Prüft, ob für ein vertrauliches Service-Center der Versand an ein externes Cloud-LLM blockiert werden muss (HIGH-06).
+     */
+    private function isExternalCloudBlockedForTicket(Ticket $ticket, LlmProvider $provider): bool
+    {
+        if ($provider === LlmProvider::OLLAMA || $ticket->serviceCenterId <= 0) {
+            return false;
+        }
+
+        $center = $this->serviceCenterRepository->findById($ticket->serviceCenterId);
+        return $center !== null && $center->isConfidential;
+    }
+
+    /**
+     * Sammelt bekannte Klartextnamen eines Tickets (Melder, Bearbeiter, Kommentar-Autoren) zur Cloud-LLM-Redaktion.
+     *
+     * @param list<\App\Models\TicketComment> $comments
+     * @return list<string>
+     */
+    private function collectKnownPersonNames(Ticket $ticket, array $comments = []): array
+    {
+        $names = [];
+        if (trim($ticket->requesterName) !== '') {
+            $names[] = $ticket->requesterName;
+        }
+        if ($ticket->assignedAgentName !== null && trim($ticket->assignedAgentName) !== '') {
+            $names[] = $ticket->assignedAgentName;
+        }
+        foreach ($comments as $comment) {
+            if (trim($comment->authorName) !== '') {
+                $names[] = $comment->authorName;
+            }
+        }
+        return array_values(array_unique($names));
     }
 
     /**
@@ -175,22 +220,43 @@ final readonly class TicketAiAssistantService
         }
         $this->assertActorCanAccessTicket($ticket, $actorUserId);
 
-        // Für externe Antwortentwürfe niemals interne Agenten-Notizen einbeziehen
+        $global = $this->aiConfigService->getGlobalConfig();
+        $endpoint = AiConfigurationService::resolveEndpointForTask($taskConfig, $global);
+        if ($this->isExternalCloudBlockedForTicket($ticket, $endpoint['provider'])) {
+            return new AiReplySuggestionResponseDto(
+                success:       false,
+                suggestedText: '',
+                error:         Translator::trans('ai.errors.confidential_cloud_llm_blocked', [], $effectiveLocale)
+            );
+        }
+
+        $isExternalCloud = $endpoint['provider'] !== LlmProvider::OLLAMA;
+
+        // Für externe Antwortentwürfe niemals interne Agenten-Notizen einbeziehen; striktes Kommentar-/Zeichenbudget (MED-15)
         $comments = $this->ticketRepository->findCommentsByTicketId($ticket->id, false);
+        if (count($comments) > self::MAX_COMMENTS_COUNT) {
+            $comments = array_slice($comments, -self::MAX_COMMENTS_COUNT);
+        }
+        $redactNames = $isExternalCloud ? $this->collectKnownPersonNames($ticket, $comments) : [];
+
         $historyLines = [];
         foreach ($comments as $c) {
-            $safeAuthorName = trim($this->sanitizeContext($c->authorName, $effectiveLocale));
-            if ($c->authorRole->isStaff()) {
-                $author = Translator::trans('ai.ticket.support_author_prefix', ['name' => $safeAuthorName], $effectiveLocale);
-            } elseif ($c->isEmail) {
-                $author = Translator::trans('ai.ticket.requester_email_author', [], $effectiveLocale);
+            if ($isExternalCloud) {
+                $author = $c->authorRole->isStaff() ? 'Agent' : 'Requester';
             } else {
-                $author = Translator::trans('ai.ticket.requester_stream_prefix', ['name' => $safeAuthorName], $effectiveLocale);
+                $safeAuthorName = trim($this->sanitizeContext($c->authorName, $effectiveLocale));
+                if ($c->authorRole->isStaff()) {
+                    $author = Translator::trans('ai.ticket.support_author_prefix', ['name' => $safeAuthorName], $effectiveLocale);
+                } elseif ($c->isEmail) {
+                    $author = Translator::trans('ai.ticket.requester_email_author', [], $effectiveLocale);
+                } else {
+                    $author = Translator::trans('ai.ticket.requester_stream_prefix', ['name' => $safeAuthorName], $effectiveLocale);
+                }
             }
-            $body = $this->sanitizeContext($c->body, $effectiveLocale);
+            $body = $this->sanitizeContext($c->body, $effectiveLocale, $redactNames);
             $historyLines[] = "[{$author}]: {$body}";
         }
-        $historyText = implode("\n\n", $historyLines);
+        $historyText = AiPromptSanitizer::truncateBudget(implode("\n\n", $historyLines), self::MAX_HISTORY_CHARS);
 
         $presetKey = match ($dto->intentPreset) {
             'solution', 'inquiry', 'status_update' => $dto->intentPreset,
@@ -198,17 +264,25 @@ final readonly class TicketAiAssistantService
         };
         $presetInstructions = Translator::trans('ai.ticket.reply_preset.' . $presetKey, [], $effectiveLocale);
 
+        $customNoteXml = '';
         if ($dto->customNote !== null && trim($dto->customNote) !== '') {
-            $presetInstructions .= "\n" . Translator::trans('ai.ticket.reply_custom_note', [
-                'note' => $this->sanitizeContext(trim($dto->customNote), $effectiveLocale),
-            ], $effectiveLocale);
+            $boundedNote = AiPromptSanitizer::truncateBudget(trim($dto->customNote), self::MAX_CUSTOM_NOTE_CHARS);
+            $safeNote = $this->sanitizeContext($boundedNote, $effectiveLocale, $redactNames);
+            // Delimiter-Isolation für Bearbeiter-Hinweis gegen indirekte Prompt-Injection (MED-15)
+            $customNoteXml = "\n<agent_guidance>" . $safeNote . "</agent_guidance>";
         }
 
         $languageName = AiConfigurationService::resolveLanguageName($effectiveLocale);
         $resolutionXml = '';
         if ($ticket->resolutionSummary !== null && trim($ticket->resolutionSummary) !== '') {
-            $resolutionXml = '<resolution_summary>' . $this->sanitizeContext($ticket->resolutionSummary, $effectiveLocale) . "</resolution_summary>\n";
+            $boundedRes = AiPromptSanitizer::truncateBudget($ticket->resolutionSummary, self::MAX_DESCRIPTION_CHARS);
+            $resolutionXml = '<resolution_summary>' . $this->sanitizeContext($boundedRes, $effectiveLocale, $redactNames) . "</resolution_summary>\n";
         }
+
+        $customerNamePrompt = $isExternalCloud
+            ? '[Requester]'
+            : $this->sanitizeContext($ticket->requesterName, $effectiveLocale);
+        $boundedDescription = AiPromptSanitizer::truncateBudget($ticket->description, self::MAX_DESCRIPTION_CHARS);
 
         // Delimiter-Isolation gegen Prompt-Injection (Leitplanke 4):
         // Nur unvertrauenswürdige Ticketdaten liegen in <ticket_context>; die vertrauenswürdige Bearbeiter-Aufgabe
@@ -216,19 +290,17 @@ final readonly class TicketAiAssistantService
         $userPrompt = "<ticket_context>\n"
             . "<ticket_number>" . $this->sanitizeContext($ticket->ticketNumber, $effectiveLocale) . "</ticket_number>\n"
             . "<ticket_status>" . $this->sanitizeContext($ticket->status->label($effectiveLocale), $effectiveLocale) . "</ticket_status>\n"
-            . "<ticket_title>" . $this->sanitizeContext($ticket->title, $effectiveLocale) . "</ticket_title>\n"
-            . "<customer_name>" . $this->sanitizeContext($ticket->requesterName, $effectiveLocale) . "</customer_name>\n"
-            . "<initial_description>" . $this->sanitizeContext($ticket->description, $effectiveLocale) . "</initial_description>\n"
+            . "<ticket_title>" . $this->sanitizeContext($ticket->title, $effectiveLocale, $redactNames) . "</ticket_title>\n"
+            . "<customer_name>" . $customerNamePrompt . "</customer_name>\n"
+            . "<initial_description>" . $this->sanitizeContext($boundedDescription, $effectiveLocale, $redactNames) . "</initial_description>\n"
             . $resolutionXml
             . "<conversation_history>\n" . ($historyText !== '' ? $historyText : Translator::trans('ai.ticket.no_previous_comments', [], $effectiveLocale)) . "\n</conversation_history>\n"
             . "</ticket_context>\n\n"
             . Translator::trans('ai.ticket.reply_task_header', [], $effectiveLocale) . "\n"
-            . $presetInstructions . "\n"
+            . $presetInstructions . $customNoteXml . "\n"
             . Translator::trans('ai.ticket.reply_output_cue', ['language' => $languageName], $effectiveLocale);
 
         $systemPrompt = AiConfigurationService::resolveEffectiveSystemPrompt($taskConfig->systemPrompt, AiTask::TICKET_REPLY, $effectiveLocale);
-        $global = $this->aiConfigService->getGlobalConfig();
-        $endpoint = AiConfigurationService::resolveEndpointForTask($taskConfig, $global);
 
         $res = $this->llmClient->executePrompt(
             apiUrl:         $endpoint['apiUrl'],
@@ -295,7 +367,8 @@ final readonly class TicketAiAssistantService
                 error:   Translator::trans('ai.errors.ticket_not_found', [], $effectiveLocale)
             );
         }
-        $this->assertActorCanAccessTicket($ticket, $actorUserId);
+        // Zusammenfassung liest interne Bearbeiternotizen ein -> erfordert Staff-Rolle + Center-Mitgliedschaft bei vertraulichen Centern
+        $this->assertActorCanAccessTicket($ticket, $actorUserId, true);
 
         // Caching-Prüfung (sofern nicht explizit neu angefordert und Cache keinen defekten Prompt-Echo-Eintrag enthält)
         $isOutdated = false;
@@ -330,38 +403,62 @@ final readonly class TicketAiAssistantService
             );
         }
 
-        $comments = $this->ticketRepository->findCommentsByTicketId($ticket->id, true);
-        $safeRequesterName = trim($this->sanitizeContext($ticket->requesterName, $effectiveLocale));
-        $stream = [];
-        $stream[] = Translator::trans('ai.ticket.requester_stream_prefix', ['name' => $safeRequesterName], $effectiveLocale)
-            . ': ' . $this->sanitizeContext($ticket->description, $effectiveLocale);
-        foreach ($comments as $c) {
-            $safeAuthor = trim($this->sanitizeContext($c->authorName, $effectiveLocale));
-            $authorLabel = $c->authorRole->isStaff()
-                ? Translator::trans('ai.ticket.support_author_prefix', ['name' => $safeAuthor], $effectiveLocale)
-                : $safeAuthor;
-            $stream[] = "[{$authorLabel}]: " . $this->sanitizeContext($c->body, $effectiveLocale);
+        $global = $this->aiConfigService->getGlobalConfig();
+        $endpoint = AiConfigurationService::resolveEndpointForTask($taskConfig, $global);
+        if ($this->isExternalCloudBlockedForTicket($ticket, $endpoint['provider'])) {
+            return new AiSummaryResponseDto(
+                success: false,
+                summary: '',
+                error:   Translator::trans('ai.errors.confidential_cloud_llm_blocked', [], $effectiveLocale)
+            );
         }
+
+        $isExternalCloud = $endpoint['provider'] !== LlmProvider::OLLAMA;
+        // Interne Bearbeiternotizen niemals an externe Cloud-LLMs übermitteln (HIGH-06)
+        $comments = $this->ticketRepository->findCommentsByTicketId($ticket->id, !$isExternalCloud);
+        if (count($comments) > self::MAX_COMMENTS_COUNT) {
+            $comments = array_slice($comments, -self::MAX_COMMENTS_COUNT);
+        }
+        $redactNames = $isExternalCloud ? $this->collectKnownPersonNames($ticket, $comments) : [];
+
+        $safeRequesterName = $isExternalCloud
+            ? '[Requester]'
+            : trim($this->sanitizeContext($ticket->requesterName, $effectiveLocale));
+        $boundedDesc = AiPromptSanitizer::truncateBudget($ticket->description, self::MAX_DESCRIPTION_CHARS);
+        $stream = [];
+        $stream[] = ($isExternalCloud ? '[Requester]' : Translator::trans('ai.ticket.requester_stream_prefix', ['name' => $safeRequesterName], $effectiveLocale))
+            . ': ' . $this->sanitizeContext($boundedDesc, $effectiveLocale, $redactNames);
+        foreach ($comments as $c) {
+            if ($isExternalCloud) {
+                $authorLabel = $c->authorRole->isStaff() ? 'Agent' : 'Requester';
+            } else {
+                $safeAuthor = trim($this->sanitizeContext($c->authorName, $effectiveLocale));
+                $authorLabel = $c->authorRole->isStaff()
+                    ? Translator::trans('ai.ticket.support_author_prefix', ['name' => $safeAuthor], $effectiveLocale)
+                    : $safeAuthor;
+            }
+            $stream[] = "[{$authorLabel}]: " . $this->sanitizeContext($c->body, $effectiveLocale, $redactNames);
+        }
+        $streamText = AiPromptSanitizer::truncateBudget(implode("\n---\n", $stream), self::MAX_HISTORY_CHARS);
 
         $languageName = AiConfigurationService::resolveLanguageName($effectiveLocale);
         $resolutionXml = '';
         if ($ticket->resolutionSummary !== null && trim($ticket->resolutionSummary) !== '') {
-            $resolutionXml = '<resolution_summary>' . $this->sanitizeContext($ticket->resolutionSummary, $effectiveLocale) . "</resolution_summary>\n";
+            $boundedRes = AiPromptSanitizer::truncateBudget($ticket->resolutionSummary, self::MAX_DESCRIPTION_CHARS);
+            $resolutionXml = '<resolution_summary>' . $this->sanitizeContext($boundedRes, $effectiveLocale, $redactNames) . "</resolution_summary>\n";
         }
 
         $userPrompt = Translator::trans('ai.ticket.summary_intro', ['language' => $languageName], $effectiveLocale) . "\n\n"
             . "<ticket_stream>\n"
             . "<ticket_number>" . $this->sanitizeContext($ticket->ticketNumber, $effectiveLocale) . "</ticket_number>\n"
             . "<ticket_status>" . $this->sanitizeContext($ticket->status->label($effectiveLocale), $effectiveLocale) . "</ticket_status>\n"
-            . "<ticket_title>" . $this->sanitizeContext($ticket->title, $effectiveLocale) . "</ticket_title>\n"
+            . "<ticket_title>" . $this->sanitizeContext($ticket->title, $effectiveLocale, $redactNames) . "</ticket_title>\n"
             . $resolutionXml
-            . implode("\n---\n", $stream) . "\n"
+            . $streamText . "\n"
             . "</ticket_stream>\n\n"
             . Translator::trans('ai.ticket.summary_output_cue', ['language' => $languageName], $effectiveLocale);
 
         $systemPrompt = AiConfigurationService::resolveEffectiveSystemPrompt($taskConfig->systemPrompt, AiTask::TICKET_SUMMARY, $effectiveLocale);
-        $global = $this->aiConfigService->getGlobalConfig();
-        $endpoint = AiConfigurationService::resolveEndpointForTask($taskConfig, $global);
 
         $res = $this->llmClient->executePrompt(
             apiUrl:         $endpoint['apiUrl'],
@@ -449,16 +546,26 @@ final readonly class TicketAiAssistantService
         }
         $this->assertActorCanAccessTicket($ticket, $actorUserId);
 
+        $global = $this->aiConfigService->getGlobalConfig();
+        $endpoint = AiConfigurationService::resolveEndpointForTask($taskConfig, $global);
+        if ($this->isExternalCloudBlockedForTicket($ticket, $endpoint['provider'])) {
+            return new AiTriageResponseDto(
+                success: false,
+                error:   Translator::trans('ai.errors.confidential_cloud_llm_blocked', [], $effectiveLocale)
+            );
+        }
+
+        $redactNames = $endpoint['provider'] !== LlmProvider::OLLAMA ? $this->collectKnownPersonNames($ticket) : [];
+        $boundedDesc = AiPromptSanitizer::truncateBudget($ticket->description, self::MAX_DESCRIPTION_CHARS);
+
         $userPrompt = "<ticket_data>\n"
-            . "<title>" . $this->sanitizeContext($ticket->title, $effectiveLocale) . "</title>\n"
-            . "<description>" . $this->sanitizeContext($ticket->description, $effectiveLocale) . "</description>\n"
+            . "<title>" . $this->sanitizeContext($ticket->title, $effectiveLocale, $redactNames) . "</title>\n"
+            . "<description>" . $this->sanitizeContext($boundedDesc, $effectiveLocale, $redactNames) . "</description>\n"
             . "<current_category>" . $this->sanitizeContext($ticket->category, $effectiveLocale) . "</current_category>\n"
             . "</ticket_data>\n\n"
             . Translator::trans('ai.ticket.triage_output_cue', [], $effectiveLocale);
 
         $systemPrompt = AiConfigurationService::resolveEffectiveSystemPrompt($taskConfig->systemPrompt, AiTask::TICKET_TRIAGE, $effectiveLocale);
-        $global = $this->aiConfigService->getGlobalConfig();
-        $endpoint = AiConfigurationService::resolveEndpointForTask($taskConfig, $global);
 
         $res = $this->llmClient->executePrompt(
             apiUrl:         $endpoint['apiUrl'],
@@ -637,18 +744,29 @@ final readonly class TicketAiAssistantService
             );
         }
 
+        $global = $this->aiConfigService->getGlobalConfig();
+        $endpoint = AiConfigurationService::resolveEndpointForTask($taskConfig, $global);
+        if ($this->isExternalCloudBlockedForTicket($ticket, $endpoint['provider'])) {
+            return new AiKbDraftResponseDto(
+                success: false,
+                error:   Translator::trans('ai.errors.confidential_cloud_llm_blocked', [], $effectiveLocale)
+            );
+        }
+
+        $redactNames = $endpoint['provider'] !== LlmProvider::OLLAMA ? $this->collectKnownPersonNames($ticket) : [];
+        $boundedDesc = AiPromptSanitizer::truncateBudget($ticket->description, self::MAX_DESCRIPTION_CHARS);
+        $boundedResolution = AiPromptSanitizer::truncateBudget($resolution, self::MAX_DESCRIPTION_CHARS);
+
         $languageName = AiConfigurationService::resolveLanguageName($effectiveLocale);
         $userPrompt = "<resolved_ticket>\n"
-            . "<title>" . $this->sanitizeContext($ticket->title, $effectiveLocale) . "</title>\n"
+            . "<title>" . $this->sanitizeContext($ticket->title, $effectiveLocale, $redactNames) . "</title>\n"
             . "<category>" . $this->sanitizeContext($ticket->category, $effectiveLocale) . "</category>\n"
-            . "<problem_description>" . $this->sanitizeContext($ticket->description, $effectiveLocale) . "</problem_description>\n"
-            . "<resolution_notes>" . $this->sanitizeContext($resolution, $effectiveLocale) . "</resolution_notes>\n"
+            . "<problem_description>" . $this->sanitizeContext($boundedDesc, $effectiveLocale, $redactNames) . "</problem_description>\n"
+            . "<resolution_notes>" . $this->sanitizeContext($boundedResolution, $effectiveLocale, $redactNames) . "</resolution_notes>\n"
             . "</resolved_ticket>\n\n"
             . Translator::trans('ai.ticket.kb_draft_output_cue', ['language' => $languageName], $effectiveLocale);
 
         $systemPrompt = AiConfigurationService::resolveEffectiveSystemPrompt($taskConfig->systemPrompt, AiTask::KB_DRAFT, $effectiveLocale);
-        $global = $this->aiConfigService->getGlobalConfig();
-        $endpoint = AiConfigurationService::resolveEndpointForTask($taskConfig, $global);
 
         $res = $this->llmClient->executePrompt(
             apiUrl:         $endpoint['apiUrl'],
@@ -742,7 +860,8 @@ final readonly class TicketAiAssistantService
 
         $hasGlobalView = false;
         if ($actorInfo !== null) {
-            if ($actorInfo['role'] === UserRole::ADMIN || $actorInfo['role'] === UserRole::REVISOR) {
+            $actorSlug = $actorInfo['role_slug'] ?? $actorInfo['role']->value;
+            if ($actorSlug === 'admin' || $actorSlug === 'revisor') {
                 $hasGlobalView = true;
             } elseif (in_array('service_center.view_all', $actorInfo['perms'], true)) {
                 $hasGlobalView = true;
@@ -755,7 +874,7 @@ final readonly class TicketAiAssistantService
     }
 
     /**
-     * @return array{role: UserRole, perms: list<string>}|null
+     * @return array{role: UserRole, role_slug: string, perms: list<string>}|null
      */
     private function resolveActorRoleAndPerms(int $userId): ?array
     {
@@ -769,8 +888,9 @@ final readonly class TicketAiAssistantService
                 return null;
             }
             return [
-                'role'  => $user->role,
-                'perms' => $this->userRepository->findPermissionSlugsByRoleId($user->roleId),
+                'role'      => $user->role,
+                'role_slug' => $user->roleSlug,
+                'perms'     => $this->userRepository->findPermissionSlugsByRoleId($user->roleId),
             ];
         }
 
@@ -789,8 +909,9 @@ final readonly class TicketAiAssistantService
             $pStmt->execute([':rid' => (int) ($row['role_id'] ?? 0)]);
             $perms = $pStmt->fetchAll(PDO::FETCH_COLUMN);
             return [
-                'role'  => $role,
-                'perms' => is_array($perms) ? array_values(array_map('strval', $perms)) : [],
+                'role'      => $role,
+                'role_slug' => (string) ($row['slug'] ?? $role->value),
+                'perms'     => is_array($perms) ? array_values(array_map('strval', $perms)) : [],
             ];
         } catch (Throwable) {
             return null;

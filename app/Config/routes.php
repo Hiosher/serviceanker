@@ -294,7 +294,6 @@ $router->post('/admin/gdpr/run', [GdprController::class, 'run'], [AuthMiddleware
 
 // Asynchrone API-Endpunkte (Fetch API / JSON-Envelope)
 $router->post('/api/tickets/{id}/heartbeat', [CollisionController::class, 'heartbeat'], [AuthMiddleware::class, 'can:ticket.work', 'module:ticketing']);
-$router->get('/api/tickets/{id}/heartbeat', [CollisionController::class, 'heartbeat'], [AuthMiddleware::class, 'can:ticket.work', 'module:ticketing']);
 $router->get('/api/deflection', [DeflectionController::class, 'suggest'], [AuthMiddleware::class]);
 $router->get('/api/kpi', [KpiController::class, 'getMetrics'], [AuthMiddleware::class, 'can:audit.view']);
 

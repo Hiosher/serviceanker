@@ -396,7 +396,9 @@ class ChangeManagementRepository
         ?ChangeTargetType $targetType = null,
         ?string $searchQuery = null,
         ?int $requesterId = null,
-        int $limit = 150
+        int $limit = 150,
+        ?array $allowedServiceCenterIds = null,
+        ?int $viewerUserId = null,
     ): array {
         $sql = $this->baseSelectSql() . " WHERE 1=1";
         $params = [];
@@ -428,6 +430,7 @@ class ChangeManagementRepository
             $params[':sq2'] = $like;
             $params[':sq3'] = $like;
         }
+        $this->appendConfidentialCenterScope($sql, $params, $allowedServiceCenterIds, 'c', 'lst_sc', $viewerUserId);
 
         $safeLimit = max(1, min(500, $limit));
         $sql .= " ORDER BY c.`planned_start_at` DESC, c.`id` DESC LIMIT {$safeLimit}";
@@ -444,6 +447,7 @@ class ChangeManagementRepository
     }
 
     /**
+     * @param list<int>|null $allowedServiceCenterIds
      * @return list<ChangeRequest>
      */
     public function findCalendarEntries(
@@ -451,7 +455,9 @@ class ChangeManagementRepository
         DateTimeImmutable $toUtc,
         ?ChangeCategory $category = null,
         ?ChangePhase $phase = null,
-        ?int $requesterId = null
+        ?int $requesterId = null,
+        ?array $allowedServiceCenterIds = null,
+        ?int $viewerUserId = null,
     ): array {
         $sql = $this->baseSelectSql() . "
             WHERE c.`planned_start_at` <= :to_utc
@@ -475,6 +481,7 @@ class ChangeManagementRepository
             $sql .= " AND c.`requester_id` = :requester_id";
             $params[':requester_id'] = $requesterId;
         }
+        $this->appendConfidentialCenterScope($sql, $params, $allowedServiceCenterIds, 'c', 'cal_sc', $viewerUserId);
 
         $sql .= " ORDER BY c.`planned_start_at` ASC, c.`id` ASC";
 
@@ -493,6 +500,7 @@ class ChangeManagementRepository
      * Prüft zeitliche Überschneidungen mit anderen aktiven Changes anhand gemeinsamer CIs oder Ausbringungstypen.
      *
      * @param list<int> $affectedCiIds
+     * @param list<int>|null $allowedServiceCenterIds
      * @return list<array{change_id: int, change_number: string, title: string, change_phase: string, planned_start_at: string, planned_end_at: string, reason: string}>
      */
     public function findConflicts(
@@ -500,7 +508,9 @@ class ChangeManagementRepository
         DateTimeImmutable $plannedEndUtc,
         array $affectedCiIds = [],
         ?int $deploymentTypeId = null,
-        ?int $excludeChangeId = null
+        ?int $excludeChangeId = null,
+        ?array $allowedServiceCenterIds = null,
+        ?int $viewerUserId = null,
     ): array {
         $startStr = $plannedStartUtc->setTimezone($this->utc)->format('Y-m-d H:i:s');
         $endStr   = $plannedEndUtc->setTimezone($this->utc)->format('Y-m-d H:i:s');
@@ -523,6 +533,8 @@ class ChangeManagementRepository
                 $excludeSql = " AND c.`id` != :exclude_id";
                 $params[':exclude_id'] = $excludeChangeId;
             }
+            $scopeSql = '';
+            $this->appendConfidentialCenterScope($scopeSql, $params, $allowedServiceCenterIds, 'c', 'conf_ci_sc', $viewerUserId);
 
             $stmt = $this->pdo->prepare("
                 SELECT DISTINCT c.`id`, c.`change_number`, c.`title`, c.`change_phase`,
@@ -535,6 +547,7 @@ class ChangeManagementRepository
                   AND c.`planned_start_at` < :end_at
                   AND c.`planned_end_at` > :start_at
                   {$excludeSql}
+                  {$scopeSql}
                 ORDER BY c.`planned_start_at` ASC
             ");
             $stmt->execute($params);
@@ -565,6 +578,8 @@ class ChangeManagementRepository
                 $excludeSql = " AND c.`id` != :exclude_id";
                 $params[':exclude_id'] = $excludeChangeId;
             }
+            $scopeSql = '';
+            $this->appendConfidentialCenterScope($scopeSql, $params, $allowedServiceCenterIds, 'c', 'conf_dt_sc', $viewerUserId);
 
             $stmt = $this->pdo->prepare("
                 SELECT c.`id`, c.`change_number`, c.`title`, c.`change_phase`,
@@ -576,6 +591,7 @@ class ChangeManagementRepository
                   AND c.`planned_start_at` < :end_at
                   AND c.`planned_end_at` > :start_at
                   {$excludeSql}
+                  {$scopeSql}
                 ORDER BY c.`planned_start_at` ASC
             ");
             $stmt->execute($params);
@@ -599,29 +615,35 @@ class ChangeManagementRepository
     }
 
     /**
+     * @param list<int>|null $allowedServiceCenterIds
      * @return array{total: int, open: int, cab_review: int, scheduled: int, implementing: int, emergency: int, completed_30d: int}
      */
-    public function getKpis(DateTimeImmutable $nowUtc, ?int $requesterId = null): array
-    {
+    public function getKpis(
+        DateTimeImmutable $nowUtc,
+        ?int $requesterId = null,
+        ?array $allowedServiceCenterIds = null,
+        ?int $viewerUserId = null,
+    ): array {
         $since30d = $nowUtc->modify('-30 days')->setTimezone($this->utc)->format('Y-m-d H:i:s');
-        $whereReq = '';
+        $whereSql = ' WHERE 1=1';
         $params = [':since' => $since30d];
         if ($requesterId !== null) {
-            $whereReq = ' WHERE `requester_id` = :requester_id';
+            $whereSql .= ' AND c.`requester_id` = :requester_id';
             $params[':requester_id'] = $requesterId;
         }
+        $this->appendConfidentialCenterScope($whereSql, $params, $allowedServiceCenterIds, 'c', 'kpi_sc', $viewerUserId);
 
         $stmt = $this->pdo->prepare("
             SELECT
                 COUNT(*) AS total,
-                SUM(CASE WHEN `change_phase` IN ('draft', 'submitted', 'cab_review', 'scheduled', 'implementing', 'pir_review') THEN 1 ELSE 0 END) AS open_cnt,
-                SUM(CASE WHEN `change_phase` = 'cab_review' THEN 1 ELSE 0 END) AS cab_cnt,
-                SUM(CASE WHEN `change_phase` = 'scheduled' THEN 1 ELSE 0 END) AS sched_cnt,
-                SUM(CASE WHEN `change_phase` = 'implementing' THEN 1 ELSE 0 END) AS impl_cnt,
-                SUM(CASE WHEN `is_emergency_fast_track` = 1 AND `change_phase` NOT IN ('completed', 'rejected', 'cancelled') THEN 1 ELSE 0 END) AS emerg_cnt,
-                SUM(CASE WHEN `change_phase` = 'completed' AND `updated_at` >= :since THEN 1 ELSE 0 END) AS done_30d
-            FROM `changes`
-            {$whereReq}
+                SUM(CASE WHEN c.`change_phase` IN ('draft', 'submitted', 'cab_review', 'scheduled', 'implementing', 'pir_review') THEN 1 ELSE 0 END) AS open_cnt,
+                SUM(CASE WHEN c.`change_phase` = 'cab_review' THEN 1 ELSE 0 END) AS cab_cnt,
+                SUM(CASE WHEN c.`change_phase` = 'scheduled' THEN 1 ELSE 0 END) AS sched_cnt,
+                SUM(CASE WHEN c.`change_phase` = 'implementing' THEN 1 ELSE 0 END) AS impl_cnt,
+                SUM(CASE WHEN c.`is_emergency_fast_track` = 1 AND c.`change_phase` NOT IN ('completed', 'rejected', 'cancelled') THEN 1 ELSE 0 END) AS emerg_cnt,
+                SUM(CASE WHEN c.`change_phase` = 'completed' AND c.`updated_at` >= :since THEN 1 ELSE 0 END) AS done_30d
+            FROM `changes` c
+            {$whereSql}
         ");
         $stmt->execute($params);
         $row = $stmt->fetch(PDO::FETCH_ASSOC) ?: [];
@@ -635,6 +657,40 @@ class ChangeManagementRepository
             'emergency'     => (int) ($row['emerg_cnt'] ?? 0),
             'completed_30d' => (int) ($row['done_30d'] ?? 0),
         ];
+    }
+
+    /**
+     * @param array<string, mixed> $params
+     * @param list<int>|null $allowedServiceCenterIds
+     */
+    private function appendConfidentialCenterScope(
+        string &$sql,
+        array &$params,
+        ?array $allowedServiceCenterIds,
+        string $alias,
+        string $prefix,
+        ?int $viewerUserId = null,
+    ): void {
+        if ($allowedServiceCenterIds === null) {
+            return;
+        }
+
+        $clauses = ["{$alias}.`service_center_id` IS NULL"];
+        if ($allowedServiceCenterIds !== []) {
+            $placeholders = [];
+            foreach (array_values($allowedServiceCenterIds) as $idx => $scId) {
+                $key = ':' . $prefix . '_' . $idx;
+                $placeholders[] = $key;
+                $params[$key] = (int) $scId;
+            }
+            $clauses[] = "{$alias}.`service_center_id` IN (" . implode(', ', $placeholders) . ")";
+        }
+        if ($viewerUserId !== null && $viewerUserId > 0) {
+            $reqKey = ':' . $prefix . '_viewer_req';
+            $clauses[] = "{$alias}.`requester_id` = {$reqKey}";
+            $params[$reqKey] = $viewerUserId;
+        }
+        $sql .= ' AND (' . implode(' OR ', $clauses) . ')';
     }
 
     // =========================================================================

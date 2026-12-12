@@ -39,7 +39,9 @@ final readonly class LdapApiController
         $portRaw = $request->input('port');
         $port = ($portRaw !== null && $portRaw !== '') ? (int) $portRaw : ($existing?->port ?? $encryption->defaultPort());
 
-        $verifyCert = $request->has('verify_cert') ? (bool) $request->input('verify_cert') : ($existing?->verifyCert ?? true);
+        $verifyCert = $request->has('verify_cert')
+            ? $this->parseBoolInput($request->input('verify_cert'), $existing?->verifyCert ?? true)
+            : ($existing?->verifyCert ?? true);
         $caCertPath = trim((string) ($request->input('ca_cert_path') ?? $existing?->caCertPath ?? '')) ?: null;
 
         $dto = new TestLdapConnectionDto(
@@ -75,7 +77,9 @@ final readonly class LdapApiController
         $portRaw = $request->input('port');
         $port = ($portRaw !== null && $portRaw !== '') ? (int) $portRaw : ($existing?->port ?? $encryption->defaultPort());
 
-        $verifyCert = $request->has('verify_cert') ? (bool) $request->input('verify_cert') : ($existing?->verifyCert ?? true);
+        $verifyCert = $request->has('verify_cert')
+            ? $this->parseBoolInput($request->input('verify_cert'), $existing?->verifyCert ?? true)
+            : ($existing?->verifyCert ?? true);
         $caCertPath = trim((string) ($request->input('ca_cert_path') ?? $existing?->caCertPath ?? '')) ?: null;
 
         $bindDn = trim((string) ($request->input('bind_dn') ?? $existing?->bindDn ?? ''));
@@ -84,9 +88,12 @@ final readonly class LdapApiController
         if ($bindPassword === '' && $existing !== null && !empty($existing->bindPasswordEncrypted)) {
             $hostMatches = strcasecmp($host, $existing->host) === 0;
             $portMatches = $port === $existing->port;
+            $bindDnMatches = trim($bindDn) === trim((string) ($existing->bindDn ?? ''));
+            $caMatches = ($caCertPath ?? '') === ($existing->caCertPath ?? '');
             $encSafe = ($encryption === $existing->encryption)
                 || (!$existing->encryption->isSecure() && $encryption->isSecure());
-            if (!$hostMatches || !$portMatches || !$encSafe) {
+            $verifyCertSafe = !$existing->verifyCert || $verifyCert;
+            if (!$hostMatches || !$portMatches || !$bindDnMatches || !$caMatches || !$encSafe || !$verifyCertSafe) {
                 Response::jsonError(
                     Translator::trans('admin_settings.ldap.api.bind_reenter_password'),
                     422
@@ -198,5 +205,14 @@ final readonly class LdapApiController
             'warnings'         => $result->warnings,
             'synced_at'        => $result->syncedAt?->format('Y-m-d H:i:s'),
         ]);
+    }
+
+    private function parseBoolInput(mixed $value, bool $default): bool
+    {
+        if (is_bool($value)) {
+            return $value;
+        }
+        $parsed = filter_var($value, FILTER_VALIDATE_BOOL, FILTER_NULL_ON_FAILURE);
+        return $parsed ?? $default;
     }
 }

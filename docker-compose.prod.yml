@@ -17,11 +17,13 @@ services:
       AUTO_MIGRATE: ${AUTO_MIGRATE:-false}
       AUTO_SEED: ${AUTO_SEED:-false}
       SEED_TEST_DATA: ${SEED_TEST_DATA:-false}
+    security_opt:
+      - no-new-privileges:true
     read_only: true
     tmpfs:
-      - /tmp
-      - /var/run/apache2:uid=33,gid=33,mode=0775
-      - /var/lock/apache2:uid=33,gid=33,mode=0775
+      - /tmp:rw,noexec,nosuid,nodev,size=64m
+      - /var/run/apache2:rw,noexec,nosuid,nodev,uid=33,gid=33,mode=0775,size=16m
+      - /var/lock/apache2:rw,noexec,nosuid,nodev,uid=33,gid=33,mode=0775,size=16m
     mem_limit: 512m
 
   worker:
@@ -29,12 +31,16 @@ services:
       - app_storage:/var/www/html/storage
     environment:
       APP_ENV: production
+    security_opt:
+      - no-new-privileges:true
     read_only: true
     tmpfs:
-      - /tmp
+      - /tmp:rw,noexec,nosuid,nodev,size=32m
     mem_limit: 512m
 
   db:
+    security_opt:
+      - no-new-privileges:true
     # Datenbank nicht auf dem Host veröffentlichen
     ports: !reset []
 

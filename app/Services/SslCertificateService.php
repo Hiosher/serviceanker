@@ -238,9 +238,15 @@ class SslCertificateService
             throw new ValidationException('Der angegebene private Schlüssel passt kryptografisch nicht zu diesem SSL/TLS-Zertifikat.');
         }
 
-        // 4. Gültigkeitsdauer prüfen
+        // 4. Gültigkeitsdauer prüfen (Ablauf UND Gültigkeitsbeginn inkl. 5 Min. Clock-Skew, LOW-08)
+        $validFromTs = (int) ($parsed['validFrom_time_t'] ?? 0);
         $validToTs = (int) ($parsed['validTo_time_t'] ?? 0);
         $nowTs = $this->clock->now()->getTimestamp();
+        $validFromCheckTs = max($nowTs, time());
+        if ($validFromTs > 0 && ($validFromCheckTs + 300) < $validFromTs) {
+            $notBeforeDate = (new DateTimeImmutable('@' . $validFromTs))->setTimezone($this->utc)->format('d.m.Y H:i:s T');
+            throw new ValidationException("Das Zertifikat ist noch nicht gültig (gültig ab {$notBeforeDate}).");
+        }
         if ($validToTs > 0 && $nowTs > $validToTs) {
             $expiryDate = (new DateTimeImmutable('@' . $validToTs))->setTimezone($this->utc)->format('d.m.Y H:i:s T');
             throw new ValidationException("Das Zertifikat ist ungültig: Es ist bereits am {$expiryDate} abgelaufen.");
@@ -263,10 +269,16 @@ class SslCertificateService
             }
         }
 
-        // 5. Optionale Zertifikatskette prüfen
+        // 5. Optionale Zertifikatskette kryptografisch per openssl_x509_parse() prüfen (LOW-08)
         if ($chainPem !== null) {
-            if (!str_contains($chainPem, '-----BEGIN CERTIFICATE-----')) {
+            if (!preg_match_all('/-----BEGIN CERTIFICATE-----[\s\S]+?-----END CERTIFICATE-----/', $chainPem, $chainBlocks) || $chainBlocks[0] === []) {
                 throw new ValidationException('Die Zertifikatskette (Chain/Intermediate) muss im gültigen PEM-Format vorliegen.');
+            }
+            foreach ($chainBlocks[0] as $block) {
+                $parsedChain = @openssl_x509_parse($block);
+                if ($parsedChain === false) {
+                    throw new ValidationException('Mindestens ein Zertifikat in der Zertifikatskette (Chain/Intermediate) ist ungültig.');
+                }
             }
         }
 

@@ -221,25 +221,241 @@ class ReportingRepository
     }
 
     /**
-     * Ermittelt alle für den Benutzer einsehbaren Service-Center-IDs (nicht vertrauliche + zugewiesene).
+     * Ermittelt alle für den Benutzer einsehbaren Service-Center-IDs
+     * (nicht vertrauliche + direkt, per Gruppe oder per LDAP-Mapping zugewiesene Center).
+     * Fail-Closed: Gibt bei DB-Fehler ein leeres Array statt null zurück.
      *
-     * @return list<int>|null Null falls Abfrage im Test-Mock nicht unterstützt wird
+     * @return list<int>
      */
-    public function findVisibleServiceCenterIdsForUser(int $userId): ?array
+    public function findVisibleServiceCenterIdsForUser(int $userId): array
     {
+        if ($userId <= 0) {
+            return [];
+        }
         try {
             $stmt = $this->pdo->prepare("
-                SELECT DISTINCT sc.id
+                SELECT DISTINCT sc.`id`
                 FROM `service_centers` sc
-                LEFT JOIN `service_center_users` scu ON scu.service_center_id = sc.id AND scu.user_id = :uid
-                WHERE sc.is_confidential = 0 OR scu.user_id IS NOT NULL
+                LEFT JOIN `service_center_users` scu ON scu.`service_center_id` = sc.`id` AND scu.`user_id` = :uid1
+                LEFT JOIN `service_center_groups` scg_c ON scg_c.`service_center_id` = sc.`id` AND scg_c.`group_type` = 'custom'
+                LEFT JOIN `custom_group_members` cgm ON cgm.`group_id` = scg_c.`custom_group_id` AND cgm.`user_id` = :uid2
+                LEFT JOIN `service_center_groups` scg_l ON scg_l.`service_center_id` = sc.`id` AND scg_l.`group_type` = 'ldap'
+                LEFT JOIN `ldap_group_mappings` lgm ON (lgm.`target_service_center_id` = sc.`id` OR lgm.`group_name` = scg_l.`ldap_group_name`)
+                LEFT JOIN `users` u ON u.`id` = :uid3 AND (u.`role_id` = lgm.`target_role_id` OR (u.`auth_source` = 'ldap' AND lgm.`id` IS NOT NULL))
+                WHERE sc.`is_confidential` = 0
+                   OR scu.`user_id` IS NOT NULL
+                   OR cgm.`user_id` IS NOT NULL
+                   OR (u.`id` IS NOT NULL AND lgm.`target_service_center_id` = sc.`id`)
             ");
-            $stmt->execute([':uid' => $userId]);
+            $stmt->execute([
+                ':uid1' => $userId,
+                ':uid2' => $userId,
+                ':uid3' => $userId,
+            ]);
             $ids = $stmt->fetchAll(PDO::FETCH_COLUMN);
             return is_array($ids) ? array_values(array_map('intval', $ids)) : [];
         } catch (\Throwable) {
-            return null;
+            return [];
         }
+    }
+
+    /**
+     * Berechnet sämtliche KPI-Dashboard-Kennzahlen strikt gefiltert auf die zulässigen Service-Center.
+     *
+     * @param list<int> $allowedCenterIds
+     * @return array{
+     *     mttrMinutes: int,
+     *     fcrPercent: float,
+     *     slaPercent: float,
+     *     totals: array{totalResolved: int, totalBreached: int, totalOpen: int},
+     *     byPriority: array<string, int>,
+     *     byStatus: array<string, int>,
+     *     byType: array<string, int>,
+     *     exemptStats: array{totalTickets: int, exemptTickets: int, exemptPercentage: float}
+     * }
+     */
+    public function getScopedKpiMetrics(array $allowedCenterIds): array
+    {
+        $scopeSql = '';
+        $scopeParams = [];
+        if ($allowedCenterIds === []) {
+            $scopeSql = ' AND t.`service_center_id` IS NULL';
+        } else {
+            $placeholders = [];
+            foreach (array_values($allowedCenterIds) as $idx => $scId) {
+                $key = ':kpi_sc_' . $idx;
+                $placeholders[] = $key;
+                $scopeParams[$key] = (int) $scId;
+            }
+            $scopeSql = ' AND (t.`service_center_id` IS NULL OR t.`service_center_id` IN (' . implode(', ', $placeholders) . '))';
+        }
+
+        // 1. MTTR
+        $mttrStmt = $this->pdo->prepare("
+            SELECT t.`created_at`, t.`resolved_at`, t.`sla_paused_seconds`
+            FROM `tickets` t
+            WHERE t.`status` IN ('resolved', 'closed')
+              AND t.`resolved_at` IS NOT NULL
+              AND t.`created_at` IS NOT NULL
+              {$scopeSql}
+        ");
+        $mttrStmt->execute($scopeParams);
+        $utc = new \DateTimeZone('UTC');
+        $totalNetMinutes = 0;
+        $mttrCount = 0;
+        while ($row = $mttrStmt->fetch(PDO::FETCH_ASSOC)) {
+            try {
+                $created = new DateTimeImmutable((string) $row['created_at'], $utc);
+                $resolved = new DateTimeImmutable((string) $row['resolved_at'], $utc);
+            } catch (\Throwable) {
+                continue;
+            }
+            $grossMinutes = intdiv(max(0, $resolved->getTimestamp() - $created->getTimestamp()), 60);
+            $pausedMinutes = (int) round(((int) ($row['sla_paused_seconds'] ?? 0)) / 60);
+            $totalNetMinutes += max(0, $grossMinutes - $pausedMinutes);
+            $mttrCount++;
+        }
+        $mttrMinutes = $mttrCount > 0 ? (int) round($totalNetMinutes / $mttrCount) : 0;
+
+        // 2. FCR
+        $totalResStmt = $this->pdo->prepare("
+            SELECT COUNT(*) FROM `tickets` t
+            WHERE t.`status` IN ('resolved', 'closed') {$scopeSql}
+        ");
+        $totalResStmt->execute($scopeParams);
+        $totalResolvedFcr = (int) $totalResStmt->fetchColumn();
+        $fcrPercent = 100.0;
+        if ($totalResolvedFcr > 0) {
+            $fcrStmt = $this->pdo->prepare("
+                SELECT COUNT(*) FROM `tickets` t
+                WHERE t.`status` IN ('resolved', 'closed')
+                  {$scopeSql}
+                  AND (
+                      SELECT COUNT(*)
+                      FROM `ticket_comments` c
+                      JOIN `users` u ON c.`author_id` = u.`id`
+                      JOIN `roles` r ON u.`role_id` = r.`id`
+                      WHERE c.`ticket_id` = t.`id` AND r.`slug` IN ('agent', 'teamlead', 'admin')
+                  ) <= 1
+            ");
+            $fcrStmt->execute($scopeParams);
+            $fcrPercent = round((((int) $fcrStmt->fetchColumn()) / $totalResolvedFcr) * 100, 1);
+        }
+
+        // 3. SLA Compliance
+        $slaPercent = 100.0;
+        try {
+            $slaStmt = $this->pdo->prepare("
+                SELECT
+                    COUNT(*) AS total_resolved,
+                    SUM(CASE WHEN t.`sla_breached_at` IS NULL THEN 1 ELSE 0 END) AS met_count
+                FROM `tickets` t
+                WHERE t.`status` IN ('resolved', 'closed')
+                  AND (t.`is_sla_exempt` = 0 AND t.`sla_profile_id` IS NOT NULL)
+                  {$scopeSql}
+            ");
+            $slaStmt->execute($scopeParams);
+            $slaRow = $slaStmt->fetch(PDO::FETCH_ASSOC) ?: [];
+            $slaTotal = (int) ($slaRow['total_resolved'] ?? 0);
+            $slaMet   = (int) ($slaRow['met_count'] ?? 0);
+            if ($slaTotal > 0) {
+                $slaPercent = round(($slaMet / $slaTotal) * 100, 1);
+            }
+        } catch (\Throwable) {
+            $slaPercent = 100.0;
+        }
+
+        // 4. Status Totals
+        $totStmt = $this->pdo->prepare("
+            SELECT
+                SUM(CASE WHEN t.`status` IN ('resolved', 'closed') THEN 1 ELSE 0 END) AS total_resolved,
+                SUM(CASE WHEN t.`sla_breached_at` IS NOT NULL THEN 1 ELSE 0 END) AS total_breached,
+                SUM(CASE WHEN t.`status` NOT IN ('resolved', 'closed') THEN 1 ELSE 0 END) AS total_open
+            FROM `tickets` t
+            WHERE 1=1 {$scopeSql}
+        ");
+        $totStmt->execute($scopeParams);
+        $totRow = $totStmt->fetch(PDO::FETCH_ASSOC) ?: [];
+        $totals = [
+            'totalResolved' => (int) ($totRow['total_resolved'] ?? 0),
+            'totalBreached' => (int) ($totRow['total_breached'] ?? 0),
+            'totalOpen'     => (int) ($totRow['total_open'] ?? 0),
+        ];
+
+        // 5. Backlog by Priority
+        $prioStmt = $this->pdo->prepare("
+            SELECT t.`priority`, COUNT(*) AS cnt
+            FROM `tickets` t
+            WHERE t.`status` NOT IN ('resolved', 'closed') {$scopeSql}
+            GROUP BY t.`priority`
+        ");
+        $prioStmt->execute($scopeParams);
+        $byPriority = ['p1_critical' => 0, 'p2_high' => 0, 'p3_medium' => 0, 'p4_low' => 0];
+        while ($row = $prioStmt->fetch(PDO::FETCH_ASSOC)) {
+            $byPriority[(string) $row['priority']] = (int) $row['cnt'];
+        }
+
+        // 6. Backlog by Status
+        $statusStmt = $this->pdo->prepare("
+            SELECT t.`status`, COUNT(*) AS cnt
+            FROM `tickets` t
+            WHERE t.`status` NOT IN ('resolved', 'closed') {$scopeSql}
+            GROUP BY t.`status`
+        ");
+        $statusStmt->execute($scopeParams);
+        $byStatus = [];
+        while ($row = $statusStmt->fetch(PDO::FETCH_ASSOC)) {
+            $byStatus[(string) $row['status']] = (int) $row['cnt'];
+        }
+
+        // 7. Volume by Type
+        $typeStmt = $this->pdo->prepare("
+            SELECT t.`type`, COUNT(*) AS cnt
+            FROM `tickets` t
+            WHERE 1=1 {$scopeSql}
+            GROUP BY t.`type`
+        ");
+        $typeStmt->execute($scopeParams);
+        $byType = [];
+        while ($row = $typeStmt->fetch(PDO::FETCH_ASSOC)) {
+            $byType[(string) $row['type']] = (int) $row['cnt'];
+        }
+
+        // 8. SLA Exempt Stats
+        $exemptTotal = 0;
+        $exemptCount = 0;
+        try {
+            $exStmt = $this->pdo->prepare("
+                SELECT
+                    COUNT(*) AS total_tickets,
+                    SUM(CASE WHEN t.`is_sla_exempt` = 1 OR t.`sla_profile_id` IS NULL THEN 1 ELSE 0 END) AS exempt_count
+                FROM `tickets` t
+                WHERE 1=1 {$scopeSql}
+            ");
+            $exStmt->execute($scopeParams);
+            $exRow = $exStmt->fetch(PDO::FETCH_ASSOC) ?: [];
+            $exemptTotal = (int) ($exRow['total_tickets'] ?? 0);
+            $exemptCount = (int) ($exRow['exempt_count'] ?? 0);
+        } catch (\Throwable) {
+            $exemptTotal = 0;
+            $exemptCount = 0;
+        }
+        $exemptStats = [
+            'totalTickets'     => $exemptTotal,
+            'exemptTickets'    => $exemptCount,
+            'exemptPercentage' => $exemptTotal > 0 ? round(($exemptCount / $exemptTotal) * 100, 1) : 0.0,
+        ];
+
+        return [
+            'mttrMinutes' => $mttrMinutes,
+            'fcrPercent'  => $fcrPercent,
+            'slaPercent'  => $slaPercent,
+            'totals'      => $totals,
+            'byPriority'  => $byPriority,
+            'byStatus'    => $byStatus,
+            'byType'      => $byType,
+            'exemptStats' => $exemptStats,
+        ];
     }
 
     /**

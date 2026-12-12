@@ -86,6 +86,154 @@ class MailMonitorRepository
         return $items;
     }
 
+    /**
+     * Scoped-Variante von findQueueItems() mit strikter Mandanten-/Vertraulichkeits-Isolation.
+     *
+     * @param list<int>|null $allowedServiceCenterIds Strikte Positivliste erlaubter Service-Center (z. B. Teamlead); [] = kein Zugriff
+     * @param list<int> $memberServiceCenterIds Eigene Service-Center-Mitgliedschaften bei $restrictConfidential = true
+     * @return list<MailQueueItem>
+     */
+    public function findScopedQueueItems(
+        ?MailQueueStatus $status = null,
+        ?int $serviceCenterId = null,
+        ?string $search = null,
+        int $limit = 50,
+        int $offset = 0,
+        ?array $allowedServiceCenterIds = null,
+        bool $restrictConfidential = false,
+        array $memberServiceCenterIds = [],
+        bool $includeUnscopedSystemMails = true,
+    ): array {
+        if ($allowedServiceCenterIds !== null && $allowedServiceCenterIds === []) {
+            return [];
+        }
+
+        $where = [];
+        $params = [];
+
+        if ($status !== null) {
+            $where[] = "mq.`status` = :status";
+            $params[':status'] = $status->value;
+        }
+
+        if ($serviceCenterId !== null) {
+            $where[] = "mq.`service_center_id` = :service_center_id";
+            $params[':service_center_id'] = $serviceCenterId;
+        }
+
+        $this->appendScopeClause(
+            alias:                      'mq',
+            where:                      $where,
+            params:                     $params,
+            allowedServiceCenterIds:    $allowedServiceCenterIds,
+            restrictConfidential:       $restrictConfidential,
+            memberServiceCenterIds:     $memberServiceCenterIds,
+            includeUnscopedSystemMails: $includeUnscopedSystemMails,
+        );
+
+        if ($search !== null && trim($search) !== '') {
+            $escaped = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], trim($search));
+            $term = '%' . $escaped . '%';
+            $where[] = "(mq.`recipient_email` LIKE :search1 OR mq.`subject` LIKE :search2 OR mq.`message_id_header` LIKE :search3)";
+            $params[':search1'] = $term;
+            $params[':search2'] = $term;
+            $params[':search3'] = $term;
+        }
+
+        $whereClause = $where !== [] ? 'WHERE ' . implode(' AND ', $where) : '';
+        $safeLimit  = max(1, min(250, $limit));
+        $safeOffset = max(0, $offset);
+
+        $sql = "
+            SELECT
+                mq.*,
+                sc.name AS service_center_name,
+                ma.name AS mail_account_name,
+                t.ticket_number AS ticket_number,
+                CONCAT(u.first_name, ' ', u.last_name) AS cancelled_by_user_name
+            FROM `mail_queue` mq
+            LEFT JOIN `service_centers` sc ON sc.id = mq.service_center_id
+            LEFT JOIN `mail_accounts` ma ON ma.id = mq.mail_account_id
+            LEFT JOIN `tickets` t ON t.id = mq.ticket_id
+            LEFT JOIN `users` u ON u.id = mq.cancelled_by_user_id
+            {$whereClause}
+            ORDER BY mq.id DESC
+            LIMIT {$safeLimit} OFFSET {$safeOffset}
+        ";
+
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->execute($params);
+
+        $items = [];
+        while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
+            $items[] = $this->hydrateQueueItem($row);
+        }
+
+        return $items;
+    }
+
+    /**
+     * @param list<int>|null $allowedServiceCenterIds
+     * @param list<int> $memberServiceCenterIds
+     */
+    public function countScopedQueueItems(
+        ?MailQueueStatus $status = null,
+        ?int $serviceCenterId = null,
+        ?string $search = null,
+        ?array $allowedServiceCenterIds = null,
+        bool $restrictConfidential = false,
+        array $memberServiceCenterIds = [],
+        bool $includeUnscopedSystemMails = true,
+    ): int {
+        if ($allowedServiceCenterIds !== null && $allowedServiceCenterIds === []) {
+            return 0;
+        }
+
+        $where = [];
+        $params = [];
+
+        if ($status !== null) {
+            $where[] = "mq.`status` = :status";
+            $params[':status'] = $status->value;
+        }
+
+        if ($serviceCenterId !== null) {
+            $where[] = "mq.`service_center_id` = :service_center_id";
+            $params[':service_center_id'] = $serviceCenterId;
+        }
+
+        $this->appendScopeClause(
+            alias:                      'mq',
+            where:                      $where,
+            params:                     $params,
+            allowedServiceCenterIds:    $allowedServiceCenterIds,
+            restrictConfidential:       $restrictConfidential,
+            memberServiceCenterIds:     $memberServiceCenterIds,
+            includeUnscopedSystemMails: $includeUnscopedSystemMails,
+        );
+
+        if ($search !== null && trim($search) !== '') {
+            $escaped = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], trim($search));
+            $term = '%' . $escaped . '%';
+            $where[] = "(mq.`recipient_email` LIKE :search1 OR mq.`subject` LIKE :search2 OR mq.`message_id_header` LIKE :search3)";
+            $params[':search1'] = $term;
+            $params[':search2'] = $term;
+            $params[':search3'] = $term;
+        }
+
+        $whereClause = $where !== [] ? 'WHERE ' . implode(' AND ', $where) : '';
+
+        $stmt = $this->pdo->prepare("
+            SELECT COUNT(*)
+            FROM `mail_queue` mq
+            LEFT JOIN `service_centers` sc ON sc.id = mq.service_center_id
+            {$whereClause}
+        ");
+        $stmt->execute($params);
+
+        return (int) $stmt->fetchColumn();
+    }
+
     public function countQueueItems(
         ?MailQueueStatus $status = null,
         ?int $serviceCenterId = null,
@@ -291,6 +439,162 @@ class MailMonitorRepository
         return $items;
     }
 
+    /**
+     * Scoped-Variante von findIngestLogs() mit strikter Mandanten-/Vertraulichkeits-Isolation.
+     *
+     * @param list<int>|null $allowedServiceCenterIds
+     * @param list<int> $memberServiceCenterIds
+     * @return list<MailIngestLog>
+     */
+    public function findScopedIngestLogs(
+        ?string $actionTaken = null,
+        ?int $serviceCenterId = null,
+        ?string $search = null,
+        int $limit = 50,
+        int $offset = 0,
+        ?array $allowedServiceCenterIds = null,
+        bool $restrictConfidential = false,
+        array $memberServiceCenterIds = [],
+        bool $includeUnscopedSystemMails = true,
+    ): array {
+        if ($allowedServiceCenterIds !== null && $allowedServiceCenterIds === []) {
+            return [];
+        }
+
+        $where = [];
+        $params = [];
+
+        if ($actionTaken !== null && $actionTaken !== '') {
+            if ($actionTaken === 'suppressed') {
+                $where[] = "mil.`action_taken` LIKE 'suppressed_%'";
+            } else {
+                $where[] = "mil.`action_taken` = :action_taken";
+                $params[':action_taken'] = $actionTaken;
+            }
+        }
+
+        if ($serviceCenterId !== null) {
+            $where[] = "mil.`service_center_id` = :service_center_id";
+            $params[':service_center_id'] = $serviceCenterId;
+        }
+
+        $this->appendScopeClause(
+            alias:                      'mil',
+            where:                      $where,
+            params:                     $params,
+            allowedServiceCenterIds:    $allowedServiceCenterIds,
+            restrictConfidential:       $restrictConfidential,
+            memberServiceCenterIds:     $memberServiceCenterIds,
+            includeUnscopedSystemMails: $includeUnscopedSystemMails,
+        );
+
+        if ($search !== null && trim($search) !== '') {
+            $escaped = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], trim($search));
+            $term = '%' . $escaped . '%';
+            $where[] = "(mil.`sender_email` LIKE :search1 OR mil.`subject` LIKE :search2 OR mil.`message_id` LIKE :search3)";
+            $params[':search1'] = $term;
+            $params[':search2'] = $term;
+            $params[':search3'] = $term;
+        }
+
+        $whereClause = $where !== [] ? 'WHERE ' . implode(' AND ', $where) : '';
+        $safeLimit  = max(1, min(250, $limit));
+        $safeOffset = max(0, $offset);
+
+        $sql = "
+            SELECT
+                mil.*,
+                sc.name AS service_center_name,
+                ma.name AS mail_account_name,
+                t.ticket_number AS ticket_number,
+                CONCAT(u.first_name, ' ', u.last_name) AS reprocessed_by_user_name
+            FROM `mail_ingest_logs` mil
+            LEFT JOIN `service_centers` sc ON sc.id = mil.service_center_id
+            LEFT JOIN `mail_accounts` ma ON ma.id = mil.mail_account_id
+            LEFT JOIN `tickets` t ON t.id = mil.ticket_id
+            LEFT JOIN `users` u ON u.id = mil.reprocessed_by_user_id
+            {$whereClause}
+            ORDER BY mil.id DESC
+            LIMIT {$safeLimit} OFFSET {$safeOffset}
+        ";
+
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->execute($params);
+
+        $items = [];
+        while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
+            $items[] = $this->hydrateIngestLog($row);
+        }
+
+        return $items;
+    }
+
+    /**
+     * @param list<int>|null $allowedServiceCenterIds
+     * @param list<int> $memberServiceCenterIds
+     */
+    public function countScopedIngestLogs(
+        ?string $actionTaken = null,
+        ?int $serviceCenterId = null,
+        ?string $search = null,
+        ?array $allowedServiceCenterIds = null,
+        bool $restrictConfidential = false,
+        array $memberServiceCenterIds = [],
+        bool $includeUnscopedSystemMails = true,
+    ): int {
+        if ($allowedServiceCenterIds !== null && $allowedServiceCenterIds === []) {
+            return 0;
+        }
+
+        $where = [];
+        $params = [];
+
+        if ($actionTaken !== null && $actionTaken !== '') {
+            if ($actionTaken === 'suppressed') {
+                $where[] = "mil.`action_taken` LIKE 'suppressed_%'";
+            } else {
+                $where[] = "mil.`action_taken` = :action_taken";
+                $params[':action_taken'] = $actionTaken;
+            }
+        }
+
+        if ($serviceCenterId !== null) {
+            $where[] = "mil.`service_center_id` = :service_center_id";
+            $params[':service_center_id'] = $serviceCenterId;
+        }
+
+        $this->appendScopeClause(
+            alias:                      'mil',
+            where:                      $where,
+            params:                     $params,
+            allowedServiceCenterIds:    $allowedServiceCenterIds,
+            restrictConfidential:       $restrictConfidential,
+            memberServiceCenterIds:     $memberServiceCenterIds,
+            includeUnscopedSystemMails: $includeUnscopedSystemMails,
+        );
+
+        if ($search !== null && trim($search) !== '') {
+            $escaped = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], trim($search));
+            $term = '%' . $escaped . '%';
+            $where[] = "(mil.`sender_email` LIKE :search1 OR mil.`subject` LIKE :search2 OR mil.`message_id` LIKE :search3)";
+            $params[':search1'] = $term;
+            $params[':search2'] = $term;
+            $params[':search3'] = $term;
+        }
+
+        $whereClause = $where !== [] ? 'WHERE ' . implode(' AND ', $where) : '';
+
+        $stmt = $this->pdo->prepare("
+            SELECT COUNT(*)
+            FROM `mail_ingest_logs` mil
+            LEFT JOIN `service_centers` sc ON sc.id = mil.service_center_id
+            {$whereClause}
+        ");
+        $stmt->execute($params);
+
+        return (int) $stmt->fetchColumn();
+    }
+
     public function countIngestLogs(
         ?string $actionTaken = null,
         ?int $serviceCenterId = null,
@@ -431,6 +735,157 @@ class MailMonitorRepository
             ingestSuppressed24h: (int) ($ingestRow['suppressed_24h'] ?? 0),
             ingestCreated24h:    (int) ($ingestRow['created_24h'] ?? 0),
         );
+    }
+
+    /**
+     * Scoped-Statistiken für den Mail-Monitor unter Wahrung der Vertraulichkeits-Isolation.
+     *
+     * @param list<int>|null $allowedServiceCenterIds
+     * @param list<int> $memberServiceCenterIds
+     */
+    public function getScopedMonitorStats(
+        ?int $serviceCenterId,
+        DateTimeImmutable $nowUtc,
+        ?array $allowedServiceCenterIds = null,
+        bool $restrictConfidential = false,
+        array $memberServiceCenterIds = [],
+        bool $includeUnscopedSystemMails = true,
+    ): MailMonitorStatsDto {
+        if ($allowedServiceCenterIds !== null && $allowedServiceCenterIds === []) {
+            return new MailMonitorStatsDto(0, 0, 0, 0, 0, 0, 0, 0);
+        }
+
+        $since24h = $nowUtc->modify('-24 hours')->setTimezone($this->utc)->format('Y-m-d H:i:s');
+
+        $mqWhere = [];
+        $mqParams = [':since' => $since24h];
+        if ($serviceCenterId !== null) {
+            $mqWhere[] = "mq.`service_center_id` = :sc_id";
+            $mqParams[':sc_id'] = $serviceCenterId;
+        }
+        $this->appendScopeClause(
+            alias:                      'mq',
+            where:                      $mqWhere,
+            params:                     $mqParams,
+            allowedServiceCenterIds:    $allowedServiceCenterIds,
+            restrictConfidential:       $restrictConfidential,
+            memberServiceCenterIds:     $memberServiceCenterIds,
+            includeUnscopedSystemMails: $includeUnscopedSystemMails,
+        );
+        $mqWhereExtra = $mqWhere !== [] ? ' AND ' . implode(' AND ', $mqWhere) : '';
+
+        $sqlQueue = "
+            SELECT
+                SUM(CASE WHEN mq.`status` = 'queued' THEN 1 ELSE 0 END) AS queued_count,
+                SUM(CASE WHEN mq.`status` = 'sending' THEN 1 ELSE 0 END) AS sending_count,
+                SUM(CASE WHEN mq.`status` = 'sent' AND mq.`sent_at` >= :since THEN 1 ELSE 0 END) AS sent_count_24h,
+                SUM(CASE WHEN mq.`status` = 'failed' THEN 1 ELSE 0 END) AS failed_count,
+                SUM(CASE WHEN mq.`status` = 'cancelled' THEN 1 ELSE 0 END) AS cancelled_count
+            FROM `mail_queue` mq
+            LEFT JOIN `service_centers` sc ON sc.id = mq.service_center_id
+            WHERE 1=1 {$mqWhereExtra}
+        ";
+        $stmtQueue = $this->pdo->prepare($sqlQueue);
+        $stmtQueue->execute($mqParams);
+        $queueRow = $stmtQueue->fetch(PDO::FETCH_ASSOC) ?: [];
+
+        $milWhere = ["mil.`processed_at` >= :since"];
+        $milParams = [':since' => $since24h];
+        if ($serviceCenterId !== null) {
+            $milWhere[] = "mil.`service_center_id` = :sc_id";
+            $milParams[':sc_id'] = $serviceCenterId;
+        }
+        $this->appendScopeClause(
+            alias:                      'mil',
+            where:                      $milWhere,
+            params:                     $milParams,
+            allowedServiceCenterIds:    $allowedServiceCenterIds,
+            restrictConfidential:       $restrictConfidential,
+            memberServiceCenterIds:     $memberServiceCenterIds,
+            includeUnscopedSystemMails: $includeUnscopedSystemMails,
+        );
+        $milWhereClause = implode(' AND ', $milWhere);
+
+        $sqlIngest = "
+            SELECT
+                COUNT(*) AS total_24h,
+                SUM(CASE WHEN mil.`action_taken` LIKE 'suppressed_%' THEN 1 ELSE 0 END) AS suppressed_24h,
+                SUM(CASE WHEN mil.`action_taken` IN ('ticket_created', 'reprocessed') THEN 1 ELSE 0 END) AS created_24h
+            FROM `mail_ingest_logs` mil
+            LEFT JOIN `service_centers` sc ON sc.id = mil.service_center_id
+            WHERE {$milWhereClause}
+        ";
+        $stmtIngest = $this->pdo->prepare($sqlIngest);
+        $stmtIngest->execute($milParams);
+        $ingestRow = $stmtIngest->fetch(PDO::FETCH_ASSOC) ?: [];
+
+        return new MailMonitorStatsDto(
+            queuedCount:         (int) ($queueRow['queued_count'] ?? 0),
+            sendingCount:        (int) ($queueRow['sending_count'] ?? 0),
+            sentCount24h:        (int) ($queueRow['sent_count_24h'] ?? 0),
+            failedCount:         (int) ($queueRow['failed_count'] ?? 0),
+            cancelledCount:      (int) ($queueRow['cancelled_count'] ?? 0),
+            ingestTotal24h:      (int) ($ingestRow['total_24h'] ?? 0),
+            ingestSuppressed24h: (int) ($ingestRow['suppressed_24h'] ?? 0),
+            ingestCreated24h:    (int) ($ingestRow['created_24h'] ?? 0),
+        );
+    }
+
+    /**
+     * Ergänzt eine Mandanten-/Vertraulichkeits-WHERE-Klausel für `mail_queue` oder `mail_ingest_logs`.
+     *
+     * @param list<string> $where
+     * @param array<string, mixed> $params
+     * @param list<int>|null $allowedServiceCenterIds
+     * @param list<int> $memberServiceCenterIds
+     */
+    private function appendScopeClause(
+        string $alias,
+        array &$where,
+        array &$params,
+        ?array $allowedServiceCenterIds,
+        bool $restrictConfidential,
+        array $memberServiceCenterIds,
+        bool $includeUnscopedSystemMails,
+    ): void {
+        if ($allowedServiceCenterIds !== null) {
+            $placeholders = [];
+            foreach (array_values(array_unique(array_map('intval', $allowedServiceCenterIds))) as $idx => $cid) {
+                $key = ":sc_allow_{$idx}";
+                $placeholders[] = $key;
+                $params[$key] = $cid;
+            }
+            $inList = implode(', ', $placeholders);
+            $where[] = "{$alias}.`service_center_id` IN ({$inList})";
+            return;
+        }
+
+        if ($restrictConfidential) {
+            $memberIds = array_values(array_unique(array_filter(array_map('intval', $memberServiceCenterIds), static fn(int $id): bool => $id > 0)));
+            if ($memberIds !== []) {
+                $placeholders = [];
+                foreach ($memberIds as $idx => $cid) {
+                    $key = ":sc_mem_{$idx}";
+                    $placeholders[] = $key;
+                    $params[$key] = $cid;
+                }
+                $inList = implode(', ', $placeholders);
+                $centerCond = "({$alias}.`service_center_id` IS NOT NULL AND (COALESCE(sc.`is_confidential`, 0) = 0 OR {$alias}.`service_center_id` IN ({$inList})))";
+            } else {
+                $centerCond = "({$alias}.`service_center_id` IS NOT NULL AND COALESCE(sc.`is_confidential`, 0) = 0)";
+            }
+
+            if ($includeUnscopedSystemMails) {
+                $where[] = "({$alias}.`service_center_id` IS NULL OR {$centerCond})";
+            } else {
+                $where[] = $centerCond;
+            }
+            return;
+        }
+
+        if (!$includeUnscopedSystemMails) {
+            $where[] = "{$alias}.`service_center_id` IS NOT NULL";
+        }
     }
 
     /**

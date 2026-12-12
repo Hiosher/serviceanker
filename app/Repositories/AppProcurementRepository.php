@@ -58,7 +58,8 @@ class AppProcurementRepository
         ?string $search = null,
         ?int $requesterUserId = null,
         ?ProcurementAccessContextDto $pendingForUser = null,
-        ?ProcurementAccessContextDto $accessibleForUser = null
+        ?ProcurementAccessContextDto $accessibleForUser = null,
+        ?ProcurementAccessContextDto $confidentialScopeForUser = null
     ): array {
         $sql = "SELECT r.*,
                        r_parent.request_number AS replaces_request_number,
@@ -106,6 +107,34 @@ class AppProcurementRepository
             $sql .= " AND (r.requester_user_id = :acc_req_uid OR (r.status <> 'draft' AND " . $gateClause['sql'] . '))';
             $params[':acc_req_uid'] = $accessibleForUser->userId;
             $params = array_merge($params, $gateClause['params']);
+        }
+
+        // Vertrauliche Service-Center-Isolation auch für globale Ansichten (procurement.view.all / procurement.manage)
+        $scopeCtx = $confidentialScopeForUser ?? $accessibleForUser;
+        if ($scopeCtx !== null && !$scopeCtx->isAdmin && !$scopeCtx->hasServiceCenterViewAll) {
+            $accessService = new AppProcurementAccessService($this->pdo);
+            $confParts = [
+                'r.service_center_id IS NULL',
+                'COALESCE(sc.is_confidential, 0) = 0',
+                'r.requester_user_id = :conf_req_uid',
+            ];
+            $params[':conf_req_uid'] = $scopeCtx->userId;
+
+            if ($scopeCtx->serviceCenterIds !== []) {
+                $scPlaceholders = [];
+                foreach (array_values($scopeCtx->serviceCenterIds) as $idx => $scId) {
+                    $pKey = ':conf_sc_' . $idx;
+                    $scPlaceholders[] = $pKey;
+                    $params[$pKey] = (int) $scId;
+                }
+                $confParts[] = 'r.service_center_id IN (' . implode(', ', $scPlaceholders) . ')';
+            }
+
+            $confGateClause = $accessService->buildGateAccessSqlClause($scopeCtx, 'g_conf', 'r', 'confg', onlyActionable: false);
+            $confParts[] = "(r.status <> 'draft' AND " . $confGateClause['sql'] . ')';
+            $params = array_merge($params, $confGateClause['params']);
+
+            $sql .= ' AND (' . implode(' OR ', $confParts) . ')';
         }
 
         $sql .= ' ORDER BY r.updated_at DESC, r.id DESC';

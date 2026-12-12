@@ -938,6 +938,7 @@ final readonly class ChangeManagementService
     }
 
     /**
+     * @param list<int>|null $allowedServiceCenterIds
      * @return list<ChangeRequest>
      */
     public function listChanges(
@@ -948,19 +949,24 @@ final readonly class ChangeManagementService
         ?string $searchQuery = null,
         ?int $requesterId = null,
         int $limit = 150,
+        ?array $allowedServiceCenterIds = null,
+        ?int $viewerUserId = null,
     ): array {
         return $this->changeRepository->listChanges(
-            category:    $category,
-            phase:       $phase,
-            riskLevel:   $riskLevel,
-            targetType:  $targetType,
-            searchQuery: $searchQuery,
-            requesterId: $requesterId,
-            limit:       $limit,
+            category:                $category,
+            phase:                   $phase,
+            riskLevel:               $riskLevel,
+            targetType:              $targetType,
+            searchQuery:             $searchQuery,
+            requesterId:             $requesterId,
+            limit:                   $limit,
+            allowedServiceCenterIds: $allowedServiceCenterIds,
+            viewerUserId:            $viewerUserId,
         );
     }
 
     /**
+     * @param list<int>|null $allowedServiceCenterIds
      * @return list<ChangeRequest>
      */
     public function getCalendarEntries(
@@ -969,12 +975,23 @@ final readonly class ChangeManagementService
         ?ChangeCategory $category = null,
         ?ChangePhase $phase = null,
         ?int $requesterId = null,
+        ?array $allowedServiceCenterIds = null,
+        ?int $viewerUserId = null,
     ): array {
-        return $this->changeRepository->findCalendarEntries($fromUtc, $toUtc, $category, $phase, $requesterId);
+        return $this->changeRepository->findCalendarEntries(
+            $fromUtc,
+            $toUtc,
+            $category,
+            $phase,
+            $requesterId,
+            $allowedServiceCenterIds,
+            $viewerUserId
+        );
     }
 
     /**
      * @param list<int> $affectedCiIds
+     * @param list<int>|null $allowedServiceCenterIds
      * @return list<array{change_id: int, change_number: string, title: string, change_phase: string, planned_start_at: string, planned_end_at: string, reason: string}>
      */
     public function detectConflicts(
@@ -983,16 +1000,35 @@ final readonly class ChangeManagementService
         array $affectedCiIds = [],
         ?int $deploymentTypeId = null,
         ?int $excludeChangeId = null,
+        ?array $allowedServiceCenterIds = null,
+        ?int $viewerUserId = null,
     ): array {
-        return $this->changeRepository->findConflicts($plannedStartUtc, $plannedEndUtc, $affectedCiIds, $deploymentTypeId, $excludeChangeId);
+        return $this->changeRepository->findConflicts(
+            $plannedStartUtc,
+            $plannedEndUtc,
+            $affectedCiIds,
+            $deploymentTypeId,
+            $excludeChangeId,
+            $allowedServiceCenterIds,
+            $viewerUserId
+        );
     }
 
     /**
+     * @param list<int>|null $allowedServiceCenterIds
      * @return array{total: int, open: int, cab_review: int, scheduled: int, implementing: int, emergency: int, completed_30d: int}
      */
-    public function getKpis(?int $requesterId = null): array
-    {
-        return $this->changeRepository->getKpis($this->clock->now()->setTimezone($this->utc), $requesterId);
+    public function getKpis(
+        ?int $requesterId = null,
+        ?array $allowedServiceCenterIds = null,
+        ?int $viewerUserId = null,
+    ): array {
+        return $this->changeRepository->getKpis(
+            $this->clock->now()->setTimezone($this->utc),
+            $requesterId,
+            $allowedServiceCenterIds,
+            $viewerUserId
+        );
     }
 
     /**
@@ -1161,21 +1197,71 @@ final readonly class ChangeManagementService
             throw new ValidationException('Die Datei konnte nicht hochgeladen werden.');
         }
 
-        if ($size > 15 * 1024 * 1024) {
-            throw new ValidationException('Maximale Dateigröße von 15 MB überschritten.');
+        $actualSize = (int) (@filesize($tmpPath) ?: $size);
+        if ($actualSize <= 0 || $actualSize > 15 * 1024 * 1024) {
+            throw new ValidationException('Maximale Dateigröße von 15 MB überschritten oder Datei ist leer.');
+        }
+
+        // Strikte Extension- & Magic-Byte-Allowlist VOR dem Schreiben auf Disk (MED-09)
+        $safeOrig = basename(str_replace(['\\', "\0"], ['/', ''], $origName));
+        $rawExt = strtolower(pathinfo($safeOrig, PATHINFO_EXTENSION));
+        $allowedExtensions = [
+            'pdf', 'png', 'jpg', 'jpeg', 'webp', 'gif', 'txt', 'csv', 'json', 'zip',
+            'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'odt', 'ods', 'odp', 'rtf', 'md', 'log',
+        ];
+        if ($rawExt === '' || !in_array($rawExt, $allowedExtensions, true)) {
+            throw new ValidationException("Dateityp '.{$rawExt}' ist aus Sicherheitsgründen nicht zulässig.");
+        }
+
+        $mime = 'application/octet-stream';
+        if (class_exists(\finfo::class)) {
+            $finfo = new \finfo(FILEINFO_MIME_TYPE);
+            $probe = $finfo->file($tmpPath);
+            if (is_string($probe) && $probe !== '') {
+                $mime = strtolower(trim($probe));
+            }
+        }
+
+        $allowedMimeToExt = [
+            'application/pdf'                                                           => 'pdf',
+            'image/png'                                                                 => 'png',
+            'image/jpeg'                                                                => 'jpg',
+            'image/webp'                                                                => 'webp',
+            'image/gif'                                                                 => 'gif',
+            'text/plain'                                                                => 'txt',
+            'text/csv'                                                                  => 'csv',
+            'text/markdown'                                                             => 'md',
+            'application/json'                                                          => 'json',
+            'application/zip'                                                           => 'zip',
+            'application/msword'                                                        => 'doc',
+            'application/vnd.openxmlformats-officedocument.wordprocessingml.document'   => 'docx',
+            'application/vnd.ms-excel'                                                  => 'xls',
+            'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'         => 'xlsx',
+            'application/vnd.ms-powerpoint'                                             => 'ppt',
+            'application/vnd.openxmlformats-officedocument.presentationml.presentation' => 'pptx',
+            'application/vnd.oasis.opendocument.text'                                   => 'odt',
+            'application/vnd.oasis.opendocument.spreadsheet'                            => 'ods',
+            'application/vnd.oasis.opendocument.presentation'                           => 'odp',
+            'application/rtf'                                                           => 'rtf',
+            'text/rtf'                                                                  => 'rtf',
+        ];
+        if (!isset($allowedMimeToExt[$mime])) {
+            throw new ValidationException("Dateiformat ('{$mime}') ist aus Sicherheitsgründen nicht zulässig.");
         }
 
         if (!is_dir($this->attachmentStorageDir)) {
             mkdir($this->attachmentStorageDir, 0750, true);
         }
 
-        $safeOrig = basename($origName);
-        $ext = strtolower(pathinfo($safeOrig, PATHINFO_EXTENSION));
-        $blockedExts = ['php', 'phtml', 'php3', 'php4', 'php5', 'php7', 'php8', 'phar', 'html', 'htm', 'svg', 'js', 'mjs', 'sh', 'bash', 'bat', 'cmd', 'ps1', 'exe', 'dll', 'com', 'msi'];
-        if ($ext !== '' && in_array($ext, $blockedExts, true)) {
-            throw new ValidationException("Dateityp '.{$ext}' ist aus Sicherheitsgründen nicht zulässig.");
+        // Gespeicherte Endung aus verifiziertem MIME-Typ ableiten (ZIP-basierte Office-Formate behalten ihre allowlisted Endung)
+        $storedExt = $allowedMimeToExt[$mime];
+        if ($storedExt === 'zip' && in_array($rawExt, ['docx', 'xlsx', 'pptx', 'odt', 'ods', 'odp'], true)) {
+            $storedExt = $rawExt;
+        } elseif ($storedExt === 'txt' && in_array($rawExt, ['csv', 'json', 'md', 'log'], true)) {
+            $storedExt = $rawExt;
         }
-        $storedName = bin2hex(random_bytes(16)) . ($ext !== '' ? '.' . preg_replace('/[^a-z0-9]/', '', $ext) : '');
+
+        $storedName = bin2hex(random_bytes(16)) . '.' . $storedExt;
         $targetPath = rtrim($this->attachmentStorageDir, '/') . '/' . $storedName;
 
         $content = file_get_contents($tmpPath);
@@ -1186,22 +1272,6 @@ final readonly class ChangeManagementService
         @chmod($targetPath, 0640);
 
         $sha256 = hash('sha256', $content);
-        $mime = 'application/octet-stream';
-        if (class_exists(\finfo::class)) {
-            $finfo = new \finfo(FILEINFO_MIME_TYPE);
-            $probe = $finfo->file($targetPath);
-            if (is_string($probe) && $probe !== '') {
-                $mime = $probe;
-            }
-        } elseif (function_exists('mime_content_type')) {
-            $mime = (string) (mime_content_type($targetPath) ?: 'application/octet-stream');
-        }
-        foreach (['application/x-php', 'text/x-php', 'application/x-httpd-php', 'text/html', 'image/svg+xml', 'application/javascript', 'text/javascript'] as $blockedMime) {
-            if (str_contains(strtolower($mime), $blockedMime)) {
-                @unlink($targetPath);
-                throw new ValidationException('Dieser MIME-Typ ist aus Sicherheitsgründen nicht zulässig.');
-            }
-        }
 
         return $this->changeRepository->insertAttachment(
             changeId:         $changeId,

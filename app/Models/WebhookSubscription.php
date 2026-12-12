@@ -52,7 +52,12 @@ final readonly class WebhookSubscription
                 if (!is_string($raw) || $raw === '') {
                     return null;
                 }
-                return \App\Core\Crypto::decrypt($raw) ?? $raw;
+                $decrypted = \App\Core\Crypto::decrypt($raw);
+                if ($decrypted === null) {
+                    error_log('WebhookSubscription: Entschlüsselung von secret_token fehlgeschlagen (APP_KEY prüfen).');
+                    return null;
+                }
+                return $decrypted;
             })($data['secret_token'] ?? null),
             subscribedEvents:      $events,
             filterServiceCenterId: isset($data['filter_service_center_id']) ? (int) $data['filter_service_center_id'] : null,

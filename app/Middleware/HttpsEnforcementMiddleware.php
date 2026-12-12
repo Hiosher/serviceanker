@@ -16,18 +16,19 @@ final class HttpsEnforcementMiddleware implements MiddlewareInterface
     ) {
     }
 
+    private const DEV_OR_TEST_ENVIRONMENTS = ['local', 'dev', 'development', 'testing'];
+
     private function resolveSafeRedirectHost(Request $request): string
     {
         $configuredAppUrl = trim((string) Env::get('APP_URL', ''));
-        $appEnv = strtolower((string) Env::get('APP_ENV', 'development'));
+        $appEnv = strtolower(trim((string) Env::get('APP_ENV', 'production')));
+        $isDevOrTest = in_array($appEnv, self::DEV_OR_TEST_ENVIRONMENTS, true);
+
         $appHost = parse_url($configuredAppUrl, PHP_URL_HOST);
         $appPort = parse_url($configuredAppUrl, PHP_URL_PORT);
-
-        if ($appEnv === 'production' && is_string($appHost) && $appHost !== '' && !in_array(strtolower($appHost), ['localhost', '127.0.0.1'], true)) {
-            return $appPort !== null && !in_array((int) $appPort, [80, 443], true)
-                ? "{$appHost}:{$appPort}"
-                : $appHost;
-        }
+        $canonicalAppHost = (is_string($appHost) && $appHost !== '')
+            ? ($appPort !== null && !in_array((int) $appPort, [80, 443, 8080], true) ? "{$appHost}:{$appPort}" : $appHost)
+            : null;
 
         $host = $request->host();
         if (str_contains($host, ':')) {
@@ -40,13 +41,22 @@ final class HttpsEnforcementMiddleware implements MiddlewareInterface
         $trustedHosts = trim((string) Env::get('TRUSTED_HOSTS', ''));
         if ($trustedHosts !== '') {
             $hostWithoutPort = strtolower(explode(':', $host, 2)[0]);
-            $allowed = array_filter(array_map(static fn(string $h): string => strtolower(trim($h)), explode(',', $trustedHosts)));
-            if (!in_array($hostWithoutPort, $allowed, true) && !in_array(strtolower($host), $allowed, true)) {
-                if (is_string($appHost) && $appHost !== '') {
-                    return $appHost;
-                }
-                return reset($allowed) ?: 'localhost';
+            $allowed = array_values(array_filter(array_map(
+                static fn(string $h): string => strtolower(trim($h)),
+                explode(',', $trustedHosts)
+            )));
+            if (in_array($hostWithoutPort, $allowed, true) || in_array(strtolower($host), $allowed, true)) {
+                return $host;
             }
+            if ($canonicalAppHost !== null) {
+                return $canonicalAppHost;
+            }
+            return $allowed[0] ?? 'localhost';
+        }
+
+        // Fail-Closed außerhalb von Dev/Test: niemals unvalidierten Host-Header in HTTP-301-Redirects reflektieren (MED-11)
+        if (!$isDevOrTest) {
+            return $canonicalAppHost ?? 'localhost';
         }
 
         return $host;

@@ -713,6 +713,7 @@ return [
         'save_btn'                  => 'Save security configuration',
         'flash' => [
             'discovery_client_required' => 'Discovery URL and Client ID must be provided to enable SSO.',
+            'secret_reenter_required'   => 'For security reasons, the client secret must be re-entered when the discovery URL (host, port, or HTTPS scheme) or client ID changes.',
             'default_role_not_found'    => 'The selected OIDC default role does not exist.',
             'privileged_default_role'   => 'For security reasons, privileged roles (Admin, Auditor, or roles with dual-control permissions) cannot be configured as the OIDC default role.',
             'saved'                     => 'Security configuration (OIDC SSO & MFA policies) saved successfully.',

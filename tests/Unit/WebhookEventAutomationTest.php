@@ -140,7 +140,7 @@ final class WebhookEventAutomationTest
             'name'                      => 'Teams Notfallrunde',
             'target_url'                => 'https://outlook.office.com/webhook/test',
             'http_method'               => 'POST',
-            'secret_token'              => 'secret-hmac-123',
+            'secret_token'              => \App\Core\Crypto::encrypt('secret-hmac-123'),
             'subscribed_events'         => json_encode(['ticket.created', 'sla.breached']),
             'filter_service_center_id'  => 2,
             'payload_format'            => 'ms_teams',
@@ -184,7 +184,7 @@ final class WebhookEventAutomationTest
             'created_at'        => '2026-10-17 18:00:00',
             'subscription_name' => 'Slack Alerting',
             'target_url'        => 'https://hooks.slack.com/services/test',
-            'secret_token'      => 'sec-key',
+            'secret_token'      => \App\Core\Crypto::encrypt('sec-key'),
         ]);
 
         $this->assertSame(42, $item->id, 'Queue Item ID');
@@ -627,7 +627,7 @@ final class WebhookEventAutomationTest
             'name'           => 'Test Destination',
             'target_url'     => 'https://example.com/test-endpoint',
             'http_method'    => 'POST',
-            'secret_token'   => 'test-sec',
+            'secret_token'   => \App\Core\Crypto::encrypt('test-sec'),
             'payload_format' => 'generic_json',
         ]);
 

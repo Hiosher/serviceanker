@@ -321,25 +321,50 @@ class AppProcurementTestService
             throw new ValidationException('Die Screenshot-Datei konnte nicht gelesen werden.');
         }
 
-        $allowedMimes = ['image/png', 'image/jpeg', 'image/webp', 'image/gif', 'application/pdf'];
-        if (!in_array(strtolower($mimeType), $allowedMimes, true)) {
+        // Größenlimit & Magic-Byte-MIME-Prüfung VOR Ablage im Storage (MED-09)
+        $maxBytes = 10 * 1024 * 1024; // 10 MB
+        $fileSizeBytes = (int) (@filesize($tmpFilePath) ?: 0);
+        if ($fileSizeBytes <= 0 || $fileSizeBytes > $maxBytes) {
+            throw new ValidationException('Die Screenshot-Datei darf nicht leer sein und maximal 10 MB groß sein.', ['file' => 'Ungültige Dateigröße']);
+        }
+
+        $verifiedMime = strtolower(trim($mimeType));
+        if (class_exists(\finfo::class)) {
+            $finfo = new \finfo(FILEINFO_MIME_TYPE);
+            $probe = $finfo->file($tmpFilePath);
+            if (is_string($probe) && $probe !== '') {
+                $verifiedMime = strtolower(trim($probe));
+            }
+        }
+
+        $allowedMimeToExt = [
+            'image/png'       => 'png',
+            'image/jpeg'      => 'jpg',
+            'image/webp'      => 'webp',
+            'image/gif'       => 'gif',
+            'application/pdf' => 'pdf',
+        ];
+        if (!isset($allowedMimeToExt[$verifiedMime])) {
             throw new ValidationException('Erlaubt sind nur Bilddateien (PNG, JPEG, WEBP, GIF) oder PDF.', ['mime_type' => 'Ungültiges Dateiformat']);
         }
 
         if (!is_dir($this->storageBaseDir)) {
-            @mkdir($this->storageBaseDir, 0775, true);
+            @mkdir($this->storageBaseDir, 0750, true);
         }
 
-        $safeExt = preg_replace('/[^a-z0-9]/', '', strtolower(pathinfo($originalFilename, PATHINFO_EXTENSION))) ?: 'png';
+        // Gespeicherte Endung strikt aus dem finfo-verifizierten MIME-Typ ableiten (niemals vom Dateinamen)
+        $safeExt = $allowedMimeToExt[$verifiedMime];
         $storedFilename = sprintf('test_%d_%d_%s.%s', $tc->procurementId, $tc->id, bin2hex(random_bytes(8)), $safeExt);
         $targetPath = $this->storageBaseDir . '/' . $storedFilename;
 
         if (!@copy($tmpFilePath, $targetPath)) {
             throw new \RuntimeException('Screenshot konnte nicht im Storage abgelegt werden.');
         }
+        @chmod($targetPath, 0640);
 
         $fileSizeBytes = (int) filesize($targetPath);
         $sha256 = (string) hash_file('sha256', $targetPath);
+        $mimeType = $verifiedMime;
         $nowStr = $this->now()->format('Y-m-d H:i:s.v');
 
         $inTx = $this->pdo->inTransaction();
@@ -443,6 +468,11 @@ class AppProcurementTestService
         ?string $ip = null,
         ?string $ua = null
     ): void {
+        $req = $this->procurementRepository->findById($dto->procurementId);
+        if ($req === null) {
+            throw new NotFoundException("Beschaffungsakte #{$dto->procurementId} wurde nicht gefunden.");
+        }
+
         $gate = $this->gateRepository->findById($dto->gateInstanceId);
         if ($gate === null || $gate->procurementId !== $dto->procurementId) {
             throw new NotFoundException("Prüf-Gate #{$dto->gateInstanceId} wurde in dieser Beschaffungsakte nicht gefunden.");
@@ -462,6 +492,23 @@ class AppProcurementTestService
         }
         if ($val === '') {
             throw new ValidationException('Bitte wählen Sie einen gültigen Empfänger für die Delegation aus.', ['assignee_value' => 'Pflichtfeld']);
+        }
+
+        // Vier-Augen-Prinzip: Unabhängige Test-Gates dürfen weder vom Antragsteller umdelegiert
+        // noch nachträglich auf den Antragsteller umgebogen werden.
+        if ($gate->assigneeType !== 'requester') {
+            if ($dto->actorUserId === $req->requesterUserId) {
+                throw new ValidationException(
+                    'Vier-Augen-Prinzip verletzt: Als Antragsteller kannst du unabhängige Test-Gates deines eigenen Verfahrens nicht delegieren.',
+                    ['actor_user_id' => 'Selbst-Delegation unzulässig']
+                );
+            }
+            if ($type === 'requester' || ($type === 'user' && (int) $val === $req->requesterUserId)) {
+                throw new ValidationException(
+                    'Vier-Augen-Prinzip verletzt: Ein unabhängiges Test-Gate darf nicht an den Antragsteller delegiert werden.',
+                    ['assignee_type' => 'Delegation an Antragsteller unzulässig']
+                );
+            }
         }
 
         $nowStr = $this->now()->format('Y-m-d H:i:s.v');

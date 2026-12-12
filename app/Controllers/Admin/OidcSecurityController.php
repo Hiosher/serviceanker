@@ -93,6 +93,17 @@ final readonly class OidcSecurityController
             }
         }
 
+        $existing = $this->oidcConfigRepository->get();
+
+        // Anti-Credential-Rebinding: Wenn das bestehende Client-Secret wiederverwendet wird,
+        // dürfen Discovery-Endpoint (Host/Port), TLS-Schema (kein HTTPS->HTTP-Downgrade) oder Client-ID nicht wechseln.
+        if ($clientSecret === '' && $existing !== null && $existing->clientSecretEncrypted !== '') {
+            if (!$this->isOidcSecretReuseSafe($existing->discoveryUrl, $existing->clientId, $discoveryUrl, $clientId)) {
+                Session::flash('error', Translator::trans('admin_settings.sso.flash.secret_reenter_required'));
+                Response::redirect('/admin/security/sso');
+            }
+        }
+
         $encryptedSecret = null;
         if ($clientSecret !== '') {
             $encryptedSecret = Crypto::encrypt($clientSecret);
@@ -187,6 +198,11 @@ final readonly class OidcSecurityController
         $targetUserId = (int) $request->param('id', 0);
         $adminUserId  = (int) Session::get('user_id', 0);
 
+        if ($adminUserId <= 0) {
+            Session::flash('error', Translator::trans('admin_settings.sso.flash.invalid_user_id'));
+            Response::redirect('/admin/users');
+        }
+
         if ($targetUserId <= 0) {
             Session::flash('error', Translator::trans('admin_settings.sso.flash.invalid_user_id'));
             Response::redirect('/admin/users');
@@ -212,6 +228,35 @@ final readonly class OidcSecurityController
         }
 
         Response::redirect('/admin/users');
+    }
+
+    private function isOidcSecretReuseSafe(
+        string $existingDiscoveryUrl,
+        string $existingClientId,
+        string $newDiscoveryUrl,
+        string $newClientId
+    ): bool {
+        if ($existingClientId !== $newClientId) {
+            return false;
+        }
+        $oldParts = parse_url(trim($existingDiscoveryUrl));
+        $newParts = parse_url(trim($newDiscoveryUrl));
+        if (!is_array($oldParts) || !is_array($newParts)) {
+            return false;
+        }
+        $oldHost = strtolower((string) ($oldParts['host'] ?? ''));
+        $newHost = strtolower((string) ($newParts['host'] ?? ''));
+        if ($oldHost === '' || $newHost === '' || $oldHost !== $newHost) {
+            return false;
+        }
+        $oldScheme = strtolower((string) ($oldParts['scheme'] ?? ''));
+        $newScheme = strtolower((string) ($newParts['scheme'] ?? ''));
+        if ($oldScheme === 'https' && $newScheme !== 'https') {
+            return false;
+        }
+        $oldPort = (int) ($oldParts['port'] ?? ($oldScheme === 'https' ? 443 : 80));
+        $newPort = (int) ($newParts['port'] ?? ($newScheme === 'https' ? 443 : 80));
+        return $oldPort === $newPort;
     }
 }
 

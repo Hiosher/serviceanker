@@ -48,7 +48,8 @@ if (file_exists($envFile)) {
     \App\Core\Env::load($envFile);
 }
 
-$appEnv = strtolower((string) \App\Core\Env::get('APP_ENV', 'production'));
+$appEnv = strtolower(trim((string) \App\Core\Env::get('APP_ENV', 'production')));
+$isDevOrTest = in_array($appEnv, ['local', 'dev', 'development', 'testing'], true);
 $driver = strtolower((string) \App\Core\Env::get('DB_DRIVER', 'mysql'));
 if ($driver === 'mariadb') {
     $driver = 'mysql';
@@ -60,15 +61,15 @@ if ($dbPort === false || $dbPort === null || trim((string) $dbPort) === '') {
 }
 $dbName = (string) \App\Core\Env::get('DB_DATABASE', 'serviceanker');
 $dbUser = (string) \App\Core\Env::get('DB_USERNAME', 'serviceanker_user');
-$dbPass = (string) \App\Core\Env::get('DB_PASSWORD', $appEnv === 'production' ? '' : 'secret_password');
+$dbPass = (string) \App\Core\Env::get('DB_PASSWORD', !$isDevOrTest ? '' : 'secret_password');
 
-if ($appEnv === 'production') {
+if (!$isDevOrTest) {
     if ($dbPass === 'secret_password' || $dbPass === 'root_secret' || ($driver !== 'sqlite' && $dbPass === '')) {
-        fwrite(STDERR, "❌ [SICHERHEIT] Standard- oder leeres DB_PASSWORD ist im Produktivbetrieb (APP_ENV=production) unzulässig." . PHP_EOL);
+        fwrite(STDERR, "❌ [SICHERHEIT] Standard- oder leeres DB_PASSWORD ist außerhalb expliziter Dev-/Test-Umgebungen unzulässig." . PHP_EOL);
         exit(1);
     }
     if (trim((string) \App\Core\Env::get('APP_KEY', '')) === '') {
-        fwrite(STDERR, "❌ [SICHERHEIT] APP_KEY darf im Produktivbetrieb (APP_ENV=production) nicht leer sein." . PHP_EOL);
+        fwrite(STDERR, "❌ [SICHERHEIT] APP_KEY darf außerhalb expliziter Dev-/Test-Umgebungen nicht leer sein." . PHP_EOL);
         exit(1);
     }
 }

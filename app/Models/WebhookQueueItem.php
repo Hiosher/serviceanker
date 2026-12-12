@@ -51,7 +51,12 @@ final readonly class WebhookQueueItem
                 if (!is_string($raw) || $raw === '') {
                     return null;
                 }
-                return \App\Core\Crypto::decrypt($raw) ?? $raw;
+                $decrypted = \App\Core\Crypto::decrypt($raw);
+                if ($decrypted === null) {
+                    error_log('WebhookQueueItem: Entschlüsselung von secret_token fehlgeschlagen (APP_KEY prüfen).');
+                    return null;
+                }
+                return $decrypted;
             })($data['secret_token'] ?? null),
             httpMethod:       isset($data['http_method']) && $data['http_method'] !== '' ? strtoupper((string) $data['http_method']) : 'POST',
         );

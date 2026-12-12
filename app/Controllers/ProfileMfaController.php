@@ -115,16 +115,22 @@ final readonly class ProfileMfaController
             Response::redirect('/profile/mfa');
         }
 
-        // Rollenbasierte MFA-Pflicht darf nicht durch den Benutzer deaktiviert werden
+        // Rollenbasierte MFA-Pflicht (auf Basis des echten Rollen-Slugs) darf nicht durch den Benutzer deaktiviert werden
         $oidcConfig = $this->oidcConfigRepository?->get();
-        if ($oidcConfig !== null && in_array($user->role->value, $oidcConfig->enforceMfaRoles, true)) {
+        if ($oidcConfig !== null && in_array($user->roleSlug, $oidcConfig->enforceMfaRoles, true)) {
             Session::flash('error', Translator::trans('portal.messages.mfa_role_enforced'));
             Response::redirect('/profile/mfa');
         }
 
         $password = (string) $request->input('password', '');
         if ($user->authSource === 'local' && !password_verify($password, $user->passwordHash)) {
-            $this->totpService->recordFailedMfaAttempt($user, $request->ip(), $request->userAgent());
+            $locked = $this->totpService->recordFailedMfaAttempt($user, $request->ip(), $request->userAgent());
+            if ($locked) {
+                Session::destroy();
+                Session::start();
+                Session::flash('error', Translator::trans('portal.messages.mfa_too_many_attempts'));
+                Response::redirect('/login');
+            }
             Session::flash('error', Translator::trans('portal.messages.mfa_invalid_password'));
             Response::redirect('/profile/mfa');
         }
@@ -171,7 +177,13 @@ final readonly class ProfileMfaController
 
         $password = (string) $request->input('password', '');
         if ($user->authSource === 'local' && !password_verify($password, $user->passwordHash)) {
-            $this->totpService->recordFailedMfaAttempt($user, $request->ip(), $request->userAgent());
+            $locked = $this->totpService->recordFailedMfaAttempt($user, $request->ip(), $request->userAgent());
+            if ($locked) {
+                Session::destroy();
+                Session::start();
+                Session::flash('error', Translator::trans('portal.messages.mfa_too_many_attempts'));
+                Response::redirect('/login');
+            }
             Session::flash('error', Translator::trans('portal.messages.mfa_invalid_password'));
             Response::redirect('/profile/mfa');
         }

@@ -230,11 +230,8 @@ class ScimProvisioningService
             throw new ValidationException('Die ausgewählte Zielrolle existiert nicht.');
         }
 
-        if (
-            in_array($role->baseRole, [UserRole::ADMIN, UserRole::REVISOR], true)
-            || in_array($role->slug, ['admin', 'revisor'], true)
-        ) {
-            throw new ValidationException('Privilegierte Systemrollen (Administrator/Revisor) dürfen nicht über SCIM-Gruppenmappings zugewiesen werden.');
+        if ($this->isPrivilegedRole($role)) {
+            throw new ValidationException('Privilegierte Systemrollen (Administrator/Revisor) sowie Rollen mit 4AP-Berechtigungen dürfen nicht über SCIM-Gruppenmappings zugewiesen werden.');
         }
 
         $mapping = $this->scimMappingRepository->create($dto);
@@ -1213,11 +1210,7 @@ class ScimProvisioningService
                     $mapping = $this->scimMappingRepository->findByGroupName($groupName);
                     if ($mapping !== null) {
                         $mappedRole = $this->roleRepository->findById($mapping->targetRoleId);
-                        if (
-                            $mappedRole !== null
-                            && !in_array($mappedRole->baseRole, [UserRole::ADMIN, UserRole::REVISOR], true)
-                            && !in_array($mappedRole->slug, ['admin', 'revisor'], true)
-                        ) {
+                        if ($mappedRole !== null && !$this->isPrivilegedRole($mappedRole)) {
                             return $mapping->targetRoleId;
                         }
                     }
@@ -1231,6 +1224,42 @@ class ScimProvisioningService
             throw new ScimException('Standardrolle "requester" nicht gefunden.', 500);
         }
         return $requesterRole->id;
+    }
+
+    private function isPrivilegedRole(Role $role): bool
+    {
+        if (
+            in_array($role->baseRole, [UserRole::ADMIN, UserRole::REVISOR], true)
+            || in_array($role->slug, ['admin', 'revisor'], true)
+        ) {
+            return true;
+        }
+
+        $dualControlSlugs = RoleService::DUAL_CONTROL_PERMISSIONS;
+        if ($this->pdo !== null) {
+            try {
+                $stmt = $this->pdo->query("SELECT `slug` FROM `permissions` WHERE `requires_dual_control` = 1");
+                if ($stmt !== false) {
+                    $dbSlugs = array_values(array_map('strval', $stmt->fetchAll(PDO::FETCH_COLUMN) ?: []));
+                    if ($dbSlugs !== []) {
+                        $dualControlSlugs = array_values(array_unique(array_merge($dualControlSlugs, $dbSlugs)));
+                    }
+                }
+            } catch (Throwable) {
+                // Fallback auf Konstantenliste bei Mock-PDO ohne permissions-Tabelle
+            }
+        }
+
+        $perms = $role->permissionSlugs;
+        if ($perms === []) {
+            try {
+                $perms = $this->roleRepository->findPermissionSlugsByRoleId($role->id);
+            } catch (Throwable) {
+                $perms = [];
+            }
+        }
+
+        return array_intersect($perms, $dualControlSlugs) !== [];
     }
 
     private function resolveTargetServiceCenterId(array $payload): ?int

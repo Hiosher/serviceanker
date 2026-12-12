@@ -39,7 +39,7 @@ function scrollToAnchorTarget(targetId) {
             const num = numMatch[1];
             target = document.querySelector(
                 `h1[id^="${num}-"], h2[id^="${num}-"], h3[id^="${num}-"], h4[id^="${num}-"], ` +
-                `[data-section="${num}"], [id*="${targetId}"]`
+                `[data-section="${num}"], [id*="${CSS.escape(targetId)}"]`
             );
         }
     }

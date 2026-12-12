@@ -615,22 +615,53 @@ class CmdbRepository
     }
 
     /**
+     * @param list<int>|null $allowedServiceCenterIds
      * @return list<array<string, mixed>>
      */
-    public function findRecentTicketsForCi(int $ciId, int $limit = 5, int $offset = 0): array
-    {
+    public function findRecentTicketsForCi(
+        int $ciId,
+        int $limit = 5,
+        int $offset = 0,
+        ?array $allowedServiceCenterIds = null,
+        ?int $onlyRequesterId = null,
+        ?int $viewerUserId = null,
+    ): array {
         $safeLimit  = max(1, $limit);
         $safeOffset = max(0, $offset);
+        $where = ['tal.ci_id = :ci_id'];
+        $params = [':ci_id' => $ciId];
+
+        if ($onlyRequesterId !== null) {
+            $where[] = 't.requester_id = :only_req_id';
+            $params[':only_req_id'] = $onlyRequesterId;
+        } elseif ($allowedServiceCenterIds !== null) {
+            $scClauses = ['t.service_center_id IS NULL'];
+            if ($allowedServiceCenterIds !== []) {
+                $placeholders = [];
+                foreach (array_values($allowedServiceCenterIds) as $idx => $scId) {
+                    $key = ':ci_t_sc_' . $idx;
+                    $placeholders[] = $key;
+                    $params[$key] = (int) $scId;
+                }
+                $scClauses[] = 't.service_center_id IN (' . implode(', ', $placeholders) . ')';
+            }
+            if ($viewerUserId !== null && $viewerUserId > 0) {
+                $scClauses[] = 't.requester_id = :viewer_req_id';
+                $params[':viewer_req_id'] = $viewerUserId;
+            }
+            $where[] = '(' . implode(' OR ', $scClauses) . ')';
+        }
+
+        $whereSql = implode(' AND ', $where);
         $stmt = $this->pdo->prepare("
             SELECT t.id, t.ticket_number, t.title, t.type, t.status, t.priority, t.created_at, tal.impact_type
             FROM `ticket_asset_links` tal
             INNER JOIN `tickets` t ON tal.ticket_id = t.id
-            WHERE tal.ci_id = :ci_id
+            WHERE {$whereSql}
             ORDER BY t.created_at DESC
             OFFSET {$safeOffset} ROWS FETCH NEXT {$safeLimit} ROWS ONLY
         ");
-        $stmt->bindValue(':ci_id', $ciId, PDO::PARAM_INT);
-        $stmt->execute();
+        $stmt->execute($params);
 
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }

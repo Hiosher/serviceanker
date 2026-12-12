@@ -676,10 +676,12 @@ final class MaintenanceModeService
                 if ($stmt !== false) {
                     while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
                         $activeQueries++;
+                        // Keine rohen SQL-Texte im Wartungsstatus preisgeben (LOW-08)
+                        $cmd = (string) ($row['COMMAND'] ?? 'Query');
                         $items[] = [
                             'id'    => (string) ($row['ID'] ?? ''),
-                            'state' => (string) ($row['STATE'] ?: $row['COMMAND'] ?: 'Query'),
-                            'info'  => substr((string) ($row['INFO'] ?? 'Aktive DB-Operation'), 0, 120),
+                            'state' => (string) ($row['STATE'] ?: $cmd ?: 'Query'),
+                            'info'  => 'Aktive DB-Operation (' . $cmd . ')',
                         ];
                     }
                 }
@@ -697,7 +699,7 @@ final class MaintenanceModeService
                             $items[] = [
                                 'id'    => 'TRX-' . (string) ($trx['trx_id'] ?? ''),
                                 'state' => 'Transaction (' . (string) ($trx['trx_state'] ?? 'RUNNING') . ')',
-                                'info'  => substr((string) ($trx['trx_query'] ?? 'Offene Datenbank-Transaktion'), 0, 120),
+                                'info'  => 'Offene Datenbank-Transaktion',
                             ];
                         }
                     }
@@ -722,7 +724,7 @@ final class MaintenanceModeService
                         $items[] = [
                             'id'    => (string) ($row['pid'] ?? ''),
                             'state' => $st,
-                            'info'  => substr((string) ($row['query'] ?? ''), 0, 120),
+                            'info'  => str_starts_with($st, 'idle in transaction') ? 'Offene Datenbank-Transaktion' : 'Aktive DB-Operation',
                         ];
                     }
                 }

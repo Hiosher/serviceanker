@@ -860,6 +860,7 @@ return [
             'btn_retry'                    => 'Retry',
             'btn_cancel'                   => 'Cancel',
             'btn_details'                  => 'Details',
+            'sensitive_body_redacted'      => '[Redacted for security reasons – contains time-limited access or feedback tokens.]',
             'btn_reprocess'                => 'Release as Ticket',
             'btn_headers'                  => 'Headers',
             'reprocess_title_active'       => 'Manually release suppressed email as a ticket',

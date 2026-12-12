@@ -33,6 +33,7 @@ final readonly class AuthService
 {
     private const MAX_FAILED_ATTEMPTS = 5;
     private const LOCKOUT_MINUTES     = 15;
+    public const MAX_PASSWORD_BYTES   = 128;
     // Konstanter Bcrypt-Dummy-Hash zur Verhinderung von Timing-Side-Channels bei unbekannten Benutzernamen
     private const DUMMY_PASSWORD_HASH = '$2y$10$usesomesillystringfore7hnbRJHxXVLeakoG8K30oukPsA.ztMG';
 
@@ -58,6 +59,11 @@ final readonly class AuthService
             throw new ValidationException('Bitte Benutzername/E-Mail und Passwort eingeben.', [
                 'identifier' => 'Pflichtfeld',
             ]);
+        }
+
+        // Schutz vor Passwort-Hashing-CPU-DoS (LOW-03)
+        if (strlen($dto->password) > self::MAX_PASSWORD_BYTES) {
+            throw new ValidationException('Ungültige Zugangsdaten.');
         }
 
         $user = $this->userRepository->findByIdentifier($identifier);
@@ -98,7 +104,9 @@ final readonly class AuthService
                 ipAddress:   $dto->ipAddress,
                 userAgent:   $dto->userAgent,
             );
-            throw new ValidationException('Dieses Benutzerkonto ist deaktiviert.');
+            // Generische Meldung + Dummy-Hash gegen Konto-Enumeration & Timing-Side-Channel (LOW-03)
+            password_verify($dto->password, self::DUMMY_PASSWORD_HASH);
+            throw new ValidationException('Ungültige Zugangsdaten.');
         }
 
         if ($user->isLocked($now)) {
@@ -113,9 +121,8 @@ final readonly class AuthService
                 ipAddress:   $dto->ipAddress,
                 userAgent:   $dto->userAgent,
             );
-            throw new ValidationException(
-                'Das Konto ist wegen zu vieler Fehlversuche vorübergehend gesperrt. Bitte später erneut versuchen.'
-            );
+            password_verify($dto->password, self::DUMMY_PASSWORD_HASH);
+            throw new ValidationException('Ungültige Zugangsdaten.');
         }
 
         $passwordValid = false;
@@ -255,6 +262,8 @@ final readonly class AuthService
         }
         if (strlen($dto->plainPassword) < 8) {
             $errors['password'] = 'Das Passwort muss mindestens 8 Zeichen lang sein.';
+        } elseif (strlen($dto->plainPassword) > self::MAX_PASSWORD_BYTES) {
+            $errors['password'] = 'Das Passwort darf maximal ' . self::MAX_PASSWORD_BYTES . ' Zeichen lang sein.';
         }
         if ($firstName === '' || $lastName === '') {
             $errors['name'] = 'Vor- und Nachname sind Pflichtfelder.';
@@ -415,7 +424,7 @@ final readonly class AuthService
         }
         if ($this->oidcConfigRepository !== null) {
             $oidcConfig = $this->oidcConfigRepository->get();
-            if ($oidcConfig !== null && in_array($user->role->value, $oidcConfig->enforceMfaRoles, true)) {
+            if ($oidcConfig !== null && in_array($user->roleSlug, $oidcConfig->enforceMfaRoles, true)) {
                 return true;
             }
         }

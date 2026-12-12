@@ -85,16 +85,21 @@ final class MailAccountService
             ($existing->tenantId ?? '') !== ($dto->tenantId ?? '')
             || ($existing->clientId ?? '') !== ($dto->clientId ?? '')
         );
+        $oldImapEnc = strtolower(trim((string) ($existing->imapEncryption ?? '')));
+        $newImapEnc = strtolower(trim((string) ($dto->imapEncryption ?? '')));
         $imapEndpointChanged = $existing !== null && (
             strtolower((string) ($existing->imapHost ?? '')) !== strtolower((string) ($dto->imapHost ?? ''))
             || (int) ($existing->imapPort ?? 0) !== (int) ($dto->imapPort ?? 0)
-            || (($existing->imapEncryption ?? '') !== '' && strtolower((string) $existing->imapEncryption) !== 'none' && strtolower((string) ($dto->imapEncryption ?? '')) === 'none')
+            || (in_array($oldImapEnc, ['ssl', 'starttls'], true) && !in_array($newImapEnc, ['ssl', 'starttls'], true))
         );
+        $oldSmtpEnc = strtolower(trim((string) ($existing->smtpEncryption ?? '')));
+        $newSmtpEnc = strtolower(trim((string) ($dto->smtpEncryption ?? '')));
         $smtpEndpointChanged = $existing !== null && (
             strtolower((string) ($existing->smtpHost ?? '')) !== strtolower((string) ($dto->smtpHost ?? ''))
             || (int) ($existing->smtpPort ?? 0) !== (int) ($dto->smtpPort ?? 0)
-            || (($existing->smtpEncryption ?? '') !== '' && strtolower((string) $existing->smtpEncryption) !== 'none' && strtolower((string) ($dto->smtpEncryption ?? '')) === 'none')
+            || (in_array($oldSmtpEnc, ['ssl', 'starttls'], true) && !in_array($newSmtpEnc, ['ssl', 'starttls'], true))
         );
+        $clearCachedOAuthToken = $oauthEndpointChanged || !empty($dto->clientSecret);
 
         $encryptedClientSecret = $oauthEndpointChanged ? null : ($existingSecrets['client_secret_encrypted'] ?? null);
         if (!empty($dto->clientSecret)) {
@@ -124,6 +129,9 @@ final class MailAccountService
                     encryptedImapPass:     $encryptedImapPass,
                     encryptedSmtpPass:     $encryptedSmtpPass,
                 );
+                if ($clearCachedOAuthToken) {
+                    $this->mailAccountRepository->clearCachedToken($existing->id);
+                }
                 $accountId = $existing->id;
             } else {
                 $accountId = $this->mailAccountRepository->insert(
@@ -428,6 +436,18 @@ final class MailAccountService
             }
             if (empty($dto->smtpHost)) {
                 throw new ValidationException('Bitte einen SMTP-Server angeben.');
+            }
+            \App\Core\UrlSafetyValidator::assertSafeHost($dto->imapHost, allowPrivate: true, contextLabel: 'IMAP-Host', resolveDns: false);
+            \App\Core\UrlSafetyValidator::assertSafeHost($dto->smtpHost, allowPrivate: true, contextLabel: 'SMTP-Host', resolveDns: false);
+
+            $allowedEnc = ['ssl', 'starttls', 'none'];
+            $imapEnc = strtolower(trim((string) ($dto->imapEncryption ?? 'ssl')));
+            $smtpEnc = strtolower(trim((string) ($dto->smtpEncryption ?? 'starttls')));
+            if (!in_array($imapEnc, $allowedEnc, true)) {
+                throw new ValidationException('Ungültige IMAP-Verschlüsselung. Erlaubt sind: ssl, starttls oder none.');
+            }
+            if (!in_array($smtpEnc, $allowedEnc, true)) {
+                throw new ValidationException('Ungültige SMTP-Verschlüsselung. Erlaubt sind: ssl, starttls oder none.');
             }
             if (!$isUpdate && empty($dto->imapPassword)) {
                 throw new ValidationException('Bitte ein IMAP-Passwort angeben.');

@@ -838,18 +838,30 @@ class SlaRepository
         return $stmt->rowCount() === 1;
     }
 
+    public const REDACTED_MAIL_BODY_PLACEHOLDER = '[Aus Sicherheitsgründen nach Versand entfernt]';
+
     public function markMailSent(int $id, DateTimeImmutable $sentAtUtc): void
     {
+        // Warum: Transaktionale Sicherheits-Mails (Passwort-Reset- & CSAT-Einmaltokens)
+        // dürfen nach dem Versand nicht dauerhaft im Klartext in `mail_queue` verbleiben.
         $stmt = $this->pdo->prepare("
             UPDATE `mail_queue`
             SET `status`     = 'sent',
                 `sent_at`    = :sent_at,
-                `last_error` = NULL
+                `last_error` = NULL,
+                `body_text`  = CASE
+                    WHEN `event_name` IN ('auth.password_reset', 'ticket.csat_survey')
+                      OR `event_name` LIKE 'auth.%'
+                      OR `event_name` LIKE 'csat.%'
+                    THEN :redacted_body
+                    ELSE `body_text`
+                END
             WHERE `id` = :id
         ");
         $stmt->execute([
-            ':sent_at' => $sentAtUtc->setTimezone($this->utc)->format('Y-m-d H:i:s'),
-            ':id'      => $id,
+            ':sent_at'       => $sentAtUtc->setTimezone($this->utc)->format('Y-m-d H:i:s'),
+            ':redacted_body' => self::REDACTED_MAIL_BODY_PLACEHOLDER,
+            ':id'            => $id,
         ]);
     }
 

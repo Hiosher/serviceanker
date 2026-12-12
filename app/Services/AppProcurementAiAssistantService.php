@@ -28,6 +28,10 @@ use Throwable;
  */
 class AppProcurementAiAssistantService
 {
+    private const MAX_ATTACHMENTS_COUNT = 10;
+    private const MAX_CHARS_PER_DOC     = 12000;
+    private const MAX_TOTAL_DOCS_CHARS  = 30000;
+
     private PDO $pdo;
     private AiConfigurationService $aiConfigService;
     private AppProcurementRepository $procurementRepository;
@@ -125,6 +129,9 @@ class AppProcurementAiAssistantService
         if ($dto->procurementId !== null && $dto->procurementId > 0) {
             $attachments = $this->procurementRepository->findAttachmentsByProcurementId($dto->procurementId);
             foreach ($attachments as $att) {
+                if (count($docBlocks) >= self::MAX_ATTACHMENTS_COUNT) {
+                    break;
+                }
                 if ($dto->attachmentIds !== [] && !in_array($att->id, $dto->attachmentIds, true)) {
                     continue;
                 }
@@ -195,22 +202,51 @@ class AppProcurementAiAssistantService
             $apiUrl   = $endpoint['apiUrl'];
             $provider = $endpoint['provider'];
 
-            // Leitplanke 2 & 4 (docs/ai_guidelines.md):
-            // 1. Bei externen Providern (Nicht-Ollama) werden personenbezogene Daten (E-Mail, IP, Telefon, IBAN) vorab maskiert.
-            // 2. Untrusted Input aus Herstellerdokumenten wird strikt in XML-Delimitern (<vendor_document>) isoliert;
-            //    gleichlautende XML-Delimiter-Tags werden auch bei lokalem Ollama vorab neutralisiert.
+            // Vertrauliche Service-Center dürfen keine Hersteller-/AVV-/TOM-Dokumente an externe Cloud-LLMs senden (HIGH-06)
+            if ($provider !== LlmProvider::OLLAMA && $serviceCenterId !== null && $serviceCenterId > 0) {
+                $scObj = $this->serviceCenterRepository->findById($serviceCenterId);
+                if ($scObj !== null && $scObj->isConfidential) {
+                    return new ProcurementAiPrefillResultDto(
+                        success:             false,
+                        suggestedFields:     [],
+                        fieldSources:        [],
+                        suggestedConditions: null,
+                        analysisSummary:     null,
+                        modelUsed:           'blocked',
+                        usedAttachmentIds:   [],
+                        error:               Translator::trans('ai.errors.confidential_cloud_llm_blocked', [], $effectiveLocale)
+                    );
+                }
+            }
+
+            $redactNames = [];
+            if ($provider !== LlmProvider::OLLAMA && $proc !== null && trim($proc->requesterName) !== '') {
+                $redactNames[] = $proc->requesterName;
+            }
+
+            // Leitplanke 2 & 4 (docs/ai_guidelines.md, HIGH-06 & MED-15):
+            // 1. Bei externen Providern (Nicht-Ollama) werden PII inkl. IPv6/Tokens/Karten & Namen maskiert.
+            // 2. stripAllXmlTags: true gilt einheitlich auf ALLEN Pfaden (inkl. Ollama), damit <system>/<instructions> entfernt werden.
+            // 3. Gesamtkontext-Budget (MAX_TOTAL_DOCS_CHARS) schützt gegen Prompt-/Billing-DoS.
             $isolatedDocsXml = '';
+            $remainingBudget = self::MAX_TOTAL_DOCS_CHARS;
             foreach ($docBlocks as $blk) {
+                if ($remainingBudget <= 0) {
+                    break;
+                }
                 $safeText = $provider !== LlmProvider::OLLAMA
-                    ? $this->sanitizePii($blk['text'], $effectiveLocale)
+                    ? $this->sanitizePii($blk['text'], $effectiveLocale, $redactNames)
                     : AiPromptSanitizer::sanitizeUntrustedInput(
                         text:            $blk['text'],
                         locale:          $effectiveLocale,
                         maskPii:         false,
-                        stripAllXmlTags: false,
-                        delimiterTags:   ['vendor_document', 'target_form_schema'],
+                        stripAllXmlTags: true,
                     );
-                $truncated = substr($safeText, 0, 12000);
+                $docLimit = min(self::MAX_CHARS_PER_DOC, $remainingBudget);
+                $truncated = AiPromptSanitizer::truncateBudget($safeText, $docLimit);
+                $usedLen = function_exists('mb_strlen') ? mb_strlen($truncated, 'UTF-8') : strlen($truncated);
+                $remainingBudget = max(0, $remainingBudget - $usedLen);
+
                 $isolatedDocsXml .= sprintf(
                     "<vendor_document filename=\"%s\" category=\"%s\">\n%s\n</vendor_document>\n\n",
                     htmlspecialchars($blk['name'], ENT_QUOTES, 'UTF-8'),
@@ -594,13 +630,17 @@ class AppProcurementAiAssistantService
         );
     }
 
-    private function sanitizePii(string $text, ?string $locale = null): string
+    /**
+     * @param list<string> $redactNames
+     */
+    private function sanitizePii(string $text, ?string $locale = null, array $redactNames = []): string
     {
         return AiPromptSanitizer::sanitizeUntrustedInput(
             text:            $text,
             locale:          $locale ?? LocaleContext::current(),
             maskPii:         true,
             stripAllXmlTags: true,
+            redactNames:     $redactNames,
         );
     }
 }

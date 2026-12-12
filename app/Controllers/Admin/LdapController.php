@@ -203,7 +203,16 @@ final readonly class LdapController
         if ($role->baseRole === UserRole::ADMIN || $role->baseRole === UserRole::REVISOR || in_array($role->slug, ['admin', 'revisor'], true)) {
             return true;
         }
+        $dualControlSlugs = \App\Services\RoleService::DUAL_CONTROL_PERMISSIONS;
+        try {
+            $dbSlugs = (new \App\Repositories\PermissionRepository(\App\Core\Database::getConnection()))->findDualControlSlugs();
+            if ($dbSlugs !== []) {
+                $dualControlSlugs = array_values(array_unique(array_merge($dualControlSlugs, $dbSlugs)));
+            }
+        } catch (\Throwable) {
+            // Fallback auf Konstantenliste bei fehlender DB-Verbindung in isolierten Tests
+        }
         $perms = $this->roleRepository->findPermissionSlugsByRoleId($role->id);
-        return array_intersect($perms, \App\Services\RoleService::DUAL_CONTROL_PERMISSIONS) !== [];
+        return array_intersect($perms, $dualControlSlugs) !== [];
     }
 }

@@ -217,17 +217,19 @@ final class BareMetalSetupService
      */
     public function generateConfigurations(BareMetalSetupConfigDto $config): GeneratedConfigFilesDto
     {
-        $basePath   = $this->sanitizeConfigScalar(rtrim($config->basePath !== '' ? $config->basePath : $this->basePath, '/\\'));
-        $publicDir  = $basePath . '/public';
-        $serverName = $this->sanitizeConfigScalar($config->serverName !== '' ? $config->serverName : 'localhost');
-        $appPort    = $config->appPort > 0 ? $config->appPort : 80;
-        $user       = $this->sanitizeConfigScalar($config->serviceUser !== '' ? $config->serviceUser : 'www-data');
-        $fpmSocket  = $this->sanitizeConfigScalar($config->phpFpmSocket !== '' ? $config->phpFpmSocket : '/run/php/php8.4-fpm.sock');
+        $basePath     = $this->sanitizePathScalar(rtrim($config->basePath !== '' ? $config->basePath : $this->basePath, '/\\'));
+        $unixBasePath = $this->sanitizeUnixPathScalar(rtrim($config->basePath !== '' ? $config->basePath : $this->basePath, '/\\'));
+        $publicDir    = $unixBasePath . '/public';
+        $serverName   = $this->sanitizeHostScalar($config->serverName !== '' ? $config->serverName : 'localhost');
+        $appPort      = $config->appPort > 0 && $config->appPort <= 65535 ? $config->appPort : 80;
+        $user         = $this->sanitizeAccountScalar($config->serviceUser !== '' ? $config->serviceUser : 'www-data');
+        $unixUser     = $this->sanitizeUnixAccountScalar($config->serviceUser !== '' ? $config->serviceUser : 'www-data');
+        $fpmSocket    = $this->sanitizeUnixPathScalar($config->phpFpmSocket !== '' ? $config->phpFpmSocket : '/run/php/php8.4-fpm.sock');
 
-        $phpCgiPath = $this->sanitizeConfigScalar($config->phpCgiPath !== '' ? $config->phpCgiPath : $this->detectPhpCgiPath());
+        $phpCgiPath = $this->sanitizePathScalar($config->phpCgiPath !== '' ? $config->phpCgiPath : $this->detectPhpCgiPath());
         $phpCliPath = str_ireplace('php-cgi.exe', 'php.exe', $phpCgiPath);
-        $siteName   = $this->sanitizeConfigScalar($config->iisSiteName !== '' ? $config->iisSiteName : 'ServiceAnker');
-        $certThumb  = $this->sanitizeConfigScalar(trim($config->iisCertThumbprint));
+        $siteName   = $this->sanitizeIdentifierScalar($config->iisSiteName !== '' ? $config->iisSiteName : 'ServiceAnker');
+        $certThumb  = $this->sanitizeHexScalar(trim($config->iisCertThumbprint));
         $winBase    = str_replace('/', '\\', $basePath);
         $winPublic  = $winBase . '\\public';
 
@@ -259,22 +261,26 @@ final class BareMetalSetupService
         Require all denied
     </Directory>
 
-    <FilesMatch "^\.">
+    <FilesMatch "^\.(?!well-known)|\.(env|sql|bak|old|orig|swp|log|lock|md|dist|ini|yml|yaml|sh|ps1|bat|key|pem|crt|p12|pfx|sqlite|db)$">
         Require all denied
     </FilesMatch>
 
-    # Gehärtete Security-Header
-    Header always set X-Content-Type-Options "nosniff"
-    Header always set X-Frame-Options "SAMEORIGIN"
-    Header always set Referrer-Policy "strict-origin-when-cross-origin"
-    Header always set Permissions-Policy "geolocation=(), microphone=(), camera=()"
+    # Gehärtete Security-Header (harmonisiert mit Response.php; setifempty schützt PHP-CSP: sandbox)
+    Header always unset X-Powered-By
+    Header setifempty X-Content-Type-Options "nosniff"
+    Header setifempty X-Frame-Options "DENY"
+    Header setifempty Referrer-Policy "strict-origin-when-cross-origin"
+    Header setifempty Permissions-Policy "geolocation=(), microphone=(), camera=(), payment=(), usb=()"
+    Header setifempty Cross-Origin-Opener-Policy "same-origin"
+    Header setifempty Cross-Origin-Resource-Policy "same-origin"
+    Header setifempty Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
 
     ErrorLog "{$basePath}/storage/logs/apache_error.log"
     CustomLog "{$basePath}/storage/logs/apache_access.log" combined
 </VirtualHost>
 APACHE;
 
-        // 2. Nginx Server Block mit FastCGI
+        // 2. Nginx Server Block mit FastCGI (inkl. try_files $uri =404, server_tokens off, CSP/COOP/CORP & Extension-Denylist, MED-16)
         $nginx = <<<NGINX
 # ServiceAnker Nginx Server Block
 # Automatisch generiert durch Bare-Metal-Setup-Assistent
@@ -284,19 +290,24 @@ server {
     root {$publicDir};
     index index.php index.html;
 
+    server_tokens off;
     client_max_body_size 25M;
 
-    # Gehärtete Security-Header
+    # Gehärtete Security-Header (harmonisiert mit Response.php)
     add_header X-Content-Type-Options "nosniff" always;
-    add_header X-Frame-Options "SAMEORIGIN" always;
+    add_header X-Frame-Options "DENY" always;
     add_header Referrer-Policy "strict-origin-when-cross-origin" always;
-    add_header Permissions-Policy "geolocation=(), microphone=(), camera=()" always;
+    add_header Permissions-Policy "geolocation=(), microphone=(), camera=(), payment=(), usb=()" always;
+    add_header Cross-Origin-Opener-Policy "same-origin" always;
+    add_header Cross-Origin-Resource-Policy "same-origin" always;
+    add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'" always;
 
     location / {
         try_files \$uri \$uri/ /index.php?\$query_string;
     }
 
     location ~ \.php$ {
+        try_files \$uri =404;
         include fastcgi_params;
         fastcgi_pass unix:{$fpmSocket};
         fastcgi_index index.php;
@@ -306,8 +317,14 @@ server {
         fastcgi_buffer_size 32k;
     }
 
-    # Zugriff auf sensible Dateien verweigern
-    location ~ /\. {
+    # Zugriff auf versteckte und sensible Dateien verweigern
+    location ~ /\.(?!well-known) {
+        deny all;
+        access_log off;
+        log_not_found off;
+    }
+
+    location ~* \.(?:env|sql|bak|old|orig|swp|log|lock|md|dist|ini|yml|yaml|sh|ps1|bat|key|pem|crt|p12|pfx|sqlite|db)$ {
         deny all;
         access_log off;
         log_not_found off;
@@ -317,8 +334,8 @@ server {
         deny all;
     }
 
-    access_log {$basePath}/storage/logs/nginx_access.log;
-    error_log {$basePath}/storage/logs/nginx_error.log warn;
+    access_log {$unixBasePath}/storage/logs/nginx_access.log;
+    error_log {$unixBasePath}/storage/logs/nginx_error.log warn;
 }
 NGINX;
 
@@ -331,16 +348,16 @@ Documentation=https://github.com/serviceanker/serviceanker
 
 [Service]
 Type=simple
-User={$user}
-Group={$user}
-WorkingDirectory={$basePath}
-ExecStart=/usr/bin/php {$basePath}/bin/worker.php daemon
+User={$unixUser}
+Group={$unixUser}
+WorkingDirectory={$unixBasePath}
+ExecStart=/usr/bin/php {$unixBasePath}/bin/worker.php daemon
 Restart=always
 RestartSec=10
 TimeoutStopSec=30
 KillMode=mixed
-StandardOutput=append:{$basePath}/storage/logs/worker.log
-StandardError=append:{$basePath}/storage/logs/worker-error.log
+StandardOutput=append:{$unixBasePath}/storage/logs/worker.log
+StandardError=append:{$unixBasePath}/storage/logs/worker-error.log
 
 # Sicherheits-Härtung (Systemd Sandboxing)
 ProtectSystem=full
@@ -356,8 +373,8 @@ SYSTEMD;
         $cron = <<<CRON
 # ServiceAnker Cronjobs (Alternative zu Systemd-Worker)
 # Zeitzone: UTC
-* * * * * {$user} /usr/bin/php {$basePath}/bin/worker.php run-all >> {$basePath}/storage/logs/cron.log 2>&1
-30 2 * * * {$user} /usr/bin/php {$basePath}/bin/worker.php gdpr:cleanup >> {$basePath}/storage/logs/cron.log 2>&1
+* * * * * {$unixUser} /usr/bin/php {$unixBasePath}/bin/worker.php run-all >> {$unixBasePath}/storage/logs/cron.log 2>&1
+30 2 * * * {$unixUser} /usr/bin/php {$unixBasePath}/bin/worker.php gdpr:cleanup >> {$unixBasePath}/storage/logs/cron.log 2>&1
 CRON;
 
         // 5. Logrotate Konfiguration
@@ -544,12 +561,18 @@ if (-not \$allowedVar) {
     Add-WebConfigurationProperty -PSPath "MACHINE/WEBROOT/APPHOST" -Filter "system.webServer/rewrite/allowedServerVariables" -Name "." -Value @{ name = "HTTP_AUTHORIZATION" } -ErrorAction SilentlyContinue
 }
 
-# 6. Strikte NTFS-Berechtigungen (Least Privilege via icacls)
+# 6. Strikte NTFS-Berechtigungen (Least Privilege via icacls, inkl. Entzug geerbter Leserechte auf .env & storage\ssl, MED-16)
 Write-Host "[6/6] Setze restriktive NTFS-Berechtigungen für '\$AclIdentity'..." -ForegroundColor Cyan
 # Lese- und Ausführungsrechte auf den Anwendungscode
 & icacls.exe "\$BasePath" /grant "\${AclIdentity}:(OI)(CI)RX" /T /C /Q | Out-Null
 # Schreib-/Änderungsrechte ausschließlich auf storage\\ und var\\run\\
 & icacls.exe "\$BasePath\\storage" /grant "\${AclIdentity}:(OI)(CI)M" /T /C /Q | Out-Null
+if (Test-Path "\$BasePath\\.env") {
+    & icacls.exe "\$BasePath\\.env" /inheritance:r /grant:r "SYSTEM:(F)" "Administrators:(F)" "\${AclIdentity}:(R)" /C /Q | Out-Null
+}
+if (Test-Path "\$BasePath\\storage\\ssl") {
+    & icacls.exe "\$BasePath\\storage\\ssl" /inheritance:r /grant:r "SYSTEM:(OI)(CI)F" "Administrators:(OI)(CI)F" "\${AclIdentity}:(OI)(CI)M" /T /C /Q | Out-Null
+}
 if (Test-Path "\$BasePath\\var\\run") {
     & icacls.exe "\$BasePath\\var\\run" /grant "\${AclIdentity}:(OI)(CI)M" /T /C /Q | Out-Null
 }
@@ -665,6 +688,8 @@ opcache.max_accelerated_files = 10000
 opcache.validate_timestamps = 0
 
 zend.assertions = -1
+zend.exception_ignore_args = On
+imap.enable_insecure_rsh = Off
 INI;
 
         return new GeneratedConfigFilesDto(
@@ -796,9 +821,25 @@ INI;
 
         $content = implode(PHP_EOL, $lines) . PHP_EOL;
 
-        $tmpFile = $envPath . '.tmp.' . bin2hex(random_bytes(4));
-        file_put_contents($tmpFile, $content);
-        @chmod($tmpFile, 0600);
+        $tmpFile = $envPath . '.tmp.' . bin2hex(random_bytes(6));
+        // TOCTOU-Schutz (MED-16): Temp-Datei vor dem Schreiben von Secrets restriktiv mit 0600 anlegen
+        $oldUmask = umask(0077);
+        try {
+            $fp = @fopen($tmpFile, 'xb');
+            if ($fp === false) {
+                throw new RuntimeException("Konnte temporäre .env-Datei nicht anlegen: {$tmpFile}");
+            }
+            @chmod($tmpFile, 0600);
+            $written = fwrite($fp, $content);
+            fflush($fp);
+            fclose($fp);
+            if ($written === false) {
+                @unlink($tmpFile);
+                throw new RuntimeException("Konnte .env-Inhalt nicht schreiben: {$tmpFile}");
+            }
+        } finally {
+            umask($oldUmask);
+        }
         if (!rename($tmpFile, $envPath)) {
             @unlink($tmpFile);
             throw new RuntimeException("Konnte .env-Datei nicht atomar schreiben: {$envPath}");
@@ -1049,6 +1090,72 @@ INI;
     private function sanitizeConfigScalar(string $value): string
     {
         return trim((string) preg_replace('/[\x00-\x1F\x7F]/', '', $value));
+    }
+
+    /**
+     * Bereinigt Dateisystempfade gegen Nginx-/Apache-/Shell-/Cron-Direktiven-Injection (MED-16).
+     */
+    private function sanitizePathScalar(string $value): string
+    {
+        $clean = $this->sanitizeConfigScalar($value);
+        return trim((string) preg_replace('/[;{}\'"`$<>|&*?!]/', '', $clean));
+    }
+
+    /**
+     * Bereinigt Linux-/Unix-Pfade strikt (ohne Leerzeichen oder Shell-/Nginx-Trennzeichen, MED-16).
+     */
+    private function sanitizeUnixPathScalar(string $value): string
+    {
+        $clean = $this->sanitizePathScalar($value);
+        return (string) preg_replace('/\s+/', '', $clean);
+    }
+
+    /**
+     * Bereinigt Linux-Systembenutzernamen für Systemd/Cron/Logrotate (MED-16).
+     */
+    private function sanitizeUnixAccountScalar(string $value): string
+    {
+        $clean = $this->sanitizeConfigScalar($value);
+        $filtered = (string) preg_replace('/[^a-zA-Z0-9._\-]/', '', $clean);
+        return $filtered !== '' ? $filtered : 'www-data';
+    }
+
+    /**
+     * Bereinigt Hostnamen/ServerName-Werte für Webserver-Konfigurationen (MED-16).
+     */
+    private function sanitizeHostScalar(string $value): string
+    {
+        $clean = $this->sanitizeConfigScalar($value);
+        $filtered = (string) preg_replace('/[^a-zA-Z0-9._:\-\[\]]/', '', $clean);
+        return $filtered !== '' ? $filtered : 'localhost';
+    }
+
+    /**
+     * Bereinigt Dienstkonto-Namen (Linux-User oder Windows-Identität wie "NT AUTHORITY\NETWORK SERVICE", MED-16).
+     */
+    private function sanitizeAccountScalar(string $value): string
+    {
+        $clean = $this->sanitizeConfigScalar($value);
+        $filtered = trim((string) preg_replace('/[^a-zA-Z0-9._\-\\\\ ]/', '', $clean));
+        return $filtered !== '' ? $filtered : 'www-data';
+    }
+
+    /**
+     * Bereinigt Site-Bezeichner (z. B. IIS-Site-Name, MED-16).
+     */
+    private function sanitizeIdentifierScalar(string $value): string
+    {
+        $clean = $this->sanitizeConfigScalar($value);
+        $filtered = trim((string) preg_replace('/[^a-zA-Z0-9._\- ]/', '', $clean));
+        return $filtered !== '' ? $filtered : 'ServiceAnker';
+    }
+
+    /**
+     * Bereinigt Zertifikat-Thumbprints (ausschließlich Hex-Zeichen, MED-16).
+     */
+    private function sanitizeHexScalar(string $value): string
+    {
+        return strtoupper((string) preg_replace('/[^a-fA-F0-9]/', '', $value));
     }
 
     /**

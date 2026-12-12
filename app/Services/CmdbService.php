@@ -548,11 +548,24 @@ final readonly class CmdbService
     }
 
     /**
+     * @param list<int>|null $allowedServiceCenterIds
      * @return list<array<string, mixed>>
      */
-    public function getRecentTicketsForCi(int $ciId, int $limit = 5): array
-    {
-        return $this->cmdbRepository->findRecentTicketsForCi($ciId, $limit);
+    public function getRecentTicketsForCi(
+        int $ciId,
+        int $limit = 5,
+        ?array $allowedServiceCenterIds = null,
+        ?int $onlyRequesterId = null,
+        ?int $viewerUserId = null,
+    ): array {
+        return $this->cmdbRepository->findRecentTicketsForCi(
+            ciId:                    $ciId,
+            limit:                   $limit,
+            offset:                  0,
+            allowedServiceCenterIds: $allowedServiceCenterIds,
+            onlyRequesterId:         $onlyRequesterId,
+            viewerUserId:            $viewerUserId,
+        );
     }
 
     /**

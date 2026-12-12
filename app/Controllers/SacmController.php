@@ -93,8 +93,7 @@ final readonly class SacmController
     {
         $userId = (int) Session::get('user_id', 0);
         if ($userId <= 0) {
-            Response::abort(403, Translator::trans('cmdb.messages.not_authenticated'));
-            return;
+            Response::abort($request, 403, Translator::trans('cmdb.messages.not_authenticated'));
         }
 
         $name = trim((string) $request->input('name', ''));
@@ -174,8 +173,7 @@ final readonly class SacmController
         $id = is_array($params) ? (int) ($params['id'] ?? 0) : (int) $params;
         $userId = (int) Session::get('user_id', 0);
         if ($userId <= 0) {
-            Response::abort(403, Translator::trans('cmdb.messages.not_authenticated'));
-            return;
+            Response::abort($request, 403, Translator::trans('cmdb.messages.not_authenticated'));
         }
 
         try {
@@ -213,8 +211,7 @@ final readonly class SacmController
         $id = is_array($params) ? (int) ($params['id'] ?? 0) : (int) $params;
         $userId = (int) Session::get('user_id', 0);
         if ($userId <= 0) {
-            Response::abort(403, Translator::trans('cmdb.messages.not_authenticated'));
-            return;
+            Response::abort($request, 403, Translator::trans('cmdb.messages.not_authenticated'));
         }
 
         $actionRaw = (string) $request->input('action', 'acknowledged');
@@ -317,6 +314,20 @@ final readonly class SacmController
         }
 
         try {
+            $pdo = Database::getConnection();
+            $changeRepo = new \App\Repositories\ChangeManagementRepository($pdo);
+            $change = $changeRepo->findById($changeId);
+            if ($change !== null && $change->serviceCenterId !== null && $change->serviceCenterId > 0) {
+                $roleSlug = (string) Session::get('role_slug', 'requester');
+                if (!in_array($roleSlug, ['admin', 'revisor'], true) && !Session::hasPermission('service_center.view_all')) {
+                    $scRepo = new \App\Repositories\ServiceCenterRepository($pdo);
+                    $sc = $scRepo->findById($change->serviceCenterId);
+                    if ($sc !== null && $sc->isConfidential && !$scRepo->isUserAssignedToCenter($sc->id, $userId)) {
+                        Response::abort($request, 403, Translator::trans('changes.messages.confidential_center_denied'));
+                        return;
+                    }
+                }
+            }
             $count = $this->changeExecutionService->applyPlannedChangeAttributes($changeId, $userId);
             Session::flash('success', Translator::trans('cmdb.messages.change_attributes_applied', ['count' => $count]));
         } catch (Throwable $e) {

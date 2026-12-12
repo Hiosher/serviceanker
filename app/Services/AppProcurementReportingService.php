@@ -63,6 +63,7 @@ final readonly class AppProcurementReportingService
             $where[] = 'r.blueprint_id = :bp_id';
             $params[':bp_id'] = $filter->blueprintId;
         }
+        $this->appendAllowedServiceCentersFilter($where, $params, $filter->allowedServiceCenterIds, 'sum_sc');
 
         $whereClause = implode(' AND ', $where);
 
@@ -419,6 +420,7 @@ final readonly class AppProcurementReportingService
             serviceCenterId: $filter->serviceCenterId,
             blueprintId: $blueprintId,
             status: $filter->status,
+            allowedServiceCenterIds: $filter->allowedServiceCenterIds,
         );
         $summary = $this->getSummary($bpFilter);
 
@@ -479,6 +481,7 @@ final readonly class AppProcurementReportingService
             $where[] = 'r.service_center_id = :sc_id';
             $params[':sc_id'] = $filter->serviceCenterId;
         }
+        $this->appendAllowedServiceCentersFilter($where, $params, $filter->allowedServiceCenterIds, 'bp_sc');
         $whereClause = implode(' AND ', $where);
 
         $nowUtc = new DateTimeImmutable('now', $this->utc);
@@ -723,6 +726,7 @@ final readonly class AppProcurementReportingService
             $where[] = 'r.blueprint_id = :bp_id';
             $params[':bp_id'] = $filter->blueprintId;
         }
+        $this->appendAllowedServiceCentersFilter($where, $params, $filter->allowedServiceCenterIds, 'csv_sc');
 
         $whereClause = implode(' AND ', $where);
 
@@ -805,6 +809,33 @@ final readonly class AppProcurementReportingService
         fclose($output);
 
         return $csv !== false ? $csv : '';
+    }
+
+    /**
+     * @param list<string> $where
+     * @param array<string, mixed> $params
+     * @param list<int>|null $allowedServiceCenterIds
+     */
+    private function appendAllowedServiceCentersFilter(
+        array &$where,
+        array &$params,
+        ?array $allowedServiceCenterIds,
+        string $prefix
+    ): void {
+        if ($allowedServiceCenterIds === null) {
+            return;
+        }
+        if ($allowedServiceCenterIds === []) {
+            $where[] = 'r.service_center_id IS NULL';
+            return;
+        }
+        $placeholders = [];
+        foreach (array_values($allowedServiceCenterIds) as $idx => $scId) {
+            $key = ':' . $prefix . '_' . $idx;
+            $placeholders[] = $key;
+            $params[$key] = (int) $scId;
+        }
+        $where[] = '(r.service_center_id IS NULL OR r.service_center_id IN (' . implode(', ', $placeholders) . '))';
     }
 
     private function parseUtcDateTime(mixed $raw): ?DateTimeImmutable

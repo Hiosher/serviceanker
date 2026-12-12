@@ -31,7 +31,8 @@ use Throwable;
  */
 class PasswordResetService
 {
-    private const TOKEN_VALIDITY_HOURS = 24;
+    public const TOKEN_VALIDITY_HOURS = 2;
+    public const MAX_PASSWORD_BYTES   = 128;
 
     public function __construct(
         private readonly PDO $pdo,
@@ -223,12 +224,17 @@ class PasswordResetService
             // Ignorieren, falls Mock-Repository oder abweichendes Test-Setup
         }
 
-        $this->sendResetMail(
-            userId:      $user->id,
-            actorUserId: null,
-            ipAddress:   $ipAddress,
-            userAgent:   $userAgent
-        );
+        try {
+            $this->sendResetMail(
+                userId:      $user->id,
+                actorUserId: null,
+                ipAddress:   $ipAddress,
+                userAgent:   $userAgent
+            );
+        } catch (ValidationException) {
+            // Self-Service-Reset unterdrückt Validierungsfehler (z. B. fehlende E-Mail) gegen Konto-Enumeration (LOW-03)
+            return;
+        }
     }
 
     /**
@@ -254,9 +260,9 @@ class PasswordResetService
         }
 
         $user = $this->userRepository->findById($reset->userId);
-        if ($user === null || !$user->isActive) {
+        if ($user === null || !$user->isActive || $user->isAnonymized || $user->isManagedExternally()) {
             throw new ValidationException(
-                'Das zugehörige Benutzerkonto ist nicht aktiv oder existiert nicht mehr.'
+                'Dieser Link zum Zurücksetzen des Kennworts ist ungültig oder bereits abgelaufen.'
             );
         }
 
@@ -279,6 +285,12 @@ class PasswordResetService
         if (strlen($newPassword) < 8) {
             throw new ValidationException('Das neue Kennwort muss mindestens 8 Zeichen lang sein.', [
                 'password' => 'Mindestens 8 Zeichen erforderlich',
+            ]);
+        }
+
+        if (strlen($newPassword) > self::MAX_PASSWORD_BYTES) {
+            throw new ValidationException('Das neue Kennwort darf maximal ' . self::MAX_PASSWORD_BYTES . ' Zeichen lang sein.', [
+                'password' => 'Maximal ' . self::MAX_PASSWORD_BYTES . ' Zeichen zulässig',
             ]);
         }
 

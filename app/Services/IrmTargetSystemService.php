@@ -225,12 +225,25 @@ class IrmTargetSystemService
         $statusCol = $template?->accountStatusColumn ?? 'status';
         $validUntilCol = $template?->validUntilColumn ?? 'valid_until';
 
+        // Größen- und Zeilenlimit gegen CSV-Memory-/DoS-Exhaustion (LOW-05)
+        $maxSnapshotBytes = CsvParser::MAX_FILE_BYTES;
+        $maxSnapshotRows = CsvParser::MAX_ROWS;
+        if (is_file($filePath)) {
+            $fileBytes = @filesize($filePath);
+            if ($fileBytes === false || $fileBytes <= 0 || $fileBytes > $maxSnapshotBytes) {
+                throw new ValidationException('Die CSV-Snapshot-Datei darf nicht leer sein und maximal 10 MB groß sein.');
+            }
+        }
+
         $parsed = $this->csvParser->parseFile($filePath);
         $headers = $parsed['headers'];
         $rows = $parsed['rows'];
 
         if (empty($rows)) {
             throw new ValidationException('Die hochgeladene Datei enthält keine Datenzeilen.');
+        }
+        if (count($rows) > $maxSnapshotRows) {
+            throw new ValidationException("Die CSV-Snapshot-Datei überschreitet das Limit von {$maxSnapshotRows} Zeilen.");
         }
 
         // Benutzer-Cache vorbereiten für schnelles Mapping

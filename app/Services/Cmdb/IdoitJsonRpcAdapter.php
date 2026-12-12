@@ -190,7 +190,7 @@ class IdoitJsonRpcAdapter implements ExternalCmdbAdapterInterface
             ], $payload);
         }
 
-        $validatedUrl = \App\Core\UrlSafetyValidator::assertSafeOutgoingUrl($this->connector->apiUrl, allowPrivate: false, resolveDns: true, contextLabel: 'External-CMDB API-URL');
+        $validatedUrl = \App\Core\UrlSafetyValidator::assertSafeOutgoingUrl($this->connector->apiUrl, allowPrivate: false, resolveDns: true, contextLabel: 'External-CMDB API-URL', requireDnsResolution: true);
 
         $ch = curl_init($this->connector->apiUrl);
         if ($ch === false) {
@@ -198,7 +198,6 @@ class IdoitJsonRpcAdapter implements ExternalCmdbAdapterInterface
         }
 
         $jsonPayload = json_encode($payload);
-        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
         curl_setopt($ch, CURLOPT_POST, true);
         curl_setopt($ch, CURLOPT_POSTFIELDS, $jsonPayload);
         curl_setopt($ch, CURLOPT_HTTPHEADER, [
@@ -211,10 +210,16 @@ class IdoitJsonRpcAdapter implements ExternalCmdbAdapterInterface
         curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, 2);
         \App\Core\UrlSafetyValidator::applyCurlOptions($ch, $validatedUrl['host'], $validatedUrl['port'], $validatedUrl['resolved_ips']);
 
-        $body = curl_exec($ch);
-        $err = curl_error($ch);
-        $status = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $execResult = \App\Core\UrlSafetyValidator::execCurlBounded($ch, 10 * 1024 * 1024);
         curl_close($ch);
+
+        $body   = $execResult['body'];
+        $err    = $execResult['error'];
+        $status = $execResult['http_code'];
+
+        if ($execResult['truncated']) {
+            throw new RuntimeException('Antwort von i-doit überschreitet die maximale zulässige Größe.');
+        }
 
         if ($body === false || $err !== '') {
             throw new RuntimeException("cURL-Fehler: {$err}");
@@ -270,8 +275,15 @@ class IdoitJsonRpcAdapter implements ExternalCmdbAdapterInterface
 
     private function resolveApiKey(): string
     {
+        if ($this->connector->apiKeyEncrypted === '') {
+            return '';
+        }
         $decrypted = Crypto::decrypt($this->connector->apiKeyEncrypted);
-        return $decrypted ?? $this->connector->apiKeyEncrypted;
+        if ($decrypted === null) {
+            error_log('IdoitJsonRpcAdapter: Entschlüsselung von api_key_encrypted fehlgeschlagen (APP_KEY prüfen).');
+            throw new RuntimeException('i-doit API-Key konnte nicht entschlüsselt werden (APP_KEY prüfen).');
+        }
+        return $decrypted;
     }
 }
 

@@ -76,7 +76,7 @@ final readonly class MacroAdminController
             'placeholders'     => $this->cannedResponseService->getSupportedPlaceholders(),
             'editMacro'        => $editMacro,
             'selectedCenterId' => $serviceCenterId,
-            'canManage'        => Session::hasPermission('macro.manage') || Session::get('base_role', Session::get('role_slug')) === 'admin',
+            'canManage'        => Session::hasPermission('macro.manage') || Session::get('role_slug') === 'admin',
         ]);
     }
 

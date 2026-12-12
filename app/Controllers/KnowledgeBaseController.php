@@ -22,8 +22,9 @@ final readonly class KnowledgeBaseController
     {
         $category = trim((string) $request->input('category', ''));
         $search   = trim((string) $request->input('q', ''));
-        $roleSlug = (string) Session::get('role_slug', 'requester');
-        $onlyPublic = ($roleSlug === 'requester');
+        $onlyPublic = !Session::hasPermission('ticket.work')
+            && !Session::hasPermission('kb.manage')
+            && !Session::hasPermission('system.settings');
 
         if ($search !== '') {
             $suggestions = $this->kbService->findDeflectionSuggestions($search, 20);
@@ -62,7 +63,10 @@ final readonly class KnowledgeBaseController
             return;
         }
 
-        if (!$article->isPublic && $roleSlug === 'requester') {
+        $canViewInternal = Session::hasPermission('ticket.work')
+            || Session::hasPermission('kb.manage')
+            || Session::hasPermission('system.settings');
+        if (!$article->isPublic && !$canViewInternal) {
             Session::flash('error', Translator::trans('kb.messages.internal_only'));
             Response::redirect('/kb');
             return;

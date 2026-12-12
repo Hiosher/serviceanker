@@ -896,6 +896,9 @@ class UserRepository
         $roleEnum = UserRole::tryFrom((string) ($row['role_slug'] ?? ''))
             ?? (isset($row['base_role']) ? UserRole::tryFrom((string) $row['base_role']) : null)
             ?? UserRole::REQUESTER;
+        $resolvedRoleSlug = isset($row['role_slug']) && trim((string) $row['role_slug']) !== ''
+            ? strtolower(trim((string) $row['role_slug']))
+            : $roleEnum->value;
 
         return new User(
             id:                  (int) $row['id'],
@@ -942,6 +945,7 @@ class UserRepository
             totpEnabled:         (bool) ($row['totp_enabled'] ?? false),
             totpRecoveryCodesHash: isset($row['totp_recovery_codes_hash']) && $row['totp_recovery_codes_hash'] !== '' ? (string) $row['totp_recovery_codes_hash'] : null,
             locale:              isset($row['locale']) && trim((string) $row['locale']) !== '' ? trim((string) $row['locale']) : null,
+            roleSlug:            $resolvedRoleSlug,
         );
     }
 

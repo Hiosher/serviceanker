@@ -7,6 +7,7 @@ use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
 use App\Core\Translator;
+use App\Repositories\ServiceCenterRepository;
 use App\Services\ChangeManagementService;
 use App\Services\ChangeTemplateService;
 use DateTimeImmutable;
@@ -22,6 +23,7 @@ final readonly class ChangeApiController
     public function __construct(
         private ChangeManagementService $changeService,
         private ChangeTemplateService $templateService,
+        private ?ServiceCenterRepository $serviceCenterRepository = null,
     ) {}
 
     /**
@@ -52,12 +54,17 @@ final readonly class ChangeApiController
                 $ciIds = array_values(array_filter(array_map('intval', $parts), static fn(int $id): bool => $id > 0));
             }
 
+            $userId = (int) Session::get('user_id', 0);
+            $allowedScIds = $this->resolveAllowedServiceCenterIds($userId);
+
             $conflicts = $this->changeService->detectConflicts(
-                plannedStartUtc:  $startUtc,
-                plannedEndUtc:    $endUtc,
-                affectedCiIds:    $ciIds,
-                deploymentTypeId: $depTypeId > 0 ? $depTypeId : null,
-                excludeChangeId:  $excludeChange > 0 ? $excludeChange : null,
+                plannedStartUtc:         $startUtc,
+                plannedEndUtc:           $endUtc,
+                affectedCiIds:           $ciIds,
+                deploymentTypeId:        $depTypeId > 0 ? $depTypeId : null,
+                excludeChangeId:         $excludeChange > 0 ? $excludeChange : null,
+                allowedServiceCenterIds: $allowedScIds,
+                viewerUserId:            $userId,
             );
 
             Response::jsonSuccess([
@@ -77,13 +84,20 @@ final readonly class ChangeApiController
         $id = (int) $id;
         try {
             $tpl = $this->templateService->getById($id);
-            $baseRole = (string) Session::get('base_role', Session::get('role_slug', 'requester'));
-            $isManager = in_array($baseRole, ['admin', 'revisor'], true) || Session::hasPermission('change.manage');
+            $roleSlug = (string) Session::get('role_slug', 'requester');
+            $isManager = in_array($roleSlug, ['admin', 'revisor'], true)
+                || Session::hasPermission('change.manage')
+                || Session::hasPermission('template.manage');
             if (!$tpl->isActive && !$isManager) {
                 Response::jsonError(Translator::trans('changes.api.template_disabled'), 403);
                 return;
             }
-            if (!$tpl->isPublic && !Session::hasPermission('change.create') && !$isManager) {
+            // Interne (nicht-öffentliche) Change-Vorlagen dürfen nicht an reine Antragsteller mit change.create ausgegeben werden
+            $isStaffViewer = $isManager
+                || Session::hasPermission('change.view')
+                || Session::hasPermission('change.edit')
+                || Session::hasPermission('ticket.work');
+            if (!$tpl->isPublic && !$isStaffViewer) {
                 Response::jsonError(Translator::trans('changes.api.template_internal_denied'), 403);
                 return;
             }
@@ -108,5 +122,31 @@ final readonly class ChangeApiController
         } catch (Throwable $e) {
             Response::jsonError($e->getMessage(), 404);
         }
+    }
+
+    /**
+     * @return list<int>|null
+     */
+    private function resolveAllowedServiceCenterIds(int $userId): ?array
+    {
+        $roleSlug = (string) Session::get('role_slug', 'requester');
+        if (in_array($roleSlug, ['admin', 'revisor'], true) || Session::hasPermission('service_center.view_all')) {
+            return null;
+        }
+        if ($this->serviceCenterRepository === null) {
+            return [];
+        }
+        $visible = [];
+        foreach ($this->serviceCenterRepository->findAllActive() as $sc) {
+            if (!$sc->isConfidential) {
+                $visible[(int) $sc->id] = true;
+            }
+        }
+        if ($userId > 0) {
+            foreach ($this->serviceCenterRepository->findCentersForUser($userId) as $sc) {
+                $visible[(int) $sc->id] = true;
+            }
+        }
+        return array_values(array_map('intval', array_keys($visible)));
     }
 }

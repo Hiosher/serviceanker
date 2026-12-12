@@ -24,9 +24,10 @@ final readonly class CmdbDiscoveryApiController
 
     public function ingest(Request $request): void
     {
+        // API-Schlüssel ausschließlich über HTTP-Header akzeptieren (kein URL-Query-Leak in Access-Logs, MED-14)
         $rawKey = $request->header('X-API-Key')
             ?? $request->header('Authorization')
-            ?? (string) $request->input('api_key', '');
+            ?? '';
 
         try {
             $apiKey = $this->discoveryService->authenticateApiKey($rawKey);

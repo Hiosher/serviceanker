@@ -19,6 +19,10 @@ final readonly class RbacMiddleware implements MiddlewareInterface
         $userPermissions = (array) Session::get('permissions', []);
 
         $hasPermission = static function (string $perm) use ($roleSlug, $userPermissions): bool {
+            // Im Demo-Modus gesperrte Berechtigungen strikt identisch zu Session::hasPermission() abweisen (LOW-02)
+            if (\App\Core\DemoMode::isPermissionForbiddenInDemo($perm)) {
+                return false;
+            }
             if (in_array($perm, $userPermissions, true)) {
                 return true;
             }

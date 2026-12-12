@@ -320,6 +320,7 @@ final class DynamicDualControlAndPrivilegedRolesTest
             auditLogger: $this->createAuditLogger($auditRecords),
             clock: $this->clock,
             permissionGrantRepository: $grantRepo,
+            userRepository: $this->createAdminReviewerRepo(2),
         );
 
         $result = $roleService->decidePermissionGrant(new DecidePermissionGrantDto(
@@ -387,6 +388,7 @@ final class DynamicDualControlAndPrivilegedRolesTest
             auditLogger: $this->createAuditLogger($auditRecords),
             clock: $this->clock,
             permissionGrantRepository: $grantRepo,
+            userRepository: $this->createAdminReviewerRepo(2),
         );
 
         $result = $roleService->decidePermissionGrant(new DecidePermissionGrantDto(
@@ -703,12 +705,25 @@ final class DynamicDualControlAndPrivilegedRolesTest
 
         $userRoleAssigned = 0;
         $targetUser = $this->createUserMock(42, 2, 'Agent', 'max.mustermann', 'max@example.com', 'Max', 'Mustermann');
-        $userRepo = new class($this->pdo, $userRoleAssigned, $targetUser) extends UserRepository {
-            public function __construct(PDO $pdo, public int &$assignedRoleId, private User $user) {
+        $reviewerAdmin = new User(
+            id: 2, roleId: 1, role: UserRole::ADMIN, roleName: 'Administrator', username: 'admin2',
+            email: 'admin2@example.com', passwordHash: 'hash', firstName: 'Admin', lastName: 'Zwei',
+            department: 'IT', phone: null, isActive: true, isAnonymized: false, anonymizedAt: null,
+            failedLoginAttempts: 0, lockedUntil: null, lastLoginAt: null,
+            createdAt: new DateTimeImmutable(), updatedAt: new DateTimeImmutable(), roleSlug: 'admin',
+        );
+        $userRepo = new class($this->pdo, $userRoleAssigned, $targetUser, $reviewerAdmin) extends UserRepository {
+            public function __construct(PDO $pdo, public int &$assignedRoleId, private User $user, private User $admin) {
                 parent::__construct($pdo);
             }
             public function findById(int $id): ?User {
-                return $id === 42 ? $this->user : null;
+                if ($id === 42) {
+                    return $this->user;
+                }
+                if ($id === 2) {
+                    return $this->admin;
+                }
+                return null;
             }
             public function countActiveAdmins(): int {
                 return 2;
@@ -767,6 +782,41 @@ final class DynamicDualControlAndPrivilegedRolesTest
 
         $this->assertSame(1, count($auditRecords), 'Audit-Log für role_assignment_approved muss erfasst sein');
         $this->assertSame('role_assignment_approved', $auditRecords[0]->action, 'Aktionsname im Audit-Log muss stimmen');
+    }
+
+    private function createAdminReviewerRepo(int $adminUserId): UserRepository
+    {
+        $adminUser = new User(
+            id:                  $adminUserId,
+            roleId:              1,
+            role:                UserRole::ADMIN,
+            roleName:            'Administrator',
+            username:            'admin' . $adminUserId,
+            email:               "admin{$adminUserId}@example.com",
+            passwordHash:        'hash',
+            firstName:           'Admin',
+            lastName:            'Zwei',
+            department:          'IT',
+            phone:               null,
+            isActive:            true,
+            isAnonymized:        false,
+            anonymizedAt:        null,
+            failedLoginAttempts: 0,
+            lockedUntil:         null,
+            lastLoginAt:         null,
+            createdAt:           new DateTimeImmutable(),
+            updatedAt:           new DateTimeImmutable(),
+            roleSlug:            'admin',
+        );
+
+        return new class($this->pdo, $adminUser) extends UserRepository {
+            public function __construct(PDO $pdo, private User $adminUser) {
+                parent::__construct($pdo);
+            }
+            public function findById(int $id): ?User {
+                return $id === $this->adminUser->id ? $this->adminUser : null;
+            }
+        };
     }
 
     private function createUserMock(
