@@ -12,7 +12,7 @@
 1. [Roles & Responsibilities in the Approval Process](#1-roles--responsibilities-in-the-approval-process)
 2. [Approving Service Requests & Orders](#2-approving-service-requests--orders)
    - 2.1 [Email Notification with Direct Link](#21-email-notification-with-direct-link)
-   - 2.2 [Decision in the Web Portal](#22-decision-in-the-web-portal)
+   - 2.2 [Decision in the Web Portal (including Ad-hoc Approvals & Multi-Eye Quorum)](#22-decision-in-the-web-portal-including-ad-hoc-approvals--multi-eye-quorum)
    - 2.3 [Rejection with Mandatory Justification](#23-rejection-with-mandatory-justification)
 3. [Change Advisory Board (CAB): Approving Changes](#3-change-advisory-board-cab-approving-changes)
    - 3.1 [Review Criteria for CAB Members](#31-review-criteria-for-cab-members)

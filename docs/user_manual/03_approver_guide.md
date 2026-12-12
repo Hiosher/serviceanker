@@ -12,7 +12,7 @@
 1. [Rollen & Verantwortung im Freigabeprozess](#1-rollen--verantwortung-im-freigabeprozess)
 2. [Genehmigung von Serviceanfragen & Bestellungen](#2-genehmigung-von-serviceanfragen--bestellungen)
    - 2.1 [E-Mail-Benachrichtigung mit Direktlink](#21-e-mail-benachrichtigung-mit-direktlink)
-   - 2.2 [Entscheidung im Web-Portal](#22-entscheidung-im-web-portal)
+   - 2.2 [Entscheidung im Web-Portal (inkl. Ad-hoc-Genehmigungen & Mehr-Augen-Quorum)](#22-entscheidung-im-web-portal-inkl-ad-hoc-genehmigungen--mehr-augen-quorum)
    - 2.3 [Ablehnung mit Begründungspflicht](#23-ablehnung-mit-begründungspflicht)
 3. [Change Advisory Board (CAB): Änderungen freigeben](#3-change-advisory-board-cab-änderungen-freigeben)
    - 3.1 [Prüfkriterien für CAB-Mitglieder](#31-prüfkriterien-für-cab-mitglieder)
