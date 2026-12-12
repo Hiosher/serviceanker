@@ -26,5 +26,6 @@ final readonly class ChangeApproval
         public ?string $decidedByName,
         public ?DateTimeImmutable $decidedAt,
         public DateTimeImmutable $createdAt,
+        public bool $isOverride = false,
     ) {}
 }

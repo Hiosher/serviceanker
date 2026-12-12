@@ -27,6 +27,7 @@ final readonly class AppProcurementGateVote
         public DateTimeImmutable $createdAt,
         public ?string $voterName = null,
         public ?string $onBehalfOfName = null,
+        public bool $isOverride = false,
     ) {}
 
     public function isApproval(): bool

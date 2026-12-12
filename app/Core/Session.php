@@ -181,6 +181,7 @@ final class Session
      */
     public const STRICT_PERMISSIONS = [
         'audit.view_ip',
+        'approval.override',
     ];
 
     /**

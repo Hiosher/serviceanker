@@ -32,7 +32,8 @@
 ## 1. Roles & Responsibilities in the Approval Process
 
 ServiceAnker enforces strict ITIL and compliance requirements based on **Dual Control (4-Eyes Principle)**:
-* **No Self-Approvals:** A requester can never approve their own Service Request, Change, or access request.
+* **Strict Assignment Binding:** Approvals for Tickets/Service Requests, Changes (CAB), Application Procurement review gates, and IRM recertifications may regularly only be decided by the explicitly assigned users, groups, roles, organizational positions, or their active deputies. Administrators cannot blanket-approve unassigned records either. Only roles explicitly granted the Dual-Control-protected `approval.override` privilege may submit an override decision with a **mandatory justification** in justified exceptions (explicitly tagged as *"Override Approval (Privilege)"* in both the UI and Audit Log, counting as a single vote in multi-eye quorums).
+* **No Self-Approvals:** A requester can never approve their own Service Request, Change, access request, or recertification item—even with the override privilege.
 * **Transparent Audit Trail:** Every approval and rejection is logged tamper-proof in the Audit Log with timestamp, user ID, and justification.
 * **Timely Decisions:** Pending approvals block downstream fulfillment steps (such as procurement or rollout)—prompt review ensures smooth business operations.
 
@@ -125,7 +126,7 @@ To ensure approvals are not stalled during your vacation or illness:
 1. Open **Profile → Deputies** (`/profile/deputies`, `ProfileDeputyController`).
 2. Click **"Add Deputy"**.
 3. Select the covering colleague and enter a start and end date.
-4. During that timeframe, your deputy can approve or reject all requests addressed to you with full authority. The Audit Log records: *"Approved by John Doe acting as deputy for Jane Smith"*.
+4. During that timeframe, your deputy can approve or reject all requests addressed to you personally or via your IRM position across Tickets/Service Requests, Changes/CAB, Application Procurement review gates, and IRM recertification campaigns with full authority. Group, role, and Service Center assignments remain pool-based without transitive deputy inheritance. The Audit Log transparently records every deputy action (e.g., *"Approved by John Doe acting as deputy for Jane Smith"*).
 
 ---
 

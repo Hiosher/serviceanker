@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Core\ClockInterface;
+use App\Core\Translator;
 use App\DTOs\DecideChangeApprovalDto;
 use App\DTOs\EnqueueMailDto;
 use App\DTOs\RecordAuditLogDto;
@@ -11,6 +12,7 @@ use App\Enums\ApprovalStatus;
 use App\Enums\ChangePhase;
 use App\Enums\ChangeRiskLevel;
 use App\Enums\NotificationEvent;
+use App\Enums\UserRole;
 use App\Enums\WorkflowStepStatus;
 use App\Enums\WorkflowStepType;
 use App\Exceptions\AuthorizationException;
@@ -23,6 +25,7 @@ use App\Models\ChangeWorkflowStep;
 use App\Repositories\AuditLogRepository;
 use App\Repositories\ChangeManagementRepository;
 use App\Repositories\ChangeWorkflowRepository;
+use App\Repositories\ServiceCenterRepository;
 use App\Repositories\UserDeputyRepository;
 use App\Repositories\UserRepository;
 use DateTimeImmutable;
@@ -55,6 +58,7 @@ final readonly class ChangeWorkflowService
         private ?WebhookQueueService $webhookQueueService = null,
         private ?SmtpQueueService $smtpQueueService = null,
         private ?NotificationPreferenceService $notificationPreferenceService = null,
+        private ?ServiceCenterRepository $serviceCenterRepository = null,
     ) {
         $this->utc = new DateTimeZone('UTC');
     }
@@ -219,20 +223,33 @@ final readonly class ChangeWorkflowService
             throw new NotFoundException("Change #{$approval->changeId} wurde nicht gefunden.");
         }
 
-        if (!$this->canUserDecideApproval($approval, $dto->actorUserId, $dto->actorRoleSlug)) {
-            throw new AuthorizationException('Du bist für diese Change-Freigabe nicht berechtigt.');
-        }
-
-        if ($dto->decision === ApprovalStatus::APPROVED && $change->requesterId === $dto->actorUserId) {
+        if ($change->requesterId === $dto->actorUserId) {
             throw new AuthorizationException('Selbstfreigabe nicht zulässig: Als Change-Antragsteller kannst du deinen eigenen Change nicht freigeben (4-Augen-Prinzip).');
         }
 
+        $isRegularAuthorized = $this->canUserDecideApprovalRegular($approval, $dto->actorUserId, $dto->actorRoleSlug, $change->requesterId);
+        $isOverrideAuthorized = !$isRegularAuthorized && $this->canUserOverrideApproval($approval, $dto->actorUserId, $change);
+
+        if (!$isRegularAuthorized && !$isOverrideAuthorized) {
+            throw new AuthorizationException('Du bist für diese Change-Freigabe nicht berechtigt.');
+        }
+
+        $isOverride = !$isRegularAuthorized;
         $now = $this->clock->now()->setTimezone($this->utc);
         $comment = $dto->comment !== null && trim($dto->comment) !== '' ? trim($dto->comment) : null;
+
+        if ($isOverride && $comment === null) {
+            throw new ValidationException(
+                Translator::trans('changes.messages.override_comment_required'),
+                ['comment' => Translator::trans('changes.messages.override_comment_required')]
+            );
+        }
 
         if ($dto->decision === ApprovalStatus::REJECTED && $comment === null) {
             throw new ValidationException('Bitte gib bei einer Ablehnung eine Begründung an.', ['comment' => 'Begründung erforderlich']);
         }
+
+        $isDeputyDecision = !$isOverride && $approval->approverId !== null && $approval->approverId !== $dto->actorUserId;
 
         $this->pdo->beginTransaction();
         try {
@@ -241,7 +258,8 @@ final readonly class ChangeWorkflowService
                 decision:        $dto->decision,
                 comment:         $comment,
                 decidedByUserId: $dto->actorUserId,
-                now:             $now
+                now:             $now,
+                isOverride:      $isOverride,
             );
 
             $linkedStep = $this->workflowRepository->findWorkflowStepByLinkedApproval($approval->id);
@@ -307,9 +325,11 @@ final readonly class ChangeWorkflowService
                     actorUserId: $dto->actorUserId,
                     oldValues:   ['status' => $approval->status->value],
                     newValues:   [
-                        'change_id' => $change->id,
-                        'status'    => $dto->decision->value,
-                        'comment'   => $comment,
+                        'change_id'     => $change->id,
+                        'status'        => $dto->decision->value,
+                        'comment'       => $comment,
+                        'is_override'   => $isOverride,
+                        'decision_mode' => $isOverride ? 'override' : ($isDeputyDecision ? 'deputy' : 'regular'),
                     ],
                     ipAddress:   $dto->ipAddress,
                     userAgent:   $dto->userAgent,
@@ -331,11 +351,123 @@ final readonly class ChangeWorkflowService
         return $updated;
     }
 
-    public function canUserDecideApproval(ChangeApproval $approval, int $userId, string $roleSlug): bool
-    {
-        if (in_array($roleSlug, ['admin', 'teamlead'], true)) {
+    public function canUserDecideApproval(
+        ChangeApproval $approval,
+        int $userId,
+        string $roleSlug,
+        bool $includeOverride = true,
+        ?ChangeRequest $change = null,
+    ): bool {
+        $requesterId = $change?->requesterId;
+        if ($requesterId === null) {
+            try {
+                $loaded = $this->changeRepository->findById($approval->changeId);
+                $requesterId = $loaded?->requesterId;
+                $change ??= $loaded;
+            } catch (Throwable) {
+                $requesterId = null;
+            }
+        }
+
+        if ($this->canUserDecideApprovalRegular($approval, $userId, $roleSlug, $requesterId)) {
             return true;
         }
+
+        return $includeOverride && $this->canUserOverrideApproval($approval, $userId, $change);
+    }
+
+    /**
+     * Prüft, ob ein Benutzer regulär (über direkte Zuweisung, Schritt-/persönlichen Stellvertreter
+     * oder exakte zugewiesene Rolle – OHNE pauschalen Admin-/Teamlead-/Approver-Override)
+     * eine offene Change-Freigabe entscheiden darf (F-079).
+     */
+    public function canUserDecideApprovalRegular(
+        ChangeApproval $approval,
+        int $userId,
+        string $roleSlug,
+        ?int $changeRequesterId = null,
+    ): bool {
+        if ($userId <= 0 || $approval->status !== ApprovalStatus::PENDING) {
+            return false;
+        }
+
+        if ($changeRequesterId !== null && $changeRequesterId === $userId) {
+            return false;
+        }
+
+        return $this->matchesApprovalAudience($approval, $userId, $roleSlug);
+    }
+
+    /**
+     * Prüft, ob ein Benutzer zum zugewiesenen Genehmiger-Kreis einer Change-Genehmigung gehört
+     * (inkl. bereits entschiedener Stufen, für Lesezugriff auf den Change durch direkte Genehmiger/Stellvertreter).
+     */
+    public function isUserAssignedToApproval(ChangeApproval $approval, int $userId, string $roleSlug): bool
+    {
+        if ($userId <= 0) {
+            return false;
+        }
+        if ($approval->decidedByUserId !== null && $approval->decidedByUserId === $userId) {
+            return true;
+        }
+
+        return $this->matchesApprovalAudience($approval, $userId, $roleSlug);
+    }
+
+    /**
+     * Prüft, ob ein Benutzer eine fremde Change-Genehmigung über das dauerhaft 4AP-geschützte
+     * Sonderrecht `approval.override` entscheiden darf (F-079).
+     */
+    public function canUserOverrideApproval(ChangeApproval $approval, int $userId, ?ChangeRequest $change = null): bool
+    {
+        if ($userId <= 0 || $approval->status !== ApprovalStatus::PENDING) {
+            return false;
+        }
+
+        try {
+            $change ??= $this->changeRepository->findById($approval->changeId);
+        } catch (Throwable) {
+            $change = null;
+        }
+
+        if ($change !== null && $change->requesterId === $userId) {
+            return false;
+        }
+
+        try {
+            $userRepo = $this->userRepository ?? new UserRepository($this->pdo);
+            $actor = $userRepo->findById($userId);
+            if ($actor === null || !$actor->isActive || $actor->isAnonymized || $actor->role === UserRole::REVISOR) {
+                return false;
+            }
+            $perms = $userRepo->findPermissionSlugsByRoleId($actor->roleId);
+            if (!in_array('approval.override', $perms, true)) {
+                return false;
+            }
+        } catch (Throwable) {
+            return false;
+        }
+
+        if ($change !== null && $change->serviceCenterId !== null && $change->serviceCenterId > 0) {
+            try {
+                $scRepo = $this->serviceCenterRepository ?? new ServiceCenterRepository($this->pdo);
+                $center = $scRepo->findById($change->serviceCenterId);
+                if ($center !== null && $center->isConfidential) {
+                    $hasGlobalCenterView = $actor->isSystemAdmin() || in_array('service_center.view_all', $perms, true);
+                    if (!$hasGlobalCenterView && !$scRepo->isUserAssignedToCenter($center->id, $userId)) {
+                        return false;
+                    }
+                }
+            } catch (Throwable) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private function matchesApprovalAudience(ChangeApproval $approval, int $userId, string $roleSlug): bool
+    {
         if ($approval->approverId !== null) {
             if ($approval->approverId === $userId) {
                 return true;
@@ -343,24 +475,23 @@ final readonly class ChangeWorkflowService
             if ($approval->deputyUserId !== null && $approval->deputyUserId === $userId) {
                 return true;
             }
-            // Persönliche Stellvertretung prüfen (F-039)
-            if ($this->deputyRepository !== null) {
-                try {
-                    if ($this->deputyRepository->isDeputyFor($approval->approverId, $userId, $this->clock->now())) {
-                        return true;
-                    }
-                } catch (Throwable) {
-                    // Fallback auf direkte Zuweisung
+            // Persönliche Stellvertretung prüfen (F-039 / F-079)
+            $deputyRepo = $this->deputyRepository ?? new UserDeputyRepository($this->pdo);
+            try {
+                if ($deputyRepo->isDeputyFor($approval->approverId, $userId, $this->clock->now())) {
+                    return true;
                 }
+            } catch (Throwable) {
+                // Fallback auf direkte Zuweisung
             }
             return false;
         }
 
-        if ($approval->approverRole !== null && $approval->approverRole === $roleSlug) {
+        if ($approval->approverRole !== null && $approval->approverRole !== '' && $approval->approverRole === $roleSlug) {
             return true;
         }
 
-        return $roleSlug === 'approver';
+        return false;
     }
 
     public function hasUnresolvedApprovals(int $changeId): bool

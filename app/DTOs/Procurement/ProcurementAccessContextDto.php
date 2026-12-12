@@ -23,5 +23,6 @@ final readonly class ProcurementAccessContextDto
         public bool $hasManagePermission = false,
         public bool $hasGlobalGateDecidePermission = false,
         public bool $hasServiceCenterViewAll = false,
+        public bool $hasApprovalOverridePermission = false,
     ) {}
 }

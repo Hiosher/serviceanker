@@ -55,6 +55,7 @@ final readonly class AppProcurementGateInstance
         public ?string $decidedByName = null,
         public ?string $onBehalfOfName = null,
         public ?string $reopenedByName = null,
+        public bool $isOverride = false,
     ) {}
 
     public function isActionable(): bool

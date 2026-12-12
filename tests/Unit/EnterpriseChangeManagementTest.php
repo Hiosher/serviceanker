@@ -313,10 +313,10 @@ final class EnterpriseChangeManagementTest
             {
                 return array_values(array_filter($this->approvals, static fn(ChangeApproval $a): bool => $a->changeId === $changeId));
             }
-            public function decideApproval(int $approvalId, ApprovalStatus $decision, ?string $comment, int $decidedByUserId, DateTimeImmutable $now): void
+            public function decideApproval(int $approvalId, ApprovalStatus $decision, ?string $comment, int $decidedByUserId, DateTimeImmutable $now, bool $isOverride = false): void
             {
                 $a = $this->approvals[$approvalId];
-                $this->approvals[$approvalId] = new ChangeApproval($a->id, $a->changeId, $a->stepOrder, $a->stepName, $a->approverRole, $a->approverId, $a->approverName, $a->approverSource, $a->approverSourceRef, $a->deputyUserId, $a->deputyName, $decision, $comment, $decidedByUserId, null, $now, $a->createdAt);
+                $this->approvals[$approvalId] = new ChangeApproval($a->id, $a->changeId, $a->stepOrder, $a->stepName, $a->approverRole, $a->approverId, $a->approverName, $a->approverSource, $a->approverSourceRef, $a->deputyUserId, $a->deputyName, $decision, $comment, $decidedByUserId, null, $now, $a->createdAt, $isOverride);
             }
             public function findWorkflowStepByLinkedApproval(int $approvalId): ?ChangeWorkflowStep { return null; }
             public function findWorkflowStepsByChangeId(int $changeId, bool $onlyVisibleToRequester = false): array { return []; }

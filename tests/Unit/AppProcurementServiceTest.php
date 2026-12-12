@@ -1061,7 +1061,8 @@ if (!class_exists('Tests\Unit\InMemoryGateRepo')) {
             ?int $onBehalfOfUserId,
             ?string $decidedAt,
             string $updatedAt,
-            int $approvalsReceivedCount = 1
+            int $approvalsReceivedCount = 1,
+            bool $isOverride = false
         ): void {
             $old = $this->gates[$id] ?? null;
             if ($old === null) {
@@ -1102,6 +1103,7 @@ if (!class_exists('Tests\Unit\InMemoryGateRepo')) {
                 reopenedCount: $old->reopenedCount,
                 decidedByName: 'Martin Security (ISB)',
                 onBehalfOfName: null,
+                isOverride: $isOverride,
             );
         }
 
@@ -1116,7 +1118,8 @@ if (!class_exists('Tests\Unit\InMemoryGateRepo')) {
             array $formData,
             bool $aiAssisted,
             array $aiSourceAttachmentIds,
-            string $createdAt
+            string $createdAt,
+            bool $isOverride = false
         ): int {
             $id = $this->nextVoteId++;
             $utc = new DateTimeZone('UTC');
@@ -1134,7 +1137,8 @@ if (!class_exists('Tests\Unit\InMemoryGateRepo')) {
                 aiSourceAttachmentIds: $aiSourceAttachmentIds,
                 createdAt: new DateTimeImmutable($createdAt, $utc),
                 voterName: 'Prüfer #' . $userId,
-                onBehalfOfName: null
+                onBehalfOfName: null,
+                isOverride: $isOverride,
             );
             return $id;
         }

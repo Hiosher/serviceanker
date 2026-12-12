@@ -71,7 +71,9 @@ $threadEmails         = $threadEmails ?? [];
 $emailsByCommentId    = $emailsByCommentId ?? [];
 $cannedResponses            = $cannedResponses ?? [];
 $availableMacros            = $availableMacros ?? [];
-$decidableApprovalIds       = $decidableApprovalIds ?? [];
+$decidableApprovalIds        = $decidableApprovalIds ?? [];
+$regularDecidableApprovalIds = $regularDecidableApprovalIds ?? $decidableApprovalIds;
+$overrideApprovalIds         = $overrideApprovalIds ?? [];
 $collaborations             = $collaborations ?? [];
 $myOpenCollaborations       = $myOpenCollaborations ?? [];
 $isActiveCollaborator       = $isActiveCollaborator ?? false;
@@ -161,15 +163,15 @@ if ($catalogItem !== null) {
         </div>
     </div>
 
-    <?php if (!empty($decidableApprovalIds) || !empty($myOpenCollaborations)): ?>
+    <?php if (!empty($regularDecidableApprovalIds) || !empty($myOpenCollaborations)): ?>
         <div class="ticket-focus-banner-stack mb-lg" id="ticket-personal-focus-banner">
-            <?php if (!empty($decidableApprovalIds)): ?>
+            <?php if (!empty($regularDecidableApprovalIds)): ?>
                 <div class="alert alert-warning ticket-focus-banner" role="status">
                     <div class="ticket-focus-banner-main">
                         <span class="ticket-focus-banner-icon"><?= svg_icon('shield', ['class' => 'icon']) ?></span>
                         <div>
                             <strong><?= _e('tickets.show.focus_approval_title') ?></strong>
-                            <div class="ticket-focus-banner-desc"><?= _e('tickets.show.focus_approval_desc', ['count' => count($decidableApprovalIds)]) ?></div>
+                            <div class="ticket-focus-banner-desc"><?= _e('tickets.show.focus_approval_desc', ['count' => count($regularDecidableApprovalIds)]) ?></div>
                         </div>
                     </div>
                     <div class="ticket-focus-banner-actions">
@@ -497,7 +499,12 @@ if ($catalogItem !== null) {
                                                                     <?= _e('tickets.show.approval_quorum_progress', ['current' => $appr->approvedVotesCount, 'required' => $appr->requiredApprovalsCount]) ?>
                                                                 </span>
                                                             <?php endif; ?>
-                                                            <?php if (!empty($appr->decidedByName) && $appr->decidedByUserId !== $appr->approverId): ?>
+                                                            <?php if ($appr->isOverride && !empty($appr->decidedByName)): ?>
+                                                                <span class="badge badge-warning">
+                                                                    <?= svg_icon('shield', ['class' => 'icon']) ?>
+                                                                    <?= _e('tickets.show.approver_decided_by_override', ['name' => $appr->decidedByName]) ?>
+                                                                </span>
+                                                            <?php elseif (!empty($appr->decidedByName) && $appr->decidedByUserId !== $appr->approverId): ?>
                                                                 <span class="badge badge-deputy">
                                                                     <?= _e('tickets.show.approver_decided_by_deputy', ['name' => $appr->decidedByName]) ?>
                                                                 </span>
@@ -576,13 +583,21 @@ if ($catalogItem !== null) {
                                     <?php if ($stepType === \App\Enums\WorkflowStepType::APPROVAL && $ws->status === \App\Enums\WorkflowStepStatus::IN_PROGRESS && $ws->linkedEntityId !== null): ?>
                                         <?php $linkedAppr = $approvalsById[$ws->linkedEntityId] ?? null; ?>
                                         <?php if ($linkedAppr !== null && $linkedAppr->status === ApprovalStatus::PENDING && !empty($decidableApprovalIds[$linkedAppr->id])): ?>
+                                            <?php $isLinkedOverride = !empty($overrideApprovalIds[$linkedAppr->id]); ?>
                                             <hr style="border:0;border-top:1px dashed var(--border-color);margin:0.75rem 0;">
+                                            <?php if ($isLinkedOverride): ?>
+                                                <div class="alert alert-warning mb-sm" role="status">
+                                                    <?= svg_icon('shield', ['class' => 'icon']) ?>
+                                                    <strong><?= _e('tickets.show.approval_override_badge') ?>:</strong>
+                                                    <?= _e('tickets.show.approval_override_notice') ?>
+                                                </div>
+                                            <?php endif; ?>
                                             <form method="post" action="/tickets/<?= e($ticket->id) ?>/approvals/decide" style="margin-top:0.5rem;">
                                                 <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                                                 <input type="hidden" name="approval_id" value="<?= e($linkedAppr->id) ?>">
                                                 <div class="form-group mb-sm">
-                                                    <label style="font-size:0.8rem;font-weight:600;"><?= _e('tickets.show.approval_decision_comment_label') ?></label>
-                                                    <textarea name="comment" rows="2" class="form-control form-control-sm" placeholder="<?= _e('tickets.show.approval_decision_placeholder') ?>"></textarea>
+                                                    <label style="font-size:0.8rem;font-weight:600;"><?= $isLinkedOverride ? _e('tickets.show.approval_override_comment_label') : _e('tickets.show.approval_decision_comment_label') ?></label>
+                                                    <textarea name="comment" rows="2" class="form-control form-control-sm" placeholder="<?= _e('tickets.show.approval_decision_placeholder') ?>"<?= $isLinkedOverride ? ' required' : '' ?>></textarea>
                                                 </div>
                                                 <div style="display:flex;gap:0.5rem;">
                                                     <button type="submit" name="decision" value="approved" class="btn btn-sm btn-primary">
@@ -635,7 +650,12 @@ if ($catalogItem !== null) {
                                                 <?php if ($canSeeInternalContext && $appr->requestedByName !== null): ?>
                                                     &bull; <?= _e('tickets.show.approval_requested_by', ['name' => $appr->requestedByName, 'datetime' => format_datetime($appr->createdAt)]) ?>
                                                 <?php endif; ?>
-                                                <?php if (!empty($appr->decidedByName) && $appr->decidedByUserId !== $appr->approverId && $appr->requiredApprovalsCount === 1): ?>
+                                                <?php if ($appr->isOverride && !empty($appr->decidedByName) && $appr->requiredApprovalsCount === 1): ?>
+                                                    <span class="badge badge-warning">
+                                                        <?= svg_icon('shield', ['class' => 'icon']) ?>
+                                                        <?= _e('tickets.show.approver_decided_by_override', ['name' => $appr->decidedByName]) ?>
+                                                    </span>
+                                                <?php elseif (!empty($appr->decidedByName) && $appr->decidedByUserId !== $appr->approverId && $appr->requiredApprovalsCount === 1): ?>
                                                     <span class="badge badge-deputy">
                                                         <?= _e('tickets.show.approver_decided_by_deputy', ['name' => $appr->decidedByName]) ?>
                                                     </span>
@@ -678,7 +698,9 @@ if ($catalogItem !== null) {
                                                             <li class="ticket-approval-vote-item">
                                                                 <span class="badge <?= e($vote->decision->badgeClass()) ?>"><?= e($vote->decision->label()) ?></span>
                                                                 <strong><?= e($vote->voterName ?? ('#' . $vote->voterUserId)) ?></strong>
-                                                                <?php if ($vote->isDeputyDecision): ?>
+                                                                <?php if ($vote->isOverride): ?>
+                                                                    <span class="badge badge-warning"><?= _e('tickets.show.approval_override_badge') ?></span>
+                                                                <?php elseif ($vote->isDeputyDecision): ?>
                                                                     <span class="badge badge-deputy"><?= _e('tickets.show.approval_vote_deputy_badge') ?></span>
                                                                 <?php endif; ?>
                                                                 <span class="text-muted" style="font-size:0.75rem;"><?= e(format_datetime($vote->decidedAt)) ?></span>
@@ -705,13 +727,21 @@ if ($catalogItem !== null) {
                                     </div>
 
                                     <?php if ($canDecideThis): ?>
+                                        <?php $isThisOverride = !empty($overrideApprovalIds[$appr->id]); ?>
                                         <hr style="border:0;border-top:1px dashed var(--border-color);margin:0.75rem 0;">
+                                        <?php if ($isThisOverride): ?>
+                                            <div class="alert alert-warning mb-sm" role="status">
+                                                <?= svg_icon('shield', ['class' => 'icon']) ?>
+                                                <strong><?= _e('tickets.show.approval_override_badge') ?>:</strong>
+                                                <?= _e('tickets.show.approval_override_notice') ?>
+                                            </div>
+                                        <?php endif; ?>
                                         <form method="post" action="/tickets/<?= e($ticket->id) ?>/approvals/decide" style="margin-top:0.5rem;">
                                             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                                             <input type="hidden" name="approval_id" value="<?= e($appr->id) ?>">
                                             <div class="form-group mb-sm">
-                                                <label for="approval-comment-<?= (int) $appr->id ?>" style="font-size:0.8rem;font-weight:600;"><?= _e('tickets.show.approval_decision_comment_label') ?></label>
-                                                <textarea id="approval-comment-<?= (int) $appr->id ?>" name="comment" rows="2" class="form-control form-control-sm" placeholder="<?= _e('tickets.show.approval_decision_placeholder') ?>"></textarea>
+                                                <label for="approval-comment-<?= (int) $appr->id ?>" style="font-size:0.8rem;font-weight:600;"><?= $isThisOverride ? _e('tickets.show.approval_override_comment_label') : _e('tickets.show.approval_decision_comment_label') ?></label>
+                                                <textarea id="approval-comment-<?= (int) $appr->id ?>" name="comment" rows="2" class="form-control form-control-sm" placeholder="<?= _e('tickets.show.approval_decision_placeholder') ?>"<?= $isThisOverride ? ' required' : '' ?>></textarea>
                                             </div>
                                             <div style="display:flex;gap:0.5rem;">
                                                 <button type="submit" name="decision" value="approved" class="btn btn-sm btn-primary">

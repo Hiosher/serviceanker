@@ -346,9 +346,10 @@ final class Milestone4Test
                 int $approvalId,
                 ApprovalStatus $status,
                 ?string $comment,
-                int $approverId,
+                ?int $approverId,
                 DateTimeImmutable $decidedAtUtc,
                 ?int $decidedByUserId = null,
+                bool $isOverride = false,
             ): void {
                 $curr = $this->approvals[$approvalId];
                 $this->approvals[$approvalId] = new TicketApproval(
@@ -368,6 +369,7 @@ final class Milestone4Test
                     positionId: $curr->positionId,
                     customGroupId: $curr->customGroupId,
                     ldapGroupName: $curr->ldapGroupName,
+                    isOverride: $isOverride,
                 );
             }
         };

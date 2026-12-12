@@ -109,15 +109,12 @@ final readonly class ChangeController
             viewerUserId:            $userId,
         );
 
-        $pendingApprovals = [];
-        if (!$isRequesterOnly && (Session::hasPermission('change.approve') || in_array($roleSlug, ['admin', 'teamlead', 'approver'], true))) {
-            $pendingApprovals = $this->workflowRepository->findPendingApprovalsForUser(
-                $userId,
-                $roleSlug,
-                in_array($roleSlug, ['admin', 'teamlead'], true),
-                $allowedScIds
-            );
-        }
+        $pendingApprovals = $this->workflowRepository->findPendingApprovalsForUser(
+            $userId,
+            $roleSlug,
+            false,
+            $allowedScIds
+        );
 
         View::render('changes/index', [
             'pageTitle'          => Translator::trans('changes.page_titles.index'),
@@ -413,18 +410,35 @@ final readonly class ChangeController
             return;
         }
 
-        if ($isRequesterOnly && $change->requesterId !== $userId) {
+        $approvals = $this->workflowRepository->findApprovalsByChangeId($change->id);
+        $isAssignedApproverForChange = false;
+        foreach ($approvals as $appr) {
+            if ($this->workflowService->isUserAssignedToApproval($appr, $userId, $roleSlug)) {
+                $isAssignedApproverForChange = true;
+                break;
+            }
+        }
+
+        $hasGeneralChangeView = !$isRequesterOnly || Session::hasPermission('change.create');
+        if (
+            !$hasGeneralChangeView
+            && $change->requesterId !== $userId
+            && !$isAssignedApproverForChange
+        ) {
+            Response::abort($request, 403, Translator::trans('changes.messages.no_permission_view'));
+            return;
+        }
+        if ($isRequesterOnly && $change->requesterId !== $userId && !$isAssignedApproverForChange) {
             Session::flash('error', Translator::trans('changes.messages.no_permission_view'));
             Response::redirect('/changes');
             return;
         }
-        if ($change->requesterId !== $userId && !$this->canAccessChangeServiceCenter($change->serviceCenterId, $userId)) {
+        if ($change->requesterId !== $userId && !$isAssignedApproverForChange && !$this->canAccessChangeServiceCenter($change->serviceCenterId, $userId)) {
             Response::abort($request, 403, Translator::trans('changes.messages.confidential_center_denied'));
             return;
         }
 
-        $approvals     = $this->workflowRepository->findApprovalsByChangeId($change->id);
-        $workflowSteps = $this->workflowRepository->findWorkflowStepsByChangeId($change->id, onlyVisibleToRequester: $isRequesterOnly);
+        $workflowSteps = $this->workflowRepository->findWorkflowStepsByChangeId($change->id, onlyVisibleToRequester: $isRequesterOnly && !$isAssignedApproverForChange);
         $comments      = $this->changeService->listComments($change->id, includeInternal: !$isRequesterOnly);
         $attachments   = $this->changeService->listAttachments($change->id);
         $subtasks      = $this->changeService->listSubtasks($change->id);
@@ -449,9 +463,16 @@ final readonly class ChangeController
         $agents = !$isRequesterOnly ? $this->userRepository->findAssignableStaff() : [];
 
         $decidableApprovalIds = [];
+        $overrideApprovalIds = [];
         foreach ($approvals as $appr) {
-            if ($appr->status === ApprovalStatus::PENDING && $this->workflowService->canUserDecideApproval($appr, $userId, $roleSlug)) {
+            if ($appr->status !== ApprovalStatus::PENDING) {
+                continue;
+            }
+            if ($this->workflowService->canUserDecideApprovalRegular($appr, $userId, $roleSlug, $change->requesterId)) {
                 $decidableApprovalIds[] = $appr->id;
+            } elseif ($this->workflowService->canUserOverrideApproval($appr, $userId, $change)) {
+                $decidableApprovalIds[] = $appr->id;
+                $overrideApprovalIds[$appr->id] = true;
             }
         }
 
@@ -469,6 +490,7 @@ final readonly class ChangeController
             'canImplement'         => $canImplement,
             'approvals'            => $approvals,
             'decidableApprovalIds' => $decidableApprovalIds,
+            'overrideApprovalIds'  => $overrideApprovalIds,
             'workflowSteps'        => $workflowSteps,
             'comments'             => $comments,
             'attachments'          => $attachments,
@@ -554,19 +576,20 @@ final readonly class ChangeController
 
         try {
             $actorUserId = (int) Session::get('user_id', 0);
+            $actorRoleSlug = (string) Session::get('role_slug', 'requester');
             $approval = $this->workflowRepository->findApprovalById($approvalId);
             if ($approval === null || $approval->changeId !== $changeId) {
                 throw new NotFoundException(Translator::trans('changes.messages.approval_not_found_for_change'));
             }
-            // Direkte Genehmiger / Stellvertreter oder berechtigte Mitglieder des Service-Centers
-            $isDirectApprover = ($approval->approverId === $actorUserId || $approval->deputyUserId === $actorUserId);
-            if (!$isDirectApprover) {
+            // Direkte Genehmiger / Schritt- oder persönliche Stellvertreter oder berechtigte Mitglieder des Service-Centers
+            $isRegularApprover = $this->workflowService->canUserDecideApprovalRegular($approval, $actorUserId, $actorRoleSlug);
+            if (!$isRegularApprover) {
                 $this->assertCanAccessChange($changeId, $actorUserId);
             }
             $this->workflowService->decideApproval(new DecideChangeApprovalDto(
                 approvalId:    $approvalId,
                 actorUserId:   $actorUserId,
-                actorRoleSlug: (string) Session::get('base_role', Session::get('role_slug', 'requester')),
+                actorRoleSlug: $actorRoleSlug,
                 decision:      $decision,
                 comment:       (string) $request->input('comment', ''),
                 ipAddress:     $request->ip(),

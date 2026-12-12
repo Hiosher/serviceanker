@@ -32,12 +32,32 @@ final readonly class CertificationController
 
     public function index(Request $request): void
     {
-        $campaigns = $this->irmRepository->findAllCampaigns();
-        $cis = $this->cmdbRepository->findAll();
-        $users = $this->userRepository->findAll();
+        $currentUserId = (int) Session::get('user_id', 0);
+        if ($currentUserId <= 0) {
+            Response::abort($request, 403, Translator::trans('irm.messages.missing_login'));
+            return;
+        }
+
+        $roleSlug = (string) Session::get('role_slug', 'requester');
+        $canViewAllCampaigns = in_array($roleSlug, ['admin', 'revisor'], true)
+            || Session::hasPermission('irm.certification.review')
+            || Session::hasPermission('irm.audit.view');
+
+        if ($canViewAllCampaigns) {
+            $campaigns = $this->irmRepository->findAllCampaigns();
+        } else {
+            $campaigns = $this->irmRepository->findCampaignsForReviewer($currentUserId);
+            if ($campaigns === []) {
+                Response::abort($request, 403, Translator::trans('irm.messages.campaign_forbidden'));
+                return;
+            }
+        }
+
+        $cis = $canViewAllCampaigns ? $this->cmdbRepository->findAll() : [];
+        $users = $canViewAllCampaigns ? $this->userRepository->findAll() : [];
 
         $snapshots = [];
-        if ($this->targetSystemRepository !== null) {
+        if ($canViewAllCampaigns && $this->targetSystemRepository !== null) {
             $snapshots = $this->targetSystemRepository->findSnapshots();
         }
 
@@ -62,20 +82,27 @@ final readonly class CertificationController
 
         $items = $this->irmRepository->findCertificationItems($campaignId);
         $currentUserId = (int) Session::get('user_id', 0);
-        $baseRole = (string) Session::get('base_role', Session::get('role_slug', 'requester'));
-        $canViewAny = in_array($baseRole, ['admin', 'revisor'], true)
-            || Session::hasPermission('irm.audit.view')
-            || Session::hasPermission('irm.audit.manage');
-        if ($currentUserId <= 0 || (!$canViewAny && $campaign->reviewerId !== $currentUserId)) {
+        $roleSlug = (string) Session::get('role_slug', 'requester');
+        $canViewAny = in_array($roleSlug, ['admin', 'revisor'], true)
+            || Session::hasPermission('irm.audit.view');
+        $reviewerAuth = $this->irmService->resolveCertificationReviewerAuthorization($campaign, $currentUserId);
+
+        if ($currentUserId <= 0 || (!$canViewAny && !$reviewerAuth['authorized'])) {
             Response::abort($request, 403, Translator::trans('irm.messages.campaign_forbidden'));
             return;
         }
 
+        $canReviewCampaign = $reviewerAuth['authorized']
+            && $campaign->status === \App\Enums\IrmCampaignStatus::ACTIVE
+            && $roleSlug !== 'revisor';
+
         View::render('irm/certification_show', [
-            'campaign'      => $campaign,
-            'items'         => $items,
-            'currentUserId' => $currentUserId,
-            'pageTitle'     => Translator::trans('irm.page_titles.certification_show', [
+            'campaign'           => $campaign,
+            'items'              => $items,
+            'currentUserId'      => $currentUserId,
+            'canReviewCampaign'  => $canReviewCampaign,
+            'isOverrideReviewer' => $reviewerAuth['is_override'],
+            'pageTitle'          => Translator::trans('irm.page_titles.certification_show', [
                 'name' => $campaign->name,
                 'ci'   => (string) ($campaign->ciName ?? ''),
             ]),

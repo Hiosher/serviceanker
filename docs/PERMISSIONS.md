@@ -2,7 +2,7 @@
 
 > **Version:** 1.2.0  
 > **Zielgruppe:** Systemadministratoren, Sicherheitsbeauftragte, Revisoren & Entwickler  
-> **Gültigkeitsbereich:** RBAC-Berechtigungsmodell (136 aktive Berechtigungen in 22 Funktionsmodulen, 7 ITIL-Basistypen & 4-Augen-Prinzip)  
+> **Gültigkeitsbereich:** RBAC-Berechtigungsmodell (139 aktive Berechtigungen in 22 Funktionsmodulen, 7 ITIL-Basistypen & 4-Augen-Prinzip)  
 > **Verwandte Dokumente:** [Technische Gesamtdokumentation](TECHNICAL_DOCUMENTATION.md) · [Administrator-Handbuch](ADMIN_MANUAL.md) · [Benutzer-Handbuch](USER_MANUAL.md) · [Sicherheits- & Härtungsleitfaden](hardening.md)
 
 ---
@@ -15,7 +15,7 @@
    - [1.3 Sicherheitsinvarianten & Governance-Schutzmechanismen](#13-sicherheitsinvarianten--governance-schutzmechanismen)
 2. [Die 7 ITIL-Basistypen (`UserRole`) & Standard-Systemrollen](#2-die-7-itil-basistypen-userrole--standard-systemrollen)
 3. [Übersicht der 22 Berechtigungs-Module](#3-übersicht-der-22-berechtigungs-module)
-4. [Detaillierte Referenz aller 133 Berechtigungen nach Modulen](#4-detaillierte-referenz-aller-133-berechtigungen-nach-modulen)
+4. [Detaillierte Referenz aller 139 Berechtigungen nach Modulen](#4-detaillierte-referenz-aller-139-berechtigungen-nach-modulen)
    - [4.1 Modul `ticket` – Tickets (Störungen, Anfragen & Bearbeitung)](#41-modul-ticket--tickets-störungen-anfragen--bearbeitung)
    - [4.2 Modul `approval` – Genehmigungswesen (Service Requests & CAB)](#42-modul-approval--genehmigungswesen-service-requests--cab)
    - [4.3 Modul `sla` – Fristen, Service-Level & Prioritätsübersteuerung](#43-modul-sla--fristen-service-level--prioritätsübersteuerung)
@@ -88,8 +88,8 @@ Berechtigungen werden auf vier aufeinander abgestimmten Schichten geprüft:
    Jede Rolle mit dem Basistyp `UserRole::REVISOR` (`isReadOnly() === true`) wird in [`RbacMiddleware`](../app/Middleware/RbacMiddleware.php) bei sämtlichen zustandsverändernden HTTP-Methoden (`POST`, `PUT`, `PATCH`, `DELETE`) auf Applikationsebene mit `HTTP 403 Forbidden` abgewiesen (einzige Ausnahme: `POST /logout`). Dadurch kann einem Revisor niemals versehentlich über die Berechtigungs-Matrix Schreibzugriff erteilt werden.
 2. **Unentziehbare Kernberechtigungen (`Lockout-Schutz`):**  
    Der Systemrolle `admin` können die drei Kernberechtigungen **`user.manage`**, **`role.manage`** und **`system.settings`** (`RoleService::CORE_ADMIN_PERMISSIONS`) weder über die WebGUI noch über manipulierte POST-Requests entzogen werden. Zudem verhindert [`UserService`](../app/Services/UserService.php), dass das letzte aktive Administratorkonto deaktiviert oder einer Nicht-Admin-Rolle zugewiesen wird.
-3. **Technisches Vier-Augen-Prinzip (`Dual Control`):**  
-   Hochsensible Berechtigungen wie **`audit.view_ip`** sowie sicherheitskritische Administrationsrechte (`user.manage`, `role.manage`, `system.settings`, `auth_security.manage`, `ldap.manage`, `scim.manage`, `admin.database.manage`, `mail_account.manage`, `webhook.manage`, `cmdb.external.manage`, `system.modules.manage`) sind standardmäßig dem Vier-Augen-Prinzip unterworfen (`requires_dual_control = 1`). Beim Zuweisen in der Berechtigungs-Matrix (`/admin/roles/{id}/permissions`) oder beim Entfernen der 4AP-Pflicht unter `/admin/roles/dual-control` erzeugen Änderungen einen Freigabeantrag in `permission_grant_requests` (`status = 'pending'`). Erst wenn ein **zweiter, personenverschiedener Administrator** (`reviewer_user_id !== requested_by_user_id`) den Antrag unter `/admin/roles` prüft und freigibt, wird die Änderung wirksam. Analog unterliegt **`system.modules.manage`** beim Ein-/Ausschalten von Systemmodulen dem technischen Vier-Augen-Prinzip.
+3. **Technisches Vier-Augen-Prinzip (`Dual Control`) & Strikt-Rechte (`STRICT_PERMISSIONS`):**  
+   Hochsensible Berechtigungen wie **`audit.view_ip`** und **`approval.override`** (beide dauerhaft in `RoleService::DUAL_CONTROL_PERMISSIONS` sowie `Session::STRICT_PERMISSIONS` verankert – ohne Admin-Wildcard) sowie sicherheitskritische Administrationsrechte (`user.manage`, `role.manage`, `system.settings`, `auth_security.manage`, `ldap.manage`, `scim.manage`, `admin.database.manage`, `mail_account.manage`, `webhook.manage`, `cmdb.external.manage`, `system.modules.manage`) sind standardmäßig dem Vier-Augen-Prinzip unterworfen (`requires_dual_control = 1`). Beim Zuweisen in der Berechtigungs-Matrix (`/admin/roles/{id}/permissions`) oder beim Entfernen der 4AP-Pflicht unter `/admin/roles/dual-control` erzeugen Änderungen einen Freigabeantrag in `permission_grant_requests` (`status = 'pending'`). Erst wenn ein **zweiter, personenverschiedener Administrator** (`reviewer_user_id !== requested_by_user_id` und `reviewer_user_id !== target_user_id`) den Antrag unter `/admin/roles` prüft und freigibt, wird die Änderung wirksam. Für `audit.view_ip` und `approval.override` ist die Aufhebung der 4AP-Pflicht technisch dauerhaft gesperrt; `approval.override` ist standardmäßig **keiner** Rolle (auch nicht `admin`) zugewiesen. Analog unterliegt **`system.modules.manage`** beim Ein-/Ausschalten von Systemmodulen dem technischen Vier-Augen-Prinzip.
 
 ---
 
@@ -111,14 +111,14 @@ Jede Rolle in ServiceAnker basiert auf einem der 7 in [`App\Enums\UserRole`](../
 
 ## 3. Übersicht der 22 Berechtigungs-Module
 
-In der Datenbank (`permissions.module`) und in der grafischen Berechtigungs-Matrix (`/admin/roles/{id}/permissions`) sind die **133 Berechtigungen** in folgende **22 Funktionsmodule** gegliedert:
+In der Datenbank (`permissions.module`) und in der grafischen Berechtigungs-Matrix (`/admin/roles/{id}/permissions`) sind die **139 Berechtigungen** in folgende **22 Funktionsmodule** gegliedert:
 
 | Nr. | Modul-Schlüssel (`module`) | Anzeigename in der Berechtigungs-Matrix | Anzahl Rechte | Gekoppeltes Systemmodul (`SystemModule`) | Kurzbeschreibung des Funktionsbereichs |
 | :---: | :--- | :--- | :---: | :--- | :--- |
-| **1** | `ticket` | Tickets (Störungen, Anfragen, Änderungen) | **10** | `ticketing` | Erstellen, Einsehen, Bearbeiten, Zuweisen, Bündeln, Weiterleiten und Beantworten von Tickets. |
-| **2** | `approval` | Genehmigungen | **1** | `ticketing` | Fachliche und finanzielle Freigabe oder Ablehnung von Service Requests und Changes. |
+| **1** | `ticket` | Tickets (Störungen, Anfragen, Änderungen) | **12** | `ticketing` | Erstellen, Einsehen, Bearbeiten, Zuweisen, Bündeln, Kollaboration, Ad-hoc-Genehmigungen, Weiterleiten und Beantworten von Tickets. |
+| **2** | `approval` | Genehmigungen | **2** | `ticketing` | Fachliche und finanzielle Freigabe oder Ablehnung zugewiesener Vorgänge sowie optionales 4AP-Sonderrecht für übergeordnete Ausnahmefreigaben. |
 | **3** | `sla` | Fristen & Prioritäten | **1** | `sla_escalation` | Manuelle Übersteuerung berechneter Prioritäten und SLA-Ziele mit Pflichtbegründung. |
-| **4** | `change` | Change Management (RfC & CAB) | **5** | `change_management` | Planung, Einreichung, CAB-Steuerung, Implementierung und Notfall-Freigabe von Infrastruktur-Changes. |
+| **4** | `change` | Change Management (RfC & CAB) | **7** | `change_management` | Planung, Einreichung, Bearbeitung, CAB-Freigabe, Implementierung und Notfall-Freigabe von Infrastruktur-Changes. |
 | **5** | `problem` | Problem Management & RCA | **8** | `problem_management` | Ursachenanalyse (Root Cause Analysis), Incident-Bündelung, Workaround-Broadcasts und KEDB-Pflege. |
 | **6** | `major_incidents` | Major Incident Management & War-Room | **6** | `major_incidents` | Hochstufung kritischer Großstörungen, Live-War-Room-Koordination, Stakeholder-Broadcasts und PIR. |
 | **7** | `canned_responses_macros` | Textbausteine & Aktions-Makros | **6** | `canned_responses_macros` | Nutzung und Pflege standardisierter Antwortvorlagen und mehrstufiger 1-Klick-Ticket-Makros. |
@@ -136,14 +136,14 @@ In der Datenbank (`permissions.module`) und in der grafischen Berechtigungs-Matr
 | **19** | `scim` | SCIM 2.0 Identity Provisioning | **2** | `scim` | Standardisierte REST-Endpunkte für IdP-Benutzer- und Gruppenbereitstellung (RFC 7643 / RFC 7644). |
 | **20** | `auth_security` | Single Sign-On & MFA | **3** | *(Core / Security)* | OIDC Single Sign-On, rollenbasierte MFA-Erzwingung und persönliche TOTP-Zweitfaktor-Verwaltung. |
 | **21** | `contract_and_license_management` | IT-Vertrags- & Lizenzmanagement (SAM) | **9** | `contract_and_license_management` | Wartungsverträge, Fristen-Monitoring, Software-Lizenzpools, Zuweisungen und Entsorgungsnachweise. |
-| **22** | `app_procurement` | Anwendungsbeschaffung & Software-Onboarding | **12** | `app_procurement` | Bedarfsanträge für neue Software/SaaS, WebGUI-Blueprints, Fachbereichs-Gates (ISB, DSB, Architektur), Go-Live-Transition und PDF-Dossier. |
-| **$\sum$** | **22 Module** | **Gesamtbestand aktiver Berechtigungen** | **133** | | |
+| **22** | `app_procurement` | Anwendungsbeschaffung & Software-Onboarding | **13** | `app_procurement` | Bedarfsanträge für neue Software/SaaS, WebGUI-Blueprints, Fachbereichs-Gates (ISB, DSB, Architektur), E-Mail-Dialog, Go-Live-Transition und PDF-Dossier. |
+| **$\sum$** | **22 Module** | **Gesamtbestand aktiver Berechtigungen** | **139** | | |
 
 ---
 
-## 4. Detaillierte Referenz aller 133 Berechtigungen nach Modulen
+## 4. Detaillierte Referenz aller 139 Berechtigungen nach Modulen
 
-Nachfolgend sind sämtliche **133 aktiven Berechtigungen** nach ihrem jeweiligen Funktionsmodul gruppiert beschrieben. Jede Tabelle dokumentiert den exakten technischen Slug, die offizielle Kurzbeschreibung, den konkreten fachlichen und technischen Zweck (inklusive geschützter Routen und Controller-Aktionen) sowie die Standard-Rollenzuweisung.
+Nachfolgend sind sämtliche **139 aktiven Berechtigungen** nach ihrem jeweiligen Funktionsmodul gruppiert beschrieben. Jede Tabelle dokumentiert den exakten technischen Slug, die offizielle Kurzbeschreibung, den konkreten fachlichen und technischen Zweck (inklusive geschützter Routen und Controller-Aktionen) sowie die Standard-Rollenzuweisung.
 
 ---
 
@@ -174,7 +174,8 @@ Steuert formale Freigabeprozesse innerhalb von genehmigungspflichtigen Service R
 
 | Berechtigungs-Slug | Offizielle Kurzbeschreibung | Detaillierter Zweck & Technische Wirkung | Standard-Rollen |
 | :--- | :--- | :--- | :--- |
-| **`approval.decide`** | Service Requests und Changes genehmigen oder ablehnen | Berechtigt Führungskräfte, Kostenstellenverantwortliche, Abteilungsleiter und CAB-Mitglieder dazu, offene Freigabeanfragen (`ticket_approvals`) über `POST /tickets/{id}/approvals/decide` verbindlich zu **genehmigen (`approved`)** oder mit Pflichtbegründung **abzulehnen (`rejected`)**. Jede Entscheidung wird revisionssicher im Audit-Trail protokolliert und steuert automatisch den Ticketstatus (von `awaiting_approval` nach `open` bzw. `rejected`). | `approver`, `revisor`, `admin` |
+| **`approval.decide`** | Service Requests und Changes genehmigen oder ablehnen | Berechtigt Führungskräfte, Kostenstellenverantwortliche, Abteilungsleiter und CAB-Mitglieder dazu, ihnen **explizit zugewiesene** (oder per aktiver Stellvertretung übertragene) offene Freigabeanfragen (`ticket_approvals`) über `POST /tickets/{id}/approvals/decide` verbindlich zu **genehmigen (`approved`)** oder mit Pflichtbegründung **abzulehnen (`rejected`)**. Jede Entscheidung wird revisionssicher im Audit-Trail protokolliert und steuert automatisch den Ticketstatus. **Wichtig (F-079):** Weder `approval.decide` noch die Rolle `admin` erlauben das pauschale Genehmigen fremder, nicht zugewiesener Freigaben. | `approver`, `revisor`, `admin` |
+| **`approval.override`** | Fremde Genehmigungen, CAB-Freigaben, Beschaffungs-Gates und IRM-Rezertifizierungen übergeordnet mit Pflichtbegründung entscheiden (4-Augen-Prinzip) | **Hochsensibles Sonderrecht (Opt-In, dauerhaft 4AP-geschützt & `STRICT_PERMISSIONS`, F-079):** Ermöglicht es autorisierten Rollen, in begründeten Ausnahmefällen offene Genehmigungen in allen vier Domänen (Tickets/Service Requests inkl. Ad-hoc-Genehmigungen, Change Management/CAB, Anwendungsbeschaffung/Prüf-Gates sowie IRM-Rezertifizierungskampagnen) auch ohne direkte Zuweisung zu entscheiden. **Verbindliche Schutzinvarianten:** (1) Standardmäßig **keiner** Rolle zugewiesen (auch nicht `admin`), keine Admin-Wildcard; Vergabe erfordert zwingend das technische Vier-Augen-Prinzip (`RoleService::DUAL_CONTROL_PERMISSIONS`), das nicht deaktiviert werden kann; (2) erzwingt auch bei positiver Freigabe eine **Pflichtbegründung**; (3) Selbstgenehmigungs-Sperren und die Isolation vertraulicher Service-Center bleiben strikt aktiv (Read-Only-Revisoren ausgeschlossen); (4) zählt in Mehr-Augen-Quoren exakt als eine reguläre Einzelstimme; (5) flutet keine persönlichen Genehmigungslisten und wird über `is_override = 1`, `decision_mode = 'override'` im Audit-Log sowie ein dediziertes UI-Badge kenntlich gemacht. | `–` *(Opt-In; Vergabe nur per 4-Augen-Freigabe)* |
 
 ---
 
@@ -200,7 +201,7 @@ Steuert das ITIL-konforme Change Management (`F-018`, Systemmodul `change_manage
 | **`change.manage`** | Verwaltung von Ausbringungstypen, Change-Vorlagen und Notfall-Eskalationen | Prozess-Owner-Berechtigung (Change Manager): Erlaubt die übergeordnete Steuerung aller Changes, die Verwaltung von Ausbringungstypen (`/admin/change-deployment-types`), die Koordination von CAB-Reviews sowie das Übersteuern von Phasen-Blockaden im Eskalationsfall. | `teamlead`, `admin` |
 | **`change.approve_emergency`** | Eil- und Nachtrags-Freigabe für Notfallpatches (Emergency Patches) | Spezielle Eil-Kompetenz für das Emergency CAB (ECAB): Erlaubt die beschleunigte Freigabe oder die verpflichtende **nachträgliche Genehmigung (Post-hoc Approval)** von kritischen Notfall-Changes (`Emergency Change`), die zur Abwehr akuter Sicherheits- oder Produktionsausfälle sofort eingespielt werden mussten. | `teamlead`, `approver`, `admin` |
 | **`change.edit`** | Bearbeiten von Change Requests, Zuweisungen, Kommentaren, Anhängen, Teilaufgaben und E-Mails | Berechtigt Bearbeiter zur fachlichen Pflege eigenständiger Changes (`/changes/{id}`), inklusive Zuweisung, Checklisten/Teilaufgaben, Dateianhängen, bidirektionalem E-Mail-Versand, SACM-CI-Attributen und optionalen Ticket-Verknüpfungen (F-071). | `agent`, `teamlead`, `admin` |
-| **`change.approve`** | Genehmigen und Ablehnen von Change Requests im CAB- und Workflow-Freigabeprozess | Berechtigt Mitglieder des Change Advisory Boards (CAB) sowie Fachgenehmiger zur formalen Prüfung und Entscheidung offener Change-Freigabestufen direkt auf `/changes/{id}` sowie in der Auftragszentrale `/orders` (F-071). | `teamlead`, `approver`, `admin` |
+| **`change.approve`** | Genehmigen und Ablehnen von Change Requests im CAB- und Workflow-Freigabeprozess | Berechtigt Mitglieder des Change Advisory Boards (CAB) sowie Fachgenehmiger zur formalen Prüfung und Entscheidung der ihnen **zugewiesenen** (oder per aktiver Stellvertretung übertragenen) offenen Change-Freigabestufen auf `/changes/{id}` sowie in der Auftragszentrale `/orders` (F-071 / F-079). Ohne Zuweisung berechtigt weder `change.approve` noch `teamlead` oder `admin` zur Fremdentscheidung (Ausnahme nur mit explizit vergebenem 4AP-Recht `approval.override`). | `teamlead`, `approver`, `admin` |
 
 ---
 
@@ -469,9 +470,9 @@ Steuert das Modul für die Neueinführung von Anwendungen und Cloud-/SaaS-Lösun
 | :--- | :--- | :--- | :--- |
 | **`procurement.create`** | Neue Anträge zur Anwendungsbeschaffung (Software-Onboarding) einreichen und eigene Anträge verfolgen | Erlaubt das Erstellen und Einreichen neuer Software-Beschaffungsanträge (`GET/POST /app-procurement/create`), das Hochladen von Herstellerunterlagen (`POST /app-procurement/{id}/attachments`), die Nutzung der KI-Vorbefüllung beim Erstantrag (`POST /api/app-procurement/ai/prefill-intake`), die Live-Duplikatprüfung (`GET /api/app-procurement/duplicate-check`) sowie das Einsehen und Kommentieren eigener Beschaffungsanträge (`GET /app-procurement`, `GET /app-procurement/{id}`). | `requester`, `agent`, `teamlead`, `approver`, `revisor`, `admin` |
 | **`procurement.view.all`** | Alle Anwendungsbeschaffungs-Vorgänge und Prüf-Gates systemweit einsehen | Schaltet die systemweite Übersicht aller laufenden und abgeschlossenen Beschaffungsakten (`GET /app-procurement`, `GET /app-procurement/{id}`) inklusive sämtlicher Prüf-Gates, Checklisten-Antworten und Auflagen frei. **Hinweis:** Benutzer ohne dieses Recht sehen eingereichte Akten dennoch automatisch, sobald ihnen ein nicht übersprungenes Prüf-Gate über Rolle (inkl. Custom Roles), Service-Center, IRM-Stelle, Einzelzuweisung oder aktive Stellvertretung (`user_deputies`) zugewiesen ist (`AppProcurementAccessService`). | `agent`, `teamlead`, `approver`, `revisor`, `admin` |
-| **`procurement.gate.decide`** | Zugewiesene Fachbereichs-Prüf-Gates (z. B. Architektur, ISB, DSB, Einkauf) bearbeiten und abstimmen | Berechtigt Fachprüfer (IT-Architektur, Informationssicherheitsbeauftragter/ISB, Datenschutzbeauftragter/DSB, Betriebsrat, Einkauf, Management) dazu, zugewiesene Prüf-Gates auszufüllen (`POST /app-procurement/{id}/gates/{gateId}/decide`), die KI-Dokumentenanalyse für Gate-Checklisten (`POST /api/app-procurement/{id}/gates/{gateId}/ai-prefill`, z. B. TOM- oder AVV-Auswertung) auszuführen und das Gate zu genehmigen, mit verbindlichen Auflagen freizugeben, zur Nachbesserung zurückzuweisen oder abzulehnen. **Hinweis:** Direkt einem Gate zugewiesene Benutzer (via Rolle, Service-Center, IRM-Stelle, Einzeluser oder aktive Stellvertretung) dürfen ihr eigenes Gate sowie zugehörige Rückfragen, PDF-Exporte und Delegationen auch ohne dieses globale Recht ausführen. | `agent`, `teamlead`, `approver`, `admin` |
+| **`procurement.gate.decide`** | Zugewiesene Fachbereichs-Prüf-Gates (z. B. Architektur, ISB, DSB, Einkauf) bearbeiten und abstimmen | Berechtigt Fachprüfer (IT-Architektur, Informationssicherheitsbeauftragter/ISB, Datenschutzbeauftragter/DSB, Betriebsrat, Einkauf, Management) dazu, **ihnen zugewiesene** Prüf-Gates auszufüllen (`POST /app-procurement/{id}/gates/{gateId}/decide`), die KI-Dokumentenanalyse für Gate-Checklisten (`POST /api/app-procurement/{id}/gates/{gateId}/ai-prefill`, z. B. TOM- oder AVV-Auswertung) auszuführen und das Gate zu genehmigen, mit verbindlichen Auflagen freizugeben, zur Nachbesserung zurückzuweisen oder abzulehnen. **Hinweis (F-079):** Weder `procurement.gate.decide` noch `procurement.manage` oder `admin` erlauben das pauschale Entscheiden nicht zugewiesener Gates (Ausnahme nur mit explizit vergebenem 4AP-Recht `approval.override`). Direkt einem Gate zugewiesene Benutzer (via Rolle, Service-Center, IRM-Stelle, Einzeluser oder aktive Stellvertretung) dürfen ihr eigenes Gate sowie zugehörige Rückfragen, PDF-Exporte und Delegationen auch ohne dieses Recht ausführen. | `agent`, `teamlead`, `approver`, `admin` |
 | **`procurement.gate.assign`** | Prüf-Gates in Anwendungsbeschaffungsverfahren beliebigen Benutzern, Rollen, Service-Centern oder IRM-Stellen zuweisen oder delegieren | Erlaubt autorisierten Rollen (`POST /app-procurement/{id}/gates/{gateId}/reassign`), die Zuständigkeit für beliebige aktive Prüf-Gates neu zuzuweisen oder zu delegieren (Zuständige Prüfer dürfen ihr eigenes Gate auch ohne diese übergeordnete Berechtigung delegieren). Jede Übertragung wird revisionssicher im Audit-Log (`procurement.gate.reassigned`) und in den Aktenkommentaren dokumentiert. | `teamlead`, `admin` |
-| **`procurement.manage`** | Anwendungsbeschaffungs-Prozesse operativ steuern, Gates neu zuweisen und Status verwalten | Prozess-Owner-Berechtigung für das Software-Onboarding: Erlaubt die übergeordnete Steuerung aller Beschaffungsakten, das Neuzuweisen von Prüf-Gates im Eskalationsfall sowie die Verwaltung aller Fachbereichs-Gates. | `teamlead`, `admin` |
+| **`procurement.manage`** | Anwendungsbeschaffungs-Prozesse operativ steuern, Gates neu zuweisen und Status verwalten | Prozess-Owner-Berechtigung für das Software-Onboarding: Erlaubt die übergeordnete Prozesssteuerung aller Beschaffungsakten, das Neuzuweisen/Wiedereröffnen/Einfügen von Prüf-Gates im Eskalationsfall sowie die Transition – berechtigt jedoch **nicht** zum inhaltlichen Übersteuern fremder Prüf-Gate-Entscheidungen (F-079; hierfür ist das 4AP-Sonderrecht `approval.override` erforderlich). | `teamlead`, `admin` |
 | **`procurement.blueprint.manage`** | Beschaffungs-Blueprints, Phasen, Prüf-Gates und Checklisten im WebGUI-Designer verwalten | Administrative Berechtigung für den visuellen Prozess- & Blueprint-Designer (`/admin/app-procurement/blueprints`): Erlaubt das Erstellen, Bearbeiten, Versionieren und Aktivieren/Deaktivieren von Beschaffungs-Blueprints inklusive Phasen, DAG-Gate-Abhängigkeiten, Quorum/Vier-Augen-Prinzip, Aktivierungsbedingungen und individuellen Gate-Checklisten. | `admin` |
 | **`procurement.gate.reopen`** | Bereits entschiedene Prüf-Gates begründet wiedereröffnen | Erlaubt autorisierten Rollen (`POST /app-procurement/{id}/gates/{gateId}/reopen`), ein bereits freigegebenes oder abgelehntes Prüf-Gate bei neuen Sachverhalten oder Risiken begründet wieder in den Status PENDING zu versetzen. | `teamlead`, `admin` |
 | **`procurement.gate.adhoc`** | Ad-hoc Prüf-Gates zur Laufzeit in ein Beschaffungsverfahren einfügen | Erlaubt autorisierten Rollen (`POST /app-procurement/{id}/adhoc-gate`), dynamisch zusätzliche Prüfschritte (z. B. Betriebsrat, Exportkontrolle, Spezial-Compliance) mit frei wählbarer Quorum-Anforderung und DAG-Einbindung zur Laufzeit in die Beschaffungsakte einzufügen. | `teamlead`, `admin` |
@@ -485,7 +486,7 @@ Steuert das Modul für die Neueinführung von Anwendungen und Cloud-/SaaS-Lösun
 
 ## 5. Vollständige Rollen-Berechtigungs-Matrix (Gesamtübersicht)
 
-Die folgende Matrix zeigt für alle **133 aktiven Berechtigungen** die ausgelieferte Standard-Zuordnung zu den ITIL-Systemrollen (`DatabaseSeeder` & SQL-Migrationen).
+Die folgende Matrix zeigt für alle **139 aktiven Berechtigungen** die ausgelieferte Standard-Zuordnung zu den ITIL-Systemrollen (`DatabaseSeeder` & SQL-Migrationen).
 
 **Legende:**
 * ✅ = Standardmäßig zugewiesen
@@ -498,6 +499,7 @@ Die folgende Matrix zeigt für alle **133 aktiven Berechtigungen** die ausgelief
 | :---: | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | 1 | `admin.database.manage` | `admin` | – | – | – | – | – | – | ✅ 👁️‍🗨️ |
 | 2 | `approval.decide` | `approval` | – | – | – | ✅ | ✅ | – | ✅ |
+| 2a | `approval.override` | `approval` | – | – | – | – | – | – | – 👁️‍🗨️ *(Opt-In)* |
 | 3 | `asset.dispose` | `contract_and_license_management` | – | ✅ | ✅ | – | – | – | ✅ |
 | 4 | `audit.view` | `audit` | – | – | – | – | 📖 | – | ✅ |
 | 5 | `audit.view_ip` | `audit` | – | – | – | – | – | – | ✅ 👁️‍🗨️ |
@@ -647,7 +649,7 @@ Die zuvor als Ausblick geführten Berechtigungen für:
 * **F-034 (SCIM 2.0 Identity Provisioning):** `scim.manage`, `scim.view` (Modul `scim`)
 * **F-035 (Vertragsmanagement & Lizenz-Compliance / SAM):** `contract.view`, `contract.create`, `contract.edit`, `contract.delete`, `contract.manage`, `license.view`, `license.assign`, `license.manage`, `asset.dispose` (Modul `contract_and_license_management`)
 
-sind nun vollwertige Bestandteile der aktiven Berechtigungs-Module (siehe [Abschnitt 4](#4-detaillierte-referenz-aller-133-berechtigungen-nach-modulen)) und der Rollen-Matrix (siehe [Abschnitt 5](#5-vollständige-rollen-berechtigungs-matrix-gesamtübersicht)).
+sind nun vollwertige Bestandteile der aktiven Berechtigungs-Module (siehe [Abschnitt 4](#4-detaillierte-referenz-aller-139-berechtigungen-nach-modulen)) und der Rollen-Matrix (siehe [Abschnitt 5](#5-vollständige-rollen-berechtigungs-matrix-gesamtübersicht)).
 
 ### 6.2 Governance-Prozess für zukünftige Berechtigungen
 Sobald neue funktionale Erweiterungen in ServiceAnker konzipiert werden, gilt folgender **Documentation-as-Code-Prozess**:

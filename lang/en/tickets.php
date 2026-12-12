@@ -282,6 +282,7 @@ return [
         'approver_role'                 => 'Role {role}',
         'approver_label'                => 'Approver:',
         'approver_decided_by_deputy'    => 'decided by deputy {name}',
+        'approver_decided_by_override'  => 'decided via override privilege by {name}',
         'approver_decided_on'           => 'Decided on {datetime}',
 
         'workflow_linked_ticket'        => 'Linked Ticket:',
@@ -293,6 +294,9 @@ return [
         'workflow_depends_on'           => 'Prerequisite: Waiting for',
 
         'approval_decision_comment_label' => 'Decision Comment / Justification (optional on approval, recommended on rejection):',
+        'approval_override_badge'         => 'Override Approval (Privilege)',
+        'approval_override_notice'        => 'You are deciding this step via the four-eyes override privilege (approval.override). A justification is mandatory and recorded in the audit log.',
+        'approval_override_comment_label' => 'Mandatory justification for override decision (privilege) *',
         'approval_decision_placeholder' => 'Enter justification...',
         'approval_fallback_title'       => 'Step #{step}: Approval',
         'approval_fallback_placeholder' => 'Comment / justification...',
@@ -728,5 +732,11 @@ return [
         ],
         'system_comment_requested' => 'Ad-hoc approval requested: "{title}" from {target} (quorum: {quorum}). Reason: {reason}',
         'system_comment_cancelled' => 'Ad-hoc approval "{title}" was cancelled. Reason: {reason}',
+    ],
+
+    'approval' => [
+        'errors' => [
+            'override_comment_required' => 'A justification is mandatory when deciding an approval via the override privilege (approval.override).',
+        ],
     ],
 ];

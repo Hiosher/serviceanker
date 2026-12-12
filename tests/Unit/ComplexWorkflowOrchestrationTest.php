@@ -317,9 +317,10 @@ final class ComplexWorkflowOrchestrationTest
                 int $approvalId,
                 ApprovalStatus $status,
                 ?string $comment,
-                int $approverId,
+                ?int $approverId,
                 DateTimeImmutable $decidedAtUtc,
                 ?int $decidedByUserId = null,
+                bool $isOverride = false,
             ): void {
                 if (isset($this->approvals[$approvalId])) {
                     $this->approvals[$approvalId]['status'] = $status;
@@ -667,9 +668,10 @@ final class ComplexWorkflowOrchestrationTest
                 int $approvalId,
                 ApprovalStatus $status,
                 ?string $comment,
-                int $approverId,
+                ?int $approverId,
                 DateTimeImmutable $decidedAtUtc,
                 ?int $decidedByUserId = null,
+                bool $isOverride = false,
             ): void {
                 if (isset($this->apps[$approvalId])) {
                     $this->apps[$approvalId]['status'] = $status;
@@ -904,9 +906,10 @@ final class ComplexWorkflowOrchestrationTest
                 int $approvalId,
                 ApprovalStatus $status,
                 ?string $comment,
-                int $approverId,
+                ?int $approverId,
                 DateTimeImmutable $decidedAtUtc,
                 ?int $decidedByUserId = null,
+                bool $isOverride = false,
             ): void {
                 if (isset($this->approvals[$approvalId])) {
                     $this->approvals[$approvalId]['status'] = $status;

@@ -118,10 +118,10 @@ $router->get('/changes', [ChangeController::class, 'index'], [AuthMiddleware::cl
 $router->get('/changes/calendar', [ChangeController::class, 'calendar'], [AuthMiddleware::class, 'can:change.view,change.create', 'module:change_management']);
 $router->get('/changes/create', [ChangeController::class, 'create'], [AuthMiddleware::class, 'can:change.create', 'module:change_management']);
 $router->post('/changes', [ChangeController::class, 'store'], [AuthMiddleware::class, 'can:change.create', 'module:change_management']);
-$router->get('/changes/{id}', [ChangeController::class, 'show'], [AuthMiddleware::class, 'can:change.view,change.create', 'module:change_management']);
+$router->get('/changes/{id}', [ChangeController::class, 'show'], [AuthMiddleware::class, 'module:change_management']);
 $router->post('/changes/{id}/phase', [ChangeController::class, 'advancePhase'], [AuthMiddleware::class, 'can:change.implement,change.manage', 'module:change_management']);
 $router->post('/changes/{id}/assign', [ChangeController::class, 'assign'], [AuthMiddleware::class, 'can:change.edit,change.manage', 'module:change_management']);
-$router->post('/changes/{id}/approvals/decide', [ChangeController::class, 'decideApproval'], [AuthMiddleware::class, 'can:change.approve,change.approve_emergency,change.manage', 'module:change_management']);
+$router->post('/changes/{id}/approvals/decide', [ChangeController::class, 'decideApproval'], [AuthMiddleware::class, 'module:change_management']);
 $router->post('/changes/{id}/comments', [ChangeController::class, 'addComment'], [AuthMiddleware::class, 'can:change.view,change.create,change.edit', 'module:change_management']);
 $router->post('/changes/{id}/attachments', [ChangeController::class, 'uploadAttachment'], [AuthMiddleware::class, 'can:change.edit,change.create,change.implement', 'module:change_management']);
 $router->get('/changes/{id}/attachments/{attachmentId}', [ChangeController::class, 'downloadAttachment'], [AuthMiddleware::class, 'can:change.view,change.create', 'module:change_management']);
@@ -581,11 +581,11 @@ $router->post('/irm/request', [\App\Controllers\Irm\AccessRequestController::cla
 $router->get('/irm/my-access', [\App\Controllers\Irm\AccessRequestController::class, 'myAccess'], [AuthMiddleware::class, 'module:irm']);
 $router->get('/irm/team-access', [\App\Controllers\Irm\AccessRequestController::class, 'teamAccess'], [AuthMiddleware::class, 'can:irm.team.view_rights,irm.requests.approve_supervisor,irm.audit.view', 'module:irm']);
 
-$router->get('/irm/certification', [\App\Controllers\Irm\CertificationController::class, 'index'], [AuthMiddleware::class, 'can:irm.certification.review,irm.audit.view', 'module:irm']);
+$router->get('/irm/certification', [\App\Controllers\Irm\CertificationController::class, 'index'], [AuthMiddleware::class, 'module:irm']);
 $router->post('/irm/certification', [\App\Controllers\Irm\CertificationController::class, 'store'], [AuthMiddleware::class, 'can:irm.certification.review', 'module:irm']);
-$router->get('/irm/certification/{id}', [\App\Controllers\Irm\CertificationController::class, 'show'], [AuthMiddleware::class, 'can:irm.certification.review,irm.audit.view', 'module:irm']);
-$router->post('/irm/certification/{id}/decide', [\App\Controllers\Irm\CertificationController::class, 'decide'], [AuthMiddleware::class, 'can:irm.certification.review', 'module:irm']);
-$router->post('/irm/certification/{id}/regularize', [\App\Controllers\Irm\CertificationController::class, 'regularize'], [AuthMiddleware::class, 'can:irm.certification.review', 'module:irm']);
+$router->get('/irm/certification/{id}', [\App\Controllers\Irm\CertificationController::class, 'show'], [AuthMiddleware::class, 'module:irm']);
+$router->post('/irm/certification/{id}/decide', [\App\Controllers\Irm\CertificationController::class, 'decide'], [AuthMiddleware::class, 'module:irm']);
+$router->post('/irm/certification/{id}/regularize', [\App\Controllers\Irm\CertificationController::class, 'regularize'], [AuthMiddleware::class, 'module:irm']);
 
 $router->get('/irm/actual-entitlements', [\App\Controllers\Irm\TargetSystemImportController::class, 'index'], [AuthMiddleware::class, 'can:irm.target_systems.import,irm.audit.view', 'module:irm']);
 $router->post('/irm/actual-entitlements/upload', [\App\Controllers\Irm\TargetSystemImportController::class, 'storeSnapshot'], [AuthMiddleware::class, 'can:irm.target_systems.import', 'module:irm']);

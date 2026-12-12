@@ -16,7 +16,8 @@ $pendingChangeApprovals = $pendingChangeApprovals ?? [];
 
 $canFulfill = \App\Core\Session::get('role_slug') === 'admin'
     || \App\Core\Session::hasPermission('irm.fulfillment.process');
-$canReview = \App\Core\Session::get('role_slug') === 'admin'
+$canReview = !empty($pendingChangeApprovals)
+    || !empty($campaigns)
     || \App\Core\Session::hasPermission('irm.certification.review')
     || \App\Core\Session::hasPermission('change.approve');
 ?>

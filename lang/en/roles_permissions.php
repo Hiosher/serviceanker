@@ -56,6 +56,7 @@ return [
 
         // Approval & SLA
         'approval__decide'                   => 'Approve or reject service requests and changes',
+        'approval__override'                 => 'Override and decide foreign approvals, procurement gates, and access reviews with mandatory justification (dual control)',
         'sla__override'                      => 'Override SLA profile or priority with mandatory justification',
 
         // Change Management

@@ -92,7 +92,8 @@ class ChangeWorkflowRepository
     }
 
     /**
-     * Liefert offene Change-Genehmigungen für einen Benutzer (direkt, als Stellvertreter oder über Rolle).
+     * Liefert offene Change-Genehmigungen für einen Benutzer (direkt, als Schritt- oder
+     * persönlicher Stellvertreter `user_deputies` sowie über zugewiesene Rolle – ohne Admin-Override, F-079).
      *
      * @param list<int>|null $allowedServiceCenterIds
      * @return list<array{approval: ChangeApproval, change_number: string, change_title: string, change_phase: string, planned_start_at: string}>
@@ -102,7 +103,29 @@ class ChangeWorkflowRepository
         string $roleSlug,
         bool $canApproveAny = false,
         ?array $allowedServiceCenterIds = null,
+        ?DateTimeImmutable $nowUtc = null,
     ): array {
+        if ($userId <= 0) {
+            return [];
+        }
+
+        // Aktive, zeitlich gültige persönliche Vertretungen (`user_deputies`) portabel auflösen
+        $principalIds = [];
+        if (!$canApproveAny) {
+            try {
+                $deputyRepo = new UserDeputyRepository($this->pdo);
+                $refNow = $nowUtc ?? new DateTimeImmutable('now', $this->utc);
+                foreach ($deputyRepo->findPrincipalsForDeputy($userId, onlyActive: true) as $dep) {
+                    if ($dep->userId > 0 && $dep->isCurrentlyValid($refNow)) {
+                        $principalIds[$dep->userId] = true;
+                    }
+                }
+            } catch (\Throwable) {
+                $principalIds = [];
+            }
+        }
+        $principalIdList = array_values(array_map('intval', array_keys($principalIds)));
+
         $sql = "
             SELECT ca.*,
                    ua.`first_name` AS app_first, ua.`last_name` AS app_last,
@@ -116,20 +139,33 @@ class ChangeWorkflowRepository
             LEFT JOIN `users` uc ON uc.`id` = ca.`decided_by_user_id`
             WHERE ca.`status` = 'pending'
               AND c.`change_phase` IN ('submitted', 'cab_review')
+              AND c.`requester_id` <> :excl_req_uid
         ";
-        $params = [];
+        $params = [
+            ':excl_req_uid' => $userId,
+        ];
 
         if (!$canApproveAny) {
-            $sql .= "
-                AND (
-                    ca.`approver_id` = :uid1
-                    OR ca.`deputy_user_id` = :uid2
-                    OR (ca.`approver_id` IS NULL AND ca.`approver_role` = :role_slug)
-                )
-            ";
+            $matchClauses = [
+                'ca.`approver_id` = :uid1',
+                'ca.`deputy_user_id` = :uid2',
+                '(ca.`approver_id` IS NULL AND ca.`approver_role` = :role_slug)',
+            ];
             $params[':uid1'] = $userId;
             $params[':uid2'] = $userId;
             $params[':role_slug'] = $roleSlug;
+
+            if ($principalIdList !== []) {
+                $depPlaceholders = [];
+                foreach ($principalIdList as $idx => $pid) {
+                    $pKey = ':dep_princ_' . $idx;
+                    $depPlaceholders[] = $pKey;
+                    $params[$pKey] = $pid;
+                }
+                $matchClauses[] = 'ca.`approver_id` IN (' . implode(', ', $depPlaceholders) . ')';
+            }
+
+            $sql .= ' AND (' . implode(' OR ', $matchClauses) . ')';
         }
 
         if ($allowedServiceCenterIds !== null) {
@@ -140,6 +176,15 @@ class ChangeWorkflowRepository
             ];
             $params[':sc_appr_uid'] = $userId;
             $params[':sc_dep_uid'] = $userId;
+            if ($principalIdList !== []) {
+                $scDepPlaceholders = [];
+                foreach ($principalIdList as $idx => $pid) {
+                    $pKey = ':sc_dep_princ_' . $idx;
+                    $scDepPlaceholders[] = $pKey;
+                    $params[$pKey] = $pid;
+                }
+                $scClauses[] = 'ca.`approver_id` IN (' . implode(', ', $scDepPlaceholders) . ')';
+            }
             if ($allowedServiceCenterIds !== []) {
                 $placeholders = [];
                 foreach (array_values($allowedServiceCenterIds) as $idx => $scId) {
@@ -176,24 +221,46 @@ class ChangeWorkflowRepository
         ApprovalStatus $decision,
         ?string $comment,
         int $decidedByUserId,
-        DateTimeImmutable $now
+        DateTimeImmutable $now,
+        bool $isOverride = false,
     ): void {
-        $stmt = $this->pdo->prepare("
-            UPDATE `change_approvals`
-            SET `status` = :status,
-                `decision_comment` = :comment,
-                `decided_by_user_id` = :decider,
-                `decided_at` = :decided_at
-            WHERE `id` = :id
-              AND `status` = 'pending'
-        ");
-        $stmt->execute([
-            ':id'         => $approvalId,
-            ':status'     => $decision->value,
-            ':comment'    => $comment,
-            ':decider'    => $decidedByUserId,
-            ':decided_at' => $now->setTimezone($this->utc)->format('Y-m-d H:i:s'),
-        ]);
+        try {
+            $stmt = $this->pdo->prepare("
+                UPDATE `change_approvals`
+                SET `status` = :status,
+                    `decision_comment` = :comment,
+                    `decided_by_user_id` = :decider,
+                    `is_override` = :is_override,
+                    `decided_at` = :decided_at
+                WHERE `id` = :id
+                  AND `status` = 'pending'
+            ");
+            $stmt->execute([
+                ':id'          => $approvalId,
+                ':status'      => $decision->value,
+                ':comment'     => $comment,
+                ':decider'     => $decidedByUserId,
+                ':is_override' => $isOverride ? 1 : 0,
+                ':decided_at'  => $now->setTimezone($this->utc)->format('Y-m-d H:i:s'),
+            ]);
+        } catch (\Throwable) {
+            $stmt = $this->pdo->prepare("
+                UPDATE `change_approvals`
+                SET `status` = :status,
+                    `decision_comment` = :comment,
+                    `decided_by_user_id` = :decider,
+                    `decided_at` = :decided_at
+                WHERE `id` = :id
+                  AND `status` = 'pending'
+            ");
+            $stmt->execute([
+                ':id'         => $approvalId,
+                ':status'     => $decision->value,
+                ':comment'    => $comment,
+                ':decider'    => $decidedByUserId,
+                ':decided_at' => $now->setTimezone($this->utc)->format('Y-m-d H:i:s'),
+            ]);
+        }
         if ($stmt->rowCount() === 0) {
             throw new \App\Exceptions\ValidationException('Diese Genehmigung wurde bereits entschieden.');
         }
@@ -381,6 +448,7 @@ class ChangeWorkflowRepository
             decidedByName:     $decName !== '' ? $decName : null,
             decidedAt:         !empty($row['decided_at']) ? new DateTimeImmutable((string) $row['decided_at'], $this->utc) : null,
             createdAt:         new DateTimeImmutable((string) $row['created_at'], $this->utc),
+            isOverride:        !empty($row['is_override']),
         );
     }
 

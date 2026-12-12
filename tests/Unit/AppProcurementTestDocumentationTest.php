@@ -722,7 +722,8 @@ class InMemoryTestGateRepo extends AppProcurementGateRepository
         ?int $onBehalfOfUserId,
         ?string $decidedAt,
         string $updatedAt,
-        int $approvalsReceivedCount = 1
+        int $approvalsReceivedCount = 1,
+        bool $isOverride = false
     ): void {
         $g = $this->gates[$id] ?? null;
         if ($g === null) return;
@@ -759,7 +760,8 @@ class InMemoryTestGateRepo extends AppProcurementGateRepository
             activatedAt:            $g->activatedAt,
             decidedAt:              $decidedAt !== null ? new DateTimeImmutable($decidedAt, $utc) : null,
             createdAt:              $g->createdAt,
-            updatedAt:              new DateTimeImmutable($updatedAt, $utc)
+            updatedAt:              new DateTimeImmutable($updatedAt, $utc),
+            isOverride:             $isOverride,
         );
     }
 

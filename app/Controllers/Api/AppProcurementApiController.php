@@ -198,9 +198,12 @@ final readonly class AppProcurementApiController
             }
 
             $accessCtx = $this->accessService->buildContextFromSession();
+            $allGates  = $this->gateRepository->findByProcurementId($procId);
+            $canUseGate = $this->accessService->isAuthorizedForGate($gate, $proc, $accessCtx)
+                || $this->accessService->canOverrideGate($gate, $proc, $accessCtx);
             if (
-                !$this->accessService->canViewProcurement($proc, $accessCtx)
-                || (!$this->accessService->isAuthorizedForGate($gate, $proc, $accessCtx) && !$accessCtx->hasGlobalGateDecidePermission)
+                !$this->accessService->canViewProcurement($proc, $allGates, $accessCtx)
+                || !$canUseGate
             ) {
                 Response::json([
                     'success' => false,

@@ -56,6 +56,7 @@ return [
 
         // Approval & SLA
         'approval__decide'                   => 'Service Requests und Changes genehmigen oder ablehnen',
+        'approval__override'                 => 'Übergeordnete Freigabe und Entscheidung fremder Genehmigungen, Prüf-Gates und Rezertifizierungen mit Pflichtbegründung (Vier-Augen-Prinzip)',
         'sla__override'                      => 'SLA-Profil oder Priorität mit Pflichtbegründung übersteuern',
 
         // Change Management

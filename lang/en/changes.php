@@ -180,7 +180,10 @@ return [
         'approver_cab'                  => 'CAB',
         'approver_responsible'          => 'Responsible: {approver}',
         'approval_decided_by'           => 'Decided by {user} on {datetime}',
+        'approval_override_badge'       => 'Override Approval (Privilege)',
+        'approval_override_notice'      => 'You are deciding this stage via the four-eyes override privilege (approval.override). A justification is mandatory and recorded in the audit log.',
         'field_approval_comment'        => 'CAB Protocol Note / Justification (Required for Rejection)',
+        'field_approval_comment_override' => 'Mandatory justification for override decision (privilege) *',
         'btn_approve'                   => 'Approve',
         'btn_reject'                    => 'Reject',
 
@@ -272,6 +275,7 @@ return [
         'approval_not_found_for_change' => 'The requested approval step does not belong to this change.',
         'approval_approved'             => 'Change approval was granted.',
         'approval_rejected'             => 'Change approval was rejected.',
+        'override_comment_required'     => 'A justification is mandatory when deciding a change approval via the override privilege (approval.override).',
         'no_permission_change'          => 'No permission for this change.',
         'comment_saved'                 => 'Comment was saved.',
         'no_permission'                 => 'No permission.',

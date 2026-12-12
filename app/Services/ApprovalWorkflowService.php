@@ -1152,14 +1152,101 @@ final class ApprovalWorkflowService
     // 4. Genehmigungs-Autorisierung (inkl. Stellvertreter/IRM/LDAP/4AP/Quorum) & Entscheidung
     // =========================================================================
 
-    public function canUserDecideApproval(TicketApproval $approval, int $userId, string $userRoleSlug): bool
+    public function canUserDecideApproval(
+        TicketApproval $approval,
+        int $userId,
+        string $userRoleSlug,
+        bool $includeOverride = true,
+    ): bool {
+        if ($this->canUserDecideApprovalRegular($approval, $userId, $userRoleSlug)) {
+            return true;
+        }
+
+        return $includeOverride && $this->canUserOverrideApproval($approval, $userId);
+    }
+
+    /**
+     * Prüft, ob ein Benutzer regulär (über direkte Zuweisung, Gruppe, Rolle, IRM-Stelle
+     * oder aktive persönliche/Schritt-Stellvertretung – OHNE Admin- oder Sonderrechts-Override)
+     * eine offene Genehmigung entscheiden darf (F-079).
+     */
+    public function canUserDecideApprovalRegular(TicketApproval $approval, int $userId, string $userRoleSlug): bool
+    {
+        if (!$this->passesApprovalDecisionPreconditions($approval, $userId)) {
+            return false;
+        }
+
+        return $this->matchesApprovalAudience($approval, $userId, $userRoleSlug);
+    }
+
+    /**
+     * Prüft, ob ein Benutzer eine fremde Genehmigung über das dauerhaft 4AP-geschützte
+     * Sonderrecht `approval.override` entscheiden darf (F-079).
+     *
+     * Sicherheitsinvarianten:
+     * - Prüft das explizit in `role_permissions` hinterlegte Recht `approval.override` gegen die DB
+     *   (keine Admin-Wildcard, Read-Only-Revisoren ausgeschlossen).
+     * - Selbstgenehmigungssperre (Melder + Anforderer) und Quorum-Doppelabstimmungssperre bleiben zwingend aktiv.
+     * - Isolation vertraulicher Service-Center wird fail-closed durchgesetzt.
+     */
+    public function canUserOverrideApproval(TicketApproval $approval, int $userId): bool
+    {
+        if (!$this->passesApprovalDecisionPreconditions($approval, $userId)) {
+            return false;
+        }
+
+        try {
+            $actor = $this->userRepo->findById($userId);
+            if ($actor === null || !$actor->isActive || $actor->isAnonymized || $actor->role === UserRole::REVISOR) {
+                return false;
+            }
+            $perms = $this->userRepo->findPermissionSlugsByRoleId($actor->roleId);
+            if (!in_array('approval.override', $perms, true)) {
+                return false;
+            }
+        } catch (Throwable) {
+            return false;
+        }
+
+        try {
+            $ticket = $this->ticketRepository->findById($approval->ticketId);
+            if ($ticket !== null && $ticket->serviceCenterId > 0) {
+                $center = $this->serviceCenterRepo->findById($ticket->serviceCenterId);
+                if ($center !== null && $center->isConfidential) {
+                    $hasGlobalCenterView = $actor->isSystemAdmin() || in_array('service_center.view_all', $perms, true);
+                    if (!$hasGlobalCenterView) {
+                        $isCenterMember = false;
+                        foreach ($this->serviceCenterRepo->findCentersForUser($userId) as $mc) {
+                            if ((int) $mc->id === $ticket->serviceCenterId) {
+                                $isCenterMember = true;
+                                break;
+                            }
+                        }
+                        if (!$isCenterMember) {
+                            return false;
+                        }
+                    }
+                }
+            }
+        } catch (Throwable) {
+            return false;
+        }
+
+        return true;
+    }
+
+    /**
+     * Gemeinsame Grundvoraussetzungen für jede Genehmigungsentscheidung (regulär & Override):
+     * offener Status, doppelte 4AP-Selbstgenehmigungssperre und Schutz vor Doppelabstimmung.
+     */
+    private function passesApprovalDecisionPreconditions(TicketApproval $approval, int $userId): bool
     {
         if ($userId <= 0 || $approval->status !== ApprovalStatus::PENDING) {
             return false;
         }
 
         // Doppelte 4AP-Selbstgenehmigungssperre: Weder Melder noch der anfordernde Bearbeiter
-        // dürfen eine Genehmigung selbst entscheiden (gilt auch für Administratoren).
+        // dürfen eine Genehmigung selbst entscheiden (gilt auch mit approval.override).
         if ($approval->requestedByUserId !== null && $approval->requestedByUserId === $userId) {
             return false;
         }
@@ -1178,44 +1265,39 @@ final class ApprovalWorkflowService
             return false;
         }
 
-        return $this->matchesApprovalAudience($approval, $userId, $userRoleSlug, allowAdminOverride: true);
+        return true;
     }
 
     /**
-     * Prüft, ob ein Benutzer zum berechtigten Genehmiger-Kreis eines Genehmigungsschritts gehört
+     * Prüft, ob ein Benutzer zum regulär berechtigten Genehmiger-Kreis eines Genehmigungsschritts gehört
      * (unabhängig davon, ob dieser Schritt bereits entschieden wurde; stornierte Schritte gewähren keinen Zugriff).
+     * Kein Admin-Override mehr (F-079).
      */
     private function matchesApprovalAudience(
         TicketApproval $approval,
         int $userId,
         string $userRoleSlug,
-        bool $allowAdminOverride = false,
     ): bool {
         if ($userId <= 0 || $approval->status === ApprovalStatus::CANCELLED) {
             return false;
         }
 
-        // 1. Administrator darf stets entscheiden (sofern 4AP-Prüfung bestanden)
-        if ($allowAdminOverride && $userRoleSlug === 'admin') {
-            return true;
-        }
-
-        // 2. Explizit als Genehmiger hinterlegter Benutzer
+        // 1. Explizit als Genehmiger hinterlegter Benutzer
         if ($approval->approverId !== null && $approval->approverId === $userId) {
             return true;
         }
 
-        // 3. Im Workflow-Schritt explizit benannter Stellvertreter
+        // 2. Im Workflow-Schritt explizit benannter Stellvertreter
         if ($approval->deputyUserId !== null && $approval->deputyUserId === $userId) {
             return true;
         }
 
-        // 4. Aktiver persönlicher / profilbasierter Stellvertreter des Genehmigers
+        // 3. Aktiver persönlicher / profilbasierter Stellvertreter des Genehmigers
         if ($approval->approverId !== null && $this->deputyRepo->isDeputyFor($approval->approverId, $userId, $this->clock->now())) {
             return true;
         }
 
-        // 5. IRM-Stelle oder IRM-Vorgesetzten-Stelle als Genehmiger
+        // 4. IRM-Stelle oder IRM-Vorgesetzten-Stelle als Genehmiger (inkl. Stellvertreter der Stelleninhaber)
         $isIrmPosSource = $approval->approverSource === WorkflowApproverSource::IRM_POSITION->value
             || $approval->approverSource === WorkflowApproverSource::IRM_SUPERVISOR->value
             || ($approval->positionId !== null && $approval->positionId > 0);
@@ -1234,7 +1316,7 @@ final class ApprovalWorkflowService
             }
         }
 
-        // 6. ServiceAnker Berechtigungsgruppe (Custom Group) als Genehmiger
+        // 5. ServiceAnker Berechtigungsgruppe (Custom Group) als Genehmiger (pool-basiert)
         if ($approval->approverSource === WorkflowApproverSource::CUSTOM_GROUP->value || ($approval->customGroupId !== null && $approval->customGroupId > 0)) {
             $grpId = $approval->customGroupId ?? 0;
             if ($grpId > 0) {
@@ -1245,7 +1327,7 @@ final class ApprovalWorkflowService
             }
         }
 
-        // 7. LDAP-Gruppe als Genehmiger (strikt über gemappte Rollen-ID statt pauschal auth_source='ldap')
+        // 6. LDAP-Gruppe als Genehmiger (strikt über gemappte Rollen-ID, pool-basiert)
         if ($approval->approverSource === WorkflowApproverSource::LDAP_GROUP->value || ($approval->ldapGroupName !== null && trim($approval->ldapGroupName) !== '')) {
             $lgName = $approval->ldapGroupName ?? '';
             if ($lgName !== '') {
@@ -1276,7 +1358,7 @@ final class ApprovalWorkflowService
             }
         }
 
-        // 8. Rollenbasierte Genehmigung (RBAC-Fallback)
+        // 7. Rollenbasierte Genehmigung (RBAC-Fallback, pool-basiert)
         $source = $approval->approverSource ?? '';
         $isRoleBased = ($source === '' || $source === WorkflowApproverSource::ROLE->value);
         if ($isRoleBased && $approval->roleSlug !== '' && $userRoleSlug === $approval->roleSlug) {
@@ -1307,9 +1389,21 @@ final class ApprovalWorkflowService
             throw new ValidationException('Dieser Genehmigungsschritt wurde bereits entschieden.');
         }
 
-        if (!$this->canUserDecideApproval($approval, $dto->userId, $dto->userRoleSlug)) {
+        $isRegularAuthorized = $this->canUserDecideApprovalRegular($approval, $dto->userId, $dto->userRoleSlug);
+        $isOverrideAuthorized = !$isRegularAuthorized && $this->canUserOverrideApproval($approval, $dto->userId);
+
+        if (!$isRegularAuthorized && !$isOverrideAuthorized) {
             throw new AuthorizationException(
                 "Du besitzt nicht die erforderliche Berechtigung für diese Freigabe."
+            );
+        }
+
+        $isOverride = !$isRegularAuthorized;
+        $trimmedComment = $dto->comment !== null && trim($dto->comment) !== '' ? trim($dto->comment) : null;
+        if ($isOverride && $trimmedComment === null) {
+            throw new ValidationException(
+                Translator::trans('tickets.approval.errors.override_comment_required'),
+                ['comment' => Translator::trans('tickets.approval.errors.override_comment_required')]
             );
         }
 
@@ -1317,7 +1411,7 @@ final class ApprovalWorkflowService
 
         $isDeputyDecision = false;
         $deputyType = null;
-        if ($approval->approverId !== null && $approval->approverId !== $dto->userId) {
+        if (!$isOverride && $approval->approverId !== null && $approval->approverId !== $dto->userId) {
             $isDeputyDecision = true;
             if ($approval->deputyUserId === $dto->userId) {
                 $deputyType = 'Schritt-Stellvertreter';
@@ -1329,6 +1423,7 @@ final class ApprovalWorkflowService
         }
 
         // Quorum-Auswertung: Ablehnung wirkt sofort als Veto; Genehmigung benötigt requiredApprovalsCount Stimmen
+        // (auch eine Override-Entscheidung zählt strikt als reguläre Einzelstimme, F-079).
         $requiredCount = max(1, $approval->requiredApprovalsCount);
         $newApprovedCount = $approval->approvedVotesCount + ($dto->decision === ApprovalStatus::APPROVED ? 1 : 0);
         $isFinalDecision = $dto->decision === ApprovalStatus::REJECTED || $newApprovedCount >= $requiredCount;
@@ -1341,10 +1436,11 @@ final class ApprovalWorkflowService
                     approvalId:       $dto->approvalId,
                     voterUserId:      $dto->userId,
                     decision:         $dto->decision,
-                    comment:          $dto->comment,
+                    comment:          $trimmedComment,
                     isDeputyDecision: $isDeputyDecision,
                     deputyType:       $deputyType,
                     decidedAtUtc:     $now,
+                    isOverride:       $isOverride,
                 );
             } catch (Throwable) {
                 // Falls Tabelle `ticket_approval_votes` in älteren Unit-Tests nicht existiert
@@ -1354,10 +1450,11 @@ final class ApprovalWorkflowService
                 $this->cmdbRepository->updateApprovalDecision(
                     approvalId:      $dto->approvalId,
                     status:          $dto->decision,
-                    comment:         $dto->comment,
-                    approverId:      $approval->approverId ?? $dto->userId,
+                    comment:         $trimmedComment,
+                    approverId:      $isOverride ? $approval->approverId : ($approval->approverId ?? $dto->userId),
                     decidedAtUtc:    $now,
                     decidedByUserId: $dto->userId,
+                    isOverride:      $isOverride,
                 );
             }
 
@@ -1376,11 +1473,13 @@ final class ApprovalWorkflowService
                     'approved_votes'           => $newApprovedCount,
                     'required_approvals_count' => $requiredCount,
                     'step_number'              => $approval->stepNumber,
-                    'comment'                  => $dto->comment,
+                    'comment'                  => $trimmedComment,
                     'assigned_approver_id'     => $approval->approverId,
                     'decided_by_user_id'       => $dto->userId,
                     'is_deputy_decision'       => $isDeputyDecision,
                     'deputy_type'              => $deputyType,
+                    'is_override'              => $isOverride,
+                    'decision_mode'            => $isOverride ? 'override' : ($isDeputyDecision ? 'deputy' : 'regular'),
                     'approver_source'          => $approval->approverSource,
                     'position_id'              => $approval->positionId,
                     'custom_group_id'          => $approval->customGroupId,
@@ -1397,7 +1496,7 @@ final class ApprovalWorkflowService
                 if ($dto->decision === ApprovalStatus::APPROVED) {
                     $this->handleStepCompletion('ticket_approval', $dto->approvalId, $dto->userId);
                 } elseif ($dto->decision === ApprovalStatus::REJECTED) {
-                    $this->handleStepFailure('ticket_approval', $dto->approvalId, $dto->comment ?? 'Genehmigung abgelehnt.', $dto->userId);
+                    $this->handleStepFailure('ticket_approval', $dto->approvalId, $trimmedComment ?? 'Genehmigung abgelehnt.', $dto->userId);
                 }
             }
 
@@ -1410,7 +1509,7 @@ final class ApprovalWorkflowService
                         approval:        $freshApproval,
                         decision:        $dto->decision,
                         decidedByUserId: $dto->userId,
-                        comment:         $dto->comment,
+                        comment:         $trimmedComment,
                         isFinalDecision: $isFinalDecision,
                         occurredAt:      $now,
                     ));
@@ -1473,7 +1572,7 @@ final class ApprovalWorkflowService
             if ($appr->decidedByUserId === $userId || $appr->hasUserVoted($userId)) {
                 return true;
             }
-            if ($this->matchesApprovalAudience($appr, $userId, $userRoleSlug, allowAdminOverride: false)) {
+            if ($this->matchesApprovalAudience($appr, $userId, $userRoleSlug)) {
                 return true;
             }
         }
@@ -1482,8 +1581,8 @@ final class ApprovalWorkflowService
     }
 
     /**
-     * Liefert alle Ticket-IDs mit aktuell vom Benutzer entscheidbaren offenen Genehmigungen
-     * (inkl. Stellvertreter, Gruppen, IRM-Stellen und doppelter 4AP-Prüfung, F-077).
+     * Liefert alle Ticket-IDs mit aktuell vom Benutzer regulär entscheidbaren offenen Genehmigungen
+     * (inkl. Stellvertreter, Gruppen, IRM-Stellen und doppelter 4AP-Prüfung – bewusst OHNE approval.override, F-077/F-079).
      *
      * @return list<int>
      */
@@ -1495,7 +1594,7 @@ final class ApprovalWorkflowService
 
         $ticketIds = [];
         foreach ($this->cmdbRepository->findAllPendingApprovals() as $appr) {
-            if ($this->canUserDecideApproval($appr, $userId, $userRoleSlug)) {
+            if ($this->canUserDecideApprovalRegular($appr, $userId, $userRoleSlug)) {
                 $ticketIds[$appr->ticketId] = true;
             }
         }

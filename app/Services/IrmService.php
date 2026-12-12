@@ -905,23 +905,23 @@ final readonly class IrmService
 
             $this->cmdbRepository->linkTicketToAsset($ticketId, $dto->ciId, 'affected');
 
-            // Stufe 1: Disziplinarischer Vorgesetzter der Stelle
+            // Stufe 1: Disziplinarischer Vorgesetzter der Stelle (Fallback ohne Admin-Privileg: Rolle teamlead, F-079)
             $step1ApproverId = $supervisor?->id;
             $this->cmdbRepository->insertApproval(
                 ticketId:   $ticketId,
                 stepNumber: 1,
                 approverId: $step1ApproverId,
-                roleSlug:   $step1ApproverId ? 'teamlead' : 'admin',
+                roleSlug:   'teamlead',
                 status:     ApprovalStatus::PENDING,
             );
 
-            // Stufe 2: Fachverantwortlicher (Business Owner) des CIs
+            // Stufe 2: Fachverantwortlicher (Business Owner) des CIs (Fallback ohne Admin-Privileg: Rolle approver, F-079)
             $boId = $ci->businessOwnerId ?? $ci->ownerId;
             $this->cmdbRepository->insertApproval(
                 ticketId:   $ticketId,
                 stepNumber: 2,
                 approverId: $boId,
-                roleSlug:   $boId ? 'approver' : 'admin',
+                roleSlug:   'approver',
                 status:     ApprovalStatus::PENDING,
             );
 
@@ -1094,24 +1094,24 @@ final readonly class IrmService
 
             $this->cmdbRepository->linkTicketToAsset($ticketId, $dto->ciId, 'affected');
 
-            // Stufe 1: Disziplinarischer Vorgesetzter
+            // Stufe 1: Disziplinarischer Vorgesetzter (Fallback ohne Admin-Privileg: Rolle teamlead, F-079)
             $step1ApproverId = $supervisor?->id;
             $this->cmdbRepository->insertApproval(
                 ticketId:   $ticketId,
                 stepNumber: 1,
                 approverId: $step1ApproverId,
-                roleSlug:   $step1ApproverId ? 'teamlead' : 'admin',
+                roleSlug:   'teamlead',
                 status:     ApprovalStatus::PENDING,
             );
 
-            // Stufe 2: Fachverantwortlicher (Business Owner) des CIs (nur bei Sonderberechtigung / Ausnahme)
+            // Stufe 2: Fachverantwortlicher (Business Owner) des CIs (nur bei Sonderberechtigung / Ausnahme, Fallback: approver)
             if (!$isSoll) {
                 $boId = $ci->businessOwnerId ?? $ci->ownerId;
                 $this->cmdbRepository->insertApproval(
                     ticketId:   $ticketId,
                     stepNumber: 2,
                     approverId: $boId,
-                    roleSlug:   $boId ? 'approver' : 'admin',
+                    roleSlug:   'approver',
                     status:     ApprovalStatus::PENDING,
                 );
             }
@@ -1438,7 +1438,7 @@ final readonly class IrmService
         }
 
         $oldDecision = $item->decision;
-        $this->assertCanActAsReviewer($campaign, $reviewerId, $item->userId);
+        $isOverride = $this->assertCanActAsReviewer($campaign, $reviewerId, $item->userId);
 
         if ($oldDecision === IrmDecision::PENDING) {
             return;
@@ -1465,7 +1465,12 @@ final readonly class IrmService
                 entityId:    $item->id,
                 action:      'irm_access_review_reset',
                 oldValues:   ['decision' => $oldDecision->value],
-                newValues:   ['decision' => 'pending', 'campaign_id' => $campaignId],
+                newValues:   [
+                    'decision'      => 'pending',
+                    'campaign_id'   => $campaignId,
+                    'is_override'   => $isOverride,
+                    'decision_mode' => $isOverride ? 'override' : ($campaign->reviewerId !== $reviewerId ? 'deputy' : 'regular'),
+                ],
                 ipAddress:   $ipAddress,
                 userAgent:   $userAgent,
             ));
@@ -1495,13 +1500,22 @@ final readonly class IrmService
             throw new NotFoundException("Rezertifizierungs-Eintrag #{$dto->itemId} gehört nicht zur Kampagne.");
         }
 
-        $this->assertCanActAsReviewer($campaign, $dto->reviewerId, $item->userId);
+        $isOverride = $this->assertCanActAsReviewer($campaign, $dto->reviewerId, $item->userId);
 
         if ($dto->decision === IrmDecision::PENDING) {
             $this->resetCertificationItem($dto->campaignId, $dto->itemId, $dto->reviewerId, $dto->ipAddress, $dto->userAgent);
             return;
         }
 
+        $trimmedComment = $dto->comment !== null && trim($dto->comment) !== '' ? trim($dto->comment) : null;
+        if ($isOverride && $trimmedComment === null) {
+            throw new ValidationException(
+                \App\Core\Translator::trans('irm.messages.override_comment_required'),
+                ['comment' => \App\Core\Translator::trans('irm.messages.override_comment_required')]
+            );
+        }
+
+        $decisionMode = $isOverride ? 'override' : ($campaign->reviewerId !== $dto->reviewerId ? 'deputy' : 'regular');
         $now = $this->clock->now();
 
         $this->pdo->beginTransaction();
@@ -1509,9 +1523,10 @@ final readonly class IrmService
             $this->irmRepository->decideCertificationItem(
                 itemId:          $dto->itemId,
                 decision:        $dto->decision,
-                comment:         $dto->comment,
+                comment:         $trimmedComment,
                 decidedByUserId: $dto->reviewerId,
                 decidedAt:       $now,
+                isOverride:      $isOverride,
             );
 
             // 1. Bekannte Zuweisung in ServiceAnker (irm_user_entitlements)
@@ -1528,9 +1543,11 @@ final readonly class IrmService
                             action:      'irm_access_review_confirmed',
                             oldValues:   ['decision' => 'pending'],
                             newValues:   [
-                                'decision'    => 'confirmed',
-                                'campaign_id' => $dto->campaignId,
-                                'comment'     => $dto->comment,
+                                'decision'      => 'confirmed',
+                                'campaign_id'   => $dto->campaignId,
+                                'comment'       => $trimmedComment,
+                                'is_override'   => $isOverride,
+                                'decision_mode' => $decisionMode,
                             ],
                             ipAddress:   $dto->ipAddress,
                             userAgent:   $dto->userAgent,
@@ -1546,9 +1563,11 @@ final readonly class IrmService
                             action:      'irm_access_review_revoked',
                             oldValues:   ['status' => $ue->status->value],
                             newValues:   [
-                                'status'      => IrmEntitlementStatus::PENDING_REVOCATION->value,
-                                'campaign_id' => $dto->campaignId,
-                                'comment'     => $dto->comment,
+                                'status'        => IrmEntitlementStatus::PENDING_REVOCATION->value,
+                                'campaign_id'   => $dto->campaignId,
+                                'comment'       => $trimmedComment,
+                                'is_override'   => $isOverride,
+                                'decision_mode' => $decisionMode,
                             ],
                             ipAddress:   $dto->ipAddress,
                             userAgent:   $dto->userAgent,
@@ -1628,7 +1647,9 @@ final readonly class IrmService
                             'ticket_id'     => $ticketId,
                             'ticket_number' => $realNumber,
                             'delta_status'  => $item->deltaStatus->value,
-                            'comment'       => $dto->comment,
+                            'comment'       => $trimmedComment,
+                            'is_override'   => $isOverride,
+                            'decision_mode' => $decisionMode,
                         ],
                         ipAddress:   $dto->ipAddress,
                         userAgent:   $dto->userAgent,
@@ -1667,7 +1688,7 @@ final readonly class IrmService
             throw new NotFoundException("Rezertifizierungs-Eintrag #{$dto->itemId} gehört nicht zur Kampagne.");
         }
 
-        $this->assertCanActAsReviewer($campaign, $dto->reviewerId, $item->userId);
+        $isOverride = $this->assertCanActAsReviewer($campaign, $dto->reviewerId, $item->userId);
 
         if ($item->userId === null) {
             throw new ValidationException('Dieses Zielsystem-Konto ist keinem Benutzer in ServiceAnker zugeordnet. Bitte zuerst die Zuordnung herstellen.');
@@ -1682,6 +1703,7 @@ final readonly class IrmService
             throw new ValidationException('Bitte eine Begründung für die nachträgliche Legitimierung (Ausnahme) angeben.');
         }
 
+        $decisionMode = $isOverride ? 'override' : ($campaign->reviewerId !== $dto->reviewerId ? 'deputy' : 'regular');
         $now = $this->clock->now();
 
         $this->pdo->beginTransaction();
@@ -1716,6 +1738,7 @@ final readonly class IrmService
                 decidedByUserId:              $dto->reviewerId,
                 decidedAt:                    $now,
                 comment:                      $justification,
+                isOverride:                   $isOverride,
             );
 
             $this->auditLogger->record(new RecordAuditLogDto(
@@ -1731,6 +1754,8 @@ final readonly class IrmService
                     'user_entitlement_id' => $newUeId,
                     'valid_until'         => $dto->validUntil,
                     'justification'       => $justification,
+                    'is_override'         => $isOverride,
+                    'decision_mode'       => $decisionMode,
                 ],
                 ipAddress:   $dto->ipAddress,
                 userAgent:   $dto->userAgent,
@@ -1747,30 +1772,70 @@ final readonly class IrmService
         }
     }
 
+    /**
+     * Ermittelt die Reviewer-Autorisierung für eine IRM-Rezertifizierungs-Kampagne (F-079):
+     * - Direkter Reviewer (`campaign->reviewerId`) oder aktiver persönlicher Stellvertreter (`user_deputies`)
+     * - Alternativ explizites, 4AP-geschütztes Sonderrecht `approval.override` (kein pauschaler Admin-Override!)
+     * - Selbst-Rezertifizierung eigener Rechte bleibt auch mit `approval.override` streng gesperrt.
+     *
+     * @return array{authorized: bool, is_override: bool, self_review_blocked: bool}
+     */
+    public function resolveCertificationReviewerAuthorization(
+        IrmCertificationCampaign $campaign,
+        int $actorUserId,
+        ?int $subjectUserId = null,
+    ): array {
+        if ($actorUserId <= 0) {
+            return ['authorized' => false, 'is_override' => false, 'self_review_blocked' => false];
+        }
+
+        if ($subjectUserId !== null && $subjectUserId === $actorUserId) {
+            return ['authorized' => false, 'is_override' => false, 'self_review_blocked' => true];
+        }
+
+        if ($campaign->reviewerId === $actorUserId) {
+            return ['authorized' => true, 'is_override' => false, 'self_review_blocked' => false];
+        }
+
+        // Aktiver persönlicher Stellvertreter des zugewiesenen Reviewers (`user_deputies`, F-079)
+        try {
+            $deputyRepo = new \App\Repositories\UserDeputyRepository($this->pdo);
+            if ($deputyRepo->isDeputyFor($campaign->reviewerId, $actorUserId, $this->clock->now())) {
+                return ['authorized' => true, 'is_override' => false, 'self_review_blocked' => false];
+            }
+        } catch (Throwable) {
+            // Bei fehlender Tabelle ignorieren
+        }
+
+        // Sonderrecht `approval.override` (4AP / STRICT_PERMISSIONS – kein pauschaler Admin-Override, kein Revisor)
+        try {
+            $actor = $this->userRepository->findById($actorUserId);
+            if ($actor !== null && $actor->isActive && !$actor->isAnonymized && $actor->role !== \App\Enums\UserRole::REVISOR) {
+                $perms = $this->userRepository->findPermissionSlugsByRoleId($actor->roleId);
+                if (in_array('approval.override', $perms, true)) {
+                    return ['authorized' => true, 'is_override' => true, 'self_review_blocked' => false];
+                }
+            }
+        } catch (Throwable) {
+            // Fail-closed
+        }
+
+        return ['authorized' => false, 'is_override' => false, 'self_review_blocked' => false];
+    }
+
     private function assertCanActAsReviewer(
         IrmCertificationCampaign $campaign,
         int $actorUserId,
         ?int $subjectUserId = null,
-    ): void {
-        if ($subjectUserId !== null && $subjectUserId === $actorUserId) {
+    ): bool {
+        $auth = $this->resolveCertificationReviewerAuthorization($campaign, $actorUserId, $subjectUserId);
+        if ($auth['self_review_blocked']) {
             throw new AuthorizationException('Selbst-Rezertifizierung eigener Berechtigungen ist nicht zulässig (Vier-Augen-Prinzip).');
         }
-
-        if ($campaign->reviewerId === $actorUserId) {
-            return;
+        if (!$auth['authorized']) {
+            throw new AuthorizationException('Du bist nicht als zuständiger Reviewer für diese Rezertifizierungs-Kampagne eingetragen.');
         }
 
-        $actor = $actorUserId > 0 ? $this->userRepository->findById($actorUserId) : null;
-        if ($actor !== null && $actor->isActive) {
-            if ($actor->isSystemAdmin()) {
-                return;
-            }
-            $perms = $this->userRepository->findPermissionSlugsByRoleId($actor->roleId);
-            if (in_array('irm.audit.manage', $perms, true)) {
-                return;
-            }
-        }
-
-        throw new AuthorizationException('Du bist nicht als zuständiger Reviewer für diese Rezertifizierungs-Kampagne eingetragen.');
+        return $auth['is_override'];
     }
 }

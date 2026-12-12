@@ -533,7 +533,7 @@ if (!class_exists('Tests\Unit\MockIrmRepositoryImplementation')) {
             return $this->state['certification_items_by_id'][$itemId] ?? null;
         }
 
-        public function decideCertificationItem(int $itemId, IrmDecision $decision, ?string $comment, int $decidedByUserId, DateTimeImmutable $decidedAt): void {}
+        public function decideCertificationItem(int $itemId, IrmDecision $decision, ?string $comment, int $decidedByUserId, DateTimeImmutable $decidedAt, bool $isOverride = false): void {}
 
         public function checkAndUpdateCampaignCompletion(int $campaignId): void {}
 

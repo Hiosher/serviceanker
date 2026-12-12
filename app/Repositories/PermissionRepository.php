@@ -90,7 +90,7 @@ class PermissionRepository
             return $stmt->fetchAll(PDO::FETCH_COLUMN) ?: [];
         } catch (\Throwable) {
             // Fallback für Umgebungen vor der Migration
-            return ['audit.view_ip'];
+            return \App\Services\RoleService::DUAL_CONTROL_PERMISSIONS;
         }
     }
 

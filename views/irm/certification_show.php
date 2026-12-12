@@ -5,11 +5,15 @@ declare(strict_types=1);
  * @var \App\Models\IrmCertificationCampaign $campaign
  * @var list<\App\Models\IrmCertificationItem> $items
  * @var int $currentUserId
+ * @var bool|null $canReviewCampaign
+ * @var bool|null $isOverrideReviewer
  */
-$canReview = (\App\Core\Session::hasPermission('irm.certification.review')
-    || \App\Core\Session::hasPermission('irm.admin'))
-    && $campaign->status === \App\Enums\IrmCampaignStatus::ACTIVE
-    && \App\Core\Session::get('role_slug') !== 'revisor';
+$canReview = isset($canReviewCampaign)
+    ? (bool) $canReviewCampaign
+    : ($campaign->reviewerId === $currentUserId
+        && $campaign->status === \App\Enums\IrmCampaignStatus::ACTIVE
+        && \App\Core\Session::get('role_slug') !== 'revisor');
+$isOverrideReview = !empty($isOverrideReviewer);
 
 $isSollIst = ($campaign->campaignType === \App\Enums\IrmCampaignType::SOLL_IST);
 
@@ -59,6 +63,14 @@ if ($isSollIst) {
         <div>
             <strong><?= _e('irm.certification_show.completed_title') ?></strong><br>
             <span><?= _e('irm.certification_show.completed_desc') ?></span>
+        </div>
+    </div>
+<?php elseif ($canReview && $isOverrideReview): ?>
+    <div class="alert alert-warning irm-special-rights-alert mb-lg" role="status">
+        <?= svg_icon('shield', ['class' => 'irm-alert-icon-lg']) ?>
+        <div>
+            <strong><?= _e('irm.certification_show.override_banner_title') ?></strong><br>
+            <span><?= _e('irm.certification_show.override_banner_desc') ?></span>
         </div>
     </div>
 <?php endif; ?>
@@ -173,6 +185,9 @@ if ($isSollIst) {
                                 <span class="badge <?= e($item->decision->badgeClass()) ?>">
                                     <?= e($item->decision->label()) ?>
                                 </span>
+                                <?php if ($item->isOverride): ?>
+                                    <span class="badge badge-warning"><?= _e('irm.certification_show.override_badge') ?></span>
+                                <?php endif; ?>
                                 <?php if ($item->comment): ?>
                                     <div class="text-muted irm-subtext-xs">
                                         <em><?= e($item->comment) ?></em>
@@ -180,13 +195,16 @@ if ($isSollIst) {
                                 <?php endif; ?>
                             </td>
                             <td class="text-right">
-                                <?php if ($canReview): ?>
+                                <?php if ($canReview && $item->userId !== $currentUserId): ?>
                                     <?php if ($item->decision === \App\Enums\IrmDecision::PENDING): ?>
                                         <div class="action-group">
                                             <form method="POST" action="/irm/certification/<?= (int) $campaign->id ?>/decide" class="inline-form">
                                                 <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                                                 <input type="hidden" name="item_id" value="<?= (int) $item->id ?>">
                                                 <input type="hidden" name="decision" value="revoked">
+                                                <?php if ($isOverrideReview): ?>
+                                                    <input type="text" name="comment" class="form-control irm-input-xs" placeholder="<?= _e('irm.certification_show.override_comment_ph') ?>" required>
+                                                <?php endif; ?>
                                                 <button type="submit" class="btn btn-xs btn-danger" title="<?= _e('irm.certification_show.btn_revoke_title') ?>">
                                                     <?= svg_icon('x') ?> <?= _e('irm.certification_show.btn_revoke') ?>
                                                 </button>
@@ -286,14 +304,20 @@ if ($isSollIst) {
                                 <span class="badge <?= e($item->decision->badgeClass()) ?>">
                                     <?= e($item->decision->label()) ?>
                                 </span>
+                                <?php if ($item->isOverride): ?>
+                                    <span class="badge badge-warning"><?= _e('irm.certification_show.override_badge') ?></span>
+                                <?php endif; ?>
                             </td>
                             <td class="text-right">
-                                <?php if ($canReview): ?>
+                                <?php if ($canReview && $item->userId !== $currentUserId): ?>
                                     <?php if ($item->decision === \App\Enums\IrmDecision::PENDING): ?>
                                         <form method="POST" action="/irm/certification/<?= (int) $campaign->id ?>/decide" class="inline-form">
                                             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                                             <input type="hidden" name="item_id" value="<?= (int) $item->id ?>">
                                             <input type="hidden" name="decision" value="revoked">
+                                            <?php if ($isOverrideReview): ?>
+                                                <input type="text" name="comment" class="form-control irm-input-xs" placeholder="<?= _e('irm.certification_show.override_comment_ph') ?>" required>
+                                            <?php endif; ?>
                                             <button type="submit" class="btn btn-xs btn-danger" title="<?= _e('irm.certification_show.btn_cleanup_title') ?>">
                                                 <?= svg_icon('trash') ?> <?= _e('irm.certification_show.btn_cleanup') ?>
                                             </button>
@@ -361,14 +385,20 @@ if ($isSollIst) {
                                 <span class="badge <?= e($item->decision->badgeClass()) ?>">
                                     <?= e($item->decision->label()) ?>
                                 </span>
+                                <?php if ($item->isOverride): ?>
+                                    <span class="badge badge-warning"><?= _e('irm.certification_show.override_badge') ?></span>
+                                <?php endif; ?>
                             </td>
                             <td class="text-right">
-                                <?php if ($canReview): ?>
+                                <?php if ($canReview && $item->userId !== $currentUserId): ?>
                                     <?php if ($item->decision === \App\Enums\IrmDecision::PENDING): ?>
                                         <form method="POST" action="/irm/certification/<?= (int) $campaign->id ?>/decide" class="inline-form">
                                             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                                             <input type="hidden" name="item_id" value="<?= (int) $item->id ?>">
                                             <input type="hidden" name="decision" value="confirmed">
+                                            <?php if ($isOverrideReview): ?>
+                                                <input type="text" name="comment" class="form-control irm-input-xs" placeholder="<?= _e('irm.certification_show.override_comment_ph') ?>" required>
+                                            <?php endif; ?>
                                             <button type="submit" class="btn btn-xs btn-secondary" title="<?= _e('irm.certification_show.btn_acknowledge_title') ?>">
                                                 <?= svg_icon('check') ?> <?= _e('irm.certification_show.btn_confirm') ?>
                                             </button>
@@ -445,24 +475,37 @@ if ($isSollIst) {
                                 <span class="badge <?= e($item->decision->badgeClass()) ?>">
                                     <?= e($item->decision->label()) ?>
                                 </span>
+                                <?php if ($item->isOverride): ?>
+                                    <span class="badge badge-warning"><?= _e('irm.certification_show.override_badge') ?></span>
+                                <?php endif; ?>
                             </td>
                             <td class="text-right">
-                                <?php if ($canReview): ?>
+                                <?php if ($canReview && $item->userId !== $currentUserId): ?>
                                     <?php if ($item->decision === \App\Enums\IrmDecision::PENDING): ?>
-                                        <div class="action-group">
-                                            <form method="POST" action="/irm/certification/<?= (int) $campaign->id ?>/decide" class="inline-form">
+                                        <?php if ($isOverrideReview): ?>
+                                            <form method="POST" action="/irm/certification/<?= (int) $campaign->id ?>/decide" class="action-group">
                                                 <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                                                 <input type="hidden" name="item_id" value="<?= (int) $item->id ?>">
-                                                <input type="hidden" name="decision" value="confirmed">
-                                                <button type="submit" class="btn btn-xs btn-secondary"><?= svg_icon('check') ?> <?= _e('irm.certification_show.btn_confirm') ?></button>
+                                                <input type="text" name="comment" class="form-control irm-input-xs" placeholder="<?= _e('irm.certification_show.override_comment_ph') ?>" required>
+                                                <button type="submit" name="decision" value="confirmed" class="btn btn-xs btn-secondary"><?= svg_icon('check') ?> <?= _e('irm.certification_show.btn_confirm') ?></button>
+                                                <button type="submit" name="decision" value="revoked" class="btn btn-xs btn-danger"><?= svg_icon('x') ?> <?= _e('irm.certification_show.btn_revoke') ?></button>
                                             </form>
-                                            <form method="POST" action="/irm/certification/<?= (int) $campaign->id ?>/decide" class="inline-form">
-                                                <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
-                                                <input type="hidden" name="item_id" value="<?= (int) $item->id ?>">
-                                                <input type="hidden" name="decision" value="revoked">
-                                                <button type="submit" class="btn btn-xs btn-danger"><?= svg_icon('x') ?> <?= _e('irm.certification_show.btn_revoke') ?></button>
-                                            </form>
-                                        </div>
+                                        <?php else: ?>
+                                            <div class="action-group">
+                                                <form method="POST" action="/irm/certification/<?= (int) $campaign->id ?>/decide" class="inline-form">
+                                                    <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                                                    <input type="hidden" name="item_id" value="<?= (int) $item->id ?>">
+                                                    <input type="hidden" name="decision" value="confirmed">
+                                                    <button type="submit" class="btn btn-xs btn-secondary"><?= svg_icon('check') ?> <?= _e('irm.certification_show.btn_confirm') ?></button>
+                                                </form>
+                                                <form method="POST" action="/irm/certification/<?= (int) $campaign->id ?>/decide" class="inline-form">
+                                                    <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                                                    <input type="hidden" name="item_id" value="<?= (int) $item->id ?>">
+                                                    <input type="hidden" name="decision" value="revoked">
+                                                    <button type="submit" class="btn btn-xs btn-danger"><?= svg_icon('x') ?> <?= _e('irm.certification_show.btn_revoke') ?></button>
+                                                </form>
+                                            </div>
+                                        <?php endif; ?>
                                     <?php else: ?>
                                         <form method="POST" action="/irm/certification/<?= (int) $campaign->id ?>/decide" class="inline-form">
                                             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
@@ -538,27 +581,40 @@ if ($isSollIst) {
                                 <span class="badge <?= e($item->decision->badgeClass()) ?>">
                                     <?= e($item->decision->label()) ?>
                                 </span>
+                                <?php if ($item->isOverride): ?>
+                                    <span class="badge badge-warning"><?= _e('irm.certification_show.override_badge') ?></span>
+                                <?php endif; ?>
                                 <?php if ($item->comment): ?>
                                     <div class="text-muted irm-subtext-xs"><?= e($item->comment) ?></div>
                                 <?php endif; ?>
                             </td>
                             <td class="text-right">
-                                <?php if ($canReview): ?>
+                                <?php if ($canReview && $item->userId !== $currentUserId): ?>
                                     <?php if ($item->decision === \App\Enums\IrmDecision::PENDING): ?>
-                                        <div class="action-group">
-                                            <form method="POST" action="/irm/certification/<?= (int) $campaign->id ?>/decide" class="inline-form">
+                                        <?php if ($isOverrideReview): ?>
+                                            <form method="POST" action="/irm/certification/<?= (int) $campaign->id ?>/decide" class="action-group">
                                                 <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                                                 <input type="hidden" name="item_id" value="<?= (int) $item->id ?>">
-                                                <input type="hidden" name="decision" value="confirmed">
-                                                <button type="submit" class="btn btn-xs btn-secondary" title="<?= _e('irm.certification_show.btn_confirm_access_title') ?>"><?= svg_icon('check') ?> <?= _e('irm.certification_show.btn_confirm') ?></button>
+                                                <input type="text" name="comment" class="form-control irm-input-xs" placeholder="<?= _e('irm.certification_show.override_comment_ph') ?>" required>
+                                                <button type="submit" name="decision" value="confirmed" class="btn btn-xs btn-secondary" title="<?= _e('irm.certification_show.btn_confirm_access_title') ?>"><?= svg_icon('check') ?> <?= _e('irm.certification_show.btn_confirm') ?></button>
+                                                <button type="submit" name="decision" value="revoked" class="btn btn-xs btn-danger" title="<?= _e('irm.certification_show.btn_revoke_access_title') ?>"><?= svg_icon('x') ?> <?= _e('irm.certification_show.btn_revoke') ?></button>
                                             </form>
-                                            <form method="POST" action="/irm/certification/<?= (int) $campaign->id ?>/decide" class="inline-form">
-                                                <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
-                                                <input type="hidden" name="item_id" value="<?= (int) $item->id ?>">
-                                                <input type="hidden" name="decision" value="revoked">
-                                                <button type="submit" class="btn btn-xs btn-danger" title="<?= _e('irm.certification_show.btn_revoke_access_title') ?>"><?= svg_icon('x') ?> <?= _e('irm.certification_show.btn_revoke') ?></button>
-                                            </form>
-                                        </div>
+                                        <?php else: ?>
+                                            <div class="action-group">
+                                                <form method="POST" action="/irm/certification/<?= (int) $campaign->id ?>/decide" class="inline-form">
+                                                    <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                                                    <input type="hidden" name="item_id" value="<?= (int) $item->id ?>">
+                                                    <input type="hidden" name="decision" value="confirmed">
+                                                    <button type="submit" class="btn btn-xs btn-secondary" title="<?= _e('irm.certification_show.btn_confirm_access_title') ?>"><?= svg_icon('check') ?> <?= _e('irm.certification_show.btn_confirm') ?></button>
+                                                </form>
+                                                <form method="POST" action="/irm/certification/<?= (int) $campaign->id ?>/decide" class="inline-form">
+                                                    <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                                                    <input type="hidden" name="item_id" value="<?= (int) $item->id ?>">
+                                                    <input type="hidden" name="decision" value="revoked">
+                                                    <button type="submit" class="btn btn-xs btn-danger" title="<?= _e('irm.certification_show.btn_revoke_access_title') ?>"><?= svg_icon('x') ?> <?= _e('irm.certification_show.btn_revoke') ?></button>
+                                                </form>
+                                            </div>
+                                        <?php endif; ?>
                                     <?php else: ?>
                                         <form method="POST" action="/irm/certification/<?= (int) $campaign->id ?>/decide" class="inline-form">
                                             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
@@ -631,24 +687,37 @@ if ($isSollIst) {
                                 <span class="badge <?= e($item->decision->badgeClass()) ?>">
                                     <?= e($item->decision->label()) ?>
                                 </span>
+                                <?php if ($item->isOverride): ?>
+                                    <span class="badge badge-warning"><?= _e('irm.certification_show.override_badge') ?></span>
+                                <?php endif; ?>
                             </td>
                             <td class="text-right">
-                                <?php if ($canReview): ?>
+                                <?php if ($canReview && $item->userId !== $currentUserId): ?>
                                     <?php if ($item->decision === \App\Enums\IrmDecision::PENDING): ?>
-                                        <div class="action-group">
-                                            <form method="POST" action="/irm/certification/<?= (int) $campaign->id ?>/decide" class="inline-form">
+                                        <?php if ($isOverrideReview): ?>
+                                            <form method="POST" action="/irm/certification/<?= (int) $campaign->id ?>/decide" class="action-group">
                                                 <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                                                 <input type="hidden" name="item_id" value="<?= (int) $item->id ?>">
-                                                <input type="hidden" name="decision" value="confirmed">
-                                                <button type="submit" class="btn btn-xs btn-secondary"><?= svg_icon('check') ?> <?= _e('irm.certification_show.btn_confirm') ?></button>
+                                                <input type="text" name="comment" class="form-control irm-input-xs" placeholder="<?= _e('irm.certification_show.override_comment_ph') ?>" required>
+                                                <button type="submit" name="decision" value="confirmed" class="btn btn-xs btn-secondary"><?= svg_icon('check') ?> <?= _e('irm.certification_show.btn_confirm') ?></button>
+                                                <button type="submit" name="decision" value="revoked" class="btn btn-xs btn-danger"><?= svg_icon('x') ?> <?= _e('irm.certification_show.btn_revoke') ?></button>
                                             </form>
-                                            <form method="POST" action="/irm/certification/<?= (int) $campaign->id ?>/decide" class="inline-form">
-                                                <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
-                                                <input type="hidden" name="item_id" value="<?= (int) $item->id ?>">
-                                                <input type="hidden" name="decision" value="revoked">
-                                                <button type="submit" class="btn btn-xs btn-danger"><?= svg_icon('x') ?> <?= _e('irm.certification_show.btn_revoke') ?></button>
-                                            </form>
-                                        </div>
+                                        <?php else: ?>
+                                            <div class="action-group">
+                                                <form method="POST" action="/irm/certification/<?= (int) $campaign->id ?>/decide" class="inline-form">
+                                                    <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                                                    <input type="hidden" name="item_id" value="<?= (int) $item->id ?>">
+                                                    <input type="hidden" name="decision" value="confirmed">
+                                                    <button type="submit" class="btn btn-xs btn-secondary"><?= svg_icon('check') ?> <?= _e('irm.certification_show.btn_confirm') ?></button>
+                                                </form>
+                                                <form method="POST" action="/irm/certification/<?= (int) $campaign->id ?>/decide" class="inline-form">
+                                                    <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                                                    <input type="hidden" name="item_id" value="<?= (int) $item->id ?>">
+                                                    <input type="hidden" name="decision" value="revoked">
+                                                    <button type="submit" class="btn btn-xs btn-danger"><?= svg_icon('x') ?> <?= _e('irm.certification_show.btn_revoke') ?></button>
+                                                </form>
+                                            </div>
+                                        <?php endif; ?>
                                     <?php else: ?>
                                         <form method="POST" action="/irm/certification/<?= (int) $campaign->id ?>/decide" class="inline-form">
                                             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">

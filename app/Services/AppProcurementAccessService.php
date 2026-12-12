@@ -94,6 +94,7 @@ class AppProcurementAccessService
         $serviceCenterIds = [];
         $positionIds      = [];
         $isSystemAdmin    = ($normalizedSessionRole === 'admin');
+        $loadedUser       = null;
 
         if ($userId > 0) {
             $effectiveUserIds[$userId] = true;
@@ -102,6 +103,7 @@ class AppProcurementAccessService
             // benutzerdefinierten Rollen niemals eine System-Admin-Wildcard verleihen.
             try {
                 $user = $this->userRepository->findById($userId);
+                $loadedUser = $user;
                 if ($user !== null) {
                     $actualSlug = strtolower(trim($user->roleSlug));
                     $baseSlug   = strtolower(trim($user->role->value));
@@ -172,16 +174,39 @@ class AppProcurementAccessService
 
         $roleList = array_values(array_keys($matchedRoleSlugs));
         $isAdmin  = $isSystemAdmin;
+        $isRevisor = in_array('revisor', $roleList, true);
 
         $permSet = array_flip($permissions);
         $hasManage = $isAdmin || isset($permSet['procurement.manage']);
         $hasViewAll = $hasManage
             || isset($permSet['procurement.view.all'])
             || isset($permSet['procurement.reporting']);
-        $hasGlobalDecide = $hasManage || isset($permSet['procurement.gate.decide']);
+        // Kein pauschaler Gate-Entscheidungs-Override mehr über procurement.manage/procurement.gate.decide/admin (F-079)
+        $hasGlobalDecide = false;
         $hasServiceCenterViewAll = $isAdmin
-            || in_array('revisor', $roleList, true)
+            || $isRevisor
             || isset($permSet['service_center.view_all']);
+
+        // Sonderrecht `approval.override` (4AP / STRICT_PERMISSIONS): strikt explizit, niemals via Admin-Wildcard, niemals für Revisoren
+        $hasApprovalOverride = false;
+        if ($userId > 0 && !$isRevisor) {
+            $dbPermsResolved = false;
+            try {
+                if ($loadedUser !== null) {
+                    $dbPerms = $this->userRepository->findPermissionSlugsByRoleId($loadedUser->roleId);
+                    $dbPermsResolved = true;
+                    $hasApprovalOverride = $loadedUser->isActive
+                        && !$loadedUser->isAnonymized
+                        && $loadedUser->role !== \App\Enums\UserRole::REVISOR
+                        && in_array('approval.override', $dbPerms, true);
+                }
+            } catch (Throwable) {
+                $dbPermsResolved = false;
+            }
+            if (!$dbPermsResolved) {
+                $hasApprovalOverride = isset($permSet['approval.override']);
+            }
+        }
 
         return new ProcurementAccessContextDto(
             userId:                        $userId,
@@ -195,6 +220,7 @@ class AppProcurementAccessService
             hasManagePermission:           $hasManage,
             hasGlobalGateDecidePermission: $hasGlobalDecide,
             hasServiceCenterViewAll:       $hasServiceCenterViewAll,
+            hasApprovalOverridePermission: $hasApprovalOverride,
         );
     }
 
@@ -241,8 +267,9 @@ class AppProcurementAccessService
     }
 
     /**
-     * Prüft, ob ein Benutzer dem konkreten Prüf-Gate zugewiesen ist (inkl. Admin/Manage,
-     * Custom-Roles, Service-Center, IRM-Stellen und aktiver Stellvertretung).
+     * Prüft, ob ein Benutzer dem konkreten Prüf-Gate regulär zugewiesen ist
+     * (Benutzer, Antragsteller, Custom-/Basis-Rolle, Service-Center, IRM-Stelle sowie
+     * aktive persönliche Stellvertretung für Einzelpersonen & IRM-Stellen – OHNE Admin-/Manager-Override, F-079).
      */
     public function isAuthorizedForGate(
         AppProcurementGateInstance $gate,
@@ -251,15 +278,6 @@ class AppProcurementAccessService
     ): bool {
         if ($ctx->userId <= 0) {
             return false;
-        }
-
-        if ($ctx->isAdmin) {
-            return true;
-        }
-
-        $isConfidentialRestricted = $this->isConfidentialCenterRestrictedForContext($proc->serviceCenterId, $ctx);
-        if ($ctx->hasManagePermission && (!$isConfidentialRestricted || in_array((int) $proc->serviceCenterId, $ctx->serviceCenterIds, true))) {
-            return true;
         }
 
         if ($gate->status === ProcurementGateStatus::SKIPPED_BY_CONDITION) {
@@ -294,6 +312,38 @@ class AppProcurementAccessService
         return false;
     }
 
+    /**
+     * Prüft, ob ein Benutzer ein fremdes Prüf-Gate über das 4AP-Sonderrecht `approval.override`
+     * entscheiden darf (unter Wahrung von Selbstfreigabesperre und Vertraulichkeits-Isolation, F-079).
+     */
+    public function canOverrideGate(
+        AppProcurementGateInstance $gate,
+        AppProcurementRequest $proc,
+        ProcurementAccessContextDto $ctx,
+    ): bool {
+        if ($ctx->userId <= 0 || !$ctx->hasApprovalOverridePermission) {
+            return false;
+        }
+        if (in_array('revisor', $ctx->matchedRoleSlugs, true)) {
+            return false;
+        }
+        if ($gate->status === ProcurementGateStatus::SKIPPED_BY_CONDITION) {
+            return false;
+        }
+        // Selbstfreigabesperre: Antragsteller darf fremde Prüf-Gates auch per Override nicht selbst entscheiden
+        if ($proc->requesterUserId === $ctx->userId && strtolower(trim($gate->assigneeType)) !== 'requester') {
+            return false;
+        }
+
+        // Isolation vertraulicher Service-Center (fail-closed)
+        $isConfidentialRestricted = $this->isConfidentialCenterRestrictedForContext($proc->serviceCenterId, $ctx);
+        if ($isConfidentialRestricted && !in_array((int) $proc->serviceCenterId, $ctx->serviceCenterIds, true)) {
+            return false;
+        }
+
+        return true;
+    }
+
     private function isConfidentialCenterRestrictedForContext(?int $serviceCenterId, ProcurementAccessContextDto $ctx): bool
     {
         if ($serviceCenterId === null || $serviceCenterId <= 0) {
@@ -306,13 +356,14 @@ class AppProcurementAccessService
             $center = $this->serviceCenterRepository->findById($serviceCenterId);
             return $center !== null && $center->isConfidential;
         } catch (Throwable) {
-            return false;
+            return true;
         }
     }
 
     /**
      * Erzeugt ein Multi-DBMS-portables SQL-EXISTS-Prädikat mit eindeutigen benannten Parametern
      * für Listenabfragen (`AppProcurementRepository`) und die Globale Suche (`GlobalSearchService`).
+     * Filtert auch für Administratoren und Inhaber von `approval.override` strikt auf echte Zuweisungen (F-079).
      *
      * @return array{sql: string, params: array<string, mixed>}
      */
@@ -326,57 +377,53 @@ class AppProcurementAccessService
         $params = [];
         $assigneeConditions = [];
 
-        if ($ctx->isAdmin) {
-            $assigneeConditions[] = '1 = 1';
-        } else {
-            if ($ctx->effectiveUserIds !== []) {
-                $userValPlaceholders = [];
-                $reqValPlaceholders  = [];
-                $reqUidPlaceholders  = [];
-                foreach ($ctx->effectiveUserIds as $idx => $uid) {
-                    $pUser = ':' . $paramPrefix . '_u_' . $idx;
-                    $pReqV = ':' . $paramPrefix . '_rv_' . $idx;
-                    $pReqI = ':' . $paramPrefix . '_ri_' . $idx;
-                    $params[$pUser] = (string) $uid;
-                    $params[$pReqV] = (string) $uid;
-                    $params[$pReqI] = $uid;
-                    $userValPlaceholders[] = $pUser;
-                    $reqValPlaceholders[]  = $pReqV;
-                    $reqUidPlaceholders[]  = $pReqI;
-                }
-                $assigneeConditions[] = "({$gateAlias}.assignee_type = 'user' AND {$gateAlias}.assignee_value IN (" . implode(', ', $userValPlaceholders) . '))';
-                $assigneeConditions[] = "({$gateAlias}.assignee_type = 'requester' AND ({$gateAlias}.assignee_value IN (" . implode(', ', $reqValPlaceholders) . ") OR {$requestAlias}.requester_user_id IN (" . implode(', ', $reqUidPlaceholders) . ')))';
+        if ($ctx->effectiveUserIds !== []) {
+            $userValPlaceholders = [];
+            $reqValPlaceholders  = [];
+            $reqUidPlaceholders  = [];
+            foreach ($ctx->effectiveUserIds as $idx => $uid) {
+                $pUser = ':' . $paramPrefix . '_u_' . $idx;
+                $pReqV = ':' . $paramPrefix . '_rv_' . $idx;
+                $pReqI = ':' . $paramPrefix . '_ri_' . $idx;
+                $params[$pUser] = (string) $uid;
+                $params[$pReqV] = (string) $uid;
+                $params[$pReqI] = $uid;
+                $userValPlaceholders[] = $pUser;
+                $reqValPlaceholders[]  = $pReqV;
+                $reqUidPlaceholders[]  = $pReqI;
             }
+            $assigneeConditions[] = "({$gateAlias}.assignee_type = 'user' AND {$gateAlias}.assignee_value IN (" . implode(', ', $userValPlaceholders) . '))';
+            $assigneeConditions[] = "({$gateAlias}.assignee_type = 'requester' AND ({$gateAlias}.assignee_value IN (" . implode(', ', $reqValPlaceholders) . ") OR {$requestAlias}.requester_user_id IN (" . implode(', ', $reqUidPlaceholders) . ')))';
+        }
 
-            if ($ctx->matchedRoleSlugs !== []) {
-                $rolePlaceholders = [];
-                foreach ($ctx->matchedRoleSlugs as $idx => $slug) {
-                    $pRole = ':' . $paramPrefix . '_role_' . $idx;
-                    $params[$pRole] = $slug;
-                    $rolePlaceholders[] = $pRole;
-                }
-                $assigneeConditions[] = "({$gateAlias}.assignee_type = 'role' AND LOWER({$gateAlias}.assignee_value) IN (" . implode(', ', $rolePlaceholders) . '))';
+        if ($ctx->matchedRoleSlugs !== []) {
+            $rolePlaceholders = [];
+            foreach ($ctx->matchedRoleSlugs as $idx => $slug) {
+                $pRole = ':' . $paramPrefix . '_role_' . $idx;
+                $params[$pRole] = $slug;
+                $rolePlaceholders[] = $pRole;
             }
+            $assigneeConditions[] = "({$gateAlias}.assignee_type = 'role' AND LOWER({$gateAlias}.assignee_value) IN (" . implode(', ', $rolePlaceholders) . '))';
+        }
 
-            if ($ctx->serviceCenterIds !== []) {
-                $scPlaceholders = [];
-                foreach ($ctx->serviceCenterIds as $idx => $scId) {
-                    $pSc = ':' . $paramPrefix . '_sc_' . $idx;
-                    $params[$pSc] = (string) $scId;
-                    $scPlaceholders[] = $pSc;
-                }
-                $assigneeConditions[] = "({$gateAlias}.assignee_type = 'service_center' AND {$gateAlias}.assignee_value IN (" . implode(', ', $scPlaceholders) . '))';
+        if ($ctx->serviceCenterIds !== []) {
+            $scPlaceholders = [];
+            foreach ($ctx->serviceCenterIds as $idx => $scId) {
+                $pSc = ':' . $paramPrefix . '_sc_' . $idx;
+                $params[$pSc] = (string) $scId;
+                $scPlaceholders[] = $pSc;
             }
+            $assigneeConditions[] = "({$gateAlias}.assignee_type = 'service_center' AND {$gateAlias}.assignee_value IN (" . implode(', ', $scPlaceholders) . '))';
+        }
 
-            if ($ctx->positionIds !== []) {
-                $posPlaceholders = [];
-                foreach ($ctx->positionIds as $idx => $posId) {
-                    $pPos = ':' . $paramPrefix . '_pos_' . $idx;
-                    $params[$pPos] = (string) $posId;
-                    $posPlaceholders[] = $pPos;
-                }
-                $assigneeConditions[] = "({$gateAlias}.assignee_type = 'position' AND {$gateAlias}.assignee_value IN (" . implode(', ', $posPlaceholders) . '))';
+        if ($ctx->positionIds !== []) {
+            $posPlaceholders = [];
+            foreach ($ctx->positionIds as $idx => $posId) {
+                $pPos = ':' . $paramPrefix . '_pos_' . $idx;
+                $params[$pPos] = (string) $posId;
+                $posPlaceholders[] = $pPos;
             }
+            $assigneeConditions[] = "({$gateAlias}.assignee_type = 'position' AND {$gateAlias}.assignee_value IN (" . implode(', ', $posPlaceholders) . '))';
         }
 
         if ($assigneeConditions === []) {

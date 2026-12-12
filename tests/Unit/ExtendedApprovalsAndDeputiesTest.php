@@ -854,8 +854,8 @@ final class ExtendedApprovalsAndDeputiesTest
             approverSource: 'user', deputyUserId: 3, deputyName: 'Bob Deputy'
         );
 
-        // 1. Admin darf
-        $this->assertTrue($service->canUserDecideApproval($apprA, 1, 'admin'), 'Admin can decide');
+        // 1. Admin ohne approval.override darf fremde personengebundene Genehmigung NICHT entscheiden (F-079)
+        $this->assertFalse($service->canUserDecideApproval($apprA, 1, 'admin'), 'Admin without approval.override cannot decide foreign approval');
         // 2. Alice (Hauptgenehmiger) darf
         $this->assertTrue($service->canUserDecideApproval($apprA, 2, 'approver'), 'Alice (principal) can decide');
         // 3. Bob (Schritt-Stellvertreter) darf

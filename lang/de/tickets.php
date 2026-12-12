@@ -282,6 +282,7 @@ return [
         'approver_role'                 => 'Rolle {role}',
         'approver_label'                => 'Genehmiger:',
         'approver_decided_by_deputy'    => 'in Stellvertretung entschieden durch {name}',
+        'approver_decided_by_override'  => 'übergeordnet entschieden (Sonderrecht) durch {name}',
         'approver_decided_on'           => 'Entschieden am {datetime}',
 
         'workflow_linked_ticket'        => 'Verknüpftes Ticket:',
@@ -293,6 +294,9 @@ return [
         'workflow_depends_on'           => 'Voraussetzung: Wartet auf',
 
         'approval_decision_comment_label' => 'Entscheidungskommentar / Begründung (optional bei Freigabe, empfohlen bei Ablehnung):',
+        'approval_override_badge'         => 'Übergeordnete Freigabe (Sonderrecht)',
+        'approval_override_notice'        => 'Du entscheidest diesen Schritt über das 4-Augen-Sonderrecht (approval.override). Eine Begründung ist verpflichtend und wird revisionssicher protokolliert.',
+        'approval_override_comment_label' => 'Pflichtbegründung für übergeordnete Freigabe (Sonderrecht) *',
         'approval_decision_placeholder' => 'Begründung eingeben...',
         'approval_fallback_title'       => 'Schritt #{step}: Genehmigung',
         'approval_fallback_placeholder' => 'Kommentar / Begründung...',
@@ -728,5 +732,11 @@ return [
         ],
         'system_comment_requested' => 'Ad-hoc-Genehmigung angefordert: „{title}“ bei {target} (Quorum: {quorum}). Begründung: {reason}',
         'system_comment_cancelled' => 'Ad-hoc-Genehmigung „{title}“ wurde storniert. Grund: {reason}',
+    ],
+
+    'approval' => [
+        'errors' => [
+            'override_comment_required' => 'Für eine übergeordnete Genehmigungsentscheidung per Sonderrecht (approval.override) ist eine Begründung verpflichtend.',
+        ],
     ],
 ];

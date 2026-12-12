@@ -53,21 +53,19 @@ final readonly class OrderController
                 $pendingQueueItems = $this->irmRepository->findPendingQueueItems(50);
             }
 
-            if ($roleSlug === 'admin' || Session::hasPermission('irm.certification.review')) {
-                $campaigns = $this->irmRepository->findCampaignsForReviewer($userId);
-            }
+            $campaigns = $this->irmRepository->findCampaignsForReviewer($userId);
         }
 
         if ($isChangeEnabled) {
             if ($this->changeRepository !== null) {
                 $myChanges = $this->changeRepository->listChanges(requesterId: $userId, limit: 25);
             }
-            if ($this->changeWorkflowRepository !== null && ($roleSlug === 'admin' || $roleSlug === 'teamlead' || Session::hasPermission('change.approve'))) {
+            if ($this->changeWorkflowRepository !== null) {
                 $allowedScIds = $this->resolveAllowedServiceCenterIds($userId, $roleSlug);
                 $pendingChangeApprovals = $this->changeWorkflowRepository->findPendingApprovalsForUser(
                     $userId,
                     $roleSlug,
-                    in_array($roleSlug, ['admin', 'teamlead'], true),
+                    false,
                     $allowedScIds
                 );
             }

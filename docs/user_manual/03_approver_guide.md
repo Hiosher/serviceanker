@@ -32,7 +32,8 @@
 ## 1. Rollen & Verantwortung im Freigabeprozess
 
 ServiceAnker implementiert strenge ITIL- und Compliance-Vorgaben nach dem **Vier-Augen-Prinzip (Dual Control)**:
-* **Keine Eigenfreigaben:** Ein Antragsteller kann niemals seine eigene Serviceanfrage, seinen eigenen Change oder seinen eigenen Berechtigungsantrag genehmigen.
+* **Strikte Zuweisungspflicht:** Genehmigungen bei Tickets/Serviceanfragen, Changes (CAB), Prüf-Gates der Anwendungsbeschaffung sowie IRM-Rezertifizierungen dürfen regulär ausschließlich von den explizit zugewiesenen Personen, Gruppen, Rollen, organisatorischen Stellen oder deren aktiven Stellvertretern entschieden werden. Auch Administratoren dürfen fremde Genehmigungen nicht pauschal entscheiden. Nur Rollen mit dem separat im Vier-Augen-Prinzip vergebenen Sonderrecht `approval.override` können in begründeten Ausnahmefällen eine übergeordnete Freigabe mit **Pflichtbegründung** abgeben (die im Vorgang und Audit-Log ausdrücklich als *„Übergeordnete Freigabe (Sonderrecht)“* markiert wird und bei Mehr-Augen-Quoren genau als eine Stimme zählt).
+* **Keine Eigenfreigaben:** Ein Antragsteller kann niemals seine eigene Serviceanfrage, seinen eigenen Change, seinen eigenen Berechtigungsantrag oder seine eigene Berechtigungsprüfung genehmigen – auch nicht mit Sonderrecht.
 * **Transparenter Audit-Trail:** Jede Genehmigung und jede Ablehnung wird manipulationssicher mit Zeitstempel, Benutzer-ID und Begründung im Audit-Log dokumentiert.
 * **Fristgerechte Entscheidung:** Ausstehende Genehmigungen blockieren nachfolgende Bereitstellungsschritte (z. B. Beschaffung oder Rollout) – eine zeitnahe Prüfung stellt reibungslose Betriebsabläufe sicher.
 
@@ -125,7 +126,7 @@ Damit Freigaben während deines Urlaubs oder bei Krankheit nicht liegenbleiben:
 1. Öffne dein **Profil → Stellvertreter** (`/profile/deputies`, `ProfileDeputyController`).
 2. Klicke auf **„Stellvertreter hinzufügen“**.
 3. Wähle die vertretende Person und trage Start- und Enddatum ein.
-4. Während dieser Zeitspanne kann deine Vertretung alle an dich gerichteten Genehmigungen gleichberechtigt freigeben oder ablehnen. Im Audit-Trail wird vermerkt: *„Freigegeben durch Max Mustermann i.V. für Erika Musterfrau“*.
+4. Während dieser Zeitspanne kann deine Vertretung alle an dich persönlich oder über deine IRM-Stelle gerichteten Genehmigungen (Tickets/Service Requests, Changes/CAB, Prüf-Gates der Anwendungsbeschaffung und IRM-Rezertifizierungen) gleichberechtigt freigeben oder ablehnen. Gruppen-, Rollen- und Service-Center-Zuweisungen bleiben pool-basiert ohne automatische Stellvertreter-Vererbung. Im Audit-Trail wird jede Vertretung transparent dokumentiert (z. B. *„Freigegeben durch Max Mustermann i.V. für Erika Musterfrau“*).
 
 ---
 

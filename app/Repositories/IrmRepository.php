@@ -1057,10 +1057,38 @@ class IrmRepository
     }
 
     /**
+     * Liefert alle Rezertifizierungs-Kampagnen, bei denen der Benutzer direkt als Reviewer
+     * oder als aktiver persönlicher Stellvertreter (`user_deputies`) des Reviewers zuständig ist (F-079).
+     *
      * @return list<IrmCertificationCampaign>
      */
-    public function findCampaignsForReviewer(int $reviewerId): array
+    public function findCampaignsForReviewer(int $reviewerId, ?DateTimeImmutable $nowUtc = null): array
     {
+        if ($reviewerId <= 0) {
+            return [];
+        }
+
+        $effectiveReviewerIds = [$reviewerId => true];
+        try {
+            $deputyRepo = new UserDeputyRepository($this->pdo);
+            $refNow = $nowUtc ?? new DateTimeImmutable('now', $this->utc);
+            foreach ($deputyRepo->findPrincipalsForDeputy($reviewerId, onlyActive: true) as $dep) {
+                if ($dep->userId > 0 && $dep->isCurrentlyValid($refNow)) {
+                    $effectiveReviewerIds[$dep->userId] = true;
+                }
+            }
+        } catch (\Throwable) {
+            // Bei fehlender Tabelle auf direkte Reviewer-ID zurückfallen
+        }
+
+        $placeholders = [];
+        $params = [];
+        foreach (array_values(array_keys($effectiveReviewerIds)) as $idx => $rid) {
+            $pKey = ':rev_' . $idx;
+            $placeholders[] = $pKey;
+            $params[$pKey] = (int) $rid;
+        }
+
         $stmt = $this->pdo->prepare("
             SELECT c.*, ci.name AS ci_name, u.first_name AS reviewer_first_name, u.last_name AS reviewer_last_name,
                    snap.name AS target_snapshot_name,
@@ -1077,11 +1105,11 @@ class IrmRepository
             JOIN users u ON c.reviewer_id = u.id
             LEFT JOIN irm_target_system_snapshots snap ON c.target_snapshot_id = snap.id
             LEFT JOIN irm_certification_items ci_item ON c.id = ci_item.campaign_id
-            WHERE c.reviewer_id = :reviewer_id
+            WHERE c.reviewer_id IN (" . implode(', ', $placeholders) . ")
             GROUP BY c.id
             ORDER BY c.deadline ASC, c.id DESC
         ");
-        $stmt->execute([':reviewer_id' => $reviewerId]);
+        $stmt->execute($params);
         $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
         return array_map(static fn(array $r) => IrmCertificationCampaign::fromDatabaseRow($r), $rows);
@@ -1202,23 +1230,39 @@ class IrmRepository
         int $decidedByUserId,
         DateTimeImmutable $decidedAt,
         ?string $comment = null,
+        bool $isOverride = false,
     ): void {
-        $stmt = $this->pdo->prepare("
-            UPDATE irm_certification_items
-            SET decision = 'regularized',
-                regularized_user_entitlement_id = :regularized_user_entitlement_id,
-                comment = :comment,
-                decided_by = :decided_by,
-                decided_at = :decided_at
-            WHERE id = :id
-        ");
-        $stmt->execute([
+        $params = [
             ':id'                             => $itemId,
             ':regularized_user_entitlement_id'=> $regularizedUserEntitlementId,
             ':comment'                        => $comment,
             ':decided_by'                     => $decidedByUserId,
             ':decided_at'                     => $decidedAt->format('Y-m-d H:i:s'),
-        ]);
+        ];
+        try {
+            $stmt = $this->pdo->prepare("
+                UPDATE irm_certification_items
+                SET decision = 'regularized',
+                    regularized_user_entitlement_id = :regularized_user_entitlement_id,
+                    comment = :comment,
+                    decided_by = :decided_by,
+                    is_override = :is_override,
+                    decided_at = :decided_at
+                WHERE id = :id
+            ");
+            $stmt->execute($params + [':is_override' => $isOverride ? 1 : 0]);
+        } catch (\Throwable) {
+            $stmt = $this->pdo->prepare("
+                UPDATE irm_certification_items
+                SET decision = 'regularized',
+                    regularized_user_entitlement_id = :regularized_user_entitlement_id,
+                    comment = :comment,
+                    decided_by = :decided_by,
+                    decided_at = :decided_at
+                WHERE id = :id
+            ");
+            $stmt->execute($params);
+        }
     }
 
     public function decideCertificationItem(
@@ -1227,35 +1271,63 @@ class IrmRepository
         ?string $comment,
         int $decidedByUserId,
         DateTimeImmutable $decidedAt,
+        bool $isOverride = false,
     ): void {
-        $stmt = $this->pdo->prepare("
-            UPDATE irm_certification_items
-            SET decision = :decision,
-                comment = :comment,
-                decided_by = :decided_by,
-                decided_at = :decided_at
-            WHERE id = :id
-        ");
-        $stmt->execute([
+        $params = [
             ':id'         => $itemId,
             ':decision'   => $decision->value,
             ':comment'    => $comment,
             ':decided_by' => $decidedByUserId,
             ':decided_at' => $decidedAt->format('Y-m-d H:i:s'),
-        ]);
+        ];
+        try {
+            $stmt = $this->pdo->prepare("
+                UPDATE irm_certification_items
+                SET decision = :decision,
+                    comment = :comment,
+                    decided_by = :decided_by,
+                    is_override = :is_override,
+                    decided_at = :decided_at
+                WHERE id = :id
+            ");
+            $stmt->execute($params + [':is_override' => $isOverride ? 1 : 0]);
+        } catch (\Throwable) {
+            $stmt = $this->pdo->prepare("
+                UPDATE irm_certification_items
+                SET decision = :decision,
+                    comment = :comment,
+                    decided_by = :decided_by,
+                    decided_at = :decided_at
+                WHERE id = :id
+            ");
+            $stmt->execute($params);
+        }
     }
 
     public function resetCertificationItem(int $itemId): void
     {
-        $stmt = $this->pdo->prepare("
-            UPDATE irm_certification_items
-            SET decision = 'pending',
-                comment = NULL,
-                decided_by = NULL,
-                decided_at = NULL
-            WHERE id = :id
-        ");
-        $stmt->execute([':id' => $itemId]);
+        try {
+            $stmt = $this->pdo->prepare("
+                UPDATE irm_certification_items
+                SET decision = 'pending',
+                    comment = NULL,
+                    decided_by = NULL,
+                    is_override = 0,
+                    decided_at = NULL
+                WHERE id = :id
+            ");
+            $stmt->execute([':id' => $itemId]);
+        } catch (\Throwable) {
+            $stmt = $this->pdo->prepare("
+                UPDATE irm_certification_items
+                SET decision = 'pending',
+                    comment = NULL,
+                    decided_by = NULL,
+                    decided_at = NULL
+                WHERE id = :id
+            ");
+            $stmt->execute([':id' => $itemId]);
+        }
     }
 
     public function updateCampaignStatus(int $campaignId, IrmCampaignStatus $status): void

@@ -897,7 +897,17 @@ class AppProcurementService
             throw new ValidationException('Dieses Prüf-Gate erfordert eine Quorum-Abstimmung durch mehrere Prüfer.');
         }
 
-        if ($dto->onBehalfOfUserId !== null) {
+        if ($dto->isOverride) {
+            $this->assertActorCanOverrideGate($dto->actorUserId, $req, $gate);
+            if ($dto->decisionComment === null || trim($dto->decisionComment) === '') {
+                throw new ValidationException(
+                    Translator::trans('procurement.messages.override_comment_required'),
+                    ['decision_comment' => Translator::trans('procurement.messages.override_comment_required')]
+                );
+            }
+        }
+
+        if ($dto->onBehalfOfUserId !== null && !$dto->isOverride) {
             $deputyRepo = new \App\Repositories\UserDeputyRepository($this->pdo);
             $deputy = $deputyRepo->findByUserAndDeputy($dto->onBehalfOfUserId, $dto->actorUserId);
             if ($deputy === null || !$deputy->isCurrentlyValid($this->clock->now())) {
@@ -965,9 +975,10 @@ class AppProcurementService
                 aiAssisted:            $dto->aiAssisted,
                 aiSourceAttachmentIds: $dto->aiSourceAttachmentIds,
                 decidedByUserId:       $dto->actorUserId,
-                onBehalfOfUserId:      $dto->onBehalfOfUserId,
+                onBehalfOfUserId:      $dto->isOverride ? null : $dto->onBehalfOfUserId,
                 decidedAt:             $decidedAt,
-                updatedAt:             $nowStr
+                updatedAt:             $nowStr,
+                isOverride:            $dto->isOverride,
             );
 
             if ($decidedAt !== null) {
@@ -979,10 +990,12 @@ class AppProcurementService
             }
 
             // Dokumentiere die Gate-Entscheidung im Verlauf der Beschaffungsakte
+            $overrideSuffix = $dto->isOverride ? ' (' . Translator::trans('procurement.show.override_badge') . ')' : '';
             $summaryComment = sprintf(
-                'Gate „%s“: Status geändert auf [%s].%s%s',
+                'Gate „%s“: Status geändert auf [%s]%s.%s%s',
                 $gate->gateTitle,
                 $dto->decisionStatus->label(),
+                $overrideSuffix,
                 $dto->conditionsText !== null && trim($dto->conditionsText) !== '' ? "\nAuflagen: " . trim($dto->conditionsText) : '',
                 $dto->decisionComment !== null && trim($dto->decisionComment) !== '' ? "\nKommentar: " . trim($dto->decisionComment) : ''
             );
@@ -1015,7 +1028,9 @@ class AppProcurementService
                     'has_conditions'          => $dto->conditionsText !== null && trim($dto->conditionsText) !== '',
                     'ai_assisted'             => $dto->aiAssisted,
                     'ai_source_attachment_ids'=> $dto->aiSourceAttachmentIds,
-                    'on_behalf_of_user_id'    => $dto->onBehalfOfUserId,
+                    'on_behalf_of_user_id'    => $dto->isOverride ? null : $dto->onBehalfOfUserId,
+                    'is_override'             => $dto->isOverride,
+                    'decision_mode'           => $dto->isOverride ? 'override' : ($dto->onBehalfOfUserId !== null ? 'deputy' : 'regular'),
                 ],
                 ipAddress:   $ip,
                 userAgent:   $ua,
@@ -1073,7 +1088,17 @@ class AppProcurementService
             throw new ValidationException('Selbstfreigabe nicht zulässig: Als Antragsteller können Sie keine Freigabestimme für Ihr eigenes Verfahren abgeben.', ['actor_user_id' => 'Selbstfreigabe unzulässig']);
         }
 
-        if ($dto->onBehalfOfUserId !== null) {
+        if ($dto->isOverride) {
+            $this->assertActorCanOverrideGate($dto->actorUserId, $req, $gate);
+            if ($dto->decisionComment === null || trim($dto->decisionComment) === '') {
+                throw new ValidationException(
+                    Translator::trans('procurement.messages.override_comment_required'),
+                    ['reason' => Translator::trans('procurement.messages.override_comment_required')]
+                );
+            }
+        }
+
+        if ($dto->onBehalfOfUserId !== null && !$dto->isOverride) {
             $deputyRepo = new \App\Repositories\UserDeputyRepository($this->pdo);
             $deputy = $deputyRepo->findByUserAndDeputy($dto->onBehalfOfUserId, $dto->actorUserId);
             if ($deputy === null || !$deputy->isCurrentlyValid($this->clock->now())) {
@@ -1124,14 +1149,15 @@ class AppProcurementService
                 procurementId:         $req->id,
                 gateInstanceId:        $gate->id,
                 userId:                $dto->actorUserId,
-                onBehalfOfUserId:      $dto->onBehalfOfUserId,
+                onBehalfOfUserId:      $dto->isOverride ? null : $dto->onBehalfOfUserId,
                 voteStatus:            $voteStatus,
                 conditionsText:        $dto->conditionsText,
                 decisionComment:       $dto->decisionComment,
                 formData:              $dto->formData,
                 aiAssisted:            $dto->aiAssisted,
                 aiSourceAttachmentIds: $dto->aiSourceAttachmentIds,
-                createdAt:             $nowStr
+                createdAt:             $nowStr,
+                isOverride:            $dto->isOverride,
             );
 
             if ($voteStatus === ProcurementGateStatus::REJECTED) {
@@ -1145,10 +1171,11 @@ class AppProcurementService
                     aiAssisted:            $dto->aiAssisted,
                     aiSourceAttachmentIds: $dto->aiSourceAttachmentIds,
                     decidedByUserId:       $dto->actorUserId,
-                    onBehalfOfUserId:      $dto->onBehalfOfUserId,
+                    onBehalfOfUserId:      $dto->isOverride ? null : $dto->onBehalfOfUserId,
                     decidedAt:             $nowStr,
                     updatedAt:             $nowStr,
-                    approvalsReceivedCount: $gate->approvalsReceivedCount
+                    approvalsReceivedCount: $gate->approvalsReceivedCount,
+                    isOverride:            $dto->isOverride,
                 );
 
                 try {
@@ -1192,6 +1219,14 @@ class AppProcurementService
                         : ProcurementGateStatus::APPROVED;
                     $finalConditionsText = $compiledVoteConditions !== [] ? implode("\n", array_unique($compiledVoteConditions)) : null;
 
+                    $anyVoteIsOverride = $dto->isOverride;
+                    foreach ($allVotes as $v) {
+                        if ($v->isOverride) {
+                            $anyVoteIsOverride = true;
+                            break;
+                        }
+                    }
+
                     $this->gateRepository->updateDecision(
                         id:                    $gate->id,
                         status:                $finalGateStatus,
@@ -1201,10 +1236,11 @@ class AppProcurementService
                         aiAssisted:            $dto->aiAssisted,
                         aiSourceAttachmentIds: $dto->aiSourceAttachmentIds,
                         decidedByUserId:       $dto->actorUserId,
-                        onBehalfOfUserId:      $dto->onBehalfOfUserId,
+                        onBehalfOfUserId:      $dto->isOverride ? null : $dto->onBehalfOfUserId,
                         decidedAt:             $nowStr,
                         updatedAt:             $nowStr,
-                        approvalsReceivedCount: $approvalsCount
+                        approvalsReceivedCount: $approvalsCount,
+                        isOverride:            $anyVoteIsOverride,
                     );
 
                     try {
@@ -1267,7 +1303,9 @@ class AppProcurementService
                     'vote_id'          => $voteId,
                     'vote'             => $voteStatus->value,
                     'has_conditions'   => $dto->conditionsText !== null && trim($dto->conditionsText) !== '',
-                    'on_behalf_of'     => $dto->onBehalfOfUserId,
+                    'on_behalf_of'     => $dto->isOverride ? null : $dto->onBehalfOfUserId,
+                    'is_override'      => $dto->isOverride,
+                    'decision_mode'    => $dto->isOverride ? 'override' : ($dto->onBehalfOfUserId !== null ? 'deputy' : 'regular'),
                 ],
                 ipAddress:   $ip,
                 userAgent:   $ua,
@@ -1288,6 +1326,32 @@ class AppProcurementService
                 $this->pdo->rollBack();
             }
             throw $e;
+        }
+    }
+
+    /**
+     * Verifiziert serverseitig gegen die DB, dass der Akteur explizit `approval.override` besitzt
+     * und keine Selbstfreigabe oder Vertraulichkeitssperre verletzt (F-079).
+     */
+    private function assertActorCanOverrideGate(
+        int $actorUserId,
+        AppProcurementRequest $req,
+        AppProcurementGateInstance $gate,
+    ): void {
+        if ($actorUserId <= 0) {
+            throw new ValidationException(Translator::trans('procurement.messages.gate_decide_forbidden'));
+        }
+        if ($req->requesterUserId === $actorUserId && strtolower(trim($gate->assigneeType)) !== 'requester') {
+            throw new ValidationException(
+                'Selbstfreigabe nicht zulässig: Als Antragsteller kannst du dein eigenes Beschaffungsverfahren nicht per Sonderrecht freigeben.',
+                ['actor_user_id' => 'Selbstfreigabe unzulässig']
+            );
+        }
+
+        $accessService = new AppProcurementAccessService($this->pdo, clock: $this->clock);
+        $ctx = $accessService->buildContext($actorUserId, 'requester', []);
+        if (!$accessService->canOverrideGate($gate, $req, $ctx)) {
+            throw new ValidationException(Translator::trans('procurement.messages.gate_decide_forbidden'));
         }
     }
 

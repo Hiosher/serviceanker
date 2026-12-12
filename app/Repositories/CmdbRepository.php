@@ -1253,23 +1253,43 @@ class CmdbRepository
         bool $isDeputyDecision,
         ?string $deputyType,
         DateTimeImmutable $decidedAtUtc,
+        bool $isOverride = false,
     ): int {
         $ts = $decidedAtUtc->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d H:i:s');
-        $stmt = $this->pdo->prepare("
-            INSERT INTO `ticket_approval_votes`
-                (`approval_id`, `voter_user_id`, `decision`, `comment`, `is_deputy_decision`, `deputy_type`, `decided_at`)
-            VALUES
-                (:approval_id, :voter_user_id, :decision, :comment, :is_deputy_decision, :deputy_type, :decided_at)
-        ");
-        $stmt->execute([
-            ':approval_id'        => $approvalId,
-            ':voter_user_id'      => $voterUserId,
-            ':decision'           => $decision->value,
-            ':comment'            => $comment,
-            ':is_deputy_decision' => $isDeputyDecision ? 1 : 0,
-            ':deputy_type'        => $deputyType,
-            ':decided_at'         => $ts,
-        ]);
+        try {
+            $stmt = $this->pdo->prepare("
+                INSERT INTO `ticket_approval_votes`
+                    (`approval_id`, `voter_user_id`, `decision`, `comment`, `is_deputy_decision`, `deputy_type`, `is_override`, `decided_at`)
+                VALUES
+                    (:approval_id, :voter_user_id, :decision, :comment, :is_deputy_decision, :deputy_type, :is_override, :decided_at)
+            ");
+            $stmt->execute([
+                ':approval_id'        => $approvalId,
+                ':voter_user_id'      => $voterUserId,
+                ':decision'           => $decision->value,
+                ':comment'            => $comment,
+                ':is_deputy_decision' => $isDeputyDecision ? 1 : 0,
+                ':deputy_type'        => $deputyType,
+                ':is_override'        => $isOverride ? 1 : 0,
+                ':decided_at'         => $ts,
+            ]);
+        } catch (\Throwable) {
+            $stmt = $this->pdo->prepare("
+                INSERT INTO `ticket_approval_votes`
+                    (`approval_id`, `voter_user_id`, `decision`, `comment`, `is_deputy_decision`, `deputy_type`, `decided_at`)
+                VALUES
+                    (:approval_id, :voter_user_id, :decision, :comment, :is_deputy_decision, :deputy_type, :decided_at)
+            ");
+            $stmt->execute([
+                ':approval_id'        => $approvalId,
+                ':voter_user_id'      => $voterUserId,
+                ':decision'           => $decision->value,
+                ':comment'            => $comment,
+                ':is_deputy_decision' => $isDeputyDecision ? 1 : 0,
+                ':deputy_type'        => $deputyType,
+                ':decided_at'         => $ts,
+            ]);
+        }
 
         return (int) $this->pdo->lastInsertId();
     }
@@ -1340,9 +1360,10 @@ class CmdbRepository
         int $approvalId,
         ApprovalStatus $status,
         ?string $comment,
-        int $approverId,
+        ?int $approverId,
         DateTimeImmutable $decidedAtUtc,
         ?int $decidedByUserId = null,
+        bool $isOverride = false,
     ): void {
         $decidedBy = $decidedByUserId ?? $approverId;
         try {
@@ -1352,6 +1373,7 @@ class CmdbRepository
                     `comment` = :comment,
                     `approver_id` = :approver_id,
                     `decided_by_user_id` = :decided_by_user_id,
+                    `is_override` = :is_override,
                     `decided_at` = :decided_at
                 WHERE `id` = :id
             ");
@@ -1360,25 +1382,46 @@ class CmdbRepository
                 ':comment'            => $comment,
                 ':approver_id'        => $approverId,
                 ':decided_by_user_id' => $decidedBy,
+                ':is_override'        => $isOverride ? 1 : 0,
                 ':decided_at'         => $decidedAtUtc->format('Y-m-d H:i:s'),
                 ':id'                 => $approvalId,
             ]);
         } catch (\Throwable) {
-            $stmt = $this->pdo->prepare("
-                UPDATE `ticket_approvals`
-                SET `status` = :status,
-                    `comment` = :comment,
-                    `approver_id` = :approver_id,
-                    `decided_at` = :decided_at
-                WHERE `id` = :id
-            ");
-            $stmt->execute([
-                ':status'      => $status->value,
-                ':comment'     => $comment,
-                ':approver_id' => $approverId,
-                ':decided_at'  => $decidedAtUtc->format('Y-m-d H:i:s'),
-                ':id'          => $approvalId,
-            ]);
+            try {
+                $stmt = $this->pdo->prepare("
+                    UPDATE `ticket_approvals`
+                    SET `status` = :status,
+                        `comment` = :comment,
+                        `approver_id` = :approver_id,
+                        `decided_by_user_id` = :decided_by_user_id,
+                        `decided_at` = :decided_at
+                    WHERE `id` = :id
+                ");
+                $stmt->execute([
+                    ':status'             => $status->value,
+                    ':comment'            => $comment,
+                    ':approver_id'        => $approverId,
+                    ':decided_by_user_id' => $decidedBy,
+                    ':decided_at'         => $decidedAtUtc->format('Y-m-d H:i:s'),
+                    ':id'                 => $approvalId,
+                ]);
+            } catch (\Throwable) {
+                $stmt = $this->pdo->prepare("
+                    UPDATE `ticket_approvals`
+                    SET `status` = :status,
+                        `comment` = :comment,
+                        `approver_id` = :approver_id,
+                        `decided_at` = :decided_at
+                    WHERE `id` = :id
+                ");
+                $stmt->execute([
+                    ':status'      => $status->value,
+                    ':comment'     => $comment,
+                    ':approver_id' => $approverId,
+                    ':decided_at'  => $decidedAtUtc->format('Y-m-d H:i:s'),
+                    ':id'          => $approvalId,
+                ]);
+            }
         }
     }
 

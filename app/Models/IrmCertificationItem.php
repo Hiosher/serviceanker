@@ -37,6 +37,7 @@ final readonly class IrmCertificationItem
         public ?string $targetAccountName = null,
         public ?int $entitlementId = null,
         public ?int $regularizedUserEntitlementId = null,
+        public bool $isOverride = false,
     ) {}
 
     /**
@@ -105,6 +106,7 @@ final readonly class IrmCertificationItem
             targetAccountName: isset($data['target_account_name']) && $data['target_account_name'] !== null ? (string) $data['target_account_name'] : null,
             entitlementId: isset($data['entitlement_id']) && $data['entitlement_id'] !== null ? (int) $data['entitlement_id'] : null,
             regularizedUserEntitlementId: isset($data['regularized_user_entitlement_id']) && $data['regularized_user_entitlement_id'] !== null ? (int) $data['regularized_user_entitlement_id'] : null,
+            isOverride: !empty($data['is_override']),
         );
     }
 }

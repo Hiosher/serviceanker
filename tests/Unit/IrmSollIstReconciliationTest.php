@@ -709,8 +709,8 @@ final class IrmSollIstReconciliationTest
             public function findCertificationItemById(int $itemId): ?IrmCertificationItem {
                 return $this->item;
             }
-            public function decideCertificationItem(int $itemId, IrmDecision $decision, ?string $comment, int $decidedByUserId, DateTimeImmutable $decidedAt): void {
-                $this->decided[$itemId] = ['decision' => $decision, 'comment' => $comment];
+            public function decideCertificationItem(int $itemId, IrmDecision $decision, ?string $comment, int $decidedByUserId, DateTimeImmutable $decidedAt, bool $isOverride = false): void {
+                $this->decided[$itemId] = ['decision' => $decision, 'comment' => $comment, 'is_override' => $isOverride];
             }
             public function findUserEntitlementById(int $id): ?IrmUserEntitlement { return null; }
             public function checkAndUpdateCampaignCompletion(int $campaignId): void {}
@@ -819,11 +819,12 @@ final class IrmSollIstReconciliationTest
             public function findCertificationItemById(int $itemId): ?IrmCertificationItem {
                 return $this->item;
             }
-            public function regularizeCertificationItem(int $itemId, int $regularizedUserEntitlementId, int $decidedByUserId, DateTimeImmutable $decidedAt, ?string $comment = null): void {
+            public function regularizeCertificationItem(int $itemId, int $regularizedUserEntitlementId, int $decidedByUserId, DateTimeImmutable $decidedAt, ?string $comment = null, bool $isOverride = false): void {
                 $this->regs[$itemId] = [
-                    'ue_id'   => $regularizedUserEntitlementId,
-                    'user_id' => $decidedByUserId,
-                    'comment' => $comment,
+                    'ue_id'       => $regularizedUserEntitlementId,
+                    'user_id'     => $decidedByUserId,
+                    'comment'     => $comment,
+                    'is_override' => $isOverride,
                 ];
             }
             public function checkAndUpdateCampaignCompletion(int $campaignId): void {}

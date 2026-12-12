@@ -28,9 +28,10 @@ use Throwable;
  */
 final class DatabaseSeeder
 {
-    /** @var list<string> Berechtigungen mit gehärtetem Vier-Augen-Prinzip-Standard (049, 067, 069) */
+    /** @var list<string> Berechtigungen mit gehärtetem Vier-Augen-Prinzip-Standard (049, 067, 069, 075) */
     private const DUAL_CONTROL_DEFAULT_PERMISSIONS = [
         'audit.view_ip',
+        'approval.override',
         'user.manage',
         'role.manage',
         'system.settings',
@@ -42,6 +43,11 @@ final class DatabaseSeeder
         'webhook.manage',
         'cmdb.external.manage',
         'system.modules.manage',
+    ];
+
+    /** @var list<string> Opt-in-4AP-Berechtigungen, die ab Werk keiner Standardrolle (auch nicht admin) zugewiesen werden (F-079) */
+    private const OPT_IN_ONLY_PERMISSIONS = [
+        'approval.override',
     ];
 
     /**
@@ -256,6 +262,7 @@ final class DatabaseSeeder
                 ['slug' => 'ticket.link_master',     'module' => 'ticket', 'description' => 'Incidents zu Master/Child-Tickets bündeln'],
                 // Approval-Modul
                 ['slug' => 'approval.decide',        'module' => 'approval', 'description' => 'Service Requests und Changes genehmigen oder ablehnen'],
+                ['slug' => 'approval.override',      'module' => 'approval', 'description' => 'Übergeordnete Freigabe und Entscheidung fremder Genehmigungen, Prüf-Gates und Rezertifizierungen mit Pflichtbegründung (Vier-Augen-Prinzip)'],
                 // CMDB & Knowledge Base
                 ['slug' => 'cmdb.view',              'module' => 'cmdb',   'description' => 'Configuration Items (Assets) und Abhängigkeiten einsehen'],
                 ['slug' => 'cmdb.manage',            'module' => 'cmdb',   'description' => 'Configuration Items anlegen und bearbeiten'],
@@ -433,13 +440,16 @@ final class DatabaseSeeder
                 $stats['permissions']++;
             }
 
-            // 4AP-Standardflags für neu angelegte kritische Rechte (z. B. user.manage, system.settings) setzen,
-            // ohne bewusste spätere 4AP-Aufhebungen auf Bestandsinstanzen zu überschreiben.
-            $newlyInsertedDualControl = array_values(array_intersect($newlyInsertedPerms, self::DUAL_CONTROL_DEFAULT_PERMISSIONS));
-            if ($newlyInsertedDualControl !== []) {
+            // 4AP-Standardflags für neu angelegte kritische Rechte setzen sowie unveränderbare
+            // Pflicht-4AP-Rechte (`audit.view_ip`, `approval.override`) stets absichern.
+            $alwaysDualControl = array_values(array_unique(array_merge(
+                array_intersect($newlyInsertedPerms, self::DUAL_CONTROL_DEFAULT_PERMISSIONS),
+                ['audit.view_ip', 'approval.override']
+            )));
+            if ($alwaysDualControl !== []) {
                 try {
                     $stmtSetDc = $pdo->prepare("UPDATE `permissions` SET `requires_dual_control` = 1 WHERE `slug` = :slug");
-                    foreach ($newlyInsertedDualControl as $dcSlug) {
+                    foreach ($alwaysDualControl as $dcSlug) {
                         $stmtSetDc->execute([':slug' => $dcSlug]);
                     }
                 } catch (Throwable) {
@@ -544,9 +554,11 @@ final class DatabaseSeeder
                 'asset_manager' => [
                     'cmdb.view', 'cmdb.manage', 'cmdb.api_ingest', 'deflection.use',
                 ],
-                'admin' => \App\Core\DemoMode::isEnabled()
-                    ? array_values(array_diff(array_keys($permMap), \App\Core\DemoMode::forbiddenPermissions()))
-                    : array_keys($permMap),
+                'admin' => array_values(array_diff(
+                    array_keys($permMap),
+                    self::OPT_IN_ONLY_PERMISSIONS,
+                    \App\Core\DemoMode::isEnabled() ? \App\Core\DemoMode::forbiddenPermissions() : []
+                )),
             ];
 
             $stmtCheckRp = $pdo->prepare("SELECT 1 FROM `role_permissions` WHERE `role_id` = :role_id AND `permission_id` = :permission_id LIMIT 1");
@@ -4638,6 +4650,7 @@ final class DatabaseSeeder
             'ticket.assign'                     => 'Assign tickets to agents or support groups',
             'ticket.link_master'                => 'Bundle incidents into master/child tickets',
             'approval.decide'                   => 'Approve or reject service requests and changes',
+            'approval.override'                 => 'Override and decide foreign approvals, procurement gates, and access reviews with mandatory justification (dual control)',
             'cmdb.view'                         => 'View configuration items (assets) and relationships',
             'cmdb.manage'                       => 'Create and edit configuration items',
             'kb.view'                           => 'Read knowledge base articles',

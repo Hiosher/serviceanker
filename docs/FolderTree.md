@@ -979,6 +979,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 072_add_internationalization_support.sql
 │   │   ├── 073_add_user_ui_preferences.sql
 │   │   ├── 074_add_ticket_collaboration_and_adhoc_approvals.sql
+│   │   ├── 075_harden_approval_authorization_and_override.sql
 │   │   ├── mysql/
 │   │   │   ├── 001_init_core_rbac_audit.sql
 │   │   │   ├── 002_create_tickets_and_comments.sql
@@ -1052,7 +1053,8 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── 071_add_procurement_email_communication.sql
 │   │   │   ├── 072_add_internationalization_support.sql
 │   │   │   ├── 073_add_user_ui_preferences.sql
-│   │   │   └── 074_add_ticket_collaboration_and_adhoc_approvals.sql
+│   │   │   ├── 074_add_ticket_collaboration_and_adhoc_approvals.sql
+│   │   │   └── 075_harden_approval_authorization_and_override.sql
 │   │   ├── pgsql/
 │   │   │   ├── 001_init_core_rbac_audit.sql
 │   │   │   ├── 002_create_tickets_and_comments.sql
@@ -1126,7 +1128,8 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── 071_add_procurement_email_communication.sql
 │   │   │   ├── 072_add_internationalization_support.sql
 │   │   │   ├── 073_add_user_ui_preferences.sql
-│   │   │   └── 074_add_ticket_collaboration_and_adhoc_approvals.sql
+│   │   │   ├── 074_add_ticket_collaboration_and_adhoc_approvals.sql
+│   │   │   └── 075_harden_approval_authorization_and_override.sql
 │   │   └── sqlsrv/
 │   │       ├── 001_init_core_rbac_audit.sql
 │   │       ├── 002_create_tickets_and_comments.sql
@@ -1200,7 +1203,8 @@ serviceanker/                       # Repository-Root
 │   │       ├── 071_add_procurement_email_communication.sql
 │   │       ├── 072_add_internationalization_support.sql
 │   │       ├── 073_add_user_ui_preferences.sql
-│   │       └── 074_add_ticket_collaboration_and_adhoc_approvals.sql
+│   │       ├── 074_add_ticket_collaboration_and_adhoc_approvals.sql
+│   │       └── 075_harden_approval_authorization_and_override.sql
 │   └── seeds/                              # Initiale Stammdaten & Entwicklungs-Testdaten
 │       ├── .gitkeep
 │       ├── DatabaseSeeder.php
@@ -1344,6 +1348,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 076-ticket-list-ergonomics-column-filters-and-customization.md
 │   │   ├── 077-ticket-collaboration-and-adhoc-approvals.md
 │   │   ├── 078-ticket-detail-ergonomics-sticky-sidebar-and-footer.md
+│   │   ├── 079-approval-authorization-hardening-and-override-dual-control.md
 │   │   └── _template.md
 │   ├── FolderTree.md                       # Automatisierte Projekt- und Verzeichnisstruktur
 │   ├── gui_guidelines.md                   # GUI Design- & Gestaltungsrichtlinien
@@ -1533,6 +1538,7 @@ serviceanker/                       # Repository-Root
 │       ├── AppProcurementRestartTest.php
 │       ├── AppProcurementServiceTest.php
 │       ├── AppProcurementTestDocumentationTest.php
+│       ├── ApprovalAuthorizationHardeningTest.php
 │       ├── AppVersionAndDocHeaderTest.php
 │       ├── AuditViewIpAndDualControlTest.php
 │       ├── BareMetalSetupServiceTest.php

@@ -630,18 +630,18 @@ $isTerminalRejected = in_array($procurement->status, [\App\Enums\ProcurementStat
                 <?php
                 $isRequesterForGate = $procurement->requesterUserId === ($currentUserId ?? 0);
                 if (isset($gateAuthMap) && is_array($gateAuthMap) && array_key_exists($gate->id, $gateAuthMap)) {
-                    $isAssignedToGate = (bool) $gateAuthMap[$gate->id] || !empty($canDecideGates);
+                    $isAssignedToGate = (bool) $gateAuthMap[$gate->id];
                 } else {
-                    $isAssignedToGate = !empty($canDecideGates)
-                        || ($gate->assigneeType === 'user' && (int) $gate->assigneeValue === ($currentUserId ?? 0))
+                    $isAssignedToGate = ($gate->assigneeType === 'user' && (int) $gate->assigneeValue === ($currentUserId ?? 0))
                         || ($gate->assigneeType === 'requester' && ((int) $gate->assigneeValue === ($currentUserId ?? 0) || $isRequesterForGate))
-                        || ($gate->assigneeType === 'role' && ($gate->assigneeValue === ($roleSlug ?? '') || ($roleSlug ?? '') === 'admin'))
+                        || ($gate->assigneeType === 'role' && $gate->assigneeValue === ($roleSlug ?? ''))
                         || ($gate->assigneeType === 'service_center' && in_array((int) $gate->assigneeValue, $userServiceCenterIds ?? [], true))
                         || ($gate->assigneeType === 'position' && in_array((int) $gate->assigneeValue, $userPositionIds ?? [], true));
                 }
+                $isOverrideForGate   = !$isAssignedToGate && !empty(($gateOverrideMap ?? [])[$gate->id]);
 
-                $canDecideThisGate   = $isAssignedToGate;
-                $canVoteThisGate     = $isAssignedToGate;
+                $canDecideThisGate   = $isAssignedToGate || $isOverrideForGate;
+                $canVoteThisGate     = $canDecideThisGate;
                 $canReassignThisGate = $isAssignedToGate || !empty($canAssignAnyGate);
 
                 $gateCardMod = match ($gate->status) {
@@ -683,6 +683,9 @@ $isTerminalRejected = in_array($procurement->status, [\App\Enums\ProcurementStat
                                     </span>
                                 <?php elseif ($gate->slaTargetMinutes): ?>
                                     <span class="badge badge-neutral"><?= _e('procurement.show.gate_sla_target_minutes', ['minutes' => $gate->slaTargetMinutes]) ?></span>
+                                <?php endif; ?>
+                                <?php if ($gate->isOverride): ?>
+                                    <span class="badge badge-warning"><?= svg_icon('shield') ?> <?= _e('procurement.show.override_badge') ?></span>
                                 <?php endif; ?>
                                 <?php if ($gate->aiAssisted): ?>
                                     <span class="badge badge-info"><?= _e('procurement.show.gate_ai_assisted') ?></span>
@@ -784,7 +787,7 @@ $isTerminalRejected = in_array($procurement->status, [\App\Enums\ProcurementStat
                                 <?php foreach ($gateVotes as $gv): ?>
                                     <li>
                                         <strong><?= e($gv->voterName ?? __('procurement.common.user_fallback', ['id' => $gv->userId])) ?></strong>
-                                        <?php if ($gv->onBehalfOfName): ?><span class="text-muted"><?= _e('procurement.show.vote_on_behalf', ['name' => $gv->onBehalfOfName]) ?></span><?php endif; ?>:
+                                        <?php if ($gv->isOverride): ?><span class="badge badge-warning"><?= _e('procurement.show.override_badge') ?></span><?php elseif ($gv->onBehalfOfName): ?><span class="text-muted"><?= _e('procurement.show.vote_on_behalf', ['name' => $gv->onBehalfOfName]) ?></span><?php endif; ?>:
                                         <span class="badge <?= $gv->isApproval() ? 'badge-success' : 'badge-danger' ?>"><?= e($gv->voteStatus->label()) ?></span>
                                         <span class="text-muted text-mono">(<?= e(format_datetime($gv->createdAt)) ?>)</span>
                                         <?= $gv->decisionComment ? ' – <em>' . e($gv->decisionComment) . '</em>' : '' ?>
@@ -809,6 +812,13 @@ $isTerminalRejected = in_array($procurement->status, [\App\Enums\ProcurementStat
                             <em><?= _e('procurement.show.gate_skipped_notice') ?></em>
                         </p>
                     <?php elseif ($canDecideThisGate && $gate->isActionable() && !$procurement->status->isTerminal()): ?>
+                        <?php if ($isOverrideForGate): ?>
+                            <div class="alert alert-warning mb-sm" role="status">
+                                <?= svg_icon('shield') ?>
+                                <strong><?= _e('procurement.show.override_badge') ?>:</strong>
+                                <?= _e('procurement.show.override_notice') ?>
+                            </div>
+                        <?php endif; ?>
                         <form method="post" action="/app-procurement/<?= e((string) $procurement->id) ?>/gates/<?= e((string) $gate->id) ?>/decide" class="mt-2">
                             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                             <input type="hidden" name="ai_assisted" id="ai_assisted_<?= e((string) $gate->id) ?>" value="<?= $gate->aiAssisted ? '1' : '0' ?>">
@@ -886,12 +896,12 @@ $isTerminalRejected = in_array($procurement->status, [\App\Enums\ProcurementStat
                                               placeholder="<?= _e('procurement.show.gate_field_conditions_ph') ?>"><?= e($gate->conditionsText ?? '') ?></textarea>
                                 </div>
                                 <div class="form-group">
-                                    <label for="gcomm_<?= e((string) $gate->id) ?>"><?= _e('procurement.show.gate_field_comment') ?></label>
+                                    <label for="gcomm_<?= e((string) $gate->id) ?>"><?= $isOverrideForGate ? _e('procurement.show.gate_field_comment_override') : _e('procurement.show.gate_field_comment') ?></label>
                                     <textarea id="gcomm_<?= e((string) $gate->id) ?>"
                                               name="decision_comment"
                                               class="form-control form-control-sm"
                                               rows="2"
-                                              placeholder="<?= _e('procurement.show.gate_field_comment_ph') ?>"><?= e($gate->decisionComment ?? '') ?></textarea>
+                                              placeholder="<?= _e('procurement.show.gate_field_comment_ph') ?>"<?= $isOverrideForGate ? ' required' : '' ?>><?= e($gate->decisionComment ?? '') ?></textarea>
                                 </div>
                             </div>
 
@@ -957,18 +967,20 @@ $isTerminalRejected = in_array($procurement->status, [\App\Enums\ProcurementStat
                                                         <option value="rejected"><?= _e('procurement.show.quorum_vote_rejected') ?></option>
                                                     </select>
                                                 </div>
-                                                <div class="form-group">
-                                                    <label for="vote_behalf_<?= e((string) $gate->id) ?>"><?= _e('procurement.show.quorum_field_behalf') ?></label>
-                                                    <input type="number" id="vote_behalf_<?= e((string) $gate->id) ?>" name="on_behalf_of_user_id" class="form-control form-control-sm" placeholder="<?= _e('procurement.show.quorum_field_behalf_ph') ?>">
-                                                </div>
+                                                <?php if (!$isOverrideForGate): ?>
+                                                    <div class="form-group">
+                                                        <label for="vote_behalf_<?= e((string) $gate->id) ?>"><?= _e('procurement.show.quorum_field_behalf') ?></label>
+                                                        <input type="number" id="vote_behalf_<?= e((string) $gate->id) ?>" name="on_behalf_of_user_id" class="form-control form-control-sm" placeholder="<?= _e('procurement.show.quorum_field_behalf_ph') ?>">
+                                                    </div>
+                                                <?php endif; ?>
                                             </div>
                                             <div class="form-group">
                                                 <label for="vote_cond_<?= e((string) $gate->id) ?>"><?= _e('procurement.show.quorum_field_conditions') ?></label>
                                                 <input type="text" id="vote_cond_<?= e((string) $gate->id) ?>" name="conditions_text" class="form-control form-control-sm" placeholder="<?= _e('procurement.show.quorum_field_conditions_ph') ?>">
                                             </div>
                                             <div class="form-group">
-                                                <label for="vote_reason_<?= e((string) $gate->id) ?>"><?= _e('procurement.show.quorum_field_reason') ?></label>
-                                                <input type="text" id="vote_reason_<?= e((string) $gate->id) ?>" name="reason" class="form-control form-control-sm" placeholder="<?= _e('procurement.show.quorum_field_reason_ph') ?>">
+                                                <label for="vote_reason_<?= e((string) $gate->id) ?>"><?= $isOverrideForGate ? _e('procurement.show.quorum_field_reason_override') : _e('procurement.show.quorum_field_reason') ?></label>
+                                                <input type="text" id="vote_reason_<?= e((string) $gate->id) ?>" name="reason" class="form-control form-control-sm" placeholder="<?= _e('procurement.show.quorum_field_reason_ph') ?>"<?= $isOverrideForGate ? ' required' : '' ?>>
                                             </div>
                                             <button type="submit" class="btn btn-primary btn-sm">
                                                 <?= svg_icon('check') ?> <?= _e('procurement.show.quorum_btn_submit') ?>
@@ -979,7 +991,7 @@ $isTerminalRejected = in_array($procurement->status, [\App\Enums\ProcurementStat
                             <?php endif; ?>
                         <?php endif; ?>
 
-                        <?php if (!empty($canClarify) || $isAssignedToGate): ?>
+                        <?php if ($canDecideThisGate): ?>
                             <details class="proc-accordion mt-2">
                                 <summary>
                                     <span style="display: inline-flex; align-items: center; gap: 0.4rem;">

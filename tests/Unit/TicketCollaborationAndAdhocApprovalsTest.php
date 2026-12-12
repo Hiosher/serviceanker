@@ -1598,7 +1598,7 @@ final class TicketCollaborationAndAdhocApprovalsTest
                 }
                 return false;
             }
-            public function insertApprovalVote(int $approvalId, int $voterUserId, ApprovalStatus $decision, ?string $comment, bool $isDeputyDecision, ?string $deputyType, DateTimeImmutable $decidedAtUtc): int {
+            public function insertApprovalVote(int $approvalId, int $voterUserId, ApprovalStatus $decision, ?string $comment, bool $isDeputyDecision, ?string $deputyType, DateTimeImmutable $decidedAtUtc, bool $isOverride = false): int {
                 $id = ++$this->s->nextId;
                 $this->s->votes[$approvalId][] = new TicketApprovalVote(
                     id: $id,
@@ -1610,6 +1610,7 @@ final class TicketCollaborationAndAdhocApprovalsTest
                     isDeputyDecision: $isDeputyDecision,
                     deputyType: $deputyType,
                     decidedAt: $decidedAtUtc,
+                    isOverride: $isOverride,
                 );
                 return $id;
             }
@@ -1621,7 +1622,7 @@ final class TicketCollaborationAndAdhocApprovalsTest
                 }
                 return false;
             }
-            public function updateApprovalDecision(int $approvalId, ApprovalStatus $status, ?string $comment, int $approverId, DateTimeImmutable $decidedAtUtc, ?int $decidedByUserId = null): void {
+            public function updateApprovalDecision(int $approvalId, ApprovalStatus $status, ?string $comment, ?int $approverId, DateTimeImmutable $decidedAtUtc, ?int $decidedByUserId = null, bool $isOverride = false): void {
                 $a = $this->s->approvals[$approvalId];
                 $this->s->approvals[$approvalId] = new TicketApproval(
                     id: $a->id, ticketId: $a->ticketId, stepNumber: $a->stepNumber,
@@ -1635,6 +1636,7 @@ final class TicketCollaborationAndAdhocApprovalsTest
                     requestedByUserId: $a->requestedByUserId, requestedByName: $a->requestedByName,
                     requiredApprovalsCount: $a->requiredApprovalsCount, approvedVotesCount: $a->approvedVotesCount,
                     votes: $this->s->votes[$approvalId] ?? [], confidentialAcknowledged: $a->confidentialAcknowledged,
+                    isOverride: $isOverride,
                 );
             }
             public function cancelApproval(int $approvalId, int $cancelledByUserId, string $reason, DateTimeImmutable $cancelledAtUtc): void {

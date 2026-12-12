@@ -622,10 +622,19 @@ final readonly class TicketController
         }
 
         $decidableApprovalIds = [];
+        $regularDecidableApprovalIds = [];
+        $overrideApprovalIds = [];
         $currentUserRoleSlug = (string) Session::get('role_slug', 'requester');
         foreach ($approvals as $appr) {
-            if ($appr->status === ApprovalStatus::PENDING && $this->approvalService->canUserDecideApproval($appr, $userId, $currentUserRoleSlug)) {
+            if ($appr->status !== ApprovalStatus::PENDING) {
+                continue;
+            }
+            if ($this->approvalService->canUserDecideApprovalRegular($appr, $userId, $currentUserRoleSlug)) {
                 $decidableApprovalIds[$appr->id] = true;
+                $regularDecidableApprovalIds[$appr->id] = true;
+            } elseif ($this->approvalService->canUserOverrideApproval($appr, $userId)) {
+                $decidableApprovalIds[$appr->id] = true;
+                $overrideApprovalIds[$appr->id] = true;
             }
         }
 
@@ -749,8 +758,10 @@ final readonly class TicketController
             'slaPauses'                  => $details['slaPauses'],
             'subtasks'                   => $details['subtasks'],
             'assignableStaff'            => $assignableStaff,
-            'approvals'                  => $approvals,
-            'decidableApprovalIds'       => $decidableApprovalIds,
+            'approvals'                   => $approvals,
+            'decidableApprovalIds'        => $decidableApprovalIds,
+            'regularDecidableApprovalIds' => $regularDecidableApprovalIds,
+            'overrideApprovalIds'         => $overrideApprovalIds,
             'workflowSteps'              => $workflowSteps,
             'isWorkflowBlocked'          => $isWorkflowBlocked,
             'childTickets'               => $childTickets,

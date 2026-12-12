@@ -747,9 +747,10 @@ PHP;
                 int $approvalId,
                 ApprovalStatus $status,
                 ?string $comment,
-                int $approverId,
+                ?int $approverId,
                 DateTimeImmutable $decidedAtUtc,
                 ?int $decidedByUserId = null,
+                bool $isOverride = false,
             ): void {
                 $this->decisionsRef[$approvalId] = [
                     'status'             => $status,
@@ -757,6 +758,7 @@ PHP;
                     'approver_id'        => $approverId,
                     'decided_at_utc'     => $decidedAtUtc,
                     'decided_by_user_id' => $decidedByUserId,
+                    'is_override'        => $isOverride,
                 ];
                 if (isset($this->insertedRef[$approvalId])) {
                     $this->insertedRef[$approvalId]['status'] = $status;
@@ -978,9 +980,10 @@ PHP;
                 int $approvalId,
                 ApprovalStatus $status,
                 ?string $comment,
-                int $approverId,
+                ?int $approverId,
                 DateTimeImmutable $decidedAtUtc,
                 ?int $decidedByUserId = null,
+                bool $isOverride = false,
             ): void {
                 $this->decisions[$approvalId] = [
                     'status'   => $status,

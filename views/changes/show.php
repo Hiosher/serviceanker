@@ -331,6 +331,11 @@ use App\Enums\UserRole;
                         <span class="badge <?= $appr->status === ApprovalStatus::APPROVED ? 'badge-success' : ($appr->status === ApprovalStatus::REJECTED ? 'badge-danger' : 'badge-warning') ?>">
                             <?= e($appr->status->label()) ?>
                         </span>
+                        <?php if ($appr->isOverride): ?>
+                            <span class="badge badge-warning">
+                                <?= svg_icon('shield') ?> <?= _e('changes.show.approval_override_badge') ?>
+                            </span>
+                        <?php endif; ?>
                     </div>
                     <div class="text-muted text-sm">
                         <?= _e('changes.show.approver_responsible', ['approver' => $approverLabel]) ?>
@@ -346,12 +351,20 @@ use App\Enums\UserRole;
                     <?php endif; ?>
 
                     <?php if ($appr->status === ApprovalStatus::PENDING && in_array($appr->id, $decidableApprovalIds, true)): ?>
+                        <?php $isThisChangeOverride = !empty(($overrideApprovalIds ?? [])[$appr->id]); ?>
+                        <?php if ($isThisChangeOverride): ?>
+                            <div class="alert alert-warning mt-sm" role="status">
+                                <?= svg_icon('shield') ?>
+                                <strong><?= _e('changes.show.approval_override_badge') ?>:</strong>
+                                <?= _e('changes.show.approval_override_notice') ?>
+                            </div>
+                        <?php endif; ?>
                         <form method="post" action="/changes/<?= e($change->id) ?>/approvals/decide" class="mt-sm">
                             <?= \App\Core\Csrf::tokenField() ?>
                             <input type="hidden" name="approval_id" value="<?= e($appr->id) ?>">
                             <div class="form-group">
-                                <label for="appr_comment_<?= e($appr->id) ?>"><?= _e('changes.show.field_approval_comment') ?></label>
-                                <textarea id="appr_comment_<?= e($appr->id) ?>" name="comment" class="form-control form-control-sm" rows="2"></textarea>
+                                <label for="appr_comment_<?= e($appr->id) ?>"><?= $isThisChangeOverride ? _e('changes.show.field_approval_comment_override') : _e('changes.show.field_approval_comment') ?></label>
+                                <textarea id="appr_comment_<?= e($appr->id) ?>" name="comment" class="form-control form-control-sm" rows="2"<?= $isThisChangeOverride ? ' required' : '' ?>></textarea>
                             </div>
                             <div class="action-group">
                                 <button type="submit" name="decision" value="approved" class="btn btn-secondary btn-sm"><?= _e('changes.show.btn_approve') ?></button>

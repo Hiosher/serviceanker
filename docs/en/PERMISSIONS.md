@@ -2,7 +2,7 @@
 
 > **Version:** 1.2.0  
 > **Target Audience:** System Administrators, Security Officers, Auditors (Revisors) & Developers  
-> **Scope:** RBAC permission model (136 active permissions across 22 functional modules, 7 ITIL base types & dual-control governance)  
+> **Scope:** RBAC permission model (139 active permissions across 22 functional modules, 7 ITIL base types & dual-control governance)  
 > **Related Documents:** [Complete Technical Documentation](TECHNICAL_DOCUMENTATION.md) · [Administrator Manual](ADMIN_MANUAL.md) · [User Manual](USER_MANUAL.md) · [Security & Hardening Guide](hardening.md)
 
 ---
@@ -15,7 +15,7 @@
    - [1.3 Security Invariants & Governance Safeguards](#13-security-invariants--governance-safeguards)
 2. [The 7 ITIL Base Types (`UserRole`) & Standard System Roles](#2-the-7-itil-base-types-userrole--standard-system-roles)
 3. [Overview of the 22 Permission Modules](#3-overview-of-the-22-permission-modules)
-4. [Detailed Reference of All 136 Permissions by Module](#4-detailed-reference-of-all-136-permissions-by-module)
+4. [Detailed Reference of All 139 Permissions by Module](#4-detailed-reference-of-all-139-permissions-by-module)
    - [4.1 Module `ticket` – Tickets (Incidents, Requests & Processing)](#41-module-ticket--tickets-incidents-requests--processing)
    - [4.2 Module `approval` – Approvals (Service Requests & CAB)](#42-module-approval--approvals-service-requests--cab)
    - [4.3 Module `sla` – Deadlines, Service Levels & Priority Override](#43-module-sla--deadlines-service-levels--priority-override)
@@ -89,8 +89,8 @@ Permissions are enforced across four coordinated layers:
    Every role with base type `UserRole::REVISOR` (`isReadOnly() === true`) is rejected at the application layer in [`RbacMiddleware`](../../app/Middleware/RbacMiddleware.php) with `HTTP 403 Forbidden` for all state-changing HTTP methods (`POST`, `PUT`, `PATCH`, `DELETE`), with `POST /logout` (plus permitted employee self-service/approval paths as governed by `RevisorReadOnlyMiddleware`) as the sole technical exception. An auditor can never inadvertently receive operational IT write privileges via the permission matrix.
 2. **Non-Revocable Core Permissions (`Lockout Protection`):**  
    The three core permissions **`user.manage`**, **`role.manage`**, and **`system.settings`** (`RoleService::CORE_ADMIN_PERMISSIONS`) can never be stripped from the `admin` system role—neither through the WebGUI nor via crafted POST requests. In addition, [`UserService`](../../app/Services/UserService.php) prevents the last active administrator account from being deactivated or reassigned to a non-admin role.
-3. **Technical Four-Eyes Principle (`Dual Control`):**  
-   Highly sensitive permissions such as **`audit.view_ip`** as well as security-critical administrative permissions (`user.manage`, `role.manage`, `system.settings`, `auth_security.manage`, `ldap.manage`, `scim.manage`, `admin.database.manage`, `mail_account.manage`, `webhook.manage`, `cmdb.external.manage`, `system.modules.manage`) are protected by Dual Control by default (`requires_dual_control = 1`). Granting them in the permission matrix (`/admin/roles/{id}/permissions`) or removing the Dual-Control flag under `/admin/roles/dual-control` generates an approval request in `permission_grant_requests` (`status = 'pending'`). Only when a **second, distinct administrator** (`reviewer_user_id !== requested_by_user_id`) reviews and approves the request under `/admin/roles` does the change take effect. Likewise, **`system.modules.manage`** enforces Technical Dual Control when enabling or disabling system modules.
+3. **Technical Four-Eyes Principle (`Dual Control`) & Strict Permissions (`STRICT_PERMISSIONS`):**  
+   Highly sensitive permissions such as **`audit.view_ip`** and **`approval.override`** (both permanently anchored in `RoleService::DUAL_CONTROL_PERMISSIONS` and `Session::STRICT_PERMISSIONS` without admin wildcard) as well as security-critical administrative permissions (`user.manage`, `role.manage`, `system.settings`, `auth_security.manage`, `ldap.manage`, `scim.manage`, `admin.database.manage`, `mail_account.manage`, `webhook.manage`, `cmdb.external.manage`, `system.modules.manage`) are protected by Dual Control by default (`requires_dual_control = 1`). Granting them in the permission matrix (`/admin/roles/{id}/permissions`) or removing the Dual-Control flag under `/admin/roles/dual-control` generates an approval request in `permission_grant_requests` (`status = 'pending'`). Only when a **second, distinct administrator** (`reviewer_user_id !== requested_by_user_id` and `reviewer_user_id !== target_user_id`) reviews and approves the request under `/admin/roles` does the change take effect. Removing Dual Control from `audit.view_ip` or `approval.override` is permanently blocked; `approval.override` is assigned to **no** role by default (not even `admin`). Likewise, **`system.modules.manage`** enforces Technical Dual Control when enabling or disabling system modules.
 
 ---
 
@@ -112,12 +112,12 @@ Every role in ServiceAnker is grounded in one of the 7 ITIL base types defined i
 
 ## 3. Overview of the 22 Permission Modules
 
-In the database (`permissions.module`) and the visual permission matrix (`/admin/roles/{id}/permissions`), the **136 permissions** are organized into the following **22 functional modules**:
+In the database (`permissions.module`) and the visual permission matrix (`/admin/roles/{id}/permissions`), the **139 permissions** are organized into the following **22 functional modules**:
 
 | No. | Module Key (`module`) | Display Name in Permission Matrix | Permission Count | Coupled System Module (`SystemModule`) | Brief Description of Functional Area |
 | :---: | :--- | :--- | :---: | :--- | :--- |
-| **1** | `ticket` | Tickets (Incidents, Requests, Changes) | **10** | `ticketing` | Creating, viewing, working, assigning, linking, transferring, and replying to tickets. |
-| **2** | `approval` | Approvals | **1** | `ticketing` | Business and financial approval or rejection of Service Requests and Changes. |
+| **1** | `ticket` | Tickets (Incidents, Requests, Changes) | **12** | `ticketing` | Creating, viewing, working, assigning, linking, collaborating, ad-hoc approvals, transferring, and replying to tickets. |
+| **2** | `approval` | Approvals | **2** | `ticketing` | Business and financial approval or rejection of assigned workflows plus optional Dual-Control override privilege for exceptional approvals. |
 | **3** | `sla` | Deadlines & Priorities | **1** | `sla_escalation` | Manual override of calculated priorities and SLA targets with mandatory justification. |
 | **4** | `change` | Change Management (RfC & CAB) | **7** | `change_management` | Planning, submission, CAB control, editing, approval, implementation, and emergency authorization of infrastructure changes. |
 | **5** | `problem` | Problem Management & RCA | **8** | `problem_management` | Root Cause Analysis (RCA), incident grouping, workaround broadcasts, and KEDB maintenance. |
@@ -138,13 +138,13 @@ In the database (`permissions.module`) and the visual permission matrix (`/admin
 | **20** | `auth_security` | Single Sign-On & MFA | **3** | *(Core / Security)* | OIDC Single Sign-On, role-based MFA enforcement, and personal TOTP second-factor management. |
 | **21** | `contract_and_license_management` | IT Contract & License Management (SAM) | **9** | `contract_and_license_management` | Maintenance contracts, deadline monitoring, software license pools, assignments, and disposal certificates. |
 | **22** | `app_procurement` | Application Procurement & Software Onboarding | **13** | `app_procurement` | Software/SaaS procurement requests, WebGUI blueprints, specialist gates (ISO, DPO, Architecture), Go-Live transition, email workflow, and PDF dossier. |
-| **$\sum$** | **22 Modules** | **Total Active Permissions** | **136** | | |
+| **$\sum$** | **22 Modules** | **Total Active Permissions** | **139** | | |
 
 ---
 
-## 4. Detailed Reference of All 136 Permissions by Module
+## 4. Detailed Reference of All 139 Permissions by Module
 
-Below, all **136 active permissions** are documented grouped by their functional module. Each table lists the exact technical slug, official short description, specific business and technical effect (including protected routes and controller actions), and default role assignment.
+Below, all **139 active permissions** are documented grouped by their functional module. Each table lists the exact technical slug, official short description, specific business and technical effect (including protected routes and controller actions), and default role assignment.
 
 ---
 
@@ -175,7 +175,8 @@ Controls formal approval workflows within Service Requests requiring authorizati
 
 | Permission Slug | Official Short Description | Detailed Purpose & Technical Effect | Default Roles |
 | :--- | :--- | :--- | :--- |
-| **`approval.decide`** | Approve or reject Service Requests and Changes | Authorizes managers, cost center owners, department heads, and CAB members to formally **approve (`approved`)** or **reject (`rejected`)** (with mandatory rationale) pending approval requests (`ticket_approvals`) via `POST /tickets/{id}/approvals/decide`. Every decision is recorded immutably in the audit trail and automatically advances the ticket status (from `awaiting_approval` to `open` or `rejected`). | `approver`, `revisor`, `admin` |
+| **`approval.decide`** | Approve or reject Service Requests and Changes | Authorizes managers, cost center owners, department heads, and CAB members to formally **approve (`approved`)** or **reject (`rejected`)** (with mandatory rationale) pending approval requests (`ticket_approvals`) **explicitly assigned to them** (or delegated via active deputyship) via `POST /tickets/{id}/approvals/decide`. Every decision is recorded immutably in the audit trail and automatically advances the ticket status. **Important (F-079):** Neither `approval.decide` nor the `admin` role grants blanket override authority over unassigned approvals. | `approver`, `revisor`, `admin` |
+| **`approval.override`** | Decide unassigned approvals, CAB sign-offs, procurement review gates, and IRM recertifications with mandatory justification (Dual Control) | **High-Sensitivity Privilege (Opt-In, Permanently Dual-Control-Protected & `STRICT_PERMISSIONS`, F-079):** Enables explicitly authorized roles to decide pending approvals across all four domains (Tickets/Service Requests incl. ad-hoc approvals, Change Management/CAB, Application Procurement review gates, and IRM recertification campaigns) without being regularly assigned. **Mandatory Safeguards:** (1) Assigned to **no** role by default (not even `admin`), excluded from the admin wildcard; granting requires Technical Dual Control (`RoleService::DUAL_CONTROL_PERMISSIONS`), which cannot be disabled; (2) enforces a **mandatory justification** even on positive approval; (3) self-approval locks and confidential Service Center isolation remain strictly enforced (read-only auditors excluded); (4) counts as a single regular vote in multi-eye quorums; (5) never floods personal pending lists and is transparently marked via `is_override = 1`, `decision_mode = 'override'` in `audit_logs`, and a dedicated UI badge. | `–` *(Opt-In; Dual-Control grant required)* |
 
 ---
 
@@ -201,7 +202,7 @@ Controls ITIL-compliant Change Management (`F-018`, system module `change_manage
 | **`change.manage`** | Manage deployment types, Change templates, and emergency escalations | Process-owner permission (Change Manager): permits overarching governance of all changes, administration of deployment types (`/admin/change-deployment-types`), coordination of CAB reviews, and overriding phase holds during escalations. | `teamlead`, `admin` |
 | **`change.approve_emergency`** | Expedited and post-hoc approval for Emergency Patches | Specialized emergency authority for the Emergency CAB (ECAB): permits expedited approval or mandatory **retrospective approval (Post-hoc Approval)** for critical Emergency Changes that had to be deployed immediately to avert active security breaches or production outages. | `teamlead`, `approver`, `admin` |
 | **`change.edit`** | Edit Change Requests, assignments, comments, attachments, subtasks, and emails | Authorizes staff to maintain standalone Changes (`/changes/{id}`), including assignment, checklists/subtasks, file attachments, bidirectional email communication, SACM CI attributes, and optional ticket links (F-071). | `agent`, `teamlead`, `admin` |
-| **`change.approve`** | Approve and reject Change Requests in CAB and workflow approvals | Authorizes Change Advisory Board (CAB) members and business approvers to formally review and decide open change approval steps directly on `/changes/{id}` and in the Order Hub `/orders` (F-071). | `teamlead`, `approver`, `admin` |
+| **`change.approve`** | Approve and reject Change Requests in CAB and workflow approvals | Authorizes Change Advisory Board (CAB) members and business approvers to formally review and decide open change approval steps **assigned to them** (or delegated via active deputyship) on `/changes/{id}` and in the Order Hub `/orders` (F-071 / F-079). Without assignment, neither `change.approve` nor `teamlead` or `admin` permits deciding unassigned steps (except with explicitly granted Dual-Control `approval.override`). | `teamlead`, `approver`, `admin` |
 
 ---
 
@@ -472,9 +473,9 @@ Controls the module for introducing new applications and Cloud/SaaS solutions (`
 | :--- | :--- | :--- | :--- |
 | **`procurement.create`** | Submit new Application Procurement (software onboarding) requests and track own requests | Permits creating and submitting new software procurement requests (`GET/POST /app-procurement/create`), uploading vendor documentation (`POST /app-procurement/{id}/attachments`), using AI prefill during intake (`POST /api/app-procurement/ai/prefill-intake`), running live duplicate checks (`GET /api/app-procurement/duplicate-check`), and viewing/commenting on own procurement requests (`GET /app-procurement`, `GET /app-procurement/{id}`). | `requester`, `agent`, `teamlead`, `approver`, `revisor`, `admin` |
 | **`procurement.view.all`** | View all Application Procurement requests and review gates system-wide | Unlocks system-wide visibility of all in-progress and completed procurement dossiers (`GET /app-procurement`, `GET /app-procurement/{id}`) including all review gates, checklist responses, and operating conditions. **Note:** Users without this right still automatically see submitted dossiers whenever a non-skipped review gate is assigned to them via role (including Custom Roles), Service Center, IRM position, direct assignment, or active deputyship (`user_deputies`) (`AppProcurementAccessService`). | `agent`, `teamlead`, `approver`, `revisor`, `admin` |
-| **`procurement.gate.decide`** | Process and decide assigned specialist review gates (e.g., Architecture, ISO, DPO, Purchasing) | Authorizes specialist reviewers (IT Architecture, Information Security Officer/ISO, Data Protection Officer/DPO, Works Council, Purchasing, Management) to fill in assigned review gates (`POST /app-procurement/{id}/gates/{gateId}/decide`), run AI document analysis for gate checklists (`POST /api/app-procurement/{id}/gates/{gateId}/ai-prefill`, e.g., TOM or DPA evaluation), and approve, approve with mandatory conditions, send back for rework, or reject the gate. **Note:** Users directly assigned to a gate (via role, Service Center, IRM position, individual user, or active deputy) may decide their own gate and perform related clarifications, PDF exports, and delegations even without this global permission. | `agent`, `teamlead`, `approver`, `admin` |
+| **`procurement.gate.decide`** | Process and decide assigned specialist review gates (e.g., Architecture, ISO, DPO, Purchasing) | Authorizes specialist reviewers (IT Architecture, Information Security Officer/ISO, Data Protection Officer/DPO, Works Council, Purchasing, Management) to fill in **their assigned** review gates (`POST /app-procurement/{id}/gates/{gateId}/decide`), run AI document analysis for gate checklists (`POST /api/app-procurement/{id}/gates/{gateId}/ai-prefill`, e.g., TOM or DPA evaluation), and approve, approve with mandatory conditions, send back for rework, or reject the gate. **Note (F-079):** Neither `procurement.gate.decide` nor `procurement.manage` or `admin` allows deciding unassigned gates (except with explicitly granted Dual-Control `approval.override`). Users directly assigned to a gate (via role, Service Center, IRM position, individual user, or active deputy) may decide their own gate and perform related clarifications, PDF exports, and delegations even without this permission. | `agent`, `teamlead`, `approver`, `admin` |
 | **`procurement.gate.assign`** | Reassign or delegate procurement review gates to any user, role, Service Center, or IRM position | Allows authorized roles (`POST /app-procurement/{id}/gates/{gateId}/reassign`) to reallocate or delegate responsibility for any active review gate (assigned reviewers may always delegate their own gate even without this overarching permission). Every transfer is recorded immutably in the audit log (`procurement.gate.reassigned`) and dossier comments. | `teamlead`, `admin` |
-| **`procurement.manage`** | Operationally steer procurement processes, reassign gates, and manage status | Process-owner permission for Software Onboarding: grants overarching governance of all procurement dossiers, gate reassignment during escalations, and management of all specialist gates. | `teamlead`, `admin` |
+| **`procurement.manage`** | Operationally steer procurement processes, reassign gates, and manage status | Process-owner permission for Software Onboarding: grants overarching governance of procurement dossiers, gate reassignment/reopening/ad-hoc gate creation during escalations, and Go-Live transitions—does **not** authorize overriding decisions on unassigned specialist gates (F-079; requires the Dual-Control `approval.override` privilege). | `teamlead`, `admin` |
 | **`procurement.blueprint.manage`** | Manage procurement blueprints, phases, review gates, and checklists in the WebGUI Designer | Administrative permission for the visual Process & Blueprint Designer (`/admin/app-procurement/blueprints`): permits creating, editing, versioning, and enabling/disabling procurement blueprints including phases, DAG gate dependencies, quorum/Dual Control, activation conditions, and custom gate checklists. | `admin` |
 | **`procurement.gate.reopen`** | Reopen already decided review gates with justification | Allows authorized roles (`POST /app-procurement/{id}/gates/{gateId}/reopen`) to reopen a previously approved or rejected review gate back to `PENDING` with justification when new facts or risks emerge. | `teamlead`, `admin` |
 | **`procurement.gate.adhoc`** | Insert ad-hoc review gates into a procurement workflow at runtime | Allows authorized roles (`POST /app-procurement/{id}/adhoc-gate`) to dynamically inject additional review steps (e.g., Works Council, Export Control, specialized compliance) with configurable quorum requirements and DAG wiring at runtime into an active dossier. | `teamlead`, `admin` |
@@ -488,7 +489,7 @@ Controls the module for introducing new applications and Cloud/SaaS solutions (`
 
 ## 5. Complete Role-Permission Matrix (Master Overview)
 
-The following matrix shows the out-of-the-box default assignment to the ITIL system roles for all **136 active permissions** (`DatabaseSeeder` & SQL migrations).
+The following matrix shows the out-of-the-box default assignment to the ITIL system roles for all **139 active permissions** (`DatabaseSeeder` & SQL migrations).
 
 **Legend:**
 * ✅ = Assigned by default
@@ -501,6 +502,7 @@ The following matrix shows the out-of-the-box default assignment to the ITIL sys
 | :---: | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | 1 | `admin.database.manage` | `admin` | – | – | – | – | – | – | ✅ 👁️‍🗨️ |
 | 2 | `approval.decide` | `approval` | – | – | – | ✅ | ✅ | – | ✅ |
+| 2a | `approval.override` | `approval` | – | – | – | – | – | – | – 👁️‍🗨️ *(Opt-In)* |
 | 3 | `asset.dispose` | `contract_and_license_management` | – | ✅ | ✅ | – | – | – | ✅ |
 | 4 | `audit.view` | `audit` | – | – | – | – | 📖 | – | ✅ |
 | 5 | `audit.view_ip` | `audit` | – | – | – | – | – | – | ✅ 👁️‍🗨️ |
@@ -650,7 +652,7 @@ The permissions previously tracked as roadmap previews for:
 * **F-034 (SCIM 2.0 Identity Provisioning):** `scim.manage`, `scim.view` (module `scim`)
 * **F-035 (Contract Management & License Compliance / SAM):** `contract.view`, `contract.create`, `contract.edit`, `contract.delete`, `contract.manage`, `license.view`, `license.assign`, `license.manage`, `asset.dispose` (module `contract_and_license_management`)
 
-are now full parts of the active permission modules (see [Section 4](#4-detailed-reference-of-all-136-permissions-by-module)) and the role matrix (see [Section 5](#5-complete-role-permission-matrix-master-overview)).
+are now full parts of the active permission modules (see [Section 4](#4-detailed-reference-of-all-139-permissions-by-module)) and the role matrix (see [Section 5](#5-complete-role-permission-matrix-master-overview)).
 
 ### 6.2 Governance Process for Future Permissions
 Whenever new functional extensions are designed for ServiceAnker, the following **Documentation-as-Code process** applies:

@@ -22,5 +22,6 @@ final readonly class SubmitGateVoteDto
         public bool $aiAssisted = false,
         public array $aiSourceAttachmentIds = [],
         public ?int $onBehalfOfUserId = null,
+        public bool $isOverride = false,
     ) {}
 }

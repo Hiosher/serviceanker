@@ -140,7 +140,7 @@ final readonly class AppProcurementController
         $accessCtx  = $this->accessService->buildContextFromSession();
         $userId     = $accessCtx->userId;
         $roleSlug   = $accessCtx->roleSlug;
-        $canViewAll = $accessCtx->hasViewAllPermission || $accessCtx->hasGlobalGateDecidePermission;
+        $canViewAll = $accessCtx->hasViewAllPermission;
 
         $pendingCount = $this->procurementService->countPendingForUser($accessCtx);
 
@@ -737,12 +737,12 @@ final readonly class AppProcurementController
             $attachments = $this->procurementService->getAttachmentsForRequest($proc->id);
             $votes = $this->procurementService->getVotesForRequest($proc->id);
             $clarifications = $this->procurementService->getClarificationsForRequest($proc->id);
-            $canDecideGates = $accessCtx->hasGlobalGateDecidePermission;
-            $canVote        = $canDecideGates;
+            $canDecideGates = false;
+            $canVote        = false;
             $canReopen      = $accessCtx->isAdmin || Session::hasPermission('procurement.gate.reopen') || $accessCtx->hasManagePermission;
             $canAssignAnyGate = $accessCtx->isAdmin || Session::hasPermission('procurement.gate.assign') || $accessCtx->hasManagePermission;
             $canAdhoc       = $accessCtx->isAdmin || Session::hasPermission('procurement.gate.adhoc') || $accessCtx->hasManagePermission;
-            $canClarify     = $accessCtx->isAdmin || Session::hasPermission('procurement.clarification.request') || $canDecideGates;
+            $canClarify     = false;
             $canTransition  = $accessCtx->isAdmin || Session::hasPermission('procurement.transition') || $accessCtx->hasManagePermission;
             $canExportPdf   = true;
             $aiAvailable    = $this->aiAssistantService->isAiAnalysisAvailable($proc->serviceCenterId);
@@ -751,10 +751,14 @@ final readonly class AppProcurementController
             $userPositionIds      = $accessCtx->positionIds;
 
             $gateAuthMap = [];
+            $gateOverrideMap = [];
             $myActiveGates = [];
             foreach ($gates as $g) {
                 $isAuthorized = $this->accessService->isAuthorizedForGate($g, $proc, $accessCtx);
+                $isOverride   = !$isAuthorized && $this->accessService->canOverrideGate($g, $proc, $accessCtx);
                 $gateAuthMap[$g->id] = $isAuthorized;
+                $gateOverrideMap[$g->id] = $isOverride;
+                // „Mein Prüf-Fokus“ bleibt strikt auf reguläre Zuweisungen + Vertretungen begrenzt (F-079)
                 if ($isAuthorized && $g->isActionable() && !$proc->status->isTerminal() && $proc->status !== ProcurementStatus::DRAFT) {
                     $myActiveGates[] = $g;
                 }
@@ -864,6 +868,7 @@ final readonly class AppProcurementController
                 'canRestart'         => $canRestart,
                 'gates'              => $gates,
                 'gateAuthMap'        => $gateAuthMap,
+                'gateOverrideMap'    => $gateOverrideMap,
                 'gateSlaMetrics'     => $gateSlaMetrics,
                 'myActiveGates'      => $myActiveGates,
                 'comments'           => $comments,
@@ -1005,9 +1010,9 @@ final readonly class AppProcurementController
             }
 
             $actorId = (int) Session::get('user_id', 0);
-            $roleSlug = (string) Session::get('role_slug', 'requester');
             $proc = $this->procurementService->getRequestById($procId);
-            if ($actorId <= 0 || ($roleSlug !== 'admin' && !Session::hasPermission('procurement.manage') && !$this->isUserAuthorizedForGate($targetGate, $proc, $actorId, $roleSlug))) {
+            $gateAuth = $this->resolveGateDecisionAuthorization($targetGate, $proc);
+            if ($actorId <= 0 || !$gateAuth['authorized']) {
                 throw new ValidationException(Translator::trans('procurement.messages.gate_decide_forbidden'));
             }
 
@@ -1047,6 +1052,7 @@ final readonly class AppProcurementController
                 decisionComment:       $decisionComment,
                 aiAssisted:            $aiAssisted,
                 aiSourceAttachmentIds: $aiSourceIds,
+                isOverride:            $gateAuth['is_override'],
             );
 
             $this->procurementService->submitGateDecision($dto, $request->ip(), $request->userAgent());
@@ -1082,9 +1088,8 @@ final readonly class AppProcurementController
             }
 
             $actorId  = (int) Session::get('user_id', 0);
-            $roleSlug = (string) Session::get('role_slug', 'requester');
-            $proc     = $this->procurementService->getRequestById($procId);
-            if ($actorId <= 0 || ($roleSlug !== 'admin' && !Session::hasPermission('procurement.manage') && !$this->isUserAuthorizedForGate($targetGate, $proc, $actorId, $roleSlug))) {
+            $gateAuth = $this->resolveGateDecisionAuthorization($targetGate, $proc);
+            if ($actorId <= 0 || !$gateAuth['authorized']) {
                 throw new ValidationException(Translator::trans('procurement.messages.gate_vote_forbidden'));
             }
 
@@ -1109,7 +1114,8 @@ final readonly class AppProcurementController
                 decisionComment:  $reason,
                 aiAssisted:       false,
                 aiSourceAttachmentIds: [],
-                onBehalfOfUserId: $onBehalf > 0 ? $onBehalf : null,
+                onBehalfOfUserId: (!$gateAuth['is_override'] && $onBehalf > 0) ? $onBehalf : null,
+                isOverride:       $gateAuth['is_override'],
             );
 
             $this->procurementService->submitGateVote($dto, $request->ip(), $request->userAgent());
@@ -1129,13 +1135,13 @@ final readonly class AppProcurementController
             $procId   = (int) $id;
             $gId      = (int) $gateId;
             $actorId  = (int) Session::get('user_id', 0);
-            $roleSlug = (string) Session::get('role_slug', 'requester');
             $proc     = $this->procurementService->getRequestById($procId);
             $targetGate = $this->procurementService->getGateById($gId);
             if ($targetGate === null || $targetGate->procurementId !== $proc->id) {
                 throw new NotFoundException(Translator::trans('procurement.messages.gate_not_found_full'));
             }
-            if ($actorId <= 0 || ($roleSlug !== 'admin' && !Session::hasPermission('procurement.manage') && !$this->isUserAuthorizedForGate($targetGate, $proc, $actorId, $roleSlug))) {
+            $gateAuth = $this->resolveGateDecisionAuthorization($targetGate, $proc);
+            if ($actorId <= 0 || !$gateAuth['authorized']) {
                 throw new ValidationException(Translator::trans('procurement.messages.clarify_forbidden'));
             }
             $question = trim((string) $request->input('question', ''));
@@ -1722,7 +1728,8 @@ final readonly class AppProcurementController
             if ($gate === null || $gate->procurementId !== $proc->id) {
                 throw new NotFoundException(Translator::trans('procurement.messages.gate_not_found_full'));
             }
-            if ($actorId <= 0 || ($roleSlug !== 'admin' && !Session::hasPermission('procurement.manage') && !$this->isUserAuthorizedForGate($gate, $proc, $actorId, $roleSlug))) {
+            $gateAuth = $this->resolveGateDecisionAuthorization($gate, $proc);
+            if ($actorId <= 0 || !$gateAuth['authorized']) {
                 throw new ValidationException(Translator::trans('procurement.messages.test_case_edit_forbidden'));
             }
 
@@ -1785,7 +1792,8 @@ final readonly class AppProcurementController
                 throw new NotFoundException(Translator::trans('procurement.messages.test_case_not_found', ['id' => $cId]));
             }
             $gate = $this->procurementService->getGateById($tc->gateInstanceId);
-            if ($gate === null || $actorId <= 0 || ($roleSlug !== 'admin' && !Session::hasPermission('procurement.manage') && !$this->isUserAuthorizedForGate($gate, $proc, $actorId, $roleSlug))) {
+            $gateAuth = $gate !== null ? $this->resolveGateDecisionAuthorization($gate, $proc) : ['authorized' => false, 'is_override' => false];
+            if ($gate === null || $actorId <= 0 || !$gateAuth['authorized']) {
                 throw new ValidationException(Translator::trans('procurement.messages.test_case_delete_forbidden'));
             }
             $this->testService->deleteTestCase($cId, $actorId, $request->ip(), $request->userAgent(), $procId);
@@ -1822,7 +1830,8 @@ final readonly class AppProcurementController
                 throw new NotFoundException(Translator::trans('procurement.messages.test_case_not_found', ['id' => $cId]));
             }
             $gate = $this->procurementService->getGateById($tc->gateInstanceId);
-            if ($gate === null || $actorId <= 0 || ($roleSlug !== 'admin' && !Session::hasPermission('procurement.manage') && !$this->isUserAuthorizedForGate($gate, $proc, $actorId, $roleSlug))) {
+            $gateAuth = $gate !== null ? $this->resolveGateDecisionAuthorization($gate, $proc) : ['authorized' => false, 'is_override' => false];
+            if ($gate === null || $actorId <= 0 || !$gateAuth['authorized']) {
                 throw new ValidationException(Translator::trans('procurement.messages.screenshot_upload_forbidden'));
             }
             $dataUri = $request->input('data_uri');
@@ -1982,6 +1991,26 @@ final readonly class AppProcurementController
             $ctx = $this->accessService->buildContext($userId, $roleSlug, $perms);
         }
         return $this->accessService->canViewProcurement($proc, $gates, $ctx);
+    }
+
+    /**
+     * Ermittelt zentral, ob der angemeldete Benutzer für ein Prüf-Gate regulär zugewiesen
+     * oder über das 4AP-Sonderrecht `approval.override` zur Entscheidung berechtigt ist (F-079).
+     *
+     * @return array{authorized: bool, is_override: bool}
+     */
+    private function resolveGateDecisionAuthorization(
+        \App\Models\AppProcurementGateInstance $gate,
+        \App\Models\AppProcurementRequest $proc,
+    ): array {
+        $ctx = $this->accessService->buildContextFromSession();
+        if ($this->accessService->isAuthorizedForGate($gate, $proc, $ctx)) {
+            return ['authorized' => true, 'is_override' => false];
+        }
+        if ($this->accessService->canOverrideGate($gate, $proc, $ctx)) {
+            return ['authorized' => true, 'is_override' => true];
+        }
+        return ['authorized' => false, 'is_override' => false];
     }
 
     private function isUserAuthorizedForGate(

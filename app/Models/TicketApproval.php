@@ -45,6 +45,7 @@ final readonly class TicketApproval
         public ?string $cancellationReason = null,
         public ?DateTimeImmutable $cancelledAt = null,
         public bool $confidentialAcknowledged = false,
+        public bool $isOverride = false,
     ) {}
 
     public function hasUserVoted(int $userId): bool
@@ -103,6 +104,7 @@ final readonly class TicketApproval
             cancellationReason:       $this->cancellationReason,
             cancelledAt:              $this->cancelledAt,
             confidentialAcknowledged: $this->confidentialAcknowledged,
+            isOverride:               $this->isOverride,
         );
     }
 
@@ -184,6 +186,7 @@ final readonly class TicketApproval
             cancellationReason:       isset($data['cancellation_reason']) && $data['cancellation_reason'] !== null ? (string) $data['cancellation_reason'] : null,
             cancelledAt:              !empty($data['cancelled_at']) ? new DateTimeImmutable((string) $data['cancelled_at']) : null,
             confidentialAcknowledged: !empty($data['confidential_acknowledged']),
+            isOverride:               !empty($data['is_override']),
         );
     }
 }

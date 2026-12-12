@@ -180,7 +180,10 @@ return [
         'approver_cab'                  => 'CAB',
         'approver_responsible'          => 'Zuständig: {approver}',
         'approval_decided_by'           => 'Entschieden von {user} am {datetime} Uhr',
+        'approval_override_badge'       => 'Übergeordnete Freigabe (Sonderrecht)',
+        'approval_override_notice'      => 'Du entscheidest diese Stufe über das 4-Augen-Sonderrecht (approval.override). Eine Begründung ist verpflichtend und wird revisionssicher protokolliert.',
         'field_approval_comment'        => 'CAB-Protokollnotiz / Begründung (bei Ablehnung Pflicht)',
+        'field_approval_comment_override' => 'Pflichtbegründung für übergeordnete Freigabe (Sonderrecht) *',
         'btn_approve'                   => 'Genehmigen',
         'btn_reject'                    => 'Ablehnen',
 
@@ -272,6 +275,7 @@ return [
         'approval_not_found_for_change' => 'Die angeforderte Genehmigungsstufe gehört nicht zu diesem Change.',
         'approval_approved'             => 'Change-Freigabe wurde erteilt.',
         'approval_rejected'             => 'Change-Freigabe wurde abgelehnt.',
+        'override_comment_required'     => 'Für eine übergeordnete Change-Freigabe per Sonderrecht (approval.override) ist eine Begründung verpflichtend.',
         'no_permission_change'          => 'Keine Berechtigung für diesen Change.',
         'comment_saved'                 => 'Kommentar wurde gespeichert.',
         'no_permission'                 => 'Keine Berechtigung.',

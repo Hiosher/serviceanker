@@ -177,24 +177,10 @@ class AppProcurementGateRepository
         ?int $onBehalfOfUserId,
         ?string $decidedAt,
         string $updatedAt,
-        int $approvalsReceivedCount = 1
+        int $approvalsReceivedCount = 1,
+        bool $isOverride = false,
     ): void {
-        $stmt = $this->pdo->prepare(
-            'UPDATE app_procurement_gate_instances
-             SET status = :status,
-                 form_data_json = :form_data,
-                 conditions_text = :conditions,
-                 decision_comment = :comment,
-                 ai_assisted = :ai_assisted,
-                 ai_source_attachment_ids_json = :ai_sources,
-                 decided_by_user_id = :decided_by,
-                 on_behalf_of_user_id = :on_behalf,
-                 decided_at = :decided_at,
-                 approvals_received_count = :approvals_count,
-                 updated_at = :updated_at
-             WHERE id = :id'
-        );
-        $stmt->execute([
+        $params = [
             ':id'              => $id,
             ':status'          => $status->value,
             ':form_data'       => json_encode($formData, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
@@ -207,7 +193,43 @@ class AppProcurementGateRepository
             ':decided_at'      => $decidedAt,
             ':approvals_count' => $approvalsReceivedCount,
             ':updated_at'      => $updatedAt,
-        ]);
+        ];
+        try {
+            $stmt = $this->pdo->prepare(
+                'UPDATE app_procurement_gate_instances
+                 SET status = :status,
+                     form_data_json = :form_data,
+                     conditions_text = :conditions,
+                     decision_comment = :comment,
+                     ai_assisted = :ai_assisted,
+                     ai_source_attachment_ids_json = :ai_sources,
+                     decided_by_user_id = :decided_by,
+                     on_behalf_of_user_id = :on_behalf,
+                     is_override = :is_override,
+                     decided_at = :decided_at,
+                     approvals_received_count = :approvals_count,
+                     updated_at = :updated_at
+                 WHERE id = :id'
+            );
+            $stmt->execute($params + [':is_override' => $isOverride ? 1 : 0]);
+        } catch (\Throwable) {
+            $stmt = $this->pdo->prepare(
+                'UPDATE app_procurement_gate_instances
+                 SET status = :status,
+                     form_data_json = :form_data,
+                     conditions_text = :conditions,
+                     decision_comment = :comment,
+                     ai_assisted = :ai_assisted,
+                     ai_source_attachment_ids_json = :ai_sources,
+                     decided_by_user_id = :decided_by,
+                     on_behalf_of_user_id = :on_behalf,
+                     decided_at = :decided_at,
+                     approvals_received_count = :approvals_count,
+                     updated_at = :updated_at
+                 WHERE id = :id'
+            );
+            $stmt->execute($params);
+        }
     }
 
     public function updateStatus(int $id, ProcurementGateStatus $status, ?string $activatedAt, string $updatedAt): void
@@ -268,24 +290,46 @@ class AppProcurementGateRepository
         );
         $clearVotesStmt->execute([':gid' => $id]);
 
-        $stmt = $this->pdo->prepare(
-            'UPDATE app_procurement_gate_instances
-             SET status = :status,
-                 reopened_count = reopened_count + 1,
-                 reopened_at = :now_reo,
-                 reopened_by_user_id = :reo_uid,
-                 decided_at = NULL,
-                 approvals_received_count = 0,
-                 updated_at = :now_upd
-             WHERE id = :id'
-        );
-        $stmt->execute([
-            ':id'      => $id,
-            ':status'  => ProcurementGateStatus::PENDING->value,
-            ':now_reo' => $nowStr,
-            ':reo_uid' => $reopenedByUserId,
-            ':now_upd' => $nowStr,
-        ]);
+        try {
+            $stmt = $this->pdo->prepare(
+                'UPDATE app_procurement_gate_instances
+                 SET status = :status,
+                     reopened_count = reopened_count + 1,
+                     reopened_at = :now_reo,
+                     reopened_by_user_id = :reo_uid,
+                     is_override = 0,
+                     decided_at = NULL,
+                     approvals_received_count = 0,
+                     updated_at = :now_upd
+                 WHERE id = :id'
+            );
+            $stmt->execute([
+                ':id'      => $id,
+                ':status'  => ProcurementGateStatus::PENDING->value,
+                ':now_reo' => $nowStr,
+                ':reo_uid' => $reopenedByUserId,
+                ':now_upd' => $nowStr,
+            ]);
+        } catch (\Throwable) {
+            $stmt = $this->pdo->prepare(
+                'UPDATE app_procurement_gate_instances
+                 SET status = :status,
+                     reopened_count = reopened_count + 1,
+                     reopened_at = :now_reo,
+                     reopened_by_user_id = :reo_uid,
+                     decided_at = NULL,
+                     approvals_received_count = 0,
+                     updated_at = :now_upd
+                 WHERE id = :id'
+            );
+            $stmt->execute([
+                ':id'      => $id,
+                ':status'  => ProcurementGateStatus::PENDING->value,
+                ':now_reo' => $nowStr,
+                ':reo_uid' => $reopenedByUserId,
+                ':now_upd' => $nowStr,
+            ]);
+        }
     }
 
     // =========================================================================
@@ -307,17 +351,10 @@ class AppProcurementGateRepository
         array $formData,
         bool $aiAssisted,
         array $aiSourceAttachmentIds,
-        string $createdAt
+        string $createdAt,
+        bool $isOverride = false,
     ): int {
-        $stmt = $this->pdo->prepare(
-            'INSERT INTO app_procurement_gate_votes
-                (procurement_id, gate_instance_id, user_id, on_behalf_of_user_id, vote_status,
-                 conditions_text, decision_comment, form_data_json, ai_assisted,
-                 ai_source_attachment_ids_json, created_at)
-             VALUES
-                (:pid, :gid, :uid, :ob_uid, :vstatus, :cond, :comm, :form, :ai, :ai_src, :created_at)'
-        );
-        $params = [
+        $baseParams = [
             ':pid'        => $procurementId,
             ':gid'        => $gateInstanceId,
             ':uid'        => $userId,
@@ -332,23 +369,30 @@ class AppProcurementGateRepository
         ];
 
         try {
-            $stmt->execute($params);
+            $stmt = $this->pdo->prepare(
+                'INSERT INTO app_procurement_gate_votes
+                    (procurement_id, gate_instance_id, user_id, on_behalf_of_user_id, is_override, vote_status,
+                     conditions_text, decision_comment, form_data_json, ai_assisted,
+                     ai_source_attachment_ids_json, created_at)
+                 VALUES
+                    (:pid, :gid, :uid, :ob_uid, :is_override, :vstatus, :cond, :comm, :form, :ai, :ai_src, :created_at)'
+            );
+            $stmt->execute($baseParams + [':is_override' => $isOverride ? 1 : 0]);
             return (int) $this->pdo->lastInsertId();
         } catch (\PDOException $e) {
-            if ((string) $e->getCode() === '42S02' || str_contains($e->getMessage(), 'app_procurement_gate_votes') || (string) $e->getCode() === '42S22') {
+            if ((string) $e->getCode() === '42S02' || str_contains($e->getMessage(), 'app_procurement_gate_votes')) {
                 (new AppProcurementRepository($this->pdo))->ensureEnterpriseGovernanceSchema();
-                $stmt = $this->pdo->prepare(
-                    'INSERT INTO app_procurement_gate_votes
-                        (procurement_id, gate_instance_id, user_id, on_behalf_of_user_id, vote_status,
-                         conditions_text, decision_comment, form_data_json, ai_assisted,
-                         ai_source_attachment_ids_json, created_at)
-                     VALUES
-                        (:pid, :gid, :uid, :ob_uid, :vstatus, :cond, :comm, :form, :ai, :ai_src, :created_at)'
-                );
-                $stmt->execute($params);
-                return (int) $this->pdo->lastInsertId();
             }
-            throw $e;
+            $stmt = $this->pdo->prepare(
+                'INSERT INTO app_procurement_gate_votes
+                    (procurement_id, gate_instance_id, user_id, on_behalf_of_user_id, vote_status,
+                     conditions_text, decision_comment, form_data_json, ai_assisted,
+                     ai_source_attachment_ids_json, created_at)
+                 VALUES
+                    (:pid, :gid, :uid, :ob_uid, :vstatus, :cond, :comm, :form, :ai, :ai_src, :created_at)'
+            );
+            $stmt->execute($baseParams);
+            return (int) $this->pdo->lastInsertId();
         }
     }
 
@@ -633,6 +677,7 @@ class AppProcurementGateRepository
             decidedByName:          $deciderName !== '' ? $deciderName : null,
             onBehalfOfName:         $deputyName !== '' ? $deputyName : null,
             reopenedByName:         $reopenName !== '' ? $reopenName : null,
+            isOverride:             ((int) ($row['is_override'] ?? 0)) === 1,
         );
     }
 
@@ -671,6 +716,7 @@ class AppProcurementGateRepository
             createdAt:             new DateTimeImmutable((string) ($row['created_at'] ?? 'now'), $this->utc),
             voterName:             $voterName !== '' ? $voterName : null,
             onBehalfOfName:        $depName !== '' ? $depName : null,
+            isOverride:            ((int) ($row['is_override'] ?? 0)) === 1,
         );
     }
 

@@ -42,6 +42,7 @@ final class RoleService
 {
     public const DUAL_CONTROL_PERMISSIONS = [
         'audit.view_ip',
+        'approval.override',
     ];
 
     private const CORE_ADMIN_PERMISSIONS = [

@@ -38,6 +38,7 @@ return [
         'decision_reset'                          => 'Entscheidung zurückgesetzt. Der Eintrag ist wieder in Bearbeitung.',
         'decision_recorded'                       => "Entscheidung '{decision}' erfolgreich erfasst.",
         'entitlement_regularized'                 => 'Berechtigung erfolgreich als dokumentierte Ausnahme legitimiert.',
+        'override_comment_required'               => 'Für eine übergeordnete Rezertifizierungs-Entscheidung per Sonderrecht (approval.override) ist eine Begründung verpflichtend.',
 
         'entitlement_created'                     => "Berechtigung '{name}' erfolgreich angelegt.",
         'entitlement_updated'                     => "Berechtigung '{name}' erfolgreich aktualisiert.",
@@ -235,6 +236,10 @@ return [
         'deadline_label'             => 'Frist:',
         'completed_title'            => 'Rezertifizierungs-Kampagne abgeschlossen',
         'completed_desc'             => 'Alle Berechtigungsprüfungen wurden vollständig durchgeführt. Diese Kampagne ist geschlossen und revisionssicher archiviert. Nachträgliche Änderungen sind nicht mehr zulässig.',
+        'override_badge'             => 'Übergeordnete Freigabe (Sonderrecht)',
+        'override_banner_title'      => 'Übergeordnete Prüfung per Sonderrecht (approval.override)',
+        'override_banner_desc'       => 'Du bist nicht als regulärer Prüfer dieser Kampagne hinterlegt, kannst aber über dein 4-Augen-Sonderrecht entscheiden. Für jede Entscheidung ist eine Begründung verpflichtend.',
+        'override_comment_ph'        => 'Pflichtbegründung (Sonderrecht) *',
         'meta_reviewer'              => 'Prüfer:',
         'meta_snapshot'              => 'Ist-Stand-Aufnahme (Snapshot):',
         'progress_reviewed'          => '{reviewed} / {total} geprüft',

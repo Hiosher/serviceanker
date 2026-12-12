@@ -21,6 +21,7 @@ final readonly class TicketApprovalVote
         public bool $isDeputyDecision,
         public ?string $deputyType,
         public DateTimeImmutable $decidedAt,
+        public bool $isOverride = false,
     ) {}
 
     /**
@@ -45,6 +46,7 @@ final readonly class TicketApprovalVote
             isDeputyDecision: !empty($row['is_deputy_decision']),
             deputyType:       isset($row['deputy_type']) && $row['deputy_type'] !== null ? (string) $row['deputy_type'] : null,
             decidedAt:        new DateTimeImmutable((string) $row['decided_at']),
+            isOverride:       !empty($row['is_override']),
         );
     }
 }

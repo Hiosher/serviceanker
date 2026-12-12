@@ -38,6 +38,7 @@ return [
         'decision_reset'                          => 'Decision reset. The item is back in progress.',
         'decision_recorded'                       => "Decision '{decision}' recorded successfully.",
         'entitlement_regularized'                 => 'Entitlement successfully regularized as a documented exception.',
+        'override_comment_required'               => 'A justification is mandatory when deciding an access review via the override privilege (approval.override).',
 
         'entitlement_created'                     => "Entitlement '{name}' created successfully.",
         'entitlement_updated'                     => "Entitlement '{name}' updated successfully.",
@@ -235,6 +236,10 @@ return [
         'deadline_label'             => 'Deadline:',
         'completed_title'            => 'Recertification Campaign Completed',
         'completed_desc'             => 'All access reviews have been completed. This campaign is closed and archived in an audit-proof manner. Subsequent changes are no longer permitted.',
+        'override_badge'             => 'Override Decision (Privilege)',
+        'override_banner_title'      => 'Override Access Review (approval.override privilege)',
+        'override_banner_desc'       => 'You are not assigned as the regular reviewer of this campaign, but you can decide via your four-eyes override privilege. A justification is mandatory for every decision.',
+        'override_comment_ph'        => 'Mandatory justification (override) *',
         'meta_reviewer'              => 'Reviewer:',
         'meta_snapshot'              => 'Actual Snapshot:',
         'progress_reviewed'          => '{reviewed} / {total} reviewed',
