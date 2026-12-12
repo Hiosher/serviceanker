@@ -440,6 +440,16 @@ class AppProcurementRepository
             return;
         }
 
+        // DDL (`ALTER TABLE` / `CREATE TABLE`) erzwingt in MySQL/MariaDB ein implizites COMMIT
+        // und darf niemals innerhalb einer laufenden Transaktion ausgeführt werden.
+        try {
+            if ($this->pdo->inTransaction()) {
+                return;
+            }
+        } catch (\Throwable) {
+            // Bei uninitialisiertem Mock-PDO ignorieren
+        }
+
         try {
             $driver = (string) $this->pdo->getAttribute(PDO::ATTR_DRIVER_NAME);
         } catch (\Throwable) {

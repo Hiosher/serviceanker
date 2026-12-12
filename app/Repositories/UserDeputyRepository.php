@@ -169,7 +169,6 @@ class UserDeputyRepository
 
     public function insert(SaveUserDeputyDto $dto, DateTimeImmutable $nowUtc): int
     {
-        $this->ensureTableExists();
         $nowStr = $nowUtc->setTimezone($this->utc)->format('Y-m-d H:i:s');
 
         $stmt = $this->pdo->prepare("
@@ -191,7 +190,6 @@ class UserDeputyRepository
 
     public function update(int $id, SaveUserDeputyDto $dto, DateTimeImmutable $nowUtc): bool
     {
-        $this->ensureTableExists();
         $nowStr = $nowUtc->setTimezone($this->utc)->format('Y-m-d H:i:s');
 
         $stmt = $this->pdo->prepare("
@@ -218,7 +216,6 @@ class UserDeputyRepository
 
     public function setActive(int $id, int $userId, bool $isActive, DateTimeImmutable $nowUtc): bool
     {
-        $this->ensureTableExists();
         $nowStr = $nowUtc->setTimezone($this->utc)->format('Y-m-d H:i:s');
 
         $stmt = $this->pdo->prepare("
@@ -239,7 +236,6 @@ class UserDeputyRepository
 
     public function delete(int $id, ?int $userId = null): bool
     {
-        $this->ensureTableExists();
         $sql = "DELETE FROM user_deputies WHERE id = :id";
         $params = [':id' => $id];
         if ($userId !== null && $userId > 0) {
@@ -256,6 +252,11 @@ class UserDeputyRepository
     public function ensureTableExists(): void
     {
         try {
+            // DDL (`CREATE TABLE IF NOT EXISTS`) erzwingt in MySQL/MariaDB ein implizites COMMIT
+            // und würde eine laufende Service-Transaktion abbrechen (`There is no active transaction`).
+            if ($this->pdo->inTransaction()) {
+                return;
+            }
             $driver = $this->pdo->getAttribute(PDO::ATTR_DRIVER_NAME);
             if ($driver === 'sqlite') {
                 $this->pdo->exec("

@@ -30,6 +30,14 @@ class TicketCategoryRepository
         if (self::$schemaChecked) {
             return;
         }
+        // DDL (`CREATE TABLE`) erzwingt in MySQL/MariaDB ein implizites COMMIT und darf nicht in einer Transaktion laufen.
+        try {
+            if ($pdo->inTransaction()) {
+                return;
+            }
+        } catch (\Throwable) {
+            // Bei uninitialisiertem Mock-PDO ignorieren
+        }
         self::$schemaChecked = true;
 
         try {

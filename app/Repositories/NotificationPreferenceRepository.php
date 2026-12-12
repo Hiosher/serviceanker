@@ -79,7 +79,16 @@ class NotificationPreferenceRepository
     {
         try {
             $this->executeSave($userId, $preferences);
-        } catch (Throwable) {
+        } catch (Throwable $e) {
+            $inTransaction = false;
+            try {
+                $inTransaction = $this->pdo->inTransaction();
+            } catch (Throwable) {
+                // Uninitialisiertes Mock-PDO in Tests ignorieren
+            }
+            if ($inTransaction) {
+                throw $e;
+            }
             $this->ensureTableExists();
             $this->executeSave($userId, $preferences);
         }
@@ -146,6 +155,11 @@ class NotificationPreferenceRepository
     private function ensureTableExists(): void
     {
         try {
+            // DDL (`CREATE TABLE IF NOT EXISTS`) erzwingt in MySQL/MariaDB ein implizites COMMIT
+            // und darf niemals innerhalb einer laufenden Transaktion ausgeführt werden.
+            if ($this->pdo->inTransaction()) {
+                return;
+            }
             $driver = $this->pdo->getAttribute(PDO::ATTR_DRIVER_NAME);
             if ($driver === 'sqlite') {
                 $this->pdo->exec("

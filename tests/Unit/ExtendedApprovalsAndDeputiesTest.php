@@ -52,6 +52,8 @@ if (!class_exists('Tests\Unit\MockExtendedApprovalPdo')) {
         public int $beginTransactionCalls = 0;
         public int $commitCalls = 0;
         public int $rollBackCalls = 0;
+        public int $ddlExecCalls = 0;
+        public int $ddlInTransactionCalls = 0;
         public bool $inTx = false;
         public int $nextInsertId = 1;
 
@@ -68,9 +70,37 @@ if (!class_exists('Tests\Unit\MockExtendedApprovalPdo')) {
 
         public function __construct() {}
         public function beginTransaction(): bool { $this->beginTransactionCalls++; $this->inTx = true; return true; }
-        public function commit(): bool { $this->commitCalls++; $this->inTx = false; return true; }
-        public function rollBack(): bool { $this->rollBackCalls++; $this->inTx = false; return true; }
+        public function commit(): bool
+        {
+            if (!$this->inTx) {
+                throw new \PDOException('There is no active transaction');
+            }
+            $this->commitCalls++;
+            $this->inTx = false;
+            return true;
+        }
+        public function rollBack(): bool
+        {
+            if (!$this->inTx) {
+                throw new \PDOException('There is no active transaction');
+            }
+            $this->rollBackCalls++;
+            $this->inTx = false;
+            return true;
+        }
         public function inTransaction(): bool { return $this->inTx; }
+        public function exec(string $statement): int|false
+        {
+            if (preg_match('/^\s*(CREATE|ALTER|DROP)\b/i', $statement) === 1) {
+                $this->ddlExecCalls++;
+                // Simuliert das reale MySQL-/MariaDB-Verhalten: DDL erzwingt ein implizites COMMIT.
+                if ($this->inTx) {
+                    $this->ddlInTransactionCalls++;
+                    $this->inTx = false;
+                }
+            }
+            return 0;
+        }
         public function lastInsertId(?string $name = null): string { return (string) $this->nextInsertId; }
         public function getAttribute(int $attribute): mixed {
             if ($attribute === PDO::ATTR_DRIVER_NAME) {
@@ -395,6 +425,7 @@ final class ExtendedApprovalsAndDeputiesTest
         $this->testUserDeputyModelValidity();
         $this->testUserDeputyRepositoryCrud();
         $this->testUserDeputyServiceBusinessRules();
+        $this->testMysqlImplicitCommitRegressionForDeputiesAndSelfHealing();
         $this->testApprovalWorkflowStepActivationWithSources();
         $this->testApprovalWorkflowAuthorizationMatrix();
         $this->testApprovalWorkflowDecideWithDeputyLogging();
@@ -573,6 +604,89 @@ final class ExtendedApprovalsAndDeputiesTest
         $service->deleteDeputy($dep->id, 2, actorUserId: 2);
         $auditLogs3 = $auditRepo->findByFilter(new AuditLogFilterDto(entityType: 'user_deputy', entityId: $dep->id));
         $this->assertSame(3, count($auditLogs3), 'Audit log for deletion written');
+    }
+
+    private function testMysqlImplicitCommitRegressionForDeputiesAndSelfHealing(): void
+    {
+        $repo = new UserDeputyRepository($this->pdo);
+        $userRepo = new UserRepository($this->pdo);
+        $auditRepo = new AuditLogRepository($this->pdo);
+        $auditService = new AuditLoggerService($auditRepo, $this->clock);
+        $service = new UserDeputyService($repo, $userRepo, $auditService, $this->clock, $this->pdo);
+
+        $ddlBefore = $this->pdo->ddlExecCalls;
+        $ddlInTxBefore = $this->pdo->ddlInTransactionCalls;
+        $commitsBefore = $this->pdo->commitCalls;
+
+        // 1. Add, Toggle, Delete dürfen unter MySQL kein DDL ausführen und müssen atomar committen (#10)
+        $created = $service->addDeputy(
+            new SaveUserDeputyDto(userId: 2, deputyUserId: 3, validFrom: '2026-11-01', validUntil: '2026-11-30'),
+            actorUserId: 2
+        );
+        $service->toggleDeputy($created->id, 2, actorUserId: 2);
+        $service->deleteDeputy($created->id, 2, actorUserId: 2);
+
+        $this->assertSame($ddlBefore, $this->pdo->ddlExecCalls, 'No DDL executed during deputy write operations');
+        $this->assertSame($ddlInTxBefore, $this->pdo->ddlInTransactionCalls, 'Zero DDL inside active transaction');
+        $this->assertSame($commitsBefore + 3, $this->pdo->commitCalls, 'All 3 deputy transactions committed cleanly');
+        $this->assertFalse($this->pdo->inTransaction(), 'No dangling transaction after deputy operations');
+
+        // 2. Direkter Aufruf von UserDeputyRepository::ensureTableExists() in aktiver Transaktion ist ein No-Op
+        $this->pdo->beginTransaction();
+        $repo->ensureTableExists();
+        $this->assertTrue($this->pdo->inTransaction(), 'UserDeputyRepository::ensureTableExists preserves active transaction');
+        $this->assertSame($ddlInTxBefore, $this->pdo->ddlInTransactionCalls, 'ensureTableExists skipped DDL inside transaction');
+        $this->pdo->commit();
+
+        // 3. NotificationPreferenceRepository::savePreferences() führt bei Fehler in aktiver Transaktion kein DDL aus
+        $failingTxPdo = new class extends PDO {
+            public bool $inTx = false;
+            public int $ddlCalls = 0;
+
+            public function __construct() {}
+            public function beginTransaction(): bool { $this->inTx = true; return true; }
+            public function inTransaction(): bool { return $this->inTx; }
+            public function rollBack(): bool { $this->inTx = false; return true; }
+            public function getAttribute(int $attribute): mixed { return $attribute === PDO::ATTR_DRIVER_NAME ? 'mysql' : null; }
+            public function prepare(string $query, array $options = []): PDOStatement|false
+            {
+                throw new \PDOException('Simulated DB error inside transaction');
+            }
+            public function exec(string $statement): int|false
+            {
+                $this->ddlCalls++;
+                $this->inTx = false;
+                return 0;
+            }
+        };
+
+        $prefRepo = new \App\Repositories\NotificationPreferenceRepository($failingTxPdo);
+        $failingTxPdo->beginTransaction();
+        $caughtPrefError = false;
+        try {
+            $prefRepo->savePreferences(2, ['ticket.assigned' => true]);
+        } catch (\PDOException) {
+            $caughtPrefError = true;
+        }
+        $this->assertTrue($caughtPrefError, 'NotificationPreferenceRepository rethrows error inside active transaction');
+        $this->assertSame(0, $failingTxPdo->ddlCalls, 'NotificationPreferenceRepository executed no DDL inside active transaction');
+        $this->assertTrue($failingTxPdo->inTransaction(), 'Transaction remains intact for rollback in NotificationPreferenceRepository');
+        $failingTxPdo->rollBack();
+
+        // 4. AppProcurementRepository::ensureEnterpriseGovernanceSchema() führt in aktiver Transaktion kein DDL aus
+        $refProp = new \ReflectionProperty(\App\Repositories\AppProcurementRepository::class, 'enterpriseSchemaEnsured');
+        $previousEnsured = (bool) $refProp->getValue();
+        $refProp->setValue(null, false);
+        try {
+            $failingTxPdo->beginTransaction();
+            $procRepo = new \App\Repositories\AppProcurementRepository($failingTxPdo);
+            $procRepo->ensureEnterpriseGovernanceSchema();
+            $this->assertSame(0, $failingTxPdo->ddlCalls, 'AppProcurementRepository skipped DDL inside active transaction');
+            $this->assertTrue($failingTxPdo->inTransaction(), 'Transaction remains intact in AppProcurementRepository');
+            $failingTxPdo->rollBack();
+        } finally {
+            $refProp->setValue(null, $previousEnsured);
+        }
     }
 
     private function testApprovalWorkflowStepActivationWithSources(): void
