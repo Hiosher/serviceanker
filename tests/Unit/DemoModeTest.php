@@ -1144,7 +1144,7 @@ final class DemoModeTest
             $this->assertSame(1, $pdo->roles['admin']['is_system'] ?? 0, 'Nach Demo-Reset ist admin is_system=1');
             $this->assertSame('admin', $pdo->roles['admin']['base_role'] ?? '', 'Nach Demo-Reset ist admin base_role=admin');
             $this->assertSame('approver', $pdo->roles['approver']['base_role'] ?? '', 'Nach Demo-Reset ist approver base_role=approver');
-            $this->assertSame(136, count($pdo->permissions), 'Nach Demo-Reset sind alle 136 Berechtigungen vorhanden');
+            $this->assertSame(138, count($pdo->permissions), 'Nach Demo-Reset sind alle 138 Berechtigungen vorhanden');
             $this->assertSame(1, $pdo->permissions['user.manage']['requires_dual_control'] ?? 0, 'Nach Demo-Reset hat user.manage requires_dual_control=1');
             $this->assertSame(1, $pdo->permissions['system.settings']['requires_dual_control'] ?? 0, 'Nach Demo-Reset hat system.settings requires_dual_control=1');
 

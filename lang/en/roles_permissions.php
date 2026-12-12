@@ -46,6 +46,8 @@ return [
         'ticket__assign'                     => 'Assign tickets to agents or support groups',
         'ticket__link_master'                => 'Bundle incidents into master/child tickets',
         'ticket__transfer_center'            => 'Transfer tickets to another service center',
+        'ticket__collaborate'                => 'Invite additional users, groups, IRM positions, or service centers to collaborate on tickets',
+        'ticket__approval__request'          => 'Request ad-hoc approvals during ticket handling and cancel pending ad-hoc requests',
         'ticket__email__send'                => 'Compose and send emails from incidents and requests to requesters and third parties',
         'template__use'                      => 'Apply templates for incidents and service requests',
         'category__view'                     => 'View categories and service center mappings',

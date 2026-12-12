@@ -8,16 +8,21 @@ use App\Core\Response;
 use App\Core\Session;
 use App\Core\Translator;
 use App\Core\View;
+use App\DTOs\AddTicketCollaborationDto;
 use App\DTOs\AddTicketCommentDto;
 use App\DTOs\ApplyWorkaroundDto;
 use App\DTOs\AssignTicketDto;
+use App\DTOs\CancelAdhocApprovalDto;
 use App\DTOs\ChangeTicketStatusDto;
+use App\DTOs\CompleteTicketCollaborationDto;
 use App\DTOs\CreateIncidentDto;
 use App\DTOs\CreateProblemOrChangeDto;
 use App\DTOs\CreateServiceRequestDto;
 use App\DTOs\DecideApprovalDto;
 use App\DTOs\LinkMasterTicketDto;
 use App\DTOs\LinkTicketAssetDto;
+use App\DTOs\RemoveTicketCollaborationDto;
+use App\DTOs\RequestAdhocApprovalDto;
 use App\DTOs\SendTicketEmailDto;
 use App\DTOs\TicketFilterDto;
 use App\DTOs\TransferTicketServiceCenterDto;
@@ -25,10 +30,12 @@ use App\Enums\ApprovalStatus;
 use App\Enums\EmailRecipientType;
 use App\Enums\Impact;
 use App\Enums\Priority;
+use App\Enums\TicketCollaborationTargetType;
 use App\Enums\TicketStatus;
 use App\Enums\TicketType;
 use App\Enums\Urgency;
 use App\Enums\UserRole;
+use App\Enums\WorkflowApproverSource;
 use App\Exceptions\AuthorizationException;
 use App\Exceptions\ConflictException;
 use App\Exceptions\InvalidStateTransitionException;
@@ -40,6 +47,7 @@ use App\Services\CmdbService;
 use App\Services\ServiceCenterService;
 use App\Services\StatusPageService;
 use App\Services\TemplateManagementService;
+use App\Services\TicketCollaborationService;
 use App\Services\TicketEmailService;
 use App\Services\TicketService;
 use App\Services\TicketTransferService;
@@ -71,6 +79,10 @@ final readonly class TicketController
         private ?\App\Repositories\UserRepository $userRepository = null,
         private ?\App\Services\TicketAiAssistantService $ticketAiAssistantService = null,
         private ?UserUiPreferenceService $uiPreferenceService = null,
+        private ?TicketCollaborationService $collaborationService = null,
+        private ?\App\Repositories\CustomGroupRepository $customGroupRepository = null,
+        private ?\App\Repositories\IrmRepository $irmRepository = null,
+        private ?\App\Repositories\LdapGroupMappingRepository $ldapGroupMappingRepository = null,
     ) {}
 
     public function index(Request $request): void
@@ -164,27 +176,42 @@ final readonly class TicketController
             $activityFilterRaw = '';
         }
 
+        $involvementRaw = trim((string) $request->input('involvement', ''));
+        $involvementFilter = in_array($involvementRaw, ['collaborations', 'pending_approvals'], true)
+            ? $involvementRaw
+            : null;
+        if ($involvementFilter !== null) {
+            $activityFilterRaw = '';
+        }
+
         $sortByRaw    = trim((string) $request->input('sort_by', 'updated_at'));
         $sortOrderRaw = trim((string) $request->input('sort_order', 'desc'));
 
         $filter = new TicketFilterDto(
-            type:            $typeRaw !== '' ? TicketType::tryFrom($typeRaw) : null,
-            status:          $statusEnum,
-            priority:        $priorityRaw !== '' ? Priority::tryFrom($priorityRaw) : null,
-            assignedAgentId: $assignedAgentId,
-            searchQuery:     $searchQuery !== '' ? $searchQuery : null,
-            limit:           100,
-            serviceCenterId: $selectedCenterId,
-            sortBy:          $sortByRaw !== '' ? $sortByRaw : 'updated_at',
-            sortOrder:       $sortOrderRaw === 'asc' ? 'asc' : 'desc',
-            activityFilter:  $activityFilterRaw !== '' ? $activityFilterRaw : null,
-            viewerUserId:    $userId > 0 ? $userId : null,
-            statusGroup:     $statusGroup,
-            onlyUnassigned:  $onlyUnassigned,
+            type:              $typeRaw !== '' ? TicketType::tryFrom($typeRaw) : null,
+            status:            $statusEnum,
+            priority:          $priorityRaw !== '' ? Priority::tryFrom($priorityRaw) : null,
+            assignedAgentId:   $assignedAgentId,
+            searchQuery:       $searchQuery !== '' ? $searchQuery : null,
+            limit:             100,
+            serviceCenterId:   $selectedCenterId,
+            sortBy:            $sortByRaw !== '' ? $sortByRaw : 'updated_at',
+            sortOrder:         $sortOrderRaw === 'asc' ? 'asc' : 'desc',
+            activityFilter:    $activityFilterRaw !== '' ? $activityFilterRaw : null,
+            viewerUserId:      $userId > 0 ? $userId : null,
+            statusGroup:       $statusGroup,
+            onlyUnassigned:    $onlyUnassigned,
+            involvementFilter: $involvementFilter,
         );
 
-        $tickets = $this->ticketService->listTicketsForUser($filter, $userId, $canViewAll);
-        $stats   = $this->ticketService->getSummaryStatsForUser($userId, $canViewAll, $selectedCenterId);
+        $tickets = $this->ticketService->listTicketsForUser($filter, $userId, $canViewAll, $roleSlug);
+        $stats   = $this->ticketService->getSummaryStatsForUser($userId, $canViewAll, $selectedCenterId, $roleSlug);
+        $involvementIds    = $this->ticketService->getUserInvolvementTicketIds($userId, $roleSlug);
+        $involvementCounts = [
+            'collaborations'      => count($involvementIds['collaborations']),
+            'open_collaborations' => count($involvementIds['open_collaborations']),
+            'pending_approvals'   => count($involvementIds['pending_approvals']),
+        ];
         $assignableStaff = $canViewAll ? $this->ticketService->listAssignableStaff() : [];
 
         $prefService = $this->uiPreferenceService;
@@ -214,6 +241,8 @@ final readonly class TicketController
             'selectedAssigneeFilter' => $selectedAssigneeFilter,
             'columnDefinitions'      => $columnDefinitions,
             'tablePreferences'       => $tablePreferences,
+            'involvementCounts'      => $involvementCounts,
+            'involvementTicketIds'   => $involvementIds,
         ]);
     }
 
@@ -462,10 +491,11 @@ final readonly class TicketController
         $ticketId   = (int) $id;
         $userId     = (int) Session::get('user_id', 0);
         $role       = $this->currentUserRole();
+        $roleSlug   = (string) Session::get('role_slug', $role->value);
         $canViewAll = Session::hasPermission('ticket.view.all');
 
         try {
-            $details = $this->ticketService->getTicketDetailsForUser($ticketId, $userId, $role, $canViewAll);
+            $details = $this->ticketService->getTicketDetailsForUser($ticketId, $userId, $role, $canViewAll, $roleSlug);
             if ($userId > 0) {
                 try {
                     $this->ticketService->markTicketRead($ticketId, $userId);
@@ -599,6 +629,95 @@ final readonly class TicketController
             }
         }
 
+        // F-077: Ticket-Beteiligungen, Ad-hoc-Genehmigungs-Kontext & Vertraulichkeits-Flag
+        $collaborations = [];
+        $myOpenCollaborations = [];
+        if ($this->collaborationService !== null) {
+            try {
+                $collaborations = $this->collaborationService->listForTicket($ticketId, includeRemoved: true);
+                $myOpenCollaborations = $this->collaborationService->findOpenCollaborationsForUserOnTicket(
+                    $ticketId,
+                    $userId,
+                    $details['ticket']->requesterId
+                );
+            } catch (Throwable) {
+            }
+        }
+
+        $hasStaffCenterAccess = (bool) ($details['hasStaffCenterAccess'] ?? $role->isStaff());
+        $isActiveCollaborator = (bool) ($details['isActiveCollaborator'] ?? false);
+        $isActiveApprover     = (bool) ($details['isActiveApprover'] ?? false);
+        $ticketIsOpen         = $details['ticket']->status !== TicketStatus::CLOSED;
+
+        $canCollaborate = $hasStaffCenterAccess
+            && !$role->isReadOnly()
+            && $ticketIsOpen
+            && ($role === UserRole::ADMIN || Session::hasPermission('ticket.collaborate'));
+        $canRequestApproval = $hasStaffCenterAccess
+            && !$role->isReadOnly()
+            && $ticketIsOpen
+            && ($role === UserRole::ADMIN || Session::hasPermission('ticket.approval.request'));
+
+        $isConfidentialCenter = false;
+        if ($this->serviceCenterService !== null) {
+            try {
+                $ticketSc = $this->serviceCenterService->getCenterById($details['ticket']->serviceCenterId);
+                $isConfidentialCenter = $ticketSc->isConfidential;
+            } catch (Throwable) {
+            }
+        }
+
+        $allActiveUsers = [];
+        $activeCustomGroups = [];
+        $activeOrgPositions = [];
+        $ldapGroupNames = [];
+        $requesterSupervisorPreview = null;
+
+        if ($canCollaborate || $canRequestApproval) {
+            if ($this->userRepository !== null) {
+                try {
+                    $allActiveUsers = $this->userRepository->findAllActive();
+                } catch (Throwable) {
+                }
+            }
+            if ($this->customGroupRepository !== null) {
+                try {
+                    $activeCustomGroups = $this->customGroupRepository->findAll(onlyActive: true);
+                } catch (Throwable) {
+                }
+            }
+            if ($this->irmRepository !== null) {
+                try {
+                    $activeOrgPositions = $this->irmRepository->findAllPositions(onlyActive: true);
+                } catch (Throwable) {
+                }
+            }
+            if ($this->ldapGroupMappingRepository !== null) {
+                try {
+                    $names = [];
+                    foreach ($this->ldapGroupMappingRepository->findAll() as $m) {
+                        if (trim($m->groupName) !== '') {
+                            $names[trim($m->groupName)] = true;
+                        }
+                    }
+                    $ldapGroupNames = array_keys($names);
+                    sort($ldapGroupNames);
+                } catch (Throwable) {
+                }
+            }
+            if ($canRequestApproval) {
+                $requesterSupervisorPreview = $this->approvalService->resolveRequesterSupervisorPreview($details['ticket']->requesterId);
+            }
+        }
+
+        $hasPendingApprovals = false;
+        foreach ($approvals as $appr) {
+            if ($appr->status === ApprovalStatus::PENDING) {
+                $hasPendingApprovals = true;
+                break;
+            }
+        }
+
         $aiAvailability = [
             'allowed'  => false,
             'summary'  => false,
@@ -615,38 +734,52 @@ final readonly class TicketController
         }
 
         View::render('tickets/show', [
-            'pageTitle'            => $details['ticket']->ticketNumber . ' – ' . $details['ticket']->title,
-            'ticket'               => $details['ticket'],
-            'catalogItem'          => $details['catalogItem'],
-            'changeDetail'         => $changeDetail,
-            'linkedProblem'        => $linkedProblem,
-            'majorIncident'        => $majorIncident,
-            'cannedResponses'      => $cannedResponsesPayload,
-            'availableMacros'      => $availableMacros,
-            'comments'             => $details['comments'],
-            'attachments'          => $details['attachments'],
-            'allowedNextStatuses'  => $details['allowedNextStatuses'],
-            'slaMetrics'           => $details['slaMetrics'],
-            'slaPauses'            => $details['slaPauses'],
-            'subtasks'             => $details['subtasks'],
-            'assignableStaff'      => $assignableStaff,
-            'approvals'            => $approvals,
-            'decidableApprovalIds' => $decidableApprovalIds,
-            'workflowSteps'       => $workflowSteps,
-            'isWorkflowBlocked'   => $isWorkflowBlocked,
-            'childTickets'        => $childTickets,
-            'linkedAssets'        => $linkedAssets,
-            'currentRole'         => $role,
-            'impacts'             => Impact::cases(),
-            'urgencies'           => Urgency::cases(),
-            'serviceCenters'      => $activeServiceCenters,
-            'linkedBroadcasts'    => $linkedBroadcasts,
-            'activeBroadcasts'    => $activeBroadcasts,
-            'senderContext'       => $senderContext,
-            'emailsByCommentId'   => $emailsByCommentId,
-            'threadEmails'        => $threadEmails,
-            'initialInboundEmail' => $initialInboundEmail,
-            'aiAvailability'      => $aiAvailability,
+            'pageTitle'                  => $details['ticket']->ticketNumber . ' – ' . $details['ticket']->title,
+            'ticket'                     => $details['ticket'],
+            'catalogItem'                => $details['catalogItem'],
+            'changeDetail'               => $changeDetail,
+            'linkedProblem'              => $linkedProblem,
+            'majorIncident'              => $majorIncident,
+            'cannedResponses'            => $cannedResponsesPayload,
+            'availableMacros'            => $availableMacros,
+            'comments'                   => $details['comments'],
+            'attachments'                => $details['attachments'],
+            'allowedNextStatuses'        => $details['allowedNextStatuses'],
+            'slaMetrics'                 => $details['slaMetrics'],
+            'slaPauses'                  => $details['slaPauses'],
+            'subtasks'                   => $details['subtasks'],
+            'assignableStaff'            => $assignableStaff,
+            'approvals'                  => $approvals,
+            'decidableApprovalIds'       => $decidableApprovalIds,
+            'workflowSteps'              => $workflowSteps,
+            'isWorkflowBlocked'          => $isWorkflowBlocked,
+            'childTickets'               => $childTickets,
+            'linkedAssets'               => $linkedAssets,
+            'currentRole'                => $role,
+            'impacts'                    => Impact::cases(),
+            'urgencies'                  => Urgency::cases(),
+            'serviceCenters'             => $activeServiceCenters,
+            'linkedBroadcasts'           => $linkedBroadcasts,
+            'activeBroadcasts'           => $activeBroadcasts,
+            'senderContext'              => $senderContext,
+            'emailsByCommentId'          => $emailsByCommentId,
+            'threadEmails'               => $threadEmails,
+            'initialInboundEmail'        => $initialInboundEmail,
+            'aiAvailability'             => $aiAvailability,
+            'collaborations'             => $collaborations,
+            'myOpenCollaborations'       => $myOpenCollaborations,
+            'hasStaffCenterAccess'       => $hasStaffCenterAccess,
+            'isActiveCollaborator'       => $isActiveCollaborator,
+            'isActiveApprover'           => $isActiveApprover,
+            'canCollaborate'             => $canCollaborate,
+            'canRequestApproval'         => $canRequestApproval,
+            'isConfidentialCenter'       => $isConfidentialCenter,
+            'allActiveUsers'             => $allActiveUsers,
+            'activeCustomGroups'         => $activeCustomGroups,
+            'activeOrgPositions'         => $activeOrgPositions,
+            'ldapGroupNames'             => $ldapGroupNames,
+            'requesterSupervisorPreview' => $requesterSupervisorPreview,
+            'hasPendingApprovals'        => $hasPendingApprovals,
         ]);
     }
 
@@ -935,7 +1068,7 @@ final readonly class TicketController
         $ticketId   = (int) $id;
         $userId     = (int) Session::get('user_id', 0);
         $role       = $this->currentUserRole();
-        $isInternal = $role->isStaff() && ((string) $request->input('visibility', 'public') === 'internal');
+        $isInternal = ((string) $request->input('visibility', 'public') === 'internal');
 
         $dto = new AddTicketCommentDto(
             ticketId:   $ticketId,
@@ -973,15 +1106,17 @@ final readonly class TicketController
         $attId        = (int) $attachmentId;
         $userId       = (int) Session::get('user_id', 0);
         $role         = $this->currentUserRole();
+        $roleSlug     = (string) Session::get('role_slug', $role->value);
         $canViewAll   = Session::hasPermission('ticket.view.all');
 
         try {
             $result = $this->ticketService->getAuthorizedAttachmentForDownload(
-                ticketId:     $ticketId,
-                attachmentId: $attId,
-                viewerUserId: $userId,
-                viewerRole:   $role,
-                canViewAll:   $canViewAll,
+                ticketId:       $ticketId,
+                attachmentId:   $attId,
+                viewerUserId:   $userId,
+                viewerRole:     $role,
+                canViewAll:     $canViewAll,
+                viewerRoleSlug: $roleSlug,
             );
         } catch (NotFoundException $e) {
             Response::abort($request, 404, $e->getMessage());
@@ -1053,6 +1188,185 @@ final readonly class TicketController
             Session::flash('success', Translator::trans('tickets.messages.approval_recorded', ['decision' => $decision->label()]));
         } catch (ValidationException|AuthorizationException|NotFoundException $e) {
             Session::flash('error', $e->getMessage());
+        }
+
+        Response::redirect('/tickets/' . $ticketId);
+    }
+
+    public function addCollaboration(Request $request, string $id): void
+    {
+        $ticketId = (int) $id;
+        $userId   = (int) Session::get('user_id', 0);
+        if ($this->collaborationService === null) {
+            Response::abort($request, 500, 'TicketCollaborationService ist nicht verfügbar.');
+            return;
+        }
+
+        $targetType = TicketCollaborationTargetType::tryFrom((string) $request->input('target_type', ''));
+        if ($targetType === null) {
+            Session::flash('error', Translator::trans('tickets.collaboration.errors.target_required'));
+            Response::redirect('/tickets/' . $ticketId);
+            return;
+        }
+
+        $intOrNull = static fn(mixed $val): ?int => (is_numeric($val) && (int) $val > 0) ? (int) $val : null;
+
+        try {
+            $this->collaborationService->addCollaboration(new AddTicketCollaborationDto(
+                ticketId:                 $ticketId,
+                targetType:               $targetType,
+                targetUserId:             $intOrNull($request->input('target_user_id')),
+                targetCustomGroupId:      $intOrNull($request->input('target_custom_group_id')),
+                targetLdapGroupName:      trim((string) $request->input('target_ldap_group_name', '')) ?: null,
+                targetPositionId:         $intOrNull($request->input('target_position_id')),
+                targetServiceCenterId:    $intOrNull($request->input('target_service_center_id')),
+                requestNote:              (string) $request->input('request_note', ''),
+                actorUserId:              $userId,
+                confidentialAcknowledged: (string) $request->input('confidential_acknowledged', '0') === '1',
+                ipAddress:                $request->ip(),
+                userAgent:                $request->userAgent(),
+            ));
+            Session::flash('success', Translator::trans('tickets.collaboration.messages.added'));
+        } catch (ValidationException $e) {
+            Session::flash('error', $e->getMessage());
+        } catch (AuthorizationException $e) {
+            Response::abort($request, 403, $e->getMessage());
+        } catch (NotFoundException $e) {
+            Response::abort($request, 404, $e->getMessage());
+        }
+
+        Response::redirect('/tickets/' . $ticketId);
+    }
+
+    public function completeCollaboration(Request $request, string $id, string $collaborationId): void
+    {
+        $ticketId = (int) $id;
+        $collabId = (int) $collaborationId;
+        $userId   = (int) Session::get('user_id', 0);
+        if ($this->collaborationService === null) {
+            Response::abort($request, 500, 'TicketCollaborationService ist nicht verfügbar.');
+            return;
+        }
+
+        try {
+            $this->collaborationService->completeCollaboration(new CompleteTicketCollaborationDto(
+                ticketId:        $ticketId,
+                collaborationId: $collabId,
+                completionNote:  (string) $request->input('completion_note', ''),
+                actorUserId:     $userId,
+                ipAddress:       $request->ip(),
+                userAgent:       $request->userAgent(),
+            ));
+            Session::flash('success', Translator::trans('tickets.collaboration.messages.completed'));
+        } catch (ValidationException $e) {
+            Session::flash('error', $e->getMessage());
+        } catch (AuthorizationException $e) {
+            Response::abort($request, 403, $e->getMessage());
+        } catch (NotFoundException $e) {
+            Response::abort($request, 404, $e->getMessage());
+        }
+
+        Response::redirect('/tickets/' . $ticketId);
+    }
+
+    public function removeCollaboration(Request $request, string $id, string $collaborationId): void
+    {
+        $ticketId = (int) $id;
+        $collabId = (int) $collaborationId;
+        $userId   = (int) Session::get('user_id', 0);
+        if ($this->collaborationService === null) {
+            Response::abort($request, 500, 'TicketCollaborationService ist nicht verfügbar.');
+            return;
+        }
+
+        try {
+            $this->collaborationService->removeCollaboration(new RemoveTicketCollaborationDto(
+                ticketId:        $ticketId,
+                collaborationId: $collabId,
+                removalReason:   (string) $request->input('removal_reason', ''),
+                actorUserId:     $userId,
+                ipAddress:       $request->ip(),
+                userAgent:       $request->userAgent(),
+            ));
+            Session::flash('success', Translator::trans('tickets.collaboration.messages.removed'));
+        } catch (ValidationException $e) {
+            Session::flash('error', $e->getMessage());
+        } catch (AuthorizationException $e) {
+            Response::abort($request, 403, $e->getMessage());
+        } catch (NotFoundException $e) {
+            Response::abort($request, 404, $e->getMessage());
+        }
+
+        Response::redirect('/tickets/' . $ticketId);
+    }
+
+    public function requestApproval(Request $request, string $id): void
+    {
+        $ticketId = (int) $id;
+        $userId   = (int) Session::get('user_id', 0);
+
+        $source = WorkflowApproverSource::tryFrom((string) $request->input('approver_source', ''));
+        if ($source === null) {
+            Session::flash('error', Translator::trans('tickets.adhoc_approval.errors.unsupported_source'));
+            Response::redirect('/tickets/' . $ticketId);
+            return;
+        }
+
+        $intOrNull = static fn(mixed $val): ?int => (is_numeric($val) && (int) $val > 0) ? (int) $val : null;
+        $quorumRaw = $request->input('required_approvals_count', 1);
+        $quorum = is_numeric($quorumRaw) ? max(1, (int) $quorumRaw) : 1;
+
+        try {
+            $this->approvalService->requestAdhocApproval(new RequestAdhocApprovalDto(
+                ticketId:                 $ticketId,
+                title:                    (string) $request->input('title', ''),
+                requestReason:            (string) $request->input('request_reason', ''),
+                approverSource:           $source,
+                approverUserId:           $intOrNull($request->input('approver_user_id')),
+                deputyUserId:             $intOrNull($request->input('deputy_user_id')),
+                positionId:               $intOrNull($request->input('position_id')),
+                customGroupId:            $intOrNull($request->input('custom_group_id')),
+                ldapGroupName:            trim((string) $request->input('ldap_group_name', '')) ?: null,
+                requiredApprovalsCount:   $quorum,
+                actorUserId:              $userId,
+                confidentialAcknowledged: (string) $request->input('confidential_acknowledged', '0') === '1',
+                ipAddress:                $request->ip(),
+                userAgent:                $request->userAgent(),
+            ));
+            Session::flash('success', Translator::trans('tickets.adhoc_approval.messages.requested'));
+        } catch (ValidationException $e) {
+            Session::flash('error', $e->getMessage());
+        } catch (AuthorizationException $e) {
+            Response::abort($request, 403, $e->getMessage());
+        } catch (NotFoundException $e) {
+            Response::abort($request, 404, $e->getMessage());
+        }
+
+        Response::redirect('/tickets/' . $ticketId);
+    }
+
+    public function cancelApproval(Request $request, string $id, string $approvalId): void
+    {
+        $ticketId = (int) $id;
+        $apprId   = (int) $approvalId;
+        $userId   = (int) Session::get('user_id', 0);
+
+        try {
+            $this->approvalService->cancelAdhocApproval(new CancelAdhocApprovalDto(
+                ticketId:           $ticketId,
+                approvalId:         $apprId,
+                cancellationReason: (string) $request->input('cancellation_reason', ''),
+                actorUserId:        $userId,
+                ipAddress:          $request->ip(),
+                userAgent:          $request->userAgent(),
+            ));
+            Session::flash('success', Translator::trans('tickets.adhoc_approval.messages.cancelled'));
+        } catch (ValidationException $e) {
+            Session::flash('error', $e->getMessage());
+        } catch (AuthorizationException $e) {
+            Response::abort($request, 403, $e->getMessage());
+        } catch (NotFoundException $e) {
+            Response::abort($request, 404, $e->getMessage());
         }
 
         Response::redirect('/tickets/' . $ticketId);

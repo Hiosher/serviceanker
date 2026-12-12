@@ -161,6 +161,8 @@ Controls the complete operational lifecycle of **Incidents** and **Service Reque
 | **`ticket.assign`** | Assign tickets to agents or groups | Allows assigning a ticket to a specific agent (`assigned_agent_id`) or assignment group (`assigned_group`) via `POST /tickets/{id}/assign` and via the Sticky Action Bar in the ticket detail view. | `agent`, `teamlead`, `admin` |
 | **`ticket.link_master`** | Group incidents into Master/Child tickets | During widespread outages, allows linking individual incidents (child tickets) to a parent Master Incident (`parent_ticket_id`) so status updates and resolutions can be managed centrally from the master ticket. | `agent`, `teamlead`, `admin` |
 | **`ticket.transfer_center`** | Move/transfer tickets to another Service Center | Enables cross-departmental routing (Enterprise Service Management, `F-002`) of a ticket to another Service Center (e.g., from *IT Service* to *HR* or *Operations*) via `POST /tickets/{id}/transfer-center` or `POST /api/tickets/{id}/transfer-center`, including automatic SLA and numbering adjustments. | `agent`, `teamlead`, `admin` |
+| **`ticket.collaborate`** | Invite additional users, groups, IRM positions, or Service Centers to collaborate on tickets | Allows agents of the leading Service Center to invite active users (including non-staff domain experts, excluding the original requester), ServiceAnker Custom Groups, LDAP groups, IRM positions, and other Service Centers for collaboration without transferring the ticket (`POST /tickets/{id}/collaborations`), as well as removing collaborations (`POST /tickets/{id}/collaborations/{collaborationId}/remove`, `F-077`). Confidential Service Centers require explicit disclosure confirmation (`confidential_acknowledged`). | `agent`, `teamlead`, `admin` |
+| **`ticket.approval.request`** | Request ad-hoc approvals during ticket handling and cancel pending ad-hoc requests | Allows agents of the leading Service Center to request one or more ad-hoc approvals on Incidents and Service Requests (person + optional deputy, requester's IRM supervisor, IRM position, Custom Group, or LDAP group with configurable multi-eye quorum via `POST /tickets/{id}/approvals/request`) and cancel pending ad-hoc approvals with a mandatory reason (`POST /tickets/{id}/approvals/{approvalId}/cancel`, `F-077`). | `agent`, `teamlead`, `admin` |
 | **`ticket.email.send`** | Compose and send emails from incidents and requests to requesters and third parties | Unlocks the integrated email composer in the ticket view (`POST /tickets/{id}/email`, `F-013` / `F-022`) and the AI reply assistant (`POST /api/tickets/{id}/ai/suggest-reply`, `F-028`) to send outbound emails (including CC, quoted history, and attachments) directly via the Service Center mailbox. | `agent`, `teamlead`, `admin` |
 | **`template.use`** | Apply templates for incidents and service requests | Enables selecting and applying predefined ticket and Service Catalog templates during ticket creation and processing (`/api/templates/{id}`, `F-001`), automatically prepopulating mandatory fields, checklists (subtasks), and default priorities. | `agent`, `teamlead`, `admin` |
 | **`category.view`** | View categories and Service Center mappings | Grants read access to categories and their Service Center assignments via the WebGUI (`/admin/categories`) and REST API (`GET /api/categories`) for consistent classification of tickets and templates (F-044). | `agent`, `teamlead`, `approver`, `revisor`, `admin` |
@@ -617,22 +619,24 @@ The following matrix shows the out-of-the-box default assignment to the ITIL sys
 | 118 | `template.manage` | `admin` | – | – | ✅ | – | – | – | ✅ |
 | 119 | `template.use` | `ticket` | – | ✅ | ✅ | – | – | – | ✅ |
 | 120 | `template.view` | `audit` | – | ✅ | ✅ | – | 📖 | – | ✅ |
-| 121 | `ticket.assign` | `ticket` | – | ✅ | ✅ | – | – | – | ✅ |
-| 122 | `ticket.create` | `ticket` | ✅ | ✅ | ✅ | ✅ | ✅ | – | ✅ |
-| 123 | `ticket.email.send` | `ticket` | – | ✅ | ✅ | – | – | – | ✅ |
-| 124 | `ticket.link_master` | `ticket` | – | ✅ | ✅ | – | – | – | ✅ |
-| 125 | `ticket.transfer_center` | `ticket` | – | ✅ | ✅ | – | – | – | ✅ |
-| 126 | `ticket.view.all` | `ticket` | – | ✅ | ✅ | ✅ | 📖 | – | ✅ |
-| 127 | `ticket.view.own` | `ticket` | ✅ | ✅ | ✅ | ✅ | ✅ | – | ✅ |
-| 128 | `ticket.work` | `ticket` | – | ✅ | ✅ | – | – | – | ✅ |
-| 129 | `user.manage` | `admin` | – | – | – | – | – | – | 🔒 |
-| 130 | `user.notifications.manage` | `admin` | ✅ | ✅ | ✅ | ✅ | 📖 | – | ✅ |
-| 131 | `user.quick_links.manage` | `admin` | ✅ | ✅ | ✅ | ✅ | 📖 | – | ✅ |
-| 132 | `user.deputies.manage` | `admin` | ✅ | ✅ | ✅ | ✅ | 📖 | – | ✅ |
-| 133 | `user.self_mfa` | `auth_security` | ✅ | ✅ | ✅ | ✅ | 📖 | – | ✅ |
-| 134 | `user.view` | `admin` | – | – | ✅ | – | 📖 | – | ✅ |
-| 135 | `webhook.manage` | `webhooks` | – | – | – | – | – | – | ✅ 👁️‍🗨️ |
-| 136 | `webhook.view` | `webhooks` | – | – | ✅ | – | 📖 | – | ✅ |
+| 121 | `ticket.approval.request` | `ticket` | – | ✅ | ✅ | – | – | – | ✅ |
+| 122 | `ticket.assign` | `ticket` | – | ✅ | ✅ | – | – | – | ✅ |
+| 123 | `ticket.collaborate` | `ticket` | – | ✅ | ✅ | – | – | – | ✅ |
+| 124 | `ticket.create` | `ticket` | ✅ | ✅ | ✅ | ✅ | ✅ | – | ✅ |
+| 125 | `ticket.email.send` | `ticket` | – | ✅ | ✅ | – | – | – | ✅ |
+| 126 | `ticket.link_master` | `ticket` | – | ✅ | ✅ | – | – | – | ✅ |
+| 127 | `ticket.transfer_center` | `ticket` | – | ✅ | ✅ | – | – | – | ✅ |
+| 128 | `ticket.view.all` | `ticket` | – | ✅ | ✅ | ✅ | 📖 | – | ✅ |
+| 129 | `ticket.view.own` | `ticket` | ✅ | ✅ | ✅ | ✅ | ✅ | – | ✅ |
+| 130 | `ticket.work` | `ticket` | – | ✅ | ✅ | – | – | – | ✅ |
+| 131 | `user.manage` | `admin` | – | – | – | – | – | – | 🔒 |
+| 132 | `user.notifications.manage` | `admin` | ✅ | ✅ | ✅ | ✅ | 📖 | – | ✅ |
+| 133 | `user.quick_links.manage` | `admin` | ✅ | ✅ | ✅ | ✅ | 📖 | – | ✅ |
+| 134 | `user.deputies.manage` | `admin` | ✅ | ✅ | ✅ | ✅ | 📖 | – | ✅ |
+| 135 | `user.self_mfa` | `auth_security` | ✅ | ✅ | ✅ | ✅ | 📖 | – | ✅ |
+| 136 | `user.view` | `admin` | – | – | ✅ | – | 📖 | – | ✅ |
+| 137 | `webhook.manage` | `webhooks` | – | – | – | – | – | – | ✅ 👁️‍🗨️ |
+| 138 | `webhook.view` | `webhooks` | – | – | ✅ | – | 📖 | – | ✅ |
 
 ---
 

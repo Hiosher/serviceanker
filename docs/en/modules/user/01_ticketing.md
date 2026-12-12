@@ -72,23 +72,25 @@ stateDiagram-v2
 
 ### 3.2 For Agents & Teamleads: Efficient Ticket Handling
 1. **Use Queues, Column-Header Filters & Custom Columns (`/tickets`):**
-   * Search via the unified search field in the top-left toolbar (shortcut `/`), filter in one click directly inside the column headers (*Service Center*, *Type*, *Priority*, *Status* incl. *All Open* / *SLA Paused*, *Assignee*), and switch view tabs (**"Action Required"** with *Customer Reply* badge, **"Unread"** with blue dot, or **"Waiting for Reply"**).
+   * Search via the unified search field in the top-left toolbar (shortcut `/`), filter in one click directly inside the column headers (*Service Center*, *Type*, *Priority*, *Status* incl. *All Open* / *SLA Paused*, *Assignee*), and switch view tabs (**"Action Required"** with *Customer Reply* badge, **"Unread"** with blue dot, **"Waiting for Reply"**, **"Collaborations"**, and **"Pending Approvals"**).
    * Click **"Columns"** in the table header to toggle optional columns (including *Created*) and reorder columns via Drag & Drop or Up/Down buttons, saved per user account. The KPI bar strictly reflects the tickets visible to you (including any selected Service Center).
-2. **Claim Tickets & Observe Collision Protection (`/tickets/{id}`):**
-   * Click **"Assign to Me"** in the Sticky Action Bar at the bottom of the screen.
-   * If a colleague is already viewing or editing the same ticket, a yellow warning banner (*Agent Collision Detection*) alerts you in real time.
+2. **Claim Tickets, Use Sticky Sidebar & Observe Collision Protection (`/tickets/{id}`):**
+   * Click **"Assign to Me"** directly on the right side of the single-row Sticky Action Bar at the bottom, or open the respective drawer panel via **"Assign"**, **"Collaborate"**, **"Approval"**, **"Switch Center"**, or **"Macro"**.
+   * The right sidebar (*SLA Deadlines* with status and compact SLA badge, *Collaborators & Input*, *Classification*, consolidated *Escalation & Links* card, *Attachments*) follows along as you scroll down long threads.
+   * If a colleague is already viewing/editing the same ticket or it has been updated in the meantime, the yellow or red warning banner (*Agent Collision Detection*) stays pinned at the top of the viewport while scrolling.
 3. **Communication: Public, Internal & Email Threading:**
    * **Public Comment:** Visible to the requester in the portal and sent via notification.
    * **Internal Note:** Visible only to support staff (ideal for technical handoffs).
    * **Send / Reply / Forward Email:** Use the **Reply** (`Re:`) or **Forward** (`Fwd:`) buttons directly on an inbound email in the ticket history to correspond with the requester or external third parties (e.g., vendor support) using the official Service Center email address.
-4. **Subtasks & Service Center Transfer:**
-   * Create **Subtasks** in the right-hand sidebar and check them off step by step (*Important:* A ticket cannot be resolved until all mandatory subtasks are completed).
-   * If an item belongs in a different domain (e.g., from *IT* to *HR*), click **"Transfer"** in the footer bar, choose the target Service Center, and provide a handoff note.
+4. **Collaborations, Ad-hoc Approvals, Subtasks & Service Center Transfer:**
+   * **Collaborators & Input:** Click **"Collaborate"** to invite people (including domain experts), groups, organizational positions, or another Service Center for internal input without giving up ownership. Collaborators can post internal notes and mark their input completed; open collaborations do not block ticket closure.
+   * **Ad-hoc Approvals:** Click **"Approval"** to request runtime approvals from individuals (including deputies), the requester's supervisor, organizational positions, or groups (with optional multi-eye quorum). While an approval is pending, resolving or closing the ticket is blocked; open requests can be cancelled with a mandatory reason.
+   * **Subtasks & Transfer:** Create **Subtasks** in the right-hand sidebar and check them off step by step. If an item permanently belongs in a different domain (e.g., from *IT* to *HR*), click **"Switch Center"** in the footer bar, choose the target Service Center, and provide a handoff note.
 
 ### 3.3 For Approvers: Deciding on Approval Steps
-1. Open the ticket via the email deep link or the *My Open Approvals* dashboard widget.
-2. Review the request details in the top approval banner (and, if acting as a deputy, verify the notice indicating which Approver you are representing).
-3. Enter an optional comment (a justification is mandatory when rejecting) and click **Approve** or **Reject**.
+1. Open the ticket via the email deep link, the *Open Collaborations & Approvals* dashboard card, or the **"Pending Approvals"** ticket filter.
+2. Review the request details, quorum progress (`X / Y votes`), and any deputy indicators using the personal focus banner at the top and the approval section.
+3. Enter an optional comment (a justification is mandatory when rejecting) and click **Approve** or **Reject** (a rejection acts as an immediate veto even in multi-eye quorums).
 
 ---
 

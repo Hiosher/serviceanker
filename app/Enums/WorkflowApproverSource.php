@@ -9,6 +9,7 @@ enum WorkflowApproverSource: string
     case CI_OWNER = 'ci_owner';
     case USER = 'user';
     case IRM_POSITION = 'irm_position';
+    case IRM_SUPERVISOR = 'irm_supervisor';
     case CUSTOM_GROUP = 'custom_group';
     case LDAP_GROUP = 'ldap_group';
 

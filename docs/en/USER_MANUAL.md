@@ -488,14 +488,26 @@ The following overview shows all granular ticket permissions by system role (for
 | **Manually override priority / SLA** | `sla.override` | ❌ | ❌ | ❌ | ✅ | ❌ | ✅ |
 | **Declare / manage Major Incidents** | `major_incident.declare` / `.manage` | ❌ | ❌ | ✅ *(contribute)* | ✅ | ❌ | ✅ |
 | **Use Canned Responses & 1-Click Macros** | `canned_response.use` / `macro.use` | ❌ | ❌ | ✅ | ✅ | ❌ | ✅ |
+| **Invite collaborators to tickets** | `ticket.collaborate` | ❌ | ❌ | ✅ | ✅ | ❌ | ✅ |
+| **Request / cancel ad-hoc ticket approvals** | `ticket.approval.request` | ❌ | ❌ | ✅ | ✅ | ❌ | ✅ |
 | **Decide approvals (Approvals / CAB)** | `approval.decide` | ❌ | ✅ | ❌ | ✅ | ❌ | ✅ |
 | **Configure status transition rules** | `system.settings` | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ |
 
 ### 3.4 Ergonomic Quick-Action Footer & Collapsible Sidebar
 To avoid excessive scrolling on long ticket histories:
-* **Sticky Quick-Action Footer (Sticky Action Bar):** Remains anchored at the bottom of the screen as you scroll. Provides instant access to **status changes**, **assignment** including the 1-click **"Assign to Me"** button, and **Service Center transfers**.
-* **Action Drawer for Follow-Up Details:** Clicking *"Details ▾"* — or automatically when selecting a transition with mandatory fields (such as a resolution summary for *Resolved* or a pause reason) — opens a compact drawer above the footer for extended input and internal-note options.
-* **Collapsible Sidebar Cards:** Information cards in the right sidebar (*Deadlines*, *Subtasks*, *Classification*, *Major Incidents*, *Attachments*) are collapsed by default. Compact badges in their headers (such as SLA consumption in %, count of open subtasks, or attachment count) provide instant orientation; click any header to expand the card.
+* **Clean Ticket Header:** Focuses on the ticket number, current status badge, and subject. All classification details (type, priority, Service Center, category, version) are neatly grouped in the right sidebar.
+* **Single-Row Sticky Action Bar:** Remains anchored at the bottom of the screen as you scroll. On the left, you have direct access to **status changes** including the *"Details"* drawer (which also opens automatically when mandatory fields such as a resolution summary or pause reason are required); on the right, you find the 1-click **"Assign to Me"** button alongside compact drawer toggles for **Assign**, **Collaborate**, **Approval**, **Switch Center**, and **Macro** (closable anytime with `Esc`).
+* **Sticky Collapsible Sidebar:** On desktop screens, the right sidebar follows along as you scroll and scrolls independently when several cards are expanded so it never overlaps the footer. Cards (*SLA Deadlines*, *Subtasks*, *Collaborators & Input*, *Classification*, *Escalation & Links*, *Attachments*) start collapsed by default:
+  * **SLA Deadlines:** Displays the current ticket status badge (including *Pending Customer / Vendor*) plus a compact SLA badge (such as consumed %, *Paused*, *Breached*, or *SLA-Exempt*) right in the header; the SLA profile and full timing breakdown appear when expanded.
+  * **Collaborators & Input:** Lists all invited people, groups, organizational positions, and Service Centers with their collaboration status (*Open*, *Completed*, *Removed*) and inline complete/remove actions. Requesters only see a neutral status indicator without internal instructions.
+  * **Escalation & Links:** Consolidates *Major Outages & Maintenance*, *Problem Management (RCA)*, and *Major Incident* into a single collapsible card (Problem and Major Incident sections appear for incidents and expand automatically when actively linked).
+
+### 3.4.1 Inviting Collaborators & Requesting Ad-hoc Approvals
+While working on incidents and service requests, you can involve additional specialists or obtain runtime approvals without transferring ownership out of your Service Center:
+* **Collaborations:** Use **"Collaborate"** in the footer bar or **"Invite Collaborator"** in the sidebar to invite active users (including non-staff domain experts, excluding the original requester), permission groups, LDAP groups, organizational positions, or another Service Center with an internal request note. Active collaborators receive full read access including internal notes and attachments, may post **internal** notes and attachments, and can mark their input completed. Removing a collaboration immediately revokes temporary access. Open collaborations do not block ticket closure.
+* **Ad-hoc Approvals with Multi-Eye Quorum:** Use **"Approval"** in the footer bar to request one or more approvals from a person (with optional explicit and automatic profile deputies), the requester's automatically resolved **organizational supervisor**, an organizational position, a permission group, or an LDAP group. For groups and positions, you can configure a multi-eye quorum (`1–10` approving votes); any rejection acts as an immediate veto. Under the four-eyes principle, neither the requester nor the requesting agent may vote. While any approval is pending, resolving or closing the ticket is blocked; open ad-hoc requests can be cancelled with a mandatory justification.
+* **Confidential Service Centers:** For tickets belonging to a confidential Service Center, inviting external collaborators or approvers requires explicit disclosure confirmation, which is recorded in the audit trail.
+* **Quick Filters & Dashboard:** The dashboard (`/`) and the **"Collaborations"** and **"Pending Approvals"** view tabs in the ticket list (`/tickets`) give collaborators and approvers 1-click access to open tasks, complemented by a personal focus banner at the top of the ticket and email notifications with direct links.
 
 ### 3.5 Net SLA Deadlines & Automatic Pausing
 * The system calculates deadlines strictly according to the business hours configured in the SLA profile (e.g., Mon–Fri 08:00–17:00).
@@ -685,7 +697,7 @@ In the Problem Overview (`/problems`), Problem Managers and support teams have a
 ### 6.2 Logging a Problem & Linking Incidents
 A new problem can be created in two ways:
 1. **Via the Problem Menu:** Click **Problem Management → Create Problem** (`/problems/create`).
-2. **Directly from an Incident Ticket:** In the ticket detail view (`/tickets/{id}`), open the **"Problem Management"** card in the right sidebar. Clicking *"Create New Problem from Incident"* opens the problem form with the incident pre-linked.
+2. **Directly from an Incident Ticket:** In the ticket detail view (`/tickets/{id}`), open the **"Escalation & Links"** card in the right sidebar and go to the **"Problem Management (RCA)"** section. Clicking *"Create Problem from Incident"* opens the problem form with the incident pre-linked.
 * After creation, additional incidents can be linked or unlinked in one click via an inline search field on the **"Linked Incidents"** tab.
 * On the **"Affected CIs"** tab, Configuration Items from the CMDB can be linked directly.
 
@@ -728,7 +740,7 @@ Agents and Teamleads access the Crisis Cockpit via **Major Incidents** under Ope
 
 ### 7.2 Declaring a Major Incident (`/tickets/{id}`)
 An authorized agent (`major_incident.declare`) can escalate regular incidents directly to a Major Incident from the ticket detail view:
-1. In the ticket detail view, select **"Declare as Major Incident"** from the right sidebar or footer.
+1. In the ticket detail view, open the **"Escalation & Links"** card in the right sidebar and select **"Declare as Major Incident"** in the *Major Incident* section.
 2. Fill out the expandable form:
    - **Business Impact & Severity:** Description of affected locations, customers, or core business processes.
    - **Conference Bridge:** Link to the virtual crisis bridge (MS Teams, Webex, Zoom).

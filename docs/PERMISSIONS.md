@@ -160,6 +160,8 @@ Steuert den gesamten operativen Lebenszyklus von **Incidents** (Störungen) und 
 | **`ticket.assign`** | Tickets Agenten oder Gruppen zuweisen | Erlaubt das Zuweisen eines Tickets an einen konkreten Bearbeiter (`assigned_agent_id`) oder eine Bearbeitergruppe (`assigned_group`) über `POST /tickets/{id}/assign` sowie über die Sticky-Action-Bar in der Ticket-Detailansicht. | `agent`, `teamlead`, `admin` |
 | **`ticket.link_master`** | Incidents zu Master/Child-Tickets bündeln | Erlaubt bei Massenstörungen das Verknüpfen einzelner Incidents (Child-Tickets) mit einem übergeordneten Master-Incident (`parent_ticket_id`), sodass Statusänderungen und Lösungen zentral über das Master-Ticket gesteuert werden können. | `agent`, `teamlead`, `admin` |
 | **`ticket.transfer_center`** | Tickets an ein anderes Service-Center verschieben/übertragen | Erlaubt die fachbereichsübergreifende Weiterleitung (Enterprise Service Management, `F-002`) eines Tickets an ein anderes Service-Center (z. B. von *IT-Service* an *Personal/HR* oder *Organisation*) über `POST /tickets/{id}/transfer-center` bzw. `POST /api/tickets/{id}/transfer-center` inklusive automatischer SLA- und Nummerierungsanpassung. | `agent`, `teamlead`, `admin` |
+| **`ticket.collaborate`** | Weitere Personen, Gruppen, IRM-Stellen oder Service-Center zur Zuarbeit an Tickets hinzuziehen | Erlaubt Bearbeitern des federführenden Service-Centers das Hinzuziehen von Personen (inkl. Nicht-Staff-Fachexperten, ausgenommen Melder), ServiceAnker-Gruppen, LDAP-Gruppen, IRM-Stellen und anderen Service-Centern zur Zuarbeit ohne Transfer (`POST /tickets/{id}/collaborations`) sowie das Entfernen von Beteiligungen (`POST /tickets/{id}/collaborations/{collaborationId}/remove`, `F-077`). Bei vertraulichen Service-Centern ist eine ausdrückliche Bestätigung (`confidential_acknowledged`) erforderlich. | `agent`, `teamlead`, `admin` |
+| **`ticket.approval.request`** | Ad-hoc-Genehmigungen während der Ticketbearbeitung anfordern und offene Anfragen stornieren | Erlaubt Bearbeitern des federführenden Service-Centers das Einholen einer oder mehrerer Ad-hoc-Genehmigungen auf Incidents und Service Requests (Person inkl. Stellvertreter, IRM-Vorgesetzter des Melders, IRM-Stelle, Custom Group, LDAP-Gruppe mit wählbarem Mehr-Augen-Quorum über `POST /tickets/{id}/approvals/request`) sowie die begründete Stornierung offener Ad-hoc-Anfragen (`POST /tickets/{id}/approvals/{approvalId}/cancel`, `F-077`). | `agent`, `teamlead`, `admin` |
 | **`ticket.email.send`** | Erlaubt das Verfassen und Versenden von E-Mails aus Incidents und Requests an Melder und Dritte. | Schaltet den integrierten E-Mail-Composer in der Ticketansicht (`POST /tickets/{id}/email`, `F-013` / `F-022`) sowie den KI-Antwort-Assistenten (`POST /api/tickets/{id}/ai/suggest-reply`, `F-028`) frei, um direkt aus dem Ticket heraus ausgehende E-Mails (inkl. CC, Zitat und Anhängen) über das Service-Center-Postfach zu versenden. | `agent`, `teamlead`, `admin` |
 | **`template.use`** | Vorlagen für Incidents und Service Requests anwenden | Erlaubt bei der Ticketerstellung und -bearbeitung die Auswahl und Anwendung vordefinierter Ticket- und Service-Katalog-Vorlagen (`/api/templates/{id}`, `F-001`), wodurch Pflichtfelder, Checklisten (Subtasks) und Standard-Prioritäten automatisch vorbefüllt werden. | `agent`, `teamlead`, `admin` |
 | **`category.view`** | Kategorien und Service-Center-Zuordnungen einsehen | Erlaubt den Lesezugriff auf Kategorien und deren Zuordnungen zu Service-Centern über die WebGUI (`/admin/categories`) und die REST-API (`GET /api/categories`), um Vorgänge und Vorlagen korrekt zu klassifizieren (F-044). | `agent`, `teamlead`, `approver`, `revisor`, `admin` |
@@ -614,22 +616,24 @@ Die folgende Matrix zeigt für alle **133 aktiven Berechtigungen** die ausgelief
 | 115 | `template.manage` | `admin` | – | – | ✅ | – | – | – | ✅ |
 | 116 | `template.use` | `ticket` | – | ✅ | ✅ | – | – | – | ✅ |
 | 117 | `template.view` | `audit` | – | ✅ | ✅ | – | 📖 | – | ✅ |
-| 118 | `ticket.assign` | `ticket` | – | ✅ | ✅ | – | – | – | ✅ |
-| 119 | `ticket.create` | `ticket` | ✅ | ✅ | ✅ | ✅ | ✅ | – | ✅ |
-| 120 | `ticket.email.send` | `ticket` | – | ✅ | ✅ | – | – | – | ✅ |
-| 121 | `ticket.link_master` | `ticket` | – | ✅ | ✅ | – | – | – | ✅ |
-| 122 | `ticket.transfer_center` | `ticket` | – | ✅ | ✅ | – | – | – | ✅ |
-| 123 | `ticket.view.all` | `ticket` | – | ✅ | ✅ | ✅ | 📖 | – | ✅ |
-| 124 | `ticket.view.own` | `ticket` | ✅ | ✅ | ✅ | ✅ | ✅ | – | ✅ |
-| 125 | `ticket.work` | `ticket` | – | ✅ | ✅ | – | – | – | ✅ |
-| 126 | `user.manage` | `admin` | – | – | – | – | – | – | 🔒 |
-| 127 | `user.notifications.manage` | `admin` | ✅ | ✅ | ✅ | ✅ | 📖 | – | ✅ |
-| 128 | `user.quick_links.manage` | `admin` | ✅ | ✅ | ✅ | ✅ | 📖 | – | ✅ |
-| 129 | `user.deputies.manage` | `admin` | ✅ | ✅ | ✅ | ✅ | 📖 | – | ✅ |
-| 130 | `user.self_mfa` | `auth_security` | ✅ | ✅ | ✅ | ✅ | 📖 | – | ✅ |
-| 131 | `user.view` | `admin` | – | – | ✅ | – | 📖 | – | ✅ |
-| 132 | `webhook.manage` | `webhooks` | – | – | – | – | – | – | ✅ 👁️‍🗨️ |
-| 133 | `webhook.view` | `webhooks` | – | – | ✅ | – | 📖 | – | ✅ |
+| 118 | `ticket.approval.request` | `ticket` | – | ✅ | ✅ | – | – | – | ✅ |
+| 119 | `ticket.assign` | `ticket` | – | ✅ | ✅ | – | – | – | ✅ |
+| 120 | `ticket.collaborate` | `ticket` | – | ✅ | ✅ | – | – | – | ✅ |
+| 121 | `ticket.create` | `ticket` | ✅ | ✅ | ✅ | ✅ | ✅ | – | ✅ |
+| 122 | `ticket.email.send` | `ticket` | – | ✅ | ✅ | – | – | – | ✅ |
+| 123 | `ticket.link_master` | `ticket` | – | ✅ | ✅ | – | – | – | ✅ |
+| 124 | `ticket.transfer_center` | `ticket` | – | ✅ | ✅ | – | – | – | ✅ |
+| 125 | `ticket.view.all` | `ticket` | – | ✅ | ✅ | ✅ | 📖 | – | ✅ |
+| 126 | `ticket.view.own` | `ticket` | ✅ | ✅ | ✅ | ✅ | ✅ | – | ✅ |
+| 127 | `ticket.work` | `ticket` | – | ✅ | ✅ | – | – | – | ✅ |
+| 128 | `user.manage` | `admin` | – | – | – | – | – | – | 🔒 |
+| 129 | `user.notifications.manage` | `admin` | ✅ | ✅ | ✅ | ✅ | 📖 | – | ✅ |
+| 130 | `user.quick_links.manage` | `admin` | ✅ | ✅ | ✅ | ✅ | 📖 | – | ✅ |
+| 131 | `user.deputies.manage` | `admin` | ✅ | ✅ | ✅ | ✅ | 📖 | – | ✅ |
+| 132 | `user.self_mfa` | `auth_security` | ✅ | ✅ | ✅ | ✅ | 📖 | – | ✅ |
+| 133 | `user.view` | `admin` | – | – | ✅ | – | 📖 | – | ✅ |
+| 134 | `webhook.manage` | `webhooks` | – | – | – | – | – | – | ✅ 👁️‍🗨️ |
+| 135 | `webhook.view` | `webhooks` | – | – | ✅ | – | 📖 | – | ✅ |
 
 ---
 

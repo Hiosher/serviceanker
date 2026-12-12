@@ -50,11 +50,11 @@ Als Vorgesetzter oder Kostenstellenverantwortlicher werden dir Anträge vorgeleg
   * Begründung des Antragstellers
   * Einen sicheren Direktlink zum Vorgang im Portal.
 
-### 2.2 Entscheidung im Web-Portal
-1. Öffne das Ticket (`/tickets/{id}`) oder wechsle in die Auftragsübersicht (`/orders`).
-2. Im oberen Bereich der Detailansicht wird der **Genehmigungs-Kasten (Approval Banner)** eingeblendet.
-3. Prüfe die Angaben (Kostenstelle, Bedarf, Spezifikation).
-4. Klicke auf **„Freigeben (Approve)“**. Der Status wechselt sofort auf genehmigt, und das Support-Team kann mit der Bereitstellung beginnen.
+### 2.2 Entscheidung im Web-Portal (inkl. Ad-hoc-Genehmigungen & Mehr-Augen-Quorum)
+1. Öffne das Ticket (`/tickets/{id}`) direkt über den E-Mail-Link, die Startseiten-Kachel *„Offene Zuarbeiten & Genehmigungen“*, den Filter **„Offene Genehmigungen“** unter `/tickets` oder die Auftragsübersicht (`/orders`).
+2. Oben im Ticket weist dich das **persönliche Aktions-Banner** direkt auf deine offene Entscheidung hin; im Genehmigungsbereich siehst du neben Vorlagen-Schritten auch **Ad-hoc-Genehmigungen** (inkl. aktuellem Quorum-Fortschritt `X / Y Stimmen` und Einzelstimmenprotokoll).
+3. Prüfe den Ticketverlauf inkl. interner Notizen und Anhänge. Aus Gründen des Vier-Augen-Prinzips kannst du nicht über eigene Tickets oder selbst angeforderte Genehmigungen abstimmen.
+4. Klicke auf **„Freigeben (Approve)“**. Bei Einzelgenehmigungen oder sobald das geforderte Mehr-Augen-Quorum erreicht ist, wechselt der Status auf *Genehmigt*, und das Support-Team kann den Vorgang fortführen und abschließen.
 
 ### 2.3 Ablehnung mit Begründungspflicht
 * Sollte der Antrag unberechtigt sein oder das Budget überschreiten, klicke auf **„Ablehnen (Reject)“**.

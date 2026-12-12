@@ -5,9 +5,10 @@ namespace App\Enums;
 
 enum ApprovalStatus: string
 {
-    case PENDING  = 'pending';
-    case APPROVED = 'approved';
-    case REJECTED = 'rejected';
+    case PENDING   = 'pending';
+    case APPROVED  = 'approved';
+    case REJECTED  = 'rejected';
+    case CANCELLED = 'cancelled';
 
     public function label(?string $locale = null): string
     {
@@ -17,9 +18,10 @@ enum ApprovalStatus: string
     public function badgeClass(): string
     {
         return match ($this) {
-            self::PENDING  => 'badge-warning',
-            self::APPROVED => 'badge-success',
-            self::REJECTED => 'badge-danger',
+            self::PENDING   => 'badge-warning',
+            self::APPROVED  => 'badge-success',
+            self::REJECTED  => 'badge-danger',
+            self::CANCELLED => 'badge-neutral',
         };
     }
 }

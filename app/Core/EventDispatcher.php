@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Core;
 
+use App\Events\ApprovalDecidedEvent;
 use App\Events\ApprovalRequestedEvent;
 use App\Events\Contracts\EventListenerInterface;
 use App\Events\Listeners\CloseChildTicketsListener;
@@ -23,6 +24,8 @@ use App\Events\ProcurementRejectedEvent;
 use App\Events\SlaBreachedEvent;
 use App\Events\TicketApprovalRejectedEvent;
 use App\Events\TicketAssignedEvent;
+use App\Events\TicketCollaborationAddedEvent;
+use App\Events\TicketCollaborationCompletedEvent;
 use App\Events\TicketCreatedEvent;
 use App\Events\TicketFullyApprovedEvent;
 use App\Events\TicketStatusChangedEvent;
@@ -64,8 +67,14 @@ final class EventDispatcher
         $dispatcher->listen(TicketTransferredEvent::class, QueueNotificationMailListener::class);
         $dispatcher->listen(TicketTransferredEvent::class, QueueWebhookEventListener::class);
 
+        // Ticket-Kollaboration & Ad-hoc-Genehmigungen (F-077)
+        $dispatcher->listen(TicketCollaborationAddedEvent::class, QueueNotificationMailListener::class);
+        $dispatcher->listen(TicketCollaborationCompletedEvent::class, QueueNotificationMailListener::class);
+
         $dispatcher->listen(SlaBreachedEvent::class, QueueWebhookEventListener::class);
         $dispatcher->listen(ApprovalRequestedEvent::class, QueueWebhookEventListener::class);
+        $dispatcher->listen(ApprovalRequestedEvent::class, QueueNotificationMailListener::class);
+        $dispatcher->listen(ApprovalDecidedEvent::class, QueueNotificationMailListener::class);
 
         $dispatcher->listen(TicketFullyApprovedEvent::class, IrmTicketApprovalListener::class);
         $dispatcher->listen(TicketApprovalRejectedEvent::class, IrmTicketApprovalListener::class);

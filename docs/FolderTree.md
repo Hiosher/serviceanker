@@ -163,6 +163,7 @@ serviceanker/                       # Repository-Root
 │   │   └── View.php
 │   ├── DTOs/                               # Typisierte Datentransferobjekte (readonly classes)
 │   │   ├── AddChangeCommentDto.php
+│   │   ├── AddTicketCollaborationDto.php
 │   │   ├── AddTicketCommentDto.php
 │   │   ├── AdvanceChangePhaseDto.php
 │   │   ├── AiKbDraftResponseDto.php
@@ -179,10 +180,12 @@ serviceanker/                       # Repository-Root
 │   │   ├── AuditLogFilterDto.php
 │   │   ├── BareMetalPreFlightResultDto.php
 │   │   ├── BareMetalSetupConfigDto.php
+│   │   ├── CancelAdhocApprovalDto.php
 │   │   ├── ChangePasswordDto.php
 │   │   ├── ChangeTicketStatusDto.php
 │   │   ├── CmdbDiscoveryPayloadDto.php
 │   │   ├── CmdbWriteBackPayloadDto.php
+│   │   ├── CompleteTicketCollaborationDto.php
 │   │   ├── ConnectionTestResultDto.php
 │   │   ├── Contract/
 │   │   │   ├── AssignLicenseDto.php
@@ -333,8 +336,10 @@ serviceanker/                       # Repository-Root
 │   │   ├── QuickLinkUpdateDto.php
 │   │   ├── RecordAuditLogDto.php
 │   │   ├── RegularizeCertificationItemDto.php
+│   │   ├── RemoveTicketCollaborationDto.php
 │   │   ├── RenderedEmailTemplateDto.php
 │   │   ├── ReportExportRequestDto.php
+│   │   ├── RequestAdhocApprovalDto.php
 │   │   ├── RequestDualControlRemovalDto.php
 │   │   ├── RequestEntitlementDto.php
 │   │   ├── RequestPermissionGrantDto.php
@@ -493,6 +498,8 @@ serviceanker/                       # Repository-Root
 │   │   ├── StateMachineMode.php
 │   │   ├── SystemEmailTemplate.php
 │   │   ├── SystemModule.php
+│   │   ├── TicketCollaborationStatus.php
+│   │   ├── TicketCollaborationTargetType.php
 │   │   ├── TicketStatus.php
 │   │   ├── TicketType.php
 │   │   ├── Urgency.php
@@ -504,6 +511,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── WorkflowStepStatus.php
 │   │   └── WorkflowStepType.php
 │   ├── Events/                             # Event-Klassen für Observer-Pattern
+│   │   ├── ApprovalDecidedEvent.php
 │   │   ├── ApprovalRequestedEvent.php
 │   │   ├── Contracts/                      # Event-Interfaces
 │   │   │   └── EventListenerInterface.php
@@ -526,6 +534,8 @@ serviceanker/                       # Repository-Root
 │   │   ├── SlaBreachedEvent.php
 │   │   ├── TicketApprovalRejectedEvent.php
 │   │   ├── TicketAssignedEvent.php
+│   │   ├── TicketCollaborationAddedEvent.php
+│   │   ├── TicketCollaborationCompletedEvent.php
 │   │   ├── TicketCreatedEvent.php
 │   │   ├── TicketEmailReceivedEvent.php
 │   │   ├── TicketEmailSentEvent.php
@@ -644,9 +654,11 @@ serviceanker/                       # Repository-Root
 │   │   ├── SoftwareLicense.php
 │   │   ├── Ticket.php
 │   │   ├── TicketApproval.php
+│   │   ├── TicketApprovalVote.php
 │   │   ├── TicketAssetLink.php
 │   │   ├── TicketAttachment.php
 │   │   ├── TicketCategory.php
+│   │   ├── TicketCollaboration.php
 │   │   ├── TicketComment.php
 │   │   ├── TicketDeflectionLog.php
 │   │   ├── TicketEmail.php
@@ -726,6 +738,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── SslSettingsRepository.php
 │   │   ├── StatusPageRepository.php
 │   │   ├── TicketCategoryRepository.php
+│   │   ├── TicketCollaborationRepository.php
 │   │   ├── TicketDeflectionLogRepository.php
 │   │   ├── TicketEmailRepository.php
 │   │   ├── TicketMacroRepository.php
@@ -844,6 +857,7 @@ serviceanker/                       # Repository-Root
 │       ├── SystemHealthService.php
 │       ├── TemplateManagementService.php
 │       ├── TicketAiAssistantService.php
+│       ├── TicketCollaborationService.php
 │       ├── TicketDeflectionService.php
 │       ├── TicketEmailService.php
 │       ├── TicketService.php
@@ -964,6 +978,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 071_add_procurement_email_communication.sql
 │   │   ├── 072_add_internationalization_support.sql
 │   │   ├── 073_add_user_ui_preferences.sql
+│   │   ├── 074_add_ticket_collaboration_and_adhoc_approvals.sql
 │   │   ├── mysql/
 │   │   │   ├── 001_init_core_rbac_audit.sql
 │   │   │   ├── 002_create_tickets_and_comments.sql
@@ -1036,7 +1051,8 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── 070_cleanup_legacy_change_tickets.sql
 │   │   │   ├── 071_add_procurement_email_communication.sql
 │   │   │   ├── 072_add_internationalization_support.sql
-│   │   │   └── 073_add_user_ui_preferences.sql
+│   │   │   ├── 073_add_user_ui_preferences.sql
+│   │   │   └── 074_add_ticket_collaboration_and_adhoc_approvals.sql
 │   │   ├── pgsql/
 │   │   │   ├── 001_init_core_rbac_audit.sql
 │   │   │   ├── 002_create_tickets_and_comments.sql
@@ -1109,7 +1125,8 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── 070_cleanup_legacy_change_tickets.sql
 │   │   │   ├── 071_add_procurement_email_communication.sql
 │   │   │   ├── 072_add_internationalization_support.sql
-│   │   │   └── 073_add_user_ui_preferences.sql
+│   │   │   ├── 073_add_user_ui_preferences.sql
+│   │   │   └── 074_add_ticket_collaboration_and_adhoc_approvals.sql
 │   │   └── sqlsrv/
 │   │       ├── 001_init_core_rbac_audit.sql
 │   │       ├── 002_create_tickets_and_comments.sql
@@ -1182,7 +1199,8 @@ serviceanker/                       # Repository-Root
 │   │       ├── 070_cleanup_legacy_change_tickets.sql
 │   │       ├── 071_add_procurement_email_communication.sql
 │   │       ├── 072_add_internationalization_support.sql
-│   │       └── 073_add_user_ui_preferences.sql
+│   │       ├── 073_add_user_ui_preferences.sql
+│   │       └── 074_add_ticket_collaboration_and_adhoc_approvals.sql
 │   └── seeds/                              # Initiale Stammdaten & Entwicklungs-Testdaten
 │       ├── .gitkeep
 │       ├── DatabaseSeeder.php
@@ -1324,6 +1342,8 @@ serviceanker/                       # Repository-Root
 │   │   ├── 074-internationalization-and-multilingual-support.md
 │   │   ├── 075-multilingual-documentation-and-website.md
 │   │   ├── 076-ticket-list-ergonomics-column-filters-and-customization.md
+│   │   ├── 077-ticket-collaboration-and-adhoc-approvals.md
+│   │   ├── 078-ticket-detail-ergonomics-sticky-sidebar-and-footer.md
 │   │   └── _template.md
 │   ├── FolderTree.md                       # Automatisierte Projekt- und Verzeichnisstruktur
 │   ├── gui_guidelines.md                   # GUI Design- & Gestaltungsrichtlinien
@@ -1466,6 +1486,7 @@ serviceanker/                       # Repository-Root
 │   │       │   ├── theme.js
 │   │       │   ├── tickets.js
 │   │       │   ├── ticket_actions.js
+│   │       │   ├── ticket_collaboration.js
 │   │       │   ├── topbar.js
 │   │       │   └── user_menu.js
 │   │       └── ticket-ai-assistant.js
@@ -1593,6 +1614,8 @@ serviceanker/                       # Repository-Root
 │       ├── SystemSettingsOrgPositionsFallbackTest.php
 │       ├── TemplateManagementTest.php
 │       ├── TicketActivityTrackingTest.php
+│       ├── TicketCollaborationAndAdhocApprovalsTest.php
+│       ├── TicketDetailErgonomicsTest.php
 │       ├── TicketEmailCommunicationTest.php
 │       ├── TicketListErgonomicsTest.php
 │       ├── TicketNumberingSchemeTest.php

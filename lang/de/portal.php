@@ -52,6 +52,9 @@ return [
         'col_ip'                 => 'IP-Adresse',
         'actor_system'           => 'System / CLI',
         'ip_hidden'              => 'Verborgen',
+        'involvement_title'                => 'Offene Zuarbeiten & Genehmigungen',
+        'involvement_approvals_label'      => 'Offene Genehmigungen',
+        'involvement_collaborations_label' => 'Offene Zuarbeiten',
     ],
 
     'broadcast' => [

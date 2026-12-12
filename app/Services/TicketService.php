@@ -77,6 +77,7 @@ final readonly class TicketService
         private ?TicketTransferService $ticketTransferService = null,
         private ?CmdbRepository $cmdbRepository = null,
         private ?ApprovalWorkflowService $approvalWorkflowService = null,
+        private ?TicketCollaborationService $collaborationService = null,
     ) {}
 
     // =========================================================================
@@ -136,21 +137,99 @@ final readonly class TicketService
     }
 
     /**
+     * Ermittelt die aktiven Zuarbeits- und offenen Genehmigungs-Ticket-IDs für einen Benutzer (F-077).
+     *
+     * @return array{collaborations: list<int>, open_collaborations: list<int>, pending_approvals: list<int>}
+     */
+    public function getUserInvolvementTicketIds(int $userId, string $roleSlug = ''): array
+    {
+        if ($userId <= 0) {
+            return [
+                'collaborations'      => [],
+                'open_collaborations' => [],
+                'pending_approvals'   => [],
+            ];
+        }
+
+        $effectiveRoleSlug = $roleSlug;
+        if ($effectiveRoleSlug === '') {
+            try {
+                $u = $this->userRepository->findById($userId);
+                $effectiveRoleSlug = $u?->role->value ?? 'requester';
+            } catch (Throwable) {
+                $effectiveRoleSlug = 'requester';
+            }
+        }
+
+        $allCollabIds = [];
+        $openCollabIds = [];
+        if ($this->collaborationService !== null) {
+            try {
+                $allCollabIds = $this->collaborationService->findTicketIdsForCollaboratorUser($userId, onlyOpen: false);
+                $openCollabIds = $this->collaborationService->findTicketIdsForCollaboratorUser($userId, onlyOpen: true);
+            } catch (Throwable) {
+            }
+        }
+
+        $pendingApprovalIds = [];
+        if ($this->approvalWorkflowService !== null) {
+            try {
+                $pendingApprovalIds = $this->approvalWorkflowService->findTicketIdsWithPendingApprovalsForUser($userId, $effectiveRoleSlug);
+            } catch (Throwable) {
+            }
+        }
+
+        return [
+            'collaborations'      => $allCollabIds,
+            'open_collaborations' => $openCollabIds,
+            'pending_approvals'   => $pendingApprovalIds,
+        ];
+    }
+
+    /**
+     * @return array{collaborations: int, open_collaborations: int, pending_approvals: int}
+     */
+    public function getInvolvementCountsForUser(int $userId, string $roleSlug = ''): array
+    {
+        $ids = $this->getUserInvolvementTicketIds($userId, $roleSlug);
+        return [
+            'collaborations'      => count($ids['collaborations']),
+            'open_collaborations' => count($ids['open_collaborations']),
+            'pending_approvals'   => count($ids['pending_approvals']),
+        ];
+    }
+
+    /**
      * @return array{total: int, open_incidents: int, open_requests: int, pending: int}
      */
-    public function getSummaryStatsForUser(int $userId, bool $canViewAll, ?int $serviceCenterId = null): array
+    public function getSummaryStatsForUser(int $userId, bool $canViewAll, ?int $serviceCenterId = null, string $roleSlug = ''): array
     {
         $allowedCenterIds = $this->resolveAllowedServiceCenterIds($userId, $canViewAll);
+        $involvement = $this->getUserInvolvementTicketIds($userId, $roleSlug);
+        $extraVisibleIds = array_values(array_unique(array_merge(
+            $involvement['collaborations'],
+            $involvement['pending_approvals'],
+        )));
 
-        return $this->ticketRepository->getSummaryStats(
+        if ($extraVisibleIds === []) {
+            return $this->ticketRepository->getSummaryStats(
+                requesterId:             $canViewAll ? null : $userId,
+                allowedServiceCenterIds: $allowedCenterIds,
+                serviceCenterId:         $serviceCenterId,
+            );
+        }
+
+        return $this->ticketRepository->getSummaryStatsWithExtraVisible(
             requesterId:             $canViewAll ? null : $userId,
             allowedServiceCenterIds: $allowedCenterIds,
             serviceCenterId:         $serviceCenterId,
+            extraVisibleTicketIds:   $extraVisibleIds,
         );
     }
 
     /**
-     * Listet Tickets unter strikter Beachtung der Sichtbarkeitsregeln (ticket.view.all vs. ticket.view.own).
+     * Listet Tickets unter strikter Beachtung der Sichtbarkeitsregeln (ticket.view.all vs. ticket.view.own)
+     * sowie aktiver Ticket-Beteiligungen und offener Genehmigungen (F-077).
      *
      * @return list<Ticket>
      */
@@ -158,8 +237,21 @@ final readonly class TicketService
         TicketFilterDto $filter,
         int $viewerUserId,
         bool $canViewAll,
+        string $viewerRoleSlug = '',
     ): array {
         $allowedCenterIds = $this->resolveAllowedServiceCenterIds($viewerUserId, $canViewAll);
+        $involvement = $this->getUserInvolvementTicketIds($viewerUserId, $viewerRoleSlug);
+        $extraVisibleIds = array_values(array_unique(array_merge(
+            $involvement['collaborations'],
+            $involvement['pending_approvals'],
+        )));
+
+        $onlyTicketIds = null;
+        if ($filter->involvementFilter === 'collaborations') {
+            $onlyTicketIds = $involvement['collaborations'];
+        } elseif ($filter->involvementFilter === 'pending_approvals') {
+            $onlyTicketIds = $involvement['pending_approvals'];
+        }
 
         $effectiveFilter = $canViewAll
             ? new TicketFilterDto(
@@ -179,6 +271,9 @@ final readonly class TicketService
                 viewerUserId:            $viewerUserId,
                 statusGroup:             $filter->statusGroup,
                 onlyUnassigned:          $filter->onlyUnassigned,
+                involvementFilter:       $filter->involvementFilter,
+                extraVisibleTicketIds:   $extraVisibleIds,
+                onlyTicketIds:           $onlyTicketIds,
             )
             : new TicketFilterDto(
                 type:                    $filter->type,
@@ -196,6 +291,9 @@ final readonly class TicketService
                 viewerUserId:            $viewerUserId,
                 statusGroup:             $filter->statusGroup,
                 onlyUnassigned:          false,
+                involvementFilter:       $filter->involvementFilter,
+                extraVisibleTicketIds:   $extraVisibleIds,
+                onlyTicketIds:           $onlyTicketIds,
             );
 
         return $this->ticketRepository->findByFilter($effectiveFilter);
@@ -203,7 +301,8 @@ final readonly class TicketService
 
     /**
      * Lädt alle Details eines Tickets (inkl. Netto-SLA-Metriken, SLA-Pausen und generierten Sub-Tasks)
-     * und filtert interne Agenten-Notizen sowie interne Anhänge für Nicht-Staff-Rollen strikt heraus.
+     * und gewährt aktiven Hinzugezogenen sowie berechtigten Genehmigern (F-077) gezielten Vollzugriff
+     * inkl. interner Notizen, während reine Melder streng auf öffentliche Inhalte beschränkt bleiben.
      *
      * @return array{
      *     ticket: Ticket,
@@ -213,7 +312,10 @@ final readonly class TicketService
      *     allowedNextStatuses: list<TicketStatus>,
      *     slaMetrics: SlaMetricsDto,
      *     slaPauses: list<SlaPause>,
-     *     subtasks: list<TicketSubtask>
+     *     subtasks: list<TicketSubtask>,
+     *     isActiveCollaborator: bool,
+     *     isActiveApprover: bool,
+     *     hasStaffCenterAccess: bool
      * }
      */
     public function getTicketDetailsForUser(
@@ -221,21 +323,42 @@ final readonly class TicketService
         int $viewerUserId,
         UserRole $viewerRole,
         bool $canViewAll,
+        ?string $viewerRoleSlug = null,
     ): array {
         $ticket = $this->ticketRepository->findById($ticketId);
         if ($ticket === null) {
             throw new NotFoundException("Ticket #{$ticketId} wurde nicht gefunden.");
         }
 
-        $hasStaffCenterAccess = $this->hasConfidentialStaffAccess($ticket, $viewerUserId);
-        if (!$canViewAll && $ticket->requesterId !== $viewerUserId) {
-            throw new AuthorizationException('Du bist nur berechtigt, deine eigenen gemeldeten Tickets einzusehen.');
+        $roleSlug = $viewerRoleSlug ?? $viewerRole->value;
+        $hasStaffCenterAccess = $this->hasConfidentialStaffAccess($ticket, $viewerUserId)
+            && $this->hasRegularStaffCenterMembership($ticket, $viewerUserId, $viewerRole);
+        $isActiveCollaborator = $this->collaborationService !== null
+            && $this->collaborationService->isUserActiveCollaboratorOnTicket($ticket->id, $viewerUserId, $ticket->requesterId);
+        $isActiveApprover = $this->approvalWorkflowService !== null
+            && $this->approvalWorkflowService->isUserAuthorizedApproverForTicket($ticket->id, $viewerUserId, $roleSlug);
+        $hasInvolvementAccess = $isActiveCollaborator || $isActiveApprover;
+
+        if (!$hasInvolvementAccess) {
+            if (!$canViewAll && $ticket->requesterId !== $viewerUserId) {
+                throw new AuthorizationException('Du bist nur berechtigt, deine eigenen gemeldeten Tickets einzusehen.');
+            }
+            $this->assertConfidentialAccess($ticket, $viewerUserId);
         }
 
-        $this->assertConfidentialAccess($ticket, $viewerUserId);
+        $canSeeInternal = $hasInvolvementAccess
+            || ($this->hasConfidentialStaffAccess($ticket, $viewerUserId) && ($viewerRole->isStaff() || $viewerRole === UserRole::REVISOR));
 
-        $canSeeInternal = $hasStaffCenterAccess && ($viewerRole->isStaff() || $viewerRole === UserRole::REVISOR);
-        $effectiveRole = (!$hasStaffCenterAccess && $viewerRole->isStaff()) ? UserRole::REQUESTER : $viewerRole;
+        if ($hasStaffCenterAccess) {
+            $effectiveRole = $viewerRole;
+            $allowedNextStatuses = $this->stateMachine->allowedNextStatuses($ticket->status, $effectiveRole);
+        } elseif ($ticket->requesterId === $viewerUserId) {
+            $effectiveRole = UserRole::REQUESTER;
+            $allowedNextStatuses = $this->stateMachine->allowedNextStatuses($ticket->status, $effectiveRole);
+        } else {
+            // Hinzugezogene & externe Genehmiger dürfen das Ticket nicht im Status umstellen
+            $allowedNextStatuses = [];
+        }
 
         $catalogItem = $ticket->catalogItemId !== null
             ? $this->ticketRepository->findCatalogItemById($ticket->catalogItemId)
@@ -246,14 +369,17 @@ final readonly class TicketService
         $subtasks   = $this->slaRepository->findSubtasksByTicketId($ticket->id);
 
         return [
-            'ticket'              => $ticket,
-            'catalogItem'         => $catalogItem,
-            'comments'            => $this->ticketRepository->findCommentsByTicketId($ticket->id, $canSeeInternal),
-            'attachments'         => $this->ticketRepository->findAttachmentsByTicketId($ticket->id, $canSeeInternal),
-            'allowedNextStatuses' => $this->stateMachine->allowedNextStatuses($ticket->status, $effectiveRole),
-            'slaMetrics'          => $slaMetrics,
-            'slaPauses'           => $slaPauses,
-            'subtasks'            => $subtasks,
+            'ticket'               => $ticket,
+            'catalogItem'          => $catalogItem,
+            'comments'             => $this->ticketRepository->findCommentsByTicketId($ticket->id, $canSeeInternal),
+            'attachments'          => $this->ticketRepository->findAttachmentsByTicketId($ticket->id, $canSeeInternal),
+            'allowedNextStatuses'  => $allowedNextStatuses,
+            'slaMetrics'           => $slaMetrics,
+            'slaPauses'            => $slaPauses,
+            'subtasks'             => $subtasks,
+            'isActiveCollaborator' => $isActiveCollaborator,
+            'isActiveApprover'     => $isActiveApprover,
+            'hasStaffCenterAccess' => $hasStaffCenterAccess,
         ];
     }
 
@@ -558,13 +684,23 @@ final readonly class TicketService
         $ticket = $this->requireTicketById($dto->ticketId);
         $this->assertConfidentialAccess($ticket, $dto->actorUserId);
 
-        $hasStaffCenterAccess = $this->hasConfidentialStaffAccess($ticket, $dto->actorUserId);
+        $hasStaffCenterAccess = $this->hasConfidentialStaffAccess($ticket, $dto->actorUserId)
+            && $this->hasRegularStaffCenterMembership($ticket, $dto->actorUserId, $dto->actorRole);
         if ((!$dto->actorRole->isStaff() || !$hasStaffCenterAccess) && $ticket->requesterId !== $dto->actorUserId) {
             throw new AuthorizationException('Du bist nicht berechtigt, den Status dieses Tickets zu ändern.');
         }
 
         // Staff-Benutzer ohne Mitgliedschaft im vertraulichen Center dürfen ihr eigenes Ticket nur mit Requester-Rechten bedienen
         $effectiveRole = (!$hasStaffCenterAccess && $dto->actorRole->isStaff()) ? UserRole::REQUESTER : $dto->actorRole;
+
+        // Harte Abschlusssperre (F-077): Tickets mit offenen Genehmigungen dürfen nicht gelöst/geschlossen werden
+        if (
+            in_array($dto->targetStatus, [TicketStatus::RESOLVED, TicketStatus::CLOSED], true)
+            && $this->approvalWorkflowService !== null
+            && $this->approvalWorkflowService->hasPendingApprovalsForTicket($ticket->id)
+        ) {
+            throw new ValidationException(\App\Core\Translator::trans('tickets.adhoc_approval.errors.closure_blocked_pending'));
+        }
 
         $this->stateMachine->assertTransitionAllowed(
             from:                      $ticket->status,
@@ -992,16 +1128,26 @@ final readonly class TicketService
     {
         $ticket = $this->requireTicketById($dto->ticketId);
 
-        $hasStaffCenterAccess = $dto->isEmail ? true : $this->hasConfidentialStaffAccess($ticket, $dto->authorId);
-        if (!$dto->isEmail) {
+        $hasRegularStaffAccess = $dto->isEmail
+            ? true
+            : ($this->hasConfidentialStaffAccess($ticket, $dto->authorId) && $this->hasRegularStaffCenterMembership($ticket, $dto->authorId, $dto->authorRole));
+        $isActiveCollaborator = !$dto->isEmail
+            && $this->collaborationService !== null
+            && $this->collaborationService->isUserActiveCollaboratorOnTicket($ticket->id, $dto->authorId, $ticket->requesterId);
+
+        if (!$dto->isEmail && !$isActiveCollaborator) {
             $this->assertConfidentialAccess($ticket, $dto->authorId);
         }
 
-        if (!$dto->isEmail && (!$dto->authorRole->isStaff() || !$hasStaffCenterAccess) && $ticket->requesterId !== $dto->authorId) {
+        if (!$dto->isEmail && !$hasRegularStaffAccess && !$isActiveCollaborator && $ticket->requesterId !== $dto->authorId) {
             throw new AuthorizationException('Du bist nicht berechtigt, dieses Ticket zu kommentieren.');
         }
 
-        if ($dto->isInternal && (!$dto->authorRole->isStaff() || !$hasStaffCenterAccess)) {
+        if (!$dto->isEmail && $isActiveCollaborator && !$hasRegularStaffAccess && !$dto->isInternal) {
+            throw new AuthorizationException(\App\Core\Translator::trans('tickets.collaboration.errors.internal_only_for_collaborator'));
+        }
+
+        if ($dto->isInternal && !$hasRegularStaffAccess && !$isActiveCollaborator) {
             throw new AuthorizationException('Nur IT-Support-Bearbeiter mit Center-Berechtigung dürfen interne Agenten-Notizen verfassen.');
         }
 
@@ -1162,21 +1308,31 @@ final readonly class TicketService
         int $viewerUserId,
         UserRole $viewerRole,
         bool $canViewAll,
+        ?string $viewerRoleSlug = null,
     ): array {
         $ticket = $this->requireTicketById($ticketId);
+        $roleSlug = $viewerRoleSlug ?? $viewerRole->value;
 
-        if (!$canViewAll && $ticket->requesterId !== $viewerUserId) {
-            throw new AuthorizationException('Zugriff auf diesen Dateianhang verweigert.');
+        $isActiveCollaborator = $this->collaborationService !== null
+            && $this->collaborationService->isUserActiveCollaboratorOnTicket($ticket->id, $viewerUserId, $ticket->requesterId);
+        $isActiveApprover = $this->approvalWorkflowService !== null
+            && $this->approvalWorkflowService->isUserAuthorizedApproverForTicket($ticket->id, $viewerUserId, $roleSlug);
+        $hasInvolvementAccess = $isActiveCollaborator || $isActiveApprover;
+
+        if (!$hasInvolvementAccess) {
+            if (!$canViewAll && $ticket->requesterId !== $viewerUserId) {
+                throw new AuthorizationException('Zugriff auf diesen Dateianhang verweigert.');
+            }
+            $this->assertConfidentialAccess($ticket, $viewerUserId);
         }
-        $this->assertConfidentialAccess($ticket, $viewerUserId);
 
         $attachment = $this->ticketRepository->findAttachmentById($attachmentId);
         if ($attachment === null || $attachment->ticketId !== $ticket->id) {
             throw new NotFoundException('Dateianhang wurde nicht gefunden.');
         }
 
-        $canSeeInternal = $this->hasConfidentialStaffAccess($ticket, $viewerUserId)
-            && ($viewerRole->isStaff() || $viewerRole === UserRole::REVISOR);
+        $canSeeInternal = $hasInvolvementAccess
+            || ($this->hasConfidentialStaffAccess($ticket, $viewerUserId) && ($viewerRole->isStaff() || $viewerRole === UserRole::REVISOR));
         if ($attachment->isInternal && !$canSeeInternal) {
             throw new AuthorizationException('Zugriff verweigert: Dieser Dateianhang gehört zu einer internen Agenten-Notiz.');
         }
@@ -1407,6 +1563,32 @@ final readonly class TicketService
             ipAddress:  $ipAddress,
             userAgent:  $userAgent,
         ));
+    }
+
+    private function hasRegularStaffCenterMembership(Ticket $ticket, int $actorUserId, UserRole $actorRole): bool
+    {
+        if (!$actorRole->isStaff()) {
+            return false;
+        }
+        if ($actorRole === UserRole::ADMIN || $this->serviceCenterRepository === null || $ticket->serviceCenterId <= 0) {
+            return true;
+        }
+        if ($actorUserId <= 0) {
+            return false;
+        }
+        $center = $this->serviceCenterRepository->findById($ticket->serviceCenterId);
+        if ($center === null) {
+            return true;
+        }
+        $user = $this->userRepository->findById($actorUserId);
+        if ($user !== null && $user->isActive) {
+            $perms = $this->userRepository->findPermissionSlugsByRoleId($user->roleId);
+            if (in_array('service_center.view_all', $perms, true)) {
+                return true;
+            }
+        }
+
+        return $this->serviceCenterRepository->isUserAssignedToCenter($ticket->serviceCenterId, $actorUserId);
     }
 
     private function hasConfidentialStaffAccess(Ticket $ticket, int $actorUserId): bool

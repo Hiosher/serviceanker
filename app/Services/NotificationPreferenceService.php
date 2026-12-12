@@ -194,6 +194,7 @@ final readonly class NotificationPreferenceService
                 NotificationPreset::NONE => false,
                 NotificationPreset::URGENT_ONLY => match ($event) {
                     NotificationEvent::TICKET_ASSIGNED,
+                    NotificationEvent::TICKET_COLLABORATOR_ADDED,
                     NotificationEvent::SLA_WARNING,
                     NotificationEvent::SLA_BREACHED,
                     NotificationEvent::APPROVAL_REQUESTED,
@@ -207,6 +208,8 @@ final readonly class NotificationPreferenceService
                     NotificationEvent::TICKET_COMMENTED,
                     NotificationEvent::TICKET_CREATED,
                     NotificationEvent::TICKET_STATUS_CHANGED,
+                    NotificationEvent::TICKET_COLLABORATOR_ADDED,
+                    NotificationEvent::TICKET_COLLABORATOR_COMPLETED,
                     NotificationEvent::SLA_WARNING,
                     NotificationEvent::SLA_BREACHED,
                     NotificationEvent::APPROVAL_REQUESTED,
@@ -245,8 +248,11 @@ final readonly class NotificationPreferenceService
             'agent' => match ($event) {
                 NotificationEvent::TICKET_ASSIGNED,
                 NotificationEvent::TICKET_COMMENTED,
+                NotificationEvent::TICKET_COLLABORATOR_ADDED,
+                NotificationEvent::TICKET_COLLABORATOR_COMPLETED,
                 NotificationEvent::SLA_WARNING,
                 NotificationEvent::SLA_BREACHED,
+                NotificationEvent::APPROVAL_REQUESTED,
                 NotificationEvent::APPROVAL_DECIDED,
                 NotificationEvent::MAJOR_INCIDENT_BROADCAST,
                 NotificationEvent::PROCUREMENT_GATE_ASSIGNED,
@@ -258,6 +264,8 @@ final readonly class NotificationPreferenceService
                 NotificationEvent::TICKET_ASSIGNED,
                 NotificationEvent::TICKET_COMMENTED,
                 NotificationEvent::TICKET_TRANSFERRED,
+                NotificationEvent::TICKET_COLLABORATOR_ADDED,
+                NotificationEvent::TICKET_COLLABORATOR_COMPLETED,
                 NotificationEvent::SLA_WARNING,
                 NotificationEvent::SLA_BREACHED,
                 NotificationEvent::APPROVAL_REQUESTED,
@@ -275,6 +283,7 @@ final readonly class NotificationPreferenceService
                 default => false,
             },
             'approver' => match ($event) {
+                NotificationEvent::TICKET_COLLABORATOR_ADDED,
                 NotificationEvent::APPROVAL_REQUESTED,
                 NotificationEvent::APPROVAL_DECIDED,
                 NotificationEvent::MAJOR_INCIDENT_BROADCAST,
@@ -283,6 +292,8 @@ final readonly class NotificationPreferenceService
                 default => false,
             },
             'revisor' => match ($event) {
+                NotificationEvent::TICKET_COLLABORATOR_ADDED,
+                NotificationEvent::APPROVAL_REQUESTED,
                 NotificationEvent::MAJOR_INCIDENT_BROADCAST,
                 NotificationEvent::PROCUREMENT_GATE_ASSIGNED,
                 NotificationEvent::PROCUREMENT_CLARIFICATION_ANSWERED,
@@ -292,6 +303,8 @@ final readonly class NotificationPreferenceService
             default /* requester */ => match ($event) {
                 NotificationEvent::TICKET_CREATED,
                 NotificationEvent::TICKET_STATUS_CHANGED,
+                NotificationEvent::TICKET_COLLABORATOR_ADDED,
+                NotificationEvent::APPROVAL_REQUESTED,
                 NotificationEvent::APPROVAL_DECIDED,
                 NotificationEvent::MAJOR_INCIDENT_BROADCAST,
                 NotificationEvent::PROCUREMENT_CLARIFICATION_REQUESTED,

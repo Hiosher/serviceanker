@@ -72,23 +72,25 @@ stateDiagram-v2
 
 ### 3.2 Für Bearbeiter & Teamleads (Agents & Teamleads): Effiziente Ticketbearbeitung
 1. **Warteschlange, Spaltenkopf-Filter & individuelle Spalten nutzen (`/tickets`):**
-   * Suche über das einheitliche Suchfeld links oben (Tastenkürzel `/`), filtere per 1-Klick direkt in den Spaltenköpfen (*Service-Center*, *Typ*, *Priorität*, *Status* inkl. *Alle offenen* / *Frist pausiert*, *Bearbeiter*) und nutze die Ansichts-Tabs **„Aktion erforderlich“** (Badge *Kundenantwort*), **„Ungelesen“** (blauer Punkt) oder **„Warten auf Rückmeldung“**.
+   * Suche über das einheitliche Suchfeld links oben (Tastenkürzel `/`), filtere per 1-Klick direkt in den Spaltenköpfen (*Service-Center*, *Typ*, *Priorität*, *Status* inkl. *Alle offenen* / *Frist pausiert*, *Bearbeiter*) und nutze die Ansichts-Tabs **„Aktion erforderlich“** (Badge *Kundenantwort*), **„Ungelesen“** (blauer Punkt), **„Warten auf Rückmeldung“**, **„Hinzugezogen / Zuarbeiten“** sowie **„Offene Genehmigungen“**.
    * Über **„Spalten“** im Tabellenkopf passt du sichtbare Spalten (inkl. optionaler Spalte *Erstellt am*) und deren Reihenfolge per Drag & Drop oder Hoch-/Runter-Buttons dauerhaft für dein Benutzerkonto an. Die Kennzahlenleiste zählt dabei exakt die für dich sichtbaren Tickets inkl. aktiv gewähltem Service-Center.
-2. **Ticket übernehmen & Kollisionsschutz beachten (`/tickets/{id}`):**
-   * Klicke in der fixierten Schnellaktions-Fußzeile (Sticky Action Bar) unten auf **„Mir zuweisen“**.
-   * Bearbeitet bereits ein Kollege dasselbe Ticket, warnt dich ein gelbes Banner (*Agent Collision Detection*) in Echtzeit.
+2. **Ticket übernehmen, mitlaufende Seitenleiste & Kollisionsschutz beachten (`/tickets/{id}`):**
+   * Klicke in der einzeiligen Schnellaktions-Fußzeile (Sticky Action Bar) unten rechts direkt auf **„Mir zuweisen“** oder öffne über **„Zuweisen“**, **„Hinzuziehen“**, **„Genehmigung“**, **„Center wechseln“** bzw. **„Makro“** das jeweilige Aktions-Panel.
+   * Die rechte Seitenleiste (*Fristen* mit Status- & kompaktem SLA-Badge, *Beteiligte & Zuarbeiten*, *Klassifizierung*, konsolidierte Karte *Eskalation & Verknüpfungen*, *Dateianhänge*) läuft beim Herunterscrollen immer mit.
+   * Bearbeitet bereits ein Kollege dasselbe Ticket oder wurde es zwischenzeitlich geändert, bleibt das gelbe bzw. rote Warnbanner (*Agent Collision Detection*) beim Scrollen stets oben am Bildschirmrand sichtbar.
 3. **Kommunikation: Öffentlich, Intern & E-Mail-Threading:**
    * **Öffentlicher Kommentar:** Sichtbar für den Melder im Portal und per Benachrichtigung.
    * **Interne Notiz:** Nur für Support-Mitarbeiter sichtbar (ideal für technische Übergaben).
    * **E-Mail senden / Antworten / Weiterleiten:** Nutze im Ticketverlauf direkt an einer eingegangenen E-Mail die Buttons **Antworten** (`Re:`) oder **Weiterleiten** (`WG:`), um mit dem Melder oder externen Dritten (z. B. Herstellersupport) über die offizielle Service-Center-Adresse zu korrespondieren.
-4. **Teilaufgaben (Subtasks) & Service-Center-Transfer:**
-   * Lege in der rechten Seitenleiste **Teilaufgaben** an und hake diese schrittweise ab (*Wichtig:* Ein Ticket kann erst gelöst werden, wenn alle Pflicht-Subtasks erledigt sind).
-   * Gehört ein Vorgang fachlich in einen anderen Bereich (z. B. von *IT* zu *HR*), nutze in der Fußzeile **„Transferieren“**, wähle das Ziel-Service-Center und gib eine Übergabenotiz ein.
+4. **Beteiligte hinzuziehen, Ad-hoc-Genehmigungen, Teilaufgaben & Service-Center-Transfer:**
+   * **Beteiligte & Zuarbeiten:** Über **„Hinzuziehen“** bindest du Personen (auch aus dem Fachbereich), Gruppen, organisatorische Stellen oder ein weiteres Service-Center direkt für interne Zuarbeiten ein, ohne das Ticket abzugeben. Hinzugezogene können intern kommentieren und ihre Zuarbeit als erledigt markieren; offene Zuarbeiten sperren den Ticket-Abschluss nicht.
+   * **Ad-hoc-Genehmigungen:** Über **„Genehmigung“** forderst du während der Bearbeitung Freigaben bei Personen (inkl. Stellvertreter), dem Vorgesetzten des Melders, Stellen oder Gruppen (inkl. Mehr-Augen-Quorum) an. Solange eine Genehmigung offen ist, ist der Übergang auf *Gelöst* oder *Geschlossen* gesperrt; offene Anfragen können begründet storniert werden.
+   * **Teilaufgaben & Transfer:** Lege in der rechten Seitenleiste **Teilaufgaben** an und hake diese schrittweise ab. Gehört ein Vorgang dauerhaft in einen anderen Bereich (z. B. von *IT* zu *HR*), nutze in der Fußzeile **„Center wechseln“**, wähle das Ziel-Service-Center und gib eine Übergabenotiz ein.
 
 ### 3.3 Für Freigabeberechtigte (Approver): Genehmigungsschritte entscheiden
-1. Öffne das Ticket über den E-Mail-Deeplink oder das Dashboard-Widget *Meine offenen Freigaben*.
-2. Prüfe im oberen Genehmigungs-Banner die Antragsdaten (und falls du in Vertretung handelst, den Hinweis auf den vertretenen Genehmiger).
-3. Trage einen optionalen Kommentar (bei Ablehnung Pflichtbegründung) ein und klicke auf **Genehmigen** oder **Ablehnen**.
+1. Öffne das Ticket über den E-Mail-Deeplink, die Startseiten-Kachel *Offene Zuarbeiten & Genehmigungen* oder den Ticket-Filter **„Offene Genehmigungen“**.
+2. Prüfe über das persönliche Aktions-Banner oben im Ticket und im Genehmigungsbereich die Antragsdaten, das Quorum (`X / Y Stimmen`) sowie eventuelle Stellvertreter-Hinweise.
+3. Trage einen optionalen Kommentar (bei Ablehnung Pflichtbegründung) ein und klicke auf **Genehmigen** oder **Ablehnen** (eine Ablehnung wirkt auch im Mehr-Augen-Quorum als sofortiges Veto).
 
 ---
 

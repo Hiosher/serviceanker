@@ -1,13 +1,18 @@
 <?php
 use App\DTOs\SlaMetricsDto;
+use App\Enums\ApprovalStatus;
+use App\Enums\TicketCollaborationStatus;
+use App\Enums\TicketCollaborationTargetType;
 use App\Enums\TicketStatus;
 use App\Enums\UserRole;
+use App\Enums\WorkflowApproverSource;
 use App\Models\ServiceCatalogItem;
 use App\Models\ServiceCenter;
 use App\Models\SlaPause;
 use App\Models\Ticket;
 use App\Models\TicketApproval;
 use App\Models\TicketAttachment;
+use App\Models\TicketCollaboration;
 use App\Models\TicketComment;
 use App\Models\TicketEmail;
 use App\Models\TicketSubtask;
@@ -46,10 +51,11 @@ $aiAvailability      = $aiAvailability ?? [
     'triage'   => false,
     'kb_draft' => false,
 ];
-$canUseAiSummary = $currentRole->isStaff() && !empty($aiAvailability['summary']);
-$canUseAiReply   = $currentRole->isStaff() && !empty($aiAvailability['reply']);
-$canUseAiTriage  = $currentRole->isStaff() && !empty($aiAvailability['triage']);
-$canUseAiKbDraft = $currentRole->isStaff() && !empty($aiAvailability['kb_draft']);
+$hasStaffCenterAccess = $hasStaffCenterAccess ?? $currentRole->isStaff();
+$canUseAiSummary = $hasStaffCenterAccess && !empty($aiAvailability['summary']);
+$canUseAiReply   = $hasStaffCenterAccess && !empty($aiAvailability['reply']);
+$canUseAiTriage  = $hasStaffCenterAccess && !empty($aiAvailability['triage']);
+$canUseAiKbDraft = $hasStaffCenterAccess && !empty($aiAvailability['kb_draft']);
 $workflowSteps       = $workflowSteps ?? [];
 $isWorkflowBlocked   = $isWorkflowBlocked ?? false;
 $childTickets        = $childTickets ?? [];
@@ -63,11 +69,57 @@ if (!empty($approvals)) {
 $initialInboundEmail  = $initialInboundEmail ?? null;
 $threadEmails         = $threadEmails ?? [];
 $emailsByCommentId    = $emailsByCommentId ?? [];
-$cannedResponses      = $cannedResponses ?? [];
-$availableMacros      = $availableMacros ?? [];
-$decidableApprovalIds = $decidableApprovalIds ?? [];
+$cannedResponses            = $cannedResponses ?? [];
+$availableMacros            = $availableMacros ?? [];
+$decidableApprovalIds       = $decidableApprovalIds ?? [];
+$collaborations             = $collaborations ?? [];
+$myOpenCollaborations       = $myOpenCollaborations ?? [];
+$isActiveCollaborator       = $isActiveCollaborator ?? false;
+$isActiveApprover           = $isActiveApprover ?? false;
+$canCollaborate             = $canCollaborate ?? false;
+$canRequestApproval         = $canRequestApproval ?? false;
+$isConfidentialCenter       = $isConfidentialCenter ?? false;
+$allActiveUsers             = $allActiveUsers ?? [];
+$activeCustomGroups         = $activeCustomGroups ?? [];
+$activeOrgPositions         = $activeOrgPositions ?? [];
+$ldapGroupNames             = $ldapGroupNames ?? [];
+$requesterSupervisorPreview = $requesterSupervisorPreview ?? null;
+$hasPendingApprovals        = $hasPendingApprovals ?? false;
+
+$currentUserId         = (int) (\App\Core\Session::get('user_id') ?? (\App\Core\Session::get('user')['id'] ?? 0));
+$canSeeInternalContext = $hasStaffCenterAccess || $isActiveCollaborator || $isActiveApprover;
+
+$myOpenCollabIds = [];
+foreach ($myOpenCollaborations as $myCollab) {
+    $myOpenCollabIds[$myCollab->id] = true;
+}
+
+$openCollabCount      = 0;
+$completedCollabCount = 0;
+foreach ($collaborations as $cItem) {
+    if ($cItem->status === TicketCollaborationStatus::OPEN) {
+        $openCollabCount++;
+    } elseif ($cItem->status === TicketCollaborationStatus::COMPLETED) {
+        $completedCollabCount++;
+    }
+}
+$activeCollabCount = $openCollabCount + $completedCollabCount;
+
+$linkedWorkflowApprovalIds = [];
+foreach ($workflowSteps as $wsCheck) {
+    if ($wsCheck->stepType === \App\Enums\WorkflowStepType::APPROVAL && $wsCheck->linkedEntityId !== null) {
+        $linkedWorkflowApprovalIds[$wsCheck->linkedEntityId] = true;
+    }
+}
+$standaloneApprovals = [];
+foreach ($approvals as $apprItem) {
+    if (!isset($linkedWorkflowApprovalIds[$apprItem->id])) {
+        $standaloneApprovals[] = $apprItem;
+    }
+}
+
 $isCannedMacrosModuleEnabled = is_module_enabled(\App\Enums\SystemModule::CANNED_RESPONSES_MACROS);
-$cannedResponsesJson = ($currentRole->isStaff() && $isCannedMacrosModuleEnabled && !empty($cannedResponses))
+$cannedResponsesJson = ($hasStaffCenterAccess && $isCannedMacrosModuleEnabled && !empty($cannedResponses))
     ? json_encode($cannedResponses, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE)
     : null;
 
@@ -86,16 +138,78 @@ if ($catalogItem !== null) {
      data-ticket-version="<?= e($ticket->version) ?>"
      <?= $cannedResponsesJson !== null ? 'data-canned-responses="' . e($cannedResponsesJson) . '"' : '' ?>>
 
-    <div id="collision-banner" class="alert alert-warning mb-lg" style="display:none;" role="status" aria-live="polite">
-        <strong><?= _e('tickets.show.collision_notice_prefix') ?></strong>
-        <span id="collision-banner-text"></span>
+    <div id="ticket-live-alerts" class="ticket-live-alerts-sticky">
+        <div id="collision-banner" class="alert alert-warning ticket-live-alert-banner" style="display:none;" role="status" aria-live="polite">
+            <?= svg_icon('users', ['class' => 'icon']) ?>
+            <div class="ticket-live-alert-body">
+                <span>
+                    <strong><?= _e('tickets.show.collision_notice_prefix') ?></strong>
+                    <span id="collision-banner-text"></span>
+                </span>
+            </div>
+        </div>
+
+        <div id="outdated-banner" class="alert alert-error ticket-live-alert-banner" style="display:none;" role="alert">
+            <?= svg_icon('warning', ['class' => 'icon']) ?>
+            <div class="ticket-live-alert-body">
+                <span>
+                    <strong><?= _e('tickets.show.outdated_conflict_prefix') ?></strong>
+                    <?= _e('tickets.show.outdated_conflict_text') ?>
+                </span>
+                <a href="/tickets/<?= e($ticket->id) ?>" class="btn btn-outline btn-sm"><?= _e('tickets.show.btn_refresh') ?></a>
+            </div>
+        </div>
     </div>
 
-    <div id="outdated-banner" class="alert alert-error mb-lg" style="display:none;" role="alert">
-        <strong><?= _e('tickets.show.outdated_conflict_prefix') ?></strong>
-        <?= _e('tickets.show.outdated_conflict_text') ?>
-        <a href="/tickets/<?= e($ticket->id) ?>" class="btn btn-outline btn-sm" style="margin-left:0.5rem;"><?= _e('tickets.show.btn_refresh') ?></a>
-    </div>
+    <?php if (!empty($decidableApprovalIds) || !empty($myOpenCollaborations)): ?>
+        <div class="ticket-focus-banner-stack mb-lg" id="ticket-personal-focus-banner">
+            <?php if (!empty($decidableApprovalIds)): ?>
+                <div class="alert alert-warning ticket-focus-banner" role="status">
+                    <div class="ticket-focus-banner-main">
+                        <span class="ticket-focus-banner-icon"><?= svg_icon('shield', ['class' => 'icon']) ?></span>
+                        <div>
+                            <strong><?= _e('tickets.show.focus_approval_title') ?></strong>
+                            <div class="ticket-focus-banner-desc"><?= _e('tickets.show.focus_approval_desc', ['count' => count($decidableApprovalIds)]) ?></div>
+                        </div>
+                    </div>
+                    <div class="ticket-focus-banner-actions">
+                        <a href="#ticket-approvals-section" class="btn btn-primary btn-sm">
+                            <?= svg_icon('check', ['class' => 'icon']) ?> <?= _e('tickets.show.focus_approval_cta') ?>
+                        </a>
+                    </div>
+                </div>
+            <?php endif; ?>
+
+            <?php if (!empty($myOpenCollaborations)): ?>
+                <div class="alert alert-info ticket-focus-banner" role="status">
+                    <div class="ticket-focus-banner-main">
+                        <span class="ticket-focus-banner-icon"><?= svg_icon('users', ['class' => 'icon']) ?></span>
+                        <div>
+                            <strong><?= _e('tickets.show.focus_collab_title') ?></strong>
+                            <div class="ticket-focus-banner-desc">
+                                <?php foreach ($myOpenCollaborations as $focusCollab): ?>
+                                    <div class="ticket-focus-collab-note">
+                                        <span class="badge <?= e($focusCollab->targetType->badgeClass()) ?>"><?= e($focusCollab->targetDisplayName()) ?></span>
+                                        <span><?= e($focusCollab->requestNote) ?></span>
+                                    </div>
+                                <?php endforeach; ?>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="ticket-focus-banner-actions">
+                        <?php if (!$currentRole->isReadOnly()): ?>
+                            <a href="#form-ticket-comment" class="btn btn-outline btn-sm">
+                                <?= svg_icon('edit', ['class' => 'icon']) ?> <?= _e('tickets.show.focus_collab_note_cta') ?>
+                            </a>
+                        <?php endif; ?>
+                        <a href="#ticket-collaborations-card" class="btn btn-primary btn-sm">
+                            <?= svg_icon('check-circle', ['class' => 'icon']) ?> <?= _e('tickets.show.focus_collab_complete_cta') ?>
+                        </a>
+                    </div>
+                </div>
+            <?php endif; ?>
+        </div>
+    <?php endif; ?>
 
     <?php if (($majorIncident ?? null) !== null): ?>
         <div class="alert alert-danger major-incident-banner mb-lg">
@@ -128,23 +242,12 @@ if ($catalogItem !== null) {
                     <div>
                         <div class="badge-list" style="margin-bottom:0.4rem;">
                             <span class="badge badge-neutral text-mono"><?= e($ticket->ticketNumber) ?></span>
-                            <span class="badge <?= e($ticket->type->badgeClass()) ?>"><?= e($ticket->type->label()) ?></span>
-                            <span class="badge <?= e($ticket->priority->badgeClass()) ?>"><?= e($ticket->priority->label()) ?></span>
                             <?php $status = $ticket->status; require dirname(__DIR__) . '/partials/status_badge.php'; ?>
-                            <span class="badge badge-neutral" title="<?= _e('tickets.show.version_title') ?>">v<?= e($ticket->version) ?></span>
                         </div>
                         <h2 style="font-size:1.25rem;"><?= e($ticket->title) ?></h2>
                     </div>
                     <a href="/tickets" class="btn btn-outline btn-sm">&larr; <?= _e('tickets.common.back') ?></a>
                 </div>
-
-                <?php if ($ticket->isSlaPaused()): ?>
-                    <div class="alert alert-info mb-lg">
-                        <strong><?= _e('tickets.show.sla_paused_prefix') ?></strong>
-                        <?= _e('tickets.show.sla_paused_status_prefix') ?> <em>&bdquo;<?= e($ticket->status->label()) ?>&ldquo;</em>.
-                        <?= _e('tickets.show.sla_paused_suffix') ?>
-                    </div>
-                <?php endif; ?>
 
                 <div class="ticket-description-box">
                     <div class="text-muted" style="font-size:0.8rem;margin-bottom:0.4rem;">
@@ -156,7 +259,7 @@ if ($catalogItem !== null) {
                     </div>
                     <div class="ticket-body-text"><?= nl2br(e($ticket->description)) ?></div>
 
-                    <?php if ($currentRole->isStaff() && !$currentRole->isReadOnly() && ($initialInboundEmail !== null || $ticket->externalMessageId !== null)): ?>
+                    <?php if ($hasStaffCenterAccess && !$currentRole->isReadOnly() && ($initialInboundEmail !== null || $ticket->externalMessageId !== null)): ?>
                         <div style="margin-top:0.75rem;padding-top:0.5rem;border-top:1px dashed var(--border-color);display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.5rem;">
                             <span class="badge badge-success" style="font-size:0.75rem;display:inline-flex;align-items:center;gap:0.25rem;">
                                 <?= svg_icon('mail', ['class' => 'icon', 'style' => 'width:12px;height:12px;']) ?> <?= _e('tickets.show.email_inbound_badge') ?>
@@ -180,7 +283,7 @@ if ($catalogItem !== null) {
                 </div>
 
                 <!-- KI-Ticket-Zusammenfassung -->
-                <?php if ($currentRole->isStaff() && ($canUseAiSummary || $ticket->aiSummary !== null)): ?>
+                <?php if ($hasStaffCenterAccess && ($canUseAiSummary || $ticket->aiSummary !== null)): ?>
                     <div class="card ai-summary-card mt-md mb-md p-0" id="ai-summary-card">
                         <div class="flex-between" style="padding: 0.6rem 0.85rem; align-items: center;">
                             <div style="display: flex; align-items: center; gap: 0.45rem;">
@@ -273,21 +376,60 @@ if ($catalogItem !== null) {
                         $subtasksById[$st->id] = $st;
                     }
                 }
-                $isStaffViewer = $currentRole->isStaff();
-                $currentUserId = (int) \App\Core\Session::get('user_id', 0);
-                $currentUserRoleSlug = (string) \App\Core\Session::get('role_slug', '');
+                $isStaffViewer = $hasStaffCenterAccess;
+                $formatApproverLabel = static function (TicketApproval $appr): string {
+                    if ($appr->approverSource === WorkflowApproverSource::IRM_SUPERVISOR->value) {
+                        if (!empty($appr->approverName) && !empty($appr->positionName)) {
+                            return __('tickets.show.approver_irm_supervisor_named', [
+                                'name'     => $appr->approverName,
+                                'position' => $appr->positionName,
+                            ]);
+                        }
+                        if (!empty($appr->positionName)) {
+                            return __('tickets.show.approver_irm_supervisor_pos', ['position' => $appr->positionName]);
+                        }
+                    }
+                    if (!empty($appr->positionName)) {
+                        return __('tickets.show.approver_position', ['name' => $appr->positionName]);
+                    }
+                    if (!empty($appr->customGroupName)) {
+                        return __('tickets.show.approver_custom_group', ['name' => $appr->customGroupName]);
+                    }
+                    if (!empty($appr->ldapGroupName)) {
+                        return __('tickets.show.approver_ldap_group', ['name' => $appr->ldapGroupName]);
+                    }
+                    if (!empty($appr->approverName)) {
+                        return $appr->approverName . ($appr->deputyName ? __('tickets.show.approver_deputy_suffix', ['name' => $appr->deputyName]) : '');
+                    }
+                    if (!empty($appr->roleSlug)) {
+                        return __('tickets.show.approver_role', ['role' => $appr->roleSlug]);
+                    }
+                    return __('tickets.show.approver_default');
+                };
                 ?>
-                <section class="card">
+                <section class="card" id="ticket-approvals-section">
                     <div class="card-header flex-between" style="align-items:center;">
-                        <div style="display:flex;align-items:center;gap:0.5rem;">
+                        <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;">
                             <?= svg_icon('git-branch', ['class' => 'icon text-primary', 'style' => 'width:18px;height:18px;']) ?>
                             <h2 style="margin:0;font-size:1.1rem;"><?= _e('tickets.show.workflow_heading') ?></h2>
+                            <?php if ($hasPendingApprovals): ?>
+                                <span class="badge badge-warning">
+                                    <?= svg_icon('lock', ['class' => 'icon', 'style' => 'width:12px;height:12px;']) ?> <?= _e('tickets.show.approval_closure_lock_badge') ?>
+                                </span>
+                            <?php endif; ?>
                         </div>
-                        <?php if ($isWorkflowBlocked): ?>
-                            <span class="badge badge-danger">
-                                <?= svg_icon('warning', ['class' => 'icon']) ?> <?= _e('tickets.show.workflow_blocked_badge') ?>
-                            </span>
-                        <?php endif; ?>
+                        <div style="display:flex;align-items:center;gap:0.4rem;">
+                            <?php if ($isWorkflowBlocked): ?>
+                                <span class="badge badge-danger">
+                                    <?= svg_icon('warning', ['class' => 'icon']) ?> <?= _e('tickets.show.workflow_blocked_badge') ?>
+                                </span>
+                            <?php endif; ?>
+                            <?php if ($canRequestApproval): ?>
+                                <button type="button" class="btn btn-outline btn-sm" data-open-ticket-drawer="approval">
+                                    <?= svg_icon('plus', ['class' => 'icon']) ?> <?= _e('tickets.show.approval_add_btn') ?>
+                                </button>
+                            <?php endif; ?>
+                        </div>
                     </div>
 
                     <?php if ($isWorkflowBlocked): ?>
@@ -308,7 +450,7 @@ if ($catalogItem !== null) {
                         <?php if (!empty($workflowSteps)): ?>
                             <?php foreach ($workflowSteps as $ws): ?>
                                 <?php
-                                $canViewDetails = $isStaffViewer || $ws->isVisibleToRequester;
+                                $canViewDetails = $canSeeInternalContext || $ws->isVisibleToRequester;
                                 $stepType = $ws->stepType;
                                 ?>
                                 <div class="card workflow-step-card">
@@ -349,21 +491,12 @@ if ($catalogItem !== null) {
                                                     ?>
                                                     <div class="text-muted" style="font-size:0.85rem;">
                                                         <?php if ($appr !== null): ?>
-                                                            <?php
-                                                            $approverLabel = __('tickets.show.approver_default');
-                                                            if (!empty($appr->positionName)) {
-                                                                $approverLabel = __('tickets.show.approver_position', ['name' => $appr->positionName]);
-                                                            } elseif (!empty($appr->customGroupName)) {
-                                                                $approverLabel = __('tickets.show.approver_custom_group', ['name' => $appr->customGroupName]);
-                                                            } elseif (!empty($appr->ldapGroupName)) {
-                                                                $approverLabel = __('tickets.show.approver_ldap_group', ['name' => $appr->ldapGroupName]);
-                                                            } elseif (!empty($appr->approverName)) {
-                                                                $approverLabel = $appr->approverName . ($appr->deputyName ? __('tickets.show.approver_deputy_suffix', ['name' => $appr->deputyName]) : '');
-                                                            } elseif (!empty($appr->roleSlug)) {
-                                                                $approverLabel = __('tickets.show.approver_role', ['role' => $appr->roleSlug]);
-                                                            }
-                                                            ?>
-                                                            <?= _e('tickets.show.approver_label') ?> <strong><?= e($approverLabel) ?></strong>
+                                                            <?= _e('tickets.show.approver_label') ?> <strong><?= e($formatApproverLabel($appr)) ?></strong>
+                                                            <?php if ($appr->requiredApprovalsCount > 1): ?>
+                                                                <span class="badge badge-info">
+                                                                    <?= _e('tickets.show.approval_quorum_progress', ['current' => $appr->approvedVotesCount, 'required' => $appr->requiredApprovalsCount]) ?>
+                                                                </span>
+                                                            <?php endif; ?>
                                                             <?php if (!empty($appr->decidedByName) && $appr->decidedByUserId !== $appr->approverId): ?>
                                                                 <span class="badge badge-deputy">
                                                                     <?= _e('tickets.show.approver_decided_by_deputy', ['name' => $appr->decidedByName]) ?>
@@ -439,26 +572,10 @@ if ($catalogItem !== null) {
                                         </div>
                                     </div>
 
-                                    <!-- Freigabe-Aktion für berechtigte Benutzer -->
+                                    <!-- Freigabe-Aktion für berechtigte Benutzer (4AP-geprüft durch ApprovalWorkflowService) -->
                                     <?php if ($stepType === \App\Enums\WorkflowStepType::APPROVAL && $ws->status === \App\Enums\WorkflowStepStatus::IN_PROGRESS && $ws->linkedEntityId !== null): ?>
-                                        <?php
-                                        $linkedAppr = $approvalsById[$ws->linkedEntityId] ?? null;
-                                        $canDecide = false;
-                                        if ($linkedAppr !== null && $linkedAppr->status === \App\Enums\ApprovalStatus::PENDING) {
-                                            if (!empty($decidableApprovalIds[$linkedAppr->id])) {
-                                                $canDecide = true;
-                                            } elseif ($currentRole->isAdmin()) {
-                                                $canDecide = true;
-                                            } elseif ($linkedAppr->approverId !== null && $linkedAppr->approverId === $currentUserId) {
-                                                $canDecide = true;
-                                            } elseif ($linkedAppr->deputyUserId !== null && $linkedAppr->deputyUserId === $currentUserId) {
-                                                $canDecide = true;
-                                            } elseif ($linkedAppr->roleSlug !== '' && ($currentUserRoleSlug === $linkedAppr->roleSlug || $currentRole->isStaff())) {
-                                                $canDecide = true;
-                                            }
-                                        }
-                                        ?>
-                                        <?php if ($canDecide && $linkedAppr !== null): ?>
+                                        <?php $linkedAppr = $approvalsById[$ws->linkedEntityId] ?? null; ?>
+                                        <?php if ($linkedAppr !== null && $linkedAppr->status === ApprovalStatus::PENDING && !empty($decidableApprovalIds[$linkedAppr->id])): ?>
                                             <hr style="border:0;border-top:1px dashed var(--border-color);margin:0.75rem 0;">
                                             <form method="post" action="/tickets/<?= e($ticket->id) ?>/approvals/decide" style="margin-top:0.5rem;">
                                                 <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
@@ -480,52 +597,156 @@ if ($catalogItem !== null) {
                                     <?php endif; ?>
                                 </div>
                             <?php endforeach; ?>
-                        <?php elseif (!empty($approvals)): ?>
-                            <!-- Fallback für klassische Tickets ohne Workflow-Engine -->
-                            <?php foreach ($approvals as $appr): ?>
-                                <div class="card workflow-step-card">
-                                    <div style="display:flex;justify-content:space-between;align-items:center;">
-                                        <div>
-                                            <strong><?= _e('tickets.show.approval_fallback_title', ['step' => $appr->stepNumber]) ?></strong>
-                                            <div style="font-size:0.85rem;color:var(--text-muted);">
-                                                <?php
-                                                $fallbackLabel = __('tickets.show.approver_default');
-                                                if (!empty($appr->positionName)) {
-                                                    $fallbackLabel = __('tickets.show.approver_position', ['name' => $appr->positionName]);
-                                                } elseif (!empty($appr->customGroupName)) {
-                                                    $fallbackLabel = __('tickets.show.approver_custom_group', ['name' => $appr->customGroupName]);
-                                                } elseif (!empty($appr->ldapGroupName)) {
-                                                    $fallbackLabel = __('tickets.show.approver_ldap_group', ['name' => $appr->ldapGroupName]);
-                                                } elseif (!empty($appr->approverName)) {
-                                                    $fallbackLabel = $appr->approverName . ($appr->deputyName ? __('tickets.show.approver_deputy_suffix', ['name' => $appr->deputyName]) : '');
-                                                } elseif (!empty($appr->roleSlug)) {
-                                                    $fallbackLabel = __('tickets.show.approver_role', ['role' => $appr->roleSlug]);
-                                                }
-                                                ?>
-                                                <?= _e('tickets.show.approver_label') ?> <?= e($fallbackLabel) ?>
-                                                <?php if (!empty($appr->decidedByName) && $appr->decidedByUserId !== $appr->approverId): ?>
+                        <?php endif; ?>
+
+                        <?php if (!empty($standaloneApprovals)): ?>
+                            <!-- Ad-hoc-Genehmigungen (F-077) sowie eigenständige Genehmigungen ohne DAG-Workflow -->
+                            <?php foreach ($standaloneApprovals as $appr): ?>
+                                <?php
+                                $apprTitle = ($appr->title !== null && trim($appr->title) !== '')
+                                    ? $appr->title
+                                    : __('tickets.show.approval_fallback_title', ['step' => $appr->stepNumber]);
+                                $canDecideThis = $appr->status === ApprovalStatus::PENDING && !empty($decidableApprovalIds[$appr->id]);
+                                $canCancelThis = $appr->isAdhoc && $appr->status === ApprovalStatus::PENDING && $canRequestApproval;
+                                ?>
+                                <div class="card workflow-step-card ticket-approval-card<?= $appr->status === ApprovalStatus::CANCELLED ? ' is-cancelled' : '' ?>" id="approval-item-<?= (int) $appr->id ?>">
+                                    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:1rem;flex-wrap:wrap;">
+                                        <div style="flex:1;min-width:240px;">
+                                            <div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap;margin-bottom:0.35rem;">
+                                                <span class="badge <?= $appr->isAdhoc ? 'badge-info' : 'badge-neutral' ?>" style="display:inline-flex;align-items:center;gap:0.25rem;">
+                                                    <?= svg_icon('shield', ['class' => 'icon', 'style' => 'width:13px;height:13px;']) ?>
+                                                    <?= $appr->isAdhoc ? _e('tickets.show.approval_adhoc_badge') : _e('tickets.show.approval_standard_badge') ?>
+                                                </span>
+                                                <strong style="font-size:0.95rem;"><?= e($apprTitle) ?></strong>
+                                                <?php if ($appr->requiredApprovalsCount > 1): ?>
+                                                    <span class="badge badge-info">
+                                                        <?= _e('tickets.show.approval_quorum_progress', ['current' => $appr->approvedVotesCount, 'required' => $appr->requiredApprovalsCount]) ?>
+                                                    </span>
+                                                <?php endif; ?>
+                                                <?php if ($appr->confidentialAcknowledged && $canSeeInternalContext): ?>
+                                                    <span class="badge badge-warning" title="<?= _e('tickets.show.confidential_ack_title') ?>">
+                                                        <?= svg_icon('lock', ['class' => 'icon', 'style' => 'width:11px;height:11px;']) ?> <?= _e('tickets.show.confidential_ack_badge') ?>
+                                                    </span>
+                                                <?php endif; ?>
+                                            </div>
+
+                                            <div class="text-muted" style="font-size:0.85rem;">
+                                                <?= _e('tickets.show.approver_label') ?> <strong><?= e($formatApproverLabel($appr)) ?></strong>
+                                                <?php if ($canSeeInternalContext && $appr->requestedByName !== null): ?>
+                                                    &bull; <?= _e('tickets.show.approval_requested_by', ['name' => $appr->requestedByName, 'datetime' => format_datetime($appr->createdAt)]) ?>
+                                                <?php endif; ?>
+                                                <?php if (!empty($appr->decidedByName) && $appr->decidedByUserId !== $appr->approverId && $appr->requiredApprovalsCount === 1): ?>
                                                     <span class="badge badge-deputy">
                                                         <?= _e('tickets.show.approver_decided_by_deputy', ['name' => $appr->decidedByName]) ?>
                                                     </span>
                                                 <?php endif; ?>
-                                                <?php if ($appr->comment): ?>
-                                                    &bull; <em>&bdquo;<?= e($appr->comment) ?>&ldquo;</em>
+                                                <?php if ($appr->decidedAt !== null): ?>
+                                                    <span style="font-size:0.78rem;"> &bull; <?= _e('tickets.show.approver_decided_on', ['datetime' => format_datetime($appr->decidedAt)]) ?></span>
                                                 <?php endif; ?>
                                             </div>
+
+                                            <?php if ($canSeeInternalContext && $appr->requestReason !== null && trim($appr->requestReason) !== ''): ?>
+                                                <div class="ticket-approval-reason">
+                                                    <strong><?= _e('tickets.show.approval_reason_label') ?></strong> <?= nl2br(e($appr->requestReason)) ?>
+                                                </div>
+                                            <?php endif; ?>
+
+                                            <?php if ($appr->status === ApprovalStatus::CANCELLED): ?>
+                                                <div class="ticket-approval-cancelled-box">
+                                                    <strong><?= _e('tickets.show.approval_cancelled_label') ?></strong>
+                                                    <?php if ($appr->cancelledByName !== null): ?>
+                                                        <?= e($appr->cancelledByName) ?>
+                                                    <?php endif; ?>
+                                                    <?php if ($appr->cancelledAt !== null): ?>
+                                                        (<?= e(format_datetime($appr->cancelledAt)) ?>)
+                                                    <?php endif; ?>
+                                                    <?php if ($canSeeInternalContext && $appr->cancellationReason !== null && trim($appr->cancellationReason) !== ''): ?>
+                                                        &ndash; <em>&bdquo;<?= e($appr->cancellationReason) ?>&ldquo;</em>
+                                                    <?php endif; ?>
+                                                </div>
+                                            <?php elseif ($appr->comment !== null && trim($appr->comment) !== '' && empty($appr->votes)): ?>
+                                                <div style="margin-top:0.35rem;font-size:0.84rem;font-style:italic;">
+                                                    &bdquo;<?= e($appr->comment) ?>&ldquo;
+                                                </div>
+                                            <?php endif; ?>
+
+                                            <?php if (!empty($appr->votes)): ?>
+                                                <div class="ticket-approval-votes">
+                                                    <div class="ticket-approval-votes-heading"><?= _e('tickets.show.approval_votes_heading') ?></div>
+                                                    <ul class="ticket-approval-votes-list">
+                                                        <?php foreach ($appr->votes as $vote): ?>
+                                                            <li class="ticket-approval-vote-item">
+                                                                <span class="badge <?= e($vote->decision->badgeClass()) ?>"><?= e($vote->decision->label()) ?></span>
+                                                                <strong><?= e($vote->voterName ?? ('#' . $vote->voterUserId)) ?></strong>
+                                                                <?php if ($vote->isDeputyDecision): ?>
+                                                                    <span class="badge badge-deputy"><?= _e('tickets.show.approval_vote_deputy_badge') ?></span>
+                                                                <?php endif; ?>
+                                                                <span class="text-muted" style="font-size:0.75rem;"><?= e(format_datetime($vote->decidedAt)) ?></span>
+                                                                <?php if ($vote->comment !== null && trim($vote->comment) !== '' && ($canSeeInternalContext || $appr->status !== ApprovalStatus::PENDING)): ?>
+                                                                    <span class="ticket-approval-vote-comment">&bdquo;<?= e($vote->comment) ?>&ldquo;</span>
+                                                                <?php endif; ?>
+                                                            </li>
+                                                        <?php endforeach; ?>
+                                                    </ul>
+                                                </div>
+                                            <?php endif; ?>
                                         </div>
-                                        <div>
-                                            <span class="badge <?= e($appr->status->badgeClass()) ?>"><?= e($appr->status->label()) ?></span>
+
+                                        <div style="text-align:right;display:flex;flex-direction:column;align-items:flex-end;gap:0.35rem;">
+                                            <span class="badge <?= e($appr->status->badgeClass()) ?>" style="font-size:0.85rem;">
+                                                <?= e($appr->status->label()) ?>
+                                            </span>
+                                            <?php if ($canCancelThis): ?>
+                                                <button type="button" class="btn btn-outline btn-xs text-danger" data-toggle-target="cancel-approval-form-<?= (int) $appr->id ?>">
+                                                    <?= svg_icon('ban', ['class' => 'icon']) ?> <?= _e('tickets.show.approval_cancel_toggle') ?>
+                                                </button>
+                                            <?php endif; ?>
                                         </div>
                                     </div>
-                                    <?php if ($appr->status === \App\Enums\ApprovalStatus::PENDING && (!empty($decidableApprovalIds[$appr->id]) || $currentRole->isAdmin() || $currentRole->isStaff() || ($appr->approverId && $appr->approverId === $currentUserId) || ($appr->deputyUserId && $appr->deputyUserId === $currentUserId) || ($appr->roleSlug && $appr->roleSlug === $currentUserRoleSlug))): ?>
-                                        <form method="post" action="/tickets/<?= e($ticket->id) ?>/approvals/decide" style="margin-top:0.75rem;display:flex;gap:0.5rem;align-items:flex-end;">
+
+                                    <?php if ($canDecideThis): ?>
+                                        <hr style="border:0;border-top:1px dashed var(--border-color);margin:0.75rem 0;">
+                                        <form method="post" action="/tickets/<?= e($ticket->id) ?>/approvals/decide" style="margin-top:0.5rem;">
                                             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                                             <input type="hidden" name="approval_id" value="<?= e($appr->id) ?>">
-                                            <div style="flex:1;">
-                                                <input type="text" name="comment" class="form-control form-control-sm" placeholder="<?= _e('tickets.show.approval_fallback_placeholder') ?>">
+                                            <div class="form-group mb-sm">
+                                                <label for="approval-comment-<?= (int) $appr->id ?>" style="font-size:0.8rem;font-weight:600;"><?= _e('tickets.show.approval_decision_comment_label') ?></label>
+                                                <textarea id="approval-comment-<?= (int) $appr->id ?>" name="comment" rows="2" class="form-control form-control-sm" placeholder="<?= _e('tickets.show.approval_decision_placeholder') ?>"></textarea>
                                             </div>
-                                            <button type="submit" name="decision" value="approved" class="btn btn-sm btn-primary"><?= _e('tickets.show.btn_approve') ?></button>
-                                            <button type="submit" name="decision" value="rejected" class="btn btn-sm btn-danger"><?= _e('tickets.show.btn_reject') ?></button>
+                                            <div style="display:flex;gap:0.5rem;">
+                                                <button type="submit" name="decision" value="approved" class="btn btn-sm btn-primary">
+                                                    <?= svg_icon('check', ['class' => 'icon']) ?> <?= _e('tickets.show.btn_approve') ?>
+                                                </button>
+                                                <button type="submit" name="decision" value="rejected" class="btn btn-sm btn-danger">
+                                                    <?= svg_icon('x', ['class' => 'icon']) ?> <?= _e('tickets.show.btn_reject') ?>
+                                                </button>
+                                            </div>
+                                        </form>
+                                    <?php elseif ($appr->status === ApprovalStatus::PENDING && $appr->hasUserVoted($currentUserId)): ?>
+                                        <div class="text-muted" style="font-size:0.8rem;margin-top:0.5rem;">
+                                            <?= svg_icon('check-circle', ['class' => 'icon text-success']) ?> <?= _e('tickets.show.approval_already_voted_hint') ?>
+                                        </div>
+                                    <?php endif; ?>
+
+                                    <?php if ($canCancelThis): ?>
+                                        <form id="cancel-approval-form-<?= (int) $appr->id ?>"
+                                              method="post"
+                                              action="/tickets/<?= e($ticket->id) ?>/approvals/<?= (int) $appr->id ?>/cancel"
+                                              class="ticket-inline-subform"
+                                              style="display:none;"
+                                              data-confirm="<?= _e('tickets.show.approval_cancel_confirm') ?>"
+                                              data-confirm-title="<?= _e('tickets.show.approval_cancel_confirm_title') ?>"
+                                              data-confirm-type="danger"
+                                              data-confirm-btn="<?= _e('tickets.show.approval_cancel_submit') ?>">
+                                            <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                                            <div class="form-group mb-sm">
+                                                <label for="cancel-reason-<?= (int) $appr->id ?>" style="font-size:0.8rem;font-weight:600;"><?= _e('tickets.show.approval_cancel_reason_label') ?></label>
+                                                <input type="text" id="cancel-reason-<?= (int) $appr->id ?>" name="cancellation_reason" class="form-control form-control-sm" required minlength="5" placeholder="<?= _e('tickets.show.approval_cancel_reason_ph') ?>">
+                                            </div>
+                                            <div style="display:flex;gap:0.4rem;justify-content:flex-end;">
+                                                <button type="button" class="btn btn-outline btn-xs" data-hide-target="cancel-approval-form-<?= (int) $appr->id ?>"><?= _e('tickets.common.cancel') ?></button>
+                                                <button type="submit" class="btn btn-danger btn-xs"><?= _e('tickets.show.approval_cancel_submit') ?></button>
+                                            </div>
                                         </form>
                                     <?php endif; ?>
                                 </div>
@@ -623,7 +844,7 @@ if ($catalogItem !== null) {
                                         <time class="text-mono text-muted">
                                             <?= e(format_datetime($comment->createdAt, true)) ?>
                                         </time>
-                                        <?php if ($currentRole->isStaff() && !$currentRole->isReadOnly()): ?>
+                                        <?php if ($hasStaffCenterAccess && !$currentRole->isReadOnly()): ?>
                                             <?php if ($commentEmail !== null): ?>
                                                 <?php if ($commentEmail->direction->isInbound()): ?>
                                                     <button type="button" class="btn btn-sm btn-outline" style="padding:2px 8px;font-size:0.78rem;display:inline-flex;align-items:center;gap:0.3rem;"
@@ -679,10 +900,14 @@ if ($catalogItem !== null) {
                     <?php endif; ?>
                 </div>
 
-                <?php if (!$currentRole->isReadOnly()): ?>
+                <?php
+                $canPostComment = !$currentRole->isReadOnly()
+                    && ($hasStaffCenterAccess || $isActiveCollaborator || $ticket->requesterId === $currentUserId);
+                ?>
+                <?php if ($canPostComment): ?>
                     <hr style="border:0;border-top:1px solid var(--border-color);margin:1.5rem 0;">
 
-                    <?php if ($currentRole->isStaff()): ?>
+                    <?php if ($hasStaffCenterAccess): ?>
                         <div class="tabs-nav mb-md" style="display:flex;gap:0.5rem;border-bottom:1px solid var(--border-color);padding-bottom:0.5rem;">
                             <button type="button" class="btn btn-sm btn-primary" id="tab-btn-comment"><?= _e('tickets.show.tab_comment') ?></button>
                             <button type="button" class="btn btn-sm btn-outline" id="tab-btn-email"><?= _e('tickets.show.tab_email') ?></button>
@@ -695,7 +920,7 @@ if ($catalogItem !== null) {
                         <div class="form-group" style="position:relative;">
                             <div class="flex-between mb-xs" style="align-items:center;">
                                 <label for="comment-body" style="margin:0;"><?= _e('tickets.show.comment_message_label') ?></label>
-                                <?php if ($currentRole->isStaff() && $isCannedMacrosModuleEnabled && !empty($cannedResponses)): ?>
+                                <?php if ($hasStaffCenterAccess && $isCannedMacrosModuleEnabled && !empty($cannedResponses)): ?>
                                     <div style="display:flex;align-items:center;gap:0.4rem;">
                                         <span class="text-muted" style="font-size:0.75rem;"><?= _e('tickets.show.canned_shortcut_tip_prefix') ?> <code><?= _e('tickets.show.canned_shortcut_code') ?></code> <?= _e('tickets.show.canned_shortcut_tip_suffix') ?></span>
                                         <select class="form-control form-control-sm" data-searchable="true" style="width:auto;min-width:180px;" data-canned-target="comment-body">
@@ -711,7 +936,7 @@ if ($catalogItem !== null) {
                                 <?php endif; ?>
                             </div>
                             <textarea id="comment-body" name="body" rows="4" class="form-control"
-                                      placeholder="<?= ($currentRole->isStaff() && $isCannedMacrosModuleEnabled && !empty($cannedResponses)) ? _e('tickets.show.comment_placeholder_canned') : _e('tickets.show.comment_placeholder') ?>"></textarea>
+                                      placeholder="<?= ($hasStaffCenterAccess && $isCannedMacrosModuleEnabled && !empty($cannedResponses)) ? _e('tickets.show.comment_placeholder_canned') : _e('tickets.show.comment_placeholder') ?>"></textarea>
                             <div id="comment-screenshot-preview" class="screenshot-preview-box" style="display:none;"></div>
                             <small class="text-muted d-block" style="font-size:0.8rem;margin-top:0.25rem;">
                                 <?= svg_icon('camera', ['class' => 'icon', 'style' => 'vertical-align:-2px;margin-right:2px;']) ?> <?= _e('tickets.common.screenshot_tip_prefix') ?> <kbd><?= _e('tickets.common.screenshot_tip_key_mod') ?></kbd>+<kbd><?= _e('tickets.common.screenshot_tip_key_v') ?></kbd> <?= _e('tickets.common.screenshot_tip_field') ?>
@@ -719,13 +944,22 @@ if ($catalogItem !== null) {
                         </div>
 
                         <div class="grid-two-col">
-                            <?php if ($currentRole->isStaff()): ?>
+                            <?php if ($hasStaffCenterAccess): ?>
                                 <div class="form-group">
                                     <label for="visibility"><?= _e('tickets.show.visibility_label') ?></label>
                                     <select id="visibility" name="visibility" class="form-control">
                                         <option value="public"><?= _e('tickets.show.visibility_public') ?></option>
                                         <option value="internal"><?= _e('tickets.show.visibility_internal') ?></option>
                                     </select>
+                                </div>
+                            <?php elseif ($isActiveCollaborator): ?>
+                                <div class="form-group">
+                                    <label><?= _e('tickets.show.visibility_label') ?></label>
+                                    <input type="hidden" name="visibility" value="internal">
+                                    <div class="ticket-collab-internal-lock">
+                                        <span class="badge badge-internal"><?= _e('tickets.common.internal_badge') ?></span>
+                                        <span class="text-muted" style="font-size:0.82rem;"><?= _e('tickets.show.collab_internal_only_hint') ?></span>
+                                    </div>
                                 </div>
                             <?php else: ?>
                                 <input type="hidden" name="visibility" value="public">
@@ -743,7 +977,7 @@ if ($catalogItem !== null) {
                         </div>
                     </form>
 
-                    <?php if ($currentRole->isStaff()): ?>
+                    <?php if ($hasStaffCenterAccess): ?>
                         <form id="form-ticket-email" method="post" action="/tickets/<?= e($ticket->id) ?>/email" enctype="multipart/form-data" class="form-stack" style="display:none;" data-collision-watch="true">
                             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                             <input type="hidden" id="email-reply-to-id" name="reply_to_email_id" value="">
@@ -952,18 +1186,18 @@ if ($catalogItem !== null) {
             </section>
         </div>
 
-        <!-- Rechte Seitenleiste: Netto-SLA-Monitor, Sub-Tasks, Metadaten, Dateianhänge (Einklappbar) -->
-        <aside class="form-stack">
+        <!-- Rechte Seitenleiste: Mitlaufend (Sticky) – Fristen, Sub-Tasks, Klassifizierung, Eskalation & Anhänge -->
+        <aside class="form-stack ticket-detail-sidebar">
             <?php if ($ticket->isSlaExempt): ?>
-                <details class="card card-collapsible" open>
+                <details class="card card-collapsible">
                     <summary class="card-header cursor-pointer flex-between">
                         <div class="card-summary-left">
                             <span class="collapse-chevron"><?= svg_icon('chevron-right') ?></span>
                             <strong><?= _e('tickets.show.sla_heading') ?></strong>
-                            <span class="text-muted" style="font-size:0.8rem;"><?= _e('tickets.show.sla_exempt_short') ?></span>
                         </div>
                         <div class="card-summary-right">
-                            <span class="badge badge-neutral"><?= _e('tickets.show.sla_exempt_badge') ?></span>
+                            <?php $status = $ticket->status; require dirname(__DIR__) . '/partials/status_badge.php'; ?>
+                            <span class="badge badge-neutral" title="<?= _e('tickets.show.sla_exempt_badge') ?>"><?= _e('tickets.show.sla_exempt_compact_badge') ?></span>
                         </div>
                     </summary>
                     <div class="card-collapsible-content">
@@ -973,16 +1207,27 @@ if ($catalogItem !== null) {
                     </div>
                 </details>
             <?php elseif (isset($slaMetrics)): ?>
+                <?php
+                $slaProfileDisplayName = $slaMetrics->profile !== null
+                    ? $slaMetrics->profile->name
+                    : ($ticket->slaProfileName ?? __('tickets.common.default_profile'));
+                $slaCompactBadgeText = match ($slaMetrics->status) {
+                    \App\Enums\SlaStatus::BREACHED => $slaMetrics->status->label(),
+                    \App\Enums\SlaStatus::PAUSED   => $slaMetrics->status->label(),
+                    default                        => $slaMetrics->consumedPercentage . ' %',
+                };
+                $slaBadgeTitle = $slaMetrics->status->label() . ' (' . $slaMetrics->consumedPercentage . ' %)';
+                ?>
                 <details class="card card-collapsible">
                     <summary class="card-header cursor-pointer flex-between">
                         <div class="card-summary-left">
                             <span class="collapse-chevron"><?= svg_icon('chevron-right') ?></span>
                             <strong><?= _e('tickets.show.sla_heading') ?></strong>
-                            <span class="text-muted" style="font-size:0.8rem;">(<?= e($slaMetrics->profile !== null ? $slaMetrics->profile->name : ($ticket->slaProfileName ?? __('tickets.common.default_profile'))) ?>)</span>
                         </div>
                         <div class="card-summary-right">
-                            <span class="badge <?= e($slaMetrics->status->badgeClass()) ?>">
-                                <?= e($slaMetrics->status->label()) ?> (<?= e($slaMetrics->consumedPercentage) ?>%)
+                            <?php $status = $ticket->status; require dirname(__DIR__) . '/partials/status_badge.php'; ?>
+                            <span class="badge <?= e($slaMetrics->status->badgeClass()) ?>" title="<?= e($slaBadgeTitle) ?>">
+                                <?= e($slaCompactBadgeText) ?>
                             </span>
                         </div>
                     </summary>
@@ -999,6 +1244,9 @@ if ($catalogItem !== null) {
                         </div>
 
                         <dl class="meta-list">
+                            <dt><?= _e('tickets.show.sla_profile_label') ?></dt>
+                            <dd><?= e($slaProfileDisplayName) ?></dd>
+
                             <dt><?= _e('tickets.show.sla_first_response_due') ?></dt>
                             <dd class="text-mono">
                                 <?= $slaMetrics->firstResponseDueAt !== null ? e(format_datetime($slaMetrics->firstResponseDueAt)) : '–' ?>
@@ -1065,7 +1313,7 @@ if ($catalogItem !== null) {
                                             <?php endif; ?>
                                         </div>
                                     </div>
-                                    <?php if ($currentRole->isStaff()): ?>
+                                    <?php if ($hasStaffCenterAccess): ?>
                                         <form method="post" action="/tickets/<?= e($ticket->id) ?>/subtasks/<?= e($subtask->id) ?>/toggle">
                                             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                                             <button type="submit" class="btn btn-outline btn-sm">
@@ -1076,6 +1324,184 @@ if ($catalogItem !== null) {
                                 </div>
                             <?php endforeach; ?>
                         </div>
+                    </div>
+                </details>
+            <?php endif; ?>
+
+            <!-- Beteiligte & Zuarbeiten (F-077) -->
+            <?php if ($canSeeInternalContext && ($collaborations !== [] || $canCollaborate)): ?>
+                <details class="card card-collapsible" id="ticket-collaborations-card" <?= $openCollabCount > 0 ? 'open' : '' ?>>
+                    <summary class="card-header cursor-pointer flex-between">
+                        <div class="card-summary-left">
+                            <span class="collapse-chevron"><?= svg_icon('chevron-right') ?></span>
+                            <strong><?= _e('tickets.show.collab_heading') ?></strong>
+                        </div>
+                        <div class="card-summary-right">
+                            <?php if ($openCollabCount > 0): ?>
+                                <span class="badge badge-warning"><?= _e('tickets.show.collab_open_badge', ['count' => $openCollabCount]) ?></span>
+                            <?php else: ?>
+                                <span class="badge badge-neutral"><?= e($activeCollabCount) ?></span>
+                            <?php endif; ?>
+                        </div>
+                    </summary>
+
+                    <div class="card-collapsible-content">
+                        <?php if ($canCollaborate): ?>
+                            <div style="margin-bottom:0.75rem;">
+                                <button type="button" class="btn btn-outline btn-xs btn-block" data-open-ticket-drawer="collaborate" style="display:flex;align-items:center;justify-content:center;gap:0.35rem;">
+                                    <?= svg_icon('plus', ['class' => 'icon']) ?> <?= _e('tickets.show.collab_add_btn') ?>
+                                </button>
+                            </div>
+                        <?php endif; ?>
+
+                        <?php if ($collaborations === []): ?>
+                            <p class="text-muted" style="font-size:0.82rem;margin:0;"><?= _e('tickets.show.collab_empty') ?></p>
+                        <?php else: ?>
+                            <div class="ticket-collab-list">
+                                <?php foreach ($collaborations as $collab): ?>
+                                    <?php
+                                    $canCompleteThis = $collab->status === TicketCollaborationStatus::OPEN
+                                        && (($hasStaffCenterAccess && !$currentRole->isReadOnly()) || isset($myOpenCollabIds[$collab->id]));
+                                    $canRemoveThis = $canCollaborate && $collab->status !== TicketCollaborationStatus::REMOVED;
+                                    ?>
+                                    <div class="ticket-collab-item<?= $collab->status === TicketCollaborationStatus::REMOVED ? ' is-removed' : '' ?>" id="collab-item-<?= (int) $collab->id ?>">
+                                        <div class="ticket-collab-item-header">
+                                            <div class="ticket-collab-target">
+                                                <span class="badge <?= e($collab->targetType->badgeClass()) ?>" style="display:inline-flex;align-items:center;gap:0.2rem;">
+                                                    <?= svg_icon($collab->targetType->iconName(), ['class' => 'icon', 'style' => 'width:11px;height:11px;']) ?>
+                                                    <?= e($collab->targetType->label()) ?>
+                                                </span>
+                                                <strong class="ticket-collab-target-name"><?= e($collab->targetDisplayName()) ?></strong>
+                                            </div>
+                                            <span class="badge <?= e($collab->status->badgeClass()) ?>"><?= e($collab->status->label()) ?></span>
+                                        </div>
+
+                                        <div class="ticket-collab-note"><?= nl2br(e($collab->requestNote)) ?></div>
+
+                                        <div class="ticket-collab-meta text-muted">
+                                            <?= _e('tickets.show.collab_requested_meta', [
+                                                'name'     => $collab->requestedByUserName ?? ('#' . $collab->requestedByUserId),
+                                                'datetime' => format_datetime($collab->createdAt),
+                                            ]) ?>
+                                            <?php if ($collab->confidentialAcknowledged): ?>
+                                                <span class="badge badge-warning" title="<?= _e('tickets.show.confidential_ack_title') ?>">
+                                                    <?= svg_icon('lock', ['class' => 'icon', 'style' => 'width:10px;height:10px;']) ?>
+                                                </span>
+                                            <?php endif; ?>
+                                        </div>
+
+                                        <?php if ($collab->status === TicketCollaborationStatus::COMPLETED): ?>
+                                            <div class="ticket-collab-outcome text-success">
+                                                <?= svg_icon('check-circle', ['class' => 'icon']) ?>
+                                                <span>
+                                                    <?= _e('tickets.show.collab_completed_meta', [
+                                                        'name'     => $collab->completedByUserName ?? ('#' . ($collab->completedByUserId ?? 0)),
+                                                        'datetime' => $collab->completedAt !== null ? format_datetime($collab->completedAt) : '–',
+                                                    ]) ?>
+                                                </span>
+                                            </div>
+                                            <?php if ($collab->completionNote !== null && trim($collab->completionNote) !== ''): ?>
+                                                <div class="ticket-collab-outcome-note">&bdquo;<?= e($collab->completionNote) ?>&ldquo;</div>
+                                            <?php endif; ?>
+                                        <?php elseif ($collab->status === TicketCollaborationStatus::REMOVED): ?>
+                                            <div class="ticket-collab-outcome text-muted">
+                                                <?= svg_icon('x-circle', ['class' => 'icon']) ?>
+                                                <span>
+                                                    <?= _e('tickets.show.collab_removed_meta', [
+                                                        'name'     => $collab->removedByUserName ?? ('#' . ($collab->removedByUserId ?? 0)),
+                                                        'datetime' => $collab->removedAt !== null ? format_datetime($collab->removedAt) : '–',
+                                                    ]) ?>
+                                                </span>
+                                            </div>
+                                            <?php if ($collab->removalReason !== null && trim($collab->removalReason) !== ''): ?>
+                                                <div class="ticket-collab-outcome-note">&bdquo;<?= e($collab->removalReason) ?>&ldquo;</div>
+                                            <?php endif; ?>
+                                        <?php endif; ?>
+
+                                        <?php if ($canCompleteThis || $canRemoveThis): ?>
+                                            <div class="ticket-collab-actions">
+                                                <?php if ($canCompleteThis): ?>
+                                                    <button type="button" class="btn btn-outline btn-xs" data-toggle-target="complete-collab-form-<?= (int) $collab->id ?>">
+                                                        <?= svg_icon('check', ['class' => 'icon']) ?> <?= _e('tickets.show.collab_complete_toggle') ?>
+                                                    </button>
+                                                <?php endif; ?>
+                                                <?php if ($canRemoveThis): ?>
+                                                    <button type="button" class="btn btn-outline btn-xs text-danger" data-toggle-target="remove-collab-form-<?= (int) $collab->id ?>">
+                                                        <?= svg_icon('x', ['class' => 'icon']) ?> <?= _e('tickets.show.collab_remove_toggle') ?>
+                                                    </button>
+                                                <?php endif; ?>
+                                            </div>
+                                        <?php endif; ?>
+
+                                        <?php if ($canCompleteThis): ?>
+                                            <form id="complete-collab-form-<?= (int) $collab->id ?>"
+                                                  method="post"
+                                                  action="/tickets/<?= e($ticket->id) ?>/collaborations/<?= (int) $collab->id ?>/complete"
+                                                  class="ticket-inline-subform"
+                                                  style="display:none;">
+                                                <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                                                <div class="form-group mb-sm">
+                                                    <label for="collab-complete-note-<?= (int) $collab->id ?>" style="font-size:0.78rem;font-weight:600;"><?= _e('tickets.show.collab_complete_note_label') ?></label>
+                                                    <textarea id="collab-complete-note-<?= (int) $collab->id ?>" name="completion_note" rows="2" class="form-control form-control-sm" placeholder="<?= _e('tickets.show.collab_complete_note_ph') ?>"></textarea>
+                                                </div>
+                                                <div style="display:flex;gap:0.35rem;justify-content:flex-end;">
+                                                    <button type="button" class="btn btn-outline btn-xs" data-hide-target="complete-collab-form-<?= (int) $collab->id ?>"><?= _e('tickets.common.cancel') ?></button>
+                                                    <button type="submit" class="btn btn-primary btn-xs"><?= _e('tickets.show.collab_complete_submit') ?></button>
+                                                </div>
+                                            </form>
+                                        <?php endif; ?>
+
+                                        <?php if ($canRemoveThis): ?>
+                                            <form id="remove-collab-form-<?= (int) $collab->id ?>"
+                                                  method="post"
+                                                  action="/tickets/<?= e($ticket->id) ?>/collaborations/<?= (int) $collab->id ?>/remove"
+                                                  class="ticket-inline-subform"
+                                                  style="display:none;"
+                                                  data-confirm="<?= _e('tickets.show.collab_remove_confirm') ?>"
+                                                  data-confirm-title="<?= _e('tickets.show.collab_remove_confirm_title') ?>"
+                                                  data-confirm-type="danger"
+                                                  data-confirm-btn="<?= _e('tickets.show.collab_remove_submit') ?>">
+                                                <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                                                <div class="form-group mb-sm">
+                                                    <label for="collab-remove-reason-<?= (int) $collab->id ?>" style="font-size:0.78rem;font-weight:600;"><?= _e('tickets.show.collab_remove_reason_label') ?></label>
+                                                    <input type="text" id="collab-remove-reason-<?= (int) $collab->id ?>" name="removal_reason" class="form-control form-control-sm" placeholder="<?= _e('tickets.show.collab_remove_reason_ph') ?>">
+                                                </div>
+                                                <div style="display:flex;gap:0.35rem;justify-content:flex-end;">
+                                                    <button type="button" class="btn btn-outline btn-xs" data-hide-target="remove-collab-form-<?= (int) $collab->id ?>"><?= _e('tickets.common.cancel') ?></button>
+                                                    <button type="submit" class="btn btn-danger btn-xs"><?= _e('tickets.show.collab_remove_submit') ?></button>
+                                                </div>
+                                            </form>
+                                        <?php endif; ?>
+                                    </div>
+                                <?php endforeach; ?>
+                            </div>
+                        <?php endif; ?>
+                    </div>
+                </details>
+            <?php elseif (!$canSeeInternalContext && $activeCollabCount > 0): ?>
+                <!-- Neutrale Transparenzanzeige für Melder ohne Offenlegung interner Hinweise -->
+                <details class="card card-collapsible" id="ticket-collaborations-card" open>
+                    <summary class="card-header cursor-pointer flex-between">
+                        <div class="card-summary-left">
+                            <span class="collapse-chevron"><?= svg_icon('chevron-right') ?></span>
+                            <strong><?= _e('tickets.show.collab_requester_heading') ?></strong>
+                        </div>
+                        <div class="card-summary-right">
+                            <?php if ($openCollabCount > 0): ?>
+                                <span class="badge badge-info"><?= _e('tickets.show.collab_requester_running_badge') ?></span>
+                            <?php else: ?>
+                                <span class="badge badge-success"><?= _e('tickets.show.collab_requester_done_badge') ?></span>
+                            <?php endif; ?>
+                        </div>
+                    </summary>
+                    <div class="card-collapsible-content">
+                        <p class="text-muted" style="font-size:0.82rem;margin:0;">
+                            <?php if ($openCollabCount > 0): ?>
+                                <?= _e('tickets.show.collab_requester_running_text', ['count' => $openCollabCount]) ?>
+                            <?php else: ?>
+                                <?= _e('tickets.show.collab_requester_done_text', ['count' => $completedCollabCount]) ?>
+                            <?php endif; ?>
+                        </p>
                     </div>
                 </details>
             <?php endif; ?>
@@ -1120,11 +1546,14 @@ if ($catalogItem !== null) {
                         <dt><?= _e('tickets.show.meta_assignee') ?></dt>
                         <dd><strong><?= e($ticket->assignedAgentName ?? __('tickets.common.unassigned')) ?></strong></dd>
 
+                        <dt><?= _e('tickets.show.meta_version') ?></dt>
+                        <dd class="text-mono" title="<?= _e('tickets.show.version_title') ?>">v<?= e($ticket->version) ?></dd>
+
                         <dt><?= _e('tickets.show.meta_updated_at') ?></dt>
                         <dd class="text-mono"><?= e(format_datetime($ticket->updatedAt, true)) ?></dd>
                     </dl>
 
-                    <?php if ($currentRole->isStaff() && \App\Core\Session::hasPermission('sla.override') && !empty($impacts) && !empty($urgencies)): ?>
+                    <?php if ($hasStaffCenterAccess && \App\Core\Session::hasPermission('sla.override') && !empty($impacts) && !empty($urgencies)): ?>
                         <hr style="border:0;border-top:1px solid var(--border-color);margin:1rem 0;">
                         <form method="post" action="/tickets/<?= e($ticket->id) ?>/priority" class="form-stack">
                             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
@@ -1197,211 +1626,208 @@ if ($catalogItem !== null) {
                 </div>
             </details>
 
-            <!-- Großstörungen & Wartungsfenster -->
+            <!-- Konsolidierte Karte: Eskalation & Verknüpfungen (Großstörungen/Wartung, Problem RCA, Major Incident) -->
             <?php
             $linkedBroadcasts = $linkedBroadcasts ?? [];
             $activeBroadcasts = $activeBroadcasts ?? [];
+            $showBroadcastsSection = is_module_enabled(\App\Enums\SystemModule::STATUS_PAGE) || $linkedBroadcasts !== [];
+            $showProblemSection = is_module_enabled(\App\Enums\SystemModule::PROBLEM_MANAGEMENT) && ($ticket->isIncident() || ($linkedProblem ?? null) !== null);
+            $showMajorSection = is_module_enabled(\App\Enums\SystemModule::MAJOR_INCIDENTS) && ($ticket->isIncident() || ($majorIncident ?? null) !== null);
+            $hasActiveProblem = ($linkedProblem ?? null) !== null;
+            $hasActiveMajor = ($majorIncident ?? null) !== null;
+            $hasEscalationCard = $showBroadcastsSection || $showProblemSection || $showMajorSection;
+            $isEscalationOpen = $hasActiveProblem || $hasActiveMajor;
             ?>
-            <details class="card card-collapsible">
-                <summary class="card-header cursor-pointer flex-between">
-                    <div class="card-summary-left">
-                        <span class="collapse-chevron"><?= svg_icon('chevron-right') ?></span>
-                        <strong><?= _e('tickets.show.broadcasts_heading') ?></strong>
-                    </div>
-                    <div class="card-summary-right">
-                        <?php if ($linkedBroadcasts !== []): ?>
-                            <span class="badge badge-warning"><?= _e('tickets.show.broadcasts_linked_badge', ['count' => count($linkedBroadcasts)]) ?></span>
-                        <?php endif; ?>
-                    </div>
-                </summary>
-
-                <div class="card-collapsible-content">
-                    <?php if ($linkedBroadcasts !== []): ?>
-                        <div class="form-stack mb-md">
-                            <?php foreach ($linkedBroadcasts as $lbc): ?>
-                                <div class="broadcast-linked-box">
-                                    <div style="display:flex;align-items:center;gap:0.4rem;margin-bottom:0.25rem;">
-                                        <span class="badge <?= e($lbc->severity->badgeClass()) ?>"><?= e($lbc->severity->label()) ?></span>
-                                        <span class="badge <?= e($lbc->status->badgeClass()) ?>"><?= e($lbc->status->label()) ?></span>
-                                        <?php if ($lbc->pauseSla): ?>
-                                            <span class="badge badge-info" title="<?= _e('tickets.show.broadcasts_sla_paused') ?>"><?= _e('tickets.show.broadcasts_sla_paused') ?></span>
-                                        <?php endif; ?>
-                                    </div>
-                                    <strong><?= e($lbc->title) ?></strong>
-                                    <?php if ($lbc->serviceName !== null): ?>
-                                        <div class="text-muted" style="font-size:0.78rem;"><?= _e('tickets.show.broadcasts_service_prefix', ['name' => $lbc->serviceName]) ?></div>
-                                    <?php endif; ?>
-                                </div>
-                            <?php endforeach; ?>
-                        </div>
-                    <?php else: ?>
-                        <p class="text-muted" style="font-size:0.85rem;margin:0 0 0.75rem;"><?= _e('tickets.show.broadcasts_empty') ?></p>
-                    <?php endif; ?>
-
-                    <?php if ($currentRole->isStaff() && $activeBroadcasts !== []): ?>
-                        <form method="post" action="/admin/services/broadcast/placeholder/link-ticket" class="form-stack"
-                              data-broadcast-link-form="true">
-                            <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
-                            <input type="hidden" name="ticket_id" value="<?= e($ticket->id) ?>">
-                            <input type="hidden" name="redirect_to" value="/tickets/<?= e($ticket->id) ?>">
-
-                            <div class="form-group" style="margin-bottom:0.5rem;">
-                                <label for="broadcast_select" style="font-size:0.82rem;font-weight:600;"><?= _e('tickets.show.broadcasts_link_label') ?></label>
-                                <select id="broadcast_select" name="broadcast_select" class="form-control form-control-sm" required>
-                                    <option value=""><?= _e('tickets.common.select_placeholder') ?></option>
-                                    <?php foreach ($activeBroadcasts as $abc): ?>
-                                        <option value="<?= e($abc->id) ?>"><?= e($abc->title) ?> (<?= e($abc->severity->label()) ?>)</option>
-                                    <?php endforeach; ?>
-                                </select>
-                            </div>
-                            <button type="submit" class="btn btn-outline btn-sm btn-block"><?= _e('tickets.show.broadcasts_btn_link') ?></button>
-                        </form>
-                    <?php endif; ?>
-                </div>
-            </details>
-
-            <?php if (is_module_enabled(\App\Enums\SystemModule::PROBLEM_MANAGEMENT)): ?>
-                <!-- Problem Management & Ursachenanalyse -->
-                <details class="card card-collapsible" <?= ($linkedProblem ?? null) !== null ? 'open' : '' ?>>
+            <?php if ($hasEscalationCard): ?>
+                <details class="card card-collapsible" id="ticket-escalations-card" <?= $isEscalationOpen ? 'open' : '' ?>>
                     <summary class="card-header cursor-pointer flex-between">
                         <div class="card-summary-left">
                             <span class="collapse-chevron"><?= svg_icon('chevron-right') ?></span>
-                            <strong><?= _e('tickets.show.problem_heading') ?></strong>
+                            <strong><?= _e('tickets.show.escalations_heading') ?></strong>
                         </div>
                         <div class="card-summary-right">
-                            <?php if (($linkedProblem ?? null) !== null): ?>
+                            <?php if ($hasActiveMajor): ?>
+                                <span class="badge <?= e($majorIncident->currentStatus->badgeClass()) ?>"><?= e($majorIncident->currentStatus->label()) ?></span>
+                            <?php endif; ?>
+                            <?php if ($hasActiveProblem): ?>
                                 <span class="badge <?= e($linkedProblem->status->badgeClass()) ?>"><?= e($linkedProblem->problemNumber) ?></span>
-                            <?php else: ?>
-                                <span class="badge badge-neutral" style="font-size:0.75rem;"><?= _e('tickets.show.problem_none_badge') ?></span>
+                            <?php endif; ?>
+                            <?php if ($linkedBroadcasts !== []): ?>
+                                <span class="badge badge-warning"><?= _e('tickets.show.broadcasts_linked_badge', ['count' => count($linkedBroadcasts)]) ?></span>
                             <?php endif; ?>
                         </div>
                     </summary>
 
-                    <div class="card-collapsible-content">
-                        <?php if (($linkedProblem ?? null) !== null): ?>
-                            <div style="font-size:0.85rem;margin-bottom:0.6rem;">
-                                <strong><a href="/problems/<?= e($linkedProblem->id) ?>" class="text-primary"><?= e($linkedProblem->problemNumber) ?></a></strong>: <?= e($linkedProblem->title) ?>
-                            </div>
-                            <div style="display:flex;gap:0.4rem;align-items:center;margin-bottom:0.6rem;">
-                                <span class="badge <?= e($linkedProblem->status->badgeClass()) ?>"><?= e($linkedProblem->status->label()) ?></span>
-                                <span class="badge <?= e($linkedProblem->priority->badgeClass()) ?>"><?= e($linkedProblem->priority->label()) ?></span>
-                            </div>
-                            <?php if (!empty($linkedProblem->workaround)): ?>
-                                <div style="background:var(--bg-body);padding:0.5rem;border-radius:var(--radius);font-size:0.8rem;margin-bottom:0.6rem;border-left:3px solid var(--warning);">
-                                    <strong><?= _e('tickets.show.problem_workaround') ?></strong>
-                                    <div style="white-space:pre-wrap;margin-top:0.25rem;"><?= e($linkedProblem->workaround) ?></div>
+                    <div class="card-collapsible-content ticket-escalation-stack">
+                        <?php if ($showMajorSection): ?>
+                            <div class="ticket-escalation-section">
+                                <div class="ticket-escalation-section-title">
+                                    <?= svg_icon('zap', ['class' => 'icon']) ?>
+                                    <span><?= _e('tickets.show.major_heading') ?></span>
                                 </div>
-                            <?php endif; ?>
-                            <?php if ($currentRole->isStaff() && \App\Core\Session::hasPermission('problem.link_incident')): ?>
-                                <form method="post" action="/tickets/<?= e($ticket->id) ?>/unlink-problem" data-confirm="<?= _e('tickets.show.problem_unlink_confirm') ?>" data-confirm-title="<?= _e('tickets.show.problem_unlink_title') ?>">
-                                    <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
-                                    <input type="hidden" name="problem_id" value="<?= e($linkedProblem->id) ?>">
-                                    <button type="submit" class="btn btn-outline btn-xs text-danger" style="width:100%;">
-                                        <?= svg_icon('x') ?> <?= _e('tickets.show.problem_unlink_btn') ?>
-                                    </button>
-                                </form>
-                            <?php endif; ?>
-                        <?php else: ?>
-                            <p class="text-muted" style="font-size:0.82rem;margin:0 0 0.6rem 0;">
-                                <?= _e('tickets.show.problem_empty') ?>
-                            </p>
-                            <?php if ($currentRole->isStaff() && (\App\Core\Session::hasPermission('problem.create') || \App\Core\Session::hasPermission('problem.link_incident'))): ?>
-                                <div style="display:flex;flex-direction:column;gap:0.4rem;">
-                                    <?php if (\App\Core\Session::hasPermission('problem.create')): ?>
-                                        <a href="/problems/create?incident_id=<?= e($ticket->id) ?>" class="btn btn-outline btn-xs" style="text-align:center;display:flex;align-items:center;justify-content:center;gap:0.3rem;">
-                                            <?= svg_icon('plus') ?> <?= _e('tickets.show.problem_create_btn') ?>
+                                <?php if ($hasActiveMajor): ?>
+                                    <div style="font-size:0.85rem;margin-bottom:0.6rem;">
+                                        <strong><?= _e('tickets.show.major_impact_label') ?></strong>
+                                        <div style="white-space:pre-wrap;margin-top:0.25rem;"><?= e($majorIncident->businessImpact) ?></div>
+                                    </div>
+                                    <div style="font-size:0.82rem;color:var(--text-muted);margin-bottom:0.6rem;">
+                                        <?= _e('tickets.show.major_commander_label') ?> <strong><?= e($majorIncident->commanderName ?? __('tickets.show.major_banner_user_fallback', ['id' => $majorIncident->commanderUserId])) ?></strong><br>
+                                        <?= _e('tickets.show.major_started_on', ['datetime' => format_datetime($majorIncident->startedAt)]) ?>
+                                    </div>
+                                    <div style="display:flex;gap:0.4rem;flex-direction:column;">
+                                        <a href="/major-incidents/<?= e($majorIncident->id) ?>/war-room" class="btn btn-danger btn-xs" style="text-align:center;display:flex;align-items:center;justify-content:center;gap:0.3rem;">
+                                            <?= svg_icon('zap') ?> <?= _e('tickets.show.major_war_room_btn') ?>
                                         </a>
-                                    <?php endif; ?>
-                                    <?php if (\App\Core\Session::hasPermission('problem.link_incident')): ?>
-                                        <form method="post" action="/tickets/<?= e($ticket->id) ?>/link-problem" style="display:flex;gap:0.3rem;margin-top:0.2rem;">
+                                        <a href="/major-incidents/<?= e($majorIncident->id) ?>/pir" class="btn btn-outline btn-xs" style="text-align:center;display:flex;align-items:center;justify-content:center;gap:0.3rem;">
+                                            <?= svg_icon('file-text') ?> <?= _e('tickets.show.major_pir_btn') ?>
+                                        </a>
+                                    </div>
+                                <?php else: ?>
+                                    <p class="text-muted" style="font-size:0.82rem;margin:0 0 0.6rem 0;">
+                                        <?= _e('tickets.show.major_empty') ?>
+                                    </p>
+                                    <?php if ($hasStaffCenterAccess && \App\Core\Session::hasPermission('major_incident.declare')): ?>
+                                        <button type="button" class="btn btn-danger btn-xs btn-block" data-toggle-target="declare-major-form" style="display:flex;align-items:center;justify-content:center;gap:0.3rem;">
+                                            <?= svg_icon('zap') ?> <?= _e('tickets.show.major_declare_toggle_btn') ?>
+                                        </button>
+                                        <form id="declare-major-form" method="post" action="/tickets/<?= e($ticket->id) ?>/declare-major" class="declare-major-form" style="display:none;">
                                             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
-                                            <input type="text" name="problem_number" placeholder="<?= _e('tickets.show.problem_link_placeholder') ?>" class="form-control form-control-sm" style="font-size:0.75rem;padding:0.2rem 0.4rem;" required>
-                                            <button type="submit" class="btn btn-secondary btn-xs" title="<?= _e('tickets.show.problem_link_title') ?>">
-                                                <?= svg_icon('check') ?>
+                                            <div class="form-group mb-sm">
+                                                <label style="font-size:0.75rem;font-weight:600;"><?= _e('tickets.show.major_impact_field') ?></label>
+                                                <textarea name="business_impact" rows="2" class="form-control form-control-sm" style="font-size:0.78rem;" placeholder="<?= _e('tickets.show.major_impact_placeholder') ?>" required></textarea>
+                                            </div>
+                                            <div class="form-group mb-sm">
+                                                <label style="font-size:0.75rem;font-weight:600;"><?= _e('tickets.show.major_bridge_field') ?></label>
+                                                <input type="url" name="bridge_url" class="form-control form-control-sm" style="font-size:0.78rem;" placeholder="https://teams.microsoft.com/...">
+                                            </div>
+                                            <div class="form-group mb-sm">
+                                                <label style="font-size:0.75rem;font-weight:600;"><?= _e('tickets.show.major_interval_field') ?></label>
+                                                <select name="broadcast_interval_minutes" class="form-control form-control-sm" style="font-size:0.78rem;">
+                                                    <option value="15"><?= _e('tickets.show.major_interval_15') ?></option>
+                                                    <option value="30" selected><?= _e('tickets.show.major_interval_30') ?></option>
+                                                    <option value="60"><?= _e('tickets.show.major_interval_60') ?></option>
+                                                </select>
+                                            </div>
+                                            <div style="display:flex;flex-direction:column;gap:0.3rem;margin-bottom:0.6rem;font-size:0.75rem;">
+                                                <label style="display:flex;align-items:center;gap:0.3rem;">
+                                                    <input type="checkbox" name="sync_status_page" value="1" checked> <?= _e('tickets.show.major_sync_status_page') ?>
+                                                </label>
+                                                <label style="display:flex;align-items:center;gap:0.3rem;">
+                                                    <input type="checkbox" name="broadcast_webhook" value="1" checked> <?= _e('tickets.show.major_broadcast_webhook') ?>
+                                                </label>
+                                            </div>
+                                            <button type="submit" class="btn btn-danger btn-xs btn-block" data-confirm="<?= _e('tickets.show.major_declare_confirm') ?>" data-confirm-title="<?= _e('tickets.show.major_declare_confirm_title') ?>" data-confirm-btn="<?= _e('tickets.show.major_declare_confirm_btn') ?>">
+                                                <?= _e('tickets.show.major_declare_submit_btn') ?>
                                             </button>
                                         </form>
                                     <?php endif; ?>
-                                </div>
-                            <?php endif; ?>
+                                <?php endif; ?>
+                            </div>
                         <?php endif; ?>
-                    </div>
-                </details>
-            <?php endif; ?>
 
-            <?php if (is_module_enabled(\App\Enums\SystemModule::MAJOR_INCIDENTS)): ?>
-                <!-- Großstörungs-Management (Major Incident) -->
-                <details class="card card-collapsible" <?= ($majorIncident ?? null) !== null ? 'open' : '' ?>>
-                    <summary class="card-header cursor-pointer flex-between">
-                        <div class="card-summary-left">
-                            <span class="collapse-chevron"><?= svg_icon('chevron-right') ?></span>
-                            <strong><?= _e('tickets.show.major_heading') ?></strong>
-                        </div>
-                        <div class="card-summary-right">
-                            <?php if (($majorIncident ?? null) !== null): ?>
-                                <span class="badge <?= e($majorIncident->currentStatus->badgeClass()) ?>"><?= e($majorIncident->currentStatus->label()) ?></span>
-                            <?php else: ?>
-                                <span class="badge badge-neutral" style="font-size:0.75rem;"><?= _e('tickets.show.major_none_badge') ?></span>
-                            <?php endif; ?>
-                        </div>
-                    </summary>
+                        <?php if ($showProblemSection): ?>
+                            <div class="ticket-escalation-section">
+                                <div class="ticket-escalation-section-title">
+                                    <?= svg_icon('git-branch', ['class' => 'icon']) ?>
+                                    <span><?= _e('tickets.show.problem_heading') ?></span>
+                                </div>
+                                <?php if ($hasActiveProblem): ?>
+                                    <div style="font-size:0.85rem;margin-bottom:0.6rem;">
+                                        <strong><a href="/problems/<?= e($linkedProblem->id) ?>" class="text-primary"><?= e($linkedProblem->problemNumber) ?></a></strong>: <?= e($linkedProblem->title) ?>
+                                    </div>
+                                    <div style="display:flex;gap:0.4rem;align-items:center;margin-bottom:0.6rem;">
+                                        <span class="badge <?= e($linkedProblem->status->badgeClass()) ?>"><?= e($linkedProblem->status->label()) ?></span>
+                                        <span class="badge <?= e($linkedProblem->priority->badgeClass()) ?>"><?= e($linkedProblem->priority->label()) ?></span>
+                                    </div>
+                                    <?php if (!empty($linkedProblem->workaround)): ?>
+                                        <div style="background:var(--bg-body);padding:0.5rem;border-radius:var(--radius);font-size:0.8rem;margin-bottom:0.6rem;border-left:3px solid var(--warning);">
+                                            <strong><?= _e('tickets.show.problem_workaround') ?></strong>
+                                            <div style="white-space:pre-wrap;margin-top:0.25rem;"><?= e($linkedProblem->workaround) ?></div>
+                                        </div>
+                                    <?php endif; ?>
+                                    <?php if ($hasStaffCenterAccess && \App\Core\Session::hasPermission('problem.link_incident')): ?>
+                                        <form method="post" action="/tickets/<?= e($ticket->id) ?>/unlink-problem" data-confirm="<?= _e('tickets.show.problem_unlink_confirm') ?>" data-confirm-title="<?= _e('tickets.show.problem_unlink_title') ?>">
+                                            <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                                            <input type="hidden" name="problem_id" value="<?= e($linkedProblem->id) ?>">
+                                            <button type="submit" class="btn btn-outline btn-xs text-danger" style="width:100%;">
+                                                <?= svg_icon('x') ?> <?= _e('tickets.show.problem_unlink_btn') ?>
+                                            </button>
+                                        </form>
+                                    <?php endif; ?>
+                                <?php else: ?>
+                                    <p class="text-muted" style="font-size:0.82rem;margin:0 0 0.6rem 0;">
+                                        <?= _e('tickets.show.problem_empty') ?>
+                                    </p>
+                                    <?php if ($hasStaffCenterAccess && (\App\Core\Session::hasPermission('problem.create') || \App\Core\Session::hasPermission('problem.link_incident'))): ?>
+                                        <div style="display:flex;flex-direction:column;gap:0.4rem;">
+                                            <?php if (\App\Core\Session::hasPermission('problem.create')): ?>
+                                                <a href="/problems/create?incident_id=<?= e($ticket->id) ?>" class="btn btn-outline btn-xs" style="text-align:center;display:flex;align-items:center;justify-content:center;gap:0.3rem;">
+                                                    <?= svg_icon('plus') ?> <?= _e('tickets.show.problem_create_btn') ?>
+                                                </a>
+                                            <?php endif; ?>
+                                            <?php if (\App\Core\Session::hasPermission('problem.link_incident')): ?>
+                                                <form method="post" action="/tickets/<?= e($ticket->id) ?>/link-problem" style="display:flex;gap:0.3rem;margin-top:0.2rem;">
+                                                    <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                                                    <input type="text" name="problem_number" placeholder="<?= _e('tickets.show.problem_link_placeholder') ?>" class="form-control form-control-sm" style="font-size:0.75rem;padding:0.2rem 0.4rem;" required>
+                                                    <button type="submit" class="btn btn-secondary btn-xs" title="<?= _e('tickets.show.problem_link_title') ?>">
+                                                        <?= svg_icon('check') ?>
+                                                    </button>
+                                                </form>
+                                            <?php endif; ?>
+                                        </div>
+                                    <?php endif; ?>
+                                <?php endif; ?>
+                            </div>
+                        <?php endif; ?>
 
-                    <div class="card-collapsible-content">
-                        <?php if (($majorIncident ?? null) !== null): ?>
-                            <div style="font-size:0.85rem;margin-bottom:0.6rem;">
-                                <strong><?= _e('tickets.show.major_impact_label') ?></strong>
-                                <div style="white-space:pre-wrap;margin-top:0.25rem;"><?= e($majorIncident->businessImpact) ?></div>
+                        <?php if ($showBroadcastsSection): ?>
+                            <div class="ticket-escalation-section">
+                                <div class="ticket-escalation-section-title">
+                                    <?= svg_icon('megaphone', ['class' => 'icon']) ?>
+                                    <span><?= _e('tickets.show.broadcasts_heading') ?></span>
+                                </div>
+                                <?php if ($linkedBroadcasts !== []): ?>
+                                    <div class="form-stack mb-md">
+                                        <?php foreach ($linkedBroadcasts as $lbc): ?>
+                                            <div class="broadcast-linked-box">
+                                                <div style="display:flex;align-items:center;gap:0.4rem;margin-bottom:0.25rem;">
+                                                    <span class="badge <?= e($lbc->severity->badgeClass()) ?>"><?= e($lbc->severity->label()) ?></span>
+                                                    <span class="badge <?= e($lbc->status->badgeClass()) ?>"><?= e($lbc->status->label()) ?></span>
+                                                    <?php if ($lbc->pauseSla): ?>
+                                                        <span class="badge badge-info" title="<?= _e('tickets.show.broadcasts_sla_paused') ?>"><?= _e('tickets.show.broadcasts_sla_paused') ?></span>
+                                                    <?php endif; ?>
+                                                </div>
+                                                <strong><?= e($lbc->title) ?></strong>
+                                                <?php if ($lbc->serviceName !== null): ?>
+                                                    <div class="text-muted" style="font-size:0.78rem;"><?= _e('tickets.show.broadcasts_service_prefix', ['name' => $lbc->serviceName]) ?></div>
+                                                <?php endif; ?>
+                                            </div>
+                                        <?php endforeach; ?>
+                                    </div>
+                                <?php else: ?>
+                                    <p class="text-muted" style="font-size:0.82rem;margin:0 0 0.6rem;"><?= _e('tickets.show.broadcasts_empty') ?></p>
+                                <?php endif; ?>
+
+                                <?php if ($hasStaffCenterAccess && $activeBroadcasts !== []): ?>
+                                    <form method="post" action="/admin/services/broadcast/placeholder/link-ticket" class="form-stack"
+                                          data-broadcast-link-form="true">
+                                        <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                                        <input type="hidden" name="ticket_id" value="<?= e($ticket->id) ?>">
+                                        <input type="hidden" name="redirect_to" value="/tickets/<?= e($ticket->id) ?>">
+
+                                        <div class="form-group" style="margin-bottom:0.5rem;">
+                                            <label for="broadcast_select" style="font-size:0.82rem;font-weight:600;"><?= _e('tickets.show.broadcasts_link_label') ?></label>
+                                            <select id="broadcast_select" name="broadcast_select" class="form-control form-control-sm" required>
+                                                <option value=""><?= _e('tickets.common.select_placeholder') ?></option>
+                                                <?php foreach ($activeBroadcasts as $abc): ?>
+                                                    <option value="<?= e($abc->id) ?>"><?= e($abc->title) ?> (<?= e($abc->severity->label()) ?>)</option>
+                                                <?php endforeach; ?>
+                                            </select>
+                                        </div>
+                                        <button type="submit" class="btn btn-outline btn-sm btn-block"><?= _e('tickets.show.broadcasts_btn_link') ?></button>
+                                    </form>
+                                <?php endif; ?>
                             </div>
-                            <div style="font-size:0.82rem;color:var(--text-muted);margin-bottom:0.6rem;">
-                                <?= _e('tickets.show.major_commander_label') ?> <strong><?= e($majorIncident->commanderName ?? __('tickets.show.major_banner_user_fallback', ['id' => $majorIncident->commanderUserId])) ?></strong><br>
-                                <?= _e('tickets.show.major_started_on', ['datetime' => format_datetime($majorIncident->startedAt)]) ?>
-                            </div>
-                            <div style="display:flex;gap:0.4rem;flex-direction:column;">
-                                <a href="/major-incidents/<?= e($majorIncident->id) ?>/war-room" class="btn btn-danger btn-xs" style="text-align:center;display:flex;align-items:center;justify-content:center;gap:0.3rem;">
-                                    <?= svg_icon('zap') ?> <?= _e('tickets.show.major_war_room_btn') ?>
-                                </a>
-                                <a href="/major-incidents/<?= e($majorIncident->id) ?>/pir" class="btn btn-outline btn-xs" style="text-align:center;display:flex;align-items:center;justify-content:center;gap:0.3rem;">
-                                    <?= svg_icon('file-text') ?> <?= _e('tickets.show.major_pir_btn') ?>
-                                </a>
-                            </div>
-                        <?php else: ?>
-                            <p class="text-muted" style="font-size:0.82rem;margin:0 0 0.6rem 0;">
-                                <?= _e('tickets.show.major_empty') ?>
-                            </p>
-                            <?php if ($currentRole->isStaff() && \App\Core\Session::hasPermission('major_incident.declare')): ?>
-                                <button type="button" class="btn btn-danger btn-xs btn-block" data-toggle-target="declare-major-form" style="display:flex;align-items:center;justify-content:center;gap:0.3rem;">
-                                    <?= svg_icon('zap') ?> <?= _e('tickets.show.major_declare_toggle_btn') ?>
-                                </button>
-                                <form id="declare-major-form" method="post" action="/tickets/<?= e($ticket->id) ?>/declare-major" class="declare-major-form" style="display:none;">
-                                    <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
-                                    <div class="form-group mb-sm">
-                                        <label style="font-size:0.75rem;font-weight:600;"><?= _e('tickets.show.major_impact_field') ?></label>
-                                        <textarea name="business_impact" rows="2" class="form-control form-control-sm" style="font-size:0.78rem;" placeholder="<?= _e('tickets.show.major_impact_placeholder') ?>" required></textarea>
-                                    </div>
-                                    <div class="form-group mb-sm">
-                                        <label style="font-size:0.75rem;font-weight:600;"><?= _e('tickets.show.major_bridge_field') ?></label>
-                                        <input type="url" name="bridge_url" class="form-control form-control-sm" style="font-size:0.78rem;" placeholder="https://teams.microsoft.com/...">
-                                    </div>
-                                    <div class="form-group mb-sm">
-                                        <label style="font-size:0.75rem;font-weight:600;"><?= _e('tickets.show.major_interval_field') ?></label>
-                                        <select name="broadcast_interval_minutes" class="form-control form-control-sm" style="font-size:0.78rem;">
-                                            <option value="15"><?= _e('tickets.show.major_interval_15') ?></option>
-                                            <option value="30" selected><?= _e('tickets.show.major_interval_30') ?></option>
-                                            <option value="60"><?= _e('tickets.show.major_interval_60') ?></option>
-                                        </select>
-                                    </div>
-                                    <div style="display:flex;flex-direction:column;gap:0.3rem;margin-bottom:0.6rem;font-size:0.75rem;">
-                                        <label style="display:flex;align-items:center;gap:0.3rem;">
-                                            <input type="checkbox" name="sync_status_page" value="1" checked> <?= _e('tickets.show.major_sync_status_page') ?>
-                                        </label>
-                                        <label style="display:flex;align-items:center;gap:0.3rem;">
-                                            <input type="checkbox" name="broadcast_webhook" value="1" checked> <?= _e('tickets.show.major_broadcast_webhook') ?>
-                                        </label>
-                                    </div>
-                                    <button type="submit" class="btn btn-danger btn-xs btn-block" data-confirm="<?= _e('tickets.show.major_declare_confirm') ?>" data-confirm-title="<?= _e('tickets.show.major_declare_confirm_title') ?>" data-confirm-btn="<?= _e('tickets.show.major_declare_confirm_btn') ?>">
-                                        <?= _e('tickets.show.major_declare_submit_btn') ?>
-                                    </button>
-                                </form>
-                            <?php endif; ?>
                         <?php endif; ?>
                     </div>
                 </details>
@@ -1449,23 +1875,28 @@ if ($catalogItem !== null) {
     <!-- Fixe Aktions-Fußzeile (Sticky Action Bar & 1-Klick-Makros) -->
     <?php
     $canChangeStatus = !$currentRole->isReadOnly() && $allowedNextStatuses !== [];
-    $canAssign = $currentRole->isStaff() && \App\Core\Session::hasPermission('ticket.assign');
-    $canTransferSc = $currentRole->isStaff() && \App\Core\Session::hasPermission('ticket.transfer_center') && !empty($serviceCenters);
-    $canExecuteMacro = $currentRole->isStaff() && $isCannedMacrosModuleEnabled && \App\Core\Session::hasPermission('macro.use') && !empty($availableMacros);
-    $currentUserId = (int) (\App\Core\Session::get('user_id') ?? (\App\Core\Session::get('user')['id'] ?? 0));
+    $canAssign = $hasStaffCenterAccess && \App\Core\Session::hasPermission('ticket.assign');
+    $canTransferSc = $hasStaffCenterAccess && \App\Core\Session::hasPermission('ticket.transfer_center') && !empty($serviceCenters);
+    $canExecuteMacro = $hasStaffCenterAccess && $isCannedMacrosModuleEnabled && \App\Core\Session::hasPermission('macro.use') && !empty($availableMacros);
     ?>
-    <?php if ($canChangeStatus || $canAssign || $canTransferSc || $canExecuteMacro): ?>
+    <?php if ($canChangeStatus || $canAssign || $canTransferSc || $canExecuteMacro || $canCollaborate || $canRequestApproval): ?>
         <div class="ticket-sticky-footer-wrap" id="ticket-action-bar-wrap">
-            <!-- Ausklappbarer Drawer für erweiterte Eingaben (Lösungstext, Begründung, Service-Center) -->
+            <!-- Ausklappbarer Drawer für Aktions-Panels (Status-Details, Zuweisen, Service-Center, Hinzuziehen, Genehmigung, Makros) -->
             <div class="ticket-sticky-footer-drawer" id="ticket-action-drawer">
                 <?php if ($canChangeStatus): ?>
-                    <div id="drawer-panel-status" style="display:none;">
+                    <div id="drawer-panel-status" class="ticket-drawer-panel ticket-drawer-panel-left" style="display:none;">
                         <div class="flex-between mb-sm" style="align-items:center;">
-                            <h4 style="margin:0;font-size:0.95rem;display:flex;align-items:center;gap:0.4rem;">
+                            <h4 class="ticket-drawer-title">
                                 <?= svg_icon('edit') ?> <?= _e('tickets.show.drawer_status_heading') ?>
                             </h4>
-                            <button type="button" class="btn btn-outline btn-sm" id="btn-close-status-drawer" title="<?= _e('tickets.common.close') ?>">&times; <?= _e('tickets.common.close') ?></button>
+                            <button type="button" class="btn btn-outline btn-sm" id="btn-close-status-drawer" data-close-ticket-drawer="true" title="<?= _e('tickets.common.close') ?>">&times; <?= _e('tickets.common.close') ?></button>
                         </div>
+
+                        <?php if ($hasPendingApprovals): ?>
+                            <div class="alert alert-warning mb-sm" style="font-size:0.82rem;padding:0.5rem 0.75rem;">
+                                <?= svg_icon('lock', ['class' => 'icon']) ?> <?= _e('tickets.show.drawer_status_approval_lock_hint') ?>
+                            </div>
+                        <?php endif; ?>
 
                         <div class="form-group" id="resolution-summary-group" style="margin-bottom:0.75rem;">
                             <label for="resolution_summary" style="font-weight:600;font-size:0.85rem;">
@@ -1490,7 +1921,7 @@ if ($catalogItem !== null) {
                                       placeholder="<?= _e('tickets.show.drawer_comment_placeholder') ?>"></textarea>
                         </div>
 
-                        <?php if ($currentRole->isStaff()): ?>
+                        <?php if ($hasStaffCenterAccess): ?>
                             <div class="form-group" style="margin-bottom:0.75rem;">
                                 <label style="font-weight:normal;display:flex;align-items:center;gap:0.4rem;font-size:0.85rem;">
                                     <input form="form-sticky-status" type="checkbox" name="is_internal_comment" value="1">
@@ -1499,27 +1930,61 @@ if ($catalogItem !== null) {
                             </div>
                         <?php endif; ?>
 
-                        <div style="display:flex;justify-content:flex-end;gap:0.5rem;">
-                            <button type="button" class="btn btn-outline btn-sm" id="btn-cancel-status-drawer"><?= _e('tickets.common.cancel') ?></button>
+                        <div class="ticket-drawer-actions">
+                            <button type="button" class="btn btn-outline btn-sm" id="btn-cancel-status-drawer" data-close-ticket-drawer="true"><?= _e('tickets.common.cancel') ?></button>
                             <button type="submit" form="form-sticky-status" class="btn btn-primary btn-sm"><?= _e('tickets.show.drawer_status_submit') ?></button>
                         </div>
                     </div>
                 <?php endif; ?>
 
+                <?php if ($canAssign): ?>
+                    <div id="drawer-panel-assign" class="ticket-drawer-panel ticket-drawer-panel-right ticket-drawer-panel-compact" style="display:none;">
+                        <form method="post" action="/tickets/<?= e($ticket->id) ?>/assign" id="form-sticky-assign" class="form-stack">
+                            <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                            <input type="hidden" name="version" value="<?= e($ticket->version) ?>">
+
+                            <div class="flex-between mb-sm" style="align-items:center;">
+                                <h4 class="ticket-drawer-title">
+                                    <?= svg_icon('user') ?> <?= _e('tickets.show.drawer_assign_heading') ?>
+                                </h4>
+                                <button type="button" class="btn btn-outline btn-sm" id="btn-close-assign-drawer" data-close-ticket-drawer="true" title="<?= _e('tickets.common.close') ?>">&times; <?= _e('tickets.common.close') ?></button>
+                            </div>
+
+                            <div class="ticket-drawer-inline-form">
+                                <div class="form-group" style="margin:0;flex:1;max-width:420px;">
+                                    <label for="assigned_agent_id" style="font-weight:600;font-size:0.85rem;"><?= _e('tickets.show.drawer_assign_label') ?></label>
+                                    <select id="assigned_agent_id" name="assigned_agent_id" class="form-control" data-searchable="true">
+                                        <option value=""><?= _e('tickets.common.unassigned') ?></option>
+                                        <?php foreach ($assignableStaff as $staffUser): ?>
+                                            <option value="<?= e($staffUser->id) ?>" <?= $ticket->assignedAgentId === $staffUser->id ? 'selected' : '' ?>>
+                                                <?= e($staffUser->fullName()) ?>
+                                            </option>
+                                        <?php endforeach; ?>
+                                    </select>
+                                </div>
+                                <div class="ticket-drawer-actions">
+                                    <button type="button" class="btn btn-outline btn-sm" data-close-ticket-drawer="true"><?= _e('tickets.common.cancel') ?></button>
+                                    <button type="submit" class="btn btn-primary btn-sm"><?= _e('tickets.show.sticky_assign_btn') ?></button>
+                                </div>
+                            </div>
+                        </form>
+                    </div>
+                <?php endif; ?>
+
                 <?php if ($canTransferSc): ?>
-                    <div id="drawer-panel-transfer" style="display:none;">
+                    <div id="drawer-panel-transfer" class="ticket-drawer-panel ticket-drawer-panel-right ticket-drawer-panel-wide" style="display:none;">
                         <form method="post" action="/tickets/<?= e($ticket->id) ?>/transfer-center" id="form-sticky-transfer" class="form-stack">
                             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                             <input type="hidden" name="version" value="<?= e($ticket->version) ?>">
 
                             <div class="flex-between mb-sm" style="align-items:center;">
-                                <h4 style="margin:0;font-size:0.95rem;display:flex;align-items:center;gap:0.4rem;">
+                                <h4 class="ticket-drawer-title">
                                     <?= svg_icon('corner-up-right') ?> <?= _e('tickets.show.drawer_transfer_heading') ?>
                                 </h4>
-                                <button type="button" class="btn btn-outline btn-sm" id="btn-close-transfer-drawer" title="<?= _e('tickets.common.close') ?>">&times; <?= _e('tickets.common.close') ?></button>
+                                <button type="button" class="btn btn-outline btn-sm" id="btn-close-transfer-drawer" data-close-ticket-drawer="true" title="<?= _e('tickets.common.close') ?>">&times; <?= _e('tickets.common.close') ?></button>
                             </div>
 
-                            <div style="display:grid;grid-template-columns:1fr 2fr;gap:1rem;align-items:start;">
+                            <div class="ticket-drawer-transfer-grid">
                                 <div class="form-group" style="margin:0;">
                                     <label for="target_service_center_id" style="font-weight:600;font-size:0.85rem;"><?= _e('tickets.show.drawer_transfer_target_label') ?></label>
                                     <select id="target_service_center_id" name="target_service_center_id" class="form-control" data-searchable="true" required>
@@ -1541,8 +2006,8 @@ if ($catalogItem !== null) {
                                 </div>
                             </div>
 
-                            <div style="display:flex;justify-content:flex-end;gap:0.5rem;margin-top:0.75rem;">
-                                <button type="button" class="btn btn-outline btn-sm" id="btn-cancel-transfer-drawer"><?= _e('tickets.common.cancel') ?></button>
+                            <div class="ticket-drawer-actions" style="margin-top:0.75rem;">
+                                <button type="button" class="btn btn-outline btn-sm" id="btn-cancel-transfer-drawer" data-close-ticket-drawer="true"><?= _e('tickets.common.cancel') ?></button>
                                 <button type="submit" class="btn btn-primary btn-sm" data-confirm="<?= _e('tickets.show.drawer_transfer_confirm') ?>" data-confirm-title="<?= _e('tickets.show.drawer_transfer_confirm_title') ?>" data-confirm-type="warning" data-confirm-btn="<?= _e('tickets.show.drawer_transfer_btn') ?>">
                                     <?= _e('tickets.show.drawer_transfer_btn') ?>
                                 </button>
@@ -1550,109 +2015,370 @@ if ($catalogItem !== null) {
                         </form>
                     </div>
                 <?php endif; ?>
+
+                <?php if ($canCollaborate): ?>
+                    <div id="drawer-panel-collaborate" class="ticket-drawer-panel ticket-drawer-panel-right ticket-drawer-panel-wide" style="display:none;">
+                        <form method="post" action="/tickets/<?= e($ticket->id) ?>/collaborations" id="form-sticky-collaborate" class="form-stack" data-collab-form="true">
+                            <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+
+                            <div class="flex-between mb-sm" style="align-items:center;">
+                                <h4 class="ticket-drawer-title">
+                                    <?= svg_icon('users') ?> <?= _e('tickets.show.drawer_collab_heading') ?>
+                                </h4>
+                                <button type="button" class="btn btn-outline btn-sm" id="btn-close-collaborate-drawer" data-close-ticket-drawer="true" title="<?= _e('tickets.common.close') ?>">&times; <?= _e('tickets.common.close') ?></button>
+                            </div>
+
+                            <div class="ticket-drawer-transfer-grid">
+                                <div class="form-group" style="margin:0;">
+                                    <label for="collab-target-type" style="font-weight:600;font-size:0.85rem;"><?= _e('tickets.show.drawer_collab_type_label') ?></label>
+                                    <select id="collab-target-type" name="target_type" class="form-control" data-collab-target-type="true" required>
+                                        <?php foreach (TicketCollaborationTargetType::cases() as $tType): ?>
+                                            <option value="<?= e($tType->value) ?>"><?= e($tType->label()) ?></option>
+                                        <?php endforeach; ?>
+                                    </select>
+                                </div>
+
+                                <div class="form-group" style="margin:0;" data-collab-target-group="user">
+                                    <label for="collab-target-user" style="font-weight:600;font-size:0.85rem;"><?= _e('tickets.show.drawer_collab_user_label') ?></label>
+                                    <select id="collab-target-user" name="target_user_id" class="form-control" data-searchable="true">
+                                        <option value=""><?= _e('tickets.common.select_placeholder') ?></option>
+                                        <?php foreach ($allActiveUsers as $uItem): ?>
+                                            <?php if ($uItem->id !== $ticket->requesterId): ?>
+                                                <option value="<?= e($uItem->id) ?>">
+                                                    <?= e($uItem->fullName()) ?><?= $uItem->department ? ' (' . e($uItem->department) . ')' : '' ?>
+                                                </option>
+                                            <?php endif; ?>
+                                        <?php endforeach; ?>
+                                    </select>
+                                </div>
+
+                                <div class="form-group" style="margin:0;display:none;" data-collab-target-group="custom_group">
+                                    <label for="collab-target-group" style="font-weight:600;font-size:0.85rem;"><?= _e('tickets.show.drawer_collab_group_label') ?></label>
+                                    <select id="collab-target-group" name="target_custom_group_id" class="form-control" data-searchable="true">
+                                        <option value=""><?= _e('tickets.common.select_placeholder') ?></option>
+                                        <?php foreach ($activeCustomGroups as $cgItem): ?>
+                                            <option value="<?= e($cgItem->id) ?>"><?= e($cgItem->name) ?></option>
+                                        <?php endforeach; ?>
+                                    </select>
+                                </div>
+
+                                <div class="form-group" style="margin:0;display:none;" data-collab-target-group="ldap_group">
+                                    <label for="collab-target-ldap" style="font-weight:600;font-size:0.85rem;"><?= _e('tickets.show.drawer_collab_ldap_label') ?></label>
+                                    <input type="text" id="collab-target-ldap" name="target_ldap_group_name" class="form-control" list="collab-ldap-groups-list" placeholder="<?= _e('tickets.show.drawer_collab_ldap_ph') ?>">
+                                    <datalist id="collab-ldap-groups-list">
+                                        <?php foreach ($ldapGroupNames as $lgName): ?>
+                                            <option value="<?= e($lgName) ?>"></option>
+                                        <?php endforeach; ?>
+                                    </datalist>
+                                </div>
+
+                                <div class="form-group" style="margin:0;display:none;" data-collab-target-group="irm_position">
+                                    <label for="collab-target-position" style="font-weight:600;font-size:0.85rem;"><?= _e('tickets.show.drawer_collab_position_label') ?></label>
+                                    <select id="collab-target-position" name="target_position_id" class="form-control" data-searchable="true">
+                                        <option value=""><?= _e('tickets.common.select_placeholder') ?></option>
+                                        <?php foreach ($activeOrgPositions as $posItem): ?>
+                                            <option value="<?= e($posItem->id) ?>"><?= e($posItem->name) ?><?= $posItem->code ? ' (' . e($posItem->code) . ')' : '' ?></option>
+                                        <?php endforeach; ?>
+                                    </select>
+                                </div>
+
+                                <div class="form-group" style="margin:0;display:none;" data-collab-target-group="service_center">
+                                    <label for="collab-target-center" style="font-weight:600;font-size:0.85rem;"><?= _e('tickets.show.drawer_collab_center_label') ?></label>
+                                    <select id="collab-target-center" name="target_service_center_id" class="form-control" data-searchable="true">
+                                        <option value=""><?= _e('tickets.common.select_placeholder') ?></option>
+                                        <?php foreach ($serviceCenters as $scItem): ?>
+                                            <?php if ($scItem->id !== $ticket->serviceCenterId): ?>
+                                                <option value="<?= e($scItem->id) ?>">
+                                                    <?= e($scItem->name) ?> (<?= e($scItem->codePrefix) ?>)<?= $scItem->isConfidential ? _e('tickets.common.confidential_suffix') : '' ?>
+                                                </option>
+                                            <?php endif; ?>
+                                        <?php endforeach; ?>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div class="form-group" style="margin:0.75rem 0 0;">
+                                <label for="collab-request-note" style="font-weight:600;font-size:0.85rem;"><?= _e('tickets.show.drawer_collab_note_label') ?></label>
+                                <textarea id="collab-request-note" name="request_note" rows="2" class="form-control" required minlength="3" placeholder="<?= _e('tickets.show.drawer_collab_note_ph') ?>"></textarea>
+                            </div>
+
+                            <?php if ($isConfidentialCenter): ?>
+                                <div class="ticket-drawer-confidential-box">
+                                    <div class="ticket-drawer-confidential-head">
+                                        <?= svg_icon('lock', ['class' => 'icon text-warning']) ?>
+                                        <strong><?= _e('tickets.show.confidential_warning_title') ?></strong>
+                                    </div>
+                                    <p class="ticket-drawer-confidential-desc"><?= _e('tickets.show.confidential_collab_warning_desc') ?></p>
+                                    <label class="ticket-drawer-confidential-check">
+                                        <input type="checkbox" name="confidential_acknowledged" value="1" required>
+                                        <span><?= _e('tickets.show.confidential_ack_checkbox') ?></span>
+                                    </label>
+                                </div>
+                            <?php endif; ?>
+
+                            <div class="ticket-drawer-actions" style="margin-top:0.75rem;">
+                                <button type="button" class="btn btn-outline btn-sm" data-close-ticket-drawer="true"><?= _e('tickets.common.cancel') ?></button>
+                                <button type="submit" class="btn btn-primary btn-sm"><?= _e('tickets.show.drawer_collab_submit') ?></button>
+                            </div>
+                        </form>
+                    </div>
+                <?php endif; ?>
+
+                <?php if ($canRequestApproval): ?>
+                    <div id="drawer-panel-approval" class="ticket-drawer-panel ticket-drawer-panel-right ticket-drawer-panel-wide" style="display:none;">
+                        <form method="post" action="/tickets/<?= e($ticket->id) ?>/approvals/request" id="form-sticky-approval" class="form-stack" data-adhoc-approval-form="true">
+                            <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+
+                            <div class="flex-between mb-sm" style="align-items:center;">
+                                <h4 class="ticket-drawer-title">
+                                    <?= svg_icon('shield') ?> <?= _e('tickets.show.drawer_approval_heading') ?>
+                                </h4>
+                                <button type="button" class="btn btn-outline btn-sm" id="btn-close-approval-drawer" data-close-ticket-drawer="true" title="<?= _e('tickets.common.close') ?>">&times; <?= _e('tickets.common.close') ?></button>
+                            </div>
+
+                            <div class="ticket-drawer-transfer-grid">
+                                <div class="form-group" style="margin:0;">
+                                    <label for="adhoc-approval-title" style="font-weight:600;font-size:0.85rem;"><?= _e('tickets.show.drawer_approval_title_label') ?></label>
+                                    <input type="text" id="adhoc-approval-title" name="title" class="form-control" required maxlength="200" placeholder="<?= _e('tickets.show.drawer_approval_title_ph') ?>">
+                                </div>
+
+                                <div class="form-group" style="margin:0;">
+                                    <label for="adhoc-approval-source" style="font-weight:600;font-size:0.85rem;"><?= _e('tickets.show.drawer_approval_source_label') ?></label>
+                                    <select id="adhoc-approval-source" name="approver_source" class="form-control" data-approval-source-select="true" required>
+                                        <option value="user"><?= e(WorkflowApproverSource::USER->label()) ?></option>
+                                        <option value="irm_supervisor"><?= e(WorkflowApproverSource::IRM_SUPERVISOR->label()) ?></option>
+                                        <option value="irm_position"><?= e(WorkflowApproverSource::IRM_POSITION->label()) ?></option>
+                                        <option value="custom_group"><?= e(WorkflowApproverSource::CUSTOM_GROUP->label()) ?></option>
+                                        <option value="ldap_group"><?= e(WorkflowApproverSource::LDAP_GROUP->label()) ?></option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div class="ticket-drawer-transfer-grid" style="margin-top:0.65rem;" data-approval-source-group="user">
+                                <div class="form-group" style="margin:0;">
+                                    <label for="adhoc-approver-user" style="font-weight:600;font-size:0.85rem;"><?= _e('tickets.show.drawer_approval_user_label') ?></label>
+                                    <select id="adhoc-approver-user" name="approver_user_id" class="form-control" data-searchable="true">
+                                        <option value=""><?= _e('tickets.common.select_placeholder') ?></option>
+                                        <?php foreach ($allActiveUsers as $uItem): ?>
+                                            <?php if ($uItem->id !== $ticket->requesterId && $uItem->id !== $currentUserId): ?>
+                                                <option value="<?= e($uItem->id) ?>">
+                                                    <?= e($uItem->fullName()) ?><?= $uItem->department ? ' (' . e($uItem->department) . ')' : '' ?>
+                                                </option>
+                                            <?php endif; ?>
+                                        <?php endforeach; ?>
+                                    </select>
+                                </div>
+                                <div class="form-group" style="margin:0;">
+                                    <label for="adhoc-deputy-user" style="font-weight:600;font-size:0.85rem;"><?= _e('tickets.show.drawer_approval_deputy_label') ?></label>
+                                    <select id="adhoc-deputy-user" name="deputy_user_id" class="form-control" data-searchable="true">
+                                        <option value=""><?= _e('tickets.show.drawer_approval_deputy_none') ?></option>
+                                        <?php foreach ($allActiveUsers as $uItem): ?>
+                                            <?php if ($uItem->id !== $ticket->requesterId && $uItem->id !== $currentUserId): ?>
+                                                <option value="<?= e($uItem->id) ?>"><?= e($uItem->fullName()) ?></option>
+                                            <?php endif; ?>
+                                        <?php endforeach; ?>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div style="margin-top:0.65rem;display:none;" data-approval-source-group="irm_supervisor">
+                                <?php if ($requesterSupervisorPreview !== null): ?>
+                                    <div class="ticket-supervisor-preview is-resolved">
+                                        <?= svg_icon('check-circle', ['class' => 'icon text-success']) ?>
+                                        <div>
+                                            <strong><?= _e('tickets.show.drawer_approval_supervisor_found') ?></strong>
+                                            <span>
+                                                <?= e($requesterSupervisorPreview['user_name'] ?? __('tickets.show.drawer_approval_supervisor_vacant')) ?>
+                                                &ndash; <?= e($requesterSupervisorPreview['position_name']) ?>
+                                            </span>
+                                        </div>
+                                    </div>
+                                <?php else: ?>
+                                    <div class="ticket-supervisor-preview is-missing">
+                                        <?= svg_icon('warning', ['class' => 'icon text-warning']) ?>
+                                        <span><?= _e('tickets.show.drawer_approval_supervisor_missing') ?></span>
+                                    </div>
+                                <?php endif; ?>
+                            </div>
+
+                            <div class="ticket-drawer-transfer-grid" style="margin-top:0.65rem;display:none;" data-approval-source-group="irm_position">
+                                <div class="form-group" style="margin:0;">
+                                    <label for="adhoc-approval-position" style="font-weight:600;font-size:0.85rem;"><?= _e('tickets.show.drawer_approval_position_label') ?></label>
+                                    <select id="adhoc-approval-position" name="position_id" class="form-control" data-searchable="true">
+                                        <option value=""><?= _e('tickets.common.select_placeholder') ?></option>
+                                        <?php foreach ($activeOrgPositions as $posItem): ?>
+                                            <option value="<?= e($posItem->id) ?>"><?= e($posItem->name) ?><?= $posItem->code ? ' (' . e($posItem->code) . ')' : '' ?></option>
+                                        <?php endforeach; ?>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div class="ticket-drawer-transfer-grid" style="margin-top:0.65rem;display:none;" data-approval-source-group="custom_group">
+                                <div class="form-group" style="margin:0;">
+                                    <label for="adhoc-approval-group" style="font-weight:600;font-size:0.85rem;"><?= _e('tickets.show.drawer_approval_group_label') ?></label>
+                                    <select id="adhoc-approval-group" name="custom_group_id" class="form-control" data-searchable="true">
+                                        <option value=""><?= _e('tickets.common.select_placeholder') ?></option>
+                                        <?php foreach ($activeCustomGroups as $cgItem): ?>
+                                            <option value="<?= e($cgItem->id) ?>"><?= e($cgItem->name) ?></option>
+                                        <?php endforeach; ?>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div class="ticket-drawer-transfer-grid" style="margin-top:0.65rem;display:none;" data-approval-source-group="ldap_group">
+                                <div class="form-group" style="margin:0;">
+                                    <label for="adhoc-approval-ldap" style="font-weight:600;font-size:0.85rem;"><?= _e('tickets.show.drawer_approval_ldap_label') ?></label>
+                                    <input type="text" id="adhoc-approval-ldap" name="ldap_group_name" class="form-control" list="approval-ldap-groups-list" placeholder="<?= _e('tickets.show.drawer_collab_ldap_ph') ?>">
+                                    <datalist id="approval-ldap-groups-list">
+                                        <?php foreach ($ldapGroupNames as $lgName): ?>
+                                            <option value="<?= e($lgName) ?>"></option>
+                                        <?php endforeach; ?>
+                                    </datalist>
+                                </div>
+                            </div>
+
+                            <div class="form-group" style="margin:0.65rem 0 0;display:none;max-width:260px;" data-approval-quorum-group="true">
+                                <label for="adhoc-approval-quorum" style="font-weight:600;font-size:0.85rem;"><?= _e('tickets.show.drawer_approval_quorum_label') ?></label>
+                                <input type="number" id="adhoc-approval-quorum" name="required_approvals_count" class="form-control" min="1" max="10" value="1">
+                                <small class="text-muted" style="font-size:0.75rem;"><?= _e('tickets.show.drawer_approval_quorum_help') ?></small>
+                            </div>
+
+                            <div class="form-group" style="margin:0.65rem 0 0;">
+                                <label for="adhoc-approval-reason" style="font-weight:600;font-size:0.85rem;"><?= _e('tickets.show.drawer_approval_reason_label') ?></label>
+                                <textarea id="adhoc-approval-reason" name="request_reason" rows="2" class="form-control" required minlength="3" placeholder="<?= _e('tickets.show.drawer_approval_reason_ph') ?>"></textarea>
+                            </div>
+
+                            <?php if ($isConfidentialCenter): ?>
+                                <div class="ticket-drawer-confidential-box">
+                                    <div class="ticket-drawer-confidential-head">
+                                        <?= svg_icon('lock', ['class' => 'icon text-warning']) ?>
+                                        <strong><?= _e('tickets.show.confidential_warning_title') ?></strong>
+                                    </div>
+                                    <p class="ticket-drawer-confidential-desc"><?= _e('tickets.show.confidential_approval_warning_desc') ?></p>
+                                    <label class="ticket-drawer-confidential-check">
+                                        <input type="checkbox" name="confidential_acknowledged" value="1" required>
+                                        <span><?= _e('tickets.show.confidential_ack_checkbox') ?></span>
+                                    </label>
+                                </div>
+                            <?php endif; ?>
+
+                            <div class="ticket-drawer-actions" style="margin-top:0.75rem;">
+                                <button type="button" class="btn btn-outline btn-sm" data-close-ticket-drawer="true"><?= _e('tickets.common.cancel') ?></button>
+                                <button type="submit" class="btn btn-primary btn-sm"><?= _e('tickets.show.drawer_approval_submit') ?></button>
+                            </div>
+                        </form>
+                    </div>
+                <?php endif; ?>
+
+                <?php if ($canExecuteMacro): ?>
+                    <div id="drawer-panel-macro" class="ticket-drawer-panel ticket-drawer-panel-right ticket-drawer-panel-compact" style="display:none;">
+                        <form method="post" action="/tickets/<?= e($ticket->id) ?>/apply-macro" id="form-sticky-macro" class="form-stack" data-confirm="<?= _e('tickets.show.sticky_macro_confirm') ?>" data-confirm-title="<?= _e('tickets.show.sticky_macro_confirm_title') ?>" data-confirm-type="primary" data-confirm-btn="<?= _e('tickets.show.sticky_macro_confirm_btn') ?>">
+                            <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+
+                            <div class="flex-between mb-sm" style="align-items:center;">
+                                <h4 class="ticket-drawer-title">
+                                    <?= svg_icon('zap') ?> <?= _e('tickets.show.drawer_macro_heading') ?>
+                                </h4>
+                                <button type="button" class="btn btn-outline btn-sm" id="btn-close-macro-drawer" data-close-ticket-drawer="true" title="<?= _e('tickets.common.close') ?>">&times; <?= _e('tickets.common.close') ?></button>
+                            </div>
+
+                            <div class="ticket-drawer-inline-form">
+                                <div class="form-group" style="margin:0;flex:1;max-width:460px;">
+                                    <label for="sticky-macro-select" style="font-weight:600;font-size:0.85rem;"><?= _e('tickets.show.drawer_macro_label') ?></label>
+                                    <select name="macro_id" id="sticky-macro-select" class="form-control" data-searchable="true" required>
+                                        <option value=""><?= _e('tickets.show.sticky_macro_select') ?></option>
+                                        <?php foreach ($availableMacros as $macroItem): ?>
+                                            <option value="<?= e($macroItem->id) ?>" title="<?= e($macroItem->description ?? '') ?>">
+                                                <?= _e('tickets.show.sticky_macro_steps', ['name' => $macroItem->name, 'count' => count($macroItem->actions)]) ?>
+                                            </option>
+                                        <?php endforeach; ?>
+                                    </select>
+                                </div>
+                                <div class="ticket-drawer-actions">
+                                    <button type="button" class="btn btn-outline btn-sm" data-close-ticket-drawer="true"><?= _e('tickets.common.cancel') ?></button>
+                                    <button type="submit" class="btn btn-primary btn-sm">
+                                        <?= _e('tickets.show.sticky_macro_btn') ?>
+                                    </button>
+                                </div>
+                            </div>
+                        </form>
+                    </div>
+                <?php endif; ?>
             </div>
 
-            <!-- Haupt-Aktionsleiste: Immer sichtbar am Bildschirmrand (2-zeiliges festes Raster für konsistente Ergonomie) -->
+            <!-- Schlanke 1-Zeilen-Aktionsleiste (F-078): Status-Primärfokus links, kompakte Drawer-Aktionen rechts -->
             <div class="ticket-sticky-footer">
-                <?php if ($canChangeStatus || $canTransferSc): ?>
-                    <!-- Zeile 1: Ticket-Lebenszyklus (Status & Service-Center) -->
-                    <div class="ticket-sticky-row">
-                        <?php if ($canChangeStatus): ?>
-                            <form method="post" action="/tickets/<?= e($ticket->id) ?>/status" id="form-sticky-status" class="ticket-sticky-actions-group" data-collision-watch="true">
-                                <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
-                                <input type="hidden" name="version" value="<?= e($ticket->version) ?>">
+                <div class="ticket-sticky-bar">
+                    <?php if ($canChangeStatus): ?>
+                        <form method="post" action="/tickets/<?= e($ticket->id) ?>/status" id="form-sticky-status" class="ticket-sticky-bar-primary" data-collision-watch="true">
+                            <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                            <input type="hidden" name="version" value="<?= e($ticket->version) ?>">
 
-                                <div class="ticket-sticky-label ticket-sticky-label-primary">
-                                    <?= svg_icon('rotate-ccw') ?> <?= _e('tickets.show.sticky_status_label') ?>
-                                </div>
+                            <div class="ticket-sticky-label">
+                                <?= svg_icon('rotate-ccw') ?> <?= _e('tickets.show.sticky_status_label') ?>
+                            </div>
 
-                                <select id="next-status" name="status" class="form-control form-control-sm" required style="width:auto;min-width:170px;">
-                                    <?php foreach ($allowedNextStatuses as $nextStatus): ?>
-                                        <option value="<?= e($nextStatus->value) ?>"
-                                                data-requires-resolution="<?= $nextStatus->requiresResolutionSummary() ? '1' : '0' ?>"
-                                                data-requires-comment="<?= $nextStatus->pausesSla() || ($ticket->status === TicketStatus::RESOLVED && $nextStatus === TicketStatus::IN_PROGRESS) ? '1' : '0' ?>">
-                                            &rarr; <?= e($nextStatus->label()) ?>
-                                            <?= $nextStatus->pausesSla() ? _e('tickets.show.sticky_status_paused_suffix') : '' ?>
-                                        </option>
-                                    <?php endforeach; ?>
-                                </select>
+                            <select id="next-status" name="status" class="form-control form-control-sm ticket-sticky-status-select" required>
+                                <?php foreach ($allowedNextStatuses as $nextStatus): ?>
+                                    <option value="<?= e($nextStatus->value) ?>"
+                                            data-requires-resolution="<?= $nextStatus->requiresResolutionSummary() ? '1' : '0' ?>"
+                                            data-requires-comment="<?= $nextStatus->pausesSla() || ($ticket->status === TicketStatus::RESOLVED && $nextStatus === TicketStatus::IN_PROGRESS) ? '1' : '0' ?>">
+                                        &rarr; <?= e($nextStatus->label()) ?>
+                                        <?= $nextStatus->pausesSla() ? _e('tickets.show.sticky_status_paused_suffix') : '' ?>
+                                    </option>
+                                <?php endforeach; ?>
+                            </select>
 
-                                <button type="button" id="btn-toggle-status-details" class="btn btn-outline btn-sm" title="<?= _e('tickets.show.sticky_details_title') ?>">
-                                    <?= svg_icon('edit') ?> <?= _e('tickets.show.sticky_details_btn') ?> <?= svg_icon('chevron-down') ?>
-                                </button>
-
-                                <button type="submit" class="btn btn-primary btn-sm">
-                                    <?= _e('tickets.show.sticky_status_submit') ?>
-                                </button>
-                            </form>
-                        <?php endif; ?>
-
-                        <?php if ($canTransferSc): ?>
-                            <?php if ($canChangeStatus): ?>
-                                <div class="ticket-sticky-divider"></div>
-                            <?php endif; ?>
-                            <button type="button" class="btn btn-outline btn-sm" id="btn-toggle-transfer-sc" title="<?= _e('tickets.show.sticky_transfer_title') ?>">
-                                <?= svg_icon('corner-up-right') ?> <?= _e('tickets.show.sticky_transfer_btn') ?> <?= svg_icon('chevron-down') ?>
+                            <button type="button" id="btn-toggle-status-details" class="btn btn-outline btn-sm ticket-drawer-toggle" aria-expanded="false" title="<?= _e('tickets.show.sticky_details_title') ?>">
+                                <?= svg_icon('edit') ?> <?= _e('tickets.show.sticky_details_btn') ?> <span class="ticket-drawer-chevron"><?= svg_icon('chevron-down') ?></span>
                             </button>
-                        <?php endif; ?>
-                    </div>
-                <?php endif; ?>
 
-                <?php if ($canAssign || $canExecuteMacro): ?>
-                    <!-- Zeile 2: Zuständigkeit & Schnellaktionen (Bearbeiter & Makros) -->
-                    <div class="ticket-sticky-row">
-                        <?php if ($canAssign): ?>
-                            <form method="post" action="/tickets/<?= e($ticket->id) ?>/assign" id="form-sticky-assign" class="ticket-sticky-actions-group">
-                                <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
-                                <input type="hidden" name="version" value="<?= e($ticket->version) ?>">
+                            <button type="submit" class="btn btn-primary btn-sm">
+                                <?= _e('tickets.show.sticky_status_submit') ?>
+                            </button>
+                        </form>
+                    <?php endif; ?>
 
-                                <div class="ticket-sticky-label ticket-sticky-label-primary">
-                                    <?= svg_icon('user') ?> <?= _e('tickets.show.sticky_assign_label') ?>
-                                </div>
-
-                                <select id="assigned_agent_id" name="assigned_agent_id" class="form-control form-control-sm" data-searchable="true" style="width:auto;min-width:170px;">
-                                    <option value=""><?= _e('tickets.common.unassigned') ?></option>
-                                    <?php foreach ($assignableStaff as $staffUser): ?>
-                                        <option value="<?= e($staffUser->id) ?>" <?= $ticket->assignedAgentId === $staffUser->id ? 'selected' : '' ?>>
-                                            <?= e($staffUser->fullName()) ?>
-                                        </option>
-                                    <?php endforeach; ?>
-                                </select>
-
-                                <button type="submit" class="btn btn-outline btn-sm"><?= _e('tickets.show.sticky_assign_btn') ?></button>
-
-                                <?php if ($ticket->assignedAgentId !== $currentUserId && $currentUserId > 0): ?>
-                                    <button type="button" id="btn-assign-to-me" class="btn btn-outline btn-sm" title="<?= _e('tickets.show.sticky_assign_me_title') ?>" data-user-id="<?= e($currentUserId) ?>">
-                                        <?= svg_icon('check') ?> <?= _e('tickets.show.sticky_assign_me_btn') ?>
-                                    </button>
-                                <?php endif; ?>
-                            </form>
-                        <?php endif; ?>
-
-                        <?php if ($canExecuteMacro): ?>
-                            <?php if ($canAssign): ?>
-                                <div class="ticket-sticky-divider"></div>
-                            <?php endif; ?>
-                            <form method="post" action="/tickets/<?= e($ticket->id) ?>/apply-macro" id="form-sticky-macro" class="ticket-sticky-actions-group" data-confirm="<?= _e('tickets.show.sticky_macro_confirm') ?>" data-confirm-title="<?= _e('tickets.show.sticky_macro_confirm_title') ?>" data-confirm-type="primary" data-confirm-btn="<?= _e('tickets.show.sticky_macro_confirm_btn') ?>">
-                                <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
-                                <div class="ticket-sticky-label" title="<?= _e('tickets.show.sticky_macro_title') ?>">
-                                    <?= svg_icon('zap') ?> <?= _e('tickets.show.sticky_macro_label') ?>
-                                </div>
-                                <select name="macro_id" id="sticky-macro-select" class="form-control form-control-sm" data-searchable="true" required style="width:auto;min-width:170px;">
-                                    <option value=""><?= _e('tickets.show.sticky_macro_select') ?></option>
-                                    <?php foreach ($availableMacros as $macroItem): ?>
-                                        <option value="<?= e($macroItem->id) ?>" title="<?= e($macroItem->description ?? '') ?>">
-                                            <?= _e('tickets.show.sticky_macro_steps', ['name' => $macroItem->name, 'count' => count($macroItem->actions)]) ?>
-                                        </option>
-                                    <?php endforeach; ?>
-                                </select>
-                                <button type="submit" class="btn btn-outline btn-sm">
-                                    <?= _e('tickets.show.sticky_macro_btn') ?>
+                    <?php if ($canAssign || $canTransferSc || $canExecuteMacro || $canCollaborate || $canRequestApproval): ?>
+                        <div class="ticket-sticky-bar-secondary">
+                            <?php if ($canAssign && $ticket->assignedAgentId !== $currentUserId && $currentUserId > 0): ?>
+                                <button type="button" id="btn-assign-to-me" class="btn btn-outline btn-sm" title="<?= _e('tickets.show.sticky_assign_me_title') ?>" data-user-id="<?= e($currentUserId) ?>">
+                                    <?= svg_icon('check') ?> <?= _e('tickets.show.sticky_assign_me_btn') ?>
                                 </button>
-                            </form>
-                        <?php endif; ?>
-                    </div>
-                <?php endif; ?>
+                            <?php endif; ?>
+
+                            <?php if ($canAssign): ?>
+                                <button type="button" id="btn-toggle-assign-drawer" class="btn btn-outline btn-sm ticket-drawer-toggle" aria-expanded="false" title="<?= _e('tickets.show.sticky_assign_toggle_title') ?> (<?= e($ticket->assignedAgentName ?? __('tickets.common.unassigned')) ?>)">
+                                    <?= svg_icon('user') ?> <?= _e('tickets.show.sticky_assign_btn') ?> <span class="ticket-drawer-chevron"><?= svg_icon('chevron-down') ?></span>
+                                </button>
+                            <?php endif; ?>
+
+                            <?php if ($canCollaborate): ?>
+                                <button type="button" id="btn-toggle-collaborate-drawer" class="btn btn-outline btn-sm ticket-drawer-toggle" aria-expanded="false" title="<?= _e('tickets.show.sticky_collab_title') ?>">
+                                    <?= svg_icon('users') ?> <?= _e('tickets.show.sticky_collab_btn') ?> <span class="ticket-drawer-chevron"><?= svg_icon('chevron-down') ?></span>
+                                </button>
+                            <?php endif; ?>
+
+                            <?php if ($canRequestApproval): ?>
+                                <button type="button" id="btn-toggle-approval-drawer" class="btn btn-outline btn-sm ticket-drawer-toggle" aria-expanded="false" title="<?= _e('tickets.show.sticky_approval_title') ?>">
+                                    <?= svg_icon('shield') ?> <?= _e('tickets.show.sticky_approval_btn') ?> <span class="ticket-drawer-chevron"><?= svg_icon('chevron-down') ?></span>
+                                </button>
+                            <?php endif; ?>
+
+                            <?php if ($canTransferSc): ?>
+                                <button type="button" id="btn-toggle-transfer-sc" class="btn btn-outline btn-sm ticket-drawer-toggle" aria-expanded="false" title="<?= _e('tickets.show.sticky_transfer_title') ?>">
+                                    <?= svg_icon('corner-up-right') ?> <?= _e('tickets.show.sticky_transfer_btn') ?> <span class="ticket-drawer-chevron"><?= svg_icon('chevron-down') ?></span>
+                                </button>
+                            <?php endif; ?>
+
+                            <?php if ($canExecuteMacro): ?>
+                                <button type="button" id="btn-toggle-macro-drawer" class="btn btn-outline btn-sm ticket-drawer-toggle" aria-expanded="false" title="<?= _e('tickets.show.sticky_macro_title') ?>">
+                                    <?= svg_icon('zap') ?> <?= _e('tickets.show.sticky_macro_toggle_btn') ?> <span class="ticket-drawer-chevron"><?= svg_icon('chevron-down') ?></span>
+                                </button>
+                            <?php endif; ?>
+                        </div>
+                    <?php endif; ?>
+                </div>
             </div>
         </div>
     <?php endif; ?>

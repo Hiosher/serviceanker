@@ -22,6 +22,19 @@ $assignableStaff        = $assignableStaff ?? [];
 $selectedAssigneeFilter = $selectedAssigneeFilter ?? '';
 $currentUserId          = $currentUserId ?? 0;
 $hasMultipleCenters     = count($userCenters) > 1;
+$involvementCounts      = $involvementCounts ?? [
+    'collaborations'      => 0,
+    'open_collaborations' => 0,
+    'pending_approvals'   => 0,
+];
+$involvementTicketIds   = $involvementTicketIds ?? [
+    'collaborations'      => [],
+    'open_collaborations' => [],
+    'pending_approvals'   => [],
+];
+$collabTicketSet          = array_flip($involvementTicketIds['collaborations'] ?? []);
+$openCollabTicketSet      = array_flip($involvementTicketIds['open_collaborations'] ?? []);
+$pendingApprovalTicketSet = array_flip($involvementTicketIds['pending_approvals'] ?? []);
 
 $selectedCenterObj = null;
 foreach ($userCenters as $uc) {
@@ -68,6 +81,9 @@ if (!empty($filter->sortOrder) && strtolower($filter->sortOrder) !== 'desc') {
 }
 if (!empty($filter->activityFilter)) {
     $currentParams['activity'] = $filter->activityFilter;
+}
+if (!empty($filter->involvementFilter)) {
+    $currentParams['involvement'] = $filter->involvementFilter;
 }
 
 /**
@@ -133,17 +149,21 @@ $isStatAllActive = $filter->type === null
     && $filter->statusGroup === null
     && $filter->priority === null
     && empty($filter->activityFilter)
+    && empty($filter->involvementFilter)
     && empty($filter->searchQuery)
     && $selectedAssigneeFilter === '';
 $isStatIncidentsActive = $filter->type === TicketType::INCIDENT
     && $filter->statusGroup === 'open'
-    && empty($filter->activityFilter);
+    && empty($filter->activityFilter)
+    && empty($filter->involvementFilter);
 $isStatRequestsActive = $filter->type === TicketType::SERVICE_REQUEST
     && $filter->statusGroup === 'open'
-    && empty($filter->activityFilter);
+    && empty($filter->activityFilter)
+    && empty($filter->involvementFilter);
 $isStatPendingActive = $filter->statusGroup === 'pending'
     && $filter->type === null
-    && empty($filter->activityFilter);
+    && empty($filter->activityFilter)
+    && empty($filter->involvementFilter);
 
 // Aktive Filter-Chips zusammenstellen (bleiben auch sichtbar, falls die jeweilige Spalte ausgeblendet ist)
 $activeFilterChips = [];
@@ -201,6 +221,17 @@ if ($filter->status !== null) {
         'label'     => __('tickets.index.filter_status_label'),
         'value'     => __('tickets.index.filter_status_pending_group'),
         'removeUrl' => $buildFilterUrl(['status' => null]),
+        'isSearch'  => false,
+    ];
+}
+if (!empty($filter->involvementFilter)) {
+    $invLabel = $filter->involvementFilter === 'pending_approvals'
+        ? __('tickets.index.view_pending_approvals')
+        : __('tickets.index.view_collaborations');
+    $activeFilterChips[] = [
+        'label'     => __('tickets.index.chip_involvement'),
+        'value'     => $invLabel,
+        'removeUrl' => $buildFilterUrl(['involvement' => null]),
         'isSearch'  => false,
     ];
 }
@@ -346,28 +377,48 @@ $totalMetaLabel    = $selectedCenterObj !== null
 <section class="card ticket-list-card">
     <div class="card-header ticket-table-toolbar">
         <nav class="ticket-view-tabs" aria-label="<?= _e('tickets.index.view_aria') ?>">
-            <a href="<?= e($buildFilterUrl(['activity' => ''])) ?>"
-               class="ticket-view-tab<?= empty($filter->activityFilter) ? ' is-active' : '' ?>"
+            <a href="<?= e($buildFilterUrl(['activity' => '', 'involvement' => null])) ?>"
+               class="ticket-view-tab<?= empty($filter->activityFilter) && empty($filter->involvementFilter) ? ' is-active' : '' ?>"
                title="<?= _e('tickets.index.view_all_title') ?>">
                 <?= _e('tickets.index.view_all') ?>
             </a>
-            <a href="<?= e($buildFilterUrl(['activity' => 'needs_attention'])) ?>"
-               class="ticket-view-tab<?= $filter->activityFilter === 'needs_attention' ? ' is-active' : '' ?>"
+            <a href="<?= e($buildFilterUrl(['activity' => 'needs_attention', 'involvement' => null])) ?>"
+               class="ticket-view-tab<?= $filter->activityFilter === 'needs_attention' && empty($filter->involvementFilter) ? ' is-active' : '' ?>"
                title="<?= _e('tickets.index.view_needs_attention_title') ?>">
                 <?= svg_icon('zap') ?>
                 <span><?= _e('tickets.index.view_needs_attention') ?></span>
             </a>
-            <a href="<?= e($buildFilterUrl(['activity' => 'waiting_on_others'])) ?>"
-               class="ticket-view-tab<?= $filter->activityFilter === 'waiting_on_others' ? ' is-active' : '' ?>"
+            <a href="<?= e($buildFilterUrl(['activity' => 'waiting_on_others', 'involvement' => null])) ?>"
+               class="ticket-view-tab<?= $filter->activityFilter === 'waiting_on_others' && empty($filter->involvementFilter) ? ' is-active' : '' ?>"
                title="<?= _e('tickets.index.view_waiting_title') ?>">
                 <?= svg_icon('hourglass') ?>
                 <span><?= _e('tickets.index.view_waiting') ?></span>
             </a>
-            <a href="<?= e($buildFilterUrl(['activity' => 'unread'])) ?>"
-               class="ticket-view-tab<?= $filter->activityFilter === 'unread' ? ' is-active' : '' ?>"
+            <a href="<?= e($buildFilterUrl(['activity' => 'unread', 'involvement' => null])) ?>"
+               class="ticket-view-tab<?= $filter->activityFilter === 'unread' && empty($filter->involvementFilter) ? ' is-active' : '' ?>"
                title="<?= _e('tickets.index.view_unread_title') ?>">
                 <?= svg_icon('inbox') ?>
                 <span><?= _e('tickets.index.view_unread') ?></span>
+            </a>
+            <a href="<?= e($buildFilterUrl(['involvement' => 'collaborations', 'activity' => ''])) ?>"
+               class="ticket-view-tab<?= $filter->involvementFilter === 'collaborations' ? ' is-active' : '' ?>"
+               title="<?= _e('tickets.index.view_collaborations_title') ?>">
+                <?= svg_icon('users') ?>
+                <span><?= _e('tickets.index.view_collaborations') ?></span>
+                <?php if (($involvementCounts['open_collaborations'] ?? 0) > 0): ?>
+                    <span class="badge badge-info ticket-tab-count"><?= e((int) $involvementCounts['open_collaborations']) ?></span>
+                <?php elseif (($involvementCounts['collaborations'] ?? 0) > 0): ?>
+                    <span class="badge badge-neutral ticket-tab-count"><?= e((int) $involvementCounts['collaborations']) ?></span>
+                <?php endif; ?>
+            </a>
+            <a href="<?= e($buildFilterUrl(['involvement' => 'pending_approvals', 'activity' => ''])) ?>"
+               class="ticket-view-tab<?= $filter->involvementFilter === 'pending_approvals' ? ' is-active' : '' ?>"
+               title="<?= _e('tickets.index.view_pending_approvals_title') ?>">
+                <?= svg_icon('shield') ?>
+                <span><?= _e('tickets.index.view_pending_approvals') ?></span>
+                <?php if (($involvementCounts['pending_approvals'] ?? 0) > 0): ?>
+                    <span class="badge badge-warning ticket-tab-count"><?= e((int) $involvementCounts['pending_approvals']) ?></span>
+                <?php endif; ?>
             </a>
         </nav>
 
@@ -838,6 +889,27 @@ $totalMetaLabel    = $selectedCenterObj !== null
                                                 &bull; <?= _e('tickets.index.catalog_prefix') ?> <strong><?= e($ticket->catalogItemName) ?></strong>
                                             <?php endif; ?>
                                         </div>
+                                        <?php if (isset($pendingApprovalTicketSet[$ticket->id]) || isset($openCollabTicketSet[$ticket->id]) || isset($collabTicketSet[$ticket->id])): ?>
+                                            <div class="ticket-involvement-badges">
+                                                <?php if (isset($pendingApprovalTicketSet[$ticket->id])): ?>
+                                                    <span class="badge badge-warning ticket-activity-badge">
+                                                        <?= svg_icon('shield') ?>
+                                                        <span><?= _e('tickets.index.badge_pending_approval') ?></span>
+                                                    </span>
+                                                <?php endif; ?>
+                                                <?php if (isset($openCollabTicketSet[$ticket->id])): ?>
+                                                    <span class="badge badge-info ticket-activity-badge">
+                                                        <?= svg_icon('users') ?>
+                                                        <span><?= _e('tickets.index.badge_open_collaboration') ?></span>
+                                                    </span>
+                                                <?php elseif (isset($collabTicketSet[$ticket->id])): ?>
+                                                    <span class="badge badge-neutral ticket-activity-badge">
+                                                        <?= svg_icon('users') ?>
+                                                        <span><?= _e('tickets.index.badge_collaboration') ?></span>
+                                                    </span>
+                                                <?php endif; ?>
+                                            </div>
+                                        <?php endif; ?>
                                     </td>
 
                                 <?php elseif ($colKey === 'priority'): ?>

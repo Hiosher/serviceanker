@@ -50,11 +50,11 @@ As a line manager or cost center owner, requests are routed to you whenever an e
   * Requester's business justification
   * A secure direct link to the record in the portal.
 
-### 2.2 Decision in the Web Portal
-1. Open the ticket (`/tickets/{id}`) or navigate to the orders overview (`/orders`).
-2. At the top of the detail view, the **Approval Banner** is displayed.
-3. Review the details (cost center, business need, specification).
-4. Click **"Approve"**. The status immediately switches to approved, allowing the support team to begin fulfillment.
+### 2.2 Decision in the Web Portal (including Ad-hoc Approvals & Multi-Eye Quorum)
+1. Open the ticket (`/tickets/{id}`) directly via the email deep link, the *"Open Collaborations & Approvals"* dashboard card, the **"Pending Approvals"** filter on `/tickets`, or the orders overview (`/orders`).
+2. At the top of the ticket, the **personal focus banner** directs you straight to your pending decision; the approval section displays both workflow approvals and **ad-hoc approvals** (including live quorum progress `X / Y votes` and the vote log).
+3. Review the ticket history including internal notes and attachments. Under the four-eyes principle, you cannot vote on tickets you submitted yourself or approvals you requested yourself.
+4. Click **"Approve"**. For single approvals, or once the required multi-eye quorum is reached, the status transitions to *Approved*, allowing the support team to proceed and close the ticket.
 
 ### 2.3 Rejection with Mandatory Justification
 * If the request is unjustified or exceeds budget, click **"Reject"**.

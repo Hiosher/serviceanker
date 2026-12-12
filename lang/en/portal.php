@@ -52,6 +52,9 @@ return [
         'col_ip'                 => 'IP Address',
         'actor_system'           => 'System / CLI',
         'ip_hidden'              => 'Hidden',
+        'involvement_title'                => 'Open Collaborations & Approvals',
+        'involvement_approvals_label'      => 'Pending Approvals',
+        'involvement_collaborations_label' => 'Open Collaborations',
     ],
 
     'broadcast' => [

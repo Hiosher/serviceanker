@@ -145,9 +145,87 @@ class TicketRepository
             $params[':priority'] = $filter->priority->value;
         }
 
-        if ($filter->requesterId !== null) {
-            $sql .= " AND t.`requester_id` = :requester_id";
-            $params[':requester_id'] = $filter->requesterId;
+        $extraVisibleIds = array_values(array_unique(array_filter(array_map('intval', $filter->extraVisibleTicketIds), static fn(int $id): bool => $id > 0)));
+
+        if ($filter->onlyTicketIds !== null) {
+            $onlyIds = array_values(array_unique(array_filter(array_map('intval', $filter->onlyTicketIds), static fn(int $id): bool => $id > 0)));
+            if ($onlyIds === []) {
+                return [];
+            }
+            $onlyPlaceholders = [];
+            foreach ($onlyIds as $idx => $tid) {
+                $key = ':only_tid_' . $idx;
+                $onlyPlaceholders[] = $key;
+                $params[$key] = $tid;
+            }
+            $sql .= " AND t.`id` IN (" . implode(', ', $onlyPlaceholders) . ")";
+
+            if ($filter->serviceCenterId !== null) {
+                $sql .= " AND t.`service_center_id` = :service_center_id";
+                $params[':service_center_id'] = $filter->serviceCenterId;
+            }
+        } else {
+            if ($filter->requesterId !== null) {
+                if ($extraVisibleIds !== []) {
+                    $extraPlaceholders = [];
+                    foreach ($extraVisibleIds as $idx => $tid) {
+                        $key = ':extra_req_tid_' . $idx;
+                        $extraPlaceholders[] = $key;
+                        $params[$key] = $tid;
+                    }
+                    $sql .= " AND (t.`requester_id` = :requester_id OR t.`id` IN (" . implode(', ', $extraPlaceholders) . "))";
+                } else {
+                    $sql .= " AND t.`requester_id` = :requester_id";
+                }
+                $params[':requester_id'] = $filter->requesterId;
+            }
+
+            // Strikte Schnittmenge: ein manuelles center_id darf allowedServiceCenterIds niemals umgehen (Security-Invariante)
+            if ($filter->allowedServiceCenterIds !== null) {
+                if ($filter->allowedServiceCenterIds === [] && $extraVisibleIds === []) {
+                    $sql .= " AND 1 = 0";
+                } elseif ($filter->serviceCenterId !== null) {
+                    if (in_array($filter->serviceCenterId, $filter->allowedServiceCenterIds, true)) {
+                        $sql .= " AND t.`service_center_id` = :service_center_id";
+                        $params[':service_center_id'] = $filter->serviceCenterId;
+                    } elseif ($extraVisibleIds !== []) {
+                        $extraPlaceholders = [];
+                        foreach ($extraVisibleIds as $idx => $tid) {
+                            $key = ':extra_sc_tid_' . $idx;
+                            $extraPlaceholders[] = $key;
+                            $params[$key] = $tid;
+                        }
+                        $sql .= " AND t.`service_center_id` = :service_center_id AND t.`id` IN (" . implode(', ', $extraPlaceholders) . ")";
+                        $params[':service_center_id'] = $filter->serviceCenterId;
+                    } else {
+                        $sql .= " AND 1 = 0";
+                    }
+                } else {
+                    $visibilityParts = [];
+                    if ($filter->allowedServiceCenterIds !== []) {
+                        $scPlaceholders = [];
+                        foreach (array_values($filter->allowedServiceCenterIds) as $idx => $scId) {
+                            $key = ':sc_allowed_' . $idx;
+                            $scPlaceholders[] = $key;
+                            $params[$key] = (int) $scId;
+                        }
+                        $visibilityParts[] = "t.`service_center_id` IN (" . implode(', ', $scPlaceholders) . ")";
+                    }
+                    if ($extraVisibleIds !== []) {
+                        $extraPlaceholders = [];
+                        foreach ($extraVisibleIds as $idx => $tid) {
+                            $key = ':extra_vis_tid_' . $idx;
+                            $extraPlaceholders[] = $key;
+                            $params[$key] = $tid;
+                        }
+                        $visibilityParts[] = "t.`id` IN (" . implode(', ', $extraPlaceholders) . ")";
+                    }
+                    $sql .= " AND (" . implode(' OR ', $visibilityParts) . ")";
+                }
+            } elseif ($filter->serviceCenterId !== null) {
+                $sql .= " AND t.`service_center_id` = :service_center_id";
+                $params[':service_center_id'] = $filter->serviceCenterId;
+            }
         }
 
         if ($filter->onlyUnassigned) {
@@ -155,31 +233,6 @@ class TicketRepository
         } elseif ($filter->assignedAgentId !== null) {
             $sql .= " AND t.`assigned_agent_id` = :assigned_agent_id";
             $params[':assigned_agent_id'] = $filter->assignedAgentId;
-        }
-
-        // Strikte Schnittmenge: ein manuelles center_id darf allowedServiceCenterIds niemals umgehen (Security-Invariante)
-        if ($filter->allowedServiceCenterIds !== null) {
-            if ($filter->allowedServiceCenterIds === []) {
-                $sql .= " AND 1 = 0";
-            } elseif ($filter->serviceCenterId !== null) {
-                if (in_array($filter->serviceCenterId, $filter->allowedServiceCenterIds, true)) {
-                    $sql .= " AND t.`service_center_id` = :service_center_id";
-                    $params[':service_center_id'] = $filter->serviceCenterId;
-                } else {
-                    $sql .= " AND 1 = 0";
-                }
-            } else {
-                $scPlaceholders = [];
-                foreach (array_values($filter->allowedServiceCenterIds) as $idx => $scId) {
-                    $key = ':sc_allowed_' . $idx;
-                    $scPlaceholders[] = $key;
-                    $params[$key] = (int) $scId;
-                }
-                $sql .= " AND t.`service_center_id` IN (" . implode(', ', $scPlaceholders) . ")";
-            }
-        } elseif ($filter->serviceCenterId !== null) {
-            $sql .= " AND t.`service_center_id` = :service_center_id";
-            $params[':service_center_id'] = $filter->serviceCenterId;
         }
 
         if ($filter->searchQuery !== null && trim($filter->searchQuery) !== '') {
@@ -888,15 +941,49 @@ class TicketRepository
         ?array $allowedServiceCenterIds = null,
         ?int $serviceCenterId = null,
     ): array {
+        return $this->getSummaryStatsWithExtraVisible(
+            requesterId:             $requesterId,
+            allowedServiceCenterIds: $allowedServiceCenterIds,
+            serviceCenterId:         $serviceCenterId,
+            extraVisibleTicketIds:   [],
+        );
+    }
+
+    /**
+     * Erweiterte Kennzahlen-Berechnung inkl. temporär sichtbarer Tickets durch Beteiligungen
+     * oder offene Genehmigungen (F-077).
+     *
+     * @param list<int>|null $allowedServiceCenterIds
+     * @param list<int> $extraVisibleTicketIds
+     * @return array{total: int, open_incidents: int, open_requests: int, pending: int}
+     */
+    public function getSummaryStatsWithExtraVisible(
+        ?int $requesterId = null,
+        ?array $allowedServiceCenterIds = null,
+        ?int $serviceCenterId = null,
+        array $extraVisibleTicketIds = [],
+    ): array {
         $where = " WHERE `type` IN (" . $this->validTicketTypesSql() . ")";
         $params = [];
+        $extraIds = array_values(array_unique(array_filter(array_map('intval', $extraVisibleTicketIds), static fn(int $id): bool => $id > 0)));
+
         if ($requesterId !== null) {
-            $where .= " AND `requester_id` = :requester_id";
+            if ($extraIds !== []) {
+                $extraPh = [];
+                foreach ($extraIds as $idx => $tid) {
+                    $key = ':extra_sreq_' . $idx;
+                    $extraPh[] = $key;
+                    $params[$key] = $tid;
+                }
+                $where .= " AND (`requester_id` = :requester_id OR `id` IN (" . implode(', ', $extraPh) . "))";
+            } else {
+                $where .= " AND `requester_id` = :requester_id";
+            }
             $params[':requester_id'] = $requesterId;
         }
 
         if ($allowedServiceCenterIds !== null) {
-            if ($allowedServiceCenterIds === []) {
+            if ($allowedServiceCenterIds === [] && $extraIds === []) {
                 return [
                     'total'          => 0,
                     'open_incidents' => 0,
@@ -905,7 +992,19 @@ class TicketRepository
                 ];
             }
             if ($serviceCenterId !== null) {
-                if (!in_array($serviceCenterId, $allowedServiceCenterIds, true)) {
+                if (in_array($serviceCenterId, $allowedServiceCenterIds, true)) {
+                    $where .= " AND `service_center_id` = :service_center_id";
+                    $params[':service_center_id'] = $serviceCenterId;
+                } elseif ($extraIds !== []) {
+                    $extraPh = [];
+                    foreach ($extraIds as $idx => $tid) {
+                        $key = ':extra_ssc_' . $idx;
+                        $extraPh[] = $key;
+                        $params[$key] = $tid;
+                    }
+                    $where .= " AND `service_center_id` = :service_center_id AND `id` IN (" . implode(', ', $extraPh) . ")";
+                    $params[':service_center_id'] = $serviceCenterId;
+                } else {
                     return [
                         'total'          => 0,
                         'open_incidents' => 0,
@@ -913,16 +1012,27 @@ class TicketRepository
                         'pending'        => 0,
                     ];
                 }
-                $where .= " AND `service_center_id` = :service_center_id";
-                $params[':service_center_id'] = $serviceCenterId;
             } else {
-                $scPlaceholders = [];
-                foreach (array_values($allowedServiceCenterIds) as $idx => $scId) {
-                    $key = ':sc_stats_' . $idx;
-                    $scPlaceholders[] = $key;
-                    $params[$key] = (int) $scId;
+                $parts = [];
+                if ($allowedServiceCenterIds !== []) {
+                    $scPlaceholders = [];
+                    foreach (array_values($allowedServiceCenterIds) as $idx => $scId) {
+                        $key = ':sc_stats_' . $idx;
+                        $scPlaceholders[] = $key;
+                        $params[$key] = (int) $scId;
+                    }
+                    $parts[] = "`service_center_id` IN (" . implode(', ', $scPlaceholders) . ")";
                 }
-                $where .= " AND `service_center_id` IN (" . implode(', ', $scPlaceholders) . ")";
+                if ($extraIds !== []) {
+                    $extraPh = [];
+                    foreach ($extraIds as $idx => $tid) {
+                        $key = ':extra_svis_' . $idx;
+                        $extraPh[] = $key;
+                        $params[$key] = $tid;
+                    }
+                    $parts[] = "`id` IN (" . implode(', ', $extraPh) . ")";
+                }
+                $where .= " AND (" . implode(' OR ', $parts) . ")";
             }
         } elseif ($serviceCenterId !== null) {
             $where .= " AND `service_center_id` = :service_center_id";

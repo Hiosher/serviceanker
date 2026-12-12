@@ -13,8 +13,10 @@ enum NotificationEvent: string
     case TICKET_ASSIGNED        = 'ticket.assigned';
     case TICKET_COMMENTED       = 'ticket.commented';
     case TICKET_CREATED         = 'ticket.created';
-    case TICKET_STATUS_CHANGED  = 'ticket.status_changed';
-    case TICKET_TRANSFERRED     = 'ticket.transferred';
+    case TICKET_STATUS_CHANGED         = 'ticket.status_changed';
+    case TICKET_TRANSFERRED            = 'ticket.transferred';
+    case TICKET_COLLABORATOR_ADDED     = 'ticket.collaborator_added';
+    case TICKET_COLLABORATOR_COMPLETED = 'ticket.collaborator_completed';
 
     // Fristen & SLAs
     case SLA_WARNING            = 'sla.warning';
@@ -57,7 +59,9 @@ enum NotificationEvent: string
             self::TICKET_COMMENTED,
             self::TICKET_CREATED,
             self::TICKET_STATUS_CHANGED,
-            self::TICKET_TRANSFERRED     => 'ticketing',
+            self::TICKET_TRANSFERRED,
+            self::TICKET_COLLABORATOR_ADDED,
+            self::TICKET_COLLABORATOR_COMPLETED => 'ticketing',
 
             self::SLA_WARNING,
             self::SLA_BREACHED           => 'sla',
@@ -117,6 +121,8 @@ enum NotificationEvent: string
             self::TICKET_CREATED,
             self::TICKET_STATUS_CHANGED,
             self::TICKET_TRANSFERRED,
+            self::TICKET_COLLABORATOR_ADDED,
+            self::TICKET_COLLABORATOR_COMPLETED,
             self::SLA_WARNING,
             self::SLA_BREACHED                  => SystemModule::TICKETING,
 

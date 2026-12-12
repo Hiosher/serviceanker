@@ -17,9 +17,19 @@ export function initCollisionDetection() {
         return;
     }
 
+    const liveAlertsWrap = document.getElementById('ticket-live-alerts');
     const collisionBanner = document.getElementById('collision-banner');
     const collisionText = document.getElementById('collision-banner-text');
     const outdatedBanner = document.getElementById('outdated-banner');
+
+    function syncLiveAlertsVisibility() {
+        if (!liveAlertsWrap) {
+            return;
+        }
+        const hasCollision = collisionBanner && collisionBanner.style.display !== 'none';
+        const hasOutdated = outdatedBanner && outdatedBanner.style.display !== 'none';
+        liveAlertsWrap.classList.toggle('has-active-alert', Boolean(hasCollision || hasOutdated));
+    }
 
     let currentMode = 'viewing';
     let typingTimeoutId = null;
@@ -41,7 +51,7 @@ export function initCollisionDetection() {
                         .map((c) => `${c.full_name} (${c.role_label}) ${c.mode_label}`)
                         .join(' • ');
                     collisionText.textContent = ' ' + summary;
-                    collisionBanner.style.display = 'block';
+                    collisionBanner.style.display = 'flex';
                 } else {
                     collisionBanner.style.display = 'none';
                     collisionText.textContent = '';
@@ -49,8 +59,10 @@ export function initCollisionDetection() {
             }
 
             if (outdatedBanner) {
-                outdatedBanner.style.display = data.is_outdated ? 'block' : 'none';
+                outdatedBanner.style.display = data.is_outdated ? 'flex' : 'none';
             }
+
+            syncLiveAlertsVisibility();
         } catch (err) {
             // Stille Behandlung bei kurzzeitigen Netzwerkunterbrechungen
             console.warn('Collision-Heartbeat fehlgeschlagen:', err.message);

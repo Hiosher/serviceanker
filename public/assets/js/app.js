@@ -64,6 +64,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
     if (document.getElementById('ticket-collaboration-root')) {
         importModule('./modules/collision.js').then((m) => m.initCollisionDetection());
+        importModule('./modules/ticket_collaboration.js').then((m) => m.initTicketCollaboration());
     }
     if (document.getElementById('ticket-comment-stream') || document.getElementById('ticket-action-bar-wrap')) {
         importModule('./modules/ticket_actions.js').then((m) => m.initTicketActions());

@@ -483,14 +483,26 @@ Die folgende Übersicht zeigt alle granularen Ticket-Berechtigungen je Systemrol
 | **Priorität / SLA manuell übersteuern** | `sla.override` | ❌ | ❌ | ❌ | ✅ | ❌ | ✅ |
 | **Major Incident ausrufen / verwalten** | `major_incident.declare` / `.manage` | ❌ | ❌ | ✅ *(Beitrag)* | ✅ | ❌ | ✅ |
 | **Textbausteine & 1-Klick-Makros anwenden** | `canned_response.use` / `macro.use` | ❌ | ❌ | ✅ | ✅ | ❌ | ✅ |
+| **Beteiligte zur Zuarbeit hinzuziehen** | `ticket.collaborate` | ❌ | ❌ | ✅ | ✅ | ❌ | ✅ |
+| **Ad-hoc-Genehmigungen anfordern / stornieren** | `ticket.approval.request` | ❌ | ❌ | ✅ | ✅ | ❌ | ✅ |
 | **Genehmigungen (Approvals / CAB) entscheiden** | `approval.decide` | ❌ | ✅ | ❌ | ✅ | ❌ | ✅ |
 | **Statusübergangs-Regeln konfigurieren** | `system.settings` | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ |
 
 ### 3.4 Ergonomische Schnellaktions-Fußzeile & Einklappbare Seitenleiste
 Um langes Scrollen bei umfangreichen Ticket-Verläufen zu vermeiden:
-* **Permanente Schnellaktions-Fußzeile (Sticky Action Bar):** Bleibt beim Scrollen immer am unteren Bildschirmrand fixiert. Ermöglicht sofortigen Zugriff auf **Statuswechsel**, **Zuweisung** inkl. 1-Klick-Button **„Mir zuweisen“** sowie **Service-Center-Transfer**.
-* **Aktions-Drawer für Folgeangaben:** Über die Schaltfläche *„Details ▾“* bzw. automatisch bei Statusübergängen mit Pflichtfeldern (z. B. Lösungstext bei *Gelöst* oder Pausierungsbegründung) öffnet sich oberhalb der Fußzeile ein kompakter Drawer für erweiterte Eingaben und interne Notiz-Optionen.
-* **Einklappbare Seitenleisten-Karten (Collapsible Cards):** Die Informationskarten in der rechten Leiste (*Fristen*, *Teilaufgaben*, *Klassifizierung*, *Großstörungen*, *Dateianhänge*) sind im Standard eingeklappt. Kompakte Badges in den Kopfzeilen (z. B. SLA-Verbrauch in %, Anzahl offener Teilaufgaben oder Anhänge) liefern sofort Orientierung; per Klick klappt die Karte auf.
+* **Aufgeräumter Ticket-Kopf:** Zeigt konzentriert die Ticketnummer, das aktuelle Status-Badge und den Betreff. Alle Klassifizierungsdetails (Typ, Priorität, Service-Center, Kategorie, Version) sind gebündelt in der rechten Seitenleiste erreichbar.
+* **Schlanke 1-Zeilen-Aktionsleiste (Sticky Action Bar):** Bleibt beim Scrollen immer am unteren Bildschirmrand fixiert. Links findest du direkt den **Statuswechsel** inkl. *„Details“*-Drawer (der sich auch automatisch bei Pflichtfeldern wie Lösungstext oder Pausierungsbegründung öffnet); rechts sitzen der 1-Klick-Button **„Mir zuweisen“** sowie kompakte Drawer-Buttons für **Zuweisen**, **Hinzuziehen**, **Genehmigung**, **Center wechseln** und **Makro** (per `Esc` wieder schließbar).
+* **Mitlaufende, einklappbare Seitenleiste (Sticky Collapsible Sidebar):** Die rechte Seitenleiste läuft beim Herunterscrollen auf Desktop-Bildschirmen immer mit und scrollt bei mehreren geöffneten Karten dezent in sich selbst, ohne die Fußzeile zu überdecken. Die Karten (*Fristen*, *Teilaufgaben*, *Beteiligte & Zuarbeiten*, *Klassifizierung*, *Eskalation & Verknüpfungen*, *Dateianhänge*) starten kompakt eingeklappt:
+  * **Fristen:** Zeigt im Kopf direkt das Ticket-Status-Badge (inkl. *Warten auf Kunde / Hersteller*) sowie ein kompaktes SLA-Badge (z. B. verbrauchte Zeit in `%`, *Pausiert*, *Überschritten* oder *Fristfrei*); das SLA-Profil und alle Zeitdetails erscheinen beim Aufklappen.
+  * **Beteiligte & Zuarbeiten:** Zeigt alle aktiv hinzugezogenen Personen, Gruppen, organisatorischen Stellen und Service-Center samt Zuarbeits-Status (*Offen*, *Erledigt*, *Entfernt*) und direkter Erledigt-/Entfernen-Funktion. Melder sehen statt interner Details lediglich einen neutralen Statushinweis.
+  * **Eskalation & Verknüpfungen:** Bündelt *Großstörungen & Wartung*, *Problem Management (RCA)* und *Großstörung (Major Incident)* übersichtlich in einer einzigen Karte (Problem- und Major-Incident-Bereiche erscheinen bei Störungen und klappen bei aktiver Verknüpfung automatisch auf).
+
+### 3.4.1 Beteiligte zur Zuarbeit hinzuziehen & Ad-hoc-Genehmigungen einholen
+Während der Bearbeitung von Störungen und Serviceanfragen kannst du weitere Personen oder Bereiche gezielt einbinden, ohne das Ticket aus deinem Service-Center abzugeben:
+* **Hinzuziehen / Zuarbeiten:** Über **„Hinzuziehen“** in der Fußzeile oder **„Beteiligte hinzuziehen“** in der Seitenleiste lädst du aktive Benutzer (inkl. Fachbereichs-Experten, ausgenommen der ursprüngliche Melder), Berechtigungsgruppen, LDAP-Gruppen, organisatorische Stellen oder ein anderes Service-Center mit einer internen Auftragsnotiz ein. Aktiv Hinzugezogene sehen den vollständigen Verlauf inkl. interner Notizen und Anhänge, können **interne** Kommentare und Anhänge ergänzen und ihre Zuarbeit als erledigt markieren. Das Entfernen einer Beteiligung beendet eventuelle Sonderzugriffe sofort. Offene Zuarbeiten blockieren den Ticket-Abschluss nicht.
+* **Ad-hoc-Genehmigungen mit Mehr-Augen-Quorum:** Über **„Genehmigung“** in der Fußzeile holst du jederzeit eine oder mehrere Genehmigungen bei einer Einzelperson (optional mit explizitem sowie automatischem Profil-Stellvertreter), beim automatisch ermittelten **Vorgesetzten des Melders**, bei einer organisatorischen Stelle, Berechtigungsgruppe oder LDAP-Gruppe ein. Bei Gruppen und Stellen kannst du ein Mehr-Augen-Quorum (`1–10` Stimmen) festlegen; eine Ablehnung wirkt als sofortiges Veto. Aus Gründen des Vier-Augen-Prinzips dürfen weder der Melder noch der anfordernde Bearbeiter selbst abstimmen. Solange eine Genehmigung offen ist, bleibt der Abschluss (*Gelöst* / *Geschlossen*) gesperrt; offene Ad-hoc-Anfragen lassen sich bei Bedarf begründet stornieren.
+* **Vertrauliche Service-Center:** Bei Tickets in einem vertraulichen Service-Center erfordert das Hinzuziehen oder Anfordern externer Genehmiger eine ausdrückliche Bestätigung der ausnahmsweisen Freigabe, die revisionssicher protokolliert wird.
+* **Schnellfilter & Startseite:** Auf der Startseite (`/`) sowie über die Tabs **„Hinzugezogen / Zuarbeiten“** und **„Offene Genehmigungen“** in der Ticket-Übersicht (`/tickets`) finden alle Beteiligten und Genehmiger ihre offenen Aufgaben mit einem Klick – ergänzt durch ein persönliches Aktions-Banner oben im Ticket und E-Mail-Benachrichtigungen mit Direktlink.
 
 ### 3.5 Netto-SLA-Fristen & automatisches Pausieren
 * Das System berechnet Fristen exakt nach den im SLA-Profil hinterlegten Geschäftszeiten (z. B. Mo–Fr 08:00–17:00).
@@ -678,7 +690,7 @@ In der Problem-Übersicht (`/problems`) finden Problem Manager und Support-Teams
 ### 6.2 Problem erfassen & Störungen (Incidents) verknüpfen
 Ein neues Problem kann auf zwei Wegen angelegt werden:
 1. **Über das Problem-Menü:** Klick auf **Probleme → Problem anlegen** (`/problems/create`).
-2. **Direkt aus einem Störungsticket (Incident):** In der Ticket-Detailansicht (`/tickets/{id}`) befindet sich in der rechten Seitenleiste die Karte **„Problem Management“**. Über den Button *„Neues Problem aus Störung erstellen“* wird das Problem-Formular aufgerufen und die Störung direkt vorausgewählt.
+2. **Direkt aus einem Störungsticket (Incident):** In der Ticket-Detailansicht (`/tickets/{id}`) befindet sich in der rechten Seitenleiste die Karte **„Eskalation & Verknüpfungen“** mit dem Abschnitt **„Problem Management (RCA)“**. Über den Button *„Problem aus Störung erstellen“* wird das Problem-Formular aufgerufen und die Störung direkt vorausgewählt.
 * Nach dem Anlegen können in der Tab-Ansicht **„Verknüpfte Störungen“** weitere Incidents über ein Inline-Suchfeld mit 1 Klick hinzugefügt oder getrennt werden.
 * In der Tab-Ansicht **„Betroffene CIs“** lassen sich Configuration Items aus der CMDB direkt zuweisen.
 
@@ -721,7 +733,7 @@ Das Modul Major Incident Management unterstützt Support- und IT-Krisenteams bei
 
 ### 7.2 Major Incident deklarieren (`/tickets/{id}`)
 Ein berechtigter Bearbeiter (`major_incident.declare`) kann reguläre Incidents direkt aus der Ticket-Detailansicht zu einem Major Incident erheben:
-1. In der Ticket-Detailansicht in der rechten Seitenleiste oder Fußzeile die Aktion **„Als Major Incident deklarieren“** wählen.
+1. In der Ticket-Detailansicht in der rechten Seitenleiste die Karte **„Eskalation & Verknüpfungen“** öffnen und im Abschnitt *„Großstörung (Major Incident)“* die Aktion **„Als Großstörung (Major Incident) ausrufen“** wählen.
 2. Das Ausklappformular ausfüllen:
    - **Business Impact & Schadensausmaß:** Beschreibung der betroffenen Standorte, Kunden oder Kernprozesse.
    - **Konferenz-Bridge:** Link zum virtuellen Krisenraum (MS Teams, Webex, Zoom).

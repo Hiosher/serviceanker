@@ -152,7 +152,12 @@ $router->post('/tickets/{id}/comments', [TicketController::class, 'addComment'],
 $router->post('/tickets/{id}/email', [TicketController::class, 'sendEmail'], [AuthMiddleware::class, 'can:ticket.email.send', 'module:ticketing']);
 $router->get('/tickets/{id}/attachments/{attachmentId}', [TicketController::class, 'downloadAttachment'], [AuthMiddleware::class, 'module:ticketing']);
 
-// Meilenstein 4: Approvals & Master-Child Linking
+// Meilenstein 4 & F-077: Approvals, Ad-hoc-Genehmigungen, Zuarbeiten & Master-Child Linking
+$router->post('/tickets/{id}/collaborations', [TicketController::class, 'addCollaboration'], [AuthMiddleware::class, 'can:ticket.collaborate', 'module:ticketing']);
+$router->post('/tickets/{id}/collaborations/{collaborationId}/complete', [TicketController::class, 'completeCollaboration'], [AuthMiddleware::class, 'module:ticketing']);
+$router->post('/tickets/{id}/collaborations/{collaborationId}/remove', [TicketController::class, 'removeCollaboration'], [AuthMiddleware::class, 'can:ticket.collaborate', 'module:ticketing']);
+$router->post('/tickets/{id}/approvals/request', [TicketController::class, 'requestApproval'], [AuthMiddleware::class, 'can:ticket.approval.request', 'module:ticketing']);
+$router->post('/tickets/{id}/approvals/{approvalId}/cancel', [TicketController::class, 'cancelApproval'], [AuthMiddleware::class, 'can:ticket.approval.request', 'module:ticketing']);
 $router->post('/tickets/{id}/approvals/decide', [TicketController::class, 'decideApproval'], [AuthMiddleware::class, 'module:ticketing']);
 $router->post('/tickets/{id}/link-master', [TicketController::class, 'linkMaster'], [AuthMiddleware::class, 'can:ticket.work', 'module:ticketing']);
 $router->post('/tickets/{id}/apply-workaround', [TicketController::class, 'applyWorkaround'], [AuthMiddleware::class, 'can:ticket.work', 'module:ticketing']);

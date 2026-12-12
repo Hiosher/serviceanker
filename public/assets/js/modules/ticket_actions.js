@@ -81,16 +81,22 @@ export function initTicketActions() {
     }
 
     const drawer = document.getElementById('ticket-action-drawer');
-    const panelStatus = document.getElementById('drawer-panel-status');
-    const panelTransfer = document.getElementById('drawer-panel-transfer');
-
-    const btnToggleStatus = document.getElementById('btn-toggle-status-details');
-    const btnToggleTransfer = document.getElementById('btn-toggle-transfer-sc');
-
-    const btnCloseStatus = document.getElementById('btn-close-status-drawer');
-    const btnCancelStatus = document.getElementById('btn-cancel-status-drawer');
-    const btnCloseTransfer = document.getElementById('btn-close-transfer-drawer');
-    const btnCancelTransfer = document.getElementById('btn-cancel-transfer-drawer');
+    const panels = {
+        status: document.getElementById('drawer-panel-status'),
+        assign: document.getElementById('drawer-panel-assign'),
+        collaborate: document.getElementById('drawer-panel-collaborate'),
+        approval: document.getElementById('drawer-panel-approval'),
+        transfer: document.getElementById('drawer-panel-transfer'),
+        macro: document.getElementById('drawer-panel-macro'),
+    };
+    const toggles = {
+        status: document.getElementById('btn-toggle-status-details'),
+        assign: document.getElementById('btn-toggle-assign-drawer'),
+        collaborate: document.getElementById('btn-toggle-collaborate-drawer'),
+        approval: document.getElementById('btn-toggle-approval-drawer'),
+        transfer: document.getElementById('btn-toggle-transfer-sc'),
+        macro: document.getElementById('btn-toggle-macro-drawer'),
+    };
 
     const formStatus = document.getElementById('form-sticky-status');
     const statusSelect = document.getElementById('next-status');
@@ -103,58 +109,96 @@ export function initTicketActions() {
     const assignSelect = document.getElementById('assigned_agent_id');
     const formAssign = document.getElementById('form-sticky-assign');
 
-    function openPanel(panel) {
-        if (!drawer) return;
-        drawer.classList.add('is-open');
-        if (panel === 'status') {
-            if (panelStatus) panelStatus.style.display = 'block';
-            if (panelTransfer) panelTransfer.style.display = 'none';
-        } else if (panel === 'transfer') {
-            if (panelTransfer) panelTransfer.style.display = 'block';
-            if (panelStatus) panelStatus.style.display = 'none';
+    let activePanel = null;
+
+    function focusPanelField(panelKey) {
+        if (panelKey === 'status') {
+            if (resolutionInput && resolutionInput.required) {
+                resolutionInput.focus();
+            } else if (commentInput) {
+                commentInput.focus();
+            }
+            return;
         }
+        const panelEl = panels[panelKey];
+        if (!panelEl) return;
+        const focusable = panelEl.querySelector('.searchable-select-control, input:not([type="hidden"]), select:not([data-searchable-initialized]), textarea');
+        if (focusable) {
+            focusable.focus();
+        }
+    }
+
+    function openPanel(panelKey) {
+        if (!drawer || !panels[panelKey]) return;
+        drawer.classList.add('is-open');
+        activePanel = panelKey;
+
+        Object.entries(panels).forEach(([key, panelEl]) => {
+            if (panelEl) {
+                panelEl.style.display = key === panelKey ? 'block' : 'none';
+            }
+        });
+
+        Object.entries(toggles).forEach(([key, toggleEl]) => {
+            if (toggleEl) {
+                const isActive = key === panelKey;
+                toggleEl.classList.toggle('is-active', isActive);
+                toggleEl.setAttribute('aria-expanded', isActive ? 'true' : 'false');
+            }
+        });
     }
 
     function closeDrawer() {
         if (!drawer) return;
         drawer.classList.remove('is-open');
-        if (panelStatus) panelStatus.style.display = 'none';
-        if (panelTransfer) panelTransfer.style.display = 'none';
-    }
+        activePanel = null;
 
-    // 1. Drawer Toggles
-    if (btnToggleStatus) {
-        btnToggleStatus.addEventListener('click', () => {
-            const isStatusOpen = drawer && drawer.classList.contains('is-open') && panelStatus && panelStatus.style.display !== 'none';
-            if (isStatusOpen) {
-                closeDrawer();
-            } else {
-                openPanel('status');
-                if (resolutionInput && resolutionInput.required) {
-                    resolutionInput.focus();
-                } else if (commentInput) {
-                    commentInput.focus();
-                }
+        Object.values(panels).forEach((panelEl) => {
+            if (panelEl) {
+                panelEl.style.display = 'none';
+            }
+        });
+
+        Object.values(toggles).forEach((toggleEl) => {
+            if (toggleEl) {
+                toggleEl.classList.remove('is-active');
+                toggleEl.setAttribute('aria-expanded', 'false');
             }
         });
     }
 
-    if (btnToggleTransfer) {
-        btnToggleTransfer.addEventListener('click', () => {
-            const isTransferOpen = drawer && drawer.classList.contains('is-open') && panelTransfer && panelTransfer.style.display !== 'none';
-            if (isTransferOpen) {
+    // 1. Drawer Toggles (gegenseitiges Umschalten, Escape schließt aktives Panel)
+    Object.entries(toggles).forEach(([panelKey, toggleEl]) => {
+        if (!toggleEl) return;
+        toggleEl.addEventListener('click', () => {
+            if (activePanel === panelKey) {
                 closeDrawer();
             } else {
-                openPanel('transfer');
-                const targetSc = document.getElementById('target_service_center_id');
-                if (targetSc) targetSc.focus();
+                openPanel(panelKey);
+                focusPanelField(panelKey);
             }
         });
-    }
+    });
 
-    [btnCloseStatus, btnCancelStatus, btnCloseTransfer, btnCancelTransfer].forEach((btn) => {
-        if (btn) {
-            btn.addEventListener('click', closeDrawer);
+    wrap.querySelectorAll('[data-close-ticket-drawer="true"]').forEach((btn) => {
+        btn.addEventListener('click', closeDrawer);
+    });
+
+    // Externe Auslöser (z. B. "+" Buttons in der Seitenleiste oder Genehmigungs-Karte)
+    document.querySelectorAll('[data-open-ticket-drawer]').forEach((trigger) => {
+        trigger.addEventListener('click', () => {
+            const panelKey = trigger.getAttribute('data-open-ticket-drawer');
+            if (!panelKey || !panels[panelKey]) {
+                return;
+            }
+            openPanel(panelKey);
+            focusPanelField(panelKey);
+        });
+    });
+
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && activePanel !== null) {
+            closeDrawer();
         }
     });
 

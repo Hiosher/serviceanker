@@ -28,5 +28,11 @@ final readonly class TicketFilterDto
         /** @var 'open'|'pending'|null */
         public ?string $statusGroup = null,
         public bool $onlyUnassigned = false,
+        /** @var 'collaborations'|'pending_approvals'|null */
+        public ?string $involvementFilter = null,
+        /** @var list<int> */
+        public array $extraVisibleTicketIds = [],
+        /** @var list<int>|null */
+        public ?array $onlyTicketIds = null,
     ) {}
 }

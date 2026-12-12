@@ -33,6 +33,7 @@ final readonly class DashboardController
     {
         $userId     = (int) Session::get('user_id', 0);
         $canViewAll = Session::hasPermission('ticket.view.all');
+        $roleSlug   = (string) Session::get('role_slug', 'requester');
 
         $recentAuditLogs = Session::hasPermission('audit.view')
             ? $this->auditLoggerService->getLogs(new AuditLogFilterDto(limit: 8))
@@ -64,14 +65,27 @@ final readonly class DashboardController
             }
         }
 
+        $involvementCounts = [
+            'collaborations'      => 0,
+            'open_collaborations' => 0,
+            'pending_approvals'   => 0,
+        ];
+        if ($moduleService->isEnabled(SystemModule::TICKETING) && $userId > 0) {
+            try {
+                $involvementCounts = $this->ticketService->getInvolvementCountsForUser($userId, $roleSlug);
+            } catch (Throwable) {
+            }
+        }
+
         View::render('dashboard/index', [
-            'pageTitle'       => Translator::trans('portal.page_titles.dashboard'),
-            'activeUserCount' => $this->authService->countActiveUsers(),
-            'auditLogCount'   => $this->auditLoggerService->countAll(),
-            'ticketStats'     => $this->ticketService->getSummaryStatsForUser($userId, $canViewAll),
-            'recentAuditLogs' => $recentAuditLogs,
-            'activeBanners'   => $activeBanners,
-            'irmStats'        => $irmStats,
+            'pageTitle'         => Translator::trans('portal.page_titles.dashboard'),
+            'activeUserCount'   => $this->authService->countActiveUsers(),
+            'auditLogCount'     => $this->auditLoggerService->countAll(),
+            'ticketStats'       => $this->ticketService->getSummaryStatsForUser($userId, $canViewAll, null, $roleSlug),
+            'involvementCounts' => $involvementCounts,
+            'recentAuditLogs'   => $recentAuditLogs,
+            'activeBanners'     => $activeBanners,
+            'irmStats'          => $irmStats,
         ]);
     }
 }

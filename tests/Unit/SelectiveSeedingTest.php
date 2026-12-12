@@ -51,7 +51,7 @@ final class SelectiveSeedingTest
         $this->assertSame(1, $mockPdo->roles['admin']['is_system'] ?? 0, 'Core-Modus: admin ist Systemrolle (is_system=1)');
         $this->assertSame('admin', $mockPdo->roles['admin']['base_role'] ?? '', 'Core-Modus: admin base_role synchronisiert');
         $this->assertSame('revisor', $mockPdo->roles['revisor']['base_role'] ?? '', 'Core-Modus: revisor base_role synchronisiert');
-        $this->assertSame(136, count($mockPdo->permissions), 'Core-Modus: Alle 136 Berechtigungen synchronisiert');
+        $this->assertSame(138, count($mockPdo->permissions), 'Core-Modus: Alle 138 Berechtigungen synchronisiert');
         $this->assertSame(1, $mockPdo->permissions['user.manage']['requires_dual_control'] ?? 0, 'Core-Modus: user.manage 4AP-Flag aktiv');
         $this->assertSame(1, $mockPdo->permissions['system.settings']['requires_dual_control'] ?? 0, 'Core-Modus: system.settings 4AP-Flag aktiv');
         $this->assertTrue(count($mockPdo->rolePermissions) >= 150, 'Core-Modus: Vollständige Rollen-Berechtigungs-Matrix verknüpft');

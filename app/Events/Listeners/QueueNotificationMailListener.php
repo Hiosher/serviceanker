@@ -6,19 +6,26 @@ namespace App\Events\Listeners;
 use App\Core\Env;
 use App\Core\LocaleContext;
 use App\Core\LocaleRegistry;
+use App\Core\Translator;
 use App\DTOs\EnqueueMailDto;
 use App\Enums\NotificationEvent;
 use App\Enums\SystemEmailTemplate;
+use App\Events\ApprovalDecidedEvent;
+use App\Events\ApprovalRequestedEvent;
 use App\Events\Contracts\EventListenerInterface;
 use App\Events\TicketAssignedEvent;
+use App\Events\TicketCollaborationAddedEvent;
+use App\Events\TicketCollaborationCompletedEvent;
 use App\Events\TicketCreatedEvent;
 use App\Events\TicketStatusChangedEvent;
 use App\Events\TicketTransferredEvent;
 use App\Repositories\SlaRepository;
 use App\Repositories\UserRepository;
+use App\Services\ApprovalWorkflowService;
 use App\Services\EmailTemplateService;
 use App\Services\LocaleService;
 use App\Services\NotificationPreferenceService;
+use App\Services\TicketCollaborationService;
 use Throwable;
 
 /**
@@ -37,6 +44,8 @@ final readonly class QueueNotificationMailListener implements EventListenerInter
         private ?NotificationPreferenceService $notificationPreferenceService = null,
         private ?EmailTemplateService $emailTemplateService = null,
         private ?LocaleService $localeService = null,
+        private ?TicketCollaborationService $collaborationService = null,
+        private ?ApprovalWorkflowService $approvalWorkflowService = null,
     ) {}
 
     public function handle(object $event): void
@@ -58,6 +67,26 @@ final readonly class QueueNotificationMailListener implements EventListenerInter
 
         if ($event instanceof TicketTransferredEvent) {
             $this->queueTicketTransferredMail($event);
+            return;
+        }
+
+        if ($event instanceof TicketCollaborationAddedEvent) {
+            $this->queueCollaborationAddedMail($event);
+            return;
+        }
+
+        if ($event instanceof TicketCollaborationCompletedEvent) {
+            $this->queueCollaborationCompletedMail($event);
+            return;
+        }
+
+        if ($event instanceof ApprovalRequestedEvent) {
+            $this->queueApprovalRequestedMail($event);
+            return;
+        }
+
+        if ($event instanceof ApprovalDecidedEvent) {
+            $this->queueApprovalDecidedMail($event);
             return;
         }
     }
@@ -261,6 +290,261 @@ final readonly class QueueNotificationMailListener implements EventListenerInter
             inReplyToHeader: $inReplyTo,
             serviceCenterId: $targetCenter->id,
         ), $event->occurredAt);
+    }
+
+    private function queueCollaborationAddedMail(TicketCollaborationAddedEvent $event): void
+    {
+        if ($this->collaborationService === null) {
+            return;
+        }
+
+        $ticket = $event->ticket;
+        $collab = $event->collaboration;
+        $actor = $this->userRepository->findById($event->actorUserId);
+        $actorName = $actor?->fullName() ?? ($collab->requestedByUserName ?? 'Support');
+        $ticketUrl = $this->buildTicketDeepLink($ticket->id);
+
+        foreach ($this->collaborationService->resolveRecipientUsers($collab, $event->actorUserId) as $recipient) {
+            if ($this->notificationPreferenceService !== null
+                && !$this->notificationPreferenceService->shouldSendEmail($recipient->id, NotificationEvent::TICKET_COLLABORATOR_ADDED)) {
+                continue;
+            }
+
+            $targetLocale = $this->resolveRecipientLocale($recipient->locale);
+            $rendered = LocaleContext::runWithLocale($targetLocale, function () use ($ticket, $collab, $recipient, $actorName, $ticketUrl, $targetLocale): array {
+                $vars = [
+                    'recipient_name'    => $recipient->fullName(),
+                    'ticket_number'     => $ticket->ticketNumber,
+                    'ticket_title'      => $ticket->title,
+                    'requested_by_name' => $actorName,
+                    'target_label'      => $collab->targetDisplayName($targetLocale),
+                    'request_note'      => $collab->requestNote,
+                    'ticket_url'        => $ticketUrl,
+                ];
+
+                return $this->renderTemplate(SystemEmailTemplate::TICKET_COLLABORATOR_ADDED, $vars, $ticket->serviceCenterId, $targetLocale);
+            });
+
+            if (!$rendered['shouldSend']) {
+                continue;
+            }
+
+            $messageId = sprintf('<ticket-%d-collab-%d-u%d-%s@serviceanker.local>', $ticket->id, $collab->id, $recipient->id, $event->occurredAt->format('U'));
+            $inReplyTo = $ticket->externalMessageId ?? sprintf('<ticket-%d-created@serviceanker.local>', $ticket->id);
+
+            $this->slaRepository->enqueueMail(new EnqueueMailDto(
+                ticketId:        $ticket->id,
+                recipientEmail:  $recipient->email,
+                recipientName:   $recipient->fullName(),
+                subject:         $rendered['subject'],
+                bodyText:        $rendered['body'],
+                eventName:       'ticket.collaborator_added',
+                messageIdHeader: $messageId,
+                inReplyToHeader: $inReplyTo,
+                serviceCenterId: $ticket->serviceCenterId,
+            ), $event->occurredAt);
+        }
+    }
+
+    private function queueCollaborationCompletedMail(TicketCollaborationCompletedEvent $event): void
+    {
+        $ticket = $event->ticket;
+        $collab = $event->collaboration;
+        $actor = $this->userRepository->findById($event->actorUserId);
+        $actorName = $actor?->fullName() ?? ($collab->completedByUserName ?? 'Support');
+        $ticketUrl = $this->buildTicketDeepLink($ticket->id);
+
+        $recipientIds = array_values(array_unique(array_filter([
+            $collab->requestedByUserId,
+            $ticket->assignedAgentId,
+        ], static fn(?int $id): bool => $id !== null && $id > 0 && $id !== $event->actorUserId)));
+
+        foreach ($recipientIds as $uid) {
+            $recipient = $this->userRepository->findById($uid);
+            if ($recipient === null || !$recipient->isActive || trim($recipient->email) === '') {
+                continue;
+            }
+
+            if ($this->notificationPreferenceService !== null
+                && !$this->notificationPreferenceService->shouldSendEmail($recipient->id, NotificationEvent::TICKET_COLLABORATOR_COMPLETED)) {
+                continue;
+            }
+
+            $targetLocale = $this->resolveRecipientLocale($recipient->locale);
+            $rendered = LocaleContext::runWithLocale($targetLocale, function () use ($ticket, $collab, $recipient, $actorName, $ticketUrl, $targetLocale): array {
+                $vars = [
+                    'recipient_name'    => $recipient->fullName(),
+                    'ticket_number'     => $ticket->ticketNumber,
+                    'ticket_title'      => $ticket->title,
+                    'completed_by_name' => $actorName,
+                    'target_label'      => $collab->targetDisplayName($targetLocale),
+                    'completion_note'   => $collab->completionNote ?? '–',
+                    'ticket_url'        => $ticketUrl,
+                ];
+
+                return $this->renderTemplate(SystemEmailTemplate::TICKET_COLLABORATOR_COMPLETED, $vars, $ticket->serviceCenterId, $targetLocale);
+            });
+
+            if (!$rendered['shouldSend']) {
+                continue;
+            }
+
+            $messageId = sprintf('<ticket-%d-collab-done-%d-u%d-%s@serviceanker.local>', $ticket->id, $collab->id, $recipient->id, $event->occurredAt->format('U'));
+            $inReplyTo = $ticket->externalMessageId ?? sprintf('<ticket-%d-created@serviceanker.local>', $ticket->id);
+
+            $this->slaRepository->enqueueMail(new EnqueueMailDto(
+                ticketId:        $ticket->id,
+                recipientEmail:  $recipient->email,
+                recipientName:   $recipient->fullName(),
+                subject:         $rendered['subject'],
+                bodyText:        $rendered['body'],
+                eventName:       'ticket.collaborator_completed',
+                messageIdHeader: $messageId,
+                inReplyToHeader: $inReplyTo,
+                serviceCenterId: $ticket->serviceCenterId,
+            ), $event->occurredAt);
+        }
+    }
+
+    private function queueApprovalRequestedMail(ApprovalRequestedEvent $event): void
+    {
+        if ($this->approvalWorkflowService === null) {
+            return;
+        }
+
+        $ticket = $event->ticket;
+        $approval = $event->approval;
+        $requestedBy = $approval->requestedByUserId !== null
+            ? $this->userRepository->findById($approval->requestedByUserId)
+            : null;
+        $requestedByName = $requestedBy?->fullName() ?? ($approval->requestedByName ?? $ticket->requesterName);
+        $ticketUrl = $this->buildTicketDeepLink($ticket->id);
+
+        foreach ($this->approvalWorkflowService->resolveApprovalRecipientUsers($approval) as $recipient) {
+            if ($this->notificationPreferenceService !== null
+                && !$this->notificationPreferenceService->shouldSendEmail($recipient->id, NotificationEvent::APPROVAL_REQUESTED)) {
+                continue;
+            }
+
+            $targetLocale = $this->resolveRecipientLocale($recipient->locale);
+            $rendered = LocaleContext::runWithLocale($targetLocale, function () use ($ticket, $approval, $recipient, $requestedByName, $ticketUrl, $targetLocale): array {
+                $approvalTitle = $approval->title !== null && trim($approval->title) !== ''
+                    ? $approval->title
+                    : Translator::trans('tickets.show.approval_fallback_title', ['step' => $approval->stepNumber], $targetLocale);
+                $quorumInfo = Translator::trans('tickets.adhoc_approval.quorum_progress', [
+                    'approved' => $approval->approvedVotesCount,
+                    'required' => max(1, $approval->requiredApprovalsCount),
+                ], $targetLocale);
+
+                $vars = [
+                    'recipient_name'    => $recipient->fullName(),
+                    'ticket_number'     => $ticket->ticketNumber,
+                    'ticket_title'      => $ticket->title,
+                    'approval_title'    => $approvalTitle,
+                    'requested_by_name' => $requestedByName,
+                    'request_reason'    => $approval->requestReason ?? '–',
+                    'quorum_info'       => $quorumInfo,
+                    'ticket_url'        => $ticketUrl,
+                ];
+
+                return $this->renderTemplate(SystemEmailTemplate::APPROVAL_REQUESTED, $vars, $ticket->serviceCenterId, $targetLocale);
+            });
+
+            if (!$rendered['shouldSend']) {
+                continue;
+            }
+
+            $messageId = sprintf('<ticket-%d-appr-%d-u%d-%s@serviceanker.local>', $ticket->id, $approval->id, $recipient->id, $event->occurredAt->format('U'));
+            $inReplyTo = $ticket->externalMessageId ?? sprintf('<ticket-%d-created@serviceanker.local>', $ticket->id);
+
+            $this->slaRepository->enqueueMail(new EnqueueMailDto(
+                ticketId:        $ticket->id,
+                recipientEmail:  $recipient->email,
+                recipientName:   $recipient->fullName(),
+                subject:         $rendered['subject'],
+                bodyText:        $rendered['body'],
+                eventName:       'approval.requested',
+                messageIdHeader: $messageId,
+                inReplyToHeader: $inReplyTo,
+                serviceCenterId: $ticket->serviceCenterId,
+            ), $event->occurredAt);
+        }
+    }
+
+    private function queueApprovalDecidedMail(ApprovalDecidedEvent $event): void
+    {
+        $ticket = $event->ticket;
+        $approval = $event->approval;
+        $decider = $this->userRepository->findById($event->decidedByUserId);
+        $deciderName = $decider?->fullName() ?? ($approval->decidedByName ?? 'System');
+        $ticketUrl = $this->buildTicketDeepLink($ticket->id);
+
+        $recipientIds = array_values(array_unique(array_filter([
+            $approval->requestedByUserId,
+            $ticket->assignedAgentId,
+        ], static fn(?int $id): bool => $id !== null && $id > 0 && $id !== $event->decidedByUserId)));
+
+        foreach ($recipientIds as $uid) {
+            $recipient = $this->userRepository->findById($uid);
+            if ($recipient === null || !$recipient->isActive || trim($recipient->email) === '') {
+                continue;
+            }
+
+            if ($this->notificationPreferenceService !== null
+                && !$this->notificationPreferenceService->shouldSendEmail($recipient->id, NotificationEvent::APPROVAL_DECIDED)) {
+                continue;
+            }
+
+            $targetLocale = $this->resolveRecipientLocale($recipient->locale);
+            $rendered = LocaleContext::runWithLocale($targetLocale, function () use ($ticket, $approval, $event, $recipient, $deciderName, $ticketUrl, $targetLocale): array {
+                $approvalTitle = $approval->title !== null && trim($approval->title) !== ''
+                    ? $approval->title
+                    : Translator::trans('tickets.show.approval_fallback_title', ['step' => $approval->stepNumber], $targetLocale);
+                $quorumInfo = Translator::trans('tickets.adhoc_approval.quorum_progress', [
+                    'approved' => $approval->approvedVotesCount,
+                    'required' => max(1, $approval->requiredApprovalsCount),
+                ], $targetLocale);
+
+                $vars = [
+                    'recipient_name'   => $recipient->fullName(),
+                    'ticket_number'    => $ticket->ticketNumber,
+                    'ticket_title'     => $ticket->title,
+                    'approval_title'   => $approvalTitle,
+                    'decision_label'   => $event->decision->label($targetLocale),
+                    'decided_by_name'  => $deciderName,
+                    'decision_comment' => $event->comment !== null && trim($event->comment) !== '' ? $event->comment : '–',
+                    'quorum_info'      => $quorumInfo,
+                    'ticket_url'       => $ticketUrl,
+                ];
+
+                return $this->renderTemplate(SystemEmailTemplate::APPROVAL_DECIDED, $vars, $ticket->serviceCenterId, $targetLocale);
+            });
+
+            if (!$rendered['shouldSend']) {
+                continue;
+            }
+
+            $messageId = sprintf('<ticket-%d-appr-decided-%d-u%d-%s@serviceanker.local>', $ticket->id, $approval->id, $recipient->id, $event->occurredAt->format('U'));
+            $inReplyTo = $ticket->externalMessageId ?? sprintf('<ticket-%d-created@serviceanker.local>', $ticket->id);
+
+            $this->slaRepository->enqueueMail(new EnqueueMailDto(
+                ticketId:        $ticket->id,
+                recipientEmail:  $recipient->email,
+                recipientName:   $recipient->fullName(),
+                subject:         $rendered['subject'],
+                bodyText:        $rendered['body'],
+                eventName:       'approval.decided',
+                messageIdHeader: $messageId,
+                inReplyToHeader: $inReplyTo,
+                serviceCenterId: $ticket->serviceCenterId,
+            ), $event->occurredAt);
+        }
+    }
+
+    private function buildTicketDeepLink(int $ticketId): string
+    {
+        $baseUrl = rtrim((string) Env::get('APP_URL', 'http://localhost:8080'), '/');
+        return $baseUrl . '/tickets/' . $ticketId;
     }
 
     /**

@@ -1024,14 +1024,115 @@ textarea.input {
 /* Milestone 2: Ticketing, Collaboration & Collision Detection */
 .grid-ticket-detail {
     display: grid;
-    grid-template-columns: 1fr 360px;
+    grid-template-columns: minmax(0, 1fr) 360px;
     gap: 1.5rem;
     align-items: start;
+}
+
+/* F-078: Sticky Live-Warnleiste (Collision-Detection & Ticket veraltet) */
+.ticket-live-alerts-sticky {
+    position: sticky;
+    top: 0;
+    z-index: 42;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    margin-bottom: 0;
+    pointer-events: none;
+}
+
+.ticket-live-alerts-sticky.has-active-alert {
+    margin-bottom: 1rem;
+    padding-top: 0.25rem;
+    pointer-events: auto;
+}
+
+.ticket-live-alert-banner {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    margin: 0;
+    box-shadow: var(--shadow-md);
+}
+
+.ticket-live-alert-body {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+}
+
+/* F-078: Mitlaufende (Sticky) rechte Seitenleiste mit eigenem Überhöhen-Scrollbereich */
+.ticket-detail-sidebar {
+    position: sticky;
+    top: 1rem;
+    gap: 0.75rem;
+    max-height: calc(100vh - 148px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding-right: 4px;
+    padding-bottom: 1.25rem;
+    box-sizing: border-box;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border-strong, var(--border-color)) transparent;
+}
+
+/* Verhindert, dass zugeklappte <details>-Karten im Flex-Column-Container bei Überhöhe gestaucht oder überdeckt werden */
+.ticket-detail-sidebar > * {
+    flex-shrink: 0;
+}
+
+.ticket-detail-sidebar > details.card-collapsible[open] {
+    z-index: auto;
+}
+
+.ticket-detail-sidebar::-webkit-scrollbar {
+    width: 6px;
+}
+
+.ticket-detail-sidebar::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.ticket-detail-sidebar::-webkit-scrollbar-thumb {
+    background: var(--border-strong, var(--border-color));
+    border-radius: 999px;
+}
+
+/* F-078: Konsolidierte Karte "Eskalation & Verknüpfungen" */
+.ticket-escalation-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 0.9rem;
+}
+
+.ticket-escalation-section + .ticket-escalation-section {
+    padding-top: 0.85rem;
+    border-top: 1px solid var(--border-color);
+}
+
+.ticket-escalation-section-title {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 0.82rem;
+    font-weight: 700;
+    color: var(--text-main);
+    margin-bottom: 0.45rem;
 }
 
 @media (max-width: 1080px) {
     .grid-ticket-detail {
         grid-template-columns: 1fr;
+    }
+
+    .ticket-detail-sidebar {
+        position: static;
+        max-height: none;
+        overflow-y: visible;
+        padding-right: 0;
     }
 }
 
@@ -2273,10 +2374,12 @@ details.card-collapsible[open] .collapse-chevron {
 .card-summary-right {
     display: flex;
     align-items: center;
-    gap: 0.45rem;
+    justify-content: flex-end;
+    gap: 0.35rem;
+    flex-wrap: wrap;
 }
 
-/* 2. Fixe Aktions-Fußzeile (Sticky Action Bar) */
+/* 2. Fixe Aktions-Fußzeile (Sticky Action Bar, F-023 / F-078 1-Zeilen-Layout) */
 .ticket-sticky-footer-wrap {
     position: sticky;
     bottom: 0;
@@ -2288,15 +2391,33 @@ details.card-collapsible[open] .collapse-chevron {
     margin-right: -1.75rem;
     margin-bottom: -1.75rem;
     background: var(--bg-surface);
-    border-top: 2px solid var(--border-color);
-    box-shadow: 0 -4px 18px rgba(15, 23, 42, 0.08);
+    border-top: 1px solid var(--border-color);
+    box-shadow: var(--shadow-md);
 }
 
 .ticket-sticky-footer {
-    padding: 0.55rem 1.75rem;
+    padding: 0.6rem 1.75rem;
+}
+
+.ticket-sticky-bar {
     display: flex;
-    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+}
+
+.ticket-sticky-bar-primary,
+.ticket-sticky-bar-secondary {
+    display: flex;
+    align-items: center;
     gap: 0.45rem;
+    flex-wrap: wrap;
+}
+
+.ticket-sticky-status-select {
+    width: auto;
+    min-width: 175px;
 }
 
 .ticket-sticky-row {
@@ -2308,11 +2429,10 @@ details.card-collapsible[open] .collapse-chevron {
 
 .ticket-sticky-footer-drawer {
     display: none;
-    background: var(--bg-input, #f8fafc);
+    background: var(--bg-body);
     border-bottom: 1px solid var(--border-color);
-    padding: 1.25rem 1.75rem;
-    box-shadow: inset 0 -2px 6px rgba(0, 0, 0, 0.03);
-    animation: drawerFadeIn 0.2s ease;
+    padding: 0.85rem 1.75rem;
+    animation: drawerFadeIn 0.18s ease;
 }
 
 @keyframes drawerFadeIn {
@@ -2322,6 +2442,76 @@ details.card-collapsible[open] .collapse-chevron {
 
 .ticket-sticky-footer-drawer.is-open {
     display: block;
+}
+
+.ticket-drawer-panel {
+    width: 100%;
+    background: var(--bg-surface);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius);
+    padding: 0.9rem 1.1rem;
+    box-sizing: border-box;
+}
+
+.ticket-drawer-panel-left {
+    max-width: 720px;
+    margin-right: auto;
+}
+
+.ticket-drawer-panel-right {
+    margin-left: auto;
+}
+
+.ticket-drawer-panel-compact {
+    max-width: 560px;
+}
+
+.ticket-drawer-panel-wide {
+    max-width: 760px;
+}
+
+.ticket-drawer-title {
+    margin: 0;
+    font-size: 0.95rem;
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+}
+
+.ticket-drawer-inline-form {
+    display: flex;
+    align-items: flex-end;
+    justify-content: flex-end;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+}
+
+.ticket-drawer-transfer-grid {
+    display: grid;
+    grid-template-columns: 1fr 2fr;
+    gap: 1rem;
+    align-items: start;
+}
+
+.ticket-drawer-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.5rem;
+}
+
+.ticket-drawer-toggle.is-active {
+    background: var(--primary-soft, var(--bg-body));
+    border-color: var(--primary);
+    color: var(--primary);
+}
+
+.ticket-drawer-chevron {
+    display: inline-flex;
+    transition: transform 0.18s ease;
+}
+
+.ticket-drawer-toggle.is-active .ticket-drawer-chevron {
+    transform: rotate(180deg);
 }
 
 .ticket-sticky-actions-group {
@@ -2354,8 +2544,30 @@ details.card-collapsible[open] .collapse-chevron {
 
 @media (max-width: 900px) {
     .ticket-sticky-footer {
+        padding: 0.65rem 1rem;
+    }
+    .ticket-sticky-footer-drawer {
         padding: 0.75rem 1rem;
-        gap: 0.75rem;
+    }
+    .ticket-drawer-panel-left,
+    .ticket-drawer-panel-right,
+    .ticket-drawer-panel-compact,
+    .ticket-drawer-panel-wide {
+        max-width: 100%;
+        margin-left: 0;
+        margin-right: 0;
+    }
+    .ticket-sticky-bar {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 0.5rem;
+    }
+    .ticket-sticky-bar-primary,
+    .ticket-sticky-bar-secondary {
+        width: 100%;
+    }
+    .ticket-drawer-transfer-grid {
+        grid-template-columns: 1fr;
     }
     .ticket-sticky-row {
         flex-direction: column;
@@ -13557,6 +13769,348 @@ details.broadcast-accordion-item[open] summary .accordion-chevron {
     }
 }
 
+/* ==========================================================================
+   Ticket-Kollaboration (Zuarbeiten) & Ad-hoc-Genehmigungen (F-077)
+   ========================================================================== */
 
+.ticket-focus-banner-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
+}
 
+.ticket-focus-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    flex-wrap: wrap;
+    margin: 0;
+}
 
+.ticket-focus-banner-main {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+    flex: 1 1 280px;
+}
+
+.ticket-focus-banner-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    margin-top: 0.1rem;
+}
+
+.ticket-focus-banner-desc {
+    font-size: 0.85rem;
+    margin-top: 0.2rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+}
+
+.ticket-focus-collab-note {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    flex-wrap: wrap;
+}
+
+.ticket-focus-banner-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+}
+
+/* Sidebar: Beteiligte & Zuarbeiten */
+.ticket-collab-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
+}
+
+.ticket-collab-item {
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius);
+    background: var(--bg-input);
+    padding: 0.6rem 0.7rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+}
+
+.ticket-collab-item.is-removed {
+    opacity: 0.65;
+    border-style: dashed;
+}
+
+.ticket-collab-item-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+}
+
+.ticket-collab-target {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    flex-wrap: wrap;
+    min-width: 0;
+}
+
+.ticket-collab-target-name {
+    font-size: 0.84rem;
+    word-break: break-word;
+}
+
+.ticket-collab-note {
+    font-size: 0.82rem;
+    line-height: 1.4;
+    color: var(--text-main);
+}
+
+.ticket-collab-meta {
+    font-size: 0.73rem;
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    flex-wrap: wrap;
+}
+
+.ticket-collab-outcome {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    font-size: 0.76rem;
+    font-weight: 500;
+}
+
+.ticket-collab-outcome .icon {
+    width: 13px;
+    height: 13px;
+    flex-shrink: 0;
+}
+
+.ticket-collab-outcome-note {
+    font-size: 0.78rem;
+    font-style: italic;
+    color: var(--text-muted);
+    padding-left: 0.6rem;
+    border-left: 2px solid var(--border-color);
+}
+
+.ticket-collab-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    flex-wrap: wrap;
+    margin-top: 0.15rem;
+}
+
+.ticket-inline-subform {
+    margin-top: 0.5rem;
+    padding-top: 0.5rem;
+    border-top: 1px dashed var(--border-color);
+}
+
+.ticket-collab-internal-lock {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    padding: 0.45rem 0.65rem;
+    border-radius: var(--radius);
+    border: 1px solid var(--border-color);
+    background: var(--bg-input);
+}
+
+/* Ad-hoc Genehmigungen & Quorum-Stimmen */
+.ticket-approval-card.is-cancelled {
+    opacity: 0.72;
+    border-style: dashed;
+}
+
+.ticket-approval-reason {
+    margin-top: 0.45rem;
+    padding: 0.45rem 0.65rem;
+    border-radius: var(--radius);
+    background: var(--bg-input);
+    border-left: 3px solid var(--primary);
+    font-size: 0.84rem;
+    line-height: 1.45;
+}
+
+.ticket-approval-cancelled-box {
+    margin-top: 0.45rem;
+    padding: 0.45rem 0.65rem;
+    border-radius: var(--radius);
+    background: var(--bg-input);
+    border-left: 3px solid var(--border-input);
+    font-size: 0.82rem;
+    color: var(--text-muted);
+}
+
+.ticket-approval-votes {
+    margin-top: 0.55rem;
+    padding-top: 0.45rem;
+    border-top: 1px dashed var(--border-color);
+}
+
+.ticket-approval-votes-heading {
+    font-size: 0.76rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    margin-bottom: 0.35rem;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+}
+
+.ticket-approval-votes-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+}
+
+.ticket-approval-vote-item {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    flex-wrap: wrap;
+    font-size: 0.82rem;
+}
+
+.ticket-approval-vote-comment {
+    font-style: italic;
+    color: var(--text-muted);
+}
+
+/* Vertraulichkeits-Bestätigung & IRM-Vorgesetzten-Vorschau im Footer-Drawer */
+.ticket-drawer-confidential-box {
+    margin-top: 0.75rem;
+    padding: 0.65rem 0.8rem;
+    border-radius: var(--radius);
+    border: 1px solid var(--warning);
+    background: var(--warning-light);
+}
+
+.ticket-drawer-confidential-head {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 0.85rem;
+    margin-bottom: 0.25rem;
+}
+
+.ticket-drawer-confidential-desc {
+    margin: 0 0 0.5rem;
+    font-size: 0.8rem;
+    line-height: 1.4;
+    color: var(--text-main);
+}
+
+.ticket-drawer-confidential-check {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.45rem;
+    font-size: 0.82rem;
+    font-weight: 600;
+    cursor: pointer;
+    margin: 0;
+}
+
+.ticket-supervisor-preview {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    padding: 0.55rem 0.75rem;
+    border-radius: var(--radius);
+    font-size: 0.83rem;
+    border: 1px solid var(--border-color);
+    background: var(--bg-input);
+}
+
+.ticket-supervisor-preview.is-resolved {
+    border-color: var(--success);
+    background: var(--success-light);
+}
+
+.ticket-supervisor-preview.is-missing {
+    border-color: var(--warning);
+    background: var(--warning-light);
+}
+
+/* Ticket-Liste & Dashboard: Beteiligungen & Genehmigungen */
+.ticket-tab-count {
+    font-size: 0.7rem;
+    padding: 0.05rem 0.38rem;
+    line-height: 1.3;
+}
+
+.ticket-involvement-badges {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    flex-wrap: wrap;
+    margin-top: 0.25rem;
+}
+
+.dashboard-involvement-card {
+    padding: 0.9rem 1.15rem;
+    border-left: 4px solid var(--primary);
+}
+
+.dashboard-involvement-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    flex-wrap: wrap;
+}
+
+.dashboard-involvement-title-wrap {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.dashboard-involvement-title-wrap h2 {
+    margin: 0;
+    font-size: 1rem;
+}
+
+.dashboard-involvement-links {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    flex-wrap: wrap;
+}
+
+.dashboard-involvement-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.4rem 0.75rem;
+    border-radius: var(--radius);
+    border: 1px solid var(--border-color);
+    background: var(--bg-input);
+    color: var(--text-main);
+    font-size: 0.86rem;
+    font-weight: 600;
+    text-decoration: none;
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.dashboard-involvement-pill:hover {
+    border-color: var(--primary);
+    background: var(--primary-light);
+    color: var(--primary);
+    text-decoration: none;
+}
