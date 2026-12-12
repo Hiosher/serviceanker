@@ -1,6 +1,6 @@
 # Module Manual (Administration): 02. Enterprise Change Management (ECM)
 
-> **Version:** 1.1.0  
+> **Version:** 1.2.0  
 > **Target Audience:** System Administrators (`admin`), Change Managers (`teamlead`), Auditors (`revisor`)  
 > **Scope:** Administration of system module `SystemModule::CHANGE_MANAGEMENT` (`change_management`) – Switch: `module.change_management.enabled` · `.env`: `MODULE_CHANGE_MANAGEMENT_ENABLED`  
 > **Related Documents:** [User Manual: Change Management](../user/02_change_management.md) · [Administrator Manual](../../ADMIN_MANUAL.md) · [Complete Technical Documentation](../../TECHNICAL_DOCUMENTATION.md)

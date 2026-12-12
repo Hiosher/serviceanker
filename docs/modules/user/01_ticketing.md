@@ -1,6 +1,6 @@
 # Modul-Handbuch (Benutzer): 01. Incident- & Request-Management (Ticketing)
 
-> **Version:** 1.1.0  
+> **Version:** 1.2.0  
 > **Zielgruppe:** Requester, Agent, Teamlead, Approver, Revisor  
 > **Gültigkeitsbereich:** Fachliche Nutzung des Systemmoduls `SystemModule::TICKETING` (`ticketing`)  
 > **Verwandte Dokumente:** [Admin-Handbuch: Ticketing](../admin/01_ticketing.md) · [Benutzer-Handbuch](../../USER_MANUAL.md)

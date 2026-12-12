@@ -1,6 +1,6 @@
 # Module Manual (User): 07. System Status & Service Monitoring (Status Page)
 
-> **Version:** 1.1.0  
+> **Version:** 1.2.0  
 > **Target Audience:** All Roles (Requester, Agent, Teamlead, Approver, Asset Manager, Auditor (Revisor), Administrator)  
 > **Scope:** Operational use of system module `SystemModule::STATUS_PAGE` (`status_page`)  
 > **Related Documents:** [Admin Manual: Status Page](../admin/07_status_page.md) · [User Manual](../../USER_MANUAL.md)

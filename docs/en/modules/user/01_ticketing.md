@@ -1,6 +1,6 @@
 # Module Manual (User): 01. Incident & Request Management (Ticketing)
 
-> **Version:** 1.1.0  
+> **Version:** 1.2.0  
 > **Target Audience:** Requester, Agent, Teamlead, Approver, Auditor (Revisor)  
 > **Scope:** Operational use of system module `SystemModule::TICKETING` (`ticketing`)  
 > **Related Documents:** [Admin Manual: Ticketing](../admin/01_ticketing.md) · [User Manual](../../USER_MANUAL.md)

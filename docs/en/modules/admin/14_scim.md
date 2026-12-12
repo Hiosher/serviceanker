@@ -1,6 +1,6 @@
 # Module Manual (Administration): 14. SCIM 2.0 Identity Provisioning
 
-> **Version:** 1.1.0  
+> **Version:** 1.2.0  
 > **Target Audience:** System Administrators (`admin`), Identity & Security Architects, Auditors (`revisor`)  
 > **Scope:** Administration of system module `SystemModule::SCIM` (`scim`) – Switch: `module.scim.enabled` · `.env`: `MODULE_SCIM_ENABLED`  
 > **Related Documents:** [User Manual: SCIM 2.0](../user/14_scim.md) · [Administrator Manual](../../ADMIN_MANUAL.md) · [Complete Technical Documentation](../../TECHNICAL_DOCUMENTATION.md)

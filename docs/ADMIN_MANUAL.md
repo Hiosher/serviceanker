@@ -1,6 +1,6 @@
 # ServiceAnker – Administrator-Handbuch
 
-> **Version:** 1.1.0  
+> **Version:** 1.2.0  
 > **Zielgruppe:** Systemadministratoren, IT-Betriebsleiter, Sicherheitsbeauftragte & ESM-Fachadministratoren  
 > **Gültigkeitsbereich:** Administration, Konfiguration, Sicherheit und Betrieb von ServiceAnker  
 > **Verwandte Dokumente:** [Benutzer-Handbuch](USER_MANUAL.md) · [Berechtigungs- & Rollenreferenz](PERMISSIONS.md) · [Sicherheits- & Härtungsleitfaden](hardening.md) · [Technische Gesamtdokumentation](TECHNICAL_DOCUMENTATION.md)

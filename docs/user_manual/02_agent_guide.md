@@ -1,6 +1,6 @@
 # ServiceAnker – Handbuch für Ticketbearbeiter & Support-Teams (Desk & Agents)
 
-> **Version:** 1.1.0  
+> **Version:** 1.2.0  
 > **Zielgruppe:** First- & Second-Level Support (Agents), Service Desk Dispatcher, Teamleiter (Teamleads) & IT-Personal  
 > **Gültigkeitsbereich:** Ticket-Bearbeitung, Zuweisungs- und Statussteuerung, SLA-Management, Kommunikation, Makros & KI-Assistenz  
 > **Verwandte Dokumente:** [Benutzer-Handbuch (Gesamtreferenz)](../USER_MANUAL.md) · [Modul-Handbuch: Ticketing](../modules/user/01_ticketing.md) · [Modul-Handbuch: Textbausteine & Makros](../modules/user/11_canned_responses_macros.md) · [Leitfaden Endanwender](01_requester_guide.md)

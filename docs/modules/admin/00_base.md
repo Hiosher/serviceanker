@@ -1,6 +1,6 @@
 # Modul-Handbuch (Administration): 00. Anwendungs-Basis & Kernfunktionen
 
-> **Version:** 1.1.0  
+> **Version:** 1.2.0  
 > **Zielgruppe:** Systemadministratoren (`admin`), Sicherheitsbeauftragte, Revisoren (`revisor`)  
 > **Gültigkeitsbereich:** Administration der Anwendungs-Basis & Kernfunktionen (Systemkern, immer aktiv)  
 > **Verwandte Dokumente:** [Benutzer-Handbuch: Anwendungs-Basis](../user/00_base.md) · [Administrator-Handbuch](../../ADMIN_MANUAL.md) · [Technische Gesamtdokumentation](../../TECHNICAL_DOCUMENTATION.md)

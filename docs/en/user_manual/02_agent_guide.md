@@ -1,6 +1,6 @@
 # ServiceAnker – Ticket Agent & Support Team Guide (Desk & Agents)
 
-> **Version:** 1.1.0  
+> **Version:** 1.2.0  
 > **Target Audience:** First- & Second-Level Support (Agents), Service Desk Dispatchers, Teamleads & IT Staff  
 > **Scope:** Ticket Processing, Assignment & Status Management, SLA Management, Communication, Macros & AI Assistance  
 > **Related Documents:** [User Manual (Complete Reference)](../USER_MANUAL.md) · [Module Manual: Ticketing](../modules/user/01_ticketing.md) · [Module Manual: Canned Responses & Macros](../modules/user/11_canned_responses_macros.md) · [End-User & Requester Guide](01_requester_guide.md)

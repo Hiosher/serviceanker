@@ -1,6 +1,6 @@
 # Modul-Handbuch (Benutzer): 00. Anwendungs-Basis & Kernfunktionen
 
-> **Version:** 1.1.0  
+> **Version:** 1.2.0  
 > **Zielgruppe:** Alle Rollen (Requester, Agent, Teamlead, Approver, Asset Manager, Revisor, Admin)  
 > **Gültigkeitsbereich:** Fachliche Nutzung der Anwendungs-Basis & Kernfunktionen (Systemkern, immer aktiv)  
 > **Verwandte Dokumente:** [Admin-Handbuch: Anwendungs-Basis](../admin/00_base.md) · [Benutzer-Handbuch](../../USER_MANUAL.md)

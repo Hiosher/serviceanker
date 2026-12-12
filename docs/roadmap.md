@@ -1,6 +1,6 @@
 # ServiceAnker – Produkt-Roadmap & Geplante Erweiterungen
 
-> **Version:** 1.1.0  
+> **Version:** 1.2.0  
 > **Zielgruppe:** Projektbeteiligte, Entwickler, Architekten, Product Owner & Community  
 > **Gültigkeitsbereich:** Zentrale Übersicht geplanter, laufender und abgeschlossener Feature-Erweiterungen  
 > **Verwandte Dokumente:** [Architektur- & Projektregeln](architecture_decisions.md) · [Technische Gesamtdokumentation](TECHNICAL_DOCUMENTATION.md) · [Administrator-Handbuch](ADMIN_MANUAL.md) · [Benutzer-Handbuch](USER_MANUAL.md)

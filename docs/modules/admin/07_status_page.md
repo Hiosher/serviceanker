@@ -1,6 +1,6 @@
 # Modul-Handbuch (Administration): 07. Systemstatus & Dienstüberwachung (Status-Page)
 
-> **Version:** 1.1.0  
+> **Version:** 1.2.0  
 > **Zielgruppe:** Systemadministratoren (`admin`), Service-Owner (`teamlead`), Incident Commander, Revisoren (`revisor`)  
 > **Gültigkeitsbereich:** Administration des Systemmoduls `SystemModule::STATUS_PAGE` (`status_page`) – Schalter: `module.status_page.enabled` · `.env`: `MODULE_STATUS_PAGE_ENABLED`  
 > **Verwandte Dokumente:** [Benutzer-Handbuch: Status-Page](../user/07_status_page.md) · [Administrator-Handbuch](../../ADMIN_MANUAL.md) · [Technische Gesamtdokumentation](../../TECHNICAL_DOCUMENTATION.md)

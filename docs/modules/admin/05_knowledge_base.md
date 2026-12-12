@@ -1,6 +1,6 @@
 # Modul-Handbuch (Administration): 05. Wissensdatenbank (Knowledge Base)
 
-> **Version:** 1.1.0  
+> **Version:** 1.2.0  
 > **Zielgruppe:** Systemadministratoren (`admin`), Knowledge Manager (`teamlead`), Revisoren (`revisor`)  
 > **Gültigkeitsbereich:** Administration des Systemmoduls `SystemModule::KNOWLEDGE_BASE` (`knowledge_base`) – Schalter: `module.knowledge_base.enabled` · `.env`: `MODULE_KNOWLEDGE_BASE_ENABLED`  
 > **Verwandte Dokumente:** [Benutzer-Handbuch: Wissensdatenbank](../user/05_knowledge_base.md) · [Administrator-Handbuch](../../ADMIN_MANUAL.md) · [Technische Gesamtdokumentation](../../TECHNICAL_DOCUMENTATION.md)

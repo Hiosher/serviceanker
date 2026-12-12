@@ -1,6 +1,6 @@
 # Hardening: PHP, Apache, IIS & Docker
 
-> **Version:** 1.1.0  
+> **Version:** 1.2.0  
 > **Target Audience:** System Administrators, Information Security Officers, DevOps Engineers & Auditors (Revisors)  
 > **Scope:** Production hardening for Docker, Linux (Apache/Nginx), Windows Server (IIS/PHP-FastCGI), databases & transport/session security  
 > **Related Documents:** [Administrator Manual](ADMIN_MANUAL.md) · [Complete Technical Documentation](TECHNICAL_DOCUMENTATION.md) · [Permissions & Roles Reference](PERMISSIONS.md)

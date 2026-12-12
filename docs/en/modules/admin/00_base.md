@@ -1,6 +1,6 @@
 # Module Manual (Administration): 00. Application Base & Core Functions
 
-> **Version:** 1.1.0  
+> **Version:** 1.2.0  
 > **Target Audience:** System Administrators (`admin`), Security Officers, Auditors (`revisor`)  
 > **Scope:** Administration of the Application Base & Core Functions (System Core, always active)  
 > **Related Documents:** [User Manual: Application Base](../user/00_base.md) · [Administrator Manual](../../ADMIN_MANUAL.md) · [Complete Technical Documentation](../../TECHNICAL_DOCUMENTATION.md)

@@ -1,6 +1,6 @@
 # Modul-Handbuch (Administration): 15. Self-Service-Aufträge & Anträge (`/orders`)
 
-> **Version:** 1.1.0  
+> **Version:** 1.2.0  
 > **Zielgruppe:** Systemadministratoren (`admin`), Prozessverantwortliche (`teamlead`), Revisoren (`revisor`)  
 > **Gültigkeitsbereich:** Administration des Systemmoduls `SystemModule::SELF_SERVICE_ORDERS` (`self_service_orders`) – Schalter: `module.self_service_orders.enabled` · `.env`: `MODULE_SELF_SERVICE_ORDERS_ENABLED`  
 > **Verwandte Dokumente:** [Benutzer-Handbuch: Self-Service-Aufträge](../user/15_self_service_orders.md) · [Administrator-Handbuch](../../ADMIN_MANUAL.md) · [Technische Gesamtdokumentation](../../TECHNICAL_DOCUMENTATION.md)

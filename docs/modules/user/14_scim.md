@@ -1,6 +1,6 @@
 # Modul-Handbuch (Benutzer): 14. SCIM 2.0 Identity Provisioning
 
-> **Version:** 1.1.0  
+> **Version:** 1.2.0  
 > **Zielgruppe:** Alle Benutzer (Automatisch verwaltete Cloud-Identitäten), Teamlead, Revisor, Admin  
 > **Gültigkeitsbereich:** Fachliche Nutzung des Systemmoduls `SystemModule::SCIM` (`scim`)  
 > **Verwandte Dokumente:** [Admin-Handbuch: SCIM 2.0](../admin/14_scim.md) · [Benutzer-Handbuch](../../USER_MANUAL.md)

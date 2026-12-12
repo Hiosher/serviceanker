@@ -1,6 +1,6 @@
 # ServiceAnker – Administrator Manual
 
-> **Version:** 1.1.0  
+> **Version:** 1.2.0  
 > **Target Audience:** System Administrators, IT Operations Managers, Security Officers & ESM Functional Administrators  
 > **Scope:** Administration, configuration, security, and operations of ServiceAnker  
 > **Related Documents:** [User Manual](USER_MANUAL.md) · [Permissions & Roles Reference](PERMISSIONS.md) · [Security & Hardening Guide](hardening.md) · [Complete Technical Documentation](TECHNICAL_DOCUMENTATION.md)

@@ -1,6 +1,6 @@
 # Modul-Handbuch (Administration): 04. Identity & Rights Management (IRM / IGA)
 
-> **Version:** 1.1.0  
+> **Version:** 1.2.0  
 > **Zielgruppe:** Systemadministratoren (`admin`), Berechtigungsmanager, Sicherheitsbeauftragte, Revisoren (`revisor`)  
 > **Gültigkeitsbereich:** Administration des Systemmoduls `SystemModule::IRM` (`irm`) – Schalter: `module.irm.enabled` · `.env`: `MODULE_IRM_ENABLED`  
 > **Verwandte Dokumente:** [Benutzer-Handbuch: IRM](../user/04_irm.md) · [Administrator-Handbuch](../../ADMIN_MANUAL.md) · [Technische Gesamtdokumentation](../../TECHNICAL_DOCUMENTATION.md)

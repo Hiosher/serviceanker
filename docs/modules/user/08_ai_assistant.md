@@ -1,6 +1,6 @@
 # Modul-Handbuch (Benutzer): 08. Künstliche Intelligenz & LLM-Assistenz
 
-> **Version:** 1.1.0  
+> **Version:** 1.2.0  
 > **Zielgruppe:** Requester (Semantische Suche), Agent, Teamlead, Approver (Fachprüfer Beschaffung), Revisor  
 > **Gültigkeitsbereich:** Fachliche Nutzung des Systemmoduls `SystemModule::AI_ASSISTANT` (`ai_assistant`)  
 > **Verwandte Dokumente:** [Admin-Handbuch: KI & LLM-Assistenz](../admin/08_ai_assistant.md) · [Benutzer-Handbuch](../../USER_MANUAL.md)

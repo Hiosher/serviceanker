@@ -1,6 +1,6 @@
 # Modul-Handbuch (Benutzer): 05. Wissensdatenbank (Knowledge Base)
 
-> **Version:** 1.1.0  
+> **Version:** 1.2.0  
 > **Zielgruppe:** Alle Rollen (Requester, Agent, Teamlead, Approver, Asset Manager, Revisor, Admin)  
 > **Gültigkeitsbereich:** Fachliche Nutzung des Systemmoduls `SystemModule::KNOWLEDGE_BASE` (`knowledge_base`)  
 > **Verwandte Dokumente:** [Admin-Handbuch: Wissensdatenbank](../admin/05_knowledge_base.md) · [Benutzer-Handbuch](../../USER_MANUAL.md)

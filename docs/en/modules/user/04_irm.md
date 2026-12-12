@@ -1,6 +1,6 @@
 # Module Manual (User): 04. Identity & Rights Management (IRM / IGA)
 
-> **Version:** 1.1.0  
+> **Version:** 1.2.0  
 > **Target Audience:** Requester, Approver (Managers & Business Owners), Agent, Teamlead, Auditor (Revisor), Administrator  
 > **Scope:** Operational use of system module `SystemModule::IRM` (`irm`)  
 > **Related Documents:** [Admin Manual: IRM](../admin/04_irm.md) · [User Manual](../../USER_MANUAL.md)

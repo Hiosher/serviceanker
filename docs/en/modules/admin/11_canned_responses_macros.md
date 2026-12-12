@@ -1,6 +1,6 @@
 # Module Manual (Administration): 11. Canned Responses & Action Macros
 
-> **Version:** 1.1.0  
+> **Version:** 1.2.0  
 > **Target Audience:** System Administrators (`admin`), Service Desk Teamleads (`teamlead`), Auditors (`revisor`)  
 > **Scope:** Administration of system module `SystemModule::CANNED_RESPONSES_MACROS` (`canned_responses_macros`) – Switch: `module.canned_responses_macros.enabled` · `.env`: `MODULE_CANNED_RESPONSES_MACROS_ENABLED`  
 > **Related Documents:** [User Manual: Canned Responses & Macros](../user/11_canned_responses_macros.md) · [Administrator Manual](../../ADMIN_MANUAL.md) · [Complete Technical Documentation](../../TECHNICAL_DOCUMENTATION.md)

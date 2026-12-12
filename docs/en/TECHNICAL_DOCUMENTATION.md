@@ -1,6 +1,6 @@
 # ServiceAnker – Complete Technical Documentation
 
-> **Version:** 1.1.0  
+> **Version:** 1.2.0  
 > **Target Audience:** Software Developers, System Architects, DevOps Engineers & System Administrators  
 > **Scope:** Entire system (architecture, web app, API, services, CLI workers, databases & container infrastructure)  
 > **Related Documents:** [Administrator Manual](ADMIN_MANUAL.md) · [Permissions & Roles Reference](PERMISSIONS.md) · [Security & Hardening Guide](hardening.md) · [User Manual](USER_MANUAL.md)

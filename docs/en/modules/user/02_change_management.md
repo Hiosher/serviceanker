@@ -1,6 +1,6 @@
 # Module Manual (User): 02. Enterprise Change Management (ECM)
 
-> **Version:** 1.1.0  
+> **Version:** 1.2.0  
 > **Target Audience:** Agent, Teamlead, Approver (CAB), Asset Manager, Auditor (Revisor)  
 > **Scope:** Operational use of system module `SystemModule::CHANGE_MANAGEMENT` (`change_management`)  
 > **Related Documents:** [Admin Manual: Change Management](../admin/02_change_management.md) · [User Manual](../../USER_MANUAL.md)

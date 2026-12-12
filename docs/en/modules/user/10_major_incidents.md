@@ -1,6 +1,6 @@
 # User Module Manual: 10. Major Incident Management (MIM) & Live War Room
 
-> **Version:** 1.1.0  
+> **Version:** 1.2.0  
 > **Target Audience:** Agent, Teamlead, Incident Commander, Approver, Auditor  
 > **Scope:** Operational use of system module `SystemModule::MAJOR_INCIDENTS` (`major_incidents`)  
 > **Related Documents:** [Admin Manual: Major Incidents](../admin/10_major_incidents.md) · [User Manual](../../USER_MANUAL.md)

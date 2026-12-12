@@ -1,6 +1,6 @@
 # ServiceAnker – Vollständige Technische Dokumentation
 
-> **Version:** 1.1.0  
+> **Version:** 1.2.0  
 > **Zielgruppe:** Softwareentwickler, Systemarchitekten, DevOps-Ingenieure & Systemadministratoren  
 > **Gültigkeitsbereich:** Gesamtsystem (Architektur, Web-App, API, Services, CLI-Worker, Datenbanken & Container-Infrastruktur)  
 > **Verwandte Dokumente:** [Administrator-Handbuch](ADMIN_MANUAL.md) · [Berechtigungs- & Rollenreferenz](PERMISSIONS.md) · [Sicherheits- & Härtungsleitfaden](hardening.md) · [Architektur- & Projektregeln](architecture_decisions.md) · [Produkt-Roadmap](roadmap.md)

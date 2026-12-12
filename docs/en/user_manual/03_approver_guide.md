@@ -1,6 +1,6 @@
 # ServiceAnker – Approver & Manager Guide (Approver / CAB)
 
-> **Version:** 1.1.0  
+> **Version:** 1.2.0  
 > **Target Audience:** Line Managers, Cost Center & Budget Owners, Change Advisory Board (CAB) Members & IRM Reviewers  
 > **Scope:** Service Request Approvals, RFC Approvals in the CAB, Permission Recertification & Deputy Rules  
 > **Related Documents:** [User Manual (Complete Reference)](../USER_MANUAL.md) · [Module Manual: Change Management](../modules/user/02_change_management.md) · [Module Manual: IRM](../modules/user/04_irm.md) · [Module Manual: Application Procurement](../modules/user/13_app_procurement.md)

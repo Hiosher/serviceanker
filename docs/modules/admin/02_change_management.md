@@ -1,6 +1,6 @@
 # Modul-Handbuch (Administration): 02. Enterprise Change Management (ECM)
 
-> **Version:** 1.1.0  
+> **Version:** 1.2.0  
 > **Zielgruppe:** Systemadministratoren (`admin`), Change Manager (`teamlead`), Revisoren (`revisor`)  
 > **Gültigkeitsbereich:** Administration des Systemmoduls `SystemModule::CHANGE_MANAGEMENT` (`change_management`) – Schalter: `module.change_management.enabled` · `.env`: `MODULE_CHANGE_MANAGEMENT_ENABLED`  
 > **Verwandte Dokumente:** [Benutzer-Handbuch: Change Management](../user/02_change_management.md) · [Administrator-Handbuch](../../ADMIN_MANUAL.md) · [Technische Gesamtdokumentation](../../TECHNICAL_DOCUMENTATION.md)

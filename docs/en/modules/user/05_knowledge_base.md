@@ -1,6 +1,6 @@
 # Module Manual (User): 05. Knowledge Base
 
-> **Version:** 1.1.0  
+> **Version:** 1.2.0  
 > **Target Audience:** All Roles (Requester, Agent, Teamlead, Approver, Asset Manager, Auditor (Revisor), Administrator)  
 > **Scope:** Operational use of system module `SystemModule::KNOWLEDGE_BASE` (`knowledge_base`)  
 > **Related Documents:** [Admin Manual: Knowledge Base](../admin/05_knowledge_base.md) · [User Manual](../../USER_MANUAL.md)

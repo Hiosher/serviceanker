@@ -1,6 +1,6 @@
 # Module Manual (Administration): 08. Artificial Intelligence & LLM Assistance
 
-> **Version:** 1.1.0  
+> **Version:** 1.2.0  
 > **Target Audience:** System Administrators (`admin`), AI Governance & Data Protection Officers, Auditors (`revisor`)  
 > **Scope:** Administration of system module `SystemModule::AI_ASSISTANT` (`ai_assistant`) – Switch: `module.ai_assistant.enabled` · `.env`: `MODULE_AI_ASSISTANT_ENABLED`  
 > **Related Documents:** [User Manual: AI & LLM Assistance](../user/08_ai_assistant.md) · [Administrator Manual](../../ADMIN_MANUAL.md) · [Complete Technical Documentation](../../TECHNICAL_DOCUMENTATION.md)

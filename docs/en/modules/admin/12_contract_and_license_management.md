@@ -1,6 +1,6 @@
 # Module Manual (Administration): 12. IT Contract Management & License Compliance (SAM)
 
-> **Version:** 1.1.0  
+> **Version:** 1.2.0  
 > **Target Audience:** System Administrators (`admin`), Asset & License Managers (`asset_manager`), Auditors (`revisor`)  
 > **Scope:** Administration of system module `SystemModule::CONTRACT_AND_LICENSE_MANAGEMENT` (`contract_and_license_management`) – Switch: `module.contract_and_license_management.enabled` · `.env`: `MODULE_CONTRACT_AND_LICENSE_MANAGEMENT_ENABLED`  
 > **Related Documents:** [User Manual: Contracts & Licenses (SAM)](../user/12_contract_and_license_management.md) · [Administrator Manual](../../ADMIN_MANUAL.md) · [Complete Technical Documentation](../../TECHNICAL_DOCUMENTATION.md)

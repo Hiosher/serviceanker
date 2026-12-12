@@ -1,6 +1,6 @@
 # Modul-Handbuch (Administration): 13. Anwendungsbeschaffung & Software-Onboarding
 
-> **Version:** 1.1.0  
+> **Version:** 1.2.0  
 > **Zielgruppe:** Systemadministratoren (`admin`), Prozess- & Enterprise-Architekten, Revisoren (`revisor`)  
 > **Gültigkeitsbereich:** Administration des Systemmoduls `SystemModule::APP_PROCUREMENT` (`app_procurement`) – Schalter: `module.app_procurement.enabled` · `.env`: `MODULE_APP_PROCUREMENT_ENABLED`  
 > **Verwandte Dokumente:** [Benutzer-Handbuch: Anwendungsbeschaffung](../user/13_app_procurement.md) · [Administrator-Handbuch](../../ADMIN_MANUAL.md) · [Technische Gesamtdokumentation](../../TECHNICAL_DOCUMENTATION.md)

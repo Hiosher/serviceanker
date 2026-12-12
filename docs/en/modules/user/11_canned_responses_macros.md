@@ -1,6 +1,6 @@
 # User Module Manual: 11. Canned Responses & 1-Click Action Macros
 
-> **Version:** 1.1.0  
+> **Version:** 1.2.0  
 > **Target Audience:** Agent, Teamlead, Auditor, Administrator  
 > **Scope:** Operational use of system module `SystemModule::CANNED_RESPONSES_MACROS` (`canned_responses_macros`)  
 > **Related Documents:** [Admin Manual: Canned Responses & Macros](../admin/11_canned_responses_macros.md) · [User Manual](../../USER_MANUAL.md)

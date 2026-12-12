@@ -1,6 +1,6 @@
 # Modul-Handbuch (Administration): 12. IT-Vertragsmanagement & Lizenz-Compliance (SAM)
 
-> **Version:** 1.1.0  
+> **Version:** 1.2.0  
 > **Zielgruppe:** Systemadministratoren (`admin`), Asset- & Lizenzmanager (`asset_manager`), Revisoren (`revisor`)  
 > **Gültigkeitsbereich:** Administration des Systemmoduls `SystemModule::CONTRACT_AND_LICENSE_MANAGEMENT` (`contract_and_license_management`) – Schalter: `module.contract_and_license_management.enabled` · `.env`: `MODULE_CONTRACT_AND_LICENSE_MANAGEMENT_ENABLED`  
 > **Verwandte Dokumente:** [Benutzer-Handbuch: Verträge & Lizenzen (SAM)](../user/12_contract_and_license_management.md) · [Administrator-Handbuch](../../ADMIN_MANUAL.md) · [Technische Gesamtdokumentation](../../TECHNICAL_DOCUMENTATION.md)

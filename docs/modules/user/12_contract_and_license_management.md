@@ -1,6 +1,6 @@
 # Modul-Handbuch (Benutzer): 12. IT-Vertragsmanagement & Lizenz-Compliance (SAM)
 
-> **Version:** 1.1.0  
+> **Version:** 1.2.0  
 > **Zielgruppe:** Asset Manager, Teamlead, Lizenzmanager, Approver, Revisor  
 > **Gültigkeitsbereich:** Fachliche Nutzung des Systemmoduls `SystemModule::CONTRACT_AND_LICENSE_MANAGEMENT` (`contract_and_license_management`)  
 > **Verwandte Dokumente:** [Admin-Handbuch: Verträge & Lizenzen (SAM)](../admin/12_contract_and_license_management.md) · [Benutzer-Handbuch](../../USER_MANUAL.md)

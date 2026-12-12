@@ -1,6 +1,6 @@
 # ServiceAnker – User Manual (Complete Reference & Module Overview)
 
-> **Version:** 1.1.0  
+> **Version:** 1.2.0  
 > **Target Audience:** End Users (Requesters), Support Staff (Agents), Team Leads (Teamleads), Approvers (Approver / CAB) & Auditors (Revisors)  
 > **Scope:** Operation of all functional areas of the ServiceAnker web interface as well as modular role-based guides  
 > **Related Documents:** [End-User & Requester Guide](user_manual/01_requester_guide.md) · [Ticket Agent Guide](user_manual/02_agent_guide.md) · [Approver & Manager Guide](user_manual/03_approver_guide.md) · [ITIL Specialist & Auditor Guide](user_manual/04_itil_specialist_guide.md) · [Administrator Manual](ADMIN_MANUAL.md)

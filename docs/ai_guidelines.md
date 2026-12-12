@@ -1,6 +1,6 @@
 # ServiceAnker – KI- & LLM-Leitplanken (AI Governance & Guidelines)
 
-> **Version:** 1.1.0  
+> **Version:** 1.2.0  
 > **Zielgruppe:** Entwickler, Systemarchitekten, Datenschutz- & KI-Governance-Beauftragte, Systemadministratoren  
 > **Gültigkeitsbereich:** Verbindliche Architektur-, Datenschutz- und Sicherheits-Leitplanken für KI- und LLM-Funktionen  
 > **Verwandte Dokumente:** [Modul-Handbuch (Admin): KI & LLM-Assistenz](modules/admin/08_ai_assistant.md) · [Modul-Handbuch (Benutzer): KI & LLM-Assistenz](modules/user/08_ai_assistant.md) · [Architektur- & Projektregeln](architecture_decisions.md) · [Technische Gesamtdokumentation](TECHNICAL_DOCUMENTATION.md)

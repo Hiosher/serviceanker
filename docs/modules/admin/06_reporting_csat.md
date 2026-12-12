@@ -1,6 +1,6 @@
 # Modul-Handbuch (Administration): 06. Berichte, Kennzahlen & CSAT
 
-> **Version:** 1.1.0  
+> **Version:** 1.2.0  
 > **Zielgruppe:** Systemadministratoren (`admin`), Qualitäts- & Service-Desk-Manager (`teamlead`), Revisoren (`revisor`)  
 > **Gültigkeitsbereich:** Administration des Systemmoduls `SystemModule::REPORTING_CSAT` (`reporting_csat`) – Schalter: `module.reporting_csat.enabled` · `.env`: `MODULE_REPORTING_CSAT_ENABLED`  
 > **Verwandte Dokumente:** [Benutzer-Handbuch: Berichte & CSAT](../user/06_reporting_csat.md) · [Administrator-Handbuch](../../ADMIN_MANUAL.md) · [Technische Gesamtdokumentation](../../TECHNICAL_DOCUMENTATION.md)

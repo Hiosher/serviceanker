@@ -1,6 +1,6 @@
 # Module Manual (Administration): 15. Self-Service Orders & Requests (`/orders`)
 
-> **Version:** 1.1.0  
+> **Version:** 1.2.0  
 > **Target Audience:** System Administrators (`admin`), Process Owners (`teamlead`), Auditors (`revisor`)  
 > **Scope:** Administration of system module `SystemModule::SELF_SERVICE_ORDERS` (`self_service_orders`) – Switch: `module.self_service_orders.enabled` · `.env`: `MODULE_SELF_SERVICE_ORDERS_ENABLED`  
 > **Related Documents:** [User Manual: Self-Service Orders](../user/15_self_service_orders.md) · [Administrator Manual](../../ADMIN_MANUAL.md) · [Complete Technical Documentation](../../TECHNICAL_DOCUMENTATION.md)

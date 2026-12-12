@@ -1,6 +1,6 @@
 # Architektur- & Projektregeln (ServiceAnker)
 
-> **Version:** 1.1.0  
+> **Version:** 1.2.0  
 > **Zielgruppe:** Entwickler, Softwarearchitekten, Reviewer & KI-Coding-Agenten  
 > **Gültigkeitsbereich:** Verbindliche Architektur-, Code-, Transaktions-, Multi-DBMS- und Sicherheitsregeln  
 > **Verwandte Dokumente:** [Technische Gesamtdokumentation](TECHNICAL_DOCUMENTATION.md) · [GUI Design- & Gestaltungsrichtlinien](gui_guidelines.md) · [KI- & LLM-Leitplanken](ai_guidelines.md) · [Produkt-Roadmap](roadmap.md)

@@ -1,6 +1,6 @@
 # Module Manual (User): 00. Application Base & Core Features
 
-> **Version:** 1.1.0  
+> **Version:** 1.2.0  
 > **Target Audience:** All Roles (Requester, Agent, Teamlead, Approver, Asset Manager, Auditor (Revisor), Administrator)  
 > **Scope:** Operational use of the Application Base & Core Features (System Core, always active)  
 > **Related Documents:** [Admin Manual: Application Base](../admin/00_base.md) · [User Manual](../../USER_MANUAL.md)
