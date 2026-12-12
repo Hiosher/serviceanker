@@ -466,7 +466,9 @@ $treeGenerator = new FolderTreeGenerator($rootDir);
 if (!file_exists($treePath)) {
     $errors[] = "docs/FolderTree.md wurde nicht gefunden! Bitte führen Sie 'php bin/generate_folder_tree.php' aus.";
 } elseif (!$treeGenerator->isUpToDate()) {
-    $errors[] = "docs/FolderTree.md ist nicht aktuell! Bitte führen Sie 'php bin/generate_folder_tree.php' aus.";
+    $diffLines = $treeGenerator->getDiffSummary();
+    $diffHint = $diffLines !== [] ? "\n  - " . implode("\n  - ", $diffLines) : '';
+    $errors[] = "docs/FolderTree.md ist nicht aktuell! Bitte führen Sie 'php bin/generate_folder_tree.php' aus." . $diffHint;
 } else {
     $treeSize = filesize($treePath) ?: 0;
     echo "[OK] Verzeichnisstruktur (docs/FolderTree.md) vorhanden (" . number_format($treeSize, 0, ',', '.') . " Bytes) und auf dem neuesten Stand." . PHP_EOL;

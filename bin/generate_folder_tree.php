@@ -149,15 +149,21 @@ final class FolderTreeGenerator
     ];
 
     /**
-     * @var list<string> Auszuschließende Verzeichnisse oder Dateinamen
+     * @var list<string> Auszuschließende Verzeichnisse oder Dateinamen (zusätzlich zu .gitignore)
      */
     private array $ignoredNames = [
         '.git',
         '.env', // Enthält Secrets
+        '.help_local',
         '.vscode',
         '.idea',
+        '.DS_Store',
+        'Thumbs.db',
         '.phpunit.cache',
         '.phpunit.result.cache',
+        'maintenance.flag',
+        'site',
+        'site_src',
         'var',
         'storage_nobody',
         'vendor',
@@ -185,7 +191,15 @@ final class FolderTreeGenerator
         $lines[] = 'serviceanker/                       # Repository-Root';
         $lines[] = '│';
 
-        $treeLines = $this->scanDirectory($this->rootDir, '');
+        // Primärquelle im Git-Repository: respektiert .gitignore, .git/info/exclude & globale Ignores
+        // 1:1 wie im CI-Checkout und verhindert lokale Drift (z. B. .help_local, .env.*, site/).
+        $gitPaths = $this->loadGitVisiblePaths();
+        if ($gitPaths !== null) {
+            $treeLines = $this->renderTreeNodes($this->buildTreeFromPaths($gitPaths), '', '');
+        } else {
+            $treeLines = $this->scanDirectory($this->rootDir, '');
+        }
+
         foreach ($treeLines as $treeLine) {
             $lines[] = $treeLine;
         }
@@ -194,6 +208,154 @@ final class FolderTreeGenerator
         $lines[] = '';
 
         return implode("\n", $lines);
+    }
+
+    /**
+     * Ermittelt alle nicht-ignorierten Dateien über Git (getrackte + neue nicht-ignorierte Dateien),
+     * damit lokal vorhandene .gitignore-Artefakte niemals vom CI-Checkout abweichen.
+     *
+     * @return list<string>|null null, wenn kein Git-Repository oder kein git-Binary verfügbar ist
+     */
+    private function loadGitVisiblePaths(): ?array
+    {
+        $gitMarker = $this->rootDir . '/.git';
+        if ((!is_dir($gitMarker) && !is_file($gitMarker)) || !function_exists('proc_open')) {
+            return null;
+        }
+
+        $cmd = [
+            'git',
+            '-c',
+            'safe.directory=' . $this->rootDir,
+            '-C',
+            $this->rootDir,
+            'ls-files',
+            '--cached',
+            '--others',
+            '--exclude-standard',
+            '-z',
+        ];
+
+        $descriptors = [
+            0 => ['pipe', 'r'],
+            1 => ['pipe', 'w'],
+            2 => ['pipe', 'w'],
+        ];
+
+        $process = @proc_open($cmd, $descriptors, $pipes);
+        if (!is_resource($process)) {
+            return null;
+        }
+
+        fclose($pipes[0]);
+        $stdout = stream_get_contents($pipes[1]);
+        fclose($pipes[1]);
+        stream_get_contents($pipes[2]);
+        fclose($pipes[2]);
+
+        $exitCode = proc_close($process);
+        if ($exitCode !== 0 || !is_string($stdout)) {
+            return null;
+        }
+
+        $rawPaths = explode("\0", $stdout);
+        $validPaths = [];
+
+        foreach ($rawPaths as $rawPath) {
+            if ($rawPath === '') {
+                continue;
+            }
+
+            $relPath = ltrim(str_replace('\\', '/', $rawPath), '/');
+            if ($relPath === '') {
+                continue;
+            }
+
+            $fullPath = $this->rootDir . '/' . $relPath;
+            if (!file_exists($fullPath) && !is_link($fullPath)) {
+                continue;
+            }
+
+            if ($this->shouldExcludeRelativePath($relPath, false)) {
+                continue;
+            }
+
+            $validPaths[$relPath] = true;
+        }
+
+        return array_keys($validPaths);
+    }
+
+    /**
+     * @param list<string> $paths
+     * @return array<string, mixed>
+     */
+    private function buildTreeFromPaths(array $paths): array
+    {
+        $tree = [];
+
+        foreach ($paths as $relPath) {
+            $segments = explode('/', $relPath);
+            $lastIdx = count($segments) - 1;
+            $cursor = &$tree;
+
+            foreach ($segments as $idx => $segment) {
+                if ($idx === $lastIdx) {
+                    if (!isset($cursor[$segment])) {
+                        $cursor[$segment] = null;
+                    }
+                } else {
+                    if (!isset($cursor[$segment]) || !is_array($cursor[$segment])) {
+                        $cursor[$segment] = [];
+                    }
+                    $cursor = &$cursor[$segment];
+                }
+            }
+            unset($cursor);
+        }
+
+        return $tree;
+    }
+
+    /**
+     * @param array<string, mixed> $nodes
+     * @return list<string>
+     */
+    private function renderTreeNodes(array $nodes, string $relParent, string $prefix): array
+    {
+        $items = $this->sortItems(array_keys($nodes));
+        $result = [];
+        $count = count($items);
+        $idx = 0;
+
+        foreach ($items as $item) {
+            $idx++;
+            $isLast = ($idx === $count);
+            $children = $nodes[$item];
+            $isDir = is_array($children);
+            $relPath = $relParent === '' ? $item : $relParent . '/' . $item;
+
+            $connector = $isLast ? '└── ' : '├── ';
+            $subPrefix = $isLast ? '    ' : '│   ';
+
+            $itemDisplay = $item . ($isDir ? '/' : '');
+            $rawLine = $prefix . $connector . $itemDisplay;
+
+            $comment = $this->annotations[$relPath] ?? null;
+            if ($comment !== null) {
+                $rawLine = $this->padWithComment($rawLine, $comment);
+            }
+
+            $result[] = $rawLine;
+
+            if ($isDir) {
+                foreach ($this->renderTreeNodes($children, $relPath, $prefix . $subPrefix) as $subLine) {
+                    $result[] = $subLine;
+                }
+            }
+        }
+
+        return $result;
     }
 
     /**
@@ -208,26 +370,24 @@ final class FolderTreeGenerator
 
         $items = [];
         $relParent = trim(substr($dir, strlen($this->rootDir)), '/');
-        $isStorageSubdir = ($relParent === 'storage' || str_starts_with($relParent, 'storage/'));
 
         foreach ($entries as $entry) {
             if ($entry === '.' || $entry === '..') {
                 continue;
             }
 
-            if (in_array($entry, $this->ignoredNames, true)) {
+            $candidatePath = $dir . '/' . $entry;
+            $relPath = $relParent === '' ? $entry : $relParent . '/' . $entry;
+            $isDir = is_dir($candidatePath);
+
+            if ($this->shouldExcludeRelativePath($relPath, $isDir)) {
                 continue;
             }
 
             // In storage nur getrackte Struktur-Verzeichnisse (mit .gitkeep) und .gitkeep auflisten,
             // damit lokal durch Docker/Runtime erzeugte Ordner (z. B. storage/uploads/changes) nicht mit CI divergieren
-            if ($isStorageSubdir) {
-                $candidatePath = $dir . '/' . $entry;
-                if (is_dir($candidatePath)) {
-                    if (!$this->directoryContainsGitkeep($candidatePath)) {
-                        continue;
-                    }
-                } elseif ($entry !== '.gitkeep') {
+            if ($isDir && ($relParent === 'storage' || str_starts_with($relParent, 'storage/'))) {
+                if (!$this->directoryContainsGitkeep($candidatePath)) {
                     continue;
                 }
             }
@@ -235,8 +395,7 @@ final class FolderTreeGenerator
             $items[] = $entry;
         }
 
-        // Natürliche Sortierung (Ordner und Dateien harmonisch alphabetisch)
-        natcasesort($items);
+        $items = $this->sortItems($items);
 
         $result = [];
         $count = count($items);
@@ -272,6 +431,54 @@ final class FolderTreeGenerator
         }
 
         return $result;
+    }
+
+    private function shouldExcludeRelativePath(string $relPath, bool $isDir): bool
+    {
+        $segments = explode('/', $relPath);
+        foreach ($segments as $segment) {
+            if (in_array($segment, $this->ignoredNames, true)) {
+                return true;
+            }
+        }
+
+        $basename = $segments[count($segments) - 1];
+
+        // Lokale .env.*-Varianten (außer .env.example), Editor-Swaps & Laufzeit-Flags auch im Fallback ausschließen
+        if (str_starts_with($basename, '.env.') && $basename !== '.env.example') {
+            return true;
+        }
+        if (
+            str_ends_with($basename, '.swp')
+            || str_ends_with($basename, '.swo')
+            || str_ends_with($basename, '~')
+            || str_ends_with($basename, '.flag')
+        ) {
+            return true;
+        }
+
+        // Defense-in-Depth für storage/: ausschließlich .gitkeep-Dateien abbilden
+        if (!$isDir && $segments[0] === 'storage' && $basename !== '.gitkeep') {
+            return true;
+        }
+
+        return false;
+    }
+
+    /**
+     * Deterministische natürliche Sortierung (unabhängig von Filesystem- oder Git-Reihenfolge).
+     *
+     * @param list<string> $items
+     * @return list<string>
+     */
+    private function sortItems(array $items): array
+    {
+        usort(
+            $items,
+            static fn(string $a, string $b): int => strnatcasecmp($a, $b) ?: strcmp($a, $b)
+        );
+
+        return $items;
     }
 
     private function directoryContainsGitkeep(string $dir): bool
@@ -314,8 +521,16 @@ final class FolderTreeGenerator
 
     public function write(): bool
     {
+        $existed = file_exists($this->targetFile);
         $content = $this->generate();
-        return file_put_contents($this->targetFile, $content) !== false;
+        if (file_put_contents($this->targetFile, $content) === false) {
+            return false;
+        }
+        if (!$existed) {
+            return file_put_contents($this->targetFile, $this->generate()) !== false;
+        }
+
+        return true;
     }
 
     public function isUpToDate(): bool
@@ -332,6 +547,61 @@ final class FolderTreeGenerator
 
         return $normalize($current) === $normalize($generated);
     }
+
+    /**
+     * Liefert eine kompakte Zeilen-Differenz für präzise CI-Fehlermeldungen.
+     *
+     * @return list<string>
+     */
+    public function getDiffSummary(int $maxLines = 15): array
+    {
+        if (!file_exists($this->targetFile)) {
+            return ['docs/FolderTree.md fehlt.'];
+        }
+
+        $normalize = static fn(string $s): array => explode("\n", str_replace("\r\n", "\n", trim($s)));
+        $currentLines = $normalize((string) file_get_contents($this->targetFile));
+        $generatedLines = $normalize($this->generate());
+
+        $currentCounts = array_count_values($currentLines);
+        $generatedCounts = array_count_values($generatedLines);
+
+        $diffs = [];
+        foreach ($currentLines as $line) {
+            if (($generatedCounts[$line] ?? 0) > 0) {
+                $generatedCounts[$line]--;
+                continue;
+            }
+            $diffs[] = 'Nur in docs/FolderTree.md: ' . $line;
+            if (count($diffs) >= $maxLines) {
+                return $diffs;
+            }
+        }
+
+        foreach ($generatedLines as $line) {
+            if (($currentCounts[$line] ?? 0) > 0) {
+                $currentCounts[$line]--;
+                continue;
+            }
+            $diffs[] = 'Fehlt in docs/FolderTree.md: ' . $line;
+            if (count($diffs) >= $maxLines) {
+                return $diffs;
+            }
+        }
+
+        if ($diffs === [] && $currentLines !== $generatedLines) {
+            $limit = min(count($currentLines), count($generatedLines));
+            for ($i = 0; $i < $limit; $i++) {
+                if ($currentLines[$i] !== $generatedLines[$i]) {
+                    $lineNo = $i + 1;
+                    $diffs[] = "Abweichende Reihenfolge ab Zeile {$lineNo}: '{$currentLines[$i]}' vs. '{$generatedLines[$i]}'";
+                    break;
+                }
+            }
+        }
+
+        return $diffs;
+    }
 }
 
 // CLI Execution
@@ -347,6 +617,9 @@ if (basename(__FILE__) === basename($_SERVER['SCRIPT_FILENAME'] ?? '')) {
             exit(0);
         } else {
             echo "[FAIL] docs/FolderTree.md ist veraltet! Führe 'php bin/generate_folder_tree.php' aus." . PHP_EOL;
+            foreach ($generator->getDiffSummary() as $diffLine) {
+                echo "  - " . $diffLine . PHP_EOL;
+            }
             exit(1);
         }
     }

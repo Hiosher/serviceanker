@@ -909,10 +909,10 @@ Die zentrale Projektversion (`VERSION`) wird sowohl von der Anwendung (`App\Core
 php bin/sync_doc_version.php              # Synchronisiert alle 86 verwalteten Dokumente mit VERSION
 php bin/sync_doc_version.php --check      # Verifiziert Versions-Synchronität ohne Schreibzugriff
 php bin/sync_doc_version.php --set=X.Y.Z  # Setzt VERSION und synchronisiert alle 86 Dokumente
-php bin/generate_folder_tree.php          # Regeneriert docs/FolderTree.md
-php bin/generate_folder_tree.php --check  # Verifiziert Aktualität (Exit 0 oder 1)
+php bin/generate_folder_tree.php          # Regeneriert docs/FolderTree.md (.gitignore-bewusst via git ls-files + Fallback)
+php bin/generate_folder_tree.php --check  # Verifiziert Aktualität inkl. Zeilen-Diff (Exit 0 oder 1)
 ```
-Dieser Check ist im Git Pre-Commit Hook (Installation via `bash bin/install-hooks.sh`) und in der CI/CD Pipeline (`.github/workflows/documentation-check.yml`) verankert. Commits oder Pull Requests mit undokumentierten Komponenten oder veraltetem `FolderTree.md` werden automatisch abgewiesen bzw. im Hook automatisch aktualisiert.
+Dieser Check ist im Git Pre-Commit Hook (Installation via `bash bin/install-hooks.sh`) und in der CI/CD Pipeline (`.github/workflows/documentation-check.yml`) verankert. `FolderTreeGenerator` nutzt im Git-Repository `git ls-files --cached --others --exclude-standard` (mit abgesichertem Filesystem-Fallback außerhalb von Git), damit lokal vorhandene `.gitignore`-Dateien (z. B. `.help_local`, `.env.*`, `site/`, Laufzeitdaten unter `storage/`) niemals vom CI-Checkout abweichen; bei Abweichungen geben `--check` und `bin/verify_docs.php` die konkreten Differenzzeilen aus. Commits oder Pull Requests mit undokumentierten Komponenten oder veraltetem `FolderTree.md` werden automatisch abgewiesen bzw. im Hook automatisch aktualisiert.
 
 #### Verfügbarkeit in der Benutzeroberfläche & Modul-Handbücher (F-037, F-060)
 Die vorliegende technische Gesamtdokumentation sowie alle Spezifikationen, Rollen-Leitfäden und die **32 detaillierten Modul-Handbücher** aus `/docs` stehen im zentralen Dokumentations-Center (`DocumentationController`) bereit:

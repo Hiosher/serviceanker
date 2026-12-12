@@ -120,9 +120,108 @@ final class DocumentationIntegrityTest
         require_once $this->rootDir . '/bin/generate_folder_tree.php';
         $generator = new \FolderTreeGenerator($this->rootDir);
         if (!$generator->isUpToDate()) {
-            throw new RuntimeException("docs/FolderTree.md ist veraltet. Bitte 'php bin/generate_folder_tree.php' ausführen.");
+            $diffLines = $generator->getDiffSummary();
+            $diffHint = $diffLines !== [] ? ' (' . implode(' | ', $diffLines) . ')' : '';
+            throw new RuntimeException("docs/FolderTree.md ist veraltet. Bitte 'php bin/generate_folder_tree.php' ausführen." . $diffHint);
         }
         $this->assertions++;
+
+        // Lokale .gitignore-Artefakte dürfen niemals in docs/FolderTree.md erscheinen (CI-Drift-Schutz)
+        $treeContent = (string) file_get_contents($treePath);
+        foreach (['.help_local', '.env.local', 'site_src/', 'maintenance.flag'] as $forbiddenEntry) {
+            if (str_contains($treeContent, $forbiddenEntry)) {
+                throw new RuntimeException("docs/FolderTree.md enthält ignorierten lokalen Eintrag '{$forbiddenEntry}'.");
+            }
+            $this->assertions++;
+        }
+
+        // Isolierter Test für Fallback-Modus (ohne .git) und Diff-Zusammenfassung
+        $tmpDir = sys_get_temp_dir() . '/serviceanker_foldertree_test_' . bin2hex(random_bytes(4));
+        mkdir($tmpDir . '/docs', 0755, true);
+        mkdir($tmpDir . '/storage/logs', 0755, true);
+        mkdir($tmpDir . '/storage/uploads/tmp_runtime', 0755, true);
+        mkdir($tmpDir . '/site', 0755, true);
+        file_put_contents($tmpDir . '/.env.example', "APP_ENV=local\n");
+        file_put_contents($tmpDir . '/.env.local', "SECRET=1\n");
+        file_put_contents($tmpDir . '/.help_local', "local notes\n");
+        file_put_contents($tmpDir . '/maintenance.flag', "1\n");
+        file_put_contents($tmpDir . '/notes.swp', "swap\n");
+        file_put_contents($tmpDir . '/site/index.html', "<h1>build</h1>\n");
+        file_put_contents($tmpDir . '/storage/logs/.gitkeep', "");
+        file_put_contents($tmpDir . '/storage/logs/php_error.log', "err\n");
+        file_put_contents($tmpDir . '/storage/uploads/tmp_runtime/test.bin', "x\n");
+        file_put_contents($tmpDir . '/README.md', "# Test\n");
+
+        try {
+            $tmpGenerator = new \FolderTreeGenerator($tmpDir);
+            if (!$tmpGenerator->write() || !$tmpGenerator->isUpToDate()) {
+                throw new RuntimeException('FolderTreeGenerator::write()/isUpToDate() im Fallback-Modus fehlgeschlagen.');
+            }
+            $this->assertions++;
+
+            $tmpTree = (string) file_get_contents($tmpDir . '/docs/FolderTree.md');
+            foreach (['.env.example', 'README.md', 'storage/', 'logs/', '.gitkeep', 'FolderTree.md'] as $mustContain) {
+                if (!str_contains($tmpTree, $mustContain)) {
+                    throw new RuntimeException("FolderTreeGenerator-Fallback vermisst erwarteten Eintrag '{$mustContain}'.");
+                }
+                $this->assertions++;
+            }
+            foreach (['.env.local', '.help_local', 'maintenance.flag', 'notes.swp', 'site/', 'php_error.log', 'tmp_runtime'] as $mustOmit) {
+                if (str_contains($tmpTree, $mustOmit)) {
+                    throw new RuntimeException("FolderTreeGenerator-Fallback hat ignorierten Eintrag '{$mustOmit}' nicht ausgeschlossen.");
+                }
+                $this->assertions++;
+            }
+
+            // Simuliere Drift in docs/FolderTree.md und prüfe präzise Diff-Ausgabe
+            file_put_contents($tmpDir . '/docs/FolderTree.md', str_replace("├── README.md", "├── .help_local\n├── README.md", $tmpTree));
+            if ($tmpGenerator->isUpToDate()) {
+                throw new RuntimeException('FolderTreeGenerator::isUpToDate() muss Drift erkennen.');
+            }
+            $diffs = $tmpGenerator->getDiffSummary();
+            if ($diffs === [] || !str_contains($diffs[0], '.help_local')) {
+                throw new RuntimeException('FolderTreeGenerator::getDiffSummary() muss die abweichende Zeile benennen.');
+            }
+            $this->assertions += 2;
+
+            // Optionaler Git-Modus-Test: beliebige projektspezifische .gitignore-Regel wird automatisch respektiert
+            if (function_exists('proc_open')) {
+                $initProc = @proc_open(['git', 'init', '-q', $tmpDir], [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+                if (is_resource($initProc)) {
+                    fclose($pipes[0]);
+                    stream_get_contents($pipes[1]);
+                    fclose($pipes[1]);
+                    stream_get_contents($pipes[2]);
+                    fclose($pipes[2]);
+                    if (proc_close($initProc) === 0) {
+                        file_put_contents($tmpDir . '/.gitignore', "custom_local_notes.txt\nignored_dir/\n");
+                        file_put_contents($tmpDir . '/custom_local_notes.txt', "ignored via .gitignore\n");
+                        mkdir($tmpDir . '/ignored_dir', 0755, true);
+                        file_put_contents($tmpDir . '/ignored_dir/secret.txt', "secret\n");
+                        file_put_contents($tmpDir . '/new_untracked_source.php', "<?php\n");
+
+                        $gitGen = new \FolderTreeGenerator($tmpDir);
+                        $gitTree = $gitGen->generate();
+                        if (str_contains($gitTree, 'custom_local_notes.txt') || str_contains($gitTree, 'ignored_dir/')) {
+                            throw new RuntimeException('FolderTreeGenerator im Git-Modus hat .gitignore-Einträge nicht ausgeschlossen.');
+                        }
+                        if (!str_contains($gitTree, 'new_untracked_source.php')) {
+                            throw new RuntimeException('FolderTreeGenerator im Git-Modus muss neue nicht-ignorierte Dateien erfassen.');
+                        }
+                        $this->assertions += 2;
+                    }
+                }
+            }
+        } finally {
+            $it = new \RecursiveIteratorIterator(
+                new \RecursiveDirectoryIterator($tmpDir, \FilesystemIterator::SKIP_DOTS),
+                \RecursiveIteratorIterator::CHILD_FIRST
+            );
+            foreach ($it as $entry) {
+                $entry->isDir() ? @rmdir($entry->getPathname()) : @unlink($entry->getPathname());
+            }
+            @rmdir($tmpDir);
+        }
     }
 
     private function testTechnicalDocumentationFileExistsAndIsComprehensive(): void

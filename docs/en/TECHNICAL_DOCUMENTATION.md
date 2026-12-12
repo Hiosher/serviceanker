@@ -911,10 +911,10 @@ The central project version (`VERSION`) serves as the single source of truth for
 php bin/sync_doc_version.php              # Synchronizes all 86 managed documents with VERSION
 php bin/sync_doc_version.php --check      # Verifies version alignment without modifying files
 php bin/sync_doc_version.php --set=X.Y.Z  # Updates VERSION and synchronizes all 86 documents
-php bin/generate_folder_tree.php          # Regenerates docs/FolderTree.md
-php bin/generate_folder_tree.php --check  # Verifies up-to-date status (exit 0 or 1)
+php bin/generate_folder_tree.php          # Regenerates docs/FolderTree.md (.gitignore-aware via git ls-files + fallback)
+php bin/generate_folder_tree.php --check  # Verifies up-to-date status with line diff (exit 0 or 1)
 ```
-This check is anchored in the Git pre-commit hook (installed via `bash bin/install-hooks.sh`) and in the CI/CD pipeline (`.github/workflows/documentation-check.yml`). Commits or pull requests containing undocumented components or an outdated `FolderTree.md` are automatically rejected or refreshed by the hook.
+This check is anchored in the Git pre-commit hook (installed via `bash bin/install-hooks.sh`) and in the CI/CD pipeline (`.github/workflows/documentation-check.yml`). Inside a Git repository, `FolderTreeGenerator` uses `git ls-files --cached --others --exclude-standard` (with a hardened filesystem fallback when Git is unavailable) so locally present `.gitignore` artifacts (such as `.help_local`, `.env.*`, `site/`, or runtime files under `storage/`) never drift from the CI checkout; on mismatches, `--check` and `bin/verify_docs.php` print the exact differing lines. Commits or pull requests containing undocumented components or an outdated `FolderTree.md` are automatically rejected or refreshed by the hook.
 
 #### Availability in the UI & Module Manuals (F-037, F-060)
 This complete technical documentation along with all specifications, role guides, and the **32 detailed module manuals** from `/docs` are available inside the central Documentation Center (`DocumentationController`):
