@@ -739,6 +739,7 @@ foreach ([
     'deploy.sh',
     'docker-compose.yml',
     'docker-compose.prod.yml',
+    'docker-compose.snap.yml',
     'Dockerfile',
 ] as $infraRel) {
     $infraPath = $rootDir . '/' . $infraRel;

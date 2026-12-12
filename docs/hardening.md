@@ -18,6 +18,7 @@ Dieses Dokument beschreibt die Sicherheitsmaßnahmen für den Betrieb von Servic
 | `public/web.config` | IIS 10+ Security-Header, Request-Filtering, URL-Rewrite auf `index.php` (F-059) |
 | `docker-compose.yml` | Basis-Stack (Entwicklung/Test) mit Container-Härtung |
 | `docker-compose.prod.yml` | Produktions-Override (ohne Bind-Mount, read-only) |
+| `docker-compose.snap.yml` | Optionales Opt-in-Kompatibilitäts-Override für Ubuntu Snap-Docker (`security_opt: !reset []`) |
 
 ---
 
@@ -126,6 +127,21 @@ Die Deployment-Skripte `deploy.sh` und `deploy.ps1` aktivieren `docker-compose.p
 | DB-Port wird nicht veröffentlicht | Datenbank nur im Docker-Netz erreichbar |
 | `AUTO_MIGRATE` und `AUTO_SEED` standardmäßig `false` | Migrationen nur kontrolliert (`docker compose exec app php cli/migrate.php`) |
 | `mem_limit: 512m` | Ressourcenbegrenzung |
+
+### Ubuntu Snap-Docker & AppArmor (`docker-compose.snap.yml`)
+
+Bei Docker-Installationen über **Ubuntu Snap** (`/var/snap/docker/...`) läuft der Docker-Daemon im strikten Snap-AppArmor-Profil (`snap.docker.dockerd`). In Kombination mit `security_opt: [no-new-privileges:true]` lehnt der Linux-Kernel den AppArmor-Profilwechsel beim ersten `execve()` aller Container mit `exec ...: operation not permitted` (Exit-Code `255`) ab.
+
+* **Empfohlene Lösung für den Produktivbetrieb:** Wechsle vom Snap-Paket auf das offizielle **Docker-Engine-APT-Paket (`docker-ce`, `docker-ce-cli`, `containerd.io`, `docker-compose-plugin`)** (bestehende Docker-Volumes vor `sudo snap remove docker` sichern!). Damit greifen `no-new-privileges:true`, `cap_drop: ALL` und das `docker-default`-AppArmor-Profil ohne Einschränkung zusammen.
+* **Explizites Opt-in-Override für Snap-Docker-Hosts:** `deploy.sh` erkennt Snap-Docker automatisch im Pre-Flight-Check (`docker info --format '{{.DockerRootDir}}'`) und bricht standardmäßig **fail-closed** mit Migrationshinweis ab. Für lokale oder vorübergehende Snap-Docker-Umgebungen lässt sich das Override `docker-compose.snap.yml` explizit bestätigen (interaktive Auswahl `[2]` bzw. `./deploy.sh --allow-snap-docker`). Es setzt ausschließlich `security_opt` via `!reset []` zurück; alle übrigen Härtungen (`cap_drop: ALL`, minimale `cap_add` für `db`, `read_only: true`, begrenzte `tmpfs`, `USER www-data`, `pids_limit`, `mem_limit` und Localhost-Bindung) bleiben unverändert wirksam:
+
+```bash
+# Produktion (nur als Übergangslösung auf Snap-Docker; Compose >= 2.24):
+docker compose -f docker-compose.yml -f docker-compose.prod.yml -f docker-compose.snap.yml up -d --build
+
+# Entwicklung auf Snap-Docker:
+docker compose -f docker-compose.yml -f docker-compose.snap.yml up -d --build
+```
 
 ---
 

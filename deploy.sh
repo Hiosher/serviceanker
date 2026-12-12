@@ -10,11 +10,79 @@ echo "=================================================="
 echo "⚓ ServiceAnker – Zero-Touch Deployment & Setup"
 echo "=================================================="
 
-# Native Bare-Metal Installation unterstützen
-if [ "$1" = "--bare-metal" ] || [ "$1" = "-b" ]; then
+# Native Bare-Metal Installation oder explizites Snap-Docker-Opt-in unterstützen
+ALLOW_SNAP_DOCKER_OVERRIDE=false
+if [ "${1:-}" = "--bare-metal" ] || [ "${1:-}" = "-b" ]; then
     echo "🚀 Starte nativen Bare-Metal-Setup-Assistenten..."
     shift || true
     exec php cli/setup_baremetal.php "$@"
+elif [ "${1:-}" = "--allow-snap-docker" ]; then
+    ALLOW_SNAP_DOCKER_OVERRIDE=true
+    shift || true
+fi
+
+# Pre-Flight: Ubuntu Snap-Docker + AppArmor-Konflikt mit `no-new-privileges:true` erkennen
+is_snap_docker() {
+    local root_dir docker_bin
+    root_dir=$(docker info --format '{{.DockerRootDir}}' 2>/dev/null || true)
+    if [ -n "$root_dir" ]; then
+        case "$root_dir" in
+            */snap/docker/*|/var/snap/docker*)
+                return 0
+                ;;
+            *)
+                return 1
+                ;;
+        esac
+    fi
+    docker_bin=$(command -v docker 2>/dev/null || true)
+    case "$docker_bin" in
+        /snap/bin/docker|/snap/docker/*)
+            return 0
+            ;;
+    esac
+    return 1
+}
+
+USE_SNAP_OVERRIDE=false
+if is_snap_docker; then
+    SNAP_ROOT_DIR=$(docker info --format '{{.DockerRootDir}}' 2>/dev/null || echo "/var/snap/docker")
+    echo ""
+    echo "⚠️  Ubuntu Snap-Docker erkannt (${SNAP_ROOT_DIR})!"
+    echo "   Unter Snap-Docker blockiert das Snap-AppArmor-Profil Container mit"
+    echo "   'security_opt: no-new-privileges:true' beim Start ('operation not permitted')."
+    echo "   Empfehlung (Produktion): Auf das offizielle Docker-Engine-APT-Paket (docker-ce)"
+    echo "   wechseln, damit 'no-new-privileges:true' aktiv bleiben kann (siehe docs/hardening.md)."
+
+    if [ ! -f "docker-compose.snap.yml" ]; then
+        echo "❌ Abbruch: Kompatibilitäts-Override 'docker-compose.snap.yml' nicht gefunden." >&2
+        exit 1
+    fi
+
+    if [ "$ALLOW_SNAP_DOCKER_OVERRIDE" = "true" ]; then
+        echo "-> Explizites Opt-in (--allow-snap-docker): Aktiviere docker-compose.snap.yml"
+        echo "   (entfernt nur 'no-new-privileges:true'; cap_drop, read_only, tmpfs & Limits bleiben aktiv)."
+        USE_SNAP_OVERRIDE=true
+    elif [ -t 0 ]; then
+        echo ""
+        echo "   [1] Abbrechen und zuerst auf offizielles Docker CE (APT) wechseln (Empfohlen)"
+        echo "   [2] Mit Snap-Kompatibilitäts-Override (docker-compose.snap.yml) fortfahren"
+        echo "       (entfernt nur 'no-new-privileges:true'; cap_drop, read_only & Limits bleiben aktiv)"
+        read -r -p "Auswahl [1/2] (Standard: 1): " snap_choice
+        snap_choice="${snap_choice:-1}"
+        if [ "$snap_choice" = "2" ]; then
+            echo "-> Snap-Kompatibilitäts-Override aktiviert (docker-compose.snap.yml)."
+            USE_SNAP_OVERRIDE=true
+        else
+            echo "🛑 Deployment abgebrochen. Migrationshinweise: docs/hardening.md (Abschnitt 4)."
+            exit 1
+        fi
+    else
+        echo "❌ Abbruch (Fail-Closed im nicht-interaktiven Modus):" >&2
+        echo "   Für Snap-Docker entweder auf offizielles Docker CE (APT) wechseln (empfohlen)" >&2
+        echo "   oder explizit './deploy.sh --allow-snap-docker' ausführen." >&2
+        exit 1
+    fi
 fi
 
 # 1. Sicherstellen, dass .env existiert
@@ -625,11 +693,31 @@ COMPOSE_CMD_HINT="docker compose"
 if [ "$IS_DEV" != "true" ] && [ -f "docker-compose.prod.yml" ]; then
     COMPOSE_ARGS=(-f docker-compose.yml -f docker-compose.prod.yml)
     COMPOSE_CMD_HINT="docker compose -f docker-compose.yml -f docker-compose.prod.yml"
-    echo ""
-    echo "🚀 [4/4] Starte gehärteten Produktions-Stack (docker-compose.yml + docker-compose.prod.yml)..."
+fi
+
+if [ "$USE_SNAP_OVERRIDE" = "true" ]; then
+    if [ "${#COMPOSE_ARGS[@]}" -eq 0 ]; then
+        COMPOSE_ARGS=(-f docker-compose.yml -f docker-compose.snap.yml)
+        COMPOSE_CMD_HINT="docker compose -f docker-compose.yml -f docker-compose.snap.yml"
+    else
+        COMPOSE_ARGS+=(-f docker-compose.snap.yml)
+        COMPOSE_CMD_HINT="${COMPOSE_CMD_HINT} -f docker-compose.snap.yml"
+    fi
+fi
+
+echo ""
+if [ "$IS_DEV" != "true" ] && [ -f "docker-compose.prod.yml" ]; then
+    if [ "$USE_SNAP_OVERRIDE" = "true" ]; then
+        echo "🚀 [4/4] Starte Produktions-Stack mit Snap-Kompatibilitäts-Override (docker-compose.yml + docker-compose.prod.yml + docker-compose.snap.yml)..."
+    else
+        echo "🚀 [4/4] Starte gehärteten Produktions-Stack (docker-compose.yml + docker-compose.prod.yml)..."
+    fi
 else
-    echo ""
-    echo "🚀 [4/4] Starte Container mit Docker Compose..."
+    if [ "$USE_SNAP_OVERRIDE" = "true" ]; then
+        echo "🚀 [4/4] Starte Container mit Docker Compose + Snap-Kompatibilitäts-Override (docker-compose.yml + docker-compose.snap.yml)..."
+    else
+        echo "🚀 [4/4] Starte Container mit Docker Compose..."
+    fi
 fi
 
 DB_NAME=$(get_env_var "DB_DATABASE" "serviceanker")
@@ -816,6 +904,11 @@ else
     echo "🔒 Modus:          Produktivbetrieb (gehärtet: read-only, 127.0.0.1:${APP_P}, display_errors=Off)"
     echo "🛡️  Dev-Tools:      Deaktiviert (Mailpit offline)"
     echo "🗄️  MySQL:          Nur intern im Docker-Netzwerk (nicht am Host veröffentlicht)"
+fi
+
+if [ "$USE_SNAP_OVERRIDE" = "true" ]; then
+    echo "⚠️  Snap-Override:  Aktiv (docker-compose.snap.yml – ohne no-new-privileges; für Produktion Docker CE via APT empfohlen)"
+    echo "📌 Compose-Befehl: ${COMPOSE_CMD_HINT}"
 fi
 
 if [ "$LP_APPLIED" = "true" ]; then

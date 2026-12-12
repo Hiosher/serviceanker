@@ -1204,13 +1204,17 @@ final class SecurityAuditPhase3HardeningTest
 
         // 3. Docker Compose, Dockerfile, .dockerignore, deploy.sh, deploy.ps1, generate_db_grants.php
         $compose = (string) file_get_contents($this->rootDir . '/docker-compose.yml');
+        $snapCompose = (string) file_get_contents($this->rootDir . '/docker-compose.snap.yml');
         $dockerfile = (string) file_get_contents($this->rootDir . '/Dockerfile');
         $dockerignore = (string) file_get_contents($this->rootDir . '/.dockerignore');
         $deploySh = (string) file_get_contents($this->rootDir . '/deploy.sh');
         $deployPs1 = (string) file_get_contents($this->rootDir . '/deploy.ps1');
         $grantsCli = (string) file_get_contents($this->rootDir . '/cli/generate_db_grants.php');
 
+        $snapComposeActive = (string) preg_replace('/^\s*#.*$/m', '', $snapCompose);
         $this->assert(substr_count($compose, 'no-new-privileges:true') >= 4, 'MED-16: Alle Services in docker-compose.yml setzen no-new-privileges:true');
+        $this->assert(substr_count($snapComposeActive, 'security_opt: !reset []') === 4 && !str_contains($snapComposeActive, 'cap_drop') && !str_contains($snapComposeActive, 'read_only'), 'Snap-Override setzt ausschließlich security_opt für alle 4 Services zurück und schwächt keine weiteren Härtungen ab');
+        $this->assert(str_contains($deploySh, 'is_snap_docker') && str_contains($deploySh, '--allow-snap-docker') && str_contains($deploySh, 'docker-compose.snap.yml'), 'deploy.sh erkennt Ubuntu Snap-Docker fail-closed im Pre-Flight mit explizitem Opt-in auf docker-compose.snap.yml');
         $this->assert(!str_contains($compose, '-p$${MYSQL_ROOT_PASSWORD}') && str_contains($compose, 'MYSQL_PWD='), 'MED-16: DB-Healthcheck übergibt Passwort via MYSQL_PWD statt CLI-Argv');
         $this->assert(str_contains($compose, '127.0.0.1:${MAILPIT_UI_PORT:-8025}:8025'), 'MED-16: Mailpit bindet nur auf 127.0.0.1');
         $this->assert(str_contains($dockerfile, 'chmod 700 /var/www/html/storage/ssl') && str_contains($dockerfile, 'chmod 600 {}'), 'LOW-08: Dockerfile schützt storage/ssl mit 0700/0600');

@@ -1,0 +1,28 @@
+# Kompatibilitäts-Override für Ubuntu Snap-Docker (/var/snap/docker).
+#
+# Hintergrund:
+#   Bei Docker aus dem Ubuntu-Snap läuft dockerd im AppArmor-Profil `snap.docker.dockerd`.
+#   In Kombination mit `security_opt: [no-new-privileges:true]` lehnt der Linux-Kernel den
+#   AppArmor-Profilwechsel beim ersten `execve()` mit `operation not permitted` (Exit 255) ab.
+#
+# Empfehlung für Produktion:
+#   Auf das offizielle Docker-Engine-APT-Paket (`docker-ce`) wechseln, damit
+#   `no-new-privileges:true` ohne dieses Override aktiv bleiben kann (siehe docs/hardening.md).
+#
+# Verwendung (nur explizites Opt-in; alle übrigen Härtungen wie cap_drop: ALL, read_only,
+# tmpfs, USER www-data und Ressourcenlimits bleiben unverändert aktiv; Compose >= 2.24):
+#   Produktion:  docker compose -f docker-compose.yml -f docker-compose.prod.yml -f docker-compose.snap.yml up -d --build
+#   Entwicklung: docker compose -f docker-compose.yml -f docker-compose.snap.yml up -d --build
+
+services:
+  app:
+    security_opt: !reset []
+
+  worker:
+    security_opt: !reset []
+
+  db:
+    security_opt: !reset []
+
+  mailpit:
+    security_opt: !reset []

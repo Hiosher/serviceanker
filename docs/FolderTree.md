@@ -1217,6 +1217,7 @@ serviceanker/                       # Repository-Root
 │   ├── apache-security.conf
 │   └── php-security.ini
 ├── docker-compose.prod.yml                 # Produktions-Compose-Setup mit Härtung
+├── docker-compose.snap.yml                 # Optionales Opt-in-Kompatibilitäts-Override für Ubuntu Snap-Docker (ohne no-new-privileges)
 ├── docker-compose.yml                      # Lokale Entwicklungsumgebung (App, MySQL 8.4, Mailpit)
 ├── Dockerfile                              # Container-Build (PHP 8.4, Apache, FOSS-Basis & optionales MS-SQL-Opt-in)
 ├── docs/                                   # Projektdokumentation im Repository

@@ -18,6 +18,7 @@ This document describes the security hardening measures for running ServiceAnker
 | `public/web.config` | IIS 10+ security headers, Request Filtering, URL Rewrite to `index.php` (F-059) |
 | `docker-compose.yml` | Base stack (development/testing) with container hardening |
 | `docker-compose.prod.yml` | Production override (no bind mount, read-only root filesystem) |
+| `docker-compose.snap.yml` | Optional opt-in compatibility override for Ubuntu Snap Docker (`security_opt: !reset []`) |
 
 ---
 
@@ -126,6 +127,21 @@ Both `deploy.sh` and `deploy.ps1` automatically enable `docker-compose.prod.yml`
 | DB port not published | Database reachable only inside the Docker network |
 | `AUTO_MIGRATE` and `AUTO_SEED` default to `false` | Controlled migrations only (`docker compose exec app php cli/migrate.php`) |
 | `mem_limit: 512m` | Memory resource cap |
+
+### Ubuntu Snap Docker & AppArmor (`docker-compose.snap.yml`)
+
+When Docker is installed via the **Ubuntu Snap package** (`/var/snap/docker/...`), `dockerd` runs inside the strict Snap AppArmor profile (`snap.docker.dockerd`). Combining this with `security_opt: [no-new-privileges:true]` causes the Linux kernel to reject the AppArmor profile transition on the first `execve()` for every container with `exec ...: operation not permitted` (exit code `255`).
+
+* **Recommended solution for production:** Migrate from the Snap package to the official **Docker Engine APT repository (`docker-ce`, `docker-ce-cli`, `containerd.io`, `docker-compose-plugin`)** (back up existing Docker volumes before running `sudo snap remove docker`). This allows `no-new-privileges:true`, `cap_drop: ALL`, and the `docker-default` AppArmor profile to work together without compromise.
+* **Explicit opt-in override for Snap Docker hosts:** `deploy.sh` automatically detects Snap Docker during its pre-flight check (`docker info --format '{{.DockerRootDir}}'`) and aborts **fail-closed** by default with migration guidance. For local or temporary Snap Docker hosts, `docker-compose.snap.yml` can be enabled explicitly (interactive option `[2]` or `./deploy.sh --allow-snap-docker`). It resets only `security_opt` via `!reset []`; all remaining hardening controls (`cap_drop: ALL`, minimal `cap_add` for `db`, `read_only: true`, bounded `tmpfs`, `USER www-data`, `pids_limit`, `mem_limit`, and localhost-only bindings) remain fully active:
+
+```bash
+# Production (temporary workaround on Snap Docker only; Compose >= 2.24):
+docker compose -f docker-compose.yml -f docker-compose.prod.yml -f docker-compose.snap.yml up -d --build
+
+# Development on Snap Docker:
+docker compose -f docker-compose.yml -f docker-compose.snap.yml up -d --build
+```
 
 ---
 

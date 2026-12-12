@@ -18,6 +18,9 @@ Das Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1
   - IRM-Antrags-Fallbacks (`IrmService::requestEntitlement()`) fallen bei fehlendem Vorgesetzten auf `teamlead` und bei fehlendem CI-Business-Owner auf `approver` zurück (nicht mehr auf `admin`).
   - Neue umfassende Unit-Test-Suite `tests/Unit/ApprovalAuthorizationHardeningTest.php` (117 Assertions) verifiziert alle F-079-Invarianten über RBAC/4AP, Tickets, Changes, Anwendungsbeschaffung, IRM und Multi-DBMS-Migrationsparität.
 
+### Behoben
+- **Ubuntu Snap-Docker Pre-Flight-Erkennung & Opt-in-Kompatibilitäts-Override (`deploy.sh`, `docker-compose.snap.yml`, `docs/hardening.md`, `docs/en/hardening.md`, `docs/ADMIN_MANUAL.md`, `docs/en/ADMIN_MANUAL.md`, `docs/TECHNICAL_DOCUMENTATION.md`, `docs/en/TECHNICAL_DOCUMENTATION.md`):** Unter Docker aus dem Ubuntu-Snap (`/var/snap/docker`) blockiert das Snap-AppArmor-Profil `snap.docker.dockerd` Container mit `security_opt: no-new-privileges:true` beim Start (`exec /usr/local/bin/docker-entrypoint.sh: operation not permitted`, Exit `255`). `docker-compose.yml` und `docker-compose.prod.yml` behalten `no-new-privileges:true` unverändert als gehärteten Standard bei; `deploy.sh` erkennt Snap-Docker nun im Pre-Flight (`docker info --format '{{.DockerRootDir}}'`), bricht standardmäßig fail-closed mit Empfehlung zur Migration auf offizielles Docker CE (APT) ab und ermöglicht für lokale/vorübergehende Snap-Hosts das explizite Opt-in über das neue Override `docker-compose.snap.yml` (`security_opt: !reset []`, interaktive Auswahl `[2]` oder `./deploy.sh --allow-snap-docker`, unter Beibehaltung von `cap_drop: ALL`, `read_only`, `tmpfs` und Ressourcenlimits).
+
 ---
 
 ## [1.2.0] – 2026-12-12

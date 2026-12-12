@@ -1126,6 +1126,9 @@ docker compose exec app ls -la storage/locks/
 docker compose exec app rm storage/locks/cron_*.lock
 ```
 
+**Troubleshooting Ubuntu Snap Docker (`exec /usr/local/bin/docker-entrypoint.sh: operation not permitted`):**
+If Docker is installed via the Ubuntu Snap package (`/var/snap/docker/...`), Snap's AppArmor confinement blocks containers configured with `no-new-privileges:true` on startup. For production servers, migrate to the official Docker Engine APT packages (`docker-ce`, backing up existing volumes before running `sudo snap remove docker`). `./deploy.sh` detects Snap Docker automatically during its pre-flight check, aborts fail-closed by default, and provides an explicit opt-in via `docker-compose.snap.yml` (`./deploy.sh --allow-snap-docker`; see [`hardening.md`](hardening.md) for details).
+
 ### 17.3 Audit Trail & Auditor Inspection
 Under **Reports & Audit → Audit Log** (`/audit`, `AuditLogController`):
 * Complete, chronological record of all actions.

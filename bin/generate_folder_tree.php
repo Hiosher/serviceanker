@@ -61,6 +61,7 @@ final class FolderTreeGenerator
         'deploy.sh' => 'Produktions-Deployment-Skript für Linux/Unix',
         'docker-compose.yml' => 'Lokale Entwicklungsumgebung (App, MySQL 8.4, Mailpit)',
         'docker-compose.prod.yml' => 'Produktions-Compose-Setup mit Härtung',
+        'docker-compose.snap.yml' => 'Optionales Opt-in-Kompatibilitäts-Override für Ubuntu Snap-Docker (ohne no-new-privileges)',
         'mkdocs.yml' => 'MkDocs-Material-Konfiguration für das Projektportal (serviceanker.org)',
         'website' => 'Projekt-Website & GitHub-Pages-Quellen (DE/EN-Landingpage, Impressum, Datenschutz)',
         'website/prepare_docs.py' => 'Staging-Skript zur Bündelung von Website & kuratierten Handbüchern für MkDocs',
