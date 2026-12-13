@@ -88,6 +88,7 @@ $periodicScripts = [
     'cron_vulnerability_sla_check.php',
     'cron_vulnerability_feed_sync.php',
     'cron_vulnerability_scanner_sync.php',
+    'cron_vulnerability_recorrelate.php',
 ];
 
 switch ($action) {
@@ -170,6 +171,11 @@ switch ($action) {
         require $basePath . '/cli/cron_vulnerability_scanner_sync.php';
         break;
 
+    case 'vuln:recorrelate':
+    case 'vulnerability:recorrelate':
+        require $basePath . '/cli/cron_vulnerability_recorrelate.php';
+        break;
+
     case 'gdpr:cleanup':
         require $basePath . '/cli/cron_gdpr_cleanup.php';
         break;
@@ -193,6 +199,7 @@ switch ($action) {
         echo "  vuln:sla          Schwachstellen-Remediation-SLAs & Risikoakzeptanzen prüfen" . PHP_EOL;
         echo "  vuln:feeds        Öffentliche Schwachstellen-Feeds (CERT-Bund, KEV, NVD, OSV) synchronisieren" . PHP_EOL;
         echo "  vuln:scanners     Externe Schwachstellenscanner (Pull-Connectoren) synchronisieren" . PHP_EOL;
+        echo "  vuln:recorrelate  Vollabgleich aller Advisories gegen CMDB, SBOM, SAM & Watchlists ausführen" . PHP_EOL;
         echo "  gdpr:cleanup      DSGVO-Bereinigung und Pseudonymisierung ausführen" . PHP_EOL;
         break;
 }

@@ -20,6 +20,9 @@ declare(strict_types=1);
         <?php if ($advisory->isKev): ?>
             <span class="badge badge-danger">CISA KEV</span>
         <?php endif; ?>
+        <?php if ($advisory->isReopened()): ?>
+            <span class="badge badge-warning"><?= _e('vulnerabilities.triage.badge_reopened') ?></span>
+        <?php endif; ?>
     </div>
     <div class="page-toolbar-right action-group">
         <?php if (!empty($advisory->references)): ?>
@@ -73,6 +76,15 @@ declare(strict_types=1);
                 <?php if ($advisory->exclusionRuleName !== null): ?>
                     <dt><?= _e('vulnerabilities.exclusions.applied_rule_label') ?></dt>
                     <dd><a href="/vulnerabilities/triage?view=exclusions" class="badge badge-info"><?= e($advisory->exclusionRuleName) ?></a></dd>
+                <?php endif; ?>
+                <?php if ($advisory->isReopened() && $advisory->reopenedAt !== null): ?>
+                    <dt><?= _e('vulnerabilities.recorrelate.reopened_label') ?></dt>
+                    <dd>
+                        <?= e(format_datetime($advisory->reopenedAt)) ?>
+                        <?php if ($advisory->reopenedReason !== null): ?>
+                            – <?= e($advisory->reopenedReason) ?>
+                        <?php endif; ?>
+                    </dd>
                 <?php endif; ?>
             </dl>
             <?php if ($advisory->description !== null): ?>

@@ -1212,4 +1212,11 @@ return [
             'ecosystem'      => 'Package Ecosystem (e.g. npm, PyPI)',
         ],
     ],
+    'vulnerability_correlation_scope' => [
+        'label' => [
+            'full'      => 'Full Reconciliation (CMDB, SBOM, SAM & Watchlists)',
+            'watchlist' => 'Product Watchlist',
+            'ci'        => 'CMDB Asset / SBOM',
+        ],
+    ],
 ];

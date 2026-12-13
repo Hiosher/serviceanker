@@ -11,6 +11,8 @@ declare(strict_types=1);
  * @var array{total: int, active: int, due_soon: int, expired: int, disabled: int} $exclusionSummary
  * @var \App\Models\VulnerabilityExclusionRule|null $editRule
  * @var list<string> $sourceTypes
+ * @var array{reopened: int, unconfirmed_affected: int} $quickBadges
+ * @var \App\Models\VulnerabilityCorrelationRun|null $latestCorrelationRun
  * @var string $triageStatus
  * @var bool $onlyMatches
  * @var bool $onlyKev
@@ -26,9 +28,11 @@ $productsMap = $productsMap ?? [];
 $totalPages = $totalPages ?? 1;
 $vendorGroups = $vendorGroups ?? [];
 $exclusionRules = $exclusionRules ?? [];
-$exclusionSummary = $exclusionSummary ?? ['total' => 0, 'active' => 0, 'due_soon' => 0, 'expired' => 0, 'disabled' => 0];
+$exclusionSummary = $exclusionSummary ?? ['total' => 0, 'active' => 0, 'due_soon' => 0, 'expired' => 0, 'disabled' => 0, 'conflicts' => 0];
 $editRule = $editRule ?? null;
 $sourceTypes = $sourceTypes ?? [];
+$quickBadges = $quickBadges ?? ['reopened' => 0, 'unconfirmed_affected' => 0];
+$latestCorrelationRun = $latestCorrelationRun ?? null;
 $exclusionScopes = $exclusionScopes ?? \App\Enums\VulnerabilityExclusionMatchScope::cases();
 $nowUtc = $nowUtc ?? new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
 
@@ -94,14 +98,32 @@ $bulkStatuses = [
         </a>
     </div>
     <div class="page-toolbar-right action-group">
+        <?php if ($quickBadges['reopened'] > 0): ?>
+            <a href="/vulnerabilities/triage?view=list&amp;triage_status=pending&amp;match_filter=reopened" class="btn btn-outline btn-sm">
+                <?= svg_icon('warning') ?> <?= _e('vulnerabilities.triage.quick_reopened', ['count' => $quickBadges['reopened']]) ?>
+            </a>
+        <?php endif; ?>
+        <?php if ($quickBadges['unconfirmed_affected'] > 0): ?>
+            <a href="/vulnerabilities/triage?view=list&amp;triage_status=affected&amp;match_filter=unconfirmed_affected" class="btn btn-outline btn-sm">
+                <?= svg_icon('layers') ?> <?= _e('vulnerabilities.triage.quick_unconfirmed_affected', ['count' => $quickBadges['unconfirmed_affected']]) ?>
+            </a>
+        <?php endif; ?>
+        <?php if ($canTriage): ?>
+            <button type="button" class="btn btn-outline btn-sm" data-modal-open="modal-recorrelate-inventory">
+                <?= svg_icon('refresh') ?> <?= _e('vulnerabilities.recorrelate.btn_open_modal') ?>
+            </button>
+        <?php endif; ?>
         <span class="badge badge-neutral"><?= _e('vulnerabilities.triage.count_badge', ['count' => $totalAdvisories]) ?></span>
     </div>
 </div>
 
-<?php if ($exclusionSummary['expired'] > 0 || $exclusionSummary['due_soon'] > 0): ?>
+<?php if ($exclusionSummary['expired'] > 0 || $exclusionSummary['due_soon'] > 0 || ($exclusionSummary['conflicts'] ?? 0) > 0): ?>
 <div class="alert alert-warning mb-lg flex-between" role="status">
     <div>
         <?= svg_icon('warning') ?>
+        <?php if (($exclusionSummary['conflicts'] ?? 0) > 0): ?>
+            <strong><?= _e('vulnerabilities.exclusions.banner_conflicts', ['count' => (int) $exclusionSummary['conflicts']]) ?></strong>
+        <?php endif; ?>
         <?php if ($exclusionSummary['expired'] > 0): ?>
             <strong><?= _e('vulnerabilities.exclusions.banner_expired', ['count' => $exclusionSummary['expired']]) ?></strong>
         <?php endif; ?>
@@ -165,6 +187,8 @@ $bulkStatuses = [
                 <option value="all" <?= $filter->matchFilter === 'all' ? 'selected' : '' ?>><?= _e('vulnerabilities.filter.all') ?></option>
                 <option value="with_matches" <?= $filter->matchFilter === 'with_matches' ? 'selected' : '' ?>><?= _e('vulnerabilities.triage.match_with') ?></option>
                 <option value="without_matches" <?= $filter->matchFilter === 'without_matches' ? 'selected' : '' ?>><?= _e('vulnerabilities.triage.match_without') ?></option>
+                <option value="reopened" <?= $filter->matchFilter === 'reopened' ? 'selected' : '' ?>><?= _e('vulnerabilities.triage.match_reopened') ?></option>
+                <option value="unconfirmed_affected" <?= $filter->matchFilter === 'unconfirmed_affected' ? 'selected' : '' ?>><?= _e('vulnerabilities.triage.match_unconfirmed_affected') ?></option>
             </select>
         </div>
         <?php if ($filter->viewMode === 'list'): ?>
@@ -477,6 +501,12 @@ $bulkStatuses = [
                                 <?php if ($adv->isKev): ?>
                                     <span class="badge badge-danger">KEV</span>
                                 <?php endif; ?>
+                                <?php if ($adv->isReopened()): ?>
+                                    <span class="badge badge-warning"><?= _e('vulnerabilities.triage.badge_reopened') ?></span>
+                                    <?php if ($adv->reopenedReason !== null): ?>
+                                        <div class="text-muted small"><?= e($adv->reopenedReason) ?></div>
+                                    <?php endif; ?>
+                                <?php endif; ?>
                             </td>
                             <td class="small">
                                 <?php if ($advProducts === []): ?>
@@ -592,8 +622,16 @@ $bulkStatuses = [
                             </td>
                             <td class="small"><?= e($rule->rationale) ?></td>
                             <td>
-                                <div><span class="badge <?= $rBadge ?>"><?= e($rStatusLabel) ?></span></div>
+                                <div>
+                                    <span class="badge <?= $rBadge ?>"><?= e($rStatusLabel) ?></span>
+                                    <?php if ($rule->hasConflict()): ?>
+                                        <span class="badge badge-danger"><?= _e('vulnerabilities.exclusions.status_conflict') ?></span>
+                                    <?php endif; ?>
+                                </div>
                                 <div class="text-muted small"><?= _e('vulnerabilities.exclusions.due_label') ?>: <?= e(format_date($rule->reviewDueAt)) ?></div>
+                                <?php if ($rule->hasConflict() && $rule->conflictDetails !== null): ?>
+                                    <div class="text-muted small"><?= e($rule->conflictDetails) ?></div>
+                                <?php endif; ?>
                                 <?php if ($rule->lastReviewedByName !== null): ?>
                                     <div class="text-muted small"><?= e($rule->lastReviewedByName) ?> · <?= e(format_date($rule->lastReviewedAt)) ?></div>
                                 <?php endif; ?>
@@ -719,5 +757,44 @@ $bulkStatuses = [
     </div>
 </div>
 <?php endif; ?>
+<?php endif; ?>
+
+<?php if ($canTriage): ?>
+<div id="modal-recorrelate-inventory" class="app-modal-overlay" data-modal-overlay="true">
+    <div class="app-modal-dialog">
+        <div class="flex-between mb-lg">
+            <h3 class="mt-0 mb-0"><?= _e('vulnerabilities.recorrelate.modal_title') ?></h3>
+            <button type="button" class="btn btn-ghost btn-sm" data-modal-close="modal-recorrelate-inventory" aria-label="<?= _e('vulnerabilities.common.close') ?>"><?= svg_icon('x') ?></button>
+        </div>
+        <form method="post" action="/vulnerabilities/triage/recorrelate" class="form-stack">
+            <?= \App\Core\Csrf::tokenField() ?>
+            <input type="hidden" name="return_view" value="<?= e($filter->viewMode) ?>">
+            <p class="text-muted small mb-0"><?= _e('vulnerabilities.recorrelate.modal_desc') ?></p>
+            <div class="form-group mb-0">
+                <label for="rec_window"><?= _e('vulnerabilities.recorrelate.window_label') ?></label>
+                <select id="rec_window" name="window_days" class="form-control">
+                    <option value="0"><?= _e('vulnerabilities.recorrelate.window_all') ?></option>
+                    <option value="365"><?= _e('vulnerabilities.recorrelate.window_365') ?></option>
+                    <option value="90"><?= _e('vulnerabilities.recorrelate.window_90') ?></option>
+                </select>
+            </div>
+            <?php if ($latestCorrelationRun !== null): ?>
+                <div class="text-muted small">
+                    <?= _e('vulnerabilities.recorrelate.last_run_summary', [
+                        'date'     => format_datetime($latestCorrelationRun->finishedAt ?? $latestCorrelationRun->startedAt),
+                        'scope'    => $latestCorrelationRun->scopeType->label(),
+                        'scanned'  => $latestCorrelationRun->advisoriesScanned,
+                        'matches'  => $latestCorrelationRun->matchesCreated,
+                        'reopened' => $latestCorrelationRun->advisoriesReopened,
+                    ]) ?>
+                </div>
+            <?php endif; ?>
+            <div class="form-actions-end">
+                <button type="button" class="btn btn-outline" data-modal-close="modal-recorrelate-inventory"><?= _e('vulnerabilities.common.cancel') ?></button>
+                <button type="submit" class="btn btn-primary"><?= svg_icon('refresh') ?> <?= _e('vulnerabilities.recorrelate.btn_start') ?></button>
+            </div>
+        </form>
+    </div>
+</div>
 <?php endif; ?>
 </div>

@@ -746,6 +746,7 @@ $router->post('/vulnerabilities/exceptions/{id}/decide', [VulnerabilityControlle
 
 $router->get('/vulnerabilities/triage', [VulnerabilityController::class, 'triageInbox'], [AuthMiddleware::class, 'can:vulnerability.view,vulnerability.triage,vulnerability.view_all', 'module:vulnerability_management']);
 $router->post('/vulnerabilities/triage/bulk', [VulnerabilityController::class, 'bulkTriageAdvisories'], [AuthMiddleware::class, 'can:vulnerability.triage', 'module:vulnerability_management']);
+$router->post('/vulnerabilities/triage/recorrelate', [VulnerabilityController::class, 'recorrelateInventory'], [AuthMiddleware::class, 'can:vulnerability.triage', 'module:vulnerability_management']);
 $router->post('/vulnerabilities/triage/exclusions', [VulnerabilityController::class, 'saveExclusionRule'], [AuthMiddleware::class, 'can:vulnerability.triage', 'module:vulnerability_management']);
 $router->post('/vulnerabilities/triage/exclusions/{id}/review', [VulnerabilityController::class, 'reviewExclusionRule'], [AuthMiddleware::class, 'can:vulnerability.triage', 'module:vulnerability_management']);
 $router->post('/vulnerabilities/triage/exclusions/{id}/apply', [VulnerabilityController::class, 'applyExclusionRule'], [AuthMiddleware::class, 'can:vulnerability.triage', 'module:vulnerability_management']);
@@ -778,7 +779,9 @@ $router->post('/admin/vulnerabilities/feeds/{id}/sync', [VulnerabilityAdminContr
 $router->post('/admin/vulnerabilities/feeds/{id}/delete', [VulnerabilityAdminController::class, 'deleteFeed'], [AuthMiddleware::class, 'can:vulnerability.settings.manage', 'module:vulnerability_management']);
 $router->post('/admin/vulnerabilities/feeds/offline-import', [VulnerabilityAdminController::class, 'importOfflineFeed'], [AuthMiddleware::class, 'can:vulnerability.settings.manage', 'module:vulnerability_management']);
 $router->post('/admin/vulnerabilities/watchlists', [VulnerabilityAdminController::class, 'saveWatchlist'], [AuthMiddleware::class, 'can:vulnerability.settings.manage', 'module:vulnerability_management']);
+$router->post('/admin/vulnerabilities/watchlists/{id}/apply', [VulnerabilityAdminController::class, 'applyWatchlist'], [AuthMiddleware::class, 'can:vulnerability.settings.manage', 'module:vulnerability_management']);
 $router->post('/admin/vulnerabilities/watchlists/{id}/delete', [VulnerabilityAdminController::class, 'deleteWatchlist'], [AuthMiddleware::class, 'can:vulnerability.settings.manage', 'module:vulnerability_management']);
+$router->post('/admin/vulnerabilities/recorrelate', [VulnerabilityAdminController::class, 'recorrelateInventory'], [AuthMiddleware::class, 'can:vulnerability.settings.manage', 'module:vulnerability_management']);
 $router->post('/admin/vulnerabilities/scanners', [VulnerabilityAdminController::class, 'saveScanner'], [AuthMiddleware::class, 'can:vulnerability.settings.manage', 'module:vulnerability_management']);
 $router->post('/admin/vulnerabilities/scanners/{id}/test', [VulnerabilityAdminController::class, 'testScanner'], [AuthMiddleware::class, 'can:vulnerability.settings.manage', 'module:vulnerability_management']);
 $router->post('/admin/vulnerabilities/scanners/{id}/sync', [VulnerabilityAdminController::class, 'syncScanner'], [AuthMiddleware::class, 'can:vulnerability.settings.manage', 'module:vulnerability_management']);

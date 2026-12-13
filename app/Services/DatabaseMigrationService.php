@@ -164,6 +164,7 @@ final class DatabaseMigrationService
         'vulnerability_advisory_products',
         'vulnerability_watchlists',
         'vulnerability_advisory_matches',
+        'vulnerability_correlation_runs',
         'vulnerability_scanner_connectors',
         'vulnerability_scan_runs',
         'vulnerability_unmatched_hosts',

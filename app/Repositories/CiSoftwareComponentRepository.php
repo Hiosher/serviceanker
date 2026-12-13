@@ -49,6 +49,26 @@ final readonly class CiSoftwareComponentRepository
         );
     }
 
+    /**
+     * Lädt alle Software-Komponenten aktiver (nicht stillgelegter) CMDB-CIs für den Bestands-Vollabgleich (F-086).
+     *
+     * @return list<CiSoftwareComponent>
+     */
+    public function findAllActiveForCorrelation(): array
+    {
+        $stmt = $this->pdo->query("
+            SELECT sw.*, ci.`name` AS ci_name, ci.`ci_number`
+            FROM `ci_software_components` sw
+            INNER JOIN `configuration_items` ci ON ci.`id` = sw.`ci_id`
+            WHERE ci.`status` NOT IN ('decommissioned', 'retired')
+            ORDER BY sw.`ci_id` ASC, sw.`id` ASC
+        ");
+        return array_map(
+            static fn(array $r): CiSoftwareComponent => CiSoftwareComponent::fromDatabaseRow($r),
+            $stmt->fetchAll(PDO::FETCH_ASSOC)
+        );
+    }
+
     /** @return list<CiSoftwareComponent> */
     public function findWithPurl(int $limit = 2000): array
     {

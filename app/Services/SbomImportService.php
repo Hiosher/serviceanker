@@ -6,10 +6,12 @@ namespace App\Services;
 use App\Core\ClockInterface;
 use App\DTOs\RecordAuditLogDto;
 use App\DTOs\Vulnerability\CiSoftwareComponentDto;
+use App\DTOs\Vulnerability\RecorrelationRequestDto;
 use App\DTOs\Vulnerability\SbomImportResultDto;
 use App\Enums\CiNetworkExposure;
 use App\Enums\CiSecurityCriticality;
 use App\Enums\SoftwareComponentSource;
+use App\Enums\VulnerabilityCorrelationScope;
 use App\Exceptions\NotFoundException;
 use App\Exceptions\ValidationException;
 use App\Repositories\CiSoftwareComponentRepository;
@@ -37,6 +39,7 @@ final readonly class SbomImportService
         private CiSoftwareComponentRepository $componentRepository,
         private AuditLoggerService $auditLogger,
         private ClockInterface $clock,
+        private ?VulnerabilityCorrelationService $correlationService = null,
     ) {}
 
     public function importSbomJson(
@@ -124,6 +127,23 @@ final readonly class SbomImportService
                 $this->pdo->commit();
             }
 
+            // F-086: Nach Commit gezielter Bestandsabgleich für das aktualisierte CI gegen alle Advisories
+            $recorrelation = null;
+            if ($this->correlationService !== null) {
+                try {
+                    $recorrelation = $this->correlationService->recorrelate(new RecorrelationRequestDto(
+                        scope:                      VulnerabilityCorrelationScope::CI,
+                        scopeEntityId:              $ciId,
+                        triggerMode:                'sbom_import',
+                        windowDays:                 null,
+                        cleanupStalePendingMatches: true,
+                        actorUserId:                $actorUserId,
+                    ));
+                } catch (Throwable) {
+                    // SBOM-Import bleibt auch in isolierten Core-Schemas ohne Advisory-Tabellen stabil
+                }
+            }
+
             return new SbomImportResultDto(
                 ciId:               $ciId,
                 format:             $format,
@@ -133,6 +153,7 @@ final readonly class SbomImportService
                 componentsInserted: $inserted,
                 componentsUpdated:  $updated,
                 componentsRemoved:  $removed,
+                recorrelation:      $recorrelation,
             );
         } catch (Throwable $e) {
             if (!$inTx && $this->pdo->inTransaction()) {

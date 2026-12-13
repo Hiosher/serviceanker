@@ -431,6 +431,8 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── NormalizedScanBatchDto.php
 │   │   │   ├── NormalizedScannerFindingDto.php
 │   │   │   ├── NormalizedScannerHostDto.php
+│   │   │   ├── RecorrelationRequestDto.php
+│   │   │   ├── RecorrelationResultDto.php
 │   │   │   ├── RequestVulnerabilityExceptionDto.php
 │   │   │   ├── SaveScannerConnectorDto.php
 │   │   │   ├── SaveVulnerabilityAutomationRuleDto.php
@@ -550,6 +552,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── VulnerabilityAdvisoryTriageStatus.php
 │   │   ├── VulnerabilityAutomationAction.php
 │   │   ├── VulnerabilityCampaignStatus.php
+│   │   ├── VulnerabilityCorrelationScope.php
 │   │   ├── VulnerabilityExceptionStatus.php
 │   │   ├── VulnerabilityExceptionType.php
 │   │   ├── VulnerabilityExclusionMatchScope.php
@@ -733,6 +736,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── VulnerabilityAutomationRule.php
 │   │   ├── VulnerabilityCampaign.php
 │   │   ├── VulnerabilityComment.php
+│   │   ├── VulnerabilityCorrelationRun.php
 │   │   ├── VulnerabilityException.php
 │   │   ├── VulnerabilityExclusionRule.php
 │   │   ├── VulnerabilityFeedSource.php
@@ -822,6 +826,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── UserRepository.php
 │   │   ├── VulnerabilityAdvisoryRepository.php
 │   │   ├── VulnerabilityCampaignRepository.php
+│   │   ├── VulnerabilityCorrelationRunRepository.php
 │   │   ├── VulnerabilityExceptionRepository.php
 │   │   ├── VulnerabilityExclusionRuleRepository.php
 │   │   ├── VulnerabilityFeedRepository.php
@@ -1011,6 +1016,7 @@ serviceanker/                       # Repository-Root
 │   ├── cron_sacm_policy_audit.php
 │   ├── cron_sla_check.php
 │   ├── cron_vulnerability_feed_sync.php
+│   ├── cron_vulnerability_recorrelate.php
 │   ├── cron_vulnerability_scanner_sync.php
 │   ├── cron_vulnerability_sla_check.php
 │   ├── cron_webhook_queue.php
@@ -1109,6 +1115,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 079_create_vulnerability_scanner_connectors.sql
 │   │   ├── 080_create_vulnerability_campaigns_and_automation.sql
 │   │   ├── 081_create_vulnerability_exclusion_rules.sql
+│   │   ├── 082_create_vulnerability_correlation_runs.sql
 │   │   ├── mysql/
 │   │   │   ├── 001_init_core_rbac_audit.sql
 │   │   │   ├── 002_create_tickets_and_comments.sql
@@ -1189,7 +1196,8 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── 078_create_vulnerability_feeds_and_watchlists.sql
 │   │   │   ├── 079_create_vulnerability_scanner_connectors.sql
 │   │   │   ├── 080_create_vulnerability_campaigns_and_automation.sql
-│   │   │   └── 081_create_vulnerability_exclusion_rules.sql
+│   │   │   ├── 081_create_vulnerability_exclusion_rules.sql
+│   │   │   └── 082_create_vulnerability_correlation_runs.sql
 │   │   ├── pgsql/
 │   │   │   ├── 001_init_core_rbac_audit.sql
 │   │   │   ├── 002_create_tickets_and_comments.sql
@@ -1270,7 +1278,8 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── 078_create_vulnerability_feeds_and_watchlists.sql
 │   │   │   ├── 079_create_vulnerability_scanner_connectors.sql
 │   │   │   ├── 080_create_vulnerability_campaigns_and_automation.sql
-│   │   │   └── 081_create_vulnerability_exclusion_rules.sql
+│   │   │   ├── 081_create_vulnerability_exclusion_rules.sql
+│   │   │   └── 082_create_vulnerability_correlation_runs.sql
 │   │   └── sqlsrv/
 │   │       ├── 001_init_core_rbac_audit.sql
 │   │       ├── 002_create_tickets_and_comments.sql
@@ -1351,7 +1360,8 @@ serviceanker/                       # Repository-Root
 │   │       ├── 078_create_vulnerability_feeds_and_watchlists.sql
 │   │       ├── 079_create_vulnerability_scanner_connectors.sql
 │   │       ├── 080_create_vulnerability_campaigns_and_automation.sql
-│   │       └── 081_create_vulnerability_exclusion_rules.sql
+│   │       ├── 081_create_vulnerability_exclusion_rules.sql
+│   │       └── 082_create_vulnerability_correlation_runs.sql
 │   └── seeds/                              # Initiale Stammdaten & Entwicklungs-Testdaten
 │       ├── .gitkeep
 │       ├── DatabaseSeeder.php
@@ -1505,6 +1515,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 083-external-vulnerability-scanners-and-lifecycle.md
 │   │   ├── 084-vulnerability-itsm-closed-loop-reporting-and-ai.md
 │   │   ├── 085-advisory-bulk-triage-and-exclusion-governance.md
+│   │   ├── 086-vulnerability-inventory-recorrelation-and-reopening.md
 │   │   └── _template.md
 │   ├── FolderTree.md                       # Automatisierte Projekt- und Verzeichnisstruktur
 │   ├── gui_guidelines.md                   # GUI Design- & Gestaltungsrichtlinien
@@ -1796,6 +1807,7 @@ serviceanker/                       # Repository-Root
 │       ├── ViewTimezoneFormatTest.php
 │       ├── VulnerabilityBulkTriageAndExclusionsTest.php
 │       ├── VulnerabilityCoreAndGovernanceTest.php
+│       ├── VulnerabilityInventoryRecorrelationTest.php
 │       ├── VulnerabilityItsmReportingAndAiTest.php
 │       ├── VulnerabilityPublicFeedsAndTriageTest.php
 │       ├── VulnerabilityScannersAndLifecycleTest.php

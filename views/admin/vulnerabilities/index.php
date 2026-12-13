@@ -232,6 +232,44 @@ $editAutomationRule = $editAutomationRule ?? null;
 </div>
 
 <?php elseif ($activeTab === 'watchlists'): ?>
+<div class="card mb-lg">
+    <div class="card-header flex-between">
+        <h2><?= _e('vulnerabilities.recorrelate.admin_card_title') ?></h2>
+        <?php if (!empty($latestCorrelationRun)): ?>
+            <span class="badge badge-neutral">
+                <?= _e('vulnerabilities.recorrelate.last_run_badge', ['date' => format_datetime($latestCorrelationRun->finishedAt ?? $latestCorrelationRun->startedAt)]) ?>
+            </span>
+        <?php endif; ?>
+    </div>
+    <div class="card-body">
+        <form method="post" action="/admin/vulnerabilities/recorrelate" class="filter-bar">
+            <?= \App\Core\Csrf::tokenField() ?>
+            <div class="form-group filter-field">
+                <label for="adm_rec_window"><?= _e('vulnerabilities.recorrelate.window_label') ?></label>
+                <select id="adm_rec_window" name="window_days" class="form-control form-control-sm">
+                    <option value="0"><?= _e('vulnerabilities.recorrelate.window_all') ?></option>
+                    <option value="365"><?= _e('vulnerabilities.recorrelate.window_365') ?></option>
+                    <option value="90"><?= _e('vulnerabilities.recorrelate.window_90') ?></option>
+                </select>
+            </div>
+            <div class="filter-actions">
+                <button type="submit" class="btn btn-secondary btn-sm"><?= svg_icon('refresh') ?> <?= _e('vulnerabilities.recorrelate.btn_start') ?></button>
+            </div>
+        </form>
+        <?php if (!empty($latestCorrelationRun)): ?>
+            <div class="text-muted small mt-sm">
+                <?= _e('vulnerabilities.recorrelate.last_run_summary', [
+                    'date'     => format_datetime($latestCorrelationRun->finishedAt ?? $latestCorrelationRun->startedAt),
+                    'scope'    => $latestCorrelationRun->scopeType->label(),
+                    'scanned'  => $latestCorrelationRun->advisoriesScanned,
+                    'matches'  => $latestCorrelationRun->matchesCreated,
+                    'reopened' => $latestCorrelationRun->advisoriesReopened,
+                ]) ?>
+            </div>
+        <?php endif; ?>
+    </div>
+</div>
+
 <div class="grid-two-col">
     <div class="card">
         <div class="card-header"><h2><?= _e('vulnerabilities.admin.watchlists_title') ?></h2></div>
@@ -255,6 +293,10 @@ $editAutomationRule = $editAutomationRule ?? null;
                                 <td class="text-mono small"><?= e(implode(' / ', array_filter([$wl->vendorPattern, $wl->productPattern, $wl->cpePrefix, $wl->purlPrefix]))) ?></td>
                                 <td><span class="badge <?= $wl->isActive ? 'badge-success' : 'badge-neutral' ?>"><?= $wl->isActive ? _e('vulnerabilities.admin.enabled') : _e('vulnerabilities.admin.disabled') ?></span></td>
                                 <td class="action-group">
+                                    <form method="post" action="/admin/vulnerabilities/watchlists/<?= (int) $wl->id ?>/apply" class="inline-form">
+                                        <?= \App\Core\Csrf::tokenField() ?>
+                                        <button type="submit" class="btn btn-outline btn-xs"><?= svg_icon('refresh') ?> <?= _e('vulnerabilities.recorrelate.btn_apply_watchlist') ?></button>
+                                    </form>
                                     <a href="/admin/vulnerabilities?tab=watchlists&amp;edit_id=<?= (int) $wl->id ?>#admin-watchlist-form" class="btn btn-outline btn-xs"><?= svg_icon('edit') ?> <?= _e('vulnerabilities.common.edit') ?></a>
                                     <form method="post" action="/admin/vulnerabilities/watchlists/<?= (int) $wl->id ?>/delete" class="inline-form">
                                         <?= \App\Core\Csrf::tokenField() ?>

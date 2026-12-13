@@ -263,11 +263,22 @@ final readonly class CmdbController
             }
             $raw = (string) file_get_contents($file->tmpPath);
             $res = $this->createSbomService()->importSbomJson($ciId, $raw, $filename, $actorId, true);
-            Session::flash('success', Translator::trans('cmdb.messages.sbom_imported', [
+            $msg = Translator::trans('cmdb.messages.sbom_imported', [
                 'parsed'   => $res->componentsParsed,
                 'inserted' => $res->componentsInserted,
                 'updated'  => $res->componentsUpdated,
-            ]));
+            ]);
+            if ($res->recorrelation !== null && ($res->recorrelation->matchesCreated > 0 || $res->recorrelation->advisoriesReopened > 0)) {
+                $msg .= ' ' . Translator::trans('vulnerabilities.messages.recorrelate_completed', [
+                    'scanned'   => $res->recorrelation->advisoriesScanned,
+                    'matches'   => $res->recorrelation->matchesCreated,
+                    'stale'     => $res->recorrelation->staleMatchesRemoved,
+                    'reopened'  => $res->recorrelation->advisoriesReopened,
+                    'affected'  => $res->recorrelation->affectedNewMatches,
+                    'conflicts' => $res->recorrelation->exclusionConflictsFlagged,
+                ]);
+            }
+            Session::flash('success', $msg);
         } catch (Throwable $e) {
             Session::flash('error', $e->getMessage());
         }
@@ -319,12 +330,37 @@ final readonly class CmdbController
     private function createSbomService(): SbomImportService
     {
         $pdo = Database::getConnection();
+        $clock = new \App\Core\SystemClock();
+        $auditRepo = new \App\Repositories\AuditLogRepository($pdo);
+        $auditLogger = new AuditLoggerService($auditRepo, $clock);
+        $cmdbRepo = new CmdbRepository($pdo);
+        $compRepo = new CiSoftwareComponentRepository($pdo);
+        $notifSvc = new \App\Services\NotificationPreferenceService(
+            new \App\Repositories\NotificationPreferenceRepository($pdo),
+            new \App\Repositories\UserRepository($pdo),
+            $auditRepo,
+            $pdo
+        );
+        $corrSvc = new \App\Services\VulnerabilityCorrelationService(
+            pdo:                           $pdo,
+            advisoryRepository:            new \App\Repositories\VulnerabilityAdvisoryRepository($pdo),
+            feedRepository:                new \App\Repositories\VulnerabilityFeedRepository($pdo),
+            componentRepository:           $compRepo,
+            cmdbRepository:                $cmdbRepo,
+            clock:                         $clock,
+            runRepository:                 new \App\Repositories\VulnerabilityCorrelationRunRepository($pdo),
+            exclusionRuleRepository:       new \App\Repositories\VulnerabilityExclusionRuleRepository($pdo),
+            auditLogger:                   $auditLogger,
+            notificationPreferenceService: $notifSvc,
+        );
+
         return new SbomImportService(
             $pdo,
-            new CmdbRepository($pdo),
-            new CiSoftwareComponentRepository($pdo),
-            new AuditLoggerService(new \App\Repositories\AuditLogRepository($pdo)),
-            new \App\Core\SystemClock(),
+            $cmdbRepo,
+            $compRepo,
+            $auditLogger,
+            $clock,
+            $corrSvc,
         );
     }
 
