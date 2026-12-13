@@ -4897,10 +4897,10 @@ final class DatabaseSeeder
         $ci3 = isset($cis[2]['id']) ? (int) $cis[2]['id'] : $ci1;
 
         if ($ci1 !== null && self::columnExists($pdo, 'configuration_items', 'security_criticality')) {
-            $pdo->prepare("UPDATE `configuration_items` SET `security_criticality` = 'very_high', `network_exposure` = 'internet_exposed' WHERE `id` = :id")
+            $pdo->prepare("UPDATE `configuration_items` SET `security_criticality` = 'very_high', `network_exposure` = 'internet_exposed' WHERE `id` = :id AND `security_criticality` = 'normal' AND `network_exposure` = 'internal'")
                 ->execute([':id' => $ci1]);
             if ($ci2 !== null && $ci2 !== $ci1) {
-                $pdo->prepare("UPDATE `configuration_items` SET `security_criticality` = 'high', `network_exposure` = 'dmz' WHERE `id` = :id")
+                $pdo->prepare("UPDATE `configuration_items` SET `security_criticality` = 'high', `network_exposure` = 'dmz' WHERE `id` = :id AND `security_criticality` = 'normal' AND `network_exposure` = 'internal'")
                     ->execute([':id' => $ci2]);
             }
         }
@@ -5089,7 +5089,7 @@ final class DatabaseSeeder
         $todayPrefix = 'VUL#' . gmdate('Y-m-d') . '-';
         $demoFindings = [
             [
-                'num' => $todayPrefix . '0001',
+                'key' => 'openssl_kev',
                 'fp' => hash('sha256', 'demo-finding-openssl-kev-' . (string) ($ci1 ?? 0)),
                 'adv_id' => $advIds['WID-SEC-2026-0412'],
                 'ci_id' => $ci1,
@@ -5110,7 +5110,7 @@ final class DatabaseSeeder
                 'assignee' => $agentId,
             ],
             [
-                'num' => $todayPrefix . '0002',
+                'key' => 'apache_smuggling',
                 'fp' => hash('sha256', 'demo-finding-apache-smuggling-' . (string) ($ci2 ?? 0)),
                 'adv_id' => $advIds['WID-SEC-2026-0418'],
                 'ci_id' => $ci2,
@@ -5131,7 +5131,7 @@ final class DatabaseSeeder
                 'assignee' => $agentId,
             ],
             [
-                'num' => $todayPrefix . '0003',
+                'key' => 'pg_searchpath',
                 'fp' => hash('sha256', 'demo-finding-pg-searchpath-' . (string) ($ci3 ?? 0)),
                 'adv_id' => $advIds['GHSA-9x4m-2vqp-7k3r'],
                 'ci_id' => $ci3,
@@ -5155,6 +5155,9 @@ final class DatabaseSeeder
 
         $findingIds = [];
         $stmtCheckFind = $pdo->prepare("SELECT `id` FROM `vulnerability_findings` WHERE `finding_fingerprint` = :fp LIMIT 1");
+        $stmtCheckFindFallback = $pdo->prepare(
+            "SELECT `id` FROM `vulnerability_findings` WHERE `advisory_id` = :adv AND `package_name` = :pkg AND `host_identifier` = :host LIMIT 1"
+        );
         $stmtInsFind = $pdo->prepare(
             "INSERT INTO `vulnerability_findings`
                 (`finding_number`, `finding_fingerprint`, `advisory_id`, `ci_id`, `software_component_id`,
@@ -5169,8 +5172,13 @@ final class DatabaseSeeder
             $stmtCheckFind->execute([':fp' => $f['fp']]);
             $fid = $stmtCheckFind->fetchColumn();
             if (!$fid) {
+                $stmtCheckFindFallback->execute([':adv' => $f['adv_id'], ':pkg' => $f['pkg'], ':host' => $f['host']]);
+                $fid = $stmtCheckFindFallback->fetchColumn();
+            }
+            if (!$fid) {
+                $findingNum = self::nextSequentialSeedNumber($pdo, 'vulnerability_findings', 'finding_number', $todayPrefix);
                 $stmtInsFind->execute([
-                    ':num' => $f['num'], ':fp' => $f['fp'], ':adv' => $f['adv_id'], ':ci' => $f['ci_id'],
+                    ':num' => $findingNum, ':fp' => $f['fp'], ':adv' => $f['adv_id'], ':ci' => $f['ci_id'],
                     ':sw' => $f['sw_id'], ':sc' => $scId, ':assignee' => $f['assignee'], ':title' => $f['title'],
                     ':status' => $f['status'], ':base' => $f['base'], ':eff' => $f['eff'], ':score' => $f['score'],
                     ':due' => $f['due'], ':sla' => $f['sla'], ':host' => $f['host'], ':port' => $f['port'],
@@ -5182,14 +5190,14 @@ final class DatabaseSeeder
                     "INSERT INTO `vulnerability_finding_sources` (`finding_id`, `source_type`, `external_finding_id`, `scanner_plugin_id`, `confidence`, `source_status`, `first_seen_at`, `last_seen_at`, `evidence_json`)
                      VALUES (:fid, 'feed_cert_bund', :ext, 'SBOM-CPE-MATCH', 'high', 'active', :now1, :now2, :ev)"
                 )->execute([
-                    ':fid' => $fid, ':ext' => $f['num'], ':now1' => $nowStr, ':now2' => $nowStr,
+                    ':fid' => $fid, ':ext' => $findingNum, ':now1' => $nowStr, ':now2' => $nowStr,
                     ':ev' => json_encode(['package' => $f['pkg'], 'installed' => $f['ver'], 'fixed' => $f['fix']]),
                 ]);
             }
-            $findingIds[$f['num']] = (int) $fid;
+            $findingIds[$f['key']] = (int) $fid;
         }
 
-        $f3Id = $findingIds[$todayPrefix . '0003'] ?? null;
+        $f3Id = $findingIds['pg_searchpath'] ?? null;
         if ($f3Id !== null && self::tableExists($pdo, 'vulnerability_exceptions')) {
             $stmtCheckExc = $pdo->prepare("SELECT `id` FROM `vulnerability_exceptions` WHERE `finding_id` = :fid LIMIT 1");
             $stmtCheckExc->execute([':fid' => $f3Id]);
@@ -5236,29 +5244,59 @@ final class DatabaseSeeder
             }
         }
 
-        if (self::tableExists($pdo, 'vulnerability_campaigns') && isset($findingIds[$todayPrefix . '0001'])) {
-            $campNum = 'VCMP#' . gmdate('Y-m-d') . '-0001';
-            $stmtCheckCamp = $pdo->prepare("SELECT `id` FROM `vulnerability_campaigns` WHERE `campaign_number` = :cn LIMIT 1");
-            $stmtCheckCamp->execute([':cn' => $campNum]);
+        if (self::tableExists($pdo, 'vulnerability_campaigns') && isset($findingIds['openssl_kev'])) {
+            $campTitle = $isEn ? 'Emergency TLS / OpenSSL 3.0.16 Rollout' : 'Notfall-Rollout TLS / OpenSSL 3.0.16';
+            $stmtCheckCamp = $pdo->prepare("SELECT `id` FROM `vulnerability_campaigns` WHERE `advisory_id` = :adv AND `title` = :title LIMIT 1");
+            $stmtCheckCamp->execute([':adv' => $advIds['WID-SEC-2026-0412'], ':title' => $campTitle]);
             if (!$stmtCheckCamp->fetchColumn()) {
+                $campNum = self::nextSequentialSeedNumber($pdo, 'vulnerability_campaigns', 'campaign_number', 'VCMP#' . gmdate('Y-m-d') . '-');
                 $pdo->prepare(
                     "INSERT INTO `vulnerability_campaigns` (`campaign_number`, `title`, `description`, `advisory_id`, `service_center_id`, `owner_user_id`, `status`, `target_due_at`, `created_by_user_id`)
                      VALUES (:cn, :title, :desc, :adv, :sc, :owner, 'in_progress', :due, :creator)"
                 )->execute([
                     ':cn' => $campNum,
-                    ':title' => $isEn ? 'Emergency TLS / OpenSSL 3.0.16 Rollout' : 'Notfall-Rollout TLS / OpenSSL 3.0.16',
+                    ':title' => $campTitle,
                     ':desc' => $isEn ? 'Coordinated emergency patching across all internet-facing gateways.' : 'Koordiniertes Notfall-Patching aller internetexponierten Gateways.',
                     ':adv' => $advIds['WID-SEC-2026-0412'], ':sc' => $scId, ':owner' => $adminId, ':due' => $dueSoon, ':creator' => $adminId,
                 ]);
                 $campId = (int) $pdo->lastInsertId();
-                $pdo->prepare("INSERT INTO `vulnerability_campaign_findings` (`campaign_id`, `finding_id`) VALUES (:cid, :fid)")
-                    ->execute([':cid' => $campId, ':fid' => $findingIds[$todayPrefix . '0001']]);
+                $chkCf = $pdo->prepare("SELECT 1 FROM `vulnerability_campaign_findings` WHERE `campaign_id` = :cid AND `finding_id` = :fid LIMIT 1");
+                $chkCf->execute([':cid' => $campId, ':fid' => $findingIds['openssl_kev']]);
+                if ($chkCf->fetchColumn() === false) {
+                    $pdo->prepare("INSERT INTO `vulnerability_campaign_findings` (`campaign_id`, `finding_id`) VALUES (:cid, :fid)")
+                        ->execute([':cid' => $campId, ':fid' => $findingIds['openssl_kev']]);
+                }
             }
         }
 
         $log($isEn
             ? "[OK] Vulnerability management policies, preconfigured feeds, and demo data synchronized."
             : "[OK] Schwachstellenmanagement-Policies, Feed-Profile und Demo-Daten synchronisiert.");
+    }
+
+    /**
+     * Ermittelt die nächste freie laufende Nummer (`PREFIX0001`, `PREFIX0002`, ...) für kollisionsfreies,
+     * idempotentes Seeding bestehender Datenbanken (Multi-DBMS-portabel via `ESCAPE '!'`).
+     */
+    private static function nextSequentialSeedNumber(PDO $pdo, string $table, string $column, string $prefix): string
+    {
+        $allowedTables = ['vulnerability_findings', 'vulnerability_campaigns'];
+        $allowedColumns = ['finding_number', 'campaign_number'];
+        if (!in_array($table, $allowedTables, true) || !in_array($column, $allowedColumns, true)) {
+            throw new \InvalidArgumentException("Unzulässige Seeder-Sequenzquelle: {$table}.{$column}");
+        }
+
+        $like = str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $prefix) . '%';
+        $stmt = $pdo->prepare(
+            "SELECT `{$column}` FROM `{$table}` WHERE `{$column}` LIKE :pref ESCAPE '!' ORDER BY `{$column}` DESC LIMIT 1"
+        );
+        $stmt->execute([':pref' => $like]);
+        $last = $stmt->fetchColumn();
+        $seq = 1;
+        if (is_string($last) && str_starts_with($last, $prefix)) {
+            $seq = ((int) substr($last, strlen($prefix))) + 1;
+        }
+        return $prefix . str_pad((string) $seq, 4, '0', STR_PAD_LEFT);
     }
 
     /**
