@@ -130,6 +130,14 @@ final class Container
                 ) {
                     $paramReflection = new ReflectionClass($typeName);
                     if ($paramReflection->isInstantiable()) {
+                        if ($param->isDefaultValueAvailable()) {
+                            try {
+                                $dependencies[] = $this->get($typeName);
+                            } catch (RuntimeException) {
+                                $dependencies[] = $param->getDefaultValue();
+                            }
+                            continue;
+                        }
                         $dependencies[] = $this->get($typeName);
                         continue;
                     }

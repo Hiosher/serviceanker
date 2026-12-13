@@ -7,10 +7,12 @@ use App\Core\ClockInterface;
 use App\DTOs\RecordAuditLogDto;
 use App\DTOs\Vulnerability\CiSoftwareComponentDto;
 use App\DTOs\Vulnerability\RecorrelationRequestDto;
+use App\DTOs\Vulnerability\RecorrelationResultDto;
 use App\DTOs\Vulnerability\SbomImportResultDto;
 use App\Enums\CiNetworkExposure;
 use App\Enums\CiSecurityCriticality;
 use App\Enums\SoftwareComponentSource;
+use App\Enums\SystemModule;
 use App\Enums\VulnerabilityCorrelationScope;
 use App\Exceptions\NotFoundException;
 use App\Exceptions\ValidationException;
@@ -40,6 +42,8 @@ final readonly class SbomImportService
         private AuditLoggerService $auditLogger,
         private ClockInterface $clock,
         private ?VulnerabilityCorrelationService $correlationService = null,
+        private ?VulnerabilityService $vulnerabilityService = null,
+        private ?ModuleManagementService $moduleService = null,
     ) {}
 
     public function importSbomJson(
@@ -127,22 +131,8 @@ final readonly class SbomImportService
                 $this->pdo->commit();
             }
 
-            // F-086: Nach Commit gezielter Bestandsabgleich für das aktualisierte CI gegen alle Advisories
-            $recorrelation = null;
-            if ($this->correlationService !== null) {
-                try {
-                    $recorrelation = $this->correlationService->recorrelate(new RecorrelationRequestDto(
-                        scope:                      VulnerabilityCorrelationScope::CI,
-                        scopeEntityId:              $ciId,
-                        triggerMode:                'sbom_import',
-                        windowDays:                 null,
-                        cleanupStalePendingMatches: true,
-                        actorUserId:                $actorUserId,
-                    ));
-                } catch (Throwable) {
-                    // SBOM-Import bleibt auch in isolierten Core-Schemas ohne Advisory-Tabellen stabil
-                }
-            }
+            // F-086 / F-090: Nach Commit gezielter Bestandsabgleich nur bei aktivem Schwachstellenmanagement
+            $recorrelation = $this->triggerCiRecorrelation($ciId, 'sbom_import', $actorUserId);
 
             return new SbomImportResultDto(
                 ciId:               $ciId,
@@ -280,12 +270,18 @@ final readonly class SbomImportService
         return null;
     }
 
+    /**
+     * Aktualisiert Schutzbedarf und Netzexposition eines CIs und berechnet nach Commit bei aktivem
+     * Schwachstellenmanagement automatisch Risiko-Scores und SLA-Fristen aller aktiven Findings neu (F-090).
+     *
+     * @return int Anzahl neu bewerteter aktiver Findings
+     */
     public function updateSecurityClassification(
         int $ciId,
         CiSecurityCriticality $criticality,
         CiNetworkExposure $exposure,
         int $actorUserId
-    ): void {
+    ): int {
         $ci = $this->cmdbRepository->findById($ciId);
         if ($ci === null) {
             throw new NotFoundException('Ziel-CMDB-Asset nicht gefunden.');
@@ -320,9 +316,35 @@ final readonly class SbomImportService
             }
             throw $e;
         }
+
+        if ($this->vulnerabilityService === null || !$this->isVulnerabilityModuleEnabled()) {
+            return 0;
+        }
+
+        try {
+            $updatedCi = $this->cmdbRepository->findById($ciId);
+            if ($updatedCi === null) {
+                return 0;
+            }
+            return $this->vulnerabilityService->recalculateFindingsForCi($updatedCi, $now);
+        } catch (Throwable) {
+            // Klassifizierungs-Speicherung bleibt auch in isolierten Schemas stabil
+            return 0;
+        }
     }
 
     public function addManualComponent(CiSoftwareComponentDto $dto, int $actorUserId): int
+    {
+        return $this->addManualComponentWithRecorrelation($dto, $actorUserId)['id'];
+    }
+
+    /**
+     * Speichert eine manuell gepflegte SBOM-Komponente am CI und löst nach Commit
+     * automatisch eine gezielte 1-CI-Rekorrelation gegen alle Advisories aus (F-088).
+     *
+     * @return array{id: int, recorrelation: ?RecorrelationResultDto}
+     */
+    public function addManualComponentWithRecorrelation(CiSoftwareComponentDto $dto, int $actorUserId): array
     {
         $ci = $this->cmdbRepository->findById($dto->ciId);
         if ($ci === null) {
@@ -356,7 +378,9 @@ final readonly class SbomImportService
             if (!$inTx) {
                 $this->pdo->commit();
             }
-            return (int) $res['id'];
+
+            $recorrelation = $this->triggerCiRecorrelation($dto->ciId, 'sbom_manual_edit', $actorUserId);
+            return ['id' => (int) $res['id'], 'recorrelation' => $recorrelation];
         } catch (Throwable $e) {
             if (!$inTx && $this->pdo->inTransaction()) {
                 $this->pdo->rollBack();
@@ -366,6 +390,15 @@ final readonly class SbomImportService
     }
 
     public function deleteComponent(int $ciId, int $componentId, int $actorUserId): void
+    {
+        $this->deleteComponentWithRecorrelation($ciId, $componentId, $actorUserId);
+    }
+
+    /**
+     * Löscht eine SBOM-Komponente am CI und bereinigt veraltete `pending`-Matches
+     * per gezielter 1-CI-Rekorrelation nach Commit (F-088).
+     */
+    public function deleteComponentWithRecorrelation(int $ciId, int $componentId, int $actorUserId): ?RecorrelationResultDto
     {
         $existing = $this->componentRepository->findById($componentId);
         if ($existing === null || $existing->ciId !== $ciId) {
@@ -393,11 +426,40 @@ final readonly class SbomImportService
             if (!$inTx) {
                 $this->pdo->commit();
             }
+            return $this->triggerCiRecorrelation($ciId, 'sbom_manual_delete', $actorUserId);
         } catch (Throwable $e) {
             if (!$inTx && $this->pdo->inTransaction()) {
                 $this->pdo->rollBack();
             }
             throw $e;
         }
+    }
+
+    private function triggerCiRecorrelation(int $ciId, string $triggerMode, int $actorUserId): ?RecorrelationResultDto
+    {
+        if ($this->correlationService === null || !$this->isVulnerabilityModuleEnabled()) {
+            return null;
+        }
+        try {
+            return $this->correlationService->recorrelate(new RecorrelationRequestDto(
+                scope:                      VulnerabilityCorrelationScope::CI,
+                scopeEntityId:              $ciId,
+                triggerMode:                $triggerMode,
+                windowDays:                 null,
+                cleanupStalePendingMatches: true,
+                actorUserId:                $actorUserId,
+            ));
+        } catch (Throwable) {
+            // Core-CMDB-Pflege bleibt auch in isolierten Test-Schemas ohne Advisory-Tabellen stabil
+            return null;
+        }
+    }
+
+    private function isVulnerabilityModuleEnabled(): bool
+    {
+        if ($this->moduleService === null) {
+            return true;
+        }
+        return $this->moduleService->isEnabled(SystemModule::VULNERABILITY_MANAGEMENT);
     }
 }

@@ -765,6 +765,53 @@ class ChangeManagementRepository
         return array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN));
     }
 
+    /**
+     * Lädt alle mit einem CMDB-Asset verknüpften Changes unter strikter Isolation vertraulicher Service-Center (F-090).
+     *
+     * @param list<int>|null $allowedServiceCenterIds
+     * @return list<ChangeRequest>
+     */
+    public function findChangesForCi(
+        int $ciId,
+        int $limit = 15,
+        ?array $allowedServiceCenterIds = null,
+        ?int $viewerUserId = null,
+        bool $onlyRequester = false,
+    ): array {
+        if ($ciId <= 0) {
+            return [];
+        }
+
+        $sql = $this->baseSelectSql() . "
+            INNER JOIN `change_asset_links` cal_ci ON cal_ci.`change_id` = c.`id`
+            WHERE cal_ci.`ci_id` = :ci_id
+        ";
+        $params = [':ci_id' => $ciId];
+
+        if ($onlyRequester) {
+            if ($viewerUserId === null || $viewerUserId <= 0) {
+                return [];
+            }
+            $sql .= " AND c.`requester_id` = :ci_req_id";
+            $params[':ci_req_id'] = $viewerUserId;
+        } else {
+            $this->appendConfidentialCenterScope($sql, $params, $allowedServiceCenterIds, 'c', 'ci_chg_sc', $viewerUserId);
+        }
+
+        $safeLimit = max(1, min(50, $limit));
+        $sql .= " ORDER BY c.`planned_start_at` DESC, c.`id` DESC LIMIT {$safeLimit}";
+
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->execute($params);
+
+        $results = [];
+        while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
+            $results[] = $this->hydrateChange($row);
+        }
+
+        return $results;
+    }
+
     public function linkTicket(int $changeId, int $ticketId, ?int $userId): void
     {
         $check = $this->pdo->prepare("

@@ -230,6 +230,15 @@ return [
         'field_comment_body'            => 'New Comment *',
         'field_comment_internal'        => 'Internal comment (not visible to end users)',
         'btn_save_comment'              => 'Save Comment',
+        'section_vulnerabilities'       => 'Linked Vulnerabilities & Patch Campaigns ({count})',
+        'btn_open_vuln_cockpit'         => 'Vulnerability Cockpit',
+        'vuln_campaigns_heading'        => 'Patch Campaigns ({count})',
+        'vuln_findings_heading'         => 'Vulnerability Findings ({count})',
+        'vuln_col_number'               => 'Number',
+        'vuln_col_title'                => 'Title',
+        'vuln_col_risk'                 => 'Risk',
+        'vuln_col_status'               => 'Status',
+        'vuln_col_progress'             => 'Progress',
     ],
 
     'calendar' => [

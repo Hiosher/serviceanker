@@ -35,6 +35,15 @@ enum SystemEmailTemplate: string
     // Statusseite (F-009)
     case BROADCAST_RESOLVED = 'broadcast.resolved';
 
+    // Schwachstellenmanagement (F-081 bis F-087)
+    case VULNERABILITY_CRITICAL_DETECTED   = 'vulnerability.critical_detected';
+    case VULNERABILITY_SLA_WARNING         = 'vulnerability.sla_warning';
+    case VULNERABILITY_SLA_BREACHED        = 'vulnerability.sla_breached';
+    case VULNERABILITY_EXCEPTION_REQUESTED = 'vulnerability.exception_requested';
+    case VULNERABILITY_EXCEPTION_DECIDED   = 'vulnerability.exception_decided';
+    case VULNERABILITY_EXCEPTION_EXPIRING  = 'vulnerability.exception_expiring';
+    case VULNERABILITY_REGRESSION_REOPENED = 'vulnerability.regression_reopened';
+
     // Sicherheit (Pflicht-Mail, nicht deaktivierbar)
     case AUTH_PASSWORD_RESET = 'auth.password_reset';
 
@@ -75,6 +84,14 @@ enum SystemEmailTemplate: string
 
             self::BROADCAST_RESOLVED => 'status_page',
 
+            self::VULNERABILITY_CRITICAL_DETECTED,
+            self::VULNERABILITY_SLA_WARNING,
+            self::VULNERABILITY_SLA_BREACHED,
+            self::VULNERABILITY_EXCEPTION_REQUESTED,
+            self::VULNERABILITY_EXCEPTION_DECIDED,
+            self::VULNERABILITY_EXCEPTION_EXPIRING,
+            self::VULNERABILITY_REGRESSION_REOPENED => 'vulnerability',
+
             self::AUTH_PASSWORD_RESET => 'security',
         };
     }
@@ -113,6 +130,14 @@ enum SystemEmailTemplate: string
             self::PROCUREMENT_EMAIL_RECEIVED => SystemModule::APP_PROCUREMENT,
 
             self::BROADCAST_RESOLVED => SystemModule::STATUS_PAGE,
+
+            self::VULNERABILITY_CRITICAL_DETECTED,
+            self::VULNERABILITY_SLA_WARNING,
+            self::VULNERABILITY_SLA_BREACHED,
+            self::VULNERABILITY_EXCEPTION_REQUESTED,
+            self::VULNERABILITY_EXCEPTION_DECIDED,
+            self::VULNERABILITY_EXCEPTION_EXPIRING,
+            self::VULNERABILITY_REGRESSION_REOPENED => SystemModule::VULNERABILITY_MANAGEMENT,
 
             self::AUTH_PASSWORD_RESET => null,
         };
@@ -334,6 +359,53 @@ enum SystemEmailTemplate: string
             ],
             self::BROADCAST_RESOLVED => [
                 ['key' => 'broadcast_title', 'token' => '{broadcast_title}', 'label' => $tr('broadcast_title'), 'isBlock' => false],
+            ],
+            self::VULNERABILITY_CRITICAL_DETECTED => [
+                ['key' => 'recipient_name', 'token' => '{recipient_name}', 'label' => $tr('recipient_name_generic'), 'isBlock' => false],
+                ['key' => 'service_center_name', 'token' => '{service_center_name}', 'label' => $tr('vuln_service_center_name'), 'isBlock' => false],
+                ['key' => 'count', 'token' => '{count}', 'label' => $tr('vuln_count'), 'isBlock' => false],
+                ['key' => 'summary_lines', 'token' => '{summary_lines}', 'label' => $tr('vuln_summary_lines'), 'isBlock' => false],
+                ['key' => 'cockpit_url', 'token' => '{cockpit_url}', 'label' => $tr('vuln_cockpit_url'), 'isBlock' => false],
+            ],
+            self::VULNERABILITY_SLA_WARNING,
+            self::VULNERABILITY_SLA_BREACHED => [
+                ['key' => 'recipient_name', 'token' => '{recipient_name}', 'label' => $tr('recipient_name_generic'), 'isBlock' => false],
+                ['key' => 'service_center_name', 'token' => '{service_center_name}', 'label' => $tr('vuln_service_center_name'), 'isBlock' => false],
+                ['key' => 'count', 'token' => '{count}', 'label' => $tr('vuln_count'), 'isBlock' => false],
+                ['key' => 'summary_lines', 'token' => '{summary_lines}', 'label' => $tr('vuln_summary_lines'), 'isBlock' => false],
+                ['key' => 'cockpit_url', 'token' => '{cockpit_url}', 'label' => $tr('vuln_cockpit_url'), 'isBlock' => false],
+            ],
+            self::VULNERABILITY_EXCEPTION_REQUESTED => [
+                ['key' => 'recipient_name', 'token' => '{recipient_name}', 'label' => $tr('recipient_name_reviewer'), 'isBlock' => false],
+                ['key' => 'finding_number', 'token' => '{finding_number}', 'label' => $tr('vuln_finding_number'), 'isBlock' => false],
+                ['key' => 'finding_title', 'token' => '{finding_title}', 'label' => $tr('vuln_finding_title'), 'isBlock' => false],
+                ['key' => 'exception_type', 'token' => '{exception_type}', 'label' => $tr('vuln_exception_type'), 'isBlock' => false],
+                ['key' => 'requested_by_name', 'token' => '{requested_by_name}', 'label' => $tr('requester_name'), 'isBlock' => false],
+                ['key' => 'expires_at', 'token' => '{expires_at}', 'label' => $tr('due_at'), 'isBlock' => false],
+                ['key' => 'justification', 'token' => '{justification}', 'label' => $tr('vuln_justification'), 'isBlock' => false],
+                ['key' => 'exceptions_url', 'token' => '{exceptions_url}', 'label' => $tr('vuln_exceptions_url'), 'isBlock' => false],
+            ],
+            self::VULNERABILITY_EXCEPTION_DECIDED => [
+                ['key' => 'recipient_name', 'token' => '{recipient_name}', 'label' => $tr('recipient_name_applicant'), 'isBlock' => false],
+                ['key' => 'finding_number', 'token' => '{finding_number}', 'label' => $tr('vuln_finding_number'), 'isBlock' => false],
+                ['key' => 'finding_title', 'token' => '{finding_title}', 'label' => $tr('vuln_finding_title'), 'isBlock' => false],
+                ['key' => 'decision_label', 'token' => '{decision_label}', 'label' => $tr('approval_decision_label'), 'isBlock' => false],
+                ['key' => 'decided_by_name', 'token' => '{decided_by_name}', 'label' => $tr('approval_decided_by'), 'isBlock' => false],
+                ['key' => 'decision_note', 'token' => '{decision_note}', 'label' => $tr('comment'), 'isBlock' => false],
+                ['key' => 'finding_url', 'token' => '{finding_url}', 'label' => $tr('vuln_finding_url'), 'isBlock' => false],
+            ],
+            self::VULNERABILITY_EXCEPTION_EXPIRING => [
+                ['key' => 'recipient_name', 'token' => '{recipient_name}', 'label' => $tr('recipient_name_generic'), 'isBlock' => false],
+                ['key' => 'count', 'token' => '{count}', 'label' => $tr('vuln_count'), 'isBlock' => false],
+                ['key' => 'summary_lines', 'token' => '{summary_lines}', 'label' => $tr('vuln_summary_lines'), 'isBlock' => false],
+                ['key' => 'cockpit_url', 'token' => '{cockpit_url}', 'label' => $tr('vuln_cockpit_url'), 'isBlock' => false],
+            ],
+            self::VULNERABILITY_REGRESSION_REOPENED => [
+                ['key' => 'recipient_name', 'token' => '{recipient_name}', 'label' => $tr('recipient_name_generic'), 'isBlock' => false],
+                ['key' => 'context_label', 'token' => '{context_label}', 'label' => $tr('vuln_context_label'), 'isBlock' => false],
+                ['key' => 'count', 'token' => '{count}', 'label' => $tr('vuln_count'), 'isBlock' => false],
+                ['key' => 'summary_lines', 'token' => '{summary_lines}', 'label' => $tr('vuln_summary_lines'), 'isBlock' => false],
+                ['key' => 'triage_url', 'token' => '{triage_url}', 'label' => $tr('vuln_triage_url'), 'isBlock' => false],
             ],
             self::AUTH_PASSWORD_RESET => [
                 ['key' => 'recipient_name', 'token' => '{recipient_name}', 'label' => $tr('recipient_name_user'), 'isBlock' => false],

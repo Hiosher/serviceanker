@@ -2,12 +2,18 @@
 declare(strict_types=1);
 /**
  * @var \App\DTOs\Vulnerability\VulnerabilityDashboardKpiDto $kpis
+ * @var int $trendDays
+ * @var list<\App\DTOs\Vulnerability\VulnerabilityTrendPointDto> $trendPoints
+ * @var string $trendSvg
  * @var list<\App\Models\VulnerabilityAdvisory> $notAffected
  * @var list<\App\Models\VulnerabilityException> $exceptions
  * @var list<\App\Models\VulnerabilityExclusionRule> $exclusionRules
  * @var array{total: int, active: int, due_soon: int, expired: int, disabled: int} $exclusionSummary
  * @var \DateTimeImmutable $nowUtc
  */
+$trendDays = $trendDays ?? 90;
+$trendPoints = $trendPoints ?? [];
+$trendSvg = $trendSvg ?? '';
 $exclusionRules = $exclusionRules ?? [];
 $exclusionSummary = $exclusionSummary ?? ['total' => 0, 'active' => 0, 'due_soon' => 0, 'expired' => 0, 'disabled' => 0];
 $nowUtc = $nowUtc ?? new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
@@ -18,6 +24,8 @@ $nowUtc = $nowUtc ?? new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
     </div>
     <div class="page-toolbar-right action-group">
         <a href="/vulnerabilities/reports/export.csv" class="btn btn-outline btn-sm"><?= svg_icon('download') ?> <?= _e('vulnerabilities.reports.btn_export_csv') ?></a>
+        <a href="/vulnerabilities/reports/export.openvex.json" class="btn btn-outline btn-sm"><?= svg_icon('code') ?> <?= _e('vulnerabilities.reports.btn_export_openvex') ?></a>
+        <a href="/vulnerabilities/reports/export.csaf-vex.json" class="btn btn-outline btn-sm"><?= svg_icon('code') ?> <?= _e('vulnerabilities.reports.btn_export_csaf_vex') ?></a>
         <a href="/vulnerabilities/reports/export.pdf" class="btn btn-primary btn-sm"><?= svg_icon('file-text') ?> <?= _e('vulnerabilities.reports.btn_export_pdf') ?></a>
     </div>
 </div>
@@ -42,6 +50,98 @@ $nowUtc = $nowUtc ?? new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
         <div class="stat-label"><?= _e('vulnerabilities.kpi.active_exceptions_title') ?></div>
         <div class="stat-value"><?= (int) $kpis->pendingExceptions ?></div>
         <div class="stat-meta"><?= _e('vulnerabilities.reports.expiring_soon', ['count' => $kpis->expiringExceptions]) ?></div>
+    </div>
+</div>
+
+<div class="card mb-lg">
+    <div class="card-header flex-between">
+        <h3><?= svg_icon('chart') ?> <?= _e('vulnerabilities.reports.trend_title', ['days' => $trendDays]) ?></h3>
+        <div class="action-group">
+            <?php foreach ([30, 90, 365] as $win): ?>
+                <a href="/vulnerabilities/reports?trend_days=<?= (int) $win ?>" class="btn <?= $trendDays === $win ? 'btn-secondary' : 'btn-outline' ?> btn-xs">
+                    <?= _e('vulnerabilities.reports.trend_days_btn', ['days' => $win]) ?>
+                </a>
+            <?php endforeach; ?>
+        </div>
+    </div>
+    <div class="card-body">
+        <?php if (empty($trendPoints)): ?>
+            <div class="text-muted small"><?= _e('vulnerabilities.reports.trend_empty') ?></div>
+        <?php else: ?>
+            <div class="action-group mb-sm">
+                <span class="badge badge-info"><?= _e('vulnerabilities.reports.trend_legend_open') ?></span>
+                <span class="badge badge-danger"><?= _e('vulnerabilities.reports.trend_legend_critical') ?></span>
+                <span class="badge badge-warning"><?= _e('vulnerabilities.reports.trend_legend_sla_breached') ?></span>
+            </div>
+            <div><?= $trendSvg ?></div>
+            <div class="table-responsive mt-md">
+                <table class="table table-hover mb-0">
+                    <thead>
+                        <tr>
+                            <th><?= _e('vulnerabilities.reports.col_date') ?></th>
+                            <th><?= _e('vulnerabilities.kpi.open_total') ?></th>
+                            <th><?= _e('vulnerabilities.kpi.critical_open') ?></th>
+                            <th><?= _e('vulnerabilities.kpi.sla_breached') ?></th>
+                            <th><?= _e('vulnerabilities.kpi.sla_compliance') ?></th>
+                            <th><?= _e('vulnerabilities.reports.mttr_label') ?></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <?php foreach (array_slice(array_reverse($trendPoints), 0, 10) as $pt): ?>
+                            <tr>
+                                <td class="text-mono"><?= e($pt->snapshotDate) ?></td>
+                                <td class="text-mono fw-bold"><?= (int) $pt->openTotal ?></td>
+                                <td class="text-mono"><?= (int) $pt->criticalOpen ?></td>
+                                <td class="text-mono"><?= (int) $pt->slaBreached ?></td>
+                                <td class="text-mono"><?= e(number_format($pt->slaCompliancePct, 1)) ?>%</td>
+                                <td class="text-mono"><?= $pt->mttrHours !== null ? e(number_format($pt->mttrHours, 1) . ' h') : '–' ?></td>
+                            </tr>
+                        <?php endforeach; ?>
+                    </tbody>
+                </table>
+            </div>
+        <?php endif; ?>
+    </div>
+</div>
+
+<div class="card mb-lg">
+    <div class="card-header flex-between">
+        <h3><?= svg_icon('code') ?> <?= _e('vulnerabilities.reports.vex_card_title') ?></h3>
+        <span class="badge badge-success"><?= _e('vulnerabilities.reports.vex_privacy_badge') ?></span>
+    </div>
+    <div class="card-body">
+        <div class="grid-two-col">
+            <form method="get" action="/vulnerabilities/reports/export.openvex.json" class="filter-bar">
+                <div class="form-group filter-field mb-0">
+                    <label for="ovex_from"><?= _e('vulnerabilities.reports.vex_from_label') ?></label>
+                    <input type="date" id="ovex_from" name="from" class="form-control form-control-sm">
+                </div>
+                <div class="form-group filter-field mb-0">
+                    <label class="checkbox-label">
+                        <input type="checkbox" name="anonymize" value="1">
+                        <?= _e('vulnerabilities.reports.vex_anonymize_label') ?>
+                    </label>
+                </div>
+                <div class="filter-actions">
+                    <button type="submit" class="btn btn-secondary btn-sm"><?= svg_icon('download') ?> <?= _e('vulnerabilities.reports.btn_export_openvex') ?></button>
+                </div>
+            </form>
+            <form method="get" action="/vulnerabilities/reports/export.csaf-vex.json" class="filter-bar">
+                <div class="form-group filter-field mb-0">
+                    <label for="cvex_from"><?= _e('vulnerabilities.reports.vex_from_label') ?></label>
+                    <input type="date" id="cvex_from" name="from" class="form-control form-control-sm">
+                </div>
+                <div class="form-group filter-field mb-0">
+                    <label class="checkbox-label">
+                        <input type="checkbox" name="anonymize" value="1">
+                        <?= _e('vulnerabilities.reports.vex_anonymize_label') ?>
+                    </label>
+                </div>
+                <div class="filter-actions">
+                    <button type="submit" class="btn btn-secondary btn-sm"><?= svg_icon('download') ?> <?= _e('vulnerabilities.reports.btn_export_csaf_vex') ?></button>
+                </div>
+            </form>
+        </div>
     </div>
 </div>
 
@@ -87,6 +187,98 @@ $nowUtc = $nowUtc ?? new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
                     <?php endif; ?>
                 </tbody>
             </table>
+        </div>
+    </div>
+</div>
+
+<div class="card mb-lg">
+    <div class="card-header flex-between">
+        <h3><?= svg_icon('chart') ?> <?= _e('vulnerabilities.reports.trend_title', ['days' => $trendDays]) ?></h3>
+        <div class="action-group">
+            <?php foreach ([30, 90, 365] as $win): ?>
+                <a href="/vulnerabilities/reports?trend_days=<?= (int) $win ?>" class="btn <?= $trendDays === $win ? 'btn-secondary' : 'btn-outline' ?> btn-xs">
+                    <?= _e('vulnerabilities.reports.trend_days_btn', ['days' => $win]) ?>
+                </a>
+            <?php endforeach; ?>
+        </div>
+    </div>
+    <div class="card-body">
+        <?php if (empty($trendPoints)): ?>
+            <div class="text-muted small"><?= _e('vulnerabilities.reports.trend_empty') ?></div>
+        <?php else: ?>
+            <div class="action-group mb-sm">
+                <span class="badge badge-info"><?= _e('vulnerabilities.reports.trend_legend_open') ?></span>
+                <span class="badge badge-danger"><?= _e('vulnerabilities.reports.trend_legend_critical') ?></span>
+                <span class="badge badge-warning"><?= _e('vulnerabilities.reports.trend_legend_sla_breached') ?></span>
+            </div>
+            <div><?= $trendSvg ?></div>
+            <div class="table-responsive mt-md">
+                <table class="table table-hover mb-0">
+                    <thead>
+                        <tr>
+                            <th><?= _e('vulnerabilities.reports.col_date') ?></th>
+                            <th><?= _e('vulnerabilities.kpi.open_total') ?></th>
+                            <th><?= _e('vulnerabilities.kpi.critical_open') ?></th>
+                            <th><?= _e('vulnerabilities.kpi.sla_breached') ?></th>
+                            <th><?= _e('vulnerabilities.kpi.sla_compliance') ?></th>
+                            <th><?= _e('vulnerabilities.reports.mttr_label') ?></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <?php foreach (array_slice(array_reverse($trendPoints), 0, 10) as $pt): ?>
+                            <tr>
+                                <td class="text-mono"><?= e($pt->snapshotDate) ?></td>
+                                <td class="text-mono fw-bold"><?= (int) $pt->openTotal ?></td>
+                                <td class="text-mono"><?= (int) $pt->criticalOpen ?></td>
+                                <td class="text-mono"><?= (int) $pt->slaBreached ?></td>
+                                <td class="text-mono"><?= e(number_format($pt->slaCompliancePct, 1)) ?>%</td>
+                                <td class="text-mono"><?= $pt->mttrHours !== null ? e(number_format($pt->mttrHours, 1) . ' h') : '–' ?></td>
+                            </tr>
+                        <?php endforeach; ?>
+                    </tbody>
+                </table>
+            </div>
+        <?php endif; ?>
+    </div>
+</div>
+
+<div class="card mb-lg">
+    <div class="card-header flex-between">
+        <h3><?= svg_icon('code') ?> <?= _e('vulnerabilities.reports.vex_card_title') ?></h3>
+        <span class="badge badge-success"><?= _e('vulnerabilities.reports.vex_privacy_badge') ?></span>
+    </div>
+    <div class="card-body">
+        <div class="grid-two-col">
+            <form method="get" action="/vulnerabilities/reports/export.openvex.json" class="filter-bar">
+                <div class="form-group filter-field mb-0">
+                    <label for="ovex_from"><?= _e('vulnerabilities.reports.vex_from_label') ?></label>
+                    <input type="date" id="ovex_from" name="from" class="form-control form-control-sm">
+                </div>
+                <div class="form-group filter-field mb-0">
+                    <label class="checkbox-label">
+                        <input type="checkbox" name="anonymize" value="1">
+                        <?= _e('vulnerabilities.reports.vex_anonymize_label') ?>
+                    </label>
+                </div>
+                <div class="filter-actions">
+                    <button type="submit" class="btn btn-secondary btn-sm"><?= svg_icon('download') ?> <?= _e('vulnerabilities.reports.btn_export_openvex') ?></button>
+                </div>
+            </form>
+            <form method="get" action="/vulnerabilities/reports/export.csaf-vex.json" class="filter-bar">
+                <div class="form-group filter-field mb-0">
+                    <label for="cvex_from"><?= _e('vulnerabilities.reports.vex_from_label') ?></label>
+                    <input type="date" id="cvex_from" name="from" class="form-control form-control-sm">
+                </div>
+                <div class="form-group filter-field mb-0">
+                    <label class="checkbox-label">
+                        <input type="checkbox" name="anonymize" value="1">
+                        <?= _e('vulnerabilities.reports.vex_anonymize_label') ?>
+                    </label>
+                </div>
+                <div class="filter-actions">
+                    <button type="submit" class="btn btn-secondary btn-sm"><?= svg_icon('download') ?> <?= _e('vulnerabilities.reports.btn_export_csaf_vex') ?></button>
+                </div>
+            </form>
         </div>
     </div>
 </div>

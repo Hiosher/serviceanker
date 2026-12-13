@@ -235,7 +235,7 @@ $router->post('/cmdb/drifts/{id}/resolve', [SacmController::class, 'resolveDrift
 $router->get('/cmdb/health', [SacmController::class, 'health'], [AuthMiddleware::class, 'can:cmdb.policy_manage', 'module:cmdb']);
 $router->post('/cmdb/health/run', [SacmController::class, 'runHealthAudit'], [AuthMiddleware::class, 'can:cmdb.policy_manage', 'module:cmdb']);
 $router->get('/cmdb/{id}/topology', [SacmController::class, 'topology'], [AuthMiddleware::class, 'can:cmdb.topology_view', 'module:cmdb']);
-$router->post('/cmdb/changes/{id}/apply-attributes', [SacmController::class, 'applyChangeAttributes'], [AuthMiddleware::class, 'can:change.edit', 'module:change_management']);
+$router->post('/cmdb/changes/{id}/apply-attributes', [SacmController::class, 'applyChangeAttributes'], [AuthMiddleware::class, 'can:change.edit', 'module:change_management', 'module:cmdb']);
 
 // F-043 API: Topologie & Blast-Radius
 $router->get('/api/v1/cmdb/{id}/topology', [CiTopologyApiController::class, 'graph'], [AuthMiddleware::class, 'can:cmdb.topology_view', 'module:cmdb']);
@@ -733,6 +733,7 @@ $router->post('/api/app-procurement/{id}/gates/{gateId}/ai-prefill', [\App\Contr
 // ============================================================================
 $router->get('/vulnerabilities', [VulnerabilityController::class, 'index'], [AuthMiddleware::class, 'can:vulnerability.view,vulnerability.view_own_assets,vulnerability.view_all', 'module:vulnerability_management']);
 $router->post('/vulnerabilities/findings', [VulnerabilityController::class, 'createFinding'], [AuthMiddleware::class, 'can:vulnerability.manage', 'module:vulnerability_management']);
+$router->post('/vulnerabilities/findings/bulk', [VulnerabilityController::class, 'bulkFindingsAction'], [AuthMiddleware::class, 'can:vulnerability.manage', 'module:vulnerability_management']);
 $router->get('/vulnerabilities/findings/{id}', [VulnerabilityController::class, 'showFinding'], [AuthMiddleware::class, 'can:vulnerability.view,vulnerability.view_own_assets,vulnerability.view_all', 'module:vulnerability_management']);
 $router->post('/vulnerabilities/findings/{id}/status', [VulnerabilityController::class, 'updateFindingStatus'], [AuthMiddleware::class, 'can:vulnerability.manage', 'module:vulnerability_management']);
 $router->post('/vulnerabilities/findings/{id}/risk-override', [VulnerabilityController::class, 'overrideRisk'], [AuthMiddleware::class, 'can:vulnerability.manage,vulnerability.triage', 'module:vulnerability_management']);
@@ -754,6 +755,7 @@ $router->post('/vulnerabilities/triage/exclusions/{id}/delete', [VulnerabilityCo
 $router->get('/vulnerabilities/advisories', [VulnerabilityController::class, 'triageInbox'], [AuthMiddleware::class, 'can:vulnerability.view,vulnerability.triage,vulnerability.view_all', 'module:vulnerability_management']);
 $router->get('/vulnerabilities/advisories/{id}', [VulnerabilityController::class, 'showAdvisory'], [AuthMiddleware::class, 'can:vulnerability.view,vulnerability.triage,vulnerability.view_all', 'module:vulnerability_management']);
 $router->post('/vulnerabilities/advisories/{id}/triage', [VulnerabilityController::class, 'triageAdvisory'], [AuthMiddleware::class, 'can:vulnerability.triage', 'module:vulnerability_management']);
+$router->post('/vulnerabilities/advisories/{id}/create-new-ci-findings', [VulnerabilityController::class, 'createFindingsForNewCiMatches'], [AuthMiddleware::class, 'can:vulnerability.triage', 'module:vulnerability_management']);
 
 $router->get('/vulnerabilities/imports', [VulnerabilityController::class, 'imports'], [AuthMiddleware::class, 'can:vulnerability.view,vulnerability.manage,vulnerability.settings.manage', 'module:vulnerability_management']);
 $router->post('/vulnerabilities/imports/preview', [VulnerabilityController::class, 'previewImport'], [AuthMiddleware::class, 'can:vulnerability.manage,vulnerability.settings.manage', 'module:vulnerability_management']);
@@ -770,6 +772,8 @@ $router->post('/vulnerabilities/campaigns/{id}/create-change', [VulnerabilityCon
 $router->get('/vulnerabilities/reports', [VulnerabilityController::class, 'reports'], [AuthMiddleware::class, 'can:vulnerability.report,vulnerability.view,vulnerability.view_all', 'module:vulnerability_management']);
 $router->get('/vulnerabilities/reports/export.csv', [VulnerabilityController::class, 'exportCsv'], [AuthMiddleware::class, 'can:vulnerability.report', 'module:vulnerability_management']);
 $router->get('/vulnerabilities/reports/export.pdf', [VulnerabilityController::class, 'exportPdf'], [AuthMiddleware::class, 'can:vulnerability.report', 'module:vulnerability_management']);
+$router->get('/vulnerabilities/reports/export.openvex.json', [VulnerabilityController::class, 'exportOpenVex'], [AuthMiddleware::class, 'can:vulnerability.report', 'module:vulnerability_management']);
+$router->get('/vulnerabilities/reports/export.csaf-vex.json', [VulnerabilityController::class, 'exportCsafVex'], [AuthMiddleware::class, 'can:vulnerability.report', 'module:vulnerability_management']);
 
 // Admin-Hub Schwachstellenmanagement (SLA, Feeds, Watchlists, Scanner, Automation)
 $router->get('/admin/vulnerabilities', [VulnerabilityAdminController::class, 'index'], [AuthMiddleware::class, 'can:vulnerability.settings.manage', 'module:vulnerability_management']);
@@ -789,12 +793,15 @@ $router->post('/admin/vulnerabilities/scanners/{id}/rotate-key', [VulnerabilityA
 $router->post('/admin/vulnerabilities/scanners/{id}/delete', [VulnerabilityAdminController::class, 'deleteScanner'], [AuthMiddleware::class, 'can:vulnerability.settings.manage', 'module:vulnerability_management']);
 $router->post('/admin/vulnerabilities/automation', [VulnerabilityAdminController::class, 'saveAutomationRule'], [AuthMiddleware::class, 'can:vulnerability.settings.manage', 'module:vulnerability_management']);
 $router->post('/admin/vulnerabilities/automation/{id}/delete', [VulnerabilityAdminController::class, 'deleteAutomationRule'], [AuthMiddleware::class, 'can:vulnerability.settings.manage', 'module:vulnerability_management']);
+$router->post('/admin/vulnerabilities/mitigations', [VulnerabilityAdminController::class, 'saveMitigationTemplate'], [AuthMiddleware::class, 'can:vulnerability.settings.manage', 'module:vulnerability_management']);
+$router->post('/admin/vulnerabilities/mitigations/{id}/delete', [VulnerabilityAdminController::class, 'deleteMitigationTemplate'], [AuthMiddleware::class, 'can:vulnerability.settings.manage', 'module:vulnerability_management']);
 
-// Zustandslose REST-APIs für Scanner-Push & CI/CD-SBOM sowie authentifizierte KI-Entwürfe
+// Zustandslose REST-APIs für Scanner-Push & CI/CD-SBOM sowie authentifizierte KI-Entwürfe & Watchlist-Trockenlauf
 $router->post('/api/v1/vulnerabilities/ingest', [VulnerabilityApiController::class, 'ingestPush']);
 $router->post('/api/v1/cmdb/cis/{id}/sbom', [VulnerabilityApiController::class, 'uploadCiSbom']);
 $router->post('/api/vulnerabilities/advisories/{id}/ai-summary', [VulnerabilityApiController::class, 'aiAdvisorySummary'], [AuthMiddleware::class, 'can:vulnerability.triage', 'module:vulnerability_management', 'module:ai_assistant']);
 $router->post('/api/vulnerabilities/advisories/{id}/ai-triage-draft', [VulnerabilityApiController::class, 'aiTriageDraft'], [AuthMiddleware::class, 'can:vulnerability.triage', 'module:vulnerability_management', 'module:ai_assistant']);
+$router->post('/api/admin/vulnerabilities/watchlists/preview', [VulnerabilityApiController::class, 'previewWatchlist'], [AuthMiddleware::class, 'can:vulnerability.settings.manage', 'module:vulnerability_management']);
 
 
 

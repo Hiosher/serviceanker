@@ -419,9 +419,12 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── AdvisoryProductGroupDto.php
 │   │   │   ├── AdvisoryTriageFilterDto.php
 │   │   │   ├── AdvisoryVendorGroupDto.php
+│   │   │   ├── BulkFindingsActionDto.php
+│   │   │   ├── BulkFindingsResultDto.php
 │   │   │   ├── BulkTriageAdvisoriesDto.php
 │   │   │   ├── BulkTriageResultDto.php
 │   │   │   ├── CiSoftwareComponentDto.php
+│   │   │   ├── CreateFindingsForNewMatchesDto.php
 │   │   │   ├── CreateVulnerabilityAdvisoryDto.php
 │   │   │   ├── CreateVulnerabilityCampaignDto.php
 │   │   │   ├── CreateVulnerabilityFindingDto.php
@@ -438,15 +441,21 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── SaveVulnerabilityAutomationRuleDto.php
 │   │   │   ├── SaveVulnerabilityExclusionRuleDto.php
 │   │   │   ├── SaveVulnerabilityFeedSourceDto.php
+│   │   │   ├── SaveVulnerabilityMitigationTemplateDto.php
 │   │   │   ├── SaveVulnerabilitySlaPolicyDto.php
 │   │   │   ├── SaveVulnerabilityWatchlistDto.php
 │   │   │   ├── SbomImportResultDto.php
 │   │   │   ├── ScanIngestSummaryDto.php
 │   │   │   ├── TriageAdvisoryDto.php
+│   │   │   ├── VexExportDocumentDto.php
+│   │   │   ├── VexExportOptionsDto.php
 │   │   │   ├── VulnerabilityAiDraftDto.php
 │   │   │   ├── VulnerabilityDashboardKpiDto.php
 │   │   │   ├── VulnerabilityFindingFilterDto.php
-│   │   │   └── VulnerabilityRiskAssessmentDto.php
+│   │   │   ├── VulnerabilityRiskAssessmentDto.php
+│   │   │   ├── VulnerabilityTrendPointDto.php
+│   │   │   ├── WatchlistPreviewResultDto.php
+│   │   │   └── WatchlistSuggestionDto.php
 │   │   └── WorkflowStepDefinitionDto.php
 │   ├── Enums/                              # PHP 8.2+ Native Backed Enums (Domänenzustände)
 │   │   ├── AdvisoryMatchType.php
@@ -744,6 +753,8 @@ serviceanker/                       # Repository-Root
 │   │   ├── VulnerabilityFinding.php
 │   │   ├── VulnerabilityFindingSource.php
 │   │   ├── VulnerabilityItsmLink.php
+│   │   ├── VulnerabilityMetricSnapshot.php
+│   │   ├── VulnerabilityMitigationTemplate.php
 │   │   ├── VulnerabilityScannerConnector.php
 │   │   ├── VulnerabilityScanRun.php
 │   │   ├── VulnerabilitySlaPolicy.php
@@ -831,6 +842,8 @@ serviceanker/                       # Repository-Root
 │   │   ├── VulnerabilityExclusionRuleRepository.php
 │   │   ├── VulnerabilityFeedRepository.php
 │   │   ├── VulnerabilityFindingRepository.php
+│   │   ├── VulnerabilityMetricSnapshotRepository.php
+│   │   ├── VulnerabilityMitigationTemplateRepository.php
 │   │   ├── VulnerabilityScannerRepository.php
 │   │   ├── VulnerabilitySlaPolicyRepository.php
 │   │   ├── WebhookRepository.php
@@ -985,6 +998,8 @@ serviceanker/                       # Repository-Root
 │       ├── VulnerabilityExclusionService.php
 │       ├── VulnerabilityFeedSyncService.php
 │       ├── VulnerabilityItsmBridgeService.php
+│       ├── VulnerabilityMitigationTemplateService.php
+│       ├── VulnerabilityNotificationService.php
 │       ├── VulnerabilityPdfReportService.php
 │       ├── VulnerabilityReportingService.php
 │       ├── VulnerabilityRiskScoringService.php
@@ -992,6 +1007,7 @@ serviceanker/                       # Repository-Root
 │       ├── VulnerabilityService.php
 │       ├── VulnerabilitySlaService.php
 │       ├── VulnerabilityTriageService.php
+│       ├── VulnerabilityVexExportService.php
 │       └── WebhookQueueService.php
 ├── bin/                                    # Wartungs-, Test- & Dokumentationsskripte
 │   ├── generate_db_grants.php
@@ -1116,6 +1132,8 @@ serviceanker/                       # Repository-Root
 │   │   ├── 080_create_vulnerability_campaigns_and_automation.sql
 │   │   ├── 081_create_vulnerability_exclusion_rules.sql
 │   │   ├── 082_create_vulnerability_correlation_runs.sql
+│   │   ├── 083_create_vulnerability_mitigation_templates_and_renewals.sql
+│   │   ├── 084_create_vulnerability_metric_snapshots.sql
 │   │   ├── mysql/
 │   │   │   ├── 001_init_core_rbac_audit.sql
 │   │   │   ├── 002_create_tickets_and_comments.sql
@@ -1197,7 +1215,9 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── 079_create_vulnerability_scanner_connectors.sql
 │   │   │   ├── 080_create_vulnerability_campaigns_and_automation.sql
 │   │   │   ├── 081_create_vulnerability_exclusion_rules.sql
-│   │   │   └── 082_create_vulnerability_correlation_runs.sql
+│   │   │   ├── 082_create_vulnerability_correlation_runs.sql
+│   │   │   ├── 083_create_vulnerability_mitigation_templates_and_renewals.sql
+│   │   │   └── 084_create_vulnerability_metric_snapshots.sql
 │   │   ├── pgsql/
 │   │   │   ├── 001_init_core_rbac_audit.sql
 │   │   │   ├── 002_create_tickets_and_comments.sql
@@ -1279,7 +1299,9 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── 079_create_vulnerability_scanner_connectors.sql
 │   │   │   ├── 080_create_vulnerability_campaigns_and_automation.sql
 │   │   │   ├── 081_create_vulnerability_exclusion_rules.sql
-│   │   │   └── 082_create_vulnerability_correlation_runs.sql
+│   │   │   ├── 082_create_vulnerability_correlation_runs.sql
+│   │   │   ├── 083_create_vulnerability_mitigation_templates_and_renewals.sql
+│   │   │   └── 084_create_vulnerability_metric_snapshots.sql
 │   │   └── sqlsrv/
 │   │       ├── 001_init_core_rbac_audit.sql
 │   │       ├── 002_create_tickets_and_comments.sql
@@ -1361,7 +1383,9 @@ serviceanker/                       # Repository-Root
 │   │       ├── 079_create_vulnerability_scanner_connectors.sql
 │   │       ├── 080_create_vulnerability_campaigns_and_automation.sql
 │   │       ├── 081_create_vulnerability_exclusion_rules.sql
-│   │       └── 082_create_vulnerability_correlation_runs.sql
+│   │       ├── 082_create_vulnerability_correlation_runs.sql
+│   │       ├── 083_create_vulnerability_mitigation_templates_and_renewals.sql
+│   │       └── 084_create_vulnerability_metric_snapshots.sql
 │   └── seeds/                              # Initiale Stammdaten & Entwicklungs-Testdaten
 │       ├── .gitkeep
 │       ├── DatabaseSeeder.php
@@ -1516,6 +1540,10 @@ serviceanker/                       # Repository-Root
 │   │   ├── 084-vulnerability-itsm-closed-loop-reporting-and-ai.md
 │   │   ├── 085-advisory-bulk-triage-and-exclusion-governance.md
 │   │   ├── 086-vulnerability-inventory-recorrelation-and-reopening.md
+│   │   ├── 087-vulnerability-notifications-finding-bulk-and-ci-followup.md
+│   │   ├── 088-watchlist-dry-run-suggestions-and-exception-renewals.md
+│   │   ├── 089-vulnerability-risk-trends-and-vex-export.md
+│   │   ├── 090-vulnerability-cmdb-change-integration-hardening.md
 │   │   └── _template.md
 │   ├── FolderTree.md                       # Automatisierte Projekt- und Verzeichnisstruktur
 │   ├── gui_guidelines.md                   # GUI Design- & Gestaltungsrichtlinien
@@ -1806,12 +1834,16 @@ serviceanker/                       # Repository-Root
 │       ├── UserRoleManagementTest.php
 │       ├── ViewTimezoneFormatTest.php
 │       ├── VulnerabilityBulkTriageAndExclusionsTest.php
+│       ├── VulnerabilityCmdbChangeIntegrationTest.php
 │       ├── VulnerabilityCoreAndGovernanceTest.php
 │       ├── VulnerabilityInventoryRecorrelationTest.php
 │       ├── VulnerabilityItsmReportingAndAiTest.php
+│       ├── VulnerabilityNotificationsAndBulkFindingsTest.php
 │       ├── VulnerabilityPublicFeedsAndTriageTest.php
 │       ├── VulnerabilityScannersAndLifecycleTest.php
 │       ├── VulnerabilityTestHarness.php
+│       ├── VulnerabilityTrendsAndVexExportTest.php
+│       ├── VulnerabilityWatchlistPreviewAndRenewalsTest.php
 │       └── WebhookEventAutomationTest.php
 ├── THIRD_PARTY_NOTICES.md                  # Drittanbieter-Attribution (SVG-Icons) & Hinweise zu optionalen Komponenten
 ├── VERSION                                 # Zentrale SemVer-Projektversion (Single Source of Truth für App & Dokumentation)

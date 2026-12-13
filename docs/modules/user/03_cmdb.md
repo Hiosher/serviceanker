@@ -80,7 +80,8 @@ Anhand dieses Graphen berechnet der `SacmController` bei Störungen oder geplant
 ## 4. Modul-Integrationen, SLAs & Benachrichtigungen
 
 * **Ticketing (`01_ticketing`):** In Vorlagen können CMDB-Auswahlfelder (`cmdb_ci`) eingebunden werden. Bei Auswahl eines Assets im Ticket übernimmt ServiceAnker automatisch hinterlegte Attribute (z. B. Applikationsverantwortlicher als Genehmiger).
-* **Change Management (`02_change_management`):** Changes prüfen Kollisionen anhand der CI-Abhängigkeiten und aktualisieren nach erfolgreichem Rollout automatisch die CI-Attribute und Baselines.
+* **Change Management (`02_change_management`):** Verknüpfte Changes (`CHG#`) werden direkt in der CI-Detailansicht (`/cmdb/{id}`) angezeigt (unter Wahrung von Berechtigungen und vertraulichen Service-Centern). Zudem prüfen Changes Kollisionen anhand der CI-Abhängigkeiten und aktualisieren nach erfolgreichem Rollout automatisch die CI-Attribute und Baselines.
+* **Schwachstellenmanagement (`16_vulnerability_management`):** Beim Anlegen, Bearbeiten oder Ändern des Status eines CIs (z. B. Außerbetriebnahme) prüft ServiceAnker das Asset automatisch gegen bekannte Schwachstellen-Advisories und bereinigt veraltete Zuordnungen. Änderungen an Schutzbedarf oder Netzexposition bewerten alle offenen Schwachstellen-Findings des Systems sofort neu (Risiko-Score und Behebungs-SLA).
 * **Vertrags- & Lizenzmanagement (`12_contract_and_license_management`):** CIs sind direkt mit Wartungs-/Leasingverträgen und Software-Lizenzinstallationen gekoppelt. Bei Ausmusterung (`retired`) eines Speichermediums wird der DIN-66399-Nachweis direkt am CI hinterlegt.
 * **Anwendungsbeschaffung (`13_app_procurement`):** Bereits beim Beschaffungsantrag prüft das System auf ähnliche CIs in der CMDB (Duplikatschutz) und legt beim Go-Live per 1-Klick-Transition automatisch das produktive Applikations-CI an.
 

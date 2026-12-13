@@ -17,6 +17,9 @@ $isContractModuleActive = $isContractModuleActive ?? false;
 $linkedContracts = $linkedContracts ?? [];
 $assignedLicenses = $assignedLicenses ?? [];
 $disposal = $disposal ?? null;
+$isChangeModuleActive = $isChangeModuleActive ?? false;
+$canViewChanges = $canViewChanges ?? false;
+$linkedChanges = $linkedChanges ?? [];
 $isVulnModuleActive = $isVulnModuleActive ?? false;
 $canManageSbom = $canManageSbom ?? false;
 $canViewVulnerabilities = $canViewVulnerabilities ?? false;
@@ -384,6 +387,55 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
                 </table>
             </div>
             <?php endif; ?>
+        </div>
+    </div>
+<?php endif; ?>
+
+<?php if (!empty($canViewChanges)): ?>
+    <div class="card mb-lg" id="ci-linked-changes">
+        <div class="card-header flex-between">
+            <h3><?= svg_icon('git-branch') ?> <?= _e('cmdb.show.linked_changes_title', ['count' => count($linkedChanges)]) ?></h3>
+            <div class="action-group">
+                <a href="/changes" class="btn btn-outline btn-xs"><?= _e('cmdb.show.btn_all_changes') ?></a>
+            </div>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-hover mb-0">
+                <thead>
+                    <tr>
+                        <th><?= _e('cmdb.show.change_col_number') ?></th>
+                        <th><?= _e('cmdb.show.change_col_title') ?></th>
+                        <th><?= _e('cmdb.show.change_col_category') ?></th>
+                        <th><?= _e('cmdb.show.change_col_phase') ?></th>
+                        <th><?= _e('cmdb.show.change_col_window') ?></th>
+                        <th><?= _e('cmdb.show.change_col_outcome') ?></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php if (empty($linkedChanges)): ?>
+                        <tr><td colspan="6" class="empty-cell"><?= _e('cmdb.show.linked_changes_empty') ?></td></tr>
+                    <?php else: ?>
+                        <?php foreach ($linkedChanges as $chg): ?>
+                            <tr>
+                                <td><a href="/changes/<?= (int) $chg->id ?>" class="text-mono fw-bold"><?= e($chg->changeNumber) ?></a></td>
+                                <td><a href="/changes/<?= (int) $chg->id ?>"><?= e($chg->title) ?></a></td>
+                                <td><span class="badge <?= e($chg->changeCategory->badgeClass()) ?>"><?= e($chg->changeCategory->label()) ?></span></td>
+                                <td><span class="badge <?= e($chg->changePhase->badgeClass()) ?>"><?= e($chg->changePhase->label()) ?></span></td>
+                                <td class="small">
+                                    <?= e(format_datetime($chg->plannedStartAt)) ?> – <?= e(format_datetime($chg->plannedEndAt)) ?>
+                                </td>
+                                <td>
+                                    <?php if ($chg->outcome !== null): ?>
+                                        <span class="badge <?= e($chg->outcome->badgeClass()) ?>"><?= e($chg->outcome->label()) ?></span>
+                                    <?php else: ?>
+                                        <span class="text-muted small">–</span>
+                                    <?php endif; ?>
+                                </td>
+                            </tr>
+                        <?php endforeach; ?>
+                    <?php endif; ?>
+                </tbody>
+            </table>
         </div>
     </div>
 <?php endif; ?>

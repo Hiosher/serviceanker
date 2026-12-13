@@ -25,11 +25,15 @@ use App\Enums\SoftwareComponentSource;
 use App\Enums\SystemModule;
 use App\Exceptions\NotFoundException;
 use App\Exceptions\ValidationException;
+use App\Repositories\ChangeManagementRepository;
 use App\Repositories\CiSoftwareComponentRepository;
 use App\Repositories\CmdbRepository;
 use App\Repositories\ServiceCenterRepository;
 use App\Repositories\SoftwareLicenseRepository;
+use App\Repositories\VulnerabilityAdvisoryRepository;
+use App\Repositories\VulnerabilityCampaignRepository;
 use App\Repositories\VulnerabilityFindingRepository;
+use App\Repositories\VulnerabilitySlaPolicyRepository;
 use App\Services\AssetDisposalService;
 use App\Services\AssetLabelService;
 use App\Services\AuditLoggerService;
@@ -38,6 +42,8 @@ use App\Services\ContractService;
 use App\Services\ModuleManagementService;
 use App\Services\SbomImportService;
 use App\Services\VulnerabilityAccessService;
+use App\Services\VulnerabilityRiskScoringService;
+use App\Services\VulnerabilityService;
 use DateTimeImmutable;
 use Throwable;
 
@@ -136,6 +142,29 @@ final readonly class CmdbController
         $dispService = $this->disposalService ?? new AssetDisposalService();
         $disposal = $dispService->getDisposalForCi($id);
 
+        $isChangeModuleActive = $modService->isEnabled(SystemModule::CHANGE_MANAGEMENT);
+        $canViewAllChanges = $isGlobalPrivileged
+            || Session::hasPermission('change.view')
+            || Session::hasPermission('change.edit')
+            || Session::hasPermission('change.manage');
+        $canViewChanges = $isChangeModuleActive && ($canViewAllChanges || Session::hasPermission('change.create'));
+        $linkedChanges = [];
+        if ($canViewChanges) {
+            try {
+                $pdo = Database::getConnection();
+                $changeAllowedSc = $this->resolveChangeVisibilityScope($viewerUserId, $roleSlug);
+                $linkedChanges = (new ChangeManagementRepository($pdo))->findChangesForCi(
+                    ciId:                    $id,
+                    limit:                   15,
+                    allowedServiceCenterIds: $changeAllowedSc,
+                    viewerUserId:            $viewerUserId,
+                    onlyRequester:           !$canViewAllChanges
+                );
+            } catch (Throwable) {
+                $linkedChanges = [];
+            }
+        }
+
         $isVulnModuleActive = $modService->isEnabled(SystemModule::VULNERABILITY_MANAGEMENT);
         $canManageSbom = $roleSlug !== 'revisor' && (Session::hasPermission('cmdb.sbom.manage') || Session::hasPermission('cmdb.manage'));
         $canViewVulnerabilities = $isVulnModuleActive && (
@@ -183,6 +212,9 @@ final readonly class CmdbController
             'linkedContracts'        => $linkedContracts,
             'assignedLicenses'       => $assignedLicenses,
             'disposal'               => $disposal,
+            'isChangeModuleActive'   => $isChangeModuleActive,
+            'canViewChanges'         => $canViewChanges,
+            'linkedChanges'          => $linkedChanges,
             'isVulnModuleActive'     => $isVulnModuleActive,
             'canManageSbom'          => $canManageSbom,
             'canViewVulnerabilities' => $canViewVulnerabilities,
@@ -239,8 +271,12 @@ final readonly class CmdbController
         try {
             $crit = CiSecurityCriticality::tryFrom((string) $request->input('security_criticality', 'normal')) ?? CiSecurityCriticality::NORMAL;
             $exp = CiNetworkExposure::tryFrom((string) $request->input('network_exposure', 'internal')) ?? CiNetworkExposure::INTERNAL;
-            $this->createSbomService()->updateSecurityClassification($ciId, $crit, $exp, $actorId);
-            Session::flash('success', Translator::trans('cmdb.messages.security_classification_saved'));
+            $recalculated = $this->createSbomService()->updateSecurityClassification($ciId, $crit, $exp, $actorId);
+            $msg = Translator::trans('cmdb.messages.security_classification_saved');
+            if ($recalculated > 0) {
+                $msg .= ' ' . Translator::trans('cmdb.messages.security_classification_recalculated', ['count' => $recalculated]);
+            }
+            Session::flash('success', $msg);
         } catch (Throwable $e) {
             Session::flash('error', $e->getMessage());
         }
@@ -297,7 +333,7 @@ final readonly class CmdbController
             $purl = trim((string) $request->input('purl', '')) ?: null;
             $eco = $purl !== null ? SbomImportService::extractEcosystemFromPurl($purl) : (trim((string) $request->input('ecosystem', '')) ?: null);
 
-            $this->createSbomService()->addManualComponent(new CiSoftwareComponentDto(
+            $saved = $this->createSbomService()->addManualComponentWithRecorrelation(new CiSoftwareComponentDto(
                 ciId:       $ciId,
                 product:    $product,
                 vendor:     $vendor,
@@ -307,7 +343,19 @@ final readonly class CmdbController
                 ecosystem:  $eco,
                 sourceType: SoftwareComponentSource::MANUAL,
             ), $actorId);
-            Session::flash('success', Translator::trans('cmdb.messages.component_saved'));
+            $msg = Translator::trans('cmdb.messages.component_saved');
+            $rec = $saved['recorrelation'];
+            if ($rec !== null && ($rec->matchesCreated > 0 || $rec->advisoriesReopened > 0 || $rec->staleMatchesRemoved > 0)) {
+                $msg .= ' ' . Translator::trans('vulnerabilities.messages.recorrelate_completed', [
+                    'scanned'   => $rec->advisoriesScanned,
+                    'matches'   => $rec->matchesCreated,
+                    'stale'     => $rec->staleMatchesRemoved,
+                    'reopened'  => $rec->advisoriesReopened,
+                    'affected'  => $rec->affectedNewMatches,
+                    'conflicts' => $rec->exclusionConflictsFlagged,
+                ]);
+            }
+            Session::flash('success', $msg);
         } catch (Throwable $e) {
             Session::flash('error', $e->getMessage());
         }
@@ -319,8 +367,19 @@ final readonly class CmdbController
         $ciId = (int) $id;
         $actorId = (int) Session::get('user_id', 0);
         try {
-            $this->createSbomService()->deleteComponent($ciId, (int) $componentId, $actorId);
-            Session::flash('success', Translator::trans('cmdb.messages.component_deleted'));
+            $rec = $this->createSbomService()->deleteComponentWithRecorrelation($ciId, (int) $componentId, $actorId);
+            $msg = Translator::trans('cmdb.messages.component_deleted');
+            if ($rec !== null && $rec->staleMatchesRemoved > 0) {
+                $msg .= ' ' . Translator::trans('vulnerabilities.messages.recorrelate_completed', [
+                    'scanned'   => $rec->advisoriesScanned,
+                    'matches'   => $rec->matchesCreated,
+                    'stale'     => $rec->staleMatchesRemoved,
+                    'reopened'  => $rec->advisoriesReopened,
+                    'affected'  => $rec->affectedNewMatches,
+                    'conflicts' => $rec->exclusionConflictsFlagged,
+                ]);
+            }
+            Session::flash('success', $msg);
         } catch (Throwable $e) {
             Session::flash('error', $e->getMessage());
         }
@@ -341,6 +400,19 @@ final readonly class CmdbController
             $auditRepo,
             $pdo
         );
+        $scRepo = new \App\Repositories\ServiceCenterRepository($pdo);
+        $emailTplSvc = new \App\Services\EmailTemplateService(
+            new \App\Repositories\EmailTemplateRepository($pdo),
+            $auditLogger,
+            $clock
+        );
+        $vulnNotifSvc = new \App\Services\VulnerabilityNotificationService(
+            $pdo,
+            $clock,
+            $emailTplSvc,
+            $notifSvc,
+            $scRepo
+        );
         $corrSvc = new \App\Services\VulnerabilityCorrelationService(
             pdo:                           $pdo,
             advisoryRepository:            new \App\Repositories\VulnerabilityAdvisoryRepository($pdo),
@@ -352,6 +424,27 @@ final readonly class CmdbController
             exclusionRuleRepository:       new \App\Repositories\VulnerabilityExclusionRuleRepository($pdo),
             auditLogger:                   $auditLogger,
             notificationPreferenceService: $notifSvc,
+            notificationService:           $vulnNotifSvc,
+        );
+
+        $modService = $this->moduleService ?? new ModuleManagementService();
+        $advRepo = new VulnerabilityAdvisoryRepository($pdo);
+        $findingRepo = new VulnerabilityFindingRepository($pdo);
+        $slaRepo = new VulnerabilitySlaPolicyRepository($pdo);
+        $campRepo = new VulnerabilityCampaignRepository($pdo);
+        $accessSvc = new VulnerabilityAccessService($scRepo, $cmdbRepo);
+        $vulnSvc = new VulnerabilityService(
+            pdo:                 $pdo,
+            advisoryRepository:  $advRepo,
+            findingRepository:   $findingRepo,
+            slaPolicyRepository: $slaRepo,
+            cmdbRepository:      $cmdbRepo,
+            riskScoringService:  new VulnerabilityRiskScoringService(),
+            auditLogger:         $auditLogger,
+            clock:               $clock,
+            accessService:       $accessSvc,
+            campaignRepository:  $campRepo,
+            notificationService: $vulnNotifSvc,
         );
 
         return new SbomImportService(
@@ -361,6 +454,8 @@ final readonly class CmdbController
             $auditLogger,
             $clock,
             $corrSvc,
+            $vulnSvc,
+            $modService,
         );
     }
 
@@ -437,8 +532,11 @@ final readonly class CmdbController
                 accessManagerPositionId:  $amPosId,
             );
 
-            $ci = $this->cmdbService->createCi($dto, $userId);
-            Session::flash('success', Translator::trans('cmdb.messages.ci_created', ['ci_number' => $ci->ciNumber]));
+            $createdRes = $this->cmdbService->createCiWithRecorrelation($dto, $userId);
+            $ci = $createdRes['ci'];
+            $msg = Translator::trans('cmdb.messages.ci_created', ['ci_number' => $ci->ciNumber]);
+            $msg .= $this->formatRecorrelationSuffix($createdRes['recorrelation']);
+            Session::flash('success', $msg);
             Response::redirect("/cmdb/{$ci->id}");
         } catch (ValidationException $e) {
             Session::flash('error', $e->getMessage());
@@ -496,8 +594,10 @@ final readonly class CmdbController
                 accessManagerPositionId:   $amPosId,
             );
 
-            $this->cmdbService->updateCi($dto, $userId);
-            Session::flash('success', Translator::trans('cmdb.messages.ci_updated', ['ci_number' => $dto->ciNumber]));
+            $updatedRes = $this->cmdbService->updateCiWithRecorrelation($dto, $userId);
+            $msg = Translator::trans('cmdb.messages.ci_updated', ['ci_number' => $dto->ciNumber]);
+            $msg .= $this->formatRecorrelationSuffix($updatedRes['recorrelation']);
+            Session::flash('success', $msg);
         } catch (NotFoundException|ValidationException $e) {
             Session::flash('error', $e->getMessage());
         } catch (\Throwable $e) {
@@ -523,13 +623,15 @@ final readonly class CmdbController
         }
 
         try {
-            $this->cmdbService->updateCiStatus(new UpdateConfigurationItemStatusDto(
+            $rec = $this->cmdbService->updateCiStatusWithRecorrelation(new UpdateConfigurationItemStatusDto(
                 ciId:   $ciId,
                 status: $status,
                 reason: $reason !== '' ? $reason : null,
                 userId: $userId,
             ));
-            Session::flash('success', Translator::trans('cmdb.messages.ci_status_updated'));
+            $msg = Translator::trans('cmdb.messages.ci_status_updated');
+            $msg .= $this->formatRecorrelationSuffix($rec);
+            Session::flash('success', $msg);
         } catch (NotFoundException|ValidationException $e) {
             Session::flash('error', $e->getMessage());
         }
@@ -762,5 +864,52 @@ final readonly class CmdbController
         } catch (Throwable) {
             return [[], null, $userId];
         }
+    }
+
+    /**
+     * Ermittelt die sichtbaren Service-Center-IDs für Change-Listen am CI (fail-closed, F-090).
+     *
+     * @return list<int>|null
+     */
+    private function resolveChangeVisibilityScope(int $userId, string $roleSlug): ?array
+    {
+        if (in_array($roleSlug, ['admin', 'revisor'], true) || Session::hasPermission('service_center.view_all')) {
+            return null;
+        }
+        try {
+            $scRepo = new ServiceCenterRepository(Database::getConnection());
+            $visible = [];
+            foreach ($scRepo->findAllActive() as $sc) {
+                if (!$sc->isConfidential) {
+                    $visible[(int) $sc->id] = true;
+                }
+            }
+            if ($userId > 0) {
+                foreach ($scRepo->findCentersForUser($userId) as $sc) {
+                    $visible[(int) $sc->id] = true;
+                }
+            }
+            return array_values(array_map('intval', array_keys($visible)));
+        } catch (Throwable) {
+            return [];
+        }
+    }
+
+    private function formatRecorrelationSuffix(?\App\DTOs\Vulnerability\RecorrelationResultDto $rec): string
+    {
+        if ($rec === null) {
+            return '';
+        }
+        if ($rec->matchesCreated <= 0 && $rec->advisoriesReopened <= 0 && $rec->staleMatchesRemoved <= 0) {
+            return '';
+        }
+        return ' ' . Translator::trans('vulnerabilities.messages.recorrelate_completed', [
+            'scanned'   => $rec->advisoriesScanned,
+            'matches'   => $rec->matchesCreated,
+            'stale'     => $rec->staleMatchesRemoved,
+            'reopened'  => $rec->advisoriesReopened,
+            'affected'  => $rec->affectedNewMatches,
+            'conflicts' => $rec->exclusionConflictsFlagged,
+        ]);
     }
 }

@@ -953,5 +953,13 @@ return [
         'bulk_target_summary'             => 'Target group: {target} ({count} advisories in current filter)',
         'bulk_match_skip_warning'         => 'Fail-safe notice: {count} advisories in this group have CMDB/SBOM/SAM or watchlist matches and will be skipped automatically when marking Not Affected.',
         'bulk_default_rationale'          => 'Product/vendor ({target}) is not deployed in our environment according to current inventory.',
+        'findings_bulk_modal_summary'     => 'This action will be applied to {count} selected findings.',
+        'watchlist_suggestion_adopted'    => 'Suggestion copied into the watchlist form. You can now run "Test Matches".',
+        'watchlist_preview_loading'       => 'Evaluating existing advisories in read-only dry-run...',
+        'watchlist_preview_summary'       => 'Dry-run: {total} matches across {scanned} advisories (Pending: {pending}, Would reopen: {reopen}, Already affected: {affected}).',
+        'watchlist_preview_conflicts'     => 'Warning – conflicts with active exclusion rules: {rules}. Saving will pause those rules for review.',
+        'watchlist_preview_empty'         => 'No existing advisories currently match this pattern.',
+        'watchlist_preview_error'         => 'Dry-run could not be executed.',
+        'exception_renewal_banner'        => 'Renewal request for existing exception #{id}: The current exception remains active until dual-control approval.',
     ],
 ];

@@ -953,5 +953,13 @@ return [
         'bulk_target_summary'             => 'Zielgruppe: {target} ({count} Advisories im aktuellen Filter)',
         'bulk_match_skip_warning'         => 'Hinweis (Fail-Safe): {count} Advisories in dieser Gruppe haben CMDB-/SBOM-/SAM- oder Watchlist-Treffer und werden bei „Nicht betroffen“ automatisch übersprungen.',
         'bulk_default_rationale'          => 'Produkt/Hersteller ({target}) ist laut aktuellem Bestand nicht im Einsatz.',
+        'findings_bulk_modal_summary'     => 'Die Aktion wird auf {count} ausgewählte Findings angewendet.',
+        'watchlist_suggestion_adopted'    => 'Vorschlag in das Watchlist-Formular übernommen. Du kannst jetzt „Treffer testen“ ausführen.',
+        'watchlist_preview_loading'       => 'Prüfe bestehende Advisories im Trockenlauf...',
+        'watchlist_preview_summary'       => 'Trockenlauf: {total} Treffer in {scanned} Advisories (Offen: {pending}, Würden wiedereröffnet: {reopen}, Bereits betroffen: {affected}).',
+        'watchlist_preview_conflicts'     => 'Achtung – Konflikt mit aktiven Ausschlussregeln: {rules}. Beim Speichern werden diese Regeln zur Prüfung pausiert.',
+        'watchlist_preview_empty'         => 'Keine bestehenden Advisories passen aktuell auf dieses Suchmuster.',
+        'watchlist_preview_error'         => 'Trockenlauf konnte nicht ausgeführt werden.',
+        'exception_renewal_banner'        => 'Verlängerungsantrag für bestehende Ausnahme #{id}: Die bisherige Ausnahme bleibt bis zur 4-Augen-Freigabe aktiv.',
     ],
 ];

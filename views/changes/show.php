@@ -22,11 +22,21 @@ use App\Enums\UserRole;
  * @var list<\App\Models\ChangeEmail> $emails
  * @var bool $ticketingEnabled
  * @var list<array{id: int, ticket_number: string, title: string, status: string, type: string}> $linkedTickets
+ * @var bool|null $isCmdbEnabled
+ * @var bool|null $isVulnEnabled
+ * @var bool|null $canViewVulnerabilities
+ * @var list<\App\Models\VulnerabilityFinding>|null $linkedVulnerabilities
+ * @var list<\App\Models\VulnerabilityCampaign>|null $linkedVulnerabilityCampaigns
  * @var list<\App\Models\CiChangeAttribute> $plannedCiAttributes
  * @var list<\App\Models\AuditLog> $auditLogs
  * @var list<\App\Models\User> $agents
  * @var list<ChangeOutcome> $outcomes
  */
+$isCmdbEnabled = $isCmdbEnabled ?? true;
+$isVulnEnabled = $isVulnEnabled ?? false;
+$canViewVulnerabilities = $canViewVulnerabilities ?? false;
+$linkedVulnerabilities = $linkedVulnerabilities ?? [];
+$linkedVulnerabilityCampaigns = $linkedVulnerabilityCampaigns ?? [];
 ?>
 <div class="page-toolbar">
     <div class="page-toolbar-left action-group">
@@ -393,7 +403,11 @@ use App\Enums\UserRole;
                     <?php foreach ($linkedAssets as $asset): ?>
                         <?php $assetStatus = CiStatus::tryFrom((string) $asset['status']); ?>
                         <li>
-                            <a href="/cmdb/<?= e($asset['id']) ?>"><?= e($asset['name']) ?></a>
+                            <?php if ($isCmdbEnabled): ?>
+                                <a href="/cmdb/<?= e($asset['id']) ?>"><?= e($asset['name']) ?></a>
+                            <?php else: ?>
+                                <span class="fw-bold"><?= e($asset['name']) ?></span>
+                            <?php endif; ?>
                             <span class="badge badge-neutral"><?= e($asset['asset_tag']) ?></span>
                             <span class="badge <?= e($assetStatus?->badgeClass() ?? 'badge-info') ?>"><?= e($assetStatus?->label() ?? (string) $asset['status']) ?></span>
                         </li>
@@ -401,7 +415,7 @@ use App\Enums\UserRole;
                 </ul>
             <?php endif; ?>
 
-            <?php if (!empty($plannedCiAttributes) && $canEdit): ?>
+            <?php if ($isCmdbEnabled && !empty($plannedCiAttributes) && $canEdit): ?>
                 <div class="mt-md">
                     <strong><?= _e('changes.show.sacm_heading') ?></strong>
                     <form method="post" action="/cmdb/changes/<?= e($change->id) ?>/apply-attributes" class="mt-xs">
@@ -454,6 +468,75 @@ use App\Enums\UserRole;
         </div>
     <?php endif; ?>
 </div>
+
+<?php if ($canViewVulnerabilities && (!empty($linkedVulnerabilities) || !empty($linkedVulnerabilityCampaigns))): ?>
+<div class="card mb-lg" id="change-linked-vulnerabilities">
+    <div class="card-header flex-between">
+        <h3><?= svg_icon('shield-check') ?> <?= _e('changes.show.section_vulnerabilities', ['count' => count($linkedVulnerabilities) + count($linkedVulnerabilityCampaigns)]) ?></h3>
+        <div class="action-group">
+            <a href="/vulnerabilities" class="btn btn-outline btn-xs"><?= _e('changes.show.btn_open_vuln_cockpit') ?></a>
+        </div>
+    </div>
+    <div class="card-body">
+        <?php if (!empty($linkedVulnerabilityCampaigns)): ?>
+            <h4><?= _e('changes.show.vuln_campaigns_heading', ['count' => count($linkedVulnerabilityCampaigns)]) ?></h4>
+            <div class="table-responsive mb-lg">
+                <table class="table table-hover mb-0">
+                    <thead>
+                        <tr>
+                            <th><?= _e('changes.show.vuln_col_number') ?></th>
+                            <th><?= _e('changes.show.vuln_col_title') ?></th>
+                            <th><?= _e('changes.show.vuln_col_progress') ?></th>
+                            <th><?= _e('changes.show.vuln_col_status') ?></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <?php foreach ($linkedVulnerabilityCampaigns as $vcamp): ?>
+                            <tr>
+                                <td><a href="/vulnerabilities/campaigns/<?= (int) $vcamp->id ?>" class="text-mono fw-bold"><?= e($vcamp->campaignNumber) ?></a></td>
+                                <td><a href="/vulnerabilities/campaigns/<?= (int) $vcamp->id ?>"><?= e($vcamp->title) ?></a></td>
+                                <td><span class="badge badge-info"><?= (int) $vcamp->resolvedFindings ?> / <?= (int) $vcamp->totalFindings ?> (<?= e(number_format($vcamp->progressPercent(), 0)) ?>%)</span></td>
+                                <td><span class="badge <?= e($vcamp->status->badgeClass()) ?>"><?= e($vcamp->status->label()) ?></span></td>
+                            </tr>
+                        <?php endforeach; ?>
+                    </tbody>
+                </table>
+            </div>
+        <?php endif; ?>
+
+        <?php if (!empty($linkedVulnerabilities)): ?>
+            <h4><?= _e('changes.show.vuln_findings_heading', ['count' => count($linkedVulnerabilities)]) ?></h4>
+            <div class="table-responsive">
+                <table class="table table-hover mb-0">
+                    <thead>
+                        <tr>
+                            <th><?= _e('changes.show.vuln_col_number') ?></th>
+                            <th><?= _e('changes.show.vuln_col_title') ?></th>
+                            <th><?= _e('changes.show.vuln_col_risk') ?></th>
+                            <th><?= _e('changes.show.vuln_col_status') ?></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <?php foreach ($linkedVulnerabilities as $vf): ?>
+                            <tr>
+                                <td><a href="/vulnerabilities/findings/<?= (int) $vf->id ?>" class="text-mono fw-bold"><?= e($vf->findingNumber) ?></a></td>
+                                <td>
+                                    <a href="/vulnerabilities/findings/<?= (int) $vf->id ?>"><?= e($vf->title) ?></a>
+                                    <?php if ($vf->isKev): ?>
+                                        <span class="badge badge-danger">KEV</span>
+                                    <?php endif; ?>
+                                </td>
+                                <td><span class="badge <?= e($vf->effectiveRisk->badgeClass()) ?>"><?= e($vf->effectiveRisk->label()) ?></span></td>
+                                <td><span class="badge <?= e($vf->status->badgeClass()) ?>"><?= e($vf->status->label()) ?></span></td>
+                            </tr>
+                        <?php endforeach; ?>
+                    </tbody>
+                </table>
+            </div>
+        <?php endif; ?>
+    </div>
+</div>
+<?php endif; ?>
 
 <!-- Teilaufgaben & Dateianhänge -->
 <div class="grid-2 mb-lg">

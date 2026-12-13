@@ -277,7 +277,11 @@ final readonly class ChangeManagementService
         $now = $this->clock->now()->setTimezone($this->utc);
         $initialPhase = $dto->saveAsDraft ? ChangePhase::DRAFT : ChangePhase::SUBMITTED;
 
-        $this->pdo->beginTransaction();
+        // Unterstützt übergeordnete Transaktionen (z. B. Delegation aus VulnerabilityItsmBridgeService, F-090)
+        $inTx = $this->pdo->inTransaction();
+        if (!$inTx) {
+            $this->pdo->beginTransaction();
+        }
         try {
             $changeNumber = $this->changeRepository->nextChangeNumber($now);
             $toInsert = new ChangeRequest(
@@ -387,9 +391,11 @@ final readonly class ChangeManagementService
                 $now
             );
 
-            $this->pdo->commit();
+            if (!$inTx) {
+                $this->pdo->commit();
+            }
         } catch (Throwable $e) {
-            if ($this->pdo->inTransaction()) {
+            if (!$inTx && $this->pdo->inTransaction()) {
                 $this->pdo->rollBack();
             }
             throw $e;
@@ -525,9 +531,11 @@ final readonly class ChangeManagementService
                 ),
                 $now
             );
-            $this->pdo->commit();
+            if (!$inTx) {
+                $this->pdo->commit();
+            }
         } catch (Throwable $e) {
-            if ($this->pdo->inTransaction()) {
+            if (!$inTx && $this->pdo->inTransaction()) {
                 $this->pdo->rollBack();
             }
             throw $e;
@@ -1086,6 +1094,26 @@ final readonly class ChangeManagementService
     // Interne Validierungs- & Hilfsmethoden
     // =========================================================================
 
+    /**
+     * @param list<int>|null $allowedServiceCenterIds
+     * @return list<ChangeRequest>
+     */
+    public function listChangesForCi(
+        int $ciId,
+        int $limit = 15,
+        ?array $allowedServiceCenterIds = null,
+        ?int $viewerUserId = null,
+        bool $onlyRequester = false,
+    ): array {
+        return $this->changeRepository->findChangesForCi(
+            ciId:                    $ciId,
+            limit:                   $limit,
+            allowedServiceCenterIds: $allowedServiceCenterIds,
+            viewerUserId:            $viewerUserId,
+            onlyRequester:           $onlyRequester,
+        );
+    }
+
     private function validateCreateDto(CreateChangeRequestDto $dto): void
     {
         $errors = [];
@@ -1107,7 +1135,7 @@ final readonly class ChangeManagementService
         if ($dto->targetType === ChangeTargetType::CMDB_ASSETS && $dto->affectedCiIds === []) {
             $errors['affected_ci_ids'] = 'Bitte wähle mindestens ein betroffenes CMDB-Asset aus oder wechsle auf Ausbringungstyp.';
         }
-        if ($dto->targetType === ChangeTargetType::DEPLOYMENT_TYPE && ($dto->deploymentTypeId === null || $dto->deploymentTypeId <= 0)) {
+        if ($dto->targetType === ChangeTargetType::DEPLOYMENT_TYPE && !$dto->saveAsDraft && ($dto->deploymentTypeId === null || $dto->deploymentTypeId <= 0)) {
             $errors['deployment_type_id'] = 'Bitte wähle einen Ausbringungstyp aus.';
         }
         if ($dto->isEmergencyFastTrack && ($dto->emergencyJustification === null || trim($dto->emergencyJustification) === '')) {

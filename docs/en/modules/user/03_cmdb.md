@@ -80,7 +80,8 @@ Using this graph, `SacmController` immediately calculates the **Upstream and Dow
 ## 4. Module Integrations, SLAs & Notifications
 
 * **Ticketing (`01_ticketing`):** Ticket templates can embed CMDB picker fields (`cmdb_ci`). When an asset is selected in a ticket, ServiceAnker automatically pulls associated metadata (such as routing approval to the application owner).
-* **Change Management (`02_change_management`):** Changes check scheduling conflicts across CI dependencies and automatically update CI attributes and baselines after a successful rollout.
+* **Change Management (`02_change_management`):** Linked Changes (`CHG#`) are listed directly on the CI detail page (`/cmdb/{id}`), honoring permissions and confidential Service Center boundaries. In addition, Changes check scheduling conflicts across CI dependencies and automatically update CI attributes and baselines after a successful rollout.
+* **Vulnerability Management (`16_vulnerability_management`):** Creating, editing, or changing the status of a CI (such as decommissioning) immediately re-evaluates the asset against known security advisories and cleans up stale pending matches. Updating security criticality or network exposure immediately recalculates risk scores and remediation SLAs for all active findings on that CI.
 * **Contract & License Management (`12_contract_and_license_management`):** CIs link directly to maintenance/leasing contracts and software license installations. When a storage device is retired (`retired`), the DIN 66399 destruction certificate is attached directly to the CI.
 * **Application Procurement (`13_app_procurement`):** As early as the procurement request stage, the system checks for similar CIs in the CMDB (duplicate prevention) and automatically creates the production application CI at go-live via a 1-click transition.
 

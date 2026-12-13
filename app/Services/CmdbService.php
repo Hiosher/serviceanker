@@ -11,9 +11,13 @@ use App\DTOs\LinkTicketAssetDto;
 use App\DTOs\RecordAuditLogDto;
 use App\DTOs\UpdateConfigurationItemDto;
 use App\DTOs\UpdateConfigurationItemStatusDto;
+use App\DTOs\Vulnerability\RecorrelationRequestDto;
+use App\DTOs\Vulnerability\RecorrelationResultDto;
 use App\Enums\CiStatus;
 use App\Enums\CiType;
 use App\Enums\KedbStatus;
+use App\Enums\SystemModule;
+use App\Enums\VulnerabilityCorrelationScope;
 use App\Exceptions\NotFoundException;
 use App\Exceptions\ValidationException;
 use App\Models\ConfigurationItem;
@@ -47,6 +51,8 @@ final readonly class CmdbService
         private AuditLoggerService $auditLogger,
         private ClockInterface $clock,
         ?CmdbTypeTemplateRepository $templateRepository = null,
+        private ?VulnerabilityCorrelationService $correlationService = null,
+        private ?ModuleManagementService $moduleService = null,
     ) {
         $this->templateRepository = $templateRepository ?? new CmdbTypeTemplateRepository($this->pdo);
     }
@@ -56,6 +62,17 @@ final readonly class CmdbService
     // =========================================================================
 
     public function createCi(CreateConfigurationItemDto $dto, int $userId): ConfigurationItem
+    {
+        return $this->createCiWithRecorrelation($dto, $userId)['ci'];
+    }
+
+    /**
+     * Legt ein neues Configuration Item atomar an und löst nach Commit bei aktivem
+     * Schwachstellenmanagement eine gezielte 1-CI-Rekorrelation gegen Advisories aus (F-090).
+     *
+     * @return array{ci: ConfigurationItem, recorrelation: ?RecorrelationResultDto}
+     */
+    public function createCiWithRecorrelation(CreateConfigurationItemDto $dto, int $userId): array
     {
         if (trim($dto->name) === '') {
             throw new ValidationException('Der Name des Configuration Items darf nicht leer sein.');
@@ -143,7 +160,8 @@ final readonly class CmdbService
                 throw new NotFoundException("Neu erstelltes CI {$ciId} nicht gefunden.");
             }
 
-            return $ci;
+            $recorrelation = $this->triggerVulnerabilityRecorrelation($ci->id, 'cmdb_ci_created', $userId);
+            return ['ci' => $ci, 'recorrelation' => $recorrelation];
         } catch (Throwable $e) {
             if ($this->pdo->inTransaction()) {
                 $this->pdo->rollBack();
@@ -153,6 +171,17 @@ final readonly class CmdbService
     }
 
     public function updateCi(UpdateConfigurationItemDto $dto, int $userId): ConfigurationItem
+    {
+        return $this->updateCiWithRecorrelation($dto, $userId)['ci'];
+    }
+
+    /**
+     * Aktualisiert ein Configuration Item atomar und führt nach Commit bei aktivem
+     * Schwachstellenmanagement eine gezielte 1-CI-Rekorrelation (inkl. Stale-Bereinigung) aus (F-090).
+     *
+     * @return array{ci: ConfigurationItem, recorrelation: ?RecorrelationResultDto}
+     */
+    public function updateCiWithRecorrelation(UpdateConfigurationItemDto $dto, int $userId): array
     {
         $existing = $this->cmdbRepository->findById($dto->id);
         if ($existing === null) {
@@ -259,7 +288,9 @@ final readonly class CmdbService
 
             $this->pdo->commit();
 
-            return $this->cmdbRepository->findById($dto->id) ?? throw new NotFoundException("CI #{$dto->id} nach Aktualisierung nicht gefunden.");
+            $updatedCi = $this->cmdbRepository->findById($dto->id) ?? throw new NotFoundException("CI #{$dto->id} nach Aktualisierung nicht gefunden.");
+            $recorrelation = $this->triggerVulnerabilityRecorrelation($updatedCi->id, 'cmdb_ci_updated', $userId);
+            return ['ci' => $updatedCi, 'recorrelation' => $recorrelation];
         } catch (Throwable $e) {
             if ($this->pdo->inTransaction()) {
                 $this->pdo->rollBack();
@@ -270,13 +301,22 @@ final readonly class CmdbService
 
     public function updateCiStatus(UpdateConfigurationItemStatusDto $dto): void
     {
+        $this->updateCiStatusWithRecorrelation($dto);
+    }
+
+    /**
+     * Aktualisiert den Status eines Configuration Items und bereinigt/aktualisiert nach Commit
+     * zugehörige Advisory-Matches (z. B. bei Außerbetriebnahme oder Reaktivierung, F-090).
+     */
+    public function updateCiStatusWithRecorrelation(UpdateConfigurationItemStatusDto $dto): ?RecorrelationResultDto
+    {
         $ci = $this->cmdbRepository->findById($dto->ciId);
         if ($ci === null) {
             throw new NotFoundException("Configuration Item #{$dto->ciId} nicht gefunden.");
         }
 
         if ($ci->status === $dto->status) {
-            return;
+            return null;
         }
 
         $oldStatus = $ci->status;
@@ -305,6 +345,32 @@ final readonly class CmdbService
                 $this->pdo->rollBack();
             }
             throw $e;
+        }
+
+        return $this->triggerVulnerabilityRecorrelation($dto->ciId, 'cmdb_ci_status_changed', $dto->userId);
+    }
+
+    private function triggerVulnerabilityRecorrelation(int $ciId, string $triggerMode, int $actorUserId): ?RecorrelationResultDto
+    {
+        if ($this->correlationService === null) {
+            return null;
+        }
+        if ($this->moduleService !== null && !$this->moduleService->isEnabled(SystemModule::VULNERABILITY_MANAGEMENT)) {
+            return null;
+        }
+
+        try {
+            return $this->correlationService->recorrelate(new RecorrelationRequestDto(
+                scope:                      VulnerabilityCorrelationScope::CI,
+                scopeEntityId:              $ciId,
+                triggerMode:                $triggerMode,
+                windowDays:                 null,
+                cleanupStalePendingMatches: true,
+                actorUserId:                $actorUserId,
+            ));
+        } catch (Throwable) {
+            // Core-CMDB-Operationen bleiben auch bei isolierten Schemas ohne Schwachstellen-Tabellen stabil
+            return null;
         }
     }
 

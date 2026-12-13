@@ -5,12 +5,23 @@ declare(strict_types=1);
  * @var list<\App\Models\VulnerabilityAdvisoryProduct> $products
  * @var list<\App\Models\VulnerabilityAdvisoryMatch> $matches
  * @var list<\App\Models\VulnerabilityFinding> $findings
+ * @var array<int, array{id: int, finding_number: string, status: string}> $existingCiFindingsMap
+ * @var int $defaultFollowupScId
  * @var list<\App\Models\ConfigurationItem> $cis
  * @var list<\App\Models\ServiceCenter> $serviceCenters
  * @var list<\App\Enums\VulnerabilityAdvisoryTriageStatus> $triageStatuses
  * @var bool $canTriage
  * @var bool $aiEnabled
  */
+$existingCiFindingsMap = $existingCiFindingsMap ?? [];
+$defaultFollowupScId = $defaultFollowupScId ?? ($serviceCenters[0]->id ?? 0);
+$newCiIds = [];
+foreach ($matches as $mItem) {
+    if ($mItem->ciId !== null && !isset($existingCiFindingsMap[$mItem->ciId])) {
+        $newCiIds[$mItem->ciId] = true;
+    }
+}
+$newCiIdList = array_keys($newCiIds);
 ?>
 <div class="page-toolbar" id="vulnerability-advisory-root" data-advisory-id="<?= (int) $advisory->id ?>">
     <div class="page-toolbar-left action-group">
@@ -127,6 +138,7 @@ declare(strict_types=1);
                         <?= _e('vulnerabilities.advisory.rationale_required_hint') ?>
                     </div>
                 </div>
+                <?php if ($isCmdbEnabled ?? true): ?>
                 <div class="form-group mb-0">
                     <label for="tr_cis"><?= _e('vulnerabilities.advisory.affected_cis_label') ?></label>
                     <select id="tr_cis" name="affected_ci_ids[]" class="form-control" multiple size="5">
@@ -145,6 +157,7 @@ declare(strict_types=1);
                         <?php endforeach; ?>
                     </select>
                 </div>
+                <?php endif; ?>
                 <div>
                     <button type="submit" class="btn btn-primary btn-sm"><?= _e('vulnerabilities.advisory.btn_save_triage') ?></button>
                 </div>
@@ -156,9 +169,35 @@ declare(strict_types=1);
 
 <div class="grid-two-col mb-lg">
     <div class="card">
-        <div class="card-header">
+        <div class="card-header flex-between">
             <h3><?= _e('vulnerabilities.advisory.matches_title', ['count' => count($matches)]) ?></h3>
+            <?php if (!empty($newCiIdList)): ?>
+                <span class="badge badge-warning"><?= _e('vulnerabilities.advisory.new_cis_without_finding', ['count' => count($newCiIdList)]) ?></span>
+            <?php endif; ?>
         </div>
+        <?php if ($canTriage && !empty($newCiIdList) && !empty($serviceCenters)): ?>
+        <div class="card-body">
+            <form method="post" action="/vulnerabilities/advisories/<?= (int) $advisory->id ?>/create-new-ci-findings" class="filter-bar">
+                <?= \App\Core\Csrf::tokenField() ?>
+                <?php foreach ($newCiIdList as $nCiId): ?>
+                    <input type="hidden" name="ci_ids[]" value="<?= (int) $nCiId ?>">
+                <?php endforeach; ?>
+                <div class="form-group filter-field mb-0">
+                    <label for="followup_sc_id"><?= _e('vulnerabilities.filter.service_center') ?></label>
+                    <select id="followup_sc_id" name="service_center_id" class="form-control form-control-sm" required>
+                        <?php foreach ($serviceCenters as $sc): ?>
+                            <option value="<?= (int) $sc->id ?>" <?= $sc->id === $defaultFollowupScId ? 'selected' : '' ?>><?= e($sc->name) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <div class="filter-actions">
+                    <button type="submit" class="btn btn-secondary btn-sm">
+                        <?= svg_icon('plus') ?> <?= _e('vulnerabilities.advisory.btn_create_new_ci_findings', ['count' => count($newCiIdList)]) ?>
+                    </button>
+                </div>
+            </form>
+        </div>
+        <?php endif; ?>
         <div class="table-responsive">
             <table class="table table-hover mb-0">
                 <thead>
@@ -166,19 +205,24 @@ declare(strict_types=1);
                         <th><?= _e('vulnerabilities.advisory.match_type') ?></th>
                         <th><?= _e('vulnerabilities.advisory.match_target') ?></th>
                         <th><?= _e('vulnerabilities.advisory.match_confidence') ?></th>
+                        <th><?= _e('vulnerabilities.advisory.col_finding_status') ?></th>
                         <th><?= _e('vulnerabilities.advisory.match_reason') ?></th>
                     </tr>
                 </thead>
                 <tbody>
                     <?php if (empty($matches)): ?>
-                        <tr><td colspan="4" class="empty-cell"><?= _e('vulnerabilities.advisory.matches_empty') ?></td></tr>
+                        <tr><td colspan="5" class="empty-cell"><?= _e('vulnerabilities.advisory.matches_empty') ?></td></tr>
                     <?php else: ?>
                         <?php foreach ($matches as $m): ?>
                             <tr>
                                 <td><span class="badge badge-info"><?= e($m->matchType->label()) ?></span></td>
                                 <td>
                                     <?php if ($m->ciId !== null): ?>
-                                        <a href="/cmdb/<?= (int) $m->ciId ?>"><?= e($m->ciName ?? ('CI #' . $m->ciId)) ?></a>
+                                        <?php if ($isCmdbEnabled ?? true): ?>
+                                            <a href="/cmdb/<?= (int) $m->ciId ?>"><?= e($m->ciName ?? ('CI #' . $m->ciId)) ?></a>
+                                        <?php else: ?>
+                                            <span><?= e($m->ciName ?? ('CI #' . $m->ciId)) ?></span>
+                                        <?php endif; ?>
                                     <?php elseif ($m->watchlistName !== null): ?>
                                         <?= e($m->watchlistName) ?>
                                     <?php else: ?>
@@ -186,6 +230,16 @@ declare(strict_types=1);
                                     <?php endif; ?>
                                 </td>
                                 <td><span class="badge <?= e($m->confidence->badgeClass()) ?>"><?= e($m->confidence->label()) ?></span></td>
+                                <td>
+                                    <?php if ($m->ciId !== null && isset($existingCiFindingsMap[$m->ciId])): ?>
+                                        <?php $ef = $existingCiFindingsMap[$m->ciId]; ?>
+                                        <a href="/vulnerabilities/findings/<?= (int) $ef['id'] ?>" class="badge badge-success text-mono"><?= e($ef['finding_number']) ?></a>
+                                    <?php elseif ($m->ciId !== null): ?>
+                                        <span class="badge badge-warning"><?= _e('vulnerabilities.advisory.badge_no_finding_yet') ?></span>
+                                    <?php else: ?>
+                                        <span class="text-muted small">–</span>
+                                    <?php endif; ?>
+                                </td>
                                 <td class="small"><?= e($m->matchDetails ?? '–') ?></td>
                             </tr>
                         <?php endforeach; ?>

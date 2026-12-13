@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Controllers;
 
+use App\Core\Database;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
@@ -26,6 +27,7 @@ use App\Enums\EmailRecipientType;
 use App\Enums\Impact;
 use App\Enums\SystemModule;
 use App\Enums\Urgency;
+use App\Enums\VulnerabilityItsmTargetType;
 use App\Exceptions\AuthorizationException;
 use App\Exceptions\NotFoundException;
 use App\Exceptions\ValidationException;
@@ -39,11 +41,14 @@ use App\Repositories\ServiceCenterRepository;
 use App\Repositories\StatusPageRepository;
 use App\Repositories\TicketRepository;
 use App\Repositories\UserRepository;
+use App\Repositories\VulnerabilityCampaignRepository;
+use App\Repositories\VulnerabilityFindingRepository;
 use App\Services\ChangeEmailService;
 use App\Services\ChangeManagementService;
 use App\Services\ChangeTemplateService;
 use App\Services\ChangeWorkflowService;
 use App\Services\ModuleManagementService;
+use App\Services\VulnerabilityAccessService;
 use DateTimeImmutable;
 use DateTimeZone;
 use Throwable;
@@ -448,9 +453,60 @@ final readonly class ChangeController
         $ticketingEnabled = $this->moduleService->isEnabled(SystemModule::TICKETING);
         $linkedTickets = $ticketingEnabled ? $this->changeService->listLinkedTickets($change->id) : [];
 
-        $plannedCiAttributes = (!$isRequesterOnly && $this->moduleService->isEnabled(SystemModule::CMDB) && $this->ciChangeAttributeRepository !== null)
+        $isCmdbEnabled = $this->moduleService->isEnabled(SystemModule::CMDB);
+        $plannedCiAttributes = (!$isRequesterOnly && $isCmdbEnabled && $this->ciChangeAttributeRepository !== null)
             ? $this->ciChangeAttributeRepository->findByChangeId($change->id)
             : [];
+
+        // F-090: Rückverlinkung auf verknüpfte Schwachstellen-Findings & Patch-Kampagnen (fail-closed pro Entity)
+        $isVulnEnabled = $this->moduleService->isEnabled(SystemModule::VULNERABILITY_MANAGEMENT);
+        $canViewVulnerabilities = !$isRequesterOnly && $isVulnEnabled && (
+            in_array($roleSlug, ['admin', 'revisor'], true)
+            || Session::hasPermission('vulnerability.view')
+            || Session::hasPermission('vulnerability.view_own_assets')
+            || Session::hasPermission('vulnerability.view_all')
+        );
+        $linkedVulnerabilities = [];
+        $linkedVulnerabilityCampaigns = [];
+        if ($canViewVulnerabilities) {
+            try {
+                $pdo = Database::getConnection();
+                $rawPerms = Session::get('permissions', []);
+                $perms = is_array($rawPerms) ? array_values(array_map('strval', $rawPerms)) : [];
+                $vulnAccess = new VulnerabilityAccessService(
+                    $this->serviceCenterRepository ?? new ServiceCenterRepository($pdo),
+                    $this->cmdbRepository
+                );
+                $allowedVulnSc = $vulnAccess->resolveAllowedServiceCenterIds($userId, $roleSlug, $perms);
+                $campRepo = new VulnerabilityCampaignRepository($pdo);
+                $findingRepo = new VulnerabilityFindingRepository($pdo);
+
+                $findingIds = $campRepo->findFindingIdsByItsmTarget(VulnerabilityItsmTargetType::CHANGE, $change->id);
+                $campIds = $campRepo->findCampaignIdsByLinkedChangeId($change->id);
+                foreach ($campIds as $campId) {
+                    $camp = $campRepo->findCampaignById($campId);
+                    if ($camp === null) {
+                        continue;
+                    }
+                    if ($allowedVulnSc === null || in_array($camp->serviceCenterId, $allowedVulnSc, true)) {
+                        $linkedVulnerabilityCampaigns[] = $camp;
+                    }
+                    foreach ($campRepo->findFindingsByCampaignId($campId) as $cf) {
+                        $findingIds[] = $cf->id;
+                    }
+                }
+
+                foreach (array_values(array_unique($findingIds)) as $fid) {
+                    $vf = $findingRepo->findById((int) $fid);
+                    if ($vf !== null && $vulnAccess->canViewFinding($vf, $userId, $roleSlug, $perms)) {
+                        $linkedVulnerabilities[] = $vf;
+                    }
+                }
+            } catch (Throwable) {
+                $linkedVulnerabilities = [];
+                $linkedVulnerabilityCampaigns = [];
+            }
+        }
 
         $auditLogs = !$isRequesterOnly
             ? $this->auditLogRepository->findByFilter(new AuditLogFilterDto(
@@ -496,10 +552,15 @@ final readonly class ChangeController
             'attachments'          => $attachments,
             'subtasks'             => $subtasks,
             'linkedAssets'         => $linkedAssets,
-            'emails'               => $emails,
-            'ticketingEnabled'     => $ticketingEnabled,
-            'linkedTickets'        => $linkedTickets,
-            'plannedCiAttributes'  => $plannedCiAttributes,
+            'emails'                       => $emails,
+            'ticketingEnabled'             => $ticketingEnabled,
+            'linkedTickets'                => $linkedTickets,
+            'isCmdbEnabled'                => $isCmdbEnabled,
+            'isVulnEnabled'                => $isVulnEnabled,
+            'canViewVulnerabilities'       => $canViewVulnerabilities,
+            'linkedVulnerabilities'        => $linkedVulnerabilities,
+            'linkedVulnerabilityCampaigns' => $linkedVulnerabilityCampaigns,
+            'plannedCiAttributes'          => $plannedCiAttributes,
             'auditLogs'            => $auditLogs,
             'agents'               => $agents,
             'outcomes'             => ChangeOutcome::cases(),

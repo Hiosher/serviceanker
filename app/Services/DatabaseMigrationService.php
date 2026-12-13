@@ -173,6 +173,8 @@ final class DatabaseMigrationService
         'vulnerability_campaign_findings',
         'vulnerability_itsm_links',
         'vulnerability_automation_rules',
+        'vulnerability_mitigation_templates',
+        'vulnerability_metric_snapshots',
     ];
 
     public function __construct(

@@ -6,25 +6,33 @@ declare(strict_types=1);
  * @var list<\App\Models\VulnerabilityFeedSource> $feedSources
  * @var list<\App\Models\VulnerabilityFeedSyncRun> $feedRuns
  * @var list<\App\Models\VulnerabilityWatchlist> $watchlists
+ * @var list<\App\DTOs\Vulnerability\WatchlistSuggestionDto> $watchlistSuggestions
  * @var list<\App\Models\VulnerabilityScannerConnector> $scannerConnectors
  * @var list<\App\Models\VulnerabilityScanRun> $scanRuns
  * @var list<\App\Models\VulnerabilityAutomationRule> $automationRules
+ * @var list<\App\Models\VulnerabilityMitigationTemplate> $mitigationTemplates
  * @var list<\App\Models\ServiceCenter> $serviceCenters
  * @var list<\App\Enums\VulnerabilityFeedProvider> $feedProviders
  * @var list<\App\Enums\ScannerProviderType> $scannerProviders
  * @var list<\App\Enums\ScannerIntegrationMode> $integrationModes
  * @var list<\App\Enums\VulnerabilitySeverity> $severities
  * @var list<\App\Enums\VulnerabilityAutomationAction> $automationActions
+ * @var list<\App\Enums\VulnerabilityExceptionType> $exceptionTypes
  * @var string|null $flashApiKey
  * @var \App\Models\VulnerabilityFeedSource|null $editFeed
  * @var \App\Models\VulnerabilityWatchlist|null $editWatchlist
  * @var \App\Models\VulnerabilityScannerConnector|null $editScanner
  * @var \App\Models\VulnerabilityAutomationRule|null $editAutomationRule
+ * @var \App\Models\VulnerabilityMitigationTemplate|null $editMitigation
  */
 $editFeed = $editFeed ?? null;
 $editWatchlist = $editWatchlist ?? null;
 $editScanner = $editScanner ?? null;
 $editAutomationRule = $editAutomationRule ?? null;
+$editMitigation = $editMitigation ?? null;
+$watchlistSuggestions = $watchlistSuggestions ?? [];
+$mitigationTemplates = $mitigationTemplates ?? [];
+$exceptionTypes = $exceptionTypes ?? \App\Enums\VulnerabilityExceptionType::cases();
 ?>
 <div class="page-toolbar" id="vuln-admin-root">
     <div class="page-toolbar-left action-group">
@@ -33,6 +41,7 @@ $editAutomationRule = $editAutomationRule ?? null;
         <a href="/admin/vulnerabilities?tab=watchlists" class="btn <?= $activeTab === 'watchlists' ? 'btn-secondary' : 'btn-outline' ?> btn-sm"><?= _e('vulnerabilities.admin.tab_watchlists') ?></a>
         <a href="/admin/vulnerabilities?tab=scanners" class="btn <?= $activeTab === 'scanners' ? 'btn-secondary' : 'btn-outline' ?> btn-sm"><?= _e('vulnerabilities.admin.tab_scanners') ?></a>
         <a href="/admin/vulnerabilities?tab=automation" class="btn <?= $activeTab === 'automation' ? 'btn-secondary' : 'btn-outline' ?> btn-sm"><?= _e('vulnerabilities.admin.tab_automation') ?></a>
+        <a href="/admin/vulnerabilities?tab=mitigations" class="btn <?= $activeTab === 'mitigations' ? 'btn-secondary' : 'btn-outline' ?> btn-sm"><?= _e('vulnerabilities.admin.tab_mitigations') ?></a>
     </div>
     <div class="page-toolbar-right">
         <a href="/vulnerabilities" class="btn btn-outline btn-sm"><?= svg_icon('shield-check') ?> <?= _e('vulnerabilities.common.back_cockpit') ?></a>
@@ -319,7 +328,7 @@ $editAutomationRule = $editAutomationRule ?? null;
             <?php endif; ?>
         </div>
         <div class="card-body">
-            <form method="post" action="/admin/vulnerabilities/watchlists" class="form-stack">
+            <form method="post" action="/admin/vulnerabilities/watchlists" class="form-stack" data-vuln-watchlist-form="true">
                 <?= \App\Core\Csrf::tokenField() ?>
                 <?php if ($editWatchlist !== null): ?>
                     <input type="hidden" name="id" value="<?= (int) $editWatchlist->id ?>">
@@ -377,14 +386,62 @@ $editAutomationRule = $editAutomationRule ?? null;
                 </div>
                 <div class="action-group">
                     <button type="submit" class="btn btn-primary btn-sm"><?= _e('vulnerabilities.common.save') ?></button>
+                    <button type="button" class="btn btn-secondary btn-sm" data-watchlist-preview-btn="true"><?= svg_icon('search') ?> <?= _e('vulnerabilities.watchlists.btn_preview') ?></button>
                     <?php if ($editWatchlist !== null): ?>
                         <a href="/admin/vulnerabilities?tab=watchlists" class="btn btn-outline btn-sm"><?= _e('vulnerabilities.common.cancel') ?></a>
                     <?php endif; ?>
+                </div>
+                <div id="watchlist-preview-result" class="card is-hidden">
+                    <div class="card-body form-stack" id="watchlist-preview-body"></div>
                 </div>
             </form>
         </div>
     </div>
 </div>
+
+<?php if (!empty($watchlistSuggestions)): ?>
+<details class="card mt-lg">
+    <summary class="card-header flex-between">
+        <h3><?= svg_icon('sparkles') ?> <?= _e('vulnerabilities.watchlists.suggestions_title', ['count' => count($watchlistSuggestions)]) ?></h3>
+        <span class="badge badge-info"><?= _e('vulnerabilities.watchlists.suggestions_badge') ?></span>
+    </summary>
+    <div class="table-responsive">
+        <table class="table table-hover mb-0">
+            <thead>
+                <tr>
+                    <th><?= _e('vulnerabilities.watchlists.col_source') ?></th>
+                    <th><?= _e('vulnerabilities.admin.col_name') ?></th>
+                    <th><?= _e('vulnerabilities.admin.col_pattern') ?></th>
+                    <th><?= _e('vulnerabilities.watchlists.col_assets') ?></th>
+                    <th><?= _e('vulnerabilities.common.actions') ?></th>
+                </tr>
+            </thead>
+            <tbody>
+                <?php foreach ($watchlistSuggestions as $sug): ?>
+                    <tr>
+                        <td><span class="badge badge-neutral"><?= e(strtoupper($sug->source)) ?></span></td>
+                        <td class="fw-bold"><?= e($sug->suggestedName) ?></td>
+                        <td class="text-mono small"><?= e(implode(' / ', array_filter([$sug->vendorPattern, $sug->productPattern, $sug->cpePrefix, $sug->purlPrefix]))) ?></td>
+                        <td><span class="badge badge-info"><?= (int) $sug->assetCount ?></span></td>
+                        <td>
+                            <button type="button"
+                                    class="btn btn-outline btn-xs"
+                                    data-watchlist-apply-suggestion="true"
+                                    data-name="<?= e($sug->suggestedName) ?>"
+                                    data-vendor="<?= e($sug->vendorPattern ?? '') ?>"
+                                    data-product="<?= e($sug->productPattern ?? '') ?>"
+                                    data-cpe="<?= e($sug->cpePrefix ?? '') ?>"
+                                    data-purl="<?= e($sug->purlPrefix ?? '') ?>">
+                                <?= svg_icon('plus') ?> <?= _e('vulnerabilities.watchlists.btn_adopt_suggestion') ?>
+                            </button>
+                        </td>
+                    </tr>
+                <?php endforeach; ?>
+            </tbody>
+        </table>
+    </div>
+</details>
+<?php endif; ?>
 
 <?php elseif ($activeTab === 'scanners'): ?>
 <div class="card mb-lg">
@@ -633,7 +690,7 @@ $editAutomationRule = $editAutomationRule ?? null;
     </div>
 </div>
 
-<?php else: ?>
+<?php elseif ($activeTab === 'automation'): ?>
 <div class="grid-two-col">
     <div class="card">
         <div class="card-header"><h2><?= _e('vulnerabilities.admin.automation_title') ?></h2></div>
@@ -751,6 +808,118 @@ $editAutomationRule = $editAutomationRule ?? null;
                     <button type="submit" class="btn btn-primary btn-sm"><?= _e('vulnerabilities.common.save') ?></button>
                     <?php if ($editAutomationRule !== null): ?>
                         <a href="/admin/vulnerabilities?tab=automation" class="btn btn-outline btn-sm"><?= _e('vulnerabilities.common.cancel') ?></a>
+                    <?php endif; ?>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<?php elseif ($activeTab === 'mitigations'): ?>
+<div class="grid-two-col">
+    <div class="card">
+        <div class="card-header"><h2><?= _e('vulnerabilities.mitigations.list_title') ?></h2></div>
+        <div class="table-responsive">
+            <table class="table table-hover mb-0">
+                <thead>
+                    <tr>
+                        <th><?= _e('vulnerabilities.admin.col_name') ?></th>
+                        <th><?= _e('vulnerabilities.exceptions.col_type') ?></th>
+                        <th><?= _e('vulnerabilities.mitigations.col_duration') ?></th>
+                        <th><?= _e('vulnerabilities.admin.col_status') ?></th>
+                        <th><?= _e('vulnerabilities.common.actions') ?></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php if (empty($mitigationTemplates)): ?>
+                        <tr><td colspan="5" class="empty-cell"><?= _e('vulnerabilities.admin.empty_list') ?></td></tr>
+                    <?php else: ?>
+                        <?php foreach ($mitigationTemplates as $mt): ?>
+                            <tr>
+                                <td>
+                                    <div class="fw-bold"><?= e($mt->name) ?></div>
+                                    <div class="text-muted small"><?= e($mt->compensatingControls) ?></div>
+                                </td>
+                                <td>
+                                    <?php if ($mt->exceptionType !== null): ?>
+                                        <span class="badge badge-info"><?= e($mt->exceptionType->label()) ?></span>
+                                    <?php else: ?>
+                                        <span class="badge badge-neutral"><?= _e('vulnerabilities.filter.all') ?></span>
+                                    <?php endif; ?>
+                                </td>
+                                <td class="text-mono small">
+                                    <?= $mt->defaultDurationDays !== null ? _e('vulnerabilities.mitigations.days_value', ['days' => $mt->defaultDurationDays]) : '–' ?>
+                                </td>
+                                <td><span class="badge <?= $mt->isActive ? 'badge-success' : 'badge-neutral' ?>"><?= $mt->isActive ? _e('vulnerabilities.admin.enabled') : _e('vulnerabilities.admin.disabled') ?></span></td>
+                                <td class="action-group">
+                                    <a href="/admin/vulnerabilities?tab=mitigations&amp;edit_id=<?= (int) $mt->id ?>#admin-mitigation-form" class="btn btn-outline btn-xs"><?= svg_icon('edit') ?> <?= _e('vulnerabilities.common.edit') ?></a>
+                                    <form method="post" action="/admin/vulnerabilities/mitigations/<?= (int) $mt->id ?>/delete" class="inline-form">
+                                        <?= \App\Core\Csrf::tokenField() ?>
+                                        <button type="submit" class="btn btn-outline btn-xs" data-confirm="<?= _e('vulnerabilities.admin.confirm_delete') ?>"><?= svg_icon('trash') ?></button>
+                                    </form>
+                                </td>
+                            </tr>
+                        <?php endforeach; ?>
+                    <?php endif; ?>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="card" id="admin-mitigation-form">
+        <div class="card-header flex-between">
+            <h3><?= $editMitigation !== null ? _e('vulnerabilities.mitigations.edit_title', ['name' => $editMitigation->name]) : _e('vulnerabilities.mitigations.form_title') ?></h3>
+            <?php if ($editMitigation !== null): ?>
+                <a href="/admin/vulnerabilities?tab=mitigations" class="btn btn-outline btn-xs"><?= _e('vulnerabilities.common.cancel') ?></a>
+            <?php endif; ?>
+        </div>
+        <div class="card-body">
+            <form method="post" action="/admin/vulnerabilities/mitigations" class="form-stack">
+                <?= \App\Core\Csrf::tokenField() ?>
+                <?php if ($editMitigation !== null): ?>
+                    <input type="hidden" name="id" value="<?= (int) $editMitigation->id ?>">
+                <?php endif; ?>
+                <div class="form-group mb-0">
+                    <label for="mt_name"><?= _e('vulnerabilities.admin.col_name') ?> *</label>
+                    <input type="text" id="mt_name" name="name" class="form-control" required value="<?= e($editMitigation?->name ?? '') ?>">
+                </div>
+                <div class="grid-two-col">
+                    <div class="form-group mb-0">
+                        <label for="mt_type"><?= _e('vulnerabilities.exceptions.col_type') ?></label>
+                        <select id="mt_type" name="exception_type" class="form-control">
+                            <option value=""><?= _e('vulnerabilities.mitigations.all_types_option') ?></option>
+                            <?php foreach ($exceptionTypes as $et): ?>
+                                <option value="<?= e($et->value) ?>" <?= ($editMitigation !== null && $editMitigation->exceptionType === $et) ? 'selected' : '' ?>><?= e($et->label()) ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                    <div class="form-group mb-0">
+                        <label for="mt_days"><?= _e('vulnerabilities.mitigations.col_duration') ?></label>
+                        <input type="number" id="mt_days" name="default_duration_days" class="form-control" min="1" max="1095" placeholder="30" value="<?= $editMitigation?->defaultDurationDays !== null ? (int) $editMitigation->defaultDurationDays : '' ?>">
+                    </div>
+                </div>
+                <div class="form-group mb-0">
+                    <label for="mt_controls"><?= _e('vulnerabilities.exceptions.controls_label') ?> *</label>
+                    <textarea id="mt_controls" name="compensating_controls" class="form-control" rows="3" required><?= e($editMitigation?->compensatingControls ?? '') ?></textarea>
+                </div>
+                <div class="form-group mb-0">
+                    <label for="mt_just"><?= _e('vulnerabilities.mitigations.justification_template_label') ?></label>
+                    <textarea id="mt_just" name="justification_template" class="form-control" rows="2"><?= e($editMitigation?->justificationTemplate ?? '') ?></textarea>
+                </div>
+                <div class="grid-two-col">
+                    <div class="form-group mb-0">
+                        <label for="mt_sort"><?= _e('vulnerabilities.admin.priority_order') ?></label>
+                        <input type="number" id="mt_sort" name="sort_order" class="form-control" min="0" max="9999" value="<?= (int) ($editMitigation?->sortOrder ?? 100) ?>">
+                    </div>
+                    <div class="form-group mb-0">
+                        <input type="hidden" name="is_active" value="0">
+                        <label class="checkbox-label"><input type="checkbox" name="is_active" value="1" <?= ($editMitigation === null || $editMitigation->isActive) ? 'checked' : '' ?>> <?= _e('vulnerabilities.admin.enabled') ?></label>
+                    </div>
+                </div>
+                <div class="action-group">
+                    <button type="submit" class="btn btn-primary btn-sm"><?= _e('vulnerabilities.common.save') ?></button>
+                    <?php if ($editMitigation !== null): ?>
+                        <a href="/admin/vulnerabilities?tab=mitigations" class="btn btn-outline btn-sm"><?= _e('vulnerabilities.common.cancel') ?></a>
                     <?php endif; ?>
                 </div>
             </form>

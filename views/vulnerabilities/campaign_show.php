@@ -4,7 +4,9 @@ declare(strict_types=1);
  * @var \App\Models\VulnerabilityCampaign $campaign
  * @var list<\App\Models\VulnerabilityFinding> $findings
  * @var bool $canCreateChange
+ * @var bool|null $isChangeEnabled
  */
+$isChangeEnabled = $isChangeEnabled ?? true;
 ?>
 <div class="page-toolbar">
     <div class="page-toolbar-left action-group">
@@ -40,7 +42,14 @@ declare(strict_types=1);
             <dd><?= $campaign->targetDueAt !== null ? e(format_date($campaign->targetDueAt)) : '–' ?></dd>
             <?php if ($campaign->linkedChangeId !== null): ?>
                 <dt><?= _e('vulnerabilities.campaigns.linked_change') ?></dt>
-                <dd><a href="/changes/<?= (int) $campaign->linkedChangeId ?>" class="fw-bold">CHG #<?= (int) $campaign->linkedChangeId ?></a></dd>
+                <dd>
+                    <?php if ($isChangeEnabled): ?>
+                        <a href="/changes/<?= (int) $campaign->linkedChangeId ?>" class="fw-bold">CHG #<?= (int) $campaign->linkedChangeId ?></a>
+                    <?php else: ?>
+                        <span class="fw-bold">CHG #<?= (int) $campaign->linkedChangeId ?></span>
+                        <span class="badge badge-neutral"><?= _e('vulnerabilities.common.module_disabled_badge') ?></span>
+                    <?php endif; ?>
+                </dd>
             <?php endif; ?>
         </dl>
         <?php if ($campaign->description !== null): ?>

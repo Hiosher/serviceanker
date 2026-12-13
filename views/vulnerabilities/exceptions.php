@@ -4,10 +4,16 @@ declare(strict_types=1);
  * @var list<\App\Models\VulnerabilityException> $exceptions
  * @var string $selectedStatus
  * @var int $currentUserId
+ * @var list<\App\Enums\VulnerabilityExceptionType> $exceptionTypes
+ * @var list<\App\Models\VulnerabilityMitigationTemplate> $mitigationTemplates
+ * @var bool $canReqException
  * @var bool $canDecideException
  */
+$exceptionTypes = $exceptionTypes ?? \App\Enums\VulnerabilityExceptionType::cases();
+$mitigationTemplates = $mitigationTemplates ?? [];
+$canReqException = $canReqException ?? false;
 ?>
-<div class="page-toolbar">
+<div class="page-toolbar" id="vulnerability-exceptions-root">
     <div class="page-toolbar-left action-group">
         <a href="/vulnerabilities" class="btn btn-outline btn-sm"><?= svg_icon('arrow-left') ?> <?= _e('vulnerabilities.common.back_cockpit') ?></a>
         <span class="badge badge-neutral"><?= _e('vulnerabilities.exceptions.count_badge', ['count' => count($exceptions)]) ?></span>
@@ -67,8 +73,16 @@ declare(strict_types=1);
                             </td>
                             <td><?= e($exc->requestedByName ?? ('User #' . $exc->requestedByUserId)) ?></td>
                             <td><?= $exc->expiresAt !== null ? e(format_date($exc->expiresAt)) : '–' ?></td>
-                            <td><span class="badge <?= e($exc->status->badgeClass()) ?>"><?= e($exc->status->label()) ?></span></td>
                             <td>
+                                <span class="badge <?= e($exc->status->badgeClass()) ?>"><?= e($exc->status->label()) ?></span>
+                                <?php if ($exc->isRenewal()): ?>
+                                    <span class="badge badge-info"><?= _e('vulnerabilities.exceptions.badge_renewal_of', ['id' => $exc->renewedFromExceptionId]) ?></span>
+                                <?php endif; ?>
+                                <?php if ($exc->isSuperseded()): ?>
+                                    <span class="badge badge-neutral"><?= _e('vulnerabilities.exceptions.badge_superseded_by', ['id' => $exc->supersededByExceptionId]) ?></span>
+                                <?php endif; ?>
+                            </td>
+                            <td class="action-group">
                                 <?php if ($canDecideException && $exc->status->value === 'pending' && $exc->requestedByUserId !== $currentUserId): ?>
                                     <form method="post" action="/vulnerabilities/exceptions/<?= (int) $exc->id ?>/decide" class="action-group">
                                         <?= \App\Core\Csrf::tokenField() ?>
@@ -79,6 +93,19 @@ declare(strict_types=1);
                                 <?php else: ?>
                                     <span class="text-muted small"><?= e($exc->approvedByName ?? '–') ?></span>
                                 <?php endif; ?>
+                                <?php if ($canReqException && $exc->status->value === 'approved' && !$exc->isSuperseded()): ?>
+                                    <button type="button"
+                                            class="btn btn-outline btn-xs"
+                                            data-exception-renew-open="true"
+                                            data-target-modal="modal-renew-exception"
+                                            data-exception-id="<?= (int) $exc->id ?>"
+                                            data-finding-id="<?= (int) $exc->findingId ?>"
+                                            data-exception-type="<?= e($exc->exceptionType->value) ?>"
+                                            data-justification="<?= e($exc->justification) ?>"
+                                            data-controls="<?= e($exc->compensatingControls ?? '') ?>">
+                                        <?= svg_icon('refresh') ?> <?= _e('vulnerabilities.exceptions.btn_renew') ?>
+                                    </button>
+                                <?php endif; ?>
                             </td>
                         </tr>
                     <?php endforeach; ?>
@@ -87,3 +114,59 @@ declare(strict_types=1);
         </table>
     </div>
 </div>
+
+<?php if ($canReqException): ?>
+<div id="modal-renew-exception" class="app-modal-overlay" data-modal-overlay="true">
+    <div class="app-modal-dialog">
+        <div class="flex-between mb-lg">
+            <h3 class="mt-0 mb-0"><?= _e('vulnerabilities.exceptions.modal_renew_title') ?></h3>
+            <button type="button" class="btn btn-ghost btn-sm" data-modal-close="modal-renew-exception" aria-label="<?= _e('vulnerabilities.common.close') ?>"><?= svg_icon('x') ?></button>
+        </div>
+        <form method="post" action="/vulnerabilities/findings/0/exceptions" class="form-stack" data-exception-modal-form="true">
+            <?= \App\Core\Csrf::tokenField() ?>
+            <input type="hidden" name="renewed_from_exception_id" id="exc_renewed_from_id" value="">
+            <div class="alert alert-warning is-hidden" id="exc-renewal-banner" role="status"></div>
+            <div class="form-group mb-0">
+                <label for="exc_type"><?= _e('vulnerabilities.exceptions.col_type') ?> *</label>
+                <select id="exc_type" name="exception_type" class="form-control" required>
+                    <?php foreach ($exceptionTypes as $et): ?>
+                        <option value="<?= e($et->value) ?>"><?= e($et->label()) ?></option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+            <?php if (!empty($mitigationTemplates)): ?>
+            <div class="form-group mb-0">
+                <label for="exc_renew_tpl"><?= _e('vulnerabilities.mitigations.picker_label') ?></label>
+                <select id="exc_renew_tpl" class="form-control" data-mitigation-template-picker="true" data-target-justification="exc_just" data-target-controls="exc_ctrl" data-target-expires="exc_expires">
+                    <option value=""><?= _e('vulnerabilities.mitigations.picker_placeholder') ?></option>
+                    <?php foreach ($mitigationTemplates as $mt): ?>
+                        <option value="<?= (int) $mt->id ?>"
+                                data-controls="<?= e($mt->compensatingControls) ?>"
+                                data-justification="<?= e($mt->justificationTemplate ?? '') ?>"
+                                data-default-days="<?= (int) ($mt->defaultDurationDays ?? 0) ?>">
+                            <?= e($mt->name) ?>
+                        </option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+            <?php endif; ?>
+            <div class="form-group mb-0">
+                <label for="exc_expires"><?= _e('vulnerabilities.exceptions.col_expires') ?> *</label>
+                <input type="date" id="exc_expires" name="expires_at" class="form-control" required value="<?= e(gmdate('Y-m-d', strtotime('+30 days'))) ?>">
+            </div>
+            <div class="form-group mb-0">
+                <label for="exc_just"><?= _e('vulnerabilities.exceptions.col_justification') ?> *</label>
+                <textarea id="exc_just" name="justification" class="form-control" rows="3" required></textarea>
+            </div>
+            <div class="form-group mb-0">
+                <label for="exc_ctrl"><?= _e('vulnerabilities.exceptions.controls_prefix') ?></label>
+                <textarea id="exc_ctrl" name="compensating_controls" class="form-control" rows="2"></textarea>
+            </div>
+            <div class="form-actions-end">
+                <button type="button" class="btn btn-outline" data-modal-close="modal-renew-exception"><?= _e('vulnerabilities.common.cancel') ?></button>
+                <button type="submit" class="btn btn-primary"><?= _e('vulnerabilities.exceptions.btn_renew_submit') ?></button>
+            </div>
+        </form>
+    </div>
+</div>
+<?php endif; ?>

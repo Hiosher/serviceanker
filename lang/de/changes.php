@@ -230,6 +230,15 @@ return [
         'field_comment_body'            => 'Neuer Kommentar *',
         'field_comment_internal'        => 'Interner Kommentar (nicht sichtbar für Endanwender)',
         'btn_save_comment'              => 'Kommentar speichern',
+        'section_vulnerabilities'       => 'Verknüpfte Schwachstellen & Patch-Kampagnen ({count})',
+        'btn_open_vuln_cockpit'         => 'Schwachstellen-Cockpit',
+        'vuln_campaigns_heading'        => 'Patch-Kampagnen ({count})',
+        'vuln_findings_heading'         => 'Schwachstellen-Findings ({count})',
+        'vuln_col_number'               => 'Nummer',
+        'vuln_col_title'                => 'Titel',
+        'vuln_col_risk'                 => 'Risiko',
+        'vuln_col_status'               => 'Status',
+        'vuln_col_progress'             => 'Fortschritt',
     ],
 
     'calendar' => [

@@ -139,6 +139,9 @@ document.addEventListener('DOMContentLoaded', async () => {
         document.getElementById('vulnerability-advisory-root')
         || document.getElementById('vulnerability-cockpit-root')
         || document.getElementById('vulnerability-triage-root')
+        || document.getElementById('vulnerability-finding-root')
+        || document.getElementById('vulnerability-exceptions-root')
+        || document.getElementById('vuln-admin-root')
         || document.querySelector('[data-vuln-scanner-form="true"]')
     ) {
         importModule('./modules/vulnerability.js').then((m) => m.initVulnerabilityModule());
