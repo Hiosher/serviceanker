@@ -110,6 +110,7 @@ nav:
           - Application Procurement: manual/user/modules/13_app_procurement.md
           - SCIM 2.0 Provisioning: manual/user/modules/14_scim.md
           - Self-Service Orders: manual/user/modules/15_self_service_orders.md
+          - Vulnerability Management: manual/user/modules/16_vulnerability_management.md
   - Admin Manual:
       - Complete Overview: manual/admin/ADMIN_MANUAL.md
       - Module Manuals (Administration):
@@ -129,6 +130,7 @@ nav:
           - Application Procurement: manual/admin/modules/13_app_procurement.md
           - SCIM 2.0 Provisioning: manual/admin/modules/14_scim.md
           - Self-Service Orders: manual/admin/modules/15_self_service_orders.md
+          - Vulnerability Management: manual/admin/modules/16_vulnerability_management.md
   - Architecture & Ops:
       - Technical Documentation: architecture/TECHNICAL_DOCUMENTATION.md
       - Production Hardening: architecture/hardening.md

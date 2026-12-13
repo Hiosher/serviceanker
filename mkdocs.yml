@@ -110,6 +110,7 @@ nav:
           - Anwendungsbeschaffung: handbuch/benutzer/module/13_app_procurement.md
           - SCIM 2.0 Provisioning: handbuch/benutzer/module/14_scim.md
           - Self-Service-Aufträge: handbuch/benutzer/module/15_self_service_orders.md
+          - Schwachstellenmanagement: handbuch/benutzer/module/16_vulnerability_management.md
   - Admin-Handbuch:
       - Gesamtüberblick: handbuch/admin/ADMIN_MANUAL.md
       - Modul-Handbücher (Administration):
@@ -129,6 +130,7 @@ nav:
           - Anwendungsbeschaffung: handbuch/admin/module/13_app_procurement.md
           - SCIM 2.0 Provisioning: handbuch/admin/module/14_scim.md
           - Self-Service-Aufträge: handbuch/admin/module/15_self_service_orders.md
+          - Schwachstellenmanagement: handbuch/admin/module/16_vulnerability_management.md
   - Technik & Betrieb:
       - Technische Gesamtdokumentation: technik/TECHNICAL_DOCUMENTATION.md
       - Produktionshärtung (Hardening): technik/hardening.md
