@@ -6,6 +6,7 @@
  * - Fristenprofile (SLA) & Feiertagskalender (views/admin/sla_profiles.php)
  */
 import { t } from './i18n.js';
+import { DualListPicker } from './dual_list.js';
 
 const REMOVE_ICON_SVG =
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" aria-hidden="true" class="icon icon-x" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>';
@@ -27,34 +28,6 @@ function syncFormSelects(formEl) {
     });
 }
 
-function openNativeDialog(dialogId) {
-    const dialog = dialogId ? document.getElementById(dialogId) : null;
-    if (!(dialog instanceof HTMLElement)) {
-        return;
-    }
-    if (typeof dialog.showModal === 'function') {
-        if (!dialog.open) {
-            dialog.showModal();
-        }
-    } else {
-        dialog.setAttribute('open', '');
-    }
-}
-
-function closeNativeDialog(dialogId) {
-    const dialog = dialogId ? document.getElementById(dialogId) : null;
-    if (!(dialog instanceof HTMLElement)) {
-        return;
-    }
-    if (typeof dialog.close === 'function') {
-        if (dialog.open) {
-            dialog.close();
-        }
-    } else {
-        dialog.removeAttribute('open');
-    }
-}
-
 function openOverlayModal(modalEl, focusTargetId = '') {
     if (!(modalEl instanceof HTMLElement)) {
         return;
@@ -74,30 +47,728 @@ function closeOverlayModal(modalEl) {
     }
 }
 
-function initServiceCenterDialogs() {
-    document.querySelectorAll('dialog[data-sc-dialog]').forEach((dialog) => {
-        if (dialog.dataset.scBackdropBound === 'true') {
+function showAppModalOverlay(modalEl, focusTarget = null) {
+    if (!(modalEl instanceof HTMLElement)) {
+        return;
+    }
+    modalEl.style.display = 'flex';
+    if (focusTarget instanceof HTMLElement) {
+        requestAnimationFrame(() => focusTarget.focus());
+    }
+}
+
+function hideAppModalOverlay(modalEl) {
+    if (modalEl instanceof HTMLElement) {
+        modalEl.style.display = 'none';
+    }
+}
+
+function initServiceCentersAdmin() {
+    const root = document.querySelector('[data-admin-service-routing="service-centers"]');
+    if (!(root instanceof HTMLElement) || root.dataset.scInitialized === 'true') {
+        return;
+    }
+    root.dataset.scInitialized = 'true';
+
+    let state = {
+        canManageMail: false,
+        staffUsers: [],
+        customGroups: [],
+        knownLdapGroups: [],
+        centers: {},
+        activeCenters: [],
+    };
+    try {
+        const raw = root.getAttribute('data-sc-state') || '{}';
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') {
+            state = { ...state, ...parsed };
+        }
+    } catch {
+        // Fallback auf leeren State
+    }
+
+    const staffById = new Map();
+    (state.staffUsers || []).forEach((u) => {
+        staffById.set(Number(u.id), u);
+    });
+
+    const groupsById = new Map();
+    (state.customGroups || []).forEach((g) => {
+        groupsById.set(Number(g.id), g);
+    });
+
+    // ---- 1. Seiten-Tabs (Service-Center <-> Benutzerdefinierte Gruppen) ----
+    const pageTabBtns = root.querySelectorAll('[data-sc-page-tab]');
+    const panelCenters = document.getElementById('tab-sc-centers');
+    const panelGroups = document.getElementById('tab-sc-groups');
+    const toolbarNewCenterBtn = document.getElementById('btn-sc-toolbar-new-center');
+    const toolbarNewGroupBtn = document.getElementById('btn-sc-toolbar-new-group');
+    const toolbarCountBadge = document.getElementById('adm-sc-toolbar-count');
+
+    function activatePageTab(tabKey) {
+        const isGroups = tabKey === 'groups';
+        pageTabBtns.forEach((btn) => {
+            const active = btn.getAttribute('data-sc-page-tab') === (isGroups ? 'groups' : 'centers');
+            btn.classList.toggle('active', active);
+            btn.setAttribute('aria-selected', active ? 'true' : 'false');
+        });
+        if (panelCenters) panelCenters.classList.toggle('active', !isGroups);
+        if (panelGroups) panelGroups.classList.toggle('active', isGroups);
+        if (toolbarNewCenterBtn) toolbarNewCenterBtn.classList.toggle('d-none', isGroups);
+        if (toolbarNewGroupBtn) toolbarNewGroupBtn.classList.toggle('d-none', !isGroups);
+        if (toolbarCountBadge) {
+            toolbarCountBadge.textContent = isGroups
+                ? t('admin_routing.sc_groups_count_badge', { count: (state.customGroups || []).length })
+                : t('admin_routing.sc_centers_count_badge', { count: Object.keys(state.centers || {}).length });
+        }
+
+        try {
+            const url = new URL(window.location.href);
+            if (isGroups) {
+                url.searchParams.set('tab', 'groups');
+            } else {
+                url.searchParams.delete('tab');
+            }
+            window.history.replaceState({}, '', url.toString());
+        } catch {
+            // Ignorieren falls History API eingeschränkt
+        }
+    }
+
+    pageTabBtns.forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+            e.preventDefault();
+            activatePageTab(btn.getAttribute('data-sc-page-tab') || 'centers');
+        });
+    });
+
+    // ---- 2. Live-Suche in der Gruppen-Tabelle ----
+    const groupsFilterInput = document.getElementById('sc-groups-filter-input');
+    const groupRows = root.querySelectorAll('tr[data-sc-group-row]');
+    const groupNoMatchRow = document.getElementById('sc-groups-no-match-row');
+    if (groupsFilterInput instanceof HTMLInputElement && groupRows.length > 0) {
+        groupsFilterInput.addEventListener('input', () => {
+            const q = groupsFilterInput.value.trim().toLowerCase();
+            let visible = 0;
+            groupRows.forEach((row) => {
+                const hay = (row.getAttribute('data-sc-group-row') || '').toLowerCase();
+                const match = q === '' || hay.includes(q);
+                row.classList.toggle('d-none', !match);
+                if (match) visible++;
+            });
+            if (groupNoMatchRow) {
+                groupNoMatchRow.classList.toggle('d-none', visible > 0);
+            }
+        });
+    }
+
+    // ---- 3. Modal 1: Service-Center anlegen / bearbeiten ----
+    const modalCenter = document.getElementById('modal-sc-center');
+    const formCenter = document.getElementById('form-sc-center');
+    const centerModalTitle = document.getElementById('sc-center-modal-title');
+    const centerNameInput = document.getElementById('sc_center_name');
+    const centerSlugInput = document.getElementById('sc_center_slug');
+    const centerPrefixInput = document.getElementById('sc_center_prefix');
+    const centerDescInput = document.getElementById('sc_center_desc');
+    const centerActiveWrap = document.getElementById('sc-center-active-wrap');
+    const centerActiveInput = document.getElementById('sc_center_active');
+    const centerConfInput = document.getElementById('sc_center_confidential');
+    const centerCsatInput = document.getElementById('sc_center_csat');
+    const centerAiInput = document.getElementById('sc_center_ai');
+    const centerMailBox = document.getElementById('sc-center-mail-link-box');
+    const centerMailLink = document.getElementById('sc-center-mail-link');
+    const centerSubmitBtn = document.getElementById('sc-center-submit-btn');
+
+    function openCreateCenterModal() {
+        if (!(modalCenter instanceof HTMLElement) || !(formCenter instanceof HTMLFormElement)) return;
+        formCenter.action = '/admin/service-centers';
+        formCenter.reset();
+        if (centerModalTitle) centerModalTitle.textContent = t('admin_routing.sc_create_title');
+        if (centerSubmitBtn) centerSubmitBtn.textContent = t('admin_routing.sc_create_submit');
+        if (centerActiveWrap) centerActiveWrap.classList.remove('d-none');
+        if (centerActiveInput instanceof HTMLInputElement) centerActiveInput.checked = true;
+        if (centerConfInput instanceof HTMLInputElement) centerConfInput.checked = false;
+        if (centerCsatInput instanceof HTMLInputElement) centerCsatInput.checked = false;
+        if (centerAiInput instanceof HTMLInputElement) centerAiInput.checked = true;
+        if (centerMailBox) centerMailBox.classList.add('d-none');
+        showAppModalOverlay(modalCenter, centerNameInput);
+    }
+
+    function openEditCenterModal(centerId) {
+        const center = state.centers ? state.centers[String(centerId)] : null;
+        if (!center || !(modalCenter instanceof HTMLElement) || !(formCenter instanceof HTMLFormElement)) return;
+        formCenter.action = `/admin/service-centers/${encodeURIComponent(String(center.id))}`;
+        if (centerModalTitle) {
+            centerModalTitle.textContent = t('admin_routing.sc_edit_title', { name: center.name });
+        }
+        if (centerSubmitBtn) centerSubmitBtn.textContent = t('admin_routing.save_changes');
+        if (centerNameInput instanceof HTMLInputElement) centerNameInput.value = center.name || '';
+        if (centerSlugInput instanceof HTMLInputElement) centerSlugInput.value = center.slug || '';
+        if (centerPrefixInput instanceof HTMLInputElement) centerPrefixInput.value = center.codePrefix || '';
+        if (centerDescInput instanceof HTMLTextAreaElement) centerDescInput.value = center.description || '';
+        if (centerActiveWrap) centerActiveWrap.classList.add('d-none');
+        if (centerActiveInput instanceof HTMLInputElement) centerActiveInput.checked = Boolean(center.isActive);
+        if (centerConfInput instanceof HTMLInputElement) centerConfInput.checked = Boolean(center.isConfidential);
+        if (centerCsatInput instanceof HTMLInputElement) centerCsatInput.checked = Boolean(center.isCsatEnabled);
+        if (centerAiInput instanceof HTMLInputElement) centerAiInput.checked = Boolean(center.aiEnabled);
+        if (centerMailBox) centerMailBox.classList.remove('d-none');
+        if (centerMailLink instanceof HTMLAnchorElement && center.mailProfileUrl) {
+            centerMailLink.setAttribute('href', center.mailProfileUrl);
+        }
+        showAppModalOverlay(modalCenter, centerNameInput);
+    }
+
+    // ---- 4. Modal 2: Bearbeiter & Gruppen (3 Tabs + DualList + Live-Effektiv-Ansicht) ----
+    const modalAgents = document.getElementById('modal-sc-agents');
+    const formAgents = document.getElementById('form-sc-agents');
+    const agentsModalTitle = document.getElementById('sc-agents-modal-title');
+    const directDualListEl = document.getElementById('sc-direct-agents-dual-list');
+    const customGroupsListEl = document.getElementById('sc-assign-custom-groups-list');
+    const ldapGroupsListEl = document.getElementById('sc-assign-ldap-groups-list');
+    const customGroupSearchInput = document.getElementById('sc-assign-custom-group-search');
+    const ldapGroupSearchInput = document.getElementById('sc-assign-ldap-group-search');
+    const newLdapInput = document.getElementById('sc-assign-new-ldap-input');
+    const addLdapBtn = document.getElementById('sc-assign-add-ldap-btn');
+    const effectiveSearchInput = document.getElementById('sc-effective-search');
+    const effectiveListEl = document.getElementById('sc-effective-list');
+    const effectiveLdapNoteEl = document.getElementById('sc-effective-ldap-note');
+    const countDirectBadge = document.getElementById('sc-tab-count-direct');
+    const countGroupsBadge = document.getElementById('sc-tab-count-groups');
+    const countEffectiveBadge = document.getElementById('sc-tab-count-effective');
+    const customGroupsSelectedBadge = document.getElementById('sc-custom-groups-selected-count');
+    const ldapGroupsSelectedBadge = document.getElementById('sc-ldap-groups-selected-count');
+    const agentsTabBtns = modalAgents ? modalAgents.querySelectorAll('[data-sc-agents-tab]') : [];
+
+    let directPicker = null;
+    let selectedCustomGroupIds = new Set();
+    let selectedLdapGroups = new Set();
+    let allLdapGroupNames = [];
+
+    function activateAgentsTab(tabName) {
+        if (!modalAgents) return;
+        agentsTabBtns.forEach((btn) => {
+            const active = btn.getAttribute('data-sc-agents-tab') === tabName;
+            btn.classList.toggle('active', active);
+            btn.setAttribute('aria-selected', active ? 'true' : 'false');
+        });
+        ['direct', 'groups', 'effective'].forEach((key) => {
+            const panel = document.getElementById(`sc-agents-panel-${key}`);
+            if (panel) {
+                panel.classList.toggle('active', key === tabName);
+            }
+        });
+    }
+
+    agentsTabBtns.forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+            e.preventDefault();
+            activateAgentsTab(btn.getAttribute('data-sc-agents-tab') || 'direct');
+        });
+    });
+
+    function buildGroupMembershipMap() {
+        // userId -> list<string> (Namen der ausgewählten benutzerdefinierten Gruppen)
+        const map = new Map();
+        selectedCustomGroupIds.forEach((groupId) => {
+            const g = groupsById.get(groupId);
+            if (!g || !Array.isArray(g.memberUserIds)) return;
+            g.memberUserIds.forEach((uidRaw) => {
+                const uid = Number(uidRaw);
+                if (!map.has(uid)) {
+                    map.set(uid, []);
+                }
+                map.get(uid).push(g.name);
+            });
+        });
+        return map;
+    }
+
+    function updateAssignmentCountsAndEffectiveView() {
+        const directIds = directPicker ? directPicker.getSelectedIds() : [];
+        const directSet = new Set(directIds);
+        const groupMemberMap = buildGroupMembershipMap();
+
+        // Vereinigung aller effektiven Bearbeiter (direkt + über ausgewählte Custom-Gruppen)
+        const effectiveIds = new Set(directIds);
+        groupMemberMap.forEach((_groups, uid) => {
+            effectiveIds.add(uid);
+        });
+
+        const totalGroupsCount = selectedCustomGroupIds.size + selectedLdapGroups.size;
+
+        if (countDirectBadge) countDirectBadge.textContent = String(directIds.length);
+        if (countGroupsBadge) countGroupsBadge.textContent = String(totalGroupsCount);
+        if (countEffectiveBadge) countEffectiveBadge.textContent = String(effectiveIds.size);
+        if (customGroupsSelectedBadge) customGroupsSelectedBadge.textContent = String(selectedCustomGroupIds.size);
+        if (ldapGroupsSelectedBadge) ldapGroupsSelectedBadge.textContent = String(selectedLdapGroups.size);
+
+        // Badges in der Dual-List aktualisieren, wenn Personen bereits über Gruppen enthalten sind
+        if (directPicker) {
+            directPicker.setExtraBadgesProvider((item) => {
+                const viaGroups = groupMemberMap.get(item.id);
+                if (!viaGroups || viaGroups.length === 0) {
+                    return [];
+                }
+                const label =
+                    viaGroups.length === 1
+                        ? t('admin_routing.sc_via_group_one', { group: viaGroups[0] })
+                        : t('admin_routing.sc_via_group_many', { count: viaGroups.length });
+                return [{ text: label, variant: 'info' }];
+            });
+        }
+
+        renderEffectiveList(directSet, groupMemberMap, effectiveIds);
+    }
+
+    function renderEffectiveList(directSet, groupMemberMap, effectiveIds) {
+        if (!effectiveListEl) return;
+
+        if (effectiveLdapNoteEl) {
+            if (selectedLdapGroups.size > 0) {
+                effectiveLdapNoteEl.textContent = t('admin_routing.sc_effective_ldap_note', {
+                    groups: Array.from(selectedLdapGroups).join(', '),
+                });
+                effectiveLdapNoteEl.classList.remove('d-none');
+            } else {
+                effectiveLdapNoteEl.textContent = '';
+                effectiveLdapNoteEl.classList.add('d-none');
+            }
+        }
+
+        const q = effectiveSearchInput instanceof HTMLInputElement ? effectiveSearchInput.value.trim().toLowerCase() : '';
+        const effectiveUsers = [];
+        effectiveIds.forEach((uid) => {
+            const u = staffById.get(uid);
+            if (!u) return;
+            const groups = groupMemberMap.get(uid) || [];
+            const hay = `${u.name} ${u.email} ${u.role} ${groups.join(' ')}`.toLowerCase();
+            if (q === '' || hay.includes(q)) {
+                effectiveUsers.push({ user: u, isDirect: directSet.has(uid), groups });
+            }
+        });
+
+        effectiveUsers.sort((a, b) => a.user.name.localeCompare(b.user.name));
+
+        effectiveListEl.innerHTML = '';
+        if (effectiveUsers.length === 0) {
+            const empty = document.createElement('div');
+            empty.className = 'dl-empty';
+            empty.textContent =
+                effectiveIds.size === 0
+                    ? t('admin_routing.sc_effective_empty')
+                    : t('admin_routing.sc_effective_no_match');
+            effectiveListEl.appendChild(empty);
             return;
         }
-        dialog.dataset.scBackdropBound = 'true';
 
-        dialog.addEventListener('click', (event) => {
-            if (event.target !== dialog) {
-                return;
+        const frag = document.createDocumentFragment();
+        effectiveUsers.forEach(({ user, isDirect, groups }) => {
+            const row = document.createElement('div');
+            row.className = 'adm-sc-effective-row';
+
+            const left = document.createElement('div');
+            left.className = 'adm-sc-effective-user';
+
+            const nameLine = document.createElement('div');
+            nameLine.className = 'dl-item-name-line';
+            const nameStrong = document.createElement('strong');
+            nameStrong.textContent = user.name;
+            const roleBadge = document.createElement('span');
+            roleBadge.className = 'badge badge-neutral';
+            roleBadge.textContent = user.role;
+            nameLine.appendChild(nameStrong);
+            nameLine.appendChild(roleBadge);
+
+            const emailEl = document.createElement('div');
+            emailEl.className = 'dl-item-email text-muted';
+            emailEl.textContent = user.email;
+
+            left.appendChild(nameLine);
+            left.appendChild(emailEl);
+
+            const sources = document.createElement('div');
+            sources.className = 'adm-sc-badges';
+            if (isDirect) {
+                const directBadge = document.createElement('span');
+                directBadge.className = 'badge badge-primary';
+                directBadge.textContent = t('admin_routing.sc_source_direct');
+                sources.appendChild(directBadge);
             }
-            const rect = dialog.getBoundingClientRect();
-            const clickedInside =
-                rect.top <= event.clientY &&
-                event.clientY <= rect.bottom &&
-                rect.left <= event.clientX &&
-                event.clientX <= rect.right;
+            groups.forEach((groupName) => {
+                const gBadge = document.createElement('span');
+                gBadge.className = 'badge badge-info';
+                gBadge.textContent = t('admin_routing.sc_source_group', { group: groupName });
+                sources.appendChild(gBadge);
+            });
 
-            if (!clickedInside) {
-                if (typeof dialog.close === 'function') {
-                    dialog.close();
+            row.appendChild(left);
+            row.appendChild(sources);
+            frag.appendChild(row);
+        });
+
+        effectiveListEl.appendChild(frag);
+    }
+
+    function renderCustomGroupChecklist() {
+        if (!customGroupsListEl) return;
+        const q = customGroupSearchInput instanceof HTMLInputElement ? customGroupSearchInput.value.trim().toLowerCase() : '';
+        customGroupsListEl.innerHTML = '';
+
+        const groups = state.customGroups || [];
+        if (groups.length === 0) {
+            const empty = document.createElement('div');
+            empty.className = 'dl-empty';
+            empty.textContent = t('admin_routing.sc_no_custom_groups');
+            customGroupsListEl.appendChild(empty);
+            return;
+        }
+
+        const frag = document.createDocumentFragment();
+        let visibleCount = 0;
+
+        groups.forEach((g) => {
+            const hay = `${g.name} ${g.slug} ${g.description || ''}`.toLowerCase();
+            const matches = q === '' || hay.includes(q);
+            const checked = selectedCustomGroupIds.has(Number(g.id));
+
+            const label = document.createElement('label');
+            label.className = `adm-sc-checklist-item${matches ? '' : ' d-none'}`;
+
+            const checkbox = document.createElement('input');
+            checkbox.type = 'checkbox';
+            checkbox.name = 'custom_group_ids[]';
+            checkbox.value = String(g.id);
+            checkbox.checked = checked;
+            checkbox.addEventListener('change', () => {
+                if (checkbox.checked) {
+                    selectedCustomGroupIds.add(Number(g.id));
                 } else {
-                    dialog.removeAttribute('open');
+                    selectedCustomGroupIds.delete(Number(g.id));
                 }
+                updateAssignmentCountsAndEffectiveView();
+            });
+
+            const textWrap = document.createElement('span');
+            textWrap.className = 'adm-sc-checklist-text';
+            const titleEl = document.createElement('strong');
+            titleEl.textContent = g.name;
+            const slugEl = document.createElement('span');
+            slugEl.className = 'text-mono text-muted adm-sc-meta';
+            slugEl.textContent = g.slug;
+            textWrap.appendChild(titleEl);
+            textWrap.appendChild(slugEl);
+
+            const countBadge = document.createElement('span');
+            countBadge.className = 'badge badge-info';
+            countBadge.textContent = t('admin_routing.sc_members_count', { count: Number(g.memberCount || 0) });
+
+            label.appendChild(checkbox);
+            label.appendChild(textWrap);
+            label.appendChild(countBadge);
+            frag.appendChild(label);
+
+            if (matches) visibleCount++;
+        });
+
+        customGroupsListEl.appendChild(frag);
+        if (visibleCount === 0) {
+            const empty = document.createElement('div');
+            empty.className = 'dl-empty';
+            empty.textContent = t('admin_routing.sc_groups_no_match');
+            customGroupsListEl.appendChild(empty);
+        }
+    }
+
+    function renderLdapGroupChecklist() {
+        if (!ldapGroupsListEl) return;
+        const q = ldapGroupSearchInput instanceof HTMLInputElement ? ldapGroupSearchInput.value.trim().toLowerCase() : '';
+        ldapGroupsListEl.innerHTML = '';
+
+        if (allLdapGroupNames.length === 0) {
+            const empty = document.createElement('div');
+            empty.className = 'dl-empty';
+            empty.textContent = t('admin_routing.sc_no_ldap_groups');
+            ldapGroupsListEl.appendChild(empty);
+            return;
+        }
+
+        const frag = document.createDocumentFragment();
+        let visibleCount = 0;
+
+        allLdapGroupNames.forEach((groupName) => {
+            const matches = q === '' || groupName.toLowerCase().includes(q);
+            const checked = selectedLdapGroups.has(groupName);
+
+            const label = document.createElement('label');
+            label.className = `adm-sc-checklist-item${matches ? '' : ' d-none'}`;
+
+            const checkbox = document.createElement('input');
+            checkbox.type = 'checkbox';
+            checkbox.name = 'ldap_groups[]';
+            checkbox.value = groupName;
+            checkbox.checked = checked;
+            checkbox.addEventListener('change', () => {
+                if (checkbox.checked) {
+                    selectedLdapGroups.add(groupName);
+                } else {
+                    selectedLdapGroups.delete(groupName);
+                }
+                updateAssignmentCountsAndEffectiveView();
+            });
+
+            const textWrap = document.createElement('span');
+            textWrap.className = 'adm-sc-checklist-text';
+            const titleEl = document.createElement('strong');
+            titleEl.className = 'text-mono';
+            titleEl.textContent = groupName;
+            textWrap.appendChild(titleEl);
+
+            label.appendChild(checkbox);
+            label.appendChild(textWrap);
+            frag.appendChild(label);
+
+            if (matches) visibleCount++;
+        });
+
+        ldapGroupsListEl.appendChild(frag);
+        if (visibleCount === 0) {
+            const empty = document.createElement('div');
+            empty.className = 'dl-empty';
+            empty.textContent = t('admin_routing.sc_groups_no_match');
+            ldapGroupsListEl.appendChild(empty);
+        }
+    }
+
+    function addCustomLdapGroup() {
+        if (!(newLdapInput instanceof HTMLInputElement)) return;
+        const val = newLdapInput.value.trim();
+        if (!val) return;
+        if (!allLdapGroupNames.includes(val)) {
+            allLdapGroupNames.push(val);
+            allLdapGroupNames.sort((a, b) => a.localeCompare(b));
+        }
+        selectedLdapGroups.add(val);
+        newLdapInput.value = '';
+        renderLdapGroupChecklist();
+        updateAssignmentCountsAndEffectiveView();
+    }
+
+    if (customGroupSearchInput instanceof HTMLInputElement) {
+        customGroupSearchInput.addEventListener('input', renderCustomGroupChecklist);
+    }
+    if (ldapGroupSearchInput instanceof HTMLInputElement) {
+        ldapGroupSearchInput.addEventListener('input', renderLdapGroupChecklist);
+    }
+    if (effectiveSearchInput instanceof HTMLInputElement) {
+        effectiveSearchInput.addEventListener('input', () => {
+            updateAssignmentCountsAndEffectiveView();
+        });
+    }
+    if (addLdapBtn) {
+        addLdapBtn.addEventListener('click', addCustomLdapGroup);
+    }
+    if (newLdapInput instanceof HTMLInputElement) {
+        newLdapInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                addCustomLdapGroup();
+            }
+        });
+    }
+
+    function openAgentsModal(centerId) {
+        const center = state.centers ? state.centers[String(centerId)] : null;
+        if (!center || !(modalAgents instanceof HTMLElement) || !(formAgents instanceof HTMLFormElement)) return;
+
+        formAgents.action = `/admin/service-centers/${encodeURIComponent(String(center.id))}/agents`;
+        if (agentsModalTitle) {
+            agentsModalTitle.textContent = t('admin_routing.sc_agents_title', { name: center.name });
+        }
+
+        if (!directPicker && directDualListEl instanceof HTMLElement) {
+            directPicker = new DualListPicker(directDualListEl, {
+                inputName: 'agent_user_ids[]',
+                items: state.staffUsers || [],
+                selectedIds: center.directUserIds || [],
+                onChange: () => updateAssignmentCountsAndEffectiveView(),
+            });
+        } else if (directPicker) {
+            directPicker.setSelectedIds(center.directUserIds || []);
+        }
+
+        selectedCustomGroupIds = new Set((center.customGroupIds || []).map((id) => Number(id)));
+        selectedLdapGroups = new Set((center.ldapGroups || []).map((name) => String(name)));
+        allLdapGroupNames = Array.from(new Set([...(state.knownLdapGroups || []), ...selectedLdapGroups])).sort((a, b) =>
+            a.localeCompare(b)
+        );
+
+        if (customGroupSearchInput instanceof HTMLInputElement) customGroupSearchInput.value = '';
+        if (ldapGroupSearchInput instanceof HTMLInputElement) ldapGroupSearchInput.value = '';
+        if (newLdapInput instanceof HTMLInputElement) newLdapInput.value = '';
+        if (effectiveSearchInput instanceof HTMLInputElement) effectiveSearchInput.value = '';
+
+        renderCustomGroupChecklist();
+        renderLdapGroupChecklist();
+        updateAssignmentCountsAndEffectiveView();
+        activateAgentsTab('direct');
+        showAppModalOverlay(modalAgents);
+    }
+
+    // ---- 5. Modal 3: Außerbetriebnahme ----
+    const modalDecom = document.getElementById('modal-sc-decom');
+    const formDecom = document.getElementById('form-sc-decom');
+    const decomTitleText = document.getElementById('sc-decom-modal-title-text');
+    const decomOpenAlert = document.getElementById('sc-decom-open-alert');
+    const decomOpenWarningText = document.getElementById('sc-decom-open-warning-text');
+    const decomTargetSelect = document.getElementById('sc_decom_target_center');
+    const decomReasonInput = document.getElementById('sc_decom_reason');
+
+    function openDecomModal(centerId) {
+        const center = state.centers ? state.centers[String(centerId)] : null;
+        if (!center || !(modalDecom instanceof HTMLElement) || !(formDecom instanceof HTMLFormElement)) return;
+
+        formDecom.action = `/admin/service-centers/${encodeURIComponent(String(center.id))}/decommission`;
+        if (decomTitleText) {
+            decomTitleText.textContent = t('admin_routing.sc_decom_title', { name: center.name });
+        }
+        if (decomReasonInput instanceof HTMLTextAreaElement) {
+            decomReasonInput.value = '';
+        }
+
+        const openCount = Number(center.openTicketCount || 0);
+        if (decomOpenAlert && decomTargetSelect instanceof HTMLSelectElement) {
+            decomTargetSelect.innerHTML = '';
+            const phOpt = document.createElement('option');
+            phOpt.value = '';
+            phOpt.textContent = t('admin_routing.sc_decom_target_ph');
+            decomTargetSelect.appendChild(phOpt);
+
+            (state.activeCenters || []).forEach((ac) => {
+                if (Number(ac.id) !== Number(center.id)) {
+                    const opt = document.createElement('option');
+                    opt.value = String(ac.id);
+                    opt.textContent = `${ac.name} (${ac.codePrefix})`;
+                    decomTargetSelect.appendChild(opt);
+                }
+            });
+
+            if (openCount > 0) {
+                decomOpenAlert.classList.remove('d-none');
+                decomTargetSelect.required = true;
+                if (decomOpenWarningText) {
+                    decomOpenWarningText.textContent = t('admin_routing.sc_decom_open_warning', { count: openCount });
+                }
+            } else {
+                decomOpenAlert.classList.add('d-none');
+                decomTargetSelect.required = false;
+            }
+        }
+
+        showAppModalOverlay(modalDecom, decomReasonInput);
+    }
+
+    // ---- 6. Modal 4: Benutzerdefinierte Gruppe anlegen / bearbeiten ----
+    const modalGroup = document.getElementById('modal-sc-group');
+    const formGroup = document.getElementById('form-sc-group');
+    const groupModalTitle = document.getElementById('sc-group-modal-title');
+    const groupNameInput = document.getElementById('sc_group_name');
+    const groupSlugInput = document.getElementById('sc_group_slug');
+    const groupDescInput = document.getElementById('sc_group_desc');
+    const groupDualListEl = document.getElementById('sc-group-members-dual-list');
+    const groupSubmitBtn = document.getElementById('sc-group-submit-btn');
+
+    let groupMembersPicker = null;
+
+    function ensureGroupPicker(selectedIds) {
+        if (!groupMembersPicker && groupDualListEl instanceof HTMLElement) {
+            groupMembersPicker = new DualListPicker(groupDualListEl, {
+                inputName: 'member_user_ids[]',
+                items: state.staffUsers || [],
+                selectedIds,
+            });
+        } else if (groupMembersPicker) {
+            groupMembersPicker.setSelectedIds(selectedIds);
+        }
+    }
+
+    function openCreateGroupModal() {
+        if (!(modalGroup instanceof HTMLElement) || !(formGroup instanceof HTMLFormElement)) return;
+        formGroup.action = '/admin/service-centers/groups';
+        formGroup.reset();
+        if (groupModalTitle) groupModalTitle.textContent = t('admin_routing.sc_group_create_title');
+        if (groupSubmitBtn) groupSubmitBtn.textContent = t('admin_routing.sc_group_create_submit');
+        ensureGroupPicker([]);
+        showAppModalOverlay(modalGroup, groupNameInput);
+    }
+
+    function openEditGroupModal(groupId) {
+        const group = groupsById.get(Number(groupId));
+        if (!group || !(modalGroup instanceof HTMLElement) || !(formGroup instanceof HTMLFormElement)) return;
+        formGroup.action = `/admin/service-centers/groups/${encodeURIComponent(String(group.id))}`;
+        if (groupModalTitle) {
+            groupModalTitle.textContent = t('admin_routing.sc_group_edit_title', { name: group.name });
+        }
+        if (groupSubmitBtn) groupSubmitBtn.textContent = t('admin_routing.sc_group_save_submit');
+        if (groupNameInput instanceof HTMLInputElement) groupNameInput.value = group.name || '';
+        if (groupSlugInput instanceof HTMLInputElement) groupSlugInput.value = group.slug || '';
+        if (groupDescInput instanceof HTMLTextAreaElement) groupDescInput.value = group.description || '';
+        ensureGroupPicker(Array.isArray(group.memberUserIds) ? group.memberUserIds : []);
+        showAppModalOverlay(modalGroup, groupNameInput);
+    }
+
+    // ---- 7. Event-Delegation innerhalb der Service-Center-Verwaltung ----
+    root.addEventListener('click', (event) => {
+        const target = event.target;
+        if (!(target instanceof Element)) return;
+
+        if (target.closest('[data-sc-create-center]')) {
+            event.preventDefault();
+            openCreateCenterModal();
+            return;
+        }
+
+        const editCenterBtn = target.closest('[data-sc-edit-center]');
+        if (editCenterBtn) {
+            event.preventDefault();
+            openEditCenterModal(editCenterBtn.getAttribute('data-sc-edit-center') || '');
+            return;
+        }
+
+        const openAgentsBtn = target.closest('[data-sc-open-agents]');
+        if (openAgentsBtn) {
+            event.preventDefault();
+            openAgentsModal(openAgentsBtn.getAttribute('data-sc-open-agents') || '');
+            return;
+        }
+
+        const decomBtn = target.closest('[data-sc-decom-center]');
+        if (decomBtn) {
+            event.preventDefault();
+            openDecomModal(decomBtn.getAttribute('data-sc-decom-center') || '');
+            return;
+        }
+
+        if (target.closest('[data-sc-create-group]')) {
+            event.preventDefault();
+            openCreateGroupModal();
+            return;
+        }
+
+        const editGroupBtn = target.closest('[data-sc-edit-group]');
+        if (editGroupBtn) {
+            event.preventDefault();
+            openEditGroupModal(editGroupBtn.getAttribute('data-sc-edit-group') || '');
+            return;
+        }
+    });
+
+    // Escape schließt geöffnete .app-modal-overlay Modals
+    document.addEventListener('keydown', (event) => {
+        if (event.key !== 'Escape') return;
+        [modalCenter, modalAgents, modalDecom, modalGroup].forEach((m) => {
+            if (m instanceof HTMLElement && m.style.display === 'flex') {
+                hideAppModalOverlay(m);
             }
         });
     });
@@ -594,20 +1265,6 @@ function bindGlobalDelegatedEvents() {
             return;
         }
 
-        const scOpenBtn = target.closest('[data-sc-dialog-open]');
-        if (scOpenBtn) {
-            event.preventDefault();
-            openNativeDialog(scOpenBtn.getAttribute('data-sc-dialog-open') || '');
-            return;
-        }
-
-        const scCloseBtn = target.closest('[data-sc-dialog-close]');
-        if (scCloseBtn) {
-            event.preventDefault();
-            closeNativeDialog(scCloseBtn.getAttribute('data-sc-dialog-close') || '');
-            return;
-        }
-
         const rtCloseBtn = target.closest('[data-rt-modal-close]');
         if (rtCloseBtn) {
             event.preventDefault();
@@ -644,7 +1301,7 @@ function bindGlobalDelegatedEvents() {
 
 export function initAdminServiceRouting() {
     bindGlobalDelegatedEvents();
-    initServiceCenterDialogs();
+    initServiceCentersAdmin();
     initServicesAndBroadcasts();
     initRoutingRules();
     initSlaProfilesAndHolidays();

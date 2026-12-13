@@ -248,6 +248,7 @@ final readonly class NotificationPreferenceService
             'agent' => match ($event) {
                 NotificationEvent::TICKET_ASSIGNED,
                 NotificationEvent::TICKET_COMMENTED,
+                NotificationEvent::TICKET_TRANSFERRED,
                 NotificationEvent::TICKET_COLLABORATOR_ADDED,
                 NotificationEvent::TICKET_COLLABORATOR_COMPLETED,
                 NotificationEvent::SLA_WARNING,

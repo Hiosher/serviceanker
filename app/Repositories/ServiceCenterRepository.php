@@ -196,14 +196,13 @@ class ServiceCenterRepository
     }
 
     /**
-     * Liefert alle Benutzer-IDs, die einem bestimmten Service-Center zugeordnet sind
-     * (sowohl direkt als auch über zugewiesene benutzerdefinierte Gruppen).
+     * Liefert ausschließlich direkt zugewiesene Benutzer-IDs aus `service_center_users`
+     * (ohne indirekte Mitgliedschaften über Gruppen, F-080).
      *
      * @return list<int>
      */
-    public function findAssignedUserIds(int $centerId): array
+    public function findDirectAssignedUserIds(int $centerId): array
     {
-        // 1. Direkt zugewiesene Benutzer
         $stmtDirect = $this->pdo->prepare("
             SELECT `user_id`
             FROM `service_center_users`
@@ -211,7 +210,19 @@ class ServiceCenterRepository
             ORDER BY `is_primary` DESC, `user_id` ASC
         ");
         $stmtDirect->execute([':center_id' => $centerId]);
-        $directIds = array_map('intval', $stmtDirect->fetchAll(PDO::FETCH_COLUMN));
+
+        return array_values(array_unique(array_map('intval', $stmtDirect->fetchAll(PDO::FETCH_COLUMN))));
+    }
+
+    /**
+     * Liefert alle Benutzer-IDs, die einem bestimmten Service-Center zugeordnet sind
+     * (sowohl direkt als auch über zugewiesene benutzerdefinierte Gruppen).
+     *
+     * @return list<int>
+     */
+    public function findAssignedUserIds(int $centerId): array
+    {
+        $directIds = $this->findDirectAssignedUserIds($centerId);
 
         // 2. Mitglieder aus zugewiesenen benutzerdefinierten Gruppen
         $stmtGroup = $this->pdo->prepare("

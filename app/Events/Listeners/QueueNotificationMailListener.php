@@ -10,6 +10,7 @@ use App\Core\Translator;
 use App\DTOs\EnqueueMailDto;
 use App\Enums\NotificationEvent;
 use App\Enums\SystemEmailTemplate;
+use App\Enums\TransferNotificationMode;
 use App\Events\ApprovalDecidedEvent;
 use App\Events\ApprovalRequestedEvent;
 use App\Events\Contracts\EventListenerInterface;
@@ -19,6 +20,8 @@ use App\Events\TicketCollaborationCompletedEvent;
 use App\Events\TicketCreatedEvent;
 use App\Events\TicketStatusChangedEvent;
 use App\Events\TicketTransferredEvent;
+use App\Repositories\MailCenterProfileRepository;
+use App\Repositories\ServiceCenterRepository;
 use App\Repositories\SlaRepository;
 use App\Repositories\UserRepository;
 use App\Services\ApprovalWorkflowService;
@@ -46,6 +49,8 @@ final readonly class QueueNotificationMailListener implements EventListenerInter
         private ?LocaleService $localeService = null,
         private ?TicketCollaborationService $collaborationService = null,
         private ?ApprovalWorkflowService $approvalWorkflowService = null,
+        private ?MailCenterProfileRepository $mailCenterProfileRepository = null,
+        private ?ServiceCenterRepository $serviceCenterRepository = null,
     ) {}
 
     public function handle(object $event): void
@@ -251,45 +256,127 @@ final readonly class QueueNotificationMailListener implements EventListenerInter
         $targetCenter = $event->targetServiceCenter;
         $sourceCenter = $event->sourceServiceCenter;
 
-        $recipientEmail = $targetCenter->contactEmail;
-        if ($recipientEmail === null || trim($recipientEmail) === '') {
+        $profile = $this->mailCenterProfileRepository?->findByServiceCenterId($targetCenter->id);
+
+        if ($profile !== null) {
+            $mode              = $profile->transferNotificationMode;
+            $distributionEmail = $profile->transferNotificationEmail;
+        } elseif ($this->mailCenterProfileRepository === null && $this->serviceCenterRepository === null) {
+            // Abwärtskompatibler Fallback für isolierte Legacy-Tests ohne injizierte Center-Repositories
+            $legacyEmail = $targetCenter->contactEmail !== null ? trim($targetCenter->contactEmail) : '';
+            if ($legacyEmail === '') {
+                return;
+            }
+            $mode              = TransferNotificationMode::DISTRIBUTION_EMAIL;
+            $distributionEmail = $legacyEmail;
+        } else {
+            // Standard ohne konfiguriertes Center-Profil: alle aktiven Bearbeiter des Ziel-Centers (F-080)
+            $mode              = TransferNotificationMode::AGENTS;
+            $distributionEmail = null;
+        }
+
+        if ($mode === TransferNotificationMode::DISABLED) {
             return;
         }
 
-        // Verteiler-/Service-Center-Kontaktadresse ohne Benutzerkonto → Instanz-Standardsprache (F-074 §5.2)
-        $targetLocale = $this->resolveInstanceDefaultLocale();
-        $rendered     = LocaleContext::runWithLocale($targetLocale, function () use ($ticket, $targetCenter, $sourceCenter, $event, $targetLocale): array {
-            $vars = [
-                'target_center_name' => $targetCenter->name,
-                'source_center_name' => $sourceCenter->name,
-                'ticket_number'      => $ticket->ticketNumber,
-                'ticket_title'       => $ticket->title,
-                'ticket_priority'    => $ticket->priority->label(),
-                'ticket_status'      => $ticket->status->label(),
-                'transfer_reason'    => $event->transferReason,
-            ];
-
-            return $this->renderTemplate(SystemEmailTemplate::TICKET_TRANSFERRED, $vars, $targetCenter->id, $targetLocale);
-        });
-
-        if (!$rendered['shouldSend']) {
-            return;
-        }
-
-        $messageId = sprintf('<ticket-%d-transferred-%s@serviceanker.local>', $ticket->id, $event->occurredAt->format('U'));
         $inReplyTo = $ticket->externalMessageId ?? sprintf('<ticket-%d-created@serviceanker.local>', $ticket->id);
 
-        $this->slaRepository->enqueueMail(new EnqueueMailDto(
-            ticketId:        $ticket->id,
-            recipientEmail:  $recipientEmail,
-            recipientName:   $targetCenter->name,
-            subject:         $rendered['subject'],
-            bodyText:        $rendered['body'],
-            eventName:       'ticket.transferred',
-            messageIdHeader: $messageId,
-            inReplyToHeader: $inReplyTo,
-            serviceCenterId: $targetCenter->id,
-        ), $event->occurredAt);
+        if ($mode === TransferNotificationMode::DISTRIBUTION_EMAIL) {
+            $recipientEmail = $distributionEmail !== null ? trim($distributionEmail) : '';
+            if ($recipientEmail === '') {
+                return;
+            }
+
+            // Verteileradresse ohne Benutzerkonto → Instanz-Standardsprache (F-074 §5.2)
+            $targetLocale = $this->resolveInstanceDefaultLocale();
+            $rendered     = LocaleContext::runWithLocale($targetLocale, function () use ($ticket, $targetCenter, $sourceCenter, $event, $targetLocale): array {
+                $vars = [
+                    'target_center_name' => $targetCenter->name,
+                    'source_center_name' => $sourceCenter->name,
+                    'ticket_number'      => $ticket->ticketNumber,
+                    'ticket_title'       => $ticket->title,
+                    'ticket_priority'    => $ticket->priority->label(),
+                    'ticket_status'      => $ticket->status->label(),
+                    'transfer_reason'    => $event->transferReason,
+                ];
+
+                return $this->renderTemplate(SystemEmailTemplate::TICKET_TRANSFERRED, $vars, $targetCenter->id, $targetLocale);
+            });
+
+            if (!$rendered['shouldSend']) {
+                return;
+            }
+
+            $messageId = sprintf('<ticket-%d-transferred-%s@serviceanker.local>', $ticket->id, $event->occurredAt->format('U'));
+
+            $this->slaRepository->enqueueMail(new EnqueueMailDto(
+                ticketId:        $ticket->id,
+                recipientEmail:  $recipientEmail,
+                recipientName:   $targetCenter->name,
+                subject:         $rendered['subject'],
+                bodyText:        $rendered['body'],
+                eventName:       'ticket.transferred',
+                messageIdHeader: $messageId,
+                inReplyToHeader: $inReplyTo,
+                serviceCenterId: $targetCenter->id,
+            ), $event->occurredAt);
+            return;
+        }
+
+        // Modus AGENTS: alle aktiven Bearbeiter des Ziel-Service-Centers (direkt + Custom-Gruppen)
+        if ($this->serviceCenterRepository === null) {
+            return;
+        }
+
+        $recipientIds = array_values(array_unique(array_filter(
+            array_map('intval', $this->serviceCenterRepository->findAssignedUserIds($targetCenter->id)),
+            static fn(int $id): bool => $id > 0
+        )));
+
+        foreach ($recipientIds as $uid) {
+            $recipient = $this->userRepository->findById($uid);
+            if ($recipient === null || !$recipient->isActive || trim($recipient->email) === '') {
+                continue;
+            }
+
+            if ($this->notificationPreferenceService !== null
+                && !$this->notificationPreferenceService->shouldSendEmail($recipient->id, NotificationEvent::TICKET_TRANSFERRED)) {
+                continue;
+            }
+
+            $targetLocale = $this->resolveRecipientLocale($recipient->locale);
+            $rendered     = LocaleContext::runWithLocale($targetLocale, function () use ($ticket, $targetCenter, $sourceCenter, $event, $targetLocale): array {
+                $vars = [
+                    'target_center_name' => $targetCenter->name,
+                    'source_center_name' => $sourceCenter->name,
+                    'ticket_number'      => $ticket->ticketNumber,
+                    'ticket_title'       => $ticket->title,
+                    'ticket_priority'    => $ticket->priority->label(),
+                    'ticket_status'      => $ticket->status->label(),
+                    'transfer_reason'    => $event->transferReason,
+                ];
+
+                return $this->renderTemplate(SystemEmailTemplate::TICKET_TRANSFERRED, $vars, $targetCenter->id, $targetLocale);
+            });
+
+            if (!$rendered['shouldSend']) {
+                continue;
+            }
+
+            $messageId = sprintf('<ticket-%d-transferred-u%d-%s@serviceanker.local>', $ticket->id, $recipient->id, $event->occurredAt->format('U'));
+
+            $this->slaRepository->enqueueMail(new EnqueueMailDto(
+                ticketId:        $ticket->id,
+                recipientEmail:  $recipient->email,
+                recipientName:   $recipient->fullName(),
+                subject:         $rendered['subject'],
+                bodyText:        $rendered['body'],
+                eventName:       'ticket.transferred',
+                messageIdHeader: $messageId,
+                inReplyToHeader: $inReplyTo,
+                serviceCenterId: $targetCenter->id,
+            ), $event->occurredAt);
+        }
     }
 
     private function queueCollaborationAddedMail(TicketCollaborationAddedEvent $event): void

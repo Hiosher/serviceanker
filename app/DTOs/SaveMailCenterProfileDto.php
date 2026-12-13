@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\DTOs;
 
+use App\Enums\TransferNotificationMode;
+
 final readonly class SaveMailCenterProfileDto
 {
     public function __construct(
@@ -16,5 +18,7 @@ final readonly class SaveMailCenterProfileDto
         public bool $autoReplyEnabled = true,
         public ?string $autoReplySubjectTemplate = 'Eingangsbestätigung: [{ticket_number}] {subject}',
         public ?string $autoReplyBodyTemplate = null,
+        public TransferNotificationMode $transferNotificationMode = TransferNotificationMode::AGENTS,
+        public ?string $transferNotificationEmail = null,
     ) {}
 }

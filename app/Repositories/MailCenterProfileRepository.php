@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Repositories;
 
 use App\DTOs\SaveMailCenterProfileDto;
+use App\Enums\TransferNotificationMode;
 use App\Models\MailCenterProfile;
 use DateTimeImmutable;
 use DateTimeZone;
@@ -98,6 +99,9 @@ class MailCenterProfileRepository
     {
         $timestamp = $nowUtc->setTimezone($this->utc)->format('Y-m-d H:i:s');
         $displayName = $dto->senderDisplayName !== null ? trim($dto->senderDisplayName) : null;
+        $transferEmail = $dto->transferNotificationEmail !== null && trim($dto->transferNotificationEmail) !== ''
+            ? trim($dto->transferNotificationEmail)
+            : null;
 
         $checkStmt = $this->pdo->prepare("
             SELECT COUNT(*) FROM `mail_center_profiles`
@@ -116,6 +120,8 @@ class MailCenterProfileRepository
                     `auto_reply_enabled`          = :auto_reply_enabled,
                     `auto_reply_subject_template` = :auto_reply_subject_template,
                     `auto_reply_body_template`    = :auto_reply_body_template,
+                    `transfer_notification_mode`  = :transfer_notification_mode,
+                    `transfer_notification_email` = :transfer_notification_email,
                     `updated_at`                  = :updated_at
                 WHERE `service_center_id` = :service_center_id
             ");
@@ -128,6 +134,8 @@ class MailCenterProfileRepository
                 ':auto_reply_enabled'          => $dto->autoReplyEnabled ? 1 : 0,
                 ':auto_reply_subject_template' => $dto->autoReplySubjectTemplate,
                 ':auto_reply_body_template'    => $dto->autoReplyBodyTemplate,
+                ':transfer_notification_mode'  => $dto->transferNotificationMode->value,
+                ':transfer_notification_email' => $transferEmail,
                 ':updated_at'                  => $timestamp,
                 ':service_center_id'           => $dto->serviceCenterId,
             ]);
@@ -143,6 +151,8 @@ class MailCenterProfileRepository
                     `auto_reply_enabled`,
                     `auto_reply_subject_template`,
                     `auto_reply_body_template`,
+                    `transfer_notification_mode`,
+                    `transfer_notification_email`,
                     `created_at`,
                     `updated_at`
                 ) VALUES (
@@ -155,6 +165,8 @@ class MailCenterProfileRepository
                     :auto_reply_enabled,
                     :auto_reply_subject_template,
                     :auto_reply_body_template,
+                    :transfer_notification_mode,
+                    :transfer_notification_email,
                     :created_at,
                     :updated_at
                 )
@@ -169,6 +181,8 @@ class MailCenterProfileRepository
                 ':auto_reply_enabled'          => $dto->autoReplyEnabled ? 1 : 0,
                 ':auto_reply_subject_template' => $dto->autoReplySubjectTemplate,
                 ':auto_reply_body_template'    => $dto->autoReplyBodyTemplate,
+                ':transfer_notification_mode'  => $dto->transferNotificationMode->value,
+                ':transfer_notification_email' => $transferEmail,
                 ':created_at'                  => $timestamp,
                 ':updated_at'                  => $timestamp,
             ]);
@@ -193,24 +207,34 @@ class MailCenterProfileRepository
      */
     private function hydrate(array $row): MailCenterProfile
     {
+        $rawMode = isset($row['transfer_notification_mode']) && is_string($row['transfer_notification_mode'])
+            ? trim($row['transfer_notification_mode'])
+            : '';
+        $transferMode = TransferNotificationMode::tryFrom($rawMode) ?? TransferNotificationMode::AGENTS;
+        $transferEmail = isset($row['transfer_notification_email']) && is_string($row['transfer_notification_email']) && trim($row['transfer_notification_email']) !== ''
+            ? trim($row['transfer_notification_email'])
+            : null;
+
         return new MailCenterProfile(
             id:                          (int) $row['id'],
             serviceCenterId:             (int) $row['service_center_id'],
-            inboundAccountId:          isset($row['inbound_account_id']) ? (int) $row['inbound_account_id'] : null,
-            outboundAccountId:         isset($row['outbound_account_id']) ? (int) $row['outbound_account_id'] : null,
-            senderDisplayName:         isset($row['sender_display_name']) ? (string) $row['sender_display_name'] : null,
-            emailSignatureHtml:        isset($row['email_signature_html']) ? (string) $row['email_signature_html'] : null,
-            emailSignatureText:        isset($row['email_signature_text']) ? (string) $row['email_signature_text'] : null,
-            autoReplyEnabled:          (bool) $row['auto_reply_enabled'],
-            autoReplySubjectTemplate: isset($row['auto_reply_subject_template']) ? (string) $row['auto_reply_subject_template'] : null,
-            autoReplyBodyTemplate:    isset($row['auto_reply_body_template']) ? (string) $row['auto_reply_body_template'] : null,
-            createdAt:                 new DateTimeImmutable((string) $row['created_at'], $this->utc),
-            updatedAt:                 new DateTimeImmutable((string) $row['updated_at'], $this->utc),
-            serviceCenterName:         isset($row['service_center_name']) ? (string) $row['service_center_name'] : null,
-            inboundAccountName:        isset($row['inbound_account_name']) ? (string) $row['inbound_account_name'] : null,
-            inboundAccountEmail:       isset($row['inbound_account_email']) ? (string) $row['inbound_account_email'] : null,
-            outboundAccountName:       isset($row['outbound_account_name']) ? (string) $row['outbound_account_name'] : null,
-            outboundAccountEmail:      isset($row['outbound_account_email']) ? (string) $row['outbound_account_email'] : null,
+            inboundAccountId:            isset($row['inbound_account_id']) ? (int) $row['inbound_account_id'] : null,
+            outboundAccountId:           isset($row['outbound_account_id']) ? (int) $row['outbound_account_id'] : null,
+            senderDisplayName:           isset($row['sender_display_name']) ? (string) $row['sender_display_name'] : null,
+            emailSignatureHtml:          isset($row['email_signature_html']) ? (string) $row['email_signature_html'] : null,
+            emailSignatureText:          isset($row['email_signature_text']) ? (string) $row['email_signature_text'] : null,
+            autoReplyEnabled:            (bool) $row['auto_reply_enabled'],
+            autoReplySubjectTemplate:    isset($row['auto_reply_subject_template']) ? (string) $row['auto_reply_subject_template'] : null,
+            autoReplyBodyTemplate:       isset($row['auto_reply_body_template']) ? (string) $row['auto_reply_body_template'] : null,
+            createdAt:                   new DateTimeImmutable((string) $row['created_at'], $this->utc),
+            updatedAt:                   new DateTimeImmutable((string) $row['updated_at'], $this->utc),
+            serviceCenterName:           isset($row['service_center_name']) ? (string) $row['service_center_name'] : null,
+            inboundAccountName:          isset($row['inbound_account_name']) ? (string) $row['inbound_account_name'] : null,
+            inboundAccountEmail:         isset($row['inbound_account_email']) ? (string) $row['inbound_account_email'] : null,
+            outboundAccountName:         isset($row['outbound_account_name']) ? (string) $row['outbound_account_name'] : null,
+            outboundAccountEmail:        isset($row['outbound_account_email']) ? (string) $row['outbound_account_email'] : null,
+            transferNotificationMode:    $transferMode,
+            transferNotificationEmail:   $transferEmail,
         );
     }
 }

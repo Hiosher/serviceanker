@@ -526,4 +526,25 @@ export function initAdminMail() {
             });
         });
     }
+
+    // 12. Center-E-Mail-Profil: Weiterleitungs-Benachrichtigungsmodus (F-080)
+    const transferModeRadios = document.querySelectorAll('input[name="transfer_notification_mode"]');
+    const transferEmailWrap = document.getElementById('transfer-notification-email-wrap');
+    const transferEmailInput = document.getElementById('transfer_notification_email');
+
+    if (transferModeRadios.length > 0 && transferEmailWrap && transferEmailInput) {
+        const syncTransferModeUi = () => {
+            const checked = document.querySelector('input[name="transfer_notification_mode"]:checked');
+            const isDistribution = checked instanceof HTMLInputElement && checked.value === 'distribution_email';
+            transferEmailWrap.classList.toggle('d-none', !isDistribution);
+            transferEmailInput.required = isDistribution;
+            if (isDistribution && document.activeElement !== transferEmailInput) {
+                transferEmailInput.focus();
+            }
+        };
+
+        transferModeRadios.forEach((radio) => {
+            radio.addEventListener('change', syncTransferModeUi);
+        });
+    }
 }

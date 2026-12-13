@@ -16,6 +16,7 @@ use App\DTOs\SaveEmailNotificationTemplateDto;
 use App\DTOs\SaveGlobalMailSettingsDto;
 use App\DTOs\SaveMailCenterProfileDto;
 use App\Enums\SystemEmailTemplate;
+use App\Enums\TransferNotificationMode;
 use App\Exceptions\ValidationException;
 use App\Repositories\MailAccountRepository;
 use App\Repositories\ServiceCenterRepository;
@@ -304,17 +305,22 @@ final readonly class MailAdministrationController
 
         $inboundRaw  = $request->input('inbound_account_id');
         $outboundRaw = $request->input('outbound_account_id');
+        $transferModeRaw = trim((string) $request->input('transfer_notification_mode', TransferNotificationMode::AGENTS->value));
+        $transferMode = TransferNotificationMode::tryFrom($transferModeRaw) ?? TransferNotificationMode::AGENTS;
+        $transferEmailRaw = trim((string) $request->input('transfer_notification_email', ''));
 
         $dto = new SaveMailCenterProfileDto(
-            serviceCenterId:          $centerId,
-            inboundAccountId:         ($inboundRaw !== null && $inboundRaw !== '') ? (int) $inboundRaw : null,
-            outboundAccountId:        ($outboundRaw !== null && $outboundRaw !== '') ? (int) $outboundRaw : null,
-            senderDisplayName:        trim((string) $request->input('sender_display_name', '')) ?: null,
-            emailSignatureHtml:       trim((string) $request->input('email_signature_html', '')) ?: null,
-            emailSignatureText:       trim((string) $request->input('email_signature_text', '')) ?: null,
-            autoReplyEnabled:         $request->input('auto_reply_enabled') === '1',
-            autoReplySubjectTemplate: trim((string) $request->input('auto_reply_subject_template', '')) ?: Translator::trans('emails.admin.center_edit.subject_default'),
-            autoReplyBodyTemplate:    trim((string) $request->input('auto_reply_body_template', '')) ?: null,
+            serviceCenterId:           $centerId,
+            inboundAccountId:          ($inboundRaw !== null && $inboundRaw !== '') ? (int) $inboundRaw : null,
+            outboundAccountId:         ($outboundRaw !== null && $outboundRaw !== '') ? (int) $outboundRaw : null,
+            senderDisplayName:         trim((string) $request->input('sender_display_name', '')) ?: null,
+            emailSignatureHtml:        trim((string) $request->input('email_signature_html', '')) ?: null,
+            emailSignatureText:        trim((string) $request->input('email_signature_text', '')) ?: null,
+            autoReplyEnabled:          $request->input('auto_reply_enabled') === '1',
+            autoReplySubjectTemplate:  trim((string) $request->input('auto_reply_subject_template', '')) ?: Translator::trans('emails.admin.center_edit.subject_default'),
+            autoReplyBodyTemplate:     trim((string) $request->input('auto_reply_body_template', '')) ?: null,
+            transferNotificationMode:  $transferMode,
+            transferNotificationEmail: $transferEmailRaw !== '' ? $transferEmailRaw : null,
         );
 
         try {

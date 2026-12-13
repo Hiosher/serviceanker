@@ -566,6 +566,18 @@ return [
             'failed' => 'Fehlgeschlagen',
         ],
     ],
+    'transfer_notification_mode' => [
+        'label' => [
+            'agents'             => 'Alle aktiven Bearbeiter',
+            'distribution_email' => 'Verteiler-Adresse',
+            'disabled'           => 'Ausgeschaltet',
+        ],
+        'description' => [
+            'agents'             => 'Benachrichtigt alle aktiven Bearbeiter des Ziel-Service-Centers (direkt & über Gruppen) unter Berücksichtigung ihrer persönlichen Benachrichtigungs-Einstellungen.',
+            'distribution_email' => 'Sendet genau eine Benachrichtigung an die unten konfigurierte Verteiler-E-Mail-Adresse.',
+            'disabled'           => 'Versendet bei Ticket-Weiterleitungen an dieses Service-Center keine automatischen E-Mail-Benachrichtigungen.',
+        ],
+    ],
     'major_incident_event_type' => [
         'label' => [
             'status_update' => 'Status-Update',

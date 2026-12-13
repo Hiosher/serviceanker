@@ -502,6 +502,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── TicketCollaborationTargetType.php
 │   │   ├── TicketStatus.php
 │   │   ├── TicketType.php
+│   │   ├── TransferNotificationMode.php
 │   │   ├── Urgency.php
 │   │   ├── UserRole.php
 │   │   ├── WebhookPayloadFormat.php
@@ -980,6 +981,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 073_add_user_ui_preferences.sql
 │   │   ├── 074_add_ticket_collaboration_and_adhoc_approvals.sql
 │   │   ├── 075_harden_approval_authorization_and_override.sql
+│   │   ├── 076_add_center_transfer_notification_mode.sql
 │   │   ├── mysql/
 │   │   │   ├── 001_init_core_rbac_audit.sql
 │   │   │   ├── 002_create_tickets_and_comments.sql
@@ -1054,7 +1056,8 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── 072_add_internationalization_support.sql
 │   │   │   ├── 073_add_user_ui_preferences.sql
 │   │   │   ├── 074_add_ticket_collaboration_and_adhoc_approvals.sql
-│   │   │   └── 075_harden_approval_authorization_and_override.sql
+│   │   │   ├── 075_harden_approval_authorization_and_override.sql
+│   │   │   └── 076_add_center_transfer_notification_mode.sql
 │   │   ├── pgsql/
 │   │   │   ├── 001_init_core_rbac_audit.sql
 │   │   │   ├── 002_create_tickets_and_comments.sql
@@ -1129,7 +1132,8 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── 072_add_internationalization_support.sql
 │   │   │   ├── 073_add_user_ui_preferences.sql
 │   │   │   ├── 074_add_ticket_collaboration_and_adhoc_approvals.sql
-│   │   │   └── 075_harden_approval_authorization_and_override.sql
+│   │   │   ├── 075_harden_approval_authorization_and_override.sql
+│   │   │   └── 076_add_center_transfer_notification_mode.sql
 │   │   └── sqlsrv/
 │   │       ├── 001_init_core_rbac_audit.sql
 │   │       ├── 002_create_tickets_and_comments.sql
@@ -1204,7 +1208,8 @@ serviceanker/                       # Repository-Root
 │   │       ├── 072_add_internationalization_support.sql
 │   │       ├── 073_add_user_ui_preferences.sql
 │   │       ├── 074_add_ticket_collaboration_and_adhoc_approvals.sql
-│   │       └── 075_harden_approval_authorization_and_override.sql
+│   │       ├── 075_harden_approval_authorization_and_override.sql
+│   │       └── 076_add_center_transfer_notification_mode.sql
 │   └── seeds/                              # Initiale Stammdaten & Entwicklungs-Testdaten
 │       ├── .gitkeep
 │       ├── DatabaseSeeder.php
@@ -1350,6 +1355,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 077-ticket-collaboration-and-adhoc-approvals.md
 │   │   ├── 078-ticket-detail-ergonomics-sticky-sidebar-and-footer.md
 │   │   ├── 079-approval-authorization-hardening-and-override-dual-control.md
+│   │   ├── 080-service-center-admin-ergonomics-and-transfer-notifications.md
 │   │   └── _template.md
 │   ├── FolderTree.md                       # Automatisierte Projekt- und Verzeichnisstruktur
 │   ├── gui_guidelines.md                   # GUI Design- & Gestaltungsrichtlinien
@@ -1476,6 +1482,7 @@ serviceanker/                       # Repository-Root
 │   │       │   ├── collision.js
 │   │       │   ├── deflection.js
 │   │       │   ├── docs.js
+│   │       │   ├── dual_list.js
 │   │       │   ├── forms.js
 │   │       │   ├── i18n.js
 │   │       │   ├── irm.js
@@ -1611,6 +1618,7 @@ serviceanker/                       # Repository-Root
 │       ├── SecurityHardeningTest.php
 │       ├── SelectiveSeedingTest.php
 │       ├── ServiceCatalogViewAndSearchTest.php
+│       ├── ServiceCenterErgonomicsAndTransferNotificationsTest.php
 │       ├── ServiceCenterTest.php
 │       ├── SlaCalculatorTest.php
 │       ├── SlaRulesAndCustomMatrixTest.php

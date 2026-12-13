@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Core\ClockInterface;
+use App\Core\Translator;
 use App\DTOs\RecordAuditLogDto;
 use App\DTOs\SaveGlobalMailSettingsDto;
 use App\DTOs\SaveMailCenterProfileDto;
+use App\Enums\TransferNotificationMode;
 use App\Exceptions\ValidationException;
 use App\Models\MailCenterProfile;
 use App\Repositories\MailAccountRepository;
@@ -78,6 +80,15 @@ final readonly class MailAdministrationService
             if (!$outAcc->isOutboundEnabled) {
                 throw new ValidationException("Das Postfach '{$outAcc->name}' ist nicht für den Versand aktiviert.");
             }
+        }
+
+        $transferEmail = $dto->transferNotificationEmail !== null ? trim($dto->transferNotificationEmail) : '';
+        if ($dto->transferNotificationMode === TransferNotificationMode::DISTRIBUTION_EMAIL) {
+            if ($transferEmail === '' || preg_match('/[\r\n\0]/', $transferEmail) === 1 || !filter_var($transferEmail, FILTER_VALIDATE_EMAIL)) {
+                throw new ValidationException(Translator::trans('emails.admin.messages.transfer_email_required'));
+            }
+        } elseif ($transferEmail !== '' && (preg_match('/[\r\n\0]/', $transferEmail) === 1 || !filter_var($transferEmail, FILTER_VALIDATE_EMAIL))) {
+            throw new ValidationException(Translator::trans('emails.admin.messages.transfer_email_invalid'));
         }
 
         $existing = $this->profileRepository->findByServiceCenterId($dto->serviceCenterId);

@@ -367,6 +367,7 @@ $availableTemplateLocales = $availableTemplateLocales ?? \App\Core\LocaleRegistr
                                 <th><?= _e('emails.admin.centers.col_inbound') ?></th>
                                 <th><?= _e('emails.admin.centers.col_outbound') ?></th>
                                 <th><?= _e('emails.admin.centers.col_sender_name') ?></th>
+                                <th><?= _e('emails.admin.centers.col_transfer_notify') ?></th>
                                 <th><?= _e('emails.admin.centers.col_auto_reply') ?></th>
                                 <th><?= _e('emails.admin.centers.col_signature') ?></th>
                                 <th class="text-right"><?= _e('emails.admin.centers.col_actions') ?></th>
@@ -375,11 +376,14 @@ $availableTemplateLocales = $availableTemplateLocales ?? \App\Core\LocaleRegistr
                         <tbody>
                             <?php if (empty($serviceCenters)): ?>
                                 <tr>
-                                    <td colspan="7" class="empty-cell"><?= _e('emails.admin.centers.empty') ?></td>
+                                    <td colspan="8" class="empty-cell"><?= _e('emails.admin.centers.empty') ?></td>
                                 </tr>
                             <?php else: ?>
                                 <?php foreach ($serviceCenters as $sc): ?>
-                                    <?php $profile = $profilesByCenterId[$sc->id] ?? null; ?>
+                                    <?php
+                                    $profile = $profilesByCenterId[$sc->id] ?? null;
+                                    $transferMode = $profile?->transferNotificationMode ?? \App\Enums\TransferNotificationMode::AGENTS;
+                                    ?>
                                     <tr>
                                         <td>
                                             <strong><?= e($sc->name) ?></strong>
@@ -394,9 +398,6 @@ $availableTemplateLocales = $availableTemplateLocales ?? \App\Core\LocaleRegistr
                                             <?php if ($profile !== null && !empty($profile->inboundAccountEmail)): ?>
                                                 <div><strong><?= e($profile->inboundAccountName ?? $profile->inboundAccountEmail) ?></strong></div>
                                                 <div class="adm-mail-meta text-mono"><?= e($profile->inboundAccountEmail) ?></div>
-                                            <?php elseif (!empty($sc->contactEmail)): ?>
-                                                <div class="text-muted"><?= _e('emails.admin.centers.contact_address') ?></div>
-                                                <div class="adm-mail-meta text-mono"><?= e($sc->contactEmail) ?></div>
                                             <?php else: ?>
                                                 <span class="badge badge-neutral"><?= _e('emails.admin.centers.default_badge') ?></span>
                                             <?php endif; ?>
@@ -414,6 +415,12 @@ $availableTemplateLocales = $availableTemplateLocales ?? \App\Core\LocaleRegistr
                                                 <?= e($profile->senderDisplayName) ?>
                                             <?php else: ?>
                                                 <span class="text-muted"><?= _e('emails.admin.centers.default_global') ?></span>
+                                            <?php endif; ?>
+                                        </td>
+                                        <td>
+                                            <span class="badge <?= e($transferMode->badgeClass()) ?>"><?= e($transferMode->label()) ?></span>
+                                            <?php if ($transferMode === \App\Enums\TransferNotificationMode::DISTRIBUTION_EMAIL && !empty($profile?->transferNotificationEmail)): ?>
+                                                <div class="adm-mail-meta text-mono"><?= e($profile->transferNotificationEmail) ?></div>
                                             <?php endif; ?>
                                         </td>
                                         <td>

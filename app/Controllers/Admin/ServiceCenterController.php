@@ -12,15 +12,17 @@ use App\DTOs\DecommissionServiceCenterDto;
 use App\DTOs\SaveCustomGroupDto;
 use App\DTOs\SaveServiceCenterDto;
 use App\Exceptions\ValidationException;
+use App\Models\MailCenterProfile;
 use App\Repositories\CsatRepository;
 use App\Repositories\LdapGroupMappingRepository;
+use App\Repositories\MailCenterProfileRepository;
 use App\Repositories\UserRepository;
 use App\Services\CustomGroupService;
 use App\Services\ServiceCenterService;
 use Throwable;
 
 /**
- * Web-Controller zur Verwaltung von Service-Centern, Außerbetriebnahme und Agent-/Gruppen-Zuweisungen im ESM (F-002).
+ * Web-Controller zur Verwaltung von Service-Centern, Außerbetriebnahme und Agent-/Gruppen-Zuweisungen im ESM (F-002 / F-080).
  * Zugriff für Administratoren (service_center.manage).
  */
 final readonly class ServiceCenterController
@@ -31,10 +33,16 @@ final readonly class ServiceCenterController
         private CsatRepository $csatRepository,
         private CustomGroupService $customGroupService,
         private LdapGroupMappingRepository $ldapGroupMappingRepository,
+        private ?MailCenterProfileRepository $mailCenterProfileRepository = null,
     ) {}
 
     public function index(Request $request): void
     {
+        $activeTab = (string) $request->input('tab', 'centers');
+        if (!in_array($activeTab, ['centers', 'groups'], true)) {
+            $activeTab = 'centers';
+        }
+
         $centers = $this->serviceCenterService->listAllCenters();
         $activeCenters = array_values(array_filter($centers, fn($c) => $c->isActive));
         $staffUsers = $this->userRepository->findAssignableStaff();
@@ -51,14 +59,31 @@ final readonly class ServiceCenterController
             // Unkritisch falls keine Mappings vorhanden oder LDAP nicht konfiguriert
         }
 
-        // Mappings für direkte Bearbeiter und Gruppen vorladen
-        $assignedMap = [];
+        // Mail-Center-Profile für Übersichtsspalte laden (/admin/mail?tab=center-profiles, F-080)
+        /** @var array<int, MailCenterProfile> $mailProfilesByCenterId */
+        $mailProfilesByCenterId = [];
+        if ($this->mailCenterProfileRepository !== null) {
+            try {
+                foreach ($this->mailCenterProfileRepository->findAll() as $profile) {
+                    $mailProfilesByCenterId[$profile->serviceCenterId] = $profile;
+                }
+            } catch (Throwable) {
+                // Unkritisch falls Tabelle in isolierter Umgebung nicht existiert
+            }
+        }
+
+        // Strikte Trennung zwischen direkten Bearbeitern und effektiven Bearbeitern (direkt + Custom-Gruppen, F-080)
+        $directAssignedMap = [];
+        $effectiveAssignedMap = [];
         $assignedGroupsMap = [];
         $assignedCustomGroupMap = [];
         $assignedLdapGroupMap = [];
+        /** @var array<int, list<string>> $customGroupUsageMap */
+        $customGroupUsageMap = [];
 
         foreach ($centers as $center) {
-            $assignedMap[$center->id] = $this->serviceCenterService->getAssignedUserIds($center->id);
+            $directAssignedMap[$center->id] = $this->serviceCenterService->getDirectAssignedUserIds($center->id);
+            $effectiveAssignedMap[$center->id] = $this->serviceCenterService->getAssignedUserIds($center->id);
             $groups = $this->serviceCenterService->getAssignedGroups($center->id);
             $assignedGroupsMap[$center->id] = $groups;
 
@@ -67,6 +92,7 @@ final readonly class ServiceCenterController
             foreach ($groups as $g) {
                 if ($g->groupType === 'custom' && $g->customGroupId !== null) {
                     $customIds[] = $g->customGroupId;
+                    $customGroupUsageMap[$g->customGroupId][] = $center->name;
                 } elseif ($g->groupType === 'ldap' && $g->ldapGroupName !== null) {
                     $ldapNames[] = $g->ldapGroupName;
                     $knownLdapGroups[$g->ldapGroupName] = $g->ldapGroupName;
@@ -76,26 +102,102 @@ final readonly class ServiceCenterController
             $assignedLdapGroupMap[$center->id] = $ldapNames;
         }
 
+        ksort($knownLdapGroups, SORT_NATURAL | SORT_FLAG_CASE);
+
         $isGlobalCsatEnabled = $this->csatRepository->getCsatSettings()->enabled;
+        $isRevisor = (Session::get('role_slug') === 'revisor' || Session::get('base_role') === 'revisor');
+        $canManageMail = Session::hasPermission('mail.manage') && !$isRevisor;
+
+        // Strukturierter Frontend-State (einmalig serialisiert statt N× duplizierter DOM-Optionen, F-080)
+        $staffPayload = [];
+        foreach ($staffUsers as $staff) {
+            $staffPayload[] = [
+                'id'      => $staff->id,
+                'name'    => $staff->fullName(),
+                'email'   => $staff->email,
+                'role'    => $staff->role->label(),
+                'roleKey' => $staff->role->value,
+            ];
+        }
+
+        $groupsPayload = [];
+        foreach ($customGroups as $cg) {
+            $groupsPayload[] = [
+                'id'            => $cg->id,
+                'name'          => $cg->name,
+                'slug'          => $cg->slug,
+                'description'   => $cg->description ?? '',
+                'memberCount'   => $cg->memberCount,
+                'memberUserIds' => $cg->memberUserIds,
+            ];
+        }
+
+        $centersPayload = [];
+        foreach ($centers as $center) {
+            $centersPayload[(string) $center->id] = [
+                'id'                => $center->id,
+                'name'              => $center->name,
+                'slug'              => $center->slug,
+                'codePrefix'        => $center->codePrefix,
+                'description'       => $center->description ?? '',
+                'isConfidential'    => $center->isConfidential,
+                'isActive'          => $center->isActive,
+                'isCsatEnabled'     => $center->isCsatEnabled,
+                'aiEnabled'         => $center->aiEnabled,
+                'openTicketCount'   => $center->openTicketCount,
+                'directUserIds'     => $directAssignedMap[$center->id] ?? [],
+                'customGroupIds'    => $assignedCustomGroupMap[$center->id] ?? [],
+                'ldapGroups'        => $assignedLdapGroupMap[$center->id] ?? [],
+                'mailProfileUrl'    => '/admin/mail/center-profiles/' . $center->id . '/edit',
+            ];
+        }
+
+        $activeCentersPayload = [];
+        foreach ($activeCenters as $ac) {
+            $activeCentersPayload[] = [
+                'id'         => $ac->id,
+                'name'       => $ac->name,
+                'codePrefix' => $ac->codePrefix,
+            ];
+        }
+
+        $frontendState = [
+            'canManageMail'  => $canManageMail,
+            'staffUsers'     => $staffPayload,
+            'customGroups'   => $groupsPayload,
+            'knownLdapGroups'=> array_values($knownLdapGroups),
+            'centers'        => $centersPayload,
+            'activeCenters'  => $activeCentersPayload,
+        ];
 
         View::render('admin/service_centers/index', [
             'pageTitle'              => Translator::trans('admin.service_centers.page_title'),
+            'activeTab'              => $activeTab,
             'centers'                => $centers,
             'activeCenters'          => $activeCenters,
             'staffUsers'             => $staffUsers,
             'customGroups'           => $customGroups,
             'knownLdapGroups'        => array_values($knownLdapGroups),
-            'assignedMap'            => $assignedMap,
+            'assignedMap'            => $effectiveAssignedMap,
+            'directAssignedMap'      => $directAssignedMap,
             'assignedGroupsMap'      => $assignedGroupsMap,
             'assignedCustomGroupMap' => $assignedCustomGroupMap,
             'assignedLdapGroupMap'   => $assignedLdapGroupMap,
+            'customGroupUsageMap'    => $customGroupUsageMap,
+            'mailProfilesByCenterId' => $mailProfilesByCenterId,
+            'canManageMail'          => $canManageMail,
             'isGlobalCsatEnabled'    => $isGlobalCsatEnabled,
+            'frontendState'          => $frontendState,
         ]);
     }
 
     public function store(Request $request): void
     {
         $actorUserId = (int) Session::get('user_id', 0);
+        if ($actorUserId <= 0) {
+            Response::abort($request, 403, Translator::trans('errors.http.403_message'));
+        }
+
         $agentIdsRaw = (array) $request->input('agent_user_ids', []);
         $agentUserIds = array_map('intval', array_filter($agentIdsRaw, fn($v) => is_numeric($v) && (int) $v > 0));
 
@@ -124,9 +226,9 @@ final readonly class ServiceCenterController
             contactEmail:        trim((string) $request->input('contact_email', '')) ?: null,
             defaultSlaProfileId: null,
             isConfidential:      (bool) $request->input('is_confidential', false),
-            isActive:            (bool) $request->input('is_active', true),
+            isActive:            (bool) $request->input('is_active', false),
             isCsatEnabled:       (bool) $request->input('is_csat_enabled', false),
-            aiEnabled:           (bool) $request->input('ai_enabled', true),
+            aiEnabled:           (bool) $request->input('ai_enabled', false),
             agentUserIds:        $agentUserIds,
             primaryUserId:       $primaryUserId,
             customGroupIds:      $customGroupIds,
@@ -155,22 +257,32 @@ final readonly class ServiceCenterController
     {
         $centerId    = (int) $id;
         $actorUserId = (int) Session::get('user_id', 0);
-
-        $dto = new SaveServiceCenterDto(
-            id:                  $centerId,
-            slug:                trim((string) $request->input('slug', '')),
-            codePrefix:          trim((string) $request->input('code_prefix', 'IT')),
-            name:                trim((string) $request->input('name', '')),
-            description:         trim((string) $request->input('description', '')) ?: null,
-            contactEmail:        trim((string) $request->input('contact_email', '')) ?: null,
-            defaultSlaProfileId: null,
-            isConfidential:      (bool) $request->input('is_confidential', false),
-            isActive:            (bool) $request->input('is_active', true),
-            isCsatEnabled:       (bool) $request->input('is_csat_enabled', false),
-            aiEnabled:           (bool) $request->input('ai_enabled', true),
-        );
+        if ($actorUserId <= 0) {
+            Response::abort($request, 403, Translator::trans('errors.http.403_message'));
+        }
 
         try {
+            // Bestehenden Aktiv-Status, SLA-Default & Legacy-contactEmail bewahren (F-080)
+            $existing = $this->serviceCenterService->getCenterById($centerId);
+            $contactEmailInput = $request->input('contact_email');
+            $resolvedContactEmail = $contactEmailInput !== null
+                ? (trim((string) $contactEmailInput) ?: null)
+                : $existing->contactEmail;
+
+            $dto = new SaveServiceCenterDto(
+                id:                  $centerId,
+                slug:                trim((string) $request->input('slug', '')),
+                codePrefix:          trim((string) $request->input('code_prefix', 'IT')),
+                name:                trim((string) $request->input('name', '')),
+                description:         trim((string) $request->input('description', '')) ?: null,
+                contactEmail:        $resolvedContactEmail,
+                defaultSlaProfileId: $existing->defaultSlaProfileId,
+                isConfidential:      (bool) $request->input('is_confidential', false),
+                isActive:            $existing->isActive,
+                isCsatEnabled:       (bool) $request->input('is_csat_enabled', false),
+                aiEnabled:           (bool) $request->input('ai_enabled', false),
+            );
+
             $center = $this->serviceCenterService->updateCenter(
                 dto:         $dto,
                 actorUserId: $actorUserId,
@@ -192,12 +304,15 @@ final readonly class ServiceCenterController
     {
         $centerId     = (int) $id;
         $actorUserId  = (int) Session::get('user_id', 0);
+        if ($actorUserId <= 0) {
+            Response::abort($request, 403, Translator::trans('errors.http.403_message'));
+        }
 
         $agentIdsRaw  = (array) $request->input('agent_user_ids', []);
-        $agentUserIds = array_map('intval', array_filter($agentIdsRaw, fn($v) => is_numeric($v) && (int) $v > 0));
+        $agentUserIds = array_values(array_unique(array_map('intval', array_filter($agentIdsRaw, fn($v) => is_numeric($v) && (int) $v > 0))));
 
         $customGroupIdsRaw = (array) $request->input('custom_group_ids', []);
-        $customGroupIds = array_map('intval', array_filter($customGroupIdsRaw, fn($v) => is_numeric($v) && (int) $v > 0));
+        $customGroupIds = array_values(array_unique(array_map('intval', array_filter($customGroupIdsRaw, fn($v) => is_numeric($v) && (int) $v > 0))));
 
         $ldapGroupsRaw = (array) $request->input('ldap_groups', []);
         $ldapGroupNames = array_values(array_unique(array_filter(array_map('trim', $ldapGroupsRaw))));
@@ -241,6 +356,9 @@ final readonly class ServiceCenterController
     {
         $centerId    = (int) $id;
         $actorUserId = (int) Session::get('user_id', 0);
+        if ($actorUserId <= 0) {
+            Response::abort($request, 403, Translator::trans('errors.http.403_message'));
+        }
 
         $targetCenterIdRaw = $request->input('target_center_id');
         $targetCenterId = ($targetCenterIdRaw !== null && is_numeric($targetCenterIdRaw) && (int) $targetCenterIdRaw > 0)
@@ -280,6 +398,9 @@ final readonly class ServiceCenterController
     {
         $centerId    = (int) $id;
         $actorUserId = (int) Session::get('user_id', 0);
+        if ($actorUserId <= 0) {
+            Response::abort($request, 403, Translator::trans('errors.http.403_message'));
+        }
 
         try {
             $center = $this->serviceCenterService->reactivateCenter(
@@ -305,8 +426,12 @@ final readonly class ServiceCenterController
     public function storeGroup(Request $request): void
     {
         $actorUserId = (int) Session::get('user_id', 0);
+        if ($actorUserId <= 0) {
+            Response::abort($request, 403, Translator::trans('errors.http.403_message'));
+        }
+
         $memberIdsRaw = (array) $request->input('member_user_ids', []);
-        $memberUserIds = array_map('intval', array_filter($memberIdsRaw, fn($v) => is_numeric($v) && (int) $v > 0));
+        $memberUserIds = array_values(array_unique(array_map('intval', array_filter($memberIdsRaw, fn($v) => is_numeric($v) && (int) $v > 0))));
 
         $dto = new SaveCustomGroupDto(
             id:            null,
@@ -332,7 +457,7 @@ final readonly class ServiceCenterController
             Session::flash('error', Translator::trans('admin.service_centers.flash.group_create_error', ['message' => $e->getMessage()]));
         }
 
-        Response::redirect('/admin/service-centers');
+        Response::redirect('/admin/service-centers?tab=groups');
     }
 
     /**
@@ -342,8 +467,12 @@ final readonly class ServiceCenterController
     {
         $groupId     = (int) $id;
         $actorUserId = (int) Session::get('user_id', 0);
+        if ($actorUserId <= 0) {
+            Response::abort($request, 403, Translator::trans('errors.http.403_message'));
+        }
+
         $memberIdsRaw = (array) $request->input('member_user_ids', []);
-        $memberUserIds = array_map('intval', array_filter($memberIdsRaw, fn($v) => is_numeric($v) && (int) $v > 0));
+        $memberUserIds = array_values(array_unique(array_map('intval', array_filter($memberIdsRaw, fn($v) => is_numeric($v) && (int) $v > 0))));
 
         $dto = new SaveCustomGroupDto(
             id:            $groupId,
@@ -369,7 +498,7 @@ final readonly class ServiceCenterController
             Session::flash('error', Translator::trans('admin.service_centers.flash.group_update_error', ['message' => $e->getMessage()]));
         }
 
-        Response::redirect('/admin/service-centers');
+        Response::redirect('/admin/service-centers?tab=groups');
     }
 
     /**
@@ -379,6 +508,9 @@ final readonly class ServiceCenterController
     {
         $groupId     = (int) $id;
         $actorUserId = (int) Session::get('user_id', 0);
+        if ($actorUserId <= 0) {
+            Response::abort($request, 403, Translator::trans('errors.http.403_message'));
+        }
 
         try {
             $this->customGroupService->deleteGroup(
@@ -393,6 +525,6 @@ final readonly class ServiceCenterController
             Session::flash('error', Translator::trans('admin.service_centers.flash.group_delete_error', ['message' => $e->getMessage()]));
         }
 
-        Response::redirect('/admin/service-centers');
+        Response::redirect('/admin/service-centers?tab=groups');
     }
 }

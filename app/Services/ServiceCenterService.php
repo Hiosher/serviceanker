@@ -80,6 +80,16 @@ final readonly class ServiceCenterService
     }
 
     /**
+     * Liefert ausschließlich direkt zugewiesene Bearbeiter-IDs (ohne Gruppenmitglieder, F-080).
+     *
+     * @return list<int>
+     */
+    public function getDirectAssignedUserIds(int $centerId): array
+    {
+        return $this->serviceCenterRepository->findDirectAssignedUserIds($centerId);
+    }
+
+    /**
      * @return list<int>
      */
     public function getAssignedUserIds(int $centerId): array

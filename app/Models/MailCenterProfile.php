@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Enums\TransferNotificationMode;
 use DateTimeImmutable;
 
 final readonly class MailCenterProfile
@@ -26,6 +27,8 @@ final readonly class MailCenterProfile
         public ?string $inboundAccountEmail = null,
         public ?string $outboundAccountName = null,
         public ?string $outboundAccountEmail = null,
+        public TransferNotificationMode $transferNotificationMode = TransferNotificationMode::AGENTS,
+        public ?string $transferNotificationEmail = null,
     ) {}
 
     /**
@@ -44,6 +47,8 @@ final readonly class MailCenterProfile
             'auto_reply_enabled'          => $this->autoReplyEnabled,
             'auto_reply_subject_template' => $this->autoReplySubjectTemplate,
             'auto_reply_body_template'    => $this->autoReplyBodyTemplate,
+            'transfer_notification_mode'  => $this->transferNotificationMode->value,
+            'transfer_notification_email' => $this->transferNotificationEmail,
             'created_at'                  => $this->createdAt->format('Y-m-d H:i:s'),
             'updated_at'                  => $this->updatedAt->format('Y-m-d H:i:s'),
             'service_center_name'         => $this->serviceCenterName,

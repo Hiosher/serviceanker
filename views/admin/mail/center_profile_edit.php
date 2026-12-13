@@ -109,6 +109,47 @@ declare(strict_types=1);
             </div>
         </div>
 
+        <?php
+        $currentTransferMode = $profile?->transferNotificationMode ?? \App\Enums\TransferNotificationMode::AGENTS;
+        $currentTransferEmail = $profile?->transferNotificationEmail ?? '';
+        ?>
+        <div class="card mb-lg">
+            <div class="card-header">
+                <h2><?= _e('emails.admin.center_edit.card_transfer_notify') ?></h2>
+            </div>
+            <div class="card-body">
+                <div class="adm-mail-transfer-modes" data-transfer-mode-group>
+                    <?php foreach (\App\Enums\TransferNotificationMode::cases() as $modeOption): ?>
+                        <?php $isChecked = ($currentTransferMode === $modeOption); ?>
+                        <label class="adm-mail-transfer-option">
+                            <input type="radio"
+                                   name="transfer_notification_mode"
+                                   value="<?= e($modeOption->value) ?>"
+                                   <?= $isChecked ? 'checked' : '' ?>>
+                            <span class="adm-mail-transfer-option-text">
+                                <strong><?= e($modeOption->label()) ?></strong>
+                                <span class="adm-mail-transfer-option-desc"><?= e($modeOption->description()) ?></span>
+                            </span>
+                        </label>
+                    <?php endforeach; ?>
+                </div>
+
+                <div id="transfer-notification-email-wrap"
+                     class="form-group mb-0 adm-mail-transfer-email-wrap<?= $currentTransferMode === \App\Enums\TransferNotificationMode::DISTRIBUTION_EMAIL ? '' : ' d-none' ?>">
+                    <label for="transfer_notification_email">
+                        <?= _e('emails.admin.center_edit.transfer_email_label') ?> <span class="text-danger">*</span>
+                    </label>
+                    <input type="email"
+                           name="transfer_notification_email"
+                           id="transfer_notification_email"
+                           class="form-control"
+                           placeholder="<?= _e('emails.admin.center_edit.transfer_email_ph') ?>"
+                           value="<?= e($currentTransferEmail) ?>"
+                           <?= $currentTransferMode === \App\Enums\TransferNotificationMode::DISTRIBUTION_EMAIL ? 'required' : '' ?>>
+                </div>
+            </div>
+        </div>
+
         <div class="form-actions-end">
             <a href="/admin/mail?tab=center-profiles" class="btn btn-secondary"><?= _e('emails.admin.center_edit.btn_cancel') ?></a>
             <button type="submit" class="btn btn-primary">

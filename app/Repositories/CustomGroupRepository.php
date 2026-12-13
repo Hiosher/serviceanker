@@ -79,9 +79,27 @@ class CustomGroupRepository
         $sql .= " ORDER BY cg.`name` ASC";
 
         $stmt = $this->pdo->query($sql);
+        $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        if ($rows === []) {
+            return [];
+        }
+
+        // Batch-Laden aller Gruppenmitglieder (vermeidet N+1 und stellt sicher, dass Bearbeiten-Modals bestehende Zuweisungen zeigen, F-080)
+        $membersByGroup = [];
+        $memberStmt = $this->pdo->query("
+            SELECT `group_id`, `user_id`
+            FROM `custom_group_members`
+            ORDER BY `group_id` ASC, `user_id` ASC
+        ");
+        while ($mRow = $memberStmt->fetch(PDO::FETCH_ASSOC)) {
+            $gId = (int) $mRow['group_id'];
+            $membersByGroup[$gId][] = (int) $mRow['user_id'];
+        }
+
         $groups = [];
-        while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
-            $groups[] = $this->hydrateCustomGroup($row);
+        foreach ($rows as $row) {
+            $groupId = (int) $row['id'];
+            $groups[] = $this->hydrateCustomGroup($row, $membersByGroup[$groupId] ?? []);
         }
 
         return $groups;

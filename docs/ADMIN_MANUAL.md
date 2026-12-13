@@ -518,18 +518,19 @@ Die folgende Tabelle dokumentiert verbindlich, welche Systemrolle welche Berecht
 ## 4. Enterprise Service Management (ESM) & Service-Center
 
 ### 4.1 Mandantenfähigkeit über Service-Center
-Unter **Administration → Service Center** (`/admin/service-centers`) unterteilst du die Organisation in logische Leistungsbereiche:
+Unter **Administration → Service Center** (`/admin/service-centers`) unterteilst du die Organisation über zwei übersichtliche Reiter (**Service-Center** und **Benutzerdefinierte Gruppen**) in logische Leistungsbereiche:
 * Beispiele: *IT Service Desk*, *Facility Management*, *Personalabteilung (HR)*, *Finanzwesen / Einkauf*.
-* Jedes Service-Center besitzt ein eigenes Kürzel (z. B. `IT`, `HR`), eine Kennfarbe, ein Icon sowie konfigurierbare Standard-SLA-Profile.
+* Jedes Service-Center besitzt eine technische Kennung (Slug), ein eigenes Ticket-Kürzel (z. B. `IT`, `HR`), eine Beschreibung sowie Vertraulichkeits-, CSAT- und KI-Optionen.
+* **Zentrale E-Mail-Verwaltung:** Postfächer, Absendername, Signaturen, Eingangsbestätigungen und Weiterleitungs-Benachrichtigungen werden nicht redundant am Service-Center gepflegt, sondern zentral im zugehörigen E-Mail-Profil unter **Administration → E-Mail → Service-Center** (`/admin/mail?tab=center-profiles`). Die Übersichtstabelle unter `/admin/service-centers` zeigt direkt das konfigurierte Postfach sowie den Weiterleitungs-Benachrichtigungsmodus an und verlinkt bei entsprechender Berechtigung unmittelbar ins E-Mail-Profil.
 * **KI-Governance & Mandanten-Schutz (Leitplanke 6):** Über die Option *„KI-Assistenten für dieses Center erlauben“* (`ai_enabled`) können KI-gestützte Funktionen (Antwortvorschläge, Zusammenfassungen, Triage) für datenschutz- und vertraulichkeitskritische Abteilungen (z. B. HR / Personalwesen oder Geschäftsführung) gezielt und vollständig deaktiviert werden.
 * Tickets und Servicekataloge sind an das jeweilige Service-Center gebunden, wodurch sensible Daten (z. B. Personalanträge) vor unbefugtem Zugriff geschützt sind.
 
-### 4.2 Zuweisungsgruppen & Routing-Teams
-Innerhalb eines Service-Centers können spezialisierte Bearbeiter und Teams zugewiesen und verwaltet werden:
-* *1st Level Support*, *Infrastruktur & Netzwerke*, *SAP Basis*, *Gebäudetechnik*.
-* **Durchsuchbare Multi-Select-Auswahllisten:** Die Zuweisung von Bearbeitern, benutzerdefinierten Gruppen und LDAP-Sicherheitsgruppen erfolgt sowohl bei Neuanlage als auch in der Bearbeiter-Verwaltung über ergonomische, durchsuchbare Auswahllisten mit Chip-Tags und 1-Klick-Entfernung. Dadurch bleibt die Übersicht auch bei großen Personal- und Gruppenbeständen jederzeit gewährleistet.
-* Agenten können Mitglied mehrerer Gruppen sein.
-* Tickets können gezielt an Gruppen zugewiesen werden; Agenten des Teams erhalten automatische Benachrichtigungen.
+### 4.2 Zuweisungsgruppen & skalierbare Personenzuweisung
+Innerhalb eines Service-Centers können spezialisierte Bearbeiter und Teams über ein strukturiertes 3-Tab-Modal (**Direkte Bearbeiter**, **Gruppen & LDAP**, **Effektiv zugewiesen**) zugewiesen und verwaltet werden:
+* **Zweispaltige Dual-List für große Teams:** Sowohl für direkte Service-Center-Bearbeiter als auch für Mitglieder benutzerdefinierter Gruppen (im eigenen Seiten-Tab **Benutzerdefinierte Gruppen**) steht eine zweispaltige Transfer-Ansicht bereit: links **Verfügbar** mit Volltextsuche, Rollen-Filter und *„Alle sichtbaren hinzufügen“*, rechts **Zugewiesen (N)** mit eigener Suche, Rolle/E-Mail, direktem Entfernen und *„Alle entfernen“*.
+* **Gruppen & LDAP-Sicherheitsgruppen:** Benutzerdefinierte Gruppen (mit Mitgliederzähler und Verwendungsübersicht) sowie LDAP-Sicherheitsgruppen werden über durchsuchbare Checkbox-Listen zugewiesen; neue LDAP-Gruppennamen lassen sich direkt im Modal ergänzen.
+* **Transparente Effektiv-Übersicht:** Direkte Zuweisungen und Gruppenmitgliedschaften bleiben strikt getrennt gespeichert. Der schreibgeschützte Reiter **Effektiv zugewiesen** zeigt live alle resultierenden Bearbeiter samt Herkunfts-Badges (*Direkt* / *Gruppe: …*), sodass Doppelzuweisungen sofort erkennbar sind.
+* Agenten können Mitglied mehrerer Gruppen sein; beim Bearbeiten einer Gruppe werden alle bestehenden Mitglieder geladen und können bei Bedarf auch vollständig entfernt werden.
 
 ### 4.3 Stilllegung & Decommissioning von Service-Centern
 Muss ein Service-Center aufgelöst oder migriert werden, bietet ServiceAnker einen geführten **Stilllegungs-Assistenten** (`DecommissionServiceCenterDto`):
@@ -798,7 +799,7 @@ Die E-Mail-Verarbeitung ist als **modulunabhängige Kern-Infrastruktur** ausgele
 Die E-Mail-Funktionen sind in der Sidebar unter **Administration → E-Mail** (`/admin/mail`) in einer zentralen Tab-Ansicht analog zu den Systemeinstellungen zusammengefasst:
 * **Übersicht:** Kennzahlen zu Queue, Fehlern und 24h-Durchsatz sowie Schnellzugriffe.
 * **Postfächer:** Verwaltung und Anbindung von Microsoft Graph- und IMAP/SMTP-Konten (`MailAccountController`).
-* **Service-Center:** Matrix zur Zuordnung von Eingangs- und Ausgangspostfächern, Absendernamen und E-Mail-Signaturen je Service-Center.
+* **Service-Center:** Matrix zur Zuordnung von Eingangs- und Ausgangspostfächern, Absendernamen, E-Mail-Signaturen, automatischen Eingangsbestätigungen sowie der **Benachrichtigung bei Ticket-Weiterleitungen** pro Service-Center (wahlweise an *alle aktiven Bearbeiter* unter Berücksichtigung persönlicher Benachrichtigungs-Einstellungen, an eine zentrale *Verteiler-Adresse* oder *ausgeschaltet*).
 * **Warteschlange & Ingest:** Asynchrone SMTP-Queue überwachen, Batch-Retry für fehlgeschlagene E-Mails und Audit-Logs eingehender E-Mails (`MailMonitorController`).
 * **Vorlagen (System-E-Mail-Vorlagen):** Zentrale, mehrsprachige Bearbeitung aller 21 automatisch versendeten System-Mails (Ticketing inkl. Zuarbeit-Einladung/Abschluss und Genehmigungsanforderung/-entscheidung, SLA, CSAT, Anwendungsbeschaffung inkl. Benachrichtigung über eingehende Hersteller-E-Mails, Statusseite, Kennwort-Reset – gefiltert nach aktivierten Modulen). Unterstützt eine Sprach-Auswahl für alle aktivierten Sprachen, globale Vorlagen, optionale Überschreibungen pro Service-Center (4-stufige Kaskade: Service-Center + Sprache → Global + Sprache → Systemstandard der Zielsprache → Rückfallsprache), Aktiv-/Inaktiv-Schalter (mit Sperre für Sicherheits-Pflicht-Mails wie `auth.password_reset`), klickbare Platzhalter-Chips inkl. `{signature}` und optionalen Bedingungsblöcken (`{#key}...{/key}`) sowie Zurücksetzen auf den Systemstandard bzw. Entfernen von Center-Überschreibungen (`MailAdministrationController`). Interne Empfänger erhalten System-Mails automatisch in ihrer persönlichen Anzeigesprache; externe Empfänger und Abschlussverteiler erhalten sie in der Instanz-Standardsprache.
 * **Einstellungen:** Globale Schleifenschutz-Parameter, Rate-Limits, Dateianhangsbeschränkungen und Fallback-Absender (`MailAdministrationController`).
@@ -1123,9 +1124,6 @@ Hängt ein Worker-Lockfile nach einem unerwarteten Systemneustart:
 docker compose exec app ls -la storage/locks/
 docker compose exec app rm storage/locks/cron_*.lock
 ```
-
-**Troubleshooting bei Ubuntu Snap-Docker (`exec /usr/local/bin/docker-entrypoint.sh: operation not permitted`):**
-Läuft Docker über das Ubuntu-Snap-Paket (`/var/snap/docker/...`), blockiert das Snap-AppArmor-Profil Container mit `no-new-privileges:true` bereits beim Start. Für produktive Umgebungen solltest du auf das offizielle Docker-Engine-APT-Paket (`docker-ce`) wechseln (Volumes vor `sudo snap remove docker` sichern). `./deploy.sh` erkennt Snap-Docker automatisch im Pre-Flight-Check, bricht standardmäßig sicher ab und bietet für lokale oder vorübergehende Snap-Hosts ein explizites Opt-in über `docker-compose.snap.yml` (`./deploy.sh --allow-snap-docker`, Details in [`hardening.md`](hardening.md)).
 
 ### 17.3 Audit-Trail & Revisions-Inspektion
 Unter **Änderungsprotokoll / Audit-Log** (`/audit`, `AuditLogController`):

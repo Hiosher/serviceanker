@@ -524,18 +524,19 @@ The following table authoritatively documents which system role holds which perm
 ## 4. Enterprise Service Management (ESM) & Service Centers
 
 ### 4.1 Multi-Tenancy via Service Centers
-Under **Administration → Service Centers** (`/admin/service-centers`), you partition your organization into logical service domains:
+Under **Administration → Service Centers** (`/admin/service-centers`), you partition your organization into logical service domains across two clean tabs (**Service Centers** and **Custom Groups**):
 * Examples: *IT Service Desk*, *Facility Management*, *Human Resources (HR)*, *Finance / Procurement*.
-* Each Service Center has its own short code (e.g., `IT`, `HR`), accent color, icon, and configurable default SLA profiles.
+* Each Service Center has a technical slug, ticket code prefix (e.g., `IT`, `HR`), description, as well as confidentiality, CSAT, and AI toggles.
+* **Centralized Email Configuration:** Mailboxes, sender display name, signatures, receipt confirmations, and transfer notifications are managed centrally in the Service Center's mail profile under **Administration → Email → Service Centers** (`/admin/mail?tab=center-profiles`). The Service Center overview table displays the configured mailbox and transfer notification mode directly and provides a quick link to the mail profile when authorized.
 * **AI Governance & Tenant Isolation (Guardrail 6):** Using the *"Allow AI assistants for this Service Center"* toggle (`ai_enabled`), AI-powered capabilities (reply drafts, summaries, triage) can be selectively and completely disabled for privacy- or confidentiality-sensitive departments (such as HR or Executive Management).
 * Tickets and service catalogs are scoped to their respective Service Center, protecting sensitive records (such as HR requests) from unauthorized access.
 
-### 4.2 Assignment Groups & Routing Teams
-Within a Service Center, specialized agents and teams can be assigned and managed:
-* *1st Level Support*, *Infrastructure & Networks*, *SAP Basis*, *Building Services*.
-* **Searchable Multi-Select Lists:** Assigning agents, custom groups, and LDAP security groups uses ergonomic searchable multi-select lists with removable chip tags during both creation and editing, keeping large user and group directories manageable.
-* Agents can belong to multiple groups.
-* Tickets can be routed directly to groups, triggering automatic notifications for team members.
+### 4.2 Assignment Groups & Scalable User Assignment
+Within a Service Center, specialized agents and teams are assigned via a structured 3-tab modal (**Direct Agents**, **Groups & LDAP**, **Effective Agents**):
+* **Two-Column Dual-List for Large Teams:** Both direct Service Center agents and custom group memberships (managed in the dedicated **Custom Groups** page tab) use a two-column transfer picker: **Available** on the left with full-text search, role filter, and *"Add all visible"*; **Assigned (N)** on the right with its own search, role/email metadata, 1-click remove, and *"Remove all"*.
+* **Custom & LDAP Security Groups:** Custom groups (with member counts and Service Center usage indicators) and LDAP security groups are managed via searchable checkbox lists; additional LDAP group names can be added right inside the modal.
+* **Transparent Effective Overview:** Direct assignments and group memberships stay strictly separated in storage. The read-only **Effective Agents** tab displays all resulting agents live with source badges (*Direct* / *Group: …*), preventing accidental duplicate direct assignments.
+* Agents can belong to multiple groups; when editing a group, all current members are preloaded and can also be cleared completely if required.
 
 ### 4.3 Decommissioning Service Centers
 When a Service Center must be retired or merged, ServiceAnker provides a guided **Decommissioning Wizard** (`DecommissionServiceCenterDto`):
@@ -805,7 +806,7 @@ Email processing is engineered as **module-independent core infrastructure** and
 Email functions are consolidated under **Administration → Email** (`/admin/mail`) in a central tabbed layout matching System Settings:
 * **Overview:** Metrics covering queue backlog, failures, and 24-hour throughput alongside quick links.
 * **Mailboxes:** Manage and connect Microsoft Graph and IMAP/SMTP accounts (`MailAccountController`).
-* **Service Centers:** Matrix assigning inbound and outbound mailboxes, sender display names, and email signatures per Service Center.
+* **Service Centers:** Matrix assigning inbound and outbound mailboxes, sender display names, email signatures, automatic receipt confirmations, and **per-Service-Center ticket transfer notifications** (choosing between *all active agents* respecting personal notification preferences, a dedicated *distribution email address*, or *disabled*).
 * **Queue & Ingest:** Monitor the asynchronous SMTP queue, batch-retry failed messages, and inspect inbound email audit logs (`MailMonitorController`).
 * **Templates (System Email Templates):** Central multilingual editor for all 21 automated system emails (Ticketing including collaboration invitations/completions and approval requests/decisions, SLA, CSAT, Application Procurement including notifications of inbound vendor emails, Status Page, password reset — filtered by enabled modules). Supports a language selector for all enabled locales, global templates, optional per-Service-Center overrides (4-tier cascade: Service Center + Language → Global + Language → System default for target language → Fallback language), active/inactive toggles (locked on for mandatory security emails such as `auth.password_reset`), clickable placeholder chips including `{signature}` and optional conditional blocks (`{#key}...{/key}`), and 1-click reset to system default or removal of Service Center overrides (`MailAdministrationController`). Internal recipients automatically receive system emails in their personal display language; external recipients and completion distribution lists receive them in the instance default language.
 * **Settings:** Global loop-protection parameters, rate limits, attachment restrictions, and fallback sender details (`MailAdministrationController`).
@@ -1125,9 +1126,6 @@ If a worker lockfile remains stuck after an unexpected system reboot:
 docker compose exec app ls -la storage/locks/
 docker compose exec app rm storage/locks/cron_*.lock
 ```
-
-**Troubleshooting Ubuntu Snap Docker (`exec /usr/local/bin/docker-entrypoint.sh: operation not permitted`):**
-If Docker is installed via the Ubuntu Snap package (`/var/snap/docker/...`), Snap's AppArmor confinement blocks containers configured with `no-new-privileges:true` on startup. For production servers, migrate to the official Docker Engine APT packages (`docker-ce`, backing up existing volumes before running `sudo snap remove docker`). `./deploy.sh` detects Snap Docker automatically during its pre-flight check, aborts fail-closed by default, and provides an explicit opt-in via `docker-compose.snap.yml` (`./deploy.sh --allow-snap-docker`; see [`hardening.md`](hardening.md) for details).
 
 ### 17.3 Audit Trail & Auditor Inspection
 Under **Reports & Audit → Audit Log** (`/audit`, `AuditLogController`):

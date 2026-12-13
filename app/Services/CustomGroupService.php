@@ -114,9 +114,8 @@ final readonly class CustomGroupService
         try {
             $this->customGroupRepository->update($dto, $now);
 
-            if (!empty($dto->memberUserIds)) {
-                $this->customGroupRepository->syncMembers($dto->id, $dto->memberUserIds);
-            }
+            // Mitglieder immer synchronisieren, damit auch das vollständige Leeren einer Gruppe wirksam wird (F-080)
+            $this->customGroupRepository->syncMembers($dto->id, $dto->memberUserIds);
 
             $this->auditLogger->record(new RecordAuditLogDto(
                 actorUserId: $actorUserId,
@@ -124,17 +123,18 @@ final readonly class CustomGroupService
                 entityId:    $dto->id,
                 action:      'custom_group_updated',
                 oldValues:   [
-                    'name'        => $existing->name,
-                    'slug'        => $existing->slug,
-                    'description' => $existing->description,
-                    'is_active'   => $existing->isActive,
+                    'name'            => $existing->name,
+                    'slug'            => $existing->slug,
+                    'description'     => $existing->description,
+                    'is_active'       => $existing->isActive,
+                    'member_user_ids' => $existing->memberUserIds,
                 ],
                 newValues:   [
                     'name'            => $dto->name,
                     'slug'            => $dto->slug,
                     'description'     => $dto->description,
                     'is_active'       => $dto->isActive,
-                    'member_user_ids' => $dto->memberUserIds,
+                    'member_user_ids' => array_values(array_unique(array_map('intval', $dto->memberUserIds))),
                 ],
                 ipAddress:   $ipAddress,
                 userAgent:   $userAgent,

@@ -566,6 +566,18 @@ return [
             'failed'  => 'Failed',
         ],
     ],
+    'transfer_notification_mode' => [
+        'label' => [
+            'agents'             => 'All active agents',
+            'distribution_email' => 'Distribution address',
+            'disabled'           => 'Disabled',
+        ],
+        'description' => [
+            'agents'             => 'Notifies all active agents assigned to the target Service Center (directly and via groups) according to their personal notification preferences.',
+            'distribution_email' => 'Sends a single notification email to the distribution address configured below.',
+            'disabled'           => 'Does not send automatic email notifications when tickets are transferred to this Service Center.',
+        ],
+    ],
     'major_incident_event_type' => [
         'label' => [
             'status_update'  => 'Status Update',
