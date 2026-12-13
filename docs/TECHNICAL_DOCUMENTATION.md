@@ -608,7 +608,7 @@ Wichtige API-Endpunkte und zugehörige Controller unter `App\Controllers\Api\`:
 Um Web-Requests performant zu halten und periodische Aufgaben zuverlässig abzuarbeiten, verfügt ServiceAnker über ein CLI-basiertes Worker-System.
 
 ### 8.1 Worker-Architektur (`bin/worker.php`)
-Der Supervisor `bin/worker.php` steuert im Container die periodische Ausführung der spezialisierten Hintergrund-Skripte:
+Der zentrale Worker-Dispatcher `bin/worker.php` bildet die **Single Source of Truth** für alle periodischen Hintergrund-Jobs: Auf Bare-Metal-Systemen (Linux Systemd/Cron, Windows Task Scheduler) startet er die Skripte über `run-all` bzw. `daemon`; im Docker-Worker-Container (`CONTAINER_ROLE=worker`, `Dockerfile`) liest das Entrypoint-Skript die autoritative Job-Liste per `php /var/www/html/bin/worker.php list-periodic` aus und führt jedes CLI-Skript als isolierten Shell-Subprozess aus (vollständig kompatibel mit gehärtetem `disable_functions = exec,...` in `docker/php-security.ini`). Folgende spezialisierte Hintergrund-Skripte werden gesteuert:
 
 | CLI-Skript | Standard-Intervall | Beschreibung |
 | :--- | :--- | :--- |

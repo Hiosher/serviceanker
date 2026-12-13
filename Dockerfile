@@ -177,13 +177,24 @@ if [ "$ROLE" = "worker" ]; then
         if [ -f "/var/www/html/storage/maintenance.flag" ]; then
             echo "⏸️  [ServiceAnker Worker] Wartungsmodus aktiv (/storage/maintenance.flag) – überspringe Worker-Zyklus..."
         else
-            for script in cron_sla_check.php cron_procurement_sla_check.php cron_mail_ingest.php cron_mail_queue.php cron_webhook_queue.php cron_irm_provision.php cron_irm_lifecycle.php cron_external_cmdb_sync.php worker_cmdb_sync_queue.php cron_contract_monitor.php cron_sacm_policy_audit.php; do
+            # Single Source of Truth: bezieht alle periodischen Jobs (inkl. Schwachstellen-Feeds, Scanner, SLA & Rekorrelation)
+            # aus bin/worker.php list-periodic und startet sie als Shell-Subprozesse (kompatibel mit disable_functions=exec).
+            PERIODIC_SCRIPTS=$(php /var/www/html/bin/worker.php list-periodic 2>/dev/null || true)
+            if [ -z "$PERIODIC_SCRIPTS" ]; then
+                echo "⚠️  [ServiceAnker Worker] Konnte Job-Liste nicht aus bin/worker.php list-periodic lesen."
+            fi
+            for script in $PERIODIC_SCRIPTS; do
                 if [ -f "/var/www/html/storage/maintenance.flag" ]; then
                     break
                 fi
-                if [ -s "/var/www/html/cli/${script}" ]; then
-                    php "/var/www/html/cli/${script}" || echo "⚠️  Fehler in ${script}"
-                fi
+                case "$script" in
+                    */*) continue ;;
+                    cron_*.php|worker_*.php)
+                        if [ -s "/var/www/html/cli/${script}" ]; then
+                            php "/var/www/html/cli/${script}" || echo "⚠️  Fehler in ${script}"
+                        fi
+                        ;;
+                esac
             done
 
             NOW=$(date +%s)

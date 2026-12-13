@@ -8,6 +8,7 @@ declare(strict_types=1);
  * Verwendungsbeispiele:
  *   php bin/worker.php run-all          (Einmaldurchlauf aller periodischen Jobs – ideal für Windows Task Scheduler / Cron)
  *   php bin/worker.php daemon           (Dauerläufer-Schleife – ideal für Systemd / Windows-Dienst)
+ *   php bin/worker.php list-periodic    (Gibt alle periodischen CLI-Skripte zeilenweise aus – Single Source of Truth für Docker-Worker)
  *   php bin/worker.php irm:provision
  *   php bin/worker.php irm:lifecycle
  *   php bin/worker.php mail:queue
@@ -19,6 +20,10 @@ declare(strict_types=1);
  *   php bin/worker.php cmdb:sync
  *   php bin/worker.php cmdb:queue
  *   php bin/worker.php sacm:audit
+ *   php bin/worker.php vuln:sla
+ *   php bin/worker.php vuln:feeds
+ *   php bin/worker.php vuln:scanners
+ *   php bin/worker.php vuln:recorrelate
  *   php bin/worker.php gdpr:cleanup
  */
 
@@ -42,6 +47,16 @@ $runScripts = static function (array $scripts) use ($basePath, $isMaintenanceAct
     if ($isMaintenanceActive()) {
         echo '[ServiceAnker Worker] Wartungsmodus aktiv (storage/maintenance.flag) – Zyklus wird übersprungen.' . PHP_EOL;
         return 0;
+    }
+
+    if (!function_exists('exec')) {
+        fwrite(
+            STDERR,
+            '[ERROR] PHP-Funktion exec() ist deaktiviert (z. B. via disable_functions in php-security.ini). '
+            . 'Nutze einzelne Subkommandos (z. B. "php bin/worker.php vuln:feeds") oder "php bin/worker.php list-periodic" in einer Shell-Schleife.'
+            . PHP_EOL
+        );
+        return 1;
     }
 
     $phpBin = PHP_BINARY ?: 'php';
@@ -92,6 +107,10 @@ $periodicScripts = [
 ];
 
 switch ($action) {
+    case 'list-periodic':
+        echo implode(PHP_EOL, $periodicScripts) . PHP_EOL;
+        exit(0);
+
     case 'run-all':
     case '--run-all':
     case 'once':
@@ -185,6 +204,7 @@ switch ($action) {
         echo "Verfügbare Befehle:" . PHP_EOL;
         echo "  run-all           Alle periodischen Hintergrund-Jobs einmalig ausführen (Windows Task Scheduler / Cron)" . PHP_EOL;
         echo "  daemon            Kontinuierliche Hintergrund-Schleife starten (Systemd / Windows-Dienst)" . PHP_EOL;
+        echo "  list-periodic     Liste aller periodischen CLI-Skripte ausgeben (Single Source of Truth für Docker-Worker)" . PHP_EOL;
         echo "  irm:provision     Asynchrone Provisionierung von Berechtigungen (LDAP / Tickets)" . PHP_EOL;
         echo "  irm:lifecycle     Überwachung befristeter Berechtigungen & Stichtags-Deprovisionierung" . PHP_EOL;
         echo "  mail:queue        E-Mail-Warteschlange versenden" . PHP_EOL;
