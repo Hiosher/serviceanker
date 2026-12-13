@@ -59,7 +59,7 @@ Neben dieser administrativen Gesamtreferenz stehen für die **Anwendungs-Basis**
    - 3.6 [Übersicht der Ticket-Berechtigungen & Statusübergänge nach Rolle](#36-übersicht-der-ticket-berechtigungen--statusübergänge-nach-rolle)
 4. [Enterprise Service Management (ESM) & Service-Center](#4-enterprise-service-management-esm--service-center)
    - 4.1 [Mandantenfähigkeit über Service-Center](#41-mandantenfähigkeit-über-service-center)
-   - 4.2 [Zuweisungsgruppen & Routing-Teams](#42-zuweisungsgruppen--routing-teams)
+   - 4.2 [Zuweisungsgruppen & skalierbare Personenzuweisung](#42-zuweisungsgruppen--skalierbare-personenzuweisung)
    - 4.3 [Stilllegung & Decommissioning von Service-Centern](#43-stilllegung--decommissioning-von-service-centern)
 5. [Servicekatalog- & Vorlagenverwaltung](#5-servicekatalog---vorlagenverwaltung)
    - 5.1 [Ticket-Vorlagen für Incidents, Service Requests & Changes](#51-ticket-vorlagen-für-incidents-service-requests--changes)

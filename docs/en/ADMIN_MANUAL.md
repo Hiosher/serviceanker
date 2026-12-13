@@ -60,7 +60,7 @@ In addition to this comprehensive administrative reference, standalone, in-depth
    - 3.6 [Overview of Ticket Permissions & Status Transitions by Role](#36-overview-of-ticket-permissions--status-transitions-by-role)
 4. [Enterprise Service Management (ESM) & Service Centers](#4-enterprise-service-management-esm--service-centers)
    - 4.1 [Multi-Tenancy via Service Centers](#41-multi-tenancy-via-service-centers)
-   - 4.2 [Assignment Groups & Routing Teams](#42-assignment-groups--routing-teams)
+   - 4.2 [Assignment Groups & Scalable User Assignment](#42-assignment-groups--scalable-user-assignment)
    - 4.3 [Decommissioning Service Centers](#43-decommissioning-service-centers)
 5. [Service Catalog & Template Management](#5-service-catalog--template-management)
    - 5.1 [Ticket Templates for Incidents, Service Requests & Changes](#51-ticket-templates-for-incidents-service-requests--changes)
