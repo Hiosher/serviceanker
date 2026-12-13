@@ -1356,6 +1356,10 @@ serviceanker/                       # Repository-Root
 │   │   ├── 078-ticket-detail-ergonomics-sticky-sidebar-and-footer.md
 │   │   ├── 079-approval-authorization-hardening-and-override-dual-control.md
 │   │   ├── 080-service-center-admin-ergonomics-and-transfer-notifications.md
+│   │   ├── 081-vulnerability-management-core-sbom-and-risk-governance.md
+│   │   ├── 082-public-vulnerability-feeds-cert-bund-and-triage.md
+│   │   ├── 083-external-vulnerability-scanners-and-lifecycle.md
+│   │   ├── 084-vulnerability-itsm-closed-loop-reporting-and-ai.md
 │   │   └── _template.md
 │   ├── FolderTree.md                       # Automatisierte Projekt- und Verzeichnisstruktur
 │   ├── gui_guidelines.md                   # GUI Design- & Gestaltungsrichtlinien
