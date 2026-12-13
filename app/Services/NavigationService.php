@@ -119,6 +119,7 @@ final class NavigationService
         $procurement = $this->module(SystemModule::APP_PROCUREMENT);
         $scim        = $this->module(SystemModule::SCIM);
         $orders      = $this->module(SystemModule::SELF_SERVICE_ORDERS);
+        $vuln        = $this->module(SystemModule::VULNERABILITY_MANAGEMENT);
 
         $groups = [];
 
@@ -175,6 +176,34 @@ final class NavigationService
             $groups[] = new NavigationGroupDto('major-incidents', Translator::trans('navigation.groups.major_incidents'), 'zap', [
                 new NavigationItemDto(Translator::trans('navigation.items.crisis_cockpit'), '/major-incidents', $path === '/major-incidents'),
             ], str_starts_with($path, '/major-incidents'));
+        }
+
+        if ($vuln && ($isAdmin || $this->can('vulnerability.view', 'vulnerability.view_own_assets', 'vulnerability.view_all', 'vulnerability.triage', 'vulnerability.manage', 'vulnerability.report'))) {
+            $items = [];
+            if ($isAdmin || $this->can('vulnerability.view', 'vulnerability.view_own_assets', 'vulnerability.view_all')) {
+                $items[] = new NavigationItemDto(Translator::trans('navigation.items.vuln_cockpit'), '/vulnerabilities', $path === '/vulnerabilities' || str_starts_with($path, '/vulnerabilities/findings'));
+            }
+            if ($isAdmin || $this->can('vulnerability.view', 'vulnerability.triage', 'vulnerability.view_all')) {
+                $items[] = new NavigationItemDto(Translator::trans('navigation.items.vuln_triage'), '/vulnerabilities/triage', str_starts_with($path, '/vulnerabilities/triage') || str_starts_with($path, '/vulnerabilities/advisories'));
+            }
+            if ($isAdmin || $this->can('vulnerability.manage', 'vulnerability.settings.manage', 'vulnerability.view')) {
+                $items[] = new NavigationItemDto(Translator::trans('navigation.items.vuln_imports'), '/vulnerabilities/imports', str_starts_with($path, '/vulnerabilities/imports'));
+            }
+            if ($isAdmin || $this->can('vulnerability.triage', 'vulnerability.manage', 'vulnerability.view')) {
+                $items[] = new NavigationItemDto(Translator::trans('navigation.items.vuln_shadow_it'), '/vulnerabilities/shadow-it', str_starts_with($path, '/vulnerabilities/shadow-it'));
+            }
+            if ($isAdmin || $this->can('vulnerability.manage', 'vulnerability.view', 'vulnerability.view_all')) {
+                $items[] = new NavigationItemDto(Translator::trans('navigation.items.vuln_campaigns'), '/vulnerabilities/campaigns', str_starts_with($path, '/vulnerabilities/campaigns'));
+            }
+            if ($isAdmin || $this->can('vulnerability.exception.request', 'vulnerability.exception.approve', 'vulnerability.view', 'vulnerability.view_all')) {
+                $items[] = new NavigationItemDto(Translator::trans('navigation.items.vuln_exceptions'), '/vulnerabilities/exceptions', str_starts_with($path, '/vulnerabilities/exceptions'));
+            }
+            if ($isAdmin || $this->can('vulnerability.report', 'vulnerability.view', 'vulnerability.view_all')) {
+                $items[] = new NavigationItemDto(Translator::trans('navigation.items.vuln_reports'), '/vulnerabilities/reports', str_starts_with($path, '/vulnerabilities/reports'));
+            }
+            if ($items !== []) {
+                $groups[] = new NavigationGroupDto('vulnerabilities', Translator::trans('navigation.groups.vulnerabilities'), 'shield-check', $items, str_starts_with($path, '/vulnerabilities'));
+            }
         }
 
         if ($kb) {
@@ -296,7 +325,7 @@ final class NavigationService
 
         $isTransitionsTab = $path === '/admin/settings' && $tab === 'transitions';
 
-        if ($isAdmin || $this->can('service_center.manage', 'category.manage', 'category.view', 'template.manage', 'template.view', 'change.manage', 'sla.override', 'system.settings')) {
+        if ($isAdmin || $this->can('service_center.manage', 'category.manage', 'category.view', 'template.manage', 'template.view', 'change.manage', 'sla.override', 'system.settings', 'vulnerability.settings.manage')) {
             $items = [];
             if ($isAdmin || $this->can('service_center.manage')) {
                 $items[] = new NavigationItemDto(Translator::trans('navigation.items.service_centers'), '/admin/service-centers', str_starts_with($path, '/admin/service-centers'));
@@ -317,6 +346,9 @@ final class NavigationService
             if ($procurement && ($isAdmin || $this->can('procurement.blueprint.manage', 'system.settings'))) {
                 $items[] = new NavigationItemDto(Translator::trans('navigation.items.procurement_blueprints'), '/admin/app-procurement/blueprints', str_starts_with($path, '/admin/app-procurement/blueprints'));
             }
+            if ($vuln && ($isAdmin || $this->can('vulnerability.settings.manage'))) {
+                $items[] = new NavigationItemDto(Translator::trans('navigation.items.vuln_admin'), '/admin/vulnerabilities', str_starts_with($path, '/admin/vulnerabilities'));
+            }
             if ($ticketing && ($isAdmin || $this->can('system.settings', 'sla.override'))) {
                 $items[] = new NavigationItemDto(Translator::trans('navigation.items.sla_deadlines'), '/admin/sla', str_starts_with($path, '/admin/sla'));
             }
@@ -329,6 +361,7 @@ final class NavigationService
                 || str_starts_with($path, '/admin/templates')
                 || str_starts_with($path, '/admin/change-templates')
                 || str_starts_with($path, '/admin/change-deployment-types')
+                || str_starts_with($path, '/admin/vulnerabilities')
                 || str_starts_with($path, '/admin/sla')
                 || $isTransitionsTab
             );

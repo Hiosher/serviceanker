@@ -20,6 +20,7 @@ enum SystemModule: string
     case APP_PROCUREMENT   = 'app_procurement';
     case SCIM = 'scim';
     case SELF_SERVICE_ORDERS = 'self_service_orders';
+    case VULNERABILITY_MANAGEMENT = 'vulnerability_management';
 
     public function label(?string $locale = null): string
     {
@@ -49,6 +50,7 @@ enum SystemModule: string
             self::APP_PROCUREMENT    => 'layers',
             self::SCIM               => 'users',
             self::SELF_SERVICE_ORDERS => 'file-text',
+            self::VULNERABILITY_MANAGEMENT => 'shield-check',
         };
     }
 
@@ -80,6 +82,7 @@ enum SystemModule: string
             self::APP_PROCUREMENT                 => '13_app_procurement.md',
             self::SCIM                            => '14_scim.md',
             self::SELF_SERVICE_ORDERS             => '15_self_service_orders.md',
+            self::VULNERABILITY_MANAGEMENT        => '16_vulnerability_management.md',
         };
     }
 

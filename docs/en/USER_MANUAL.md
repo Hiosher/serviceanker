@@ -42,6 +42,7 @@ In addition to the four role-based guides, standalone, in-depth user manuals fol
 | **13** | **Application Procurement & Onboarding** | `app_procurement` | Progressive dossier (`APP#`), split-screen dossier drawer, departmental & test gates, Go-Live transition, PDF dossier | [`docs/en/modules/user/13_app_procurement.md`](modules/user/13_app_procurement.md) |
 | **14** | **SCIM 2.0 Identity Provisioning** | `scim` | Automated Joiner/Mover/Leaver profile management from cloud IdPs (Entra ID, Okta) | [`docs/en/modules/user/14_scim.md`](modules/user/14_scim.md) |
 | **15** | **Self-Service Orders & Requests** | `self_service_orders` | Streamlined order, approval, and provisioning hub (`/orders`) | [`docs/en/modules/user/15_self_service_orders.md`](modules/user/15_self_service_orders.md) |
+| **16** | **Vulnerability Management** | `vulnerability_management` | Security cockpit (`VUL#`), advisory triage (CERT-Bund/KEV/NVD/OSV), scanner imports, Shadow IT, patch campaigns, 4-eyes exceptions & compliance reports (`/vulnerabilities`) | [`docs/en/modules/user/16_vulnerability_management.md`](modules/user/16_vulnerability_management.md) |
 
 ---
 
@@ -214,6 +215,7 @@ For orientation for both users and developers, the following overview maps each 
 | **Approval Deputies Management** | `/profile/deputies` | `ProfileDeputyController` | All Users |
 | **Main Dashboard** | `/` | `DashboardController` | Requester, Agent, Teamlead |
 | **Orders & Requests (Streamlined View)** | `/orders` | `OrderController` | Requester, Approver, Agent |
+| **Vulnerability Management (Cockpit, Triage, Scanners & Reports)** | `/vulnerabilities`, `/vulnerabilities/triage`, `/vulnerabilities/imports`, `/vulnerabilities/shadow-it`, `/vulnerabilities/campaigns`, `/vulnerabilities/exceptions`, `/vulnerabilities/reports` | `VulnerabilityController` | CISO, Agent, Team Lead, Approver, Asset Owners, Auditor |
 | **Tickets (Incidents & Requests)** | `/tickets/*` | `TicketController` | Requester, Agent, Teamlead |
 | **Major Incident Management & War Room** | `/major-incidents/*` | `MajorIncidentController` | Agent, Teamlead, Incident Commander |
 | **Problem Management & RCA** | `/problems/*` | `ProblemController` | Agent, Teamlead, Problem Manager |

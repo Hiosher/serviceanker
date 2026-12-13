@@ -85,6 +85,9 @@ $periodicScripts = [
     'worker_cmdb_sync_queue.php',
     'cron_contract_monitor.php',
     'cron_sacm_policy_audit.php',
+    'cron_vulnerability_sla_check.php',
+    'cron_vulnerability_feed_sync.php',
+    'cron_vulnerability_scanner_sync.php',
 ];
 
 switch ($action) {
@@ -155,6 +158,18 @@ switch ($action) {
         require $basePath . '/cli/cron_sacm_policy_audit.php';
         break;
 
+    case 'vuln:sla':
+        require $basePath . '/cli/cron_vulnerability_sla_check.php';
+        break;
+
+    case 'vuln:feeds':
+        require $basePath . '/cli/cron_vulnerability_feed_sync.php';
+        break;
+
+    case 'vuln:scanners':
+        require $basePath . '/cli/cron_vulnerability_scanner_sync.php';
+        break;
+
     case 'gdpr:cleanup':
         require $basePath . '/cli/cron_gdpr_cleanup.php';
         break;
@@ -175,6 +190,9 @@ switch ($action) {
         echo "  cmdb:sync         Externe CMDB-Connectoren synchronisieren" . PHP_EOL;
         echo "  cmdb:queue        CMDB Write-Back Warteschlange verarbeiten" . PHP_EOL;
         echo "  sacm:audit        SACM-Compliance-Policies und Baselines prüfen" . PHP_EOL;
+        echo "  vuln:sla          Schwachstellen-Remediation-SLAs & Risikoakzeptanzen prüfen" . PHP_EOL;
+        echo "  vuln:feeds        Öffentliche Schwachstellen-Feeds (CERT-Bund, KEV, NVD, OSV) synchronisieren" . PHP_EOL;
+        echo "  vuln:scanners     Externe Schwachstellenscanner (Pull-Connectoren) synchronisieren" . PHP_EOL;
         echo "  gdpr:cleanup      DSGVO-Bereinigung und Pseudonymisierung ausführen" . PHP_EOL;
         break;
 }

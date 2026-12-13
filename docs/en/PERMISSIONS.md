@@ -639,6 +639,16 @@ The following matrix shows the out-of-the-box default assignment to the ITIL sys
 | 136 | `user.view` | `admin` | – | – | ✅ | – | 📖 | – | ✅ |
 | 137 | `webhook.manage` | `webhooks` | – | – | – | – | – | – | ✅ 👁️‍🗨️ |
 | 138 | `webhook.view` | `webhooks` | – | – | ✅ | – | 📖 | – | ✅ |
+| 139 | `cmdb.sbom.manage` | `cmdb` | – | ✅ | ✅ | – | – | ✅ | ✅ |
+| 140 | `vulnerability.view` | `vulnerability` | – | ✅ | ✅ | ✅ | 📖 | – | ✅ |
+| 141 | `vulnerability.view_own_assets` | `vulnerability` | ✅ | ✅ | ✅ | ✅ | 📖 | ✅ | ✅ |
+| 142 | `vulnerability.view_all` | `vulnerability` | – | – | ✅ | – | 📖 | – | ✅ |
+| 143 | `vulnerability.triage` | `vulnerability` | – | ✅ | ✅ | – | – | – | ✅ |
+| 144 | `vulnerability.manage` | `vulnerability` | – | ✅ | ✅ | – | – | – | ✅ |
+| 145 | `vulnerability.exception.request` | `vulnerability` | – | ✅ | ✅ | – | – | – | ✅ |
+| 146 | `vulnerability.exception.approve` | `vulnerability` | – | – | ✅ | ✅ | – | – | 🔒 |
+| 147 | `vulnerability.report` | `vulnerability` | – | – | ✅ | – | 📖 | – | ✅ |
+| 148 | `vulnerability.settings.manage` | `vulnerability` | – | – | – | – | – | – | ✅ |
 
 ---
 

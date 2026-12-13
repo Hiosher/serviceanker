@@ -135,4 +135,12 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (document.querySelector('[data-admin-settings]')) {
         importModule('./modules/admin_settings.js').then((m) => m.initAdminSettings());
     }
+    if (
+        document.getElementById('vulnerability-advisory-root')
+        || document.getElementById('vulnerability-cockpit-root')
+        || document.getElementById('vulnerability-triage-root')
+        || document.querySelector('[data-vuln-scanner-form="true"]')
+    ) {
+        importModule('./modules/vulnerability.js').then((m) => m.initVulnerabilityModule());
+    }
 });

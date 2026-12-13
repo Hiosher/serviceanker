@@ -109,9 +109,9 @@ final class ModularAiCoreAndTaskConfigurationTest
         $this->assert(str_contains($module->label(), 'Intelligenz'), 'Label enthält Intelligenz');
 
         $tasks = AiTask::cases();
-        $this->assert(count($tasks) === 6, 'Exakt 6 Standard-AiTasks definiert');
+        $this->assert(count($tasks) === 8, 'Exakt 8 Standard-AiTasks definiert');
 
-        $expectedKeys = ['smart_search', 'ticket_reply', 'ticket_summary', 'ticket_triage', 'kb_draft', 'procurement_doc_analysis'];
+        $expectedKeys = ['smart_search', 'ticket_reply', 'ticket_summary', 'ticket_triage', 'kb_draft', 'procurement_doc_analysis', 'vulnerability_advisory_summary', 'vulnerability_triage_draft'];
         foreach ($tasks as $t) {
             $this->assert(in_array($t->value, $expectedKeys, true), "AiTask {$t->value} ist erwartet");
             $this->assert(!empty($t->label()), "Label für {$t->value} nicht leer");

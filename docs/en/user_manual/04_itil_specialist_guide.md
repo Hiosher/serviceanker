@@ -235,6 +235,11 @@ Under **CMDB** (`/cmdb`):
 * **Target-System Snapshots & Target-vs-Actual Reconciliation (`TargetSystemImportController` `/irm/actual-entitlements`, `/irm/actual-entitlements/templates`):** Import real entitlement exports (CSV/JSON) from target systems (AD, SAP, Entra ID) with automatic detection of unauthorized privilege creep, orphaned accounts, and missing provisions.
 * **Recertification & Provisioning Queue (`CertificationController` `/irm/certification`, `ProvisioningQueueController` `/irm/queue`):** Execute periodic access reviews and process pending provisioning and deprovisioning tasks.
 
+### 5.5 Vulnerability Management (`VulnerabilityController`, `/vulnerabilities`)
+* **Security Cockpit & Advisory Triage (`/vulnerabilities`, `/vulnerabilities/triage`):** Central triage of public advisories (CERT-Bund, CSAF 2.0, CISA KEV, NVD, EPSS, OSV) with automated correlation against CMDB assets, SBOM components (`/cmdb/{id}`), SAM licenses, and product watchlists, including mandatory BSI/NIS2 rationale for "Not Affected" decisions.
+* **Scanner Imports, Shadow IT & Lifecycle (`/vulnerabilities/imports`, `/vulnerabilities/shadow-it`):** Dry-run preview imports for external scanner reports (OpenVAS, Tenable/Nessus, SARIF, CSV, JSON), 1-click Shadow IT host resolution, multi-scanner deduplication, full-scan auto-close, and regression reopening.
+* **Patch Campaigns, 4-Eyes Exceptions & Compliance Reports (`/vulnerabilities/campaigns`, `/vulnerabilities/exceptions`, `/vulnerabilities/reports`):** 1-click creation of Changes, Incidents, and Problems, time-limited dual-control risk acceptances, and tamper-evident PDF/CSV reports (see [User Module Manual: Vulnerability Management](../modules/user/16_vulnerability_management.md)).
+
 ---
 
 ## 6. For Auditors (Revisor)

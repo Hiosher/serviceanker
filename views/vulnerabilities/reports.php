@@ -1,0 +1,198 @@
+<?php
+declare(strict_types=1);
+/**
+ * @var \App\DTOs\Vulnerability\VulnerabilityDashboardKpiDto $kpis
+ * @var list<\App\Models\VulnerabilityAdvisory> $notAffected
+ * @var list<\App\Models\VulnerabilityException> $exceptions
+ * @var list<\App\Models\VulnerabilityExclusionRule> $exclusionRules
+ * @var array{total: int, active: int, due_soon: int, expired: int, disabled: int} $exclusionSummary
+ * @var \DateTimeImmutable $nowUtc
+ */
+$exclusionRules = $exclusionRules ?? [];
+$exclusionSummary = $exclusionSummary ?? ['total' => 0, 'active' => 0, 'due_soon' => 0, 'expired' => 0, 'disabled' => 0];
+$nowUtc = $nowUtc ?? new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
+?>
+<div class="page-toolbar">
+    <div class="page-toolbar-left action-group">
+        <a href="/vulnerabilities" class="btn btn-outline btn-sm"><?= svg_icon('arrow-left') ?> <?= _e('vulnerabilities.common.back_cockpit') ?></a>
+    </div>
+    <div class="page-toolbar-right action-group">
+        <a href="/vulnerabilities/reports/export.csv" class="btn btn-outline btn-sm"><?= svg_icon('download') ?> <?= _e('vulnerabilities.reports.btn_export_csv') ?></a>
+        <a href="/vulnerabilities/reports/export.pdf" class="btn btn-primary btn-sm"><?= svg_icon('file-text') ?> <?= _e('vulnerabilities.reports.btn_export_pdf') ?></a>
+    </div>
+</div>
+
+<div class="grid-stats mb-lg">
+    <div class="card stat-card">
+        <div class="stat-label"><?= _e('vulnerabilities.kpi.open_total') ?></div>
+        <div class="stat-value"><?= (int) $kpis->openTotal ?></div>
+        <div class="stat-meta"><?= _e('vulnerabilities.reports.critical_high_meta', ['critical' => $kpis->criticalOpen, 'high' => $kpis->highOpen]) ?></div>
+    </div>
+    <div class="card stat-card">
+        <div class="stat-label"><?= _e('vulnerabilities.kpi.sla_compliance') ?></div>
+        <div class="stat-value"><?= e(number_format($kpis->slaCompliancePercent, 1)) ?>%</div>
+        <div class="stat-meta"><?= _e('vulnerabilities.kpi.sla_breached') ?>: <?= (int) $kpis->slaBreached ?></div>
+    </div>
+    <div class="card stat-card">
+        <div class="stat-label"><?= _e('vulnerabilities.reports.mttr_label') ?></div>
+        <div class="stat-value"><?= $kpis->mttrHours > 0.0 ? e(number_format($kpis->mttrHours, 1) . ' h') : '–' ?></div>
+        <div class="stat-meta"><?= _e('vulnerabilities.reports.kev_open_label') ?>: <?= (int) $kpis->kevOpen ?></div>
+    </div>
+    <div class="card stat-card">
+        <div class="stat-label"><?= _e('vulnerabilities.kpi.active_exceptions_title') ?></div>
+        <div class="stat-value"><?= (int) $kpis->pendingExceptions ?></div>
+        <div class="stat-meta"><?= _e('vulnerabilities.reports.expiring_soon', ['count' => $kpis->expiringExceptions]) ?></div>
+    </div>
+</div>
+
+<div class="grid-two-col mb-lg">
+    <div class="card">
+        <div class="card-header">
+            <h3><?= _e('vulnerabilities.reports.aging_title') ?></h3>
+        </div>
+        <div class="card-body">
+            <dl class="meta-list">
+                <?php foreach ($kpis->agingBuckets as $bucket => $cnt): ?>
+                    <dt><?= e($bucket) ?></dt>
+                    <dd class="fw-bold text-mono"><?= (int) $cnt ?></dd>
+                <?php endforeach; ?>
+            </dl>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <h3><?= _e('vulnerabilities.reports.top_cves_title') ?></h3>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-hover mb-0">
+                <thead>
+                    <tr>
+                        <th><?= _e('vulnerabilities.triage.col_key') ?></th>
+                        <th><?= _e('vulnerabilities.col.title') ?></th>
+                        <th><?= _e('vulnerabilities.reports.col_count') ?></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php if (empty($kpis->topAdvisories)): ?>
+                        <tr><td colspan="3" class="empty-cell"><?= _e('vulnerabilities.index.empty') ?></td></tr>
+                    <?php else: ?>
+                        <?php foreach ($kpis->topAdvisories as $row): ?>
+                            <tr>
+                                <td class="text-mono fw-bold"><?= e((string) ($row['advisory_key'] ?? '')) ?></td>
+                                <td><?= e((string) ($row['title'] ?? '')) ?></td>
+                                <td><span class="badge badge-danger"><?= (int) ($row['open_count'] ?? 0) ?></span></td>
+                            </tr>
+                        <?php endforeach; ?>
+                    <?php endif; ?>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<div class="grid-two-col mb-lg">
+    <div class="card">
+        <div class="card-header">
+            <h3><?= _e('vulnerabilities.reports.not_affected_title') ?></h3>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-hover mb-0">
+                <thead>
+                    <tr>
+                        <th><?= _e('vulnerabilities.triage.col_key') ?></th>
+                        <th><?= _e('vulnerabilities.advisory.rationale_label') ?></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php if (empty($notAffected)): ?>
+                        <tr><td colspan="2" class="empty-cell"><?= _e('vulnerabilities.triage.empty') ?></td></tr>
+                    <?php else: ?>
+                        <?php foreach ($notAffected as $adv): ?>
+                            <tr>
+                                <td class="text-mono fw-bold"><a href="/vulnerabilities/advisories/<?= (int) $adv->id ?>"><?= e($adv->advisoryKey) ?></a></td>
+                                <td><?= e($adv->triageRationale ?? '–') ?></td>
+                            </tr>
+                        <?php endforeach; ?>
+                    <?php endif; ?>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <h3><?= _e('vulnerabilities.reports.exceptions_title') ?></h3>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-hover mb-0">
+                <thead>
+                    <tr>
+                        <th><?= _e('vulnerabilities.col.number') ?></th>
+                        <th><?= _e('vulnerabilities.exceptions.col_type') ?></th>
+                        <th><?= _e('vulnerabilities.exceptions.col_expires') ?></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php if (empty($exceptions)): ?>
+                        <tr><td colspan="3" class="empty-cell"><?= _e('vulnerabilities.exceptions.empty') ?></td></tr>
+                    <?php else: ?>
+                        <?php foreach ($exceptions as $exc): ?>
+                            <tr>
+                                <td class="text-mono fw-bold"><a href="/vulnerabilities/findings/<?= (int) $exc->findingId ?>"><?= e($exc->findingNumber ?? ('VUL#' . $exc->findingId)) ?></a></td>
+                                <td><span class="badge badge-neutral"><?= e($exc->exceptionType->label()) ?></span></td>
+                                <td><?= $exc->expiresAt !== null ? e(format_date($exc->expiresAt)) : '–' ?></td>
+                            </tr>
+                        <?php endforeach; ?>
+                    <?php endif; ?>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header flex-between">
+        <h3><?= _e('vulnerabilities.exclusions.list_title') ?></h3>
+        <div class="action-group">
+            <span class="badge badge-success"><?= _e('vulnerabilities.exclusions.summary_active', ['count' => $exclusionSummary['active']]) ?></span>
+            <?php if ($exclusionSummary['expired'] > 0): ?>
+                <span class="badge badge-danger"><?= _e('vulnerabilities.exclusions.summary_expired', ['count' => $exclusionSummary['expired']]) ?></span>
+            <?php endif; ?>
+            <a href="/vulnerabilities/triage?view=exclusions" class="btn btn-outline btn-xs"><?= _e('vulnerabilities.exclusions.btn_open_review') ?></a>
+        </div>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover mb-0">
+            <thead>
+                <tr>
+                    <th><?= _e('vulnerabilities.exclusions.col_name') ?></th>
+                    <th><?= _e('vulnerabilities.exclusions.col_target') ?></th>
+                    <th><?= _e('vulnerabilities.exclusions.col_review') ?></th>
+                    <th><?= _e('vulnerabilities.exclusions.col_applied') ?></th>
+                </tr>
+            </thead>
+            <tbody>
+                <?php if (empty($exclusionRules)): ?>
+                    <tr><td colspan="4" class="empty-cell"><?= _e('vulnerabilities.exclusions.empty') ?></td></tr>
+                <?php else: ?>
+                    <?php foreach ($exclusionRules as $rule): ?>
+                        <?php
+                        $rBadge = !$rule->isActive ? 'badge-neutral' : ($rule->isExpired($nowUtc) ? 'badge-danger' : ($rule->isReviewDueSoon($nowUtc) ? 'badge-warning' : 'badge-success'));
+                        $rLabel = !$rule->isActive ? __('vulnerabilities.admin.disabled') : ($rule->isExpired($nowUtc) ? __('vulnerabilities.exclusions.status_expired') : ($rule->isReviewDueSoon($nowUtc) ? __('vulnerabilities.exclusions.status_due_soon') : __('vulnerabilities.exclusions.status_active')));
+                        ?>
+                        <tr>
+                            <td class="fw-bold"><?= e($rule->name) ?></td>
+                            <td class="text-mono small"><?= e($rule->targetSummary()) ?></td>
+                            <td>
+                                <span class="badge <?= $rBadge ?>"><?= e($rLabel) ?></span>
+                                <span class="text-muted small"><?= e(format_date($rule->reviewDueAt)) ?></span>
+                            </td>
+                            <td><span class="badge badge-neutral"><?= (int) $rule->appliedAdvisoriesCount ?></span></td>
+                        </tr>
+                    <?php endforeach; ?>
+                <?php endif; ?>
+            </tbody>
+        </table>
+    </div>
+</div>

@@ -649,6 +649,41 @@ final class TopbarQuickAccessAndGlobalSearchTest
                                 ],
                             ];
                         }
+                        if (str_contains($this->sql, 'FROM vulnerability_findings')) {
+                            return [
+                                [
+                                    'id' => 401,
+                                    'finding_number' => 'VUL#2026-12-13-0001',
+                                    'title' => 'Kritische Print-Spooler-Lücke',
+                                    'effective_risk' => 'critical',
+                                    'status' => 'open',
+                                    'cve_id' => 'CVE-2026-99999',
+                                    'advisory_key' => 'CVE-2026-99999',
+                                ],
+                            ];
+                        }
+                        if (str_contains($this->sql, 'FROM vulnerability_advisories')) {
+                            return [
+                                [
+                                    'id' => 501,
+                                    'advisory_key' => 'WID-SEC-2026-0404',
+                                    'cve_id' => 'CVE-2026-99999',
+                                    'title' => 'CERT-Bund Warnung Drucker-Spooler',
+                                    'base_severity' => 'critical',
+                                    'triage_status' => 'pending',
+                                ],
+                            ];
+                        }
+                        if (str_contains($this->sql, 'FROM vulnerability_campaigns')) {
+                            return [
+                                [
+                                    'id' => 601,
+                                    'campaign_number' => 'VCMP#2026-12-13-0001',
+                                    'title' => 'Drucker-Spooler Notfallpatch',
+                                    'status' => 'open',
+                                ],
+                            ];
+                        }
                         return [];
                     }
                 };
@@ -695,10 +730,10 @@ final class TopbarQuickAccessAndGlobalSearchTest
 
         $service = new GlobalSearchService($strictPdo, $mockScRepo, null, $mockMimRepo);
 
-        // 1. Vollständige Admin-Suche über alle 13 Kategorien (14 Treffer, 14 SQL-Queries)
+        // 1. Vollständige Admin-Suche über alle 14 Kategorien (17 Treffer, 17 SQL-Queries)
         $adminFullRes = $service->search('Drucker', 1, 'admin', []);
 
-        $this->assert($adminFullRes->totalCount === 14, 'Admin-Suche findet Treffer in allen 13 Kategorien (14 Items inkl. IRM Position + Kampagne)');
+        $this->assert($adminFullRes->totalCount === 17, 'Admin-Suche findet Treffer in allen 14 Kategorien (17 Items inkl. IRM & Schwachstellen)');
         $expectedCategories = [
             'Tickets',
             'CMDB Assets',
@@ -713,6 +748,7 @@ final class TopbarQuickAccessAndGlobalSearchTest
             'Lizenzen (SAM)',
             'Identity & Rechte (IRM)',
             'Systemstatus',
+            'Schwachstellen & Advisories',
         ];
         foreach ($expectedCategories as $cat) {
             $this->assert(isset($adminFullRes->resultsByCategory[$cat]), "Kategorie '{$cat}' vorhanden");
@@ -727,7 +763,7 @@ final class TopbarQuickAccessAndGlobalSearchTest
         $this->assert($adminFullRes->resultsByCategory['Identity & Rechte (IRM)'][1]->url === '/irm/certification/99', 'IRM-Kampagne verlinkt auf /irm/certification/{id}');
         $this->assert($adminFullRes->resultsByCategory['Systemstatus'][0]->url === '/admin/services', 'Versteckter Status-Service verlinkt für Berechtigte auf /admin/services');
 
-        $this->assert(count($capturedQueries) === 14, 'Exakt 14 SQL-Queries für alle 13 Kategorien ausgeführt');
+        $this->assert(count($capturedQueries) === 17, 'Exakt 17 SQL-Queries für alle 14 Kategorien ausgeführt');
 
         // 2. QueryNormalizer Kompatibilität über alle Dialekte (MySQL, PostgreSQL, MS-SQL)
         foreach ($capturedQueries as $entry) {

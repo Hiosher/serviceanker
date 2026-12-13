@@ -63,6 +63,27 @@ class CiTopologyService
     }
 
     /**
+     * Erweitert einen Topologie-Graphen oder Blast-Radius um offene Schwachstellen-Indikatoren je CI (F-084).
+     *
+     * @param list<int> $ciIds
+     * @param list<int>|null $allowedServiceCenterIds
+     * @param list<int> $ownedCiIds
+     * @return array<int, array{open_count: int, critical_count: int, kev_count: int, max_risk_score: float}>
+     */
+    public function getVulnerabilityRiskByCiIds(array $ciIds, ?array $allowedServiceCenterIds = null, array $ownedCiIds = []): array
+    {
+        if ($ciIds === []) {
+            return [];
+        }
+        try {
+            $repo = new \App\Repositories\VulnerabilityFindingRepository(\App\Core\Database::getConnection());
+            return $repo->summarizeOpenByCiIds($ciIds, $allowedServiceCenterIds, $ownedCiIds);
+        } catch (\Throwable) {
+            return [];
+        }
+    }
+
+    /**
      * Berechnet den Kaskaden-Auswirkungsbereich (Blast Radius) bei Ausfall oder Wartung eines CIs.
      * @return array{
      *     source_ci: array<string, mixed>|null,

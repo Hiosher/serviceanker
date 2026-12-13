@@ -175,6 +175,15 @@ final readonly class GlobalSearchService
             }
         }
 
+        // 14. Schwachstellenmanagement (Findings, Advisories & Kampagnen, F-084)
+        if ($this->isModuleActive(SystemModule::VULNERABILITY_MANAGEMENT) && $this->hasVulnerabilityAccess($roleSlug, $userPermissions)) {
+            $vulnItems = $this->searchVulnerabilities($cleanQuery, $userId, $roleSlug, $userPermissions);
+            if (!empty($vulnItems)) {
+                $resultsByCategory[Translator::trans('portal.global_search.cat_vulnerabilities')] = $vulnItems;
+                $totalCount += count($vulnItems);
+            }
+        }
+
         return new GlobalSearchResponseDto(
             query: $cleanQuery,
             totalCount: $totalCount,
@@ -1524,5 +1533,168 @@ final readonly class GlobalSearchService
             'maintenance'            => Translator::trans('portal.global_search.service_status_maintenance'),
             default                  => $status !== '' ? strtoupper($status) : Translator::trans('portal.global_search.service_status_default'),
         };
+    }
+
+    /**
+     * @param list<string> $userPermissions
+     */
+    private function hasVulnerabilityAccess(string $roleSlug, array $userPermissions): bool
+    {
+        return in_array($roleSlug, ['admin', 'revisor'], true)
+            || in_array('vulnerability.view', $userPermissions, true)
+            || in_array('vulnerability.view_own_assets', $userPermissions, true)
+            || in_array('vulnerability.view_all', $userPermissions, true)
+            || in_array('vulnerability.triage', $userPermissions, true);
+    }
+
+    /**
+     * Durchsucht Schwachstellen-Findings (streng isoliert nach Service-Center/CI-Eigentum),
+     * zentrale Advisories (CVE/CERT-Bund) sowie Patch-Kampagnen (F-084).
+     *
+     * @param list<string> $userPermissions
+     * @return list<GlobalSearchResultItemDto>
+     */
+    private function searchVulnerabilities(string $query, int $userId, string $roleSlug, array $userPermissions): array
+    {
+        $stripped = trim(ltrim($query, '#'));
+        if ($stripped === '') {
+            return [];
+        }
+
+        $items = [];
+        $like = '%' . $this->escapeLike($this->toLower($query)) . '%';
+
+        try {
+            $accessService = new VulnerabilityAccessService(
+                $this->serviceCenterRepository ?? new ServiceCenterRepository($this->pdo),
+                new \App\Repositories\CmdbRepository($this->pdo)
+            );
+            $allowedSc = $accessService->resolveAllowedServiceCenterIds($userId, $roleSlug, $userPermissions);
+            $ownedCis = $accessService->resolveOwnedCiIdsForScope($userId, $roleSlug, $userPermissions);
+
+            // 1. Findings (mit Mandanten-/Vertraulichkeits-Isolation)
+            $findingWhere = [
+                "(LOWER(f.finding_number) LIKE :vf1 ESCAPE '!' OR LOWER(f.title) LIKE :vf2 ESCAPE '!' OR LOWER(COALESCE(f.host_identifier, '')) LIKE :vf3 ESCAPE '!' OR LOWER(COALESCE(a.cve_id, '')) LIKE :vf4 ESCAPE '!' OR LOWER(a.advisory_key) LIKE :vf5 ESCAPE '!')",
+            ];
+            $findingParams = [
+                ':vf1' => $like,
+                ':vf2' => $like,
+                ':vf3' => $like,
+                ':vf4' => $like,
+                ':vf5' => $like,
+            ];
+
+            if ($allowedSc !== null) {
+                $scopeParts = [];
+                if ($allowedSc !== []) {
+                    $scPh = [];
+                    foreach (array_values($allowedSc) as $idx => $scId) {
+                        $k = ':vsc_' . $idx;
+                        $scPh[] = $k;
+                        $findingParams[$k] = $scId;
+                    }
+                    $scopeParts[] = 'f.service_center_id IN (' . implode(', ', $scPh) . ')';
+                }
+                if ($ownedCis !== []) {
+                    $ciPh = [];
+                    foreach (array_values($ownedCis) as $idx => $ciId) {
+                        $k = ':vci_' . $idx;
+                        $ciPh[] = $k;
+                        $findingParams[$k] = $ciId;
+                    }
+                    $scopeParts[] = '(f.ci_id IN (' . implode(', ', $ciPh) . ') AND (sc.is_confidential = 0 OR sc.is_confidential IS NULL))';
+                }
+                $findingWhere[] = $scopeParts !== [] ? '(' . implode(' OR ', $scopeParts) . ')' : '1 = 0';
+            }
+
+            $stmt = $this->pdo->prepare("
+                SELECT f.id, f.finding_number, f.title, f.effective_risk, f.status, a.cve_id, a.advisory_key
+                FROM vulnerability_findings f
+                INNER JOIN vulnerability_advisories a ON a.id = f.advisory_id
+                LEFT JOIN service_centers sc ON sc.id = f.service_center_id
+                WHERE " . implode(' AND ', $findingWhere) . "
+                ORDER BY f.risk_score DESC, f.id DESC
+                LIMIT 5
+            ");
+            $stmt->execute($findingParams);
+            foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) ?: [] as $row) {
+                $items[] = new GlobalSearchResultItemDto(
+                    category: Translator::trans('portal.global_search.cat_vulnerabilities'),
+                    title:    (string) $row['finding_number'] . ' – ' . (string) $row['title'],
+                    subtitle: (string) ($row['cve_id'] ?: $row['advisory_key']) . ' | ' . strtoupper((string) $row['effective_risk']),
+                    url:      '/vulnerabilities/findings/' . (int) $row['id'],
+                    badge:    (string) $row['status'],
+                    icon:     'shield-check'
+                );
+            }
+
+            // 2. Zentrale Advisories (global lesbar für Nutzer mit vulnerability.view / triage / view_all)
+            $canSeeAdvisories = in_array($roleSlug, ['admin', 'revisor'], true)
+                || in_array('vulnerability.view', $userPermissions, true)
+                || in_array('vulnerability.view_all', $userPermissions, true)
+                || in_array('vulnerability.triage', $userPermissions, true);
+
+            if ($canSeeAdvisories) {
+                $advStmt = $this->pdo->prepare("
+                    SELECT id, advisory_key, cve_id, title, base_severity, triage_status
+                    FROM vulnerability_advisories
+                    WHERE LOWER(advisory_key) LIKE :va1 ESCAPE '!'
+                       OR LOWER(COALESCE(cve_id, '')) LIKE :va2 ESCAPE '!'
+                       OR LOWER(title) LIKE :va3 ESCAPE '!'
+                    ORDER BY is_kev DESC, id DESC
+                    LIMIT 5
+                ");
+                $advStmt->execute([':va1' => $like, ':va2' => $like, ':va3' => $like]);
+                foreach ($advStmt->fetchAll(PDO::FETCH_ASSOC) ?: [] as $row) {
+                    $items[] = new GlobalSearchResultItemDto(
+                        category: Translator::trans('portal.global_search.cat_vulnerabilities'),
+                        title:    (string) $row['advisory_key'] . ' – ' . (string) $row['title'],
+                        subtitle: 'Advisory | ' . strtoupper((string) $row['base_severity']),
+                        url:      '/vulnerabilities/advisories/' . (int) $row['id'],
+                        badge:    (string) $row['triage_status'],
+                        icon:     'globe'
+                    );
+                }
+            }
+
+            // 3. Patch-Kampagnen (Service-Center-isoliert)
+            $campWhere = ["(LOWER(c.campaign_number) LIKE :vc1 ESCAPE '!' OR LOWER(c.title) LIKE :vc2 ESCAPE '!')"];
+            $campParams = [':vc1' => $like, ':vc2' => $like];
+            if ($allowedSc !== null) {
+                if ($allowedSc === []) {
+                    $campWhere[] = '1 = 0';
+                } else {
+                    $ph = [];
+                    foreach (array_values($allowedSc) as $idx => $scId) {
+                        $k = ':vcsc_' . $idx;
+                        $ph[] = $k;
+                        $campParams[$k] = $scId;
+                    }
+                    $campWhere[] = 'c.service_center_id IN (' . implode(', ', $ph) . ')';
+                }
+            }
+            $campStmt = $this->pdo->prepare("
+                SELECT c.id, c.campaign_number, c.title, c.status
+                FROM vulnerability_campaigns c
+                WHERE " . implode(' AND ', $campWhere) . "
+                ORDER BY c.id DESC
+                LIMIT 5
+            ");
+            $campStmt->execute($campParams);
+            foreach ($campStmt->fetchAll(PDO::FETCH_ASSOC) ?: [] as $row) {
+                $items[] = new GlobalSearchResultItemDto(
+                    category: Translator::trans('portal.global_search.cat_vulnerabilities'),
+                    title:    (string) $row['campaign_number'] . ' – ' . (string) $row['title'],
+                    subtitle: Translator::trans('portal.global_search.sub_status', ['value' => (string) $row['status']]),
+                    url:      '/vulnerabilities/campaigns/' . (int) $row['id'],
+                    badge:    (string) $row['status'],
+                    icon:     'layers'
+                );
+            }
+        } catch (Throwable) {
+            return [];
+        }
+
+        return $items;
     }
 }

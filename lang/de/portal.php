@@ -55,6 +55,11 @@ return [
         'involvement_title'                => 'Offene Zuarbeiten & Genehmigungen',
         'involvement_approvals_label'      => 'Offene Genehmigungen',
         'involvement_collaborations_label' => 'Offene Zuarbeiten',
+        'stat_vuln_open'                   => 'Offene Schwachstellen',
+        'stat_vuln_meta'                   => '{critical} kritisch · {kev} KEV · {breached} SLA-Bruch',
+        'stat_vuln_cockpit'                => 'Cockpit öffnen',
+        'stat_vuln_triage'                 => 'Offene Advisory-Triage',
+        'stat_vuln_open_triage'            => 'Triage-Inbox öffnen',
     ],
 
     'broadcast' => [
@@ -240,6 +245,7 @@ return [
         'cat_licenses'       => 'Lizenzen (SAM)',
         'cat_irm'            => 'Identity & Rechte (IRM)',
         'cat_status'         => 'Systemstatus',
+        'cat_vulnerabilities'=> 'Schwachstellen & Advisories',
 
         'sub_status'         => 'Status: {value}',
         'sub_type'           => 'Typ: {value}',

@@ -14,18 +14,30 @@ use App\DTOs\CreateCiRelationshipDto;
 use App\DTOs\CreateConfigurationItemDto;
 use App\DTOs\UpdateConfigurationItemDto;
 use App\DTOs\UpdateConfigurationItemStatusDto;
+use App\DTOs\Vulnerability\CiSoftwareComponentDto;
+use App\DTOs\Vulnerability\VulnerabilityFindingFilterDto;
+use App\Enums\CiNetworkExposure;
 use App\Enums\CiRelationType;
+use App\Enums\CiSecurityCriticality;
 use App\Enums\CiStatus;
 use App\Enums\CiType;
+use App\Enums\SoftwareComponentSource;
 use App\Enums\SystemModule;
 use App\Exceptions\NotFoundException;
 use App\Exceptions\ValidationException;
+use App\Repositories\CiSoftwareComponentRepository;
+use App\Repositories\CmdbRepository;
+use App\Repositories\ServiceCenterRepository;
 use App\Repositories\SoftwareLicenseRepository;
+use App\Repositories\VulnerabilityFindingRepository;
 use App\Services\AssetDisposalService;
 use App\Services\AssetLabelService;
+use App\Services\AuditLoggerService;
 use App\Services\CmdbService;
 use App\Services\ContractService;
 use App\Services\ModuleManagementService;
+use App\Services\SbomImportService;
+use App\Services\VulnerabilityAccessService;
 use DateTimeImmutable;
 use Throwable;
 
@@ -124,6 +136,37 @@ final readonly class CmdbController
         $dispService = $this->disposalService ?? new AssetDisposalService();
         $disposal = $dispService->getDisposalForCi($id);
 
+        $isVulnModuleActive = $modService->isEnabled(SystemModule::VULNERABILITY_MANAGEMENT);
+        $canManageSbom = $roleSlug !== 'revisor' && (Session::hasPermission('cmdb.sbom.manage') || Session::hasPermission('cmdb.manage'));
+        $canViewVulnerabilities = $isVulnModuleActive && (
+            $isGlobalPrivileged
+            || Session::hasPermission('vulnerability.view')
+            || Session::hasPermission('vulnerability.view_own_assets')
+            || Session::hasPermission('vulnerability.view_all')
+        );
+        $softwareComponents = [];
+        $openVulnerabilities = [];
+        try {
+            $pdo = Database::getConnection();
+            $softwareComponents = (new CiSoftwareComponentRepository($pdo))->findByCiId($id);
+            if ($canViewVulnerabilities) {
+                $userId = (int) Session::get('user_id', 0);
+                $rawPerms = Session::get('permissions', []);
+                $perms = is_array($rawPerms) ? array_values(array_map('strval', $rawPerms)) : [];
+                $vulnAccess = new VulnerabilityAccessService(new ServiceCenterRepository($pdo), new CmdbRepository($pdo));
+                $allowedSc = $vulnAccess->resolveAllowedServiceCenterIds($userId, $roleSlug, $perms);
+                $ownedCis = $vulnAccess->resolveOwnedCiIdsForScope($userId, $roleSlug, $perms);
+                $openVulnerabilities = (new VulnerabilityFindingRepository($pdo))->search(
+                    new VulnerabilityFindingFilterDto(status: 'active', ciId: $id, page: 1, perPage: 25),
+                    $allowedSc,
+                    $ownedCis
+                )['items'];
+            }
+        } catch (Throwable) {
+            $softwareComponents = [];
+            $openVulnerabilities = [];
+        }
+
         View::render('cmdb/show', [
             'pageTitle'              => Translator::trans('cmdb.page_titles.show', ['name' => $ci->name, 'ci_number' => $ci->ciNumber]),
             'ci'                     => $ci,
@@ -140,6 +183,13 @@ final readonly class CmdbController
             'linkedContracts'        => $linkedContracts,
             'assignedLicenses'       => $assignedLicenses,
             'disposal'               => $disposal,
+            'isVulnModuleActive'     => $isVulnModuleActive,
+            'canManageSbom'          => $canManageSbom,
+            'canViewVulnerabilities' => $canViewVulnerabilities,
+            'softwareComponents'     => $softwareComponents,
+            'openVulnerabilities'    => $openVulnerabilities,
+            'securityCriticalities'  => CiSecurityCriticality::cases(),
+            'networkExposures'       => CiNetworkExposure::cases(),
         ]);
     }
 
@@ -180,6 +230,102 @@ final readonly class CmdbController
         }
 
         Response::redirect('/cmdb/' . $ciId);
+    }
+
+    public function updateSecurityClassification(Request $request, string $id): void
+    {
+        $ciId = (int) $id;
+        $actorId = (int) Session::get('user_id', 0);
+        try {
+            $crit = CiSecurityCriticality::tryFrom((string) $request->input('security_criticality', 'normal')) ?? CiSecurityCriticality::NORMAL;
+            $exp = CiNetworkExposure::tryFrom((string) $request->input('network_exposure', 'internal')) ?? CiNetworkExposure::INTERNAL;
+            $this->createSbomService()->updateSecurityClassification($ciId, $crit, $exp, $actorId);
+            Session::flash('success', Translator::trans('cmdb.messages.security_classification_saved'));
+        } catch (Throwable $e) {
+            Session::flash('error', $e->getMessage());
+        }
+        Response::redirect('/cmdb/' . $ciId);
+    }
+
+    public function uploadSbom(Request $request, string $id): void
+    {
+        $ciId = (int) $id;
+        $actorId = (int) Session::get('user_id', 0);
+        try {
+            $file = $request->file('sbom_file');
+            if ($file === null || !$file->isValidUpload() || !is_readable($file->tmpPath)) {
+                throw new ValidationException(Translator::trans('cmdb.messages.sbom_file_required'));
+            }
+            $filename = basename($file->originalName);
+            $ext = strtolower(pathinfo($filename, PATHINFO_EXTENSION));
+            if ($ext !== 'json') {
+                throw new ValidationException(Translator::trans('cmdb.messages.sbom_json_only'));
+            }
+            $raw = (string) file_get_contents($file->tmpPath);
+            $res = $this->createSbomService()->importSbomJson($ciId, $raw, $filename, $actorId, true);
+            Session::flash('success', Translator::trans('cmdb.messages.sbom_imported', [
+                'parsed'   => $res->componentsParsed,
+                'inserted' => $res->componentsInserted,
+                'updated'  => $res->componentsUpdated,
+            ]));
+        } catch (Throwable $e) {
+            Session::flash('error', $e->getMessage());
+        }
+        Response::redirect('/cmdb/' . $ciId);
+    }
+
+    public function addSoftwareComponent(Request $request, string $id): void
+    {
+        $ciId = (int) $id;
+        $actorId = (int) Session::get('user_id', 0);
+        try {
+            $product = trim((string) $request->input('product', ''));
+            $vendor = trim((string) $request->input('vendor', '')) ?: null;
+            $version = trim((string) $request->input('version', '')) ?: null;
+            $cpe23 = trim((string) $request->input('cpe23', '')) ?: null;
+            $purl = trim((string) $request->input('purl', '')) ?: null;
+            $eco = $purl !== null ? SbomImportService::extractEcosystemFromPurl($purl) : (trim((string) $request->input('ecosystem', '')) ?: null);
+
+            $this->createSbomService()->addManualComponent(new CiSoftwareComponentDto(
+                ciId:       $ciId,
+                product:    $product,
+                vendor:     $vendor,
+                version:    $version,
+                cpe23:      $cpe23,
+                purl:       $purl,
+                ecosystem:  $eco,
+                sourceType: SoftwareComponentSource::MANUAL,
+            ), $actorId);
+            Session::flash('success', Translator::trans('cmdb.messages.component_saved'));
+        } catch (Throwable $e) {
+            Session::flash('error', $e->getMessage());
+        }
+        Response::redirect('/cmdb/' . $ciId);
+    }
+
+    public function deleteSoftwareComponent(Request $request, string $id, string $componentId): void
+    {
+        $ciId = (int) $id;
+        $actorId = (int) Session::get('user_id', 0);
+        try {
+            $this->createSbomService()->deleteComponent($ciId, (int) $componentId, $actorId);
+            Session::flash('success', Translator::trans('cmdb.messages.component_deleted'));
+        } catch (Throwable $e) {
+            Session::flash('error', $e->getMessage());
+        }
+        Response::redirect('/cmdb/' . $ciId);
+    }
+
+    private function createSbomService(): SbomImportService
+    {
+        $pdo = Database::getConnection();
+        return new SbomImportService(
+            $pdo,
+            new CmdbRepository($pdo),
+            new CiSoftwareComponentRepository($pdo),
+            new AuditLoggerService(new \App\Repositories\AuditLogRepository($pdo)),
+            new \App\Core\SystemClock(),
+        );
     }
 
     public function edit(Request $request, string $id): void

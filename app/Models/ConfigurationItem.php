@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Enums\CiNetworkExposure;
+use App\Enums\CiSecurityCriticality;
 use App\Enums\CiStatus;
 use App\Enums\CiType;
 use DateTimeImmutable;
@@ -48,6 +50,8 @@ final readonly class ConfigurationItem
         public ?string $syncStatus = null,
         public ?DateTimeImmutable $lastSyncedAt = null,
         public ?string $externalSyncHash = null,
+        public CiSecurityCriticality $securityCriticality = CiSecurityCriticality::NORMAL,
+        public CiNetworkExposure $networkExposure = CiNetworkExposure::INTERNAL,
     ) {}
 
     /**
@@ -129,6 +133,12 @@ final readonly class ConfigurationItem
             syncStatus: isset($data['sync_status']) && $data['sync_status'] !== null ? (string) $data['sync_status'] : null,
             lastSyncedAt: $lastExternalSync,
             externalSyncHash: isset($data['external_sync_hash']) && $data['external_sync_hash'] !== null ? (string) $data['external_sync_hash'] : null,
+            securityCriticality: isset($data['security_criticality']) && is_string($data['security_criticality'])
+                ? (CiSecurityCriticality::tryFrom($data['security_criticality']) ?? CiSecurityCriticality::NORMAL)
+                : CiSecurityCriticality::NORMAL,
+            networkExposure: isset($data['network_exposure']) && is_string($data['network_exposure'])
+                ? (CiNetworkExposure::tryFrom($data['network_exposure']) ?? CiNetworkExposure::INTERNAL)
+                : CiNetworkExposure::INTERNAL,
         );
     }
 

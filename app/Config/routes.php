@@ -17,6 +17,7 @@ use App\Controllers\Admin\SlaProfileController;
 use App\Controllers\Admin\SystemSettingsController;
 use App\Controllers\Admin\TemplateController;
 use App\Controllers\Admin\UserController;
+use App\Controllers\Admin\VulnerabilityAdminController;
 use App\Controllers\Api\CategoryApiController;
 use App\Controllers\Api\ChangeApiController;
 use App\Controllers\Api\CiTopologyApiController;
@@ -28,6 +29,7 @@ use App\Controllers\Api\KpiController;
 use App\Controllers\Api\ScimApiController;
 use App\Controllers\Api\TemplateApiController;
 use App\Controllers\Api\TicketApiController;
+use App\Controllers\Api\VulnerabilityApiController;
 use App\Controllers\AppearanceController;
 use App\Controllers\AuditLogController;
 use App\Controllers\AuthController;
@@ -50,6 +52,7 @@ use App\Controllers\ProfileMfaController;
 use App\Controllers\ReportController;
 use App\Controllers\SacmController;
 use App\Controllers\TicketController;
+use App\Controllers\VulnerabilityController;
 use App\Middleware\AuthMiddleware;
 
 /** @var \App\Core\Router $router */
@@ -269,6 +272,10 @@ $router->post('/cmdb/{id}', [CmdbController::class, 'update'], [AuthMiddleware::
 $router->post('/cmdb/{id}/status', [CmdbController::class, 'updateStatus'], [AuthMiddleware::class, 'can:ticket.work', 'module:cmdb']);
 $router->post('/cmdb/{id}/relationships', [CmdbController::class, 'addRelationship'], [AuthMiddleware::class, 'can:ticket.work', 'module:cmdb']);
 $router->post('/cmdb/{id}/dispose', [CmdbController::class, 'dispose'], [AuthMiddleware::class, 'can:asset.dispose', 'module:contract_and_license_management']);
+$router->post('/cmdb/{id}/security-classification', [CmdbController::class, 'updateSecurityClassification'], [AuthMiddleware::class, 'can:cmdb.sbom.manage,cmdb.manage', 'module:cmdb']);
+$router->post('/cmdb/{id}/sbom/upload', [CmdbController::class, 'uploadSbom'], [AuthMiddleware::class, 'can:cmdb.sbom.manage,cmdb.manage', 'module:cmdb']);
+$router->post('/cmdb/{id}/components', [CmdbController::class, 'addSoftwareComponent'], [AuthMiddleware::class, 'can:cmdb.sbom.manage,cmdb.manage', 'module:cmdb']);
+$router->post('/cmdb/{id}/components/{componentId}/delete', [CmdbController::class, 'deleteSoftwareComponent'], [AuthMiddleware::class, 'can:cmdb.sbom.manage,cmdb.manage', 'module:cmdb']);
 $router->get('/cmdb/{id}', [CmdbController::class, 'show'], [AuthMiddleware::class, 'module:cmdb']);
 
 // Meilenstein 4: Wissensdatenbank (Knowledge Base & Handbücher)
@@ -720,6 +727,71 @@ $router->post('/admin/app-procurement/blueprints/{id}/clone', [\App\Controllers\
 $router->get('/api/app-procurement/duplicate-check', [\App\Controllers\Api\AppProcurementApiController::class, 'duplicateCheck'], [AuthMiddleware::class, 'module:app_procurement']);
 $router->post('/api/app-procurement/ai/prefill-intake', [\App\Controllers\Api\AppProcurementApiController::class, 'aiPrefillIntake'], [AuthMiddleware::class, 'can:procurement.create', 'module:app_procurement']);
 $router->post('/api/app-procurement/{id}/gates/{gateId}/ai-prefill', [\App\Controllers\Api\AppProcurementApiController::class, 'aiPrefillGate'], [AuthMiddleware::class, 'module:app_procurement']);
+
+// ============================================================================
+// F-081 bis F-084: Enterprise-Schwachstellenmanagement (Vulnerability Management)
+// ============================================================================
+$router->get('/vulnerabilities', [VulnerabilityController::class, 'index'], [AuthMiddleware::class, 'can:vulnerability.view,vulnerability.view_own_assets,vulnerability.view_all', 'module:vulnerability_management']);
+$router->post('/vulnerabilities/findings', [VulnerabilityController::class, 'createFinding'], [AuthMiddleware::class, 'can:vulnerability.manage', 'module:vulnerability_management']);
+$router->get('/vulnerabilities/findings/{id}', [VulnerabilityController::class, 'showFinding'], [AuthMiddleware::class, 'can:vulnerability.view,vulnerability.view_own_assets,vulnerability.view_all', 'module:vulnerability_management']);
+$router->post('/vulnerabilities/findings/{id}/status', [VulnerabilityController::class, 'updateFindingStatus'], [AuthMiddleware::class, 'can:vulnerability.manage', 'module:vulnerability_management']);
+$router->post('/vulnerabilities/findings/{id}/risk-override', [VulnerabilityController::class, 'overrideRisk'], [AuthMiddleware::class, 'can:vulnerability.manage,vulnerability.triage', 'module:vulnerability_management']);
+$router->post('/vulnerabilities/findings/{id}/assign', [VulnerabilityController::class, 'assignFinding'], [AuthMiddleware::class, 'can:vulnerability.manage', 'module:vulnerability_management']);
+$router->post('/vulnerabilities/findings/{id}/comments', [VulnerabilityController::class, 'addComment'], [AuthMiddleware::class, 'can:vulnerability.view,vulnerability.view_own_assets,vulnerability.view_all,vulnerability.manage', 'module:vulnerability_management']);
+$router->post('/vulnerabilities/findings/{id}/exceptions', [VulnerabilityController::class, 'requestException'], [AuthMiddleware::class, 'can:vulnerability.exception.request', 'module:vulnerability_management']);
+$router->post('/vulnerabilities/findings/{id}/itsm', [VulnerabilityController::class, 'createItsmItem'], [AuthMiddleware::class, 'can:vulnerability.manage,vulnerability.triage', 'module:vulnerability_management']);
+
+$router->get('/vulnerabilities/exceptions', [VulnerabilityController::class, 'exceptions'], [AuthMiddleware::class, 'can:vulnerability.view,vulnerability.view_all,vulnerability.exception.request,vulnerability.exception.approve', 'module:vulnerability_management']);
+$router->post('/vulnerabilities/exceptions/{id}/decide', [VulnerabilityController::class, 'decideException'], [AuthMiddleware::class, 'can:vulnerability.exception.approve', 'module:vulnerability_management']);
+
+$router->get('/vulnerabilities/triage', [VulnerabilityController::class, 'triageInbox'], [AuthMiddleware::class, 'can:vulnerability.view,vulnerability.triage,vulnerability.view_all', 'module:vulnerability_management']);
+$router->post('/vulnerabilities/triage/bulk', [VulnerabilityController::class, 'bulkTriageAdvisories'], [AuthMiddleware::class, 'can:vulnerability.triage', 'module:vulnerability_management']);
+$router->post('/vulnerabilities/triage/exclusions', [VulnerabilityController::class, 'saveExclusionRule'], [AuthMiddleware::class, 'can:vulnerability.triage', 'module:vulnerability_management']);
+$router->post('/vulnerabilities/triage/exclusions/{id}/review', [VulnerabilityController::class, 'reviewExclusionRule'], [AuthMiddleware::class, 'can:vulnerability.triage', 'module:vulnerability_management']);
+$router->post('/vulnerabilities/triage/exclusions/{id}/apply', [VulnerabilityController::class, 'applyExclusionRule'], [AuthMiddleware::class, 'can:vulnerability.triage', 'module:vulnerability_management']);
+$router->post('/vulnerabilities/triage/exclusions/{id}/delete', [VulnerabilityController::class, 'deleteExclusionRule'], [AuthMiddleware::class, 'can:vulnerability.triage', 'module:vulnerability_management']);
+$router->get('/vulnerabilities/advisories', [VulnerabilityController::class, 'triageInbox'], [AuthMiddleware::class, 'can:vulnerability.view,vulnerability.triage,vulnerability.view_all', 'module:vulnerability_management']);
+$router->get('/vulnerabilities/advisories/{id}', [VulnerabilityController::class, 'showAdvisory'], [AuthMiddleware::class, 'can:vulnerability.view,vulnerability.triage,vulnerability.view_all', 'module:vulnerability_management']);
+$router->post('/vulnerabilities/advisories/{id}/triage', [VulnerabilityController::class, 'triageAdvisory'], [AuthMiddleware::class, 'can:vulnerability.triage', 'module:vulnerability_management']);
+
+$router->get('/vulnerabilities/imports', [VulnerabilityController::class, 'imports'], [AuthMiddleware::class, 'can:vulnerability.view,vulnerability.manage,vulnerability.settings.manage', 'module:vulnerability_management']);
+$router->post('/vulnerabilities/imports/preview', [VulnerabilityController::class, 'previewImport'], [AuthMiddleware::class, 'can:vulnerability.manage,vulnerability.settings.manage', 'module:vulnerability_management']);
+$router->post('/vulnerabilities/imports/commit', [VulnerabilityController::class, 'commitImport'], [AuthMiddleware::class, 'can:vulnerability.manage,vulnerability.settings.manage', 'module:vulnerability_management']);
+
+$router->get('/vulnerabilities/shadow-it', [VulnerabilityController::class, 'shadowIt'], [AuthMiddleware::class, 'can:vulnerability.view,vulnerability.triage,vulnerability.manage', 'module:vulnerability_management']);
+$router->post('/vulnerabilities/shadow-it/{id}/resolve', [VulnerabilityController::class, 'resolveShadowIt'], [AuthMiddleware::class, 'can:vulnerability.triage,vulnerability.manage', 'module:vulnerability_management']);
+
+$router->get('/vulnerabilities/campaigns', [VulnerabilityController::class, 'campaigns'], [AuthMiddleware::class, 'can:vulnerability.view,vulnerability.view_all,vulnerability.manage', 'module:vulnerability_management']);
+$router->post('/vulnerabilities/campaigns', [VulnerabilityController::class, 'createCampaign'], [AuthMiddleware::class, 'can:vulnerability.manage', 'module:vulnerability_management']);
+$router->get('/vulnerabilities/campaigns/{id}', [VulnerabilityController::class, 'showCampaign'], [AuthMiddleware::class, 'can:vulnerability.view,vulnerability.view_all,vulnerability.manage', 'module:vulnerability_management']);
+$router->post('/vulnerabilities/campaigns/{id}/create-change', [VulnerabilityController::class, 'createCampaignChange'], [AuthMiddleware::class, 'can:vulnerability.manage', 'module:vulnerability_management']);
+
+$router->get('/vulnerabilities/reports', [VulnerabilityController::class, 'reports'], [AuthMiddleware::class, 'can:vulnerability.report,vulnerability.view,vulnerability.view_all', 'module:vulnerability_management']);
+$router->get('/vulnerabilities/reports/export.csv', [VulnerabilityController::class, 'exportCsv'], [AuthMiddleware::class, 'can:vulnerability.report', 'module:vulnerability_management']);
+$router->get('/vulnerabilities/reports/export.pdf', [VulnerabilityController::class, 'exportPdf'], [AuthMiddleware::class, 'can:vulnerability.report', 'module:vulnerability_management']);
+
+// Admin-Hub Schwachstellenmanagement (SLA, Feeds, Watchlists, Scanner, Automation)
+$router->get('/admin/vulnerabilities', [VulnerabilityAdminController::class, 'index'], [AuthMiddleware::class, 'can:vulnerability.settings.manage', 'module:vulnerability_management']);
+$router->post('/admin/vulnerabilities/sla', [VulnerabilityAdminController::class, 'saveSlaPolicies'], [AuthMiddleware::class, 'can:vulnerability.settings.manage', 'module:vulnerability_management']);
+$router->post('/admin/vulnerabilities/feeds', [VulnerabilityAdminController::class, 'saveFeed'], [AuthMiddleware::class, 'can:vulnerability.settings.manage', 'module:vulnerability_management']);
+$router->post('/admin/vulnerabilities/feeds/{id}/sync', [VulnerabilityAdminController::class, 'syncFeed'], [AuthMiddleware::class, 'can:vulnerability.settings.manage', 'module:vulnerability_management']);
+$router->post('/admin/vulnerabilities/feeds/{id}/delete', [VulnerabilityAdminController::class, 'deleteFeed'], [AuthMiddleware::class, 'can:vulnerability.settings.manage', 'module:vulnerability_management']);
+$router->post('/admin/vulnerabilities/feeds/offline-import', [VulnerabilityAdminController::class, 'importOfflineFeed'], [AuthMiddleware::class, 'can:vulnerability.settings.manage', 'module:vulnerability_management']);
+$router->post('/admin/vulnerabilities/watchlists', [VulnerabilityAdminController::class, 'saveWatchlist'], [AuthMiddleware::class, 'can:vulnerability.settings.manage', 'module:vulnerability_management']);
+$router->post('/admin/vulnerabilities/watchlists/{id}/delete', [VulnerabilityAdminController::class, 'deleteWatchlist'], [AuthMiddleware::class, 'can:vulnerability.settings.manage', 'module:vulnerability_management']);
+$router->post('/admin/vulnerabilities/scanners', [VulnerabilityAdminController::class, 'saveScanner'], [AuthMiddleware::class, 'can:vulnerability.settings.manage', 'module:vulnerability_management']);
+$router->post('/admin/vulnerabilities/scanners/{id}/test', [VulnerabilityAdminController::class, 'testScanner'], [AuthMiddleware::class, 'can:vulnerability.settings.manage', 'module:vulnerability_management']);
+$router->post('/admin/vulnerabilities/scanners/{id}/sync', [VulnerabilityAdminController::class, 'syncScanner'], [AuthMiddleware::class, 'can:vulnerability.settings.manage', 'module:vulnerability_management']);
+$router->post('/admin/vulnerabilities/scanners/{id}/rotate-key', [VulnerabilityAdminController::class, 'rotateScannerKey'], [AuthMiddleware::class, 'can:vulnerability.settings.manage', 'module:vulnerability_management']);
+$router->post('/admin/vulnerabilities/scanners/{id}/delete', [VulnerabilityAdminController::class, 'deleteScanner'], [AuthMiddleware::class, 'can:vulnerability.settings.manage', 'module:vulnerability_management']);
+$router->post('/admin/vulnerabilities/automation', [VulnerabilityAdminController::class, 'saveAutomationRule'], [AuthMiddleware::class, 'can:vulnerability.settings.manage', 'module:vulnerability_management']);
+$router->post('/admin/vulnerabilities/automation/{id}/delete', [VulnerabilityAdminController::class, 'deleteAutomationRule'], [AuthMiddleware::class, 'can:vulnerability.settings.manage', 'module:vulnerability_management']);
+
+// Zustandslose REST-APIs für Scanner-Push & CI/CD-SBOM sowie authentifizierte KI-Entwürfe
+$router->post('/api/v1/vulnerabilities/ingest', [VulnerabilityApiController::class, 'ingestPush']);
+$router->post('/api/v1/cmdb/cis/{id}/sbom', [VulnerabilityApiController::class, 'uploadCiSbom']);
+$router->post('/api/vulnerabilities/advisories/{id}/ai-summary', [VulnerabilityApiController::class, 'aiAdvisorySummary'], [AuthMiddleware::class, 'can:vulnerability.triage', 'module:vulnerability_management', 'module:ai_assistant']);
+$router->post('/api/vulnerabilities/advisories/{id}/ai-triage-draft', [VulnerabilityApiController::class, 'aiTriageDraft'], [AuthMiddleware::class, 'can:vulnerability.triage', 'module:vulnerability_management', 'module:ai_assistant']);
 
 
 

@@ -17,6 +17,13 @@ $isContractModuleActive = $isContractModuleActive ?? false;
 $linkedContracts = $linkedContracts ?? [];
 $assignedLicenses = $assignedLicenses ?? [];
 $disposal = $disposal ?? null;
+$isVulnModuleActive = $isVulnModuleActive ?? false;
+$canManageSbom = $canManageSbom ?? false;
+$canViewVulnerabilities = $canViewVulnerabilities ?? false;
+$softwareComponents = $softwareComponents ?? [];
+$openVulnerabilities = $openVulnerabilities ?? [];
+$securityCriticalities = $securityCriticalities ?? [];
+$networkExposures = $networkExposures ?? [];
 $typeTemplatesData = [];
 if (!empty($typeTemplates)) {
     foreach ($typeTemplates as $k => $tpl) {
@@ -141,6 +148,12 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
 
                 <dt><?= _e('cmdb.show.meta_location') ?></dt>
                 <dd><?= e($ci->location ?? '–') ?></dd>
+
+                <dt><?= _e('cmdb.show.meta_security_criticality') ?></dt>
+                <dd><span class="badge <?= e($ci->securityCriticality->badgeClass()) ?>"><?= e($ci->securityCriticality->label()) ?></span></dd>
+
+                <dt><?= _e('cmdb.show.meta_network_exposure') ?></dt>
+                <dd><span class="badge <?= e($ci->networkExposure->badgeClass()) ?>"><?= e($ci->networkExposure->label()) ?></span></dd>
 
                 <dt><?= _e('cmdb.show.meta_business_owner') ?></dt>
                 <dd><?= e($ci->getFachverantwortlicherLabel()) ?></dd>
@@ -373,6 +386,191 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
             <?php endif; ?>
         </div>
     </div>
+<?php endif; ?>
+
+<div class="card mb-lg" id="ci-security-sbom">
+    <div class="card-header flex-between">
+        <h3><?= svg_icon('shield-check') ?> <?= _e('cmdb.show.security_sbom_title') ?></h3>
+        <div class="action-group">
+            <?php if ($canViewVulnerabilities): ?>
+                <a href="/vulnerabilities?ci_id=<?= (int) $ci->id ?>" class="btn btn-outline btn-xs"><?= _e('cmdb.show.btn_open_vuln_cockpit') ?></a>
+            <?php endif; ?>
+            <?php if ($canManageSbom): ?>
+                <button type="button" class="btn btn-outline btn-xs" data-modal-open="modal-upload-sbom"><?= svg_icon('upload') ?> <?= _e('cmdb.show.btn_upload_sbom') ?></button>
+                <button type="button" class="btn btn-outline btn-xs" data-modal-open="modal-add-component"><?= svg_icon('plus') ?> <?= _e('cmdb.show.btn_add_component') ?></button>
+            <?php endif; ?>
+        </div>
+    </div>
+    <div class="card-body">
+        <?php if ($canManageSbom && !empty($securityCriticalities) && !empty($networkExposures)): ?>
+            <form method="post" action="/cmdb/<?= (int) $ci->id ?>/security-classification" class="filter-bar mb-lg">
+                <?= \App\Core\Csrf::tokenField() ?>
+                <div class="form-group mb-0">
+                    <label for="ci_security_criticality"><?= _e('cmdb.show.meta_security_criticality') ?></label>
+                    <select id="ci_security_criticality" name="security_criticality" class="form-control">
+                        <?php foreach ($securityCriticalities as $crit): ?>
+                            <option value="<?= e($crit->value) ?>" <?= $ci->securityCriticality === $crit ? 'selected' : '' ?>><?= e($crit->label()) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <div class="form-group mb-0">
+                    <label for="ci_network_exposure"><?= _e('cmdb.show.meta_network_exposure') ?></label>
+                    <select id="ci_network_exposure" name="network_exposure" class="form-control">
+                        <?php foreach ($networkExposures as $exp): ?>
+                            <option value="<?= e($exp->value) ?>" <?= $ci->networkExposure === $exp ? 'selected' : '' ?>><?= e($exp->label()) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <div class="form-group mb-0">
+                    <button type="submit" class="btn btn-secondary btn-sm"><?= _e('cmdb.show.btn_save_security_classification') ?></button>
+                </div>
+            </form>
+        <?php endif; ?>
+
+        <?php if ($canViewVulnerabilities): ?>
+            <h4><?= _e('cmdb.show.open_vulns_heading', ['count' => count($openVulnerabilities)]) ?></h4>
+            <div class="table-responsive mb-lg">
+                <table class="table table-hover mb-0">
+                    <thead>
+                        <tr>
+                            <th><?= _e('cmdb.show.vuln_col_number') ?></th>
+                            <th><?= _e('cmdb.show.vuln_col_title') ?></th>
+                            <th><?= _e('cmdb.show.vuln_col_risk') ?></th>
+                            <th><?= _e('cmdb.show.vuln_col_status') ?></th>
+                            <th><?= _e('cmdb.show.vuln_col_sla') ?></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <?php if (empty($openVulnerabilities)): ?>
+                            <tr><td colspan="5" class="empty-cell"><?= _e('cmdb.show.open_vulns_empty') ?></td></tr>
+                        <?php else: ?>
+                            <?php foreach ($openVulnerabilities as $vf): ?>
+                                <tr>
+                                    <td><a href="/vulnerabilities/findings/<?= (int) $vf->id ?>" class="text-mono fw-bold"><?= e($vf->findingNumber) ?></a></td>
+                                    <td>
+                                        <a href="/vulnerabilities/findings/<?= (int) $vf->id ?>"><?= e($vf->title) ?></a>
+                                        <?php if ($vf->isKev): ?>
+                                            <span class="badge badge-danger">KEV</span>
+                                        <?php endif; ?>
+                                    </td>
+                                    <td><span class="badge <?= e($vf->effectiveRisk->badgeClass()) ?>"><?= e($vf->effectiveRisk->label()) ?></span></td>
+                                    <td><span class="badge <?= e($vf->status->badgeClass()) ?>"><?= e($vf->status->label()) ?></span></td>
+                                    <td><span class="badge <?= e($vf->slaStatus->badgeClass()) ?>"><?= e($vf->slaStatus->label()) ?></span></td>
+                                </tr>
+                            <?php endforeach; ?>
+                        <?php endif; ?>
+                    </tbody>
+                </table>
+            </div>
+        <?php endif; ?>
+
+        <h4><?= _e('cmdb.show.sbom_components_heading', ['count' => count($softwareComponents)]) ?></h4>
+        <div class="table-responsive">
+            <table class="table table-hover mb-0">
+                <thead>
+                    <tr>
+                        <th><?= _e('cmdb.show.sbom_col_product') ?></th>
+                        <th><?= _e('cmdb.show.sbom_col_vendor') ?></th>
+                        <th><?= _e('cmdb.show.sbom_col_version') ?></th>
+                        <th><?= _e('cmdb.show.sbom_col_identifier') ?></th>
+                        <th><?= _e('cmdb.show.sbom_col_source') ?></th>
+                        <?php if ($canManageSbom): ?>
+                            <th class="text-right"><?= _e('cmdb.common.label_action') ?></th>
+                        <?php endif; ?>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php if (empty($softwareComponents)): ?>
+                        <tr><td colspan="<?= $canManageSbom ? '6' : '5' ?>" class="empty-cell"><?= _e('cmdb.show.sbom_empty') ?></td></tr>
+                    <?php else: ?>
+                        <?php foreach ($softwareComponents as $comp): ?>
+                            <tr>
+                                <td class="fw-bold"><?= e($comp->product) ?></td>
+                                <td><?= e($comp->vendor ?? '–') ?></td>
+                                <td class="text-mono"><?= e($comp->version ?? '–') ?></td>
+                                <td class="text-mono small"><?= e($comp->purl ?? $comp->cpe23 ?? '–') ?></td>
+                                <td><span class="badge badge-neutral"><?= e($comp->sourceType->label()) ?></span></td>
+                                <?php if ($canManageSbom): ?>
+                                    <td class="text-right">
+                                        <form method="post" action="/cmdb/<?= (int) $ci->id ?>/components/<?= (int) $comp->id ?>/delete" class="inline-form">
+                                            <?= \App\Core\Csrf::tokenField() ?>
+                                            <button type="submit" class="btn btn-outline btn-xs" data-confirm="<?= _e('cmdb.show.sbom_delete_confirm') ?>"><?= svg_icon('trash') ?></button>
+                                        </form>
+                                    </td>
+                                <?php endif; ?>
+                            </tr>
+                        <?php endforeach; ?>
+                    <?php endif; ?>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<?php if ($canManageSbom): ?>
+<div id="modal-upload-sbom" class="app-modal-overlay" data-modal-overlay="true">
+    <div class="app-modal-dialog">
+        <div class="flex-between mb-lg">
+            <h3 class="mt-0 mb-0"><?= _e('cmdb.show.modal_sbom_title') ?></h3>
+            <button type="button" class="btn btn-ghost btn-sm" data-modal-close="modal-upload-sbom" aria-label="<?= _e('cmdb.common.btn_close') ?>"><?= svg_icon('x') ?></button>
+        </div>
+        <form method="post" action="/cmdb/<?= (int) $ci->id ?>/sbom/upload" enctype="multipart/form-data" class="form-stack">
+            <?= \App\Core\Csrf::tokenField() ?>
+            <div class="form-group mb-0">
+                <label for="sbom_file"><?= _e('cmdb.show.sbom_file_label') ?></label>
+                <input type="file" id="sbom_file" name="sbom_file" class="form-control" accept=".json,application/json" required>
+            </div>
+            <div class="form-actions-end">
+                <button type="button" class="btn btn-outline" data-modal-close="modal-upload-sbom"><?= _e('cmdb.common.btn_cancel') ?></button>
+                <button type="submit" class="btn btn-primary"><?= _e('cmdb.show.btn_upload_sbom') ?></button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div id="modal-add-component" class="app-modal-overlay" data-modal-overlay="true">
+    <div class="app-modal-dialog">
+        <div class="flex-between mb-lg">
+            <h3 class="mt-0 mb-0"><?= _e('cmdb.show.modal_component_title') ?></h3>
+            <button type="button" class="btn btn-ghost btn-sm" data-modal-close="modal-add-component" aria-label="<?= _e('cmdb.common.btn_close') ?>"><?= svg_icon('x') ?></button>
+        </div>
+        <form method="post" action="/cmdb/<?= (int) $ci->id ?>/components" class="form-stack">
+            <?= \App\Core\Csrf::tokenField() ?>
+            <div class="grid-two-col">
+                <div class="form-group mb-0">
+                    <label for="comp_product"><?= _e('cmdb.show.sbom_col_product') ?></label>
+                    <input type="text" id="comp_product" name="product" class="form-control" required placeholder="openssl">
+                </div>
+                <div class="form-group mb-0">
+                    <label for="comp_vendor"><?= _e('cmdb.show.sbom_col_vendor') ?></label>
+                    <input type="text" id="comp_vendor" name="vendor" class="form-control" placeholder="openssl">
+                </div>
+            </div>
+            <div class="grid-two-col">
+                <div class="form-group mb-0">
+                    <label for="comp_version"><?= _e('cmdb.show.sbom_col_version') ?></label>
+                    <input type="text" id="comp_version" name="version" class="form-control" placeholder="3.0.12">
+                </div>
+                <div class="form-group mb-0">
+                    <label for="comp_ecosystem"><?= _e('cmdb.show.sbom_ecosystem_label') ?></label>
+                    <input type="text" id="comp_ecosystem" name="ecosystem" class="form-control" placeholder="deb / npm / maven">
+                </div>
+            </div>
+            <div class="form-group mb-0">
+                <label for="comp_cpe23">CPE 2.3</label>
+                <input type="text" id="comp_cpe23" name="cpe23" class="form-control text-mono" placeholder="cpe:2.3:a:openssl:openssl:3.0.12:*:*:*:*:*:*:*">
+            </div>
+            <div class="form-group mb-0">
+                <label for="comp_purl">Package URL (PURL)</label>
+                <input type="text" id="comp_purl" name="purl" class="form-control text-mono" placeholder="pkg:deb/debian/openssl@3.0.12">
+            </div>
+            <div class="form-actions-end">
+                <button type="button" class="btn btn-outline" data-modal-close="modal-add-component"><?= _e('cmdb.common.btn_cancel') ?></button>
+                <button type="submit" class="btn btn-primary"><?= _e('cmdb.common.btn_save') ?></button>
+            </div>
+        </form>
+    </div>
+</div>
 <?php endif; ?>
 
 <div id="modal-add-relation" class="app-modal-overlay" data-modal-overlay="true">

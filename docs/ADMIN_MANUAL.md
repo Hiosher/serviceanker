@@ -29,6 +29,7 @@ Neben dieser administrativen Gesamtreferenz stehen für die **Anwendungs-Basis**
 | **13** | **Anwendungsbeschaffung & Onboarding** | `app_procurement` | Visueller Blueprint-Designer, Bedingungs-Engine, Gate-SLAs (`cron_procurement_sla_check.php`), PDF-Dossier-Vorgaben | [`docs/modules/admin/13_app_procurement.md`](modules/admin/13_app_procurement.md) |
 | **14** | **SCIM 2.0 Identity Provisioning** | `scim` | SHA-256 Bearer-Tokens (`/admin/scim`), RFC 7643/7644 Endpunkte, Entra ID / Okta Kopplung, Sync-Monitor | [`docs/modules/admin/14_scim.md`](modules/admin/14_scim.md) |
 | **15** | **Self-Service-Aufträge & Anträge** | `self_service_orders` | Zusammenspiel `ticketing` vs. `self_service_orders`, Startseiten-Widget `navigation_tiles` (`NavigationService`) | [`docs/modules/admin/15_self_service_orders.md`](modules/admin/15_self_service_orders.md) |
+| **16** | **Schwachstellenmanagement** | `vulnerability_management` | Remediation-SLA-Matrix, öffentliche Feeds (CERT-Bund, CSAF, CISA KEV, NVD, EPSS, OSV) & Air-Gap-Import, Produkt-Watchlists, Scanner-Connectors, ITSM-Auto-Eskalation (`VulnerabilityAdminController`) | [`docs/modules/admin/16_vulnerability_management.md`](modules/admin/16_vulnerability_management.md) |
 
 ---
 
@@ -194,6 +195,7 @@ Der Administrationsbereich ist über das Menü oder direkt über folgende URIs e
 | **DSGVO / GDPR Bereinigung** | `/admin/gdpr` | `GdprController` | `can:system.settings` |
 | **Webhooks & Token-Monitoring** | `/admin/webhooks` | `WebhookController` | `can:webhook.manage` |
 | **System-Health Diagnose & Sprache** | `/admin/settings?tab=system` | `SystemSettingsController` (`SystemHealthService`, `LocaleService`) | `can:system.settings` |
+| **Schwachstellenmanagement-Konfiguration** | `/admin/vulnerabilities` (`?tab=sla\|feeds\|watchlists\|scanners\|automation`) | `VulnerabilityAdminController` | `can:vulnerability.settings.manage` |
 
 ### 1.4 Ergonomie: Einheitliche Bestätigungsdialoge & Toast-Meldungen
 Die Administrationsoberfläche verwendet anstelle von nativen Browser-Popups ein einheitliches, barrierefreies Dialog- und Toast-System (`public/assets/js/modules/modal.js`):

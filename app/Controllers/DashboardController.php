@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Controllers;
 
+use App\Core\Database;
 use App\Core\Request;
 use App\Core\Session;
 use App\Core\Translator;
@@ -77,6 +78,48 @@ final readonly class DashboardController
             }
         }
 
+        $vulnStats = null;
+        if (
+            $moduleService->isEnabled(SystemModule::VULNERABILITY_MANAGEMENT)
+            && $userId > 0
+            && (
+                $roleSlug === 'admin'
+                || $roleSlug === 'revisor'
+                || Session::hasPermission('vulnerability.view')
+                || Session::hasPermission('vulnerability.view_own_assets')
+                || Session::hasPermission('vulnerability.view_all')
+            )
+        ) {
+            try {
+                $pdo = Database::getConnection();
+                $rawPerms = Session::get('permissions', []);
+                $perms = is_array($rawPerms) ? array_values(array_map('strval', $rawPerms)) : [];
+                $accessSvc = new \App\Services\VulnerabilityAccessService(
+                    new \App\Repositories\ServiceCenterRepository($pdo),
+                    new \App\Repositories\CmdbRepository($pdo)
+                );
+                $allowedSc = $accessSvc->resolveAllowedServiceCenterIds($userId, $roleSlug, $perms);
+                $ownedCis = $accessSvc->resolveOwnedCiIdsForScope($userId, $roleSlug, $perms);
+                $reportingSvc = new \App\Services\VulnerabilityReportingService(
+                    new \App\Repositories\VulnerabilityFindingRepository($pdo),
+                    new \App\Repositories\VulnerabilityAdvisoryRepository($pdo),
+                    new \App\Repositories\VulnerabilityExceptionRepository($pdo),
+                    new \App\Repositories\VulnerabilityScannerRepository($pdo),
+                );
+                $kpis = $reportingSvc->getDashboardKpis($allowedSc, $ownedCis);
+                $vulnStats = [
+                    'open_total'     => $kpis->openTotal,
+                    'critical_open'  => $kpis->criticalOpen,
+                    'high_open'      => $kpis->highOpen,
+                    'kev_open'       => $kpis->kevOpen,
+                    'sla_breached'   => $kpis->slaBreached,
+                    'pending_triage' => $kpis->pendingTriageAdvisories,
+                ];
+            } catch (Throwable) {
+                $vulnStats = null;
+            }
+        }
+
         View::render('dashboard/index', [
             'pageTitle'         => Translator::trans('portal.page_titles.dashboard'),
             'activeUserCount'   => $this->authService->countActiveUsers(),
@@ -86,6 +129,7 @@ final readonly class DashboardController
             'recentAuditLogs'   => $recentAuditLogs,
             'activeBanners'     => $activeBanners,
             'irmStats'          => $irmStats,
+            'vulnStats'         => $vulnStats,
         ]);
     }
 }

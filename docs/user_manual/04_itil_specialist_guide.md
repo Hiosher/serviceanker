@@ -235,6 +235,11 @@ Unter **CMDB** (`/cmdb`):
 * **Zielsystem-Snapshots & Soll-Ist-Abgleich (`TargetSystemImportController` `/irm/actual-entitlements`, `/irm/actual-entitlements/templates`):** Import realer Berechtigungsexporte (CSV/JSON) aus Zielsystemen (AD, SAP, Entra ID) mit automatischer Erkennung von unberechtigtem Wildwuchs, verwaisten Konten und fehlenden Bereitstellungen.
 * **Rezertifizierung & Provisioning-Queue (`CertificationController` `/irm/certification`, `ProvisioningQueueController` `/irm/queue`):** Durchführung periodischer Überprüfungen sowie Bearbeitung ausstehender Bereitstellungs- und Entzugsaufträge.
 
+### 5.5 Schwachstellenmanagement (`VulnerabilityController`, `/vulnerabilities`)
+* **Security-Cockpit & Advisory-Triage (`/vulnerabilities`, `/vulnerabilities/triage`):** Zentrale Verwaltung von Sicherheitsmeldungen (CERT-Bund, CSAF 2.0, CISA KEV, NVD, EPSS, OSV) mit automatischer Korrelation gegen CMDB-Assets, SBOM-Komponenten (`/cmdb/{id}`), SAM-Lizenzen und Produkt-Watchlists sowie BSI-/NIS2-konformem „Nicht betroffen“-Nachweis.
+* **Scanner-Import, Shadow-IT & Lebenszyklus (`/vulnerabilities/imports`, `/vulnerabilities/shadow-it`):** Dry-Run-Import externer Scanner-Berichte (OpenVAS, Tenable/Nessus, SARIF, CSV, JSON), 1-Klick-Auflösung unbekannter Hosts, Multi-Scanner-Deduplizierung, Vollscan-Auto-Close und Regressions-Wiedereröffnung.
+* **Patch-Kampagnen, 4AP-Ausnahmen & Compliance-Berichte (`/vulnerabilities/campaigns`, `/vulnerabilities/exceptions`, `/vulnerabilities/reports`):** 1-Klick-Erzeugung von Changes, Incidents und Problems, befristete Risikoakzeptanzen im Vier-Augen-Prinzip sowie revisionssichere PDF- und CSV-Berichte (Details siehe [Modul-Handbuch: Schwachstellenmanagement](../modules/user/16_vulnerability_management.md)).
+
 ---
 
 ## 6. Für Revisoren & Auditoren (Revisor)

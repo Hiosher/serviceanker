@@ -43,6 +43,8 @@ final class DatabaseSeeder
         'webhook.manage',
         'cmdb.external.manage',
         'system.modules.manage',
+        'vulnerability.exception.approve',
+        'vulnerability.settings.manage',
     ];
 
     /** @var list<string> Opt-in-4AP-Berechtigungen, die ab Werk keiner Standardrolle (auch nicht admin) zugewiesen werden (F-079) */
@@ -412,6 +414,17 @@ final class DatabaseSeeder
                 ['slug' => 'cmdb.external.manage',         'module' => 'cmdb',            'description' => 'Externe CMDB-Connectors verwalten und Credentials pflegen'],
                 ['slug' => 'cmdb.external.sync',           'module' => 'cmdb',            'description' => 'Manuelle CMDB-Synchronisation auslösen und Status prüfen'],
                 ['slug' => 'cmdb.external.resolve_conflicts', 'module' => 'cmdb',         'description' => 'CMDB-Attributkonflikte einsehen und auflösen'],
+                // Schwachstellenmanagement (F-081 bis F-084)
+                ['slug' => 'vulnerability.view',           'module' => 'vulnerability',   'description' => 'Schwachstellen-Katalog (Advisories) und Findings der eigenen Service-Center einsehen'],
+                ['slug' => 'vulnerability.view_own_assets','module' => 'vulnerability',   'description' => 'Findings an selbst verantworteten CMDB-Assets (Owner / Stelle) einsehen'],
+                ['slug' => 'vulnerability.view_all',       'module' => 'vulnerability',   'description' => 'Unternehmensweite Übersicht über alle Schwachstellen-Findings einsehen'],
+                ['slug' => 'vulnerability.manage',         'module' => 'vulnerability',   'description' => 'Schwachstellen-Findings anlegen, zuweisen, kommentieren, importieren und beheben'],
+                ['slug' => 'vulnerability.triage',         'module' => 'vulnerability',   'description' => 'Advisories bewerten (Betroffen / Nicht betroffen), Shadow-IT zuordnen und Risiko-Überschreibungen dokumentieren'],
+                ['slug' => 'vulnerability.exception.request', 'module' => 'vulnerability','description' => 'Risikoakzeptanzen, kompensierende Maßnahmen und False-Positives beantragen'],
+                ['slug' => 'vulnerability.exception.approve', 'module' => 'vulnerability','description' => 'Risikoakzeptanzen und Ausnahmen im Vier-Augen-Prinzip freigeben oder ablehnen'],
+                ['slug' => 'vulnerability.settings.manage','module' => 'vulnerability',   'description' => 'Remediation-SLAs, öffentliche Feeds, Scanner-Connectoren und Automationsregeln konfigurieren'],
+                ['slug' => 'vulnerability.report',         'module' => 'vulnerability',   'description' => 'Schwachstellen-KPIs einsehen sowie Compliance-PDF- und CSV-Berichte exportieren'],
+                ['slug' => 'cmdb.sbom.manage',             'module' => 'cmdb',            'description' => 'Software- und SBOM-Komponenten (CycloneDX/SPDX) sowie Schutzbedarf an CMDB-Assets pflegen'],
             ];
 
             if ($isEn) {
@@ -444,7 +457,7 @@ final class DatabaseSeeder
             // Pflicht-4AP-Rechte (`audit.view_ip`, `approval.override`) stets absichern.
             $alwaysDualControl = array_values(array_unique(array_merge(
                 array_intersect($newlyInsertedPerms, self::DUAL_CONTROL_DEFAULT_PERMISSIONS),
-                ['audit.view_ip', 'approval.override']
+                ['audit.view_ip', 'approval.override', 'vulnerability.exception.approve']
             )));
             if ($alwaysDualControl !== []) {
                 try {
@@ -490,6 +503,7 @@ final class DatabaseSeeder
                     'user.quick_links.manage', 'search.global',
                     'procurement.create', 'procurement.view.all', 'procurement.gate.decide', 'procurement.pdf.export',
                     'procurement.clarification.request', 'procurement.email.send',
+                    'vulnerability.view', 'vulnerability.view_own_assets', 'vulnerability.manage', 'vulnerability.exception.request',
                 ],
                 'teamlead' => [
                     'ticket.create', 'ticket.view.own', 'ticket.view.all', 'ticket.work',
@@ -519,6 +533,9 @@ final class DatabaseSeeder
                     'procurement.create', 'procurement.view.all', 'procurement.gate.decide', 'procurement.manage',
                     'procurement.gate.assign', 'procurement.reporting', 'procurement.transition', 'procurement.pdf.export',
                     'procurement.gate.reopen', 'procurement.gate.adhoc', 'procurement.clarification.request', 'procurement.email.send',
+                    'vulnerability.view', 'vulnerability.view_own_assets', 'vulnerability.manage',
+                    'vulnerability.triage', 'vulnerability.exception.request', 'vulnerability.exception.approve',
+                    'vulnerability.report', 'cmdb.sbom.manage',
                 ],
                 'approver' => [
                     'ticket.create', 'ticket.view.own', 'ticket.view.all', 'approval.decide',
@@ -530,6 +547,7 @@ final class DatabaseSeeder
                     'user.quick_links.manage', 'search.global',
                     'procurement.create', 'procurement.view.all', 'procurement.gate.decide', 'procurement.pdf.export',
                     'procurement.clarification.request', 'procurement.email.send',
+                    'vulnerability.view', 'vulnerability.exception.approve',
                 ],
                 'revisor' => [
                     'ticket.create', 'ticket.view.own', 'ticket.view.all',
@@ -550,9 +568,11 @@ final class DatabaseSeeder
                     'user.quick_links.manage', 'search.global',
                     'procurement.view.all', 'procurement.gate.decide', 'procurement.pdf.export',
                     'procurement.clarification.request',
+                    'vulnerability.view', 'vulnerability.view_all', 'vulnerability.report',
                 ],
                 'asset_manager' => [
                     'cmdb.view', 'cmdb.manage', 'cmdb.api_ingest', 'deflection.use',
+                    'vulnerability.view', 'vulnerability.view_own_assets', 'cmdb.sbom.manage',
                 ],
                 'admin' => array_values(array_diff(
                     array_keys($permMap),
@@ -1528,6 +1548,11 @@ final class DatabaseSeeder
                     ? "[-] IRM test seeding skipped (Core mode active)."
                     : "[-] IRM-Testseeding übersprungen (Core-Modus aktiv).");
             }
+
+            // ------------------------------------------------------------------------
+            // 10. Schwachstellenmanagement (Core-Policies/Feeds + optionale Demo-Daten, F-081..F-084)
+            // ------------------------------------------------------------------------
+            self::seedVulnerabilityManagement($pdo, $withTestData, $locale, $log, $stats);
 
             if (!$inExternalTx) {
                 $pdo->commit();
@@ -4782,7 +4807,458 @@ final class DatabaseSeeder
             'cmdb.external.manage'              => 'Manage external CMDB connectors and credentials',
             'cmdb.external.sync'                => 'Trigger manual CMDB synchronization and inspect sync status',
             'cmdb.external.resolve_conflicts'   => 'View and resolve CMDB attribute conflicts',
+            'vulnerability.view'                => 'View vulnerability advisory catalog and findings in assigned service centers',
+            'vulnerability.view_own_assets'     => 'View findings for CMDB assets owned by the user or their organizational position',
+            'vulnerability.view_all'            => 'View organization-wide overview of all vulnerability findings',
+            'vulnerability.manage'              => 'Create, assign, comment on, import, and remediate vulnerability findings',
+            'vulnerability.triage'              => 'Triage advisories (affected / not affected), resolve Shadow-IT hosts, and document risk overrides',
+            'vulnerability.exception.request'   => 'Request risk acceptances, compensating controls, and false positives',
+            'vulnerability.exception.approve'   => 'Approve or reject risk acceptances and exceptions under dual control',
+            'vulnerability.settings.manage'     => 'Configure remediation SLAs, public feeds, scanner connectors, and automation rules',
+            'vulnerability.report'              => 'Access vulnerability KPIs and export compliance PDF and CSV reports',
+            'cmdb.sbom.manage'                  => 'Maintain software/SBOM components (CycloneDX/SPDX) and security criticality on CMDB assets',
         ];
+    }
+
+    /**
+     * Initialisiert Basis-Policies & vorkonfigurierte Feeds (Core) sowie realistische Demo-Daten
+     * für das Schwachstellenmanagement (`--with-test-data` / Demo-Modus, F-081 bis F-084).
+     *
+     * @param callable(string): void $log
+     * @param array<string, int> $stats
+     */
+    private static function seedVulnerabilityManagement(PDO $pdo, bool $withTestData, string $locale, callable $log, array &$stats): void
+    {
+        if (!self::tableExists($pdo, 'vulnerability_sla_policies')) {
+            return;
+        }
+        $isEn = ($locale === 'en');
+
+        // 1. Core: Standard-Remediation-SLA-Policies idempotent sicherstellen
+        $policies = [
+            ['kev_emergency', 72,   75, 1, 30,  1],
+            ['critical',      168,  75, 1, 60,  1],
+            ['high',          336,  75, 1, 90,  1],
+            ['medium',        720,  75, 0, 180, 1],
+            ['low',           2160, 80, 0, 365, 1],
+            ['info',          0,    0,  0, 365, 0],
+        ];
+        $stmtCheckPol = $pdo->prepare("SELECT `id` FROM `vulnerability_sla_policies` WHERE `risk_level` = :rl LIMIT 1");
+        $stmtInsPol = $pdo->prepare(
+            "INSERT INTO `vulnerability_sla_policies` (`risk_level`, `remediation_hours`, `warning_before_percent`, `require_dual_control_exception`, `max_risk_acceptance_days`, `is_sla_enabled`)
+             VALUES (:rl, :hours, :warn, :dc, :maxdays, :enabled)"
+        );
+        foreach ($policies as [$rl, $hours, $warn, $dc, $maxdays, $enabled]) {
+            $stmtCheckPol->execute([':rl' => $rl]);
+            if (!$stmtCheckPol->fetchColumn()) {
+                $stmtInsPol->execute([
+                    ':rl' => $rl, ':hours' => $hours, ':warn' => $warn,
+                    ':dc' => $dc, ':maxdays' => $maxdays, ':enabled' => $enabled,
+                ]);
+            }
+        }
+
+        // 2. Core: Vorkonfigurierte öffentliche Feeds (Opt-in: standardmäßig deaktiviert)
+        if (self::tableExists($pdo, 'vulnerability_feed_sources')) {
+            $feeds = [
+                ['CERT-Bund / BSI WID (CSAF 2.0)', 'cert_bund_csaf', 'https://wid.cert-bund.de/.well-known/csaf/provider-metadata.json', 240],
+                ['CERT-Bund / BSI WID (RSS-Feed)', 'cert_bund_rss', 'https://wid.cert-bund.de/content/public/securityAdvisory/rss', 120],
+                ['CISA Known Exploited Vulnerabilities (KEV)', 'cisa_kev', 'https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json', 360],
+                ['NIST NVD CVE 2.0 Enrichment API', 'nvd_api', 'https://services.nvd.nist.gov/rest/json/cves/2.0', 720],
+                ['FIRST.org EPSS Exploit-Wahrscheinlichkeit', 'first_epss', 'https://api.first.org/data/v1/epss', 720],
+                ['OSV.dev / GHSA Supply-Chain Batch API', 'osv_api', 'https://api.osv.dev/v1/querybatch', 360],
+            ];
+            $stmtCheckFeed = $pdo->prepare("SELECT `id` FROM `vulnerability_feed_sources` WHERE `provider_type` = :pt AND `feed_url` = :url LIMIT 1");
+            $stmtInsFeed = $pdo->prepare(
+                "INSERT INTO `vulnerability_feed_sources` (`name`, `provider_type`, `feed_url`, `sync_interval_minutes`, `use_corporate_proxy`, `verify_tls`, `is_enabled`)
+                 VALUES (:name, :pt, :url, :interval, 1, 1, 0)"
+            );
+            foreach ($feeds as [$name, $pt, $url, $interval]) {
+                $stmtCheckFeed->execute([':pt' => $pt, ':url' => $url]);
+                if (!$stmtCheckFeed->fetchColumn()) {
+                    $stmtInsFeed->execute([':name' => $name, ':pt' => $pt, ':url' => $url, ':interval' => $interval]);
+                }
+            }
+        }
+
+        if (!$withTestData || !self::tableExists($pdo, 'vulnerability_advisories') || !self::tableExists($pdo, 'vulnerability_findings')) {
+            return;
+        }
+
+        // 3. Test-/Demo-Daten: Realistische Advisories, SBOM-Komponenten, Findings, 4AP-Ausnahme, Kampagne & Shadow-IT
+        $scId = (int) ($pdo->query("SELECT `id` FROM `service_centers` ORDER BY `id` ASC LIMIT 1")->fetchColumn() ?: 1);
+        $adminId = (int) ($pdo->query("SELECT `id` FROM `users` WHERE `username` = 'admin' LIMIT 1")->fetchColumn() ?: 1);
+        $admin2Id = (int) ($pdo->query("SELECT `id` FROM `users` WHERE `username` = 'admin2' LIMIT 1")->fetchColumn() ?: $adminId);
+        $agentId = (int) ($pdo->query("SELECT `id` FROM `users` WHERE `username` = 'agent' LIMIT 1")->fetchColumn() ?: $adminId);
+
+        $cis = $pdo->query("SELECT `id`, `name`, `ip_address` FROM `configuration_items` ORDER BY `id` ASC LIMIT 4")->fetchAll(PDO::FETCH_ASSOC);
+        $ci1 = isset($cis[0]['id']) ? (int) $cis[0]['id'] : null;
+        $ci2 = isset($cis[1]['id']) ? (int) $cis[1]['id'] : $ci1;
+        $ci3 = isset($cis[2]['id']) ? (int) $cis[2]['id'] : $ci1;
+
+        if ($ci1 !== null && self::columnExists($pdo, 'configuration_items', 'security_criticality')) {
+            $pdo->prepare("UPDATE `configuration_items` SET `security_criticality` = 'very_high', `network_exposure` = 'internet_exposed' WHERE `id` = :id")
+                ->execute([':id' => $ci1]);
+            if ($ci2 !== null && $ci2 !== $ci1) {
+                $pdo->prepare("UPDATE `configuration_items` SET `security_criticality` = 'high', `network_exposure` = 'dmz' WHERE `id` = :id")
+                    ->execute([':id' => $ci2]);
+            }
+        }
+
+        $nowStr = gmdate('Y-m-d H:i:s');
+        $dueSoon = gmdate('Y-m-d H:i:s', time() + 36 * 3600);
+        $dueMedium = gmdate('Y-m-d H:i:s', time() + 10 * 86400);
+        $expFuture = gmdate('Y-m-d H:i:s', time() + 45 * 86400);
+
+        $swCompId1 = null;
+        if ($ci1 !== null && self::tableExists($pdo, 'ci_software_components')) {
+            $stmtCheckSw = $pdo->prepare("SELECT `id` FROM `ci_software_components` WHERE `ci_id` = :ci AND `product` = :prod LIMIT 1");
+            $stmtInsSw = $pdo->prepare(
+                "INSERT INTO `ci_software_components` (`ci_id`, `vendor`, `product`, `version`, `cpe23`, `purl`, `ecosystem`, `source_type`, `sbom_document_name`, `first_seen_at`, `last_seen_at`)
+                 VALUES (:ci, :vendor, :prod, :ver, :cpe, :purl, :eco, :src, :doc, :now1, :now2)"
+            );
+            $demoComponents = [
+                [$ci1, 'openssl', 'openssl', '3.0.13', 'cpe:2.3:a:openssl:openssl:3.0.13:*:*:*:*:*:*:*', 'pkg:deb/debian/openssl@3.0.13', 'deb', 'sbom_cyclonedx', 'edge-gateway.cdx.json'],
+                [$ci1, 'apache', 'http_server', '2.4.58', 'cpe:2.3:a:apache:http_server:2.4.58:*:*:*:*:*:*:*', 'pkg:deb/debian/apache2@2.4.58', 'deb', 'sbom_cyclonedx', 'edge-gateway.cdx.json'],
+                [$ci2 ?? $ci1, 'postgresql', 'postgresql', '15.6', 'cpe:2.3:a:postgresql:postgresql:15.6:*:*:*:*:*:*:*', 'pkg:rpm/rhel/postgresql@15.6', 'rpm', 'sbom_spdx', 'db-core.spdx.json'],
+            ];
+            foreach ($demoComponents as $idx => [$targetCi, $vendor, $prod, $ver, $cpe, $purl, $eco, $src, $doc]) {
+                $stmtCheckSw->execute([':ci' => $targetCi, ':prod' => $prod]);
+                $existingSwId = $stmtCheckSw->fetchColumn();
+                if (!$existingSwId) {
+                    $stmtInsSw->execute([
+                        ':ci' => $targetCi, ':vendor' => $vendor, ':prod' => $prod, ':ver' => $ver,
+                        ':cpe' => $cpe, ':purl' => $purl, ':eco' => $eco, ':src' => $src, ':doc' => $doc,
+                        ':now1' => $nowStr, ':now2' => $nowStr,
+                    ]);
+                    $existingSwId = (int) $pdo->lastInsertId();
+                }
+                if ($idx === 0) {
+                    $swCompId1 = (int) $existingSwId;
+                }
+            }
+        }
+
+        $demoAdvisories = [
+            [
+                'key' => 'WID-SEC-2026-0412',
+                'cve' => 'CVE-2026-21901',
+                'src' => 'cert_bund',
+                'title' => $isEn
+                    ? 'OpenSSL: Remote Code Execution via TLS Handshake Buffer Overflow (CERT-Bund / CISA KEV)'
+                    : 'OpenSSL: Remote-Code-Ausführung über TLS-Handshake-Pufferüberlauf (CERT-Bund / CISA KEV)',
+                'desc' => $isEn
+                    ? 'A critical memory corruption flaw in OpenSSL 3.0.x allows unauthenticated remote attackers to execute arbitrary code during TLS 1.3 handshake parsing. Actively exploited in the wild (CISA KEV).'
+                    : 'Eine kritische Speicherfehler-Schwachstelle in OpenSSL 3.0.x ermöglicht unauthentifizierten Angreifern die Remote-Code-Ausführung beim Verarbeiten von TLS-1.3-Handshakes. Aktive Ausnutzung beobachtet (CISA KEV).',
+                'rem' => $isEn ? 'Upgrade OpenSSL to 3.0.16+ immediately and restart TLS services.' : 'OpenSSL umgehend auf Version 3.0.16+ aktualisieren und TLS-Dienste neu starten.',
+                'cvss' => 9.8,
+                'vec' => 'CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H',
+                'sev' => 'critical',
+                'epss' => 0.94210,
+                'epss_p' => 0.99810,
+                'kev' => 1,
+                'ransom' => 1,
+                'triage' => 'affected',
+                'rationale' => $isEn ? 'Confirmed via SBOM match on internet-exposed gateway.' : 'Bestätigt durch SBOM-Treffer auf internetexponiertem Gateway.',
+            ],
+            [
+                'key' => 'WID-SEC-2026-0418',
+                'cve' => 'CVE-2026-22410',
+                'src' => 'cert_bund',
+                'title' => $isEn
+                    ? 'Apache HTTP Server: Request Smuggling & Access Control Bypass (CERT-Bund)'
+                    : 'Apache HTTP Server: HTTP Request Smuggling & Zugriffskontroll-Umgehung (CERT-Bund)',
+                'desc' => $isEn
+                    ? 'Improper parsing of reverse-proxy headers allows bypassing backend path restrictions.'
+                    : 'Fehlerhafte Auswertung von Reverse-Proxy-Headern ermöglicht das Umgehen von Pfad-Zugriffskontrollen.',
+                'rem' => $isEn ? 'Update Apache HTTP Server to 2.4.62 or apply mod_rewrite mitigation.' : 'Apache HTTP Server auf 2.4.62 aktualisieren oder mod_rewrite-Regel aktivieren.',
+                'cvss' => 8.1,
+                'vec' => 'CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:L/A:N',
+                'sev' => 'high',
+                'epss' => 0.31200,
+                'epss_p' => 0.96100,
+                'kev' => 0,
+                'ransom' => 0,
+                'triage' => 'pending',
+                'rationale' => null,
+            ],
+            [
+                'key' => 'WID-SEC-2026-0399',
+                'cve' => 'CVE-2026-18842',
+                'src' => 'cert_bund',
+                'title' => $isEn
+                    ? 'Citrix NetScaler ADC: Unauthenticated Session Hijacking'
+                    : 'Citrix NetScaler ADC: Unauthentifiziertes Session-Hijacking',
+                'desc' => $isEn
+                    ? 'Vulnerability in Citrix NetScaler Gateway appliances.'
+                    : 'Schwachstelle in Citrix NetScaler Gateway Appliances.',
+                'rem' => $isEn ? 'Apply vendor hotfix if deployed.' : 'Hersteller-Hotfix einspielen, falls im Einsatz.',
+                'cvss' => 8.8,
+                'vec' => 'CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:H/I:H/A:H',
+                'sev' => 'high',
+                'epss' => 0.42000,
+                'epss_p' => 0.97400,
+                'kev' => 0,
+                'ransom' => 0,
+                'triage' => 'not_affected',
+                'rationale' => $isEn
+                    ? 'Verified against CMDB & network inventory: No Citrix NetScaler appliances are operated in our environment.'
+                    : 'Gegen CMDB und Netzwerkinventar geprüft: Im eigenen Bestand werden keine Citrix NetScaler Appliances betrieben.',
+            ],
+            [
+                'key' => 'GHSA-9x4m-2vqp-7k3r',
+                'cve' => 'CVE-2026-20554',
+                'src' => 'osv',
+                'title' => $isEn
+                    ? 'PostgreSQL JDBC / Server Extension: Privilege Escalation in Search Path'
+                    : 'PostgreSQL Server-Erweiterung: Privilegieneskalation im Suchpfad',
+                'desc' => $isEn
+                    ? 'Authenticated low-privilege database users can trigger object shadowing during extension upgrades.'
+                    : 'Authentifizierte Datenbankbenutzer mit geringen Rechten können bei Erweiterungs-Updates Objekt-Shadowing auslösen.',
+                'rem' => $isEn ? 'Update PostgreSQL to 15.9+ and restrict search_path.' : 'PostgreSQL auf 15.9+ aktualisieren und search_path härten.',
+                'cvss' => 6.5,
+                'vec' => 'CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:N/A:N',
+                'sev' => 'medium',
+                'epss' => 0.04500,
+                'epss_p' => 0.72000,
+                'kev' => 0,
+                'ransom' => 0,
+                'triage' => 'affected',
+                'rationale' => $isEn ? 'Applies to internal PostgreSQL cluster; compensated via strict DB roles.' : 'Betrifft internen PostgreSQL-Cluster; kompensiert durch restriktive DB-Rollen.',
+            ],
+        ];
+
+        $advIds = [];
+        $stmtCheckAdv = $pdo->prepare("SELECT `id` FROM `vulnerability_advisories` WHERE `advisory_key` = :key LIMIT 1");
+        $stmtInsAdv = $pdo->prepare(
+            "INSERT INTO `vulnerability_advisories`
+                (`advisory_key`, `cve_id`, `source_type`, `title`, `description`, `remediation_summary`,
+                 `cvss_v3_score`, `cvss_v3_vector`, `base_severity`, `epss_score`, `epss_percentile`,
+                 `is_kev`, `kev_date_added`, `kev_ransomware_use`, `published_at`, `triage_status`,
+                 `triage_rationale`, `triaged_by_user_id`, `triaged_at`, `references_json`)
+             VALUES
+                (:key, :cve, :src, :title, :desc, :rem, :cvss, :vec, :sev, :epss, :epssp,
+                 :kev, :kevd, :ransom, :pub, :triage, :rat, :tby, :tat, :refs)"
+        );
+        foreach ($demoAdvisories as $adv) {
+            $stmtCheckAdv->execute([':key' => $adv['key']]);
+            $id = $stmtCheckAdv->fetchColumn();
+            if (!$id) {
+                $stmtInsAdv->execute([
+                    ':key' => $adv['key'], ':cve' => $adv['cve'], ':src' => $adv['src'],
+                    ':title' => $adv['title'], ':desc' => $adv['desc'], ':rem' => $adv['rem'],
+                    ':cvss' => $adv['cvss'], ':vec' => $adv['vec'], ':sev' => $adv['sev'],
+                    ':epss' => $adv['epss'], ':epssp' => $adv['epss_p'],
+                    ':kev' => $adv['kev'], ':kevd' => $adv['kev'] ? gmdate('Y-m-d') : null,
+                    ':ransom' => $adv['ransom'], ':pub' => $nowStr,
+                    ':triage' => $adv['triage'], ':rat' => $adv['rationale'],
+                    ':tby' => $adv['triage'] !== 'pending' ? $adminId : null,
+                    ':tat' => $adv['triage'] !== 'pending' ? $nowStr : null,
+                    ':refs' => json_encode(['https://wid.cert-bund.de/portal/wid/kurzinformationen']),
+                ]);
+                $id = (int) $pdo->lastInsertId();
+            }
+            $advIds[$adv['key']] = (int) $id;
+        }
+
+        if (self::tableExists($pdo, 'vulnerability_watchlists')) {
+            $stmtCheckWl = $pdo->prepare("SELECT `id` FROM `vulnerability_watchlists` WHERE `name` = :name LIMIT 1");
+            $wlName = $isEn ? 'Web & Edge Infrastructure (OpenSSL / Apache / Nginx)' : 'Web- & Edge-Infrastruktur (OpenSSL / Apache / Nginx)';
+            $stmtCheckWl->execute([':name' => $wlName]);
+            if (!$stmtCheckWl->fetchColumn()) {
+                $pdo->prepare(
+                    "INSERT INTO `vulnerability_watchlists` (`name`, `vendor_pattern`, `product_pattern`, `keywords_json`, `default_service_center_id`, `min_severity`, `is_active`)
+                     VALUES (:name, :vp, :pp, :kw, :sc, 'medium', 1)"
+                )->execute([
+                    ':name' => $wlName, ':vp' => 'apache,openssl,nginx', ':pp' => 'http_server,openssl,nginx',
+                    ':kw' => json_encode(['openssl', 'apache', 'nginx', 'tls']), ':sc' => $scId,
+                ]);
+            }
+        }
+        if ($ci1 !== null && self::tableExists($pdo, 'vulnerability_advisory_matches') && isset($advIds['WID-SEC-2026-0418'])) {
+            $stmtCheckM = $pdo->prepare("SELECT `id` FROM `vulnerability_advisory_matches` WHERE `advisory_id` = :aid AND `ci_id` = :ci LIMIT 1");
+            $stmtCheckM->execute([':aid' => $advIds['WID-SEC-2026-0418'], ':ci' => $ci1]);
+            if (!$stmtCheckM->fetchColumn()) {
+                $pdo->prepare(
+                    "INSERT INTO `vulnerability_advisory_matches` (`advisory_id`, `ci_id`, `match_type`, `confidence`, `match_details`, `status`)
+                     VALUES (:aid, :ci, 'cpe_exact', 'high', 'cpe:2.3:a:apache:http_server:2.4.58', 'pending')"
+                )->execute([':aid' => $advIds['WID-SEC-2026-0418'], ':ci' => $ci1]);
+            }
+        }
+
+        $todayPrefix = 'VUL#' . gmdate('Y-m-d') . '-';
+        $demoFindings = [
+            [
+                'num' => $todayPrefix . '0001',
+                'fp' => hash('sha256', 'demo-finding-openssl-kev-' . (string) ($ci1 ?? 0)),
+                'adv_id' => $advIds['WID-SEC-2026-0412'],
+                'ci_id' => $ci1,
+                'sw_id' => $swCompId1,
+                'title' => $isEn ? 'OpenSSL 3.0.13 TLS RCE on Edge Gateway (CISA KEV)' : 'OpenSSL 3.0.13 TLS-RCE auf Edge-Gateway (CISA KEV)',
+                'status' => 'open',
+                'base' => 'critical',
+                'eff' => 'critical',
+                'score' => 98.50,
+                'due' => $dueSoon,
+                'sla' => 'warning',
+                'host' => (string) ($cis[0]['name'] ?? 'edge-gw-01.local'),
+                'port' => 443,
+                'proto' => 'tcp',
+                'pkg' => 'openssl',
+                'ver' => '3.0.13',
+                'fix' => '3.0.16',
+                'assignee' => $agentId,
+            ],
+            [
+                'num' => $todayPrefix . '0002',
+                'fp' => hash('sha256', 'demo-finding-apache-smuggling-' . (string) ($ci2 ?? 0)),
+                'adv_id' => $advIds['WID-SEC-2026-0418'],
+                'ci_id' => $ci2,
+                'sw_id' => null,
+                'title' => $isEn ? 'Apache HTTP Server 2.4.58 Request Smuggling' : 'Apache HTTP Server 2.4.58 Request Smuggling',
+                'status' => 'in_remediation',
+                'base' => 'high',
+                'eff' => 'high',
+                'score' => 79.40,
+                'due' => $dueMedium,
+                'sla' => 'on_track',
+                'host' => (string) ($cis[1]['name'] ?? 'app-srv-01.local'),
+                'port' => 8080,
+                'proto' => 'tcp',
+                'pkg' => 'apache2',
+                'ver' => '2.4.58',
+                'fix' => '2.4.62',
+                'assignee' => $agentId,
+            ],
+            [
+                'num' => $todayPrefix . '0003',
+                'fp' => hash('sha256', 'demo-finding-pg-searchpath-' . (string) ($ci3 ?? 0)),
+                'adv_id' => $advIds['GHSA-9x4m-2vqp-7k3r'],
+                'ci_id' => $ci3,
+                'sw_id' => null,
+                'title' => $isEn ? 'PostgreSQL 15.6 Extension Search Path Hardening' : 'PostgreSQL 15.6 Erweiterungs-Suchpfad-Härtung',
+                'status' => 'risk_accepted',
+                'base' => 'medium',
+                'eff' => 'medium',
+                'score' => 52.00,
+                'due' => $dueMedium,
+                'sla' => 'paused',
+                'host' => (string) ($cis[2]['name'] ?? 'db-core-01.local'),
+                'port' => 5432,
+                'proto' => 'tcp',
+                'pkg' => 'postgresql',
+                'ver' => '15.6',
+                'fix' => '15.9',
+                'assignee' => $adminId,
+            ],
+        ];
+
+        $findingIds = [];
+        $stmtCheckFind = $pdo->prepare("SELECT `id` FROM `vulnerability_findings` WHERE `finding_fingerprint` = :fp LIMIT 1");
+        $stmtInsFind = $pdo->prepare(
+            "INSERT INTO `vulnerability_findings`
+                (`finding_number`, `finding_fingerprint`, `advisory_id`, `ci_id`, `software_component_id`,
+                 `service_center_id`, `assigned_user_id`, `title`, `status`, `base_severity`, `effective_risk`,
+                 `risk_score`, `sla_due_at`, `sla_status`, `host_identifier`, `port`, `protocol`,
+                 `package_name`, `package_version`, `fixed_version`, `first_seen_at`, `last_seen_at`)
+             VALUES
+                (:num, :fp, :adv, :ci, :sw, :sc, :assignee, :title, :status, :base, :eff,
+                 :score, :due, :sla, :host, :port, :proto, :pkg, :ver, :fix, :now1, :now2)"
+        );
+        foreach ($demoFindings as $f) {
+            $stmtCheckFind->execute([':fp' => $f['fp']]);
+            $fid = $stmtCheckFind->fetchColumn();
+            if (!$fid) {
+                $stmtInsFind->execute([
+                    ':num' => $f['num'], ':fp' => $f['fp'], ':adv' => $f['adv_id'], ':ci' => $f['ci_id'],
+                    ':sw' => $f['sw_id'], ':sc' => $scId, ':assignee' => $f['assignee'], ':title' => $f['title'],
+                    ':status' => $f['status'], ':base' => $f['base'], ':eff' => $f['eff'], ':score' => $f['score'],
+                    ':due' => $f['due'], ':sla' => $f['sla'], ':host' => $f['host'], ':port' => $f['port'],
+                    ':proto' => $f['proto'], ':pkg' => $f['pkg'], ':ver' => $f['ver'], ':fix' => $f['fix'],
+                    ':now1' => $nowStr, ':now2' => $nowStr,
+                ]);
+                $fid = (int) $pdo->lastInsertId();
+                $pdo->prepare(
+                    "INSERT INTO `vulnerability_finding_sources` (`finding_id`, `source_type`, `external_finding_id`, `scanner_plugin_id`, `confidence`, `source_status`, `first_seen_at`, `last_seen_at`, `evidence_json`)
+                     VALUES (:fid, 'feed_cert_bund', :ext, 'SBOM-CPE-MATCH', 'high', 'active', :now1, :now2, :ev)"
+                )->execute([
+                    ':fid' => $fid, ':ext' => $f['num'], ':now1' => $nowStr, ':now2' => $nowStr,
+                    ':ev' => json_encode(['package' => $f['pkg'], 'installed' => $f['ver'], 'fixed' => $f['fix']]),
+                ]);
+            }
+            $findingIds[$f['num']] = (int) $fid;
+        }
+
+        $f3Id = $findingIds[$todayPrefix . '0003'] ?? null;
+        if ($f3Id !== null && self::tableExists($pdo, 'vulnerability_exceptions')) {
+            $stmtCheckExc = $pdo->prepare("SELECT `id` FROM `vulnerability_exceptions` WHERE `finding_id` = :fid LIMIT 1");
+            $stmtCheckExc->execute([':fid' => $f3Id]);
+            if (!$stmtCheckExc->fetchColumn()) {
+                $pdo->prepare(
+                    "INSERT INTO `vulnerability_exceptions`
+                        (`finding_id`, `exception_type`, `status`, `justification`, `compensating_controls`,
+                         `expires_at`, `requires_dual_control`, `requested_by_user_id`, `approved_by_user_id`, `decision_note`, `decided_at`)
+                     VALUES (:fid, 'risk_acceptance', 'approved', :just, :comp, :exp, 1, :req, :app, :note, :dec)"
+                )->execute([
+                    ':fid' => $f3Id,
+                    ':just' => $isEn ? 'Upgrade scheduled for next quarterly maintenance window.' : 'Update für das nächste reguläre Quartals-Wartungsfenster eingeplant.',
+                    ':comp' => $isEn ? 'Database access restricted to private VLAN; CREATE privilege revoked on public schema.' : 'Datenbankzugriff auf privates VLAN beschränkt; CREATE-Recht auf Schema public entzogen.',
+                    ':exp' => $expFuture, ':req' => $agentId, ':app' => $admin2Id,
+                    ':note' => $isEn ? 'Approved under dual control with compensating network & DB controls.' : 'Im 4-Augen-Prinzip unter Berücksichtigung der kompensierenden Maßnahmen freigegeben.',
+                    ':dec' => $nowStr,
+                ]);
+            }
+        }
+
+        if (self::tableExists($pdo, 'vulnerability_scanner_connectors')) {
+            $connName = 'Greenbone / OpenVAS (Demo XML Import)';
+            $stmtCheckConn = $pdo->prepare("SELECT `id` FROM `vulnerability_scanner_connectors` WHERE `name` = :name LIMIT 1");
+            $stmtCheckConn->execute([':name' => $connName]);
+            $connId = $stmtCheckConn->fetchColumn();
+            if (!$connId) {
+                $pdo->prepare(
+                    "INSERT INTO `vulnerability_scanner_connectors` (`name`, `provider_type`, `integration_mode`, `default_service_center_id`, `auto_create_ci`, `auto_close_enabled`, `is_active`)
+                     VALUES (:name, 'openvas', 'upload_only', :sc, 0, 1, 1)"
+                )->execute([':name' => $connName, ':sc' => $scId]);
+                $connId = (int) $pdo->lastInsertId();
+            }
+
+            if ($connId && self::tableExists($pdo, 'vulnerability_unmatched_hosts')) {
+                $shadowFp = hash('sha256', 'demo-shadow-it-10.99.42.17');
+                $stmtCheckSh = $pdo->prepare("SELECT `id` FROM `vulnerability_unmatched_hosts` WHERE `host_fingerprint` = :fp LIMIT 1");
+                $stmtCheckSh->execute([':fp' => $shadowFp]);
+                if (!$stmtCheckSh->fetchColumn()) {
+                    $pdo->prepare(
+                        "INSERT INTO `vulnerability_unmatched_hosts` (`connector_id`, `external_host_id`, `hostname`, `fqdn`, `ip_address`, `os_detected`, `host_fingerprint`, `resolution_status`, `first_seen_at`, `last_seen_at`)
+                         VALUES (:cid, 'ov-host-9942', 'legacy-print-srv', 'legacy-print-srv.corp.local', '10.99.42.17', 'Ubuntu 20.04 LTS', :fp, 'pending', :now1, :now2)"
+                    )->execute([':cid' => (int) $connId, ':fp' => $shadowFp, ':now1' => $nowStr, ':now2' => $nowStr]);
+                }
+            }
+        }
+
+        if (self::tableExists($pdo, 'vulnerability_campaigns') && isset($findingIds[$todayPrefix . '0001'])) {
+            $campNum = 'VCMP#' . gmdate('Y-m-d') . '-0001';
+            $stmtCheckCamp = $pdo->prepare("SELECT `id` FROM `vulnerability_campaigns` WHERE `campaign_number` = :cn LIMIT 1");
+            $stmtCheckCamp->execute([':cn' => $campNum]);
+            if (!$stmtCheckCamp->fetchColumn()) {
+                $pdo->prepare(
+                    "INSERT INTO `vulnerability_campaigns` (`campaign_number`, `title`, `description`, `advisory_id`, `service_center_id`, `owner_user_id`, `status`, `target_due_at`, `created_by_user_id`)
+                     VALUES (:cn, :title, :desc, :adv, :sc, :owner, 'in_progress', :due, :creator)"
+                )->execute([
+                    ':cn' => $campNum,
+                    ':title' => $isEn ? 'Emergency TLS / OpenSSL 3.0.16 Rollout' : 'Notfall-Rollout TLS / OpenSSL 3.0.16',
+                    ':desc' => $isEn ? 'Coordinated emergency patching across all internet-facing gateways.' : 'Koordiniertes Notfall-Patching aller internetexponierten Gateways.',
+                    ':adv' => $advIds['WID-SEC-2026-0412'], ':sc' => $scId, ':owner' => $adminId, ':due' => $dueSoon, ':creator' => $adminId,
+                ]);
+                $campId = (int) $pdo->lastInsertId();
+                $pdo->prepare("INSERT INTO `vulnerability_campaign_findings` (`campaign_id`, `finding_id`) VALUES (:cid, :fid)")
+                    ->execute([':cid' => $campId, ':fid' => $findingIds[$todayPrefix . '0001']]);
+            }
+        }
+
+        $log($isEn
+            ? "[OK] Vulnerability management policies, preconfigured feeds, and demo data synchronized."
+            : "[OK] Schwachstellenmanagement-Policies, Feed-Profile und Demo-Daten synchronisiert.");
     }
 
     /**

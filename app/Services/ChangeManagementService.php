@@ -655,6 +655,17 @@ final readonly class ChangeManagementService
             );
 
             $this->pdo->commit();
+
+            // Closed-Loop Schwachstellenmanagement (F-084): Bei erfolgreichem Change-Abschluss
+            // verknüpfte Findings automatisch auf "Warte auf Re-Scan" (pending_verification) umstellen.
+            if ($targetPhase === ChangePhase::COMPLETED && ($outcome === null || $outcome === ChangeOutcome::SUCCESSFUL)) {
+                try {
+                    $vulnBridge = \App\Core\Container::getInstance()->get(VulnerabilityItsmBridgeService::class);
+                    $vulnBridge->onChangeCompleted($change->id, $dto->actorUserId);
+                } catch (Throwable) {
+                    // Tolerieren falls Modul/Tabellen in isolierten Legacy-Tests nicht initialisiert sind
+                }
+            }
         } catch (Throwable $e) {
             if ($this->pdo->inTransaction()) {
                 $this->pdo->rollBack();

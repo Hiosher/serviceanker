@@ -29,6 +29,7 @@ In addition to this comprehensive administrative reference, standalone, in-depth
 | **13** | **Application Procurement & Onboarding** | `app_procurement` | Visual Blueprint Designer, condition engine, gate SLAs (`cron_procurement_sla_check.php`), PDF dossier standards | [`docs/en/modules/admin/13_app_procurement.md`](modules/admin/13_app_procurement.md) |
 | **14** | **SCIM 2.0 Identity Provisioning** | `scim` | SHA-256 bearer tokens (`/admin/scim`), RFC 7643/7644 endpoints, Entra ID / Okta integration, sync monitor | [`docs/en/modules/admin/14_scim.md`](modules/admin/14_scim.md) |
 | **15** | **Self-Service Orders & Requests** | `self_service_orders` | Interaction between `ticketing` vs. `self_service_orders`, home page widget `navigation_tiles` (`NavigationService`) | [`docs/en/modules/admin/15_self_service_orders.md`](modules/admin/15_self_service_orders.md) |
+| **16** | **Vulnerability Management** | `vulnerability_management` | Remediation SLA matrix, public feeds (CERT-Bund, CSAF, CISA KEV, NVD, EPSS, OSV) & air-gap import, product watchlists, scanner connectors, ITSM auto-escalation (`VulnerabilityAdminController`) | [`docs/en/modules/admin/16_vulnerability_management.md`](modules/admin/16_vulnerability_management.md) |
 
 ---
 
@@ -201,6 +202,7 @@ The administration area is accessible via the navigation menu or directly throug
 | **GDPR Cleanup & Privacy** | `/admin/gdpr` | `GdprController` | `can:system.settings` |
 | **Webhooks & Token Monitoring** | `/admin/webhooks` | `WebhookController` | `can:webhook.manage` |
 | **System Health Diagnostics & Language** | `/admin/settings?tab=system` | `SystemSettingsController` (`SystemHealthService`, `LocaleService`) | `can:system.settings` |
+| **Vulnerability Management Configuration** | `/admin/vulnerabilities` (`?tab=sla\|feeds\|watchlists\|scanners\|automation`) | `VulnerabilityAdminController` | `can:vulnerability.settings.manage` |
 
 ### 1.4 Ergonomics: Standardized Confirmation Dialogs & Toast Notifications
 Instead of native browser popups, the administration interface uses a unified, accessible modal dialog and toast notification system (`public/assets/js/modules/modal.js`):

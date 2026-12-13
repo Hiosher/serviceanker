@@ -55,6 +55,11 @@ return [
         'involvement_title'                => 'Open Collaborations & Approvals',
         'involvement_approvals_label'      => 'Pending Approvals',
         'involvement_collaborations_label' => 'Open Collaborations',
+        'stat_vuln_open'                   => 'Open Vulnerabilities',
+        'stat_vuln_meta'                   => '{critical} critical · {kev} KEV · {breached} SLA breached',
+        'stat_vuln_cockpit'                => 'Open cockpit',
+        'stat_vuln_triage'                 => 'Pending Advisory Triage',
+        'stat_vuln_open_triage'            => 'Open triage inbox',
     ],
 
     'broadcast' => [
@@ -240,6 +245,7 @@ return [
         'cat_licenses'       => 'Licenses (SAM)',
         'cat_irm'            => 'Identity & Access (IRM)',
         'cat_status'         => 'System Status',
+        'cat_vulnerabilities'=> 'Vulnerabilities & Advisories',
 
         'sub_status'         => 'Status: {value}',
         'sub_type'           => 'Type: {value}',

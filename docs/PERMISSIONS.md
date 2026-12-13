@@ -636,6 +636,16 @@ Die folgende Matrix zeigt für alle **139 aktiven Berechtigungen** die ausgelief
 | 133 | `user.view` | `admin` | – | – | ✅ | – | 📖 | – | ✅ |
 | 134 | `webhook.manage` | `webhooks` | – | – | – | – | – | – | ✅ 👁️‍🗨️ |
 | 135 | `webhook.view` | `webhooks` | – | – | ✅ | – | 📖 | – | ✅ |
+| 136 | `cmdb.sbom.manage` | `cmdb` | – | ✅ | ✅ | – | – | ✅ | ✅ |
+| 137 | `vulnerability.view` | `vulnerability` | – | ✅ | ✅ | ✅ | 📖 | – | ✅ |
+| 138 | `vulnerability.view_own_assets` | `vulnerability` | ✅ | ✅ | ✅ | ✅ | 📖 | ✅ | ✅ |
+| 139 | `vulnerability.view_all` | `vulnerability` | – | – | ✅ | – | 📖 | – | ✅ |
+| 140 | `vulnerability.triage` | `vulnerability` | – | ✅ | ✅ | – | – | – | ✅ |
+| 141 | `vulnerability.manage` | `vulnerability` | – | ✅ | ✅ | – | – | – | ✅ |
+| 142 | `vulnerability.exception.request` | `vulnerability` | – | ✅ | ✅ | – | – | – | ✅ |
+| 143 | `vulnerability.exception.approve` | `vulnerability` | – | – | ✅ | ✅ | – | – | 🔒 |
+| 144 | `vulnerability.report` | `vulnerability` | – | – | ✅ | – | 📖 | – | ✅ |
+| 145 | `vulnerability.settings.manage` | `vulnerability` | – | – | – | – | – | – | ✅ |
 
 ---
 

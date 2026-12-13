@@ -259,6 +259,83 @@ final class UrlSafetyValidator
     }
 
     /**
+     * Wendet optional den konfigurierten Corporate-HTTP(S)-Proxy (`OUTBOUND_HTTP_PROXY`) an,
+     * sofern der Zielhost nicht in `OUTBOUND_PROXY_NO_PROXY` ausgeschlossen ist (F-082).
+     * Validiert die Proxy-URL selbst strikt gegen Cloud-Metadaten und Header-Injection.
+     */
+    public static function applyOptionalCorporateProxy(\CurlHandle $ch, string $targetHost, bool $useCorporateProxy = true): bool
+    {
+        if (!$useCorporateProxy) {
+            return false;
+        }
+
+        $proxyUrl = trim((string) Env::get('OUTBOUND_HTTP_PROXY', ''));
+        if ($proxyUrl === '') {
+            return false;
+        }
+
+        $noProxy = trim((string) Env::get('OUTBOUND_PROXY_NO_PROXY', 'localhost,127.0.0.1,::1'));
+        if (self::hostMatchesNoProxy($targetHost, $noProxy)) {
+            return false;
+        }
+
+        if (strpbrk($proxyUrl, "\r\n\0") !== false) {
+            throw new ValidationException('Ungültige OUTBOUND_HTTP_PROXY-Konfiguration.');
+        }
+
+        $parsed = parse_url($proxyUrl);
+        if (!is_array($parsed)) {
+            throw new ValidationException('Die konfigurierte OUTBOUND_HTTP_PROXY-URL ist ungültig.');
+        }
+
+        $scheme = strtolower((string) ($parsed['scheme'] ?? ''));
+        if (!in_array($scheme, ['http', 'https'], true)) {
+            throw new ValidationException('OUTBOUND_HTTP_PROXY muss das HTTP- oder HTTPS-Protokoll verwenden.');
+        }
+
+        $proxyHost = rtrim(strtolower(trim((string) ($parsed['host'] ?? ''), '[]')), '.');
+        if ($proxyHost === '' || in_array($proxyHost, self::BLOCKED_METADATA_HOSTS, true)) {
+            throw new ValidationException('OUTBOUND_HTTP_PROXY verweist auf ein unzulässiges Ziel.');
+        }
+
+        curl_setopt($ch, CURLOPT_PROXY, $proxyUrl);
+        // Bei Proxy-Betrieb erfolgt die Namensauflösung am Proxy statt lokal gepinnt
+        curl_setopt($ch, CURLOPT_RESOLVE, []);
+
+        return true;
+    }
+
+    public static function hostMatchesNoProxy(string $host, string $noProxyList): bool
+    {
+        $cleanHost = rtrim(strtolower(trim($host, " \t[]")), '.');
+        if ($cleanHost === '' || trim($noProxyList) === '') {
+            return false;
+        }
+
+        $isIp = filter_var($cleanHost, FILTER_VALIDATE_IP) !== false;
+        foreach (explode(',', $noProxyList) as $rawEntry) {
+            $entry = rtrim(strtolower(trim($rawEntry)), '.');
+            if ($entry === '') {
+                continue;
+            }
+            if ($entry === '*') {
+                return true;
+            }
+            if (!str_contains($entry, '/') && preg_match('/^([^:]+):\d+$/', $entry, $pm) === 1) {
+                $entry = rtrim($pm[1], '.');
+            }
+            if ($isIp && self::ipInCidrOrEqual($cleanHost, $entry)) {
+                return true;
+            }
+            $normalizedDomain = ltrim($entry, '.');
+            if ($cleanHost === $normalizedDomain || str_ends_with($cleanHost, '.' . $normalizedDomain)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
      * Führt einen konfigurierten cURL-Handle mit harter Obergrenze für die Antwortgröße aus (Memory-Exhaustion-Schutz).
      *
      * @return array{body: string|false, http_code: int, error: string, errno: int, truncated: bool}

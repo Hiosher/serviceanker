@@ -95,7 +95,7 @@ final class ModuleManagementDualControlTest
     private function testSystemModuleEnumProperties(): void
     {
         $modules = SystemModule::cases();
-        $this->assert(count($modules) === 15, 'Exakt 15 SystemModule definiert (inkl. self_service_orders, F-054).');
+        $this->assert(count($modules) === 16, 'Exakt 16 SystemModule definiert (inkl. vulnerability_management, F-081).');
 
         $expectedKeys = [
             'ticketing',
@@ -113,6 +113,7 @@ final class ModuleManagementDualControlTest
             'scim',
             'app_procurement',
             'self_service_orders',
+            'vulnerability_management',
         ];
 
         foreach ($modules as $module) {

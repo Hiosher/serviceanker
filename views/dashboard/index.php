@@ -178,6 +178,27 @@ $canUseDeflection = \App\Core\Session::hasPermission('deflection.use') || $roleS
             <div class="stat-meta"><?= _e('portal.dashboard.stat_active_users', ['count' => $activeUserCount]) ?></div>
         </div>
     <?php endif; ?>
+
+    <?php if (!empty($vulnStats) && is_module_enabled(\App\Enums\SystemModule::VULNERABILITY_MANAGEMENT)): ?>
+        <div class="card stat-card">
+            <div class="stat-label"><?= _e('portal.dashboard.stat_vuln_open') ?></div>
+            <div class="stat-value"><?= e((string) ($vulnStats['open_total'] ?? 0)) ?></div>
+            <div class="stat-meta">
+                <?= _e('portal.dashboard.stat_vuln_meta', [
+                    'critical' => (int) ($vulnStats['critical_open'] ?? 0),
+                    'kev'      => (int) ($vulnStats['kev_open'] ?? 0),
+                    'breached' => (int) ($vulnStats['sla_breached'] ?? 0),
+                ]) ?>
+                · <a href="/vulnerabilities"><?= _e('portal.dashboard.stat_vuln_cockpit') ?> &rarr;</a>
+            </div>
+        </div>
+
+        <div class="card stat-card">
+            <div class="stat-label"><?= _e('portal.dashboard.stat_vuln_triage') ?></div>
+            <div class="stat-value"><?= e((string) ($vulnStats['pending_triage'] ?? 0)) ?></div>
+            <div class="stat-meta"><a href="/vulnerabilities/triage"><?= _e('portal.dashboard.stat_vuln_open_triage') ?> &rarr;</a></div>
+        </div>
+    <?php endif; ?>
 </div>
 
 <?php if ($recentAuditLogs !== [] && is_dashboard_widget_visible('audit_logs')): ?>

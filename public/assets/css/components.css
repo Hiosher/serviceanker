@@ -6443,6 +6443,19 @@ details.broadcast-accordion-item[open] summary .accordion-chevron {
     display: inline;
 }
 
+.is-hidden {
+    display: none;
+}
+
+.vuln-vendor-summary {
+    cursor: pointer;
+    list-style: none;
+}
+
+.vuln-vendor-summary::-webkit-details-marker {
+    display: none;
+}
+
 .app-modal-overlay {
     display: none;
     position: fixed;

@@ -944,4 +944,14 @@ return [
         'appearance_auto_tuned'           => 'Schriftfarben wurden optimal auf die gewählten Hintergrundfarben abgestimmt (WCAG AA).',
         'appearance_preview_reset'        => 'Live-Vorschau auf das zuletzt gespeicherte Farbschema zurückgesetzt.',
     ],
+    'vuln' => [
+        'ai_workaround_prefix'            => 'Workaround-Entwurf',
+        'ai_rationale_prefix'             => 'Begründungsentwurf',
+        'ai_draft_ready'                  => 'Unverbindlicher KI-Entwurf wurde erstellt.',
+        'ai_draft_failed'                 => 'KI-Entwurf konnte nicht erstellt werden.',
+        'ai_draft_applied'                => 'KI-Begründungsentwurf in das Triage-Formular übernommen.',
+        'bulk_target_summary'             => 'Zielgruppe: {target} ({count} Advisories im aktuellen Filter)',
+        'bulk_match_skip_warning'         => 'Hinweis (Fail-Safe): {count} Advisories in dieser Gruppe haben CMDB-/SBOM-/SAM- oder Watchlist-Treffer und werden bei „Nicht betroffen“ automatisch übersprungen.',
+        'bulk_default_rationale'          => 'Produkt/Hersteller ({target}) ist laut aktuellem Bestand nicht im Einsatz.',
+    ],
 ];

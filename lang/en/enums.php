@@ -12,15 +12,19 @@ return [
             'ticket_summary'           => 'Ticket Summary',
             'ticket_triage'            => 'Triage & Auto-Classification',
             'kb_draft'                 => 'Knowledge Article Draft (KB)',
-            'procurement_doc_analysis' => 'Document & Vendor Analysis (Application Procurement)',
+            'procurement_doc_analysis'       => 'Document & Vendor Analysis (Application Procurement)',
+            'vulnerability_advisory_summary' => 'Vulnerability Advisory Summary',
+            'vulnerability_triage_draft'     => 'Vulnerability Triage Draft',
         ],
         'description' => [
-            'smart_search'             => 'Analyzes requester free-text input for keyword and intent extraction in the portal.',
-            'ticket_reply'             => 'Generates well-structured, empathetic reply drafts for agents in the ticket editor.',
-            'ticket_summary'           => 'Creates a concise 3-bullet executive summary for long ticket histories.',
-            'ticket_triage'            => 'Suggests the appropriate ITIL type, priority, and CMDB assets on ticket intake.',
-            'kb_draft'                 => 'Generates an anonymized Knowledge Base article draft from a resolved ticket.',
-            'procurement_doc_analysis' => 'Evaluates uploaded vendor documents (product sheets, quotes, TOMs, DPA, certificates) and prefills intake and review gate checklists (e.g. InfoSec/Data Protection) with source citations.',
+            'smart_search'                   => 'Analyzes requester free-text input for keyword and intent extraction in the portal.',
+            'ticket_reply'                   => 'Generates well-structured, empathetic reply drafts for agents in the ticket editor.',
+            'ticket_summary'                 => 'Creates a concise 3-bullet executive summary for long ticket histories.',
+            'ticket_triage'                  => 'Suggests the appropriate ITIL type, priority, and CMDB assets on ticket intake.',
+            'kb_draft'                       => 'Generates an anonymized Knowledge Base article draft from a resolved ticket.',
+            'procurement_doc_analysis'       => 'Evaluates uploaded vendor documents (product sheets, quotes, TOMs, DPA, certificates) and prefills intake and review gate checklists (e.g. InfoSec/Data Protection) with source citations.',
+            'vulnerability_advisory_summary' => 'Summarizes complex vulnerability advisories (CERT-Bund, CSAF, CVE) into a concise non-binding executive and workaround draft.',
+            'vulnerability_triage_draft'     => 'Generates non-binding impact assessment and rationale drafts (human-in-the-loop) based on advisory and CMDB/SBOM matches.',
         ],
     ],
     'application_deployment_model' => [
@@ -626,6 +630,13 @@ return [
             'procurement_completed'               => 'Procurement Request Fully Approved',
             'procurement_rejected'                => 'Procurement Request Rejected',
             'procurement_email_received'          => 'Inbound Email Reply in Procurement Dossier',
+            'vulnerability_critical_detected'     => 'Critical Vulnerability / KEV Detected',
+            'vulnerability_sla_warning'           => 'Vulnerability SLA Warning Reached',
+            'vulnerability_sla_breached'          => 'Vulnerability SLA Breached',
+            'vulnerability_exception_requested'   => 'Risk Acceptance / Exception Requested (4-Eyes)',
+            'vulnerability_exception_decided'     => 'Risk Acceptance / Exception Decided',
+            'vulnerability_exception_expiring'    => 'Approved Exception Expiring Soon',
+            'vulnerability_regression_reopened'   => 'Vulnerability Re-Detected (Regression)',
             'auth_password_reset'                 => 'Password Reset & Security Links',
         ],
         'description' => [
@@ -650,6 +661,13 @@ return [
             'procurement_completed'               => 'Notifies applicants, reviewers, and distribution lists about final approval and conditions.',
             'procurement_rejected'                => 'Notifies the applicant about the rejection of the procurement request including rationale.',
             'procurement_email_received'          => 'Notifies the original sender and involved reviewers when an external email reply (e.g. from a vendor) arrives in the procurement dossier.',
+            'vulnerability_critical_detected'     => 'Alerts on new critical vulnerabilities or actively exploited CISA KEV advisories.',
+            'vulnerability_sla_warning'           => 'Warns ahead of an approaching vulnerability remediation SLA deadline.',
+            'vulnerability_sla_breached'          => 'Escalates when a mandatory vulnerability remediation deadline is exceeded.',
+            'vulnerability_exception_requested'   => 'Notifies approvers (CISO / Team Lead) about a new dual-control risk acceptance request.',
+            'vulnerability_exception_decided'     => 'Informs the requester about approval or rejection of an exception request.',
+            'vulnerability_exception_expiring'    => 'Reminds 14 days before a time-limited risk acceptance expires.',
+            'vulnerability_regression_reopened'   => 'Alerts when a previously closed vulnerability re-appears in a subsequent scan.',
             'auth_password_reset'                 => 'Transactional security message for password resets (mandatory, cannot be disabled).',
         ],
         'category_label' => [
@@ -660,6 +678,7 @@ return [
             'major_incident' => 'Major Incident Management (MIM)',
             'contract'       => 'Contracts & License Deadlines',
             'procurement'    => 'Application Procurement & Onboarding',
+            'vulnerability'  => 'Vulnerability Management',
             'security'       => 'Security & Authentication',
             'default'        => 'General',
         ],
@@ -887,6 +906,7 @@ return [
             'app_procurement'                 => 'Application Procurement & Software Onboarding',
             'scim'                            => 'SCIM 2.0 Identity Provisioning',
             'self_service_orders'             => 'Self-Service Orders & Requests',
+            'vulnerability_management'        => 'Vulnerability Management',
         ],
         'description' => [
             'ticketing'                       => 'Intake and fulfillment of incidents, service requests, SLAs, and inbound ticket email polling.',
@@ -904,6 +924,7 @@ return [
             'app_procurement'                 => 'Multi-stage software onboarding with visual GUI blueprint designer, parallel review gates (InfoSec, Data Protection, Architecture, Purchasing), AI document analysis (TOMs/DPA), 1-click go-live transition, and PDF compliance dossier.',
             'scim'                            => 'Standardized REST API (RFC 7643 / 7644) for automated user and group provisioning from cloud IdPs (Entra ID, Okta).',
             'self_service_orders'             => 'Streamlined order view (/orders) for end users when ticketing is disabled: personal requests, entitlements, approvals, and provisioning queue. Can be disabled if unused.',
+            'vulnerability_management'        => 'Enterprise vulnerability management with public feeds (CERT-Bund, CSAF, CISA KEV, NVD, EPSS, OSV), SBOM inventory, external scanners (OpenVAS, Tenable, Defender, Qualys, Wazuh, SARIF), context-based risk scoring, dual-control exceptions, patch campaigns, and BSI/NIS2 compliance reports.',
         ],
     ],
     'ticket_collaboration_status' => [
@@ -1014,6 +1035,181 @@ return [
             'sub_request' => 'Sub-Request (Child Ticket)',
             'subtask'     => 'Sub-Task (Checklist)',
             'webhook'     => 'Automated Action (Webhook)',
+        ],
+    ],
+    'ci_security_criticality' => [
+        'label' => [
+            'normal'    => 'Normal (Standard)',
+            'high'      => 'High',
+            'very_high' => 'Very High (Critical Infrastructure)',
+        ],
+    ],
+    'ci_network_exposure' => [
+        'label' => [
+            'isolated'         => 'Isolated / Air-Gap',
+            'internal'         => 'Internal Network',
+            'dmz'              => 'DMZ / Perimeter',
+            'internet_exposed' => 'Internet-Exposed',
+        ],
+    ],
+    'vulnerability_severity' => [
+        'label' => [
+            'critical' => 'Critical',
+            'high'     => 'High',
+            'medium'   => 'Medium',
+            'low'      => 'Low',
+            'info'     => 'Info',
+        ],
+    ],
+    'vulnerability_finding_status' => [
+        'label' => [
+            'open'                 => 'Open',
+            'triaged'              => 'Triaged',
+            'in_remediation'       => 'In Remediation',
+            'pending_verification' => 'Pending Verification (Re-Scan)',
+            'verified_fixed'       => 'Verified Fixed',
+            'risk_accepted'        => 'Risk Accepted (4-Eyes)',
+            'mitigated'            => 'Mitigated (Compensated)',
+            'false_positive'       => 'False Positive',
+            'reopened'             => 'Reopened (Regression)',
+        ],
+    ],
+    'vulnerability_advisory_triage_status' => [
+        'label' => [
+            'pending'      => 'Pending Review',
+            'affected'     => 'Affected',
+            'not_affected' => 'Not Affected',
+            'monitoring'   => 'Monitoring',
+        ],
+    ],
+    'vulnerability_exception_type' => [
+        'label' => [
+            'risk_acceptance'      => 'Time-Limited Risk Acceptance',
+            'compensating_control' => 'Compensating Control',
+            'false_positive'       => 'False Positive',
+        ],
+    ],
+    'vulnerability_exception_status' => [
+        'label' => [
+            'pending'  => 'Pending Approval (4-Eyes)',
+            'approved' => 'Approved',
+            'rejected' => 'Rejected',
+            'expired'  => 'Expired',
+            'revoked'  => 'Revoked',
+        ],
+    ],
+    'vulnerability_sla_status' => [
+        'label' => [
+            'on_track' => 'On Track',
+            'warning'  => 'Warning',
+            'breached' => 'Breached',
+            'paused'   => 'Paused (Exception)',
+            'met'      => 'Met',
+            'exempt'   => 'Exempt',
+        ],
+    ],
+    'software_component_source' => [
+        'label' => [
+            'manual'         => 'Manual',
+            'discovery'      => 'Discovery',
+            'sbom_cyclonedx' => 'SBOM (CycloneDX)',
+            'sbom_spdx'      => 'SBOM (SPDX)',
+        ],
+    ],
+    'vulnerability_feed_provider' => [
+        'label' => [
+            'cert_bund_csaf' => 'CERT-Bund / BSI WID (CSAF 2.0)',
+            'cert_bund_rss'  => 'CERT-Bund / BSI WID (RSS/Atom)',
+            'csaf_generic'   => 'CSAF 2.0 Provider (Generic)',
+            'cisa_kev'       => 'CISA KEV (Actively Exploited)',
+            'nvd_api'        => 'NVD CVE API 2.0',
+            'first_epss'     => 'FIRST EPSS (Exploit Probability)',
+            'osv_api'        => 'OSV.dev / GitHub Advisory (SBOM)',
+        ],
+    ],
+    'advisory_match_type' => [
+        'label' => [
+            'cpe_exact'         => 'CPE 2.3 Match',
+            'purl_exact'        => 'PURL / SBOM Match',
+            'sbom_version'      => 'SBOM Product/Version',
+            'sam_license'       => 'Software License (SAM)',
+            'ci_attribute'      => 'CMDB Attribute',
+            'watchlist_keyword' => 'Product Watchlist',
+        ],
+    ],
+    'match_confidence' => [
+        'label' => [
+            'high'   => 'High',
+            'medium' => 'Medium',
+            'low'    => 'Low',
+        ],
+    ],
+    'scanner_provider_type' => [
+        'label' => [
+            'generic_json' => 'ServiceAnker Generic JSON',
+            'sarif'        => 'SARIF 2.1.0 (Trivy / Grype / Semgrep)',
+            'csv_custom'   => 'Configurable CSV Import',
+            'openvas'      => 'Greenbone / OpenVAS',
+            'tenable'      => 'Tenable / Nessus',
+            'defender_tvm' => 'Microsoft Defender Vulnerability Mgmt',
+            'qualys'       => 'Qualys VMDR',
+            'wazuh'        => 'Wazuh Vulnerability Detector',
+        ],
+    ],
+    'scanner_integration_mode' => [
+        'label' => [
+            'pull'        => 'Scheduled Pull (Cron)',
+            'push'        => 'REST Push API / Webhook',
+            'upload_only' => 'Manual File Upload',
+        ],
+    ],
+    'scan_scope' => [
+        'label' => [
+            'full'        => 'Full Scan (Auto-Close Active)',
+            'delta'       => 'Delta Scan (Partial Check)',
+            'single_host' => 'Single-Host Scan',
+        ],
+    ],
+    'unmatched_host_status' => [
+        'label' => [
+            'pending'    => 'Pending Triage',
+            'linked'     => 'Linked to CI',
+            'ci_created' => 'Created as CI',
+            'ignored'    => 'Ignored',
+        ],
+    ],
+    'vulnerability_campaign_status' => [
+        'label' => [
+            'open'                 => 'Open',
+            'in_progress'          => 'In Progress',
+            'pending_verification' => 'Pending Verification',
+            'completed'            => 'Completed',
+            'cancelled'            => 'Cancelled',
+        ],
+    ],
+    'vulnerability_itsm_target_type' => [
+        'label' => [
+            'change'         => 'Change',
+            'ticket'         => 'Ticket / Incident',
+            'problem'        => 'Problem (RCA)',
+            'major_incident' => 'Major Incident',
+        ],
+    ],
+    'vulnerability_automation_action' => [
+        'label' => [
+            'create_emergency_change_draft' => 'Create Emergency Change Draft',
+            'create_incident'               => 'Create Incident',
+            'trigger_webhook'               => 'Trigger Outbound Webhook',
+        ],
+    ],
+    'vulnerability_exclusion_match_scope' => [
+        'label' => [
+            'vendor'         => 'Entire Vendor',
+            'vendor_product' => 'Vendor & Product',
+            'product'        => 'Product (Any Vendor)',
+            'cpe_prefix'     => 'CPE 2.3 Prefix',
+            'purl_prefix'    => 'PURL Prefix',
+            'ecosystem'      => 'Package Ecosystem (e.g. npm, PyPI)',
         ],
     ],
 ];

@@ -673,9 +673,9 @@ final class LocaleAndTranslatorTest
             $this->assertSame($pDe, $pEn, "Identische E-Mail-Platzhalter DE/EN für {$tpl->value}");
         }
 
-        // 3. Alle 6 KI-Tasks unterstützen {{language}} und wechseln bei Legacy-Prompts sauber auf EN
+        // 3. Alle 8 KI-Tasks unterstützen {{language}} und wechseln bei Legacy-Prompts sauber auf EN
         $aiTasks = AiTask::cases();
-        $this->assertSame(6, count($aiTasks), '6 AiTask-Fälle vorhanden');
+        $this->assertSame(8, count($aiTasks), '8 AiTask-Fälle vorhanden');
         foreach ($aiTasks as $task) {
             $this->assertTrue(in_array('{{language}}', $task->supportedVariables(), true), "{$task->value} unterstützt {{language}}");
             $dePrompt = AiConfigurationService::resolveEffectiveSystemPrompt($task->legacyDefaultSystemPrompt(), $task, 'de');

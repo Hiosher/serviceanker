@@ -136,7 +136,7 @@ final class DocumentationVisibilityServiceTest
         [, , , $service] = $this->createStack();
 
         $items = $service->getConfigurableItems();
-        $this->assert(count($items) === 23, 'Erwartet 23 konfigurierbare Anwender-Dokumente (3 Master + 4 Rollen + 16 Module), erhalten: ' . count($items));
+        $this->assert(count($items) === 24, 'Erwartet 24 konfigurierbare Anwender-Dokumente (3 Master + 4 Rollen + 17 Module), erhalten: ' . count($items));
 
         foreach ($items as $item) {
             $this->assert($item->adminEnabled === true, "Default adminEnabled für {$item->path} muss true sein.");

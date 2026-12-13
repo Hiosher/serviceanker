@@ -200,7 +200,7 @@ final class DocumentationLocaleTest
     {
         $service = new DocumentationLocaleService($this->rootDir . '/docs');
         $expected = DocumentationLocaleService::getExpectedTranslatedPaths();
-        $this->assertSame(41, count($expected['all']), '41 erwartete übersetzte Dokumente in docs/en/ (38 Handbücher + 3 Technik-Docs)');
+        $this->assertSame(43, count($expected['all']), '43 erwartete übersetzte Dokumente in docs/en/ (40 Handbücher + 3 Technik-Docs)');
 
         // Historische Feature-Spezifikation fällt in EN sauber auf DE zurück (isFallback=true)
         $featureDoc = $service->resolveFile('features/074-internationalization-and-multilingual-support.md', 'en');

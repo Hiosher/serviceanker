@@ -44,6 +44,15 @@ enum NotificationEvent: string
     case PROCUREMENT_REJECTED                 = 'procurement.rejected';
     case PROCUREMENT_EMAIL_RECEIVED           = 'procurement.email_received';
 
+    // Schwachstellenmanagement (F-081 bis F-084)
+    case VULNERABILITY_CRITICAL_DETECTED      = 'vulnerability.critical_detected';
+    case VULNERABILITY_SLA_WARNING            = 'vulnerability.sla_warning';
+    case VULNERABILITY_SLA_BREACHED           = 'vulnerability.sla_breached';
+    case VULNERABILITY_EXCEPTION_REQUESTED    = 'vulnerability.exception_requested';
+    case VULNERABILITY_EXCEPTION_DECIDED      = 'vulnerability.exception_decided';
+    case VULNERABILITY_EXCEPTION_EXPIRING     = 'vulnerability.exception_expiring';
+    case VULNERABILITY_REGRESSION_REOPENED    = 'vulnerability.regression_reopened';
+
     // Pflicht-Systembenachrichtigungen (nicht deaktivierbar)
     case AUTH_PASSWORD_RESET    = 'auth.password_reset';
 
@@ -82,6 +91,14 @@ enum NotificationEvent: string
             self::PROCUREMENT_COMPLETED,
             self::PROCUREMENT_REJECTED,
             self::PROCUREMENT_EMAIL_RECEIVED => 'procurement',
+
+            self::VULNERABILITY_CRITICAL_DETECTED,
+            self::VULNERABILITY_SLA_WARNING,
+            self::VULNERABILITY_SLA_BREACHED,
+            self::VULNERABILITY_EXCEPTION_REQUESTED,
+            self::VULNERABILITY_EXCEPTION_DECIDED,
+            self::VULNERABILITY_EXCEPTION_EXPIRING,
+            self::VULNERABILITY_REGRESSION_REOPENED => 'vulnerability',
 
             self::AUTH_PASSWORD_RESET    => 'security',
         };
@@ -139,6 +156,14 @@ enum NotificationEvent: string
             self::PROCUREMENT_COMPLETED,
             self::PROCUREMENT_REJECTED,
             self::PROCUREMENT_EMAIL_RECEIVED    => SystemModule::APP_PROCUREMENT,
+
+            self::VULNERABILITY_CRITICAL_DETECTED,
+            self::VULNERABILITY_SLA_WARNING,
+            self::VULNERABILITY_SLA_BREACHED,
+            self::VULNERABILITY_EXCEPTION_REQUESTED,
+            self::VULNERABILITY_EXCEPTION_DECIDED,
+            self::VULNERABILITY_EXCEPTION_EXPIRING,
+            self::VULNERABILITY_REGRESSION_REOPENED => SystemModule::VULNERABILITY_MANAGEMENT,
 
             self::APPROVAL_REQUESTED,
             self::APPROVAL_DECIDED,

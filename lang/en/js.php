@@ -944,4 +944,14 @@ return [
         'appearance_auto_tuned'           => 'Text colors have been optimally matched to the selected background colors (WCAG AA).',
         'appearance_preview_reset'        => 'Live preview reset to the last saved color scheme.',
     ],
+    'vuln' => [
+        'ai_workaround_prefix'            => 'Workaround draft',
+        'ai_rationale_prefix'             => 'Rationale draft',
+        'ai_draft_ready'                  => 'Non-binding AI draft generated.',
+        'ai_draft_failed'                 => 'AI draft could not be generated.',
+        'ai_draft_applied'                => 'AI rationale draft applied to the triage form.',
+        'bulk_target_summary'             => 'Target group: {target} ({count} advisories in current filter)',
+        'bulk_match_skip_warning'         => 'Fail-safe notice: {count} advisories in this group have CMDB/SBOM/SAM or watchlist matches and will be skipped automatically when marking Not Affected.',
+        'bulk_default_rationale'          => 'Product/vendor ({target}) is not deployed in our environment according to current inventory.',
+    ],
 ];

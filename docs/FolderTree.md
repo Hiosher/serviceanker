@@ -63,6 +63,7 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── SystemSettingsController.php
 │   │   │   ├── TemplateController.php
 │   │   │   ├── UserController.php
+│   │   │   ├── VulnerabilityAdminController.php
 │   │   │   └── WebhookController.php
 │   │   ├── Api/                            # API- & Fetch-Endpunkte (JSON-Responses)
 │   │   │   ├── AppProcurementApiController.php
@@ -92,7 +93,8 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── TemplateApiController.php
 │   │   │   ├── TicketAiApiController.php
 │   │   │   ├── TicketApiController.php
-│   │   │   └── UserUiPreferenceApiController.php
+│   │   │   ├── UserUiPreferenceApiController.php
+│   │   │   └── VulnerabilityApiController.php
 │   │   ├── AppearanceController.php        # CSP-konforme, Read-Only-fähige Auslieferung von storage/appearance/custom-scheme.css
 │   │   ├── AppProcurementController.php
 │   │   ├── AuditLogController.php
@@ -128,7 +130,8 @@ serviceanker/                       # Repository-Root
 │   │   ├── SacmController.php
 │   │   ├── StatusPageController.php
 │   │   ├── TicketController.php
-│   │   └── UserQuickLinkController.php
+│   │   ├── UserQuickLinkController.php
+│   │   └── VulnerabilityController.php
 │   ├── Core/                               # Mini-Framework / Infrastruktur (Container, Router, View, DB)
 │   │   ├── AppVersion.php                  # Zentrale SemVer-Versionsquelle (liest VERSION)
 │   │   ├── Autoloader.php
@@ -412,8 +415,39 @@ serviceanker/                       # Repository-Root
 │   │   ├── UpdateWebhookSubscriptionDto.php
 │   │   ├── UploadedFileDto.php
 │   │   ├── UserNotificationPreferencesDto.php
+│   │   ├── Vulnerability/
+│   │   │   ├── AdvisoryProductGroupDto.php
+│   │   │   ├── AdvisoryTriageFilterDto.php
+│   │   │   ├── AdvisoryVendorGroupDto.php
+│   │   │   ├── BulkTriageAdvisoriesDto.php
+│   │   │   ├── BulkTriageResultDto.php
+│   │   │   ├── CiSoftwareComponentDto.php
+│   │   │   ├── CreateVulnerabilityAdvisoryDto.php
+│   │   │   ├── CreateVulnerabilityCampaignDto.php
+│   │   │   ├── CreateVulnerabilityFindingDto.php
+│   │   │   ├── DecideVulnerabilityExceptionDto.php
+│   │   │   ├── FeedSyncResultDto.php
+│   │   │   ├── NormalizedAdvisoryProductDto.php
+│   │   │   ├── NormalizedScanBatchDto.php
+│   │   │   ├── NormalizedScannerFindingDto.php
+│   │   │   ├── NormalizedScannerHostDto.php
+│   │   │   ├── RequestVulnerabilityExceptionDto.php
+│   │   │   ├── SaveScannerConnectorDto.php
+│   │   │   ├── SaveVulnerabilityAutomationRuleDto.php
+│   │   │   ├── SaveVulnerabilityExclusionRuleDto.php
+│   │   │   ├── SaveVulnerabilityFeedSourceDto.php
+│   │   │   ├── SaveVulnerabilitySlaPolicyDto.php
+│   │   │   ├── SaveVulnerabilityWatchlistDto.php
+│   │   │   ├── SbomImportResultDto.php
+│   │   │   ├── ScanIngestSummaryDto.php
+│   │   │   ├── TriageAdvisoryDto.php
+│   │   │   ├── VulnerabilityAiDraftDto.php
+│   │   │   ├── VulnerabilityDashboardKpiDto.php
+│   │   │   ├── VulnerabilityFindingFilterDto.php
+│   │   │   └── VulnerabilityRiskAssessmentDto.php
 │   │   └── WorkflowStepDefinitionDto.php
 │   ├── Enums/                              # PHP 8.2+ Native Backed Enums (Domänenzustände)
+│   │   ├── AdvisoryMatchType.php
 │   │   ├── AiTask.php
 │   │   ├── ApplicationDeploymentModel.php
 │   │   ├── ApprovalStatus.php
@@ -428,9 +462,11 @@ serviceanker/                       # Repository-Root
 │   │   ├── CiBaselineStatus.php
 │   │   ├── CiDriftStatus.php
 │   │   ├── CiDriftType.php
+│   │   ├── CiNetworkExposure.php
 │   │   ├── CiPolicyRuleType.php
 │   │   ├── CiPolicySeverity.php
 │   │   ├── CiRelationType.php
+│   │   ├── CiSecurityCriticality.php
 │   │   ├── CiStatus.php
 │   │   ├── CiType.php
 │   │   ├── CmdbConflictStatus.php
@@ -479,6 +515,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── MailSyncStatus.php
 │   │   ├── MajorIncidentEventType.php
 │   │   ├── MajorIncidentStatus.php
+│   │   ├── MatchConfidence.php
 │   │   ├── MIMResponderRole.php
 │   │   ├── ModuleRequestStatus.php
 │   │   ├── NotificationEvent.php
@@ -493,8 +530,12 @@ serviceanker/                       # Repository-Root
 │   │   ├── ProcurementStatus.php
 │   │   ├── ProcurementTestStatus.php
 │   │   ├── ReportType.php
+│   │   ├── ScannerIntegrationMode.php
+│   │   ├── ScannerProviderType.php
+│   │   ├── ScanScope.php
 │   │   ├── ServiceHealthStatus.php
 │   │   ├── SlaStatus.php
+│   │   ├── SoftwareComponentSource.php
 │   │   ├── StateMachineMode.php
 │   │   ├── SystemEmailTemplate.php
 │   │   ├── SystemModule.php
@@ -503,8 +544,20 @@ serviceanker/                       # Repository-Root
 │   │   ├── TicketStatus.php
 │   │   ├── TicketType.php
 │   │   ├── TransferNotificationMode.php
+│   │   ├── UnmatchedHostStatus.php
 │   │   ├── Urgency.php
 │   │   ├── UserRole.php
+│   │   ├── VulnerabilityAdvisoryTriageStatus.php
+│   │   ├── VulnerabilityAutomationAction.php
+│   │   ├── VulnerabilityCampaignStatus.php
+│   │   ├── VulnerabilityExceptionStatus.php
+│   │   ├── VulnerabilityExceptionType.php
+│   │   ├── VulnerabilityExclusionMatchScope.php
+│   │   ├── VulnerabilityFeedProvider.php
+│   │   ├── VulnerabilityFindingStatus.php
+│   │   ├── VulnerabilityItsmTargetType.php
+│   │   ├── VulnerabilitySeverity.php
+│   │   ├── VulnerabilitySlaStatus.php
 │   │   ├── WebhookPayloadFormat.php
 │   │   ├── WebhookStatus.php
 │   │   ├── WorkflowApproverSource.php
@@ -594,6 +647,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── CiPolicyRule.php
 │   │   ├── CiPolicyViolation.php
 │   │   ├── CiRelationship.php
+│   │   ├── CiSoftwareComponent.php
 │   │   ├── CiTopologyEdge.php
 │   │   ├── CiTopologyNode.php
 │   │   ├── CmdbApiKey.php
@@ -673,6 +727,24 @@ serviceanker/                       # Repository-Root
 │   │   ├── UserDeputy.php
 │   │   ├── UserPosition.php
 │   │   ├── UserQuickLink.php
+│   │   ├── VulnerabilityAdvisory.php
+│   │   ├── VulnerabilityAdvisoryMatch.php
+│   │   ├── VulnerabilityAdvisoryProduct.php
+│   │   ├── VulnerabilityAutomationRule.php
+│   │   ├── VulnerabilityCampaign.php
+│   │   ├── VulnerabilityComment.php
+│   │   ├── VulnerabilityException.php
+│   │   ├── VulnerabilityExclusionRule.php
+│   │   ├── VulnerabilityFeedSource.php
+│   │   ├── VulnerabilityFeedSyncRun.php
+│   │   ├── VulnerabilityFinding.php
+│   │   ├── VulnerabilityFindingSource.php
+│   │   ├── VulnerabilityItsmLink.php
+│   │   ├── VulnerabilityScannerConnector.php
+│   │   ├── VulnerabilityScanRun.php
+│   │   ├── VulnerabilitySlaPolicy.php
+│   │   ├── VulnerabilityUnmatchedHost.php
+│   │   ├── VulnerabilityWatchlist.php
 │   │   ├── WebhookQueueItem.php
 │   │   └── WebhookSubscription.php
 │   ├── Repositories/                       # PDO-Persistenzschicht (Prepared Statements, kein SQL in Controllern)
@@ -694,6 +766,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── CiChangeAttributeRepository.php
 │   │   ├── CiDriftRepository.php
 │   │   ├── CiPolicyRepository.php
+│   │   ├── CiSoftwareComponentRepository.php
 │   │   ├── CiTopologyRepository.php
 │   │   ├── CmdbApiKeyRepository.php
 │   │   ├── CmdbExternalConnectorRepository.php
@@ -747,6 +820,14 @@ serviceanker/                       # Repository-Root
 │   │   ├── UserDeputyRepository.php
 │   │   ├── UserQuickLinkRepository.php
 │   │   ├── UserRepository.php
+│   │   ├── VulnerabilityAdvisoryRepository.php
+│   │   ├── VulnerabilityCampaignRepository.php
+│   │   ├── VulnerabilityExceptionRepository.php
+│   │   ├── VulnerabilityExclusionRuleRepository.php
+│   │   ├── VulnerabilityFeedRepository.php
+│   │   ├── VulnerabilityFindingRepository.php
+│   │   ├── VulnerabilityScannerRepository.php
+│   │   ├── VulnerabilitySlaPolicyRepository.php
 │   │   ├── WebhookRepository.php
 │   │   └── WorkflowRepository.php
 │   └── Services/                           # ITIL-Geschäftslogik & Transaktionshoheit (Services)
@@ -847,6 +928,7 @@ serviceanker/                       # Repository-Root
 │       ├── ReportingService.php
 │       ├── RoleService.php
 │       ├── RoutingRuleService.php
+│       ├── SbomImportService.php
 │       ├── ScimProvisioningService.php
 │       ├── ServiceCatalogValidator.php
 │       ├── ServiceCenterService.php
@@ -869,6 +951,42 @@ serviceanker/                       # Repository-Root
 │       ├── UserQuickLinkService.php
 │       ├── UserService.php
 │       ├── UserUiPreferenceService.php
+│       ├── Vulnerability/
+│       │   ├── CertBundRssFeedAdapter.php
+│       │   ├── CisaKevFeedAdapter.php
+│       │   ├── ConfigurableCsvScannerAdapter.php
+│       │   ├── CsafFeedAdapter.php
+│       │   ├── DefenderTvmScannerAdapter.php
+│       │   ├── FirstEpssFeedAdapter.php
+│       │   ├── GenericJsonScannerAdapter.php
+│       │   ├── NvdCveFeedAdapter.php
+│       │   ├── OpenVasScannerAdapter.php
+│       │   ├── OsvFeedAdapter.php
+│       │   ├── QualysVmdrScannerAdapter.php
+│       │   ├── SarifScannerAdapter.php
+│       │   ├── ScannerAdapterFactory.php
+│       │   ├── ScannerAdapterInterface.php
+│       │   ├── TenableScannerAdapter.php
+│       │   ├── VulnerabilityFeedAdapterFactory.php
+│       │   ├── VulnerabilityFeedAdapterInterface.php
+│       │   ├── VulnerabilityHttpClient.php
+│       │   ├── VulnerabilityProductNormalizer.php
+│       │   └── WazuhScannerAdapter.php
+│       ├── VulnerabilityAccessService.php
+│       ├── VulnerabilityAiAssistantService.php
+│       ├── VulnerabilityAssetMatcherService.php
+│       ├── VulnerabilityCorrelationService.php
+│       ├── VulnerabilityExceptionService.php
+│       ├── VulnerabilityExclusionService.php
+│       ├── VulnerabilityFeedSyncService.php
+│       ├── VulnerabilityItsmBridgeService.php
+│       ├── VulnerabilityPdfReportService.php
+│       ├── VulnerabilityReportingService.php
+│       ├── VulnerabilityRiskScoringService.php
+│       ├── VulnerabilityScannerIngestService.php
+│       ├── VulnerabilityService.php
+│       ├── VulnerabilitySlaService.php
+│       ├── VulnerabilityTriageService.php
 │       └── WebhookQueueService.php
 ├── bin/                                    # Wartungs-, Test- & Dokumentationsskripte
 │   ├── generate_db_grants.php
@@ -892,9 +1010,13 @@ serviceanker/                       # Repository-Root
 │   ├── cron_procurement_sla_check.php
 │   ├── cron_sacm_policy_audit.php
 │   ├── cron_sla_check.php
+│   ├── cron_vulnerability_feed_sync.php
+│   ├── cron_vulnerability_scanner_sync.php
+│   ├── cron_vulnerability_sla_check.php
 │   ├── cron_webhook_queue.php
 │   ├── generate_db_grants.php
 │   ├── generate_install_report.php
+│   ├── import_vulnerability_feed_offline.php
 │   ├── ldap_sync.php
 │   ├── migrate.php                         # Führt neue SQL-Migrationen transaktional aus
 │   ├── reset_demo.php
@@ -982,6 +1104,11 @@ serviceanker/                       # Repository-Root
 │   │   ├── 074_add_ticket_collaboration_and_adhoc_approvals.sql
 │   │   ├── 075_harden_approval_authorization_and_override.sql
 │   │   ├── 076_add_center_transfer_notification_mode.sql
+│   │   ├── 077_create_vulnerability_management_core.sql
+│   │   ├── 078_create_vulnerability_feeds_and_watchlists.sql
+│   │   ├── 079_create_vulnerability_scanner_connectors.sql
+│   │   ├── 080_create_vulnerability_campaigns_and_automation.sql
+│   │   ├── 081_create_vulnerability_exclusion_rules.sql
 │   │   ├── mysql/
 │   │   │   ├── 001_init_core_rbac_audit.sql
 │   │   │   ├── 002_create_tickets_and_comments.sql
@@ -1057,7 +1184,12 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── 073_add_user_ui_preferences.sql
 │   │   │   ├── 074_add_ticket_collaboration_and_adhoc_approvals.sql
 │   │   │   ├── 075_harden_approval_authorization_and_override.sql
-│   │   │   └── 076_add_center_transfer_notification_mode.sql
+│   │   │   ├── 076_add_center_transfer_notification_mode.sql
+│   │   │   ├── 077_create_vulnerability_management_core.sql
+│   │   │   ├── 078_create_vulnerability_feeds_and_watchlists.sql
+│   │   │   ├── 079_create_vulnerability_scanner_connectors.sql
+│   │   │   ├── 080_create_vulnerability_campaigns_and_automation.sql
+│   │   │   └── 081_create_vulnerability_exclusion_rules.sql
 │   │   ├── pgsql/
 │   │   │   ├── 001_init_core_rbac_audit.sql
 │   │   │   ├── 002_create_tickets_and_comments.sql
@@ -1133,7 +1265,12 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── 073_add_user_ui_preferences.sql
 │   │   │   ├── 074_add_ticket_collaboration_and_adhoc_approvals.sql
 │   │   │   ├── 075_harden_approval_authorization_and_override.sql
-│   │   │   └── 076_add_center_transfer_notification_mode.sql
+│   │   │   ├── 076_add_center_transfer_notification_mode.sql
+│   │   │   ├── 077_create_vulnerability_management_core.sql
+│   │   │   ├── 078_create_vulnerability_feeds_and_watchlists.sql
+│   │   │   ├── 079_create_vulnerability_scanner_connectors.sql
+│   │   │   ├── 080_create_vulnerability_campaigns_and_automation.sql
+│   │   │   └── 081_create_vulnerability_exclusion_rules.sql
 │   │   └── sqlsrv/
 │   │       ├── 001_init_core_rbac_audit.sql
 │   │       ├── 002_create_tickets_and_comments.sql
@@ -1209,7 +1346,12 @@ serviceanker/                       # Repository-Root
 │   │       ├── 073_add_user_ui_preferences.sql
 │   │       ├── 074_add_ticket_collaboration_and_adhoc_approvals.sql
 │   │       ├── 075_harden_approval_authorization_and_override.sql
-│   │       └── 076_add_center_transfer_notification_mode.sql
+│   │       ├── 076_add_center_transfer_notification_mode.sql
+│   │       ├── 077_create_vulnerability_management_core.sql
+│   │       ├── 078_create_vulnerability_feeds_and_watchlists.sql
+│   │       ├── 079_create_vulnerability_scanner_connectors.sql
+│   │       ├── 080_create_vulnerability_campaigns_and_automation.sql
+│   │       └── 081_create_vulnerability_exclusion_rules.sql
 │   └── seeds/                              # Initiale Stammdaten & Entwicklungs-Testdaten
 │       ├── .gitkeep
 │       ├── DatabaseSeeder.php
@@ -1249,7 +1391,8 @@ serviceanker/                       # Repository-Root
 │   │   │   │   ├── 12_contract_and_license_management.md
 │   │   │   │   ├── 13_app_procurement.md
 │   │   │   │   ├── 14_scim.md
-│   │   │   │   └── 15_self_service_orders.md
+│   │   │   │   ├── 15_self_service_orders.md
+│   │   │   │   └── 16_vulnerability_management.md
 │   │   │   └── user/
 │   │   │       ├── 00_base.md
 │   │   │       ├── 01_ticketing.md
@@ -1266,7 +1409,8 @@ serviceanker/                       # Repository-Root
 │   │   │       ├── 12_contract_and_license_management.md
 │   │   │       ├── 13_app_procurement.md
 │   │   │       ├── 14_scim.md
-│   │   │       └── 15_self_service_orders.md
+│   │   │       ├── 15_self_service_orders.md
+│   │   │       └── 16_vulnerability_management.md
 │   │   ├── PERMISSIONS.md
 │   │   ├── TECHNICAL_DOCUMENTATION.md
 │   │   ├── user_manual/
@@ -1360,6 +1504,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 082-public-vulnerability-feeds-cert-bund-and-triage.md
 │   │   ├── 083-external-vulnerability-scanners-and-lifecycle.md
 │   │   ├── 084-vulnerability-itsm-closed-loop-reporting-and-ai.md
+│   │   ├── 085-advisory-bulk-triage-and-exclusion-governance.md
 │   │   └── _template.md
 │   ├── FolderTree.md                       # Automatisierte Projekt- und Verzeichnisstruktur
 │   ├── gui_guidelines.md                   # GUI Design- & Gestaltungsrichtlinien
@@ -1381,7 +1526,8 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── 12_contract_and_license_management.md
 │   │   │   ├── 13_app_procurement.md
 │   │   │   ├── 14_scim.md
-│   │   │   └── 15_self_service_orders.md
+│   │   │   ├── 15_self_service_orders.md
+│   │   │   └── 16_vulnerability_management.md
 │   │   └── user/
 │   │       ├── 00_base.md
 │   │       ├── 01_ticketing.md
@@ -1398,7 +1544,8 @@ serviceanker/                       # Repository-Root
 │   │       ├── 12_contract_and_license_management.md
 │   │       ├── 13_app_procurement.md
 │   │       ├── 14_scim.md
-│   │       └── 15_self_service_orders.md
+│   │       ├── 15_self_service_orders.md
+│   │       └── 16_vulnerability_management.md
 │   ├── PERMISSIONS.md                      # Detaillierte Referenz aller RBAC-Berechtigungen & Rollen
 │   ├── roadmap.md                          # Produkt-Roadmap & Status geplanter Features
 │   ├── specifications_v3.md                # Historische V3-Basis-Spezifikation
@@ -1434,7 +1581,8 @@ serviceanker/                       # Repository-Root
 │   │   ├── reports.php
 │   │   ├── roles_permissions.php
 │   │   ├── tickets.php
-│   │   └── validation.php
+│   │   ├── validation.php
+│   │   └── vulnerabilities.php
 │   └── en/
 │       ├── admin.php
 │       ├── admin_settings.php
@@ -1459,7 +1607,8 @@ serviceanker/                       # Repository-Root
 │       ├── reports.php
 │       ├── roles_permissions.php
 │       ├── tickets.php
-│       └── validation.php
+│       ├── validation.php
+│       └── vulnerabilities.php
 ├── LICENSE                                 # GNU Affero General Public License v3.0 or later (AGPL-3.0-or-later)
 ├── mkdocs.en.yml
 ├── mkdocs.yml                              # MkDocs-Material-Konfiguration für das Projektportal (serviceanker.org)
@@ -1505,7 +1654,8 @@ serviceanker/                       # Repository-Root
 │   │       │   ├── ticket_actions.js
 │   │       │   ├── ticket_collaboration.js
 │   │       │   ├── topbar.js
-│   │       │   └── user_menu.js
+│   │       │   ├── user_menu.js
+│   │       │   └── vulnerability.js
 │   │       └── ticket-ai-assistant.js
 │   ├── favicon.svg
 │   ├── index.php                           # Front-Controller (Einstiegspunkt für HTTP-Requests)
@@ -1644,6 +1794,12 @@ serviceanker/                       # Repository-Root
 │       ├── TopbarQuickAccessAndGlobalSearchTest.php
 │       ├── UserRoleManagementTest.php
 │       ├── ViewTimezoneFormatTest.php
+│       ├── VulnerabilityBulkTriageAndExclusionsTest.php
+│       ├── VulnerabilityCoreAndGovernanceTest.php
+│       ├── VulnerabilityItsmReportingAndAiTest.php
+│       ├── VulnerabilityPublicFeedsAndTriageTest.php
+│       ├── VulnerabilityScannersAndLifecycleTest.php
+│       ├── VulnerabilityTestHarness.php
 │       └── WebhookEventAutomationTest.php
 ├── THIRD_PARTY_NOTICES.md                  # Drittanbieter-Attribution (SVG-Icons) & Hinweise zu optionalen Komponenten
 ├── VERSION                                 # Zentrale SemVer-Projektversion (Single Source of Truth für App & Dokumentation)
@@ -1706,6 +1862,8 @@ serviceanker/                       # Repository-Root
 │   │   │   └── index.php
 │   │   ├── users.php
 │   │   ├── user_edit.php
+│   │   ├── vulnerabilities/
+│   │   │   └── index.php
 │   │   └── webhooks.php
 │   ├── audit/
 │   │   └── index.php
@@ -1820,11 +1978,22 @@ serviceanker/                       # Repository-Root
 │   │   └── index.php
 │   ├── status/
 │   │   └── index.php
-│   └── tickets/
-│       ├── create_incident.php
-│       ├── create_request.php
+│   ├── tickets/
+│   │   ├── create_incident.php
+│   │   ├── create_request.php
+│   │   ├── index.php
+│   │   └── show.php
+│   └── vulnerabilities/
+│       ├── advisory_show.php
+│       ├── campaigns.php
+│       ├── campaign_show.php
+│       ├── exceptions.php
+│       ├── imports.php
 │       ├── index.php
-│       └── show.php
+│       ├── reports.php
+│       ├── shadow_it.php
+│       ├── show.php
+│       └── triage.php
 └── website/                                # Projekt-Website & GitHub-Pages-Quellen (DE/EN-Landingpage, Impressum, Datenschutz)
     ├── assets/
     │   ├── extra.css
