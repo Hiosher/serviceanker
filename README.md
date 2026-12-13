@@ -11,12 +11,12 @@
 [![Languages](https://img.shields.io/badge/Languages-DE%20%7C%20EN-0ea5e9.svg)](README.en.md)
 [![Documentation & Security CI](https://github.com/Hiosher/serviceanker/actions/workflows/documentation-check.yml/badge.svg)](.github/workflows/documentation-check.yml)
 
-**Sicheres, modulares Enterprise-ITSM-, CMDB-, IRM- & IT-Governance-System nach ITIL v4 – komplett ohne externe Framework-Abhängigkeiten.**
+**Sicheres, modulares Enterprise-ITSM-, CMDB-, IRM-, Schwachstellenmanagement- & IT-Governance-System nach ITIL v4 – komplett ohne externe Framework-Abhängigkeiten.**
 
 * **Projekt-Website & Online-Dokumentation:** [https://serviceanker.org](https://serviceanker.org) *(Deutsch)* · [https://serviceanker.org/en/](https://serviceanker.org/en/) *(English)*
 * **Öffentliche Live-Demo:** [https://demo.serviceanker.org](https://demo.serviceanker.org) *(1-Klick-Rollen-Login für alle 6 ITIL-Rollen, DE/EN-Sprachumschaltung, täglicher automatischer Reset um 03:00 Uhr)*
 
-> **Overview (English):** ServiceAnker is a self-hosted, zero-dependency PHP 8.2+ (Docker PHP 8.4) ITSM, CMDB, Identity & Rights Management (IRM), Software Asset Management (SAM), and Application Procurement platform designed around ITIL v4, GDPR/DSGVO, BSI IT-Grundschutz, and audit-proof governance. It supports MySQL/MariaDB, PostgreSQL, and Microsoft SQL Server out of one portable codebase, ships with full **German (`de`) and English (`en`)** localization across UI, emails, exports, AI assistants, and manuals ([English README](README.en.md) · [English Docs](https://serviceanker.org/en/)), uses zero Composer/npm/CDN dependencies, and is released as Free Software under the **GNU AGPL-3.0-or-later**.
+> **Overview (English):** ServiceAnker is a self-hosted, zero-dependency PHP 8.2+ (Docker PHP 8.4) ITSM, CMDB, Identity & Rights Management (IRM), Vulnerability Management, Software Asset Management (SAM), and Application Procurement platform designed around ITIL v4, GDPR/DSGVO, BSI IT-Grundschutz, NIS2, and audit-proof governance. It supports MySQL/MariaDB, PostgreSQL, and Microsoft SQL Server out of one portable codebase, ships with full **German (`de`) and English (`en`)** localization across UI, emails, exports, AI assistants, and manuals ([English README](README.en.md) · [English Docs](https://serviceanker.org/en/)), uses zero Composer/npm/CDN dependencies, and is released as Free Software under the **GNU AGPL-3.0-or-later**.
 
 ---
 
@@ -41,7 +41,8 @@ Alle Funktionsbereiche sind modular über Feature-Toggles (Admin-UI oder `.env`)
 | :--- | :--- |
 | **Service Desk & Ticketing** | Strikte Trennung Störung (Incident) vs. Serviceanfrage, dynamischer Service-Katalog, Self-Service-Aufträge, Netto-SLA (Geschäftszeiten & Feiertage), Sub-Tasks, Textbausteine/Makros, Echtzeit-Kollisionsschutz, Service-Center-Mandantentrennung inkl. Vertraulichkeitssperren |
 | **Change, Problem & Major Incident** | Mehrstufige CAB-Genehmigungen, Risikomatrix, Change-Kalender, Root Cause Analysis (RCA), Known Error Database (KEDB), Major-Incident-War-Room & Statusseite mit Wartungsfenstern |
-| **CMDB, SACM & Verträge (SAM)** | Dynamische CI-Typ-Vorlagen, Topologie-Visualisierung, QR-/Barcode-Etiketten, Discovery-API, SACM-Drift-Audits, bidirektionaler i-doit-Connector, IT-Vertragsmanagement (90/60/30-Tage-Fristen), Lizenzpools & DIN-66399-Ausmusterung |
+| **CMDB, SACM & Verträge (SAM)** | Dynamische CI-Typ-Vorlagen, Topologie-Visualisierung, QR-/Barcode-Etiketten, Discovery-API, SBOM-Software-Inventar (CycloneDX/SPDX), SACM-Drift-Audits, bidirektionaler i-doit-Connector, IT-Vertragsmanagement (90/60/30-Tage-Fristen), Lizenzpools & DIN-66399-Ausmusterung |
+| **Schwachstellenmanagement (Vulnerability Management)** | Öffentliche Feeds (CERT-Bund/BSI WID CSAF 2.0 & RSS, CISA KEV, NVD 2.0, FIRST EPSS, OSV.dev inkl. Proxy & Air-Gap-Import), 8 externe Scanner-Adapter (OpenVAS, Tenable, Defender TVM, Qualys, Wazuh, SARIF, CSV, JSON via Push-API/Pull/Upload), CMDB-/SBOM-/SAM-/Watchlist-Korrelation & periodische Rekorrelation, Hersteller-/Produkt-Bulk-Triage, geprüfte Ausschlussregeln, Shadow-IT-Warteschlange, Kontext-Risiko-Scoring, Remediation-SLAs, 4AP-Risikoakzeptanzen, Closed-Loop-ITSM (Changes/Incidents/Patch-Kampagnen), Risiko-Trends, ISO-32000-1 Compliance-PDF sowie OpenVEX & CSAF-2.0-VEX-Export |
 | **Identity & Rights Management (IRM)** | Organigramm, Stellenprofile, Soll-/Ist-Abgleich (Delta- & Wildwuchs-Erkennung), Berechtigungs-Lifecycle, Rezertifizierung & SCIM 2.0 |
 | **Anwendungsbeschaffung & Governance** | Flexibler DAG-Blueprint-Designer, parallele/bedingte Fachprüf-Gates (ISB, DSB, Personalrat, IT), QS-Testprotokolle, Hersteller-E-Mail-Kommunikation, 1-Klick Go-Live Transition & Zero-Dependency Native PDF-Dossier (ISO 32000-1) mit SHA-256-Siegel |
 | **Wissen, Kommunikation & On-Premise KI** | Wissensdatenbank mit Ticket-Deflection, Multi-Postfach-IMAP/MS-Graph-Ingest, asynchrone SMTP-Queue, Webhooks, CSAT-Umfragen & optionale On-Premise-LLM-Assistenz (Ollama-First, Human-in-the-Loop) |
@@ -64,7 +65,7 @@ Alle Funktionsbereiche sind modular über Feature-Toggles (Admin-UI oder `.env`)
 Alle Handbücher sind direkt durchsuchbar online unter **[serviceanker.org](https://serviceanker.org)** *(Deutsch)* und **[serviceanker.org/en/](https://serviceanker.org/en/)** *(English)* sowie als Markdown-Dateien im Repository verfügbar:
 
 - **Technische Gesamtdokumentation:** Architektur, Datenmodelle, Services, Migrationen, CLI-Worker und Umgebungsvariablen – [`docs/TECHNICAL_DOCUMENTATION.md`](docs/TECHNICAL_DOCUMENTATION.md) · [`docs/en/TECHNICAL_DOCUMENTATION.md`](docs/en/TECHNICAL_DOCUMENTATION.md)
-- **Administrator-Handbuch:** Einrichtung, RBAC, Module, Mail, CMDB, IRM, Beschaffung und Wartung – [`docs/ADMIN_MANUAL.md`](docs/ADMIN_MANUAL.md) · [`docs/en/ADMIN_MANUAL.md`](docs/en/ADMIN_MANUAL.md)
+- **Administrator-Handbuch:** Einrichtung, RBAC, Module, Mail, CMDB, IRM, Schwachstellenmanagement, Beschaffung und Wartung – [`docs/ADMIN_MANUAL.md`](docs/ADMIN_MANUAL.md) · [`docs/en/ADMIN_MANUAL.md`](docs/en/ADMIN_MANUAL.md)
 - **Benutzer-Handbuch:** Leitfäden für Endanwender, Bearbeiter, Genehmigende und Revisoren – [`docs/USER_MANUAL.md`](docs/USER_MANUAL.md) · [`docs/en/USER_MANUAL.md`](docs/en/USER_MANUAL.md)
 - **Berechtigungsreferenz (RBAC):** Vollständige Rollen- und Permission-Matrix – [`docs/PERMISSIONS.md`](docs/PERMISSIONS.md) · [`docs/en/PERMISSIONS.md`](docs/en/PERMISSIONS.md)
 - **Produktionshärtung & Security Policy:** Härtungsleitfaden (Docker, Apache, Nginx, IIS, RDBMS, TLS, CSP) und Responsible Disclosure – [`docs/hardening.md`](docs/hardening.md) · [`docs/en/hardening.md`](docs/en/hardening.md) & [`SECURITY.md`](SECURITY.md)
@@ -173,7 +174,7 @@ Beiträge aus der Community sind herzlich willkommen! Details zum Ablauf, zum ve
 # Git-Pre-Commit-Hook aktivieren (verhindert unsynchronisierte Commits)
 git config core.hooksPath .githooks
 
-# Alle 13 Dokumentations-, GUI-, i18n- und Security-Prüfungen ausführen
+# Alle 14 Dokumentations-, GUI-, i18n- und Security-Prüfungen ausführen
 php bin/verify_docs.php
 
 # Gesamte Unit- & Security-Testsuite ausführen

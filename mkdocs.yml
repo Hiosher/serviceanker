@@ -1,8 +1,8 @@
 site_name: ServiceAnker
 site_url: https://serviceanker.org/
 site_description: >-
-  Freie Enterprise-ITSM-, CMDB-, IRM-, SAM- & IT-Governance-Plattform nach ITIL v4 –
-  Zero-Dependency PHP, Multi-DBMS, DSGVO- & BSI-konform unter GNU AGPL-3.0-or-later.
+  Freie Enterprise-ITSM-, CMDB-, IRM-, Schwachstellenmanagement-, SAM- & IT-Governance-Plattform nach ITIL v4 –
+  Zero-Dependency PHP, Multi-DBMS, DSGVO-, NIS2- & BSI-konform unter GNU AGPL-3.0-or-later.
 repo_name: Hiosher/serviceanker
 repo_url: https://github.com/Hiosher/serviceanker
 copyright: >-

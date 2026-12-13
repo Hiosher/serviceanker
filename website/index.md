@@ -1,6 +1,6 @@
 ---
-title: ServiceAnker – Enterprise ITSM, CMDB, IRM & IT-Governance
-description: Freie, modulare Enterprise-ITSM-, CMDB-, IRM-, SAM- & IT-Governance-Plattform nach ITIL v4 – komplett ohne externe Framework-Abhängigkeiten unter GNU AGPL-3.0-or-later.
+title: ServiceAnker – Enterprise ITSM, CMDB, IRM, Schwachstellenmanagement & IT-Governance
+description: Freie, modulare Enterprise-ITSM-, CMDB-, IRM-, Schwachstellenmanagement-, SAM- & IT-Governance-Plattform nach ITIL v4 – komplett ohne externe Framework-Abhängigkeiten unter GNU AGPL-3.0-or-later.
 hide:
   - navigation
   - toc
@@ -13,12 +13,13 @@ hide:
     <span class="sa-pill">PHP 8.2+ &middot; Docker PHP 8.4</span>
     <span class="sa-pill">MySQL &middot; PostgreSQL &middot; MS SQL</span>
     <span class="sa-pill">Mehrsprachig (DE &amp; EN)</span>
-    <span class="sa-pill">DSGVO &amp; BSI IT-Grundschutz</span>
+    <span class="sa-pill">DSGVO, NIS2 &amp; BSI IT-Grundschutz</span>
   </div>
   <h1>ServiceAnker</h1>
   <p>
     Die sichere, modulare Open-Source-Plattform für <strong>IT-Service-Management (ITSM)</strong>,
-    <strong>CMDB &amp; SACM</strong>, <strong>Identity &amp; Rights Management (IRM)</strong>,
+    <strong>CMDB &amp; SACM</strong>, <strong>Schwachstellenmanagement</strong>,
+    <strong>Identity &amp; Rights Management (IRM)</strong>,
     <strong>Vertrags- &amp; Lizenzmanagement (SAM)</strong> und <strong>Anwendungsbeschaffung</strong>
     nach ITIL v4 – komplett ohne externe Framework-, Composer-, npm- oder CDN-Abhängigkeiten.
   </p>
@@ -53,7 +54,11 @@ Alle Fachbereiche lassen sich einzeln über Feature-Toggles (Admin-Oberfläche m
   </div>
   <div class="sa-card">
     <h3>CMDB, SACM &amp; Verträge (SAM)</h3>
-    <p>Dynamische CI-Typ-Vorlagen, interaktive Topologie- &amp; Blast-Radius-Analyse, QR-/Barcode-Etiketten, Discovery-API, Konfigurations-Baselines &amp; Drift-Audits, bidirektionaler i-doit-Connector, IT-Verträge (90/60/30-Tage-Fristen), Lizenzpools und DIN-66399-Ausmusterung.</p>
+    <p>Dynamische CI-Typ-Vorlagen, interaktive Topologie- &amp; Blast-Radius-Analyse, QR-/Barcode-Etiketten, Discovery-API, SBOM-Software-Inventar (CycloneDX/SPDX), Konfigurations-Baselines &amp; Drift-Audits, bidirektionaler i-doit-Connector, IT-Verträge (90/60/30-Tage-Fristen), Lizenzpools und DIN-66399-Ausmusterung.</p>
+  </div>
+  <div class="sa-card">
+    <h3>Schwachstellenmanagement</h3>
+    <p>Öffentliche Feeds (CERT-Bund/BSI WID CSAF 2.0 &amp; RSS, CISA KEV, NVD 2.0, FIRST EPSS, OSV.dev inkl. Air-Gap-Import), 8 externe Scanner-Adapter (OpenVAS, Tenable, Defender TVM, Qualys, Wazuh, SARIF, CSV, JSON), CMDB-/SBOM-/Watchlist-Korrelation &amp; Rekorrelation, Hersteller-/Produkt-Bulk-Triage, geprüfte Ausschlussregeln, Shadow-IT-Queue, Kontext-Risiko-Scoring, Remediation-SLAs, 4AP-Ausnahmen, Closed-Loop-ITSM sowie ISO-PDF &amp; OpenVEX-/CSAF-VEX-Exporte.</p>
   </div>
   <div class="sa-card">
     <h3>Identity &amp; Rights Management (IRM)</h3>
@@ -124,8 +129,8 @@ Alle Details zu Systemvoraussetzungen, Reverse-Proxy-Konfiguration, Datenbank-Re
 
 | Bereich | Inhalt | Einstieg |
 | :--- | :--- | :--- |
-| **Benutzer- & Rollen-Handbücher** | Leitfäden für Melder, Bearbeiter, Genehmiger, Revisoren & alle 15 Module | [Benutzer-Handbuch öffnen](handbuch/benutzer/USER_MANUAL.md) |
-| **Administrator-Handbuch** | Einrichtung, RBAC, Module, Mail, CMDB, IRM, Beschaffung & Wartung | [Admin-Handbuch öffnen](handbuch/admin/ADMIN_MANUAL.md) |
+| **Benutzer- & Rollen-Handbücher** | Leitfäden für Melder, Bearbeiter, Genehmiger, Revisoren & alle 16 Module | [Benutzer-Handbuch öffnen](handbuch/benutzer/USER_MANUAL.md) |
+| **Administrator-Handbuch** | Einrichtung, RBAC, Module, Mail, CMDB, Schwachstellenmanagement, IRM, Beschaffung & Wartung | [Admin-Handbuch öffnen](handbuch/admin/ADMIN_MANUAL.md) |
 | **Technik, RBAC & Härtung** | Architektur, Services, Migrationen, Berechtigungsmatrix & Hardening | [Technik & Betrieb öffnen](technik/TECHNICAL_DOCUMENTATION.md) |
 | **Mitwirken & Lizenz** | Contributing (DCO), Security Policy, Changelog & GNU AGPL-3.0 | [Projekt & Rechtliches öffnen](projekt/CONTRIBUTING.md) |
 

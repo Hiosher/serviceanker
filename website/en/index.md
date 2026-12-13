@@ -1,6 +1,6 @@
 ---
-title: ServiceAnker – Open-Source Enterprise ITSM, CMDB, IRM & IT Governance
-description: Self-hosted, zero-dependency PHP 8.2+ ITSM, CMDB, IRM, SAM and Application Procurement platform under GNU AGPL-3.0-or-later.
+title: ServiceAnker – Open-Source Enterprise ITSM, CMDB, IRM, Vulnerability Management & IT Governance
+description: Self-hosted, zero-dependency PHP 8.2+ ITSM, CMDB, IRM, Vulnerability Management, SAM and Application Procurement platform under GNU AGPL-3.0-or-later.
 hide:
   - navigation
   - toc
@@ -13,14 +13,14 @@ hide:
     <span class="sa-pill">PHP 8.2+ &middot; Docker PHP 8.4</span>
     <span class="sa-pill">MySQL &middot; PostgreSQL &middot; MS SQL</span>
     <span class="sa-pill">Multilingual (DE &amp; EN)</span>
-    <span class="sa-pill">GDPR / BSI Compliant</span>
+    <span class="sa-pill">GDPR, NIS2 &amp; BSI Compliant</span>
   </div>
   <h1>ServiceAnker</h1>
   <p>
     A secure, modular, self-hosted <strong>Enterprise ITSM</strong>, <strong>CMDB &amp; SACM</strong>,
-    <strong>Identity &amp; Rights Management (IRM)</strong>, <strong>Contract &amp; License Management (SAM)</strong>,
-    and <strong>Application Procurement</strong> platform aligned with ITIL v4 — engineered in pure PHP 8.2+
-    with zero Composer, npm, or external CDN dependencies.
+    <strong>Vulnerability Management</strong>, <strong>Identity &amp; Rights Management (IRM)</strong>,
+    <strong>Contract &amp; License Management (SAM)</strong>, and <strong>Application Procurement</strong> platform
+    aligned with ITIL v4 — engineered in pure PHP 8.2+ with zero Composer, npm, or external CDN dependencies.
   </p>
   <div class="sa-hero-actions">
     <a class="sa-btn sa-btn-primary" href="https://demo.serviceanker.org" target="_blank" rel="noopener noreferrer">
@@ -53,7 +53,11 @@ Every functional domain can be enabled or disabled individually via feature togg
   </div>
   <div class="sa-card">
     <h3>CMDB, SACM &amp; SAM</h3>
-    <p>Dynamic CI type templates, interactive topology &amp; blast-radius visualization, printable QR/barcode labels, Discovery REST API, configuration baselines &amp; drift audits, bidirectional i-doit connector, IT contracts (90/60/30-day alerts), software license pools, and DIN-66399 disposal records.</p>
+    <p>Dynamic CI type templates, interactive topology &amp; blast-radius visualization, printable QR/barcode labels, Discovery REST API, SBOM software inventory (CycloneDX/SPDX), configuration baselines &amp; drift audits, bidirectional i-doit connector, IT contracts (90/60/30-day alerts), software license pools, and DIN-66399 disposal records.</p>
+  </div>
+  <div class="sa-card">
+    <h3>Vulnerability Management</h3>
+    <p>Public feeds (CERT-Bund/BSI WID CSAF 2.0 &amp; RSS, CISA KEV, NVD 2.0, FIRST EPSS, OSV.dev incl. air-gap offline bundles), 8 external scanner adapters (OpenVAS, Tenable, Defender TVM, Qualys, Wazuh, SARIF, CSV, JSON), CMDB/SBOM/watchlist correlation &amp; recorrelation, vendor/product bulk triage, time-bound exclusion rules, shadow-IT queue, context risk scoring, remediation SLAs, 4-eyes exceptions, closed-loop ITSM, compliance PDF, and OpenVEX/CSAF VEX exports.</p>
   </div>
   <div class="sa-card">
     <h3>Identity &amp; Rights Management (IRM)</h3>
@@ -124,8 +128,8 @@ All details on system requirements, reverse-proxy setup, least-privilege databas
 
 | Section | Content | Entry Point |
 | :--- | :--- | :--- |
-| **User & Role Manuals** | Guides for requesters, agents, approvers, auditors & all 15 modules | [Open User Manual](manual/user/USER_MANUAL.md) |
-| **Administrator Manual** | Setup, RBAC, modules, email, CMDB, IRM, procurement & maintenance | [Open Admin Manual](manual/admin/ADMIN_MANUAL.md) |
+| **User & Role Manuals** | Guides for requesters, agents, approvers, auditors & all 16 modules | [Open User Manual](manual/user/USER_MANUAL.md) |
+| **Administrator Manual** | Setup, RBAC, modules, email, CMDB, vulnerability management, IRM, procurement & maintenance | [Open Admin Manual](manual/admin/ADMIN_MANUAL.md) |
 | **Architecture, RBAC & Hardening** | Architecture, services, migrations, permission matrix & hardening | [Open Technical Docs](architecture/TECHNICAL_DOCUMENTATION.md) |
 | **Contributing & License** | Contributing (DCO & Translation-as-Code), Security Policy & GNU AGPL-3.0 | [Open License & Legal](project/LICENSE.md) |
 

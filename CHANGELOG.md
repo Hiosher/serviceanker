@@ -8,6 +8,12 @@ Das Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1
 
 ## [Unreleased]
 
+- Noch keine unveröffentlichten Änderungen.
+
+---
+
+## [1.3.0] – 2026-12-13
+
 ### Hinzugefügt
 - **Schwachstellen-Benachrichtigungen (DE/EN-Vorlagen & Hybrid-Versand), Finding-Bulk-Aktionen & 1-Klick-CI-Nachzug (`F-087`):**
   - **7 bearbeitbare DE/EN-System-E-Mail-Vorlagen & Hybrid-Versand (`SystemEmailTemplate`, `VulnerabilityNotificationService`, `lang/{de,en}/{emails,enums}.php`):** Alle sieben Schwachstellen-Events (`VULNERABILITY_CRITICAL_DETECTED`, `VULNERABILITY_SLA_WARNING`, `VULNERABILITY_SLA_BREACHED`, `VULNERABILITY_EXCEPTION_REQUESTED`, `VULNERABILITY_EXCEPTION_DECIDED`, `VULNERABILITY_EXCEPTION_EXPIRING`, `VULNERABILITY_REGRESSION_REOPENED`) sind nun global sowie je Service-Center unter `/admin/mail?tab=templates` editierbar. Sofort-Einzelmails bei 4AP-Ausnahmeanträgen (mit striktem Antragsteller-Ausschluss), 4AP-Entscheidungen und manuell erfassten kritischen/KEV-Findings sowie konsolidierte Sammel-Mails je Service-Center & Lauf für Scanner-Batches, SLA-Warnungen/-Brüche, 14-Tage-Fristen (Risikoakzeptanzen & Ausschlussregeln) und Bestands-Rekorrelationen unter strikter Isolation vertraulicher Security-Service-Center und Beachtung von `NotificationPreferenceService` & `users.locale`.
@@ -54,6 +60,7 @@ Das Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1
   - `ServiceCenterController::update()` bewahrt beim Bearbeiten eines Service-Centers nun den bestehenden `is_active`-Status (außer Betrieb genommene Center werden nicht mehr versehentlich reaktiviert), `defaultSlaProfileId` sowie bestehende Legacy-`contact_email`-Werte.
 
 ### Geändert & Gehärtet
+- **Projekt-READMEs & zweisprachiges Projektportal (`README.md`, `README.en.md`, `website/index.md`, `website/en/index.md`, `mkdocs.yml`, `mkdocs.en.yml`):** Das neue Modul **Schwachstellenmanagement (Vulnerability Management)** sowie SBOM-Inventar, NIS2-/BSI-Compliance und die aktualisierte Modul- & Prüfungsanzahl (16 Fachmodule, 14 CI-Dokumentationsprüfungen) wurden vollständig in beide README-Dateien sowie auf den deutsch- und englischsprachigen Landingpages von `serviceanker.org` aufgenommen.
 - **Modul-Integrationshärtung & Bidirektionale Verknüpfungen zwischen Schwachstellenmanagement, CMDB und Change Management (`F-090`):**
   - **Automatische Risiko-/SLA-Neuberechnung & CI-Lebenszyklus-Rekorrelation (`SbomImportService`, `CmdbService`, `CmdbController`):** Änderungen an Schutzbedarf (`security_criticality`) oder Netzexposition (`network_exposure`) unter `/cmdb/{id}` berechnen nun unmittelbar nach Commit alle aktiven Findings des CIs via `VulnerabilityService::recalculateFindingsForCi()` neu (Risiko-Score, Risikostufe, SLA-Frist & Audit-Trail). Ebenso lösen manuelle CI-Anlagen, -Aktualisierungen und -Statusänderungen (`CmdbService::createCiWithRecorrelation()`, `updateCiWithRecorrelation()`, `updateCiStatusWithRecorrelation()`) bei aktivem `VULNERABILITY_MANAGEMENT` sofort eine gezielte 1-CI-Rekorrelation inkl. Stale-Pending-Bereinigung (z. B. bei `decommissioned`) und Flash-Feedback aus.
   - **Delegation an `ChangeManagementService` & Closed-Loop-Toggle-Schutz (`VulnerabilityItsmBridgeService`, `ChangeManagementService`):** `VulnerabilityItsmBridgeService::createChangeForFindings()` delegiert nun innerhalb derselben Transaktion an `ChangeManagementService::createChange(new CreateChangeRequestDto(..., saveAsDraft: true))` (inkl. automatischem Wechsel auf `ChangeTargetType::DEPLOYMENT_TYPE` bei fehlenden CIs oder deaktivierter CMDB); `onChangeCompleted()` und `SbomImportService::triggerCiRecorrelation()` brechen bei deaktiviertem `VULNERABILITY_MANAGEMENT` per Early-Return ab.

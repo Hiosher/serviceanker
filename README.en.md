@@ -11,7 +11,7 @@
 [![Languages](https://img.shields.io/badge/Languages-DE%20%7C%20EN-0ea5e9.svg)](README.md)
 [![Documentation & Security CI](https://github.com/Hiosher/serviceanker/actions/workflows/documentation-check.yml/badge.svg)](.github/workflows/documentation-check.yml)
 
-**Secure, modular Enterprise ITSM, CMDB, IRM & IT Governance platform aligned with ITIL v4 — engineered in pure PHP with zero external framework dependencies.**
+**Secure, modular Enterprise ITSM, CMDB, IRM, Vulnerability Management & IT Governance platform aligned with ITIL v4 — engineered in pure PHP with zero external framework dependencies.**
 
 * **Project Website & Online Documentation:** [https://serviceanker.org/en/](https://serviceanker.org/en/) *(searchable English manuals, architecture & quickstart)* · [https://serviceanker.org](https://serviceanker.org) *(German)*
 * **Public Live Demo:** [https://demo.serviceanker.org](https://demo.serviceanker.org) *(1-click role login for all 6 ITIL standard roles, live DE/EN language switcher, daily automatic reset at 03:00 CET)*
@@ -39,7 +39,8 @@ Every functional domain can be enabled or disabled individually via feature togg
 | :--- | :--- |
 | **Service Desk & Ticketing** | Strict Incident vs. Service Request separation, dynamic Service Catalog, Self-Service Orders, business-hour Net SLA engine with regional holidays, Sub-Tasks, Canned Responses & 1-Click Macros, real-time collision detection, multi-tenant Service Centers with confidentiality isolation |
 | **Change, Problem & Major Incident** | Multi-stage CAB approvals, risk matrix, Change Calendar, Root Cause Analysis (RCA / 5-Why), Known Error Database (KEDB), Major Incident War Room, and public Status Page with maintenance windows |
-| **CMDB, SACM & Contracts (SAM)** | Dynamic CI type templates, interactive topology & blast-radius visualization, printable QR/barcode labels, Discovery REST API, SACM configuration baselines & drift audits, bidirectional i-doit connector, IT contract lifecycle (90/60/30-day alerts), software license pools, and DIN-66399 disposal records |
+| **CMDB, SACM & Contracts (SAM)** | Dynamic CI type templates, interactive topology & blast-radius visualization, printable QR/barcode labels, Discovery REST API, SBOM software inventory (CycloneDX/SPDX), SACM configuration baselines & drift audits, bidirectional i-doit connector, IT contract lifecycle (90/60/30-day alerts), software license pools, and DIN-66399 disposal records |
+| **Vulnerability Management** | Public feeds (CERT-Bund/BSI WID CSAF 2.0 & RSS, CISA KEV, NVD 2.0, FIRST EPSS, OSV.dev with corporate proxy & air-gap offline bundles), 8 external scanner adapters (OpenVAS, Tenable, Defender TVM, Qualys, Wazuh, SARIF, CSV, JSON via push API/pull/dry-run upload), automated CMDB/SBOM/SAM/watchlist correlation & periodic recorrelation, vendor/product bulk triage, time-bound exclusion rules, shadow-IT triage queue, context-aware risk scoring, remediation SLAs, 4-eyes risk acceptances, closed-loop ITSM (Changes, Incidents & patch campaigns), multi-tenant risk trends, ISO 32000-1 compliance PDF, and OpenVEX / CSAF 2.0 VEX exports |
 | **Identity & Rights Management (IRM)** | Org chart, job positions, application target permission blueprints, target-vs-actual reconciliation (delta & privilege-creep detection), access lifecycle workflows, recertification campaigns, LDAP provisioning, and SCIM 2.0 API |
 | **Application Procurement & Governance** | Visual DAG blueprint designer with parallel and conditional review gates (InfoSec, Data Protection, Works Council, IT), QA test protocols, vendor email communication, 1-click go-live transition, and zero-dependency native PDF compliance dossier (ISO 32000-1) with SHA-256 seal |
 | **Knowledge, Email & On-Premise AI** | Knowledge Base with live ticket deflection, multi-mailbox ingest (IMAP & MS Graph), asynchronous SMTP queue with multilingual templates, webhooks, CSAT surveys, and optional on-premise LLM assistants (Ollama-first, human-in-the-loop) |
@@ -63,7 +64,7 @@ Every functional domain can be enabled or disabled individually via feature togg
 All manuals are searchable online at **[serviceanker.org/en/](https://serviceanker.org/en/)** *(English)* and **[serviceanker.org](https://serviceanker.org)** *(German)* as well as directly inside the repository:
 
 - **Technical Documentation:** Architecture, data models, services, migrations, CLI workers, and environment variables — [`docs/en/TECHNICAL_DOCUMENTATION.md`](docs/en/TECHNICAL_DOCUMENTATION.md)
-- **Administrator Manual:** Setup, RBAC, module configuration, email, CMDB, IRM, procurement, and maintenance — [`docs/en/ADMIN_MANUAL.md`](docs/en/ADMIN_MANUAL.md)
+- **Administrator Manual:** Setup, RBAC, module configuration, email, CMDB, IRM, vulnerability management, procurement, and maintenance — [`docs/en/ADMIN_MANUAL.md`](docs/en/ADMIN_MANUAL.md)
 - **User Manual:** Guides for Requesters, Agents, Approvers/CAB, ITIL Specialists, and Auditors — [`docs/en/USER_MANUAL.md`](docs/en/USER_MANUAL.md)
 - **RBAC Permissions Reference:** Complete role and permission matrix — [`docs/en/PERMISSIONS.md`](docs/en/PERMISSIONS.md)
 - **Production Hardening & Security Policy:** Hardening guide (Docker, Apache, Nginx, IIS, RDBMS, TLS, CSP) and Responsible Disclosure — [`docs/en/hardening.md`](docs/en/hardening.md) & [`SECURITY.md`](SECURITY.md)
@@ -172,7 +173,7 @@ Community contributions — including new language packs under `lang/{locale}/` 
 # Enable the Git pre-commit hook (prevents out-of-sync commits)
 git config core.hooksPath .githooks
 
-# Run all 13 documentation, GUI, i18n, and security verification checks
+# Run all 14 documentation, GUI, i18n, and security verification checks
 php bin/verify_docs.php
 
 # Run the complete unit & security test suite
