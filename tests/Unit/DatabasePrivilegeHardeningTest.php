@@ -609,6 +609,9 @@ final class DatabasePrivilegeHardeningTest
         $this->assertStringContains('http://127.0.0.1:8080/login', $deployPs1, 'deploy.ps1 muss die Erreichbarkeit von /login im App-Container prüfen.');
         $this->assertStringContains('Get-InitialAdminPasswords', $deployPs1, 'deploy.ps1 muss bei Erstinstallation generierte Admin-Einmalpasswörter auslesen können.');
         $this->assertStringContains('[Console]::IsOutputRedirected', $deployPs1, 'deploy.ps1 darf Einmalpasswörter nur im interaktiven Terminal außerhalb von CI ausgeben.');
+        $this->assertTrue(str_starts_with($deployPs1, "\xEF\xBB\xBF"), 'deploy.ps1 muss mit UTF-8-BOM beginnen, damit Windows PowerShell 5.1 Umlaute und Sonderzeichen korrekt dekodiert.');
+        $this->assertFalse((bool) preg_match('/[\x{2013}\x{2014}\x{2018}\x{2019}\x{201C}\x{201D}\x{201E}]/u', $deployPs1), 'deploy.ps1 darf keine typografischen Gedankenstriche oder Anführungszeichen enthalten (ParserError-Risiko in Windows PowerShell 5.1).');
+        $this->assertStringContains('System.Text.UTF8Encoding($false)', $deployPs1, 'deploy.ps1 muss .env als UTF-8 ohne BOM schreiben.');
 
         // cli/migrate.php: synchronisiert Revisor-SELECT auf audit_logs und behandelt FLUSH PRIVILEGES Best-Effort
         $this->assertStringContains('DB_AUDIT_READONLY_USERNAME', $migratePhp, 'cli/migrate.php muss Revisor-SELECT-Grants auf audit_logs mit synchronisieren.');

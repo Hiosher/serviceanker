@@ -141,6 +141,10 @@ final class BareMetalSetupServiceTest
         foreach ($written as $name => $path) {
             $this->assertTrue(file_exists($path), "Datei existiert: {$name}");
             $this->assertTrue(filesize($path) > 50, "Datei hat Inhalt: {$name}");
+            if (str_ends_with($name, '.ps1')) {
+                $rawPs1 = (string) file_get_contents($path);
+                $this->assertTrue(str_starts_with($rawPs1, "\xEF\xBB\xBF"), "PowerShell-Datei startet mit UTF-8-BOM für Windows PowerShell 5.1: {$name}");
+            }
         }
     }
 
@@ -299,11 +303,13 @@ final class BareMetalSetupServiceTest
         $this->assertStringContains('icacls.exe', $files->iisProvisioningScript, 'NTFS icacls Härtung im PS1');
         $this->assertStringContains('IIS AppPool\ServiceAnkerProd', $files->iisProvisioningScript, 'AppPoolIdentity ACL im PS1');
         $this->assertStringContains('A1B2C3D4E5F60718293A4B5C6D7E8F9012345678', $files->iisProvisioningScript, 'TLS Thumbprint im PS1');
+        $this->assertFalse((bool) preg_match('/[\x{2013}\x{2014}\x{2018}\x{2019}\x{201C}\x{201D}\x{201E}]/u', $files->iisProvisioningScript), 'IIS-PS1 enthält keine PowerShell-5.1-gefährlichen typografischen Striche/Anführungszeichen');
 
         // 3. Windows Task Scheduler Worker-Skript prüfen
         $this->assertStringContains('ServiceAnker-Worker-Cycle', $files->windowsWorkerTaskScript, 'Worker-Cycle Task im PS1');
         $this->assertStringContains('ServiceAnker-GDPR-Cleanup', $files->windowsWorkerTaskScript, 'GDPR-Cleanup Task im PS1');
         $this->assertStringContains('run-all', $files->windowsWorkerTaskScript, 'worker.php run-all im PS1');
+        $this->assertFalse((bool) preg_match('/[\x{2013}\x{2014}\x{2018}\x{2019}\x{201C}\x{201D}\x{201E}]/u', $files->windowsWorkerTaskScript), 'Task-Scheduler-PS1 enthält keine PowerShell-5.1-gefährlichen typografischen Striche/Anführungszeichen');
 
         // 4. Windows PHP-INI-Härtungsprofil prüfen
         $this->assertStringContains('cgi.force_redirect = 0', $files->phpWindowsIni, 'cgi.force_redirect=0 in Windows INI');

@@ -8,7 +8,8 @@ Das Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1
 
 ## [Unreleased]
 
-- Noch keine unveröffentlichten Änderungen.
+### Behoben
+- **Windows-PowerShell-5.1-Parserfehler & UTF-8-Kodierung in Deployment- und IIS-Setup-Skripten (`deploy.ps1`, `BareMetalSetupService`):** `deploy.ps1` sowie die von `BareMetalSetupService::writeConfigFiles()` erzeugten PowerShell-Skripte (`serviceanker-iis-setup.ps1`, `serviceanker-windows-worker-tasks.ps1`) werden nun mit UTF-8-BOM (`EF BB BF`) und ohne typografische Gedankenstriche (`–`, U+2013) gespeichert bzw. erzeugt, sodass Windows PowerShell 5.1 (u. a. beim Start über `deploy.bat`) UTF-8-Umlaute fehlerfrei ausgibt und das UTF-8-Byte `0x93` nicht mehr als schließendes Anführungszeichen (`ParserError` / `UnexpectedToken`) fehlinterpretiert. Zudem lesen und schreiben `Get-EnvVar`/`Set-EnvVar` in `deploy.ps1` die `.env`-Datei nun explizit als UTF-8 ohne BOM mit LF-Zeilenenden (verhindert Umlaut-Mojibake und BOM-Eintrag in `.env`), und `Get-InitialAdminPasswords` überschreibt nicht mehr die PowerShell-Automatikvariable `$Matches`.
 
 ---
 

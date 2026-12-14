@@ -470,7 +470,7 @@ XML;
 #Requires -RunAsAdministrator
 <#
 .SYNOPSIS
-    ServiceAnker – Gehärtetes IIS 10+ & PHP-FastCGI Provisioning-Skript (Windows Server)
+    ServiceAnker - Gehärtetes IIS 10+ & PHP-FastCGI Provisioning-Skript (Windows Server)
 .DESCRIPTION
     Richtet den isolierten IIS Application Pool, das PHP-FastCGI-Prozess-Pool-Mapping,
     die Website (DocumentRoot = public\\), die URL-Rewrite-Servervariablen (HTTP_AUTHORIZATION)
@@ -489,7 +489,7 @@ XML;
 \$AclIdentity    = "{$psAclPrincipal}"
 
 Write-Host "=========================================================" -ForegroundColor Cyan
-Write-Host "  ServiceAnker – IIS 10+ & FastCGI Provisioning          " -ForegroundColor Cyan
+Write-Host "  ServiceAnker - IIS 10+ & FastCGI Provisioning          " -ForegroundColor Cyan
 Write-Host "=========================================================" -ForegroundColor Cyan
 
 if (-not (Test-Path \$PhpCgiPath)) {
@@ -592,7 +592,7 @@ PS1;
 #Requires -RunAsAdministrator
 <#
 .SYNOPSIS
-    ServiceAnker – Registrierung der Hintergrund-Worker in der Windows-Aufgabenplanung (Task Scheduler)
+    ServiceAnker - Registrierung der Hintergrund-Worker in der Windows-Aufgabenplanung (Task Scheduler)
 .DESCRIPTION
     Erstellt zwei geplante Aufgaben (Scheduled Tasks):
     1. ServiceAnker-Worker-Cycle (jede Minute: SLA-Check, Mail-Ingest, Mail-Queue, Webhooks, IRM, CMDB, Verträge, SACM)
@@ -609,7 +609,7 @@ PS1;
 \$ServiceUser = "{$psTaskUser}"
 
 Write-Host "=========================================================" -ForegroundColor Cyan
-Write-Host "  ServiceAnker – Windows Task Scheduler Einrichtung      " -ForegroundColor Cyan
+Write-Host "  ServiceAnker - Windows Task Scheduler Einrichtung      " -ForegroundColor Cyan
 Write-Host "=========================================================" -ForegroundColor Cyan
 
 # Schreibrechte für den Worker-Account auf storage\\ sicherstellen
@@ -743,7 +743,11 @@ INI;
             }
             $dest = $dir . '/' . $filename;
             if (is_dir($dir) && is_writable($dir)) {
-                @file_put_contents($dest, $content);
+                // Windows PowerShell 5.1 dekodiert .ps1-Dateien ohne UTF-8-BOM als ANSI (CP1252)
+                $payload = (str_ends_with($filename, '.ps1') && !str_starts_with($content, "\xEF\xBB\xBF"))
+                    ? "\xEF\xBB\xBF" . $content
+                    : $content;
+                @file_put_contents($dest, $payload);
             }
             $writtenPaths[$filename] = $dest;
         }

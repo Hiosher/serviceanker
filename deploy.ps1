@@ -1,4 +1,4 @@
-# ServiceAnker – Zero-Touch Deployment & Setup (Windows / PowerShell)
+# ServiceAnker - Zero-Touch Deployment & Setup (Windows / PowerShell)
 $ErrorActionPreference = "Stop"
 Set-Location $PSScriptRoot
 
@@ -90,28 +90,37 @@ if (-not (Test-Path $EnvFile)) {
 }
 
 function Get-EnvVar($key, $defaultVal) {
-    $line = Get-Content $EnvFile | Where-Object { $_ -match "^$key=" } | Select-Object -First 1
+    $envPath = Join-Path $PSScriptRoot $EnvFile
+    if (-not (Test-Path $envPath)) {
+        return $defaultVal
+    }
+    $escapedKey = [regex]::Escape($key)
+    $lines = [System.IO.File]::ReadAllLines($envPath, [System.Text.Encoding]::UTF8)
+    $line = $lines | Where-Object { $_ -match "^$escapedKey=" } | Select-Object -First 1
     if ($line) {
-        return ($line -replace "^$key=", "").Trim().Trim('"').Trim("'")
+        return ($line -replace "^$escapedKey=", "").Trim().Trim('"').Trim("'")
     }
     return $defaultVal
 }
 
 function Set-EnvVar($key, $val) {
-    $content = Get-Content $EnvFile
+    $envPath = Join-Path $PSScriptRoot $EnvFile
+    $escapedKey = [regex]::Escape($key)
+    $content = @([System.IO.File]::ReadAllLines($envPath, [System.Text.Encoding]::UTF8))
     $found = $false
-    $newContent = foreach ($line in $content) {
-        if ($line -match "^$key=") {
+    $newContent = @(foreach ($line in $content) {
+        if ($line -match "^$escapedKey=") {
             "$key=$val"
             $found = $true
         } else {
             $line
         }
-    }
+    })
     if (-not $found) {
         $newContent += "$key=$val"
     }
-    Set-Content -Path $EnvFile -Value $newContent -Encoding UTF8
+    $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+    [System.IO.File]::WriteAllText($envPath, (($newContent -join "`n") + "`n"), $utf8NoBom)
 }
 
 function Normalize-Locale($raw) {
@@ -240,7 +249,7 @@ function Prompt-NewPassword {
 # ---------------------------------------------------------
 Write-Host ""
 Write-Host "[1/4] Einsatzmodus wählen:" -ForegroundColor Cyan
-Write-Host "   [1] Produktivbetrieb (Standard – gehärtet, ohne Dev-Tools)"
+Write-Host "   [1] Produktivbetrieb (Standard - gehärtet, ohne Dev-Tools)"
 Write-Host "   [2] Entwicklungsumgebung (inkl. Mailpit & Debugging)"
 $modeChoice = Read-Host "Auswahl [1/2] (Standard: 1)"
 if ([string]::IsNullOrWhiteSpace($modeChoice)) { $modeChoice = "1" }
@@ -613,20 +622,20 @@ function Wait-ForAppReady([string[]]$ComposeArgs) {
 
 function Get-InitialAdminPasswords([string[]]$ComposeArgs, [string[]]$SeedOutputLines) {
     $pattern = '\[!\] (Einmal-Initialpasswort|One-time initial password)'
-    $matches = @()
+    $matchedLines = @()
     if ($SeedOutputLines -and $SeedOutputLines.Count -gt 0) {
-        $matches = @($SeedOutputLines | ForEach-Object { ([string]$_).TrimEnd("`r") } | Where-Object { $_ -match $pattern })
+        $matchedLines = @($SeedOutputLines | ForEach-Object { ([string]$_).TrimEnd("`r") } | Where-Object { $_ -match $pattern })
     }
-    if ($matches.Count -eq 0) {
+    if ($matchedLines.Count -eq 0) {
         $logLines = & {
             $ErrorActionPreference = "Continue"
             docker compose @ComposeArgs logs --no-log-prefix app 2>$null
         }
         if ($logLines) {
-            $matches = @($logLines | ForEach-Object { ([string]$_).TrimEnd("`r") } | Where-Object { $_ -match $pattern })
+            $matchedLines = @($logLines | ForEach-Object { ([string]$_).TrimEnd("`r") } | Where-Object { $_ -match $pattern })
         }
     }
-    return $matches
+    return $matchedLines
 }
 
 # 4.4 Container bereinigen & neu starten (im Produktivbetrieb zwingend mit docker-compose.prod.yml)
