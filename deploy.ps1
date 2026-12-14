@@ -1,4 +1,4 @@
-# ServiceAnker - Zero-Touch Deployment & Setup (Windows / PowerShell)
+﻿# ServiceAnker - Zero-Touch Deployment & Setup (Windows / PowerShell)
 $ErrorActionPreference = "Stop"
 Set-Location $PSScriptRoot
 

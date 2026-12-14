@@ -1134,6 +1134,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 082_create_vulnerability_correlation_runs.sql
 │   │   ├── 083_create_vulnerability_mitigation_templates_and_renewals.sql
 │   │   ├── 084_create_vulnerability_metric_snapshots.sql
+│   │   ├── 085_widen_vulnerability_cvss_vector_columns.sql
 │   │   ├── mysql/
 │   │   │   ├── 001_init_core_rbac_audit.sql
 │   │   │   ├── 002_create_tickets_and_comments.sql
@@ -1217,7 +1218,8 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── 081_create_vulnerability_exclusion_rules.sql
 │   │   │   ├── 082_create_vulnerability_correlation_runs.sql
 │   │   │   ├── 083_create_vulnerability_mitigation_templates_and_renewals.sql
-│   │   │   └── 084_create_vulnerability_metric_snapshots.sql
+│   │   │   ├── 084_create_vulnerability_metric_snapshots.sql
+│   │   │   └── 085_widen_vulnerability_cvss_vector_columns.sql
 │   │   ├── pgsql/
 │   │   │   ├── 001_init_core_rbac_audit.sql
 │   │   │   ├── 002_create_tickets_and_comments.sql
@@ -1301,7 +1303,8 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── 081_create_vulnerability_exclusion_rules.sql
 │   │   │   ├── 082_create_vulnerability_correlation_runs.sql
 │   │   │   ├── 083_create_vulnerability_mitigation_templates_and_renewals.sql
-│   │   │   └── 084_create_vulnerability_metric_snapshots.sql
+│   │   │   ├── 084_create_vulnerability_metric_snapshots.sql
+│   │   │   └── 085_widen_vulnerability_cvss_vector_columns.sql
 │   │   └── sqlsrv/
 │   │       ├── 001_init_core_rbac_audit.sql
 │   │       ├── 002_create_tickets_and_comments.sql
@@ -1385,7 +1388,8 @@ serviceanker/                       # Repository-Root
 │   │       ├── 081_create_vulnerability_exclusion_rules.sql
 │   │       ├── 082_create_vulnerability_correlation_runs.sql
 │   │       ├── 083_create_vulnerability_mitigation_templates_and_renewals.sql
-│   │       └── 084_create_vulnerability_metric_snapshots.sql
+│   │       ├── 084_create_vulnerability_metric_snapshots.sql
+│   │       └── 085_widen_vulnerability_cvss_vector_columns.sql
 │   └── seeds/                              # Initiale Stammdaten & Entwicklungs-Testdaten
 │       ├── .gitkeep
 │       ├── DatabaseSeeder.php
