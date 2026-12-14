@@ -1544,6 +1544,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 088-watchlist-dry-run-suggestions-and-exception-renewals.md
 │   │   ├── 089-vulnerability-risk-trends-and-vex-export.md
 │   │   ├── 090-vulnerability-cmdb-change-integration-hardening.md
+│   │   ├── 091-bilingual-deployment-scripts.md
 │   │   └── _template.md
 │   ├── FolderTree.md                       # Automatisierte Projekt- und Verzeichnisstruktur
 │   ├── gui_guidelines.md                   # GUI Design- & Gestaltungsrichtlinien
@@ -1743,6 +1744,7 @@ serviceanker/                       # Repository-Root
 │       ├── AppVersionAndDocHeaderTest.php
 │       ├── AuditViewIpAndDualControlTest.php
 │       ├── BareMetalSetupServiceTest.php
+│       ├── BilingualDeploymentScriptsTest.php
 │       ├── BlueprintDesignerNavigationAndColorCodingTest.php
 │       ├── BlueprintServiceCenterRestrictionTest.php
 │       ├── CannedResponsesAndMacrosTest.php

@@ -5,20 +5,145 @@ ENV_FILE=".env"
 ENV_EXAMPLE=".env.example"
 ENV_APP_LOCALE="${APP_LOCALE:-}"
 ENV_SEED_TEST_DATA="${SEED_TEST_DATA:-}"
+DEPLOY_LANG="de"
+
+normalize_locale() {
+    local raw
+    raw=$(printf '%s' "${1:-}" | tr '[:upper:]' '[:lower:]' | tr -d '[:space:]')
+    case "$raw" in
+        2|en|en_*|en-*|english)
+            echo "en"
+            ;;
+        *)
+            echo "de"
+            ;;
+    esac
+}
+
+detect_default_locale() {
+    if [ -f "$ENV_FILE" ]; then
+        local env_val
+        env_val=$( (grep -E '^APP_LOCALE=' "$ENV_FILE" 2>/dev/null || true) | head -n 1 | cut -d '=' -f2- | tr -d '"'\'' \r')
+        if [ -n "$env_val" ]; then
+            normalize_locale "$env_val"
+            return
+        fi
+    fi
+
+    local sys_loc
+    sys_loc=$(printf '%s' "${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}" | tr '[:upper:]' '[:lower:]')
+    case "$sys_loc" in
+        en|en_*|en-*)
+            echo "en"
+            ;;
+        *)
+            echo "de"
+            ;;
+    esac
+}
+
+t_echo() {
+    if [ "$DEPLOY_LANG" = "en" ]; then
+        printf '%s\n' "$2"
+    else
+        printf '%s\n' "$1"
+    fi
+}
+
+t_err() {
+    if [ "$DEPLOY_LANG" = "en" ]; then
+        printf '%s\n' "$2" >&2
+    else
+        printf '%s\n' "$1" >&2
+    fi
+}
+
+t_prompt() {
+    if [ "$DEPLOY_LANG" = "en" ]; then
+        printf '%s' "$2"
+    else
+        printf '%s' "$1"
+    fi
+}
+
+# CLI-Argumente in beliebiger Reihenfolge parsen (--lang/--locale, --bare-metal/-b, --allow-snap-docker)
+ALLOW_SNAP_DOCKER_OVERRIDE=false
+BARE_METAL_MODE=false
+CLI_LOCALE=""
+BARE_METAL_ARGS=()
+
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        --bare-metal|-b)
+            BARE_METAL_MODE=true
+            shift
+            ;;
+        --allow-snap-docker)
+            ALLOW_SNAP_DOCKER_OVERRIDE=true
+            shift
+            ;;
+        --lang=*|--locale=*)
+            CLI_LOCALE="${1#*=}"
+            shift
+            ;;
+        --lang|--locale)
+            if [ "$#" -ge 2 ]; then
+                CLI_LOCALE="$2"
+                shift 2
+            else
+                shift
+            fi
+            ;;
+        *)
+            BARE_METAL_ARGS+=("$1")
+            shift
+            ;;
+    esac
+done
 
 echo "=================================================="
 echo "⚓ ServiceAnker – Zero-Touch Deployment & Setup"
 echo "=================================================="
 
-# Native Bare-Metal Installation oder explizites Snap-Docker-Opt-in unterstützen
-ALLOW_SNAP_DOCKER_OVERRIDE=false
-if [ "${1:-}" = "--bare-metal" ] || [ "${1:-}" = "-b" ]; then
-    echo "🚀 Starte nativen Bare-Metal-Setup-Assistenten..."
-    shift || true
-    exec php cli/setup_baremetal.php "$@"
-elif [ "${1:-}" = "--allow-snap-docker" ]; then
-    ALLOW_SNAP_DOCKER_OVERRIDE=true
-    shift || true
+# Sprache zu Beginn festlegen (CLI > APP_LOCALE-Env > interaktive Auswahl > .env / System-Locale)
+if [ -n "$CLI_LOCALE" ]; then
+    DEPLOY_LANG=$(normalize_locale "$CLI_LOCALE")
+    t_echo \
+        "🌍 Sprache per Parameter gewählt: Deutsch (de)" \
+        "🌍 Language selected via CLI option: English (en)"
+elif [ -n "$ENV_APP_LOCALE" ]; then
+    DEPLOY_LANG=$(normalize_locale "$ENV_APP_LOCALE")
+    t_echo \
+        "🌍 Sprache aus Umgebungsvariable übernommen: Deutsch (APP_LOCALE=de)" \
+        "🌍 Language loaded from environment variable: English (APP_LOCALE=en)"
+elif [ -t 0 ]; then
+    DEFAULT_LOCALE=$(detect_default_locale)
+    DEFAULT_LANG_CHOICE="1"
+    if [ "$DEFAULT_LOCALE" = "en" ]; then
+        DEFAULT_LANG_CHOICE="2"
+    fi
+    echo ""
+    echo "🌍 Sprache / Language:"
+    echo "   [1] Deutsch (de)"
+    echo "   [2] English (en)"
+    read -r -p "Auswahl / Choice [1/2, de/en] (Standard/Default: ${DEFAULT_LANG_CHOICE}): " lang_choice
+    lang_choice="${lang_choice:-$DEFAULT_LANG_CHOICE}"
+    DEPLOY_LANG=$(normalize_locale "$lang_choice")
+else
+    DEPLOY_LANG=$(detect_default_locale)
+    t_echo \
+        "🌍 Nicht-interaktiver Modus: Sprache Deutsch (de) gewählt." \
+        "🌍 Non-interactive mode: Language English (en) selected."
+fi
+
+APP_LOCALE="$DEPLOY_LANG"
+
+# Native Bare-Metal Installation an setup_baremetal.php weiterleiten (inkl. gewählter Sprache)
+if [ "$BARE_METAL_MODE" = "true" ]; then
+    t_echo \
+        "🚀 Starte nativen Bare-Metal-Setup-Assistenten..." \
+        "🚀 Launching native bare-metal setup wizard..."
+    exec php cli/setup_baremetal.php "--locale=${APP_LOCALE}" "${BARE_METAL_ARGS[@]}"
 fi
 
 # Pre-Flight: Ubuntu Snap-Docker + AppArmor-Konflikt mit `no-new-privileges:true` erkennen
@@ -48,39 +173,71 @@ USE_SNAP_OVERRIDE=false
 if is_snap_docker; then
     SNAP_ROOT_DIR=$(docker info --format '{{.DockerRootDir}}' 2>/dev/null || echo "/var/snap/docker")
     echo ""
-    echo "⚠️  Ubuntu Snap-Docker erkannt (${SNAP_ROOT_DIR})!"
-    echo "   Unter Snap-Docker blockiert das Snap-AppArmor-Profil Container mit"
-    echo "   'security_opt: no-new-privileges:true' beim Start ('operation not permitted')."
-    echo "   Empfehlung (Produktion): Auf das offizielle Docker-Engine-APT-Paket (docker-ce)"
-    echo "   wechseln, damit 'no-new-privileges:true' aktiv bleiben kann (siehe docs/hardening.md)."
+    t_echo \
+        "⚠️  Ubuntu Snap-Docker erkannt (${SNAP_ROOT_DIR})!" \
+        "⚠️  Ubuntu Snap Docker detected (${SNAP_ROOT_DIR})!"
+    t_echo \
+        "   Unter Snap-Docker blockiert das Snap-AppArmor-Profil Container mit" \
+        "   Under Snap Docker, the Snap AppArmor profile blocks containers using"
+    t_echo \
+        "   'security_opt: no-new-privileges:true' beim Start ('operation not permitted')." \
+        "   'security_opt: no-new-privileges:true' at startup ('operation not permitted')."
+    t_echo \
+        "   Empfehlung (Produktion): Auf das offizielle Docker-Engine-APT-Paket (docker-ce)" \
+        "   Recommendation (Production): Switch to the official Docker Engine APT package (docker-ce)"
+    t_echo \
+        "   wechseln, damit 'no-new-privileges:true' aktiv bleiben kann (siehe docs/hardening.md)." \
+        "   so that 'no-new-privileges:true' can remain active (see docs/en/hardening.md)."
 
     if [ ! -f "docker-compose.snap.yml" ]; then
-        echo "❌ Abbruch: Kompatibilitäts-Override 'docker-compose.snap.yml' nicht gefunden." >&2
+        t_err \
+            "❌ Abbruch: Kompatibilitäts-Override 'docker-compose.snap.yml' nicht gefunden." \
+            "❌ Abort: Compatibility override 'docker-compose.snap.yml' not found."
         exit 1
     fi
 
     if [ "$ALLOW_SNAP_DOCKER_OVERRIDE" = "true" ]; then
-        echo "-> Explizites Opt-in (--allow-snap-docker): Aktiviere docker-compose.snap.yml"
-        echo "   (entfernt nur 'no-new-privileges:true'; cap_drop, read_only, tmpfs & Limits bleiben aktiv)."
+        t_echo \
+            "-> Explizites Opt-in (--allow-snap-docker): Aktiviere docker-compose.snap.yml" \
+            "-> Explicit opt-in (--allow-snap-docker): Enabling docker-compose.snap.yml"
+        t_echo \
+            "   (entfernt nur 'no-new-privileges:true'; cap_drop, read_only, tmpfs & Limits bleiben aktiv)." \
+            "   (removes only 'no-new-privileges:true'; cap_drop, read_only, tmpfs & limits remain active)."
         USE_SNAP_OVERRIDE=true
     elif [ -t 0 ]; then
         echo ""
-        echo "   [1] Abbrechen und zuerst auf offizielles Docker CE (APT) wechseln (Empfohlen)"
-        echo "   [2] Mit Snap-Kompatibilitäts-Override (docker-compose.snap.yml) fortfahren"
-        echo "       (entfernt nur 'no-new-privileges:true'; cap_drop, read_only & Limits bleiben aktiv)"
-        read -r -p "Auswahl [1/2] (Standard: 1): " snap_choice
+        t_echo \
+            "   [1] Abbrechen und zuerst auf offizielles Docker CE (APT) wechseln (Empfohlen)" \
+            "   [1] Abort and switch to official Docker CE (APT) first (Recommended)"
+        t_echo \
+            "   [2] Mit Snap-Kompatibilitäts-Override (docker-compose.snap.yml) fortfahren" \
+            "   [2] Continue with Snap compatibility override (docker-compose.snap.yml)"
+        t_echo \
+            "       (entfernt nur 'no-new-privileges:true'; cap_drop, read_only & Limits bleiben aktiv)" \
+            "       (removes only 'no-new-privileges:true'; cap_drop, read_only & limits remain active)"
+        read -r -p "$(t_prompt "Auswahl [1/2] (Standard: 1): " "Choice [1/2] (Default: 1): ")" snap_choice
         snap_choice="${snap_choice:-1}"
         if [ "$snap_choice" = "2" ]; then
-            echo "-> Snap-Kompatibilitäts-Override aktiviert (docker-compose.snap.yml)."
+            t_echo \
+                "-> Snap-Kompatibilitäts-Override aktiviert (docker-compose.snap.yml)." \
+                "-> Snap compatibility override enabled (docker-compose.snap.yml)."
             USE_SNAP_OVERRIDE=true
         else
-            echo "🛑 Deployment abgebrochen. Migrationshinweise: docs/hardening.md (Abschnitt 4)."
+            t_echo \
+                "🛑 Deployment abgebrochen. Migrationshinweise: docs/hardening.md (Abschnitt 4)." \
+                "🛑 Deployment aborted. Migration instructions: docs/en/hardening.md (Section 4)."
             exit 1
         fi
     else
-        echo "❌ Abbruch (Fail-Closed im nicht-interaktiven Modus):" >&2
-        echo "   Für Snap-Docker entweder auf offizielles Docker CE (APT) wechseln (empfohlen)" >&2
-        echo "   oder explizit './deploy.sh --allow-snap-docker' ausführen." >&2
+        t_err \
+            "❌ Abbruch (Fail-Closed im nicht-interaktiven Modus):" \
+            "❌ Abort (fail-closed in non-interactive mode):"
+        t_err \
+            "   Für Snap-Docker entweder auf offizielles Docker CE (APT) wechseln (empfohlen)" \
+            "   For Snap Docker, either switch to official Docker CE (APT) (recommended)"
+        t_err \
+            "   oder explizit './deploy.sh --allow-snap-docker' ausführen." \
+            "   or explicitly run './deploy.sh --allow-snap-docker'."
         exit 1
     fi
 fi
@@ -88,11 +245,15 @@ fi
 # 1. Sicherstellen, dass .env existiert
 if [ ! -f "$ENV_FILE" ]; then
     if [ -f "$ENV_EXAMPLE" ]; then
-        echo "📄 Erstelle .env aus .env.example..."
+        t_echo \
+            "📄 Erstelle .env aus .env.example..." \
+            "📄 Creating .env from .env.example..."
         cp "$ENV_EXAMPLE" "$ENV_FILE"
         chmod 600 "$ENV_FILE" 2>/dev/null || true
     else
-        echo "❌ Fehler: Weder .env noch .env.example gefunden!"
+        t_err \
+            "❌ Fehler: Weder .env noch .env.example gefunden!" \
+            "❌ Error: Neither .env nor .env.example was found!"
         exit 1
     fi
 fi
@@ -129,27 +290,23 @@ get_env_var() {
     local key="$1"
     local default_val="$2"
     local val
-    val=$( (grep -E "^${key}=" "$ENV_FILE" 2>/dev/null || true) | head -n 1 | cut -d '=' -f2- | tr -d '"'\'' ')
+    val=$( (grep -E "^${key}=" "$ENV_FILE" 2>/dev/null || true) | head -n 1 | cut -d '=' -f2- | tr -d '"'\'' \r')
     echo "${val:-$default_val}"
 }
 
-normalize_locale() {
-    local raw
-    raw=$(printf '%s' "${1:-}" | tr '[:upper:]' '[:lower:]' | tr -d '[:space:]')
-    case "$raw" in
-        2|en|english)
-            echo "en"
-            ;;
-        *)
-            echo "de"
-            ;;
-    esac
-}
+# Gewählte Sprache direkt in .env sichern
+set_env_var "APP_LOCALE" "$APP_LOCALE"
+set_env_var "APP_FALLBACK_LOCALE" "de"
+t_echo \
+    "-> Sprache konfiguriert: APP_LOCALE=${APP_LOCALE}, APP_FALLBACK_LOCALE=de" \
+    "-> Language configured: APP_LOCALE=${APP_LOCALE}, APP_FALLBACK_LOCALE=de"
 
 # 2. Prüfen und Generieren des kryptografischen APP_KEY falls leer
 CURRENT_APP_KEY=$(get_env_var "APP_KEY" "")
 if [ -z "$CURRENT_APP_KEY" ]; then
-    echo "🔑 Generiere sicheren APP_KEY für AES-256-GCM Verschlüsselung..."
+    t_echo \
+        "🔑 Generiere sicheren APP_KEY für AES-256-GCM Verschlüsselung..." \
+        "🔑 Generating secure APP_KEY for AES-256-GCM encryption..."
     NEW_APP_KEY=$(openssl rand -hex 32 2>/dev/null || php -r 'echo bin2hex(random_bytes(32));' 2>/dev/null || head -c 32 /dev/urandom | xxd -p -c 32 2>/dev/null || true)
     if [ -n "$NEW_APP_KEY" ]; then
         set_env_var "APP_KEY" "$NEW_APP_KEY"
@@ -201,39 +358,59 @@ check_and_configure_port() {
         suggested_port=$(find_free_port "$((current_port + 1))")
 
         echo ""
-        echo "⚠️  Port-Konflikt: Port ${current_port} (${label}) ist auf dem Host bereits belegt!"
-        echo "   [1] Vorgeschlagenen freien Port verwenden: ${suggested_port}"
-        echo "   [2] Anderen Port manuell eingeben"
-        echo "   [3] Deployment abbrechen"
+        t_echo \
+            "⚠️  Port-Konflikt: Port ${current_port} (${label}) ist auf dem Host bereits belegt!" \
+            "⚠️  Port conflict: Port ${current_port} (${label}) is already in use on the host!"
+        t_echo \
+            "   [1] Vorgeschlagenen freien Port verwenden: ${suggested_port}" \
+            "   [1] Use suggested free port: ${suggested_port}"
+        t_echo \
+            "   [2] Anderen Port manuell eingeben" \
+            "   [2] Enter another port manually"
+        t_echo \
+            "   [3] Deployment abbrechen" \
+            "   [3] Abort deployment"
 
         if [ -t 0 ]; then
-            read -r -p "Auswahl [1/2/3] (Standard: 1): " choice
+            read -r -p "$(t_prompt "Auswahl [1/2/3] (Standard: 1): " "Choice [1/2/3] (Default: 1): ")" choice
             choice="${choice:-1}"
         else
-            echo "-> Nicht-interaktiver Modus: Übernehme vorgeschlagenen Port ${suggested_port}"
+            t_echo \
+                "-> Nicht-interaktiver Modus: Übernehme vorgeschlagenen Port ${suggested_port}" \
+                "-> Non-interactive mode: Applying suggested port ${suggested_port}"
             choice="1"
         fi
 
         case "$choice" in
             1)
-                echo "-> Setze ${var_name}=${suggested_port} in ${ENV_FILE}"
+                t_echo \
+                    "-> Setze ${var_name}=${suggested_port} in ${ENV_FILE}" \
+                    "-> Setting ${var_name}=${suggested_port} in ${ENV_FILE}"
                 set_env_var "$var_name" "$suggested_port"
                 ;;
             2)
-                read -r -p "Bitte gewünschten Port eingeben (1-65535): " custom_port
+                read -r -p "$(t_prompt "Bitte gewünschten Port eingeben (1-65535): " "Please enter desired port (1-65535): ")" custom_port
                 while ! is_valid_port "$custom_port" || is_port_in_use "$custom_port"; do
                     if ! is_valid_port "$custom_port"; then
-                        echo "❌ Ungültige Portnummer! Bitte eine Zahl zwischen 1 und 65535 eingeben."
+                        t_echo \
+                            "❌ Ungültige Portnummer! Bitte eine Zahl zwischen 1 und 65535 eingeben." \
+                            "❌ Invalid port number! Please enter a number between 1 and 65535."
                     else
-                        echo "❌ Port ${custom_port} ist ebenfalls belegt!"
+                        t_echo \
+                            "❌ Port ${custom_port} ist ebenfalls belegt!" \
+                            "❌ Port ${custom_port} is also in use!"
                     fi
-                    read -r -p "Bitte einen anderen Port eingeben (1-65535): " custom_port
+                    read -r -p "$(t_prompt "Bitte einen anderen Port eingeben (1-65535): " "Please enter another port (1-65535): ")" custom_port
                 done
-                echo "-> Setze ${var_name}=${custom_port} in ${ENV_FILE}"
+                t_echo \
+                    "-> Setze ${var_name}=${custom_port} in ${ENV_FILE}" \
+                    "-> Setting ${var_name}=${custom_port} in ${ENV_FILE}"
                 set_env_var "$var_name" "$custom_port"
                 ;;
             3|*)
-                echo "🛑 Deployment durch Benutzer abgebrochen."
+                t_echo \
+                    "🛑 Deployment durch Benutzer abgebrochen." \
+                    "🛑 Deployment aborted by user."
                 exit 1
                 ;;
         esac
@@ -254,17 +431,23 @@ generate_random_secret() {
 
 prompt_new_password() {
     while true; do
-        read -r -s -p "Neues DB-Passwort eingeben: " new_pw
+        read -r -s -p "$(t_prompt "Neues DB-Passwort eingeben: " "Enter new DB password: ")" new_pw
         echo ""
-        read -r -s -p "Passwort bestätigen: " new_pw_confirm
+        read -r -s -p "$(t_prompt "Passwort bestätigen: " "Confirm password: ")" new_pw_confirm
         echo ""
 
         if [ -z "$new_pw" ]; then
-            echo "⚠️  Passwort darf nicht leer sein. Bitte erneut versuchen."
+            t_echo \
+                "⚠️  Passwort darf nicht leer sein. Bitte erneut versuchen." \
+                "⚠️  Password cannot be empty. Please try again."
         elif [ "$new_pw" = "secret_password" ]; then
-            echo "⚠️  Das Standard-Passwort 'secret_password' darf im Produktivbetrieb nicht verwendet werden!"
+            t_echo \
+                "⚠️  Das Standard-Passwort 'secret_password' darf im Produktivbetrieb nicht verwendet werden!" \
+                "⚠️  The default password 'secret_password' must not be used in production!"
         elif [ "$new_pw" != "$new_pw_confirm" ]; then
-            echo "❌ Passwörter stimmen nicht überein. Bitte erneut versuchen."
+            t_echo \
+                "❌ Passwörter stimmen nicht überein. Bitte erneut versuchen." \
+                "❌ Passwords do not match. Please try again."
         else
             PASSWORD_CHANGED=true
             NEW_DB_PASSWORD="$new_pw"
@@ -272,7 +455,9 @@ prompt_new_password() {
             NEW_ROOT_PASSWORD=$(generate_random_secret)
             set_env_var "DB_PASSWORD" "$new_pw"
             set_env_var "DB_ROOT_PASSWORD" "$NEW_ROOT_PASSWORD"
-            echo "✅ Datenbank-Passwort und unabhängiges Root-Passwort in ${ENV_FILE} aktualisiert."
+            t_echo \
+                "✅ Datenbank-Passwort und unabhängiges Root-Passwort in ${ENV_FILE} aktualisiert." \
+                "✅ Database password and independent root password updated in ${ENV_FILE}."
             break
         fi
     done
@@ -282,26 +467,38 @@ prompt_new_password() {
 # SCHRITT 1: Einsatzmodus wählen (Produktion vs. Entwicklung)
 # ---------------------------------------------------------
 echo ""
-echo "🎯 [1/4] Einsatzmodus wählen:"
-echo "   [1] Produktivbetrieb (Standard – gehärtet, ohne Dev-Tools)"
-echo "   [2] Entwicklungsumgebung (inkl. Mailpit & Debugging)"
+t_echo \
+    "🎯 [1/4] Einsatzmodus wählen:" \
+    "🎯 [1/4] Select deployment mode:"
+t_echo \
+    "   [1] Produktivbetrieb (Standard – gehärtet, ohne Dev-Tools)" \
+    "   [1] Production mode (Default - hardened, no dev tools)"
+t_echo \
+    "   [2] Entwicklungsumgebung (inkl. Mailpit & Debugging)" \
+    "   [2] Development mode (includes Mailpit & debugging)"
 
 if [ -t 0 ]; then
-    read -r -p "Auswahl [1/2] (Standard: 1): " deploy_mode
+    read -r -p "$(t_prompt "Auswahl [1/2] (Standard: 1): " "Choice [1/2] (Default: 1): ")" deploy_mode
     deploy_mode="${deploy_mode:-1}"
 else
-    echo "-> Nicht-interaktiver Modus: Standard [1] Produktivbetrieb gewählt."
+    t_echo \
+        "-> Nicht-interaktiver Modus: Standard [1] Produktivbetrieb gewählt." \
+        "-> Non-interactive mode: Default [1] Production mode selected."
     deploy_mode="1"
 fi
 
 if [ "$deploy_mode" = "2" ]; then
-    echo "-> Entwicklungsmodus aktiviert."
+    t_echo \
+        "-> Entwicklungsmodus aktiviert." \
+        "-> Development mode enabled."
     set_env_var "APP_ENV" "local"
     set_env_var "APP_DEBUG" "true"
     set_env_var "DISPLAY_ERRORS" "On"
     IS_DEV=true
 else
-    echo "-> Produktivbetrieb aktiviert (gehärtet, Dev-Tools deaktiviert)."
+    t_echo \
+        "-> Produktivbetrieb aktiviert (gehärtet, Dev-Tools deaktiviert)." \
+        "-> Production mode enabled (hardened, dev tools disabled)."
     set_env_var "APP_ENV" "production"
     set_env_var "APP_DEBUG" "false"
     set_env_var "DISPLAY_ERRORS" "Off"
@@ -312,123 +509,128 @@ fi
 # SCHRITT 1b: Seeding-Umfang wählen (Core vs. Testdaten)
 # ---------------------------------------------------------
 echo ""
-echo "🌱 [1b] Seeding-Umfang für Erstinstallation wählen:"
-echo "   [1] Nur Basis: 6 ITIL-Standardrollen, Standardberechtigungen & Admin-Konto (Empfohlen für Produktion)"
-echo "   [2] Zusätzliche Testdaten einspielen (Demo-Tickets, Test-Accounts aller Rollen, CMDB, KEDB & IRM)"
+t_echo \
+    "🌱 [1b] Seeding-Umfang für Erstinstallation wählen:" \
+    "🌱 [1b] Select seeding scope for initial setup:"
+t_echo \
+    "   [1] Nur Basis: 6 ITIL-Standardrollen, Standardberechtigungen & Admin-Konto (Empfohlen für Produktion)" \
+    "   [1] Core only: 6 standard ITIL roles, default permissions & admin accounts (Recommended for production)"
+t_echo \
+    "   [2] Zusätzliche Testdaten einspielen (Demo-Tickets, Test-Accounts aller Rollen, CMDB, KEDB & IRM)" \
+    "   [2] Include demo/test data (sample tickets, test accounts for all roles, CMDB, KEDB & IRM)"
 
 if [ -t 0 ]; then
     default_seed="1"
     if [ "$IS_DEV" = "true" ]; then
         default_seed="2"
     fi
-    read -r -p "Auswahl [1/2] (Standard: ${default_seed}): " seed_choice
+    read -r -p "$(t_prompt "Auswahl [1/2] (Standard: ${default_seed}): " "Choice [1/2] (Default: ${default_seed}): ")" seed_choice
     seed_choice="${seed_choice:-$default_seed}"
 else
     if [ -n "$ENV_SEED_TEST_DATA" ]; then
         case "$(printf '%s' "$ENV_SEED_TEST_DATA" | tr '[:upper:]' '[:lower:]' | tr -d '[:space:]')" in
             1|true|yes|on)
-                echo "-> Nicht-interaktiver Modus: Testdaten-Seeding aus Umgebungsvariable übernommen (SEED_TEST_DATA=true)."
+                t_echo \
+                    "-> Nicht-interaktiver Modus: Testdaten-Seeding aus Umgebungsvariable übernommen (SEED_TEST_DATA=true)." \
+                    "-> Non-interactive mode: Demo/test data seeding loaded from environment variable (SEED_TEST_DATA=true)."
                 seed_choice="2"
                 ;;
             *)
-                echo "-> Nicht-interaktiver Modus: Basis-Seeding aus Umgebungsvariable übernommen (SEED_TEST_DATA=false)."
+                t_echo \
+                    "-> Nicht-interaktiver Modus: Basis-Seeding aus Umgebungsvariable übernommen (SEED_TEST_DATA=false)." \
+                    "-> Non-interactive mode: Core-only seeding loaded from environment variable (SEED_TEST_DATA=false)."
                 seed_choice="1"
                 ;;
         esac
     elif [ "$IS_DEV" = "true" ]; then
-        echo "-> Nicht-interaktiver Modus (Entwicklung): Testdaten-Seeding aktiviert."
+        t_echo \
+            "-> Nicht-interaktiver Modus (Entwicklung): Testdaten-Seeding aktiviert." \
+            "-> Non-interactive mode (development): Demo/test data seeding enabled."
         seed_choice="2"
     else
-        echo "-> Nicht-interaktiver Modus (Produktion): Nur Basis-Seeding (Standardrollen & Admin-Konto)."
+        t_echo \
+            "-> Nicht-interaktiver Modus (Produktion): Nur Basis-Seeding (Standardrollen & Admin-Konto)." \
+            "-> Non-interactive mode (production): Core-only seeding (standard roles & admin accounts)."
         seed_choice="1"
     fi
 fi
 
 if [ "$seed_choice" = "2" ]; then
-    echo "-> Zusätzliche Testdaten werden bereitgestellt (SEED_TEST_DATA=true)."
+    t_echo \
+        "-> Zusätzliche Testdaten werden bereitgestellt (SEED_TEST_DATA=true)." \
+        "-> Demo/test data will be seeded (SEED_TEST_DATA=true)."
     set_env_var "SEED_TEST_DATA" "true"
 else
-    echo "-> Nur Basis-Seeding (Standardrollen, Berechtigungen & Admin-Konto) aktiviert (SEED_TEST_DATA=false)."
+    t_echo \
+        "-> Nur Basis-Seeding (Standardrollen, Berechtigungen & Admin-Konto) aktiviert (SEED_TEST_DATA=false)." \
+        "-> Core-only seeding (standard roles, permissions & admin accounts) enabled (SEED_TEST_DATA=false)."
     set_env_var "SEED_TEST_DATA" "false"
 fi
-
-# ---------------------------------------------------------
-# SCHRITT 1c: Initialsprache wählen (de = Deutsch [Standard], en = English)
-# ---------------------------------------------------------
-CURRENT_LOCALE=$(normalize_locale "$(get_env_var "APP_LOCALE" "de")")
-if [ -n "$ENV_APP_LOCALE" ]; then
-    APP_LOCALE=$(normalize_locale "$ENV_APP_LOCALE")
-    echo ""
-    echo "🌍 [1c] Initialsprache aus Umgebungsvariable übernommen: ${APP_LOCALE}"
-elif [ -t 0 ]; then
-    echo ""
-    echo "🌍 [1c] Initialsprache / Initial Language wählen:"
-    echo "   [1] Deutsch (de) [Standard]"
-    echo "   [2] English (en)"
-    default_lang_choice="1"
-    if [ "$CURRENT_LOCALE" = "en" ]; then
-        default_lang_choice="2"
-    fi
-    read -r -p "Auswahl / Choice [1/2 oder de/en] (Standard: ${default_lang_choice}): " lang_choice
-    lang_choice="${lang_choice:-$default_lang_choice}"
-    APP_LOCALE=$(normalize_locale "$lang_choice")
-else
-    APP_LOCALE="$CURRENT_LOCALE"
-    echo ""
-    echo "🌍 [1c] Nicht-interaktiver Modus: Initialsprache ${APP_LOCALE} gewählt."
-fi
-set_env_var "APP_LOCALE" "$APP_LOCALE"
-set_env_var "APP_FALLBACK_LOCALE" "de"
-echo "-> Sprache konfiguriert: APP_LOCALE=${APP_LOCALE}, APP_FALLBACK_LOCALE=de"
 
 # ---------------------------------------------------------
 # SCHRITT 2: Ports prüfen
 # ---------------------------------------------------------
 echo ""
-echo "🔍 [2/4] Prüfe Host-Ports..."
-check_and_configure_port "APP_PORT" "Web-App" 8080
+t_echo \
+    "🔍 [2/4] Prüfe Host-Ports..." \
+    "🔍 [2/4] Checking host ports..."
+check_and_configure_port "APP_PORT" "$(t_prompt "Web-App" "Web App")" 8080
 
 if [ "$IS_DEV" = "true" ]; then
-    check_and_configure_port "DB_EXTERNAL_PORT" "MySQL extern" 3306
+    check_and_configure_port "DB_EXTERNAL_PORT" "$(t_prompt "MySQL extern" "MySQL external")" 3306
     check_and_configure_port "MAILPIT_UI_PORT" "Mailpit Web-UI" 8025
     check_and_configure_port "MAILPIT_SMTP_PORT" "Mailpit SMTP" 1025
 else
     # Im Produktivbetrieb: MySQL an 127.0.0.1 binden (bei docker-compose.prod.yml gar nicht am Host veröffentlicht)
     set_env_var "DB_BIND_IP" "127.0.0.1"
     if [ ! -f "docker-compose.prod.yml" ]; then
-        check_and_configure_port "DB_EXTERNAL_PORT" "MySQL lokal (127.0.0.1)" 3306
+        check_and_configure_port "DB_EXTERNAL_PORT" "$(t_prompt "MySQL lokal (127.0.0.1)" "MySQL local (127.0.0.1)")" 3306
     fi
 fi
-echo "✅ Alle benötigten Ports sind frei und konfiguriert."
+t_echo \
+    "✅ Alle benötigten Ports sind frei und konfiguriert." \
+    "✅ All required ports are available and configured."
 
 # ---------------------------------------------------------
 # SCHRITT 3: Datenbank-Konfiguration (Lokal vs. Extern)
 # ---------------------------------------------------------
 echo ""
 echo "===================================================================="
-echo "               Datenbank-Konfiguration für ServiceAnker"
+t_echo \
+    "               Datenbank-Konfiguration für ServiceAnker" \
+    "               Database Configuration for ServiceAnker"
 echo "===================================================================="
-echo " [1] Integrierte Docker-Datenbank (MySQL 8.4) verwenden [Standard]"
-echo " [2] Externe Unternehmens-Datenbank anbinden (MS-SQL, PostgreSQL, MySQL)"
+t_echo \
+    " [1] Integrierte Docker-Datenbank (MySQL 8.4) verwenden [Standard]" \
+    " [1] Use integrated Docker database (MySQL 8.4) [Default]"
+t_echo \
+    " [2] Externe Unternehmens-Datenbank anbinden (MS-SQL, PostgreSQL, MySQL)" \
+    " [2] Connect external enterprise database (MS SQL, PostgreSQL, MySQL)"
 echo "--------------------------------------------------------------------"
 
 if [ -t 0 ]; then
-    read -r -p "Ihre Auswahl [1/2] (Standard: 1): " db_choice
+    read -r -p "$(t_prompt "Deine Auswahl [1/2] (Standard: 1): " "Your choice [1/2] (Default: 1): ")" db_choice
     db_choice="${db_choice:-1}"
 else
-    echo "-> Nicht-interaktiver Modus: Integrierte Docker-Datenbank [1] gewählt."
+    t_echo \
+        "-> Nicht-interaktiver Modus: Integrierte Docker-Datenbank [1] gewählt." \
+        "-> Non-interactive mode: Integrated Docker database [1] selected."
     db_choice="1"
 fi
 
 if [ "$db_choice" = "2" ]; then
     echo ""
-    echo "Wählen Sie das Datenbanksystem:"
+    t_echo \
+        "Wähle das Datenbanksystem:" \
+        "Select database system:"
     echo " [1] Microsoft SQL Server (T-SQL / sqlsrv)"
     echo " [2] PostgreSQL"
-    echo " [3] Externes MySQL / MariaDB"
+    t_echo \
+        " [3] Externes MySQL / MariaDB" \
+        " [3] External MySQL / MariaDB"
 
     if [ -t 0 ]; then
-        read -r -p "Auswahl [1/2/3] (Standard: 1): " rdbms_choice
+        read -r -p "$(t_prompt "Auswahl [1/2/3] (Standard: 1): " "Choice [1/2/3] (Default: 1): ")" rdbms_choice
         rdbms_choice="${rdbms_choice:-1}"
     else
         rdbms_choice="1"
@@ -452,13 +654,13 @@ if [ "$db_choice" = "2" ]; then
     set_env_var "DB_DRIVER" "$TARGET_DRIVER"
 
     if [ -t 0 ]; then
-        read -r -p "Host / IP-Adresse: " ext_host
+        read -r -p "$(t_prompt "Host / IP-Adresse: " "Host / IP address: ")" ext_host
         read -r -p "Port [${DEF_PORT}]: " ext_port
         ext_port="${ext_port:-$DEF_PORT}"
-        read -r -p "Datenbankname [serviceanker]: " ext_db
+        read -r -p "$(t_prompt "Datenbankname [serviceanker]: " "Database name [serviceanker]: ")" ext_db
         ext_db="${ext_db:-serviceanker}"
-        read -r -p "Benutzername: " ext_user
-        read -r -s -p "Passwort: " ext_pass
+        read -r -p "$(t_prompt "Benutzername: " "Username: ")" ext_user
+        read -r -s -p "$(t_prompt "Passwort: " "Password: ")" ext_pass
         echo ""
 
         set_env_var "DB_HOST" "$ext_host"
@@ -469,22 +671,30 @@ if [ "$db_choice" = "2" ]; then
 
         if [ "$TARGET_DRIVER" = "sqlsrv" ]; then
             echo ""
-            echo "ℹ️  Hinweis (MS SQL Server): Der Microsoft ODBC Driver 18 (msodbcsql18) ist proprietär"
-            echo "   und im Standard-Docker-Image aus Lizenzgründen deaktiviert."
-            echo "   Lizenzbedingungen: https://learn.microsoft.com/sql/connect/odbc/linux-mac/installing-the-microsoft-odbc-driver-for-sql-server"
-            read -r -p "Microsoft ODBC EULA akzeptieren und Treiber im Docker-Build installieren? [j/N]: " accept_mssql_eula
+            t_echo \
+                "ℹ️  Hinweis (MS SQL Server): Der Microsoft ODBC Driver 18 (msodbcsql18) ist proprietär" \
+                "ℹ️  Notice (MS SQL Server): Microsoft ODBC Driver 18 (msodbcsql18) is proprietary"
+            t_echo \
+                "   und im Standard-Docker-Image aus Lizenzgründen deaktiviert." \
+                "   and disabled in the standard Docker image for licensing reasons."
+            t_echo \
+                "   Lizenzbedingungen: https://learn.microsoft.com/sql/connect/odbc/linux-mac/installing-the-microsoft-odbc-driver-for-sql-server" \
+                "   License terms: https://learn.microsoft.com/sql/connect/odbc/linux-mac/installing-the-microsoft-odbc-driver-for-sql-server"
+            read -r -p "$(t_prompt "Microsoft ODBC EULA akzeptieren und Treiber im Docker-Build installieren? [j/N]: " "Accept Microsoft ODBC EULA and install driver in Docker build? [y/N]: ")" accept_mssql_eula
             if [[ "$accept_mssql_eula" =~ ^[jJyY] ]]; then
                 set_env_var "INSTALL_MSSQL" "true"
                 set_env_var "ACCEPT_MSSQL_EULA" "Y"
             else
                 set_env_var "INSTALL_MSSQL" "false"
                 set_env_var "ACCEPT_MSSQL_EULA" "N"
-                echo "❌ Abbruch: Ohne Zustimmung zur Microsoft ODBC EULA kann der sqlsrv-Treiber im Docker-Container nicht installiert werden."
+                t_err \
+                    "❌ Abbruch: Ohne Zustimmung zur Microsoft ODBC EULA kann der sqlsrv-Treiber im Docker-Container nicht installiert werden." \
+                    "❌ Abort: Without accepting the Microsoft ODBC EULA, the sqlsrv driver cannot be installed in the Docker container."
                 exit 1
             fi
 
-            read -r -p "Server-Zertifikat vertrauen (Self-Signed / Internal CA)? [J/n]: " trust_cert
-            trust_cert="${trust_cert:-J}"
+            read -r -p "$(t_prompt "Server-Zertifikat vertrauen (Self-Signed / Internal CA)? [J/n]: " "Trust server certificate (Self-Signed / Internal CA)? [Y/n]: ")" trust_cert
+            trust_cert="${trust_cert:-Y}"
             if [[ "$trust_cert" =~ ^[jJyY] ]]; then
                 set_env_var "DB_TRUST_SERVER_CERTIFICATE" "true"
             else
@@ -507,7 +717,9 @@ if [ "$db_choice" = "2" ]; then
     else
         set_env_var "COMPOSE_PROFILES" ""
     fi
-    echo "✅ Externe Unternehmens-Datenbank (${TARGET_DRIVER}) konfiguriert."
+    t_echo \
+        "✅ Externe Unternehmens-Datenbank (${TARGET_DRIVER}) konfiguriert." \
+        "✅ External enterprise database (${TARGET_DRIVER}) configured."
 
 else
     # Integrierte Docker-Datenbank (MySQL 8.4)
@@ -528,45 +740,69 @@ else
     if [ "$IS_DEV" = "false" ]; then
         # Produktivbetrieb: Standardpasswort ablehnen
         if [ "$current_pw" = "secret_password" ] || [ -z "$current_pw" ]; then
-            echo "⚠️  Sicherheitshinweis: Im Produktivbetrieb MUSS ein individuelles Kennwort gesetzt werden!"
+            t_echo \
+                "⚠️  Sicherheitshinweis: Im Produktivbetrieb MUSS ein individuelles Kennwort gesetzt werden!" \
+                "⚠️  Security notice: Production mode REQUIRES a custom database password!"
             if [ -t 0 ]; then
                 prompt_new_password
             else
-                echo "❌ Abbruch: Im nicht-interaktiven Produktivmodus muss DB_PASSWORD in ${ENV_FILE} vorkonfiguriert sein."
+                t_err \
+                    "❌ Abbruch: Im nicht-interaktiven Produktivmodus muss DB_PASSWORD in ${ENV_FILE} vorkonfiguriert sein." \
+                    "❌ Abort: In non-interactive production mode, DB_PASSWORD must be preconfigured in ${ENV_FILE}."
                 exit 1
             fi
         else
             if [ -t 0 ]; then
-                echo "Aktuelles DB-Passwort ist bereits gesetzt."
-                echo "   [1] Bestehendes Passwort beibehalten (Standard)"
-                echo "   [2] Neues Passwort vergeben"
-                read -r -p "Auswahl [1/2] (Standard: 1): " pw_choice
+                t_echo \
+                    "Aktuelles DB-Passwort ist bereits gesetzt." \
+                    "Current DB password is already configured."
+                t_echo \
+                    "   [1] Bestehendes Passwort beibehalten (Standard)" \
+                    "   [1] Keep existing password (Default)"
+                t_echo \
+                    "   [2] Neues Passwort vergeben" \
+                    "   [2] Set a new password"
+                read -r -p "$(t_prompt "Auswahl [1/2] (Standard: 1): " "Choice [1/2] (Default: 1): ")" pw_choice
                 pw_choice="${pw_choice:-1}"
                 if [ "$pw_choice" = "2" ]; then
                     prompt_new_password
                 else
-                    echo "-> Bestehendes Passwort wird beibehalten."
+                    t_echo \
+                        "-> Bestehendes Passwort wird beibehalten." \
+                        "-> Keeping existing password."
                 fi
             else
-                echo "-> Nicht-interaktiver Modus: Bestehendes Passwort wird beibehalten."
+                t_echo \
+                    "-> Nicht-interaktiver Modus: Bestehendes Passwort wird beibehalten." \
+                    "-> Non-interactive mode: Keeping existing password."
             fi
         fi
     else
         # Entwicklungsmodus
         if [ -t 0 ]; then
-            echo "Möchten Sie das Datenbank-Passwort ändern? (Aktuell: '$current_pw')"
-            echo "   [1] Mit Vorgabe fortfahren (Standard)"
-            echo "   [2] Neues Passwort vergeben"
-            read -r -p "Auswahl [1/2] (Standard: 1): " pw_choice
+            t_echo \
+                "Möchtest du das Datenbank-Passwort ändern? (Aktuell: '$current_pw')" \
+                "Do you want to change the database password? (Current: '$current_pw')"
+            t_echo \
+                "   [1] Mit Vorgabe fortfahren (Standard)" \
+                "   [1] Continue with current password (Default)"
+            t_echo \
+                "   [2] Neues Passwort vergeben" \
+                "   [2] Set a new password"
+            read -r -p "$(t_prompt "Auswahl [1/2] (Standard: 1): " "Choice [1/2] (Default: 1): ")" pw_choice
             pw_choice="${pw_choice:-1}"
 
             if [ "$pw_choice" = "2" ]; then
                 prompt_new_password
             else
-                echo "-> Vorgabe-Passwort wird beibehalten."
+                t_echo \
+                    "-> Vorgabe-Passwort wird beibehalten." \
+                    "-> Keeping current password."
             fi
         else
-            echo "-> Nicht-interaktiver Modus: Vorgabe-Passwort wird beibehalten."
+            t_echo \
+                "-> Nicht-interaktiver Modus: Vorgabe-Passwort wird beibehalten." \
+                "-> Non-interactive mode: Keeping current password."
         fi
     fi
 fi
@@ -593,7 +829,9 @@ sql_escape_literal() {
 }
 
 wait_for_db_ready() {
-    echo "⏳ Warte auf Datenbank-Bereitschaft (serviceanker_db)..."
+    t_echo \
+        "⏳ Warte auf Datenbank-Bereitschaft (serviceanker_db)..." \
+        "⏳ Waiting for database readiness (serviceanker_db)..."
     local i status
     for i in $(seq 1 60); do
         status=$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' serviceanker_db 2>/dev/null || echo "starting")
@@ -635,16 +873,22 @@ apply_mysql_least_privilege_grants() {
 }
 
 wait_for_app_ready() {
-    echo "⏳ Warte auf Start, Migrationen und Erreichbarkeit der Web-App (serviceanker_app)..."
+    t_echo \
+        "⏳ Warte auf Start, Migrationen und Erreichbarkeit der Web-App (serviceanker_app)..." \
+        "⏳ Waiting for startup, migrations and availability of the web app (serviceanker_app)..."
     local i state restarts http_code
     for i in $(seq 1 45); do
         state=$(docker inspect -f '{{.State.Status}}' serviceanker_app 2>/dev/null || echo "unknown")
         restarts=$(docker inspect -f '{{.RestartCount}}' serviceanker_app 2>/dev/null || echo "0")
 
         if [ "$state" = "restarting" ] || [ "$state" = "exited" ] || [ "$state" = "dead" ] || [ "${restarts:-0}" -gt 0 ]; then
-            echo ""
-            echo "❌ Fehler: Container 'serviceanker_app' wurde unerwartet beendet (Status: ${state}, Restarts: ${restarts})." >&2
-            echo "📋 Letzte Protokollausgaben (serviceanker_app):" >&2
+            echo "" >&2
+            t_err \
+                "❌ Fehler: Container 'serviceanker_app' wurde unerwartet beendet (Status: ${state}, Restarts: ${restarts})." \
+                "❌ Error: Container 'serviceanker_app' exited unexpectedly (Status: ${state}, Restarts: ${restarts})."
+            t_err \
+                "📋 Letzte Protokollausgaben (serviceanker_app):" \
+                "📋 Recent log output (serviceanker_app):"
             docker compose "${COMPOSE_ARGS[@]}" logs --tail=40 app >&2 || true
             return 1
         fi
@@ -655,9 +899,13 @@ wait_for_app_ready() {
                 return 0
             fi
             if [[ "$http_code" =~ ^5[0-9][0-9]$ ]]; then
-                echo ""
-                echo "❌ Fehler: Web-App antwortet mit HTTP ${http_code} auf /login." >&2
-                echo "📋 Letzte Protokollausgaben (serviceanker_app):" >&2
+                echo "" >&2
+                t_err \
+                    "❌ Fehler: Web-App antwortet mit HTTP ${http_code} auf /login." \
+                    "❌ Error: Web app responded with HTTP ${http_code} on /login."
+                t_err \
+                    "📋 Letzte Protokollausgaben (serviceanker_app):" \
+                    "📋 Recent log output (serviceanker_app):"
                 docker compose "${COMPOSE_ARGS[@]}" logs --tail=40 app >&2 || true
                 return 1
             fi
@@ -666,9 +914,13 @@ wait_for_app_ready() {
         sleep 2
     done
 
-    echo ""
-    echo "❌ Fehler: Web-App war innerhalb von 90 Sekunden nicht erreichbar." >&2
-    echo "📋 Letzte Protokollausgaben (serviceanker_app):" >&2
+    echo "" >&2
+    t_err \
+        "❌ Fehler: Web-App war innerhalb von 90 Sekunden nicht erreichbar." \
+        "❌ Error: Web app did not become reachable within 90 seconds."
+    t_err \
+        "📋 Letzte Protokollausgaben (serviceanker_app):" \
+        "📋 Recent log output (serviceanker_app):"
     docker compose "${COMPOSE_ARGS[@]}" logs --tail=40 app >&2 || true
     return 1
 }
@@ -708,15 +960,23 @@ fi
 echo ""
 if [ "$IS_DEV" != "true" ] && [ -f "docker-compose.prod.yml" ]; then
     if [ "$USE_SNAP_OVERRIDE" = "true" ]; then
-        echo "🚀 [4/4] Starte Produktions-Stack mit Snap-Kompatibilitäts-Override (docker-compose.yml + docker-compose.prod.yml + docker-compose.snap.yml)..."
+        t_echo \
+            "🚀 [4/4] Starte Produktions-Stack mit Snap-Kompatibilitäts-Override (docker-compose.yml + docker-compose.prod.yml + docker-compose.snap.yml)..." \
+            "🚀 [4/4] Starting production stack with Snap compatibility override (docker-compose.yml + docker-compose.prod.yml + docker-compose.snap.yml)..."
     else
-        echo "🚀 [4/4] Starte gehärteten Produktions-Stack (docker-compose.yml + docker-compose.prod.yml)..."
+        t_echo \
+            "🚀 [4/4] Starte gehärteten Produktions-Stack (docker-compose.yml + docker-compose.prod.yml)..." \
+            "🚀 [4/4] Starting hardened production stack (docker-compose.yml + docker-compose.prod.yml)..."
     fi
 else
     if [ "$USE_SNAP_OVERRIDE" = "true" ]; then
-        echo "🚀 [4/4] Starte Container mit Docker Compose + Snap-Kompatibilitäts-Override (docker-compose.yml + docker-compose.snap.yml)..."
+        t_echo \
+            "🚀 [4/4] Starte Container mit Docker Compose + Snap-Kompatibilitäts-Override (docker-compose.yml + docker-compose.snap.yml)..." \
+            "🚀 [4/4] Starting containers with Docker Compose + Snap compatibility override (docker-compose.yml + docker-compose.snap.yml)..."
     else
-        echo "🚀 [4/4] Starte Container mit Docker Compose..."
+        t_echo \
+            "🚀 [4/4] Starte Container mit Docker Compose..." \
+            "🚀 [4/4] Starting containers with Docker Compose..."
     fi
 fi
 
@@ -736,14 +996,18 @@ GRANT_EXTRA_ARGS=(--no-auditor)
 if [ "${db_choice:-1}" = "1" ]; then
     if [ -n "$DB_MIG_USER" ] && [ "$DB_MIG_USER" != "$DB_USER" ]; then
         if is_placeholder_secret "$DB_MIG_PASS"; then
-            echo "❌ Fehler: DB_MIGRATION_USERNAME='${DB_MIG_USER}' ist in ${ENV_FILE} gesetzt, aber DB_MIGRATION_PASSWORD fehlt oder ist ein Platzhalter." >&2
+            t_err \
+                "❌ Fehler: DB_MIGRATION_USERNAME='${DB_MIG_USER}' ist in ${ENV_FILE} gesetzt, aber DB_MIGRATION_PASSWORD fehlt oder ist ein Platzhalter." \
+                "❌ Error: DB_MIGRATION_USERNAME='${DB_MIG_USER}' is set in ${ENV_FILE}, but DB_MIGRATION_PASSWORD is missing or a placeholder."
             exit 1
         fi
         HAS_LP_MIGRATOR=true
     fi
     if [ -n "$DB_AUD_USER" ]; then
         if is_placeholder_secret "$DB_AUD_PASS"; then
-            echo "❌ Fehler: DB_AUDIT_READONLY_USERNAME='${DB_AUD_USER}' ist in ${ENV_FILE} gesetzt, aber DB_AUDIT_READONLY_PASSWORD fehlt oder ist ein Platzhalter." >&2
+            t_err \
+                "❌ Fehler: DB_AUDIT_READONLY_USERNAME='${DB_AUD_USER}' ist in ${ENV_FILE} gesetzt, aber DB_AUDIT_READONLY_PASSWORD fehlt oder ist ein Platzhalter." \
+                "❌ Error: DB_AUDIT_READONLY_USERNAME='${DB_AUD_USER}' is set in ${ENV_FILE}, but DB_AUDIT_READONLY_PASSWORD is missing or a placeholder."
             exit 1
         fi
         HAS_LP_AUDITOR=true
@@ -762,7 +1026,9 @@ if [ "${db_choice:-1}" = "1" ]; then
     docker compose "${COMPOSE_ARGS[@]}" up -d db
 
     if ! wait_for_db_ready; then
-        echo "❌ Fehler: Datenbank-Container 'serviceanker_db' ist nicht bereit." >&2
+        t_err \
+            "❌ Fehler: Datenbank-Container 'serviceanker_db' ist nicht bereit." \
+            "❌ Error: Database container 'serviceanker_db' is not ready."
         docker compose "${COMPOSE_ARGS[@]}" logs --tail=30 db >&2 || true
         exit 1
     fi
@@ -779,7 +1045,9 @@ if [ "${db_choice:-1}" = "1" ]; then
 
     if [ "$NEED_DB_SYNC" = "true" ]; then
         if [ -n "$ACTIVE_ROOT_PW" ]; then
-            echo "🔄 Synchronisiere Datenbank-Zugangsdaten im MySQL-Volumen..."
+            t_echo \
+                "🔄 Synchronisiere Datenbank-Zugangsdaten im MySQL-Volumen..." \
+                "🔄 Synchronizing database credentials in MySQL volume..."
             SAFE_SQL_DB=${DB_NAME//\`/\`\`}
             SAFE_SQL_USER=$(sql_escape_literal "$DB_USER")
             SAFE_SQL_PW=$(sql_escape_literal "$DB_PASS")
@@ -791,19 +1059,33 @@ if [ "${db_choice:-1}" = "1" ]; then
             SYNC_SQL="${SYNC_SQL} ALTER USER 'root'@'%' IDENTIFIED BY '${SAFE_SQL_ROOT_PW}'; ALTER USER 'root'@'localhost' IDENTIFIED BY '${SAFE_SQL_ROOT_PW}'; FLUSH PRIVILEGES;"
             if printf '%s\n' "$SYNC_SQL" | docker compose "${COMPOSE_ARGS[@]}" exec -T -e MYSQL_PWD="$ACTIVE_ROOT_PW" db mysql -u root >/dev/null 2>&1; then
                 ACTIVE_ROOT_PW="$DB_ROOT_PASS"
-                echo "✅ Datenbank-Passwörter im MySQL-Volumen erfolgreich synchronisiert."
+                t_echo \
+                    "✅ Datenbank-Passwörter im MySQL-Volumen erfolgreich synchronisiert." \
+                    "✅ Database passwords successfully synchronized in MySQL volume."
             else
-                echo "❌ Fehler: Automatischer Passwort-Abgleich gegen das MySQL-Volumen fehlgeschlagen." >&2
+                t_err \
+                    "❌ Fehler: Automatischer Passwort-Abgleich gegen das MySQL-Volumen fehlgeschlagen." \
+                    "❌ Error: Automatic password synchronization against the MySQL volume failed."
                 exit 1
             fi
         else
             echo "" >&2
-            echo "❌ Fehler: Anmeldung an der integrierten MySQL-Datenbank fehlgeschlagen!" >&2
-            echo "   Ein bestehendes Docker-Volume (db_data) enthält andere Zugangsdaten als in ${ENV_FILE}." >&2
-            echo "   Lösungswege:" >&2
-            echo "   • Für eine komplette Neuinstallation (löscht alte DB-Daten):" >&2
+            t_err \
+                "❌ Fehler: Anmeldung an der integrierten MySQL-Datenbank fehlgeschlagen!" \
+                "❌ Error: Failed to authenticate against the integrated MySQL database!"
+            t_err \
+                "   Ein bestehendes Docker-Volume (db_data) enthält andere Zugangsdaten als in ${ENV_FILE}." \
+                "   An existing Docker volume (db_data) contains different credentials than ${ENV_FILE}."
+            t_err \
+                "   Lösungswege:" \
+                "   Resolution options:"
+            t_err \
+                "   • Für eine komplette Neuinstallation (löscht alte DB-Daten):" \
+                "   • For a clean reinstall (deletes existing DB data):"
             echo "     ${COMPOSE_CMD_HINT} down -v && ./deploy.sh" >&2
-            echo "   • Zum Erhalt bestehender Daten: DB_PASSWORD / DB_ROOT_PASSWORD in ${ENV_FILE} an das Volume anpassen." >&2
+            t_err \
+                "   • Zum Erhalt bestehender Daten: DB_PASSWORD / DB_ROOT_PASSWORD in ${ENV_FILE} an das Volume anpassen." \
+                "   • To preserve existing data: adjust DB_PASSWORD / DB_ROOT_PASSWORD in ${ENV_FILE} to match the volume."
             exit 1
         fi
     fi
@@ -812,24 +1094,36 @@ if [ "${db_choice:-1}" = "1" ]; then
     if [ "$HAS_LP_MIGRATOR" = "true" ]; then
         LP_DESC="Migration: ${DB_MIG_USER}, Runtime: ${DB_USER}"
         if [ "$HAS_LP_AUDITOR" = "true" ]; then
-            LP_DESC="${LP_DESC}, Revisor: ${DB_AUD_USER}"
+            LP_DESC="${LP_DESC}, $(t_prompt "Revisor" "Auditor"): ${DB_AUD_USER}"
         fi
         if [ -n "$ACTIVE_ROOT_PW" ]; then
-            echo "🔐 Provisioniere Least-Privilege-Datenbankbenutzer aus ${ENV_FILE} (${LP_DESC})..."
+            t_echo \
+                "🔐 Provisioniere Least-Privilege-Datenbankbenutzer aus ${ENV_FILE} (${LP_DESC})..." \
+                "🔐 Provisioning least-privilege database users from ${ENV_FILE} (${LP_DESC})..."
             if ! apply_mysql_least_privilege_grants "run" "$ACTIVE_ROOT_PW" "${GRANT_EXTRA_ARGS[@]}"; then
-                echo "❌ Fehler: Anlegen der Least-Privilege-Benutzer über cli/generate_db_grants.php fehlgeschlagen." >&2
+                t_err \
+                    "❌ Fehler: Anlegen der Least-Privilege-Benutzer über cli/generate_db_grants.php fehlgeschlagen." \
+                    "❌ Error: Creating least-privilege users via cli/generate_db_grants.php failed."
                 exit 1
             fi
             if ! docker compose "${COMPOSE_ARGS[@]}" exec -T -e MYSQL_PWD="$DB_MIG_PASS" db mysql -u "$DB_MIG_USER" -e "SELECT 1;" >/dev/null 2>&1; then
-                echo "❌ Fehler: Anmeldung des Migrations-Users '${DB_MIG_USER}' nach Provisionierung fehlgeschlagen." >&2
+                t_err \
+                    "❌ Fehler: Anmeldung des Migrations-Users '${DB_MIG_USER}' nach Provisionierung fehlgeschlagen." \
+                    "❌ Error: Login of migration user '${DB_MIG_USER}' failed after provisioning."
                 exit 1
             fi
             LP_APPLIED=true
-            echo "✅ Least-Privilege-Datenbankbenutzer erfolgreich angelegt."
+            t_echo \
+                "✅ Least-Privilege-Datenbankbenutzer erfolgreich angelegt." \
+                "✅ Least-privilege database users created successfully."
         elif docker compose "${COMPOSE_ARGS[@]}" exec -T -e MYSQL_PWD="$DB_MIG_PASS" db mysql -u "$DB_MIG_USER" -e "SELECT 1;" >/dev/null 2>&1; then
-            echo "ℹ️  Migrations-User '${DB_MIG_USER}' ist bereits aktiv (ohne Root-Abgleich)."
+            t_echo \
+                "ℹ️  Migrations-User '${DB_MIG_USER}' ist bereits aktiv (ohne Root-Abgleich)." \
+                "ℹ️  Migration user '${DB_MIG_USER}' is already active (without root reconciliation)."
         else
-            echo "❌ Fehler: DB_MIGRATION_USERNAME='${DB_MIG_USER}' ist gesetzt, konnte aber ohne gültiges DB_ROOT_PASSWORD nicht angelegt werden." >&2
+            t_err \
+                "❌ Fehler: DB_MIGRATION_USERNAME='${DB_MIG_USER}' ist gesetzt, konnte aber ohne gültiges DB_ROOT_PASSWORD nicht angelegt werden." \
+                "❌ Error: DB_MIGRATION_USERNAME='${DB_MIG_USER}' is set, but could not be created without a valid DB_ROOT_PASSWORD."
             exit 1
         fi
     fi
@@ -847,27 +1141,41 @@ fi
 
 # 4.6 Least-Privilege Pass 2: Nach Erst-Migrationen Tabellen-Grants (UPDATE/DELETE außer audit_logs & Revisor-SELECT) finalisieren
 if [ "$LP_APPLIED" = "true" ] && [ -n "$ACTIVE_ROOT_PW" ]; then
-    echo "🔐 Finalisiere Tabellen-Grants & Audit-Trail-Härtung (audit_logs strikt Append-Only)..."
+    t_echo \
+        "🔐 Finalisiere Tabellen-Grants & Audit-Trail-Härtung (audit_logs strikt Append-Only)..." \
+        "🔐 Finalizing table grants & audit-trail hardening (audit_logs strictly append-only)..."
     if ! apply_mysql_least_privilege_grants "exec" "$ACTIVE_ROOT_PW" "${GRANT_EXTRA_ARGS[@]}"; then
-        echo "❌ Fehler: Finalisierung der Least-Privilege-Tabellen-Grants fehlgeschlagen." >&2
+        t_err \
+            "❌ Fehler: Finalisierung der Least-Privilege-Tabellen-Grants fehlgeschlagen." \
+            "❌ Error: Finalizing least-privilege table grants failed."
         exit 1
     fi
     if [ "$HAS_LP_AUDITOR" = "true" ]; then
         if ! docker compose "${COMPOSE_ARGS[@]}" exec -T -e MYSQL_PWD="$DB_AUD_PASS" db mysql -u "$DB_AUD_USER" "$DB_NAME" -e "SELECT COUNT(*) FROM audit_logs;" >/dev/null 2>&1; then
-            echo "⚠️  Hinweis: Revisor-Lesezugriff für '${DB_AUD_USER}' auf audit_logs konnte nicht bestätigt werden." >&2
+            t_err \
+                "⚠️  Hinweis: Revisor-Lesezugriff für '${DB_AUD_USER}' auf audit_logs konnte nicht bestätigt werden." \
+                "⚠️  Notice: Read-only auditor access for '${DB_AUD_USER}' on audit_logs could not be verified."
         fi
     fi
-    echo "✅ Least-Privilege-Rechte aktiv (Runtime ohne DDL, audit_logs Append-Only)."
+    t_echo \
+        "✅ Least-Privilege-Rechte aktiv (Runtime ohne DDL, audit_logs Append-Only)." \
+        "✅ Least-privilege permissions active (runtime without DDL, audit_logs append-only)."
 elif [ "${db_choice:-1}" = "1" ] && [ "$HAS_LP_AUDITOR" = "true" ] && [ -n "$ACTIVE_ROOT_PW" ]; then
-    echo "🔐 Provisioniere Read-Only Revisor-User '${DB_AUD_USER}' auf audit_logs..."
+    t_echo \
+        "🔐 Provisioniere Read-Only Revisor-User '${DB_AUD_USER}' auf audit_logs..." \
+        "🔐 Provisioning read-only auditor user '${DB_AUD_USER}' on audit_logs..."
     SAFE_SQL_DB=${DB_NAME//\`/\`\`}
     SAFE_SQL_AUD_USER=$(sql_escape_literal "$DB_AUD_USER")
     SAFE_SQL_AUD_PW=$(sql_escape_literal "$DB_AUD_PASS")
     AUD_SQL="CREATE USER IF NOT EXISTS '${SAFE_SQL_AUD_USER}'@'%' IDENTIFIED BY '${SAFE_SQL_AUD_PW}'; ALTER USER '${SAFE_SQL_AUD_USER}'@'%' IDENTIFIED BY '${SAFE_SQL_AUD_PW}'; REVOKE ALL PRIVILEGES, GRANT OPTION FROM '${SAFE_SQL_AUD_USER}'@'%'; GRANT SELECT ON \`${SAFE_SQL_DB}\`.\`audit_logs\` TO '${SAFE_SQL_AUD_USER}'@'%'; FLUSH PRIVILEGES;"
     if printf '%s\n' "$AUD_SQL" | docker compose "${COMPOSE_ARGS[@]}" exec -T -e MYSQL_PWD="$ACTIVE_ROOT_PW" db mysql -u root >/dev/null 2>&1; then
-        echo "✅ Revisor-User '${DB_AUD_USER}' erfolgreich eingerichtet."
+        t_echo \
+            "✅ Revisor-User '${DB_AUD_USER}' erfolgreich eingerichtet." \
+            "✅ Auditor user '${DB_AUD_USER}' provisioned successfully."
     else
-        echo "⚠️  Hinweis: Revisor-User '${DB_AUD_USER}' konnte nicht automatisch eingerichtet werden." >&2
+        t_err \
+            "⚠️  Hinweis: Revisor-User '${DB_AUD_USER}' konnte nicht automatisch eingerichtet werden." \
+            "⚠️  Notice: Auditor user '${DB_AUD_USER}' could not be provisioned automatically."
     fi
 fi
 
@@ -879,9 +1187,13 @@ if [ "$AUTO_SEED_VAL" = "true" ]; then
     if [ "$(get_env_var "SEED_TEST_DATA" "false")" = "true" ]; then
         SEED_FLAG="--with-test-data"
     fi
-    echo "🌱 Synchronisiere Stammdaten & Initialsprache (--locale=${APP_LOCALE})..."
+    t_echo \
+        "🌱 Synchronisiere Stammdaten & Initialsprache (--locale=${APP_LOCALE})..." \
+        "🌱 Synchronizing baseline data & initial language (--locale=${APP_LOCALE})..."
     if ! SEED_OUTPUT=$(docker compose "${COMPOSE_ARGS[@]}" exec -T app php cli/seed.php "$SEED_FLAG" --locale="$APP_LOCALE" 2>&1); then
-        echo "⚠️  Hinweis: Stammdaten-Seeding meldete einen Fehler. Prüfe Details via '${COMPOSE_CMD_HINT} exec app php cli/seed.php ${SEED_FLAG} --locale=${APP_LOCALE}'." >&2
+        t_err \
+            "⚠️  Hinweis: Stammdaten-Seeding meldete einen Fehler. Prüfe Details via '${COMPOSE_CMD_HINT} exec app php cli/seed.php ${SEED_FLAG} --locale=${APP_LOCALE}'." \
+            "⚠️  Notice: Baseline seeding reported an error. Check details via '${COMPOSE_CMD_HINT} exec app php cli/seed.php ${SEED_FLAG} --locale=${APP_LOCALE}'."
     fi
 fi
 
@@ -891,31 +1203,55 @@ DB_P=$(get_env_var "DB_EXTERNAL_PORT" "3306")
 
 echo ""
 echo "=================================================="
-echo "🎉 ServiceAnker erfolgreich gestartet!"
+t_echo \
+    "🎉 ServiceAnker erfolgreich gestartet!" \
+    "🎉 ServiceAnker started successfully!"
 echo "=================================================="
-echo "🌐 Web-App:        http://localhost:${APP_P}"
-echo "🌍 Sprache:        ${APP_LOCALE}"
+t_echo \
+    "🌐 Web-App:        http://localhost:${APP_P}" \
+    "🌐 Web App:        http://localhost:${APP_P}"
+t_echo \
+    "🌍 Sprache:        ${APP_LOCALE}" \
+    "🌍 Language:       ${APP_LOCALE}"
 
 if [ "$IS_DEV" = "true" ]; then
     echo "✉️  Mailpit:        http://localhost:${MAIL_P}"
-    echo "🗄️  MySQL (extern): localhost:${DB_P} (DB: ${DB_NAME}, User: ${DB_USER})"
-    echo "🛠️  Modus:          Entwicklung (Debug aktiv, Dev-Tools online)"
+    t_echo \
+        "🗄️  MySQL (extern): localhost:${DB_P} (DB: ${DB_NAME}, User: ${DB_USER})" \
+        "🗄️  MySQL (ext.):   localhost:${DB_P} (DB: ${DB_NAME}, User: ${DB_USER})"
+    t_echo \
+        "🛠️  Modus:          Entwicklung (Debug aktiv, Dev-Tools online)" \
+        "🛠️  Mode:           Development (debug active, dev tools online)"
 else
-    echo "🔒 Modus:          Produktivbetrieb (gehärtet: read-only, 127.0.0.1:${APP_P}, display_errors=Off)"
-    echo "🛡️  Dev-Tools:      Deaktiviert (Mailpit offline)"
-    echo "🗄️  MySQL:          Nur intern im Docker-Netzwerk (nicht am Host veröffentlicht)"
+    t_echo \
+        "🔒 Modus:          Produktivbetrieb (gehärtet: read-only, 127.0.0.1:${APP_P}, display_errors=Off)" \
+        "🔒 Mode:           Production (hardened: read-only, 127.0.0.1:${APP_P}, display_errors=Off)"
+    t_echo \
+        "🛡️  Dev-Tools:      Deaktiviert (Mailpit offline)" \
+        "🛡️  Dev Tools:      Disabled (Mailpit offline)"
+    t_echo \
+        "🗄️  MySQL:          Nur intern im Docker-Netzwerk (nicht am Host veröffentlicht)" \
+        "🗄️  MySQL:          Internal to Docker network only (not exposed on host)"
 fi
 
 if [ "$USE_SNAP_OVERRIDE" = "true" ]; then
-    echo "⚠️  Snap-Override:  Aktiv (docker-compose.snap.yml – ohne no-new-privileges; für Produktion Docker CE via APT empfohlen)"
-    echo "📌 Compose-Befehl: ${COMPOSE_CMD_HINT}"
+    t_echo \
+        "⚠️  Snap-Override:  Aktiv (docker-compose.snap.yml – ohne no-new-privileges; für Produktion Docker CE via APT empfohlen)" \
+        "⚠️  Snap Override:  Active (docker-compose.snap.yml - without no-new-privileges; Docker CE via APT recommended for production)"
+    t_echo \
+        "📌 Compose-Befehl: ${COMPOSE_CMD_HINT}" \
+        "📌 Compose Cmd:    ${COMPOSE_CMD_HINT}"
 fi
 
 if [ "$LP_APPLIED" = "true" ]; then
     if [ "$HAS_LP_AUDITOR" = "true" ]; then
-        echo "🔐 DB-Härtung:     Stufe C (Least-Privilege + Revisor: ${DB_USER} / ${DB_MIG_USER} / ${DB_AUD_USER})"
+        t_echo \
+            "🔐 DB-Härtung:     Stufe C (Least-Privilege + Revisor: ${DB_USER} / ${DB_MIG_USER} / ${DB_AUD_USER})" \
+            "🔐 DB Hardening:   Level C (Least-Privilege + Auditor: ${DB_USER} / ${DB_MIG_USER} / ${DB_AUD_USER})"
     else
-        echo "🔐 DB-Härtung:     Stufe B (Least-Privilege: ${DB_USER} / ${DB_MIG_USER})"
+        t_echo \
+            "🔐 DB-Härtung:     Stufe B (Least-Privilege: ${DB_USER} / ${DB_MIG_USER})" \
+            "🔐 DB Hardening:   Level B (Least-Privilege: ${DB_USER} / ${DB_MIG_USER})"
     fi
 fi
 
@@ -923,21 +1259,33 @@ INITIAL_ADMIN_PASSWORDS=$(extract_initial_admin_passwords "$SEED_OUTPUT")
 if [ -n "$INITIAL_ADMIN_PASSWORDS" ]; then
     echo ""
     if [ -t 1 ] && [ -z "${CI:-}" ] && [ -z "${GITHUB_ACTIONS:-}" ]; then
-        echo "🔑 Initial-Zugangsdaten (Erstinstallation – bitte sicher ablegen):"
+        t_echo \
+            "🔑 Initial-Zugangsdaten (Erstinstallation – bitte sicher ablegen):" \
+            "🔑 Initial credentials (first installation - please store securely):"
         while IFS= read -r pw_line; do
             [ -n "$pw_line" ] && echo "   • ${pw_line}"
         done <<< "$INITIAL_ADMIN_PASSWORDS"
-        echo "   ℹ️  Passwortwechsel beim ersten Login erzwungen; nicht im Installationsbericht gespeichert."
+        t_echo \
+            "   ℹ️  Passwortwechsel beim ersten Login erzwungen; nicht im Installationsbericht gespeichert." \
+            "   ℹ️  Password change enforced on first login; not stored in the installation report."
     else
-        echo "🔑 Initial-Zugangsdaten (Erstinstallation):"
-        echo "   • Aus Sicherheitsgründen nicht in nicht-interaktiven/CI-Logs ausgegeben."
-        echo "   • Abruf im Terminal: ${COMPOSE_CMD_HINT} logs app | grep -E \"Initialpasswort|initial password\""
+        t_echo \
+            "🔑 Initial-Zugangsdaten (Erstinstallation):" \
+            "🔑 Initial credentials (first installation):"
+        t_echo \
+            "   • Aus Sicherheitsgründen nicht in nicht-interaktiven/CI-Logs ausgegeben." \
+            "   • Omitted from non-interactive/CI logs for security reasons."
+        t_echo \
+            "   • Abruf im Terminal: ${COMPOSE_CMD_HINT} logs app | grep -E \"Initialpasswort|initial password\"" \
+            "   • Retrieve in terminal: ${COMPOSE_CMD_HINT} logs app | grep -E \"Initialpasswort|initial password\""
     fi
 fi
 
 # Automatischen Installationsbericht im laufenden App-Container erzeugen & im Prod-Modus auf Host synchronisieren
 echo ""
-echo "📄 Erstelle automatischen Installationsbericht..."
+t_echo \
+    "📄 Erstelle automatischen Installationsbericht..." \
+    "📄 Generating automatic installation report..."
 if docker compose "${COMPOSE_ARGS[@]}" exec -T app php cli/generate_install_report.php --type=docker --quiet; then
     if [ "$IS_DEV" != "true" ] && [ -f "docker-compose.prod.yml" ]; then
         mkdir -p storage/install
@@ -945,11 +1293,15 @@ if docker compose "${COMPOSE_ARGS[@]}" exec -T app php cli/generate_install_repo
         docker compose "${COMPOSE_ARGS[@]}" cp app:/var/www/html/storage/install/installation_report.json storage/install/installation_report.json >/dev/null 2>&1 || true
     fi
 else
-    echo "⚠️  Hinweis: Installationsbericht konnte im App-Container nicht erstellt werden." >&2
+    t_err \
+        "⚠️  Hinweis: Installationsbericht konnte im App-Container nicht erstellt werden." \
+        "⚠️  Notice: Could not generate installation report inside the app container."
 fi
 
 if [ -f "storage/install/installation_report.md" ]; then
-    echo "✅ Installationsbericht abgelegt unter:"
+    t_echo \
+        "✅ Installationsbericht abgelegt unter:" \
+        "✅ Installation report saved to:"
     echo "   • storage/install/installation_report.md"
     echo "   • storage/install/installation_report.json"
 fi

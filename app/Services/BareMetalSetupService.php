@@ -94,29 +94,34 @@ final class BareMetalSetupService
         $phpVersion = PHP_VERSION;
         $phpVersionOk = version_compare($phpVersion, '8.2.0', '>=');
 
+        $isEn = ($this->appLocale === 'en');
         $warnings = [];
         $errors   = [];
 
         if (!$phpVersionOk) {
-            $errors[] = "PHP Version {$phpVersion} ist nicht kompatibel. ServiceAnker benötigt mindestens PHP 8.2.0 (empfohlen: PHP 8.4 LTS).";
+            $errors[] = $isEn
+                ? "PHP version {$phpVersion} is not compatible. ServiceAnker requires at least PHP 8.2.0 (recommended: PHP 8.4 LTS)."
+                : "PHP Version {$phpVersion} ist nicht kompatibel. ServiceAnker benötigt mindestens PHP 8.2.0 (empfohlen: PHP 8.4 LTS).";
         } elseif (version_compare($phpVersion, '8.4.0', '<')) {
-            $warnings[] = "Du verwendest PHP {$phpVersion}. Für maximale Sicherheit und Performance wird PHP 8.4 LTS empfohlen.";
+            $warnings[] = $isEn
+                ? "You are running PHP {$phpVersion}. PHP 8.4 LTS is recommended for maximum security and performance."
+                : "Du verwendest PHP {$phpVersion}. Für maximale Sicherheit und Performance wird PHP 8.4 LTS empfohlen.";
         }
 
         $definitions = [
-            'pdo'        => ['required' => true,                         'purpose' => 'PHP Data Objects Abstraktionsschicht'],
-            'pdo_mysql'  => ['required' => ($selectedDriver === 'mysql'),  'purpose' => 'Treiber für MySQL / MariaDB'],
-            'pdo_pgsql'  => ['required' => ($selectedDriver === 'pgsql'),  'purpose' => 'Treiber für PostgreSQL'],
-            'pdo_sqlsrv' => ['required' => ($selectedDriver === 'sqlsrv'), 'purpose' => 'Treiber für Microsoft SQL Server'],
-            'intl'       => ['required' => true,                         'purpose' => 'Internationalisierung & Datumsformatierung'],
-            'zip'        => ['required' => true,                         'purpose' => 'Archivierung & Datei-Exporte'],
-            'imap'       => ['required' => true,                         'purpose' => 'E-Mail-Postfach-Import (Inbound Tickets)'],
-            'curl'       => ['required' => true,                         'purpose' => 'HTTP-Client für Webhooks & LDAP'],
-            'openssl'    => ['required' => true,                         'purpose' => 'AES-256-GCM Kryptografie & TLS'],
-            'mbstring'   => ['required' => true,                         'purpose' => 'Multibyte-Zeichensätze (UTF-8)'],
-            'json'       => ['required' => true,                         'purpose' => 'JSON-Serialisierung für API & DB'],
-            'fileinfo'   => ['required' => true,                         'purpose' => 'MIME-Type Magic-Byte Validierung'],
-            'opcache'    => ['required' => false,                        'purpose' => 'Zend Bytecode-Cache (Performance)'],
+            'pdo'        => ['required' => true,                         'purpose' => $isEn ? 'PHP Data Objects abstraction layer' : 'PHP Data Objects Abstraktionsschicht'],
+            'pdo_mysql'  => ['required' => ($selectedDriver === 'mysql'),  'purpose' => $isEn ? 'Driver for MySQL / MariaDB' : 'Treiber für MySQL / MariaDB'],
+            'pdo_pgsql'  => ['required' => ($selectedDriver === 'pgsql'),  'purpose' => $isEn ? 'Driver for PostgreSQL' : 'Treiber für PostgreSQL'],
+            'pdo_sqlsrv' => ['required' => ($selectedDriver === 'sqlsrv'), 'purpose' => $isEn ? 'Driver for Microsoft SQL Server' : 'Treiber für Microsoft SQL Server'],
+            'intl'       => ['required' => true,                         'purpose' => $isEn ? 'Internationalization & date formatting' : 'Internationalisierung & Datumsformatierung'],
+            'zip'        => ['required' => true,                         'purpose' => $isEn ? 'Archiving & file exports' : 'Archivierung & Datei-Exporte'],
+            'imap'       => ['required' => true,                         'purpose' => $isEn ? 'Email mailbox ingest (inbound tickets)' : 'E-Mail-Postfach-Import (Inbound Tickets)'],
+            'curl'       => ['required' => true,                         'purpose' => $isEn ? 'HTTP client for webhooks & integrations' : 'HTTP-Client für Webhooks & LDAP'],
+            'openssl'    => ['required' => true,                         'purpose' => $isEn ? 'AES-256-GCM cryptography & TLS' : 'AES-256-GCM Kryptografie & TLS'],
+            'mbstring'   => ['required' => true,                         'purpose' => $isEn ? 'Multibyte character sets (UTF-8)' : 'Multibyte-Zeichensätze (UTF-8)'],
+            'json'       => ['required' => true,                         'purpose' => $isEn ? 'JSON serialization for API & DB' : 'JSON-Serialisierung für API & DB'],
+            'fileinfo'   => ['required' => true,                         'purpose' => $isEn ? 'MIME-type magic-byte validation' : 'MIME-Type Magic-Byte Validierung'],
+            'opcache'    => ['required' => false,                        'purpose' => $isEn ? 'Zend bytecode cache (performance)' : 'Zend Bytecode-Cache (Performance)'],
         ];
 
         $extensions = [];
@@ -126,7 +131,9 @@ final class BareMetalSetupService
             $loaded = extension_loaded($name);
             if ($meta['required'] && !$loaded) {
                 $allRequiredExtensionsLoaded = false;
-                $errors[] = "Erforderliche PHP-Erweiterung fehlt: '{$name}' ({$meta['purpose']}).";
+                $errors[] = $isEn
+                    ? "Required PHP extension missing: '{$name}' ({$meta['purpose']})."
+                    : "Erforderliche PHP-Erweiterung fehlt: '{$name}' ({$meta['purpose']}).";
             }
 
             $ver = null;
@@ -169,7 +176,9 @@ final class BareMetalSetupService
 
             if (!$isWritable) {
                 $allDirectoriesWritable = false;
-                $errors[] = "Verzeichnis ist nicht beschreibbar: '{$relDir}' ({$absDir}).";
+                $errors[] = $isEn
+                    ? "Directory is not writable: '{$relDir}' ({$absDir})."
+                    : "Verzeichnis ist nicht beschreibbar: '{$relDir}' ({$absDir}).";
             }
         }
 
@@ -466,11 +475,43 @@ XML;
         $psCertThumb    = $this->escapePowerShellDoubleQuoted($certThumb);
         $psAclPrincipal = $this->escapePowerShellDoubleQuoted($aclPrincipal);
 
+        $isEnPs = ($this->appLocale === 'en');
+        $iisSynopsis = $isEnPs
+            ? 'ServiceAnker - Hardened IIS 10+ & PHP-FastCGI Provisioning Script (Windows Server)'
+            : 'ServiceAnker - Gehärtetes IIS 10+ & PHP-FastCGI Provisioning-Skript (Windows Server)';
+        $iisWarnCgi = $isEnPs
+            ? "php-cgi.exe was not found at '\$PhpCgiPath'! Please check the PHP installation path (Non-Thread-Safe x64)."
+            : "php-cgi.exe wurde unter '\$PhpCgiPath' nicht gefunden! Bitte prüfe den PHP-Installationspfad (Non-Thread-Safe x64).";
+        $iisStep1 = $isEnPs
+            ? "[1/6] Configuring Application Pool '\$AppPoolName'..."
+            : "[1/6] Konfiguriere Application Pool '\$AppPoolName'...";
+        $iisStep2 = $isEnPs
+            ? "[2/6] Registering PHP-FastCGI pool (\$PhpCgiPath)..."
+            : "[2/6] Registriere PHP-FastCGI-Pool (\$PhpCgiPath)...";
+        $iisStep3 = $isEnPs
+            ? "[3/6] Configuring IIS website '\$SiteName' -> \$PublicPath..."
+            : "[3/6] Konfiguriere IIS-Website '\$SiteName' -> \$PublicPath...";
+        $iisStep3Tls = $isEnPs
+            ? "      Configuring HTTPS binding (Port 443, Thumbprint: \$CertThumbprint)..."
+            : "      Richte HTTPS-Binding (Port 443, Thumbprint: \$CertThumbprint) ein...";
+        $iisStep4 = $isEnPs
+            ? "[4/6] Configuring PHP_via_FastCGI handler mapping..."
+            : "[4/6] Konfiguriere PHP_via_FastCGI Handler-Mapping...";
+        $iisStep5 = $isEnPs
+            ? "[5/6] Enabling Anonymous Auth & URL Rewrite server variables..."
+            : "[5/6] Aktiviere Anonymous Auth & URL-Rewrite Servervariablen...";
+        $iisStep6 = $isEnPs
+            ? "[6/6] Applying restrictive NTFS permissions for '\$AclIdentity'..."
+            : "[6/6] Setze restriktive NTFS-Berechtigungen für '\$AclIdentity'...";
+        $iisDone = $isEnPs
+            ? "[OK] IIS website '\$SiteName' and FastCGI configured successfully!"
+            : "[OK] IIS-Website '\$SiteName' und FastCGI erfolgreich eingerichtet!";
+
         $iisProvisioning = <<<PS1
 #Requires -RunAsAdministrator
 <#
 .SYNOPSIS
-    ServiceAnker - Gehärtetes IIS 10+ & PHP-FastCGI Provisioning-Skript (Windows Server)
+    {$iisSynopsis}
 .DESCRIPTION
     Richtet den isolierten IIS Application Pool, das PHP-FastCGI-Prozess-Pool-Mapping,
     die Website (DocumentRoot = public\\), die URL-Rewrite-Servervariablen (HTTP_AUTHORIZATION)
@@ -493,13 +534,13 @@ Write-Host "  ServiceAnker - IIS 10+ & FastCGI Provisioning          " -Foregrou
 Write-Host "=========================================================" -ForegroundColor Cyan
 
 if (-not (Test-Path \$PhpCgiPath)) {
-    Write-Warning "php-cgi.exe wurde unter '\$PhpCgiPath' nicht gefunden! Bitte prüfe den PHP-Installationspfad (Non-Thread-Safe x64)."
+    Write-Warning "{$iisWarnCgi}"
 }
 
 Import-Module WebAdministration -ErrorAction Stop
 
 # 1. Application Pool anlegen und härten (No Managed Code, isolierte ApplicationPoolIdentity)
-Write-Host "[1/6] Konfiguriere Application Pool '\$AppPoolName'..." -ForegroundColor Cyan
+Write-Host "{$iisStep1}" -ForegroundColor Cyan
 if (-not (Test-Path "IIS:\\AppPools\\\$AppPoolName")) {
     New-WebAppPool -Name \$AppPoolName | Out-Null
 }
@@ -509,7 +550,7 @@ Set-ItemProperty "IIS:\\AppPools\\\$AppPoolName" -Name "processModel.idleTimeout
 Set-ItemProperty "IIS:\\AppPools\\\$AppPoolName" -Name "processModel.identityType" -Value "ApplicationPoolIdentity"
 
 # 2. PHP-FastCGI Prozesspool im IIS registrieren & tunen
-Write-Host "[2/6] Registriere PHP-FastCGI-Pool (\$PhpCgiPath)..." -ForegroundColor Cyan
+Write-Host "{$iisStep2}" -ForegroundColor Cyan
 \$fastCgiFilter = "system.webServer/fastCgi/application[@fullPath='\$PhpCgiPath']"
 \$existingFastCgi = Get-WebConfiguration -Filter \$fastCgiFilter -PSPath "MACHINE/WEBROOT/APPHOST"
 if (-not \$existingFastCgi) {
@@ -528,7 +569,7 @@ if (-not \$existingFastCgi) {
 }
 
 # 3. IIS-Website anlegen (PhysicalPath zeigt strikt auf public\\)
-Write-Host "[3/6] Konfiguriere IIS-Website '\$SiteName' -> \$PublicPath..." -ForegroundColor Cyan
+Write-Host "{$iisStep3}" -ForegroundColor Cyan
 \$bindHost = if (\$HostHeader -eq "localhost" -or [string]::IsNullOrWhiteSpace(\$HostHeader)) { "" } else { \$HostHeader }
 if (Test-Path "IIS:\\Sites\\\$SiteName") {
     Set-ItemProperty "IIS:\\Sites\\\$SiteName" -Name "physicalPath" -Value \$PublicPath
@@ -539,7 +580,7 @@ if (Test-Path "IIS:\\Sites\\\$SiteName") {
 
 # Optionales HTTPS-Binding mit Zertifikat aus Cert:\LocalMachine\My
 if (-not [string]::IsNullOrWhiteSpace(\$CertThumbprint)) {
-    Write-Host "      Richte HTTPS-Binding (Port 443, Thumbprint: \$CertThumbprint) ein..." -ForegroundColor Cyan
+    Write-Host "{$iisStep3Tls}" -ForegroundColor Cyan
     \$httpsBinding = Get-WebBinding -Name \$SiteName -Protocol "https" -Port 443 -ErrorAction SilentlyContinue
     if (-not \$httpsBinding) {
         New-WebBinding -Name \$SiteName -Protocol "https" -Port 443 -HostHeader \$bindHost -SslFlags ($(if (\$bindHost) { 1 } else { 0 })) | Out-Null
@@ -549,12 +590,12 @@ if (-not [string]::IsNullOrWhiteSpace(\$CertThumbprint)) {
 }
 
 # 4. PHP Handler-Mapping auf Website-Ebene sicherstellen
-Write-Host "[4/6] Konfiguriere PHP_via_FastCGI Handler-Mapping..." -ForegroundColor Cyan
+Write-Host "{$iisStep4}" -ForegroundColor Cyan
 Remove-WebHandler -Name "PHP_via_FastCGI" -PSPath "IIS:\\Sites\\\$SiteName" -ErrorAction SilentlyContinue
 New-WebHandler -Name "PHP_via_FastCGI" -Path "*.php" -Verb "GET,HEAD,POST,OPTIONS,PUT,PATCH,DELETE" -Modules "FastCgiModule" -ScriptProcessor \$PhpCgiPath -ResourceType "Either" -PSPath "IIS:\\Sites\\\$SiteName" | Out-Null
 
 # 5. Anonymous Authentication aktivieren & HTTP_AUTHORIZATION für SCIM 2.0 / API freigeben
-Write-Host "[5/6] Aktiviere Anonymous Auth & URL-Rewrite Servervariablen..." -ForegroundColor Cyan
+Write-Host "{$iisStep5}" -ForegroundColor Cyan
 Set-WebConfigurationProperty -Filter "/system.webServer/security/authentication/anonymousAuthentication" -Name "enabled" -Value "True" -PSPath "IIS:\\Sites\\\$SiteName"
 \$allowedVar = Get-WebConfiguration -Filter "system.webServer/rewrite/allowedServerVariables/add[@name='HTTP_AUTHORIZATION']" -PSPath "MACHINE/WEBROOT/APPHOST" -ErrorAction SilentlyContinue
 if (-not \$allowedVar) {
@@ -562,7 +603,7 @@ if (-not \$allowedVar) {
 }
 
 # 6. Strikte NTFS-Berechtigungen (Least Privilege via icacls, inkl. Entzug geerbter Leserechte auf .env & storage\ssl, MED-16)
-Write-Host "[6/6] Setze restriktive NTFS-Berechtigungen für '\$AclIdentity'..." -ForegroundColor Cyan
+Write-Host "{$iisStep6}" -ForegroundColor Cyan
 # Lese- und Ausführungsrechte auf den Anwendungscode
 & icacls.exe "\$BasePath" /grant "\${AclIdentity}:(OI)(CI)RX" /T /C /Q | Out-Null
 # Schreib-/Änderungsrechte ausschließlich auf storage\\ und var\\run\\
@@ -581,18 +622,38 @@ Restart-WebAppPool -Name \$AppPoolName -ErrorAction SilentlyContinue
 Start-Website -Name \$SiteName -ErrorAction SilentlyContinue
 
 Write-Host ""
-Write-Host "[OK] IIS-Website '\$SiteName' und FastCGI erfolgreich eingerichtet!" -ForegroundColor Green
+Write-Host "{$iisDone}" -ForegroundColor Green
 PS1;
 
         // 8. PowerShell-Skript für Windows Aufgabenplanung (serviceanker-windows-worker-tasks.ps1)
         $taskUser = ($customIdentity !== '') ? $customIdentity : 'NT AUTHORITY\NETWORK SERVICE';
         $psPhpCliPath = $this->escapePowerShellDoubleQuoted($phpCliPath);
         $psTaskUser   = $this->escapePowerShellDoubleQuoted($taskUser);
+
+        $taskSynopsis = $isEnPs
+            ? 'ServiceAnker - Register Background Workers in Windows Task Scheduler'
+            : 'ServiceAnker - Registrierung der Hintergrund-Worker in der Windows-Aufgabenplanung (Task Scheduler)';
+        $taskBanner = $isEnPs
+            ? '  ServiceAnker - Windows Task Scheduler Setup            '
+            : '  ServiceAnker - Windows Task Scheduler Einrichtung      ';
+        $taskCycleDesc = $isEnPs
+            ? 'ServiceAnker ITIL Background Worker (SLA, Mail, Webhooks, IRM, CMDB, SACM)'
+            : 'ServiceAnker ITIL Hintergrund-Worker (SLA, Mail, Webhooks, IRM, CMDB, SACM)';
+        $taskCycleOk = $isEnPs
+            ? "[OK] Scheduled task '\$CycleTaskName' (1-minute interval) registered."
+            : "[OK] Geplante Aufgabe '\$CycleTaskName' (1-Minuten-Intervall) registriert.";
+        $taskGdprDesc = $isEnPs
+            ? 'ServiceAnker Daily GDPR Pseudonymization & Retention Cleanup'
+            : 'ServiceAnker Tägliche DSGVO-Pseudonymisierung & Aufbewahrungsbereinigung';
+        $taskGdprOk = $isEnPs
+            ? "[OK] Scheduled task '\$GdprTaskName' (daily at 02:30) registered."
+            : "[OK] Geplante Aufgabe '\$GdprTaskName' (täglich 02:30 Uhr) registriert.";
+
         $windowsWorkerTasks = <<<PS1
 #Requires -RunAsAdministrator
 <#
 .SYNOPSIS
-    ServiceAnker - Registrierung der Hintergrund-Worker in der Windows-Aufgabenplanung (Task Scheduler)
+    {$taskSynopsis}
 .DESCRIPTION
     Erstellt zwei geplante Aufgaben (Scheduled Tasks):
     1. ServiceAnker-Worker-Cycle (jede Minute: SLA-Check, Mail-Ingest, Mail-Queue, Webhooks, IRM, CMDB, Verträge, SACM)
@@ -609,7 +670,7 @@ PS1;
 \$ServiceUser = "{$psTaskUser}"
 
 Write-Host "=========================================================" -ForegroundColor Cyan
-Write-Host "  ServiceAnker - Windows Task Scheduler Einrichtung      " -ForegroundColor Cyan
+Write-Host "{$taskBanner}" -ForegroundColor Cyan
 Write-Host "=========================================================" -ForegroundColor Cyan
 
 # Schreibrechte für den Worker-Account auf storage\\ sicherstellen
@@ -623,15 +684,15 @@ Write-Host "=========================================================" -Foregrou
 \$CycleSettings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Minutes 10)
 \$Principal     = New-ScheduledTaskPrincipal -UserId \$ServiceUser -LogonType ServiceAccount -RunLevel Limited
 
-Register-ScheduledTask -TaskName \$CycleTaskName -Action \$CycleAction -Trigger \$CycleTrigger -Settings \$CycleSettings -Principal \$Principal -Description "ServiceAnker ITIL Hintergrund-Worker (SLA, Mail, Webhooks, IRM, CMDB, SACM)" -Force | Out-Null
-Write-Host "[OK] Geplante Aufgabe '\$CycleTaskName' (1-Minuten-Intervall) registriert." -ForegroundColor Green
+Register-ScheduledTask -TaskName \$CycleTaskName -Action \$CycleAction -Trigger \$CycleTrigger -Settings \$CycleSettings -Principal \$Principal -Description "{$taskCycleDesc}" -Force | Out-Null
+Write-Host "{$taskCycleOk}" -ForegroundColor Green
 
 # 2. Nächtlicher DSGVO-Cleanup (gdpr:cleanup)
 \$GdprTaskName = "ServiceAnker-GDPR-Cleanup"
 \$GdprAction   = New-ScheduledTaskAction -Execute \$PhpCliPath -Argument "`"\$WorkerPath`" gdpr:cleanup" -WorkingDirectory \$BasePath
 \$GdprTrigger  = New-ScheduledTaskTrigger -Daily -At "02:30"
-Register-ScheduledTask -TaskName \$GdprTaskName -Action \$GdprAction -Trigger \$GdprTrigger -Settings \$CycleSettings -Principal \$Principal -Description "ServiceAnker Tägliche DSGVO-Pseudonymisierung & Aufbewahrungsbereinigung" -Force | Out-Null
-Write-Host "[OK] Geplante Aufgabe '\$GdprTaskName' (täglich 02:30 Uhr) registriert." -ForegroundColor Green
+Register-ScheduledTask -TaskName \$GdprTaskName -Action \$GdprAction -Trigger \$GdprTrigger -Settings \$CycleSettings -Principal \$Principal -Description "{$taskGdprDesc}" -Force | Out-Null
+Write-Host "{$taskGdprOk}" -ForegroundColor Green
 PS1;
 
         // 9. Gehärtete PHP-INI-Vorlage für Windows Server & IIS FastCGI (serviceanker-php-iis.ini)
@@ -868,14 +929,6 @@ INI;
             $seedScript = $this->basePath . '/database/seeds/seed.php';
         }
 
-        if (!file_exists($migrateScript)) {
-            return [
-                'success' => false,
-                'message' => "Migrations-Skript nicht gefunden: {$migrateScript}",
-                'output'  => '',
-            ];
-        }
-
         $resolvedLocale = $locale;
         if ($resolvedLocale === null || trim($resolvedLocale) === '') {
             $envLocale = \App\Core\Env::get('APP_LOCALE');
@@ -884,6 +937,17 @@ INI;
                 : $this->appLocale;
         }
         $effectiveLocale = self::normalizeLocale($resolvedLocale);
+        $isEn = ($effectiveLocale === 'en');
+
+        if (!file_exists($migrateScript)) {
+            return [
+                'success' => false,
+                'message' => $isEn
+                    ? "Migration script not found: {$migrateScript}"
+                    : "Migrations-Skript nicht gefunden: {$migrateScript}",
+                'output'  => '',
+            ];
+        }
 
         $output = '';
 
@@ -898,7 +962,9 @@ INI;
         if ($exitCode !== 0) {
             return [
                 'success' => false,
-                'message' => "Fehler bei der Schema-Migration (Exit-Code {$exitCode}).",
+                'message' => $isEn
+                    ? "Schema migration failed (Exit code {$exitCode})."
+                    : "Fehler bei der Schema-Migration (Exit-Code {$exitCode}).",
                 'output'  => $output,
             ];
         }
@@ -918,7 +984,9 @@ INI;
             if ($seedExit !== 0) {
                 return [
                     'success' => false,
-                    'message' => "Fehler beim Initialisieren der Standardrollen/Seeds (Exit-Code {$seedExit}).",
+                    'message' => $isEn
+                        ? "Failed to initialize standard roles/seeds (Exit code {$seedExit})."
+                        : "Fehler beim Initialisieren der Standardrollen/Seeds (Exit-Code {$seedExit}).",
                     'output'  => $output,
                 ];
             }
@@ -926,7 +994,9 @@ INI;
 
         return [
             'success' => true,
-            'message' => "Datenbank erfolgreich initialisiert und migriert (" . ($withTestData ? 'inkl. Testdaten' : 'nur Basis/Core') . ", Sprache: {$effectiveLocale}).",
+            'message' => $isEn
+                ? "Database initialized and migrated successfully (" . ($withTestData ? 'including demo/test data' : 'core only') . ", language: {$effectiveLocale})."
+                : "Datenbank erfolgreich initialisiert und migriert (" . ($withTestData ? 'inkl. Testdaten' : 'nur Basis/Core') . ", Sprache: {$effectiveLocale}).",
             'output'  => $output,
         ];
     }
@@ -1001,26 +1071,33 @@ INI;
         ];
 
         // Nächste Schritte
+        $isEnReport = ($this->appLocale === 'en');
         $nextSteps = [];
         if ($config->webServerType === 'iis' || $deploymentType === 'windows-iis') {
             $winBase = str_replace('/', '\\', $this->basePath);
-            $nextSteps[] = "1. IIS 10+ & PHP-FastCGI per PowerShell (als Administrator) einrichten:";
+            $nextSteps[] = $isEnReport
+                ? "1. Configure IIS 10+ & PHP-FastCGI via PowerShell (as Administrator):"
+                : "1. IIS 10+ & PHP-FastCGI per PowerShell (als Administrator) einrichten:";
             $nextSteps[] = "   powershell.exe -ExecutionPolicy Bypass -File \"{$winBase}\\storage\\install\\serviceanker-iis-setup.ps1\"";
-            $nextSteps[] = "2. Hintergrund-Worker in der Windows-Aufgabenplanung registrieren:";
+            $nextSteps[] = $isEnReport
+                ? "2. Register background workers in Windows Task Scheduler:"
+                : "2. Hintergrund-Worker in der Windows-Aufgabenplanung registrieren:";
             $nextSteps[] = "   powershell.exe -ExecutionPolicy Bypass -File \"{$winBase}\\storage\\install\\serviceanker-windows-worker-tasks.ps1\"";
-            $nextSteps[] = "3. PHP-Härtungsprofil prüfen und in php.ini übernehmen:";
+            $nextSteps[] = $isEnReport
+                ? "3. Review hardened PHP profile and apply to php.ini:"
+                : "3. PHP-Härtungsprofil prüfen und in php.ini übernehmen:";
             $nextSteps[] = "   {$winBase}\\storage\\install\\serviceanker-php-iis.ini";
         } elseif ($deploymentType === 'bare-metal') {
-            $nextSteps[] = "1. Webserver konfigurieren (VirtualHost):";
+            $nextSteps[] = $isEnReport ? "1. Configure web server (VirtualHost):" : "1. Webserver konfigurieren (VirtualHost):";
             $nextSteps[] = "   Apache: sudo cp {$this->basePath}/storage/install/serviceanker-apache.conf /etc/apache2/sites-available/serviceanker.conf && sudo a2ensite serviceanker.conf && sudo systemctl reload apache2";
             $nextSteps[] = "   Nginx:  sudo cp {$this->basePath}/storage/install/serviceanker-nginx.conf /etc/nginx/sites-available/serviceanker.conf && sudo ln -s /etc/nginx/sites-available/serviceanker.conf /etc/nginx/sites-enabled/ && sudo systemctl reload nginx";
             $nextSteps[] = "   IIS:    powershell.exe -ExecutionPolicy Bypass -File \"{$this->basePath}/storage/install/serviceanker-iis-setup.ps1\"";
-            $nextSteps[] = "2. Hintergrund-Worker aktivieren:";
+            $nextSteps[] = $isEnReport ? "2. Enable background workers:" : "2. Hintergrund-Worker aktivieren:";
             $nextSteps[] = "   Linux (Systemd): sudo cp {$this->basePath}/storage/install/serviceanker-worker.service /etc/systemd/system/ && sudo systemctl daemon-reload && sudo systemctl enable --now serviceanker-worker.service";
             $nextSteps[] = "   Windows (Tasks): powershell.exe -ExecutionPolicy Bypass -File \"{$this->basePath}/storage/install/serviceanker-windows-worker-tasks.ps1\"";
         } else {
-            $nextSteps[] = "1. Container-Status prüfen via `docker compose ps`.";
-            $nextSteps[] = "2. Logs einsehen via `docker compose logs -f app worker`.";
+            $nextSteps[] = $isEnReport ? "1. Verify container status via `docker compose ps`." : "1. Container-Status prüfen via `docker compose ps`.";
+            $nextSteps[] = $isEnReport ? "2. Inspect logs via `docker compose logs -f app worker`." : "2. Logs einsehen via `docker compose logs -f app worker`.";
         }
 
         $status = ($preflight->isReady && ($dbTest['success'] ?? true)) ? 'success' : 'warning';

@@ -105,7 +105,7 @@ Alle Handbücher sind direkt durchsuchbar online unter **[serviceanker.org](http
 .\deploy.ps1
 ```
 
-Die Deployment-Skripte prüfen vorab belegte Host-Ports, richten Datenbank-Zugangsdaten sowie einen sicheren `APP_KEY` ein und starten anschließend `docker compose up -d --build`.
+Die Deployment-Skripte unterstützen vollständig **Deutsch und Englisch** (Auswahl direkt beim Start oder via `--locale=de|en` / `--lang=de|en` bzw. `APP_LOCALE`), prüfen vorab belegte Host-Ports, richten Datenbank-Zugangsdaten sowie einen sicheren `APP_KEY` ein und starten anschließend `docker compose up -d --build`.
 
 ### Produktivbetrieb (gehärtetes Compose-Override)
 Für Produktivsysteme hinter einem TLS-terminierenden Reverse Proxy (Caddy, Traefik, Nginx) existiert ein gehärtetes Produktions-Override ohne Quellcode-Bind-Mount und mit `read_only`-Container-Dateisystem:

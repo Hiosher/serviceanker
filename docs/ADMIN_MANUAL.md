@@ -139,7 +139,7 @@ Alle administrativen Funktionen sind rollenbasiert geschützt. Schreibende Opera
 
 ### 1.2 Erstanmeldung, Zugangsdaten & Seeding-Auswahl
 
-Beim Deployment (via `./deploy.sh`, `deploy.ps1`, `php cli/setup_baremetal.php` oder deklarativ über `.env` mit `SEED_TEST_DATA` und `APP_LOCALE`) können sowohl die Initialsprache (`de` oder `en`, per CLI via `--locale=de|en`) als auch der gewünschte Seeding-Umfang festgelegt werden:
+Beim Deployment (via `./deploy.sh`, `deploy.ps1`, `deploy.bat`, `php cli/setup_baremetal.php` oder deklarativ über `.env` mit `SEED_TEST_DATA` und `APP_LOCALE`) laufen alle Skripte vollständig auf Deutsch oder Englisch (Auswahl direkt beim Start oder per `--locale=de|en` bzw. `--lang=de|en`). Die gewählte Sprache steuert sowohl alle Dialoge der Deployment-Skripte als auch die Initialsprache der Instanz (`APP_LOCALE` und Seeding); zusätzlich wird der gewünschte Seeding-Umfang festgelegt:
 
 1. **Option 1: Nur Basis / Core (`SEED_TEST_DATA=false` bzw. `php cli/seed.php --core-only --locale=de|en`):**
    * **Empfohlen für den Produktivbetrieb:** Initialisiert ausschließlich die 6 ITIL-Standardrollen, Berechtigungen und das System-Admin-Konto `admin` (sowie operative Vorlagen, Blueprints und SLA-Profile in der gewählten Initialsprache).

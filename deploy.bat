@@ -6,6 +6,7 @@ if %ERRORLEVEL% NEQ 0 (
     echo.
     echo --------------------------------------------------
     echo Deployment fehlgeschlagen oder abgebrochen.
+    echo Deployment failed or was aborted.
     echo --------------------------------------------------
     pause
     exit /b %ERRORLEVEL%

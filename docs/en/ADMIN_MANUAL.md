@@ -146,7 +146,7 @@ All administrative functions are protected by role-based access control (RBAC). 
 
 ### 1.2 Initial Login, Credentials & Seeding Options
 
-During deployment (via `./deploy.sh`, `deploy.ps1`, `php cli/setup_baremetal.php`, or declaratively via `.env` using `SEED_TEST_DATA` and `APP_LOCALE`), you can specify both the initial language (`de` or `en`, via CLI `--locale=de|en`) and the desired seeding scope:
+During deployment (via `./deploy.sh`, `deploy.ps1`, `deploy.bat`, `php cli/setup_baremetal.php`, or declaratively via `.env` using `SEED_TEST_DATA` and `APP_LOCALE`), all deployment scripts run fully in German or English (selected interactively at startup or via `--locale=de|en` / `--lang=de|en`). The selected language drives both the deployment wizard output and the instance initial language (`APP_LOCALE` and seeding), alongside choosing the desired seeding scope:
 
 1. **Option 1: Base / Core Only (`SEED_TEST_DATA=false` or `php cli/seed.php --core-only --locale=de|en`):**
    * **Recommended for production:** Initializes only the 6 standard ITIL roles, permissions, and the system administrator account `admin` (along with operational templates, blueprints, and SLA profiles in the chosen initial language).

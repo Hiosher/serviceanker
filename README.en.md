@@ -104,7 +104,7 @@ All manuals are searchable online at **[serviceanker.org/en/](https://serviceank
 .\deploy.ps1
 ```
 
-The deployment scripts check occupied host ports, generate database credentials and a cryptographically secure `APP_KEY`, and launch `docker compose up -d --build`. Set `APP_DEFAULT_LOCALE=en` in `.env` (or switch anytime via the in-app header menu or admin settings) to default new sessions to English.
+The deployment scripts fully support **English and German** (interactive language selection right at startup or via `--locale=en` / `--lang=en` / `APP_LOCALE=en`), check occupied host ports, generate database credentials and a cryptographically secure `APP_KEY`, and launch `docker compose up -d --build`. The chosen language is automatically written to `.env` (`APP_LOCALE`) and applied to initial seeding (and you can switch anytime via the in-app header menu or admin settings).
 
 ### Production Deployment (Hardened Compose Override)
 For production systems behind a TLS-terminating reverse proxy (Caddy, Traefik, Nginx), use the hardened production override without source bind mounts and with a `read_only` container filesystem:

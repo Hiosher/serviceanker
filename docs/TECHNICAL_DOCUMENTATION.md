@@ -912,12 +912,12 @@ Die offizielle Bereitstellung erfolgt über Docker und Docker Compose:
 * **Service `db`:** MySQL 8.4 LTS Datenbank (`serviceanker_db`) mit persistentem Volume (`db_data`).
 * **Service `mailpit`:** Lokaler Test-Mailserver mit Weboberfläche (in Entwicklungsumgebungen).
 
-### 11.2 Zero-Touch Deployment & Nativer Bare-Metal-/IIS-Betrieb (F-020, F-059)
-ServiceAnker stellt automatisierte Deployment-Skripte für alle Betriebssysteme sowie für den containerfreien Betrieb auf Linux und Windows Server bereit:
-* **Linux / macOS / WSL 2:** `./deploy.sh` (Container-Stack) bzw. `./deploy.sh --bare-metal` (Apache 2.4 / Nginx + Systemd)
-* **Windows (PowerShell):** `.\deploy.ps1` (UTF-8 mit BOM für Windows PowerShell 5.1 & PowerShell 7+; Auswahl zwischen `[1] Docker Compose` und `[2] Native Windows Server Installation mit IIS 10+ & PHP-FastCGI`; schreibt `.env` als UTF-8 ohne BOM mit LF-Zeilenenden) bzw. Direktstart via `.\deploy.ps1 --iis`
-* **Windows (Explorer):** Doppelklick auf `deploy.bat`
-* **IIS 10+ & PHP-FastCGI Artefakte:** `public/web.config` stellt URL-Rewrite auf `index.php`, Dotfile-Schutz, Request-Filtering (`removeServerHeader="true"`, 25-MB-Limit, Methodensperre, Schutz sensibler Dateierweiterungen und Segmente) sowie alle Security-Header bereit. Der `BareMetalSetupService` generiert zusätzlich `serviceanker-iis-setup.ps1` (AppPool, FastCGI-Pool, `icacls` NTFS-Härtung), `serviceanker-windows-worker-tasks.ps1` (`Register-ScheduledTask` für `bin/worker.php run-all` und `gdpr:cleanup`) – beide mit UTF-8-BOM für Windows PowerShell 5.1 – sowie `serviceanker-php-iis.ini`.
+### 11.2 Zero-Touch Deployment & Nativer Bare-Metal-/IIS-Betrieb (F-020, F-059, F-091)
+ServiceAnker stellt vollständig zweisprachige (Deutsch & Englisch) Deployment-Skripte für alle Betriebssysteme sowie für den containerfreien Betrieb auf Linux und Windows Server bereit. Die Sprache wird direkt beim Skriptstart abgefragt (Vorauswahl anhand `.env` bzw. System-/UI-Locale) oder deklarativ via `--locale=de|en` / `--lang=de|en` (PowerShell auch `-Locale`/`-Lang`) bzw. `APP_LOCALE` gesteuert und automatisch für `.env`, Seeding (`cli/seed.php --locale=...`) sowie `cli/setup_baremetal.php` übernommen:
+* **Linux / macOS / WSL 2:** `./deploy.sh` (Container-Stack, optional `--locale=en` / `--lang=en`) bzw. `./deploy.sh --bare-metal` (Apache 2.4 / Nginx + Systemd)
+* **Windows (PowerShell):** `.\deploy.ps1` (UTF-8 mit BOM für Windows PowerShell 5.1 & PowerShell 7+; optional `--locale=en` / `-Lang en`; Auswahl zwischen `[1] Docker Compose` und `[2] Native Windows Server Installation mit IIS 10+ & PHP-FastCGI`; schreibt `.env` als UTF-8 ohne BOM mit LF-Zeilenenden) bzw. Direktstart via `.\deploy.ps1 --iis`
+* **Windows (Explorer):** Doppelklick auf `deploy.bat` (reines ASCII mit zweisprachiger Fehlerausgabe)
+* **IIS 10+ & PHP-FastCGI Artefakte:** `public/web.config` stellt URL-Rewrite auf `index.php`, Dotfile-Schutz, Request-Filtering (`removeServerHeader="true"`, 25-MB-Limit, Methodensperre, Schutz sensibler Dateierweiterungen und Segmente) sowie alle Security-Header bereit. Der `BareMetalSetupService` generiert zusätzlich sprachbewusst (`de`/`en`) `serviceanker-iis-setup.ps1` (AppPool, FastCGI-Pool, `icacls` NTFS-Härtung), `serviceanker-windows-worker-tasks.ps1` (`Register-ScheduledTask` für `bin/worker.php run-all` und `gdpr:cleanup`) – beide mit UTF-8-BOM für Windows PowerShell 5.1 – sowie `serviceanker-php-iis.ini`.
 
 ### 11.3 System Health Monitoring
 Unter `/admin/settings` (Tab *„System-Diagnose & Lifecycle“* / `?tab=system`) bzw. über den `SystemHealthService` liefert das System Echtzeit-Metriken:
