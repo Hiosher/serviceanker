@@ -1,17 +1,21 @@
 <?php
+declare(strict_types=1);
+
 /**
  * @var \App\Models\User $user
  * @var \App\DTOs\UserNotificationPreferencesDto $preferencesDto
  * @var list<\App\Enums\NotificationPreset> $presets
  */
 ?>
-<div class="card mb-lg">
-    <div class="card-header flex-between justify-content-end">
-        <a href="/profile" class="btn btn-secondary">
-            &larr; <?= _e('portal.profile_notifications.back_to_profile') ?>
+<div class="page-toolbar">
+    <div class="page-toolbar-left action-group">
+        <a href="/profile" class="btn btn-outline btn-sm">
+            <?= svg_icon('chevron-left') ?> <?= _e('portal.profile_notifications.back_to_profile') ?>
         </a>
     </div>
+</div>
 
+<div class="card mb-lg">
     <div class="card-body">
         <!-- 1. Aktuelles Profil & Schnell-Voreinstellungen -->
         <div class="preset-panel">
@@ -27,7 +31,7 @@
                 </div>
             </div>
 
-            <div class="d-flex flex-wrap gap-2">
+            <div class="action-group">
                 <button type="button" class="btn btn-secondary btn-sm" data-notification-preset="urgent_only">
                     <?= svg_icon('bell') ?> <?= _e('portal.profile_notifications.preset_urgent') ?>
                 </button>
@@ -43,7 +47,7 @@
             </div>
         </div>
 
-        <!-- 2. Formular mit modularen Kategorien -->
+        <!-- 2. Formular mit rollen- und modulgefilterten Kategorien -->
         <form method="POST" action="/profile/notifications" id="notificationsForm">
             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
             <input type="hidden" name="preset" id="selectedPresetInput" value="<?= e($preferencesDto->preset->value) ?>">
@@ -56,11 +60,11 @@
 
                     <div class="form-stack">
                         <?php foreach ($category['items'] as $item): ?>
+                            <?php $inputId = 'pref_' . str_replace('.', '_', $item->eventKey); ?>
                             <div class="notification-item-row">
                                 <div class="flex-1">
-                                    <div class="d-flex align-items-center gap-2 flex-wrap mb-xs">
-                                        <strong><?= e($item->label) ?></strong>
-                                        <span class="text-muted text-mono text-xs">(<?= e($item->eventKey) ?>)</span>
+                                    <div class="action-group mb-xs">
+                                        <label for="<?= e($inputId) ?>" class="fw-bold"><?= e($item->label) ?></label>
                                         <?php if ($item->isMandatory): ?>
                                             <span class="badge badge-warning">
                                                 <?= svg_icon('lock') ?> <?= _e('portal.profile_notifications.mandatory_badge') ?>
@@ -73,14 +77,21 @@
                                 </div>
                                 <div>
                                     <?php if ($item->isMandatory): ?>
-                                        <input type="checkbox" checked disabled title="<?= _e('portal.profile_notifications.mandatory_title') ?>">
+                                        <label class="switch-toggle" title="<?= _e('portal.profile_notifications.mandatory_title') ?>">
+                                            <input type="checkbox"
+                                                   id="<?= e($inputId) ?>"
+                                                   checked
+                                                   disabled
+                                                   aria-label="<?= e($item->label) ?>">
+                                        </label>
                                         <input type="hidden" name="preferences[<?= e($item->eventKey) ?>]" value="1">
                                     <?php else: ?>
                                         <label class="switch-toggle">
                                             <input type="checkbox"
                                                    name="preferences[<?= e($item->eventKey) ?>]"
-                                                   id="pref_<?= e(str_replace('.', '_', $item->eventKey)) ?>"
+                                                   id="<?= e($inputId) ?>"
                                                    data-event-key="<?= e($item->eventKey) ?>"
+                                                   aria-label="<?= e($item->label) ?>"
                                                    value="1"
                                                    <?= $item->emailEnabled ? 'checked' : '' ?>>
                                         </label>
@@ -92,7 +103,7 @@
                 </fieldset>
             <?php endforeach; ?>
 
-            <div class="flex-end gap-2 mt-lg">
+            <div class="flex-end mt-lg">
                 <a href="/profile" class="btn btn-secondary"><?= _e('common.cancel') ?></a>
                 <button type="submit" class="btn btn-primary">
                     <?= svg_icon('check') ?> <?= _e('portal.profile_notifications.save_btn') ?>

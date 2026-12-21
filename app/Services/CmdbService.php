@@ -445,20 +445,6 @@ final readonly class CmdbService
             throw new NotFoundException("Configuration Item #{$dto->ciId} nicht gefunden.");
         }
 
-        // Revisionsschutz: Ein bereits nach DIN 66399 ausgemustertes CI darf nicht still reaktiviert werden (F-092)
-        if ($dto->status !== CiStatus::DECOMMISSIONED) {
-            try {
-                $disposalRepo = new \App\Repositories\AssetDisposalRepository($this->pdo);
-                if ($disposalRepo->findByCiId($dto->ciId) !== null) {
-                    throw new ValidationException('Dieses Gerät wurde bereits revisionssicher nach DIN 66399 ausgemustert und kann nicht mehr in einen aktiven Status zurückversetzt werden.');
-                }
-            } catch (ValidationException $ve) {
-                throw $ve;
-            } catch (Throwable) {
-                // Tabelle asset_disposals in minimalen Unit-Test-Schemas ggf. nicht vorhanden
-            }
-        }
-
         $this->pdo->beginTransaction();
         try {
             $linkId = $this->cmdbRepository->linkTicketToAsset(

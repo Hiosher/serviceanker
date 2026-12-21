@@ -9,6 +9,7 @@ return [
         'index'    => 'Changes (Change Management) – ServiceAnker',
         'calendar' => 'Change Calendar & Maintenance Windows – ServiceAnker',
         'create'   => 'Plan New Change Request – ServiceAnker',
+        'edit'     => 'Edit {number} – Change Management – ServiceAnker',
         'show'     => '{number} – {title} – ServiceAnker',
     ],
 
@@ -248,12 +249,33 @@ return [
         'audit_th_ip'                   => 'IP Address',
         'audit_system'                  => 'System',
         'audit_ip_hidden'               => 'Protected',
+        'btn_edit'                      => 'Edit',
+        'btn_edit_draft'                => 'Edit Draft',
+        'cab_focus_title'               => 'Your Approval Is Needed (CAB)',
+        'cab_focus_desc'                => '{count, plural, one {1 pending approval stage is waiting for your decision on this change.} other {# pending approval stages are waiting for your decision on this change.}}',
+        'cab_focus_cta'                 => 'Jump to Approval',
+        'conflicts_banner_title'        => '{count, plural, one {1 scheduling or asset conflict detected in the planned window} other {# scheduling or asset conflicts detected in the planned window}}',
+        'btn_cancel_change'             => 'Cancel Change',
+        'cancel_change_title'           => 'Really cancel this change?',
+        'cancel_change_confirm'         => 'Do you really want to permanently cancel this change request?',
+        'reject_comment_required'       => 'Please provide a justification in the comment field when rejecting.',
+        'email_show_body'               => 'Show email content',
+    ],
+
+    'edit' => [
+        'btn_back_change'     => 'Back to Change',
+        'section_basics'      => 'Edit Change – Basics',
+        'btn_save'            => 'Save Changes',
+        'btn_save_draft'      => 'Save Draft',
+        'btn_save_and_submit' => 'Save & Submit',
     ],
 
     'calendar' => [
-        'btn_prev_month' => 'Previous Month',
-        'btn_next_month' => 'Next Month',
-        'btn_list_view'  => 'List View',
+        'btn_prev_month'  => 'Previous Month',
+        'btn_next_month'  => 'Next Month',
+        'btn_list_view'   => 'List View',
+        'btn_today_title' => 'Jump back to current month',
+        'badge_today'     => 'Today',
 
         'months' => [
             'm01' => 'January',
@@ -283,6 +305,9 @@ return [
 
     'messages' => [
         'created'                       => 'Change {number} was created successfully.',
+        'updated'                       => 'Change {number} was updated successfully.',
+        'draft_submitted'               => 'Draft {number} was updated and submitted.',
+        'edit_terminal_denied'          => 'Completed, rejected, or cancelled changes can no longer be edited.',
         'create_error'                  => 'Failed to create change: {message}',
         'no_permission_view'            => 'You do not have permission to view this change.',
         'confidential_center_denied'    => 'Access denied: Confidential service center.',

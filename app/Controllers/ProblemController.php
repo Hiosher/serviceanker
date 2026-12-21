@@ -214,6 +214,9 @@ final readonly class ProblemController
         $serviceCenters = $this->filterAccessibleServiceCenters($this->serviceCenterRepository?->findAllActive() ?? []);
         $assignableStaff = $this->userRepository?->findAssignableStaff() ?? [];
         $allAssets = $this->cmdbRepository?->findAll() ?? [];
+        $knownError = ($problem->kedbArticleId !== null && $problem->kedbArticleId > 0 && $this->cmdbRepository !== null)
+            ? $this->cmdbRepository->findKnownErrorById($problem->kedbArticleId)
+            : null;
 
         View::render('problems/show', [
             'pageTitle'        => Translator::trans('problems.page_titles.show', [
@@ -221,6 +224,7 @@ final readonly class ProblemController
                 'title'  => $problem->title,
             ]),
             'problem'          => $problem,
+            'knownError'       => $knownError,
             'activeTab'        => $activeTab,
             'linkedIncidents'  => $linkedIncidents,
             'linkedAssets'     => $linkedAssets,
@@ -296,6 +300,15 @@ final readonly class ProblemController
         if ($status === null) {
             Session::flash('error', Translator::trans('problems.messages.invalid_status'));
             Response::redirect('/problems/' . $problemId);
+            return;
+        }
+
+        $roleSlug = (string) Session::get('role_slug', 'requester');
+        $canClose = ($roleSlug === 'admin' || Session::hasPermission('problem.close'));
+        if (!$canClose && in_array($status, [ProblemStatus::RESOLVED, ProblemStatus::CLOSED], true)) {
+            Session::flash('error', Translator::trans('problems.messages.close_permission_required'));
+            Response::redirect('/problems/' . $problemId);
+            return;
         }
 
         try {

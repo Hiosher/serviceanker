@@ -245,13 +245,21 @@ class TicketRepository
         }
 
         if ($filter->activityFilter === 'needs_attention') {
-            if ($filter->viewerUserId !== null) {
+            if ($filter->isRequesterPerspective) {
+                // Melder-Perspektive (F-093): Aktion erforderlich bedeutet Support wartet auf Rückmeldung des Melders
+                $sql .= " AND t.`status` = 'pending_customer'";
+            } elseif ($filter->viewerUserId !== null) {
                 $sql .= " AND (t.`last_activity_is_requester` = 1 OR tur.`last_read_at` IS NULL OR t.`updated_at` > tur.`last_read_at`)";
             } else {
                 $sql .= " AND t.`last_activity_is_requester` = 1";
             }
         } elseif ($filter->activityFilter === 'waiting_on_others') {
-            $sql .= " AND t.`status` IN ('pending_customer', 'pending_vendor') AND t.`last_activity_is_requester` = 0";
+            if ($filter->isRequesterPerspective) {
+                // Melder-Perspektive (F-093): Warten auf Support/Dritte
+                $sql .= " AND t.`status` IN ('new', 'assigned', 'in_progress', 'pending_vendor')";
+            } else {
+                $sql .= " AND t.`status` IN ('pending_customer', 'pending_vendor') AND t.`last_activity_is_requester` = 0";
+            }
         } elseif ($filter->activityFilter === 'unread' && $filter->viewerUserId !== null) {
             $sql .= " AND (tur.`last_read_at` IS NULL OR t.`updated_at` > tur.`last_read_at`)";
         }

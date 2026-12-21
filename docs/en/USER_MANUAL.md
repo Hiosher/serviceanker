@@ -101,7 +101,7 @@ In addition to the four role-based guides, standalone, in-depth user manuals fol
 6. [Problem Management & Root Cause Analysis (RCA / KEDB)](#6-problem-management--root-cause-analysis-rca--kedb)
    - 6.1 [Overview & Lifecycle of a Problem](#61-overview--lifecycle-of-a-problem)
    - 6.2 [Logging a Problem & Linking Incidents](#62-logging-a-problem--linking-incidents)
-   - 6.3 [Root Cause Analysis (RCA) & 5-Whys Methodology](#63-root-cause-analysis-rca--5-whys-methodology)
+   - 6.3 [Root Cause Analysis (RCA), Master Data & 5-Whys Methodology](#63-root-cause-analysis-rca-master-data--5-whys-methodology)
    - 6.4 [Broadcasting a Workaround & Updating Incidents](#64-broadcasting-a-workaround--updating-incidents)
    - 6.5 [Resolving a Problem & Auto-Closing Linked Incidents](#65-resolving-a-problem--auto-closing-linked-incidents)
    - 6.6 [Known Error Database (KEDB) & Creating a Change Request (RFC)](#66-known-error-database-kedb--creating-a-change-request-rfc)
@@ -167,7 +167,7 @@ Under **My Profile → MFA** (`/profile/mfa`, `ProfileMfaController`):
 
 ### 1.3.2 Modular Notification Preferences (Email Controls)
 Under **My Profile → Notifications** (`/profile/notifications`, `ProfileNotificationController`):
-* **Granular Control by Module and Event:** For every active module (Ticketing, SLAs, Approvals, Changes, Major Incidents, Contracts, Application Procurement & Onboarding), you can specify granularly whether you want to receive email notifications for individual events. Categories belonging to disabled modules are automatically hidden, while your saved preferences remain preserved if a module is re-enabled later.
+* **Granular Control by Module, Role, and Event:** For every active module, you can specify granularly which events trigger email notifications. Only categories and events matching enabled modules and your ITIL role are shown (end users are not cluttered with internal operational, CAB, contract, or vulnerability alerts). Preferences for hidden modules or roles remain preserved in the background.
 * **Application Procurement & Onboarding:** Dedicated category for review gate assignments, reviewer clarification requests, applicant replies, as well as approval and rejection notices including direct deep links into the portal (`/procurement/{id}#gate-{gateId}`).
 * **1-Click Quick Presets:**
   * **Urgent & Assignments Only (Recommended for 2nd/3rd Level):** Immediately notifies you about tickets assigned directly to you (`ticket.assigned`), assigned procurement gates (`procurement.gate_assigned`), open clarifications, SLA escalations, approval requests, and Major Incident broadcasts – while muting routine emails.
@@ -342,19 +342,19 @@ You can reply to support follow-up questions at any time:
 
 ### 2.6 Confirming a Resolution or Reopening a Ticket
 Once support sets your ticket to **Resolved**, you receive a notification containing the resolution summary:
-* **Is everything working again?** Click **"Confirm Resolution & Close"** in the ticket.
-* **Does the issue persist?** Click **"Reopen"**, explain why the solution did not resolve the problem, and the ticket is automatically returned to the assigned agent.
+* **Is everything working again?** Click the direct quick action **"Confirm Resolution & Close"** inside the ticket.
+* **Does the issue persist?** Click **"Issue Still Persists"**, add a brief note explaining why the solution did not resolve the problem, and the ticket is automatically returned to the assigned agent.
 
 ### 2.7 Submitting a Satisfaction Rating (CSAT)
 After a ticket is closed, you receive a brief satisfaction survey:
-* Rate the quality and speed of support from **1 to 5 stars**.
+* Rate the quality and speed of support from **1 to 5 stars** (fully accessible via keyboard and screen readers using native radio controls).
 * Optional: Leave praise or suggestions for improvement in the comment box.
 * Your feedback helps the support team continuously improve service quality!
 
 ### 2.8 Using the Knowledge Base & FAQ
 Under **Knowledge Base** (`/kb`):
 * Browse guides, software tips, and documented solutions organized by category.
-* Use full-text search to find answers on your own without waiting.
+* Use the combined category and full-text search (including short 2-character abbreviations like `AD`, `IP`, or `2FA`) to find answers without waiting. Support staff also see clearly badged internal runbooks and can edit (`/kb/{id}/edit`) or delete articles directly when authorized.
 * **Integrated Documentation Center (`DocumentationController`, `/documentation`):** Via the tile *"Open Documentation Center & Manuals"* or the *"ServiceAnker Documentation"* link at the very bottom of the navigation sidebar, you enter the modern 2-column Documentation Center:
   * **End Users & Agents (`/documentation/user`):** Displays the User Manual, role guides, and enabled module manuals in a clean, collapsible navigation sidebar with wrapped short titles, collapsible category groups, live multi-word search (automatically expanding matching categories), and a print-optimized reading view. On narrow screens, the document list starts collapsed into a compact bar above the article.
   * **Administrators & Auditors (`/documentation/admin`):** Provides comprehensive access to master manuals, architecture documents, guidelines, and feature specifications.
@@ -660,6 +660,7 @@ Click **Change Management → Plan Change** (`/tickets/create-change`, `TicketCo
 * **Risk & Criticality:** Low, Medium, High.
 * **Planned Schedule:** Start and end date/time.
 * **Rollout Plan & Fallback Plan:** Detailed step-by-step instructions for implementation and rollback.
+* **Save Draft & Edit Later (`/changes/{id}/edit`):** You can save a change as a draft first, update all fields later, and submit directly from the edit form. On the detail page, a CAB focus banner (when your approval is pending) and an automatic conflict banner (for schedule/asset overlaps) surface priority actions immediately; sent and received emails can be expanded inline, and cancelling a change is protected by a confirmation modal.
 
 ### 5.2 The 8-Phase Lifecycle of a Change
 Every change progresses through structured phases ([`App\Enums\ChangePhase`](../../app/Enums/ChangePhase.php)):
@@ -674,8 +675,8 @@ Every change progresses through structured phases ([`App\Enums\ChangePhase`](../
 
 ### 5.3 Change Calendar & Collision Detection
 Under `/changes/calendar`:
-* Visual calendar overview of all scheduled changes.
-* **Automatic Collision Detection:** The system warns when two changes are scheduled simultaneously on the same CIs or within overlapping maintenance windows.
+* Visual calendar overview of all scheduled changes including a highlight for today's date (*Today*) and preserved category/phase filters when switching months.
+* **Automatic Collision Detection:** The system warns during planning/editing as well as directly on the Change detail view when two changes overlap on the same CIs or maintenance windows.
 
 ### 5.4 Completing the Post-Implementation Review (PIR)
 Before closing a change, the Change Owner must document a post-implementation review:
@@ -707,29 +708,26 @@ A new problem can be created in two ways:
 * After creation, additional incidents can be linked or unlinked in one click via an inline search field on the **"Linked Incidents"** tab.
 * On the **"Affected CIs"** tab, Configuration Items from the CMDB can be linked directly.
 
-### 6.3 Root Cause Analysis (RCA) & 5-Whys Methodology
-On the **"Root Cause Analysis (RCA)"** tab, specialists document:
-* **Root Cause Category:** Software defect, hardware failure, configuration error, network/infrastructure, human error, or third-party/vendor.
+### 6.3 Root Cause Analysis (RCA), Master Data & 5-Whys Methodology
+On the **"Root Cause Analysis (RCA)"** tab, specialists can:
+* **Edit Master Data & Assignment:** Update title, symptoms/description, priority, and assignee directly via the expandable *"Edit Master Data, Priority & Assignee"* section.
 * **Detailed Root Cause Analysis:** Comprehensive technical description of the identified weakness.
 * **5-Whys Causal Chain:** Up to five cascading "Why?" questions (*"Why did the incident occur?"* down to *"Why did the safeguard fail to catch it?"*) to trace from the visible symptom to the technical or organizational root cause.
 
 ### 6.4 Broadcasting a Workaround & Updating Incidents
 When a viable workaround is identified during investigation:
-1. Document the workaround on the **"Workaround & Resolution"** tab.
-2. Click **"Broadcast Workaround to Linked Incidents"**.
-3. Choose options in the dialog:
-   - **Visibility:** As a *Public Comment* (visible to end users in the portal) or as an *Internal Note* (visible to agents only).
-   - **Status Change:** Optionally transition all still-open linked incidents automatically to *"Pending Customer"*.
-4. All linked incidents immediately receive the workaround text in their history with a transparent reference to the PRB number.
+1. Document the workaround in the right-hand **"Workaround"** panel and expand the publish form.
+2. Explicitly opt in to notifying linked incidents if desired (unchecked by default, with a clear requester-visibility notice and confirmation modal).
+3. When enabled, all linked incidents immediately receive the workaround text in their history with a transparent reference to the PRB number.
 
 ### 6.5 Resolving a Problem & Auto-Closing Linked Incidents
-Once a permanent fix has been implemented:
-1. Enter the **Permanent Solution (Resolution Summary)** in the resolution drawer.
-2. If desired, check **"Automatically set all linked open incidents to Resolved"**.
+Once a permanent fix has been implemented (requires problem-closing permission):
+1. Enter the **Permanent Solution** in the resolution panel.
+2. Explicitly opt in to **"Automatically close all linked open incidents"** if desired and confirm the safety dialog.
 3. In a single atomic database transaction, the system resolves all linked incidents, records the resolution summary, and notifies the affected requesters.
 
 ### 6.6 Known Error Database (KEDB) & Creating a Change Request (RFC)
-* **Publish to KEDB:** The **"Publish to KEDB"** action automatically generates a publication-ready Knowledge Base article in the Service Center from the problem description, root cause, and workaround.
+* **Publish & Inspect KEDB Entry:** The **"Publish to KEDB"** action automatically generates a Known Error entry from the problem description, root cause, and workaround; existing KEDB entries can be jumped to via the KEDB badge and expanded inline via *"Show KEDB details"*.
 * **Create Change Request (RFC):** Clicking **"Create Change Request"** takes the agent to the Change form (`/tickets/create-change?problem_id={id}`). The problem reference is passed automatically and linked bidirectionally back to the problem once saved.
 
 ---

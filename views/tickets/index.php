@@ -384,15 +384,15 @@ $totalMetaLabel    = $selectedCenterObj !== null
             </a>
             <a href="<?= e($buildFilterUrl(['activity' => 'needs_attention', 'involvement' => null])) ?>"
                class="ticket-view-tab<?= $filter->activityFilter === 'needs_attention' && empty($filter->involvementFilter) ? ' is-active' : '' ?>"
-               title="<?= _e('tickets.index.view_needs_attention_title') ?>">
+               title="<?= $canViewAll ? _e('tickets.index.view_needs_attention_title') : _e('tickets.index.view_requester_needs_attention_title') ?>">
                 <?= svg_icon('zap') ?>
                 <span><?= _e('tickets.index.view_needs_attention') ?></span>
             </a>
             <a href="<?= e($buildFilterUrl(['activity' => 'waiting_on_others', 'involvement' => null])) ?>"
                class="ticket-view-tab<?= $filter->activityFilter === 'waiting_on_others' && empty($filter->involvementFilter) ? ' is-active' : '' ?>"
-               title="<?= _e('tickets.index.view_waiting_title') ?>">
+               title="<?= $canViewAll ? _e('tickets.index.view_waiting_title') : _e('tickets.index.view_requester_waiting_title') ?>">
                 <?= svg_icon('hourglass') ?>
-                <span><?= _e('tickets.index.view_waiting') ?></span>
+                <span><?= $canViewAll ? _e('tickets.index.view_waiting') : _e('tickets.index.view_requester_waiting') ?></span>
             </a>
             <a href="<?= e($buildFilterUrl(['activity' => 'unread', 'involvement' => null])) ?>"
                class="ticket-view-tab<?= $filter->activityFilter === 'unread' && empty($filter->involvementFilter) ? ' is-active' : '' ?>"
@@ -922,18 +922,27 @@ $totalMetaLabel    = $selectedCenterObj !== null
                                 <?php elseif ($colKey === 'status'): ?>
                                     <td class="<?= trim($hiddenClass) ?>" data-col="status">
                                         <?php $status = $ticket->status; require dirname(__DIR__) . '/partials/status_badge.php'; ?>
-                                        <?php if ($ticket->hasCustomerResponse()): ?>
+                                        <?php if ($canViewAll): ?>
+                                            <?php if ($ticket->hasCustomerResponse()): ?>
+                                                <div class="ticket-activity-badge-wrap">
+                                                    <span class="badge badge-success ticket-activity-badge" title="<?= _e('tickets.index.badge_customer_response_title') ?>">
+                                                        <?= svg_icon('check') ?>
+                                                        <span><?= _e('tickets.index.badge_customer_response') ?></span>
+                                                    </span>
+                                                </div>
+                                            <?php elseif ($ticket->isWaitingForResponse()): ?>
+                                                <div class="ticket-activity-badge-wrap">
+                                                    <span class="badge badge-warning ticket-activity-badge" title="<?= _e('tickets.index.badge_waiting_response_title') ?>">
+                                                        <?= svg_icon('hourglass') ?>
+                                                        <span><?= _e('tickets.index.badge_waiting_response') ?></span>
+                                                    </span>
+                                                </div>
+                                            <?php endif; ?>
+                                        <?php elseif ($ticket->status === \App\Enums\TicketStatus::PENDING_CUSTOMER): ?>
                                             <div class="ticket-activity-badge-wrap">
-                                                <span class="badge badge-success ticket-activity-badge" title="<?= _e('tickets.index.badge_customer_response_title') ?>">
-                                                    <?= svg_icon('check') ?>
-                                                    <span><?= _e('tickets.index.badge_customer_response') ?></span>
-                                                </span>
-                                            </div>
-                                        <?php elseif ($ticket->isWaitingForResponse()): ?>
-                                            <div class="ticket-activity-badge-wrap">
-                                                <span class="badge badge-warning ticket-activity-badge" title="<?= _e('tickets.index.badge_waiting_response_title') ?>">
-                                                    <?= svg_icon('hourglass') ?>
-                                                    <span><?= _e('tickets.index.badge_waiting_response') ?></span>
+                                                <span class="badge badge-warning ticket-activity-badge" title="<?= _e('tickets.index.badge_requester_action_title') ?>">
+                                                    <?= svg_icon('zap') ?>
+                                                    <span><?= _e('tickets.index.badge_requester_action') ?></span>
                                                 </span>
                                             </div>
                                         <?php endif; ?>

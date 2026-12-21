@@ -57,16 +57,16 @@ $kbCategories = [
 <!-- Offizielles Dokumentations-Center & Handbücher -->
 <div class="card kb-doc-banner">
     <div class="flex-between gap-sm">
-        <div class="d-flex align-items-center gap-sm">
-            <div class="text-primary"><?= svg_icon('book-open', ['class' => 'icon', 'style' => 'width:36px;height:36px;']) ?></div>
+        <div class="action-group">
+            <div class="text-primary"><?= svg_icon('book-open', ['class' => 'icon icon-lg']) ?></div>
             <div>
                 <h3 class="text-primary mb-xs"><?= _e('kb.index.doc_banner_title') ?></h3>
                 <p class="small text-muted mb-0"><?= _e('kb.index.doc_banner_desc') ?></p>
             </div>
         </div>
         <div>
-            <a href="/documentation" class="btn btn-primary btn-sm">
-                <?= svg_icon('book-open') ?> <?= _e('kb.index.doc_banner_btn') ?> &rarr;
+            <a href="/documentation" class="btn btn-secondary btn-sm">
+                <?= svg_icon('book-open') ?> <?= _e('kb.index.doc_banner_btn') ?>
             </a>
         </div>
     </div>
@@ -86,7 +86,12 @@ $kbCategories = [
             ?>
             <div class="card">
                 <div class="card-header flex-between">
-                    <span class="badge badge-info"><?= e($kbCategories[$art->category] ?? $art->category) ?></span>
+                    <div class="action-group">
+                        <span class="badge badge-info"><?= e($kbCategories[$art->category] ?? $art->category) ?></span>
+                        <?php if (!$art->isPublic): ?>
+                            <span class="badge badge-warning"><?= _e('kb.show.badge_internal') ?></span>
+                        <?php endif; ?>
+                    </div>
                     <small class="text-muted"><?= svg_icon('eye') ?> <?= e($art->viewCount) ?> &bull; <?= svg_icon('thumbs-up') ?> <?= e($art->helpfulCount) ?></small>
                 </div>
                 <div class="card-body">

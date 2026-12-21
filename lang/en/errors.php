@@ -12,6 +12,7 @@ return [
     'http' => [
         '401_title'        => 'Session Expired',
         '403_title'        => 'Access Denied',
+        '403_message'      => 'You do not have permission to perform this action.',
         '404_title'        => 'Page Not Found',
         '404_message'      => 'The requested resource could not be found.',
         '419_title'        => 'Session or Form Expired',

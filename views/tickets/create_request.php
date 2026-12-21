@@ -163,6 +163,23 @@ $selectedCategory = $selectedCategory ?? '';
                 <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                 <input type="hidden" name="catalog_item_id" value="<?= e($activeItem->id) ?>">
 
+                <?php
+                $activeUsers = $activeUsers ?? [];
+                $currentUserId = $currentUserId ?? (int) \App\Core\Session::get('user_id', 0);
+                ?>
+                <?php if (!empty($activeUsers)): ?>
+                    <div class="form-group">
+                        <label for="req_on_behalf_of_user_id"><?= _e('tickets.common.on_behalf_of_label') ?></label>
+                        <select id="req_on_behalf_of_user_id" name="on_behalf_of_user_id" class="form-control" data-searchable="true">
+                            <option value=""><?= _e('tickets.common.on_behalf_of_self') ?></option>
+                            <?php foreach ($activeUsers as $uOpt): ?>
+                                <?php if ($uOpt->id === $currentUserId) continue; ?>
+                                <option value="<?= (int) $uOpt->id ?>"><?= e($uOpt->fullName()) ?> (<?= e($uOpt->email) ?>)</option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                <?php endif; ?>
+
                 <?php if (!empty($serviceCenters)): ?>
                     <div class="form-group">
                         <label for="service_center_id"><?= _e('tickets.common.service_center') ?></label>

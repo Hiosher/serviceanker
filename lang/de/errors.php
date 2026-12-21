@@ -12,6 +12,7 @@ return [
     'http' => [
         '401_title'        => 'Sitzung abgelaufen',
         '403_title'        => 'Zugriff verweigert',
+        '403_message'      => 'Du hast keine Berechtigung für diese Aktion.',
         '404_title'        => 'Seite nicht gefunden',
         '404_message'      => 'Die angeforderte Ressource wurde nicht gefunden.',
         '419_title'        => 'Sitzung oder Formular abgelaufen',

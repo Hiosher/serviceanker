@@ -36,6 +36,8 @@ return [
         'screenshot_tip_key_v'   => 'V',
         'screenshot_tip_suffix'  => '.',
         'screenshot_tip_field'   => 'into the text field.',
+        'on_behalf_of_label'     => 'On Behalf Of (Requester)',
+        'on_behalf_of_self'      => '– Submit for myself –',
     ],
 
     'sla_duration' => [
@@ -176,10 +178,17 @@ return [
         'author_support'            => 'Support',
         'created_prefix'            => 'Created: {date}',
         'btn_open'                  => 'Open',
+        'view_requester_needs_attention_title' => 'Tickets currently waiting for your response',
+        'view_requester_waiting'               => 'In Progress with Support',
+        'view_requester_waiting_title'         => 'Tickets currently being worked on by Support or external vendors',
+        'badge_requester_action'               => 'Your reply needed',
+        'badge_requester_action_title'         => 'Support is waiting for your feedback on this ticket',
     ],
 
     'create_incident' => [
         'linked_ci_label'        => 'Linked Device / System (CI):',
+        'select_ci_label'        => 'Affected Device / System (CMDB, optional)',
+        'select_ci_none'         => '– No specific device / system selected –',
         'template_label'         => 'Select Template',
         'template_none'          => '– No Template –',
         'title_placeholder'      => 'e.g. VPN connection keeps dropping',
@@ -598,6 +607,19 @@ return [
         'drawer_approval_reason_label'       => 'Reason / Context for Approver *',
         'drawer_approval_reason_ph'          => 'Why is this approval required?',
         'drawer_approval_submit'             => 'Request Approval',
+        'btn_send_comment_public'            => 'Send Public Reply',
+        'btn_send_comment_internal'          => 'Save Internal Note',
+        'assets_heading'                     => 'Linked Devices / Systems (CMDB)',
+        'assets_empty'                       => 'No CMDB items linked to this ticket yet.',
+        'asset_unlink_confirm'               => 'Do you really want to remove the link to this CMDB item?',
+        'asset_unlink_title'                 => 'Remove CMDB Link',
+        'asset_unlink_btn'                   => 'Unlink',
+        'asset_link_label'                   => 'Link CMDB Item',
+        'asset_link_placeholder'             => '– Select device / system –',
+        'asset_link_btn'                     => 'Link',
+        'requester_resolved_prompt'          => 'Your ticket has been marked as resolved. Was your issue resolved completely?',
+        'requester_btn_confirm_close'        => 'Confirm Resolution & Close',
+        'requester_btn_reopen'               => 'Issue Still Persists',
     ],
 
     'page_titles' => [
@@ -661,8 +683,13 @@ return [
         'ai_kb_draft_failed'        => 'Could not generate KB article draft.',
         'ai_kb_draft_error'         => 'Internal error generating KB article draft: {message}',
 
-        'columns_invalid_payload'   => 'Invalid column configuration payload.',
-        'columns_save_error'        => 'Could not save column configuration.',
+        'columns_invalid_payload'    => 'Invalid column configuration payload.',
+        'columns_save_error'         => 'Could not save column configuration.',
+        'confidential_center_denied' => 'Access denied: You do not have permission for this confidential Service Center.',
+        'asset_link_forbidden'       => 'Access denied: You do not have permission to link CMDB items to this ticket.',
+        'asset_select_required'      => 'Please select a valid CMDB item.',
+        'asset_linked'               => 'CMDB item has been linked to the ticket.',
+        'asset_unlinked'             => 'CMDB item link has been removed.',
     ],
 
     'collaboration' => [

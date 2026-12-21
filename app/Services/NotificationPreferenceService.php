@@ -64,9 +64,11 @@ final readonly class NotificationPreferenceService
     }
 
     /**
-     * Lädt die vollständige Konfiguration für das Benutzerprofil.
+     * Lädt die vollständige Konfiguration für das Benutzerprofil (gefiltert nach aktiven Modulen & Rolle/Berechtigungen, F-065 / F-093).
+     *
+     * @param list<string> $userPermissions
      */
-    public function getPreferencesForUser(int $userId): UserNotificationPreferencesDto
+    public function getPreferencesForUser(int $userId, array $userPermissions = []): UserNotificationPreferencesDto
     {
         $user = $this->userRepository->findById($userId);
         $roleSlug = $user?->role->value ?? 'requester';
@@ -78,6 +80,9 @@ final readonly class NotificationPreferenceService
 
         foreach (NotificationEvent::cases() as $event) {
             if (!$this->isEventModuleActive($event)) {
+                continue;
+            }
+            if (!$this->isEventRelevantForUser($event, $roleSlug, $userPermissions)) {
                 continue;
             }
 
@@ -125,6 +130,8 @@ final readonly class NotificationPreferenceService
     public function savePreferences(SaveNotificationPreferencesDto $dto): void
     {
         $oldStored = $this->preferenceRepository->findByUserId($dto->userId);
+        $user = $this->userRepository->findById($dto->userId);
+        $roleSlug = $user?->role->value ?? 'requester';
 
         $toSave = [];
         foreach (NotificationEvent::cases() as $event) {
@@ -133,8 +140,8 @@ final readonly class NotificationPreferenceService
                 continue;
             }
 
-            // F-065: Für aktuell deaktivierte Module bleiben bestehende DB-Präferenzen unangetastet.
-            if (!$this->isEventModuleActive($event)) {
+            // F-065 / F-093: Für deaktivierte Module oder rollenfremde ausgeblendete Ereignisse bleiben bestehende DB-Präferenzen erhalten.
+            if (!$this->isEventModuleActive($event) || !$this->isEventRelevantForUser($event, $roleSlug, $dto->userPermissions)) {
                 if (array_key_exists($event->value, $oldStored)) {
                     $toSave[$event->value] = (bool) $oldStored[$event->value];
                 }
@@ -341,6 +348,86 @@ final readonly class NotificationPreferenceService
                 NotificationEvent::PROCUREMENT_EMAIL_RECEIVED => true,
                 default => false,
             },
+        };
+    }
+
+    /**
+     * Prüft, ob ein Benachrichtigungs-Ereignis für die ITIL-Rolle/Berechtigungen des Benutzers relevant ist (F-093).
+     * Verhindert, dass reine Melder (Requester) mit internen Betriebs-, CAB-, Vertrags- oder Schwachstellen-Events überladen werden.
+     *
+     * @param list<string> $permissions
+     */
+    public function isEventRelevantForUser(NotificationEvent $event, string $roleSlug, array $permissions = []): bool
+    {
+        if ($event->isMandatory()) {
+            return true;
+        }
+
+        if (in_array($roleSlug, ['admin', 'teamlead', 'revisor'], true)) {
+            return true;
+        }
+
+        $hasAnyPerm = static function (array $required) use ($permissions): bool {
+            foreach ($required as $perm) {
+                if (in_array($perm, $permissions, true)) {
+                    return true;
+                }
+            }
+            return false;
+        };
+
+        $isStaffTicketRole = in_array($roleSlug, ['agent', 'asset_manager'], true)
+            || $hasAnyPerm(['ticket.work', 'ticket.view.all']);
+
+        return match ($event) {
+            NotificationEvent::TICKET_CREATED,
+            NotificationEvent::TICKET_COMMENTED,
+            NotificationEvent::TICKET_STATUS_CHANGED,
+            NotificationEvent::TICKET_COLLABORATOR_ADDED,
+            NotificationEvent::TICKET_COLLABORATOR_COMPLETED,
+            NotificationEvent::APPROVAL_REQUESTED,
+            NotificationEvent::APPROVAL_DECIDED,
+            NotificationEvent::MAJOR_INCIDENT_BROADCAST,
+            NotificationEvent::PROCUREMENT_CLARIFICATION_REQUESTED,
+            NotificationEvent::PROCUREMENT_COMPLETED,
+            NotificationEvent::PROCUREMENT_REJECTED,
+            NotificationEvent::PROCUREMENT_EMAIL_RECEIVED => true,
+
+            NotificationEvent::TICKET_ASSIGNED,
+            NotificationEvent::TICKET_TRANSFERRED,
+            NotificationEvent::SLA_WARNING,
+            NotificationEvent::SLA_BREACHED => $isStaffTicketRole,
+
+            NotificationEvent::CHANGE_CAB_REVIEW => $roleSlug === 'approver'
+                || $hasAnyPerm(['change.approve', 'change.approve_emergency', 'change.manage']),
+
+            NotificationEvent::CHANGE_DECIDED => in_array($roleSlug, ['agent', 'approver', 'asset_manager'], true)
+                || $hasAnyPerm(['change.create', 'change.view', 'change.edit', 'change.approve', 'change.manage']),
+
+            NotificationEvent::CONTRACT_CANCELLATION_WARNING => $roleSlug === 'asset_manager'
+                || $hasAnyPerm(['contract.view', 'contract.manage', 'license.view', 'license.manage']),
+
+            NotificationEvent::PROCUREMENT_GATE_ASSIGNED,
+            NotificationEvent::PROCUREMENT_CLARIFICATION_ANSWERED => in_array($roleSlug, ['agent', 'approver'], true)
+                || $hasAnyPerm(['procurement.gate.decide', 'procurement.manage', 'procurement.view_all', 'procurement.review']),
+
+            NotificationEvent::VULNERABILITY_CRITICAL_DETECTED,
+            NotificationEvent::VULNERABILITY_SLA_WARNING,
+            NotificationEvent::VULNERABILITY_SLA_BREACHED,
+            NotificationEvent::VULNERABILITY_EXCEPTION_REQUESTED,
+            NotificationEvent::VULNERABILITY_EXCEPTION_DECIDED,
+            NotificationEvent::VULNERABILITY_EXCEPTION_EXPIRING,
+            NotificationEvent::VULNERABILITY_REGRESSION_REOPENED => in_array($roleSlug, ['agent', 'asset_manager', 'approver'], true)
+                || $hasAnyPerm([
+                    'vulnerability.view',
+                    'vulnerability.view_all',
+                    'vulnerability.view_own_assets',
+                    'vulnerability.manage',
+                    'vulnerability.triage',
+                    'vulnerability.approve_exception',
+                ]),
+
+            default => true,
         };
     }
 

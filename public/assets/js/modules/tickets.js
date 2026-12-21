@@ -950,6 +950,9 @@ function initCreateChange() {
 
         const isCmdb = isCmdbTargetSelected();
         const params = new URLSearchParams({ start: startVal, end: endVal });
+        if (form.dataset.excludeChangeId) {
+            params.set('exclude_change_id', form.dataset.excludeChangeId);
+        }
 
         if (isCmdb) {
             const ciSelect = document.getElementById('chg_assets') || document.getElementById('affected_ci_ids');
@@ -1263,6 +1266,27 @@ export function attachSlashCommandAutocomplete(textareaId, cannedResponsesData) 
 
 function initTicketDetail() {
     initTicketAiAssistant();
+
+    // Visuelle Trennung Öffentliche Antwort vs. Interne Notiz im Kommentar-Composer (F-093)
+    const commentForm = document.querySelector('form[data-composer-visibility-form="true"]');
+    const visibilitySelect = document.getElementById('visibility');
+    const commentSubmitBtn = document.getElementById('btn-submit-comment');
+    if (commentForm && visibilitySelect) {
+        const syncComposerMode = () => {
+            const isInternal = visibilitySelect.value === 'internal';
+            commentForm.classList.toggle('composer-mode-internal', isInternal);
+            if (commentSubmitBtn) {
+                const label = isInternal
+                    ? commentSubmitBtn.getAttribute('data-label-internal')
+                    : commentSubmitBtn.getAttribute('data-label-public');
+                if (label) {
+                    commentSubmitBtn.textContent = label;
+                }
+            }
+        };
+        visibilitySelect.addEventListener('change', syncComposerMode);
+        syncComposerMode();
+    }
 
     enableScreenshotPaste('comment-body', 'comment-attachment', 'comment-screenshot-preview');
     enableScreenshotPaste('email-body', 'email-attachment', 'email-screenshot-preview');

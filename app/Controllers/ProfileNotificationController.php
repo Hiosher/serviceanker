@@ -31,7 +31,10 @@ final readonly class ProfileNotificationController
             Response::redirect('/');
         }
 
-        $preferencesDto = $this->preferenceService->getPreferencesForUser($userId);
+        $rawPerms = Session::get('permissions', []);
+        $permissions = is_array($rawPerms) ? array_values(array_map('strval', $rawPerms)) : [];
+
+        $preferencesDto = $this->preferenceService->getPreferencesForUser($userId, $permissions);
 
         View::render('profile/notifications', [
             'pageTitle'      => Translator::trans('portal.page_titles.profile_notifications'),
@@ -72,13 +75,17 @@ final readonly class ProfileNotificationController
             }
         }
 
+        $rawPerms = Session::get('permissions', []);
+        $permissions = is_array($rawPerms) ? array_values(array_map('strval', $rawPerms)) : [];
+
         $dto = new SaveNotificationPreferencesDto(
-            userId:      $userId,
-            preferences: $preferences,
-            preset:      $preset,
-            actorUserId: $userId,
-            ipAddress:   $request->ip(),
-            userAgent:   $request->userAgent(),
+            userId:          $userId,
+            preferences:     $preferences,
+            preset:          $preset,
+            actorUserId:     $userId,
+            ipAddress:       $request->ip(),
+            userAgent:       $request->userAgent(),
+            userPermissions: $permissions,
         );
 
         $this->preferenceService->savePreferences($dto);

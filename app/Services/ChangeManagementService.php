@@ -515,7 +515,10 @@ final readonly class ChangeManagementService
         $existing = $this->getById($changeId);
         $now = $this->clock->now()->setTimezone($this->utc);
 
-        $this->pdo->beginTransaction();
+        $inTx = $this->pdo->inTransaction();
+        if (!$inTx) {
+            $this->pdo->beginTransaction();
+        }
         try {
             $this->changeRepository->updateAssignee($changeId, $assignedUserId, $now);
             $this->auditLogRepository->insert(

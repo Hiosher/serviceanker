@@ -7,6 +7,7 @@ declare(strict_types=1);
 return [
     'page_title'       => 'Knowledge Base – ServiceAnker',
     'show_page_title'  => '{title} – Knowledge Base – ServiceAnker',
+    'edit_page_title'  => 'Edit {title} – Knowledge Base – ServiceAnker',
 
     'index' => [
         'count_badge'            => '{count, plural, one {1 Article} other {# Articles}}',
@@ -65,12 +66,24 @@ return [
         'helpful_question'       => 'Was this article helpful?',
         'btn_helpful_yes'        => 'Yes, helpful',
         'btn_helpful_no'         => 'No, report incident',
+        'btn_edit'               => 'Edit',
+        'btn_delete'             => 'Delete',
+        'confirm_delete'         => 'Do you really want to permanently delete this knowledge base article?',
+        'confirm_delete_title'   => 'Delete Article',
+    ],
+
+    'edit' => [
+        'btn_back_article'       => 'Back to Article',
+        'heading'                => 'Edit Article',
+        'btn_save'               => 'Save Changes',
     ],
 
     'messages' => [
         'not_found'              => 'Knowledge base article not found.',
         'internal_only'          => 'This article is visible to internal IT staff only.',
         'published'              => 'Article \'{title}\' has been published.',
+        'updated'                => 'Article \'{title}\' has been updated.',
+        'deleted'                => 'Knowledge base article has been deleted.',
         'feedback_recorded'      => 'Feedback recorded.',
         'feedback_thanks'        => 'Thank you for your feedback!',
         'admin_manual_denied'    => 'Access denied: The Administrator Manual requires administrative privileges.',

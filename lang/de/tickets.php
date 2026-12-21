@@ -36,6 +36,8 @@ return [
         'screenshot_tip_key_v'   => 'V',
         'screenshot_tip_suffix'  => 'direkt hier eingefügt werden.',
         'screenshot_tip_field'   => 'direkt in das Textfeld eingefügt werden.',
+        'on_behalf_of_label'     => 'Im Namen von (Melder)',
+        'on_behalf_of_self'      => '– Für mich selbst erfassen –',
     ],
 
     'sla_duration' => [
@@ -176,10 +178,17 @@ return [
         'author_support'            => 'Support',
         'created_prefix'            => 'Erstellt: {date}',
         'btn_open'                  => 'Öffnen',
+        'view_requester_needs_attention_title' => 'Tickets, bei denen eine Rückmeldung von dir benötigt wird',
+        'view_requester_waiting'               => 'In Bearbeitung beim Support',
+        'view_requester_waiting_title'         => 'Tickets, die aktuell vom Support oder externen Dienstleistern bearbeitet werden',
+        'badge_requester_action'               => 'Deine Rückmeldung nötig',
+        'badge_requester_action_title'         => 'Der Support wartet auf deine Antwort zu diesem Ticket',
     ],
 
     'create_incident' => [
         'linked_ci_label'        => 'Verknüpftes Gerät / System (CI):',
+        'select_ci_label'        => 'Betroffenes Gerät / System (CMDB, optional)',
+        'select_ci_none'         => '– Kein konkretes Gerät / System ausgewählt –',
         'template_label'         => 'Vorlage wählen',
         'template_none'          => '– Keine Vorlage –',
         'title_placeholder'      => 'z.B. VPN-Verbindung bricht ab',
@@ -598,6 +607,19 @@ return [
         'drawer_approval_reason_label'       => 'Begründung / Kontext für Genehmiger *',
         'drawer_approval_reason_ph'          => 'Warum ist diese Freigabe erforderlich?',
         'drawer_approval_submit'             => 'Genehmigung anfordern',
+        'btn_send_comment_public'            => 'Öffentliche Antwort senden',
+        'btn_send_comment_internal'          => 'Interne Notiz speichern',
+        'assets_heading'                     => 'Verknüpfte Geräte / Systeme (CMDB)',
+        'assets_empty'                       => 'Noch keine CMDB-Objekte mit diesem Ticket verknüpft.',
+        'asset_unlink_confirm'               => 'Möchtest du die Verknüpfung zu diesem CMDB-Objekt wirklich entfernen?',
+        'asset_unlink_title'                 => 'CMDB-Verknüpfung entfernen',
+        'asset_unlink_btn'                   => 'Trennen',
+        'asset_link_label'                   => 'CMDB-Objekt verknüpfen',
+        'asset_link_placeholder'             => '– Gerät / System auswählen –',
+        'asset_link_btn'                     => 'Verknüpfen',
+        'requester_resolved_prompt'          => 'Dein Ticket wurde als gelöst markiert. Konnte dein Anliegen vollständig behoben werden?',
+        'requester_btn_confirm_close'        => 'Lösung bestätigen & schließen',
+        'requester_btn_reopen'               => 'Problem besteht weiterhin',
     ],
 
     'page_titles' => [
@@ -661,8 +683,13 @@ return [
         'ai_kb_draft_failed'        => 'KB-Entwurf konnte nicht erstellt werden.',
         'ai_kb_draft_error'         => 'Interner Fehler beim Erstellen des KB-Entwurfs: {message}',
 
-        'columns_invalid_payload'   => 'Ungültige Spaltenkonfiguration übermittelt.',
-        'columns_save_error'        => 'Spaltenkonfiguration konnte nicht gespeichert werden.',
+        'columns_invalid_payload'    => 'Ungültige Spaltenkonfiguration übermittelt.',
+        'columns_save_error'         => 'Spaltenkonfiguration konnte nicht gespeichert werden.',
+        'confidential_center_denied' => 'Zugriff verweigert: Du besitzt keine Berechtigung für dieses vertrauliche Service-Center.',
+        'asset_link_forbidden'       => 'Zugriff verweigert: Du hast keine Berechtigung, CMDB-Objekte mit diesem Ticket zu verknüpfen.',
+        'asset_select_required'      => 'Bitte wähle ein gültiges CMDB-Objekt aus.',
+        'asset_linked'               => 'CMDB-Objekt wurde erfolgreich mit dem Ticket verknüpft.',
+        'asset_unlinked'             => 'Verknüpfung zum CMDB-Objekt wurde entfernt.',
     ],
 
     'collaboration' => [

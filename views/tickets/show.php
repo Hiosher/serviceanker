@@ -953,7 +953,7 @@ if ($catalogItem !== null) {
                         </div>
                     <?php endif; ?>
 
-                    <form id="form-ticket-comment" method="post" action="/tickets/<?= e($ticket->id) ?>/comments" enctype="multipart/form-data" class="form-stack" data-collision-watch="true">
+                    <form id="form-ticket-comment" method="post" action="/tickets/<?= e($ticket->id) ?>/comments" enctype="multipart/form-data" class="form-stack" data-collision-watch="true" data-composer-visibility-form="true">
                         <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
 
                         <div class="form-group" style="position:relative;">
@@ -1012,7 +1012,13 @@ if ($catalogItem !== null) {
                         </div>
 
                         <div>
-                            <button type="submit" class="btn btn-primary"><?= _e('tickets.show.btn_send_comment') ?></button>
+                            <button type="submit"
+                                    id="btn-submit-comment"
+                                    class="btn btn-primary"
+                                    data-label-public="<?= _e('tickets.show.btn_send_comment_public') ?>"
+                                    data-label-internal="<?= _e('tickets.show.btn_send_comment_internal') ?>">
+                                <?= ($hasStaffCenterAccess || $ticket->requesterId === $currentUserId) ? _e('tickets.show.btn_send_comment_public') : _e('tickets.show.btn_send_comment_internal') ?>
+                            </button>
                         </div>
                     </form>
 
@@ -1256,8 +1262,9 @@ if ($catalogItem !== null) {
                     default                        => $slaMetrics->consumedPercentage . ' %',
                 };
                 $slaBadgeTitle = $slaMetrics->status->label() . ' (' . $slaMetrics->consumedPercentage . ' %)';
+                $slaAutoOpen = $slaMetrics->status === \App\Enums\SlaStatus::BREACHED || $slaMetrics->consumedPercentage >= 75;
                 ?>
-                <details class="card card-collapsible">
+                <details class="card card-collapsible" <?= $slaAutoOpen ? 'open' : '' ?>>
                     <summary class="card-header cursor-pointer flex-between">
                         <div class="card-summary-left">
                             <span class="collapse-chevron"><?= svg_icon('chevron-right') ?></span>
@@ -1327,7 +1334,15 @@ if ($catalogItem !== null) {
             <?php endif; ?>
 
             <?php if (!empty($subtasks)): ?>
-                <details class="card card-collapsible">
+                <?php
+                $openSubtaskCount = 0;
+                foreach ($subtasks as $stCheck) {
+                    if (!$stCheck->isCompleted) {
+                        $openSubtaskCount++;
+                    }
+                }
+                ?>
+                <details class="card card-collapsible" <?= $openSubtaskCount > 0 ? 'open' : '' ?>>
                     <summary class="card-header cursor-pointer flex-between">
                         <div class="card-summary-left">
                             <span class="collapse-chevron"><?= svg_icon('chevron-right') ?></span>
@@ -1874,8 +1889,84 @@ if ($catalogItem !== null) {
                 </details>
             <?php endif; ?>
 
+            <?php
+            $linkedAssets = $linkedAssets ?? [];
+            $availableCis = $availableCis ?? [];
+            $canViewCmdbAssetLink = is_module_enabled(\App\Enums\SystemModule::CMDB)
+                && (\App\Core\Session::hasPermission('cmdb.view') || \App\Core\Session::hasPermission('cmdb.manage'));
+            $canLinkCmdbAssets = !$isReadOnly && $hasStaffCenterAccess && is_module_enabled(\App\Enums\SystemModule::CMDB);
+            ?>
+            <?php if (is_module_enabled(\App\Enums\SystemModule::CMDB) && ($linkedAssets !== [] || $canLinkCmdbAssets)): ?>
+                <details class="card card-collapsible" id="ticket-linked-assets-card" <?= $linkedAssets !== [] ? 'open' : '' ?>>
+                    <summary class="card-header cursor-pointer flex-between">
+                        <div class="card-summary-left">
+                            <span class="collapse-chevron"><?= svg_icon('chevron-right') ?></span>
+                            <strong><?= _e('tickets.show.assets_heading') ?></strong>
+                        </div>
+                        <div class="card-summary-right">
+                            <span class="badge <?= $linkedAssets !== [] ? 'badge-info' : 'badge-neutral' ?>"><?= (int) count($linkedAssets) ?></span>
+                        </div>
+                    </summary>
+                    <div class="card-collapsible-content">
+                        <?php if ($linkedAssets === []): ?>
+                            <p class="text-muted small mb-sm"><?= _e('tickets.show.assets_empty') ?></p>
+                        <?php else: ?>
+                            <ul class="attachment-list mb-sm">
+                                <?php foreach ($linkedAssets as $assetLink): ?>
+                                    <li class="attachment-item">
+                                        <div>
+                                            <?php if ($canViewCmdbAssetLink): ?>
+                                                <a href="/cmdb/<?= (int) $assetLink->ciId ?>" class="attachment-link">
+                                                    <?= svg_icon('server') ?> <strong><?= e($assetLink->ciName) ?></strong>
+                                                </a>
+                                            <?php else: ?>
+                                                <span class="attachment-link">
+                                                    <?= svg_icon('server') ?> <strong><?= e($assetLink->ciName) ?></strong>
+                                                </span>
+                                            <?php endif; ?>
+                                            <div class="text-muted small text-mono"><?= e($assetLink->ciNumber) ?></div>
+                                        </div>
+                                        <div class="action-group">
+                                            <?php $ciSt = \App\Enums\CiStatus::tryFrom($assetLink->ciStatus); ?>
+                                            <?php if ($ciSt !== null): ?>
+                                                <span class="badge <?= e($ciSt->badgeClass()) ?>"><?= e($ciSt->label()) ?></span>
+                                            <?php endif; ?>
+                                            <?php if ($canLinkCmdbAssets): ?>
+                                                <form method="post" action="/tickets/<?= (int) $ticket->id ?>/assets/<?= (int) $assetLink->ciId ?>/unlink" class="inline-form"
+                                                      data-confirm="<?= _e('tickets.show.asset_unlink_confirm') ?>"
+                                                      data-confirm-title="<?= _e('tickets.show.asset_unlink_title') ?>">
+                                                    <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                                                    <button type="submit" class="btn btn-ghost btn-xs text-danger" aria-label="<?= _e('tickets.show.asset_unlink_btn') ?>" title="<?= _e('tickets.show.asset_unlink_btn') ?>">
+                                                        <?= svg_icon('x') ?>
+                                                    </button>
+                                                </form>
+                                            <?php endif; ?>
+                                        </div>
+                                    </li>
+                                <?php endforeach; ?>
+                            </ul>
+                        <?php endif; ?>
+                        <?php if ($canLinkCmdbAssets && $availableCis !== []): ?>
+                            <form method="post" action="/tickets/<?= (int) $ticket->id ?>/assets/link" class="form-stack">
+                                <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                                <div class="form-group mb-xs">
+                                    <label for="ticket-link-ci-id" class="small"><?= _e('tickets.show.asset_link_label') ?></label>
+                                    <select id="ticket-link-ci-id" name="ci_id" class="form-control form-control-sm" data-searchable="true" required>
+                                        <option value=""><?= _e('tickets.show.asset_link_placeholder') ?></option>
+                                        <?php foreach ($availableCis as $ciOpt): ?>
+                                            <option value="<?= (int) $ciOpt->id ?>"><?= e($ciOpt->ciNumber) ?> – <?= e($ciOpt->name) ?></option>
+                                        <?php endforeach; ?>
+                                    </select>
+                                </div>
+                                <button type="submit" class="btn btn-secondary btn-xs"><?= svg_icon('link') ?> <?= _e('tickets.show.asset_link_btn') ?></button>
+                            </form>
+                        <?php endif; ?>
+                    </div>
+                </details>
+            <?php endif; ?>
+
             <!-- Sichere Dateianhänge (Außerhalb von public/ mit nosniff-Download) -->
-            <details class="card card-collapsible">
+            <details class="card card-collapsible" <?= $attachments !== [] ? 'open' : '' ?>>
                 <summary class="card-header cursor-pointer flex-between">
                     <div class="card-summary-left">
                         <span class="collapse-chevron"><?= svg_icon('chevron-right') ?></span>
@@ -1939,6 +2030,7 @@ if ($catalogItem !== null) {
                             </div>
                         <?php endif; ?>
 
+                        <?php if ($hasStaffCenterAccess): ?>
                         <div class="form-group" id="resolution-summary-group" style="margin-bottom:0.75rem;">
                             <label for="resolution_summary" style="font-weight:600;font-size:0.85rem;">
                                 <?= _e('tickets.show.drawer_resolution_label') ?> <span id="resolution-required-asterisk" class="text-danger" style="display:none;">*</span>
@@ -1953,6 +2045,7 @@ if ($catalogItem !== null) {
                                 </div>
                             <?php endif; ?>
                         </div>
+                        <?php endif; ?>
 
                         <div class="form-group" style="margin-bottom:0.75rem;">
                             <label for="status_comment" style="font-weight:600;font-size:0.85rem;">
@@ -2351,6 +2444,32 @@ if ($catalogItem !== null) {
             <div class="ticket-sticky-footer">
                 <div class="ticket-sticky-bar">
                     <?php if ($canChangeStatus): ?>
+                        <?php
+                        $isRequesterResolvedView = !$hasStaffCenterAccess
+                            && $ticket->requesterId === $currentUserId
+                            && $ticket->status === TicketStatus::RESOLVED;
+                        ?>
+                        <?php if ($isRequesterResolvedView): ?>
+                            <div class="ticket-sticky-bar-primary action-group">
+                                <span class="ticket-sticky-label"><?= svg_icon('check-circle') ?> <?= _e('tickets.show.requester_resolved_prompt') ?></span>
+                                <form method="post" action="/tickets/<?= e($ticket->id) ?>/status" class="inline-form">
+                                    <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                                    <input type="hidden" name="version" value="<?= e($ticket->version) ?>">
+                                    <input type="hidden" name="status" value="closed">
+                                    <button type="submit" class="btn btn-primary btn-sm">
+                                        <?= svg_icon('check') ?> <?= _e('tickets.show.requester_btn_confirm_close') ?>
+                                    </button>
+                                </form>
+                                <form method="post" action="/tickets/<?= e($ticket->id) ?>/status" id="form-sticky-status" class="inline-form">
+                                    <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                                    <input type="hidden" name="version" value="<?= e($ticket->version) ?>">
+                                    <input type="hidden" name="status" value="in_progress">
+                                    <button type="button" id="btn-toggle-status-details" class="btn btn-outline btn-sm ticket-drawer-toggle" aria-expanded="false">
+                                        <?= svg_icon('rotate-ccw') ?> <?= _e('tickets.show.requester_btn_reopen') ?>
+                                    </button>
+                                </form>
+                            </div>
+                        <?php else: ?>
                         <form method="post" action="/tickets/<?= e($ticket->id) ?>/status" id="form-sticky-status" class="ticket-sticky-bar-primary" data-collision-watch="true">
                             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                             <input type="hidden" name="version" value="<?= e($ticket->version) ?>">
@@ -2378,6 +2497,7 @@ if ($catalogItem !== null) {
                                 <?= _e('tickets.show.sticky_status_submit') ?>
                             </button>
                         </form>
+                        <?php endif; ?>
                     <?php endif; ?>
 
                     <?php if ($canAssign || $canTransferSc || $canExecuteMacro || $canCollaborate || $canRequestApproval): ?>

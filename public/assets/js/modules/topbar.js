@@ -237,22 +237,60 @@ function initQuickLinks() {
         });
     }
 
+    let quickLinksLastFocus = null;
+    const closeManageModal = () => {
+        if (!manageModal) return;
+        manageModal.style.display = 'none';
+        if (quickLinksLastFocus instanceof HTMLElement && document.contains(quickLinksLastFocus)) {
+            quickLinksLastFocus.focus();
+        }
+    };
+
     if (manageBtn && manageModal) {
         manageBtn.addEventListener('click', () => {
+            quickLinksLastFocus = document.activeElement instanceof HTMLElement ? document.activeElement : manageBtn;
             manageModal.style.display = 'flex';
             renderManageModalList();
             resetForm();
+            const firstInput = manageModal.querySelector('input:not([type="hidden"]), button:not([disabled])');
+            if (firstInput instanceof HTMLElement) {
+                firstInput.focus();
+            }
         });
     }
 
     if (manageClose && manageModal) {
-        manageClose.addEventListener('click', () => {
-            manageModal.style.display = 'none';
-        });
+        manageClose.addEventListener('click', closeManageModal);
 
         manageModal.addEventListener('click', (e) => {
             if (e.target === manageModal) {
-                manageModal.style.display = 'none';
+                closeManageModal();
+            }
+        });
+
+        document.addEventListener('keydown', (e) => {
+            if (manageModal.style.display !== 'flex') {
+                return;
+            }
+            if (e.key === 'Escape') {
+                e.preventDefault();
+                closeManageModal();
+                return;
+            }
+            if (e.key === 'Tab') {
+                const focusables = Array.from(
+                    manageModal.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled])')
+                ).filter((el) => el instanceof HTMLElement && el.offsetParent !== null);
+                if (focusables.length === 0) return;
+                const first = focusables[0];
+                const last = focusables[focusables.length - 1];
+                if (e.shiftKey && (document.activeElement === first || !manageModal.contains(document.activeElement))) {
+                    e.preventDefault();
+                    last.focus();
+                } else if (!e.shiftKey && (document.activeElement === last || !manageModal.contains(document.activeElement))) {
+                    e.preventDefault();
+                    first.focus();
+                }
             }
         });
     }
@@ -371,8 +409,8 @@ function initQuickLinks() {
                         </div>
                     </div>
                     <div class="ql-item-actions">
-                        <button type="button" class="btn btn-xs btn-outline ql-btn-up" data-index="${index}" title="${moveUpLabel}" ${index === 0 ? 'disabled' : ''}>&uarr;</button>
-                        <button type="button" class="btn btn-xs btn-outline ql-btn-down" data-index="${index}" title="${moveDownLabel}" ${index === quickLinksCache.length - 1 ? 'disabled' : ''}>&darr;</button>
+                        <button type="button" class="btn btn-xs btn-outline ql-btn-up" data-index="${index}" title="${moveUpLabel}" aria-label="${moveUpLabel}" ${index === 0 ? 'disabled' : ''}><svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="18 15 12 9 6 15"/></svg></button>
+                        <button type="button" class="btn btn-xs btn-outline ql-btn-down" data-index="${index}" title="${moveDownLabel}" aria-label="${moveDownLabel}" ${index === quickLinksCache.length - 1 ? 'disabled' : ''}><svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg></button>
                         <button type="button" class="btn btn-xs btn-secondary ql-btn-edit" data-id="${item.id}">${editLabel}</button>
                         <button type="button" class="btn btn-xs btn-danger ql-btn-delete" data-id="${item.id}">${deleteLabel}</button>
                     </div>

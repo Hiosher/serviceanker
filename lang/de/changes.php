@@ -9,6 +9,7 @@ return [
         'index'    => 'Änderungen (Change Management) – ServiceAnker',
         'calendar' => 'Change-Kalender & Wartungsfenster – ServiceAnker',
         'create'   => 'Neue Änderung (Change Request) planen – ServiceAnker',
+        'edit'     => '{number} bearbeiten – Change Management – ServiceAnker',
         'show'     => '{number} – {title} – ServiceAnker',
     ],
 
@@ -248,12 +249,33 @@ return [
         'audit_th_ip'                   => 'IP-Adresse',
         'audit_system'                  => 'System',
         'audit_ip_hidden'               => 'Geschützt',
+        'btn_edit'                      => 'Bearbeiten',
+        'btn_edit_draft'                => 'Entwurf bearbeiten',
+        'cab_focus_title'               => 'Deine Freigabe ist gefragt (CAB)',
+        'cab_focus_desc'                => '{count, plural, one {Für diese Änderung wartet 1 offene Genehmigungsstufe auf deine Entscheidung.} other {Für diese Änderung warten # offene Genehmigungsstufen auf deine Entscheidung.}}',
+        'cab_focus_cta'                 => 'Zur Freigabe springen',
+        'conflicts_banner_title'        => '{count, plural, one {1 Termin- oder Asset-Konflikt im geplanten Zeitfenster erkannt} other {# Termin- oder Asset-Konflikte im geplanten Zeitfenster erkannt}}',
+        'btn_cancel_change'             => 'Change abbrechen',
+        'cancel_change_title'           => 'Change wirklich abbrechen?',
+        'cancel_change_confirm'         => 'Möchtest du dieses Change-Vorhaben wirklich unwiderruflich abbrechen?',
+        'reject_comment_required'       => 'Bitte gib bei einer Ablehnung eine Begründung im Kommentarfeld an.',
+        'email_show_body'               => 'E-Mail-Inhalt anzeigen',
+    ],
+
+    'edit' => [
+        'btn_back_change'     => 'Zurück zum Change',
+        'section_basics'      => 'Change bearbeiten – Grunddaten',
+        'btn_save'            => 'Änderungen speichern',
+        'btn_save_draft'      => 'Entwurf speichern',
+        'btn_save_and_submit' => 'Speichern & einreichen',
     ],
 
     'calendar' => [
-        'btn_prev_month' => 'Vorheriger Monat',
-        'btn_next_month' => 'Nächster Monat',
-        'btn_list_view'  => 'Listenansicht',
+        'btn_prev_month'  => 'Vorheriger Monat',
+        'btn_next_month'  => 'Nächster Monat',
+        'btn_list_view'   => 'Listenansicht',
+        'btn_today_title' => 'Zurück zum aktuellen Monat',
+        'badge_today'     => 'Heute',
 
         'months' => [
             'm01' => 'Januar',
@@ -283,6 +305,9 @@ return [
 
     'messages' => [
         'created'                       => 'Änderung {number} wurde erfolgreich angelegt.',
+        'updated'                       => 'Änderung {number} wurde erfolgreich aktualisiert.',
+        'draft_submitted'               => 'Entwurf {number} wurde aktualisiert und eingereicht.',
+        'edit_terminal_denied'          => 'Abgeschlossene, abgelehnte oder abgebrochene Changes können nicht mehr bearbeitet werden.',
         'create_error'                  => 'Fehler beim Anlegen der Änderung: {message}',
         'no_permission_view'            => 'Du hast keine Berechtigung, diese Änderung einzusehen.',
         'confidential_center_denied'    => 'Zugriff verweigert: Vertrauliches Service-Center.',

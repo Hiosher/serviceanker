@@ -412,12 +412,27 @@ $isTerminalRejected = in_array($procurement->status, [\App\Enums\ProcurementStat
     </div>
 <?php endif; ?>
 
+<?php
+$openClarificationsCount = 0;
+foreach ($clarifications as $clarCheck) {
+    if (!$clarCheck->isAnswered()) {
+        $openClarificationsCount++;
+    }
+}
+?>
 <?php if ($procurement->isSlaPaused()): ?>
-    <div class="alert alert-warning mb-4" style="display: flex; align-items: center; gap: 0.6rem;">
-        <?= svg_icon('clock') ?>
-        <div>
-            <strong><?= _e('procurement.show.sla_paused_prefix') ?></strong> <?= _e('procurement.show.sla_paused_desc') ?>
+    <div class="alert alert-warning mb-4 flex-between" role="status">
+        <div class="action-group">
+            <?= svg_icon('clock') ?>
+            <div>
+                <strong><?= _e('procurement.show.sla_paused_prefix') ?></strong> <?= _e('procurement.show.sla_paused_desc') ?>
+            </div>
         </div>
+        <?php if ($openClarificationsCount > 0): ?>
+            <a href="#proc-clarifications-section" class="btn btn-secondary btn-sm">
+                <?= svg_icon('message-square') ?> <?= _e('procurement.show.btn_jump_open_clarification', ['count' => $openClarificationsCount]) ?>
+            </a>
+        <?php endif; ?>
     </div>
 <?php endif; ?>
 
@@ -1499,7 +1514,7 @@ $emailTotalCount     = count($emailsList);
 </div>
 
 <!-- F-055: Konsolidierter Kommunikationsbereich -->
-<div class="card mb-4">
+<div class="card mb-4" id="proc-clarifications-section">
     <div class="card-header">
         <h2 class="h5 mb-0" style="display: flex; align-items: center; gap: 0.4rem;">
             <?= svg_icon('message-square') ?>

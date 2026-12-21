@@ -401,6 +401,73 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
     </div>
 <?php endif; ?>
 
+<?php if (is_module_enabled(\App\Enums\SystemModule::TICKETING)): ?>
+    <?php $recentTickets = $recentTickets ?? []; ?>
+    <div class="card mb-lg" id="ci-recent-tickets">
+        <div class="card-header flex-between">
+            <h3><?= svg_icon('ticket') ?> <?= _e('cmdb.show.linked_tickets_title', ['count' => count($recentTickets)]) ?></h3>
+            <div class="action-group">
+                <?php if (\App\Core\Session::hasPermission('ticket.create')): ?>
+                    <a href="/tickets/create-incident?ci_id=<?= (int) $ci->id ?>" class="btn btn-outline btn-xs"><?= svg_icon('plus') ?> <?= _e('cmdb.show.btn_report_incident_ci') ?></a>
+                <?php endif; ?>
+            </div>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-hover mb-0">
+                <thead>
+                    <tr>
+                        <th><?= _e('cmdb.show.ticket_col_number') ?></th>
+                        <th><?= _e('cmdb.show.ticket_col_title') ?></th>
+                        <th><?= _e('cmdb.show.ticket_col_type') ?></th>
+                        <th><?= _e('cmdb.show.ticket_col_status') ?></th>
+                        <th><?= _e('cmdb.show.ticket_col_created') ?></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php if (empty($recentTickets)): ?>
+                        <tr><td colspan="5" class="empty-cell"><?= _e('cmdb.show.linked_tickets_empty') ?></td></tr>
+                    <?php else: ?>
+                        <?php foreach ($recentTickets as $rt): ?>
+                            <?php
+                            $rtStatus = \App\Enums\TicketStatus::tryFrom((string) ($rt['status'] ?? ''));
+                            $rtType   = \App\Enums\TicketType::tryFrom((string) ($rt['type'] ?? ''));
+                            $rtCreatedRaw = (string) ($rt['created_at'] ?? '');
+                            $rtCreatedFormatted = '–';
+                            if ($rtCreatedRaw !== '') {
+                                try {
+                                    $rtCreatedFormatted = format_datetime(new \DateTimeImmutable($rtCreatedRaw, new \DateTimeZone('UTC')));
+                                } catch (\Throwable) {
+                                    $rtCreatedFormatted = substr($rtCreatedRaw, 0, 16);
+                                }
+                            }
+                            ?>
+                            <tr>
+                                <td><a href="/tickets/<?= (int) ($rt['id'] ?? 0) ?>" class="text-mono fw-bold"><?= e((string) ($rt['ticket_number'] ?? ('#' . ($rt['id'] ?? 0)))) ?></a></td>
+                                <td><a href="/tickets/<?= (int) ($rt['id'] ?? 0) ?>"><?= e((string) ($rt['title'] ?? '')) ?></a></td>
+                                <td>
+                                    <?php if ($rtType !== null): ?>
+                                        <span class="badge badge-neutral"><?= e($rtType->label()) ?></span>
+                                    <?php else: ?>
+                                        <span class="text-muted small"><?= e((string) ($rt['type'] ?? '–')) ?></span>
+                                    <?php endif; ?>
+                                </td>
+                                <td>
+                                    <?php if ($rtStatus !== null): ?>
+                                        <span class="badge <?= e($rtStatus->badgeClass()) ?>"><?= e($rtStatus->label()) ?></span>
+                                    <?php else: ?>
+                                        <span class="badge badge-neutral"><?= e((string) ($rt['status'] ?? '–')) ?></span>
+                                    <?php endif; ?>
+                                </td>
+                                <td class="small text-mono"><?= e($rtCreatedFormatted) ?></td>
+                            </tr>
+                        <?php endforeach; ?>
+                    <?php endif; ?>
+                </tbody>
+            </table>
+        </div>
+    </div>
+<?php endif; ?>
+
 <?php if (!empty($canViewChanges)): ?>
     <div class="card mb-lg" id="ci-linked-changes">
         <div class="card-header flex-between">

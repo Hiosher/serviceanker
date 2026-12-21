@@ -189,6 +189,7 @@ return [
         'btn_submit_binding'             => 'Submit Request',
         'sla_paused_prefix'              => 'Processing SLA paused:',
         'sla_paused_desc'                => 'An open clarification request to the applicant is pending. SLA calculation is paused until the clarification is answered.',
+        'btn_jump_open_clarification'    => '{count, plural, one {Jump to Open Clarification} other {Jump to # Open Clarifications}}',
         'cockpit_title'                  => 'Reviewer Cockpit (My Review Focus)',
         'cockpit_open_tasks'             => '{count, plural, one {# open task} other {# open tasks}}',
         'cockpit_sla_target_hours'       => 'SLA Target: {hours} hrs',

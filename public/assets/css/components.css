@@ -845,7 +845,7 @@ textarea.input {
 .badge-primary,
 .badge-info {
     background: var(--primary-light);
-    color: var(--primary);
+    color: var(--primary-text-strong);
 }
 
 .badge-neutral,
@@ -856,44 +856,44 @@ textarea.input {
 
 .badge-revisor {
     background: var(--revisor-light);
-    color: var(--revisor);
+    color: var(--revisor-text-strong);
     border: 1px solid var(--revisor-border);
 }
 
 .badge-success {
     background: var(--success-light);
-    color: var(--success);
+    color: var(--success-text-strong);
 }
 
 .badge-warning {
     background: var(--warning-light);
-    color: var(--warning);
+    color: var(--warning-text-strong);
 }
 
 .badge-priority-p1 {
     background: var(--danger-light);
-    color: var(--danger);
+    color: var(--danger-text-strong);
 }
 
 .badge-priority-p2 {
     background: var(--warning-light);
-    color: var(--warning);
+    color: var(--warning-text-strong);
 }
 
 .badge-priority-p3 {
     background: var(--primary-light);
-    color: var(--primary);
+    color: var(--primary-text-strong);
 }
 
 .badge-priority-p4 {
-    background: var(--border-color);
-    color: var(--text-muted);
+    background: var(--neutral-badge-bg);
+    color: var(--neutral-badge-text);
 }
 
 .badge-danger,
 .badge-error {
     background: var(--danger-light);
-    color: var(--danger);
+    color: var(--danger-text-strong);
 }
 
 .flash-stack {
@@ -910,21 +910,28 @@ textarea.input {
     border-left: 4px solid transparent;
 }
 
+.alert-dismissible {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+}
+
 .alert-success {
     background: var(--success-light);
-    color: var(--success);
+    color: var(--success-text-strong);
     border-left-color: var(--success);
 }
 
 .alert-error {
     background: var(--danger-light);
-    color: var(--danger);
+    color: var(--danger-text-strong);
     border-left-color: var(--danger);
 }
 
 .alert-info {
     background: var(--primary-light);
-    color: var(--primary);
+    color: var(--primary-text-strong);
     border-left-color: var(--primary);
 }
 
@@ -2316,10 +2323,14 @@ details.card-collapsible > summary.card-header {
     align-items: center;
     justify-content: space-between;
     list-style: none;
-    outline: none;
     font-size: 0.95rem;
     font-weight: 600;
     transition: background-color 0.15s ease;
+}
+
+details.card-collapsible > summary.card-header:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: -2px;
 }
 
 details.card-collapsible > summary.card-header::-webkit-details-marker {
@@ -14704,4 +14715,200 @@ details.broadcast-accordion-item[open] summary .accordion-chevron {
 .icon.icon-lg {
     width: 36px;
     height: 36px;
+}
+
+/* ==========================================================================
+   F-093: ITSM Core UX, WCAG 2.1 AA & fehlende Utility-Klassen
+   ========================================================================== */
+.grid-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 1rem;
+}
+
+.flex-1 {
+    flex: 1 1 0%;
+    min-width: 0;
+}
+
+.flex-end {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+}
+
+.d-inline {
+    display: inline;
+}
+
+.justify-center {
+    justify-content: center;
+}
+
+.gap-xs {
+    gap: 0.35rem;
+}
+
+.text-pre-wrap {
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+
+.composer-mode-internal {
+    background: var(--warning-subtle);
+    border: 1px solid var(--warning-border);
+    border-left: 4px solid var(--warning);
+    border-radius: var(--radius);
+    padding: 0.85rem;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.comment-email {
+    border-left: 4px solid var(--revisor);
+    background: var(--bg-surface);
+}
+
+.focus-action-card {
+    border-left: 4px solid var(--primary);
+    background: var(--primary-subtle);
+}
+
+.problem-rca-grid {
+    display: grid;
+    grid-template-columns: 2fr 1fr;
+    gap: 1.5rem;
+    align-items: start;
+}
+
+@media (max-width: 960px) {
+    .problem-rca-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+.calendar-day-today {
+    background: var(--primary-subtle);
+    box-shadow: inset 0 0 0 2px var(--primary);
+}
+
+.switch-toggle {
+    display: inline-flex;
+    align-items: center;
+    cursor: pointer;
+}
+
+.switch-toggle input[type="checkbox"] {
+    appearance: none;
+    -webkit-appearance: none;
+    position: relative;
+    width: 2.5rem;
+    height: 1.35rem;
+    border-radius: 999px;
+    background: var(--border-input);
+    border: 1px solid var(--border-color);
+    cursor: pointer;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+    flex-shrink: 0;
+}
+
+.switch-toggle input[type="checkbox"]::before {
+    content: "";
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 0.95rem;
+    height: 0.95rem;
+    border-radius: 50%;
+    background: var(--bg-surface);
+    box-shadow: var(--shadow-xs);
+    transition: transform 0.15s ease;
+}
+
+.switch-toggle input[type="checkbox"]:checked {
+    background: var(--primary);
+    border-color: var(--primary);
+}
+
+.switch-toggle input[type="checkbox"]:checked::before {
+    transform: translateX(1.1rem);
+}
+
+.switch-toggle input[type="checkbox"]:disabled {
+    opacity: 0.65;
+    cursor: not-allowed;
+}
+
+.deflection-card {
+    border: 1px solid var(--primary-border);
+    border-left: 4px solid var(--primary);
+    margin-bottom: 1rem;
+}
+
+.deflection-header {
+    background: var(--primary-subtle);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.65rem 1rem;
+    border-bottom: 1px solid var(--primary-border);
+}
+
+.deflection-body {
+    padding: 0.5rem 0.75rem;
+}
+
+.deflection-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+.deflection-item {
+    padding: 0.5rem 0.65rem;
+    border-radius: var(--radius);
+    background: var(--bg-surface-elevated);
+    border: 1px solid var(--border-color);
+}
+
+.deflection-item-head {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+}
+
+.deflection-snippet {
+    margin-top: 0.25rem;
+    font-size: 0.84rem;
+    color: var(--text-muted);
+}
+
+.csat-star-fieldset {
+    border: none;
+    margin: 0;
+    padding: 0;
+}
+
+.csat-star-fieldset legend {
+    width: 100%;
+    text-align: center;
+    padding: 0;
+}
+
+.csat-star-label {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--radius);
+}
+
+.csat-star-radio:focus-visible + .csat-star-label {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
 }

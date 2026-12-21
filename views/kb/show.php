@@ -10,10 +10,32 @@ $kbCategories = [
     'Software & Lizenzen'     => __('kb.categories.software_licenses'),
     'Sicherheit & Identität'  => __('kb.categories.security_identity'),
 ];
+$canManageKb = isset($canManageKb)
+    ? (bool) $canManageKb
+    : (!is_revisor() && (\App\Core\Session::hasPermission('kb.manage') || \App\Core\Session::hasPermission('ticket.work')));
 ?>
-<div class="flex-between mb-md">
-    <a href="/kb" class="btn btn-outline btn-sm">&larr; <?= _e('kb.show.btn_back') ?></a>
-    <span class="badge badge-info"><?= e($kbCategories[$article->category] ?? $article->category) ?></span>
+<div class="page-toolbar">
+    <div class="page-toolbar-left action-group">
+        <a href="/kb" class="btn btn-outline btn-sm"><?= svg_icon('arrow-left') ?> <?= _e('kb.show.btn_back') ?></a>
+        <span class="badge badge-info"><?= e($kbCategories[$article->category] ?? $article->category) ?></span>
+    </div>
+    <?php if ($canManageKb): ?>
+        <div class="page-toolbar-right action-group">
+            <a href="/kb/<?= (int) $article->id ?>/edit" class="btn btn-outline btn-sm">
+                <?= svg_icon('edit') ?> <?= _e('kb.show.btn_edit') ?>
+            </a>
+            <form method="post" action="/kb/<?= (int) $article->id ?>/delete" class="inline-form"
+                  data-confirm="<?= _e('kb.show.confirm_delete') ?>"
+                  data-confirm-title="<?= _e('kb.show.confirm_delete_title') ?>"
+                  data-confirm-type="danger"
+                  data-confirm-btn="<?= _e('kb.show.btn_delete') ?>">
+                <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                <button type="submit" class="btn btn-outline btn-sm text-danger">
+                    <?= svg_icon('trash') ?> <?= _e('kb.show.btn_delete') ?>
+                </button>
+            </form>
+        </div>
+    <?php endif; ?>
 </div>
 
 <div class="card mb-lg">

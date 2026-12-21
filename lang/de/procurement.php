@@ -189,6 +189,7 @@ return [
         'btn_submit_binding'             => 'Verbindlich einreichen',
         'sla_paused_prefix'              => 'Bearbeitungsfrist pausiert:',
         'sla_paused_desc'                => 'Es liegt eine offene Rückfrage an den Antragsteller vor. Die Fristberechnung ruht, bis die Rückfrage beantwortet wird.',
+        'btn_jump_open_clarification'    => '{count, plural, one {Zur offenen Rückfrage springen} other {Zu # offenen Rückfragen springen}}',
         'cockpit_title'                  => 'Fachprüfer-Cockpit (Mein Prüf-Fokus)',
         'cockpit_open_tasks'             => '{count, plural, one {# offene Aufgabe} other {# offene Aufgaben}}',
         'cockpit_sla_target_hours'       => 'Frist-Ziel: {hours} Std.',

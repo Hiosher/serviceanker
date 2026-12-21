@@ -186,10 +186,13 @@ class ProblemService
             $newValues['priority'] = $dto->priority->value;
         }
 
-        if ($dto->assignedUserId !== null && $dto->assignedUserId !== $problem->assignedUserId) {
-            $fields['assigned_user_id'] = $dto->assignedUserId > 0 ? $dto->assignedUserId : null;
-            $oldValues['assigned_user_id'] = $problem->assignedUserId;
-            $newValues['assigned_user_id'] = $fields['assigned_user_id'];
+        if ($dto->assignedUserId !== null) {
+            $resolvedAssignee = $dto->assignedUserId > 0 ? $dto->assignedUserId : null;
+            if ($resolvedAssignee !== $problem->assignedUserId) {
+                $fields['assigned_user_id'] = $resolvedAssignee;
+                $oldValues['assigned_user_id'] = $problem->assignedUserId;
+                $newValues['assigned_user_id'] = $resolvedAssignee;
+            }
         }
 
         if ($dto->status !== null && $dto->status !== $problem->status) {

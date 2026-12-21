@@ -46,14 +46,28 @@ $monthName = match ($firstOfMonth->format('m')) {
     default => __('changes.calendar.months.m12'),
 };
 $monthLabel = $monthName . ' ' . $firstOfMonth->format('Y');
+$todayUtc = (new DateTimeImmutable('now', new DateTimeZone('UTC')))->format('Y-m-d');
+$buildCalendarUrl = static function (?string $month) use ($selectedCategory, $selectedPhase): string {
+    $params = [];
+    if ($month !== null && $month !== '') {
+        $params['month'] = $month;
+    }
+    if ($selectedCategory !== null) {
+        $params['category'] = $selectedCategory->value;
+    }
+    if ($selectedPhase !== null) {
+        $params['phase'] = $selectedPhase->value;
+    }
+    return '/changes/calendar' . ($params !== [] ? '?' . http_build_query($params) : '');
+};
 ?>
 <div class="page-toolbar">
     <div class="page-toolbar-left action-group">
-        <a href="/changes/calendar?month=<?= e($prevMonth) ?>" class="btn btn-outline btn-sm">
+        <a href="<?= e($buildCalendarUrl($prevMonth)) ?>" class="btn btn-outline btn-sm">
             <?= svg_icon('chevron-left') ?> <?= _e('changes.calendar.btn_prev_month') ?>
         </a>
-        <a href="/changes/calendar" class="btn btn-ghost btn-sm"><?= e($monthLabel) ?></a>
-        <a href="/changes/calendar?month=<?= e($nextMonth) ?>" class="btn btn-outline btn-sm">
+        <a href="<?= e($buildCalendarUrl(null)) ?>" class="btn btn-ghost btn-sm" title="<?= _e('changes.calendar.btn_today_title') ?>"><?= e($monthLabel) ?></a>
+        <a href="<?= e($buildCalendarUrl($nextMonth)) ?>" class="btn btn-outline btn-sm">
             <?= _e('changes.calendar.btn_next_month') ?> <?= svg_icon('chevron-right') ?>
         </a>
     </div>
@@ -134,9 +148,15 @@ $monthLabel = $monthName . ' ' . $firstOfMonth->format('Y');
                                     <?php
                                     $dateStr = sprintf('%s-%02d', $currentMonth, $day);
                                     $dayEntries = $entriesByDay[$dateStr] ?? [];
+                                    $isToday = ($dateStr === $todayUtc);
                                     ?>
-                                    <td>
-                                        <div><strong><?= (int) $day ?></strong></div>
+                                    <td class="<?= $isToday ? 'calendar-day-today' : '' ?>">
+                                        <div class="flex-between">
+                                            <strong><?= (int) $day ?></strong>
+                                            <?php if ($isToday): ?>
+                                                <span class="badge badge-info"><?= _e('changes.calendar.badge_today') ?></span>
+                                            <?php endif; ?>
+                                        </div>
                                         <?php foreach ($dayEntries as $chg): ?>
                                             <div class="mt-xs">
                                                 <a href="/changes/<?= e($chg->id) ?>" class="badge <?= e($chg->changePhase->badgeClass()) ?>">

@@ -188,20 +188,21 @@ final readonly class TicketController
         $sortOrderRaw = trim((string) $request->input('sort_order', 'desc'));
 
         $filter = new TicketFilterDto(
-            type:              $typeRaw !== '' ? TicketType::tryFrom($typeRaw) : null,
-            status:            $statusEnum,
-            priority:          $priorityRaw !== '' ? Priority::tryFrom($priorityRaw) : null,
-            assignedAgentId:   $assignedAgentId,
-            searchQuery:       $searchQuery !== '' ? $searchQuery : null,
-            limit:             100,
-            serviceCenterId:   $selectedCenterId,
-            sortBy:            $sortByRaw !== '' ? $sortByRaw : 'updated_at',
-            sortOrder:         $sortOrderRaw === 'asc' ? 'asc' : 'desc',
-            activityFilter:    $activityFilterRaw !== '' ? $activityFilterRaw : null,
-            viewerUserId:      $userId > 0 ? $userId : null,
-            statusGroup:       $statusGroup,
-            onlyUnassigned:    $onlyUnassigned,
-            involvementFilter: $involvementFilter,
+            type:                   $typeRaw !== '' ? TicketType::tryFrom($typeRaw) : null,
+            status:                 $statusEnum,
+            priority:               $priorityRaw !== '' ? Priority::tryFrom($priorityRaw) : null,
+            assignedAgentId:        $assignedAgentId,
+            searchQuery:            $searchQuery !== '' ? $searchQuery : null,
+            limit:                  100,
+            serviceCenterId:        $selectedCenterId,
+            sortBy:                 $sortByRaw !== '' ? $sortByRaw : 'updated_at',
+            sortOrder:              $sortOrderRaw === 'asc' ? 'asc' : 'desc',
+            activityFilter:         $activityFilterRaw !== '' ? $activityFilterRaw : null,
+            viewerUserId:           $userId > 0 ? $userId : null,
+            statusGroup:            $statusGroup,
+            onlyUnassigned:         $onlyUnassigned,
+            involvementFilter:      $involvementFilter,
+            isRequesterPerspective: !$canViewAll,
         );
 
         $tickets = $this->ticketService->listTicketsForUser($filter, $userId, $canViewAll, $roleSlug);
@@ -218,7 +219,10 @@ final readonly class TicketController
         if ($prefService === null && $this->userRepository !== null) {
             $prefService = new UserUiPreferenceService($this->userRepository);
         }
-        $tableContext = ['has_multiple_centers' => count($userCenters) > 1];
+        $tableContext = [
+            'has_multiple_centers' => count($userCenters) > 1,
+            'is_requester_view'    => !$canViewAll,
+        ];
         $columnDefinitions = $prefService !== null
             ? $prefService->getColumnDefinitions(UserUiPreferenceService::TABLE_TICKETS, $tableContext)
             : [];
@@ -249,7 +253,7 @@ final readonly class TicketController
     public function createIncident(Request $request): void
     {
         $roleSlug = (string) Session::get('role_slug', 'requester');
-        $isStaff = in_array($roleSlug, ['agent', 'teamlead', 'admin'], true);
+        $isStaff = !Session::isReadOnlyRevisor() && (Session::hasPermission('ticket.work') || in_array($roleSlug, ['agent', 'teamlead', 'admin'], true));
 
         $templates = $this->templateService !== null
             ? $this->templateService->listActiveTemplates(TicketType::INCIDENT, onlyPublic: !$isStaff)
@@ -294,6 +298,21 @@ final readonly class TicketController
             $selectedCi = $this->cmdbService->getCiByAssetTag(trim((string) $assetTagParam));
         }
 
+        $activeUsers = [];
+        if ($isStaff && $this->userRepository !== null) {
+            try {
+                $activeUsers = $this->userRepository->findAllActive();
+            } catch (Throwable) {}
+        }
+
+        $availableCis = [];
+        $modService = new \App\Services\ModuleManagementService();
+        if ($modService->isEnabled(\App\Enums\SystemModule::CMDB) && ($isStaff || Session::hasPermission('cmdb.view'))) {
+            try {
+                $availableCis = $this->cmdbService->getAllCis();
+            } catch (Throwable) {}
+        }
+
         View::render('tickets/create_incident', [
             'pageTitle'            => Translator::trans('tickets.page_titles.create_incident'),
             'impacts'              => Impact::cases(),
@@ -304,6 +323,9 @@ final readonly class TicketController
             'serviceCenters'       => $activeServiceCenters,
             'activeBanners'      => $activeBanners,
             'selectedCi'         => $selectedCi,
+            'activeUsers'        => $activeUsers,
+            'availableCis'       => $availableCis,
+            'currentUserId'      => (int) Session::get('user_id', 0),
             'initialTitle'       => (string) ($request->query('title') ?? $request->input('title', '')),
             'initialDescription' => (string) ($request->query('description') ?? $request->input('description', '')),
         ]);
@@ -312,6 +334,7 @@ final readonly class TicketController
     public function storeIncident(Request $request): void
     {
         $userId = (int) Session::get('user_id', 0);
+        $effectiveRequesterId = $this->resolveOnBehalfOfRequesterId($request, $userId);
 
         $userPriority = (string) $request->input('user_priority', '');
         if ($userPriority !== '' && (!$request->has('impact') || $request->input('impact') === '')) {
@@ -345,7 +368,7 @@ final readonly class TicketController
             category:        (string) $request->input('category', ''),
             impact:          $impact,
             urgency:         $urgency,
-            requesterId:     $userId,
+            requesterId:     $effectiveRequesterId,
             attachment:      $request->file('attachment'),
             ipAddress:       $request->ip(),
             userAgent:       $request->userAgent(),
@@ -386,7 +409,7 @@ final readonly class TicketController
     public function createRequest(Request $request): void
     {
         $roleSlug = (string) Session::get('role_slug', 'requester');
-        $isStaff = in_array($roleSlug, ['agent', 'teamlead', 'admin'], true);
+        $isStaff = !Session::isReadOnlyRevisor() && (Session::hasPermission('ticket.work') || in_array($roleSlug, ['agent', 'teamlead', 'admin'], true));
 
         $catalogItems = $this->templateService !== null
             ? $this->templateService->listActiveTemplates(TicketType::SERVICE_REQUEST, onlyPublic: !$isStaff)
@@ -426,6 +449,13 @@ final readonly class TicketController
         $searchQuery = trim((string) $request->input('q', ''));
         $selectedCategory = trim((string) $request->input('category', ''));
 
+        $activeUsers = [];
+        if ($isStaff && $this->userRepository !== null) {
+            try {
+                $activeUsers = $this->userRepository->findAllActive();
+            } catch (Throwable) {}
+        }
+
         View::render('tickets/create_request', [
             'pageTitle'            => $activeItem !== null
                 ? Translator::trans('tickets.page_titles.create_request_item', ['name' => $activeItem->name])
@@ -438,13 +468,16 @@ final readonly class TicketController
             'categories'           => $categories,
             'searchQuery'          => $searchQuery,
             'selectedCategory'     => $selectedCategory,
+            'activeUsers'          => $activeUsers,
+            'currentUserId'        => (int) Session::get('user_id', 0),
         ]);
     }
 
     public function storeRequest(Request $request): void
     {
-        $userId        = (int) Session::get('user_id', 0);
-        $catalogItemId = (int) $request->input('catalog_item_id', 0);
+        $userId               = (int) Session::get('user_id', 0);
+        $effectiveRequesterId = $this->resolveOnBehalfOfRequesterId($request, $userId);
+        $catalogItemId        = (int) $request->input('catalog_item_id', 0);
 
         try {
             $urgency = Urgency::from((string) $request->input('urgency', Urgency::MEDIUM->value));
@@ -466,7 +499,7 @@ final readonly class TicketController
             description:     (string) $request->input('description', ''),
             urgency:         $urgency,
             customFields:    $customFields,
-            requesterId:     $userId,
+            requesterId:     $effectiveRequesterId,
             attachment:      $request->file('attachment'),
             ipAddress:       $request->ip(),
             userAgent:       $request->userAgent(),
@@ -522,8 +555,12 @@ final readonly class TicketController
         } catch (Throwable) {}
 
         $linkedAssets = [];
+        $availableCis = [];
         try {
             $linkedAssets = $this->cmdbService->getAssetsForTicket($ticketId);
+            if ($hasStaffCenterAccess && !Session::isReadOnlyRevisor() && (new \App\Services\ModuleManagementService())->isEnabled(\App\Enums\SystemModule::CMDB)) {
+                $availableCis = $this->cmdbService->getAllCis();
+            }
         } catch (Throwable) {}
 
         $activeServiceCenters = [];
@@ -766,6 +803,7 @@ final readonly class TicketController
             'isWorkflowBlocked'          => $isWorkflowBlocked,
             'childTickets'               => $childTickets,
             'linkedAssets'               => $linkedAssets,
+            'availableCis'               => $availableCis,
             'currentRole'                => $role,
             'impacts'                    => Impact::cases(),
             'urgencies'                  => Urgency::cases(),
@@ -1529,6 +1567,110 @@ final readonly class TicketController
         }
 
         Response::redirect('/tickets/' . $ticketId);
+    }
+
+    /**
+     * Verknüpft ein CMDB Configuration Item direkt aus der Ticket-Detailansicht (F-093).
+     */
+    public function linkAsset(Request $request, string $id): void
+    {
+        $ticketId = (int) $id;
+        $userId   = (int) Session::get('user_id', 0);
+        $role     = $this->currentUserRole();
+        $roleSlug = (string) Session::get('role_slug', $role->value);
+        $canViewAll = Session::hasPermission('ticket.view.all');
+
+        try {
+            $details = $this->ticketService->getTicketDetailsForUser($ticketId, $userId, $role, $canViewAll, $roleSlug);
+            if (empty($details['hasStaffCenterAccess']) || Session::isReadOnlyRevisor()) {
+                Response::abort($request, 403, Translator::trans('tickets.messages.asset_link_forbidden'));
+                return;
+            }
+            $ciId = (int) $request->input('ci_id', 0);
+            if ($ciId <= 0) {
+                throw new ValidationException(Translator::trans('tickets.messages.asset_select_required'));
+            }
+            $impactType = (string) $request->input('impact_type', 'affected');
+            if (!in_array($impactType, ['affected', 'root_cause', 'changed'], true)) {
+                $impactType = 'affected';
+            }
+
+            $this->cmdbService->linkTicketToAsset(new LinkTicketAssetDto(
+                ticketId:   $ticketId,
+                ciId:       $ciId,
+                impactType: $impactType,
+                userId:     $userId,
+            ));
+            Session::flash('success', Translator::trans('tickets.messages.asset_linked'));
+        } catch (ValidationException|NotFoundException $e) {
+            Session::flash('error', $e->getMessage());
+        } catch (AuthorizationException $e) {
+            Response::abort($request, 403, $e->getMessage());
+            return;
+        } catch (Throwable $e) {
+            Session::flash('error', $e->getMessage());
+        }
+
+        Response::redirect('/tickets/' . $ticketId);
+    }
+
+    /**
+     * Entfernt eine CI-Verknüpfung direkt aus der Ticket-Detailansicht (F-093).
+     */
+    public function unlinkAsset(Request $request, string $id, string $ciId): void
+    {
+        $ticketId     = (int) $id;
+        $targetCiId   = (int) $ciId;
+        $userId       = (int) Session::get('user_id', 0);
+        $role         = $this->currentUserRole();
+        $roleSlug     = (string) Session::get('role_slug', $role->value);
+        $canViewAll   = Session::hasPermission('ticket.view.all');
+
+        try {
+            $details = $this->ticketService->getTicketDetailsForUser($ticketId, $userId, $role, $canViewAll, $roleSlug);
+            if (empty($details['hasStaffCenterAccess']) || Session::isReadOnlyRevisor()) {
+                Response::abort($request, 403, Translator::trans('tickets.messages.asset_link_forbidden'));
+                return;
+            }
+            if ($targetCiId > 0) {
+                $this->cmdbService->unlinkTicketAsset($ticketId, $targetCiId, $userId);
+                Session::flash('success', Translator::trans('tickets.messages.asset_unlinked'));
+            }
+        } catch (AuthorizationException $e) {
+            Response::abort($request, 403, $e->getMessage());
+            return;
+        } catch (Throwable $e) {
+            Session::flash('error', $e->getMessage());
+        }
+
+        Response::redirect('/tickets/' . $ticketId);
+    }
+
+    /**
+     * Löst bei Staff-Benutzern (ticket.work) eine optionale „Im Namen von“-Melder-ID fail-safe auf (F-093).
+     */
+    private function resolveOnBehalfOfRequesterId(Request $request, int $actorUserId): int
+    {
+        $roleSlug = (string) Session::get('role_slug', 'requester');
+        $isStaff  = !Session::isReadOnlyRevisor() && (Session::hasPermission('ticket.work') || in_array($roleSlug, ['agent', 'teamlead', 'admin'], true));
+        if (!$isStaff || $this->userRepository === null) {
+            return $actorUserId;
+        }
+
+        $requestedId = (int) $request->input('on_behalf_of_user_id', 0);
+        if ($requestedId <= 0 || $requestedId === $actorUserId) {
+            return $actorUserId;
+        }
+
+        try {
+            $targetUser = $this->userRepository->findById($requestedId);
+            if ($targetUser !== null && $targetUser->isActive) {
+                return $targetUser->id;
+            }
+        } catch (Throwable) {
+        }
+
+        return $actorUserId;
     }
 
     private function canAccessConfidentialServiceCenter(?int $serviceCenterId, int $userId): bool

@@ -37,6 +37,8 @@ $isVulnEnabled = $isVulnEnabled ?? false;
 $canViewVulnerabilities = $canViewVulnerabilities ?? false;
 $linkedVulnerabilities = $linkedVulnerabilities ?? [];
 $linkedVulnerabilityCampaigns = $linkedVulnerabilityCampaigns ?? [];
+$canEditChange = $canEditChange ?? false;
+$conflicts = $conflicts ?? [];
 ?>
 <div class="page-toolbar">
     <div class="page-toolbar-left action-group">
@@ -50,9 +52,51 @@ $linkedVulnerabilityCampaigns = $linkedVulnerabilityCampaigns ?? [];
         <?php endif; ?>
     </div>
     <div class="page-toolbar-right action-group">
+        <?php if ($canEditChange): ?>
+            <a href="/changes/<?= e($change->id) ?>/edit" class="btn btn-secondary btn-sm">
+                <?= svg_icon('edit') ?> <?= $change->changePhase === ChangePhase::DRAFT ? _e('changes.show.btn_edit_draft') : _e('changes.show.btn_edit') ?>
+            </a>
+        <?php endif; ?>
         <a href="/changes/calendar" class="btn btn-outline btn-sm"><?= svg_icon('calendar') ?> <?= _e('changes.show.btn_calendar') ?></a>
     </div>
 </div>
+
+<?php if (!empty($decidableApprovalIds)): ?>
+    <div class="card mb-md focus-action-card" id="change-cab-focus-banner">
+        <div class="card-body flex-between">
+            <div class="action-group">
+                <?= svg_icon('zap') ?>
+                <div>
+                    <strong><?= _e('changes.show.cab_focus_title') ?></strong>
+                    <div class="text-muted text-sm"><?= _e('changes.show.cab_focus_desc', ['count' => count($decidableApprovalIds)]) ?></div>
+                </div>
+            </div>
+            <a href="#change-approvals-section" class="btn btn-secondary btn-sm">
+                <?= svg_icon('check-circle') ?> <?= _e('changes.show.cab_focus_cta') ?>
+            </a>
+        </div>
+    </div>
+<?php endif; ?>
+
+<?php if (!empty($conflicts)): ?>
+    <div class="alert alert-warning mb-md" id="change-conflicts-banner" role="alert">
+        <div>
+            <strong><?= svg_icon('alert-triangle') ?> <?= _e('changes.show.conflicts_banner_title', ['count' => count($conflicts)]) ?></strong>
+            <ul class="mb-0 mt-xs">
+                <?php foreach ($conflicts as $conf): ?>
+                    <li>
+                        <a href="/changes/<?= e((int) ($conf['change_id'] ?? 0)) ?>" class="fw-bold">
+                            <?= e((string) ($conf['change_number'] ?? '')) ?> – <?= e((string) ($conf['title'] ?? '')) ?>
+                        </a>
+                        <?php if (!empty($conf['reason'])): ?>
+                            <span class="text-sm text-muted">(<?= e((string) $conf['reason']) ?>)</span>
+                        <?php endif; ?>
+                    </li>
+                <?php endforeach; ?>
+            </ul>
+        </div>
+    </div>
+<?php endif; ?>
 
 <!-- Stammdaten & Pläne -->
 <div class="card mb-lg">
@@ -264,7 +308,6 @@ $linkedVulnerabilityCampaigns = $linkedVulnerabilityCampaigns ?? [];
                             <?php elseif ($change->changePhase === ChangePhase::PIR_REVIEW): ?>
                                 <option value="completed"><?= _e('changes.show.phase_opt_complete_pir') ?></option>
                             <?php endif; ?>
-                            <option value="cancelled"><?= _e('changes.show.phase_opt_cancel') ?></option>
                         </select>
                     </div>
 
@@ -284,7 +327,18 @@ $linkedVulnerabilityCampaigns = $linkedVulnerabilityCampaigns ?? [];
                         </div>
                     <?php endif; ?>
 
-                    <button type="submit" class="btn btn-primary btn-sm"><?= _e('changes.show.btn_update_phase') ?></button>
+                    <button type="submit" class="btn <?= empty($decidableApprovalIds) ? 'btn-primary' : 'btn-secondary' ?> btn-sm"><?= _e('changes.show.btn_update_phase') ?></button>
+                </form>
+
+                <form method="post" action="/changes/<?= e($change->id) ?>/phase" class="mt-sm"
+                      data-confirm="<?= _e('changes.show.cancel_change_confirm') ?>"
+                      data-confirm-title="<?= _e('changes.show.cancel_change_title') ?>"
+                      data-confirm-type="danger">
+                    <?= \App\Core\Csrf::tokenField() ?>
+                    <input type="hidden" name="target_phase" value="cancelled">
+                    <button type="submit" class="btn btn-outline btn-sm text-danger">
+                        <?= svg_icon('x') ?> <?= _e('changes.show.btn_cancel_change') ?>
+                    </button>
                 </form>
             </div>
         </div>
@@ -294,7 +348,7 @@ $linkedVulnerabilityCampaigns = $linkedVulnerabilityCampaigns ?? [];
 
 <!-- CAB-Genehmigungen & DAG-Workflow -->
 <?php if (!empty($approvals) || !empty($workflowSteps)): ?>
-<div class="card mb-lg">
+<div class="card mb-lg" id="change-approvals-section">
     <div class="card-header">
         <h3><?= svg_icon('check-circle') ?> <?= _e('changes.show.section_approvals_workflow') ?></h3>
     </div>
@@ -377,8 +431,8 @@ $linkedVulnerabilityCampaigns = $linkedVulnerabilityCampaigns ?? [];
                                 <textarea id="appr_comment_<?= e($appr->id) ?>" name="comment" class="form-control form-control-sm" rows="2"<?= $isThisChangeOverride ? ' required' : '' ?>></textarea>
                             </div>
                             <div class="action-group">
-                                <button type="submit" name="decision" value="approved" class="btn btn-secondary btn-sm"><?= _e('changes.show.btn_approve') ?></button>
-                                <button type="submit" name="decision" value="rejected" class="btn btn-danger btn-sm"><?= _e('changes.show.btn_reject') ?></button>
+                                <button type="submit" name="decision" value="approved" class="btn btn-primary btn-sm"><?= svg_icon('check') ?> <?= _e('changes.show.btn_approve') ?></button>
+                                <button type="submit" name="decision" value="rejected" class="btn btn-danger btn-sm" data-require-comment="appr_comment_<?= e($appr->id) ?>" data-require-comment-msg="<?= _e('changes.show.reject_comment_required') ?>"><?= svg_icon('x') ?> <?= _e('changes.show.btn_reject') ?></button>
                             </div>
                         </form>
                     <?php endif; ?>
@@ -666,7 +720,15 @@ $linkedVulnerabilityCampaigns = $linkedVulnerabilityCampaigns ?? [];
                             <tr>
                                 <td><span class="badge badge-info"><?= e($em->direction->label()) ?></span></td>
                                 <td><?= e($em->fromEmail) ?> / <?= e($em->toEmail) ?></td>
-                                <td><?= e($em->subject) ?></td>
+                                <td>
+                                    <div class="fw-bold"><?= e($em->subject) ?></div>
+                                    <?php if (trim($em->bodyText) !== ''): ?>
+                                        <details class="mt-xs">
+                                            <summary class="text-sm text-muted"><?= _e('changes.show.email_show_body') ?></summary>
+                                            <div class="mt-xs text-pre-wrap text-sm"><?= e($em->bodyText) ?></div>
+                                        </details>
+                                    <?php endif; ?>
+                                </td>
                                 <td><?= _e('changes.common.datetime_display', ['datetime' => format_datetime($em->createdAt)]) ?></td>
                             </tr>
                         <?php endforeach; ?>

@@ -13,7 +13,8 @@ return [
         'delete'  => 'Löschen',
         'save'    => 'Speichern',
         'loading' => 'Wird geladen...',
-        'copied'  => 'In die Zwischenablage kopiert.',
+        'copied'           => 'In die Zwischenablage kopiert.',
+        'comment_required' => 'Bitte gib eine Begründung ein.',
     ],
 
     'theme' => [
@@ -24,6 +25,7 @@ return [
 
     'modal' => [
         'confirm_delete_title' => 'Löschen bestätigen',
+        'confirm_action_title' => 'Aktion bestätigen',
         'confirm_title'        => 'Bestätigung erforderlich',
         'alert_title'          => 'Hinweis',
         'prompt_title'         => 'Eingabe erforderlich',
@@ -31,6 +33,7 @@ return [
         'error_default_title'  => 'Fehler aufgetreten',
         'understood'           => 'Verstanden',
         'close_aria'           => 'Schließen',
+        'notifications_region' => 'Benachrichtigungen',
     ],
 
     'topbar' => [

@@ -101,7 +101,7 @@ Ergänzend zu den vier Rollen-Leitfäden stehen für die **Anwendungs-Basis** so
 6. [Problem Management & Ursachenanalyse (RCA / KEDB)](#6-problem-management--ursachenanalyse-rca--kedb)
    - 6.1 [Übersicht & Lebenszyklus eines Problems](#61-übersicht--lebenszyklus-eines-problems)
    - 6.2 [Problem erfassen & Störungen (Incidents) verknüpfen](#62-problem-erfassen--störungen-incidents-verknüpfen)
-   - 6.3 [Ursachenanalyse (RCA) & 5-Why-Methodik](#63-ursachenanalyse-rca--5-why-methodik)
+   - 6.3 [Ursachenanalyse (RCA), Stammdaten & 5-Why-Methodik](#63-ursachenanalyse-rca-stammdaten--5-why-methodik)
    - 6.4 [Workaround broadcasten & Störungen aktualisieren](#64-workaround-broadcasten--störungen-aktualisieren)
    - 6.5 [Problem lösen & Auto-Closing verknüpfter Incidents](#65-problem-lösen--auto-closing-verknüpfter-incidents)
    - 6.6 [Known Error Database (KEDB) & Change Request (RFC) erstellen](#66-known-error-database-kedb--change-request-rfc-erstellen)
@@ -164,7 +164,7 @@ Unter **Mein Profil → MFA** (`/profile/mfa`, `ProfileMfaController`):
 
 ### 1.3.2 Modulare Benachrichtigungs-Präferenzen (E-Mail-Steuerung)
 Unter **Mein Profil → Benachrichtigungen** (`/profile/notifications`, `ProfileNotificationController`):
-* **Steuerung nach Modulen und Ereignissen:** Du kannst für jedes aktive Modul (Ticketing, SLAs, Genehmigungen, Changes, Major Incidents, Verträge, Anwendungsbeschaffung & Onboarding) granular festlegen, ob du bei Ereignissen per E-Mail benachrichtigt werden möchtest. Kategorien deaktivierter Module werden automatisch ausgeblendet, wobei deine gespeicherten Präferenzen bei einer späteren Reaktivierung erhalten bleiben.
+* **Steuerung nach Modulen, Rolle und Ereignissen:** Du kannst für jedes aktive Modul granular festlegen, bei welchen Ereignissen du per E-Mail benachrichtigt werden möchtest. Es werden nur Kategorien und Ereignisse angezeigt, die zu aktiven Modulen und deiner ITIL-Rolle passen (Endanwender sehen keine internen Betriebs-, CAB-, Vertrags- oder Schwachstellen-Alarme). Präferenzen ausgeblendeter Module oder Rollen bleiben im Hintergrund erhalten.
 * **Anwendungsbeschaffung & Onboarding:** Eigene Kategorie für Prüf-Gate Zuweisungen, Prüfer-Rückfragen (Clarifications), Melder-Antworten sowie Freigabe- und Ablehnungsbescheide inklusive direkter Deep-Links ins Portal (`/procurement/{id}#gate-{gateId}`).
 * **1-Klick-Schnellvoreinstellungen (Presets):**
   * **Nur Notfälle & Zuweisungen (Empfohlen für 2nd/3rd-Level):** Benachrichtigt dich sofort bei dir direkt zugewiesenen Tickets (`ticket.assigned`), zugewiesenen Beschaffungs-Gates (`procurement.gate_assigned`), offenen Rückfragen, SLA-Eskalationen, Genehmigungsanträgen und Major Incident Broadcasts – schaltet jedoch Routine-Mails stumm.
@@ -338,19 +338,19 @@ Du kannst jederzeit auf Rückfragen des Supports antworten:
 
 ### 2.6 Lösung bestätigen oder Ticket wiedereröffnen
 Sobald der Support dein Ticket auf **Gelöst (Resolved)** setzt, erhältst du eine Benachrichtigung mit der Lösungsbeschreibung:
-* **Funktioniert alles wieder?** Klicke im Ticket auf **„Lösung bestätigen & Schließen“**.
-* **Besteht das Problem weiterhin?** Klicke auf **„Wiedereröffnen“**, gib den Grund an, warum die Lösung nicht funktioniert hat, und das Ticket geht automatisch zurück an den Bearbeiter.
+* **Funktioniert alles wieder?** Klicke im Ticket direkt auf den Schnellbutton **„Lösung bestätigen & schließen“**.
+* **Besteht das Problem weiterhin?** Klicke direkt auf **„Problem besteht weiterhin“**, gib eine kurze Rückmeldung an, und das Ticket geht automatisch zurück an den Bearbeiter.
 
 ### 2.7 Zufriedenheitsbewertung abgeben (CSAT)
 Nach Schließung des Tickets erhältst du eine kurze Zufriedenheitsumfrage:
-* Vergib **1 bis 5 Sterne** für die Qualität und Geschwindigkeit des Supports.
+* Vergib **1 bis 5 Sterne** (auch vollständig per Tastatur und Screenreader über native Radio-Auswahl bedienbar) für die Qualität und Geschwindigkeit des Supports.
 * Optional: Hinterlasse ein kurzes Lob oder Verbesserungsvorschläge im Kommentarfeld.
 * Deine Rückmeldung hilft dem Support-Team, den Service kontinuierlich zu verbessern!
 
 ### 2.8 Wissensdatenbank & FAQ nutzen
 Unter **Wissensdatenbank** (`/kb`):
 * Finde Anleitungen, Software-Hilfen und bekannte Problemlösungen geordnet nach Kategorien.
-* Nutze die Volltextsuche, um selbstständig und ohne Wartezeit Hilfe zu finden.
+* Nutze die kombinierte Kategorie- und Volltextsuche (auch für kurze Fachkürzel ab 2 Zeichen wie `AD`, `IP` oder `2FA`), um selbstständig und ohne Wartezeit Hilfe zu finden. Support-Mitarbeiter sehen zusätzlich gekennzeichnete interne Runbooks und können Artikel mit entsprechender Berechtigung direkt bearbeiten (`/kb/{id}/edit`) oder löschen.
 * **Integriertes Dokumentations-Center (`DocumentationController`, `/documentation`):** Über die Kachel *„Dokumentations-Center & Handbücher öffnen“* oder über den Link *„ServiceAnker Dokumentation“* ganz unten in der Navigationsleiste gelangst du direkt in das moderne 2-Spalten-Dokumentations-Center:
   * **Endanwender & Bearbeiter (`/documentation/user`):** Zeigt das Benutzer-Handbuch, Rollen-Leitfäden und freigegebene Modul-Handbücher in einer übersichtlichen, einklappbaren Seitenleiste mit mehrzeiligen Kurztiteln, auf-/zuklappbaren Kategorien, Live-Schnellsuche (inkl. automatischem Aufklappen passender Gruppen) und druckoptimierter Leseansicht. Auf schmalen Bildschirmen startet die Dokumentenliste kompakt eingeklappt oberhalb des Texts.
   * **Administratoren & Revisoren (`/documentation/admin`):** Bietet vollumfänglichen Zugriff auf Master-, Architektur-, Richtlinien- und Feature-Spezifikationen.
@@ -653,6 +653,7 @@ Klicke auf **Changes → Change erstellen** (`/tickets/create-change`, `TicketCo
 * **Risiko & Kritikalität:** Niedrig, Mittel, Hoch.
 * **Geplanter Zeitraum:** Start- und Endzeitpunkt.
 * **Rollout-Plan & Fallback-Plan:** Detaillierte Schritt-für-Schritt-Anleitung zur Umsetzung und Rückabwicklung.
+* **Entwurf speichern & später bearbeiten (`/changes/{id}/edit`):** Du kannst einen Change zunächst als Entwurf speichern, alle Angaben nachträglich anpassen und direkt aus der Bearbeitungsansicht einreichen. Auf der Detailseite zeigen ein CAB-Fokus-Banner (bei offener persönlicher Freigabe) sowie ein automatisches Konflikt-Banner (bei Termin- oder Asset-Überschneidungen) sofort die wichtigsten Handlungspunkte; gesendete und empfangene E-Mails lassen sich direkt im Verlauf aufklappen, und ein Abbruch ist über einen bestätigten Dialog abgesichert.
 
 ### 5.2 Der 8-Phasen-Lebenszyklus eines Changes
 Ein Change durchläuft strukturierte Phasen ([`App\Enums\ChangePhase`](../app/Enums/ChangePhase.php)):
@@ -667,8 +668,8 @@ Ein Change durchläuft strukturierte Phasen ([`App\Enums\ChangePhase`](../app/En
 
 ### 5.3 Change-Kalender & Kollisionsprüfung
 Unter `/changes/calendar`:
-* Grafische Kalenderübersicht aller geplanten Änderungen.
-* **Automatische Kollisionserkennung:** Das System warnt, wenn zwei Changes gleichzeitig an denselben CIs oder in sich überschneidenden Wartungsfenstern geplant sind.
+* Grafische Kalenderübersicht aller geplanten Änderungen inkl. Hervorhebung des aktuellen Tages (*Heute*) und Erhalt aktiver Kategorie-/Phasenfilter beim Monatswechsel.
+* **Automatische Kollisionserkennung:** Das System warnt sowohl bei der Planung/Bearbeitung als auch direkt auf der Change-Detailseite, wenn zwei Changes gleichzeitig an denselben CIs oder in sich überschneidenden Wartungsfenstern geplant sind.
 
 ### 5.4 Post-Implementation Review (PIR) abschließen
 Vor dem Schließen eines Changes muss der Change-Owner eine Nachbetrachtung erfassen:
@@ -700,29 +701,26 @@ Ein neues Problem kann auf zwei Wegen angelegt werden:
 * Nach dem Anlegen können in der Tab-Ansicht **„Verknüpfte Störungen“** weitere Incidents über ein Inline-Suchfeld mit 1 Klick hinzugefügt oder getrennt werden.
 * In der Tab-Ansicht **„Betroffene CIs“** lassen sich Configuration Items aus der CMDB direkt zuweisen.
 
-### 6.3 Ursachenanalyse (RCA) & 5-Why-Methodik
-Im Tab **„Ursachenanalyse (RCA)“** erfassen Bearbeiter:
-* **Ursachenkategorie (Root Cause Category):** Softwarefehler, Hardwaredefekt, Konfigurationsfehler, Netzwerk/Infrastruktur, Menschlicher Fehler oder Drittanbieter/Lieferant.
+### 6.3 Ursachenanalyse (RCA), Stammdaten & 5-Why-Methodik
+Im Tab **„Ursachenanalyse (RCA)“** können Bearbeiter:
+* **Stammdaten & Zuständigkeit pflegen:** Titel, Fehlerbild, Priorität und zuständige Person lassen sich direkt über den ausklappbaren Abschnitt *„Stammdaten, Priorität & Zuständigkeit bearbeiten“* aktualisieren.
 * **Detaillierte Ursachenanalyse:** Ausführliche technische Beschreibung der festgestellten Schwachstelle.
 * **5-Why-Kausalkette:** Bis zu fünf aufeinander aufbauende Kausalfragen (*„Warum ist der Vorfall eingetreten?“* bis *„Warum hat der Sicherheitsmechanismus nicht gegriffen?“*), um von der primären Auswirkung bis zur organisatorischen oder technischen Wurzelursache vorzudringen.
 
 ### 6.4 Workaround broadcasten & Störungen aktualisieren
 Wird während der Untersuchung eine funktionierende Umgehungslösung gefunden:
-1. Erfasse den Workaround im Tab **„Workaround & Lösung“**.
-2. Klicke auf **„Workaround an verknüpfte Störungen verteilen (Broadcast)“**.
-3. Wähle im Dialog:
-   - **Sichtbarkeit:** Als *Öffentlicher Kommentar* (für Endanwender im Portal sichtbar) oder als *Interne Notiz* (nur für Bearbeiter).
-   - **Statuswechsel:** Optional können alle noch offenen verknüpften Störungen automatisch auf den Status *„Warten auf Kunde“ (Pending Customer)* gesetzt werden.
-4. Alle verknüpften Incidents erhalten sofort den Workaround-Text im Verlauf und verweisen transparent auf die PRB-Nummer.
+1. Erfasse den Workaround im rechten Bereich **„Workaround“** und klappe das Veröffentlichungsformular auf.
+2. Wähle bei Bedarf bewusst die Option zur Benachrichtigung aller verknüpften Störungen aus (bewusst als Opt-in mit Hinweis zur Melder-Sichtbarkeit und Sicherheitsabfrage).
+3. Alle verknüpften Incidents erhalten bei aktivierter Option sofort den Workaround-Text im Verlauf und verweisen transparent auf die PRB-Nummer.
 
 ### 6.5 Problem lösen & Auto-Closing verknüpfter Incidents
-Sobald eine permanente Lösung implementiert wurde:
-1. Trage im Lösungs-Drawer die **Dauerhafte Lösung (Resolution Summary)** ein.
-2. Aktiviere bei Bedarf die Checkbox **„Alle verknüpften offenen Störungen automatisch auf Gelöst setzen“**.
+Sobald eine permanente Lösung implementiert wurde (erfordert die Berechtigung zum Schließen von Problemen):
+1. Trage im Bereich **„Endgültige Lösung“** die dauerhafte Lösung ein.
+2. Aktiviere bei Bedarf bewusst die Opt-in-Checkbox **„Alle verknüpften offenen Störungen automatisch schließen“** und bestätige den Sicherheitsdialog.
 3. Das System schließt in einer atomaren Datenbanktransaktion alle verbundenen Incidents ab, hinterlegt die Lösungsbeschreibung und benachrichtigt die betroffenen Melder.
 
 ### 6.6 Known Error Database (KEDB) & Change Request (RFC) erstellen
-* **In KEDB publizieren:** Über die Aktion **„In KEDB publizieren“** wird aus Problembeschreibung, Ursache und Workaround automatisch ein veröffentlichungsreifer Wissensartikel im Service-Center erstellt.
+* **In KEDB publizieren & einsehen:** Über **„In KEDB publizieren“** wird aus Problembeschreibung, Ursache und Workaround automatisch ein Known-Error-Eintrag erzeugt; bereits verknüpfte KEDB-Einträge lassen sich direkt per Klick auf das KEDB-Badge bzw. über *„KEDB-Details anzeigen“* im Problem aufklappen.
 * **Change Request (RFC) erstellen:** Über **„Change Request erstellen“** wechselt der Bearbeiter in das Change-Formular (`/tickets/create-change?problem_id={id}`). Die Problem-Referenz wird automatisch übergeben und nach dem Speichern bidirektional im Problem hinterlegt.
 
 ---

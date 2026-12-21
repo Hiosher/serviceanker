@@ -121,6 +121,8 @@ $router->get('/changes', [ChangeController::class, 'index'], [AuthMiddleware::cl
 $router->get('/changes/calendar', [ChangeController::class, 'calendar'], [AuthMiddleware::class, 'can:change.view,change.create', 'module:change_management']);
 $router->get('/changes/create', [ChangeController::class, 'create'], [AuthMiddleware::class, 'can:change.create', 'module:change_management']);
 $router->post('/changes', [ChangeController::class, 'store'], [AuthMiddleware::class, 'can:change.create', 'module:change_management']);
+$router->get('/changes/{id}/edit', [ChangeController::class, 'edit'], [AuthMiddleware::class, 'can:change.edit,change.manage,change.create', 'module:change_management']);
+$router->post('/changes/{id}/edit', [ChangeController::class, 'update'], [AuthMiddleware::class, 'can:change.edit,change.manage,change.create', 'module:change_management']);
 $router->get('/changes/{id}', [ChangeController::class, 'show'], [AuthMiddleware::class, 'module:change_management']);
 $router->post('/changes/{id}/phase', [ChangeController::class, 'advancePhase'], [AuthMiddleware::class, 'can:change.implement,change.manage', 'module:change_management']);
 $router->post('/changes/{id}/assign', [ChangeController::class, 'assign'], [AuthMiddleware::class, 'can:change.edit,change.manage', 'module:change_management']);
@@ -163,6 +165,8 @@ $router->post('/tickets/{id}/approvals/request', [TicketController::class, 'requ
 $router->post('/tickets/{id}/approvals/{approvalId}/cancel', [TicketController::class, 'cancelApproval'], [AuthMiddleware::class, 'can:ticket.approval.request', 'module:ticketing']);
 $router->post('/tickets/{id}/approvals/decide', [TicketController::class, 'decideApproval'], [AuthMiddleware::class, 'module:ticketing']);
 $router->post('/tickets/{id}/link-master', [TicketController::class, 'linkMaster'], [AuthMiddleware::class, 'can:ticket.work', 'module:ticketing']);
+$router->post('/tickets/{id}/assets/link', [TicketController::class, 'linkAsset'], [AuthMiddleware::class, 'can:ticket.work', 'module:ticketing', 'module:cmdb']);
+$router->post('/tickets/{id}/assets/{ciId}/unlink', [TicketController::class, 'unlinkAsset'], [AuthMiddleware::class, 'can:ticket.work', 'module:ticketing', 'module:cmdb']);
 $router->post('/tickets/{id}/apply-workaround', [TicketController::class, 'applyWorkaround'], [AuthMiddleware::class, 'can:ticket.work', 'module:ticketing']);
 $router->post('/tickets/{id}/link-problem', [TicketController::class, 'linkProblem'], [AuthMiddleware::class, 'can:problem.link_incident', 'module:problem_management']);
 $router->post('/tickets/{id}/unlink-problem', [TicketController::class, 'unlinkProblem'], [AuthMiddleware::class, 'can:problem.link_incident', 'module:problem_management']);
@@ -284,6 +288,9 @@ $router->get('/kb/manual/user', [KnowledgeBaseController::class, 'userManual'], 
 $router->get('/kb/manual/admin', [KnowledgeBaseController::class, 'adminManual'], [AuthMiddleware::class, 'can:system.settings']);
 $router->get('/knowledge-base', [KnowledgeBaseController::class, 'index'], [AuthMiddleware::class, 'module:knowledge_base']);
 $router->post('/kb', [KnowledgeBaseController::class, 'store'], [AuthMiddleware::class, 'can:kb.manage,ticket.work', 'module:knowledge_base']);
+$router->get('/kb/{id}/edit', [KnowledgeBaseController::class, 'edit'], [AuthMiddleware::class, 'can:kb.manage,ticket.work', 'module:knowledge_base']);
+$router->post('/kb/{id}/edit', [KnowledgeBaseController::class, 'update'], [AuthMiddleware::class, 'can:kb.manage,ticket.work', 'module:knowledge_base']);
+$router->post('/kb/{id}/delete', [KnowledgeBaseController::class, 'delete'], [AuthMiddleware::class, 'can:kb.manage,ticket.work', 'module:knowledge_base']);
 $router->get('/kb/{id}', [KnowledgeBaseController::class, 'show'], [AuthMiddleware::class, 'module:knowledge_base']);
 $router->post('/kb/{id}/helpful', [KnowledgeBaseController::class, 'helpful'], [AuthMiddleware::class, 'module:knowledge_base']);
 

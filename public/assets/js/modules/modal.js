@@ -203,6 +203,22 @@ export function alert(message, options = {}) {
             if (e.key === 'Escape' || e.key === 'Enter') {
                 e.preventDefault();
                 cleanup();
+                return;
+            }
+
+            if (e.key === 'Tab') {
+                const focusables = card.querySelectorAll('button:not([disabled]), [href], [tabindex]:not([tabindex="-1"])');
+                if (focusables.length === 0) return;
+                const first = focusables[0];
+                const last = focusables[focusables.length - 1];
+
+                if (e.shiftKey && document.activeElement === first) {
+                    e.preventDefault();
+                    last.focus();
+                } else if (!e.shiftKey && document.activeElement === last) {
+                    e.preventDefault();
+                    first.focus();
+                }
             }
         }
 
@@ -348,7 +364,7 @@ function ensureToastContainer() {
         toastContainer.className = 'sa-toast-container';
         toastContainer.setAttribute('aria-live', 'polite');
         toastContainer.setAttribute('role', 'region');
-        toastContainer.setAttribute('aria-label', 'Benachrichtigungen');
+        toastContainer.setAttribute('aria-label', t('modal.notifications_region', {}, 'Benachrichtigungen'));
         document.body.appendChild(toastContainer);
     }
     return toastContainer;
@@ -371,7 +387,7 @@ export function toast(message, options = {}) {
             ${title ? `<strong class="sa-toast-title">${escapeHtml(title)}</strong>` : ''}
             <span class="sa-toast-message">${escapeHtml(message)}</span>
         </div>
-        <button type="button" class="sa-toast-close" aria-label="Schließen">${ICONS.close}</button>
+        <button type="button" class="sa-toast-close" aria-label="${escapeHtml(t('modal.close_aria', {}, 'Schließen'))}">${ICONS.close}</button>
     `;
 
     container.appendChild(toastEl);
@@ -451,9 +467,13 @@ export function initModalInterception() {
         e.stopImmediatePropagation();
 
         const type = confirmSource.dataset.confirmType || 'danger';
-        const title = confirmSource.dataset.confirmTitle || (type === 'danger' ? 'Löschen bestätigen' : 'Aktion bestätigen');
-        const confirmText = confirmSource.dataset.confirmBtn || (type === 'danger' ? 'Löschen' : 'Bestätigen');
-        const cancelText = confirmSource.dataset.confirmCancel || 'Abbrechen';
+        const title = confirmSource.dataset.confirmTitle || (type === 'danger'
+            ? t('modal.confirm_delete_title', {}, 'Löschen bestätigen')
+            : t('modal.confirm_action_title', {}, 'Aktion bestätigen'));
+        const confirmText = confirmSource.dataset.confirmBtn || (type === 'danger'
+            ? t('common.delete', {}, 'Löschen')
+            : t('common.confirm', {}, 'Bestätigen'));
+        const cancelText = confirmSource.dataset.confirmCancel || t('common.cancel', {}, 'Abbrechen');
 
         const ok = await confirm(confirmMsg, { type, title, confirmText, cancelText });
         if (ok) {
@@ -492,9 +512,13 @@ export function initModalInterception() {
         e.stopImmediatePropagation();
 
         const type = trigger.dataset.confirmType || 'danger';
-        const title = trigger.dataset.confirmTitle || (type === 'danger' ? 'Löschen bestätigen' : 'Aktion bestätigen');
-        const confirmText = trigger.dataset.confirmBtn || (type === 'danger' ? 'Löschen' : 'Bestätigen');
-        const cancelText = trigger.dataset.confirmCancel || 'Abbrechen';
+        const title = trigger.dataset.confirmTitle || (type === 'danger'
+            ? t('modal.confirm_delete_title', {}, 'Löschen bestätigen')
+            : t('modal.confirm_action_title', {}, 'Aktion bestätigen'));
+        const confirmText = trigger.dataset.confirmBtn || (type === 'danger'
+            ? t('common.delete', {}, 'Löschen')
+            : t('common.confirm', {}, 'Bestätigen'));
+        const cancelText = trigger.dataset.confirmCancel || t('common.cancel', {}, 'Abbrechen');
 
         const ok = await confirm(confirmMsg, { type, title, confirmText, cancelText });
         if (ok) {

@@ -9,6 +9,8 @@ use App\Core\Session;
 use App\Core\Translator;
 use App\Core\View;
 use App\DTOs\CreateKbArticleDto;
+use App\DTOs\UpdateKbArticleDto;
+use App\Exceptions\NotFoundException;
 use App\Exceptions\ValidationException;
 use App\Services\KnowledgeBaseService;
 
@@ -22,19 +24,18 @@ final readonly class KnowledgeBaseController
     {
         $category = trim((string) $request->input('category', ''));
         $search   = trim((string) $request->input('q', ''));
-        $onlyPublic = !Session::hasPermission('ticket.work')
+        $onlyPublic = !Session::isReadOnlyRevisor()
+            && !Session::hasPermission('ticket.work')
             && !Session::hasPermission('kb.manage')
             && !Session::hasPermission('system.settings');
 
         if ($search !== '') {
-            $suggestions = $this->kbService->findDeflectionSuggestions($search, 20);
-            $articles = [];
-            foreach ($suggestions as $s) {
-                $art = $this->kbService->getArticleById($s['id'], false);
-                if ($art !== null) {
-                    $articles[] = $art;
-                }
-            }
+            $articles = $this->kbService->searchArticles(
+                query:      $search,
+                category:   $category !== '' ? $category : null,
+                onlyPublic: $onlyPublic,
+                limit:      50,
+            );
         } else {
             $articles = $this->kbService->getAllArticles($category !== '' ? $category : null, $onlyPublic);
         }
@@ -63,7 +64,8 @@ final readonly class KnowledgeBaseController
             return;
         }
 
-        $canViewInternal = Session::hasPermission('ticket.work')
+        $canViewInternal = Session::isReadOnlyRevisor()
+            || Session::hasPermission('ticket.work')
             || Session::hasPermission('kb.manage')
             || Session::hasPermission('system.settings');
         if (!$article->isPublic && !$canViewInternal) {
@@ -73,9 +75,85 @@ final readonly class KnowledgeBaseController
         }
 
         View::render('kb/show', [
-            'pageTitle' => Translator::trans('kb.show_page_title', ['title' => $article->title]),
+            'pageTitle'   => Translator::trans('kb.show_page_title', ['title' => $article->title]),
+            'article'     => $article,
+            'canManageKb' => !Session::isReadOnlyRevisor() && (Session::hasPermission('kb.manage') || Session::hasPermission('ticket.work')),
+        ]);
+    }
+
+    public function edit(Request $request, string $id): void
+    {
+        if (Session::isReadOnlyRevisor()) {
+            Response::abort($request, 403, Translator::trans('errors.http.403_message'));
+            return;
+        }
+
+        $article = $this->kbService->getArticleById((int) $id, false);
+        if ($article === null) {
+            Session::flash('error', Translator::trans('kb.messages.not_found'));
+            Response::redirect('/kb');
+            return;
+        }
+
+        View::render('kb/edit', [
+            'pageTitle' => Translator::trans('kb.edit_page_title', ['title' => $article->title]),
             'article'   => $article,
         ]);
+    }
+
+    public function update(Request $request, string $id): void
+    {
+        if (Session::isReadOnlyRevisor()) {
+            Response::abort($request, 403, Translator::trans('errors.http.403_message'));
+            return;
+        }
+
+        $articleId = (int) $id;
+        $userId    = (int) Session::get('user_id', 0);
+
+        try {
+            $dto = new UpdateKbArticleDto(
+                articleId:   $articleId,
+                title:       trim((string) $request->input('title', '')),
+                category:    trim((string) $request->input('category', 'Allgemein')),
+                content:     trim((string) $request->input('content', '')),
+                solution:    trim((string) $request->input('solution', '')) ?: null,
+                isPublic:    (bool) $request->input('is_public', 1),
+                actorUserId: $userId,
+                keywords:    trim((string) $request->input('keywords', '')) ?: null,
+                ipAddress:   $request->ip(),
+                userAgent:   $request->userAgent(),
+            );
+            $updated = $this->kbService->updateArticle($dto);
+            Session::flash('success', Translator::trans('kb.messages.updated', ['title' => $updated->title]));
+            Response::redirect('/kb/' . $updated->slug);
+        } catch (ValidationException $e) {
+            Session::flash('error', $e->getMessage());
+            Response::redirect('/kb/' . $articleId . '/edit');
+        } catch (NotFoundException $e) {
+            Session::flash('error', Translator::trans('kb.messages.not_found'));
+            Response::redirect('/kb');
+        }
+    }
+
+    public function delete(Request $request, string $id): void
+    {
+        if (Session::isReadOnlyRevisor()) {
+            Response::abort($request, 403, Translator::trans('errors.http.403_message'));
+            return;
+        }
+
+        $articleId = (int) $id;
+        $userId    = (int) Session::get('user_id', 0);
+
+        try {
+            $this->kbService->deleteArticle($articleId, $userId, $request->ip(), $request->userAgent());
+            Session::flash('success', Translator::trans('kb.messages.deleted'));
+        } catch (NotFoundException) {
+            Session::flash('error', Translator::trans('kb.messages.not_found'));
+        }
+
+        Response::redirect('/kb');
     }
 
     public function store(Request $request): void

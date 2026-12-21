@@ -131,6 +131,15 @@ export function buildSafeInternalUrl(rawUrl) {
  * - [data-print-page]: Öffnet den nativen Druckdialog
  */
 export function initDeclarativeUiActions() {
+    const modalReturnFocus = new WeakMap();
+    const FOCUSABLE_SELECTOR = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+    const getOpenDeclarativeModals = () => {
+        return Array.from(document.querySelectorAll('.modal, [data-modal-overlay]')).filter(
+            (el) => el instanceof HTMLElement && el.style.display !== 'none' && el.style.display !== ''
+        );
+    };
+
     const closeModalElement = (modalEl) => {
         if (!(modalEl instanceof HTMLElement)) {
             return;
@@ -144,16 +153,25 @@ export function initDeclarativeUiActions() {
             }
         }
         modalEl.style.display = 'none';
+        const prev = modalReturnFocus.get(modalEl);
+        if (prev instanceof HTMLElement && document.contains(prev)) {
+            prev.focus();
+        }
     };
 
-    const openModalElement = (modalEl) => {
+    const openModalElement = (modalEl, triggerEl = null) => {
         if (!(modalEl instanceof HTMLElement)) {
             return;
         }
+        if (triggerEl instanceof HTMLElement) {
+            modalReturnFocus.set(modalEl, triggerEl);
+        } else if (document.activeElement instanceof HTMLElement) {
+            modalReturnFocus.set(modalEl, document.activeElement);
+        }
         modalEl.style.display = modalEl.getAttribute('data-modal-display') || 'flex';
-        const firstInput = modalEl.querySelector('input:not([type="hidden"]), select, textarea');
-        if (firstInput instanceof HTMLElement) {
-            firstInput.focus();
+        const firstFocus = modalEl.querySelector('input:not([type="hidden"]):not([disabled]), select:not([disabled]), textarea:not([disabled]), button:not([disabled])');
+        if (firstFocus instanceof HTMLElement) {
+            firstFocus.focus();
         }
     };
 
@@ -178,7 +196,7 @@ export function initDeclarativeUiActions() {
             const targetId = openModalBtn.getAttribute('data-modal-open');
             const modalEl = targetId ? document.getElementById(targetId) : null;
             if (modalEl) {
-                openModalElement(modalEl);
+                openModalElement(modalEl, openModalBtn);
             }
             return;
         }
@@ -284,13 +302,56 @@ export function initDeclarativeUiActions() {
         }
     });
 
+    document.addEventListener('submit', (event) => {
+        const submitter = event.submitter;
+        if (!(submitter instanceof HTMLElement)) {
+            return;
+        }
+        const commentFieldId = submitter.getAttribute('data-require-comment');
+        if (!commentFieldId) {
+            return;
+        }
+        const field = document.getElementById(commentFieldId);
+        if (field && 'value' in field && String(field.value || '').trim() === '') {
+            event.preventDefault();
+            field.focus();
+            const msg = submitter.getAttribute('data-require-comment-msg')
+                || t('common.comment_required', {}, 'Bitte gib eine Begründung ein.');
+            if (window.ServiceAnker && window.ServiceAnker.toast) {
+                window.ServiceAnker.toast.warning(msg);
+            }
+        }
+    });
+
     document.addEventListener('keydown', (event) => {
+        const openModals = getOpenDeclarativeModals();
+        if (openModals.length === 0) {
+            return;
+        }
+        const topModal = openModals[openModals.length - 1];
+
         if (event.key === 'Escape') {
-            document.querySelectorAll('.modal, [data-modal-overlay]').forEach((modalEl) => {
-                if (modalEl instanceof HTMLElement && modalEl.style.display !== 'none' && modalEl.style.display !== '') {
-                    closeModalElement(modalEl);
-                }
-            });
+            event.preventDefault();
+            closeModalElement(topModal);
+            return;
+        }
+
+        if (event.key === 'Tab') {
+            const focusables = Array.from(topModal.querySelectorAll(FOCUSABLE_SELECTOR)).filter(
+                (el) => el instanceof HTMLElement && el.offsetParent !== null
+            );
+            if (focusables.length === 0) {
+                return;
+            }
+            const first = focusables[0];
+            const last = focusables[focusables.length - 1];
+            if (event.shiftKey && (document.activeElement === first || !topModal.contains(document.activeElement))) {
+                event.preventDefault();
+                last.focus();
+            } else if (!event.shiftKey && (document.activeElement === last || !topModal.contains(document.activeElement))) {
+                event.preventDefault();
+                first.focus();
+            }
         }
     });
 }

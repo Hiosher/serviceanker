@@ -46,25 +46,25 @@ export function initTicketDeflection(inputSelector = '#title', containerSelector
 
 function renderSuggestions(container, suggestions) {
     let html = `
-        <div class="deflection-box card mb-4 border-info">
-            <div class="card-header bg-light-info d-flex justify-content-between align-items-center py-2">
-                <span><strong>${escapeHtml(t('deflection.heading', {}, 'Vorschläge aus der Wissensdatenbank'))}</strong></span>
-                <button type="button" class="btn btn-sm btn-link text-muted btn-deflection-close" aria-label="${escapeHtml(t('common.close', {}, 'Schließen'))}"><svg class="icon" style="width:14px;height:14px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+        <div class="deflection-box card deflection-card">
+            <div class="deflection-header">
+                <strong>${escapeHtml(t('deflection.heading', {}, 'Vorschläge aus der Wissensdatenbank'))}</strong>
+                <button type="button" class="alert-dismiss-btn btn-deflection-close" aria-label="${escapeHtml(t('common.close', {}, 'Schließen'))}"><svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
             </div>
-            <div class="card-body p-2">
-                <ul class="list-group list-group-flush">
+            <div class="deflection-body">
+                <ul class="deflection-list">
     `;
 
     suggestions.forEach(item => {
         html += `
-            <li class="list-group-item d-flex justify-content-between align-items-center py-2 px-3">
-                <div>
-                    <span class="badge badge-info me-2">${escapeHtml(item.category)}</span>
-                    <a href="/kb/${encodeURIComponent(item.slug)}" target="_blank" class="fw-bold text-decoration-none">
-                        ${escapeHtml(item.title)} <svg class="icon" style="width:13px;height:13px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+            <li class="deflection-item">
+                <div class="deflection-item-head">
+                    <span class="badge badge-info">${escapeHtml(item.category)}</span>
+                    <a href="/kb/${encodeURIComponent(item.slug)}" target="_blank" rel="noopener" class="fw-bold">
+                        ${escapeHtml(item.title)} <svg class="icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
                     </a>
-                    <div class="text-muted small mt-1">${escapeHtml(item.snippet)}</div>
                 </div>
+                <div class="deflection-snippet">${escapeHtml(item.snippet)}</div>
             </li>
         `;
     });

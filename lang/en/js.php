@@ -13,7 +13,8 @@ return [
         'delete'  => 'Delete',
         'save'    => 'Save',
         'loading' => 'Loading...',
-        'copied'  => 'Copied to clipboard.',
+        'copied'           => 'Copied to clipboard.',
+        'comment_required' => 'Please enter a justification.',
     ],
 
     'theme' => [
@@ -24,6 +25,7 @@ return [
 
     'modal' => [
         'confirm_delete_title' => 'Confirm Deletion',
+        'confirm_action_title' => 'Confirm Action',
         'confirm_title'        => 'Confirmation Required',
         'alert_title'          => 'Notice',
         'prompt_title'         => 'Input Required',
@@ -31,6 +33,7 @@ return [
         'error_default_title'  => 'An Error Occurred',
         'understood'           => 'Understood',
         'close_aria'           => 'Close',
+        'notifications_region' => 'Notifications',
     ],
 
     'topbar' => [

@@ -10,6 +10,7 @@ final readonly class SaveNotificationPreferencesDto
 {
     /**
      * @param array<string, bool> $preferences Map of event_key => email_enabled
+     * @param list<string> $userPermissions Optionale Session-Berechtigungen zur rollenabhängigen Event-Filterung
      */
     public function __construct(
         public int $userId,
@@ -18,6 +19,7 @@ final readonly class SaveNotificationPreferencesDto
         public int $actorUserId,
         public string $ipAddress,
         public string $userAgent,
+        public array $userPermissions = [],
     ) {}
 }
 

@@ -28,6 +28,7 @@ $canDelete = !is_revisor() && (\App\Core\Session::hasPermission('problem.delete'
                             <option value=""><?= _e('problems.show.status_change_placeholder') ?></option>
                             <?php foreach ($statuses as $st): ?>
                                 <?php if ($st !== $problem->status): ?>
+                                    <?php if (!$canClose && in_array($st, [\App\Enums\ProblemStatus::RESOLVED, \App\Enums\ProblemStatus::CLOSED], true)) { continue; } ?>
                                     <option value="<?= e($st->value) ?>"><?= e($st->label()) ?></option>
                                 <?php endif; ?>
                             <?php endforeach; ?>
@@ -73,7 +74,9 @@ $canDelete = !is_revisor() && (\App\Core\Session::hasPermission('problem.delete'
         <?php if ($problem->kedbNumber !== null || $problem->kedbArticleId !== null): ?>
             <div>
                 <span class="text-muted"><?= _e('problems.show.meta_kedb') ?></span><br>
-                <span class="badge badge-info" style="font-weight:600;"><?= e($problem->kedbNumber ?? ('KEDB #' . $problem->kedbArticleId)) ?></span>
+                <a href="#problem-kedb-card" class="badge badge-info fw-bold">
+                    <?= e($problem->kedbNumber ?? ('KEDB #' . $problem->kedbArticleId)) ?>
+                </a>
             </div>
         <?php endif; ?>
         <?php if ($problem->changeTicketNumber !== null || $problem->changeTicketId !== null): ?>
@@ -107,7 +110,7 @@ $canDelete = !is_revisor() && (\App\Core\Session::hasPermission('problem.delete'
 
 <!-- Tab Inhalt 1: RCA & Workaround -->
 <?php if ($activeTab === 'rca'): ?>
-    <div style="display:grid;grid-template-columns:2fr 1fr;gap:1.5rem;align-items:start;">
+    <div class="problem-rca-grid">
         <!-- Linke Spalte: Fehlerbild, Grundursache, 5-Why Kette -->
         <div class="form-stack">
             <!-- Fehlerbeschreibung -->
@@ -131,6 +134,46 @@ $canDelete = !is_revisor() && (\App\Core\Session::hasPermission('problem.delete'
                     <?php if ($canEdit): ?>
                         <form method="post" action="/problems/<?= e($problem->id) ?>/rca" class="form-stack">
                             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+
+                            <details class="mb-md">
+                                <summary class="btn btn-outline btn-sm">
+                                    <?= svg_icon('edit') ?> <?= _e('problems.show.master_edit_toggle') ?>
+                                </summary>
+                                <div class="mt-sm form-stack">
+                                    <div class="form-group">
+                                        <label for="problem-edit-title"><?= _e('problems.show.field_title') ?></label>
+                                        <input type="text" id="problem-edit-title" name="title" class="form-control" required maxlength="255"
+                                               value="<?= e($problem->title) ?>">
+                                    </div>
+                                    <div class="grid-2">
+                                        <div class="form-group">
+                                            <label for="problem-edit-priority"><?= _e('problems.show.field_priority') ?></label>
+                                            <select id="problem-edit-priority" name="priority" class="form-control form-control-sm">
+                                                <?php foreach ($priorities as $prio): ?>
+                                                    <option value="<?= e($prio->value) ?>" <?= $problem->priority === $prio ? 'selected' : '' ?>>
+                                                        <?= e($prio->label()) ?>
+                                                    </option>
+                                                <?php endforeach; ?>
+                                            </select>
+                                        </div>
+                                        <div class="form-group">
+                                            <label for="problem-edit-assignee"><?= _e('problems.show.field_assignee') ?></label>
+                                            <select id="problem-edit-assignee" name="assigned_user_id" class="form-control form-control-sm">
+                                                <option value="0"><?= _e('problems.common.unassigned') ?></option>
+                                                <?php foreach ($assignableStaff as $staff): ?>
+                                                    <option value="<?= e($staff->id) ?>" <?= $problem->assignedUserId === $staff->id ? 'selected' : '' ?>>
+                                                        <?= e($staff->fullName()) ?>
+                                                    </option>
+                                                <?php endforeach; ?>
+                                            </select>
+                                        </div>
+                                    </div>
+                                    <div class="form-group">
+                                        <label for="problem-edit-desc"><?= _e('problems.show.field_description') ?></label>
+                                        <textarea id="problem-edit-desc" name="description" rows="4" class="form-control" required><?= e($problem->description) ?></textarea>
+                                    </div>
+                                </div>
+                            </details>
 
                             <div class="form-group">
                                 <label for="rca-root-cause" style="font-weight:600;font-size:0.85rem;">
@@ -220,7 +263,9 @@ $canDelete = !is_revisor() && (\App\Core\Session::hasPermission('problem.delete'
                             <summary class="btn btn-outline btn-sm" style="cursor:pointer;display:inline-flex;align-items:center;gap:0.3rem;">
                                 <?= svg_icon('megaphone') ?> <?= _e('problems.show.workaround_broadcast_toggle') ?>
                             </summary>
-                            <form method="post" action="/problems/<?= e($problem->id) ?>/broadcast-workaround" class="form-stack" style="margin-top:0.75rem;padding-top:0.75rem;border-top:1px solid var(--border-color);">
+                            <form method="post" action="/problems/<?= e($problem->id) ?>/broadcast-workaround" class="form-stack" style="margin-top:0.75rem;padding-top:0.75rem;border-top:1px solid var(--border-color);"
+                                  data-confirm="<?= _e('problems.show.workaround_broadcast_confirm', ['count' => count($linkedIncidents)]) ?>"
+                                  data-confirm-title="<?= _e('problems.show.workaround_broadcast_toggle') ?>">
                                 <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
 
                                 <div class="form-group">
@@ -231,9 +276,10 @@ $canDelete = !is_revisor() && (\App\Core\Session::hasPermission('problem.delete'
 
                                 <div class="form-group">
                                     <label style="font-size:0.82rem;display:flex;align-items:center;gap:0.4rem;cursor:pointer;">
-                                        <input type="checkbox" name="notify_incidents" value="1" checked>
+                                        <input type="checkbox" name="notify_incidents" value="1">
                                         <strong><?= _e('problems.show.workaround_notify_prefix') ?></strong> <?= _e('problems.show.workaround_notify_text', ['count' => count($linkedIncidents)]) ?>
                                     </label>
+                                    <div class="form-text text-muted"><?= _e('problems.show.workaround_notify_warning') ?></div>
                                 </div>
 
                                 <button type="submit" class="btn btn-secondary btn-sm" style="width:100%;">
@@ -270,10 +316,12 @@ $canDelete = !is_revisor() && (\App\Core\Session::hasPermission('problem.delete'
 
                     <?php if ($canClose && !$problem->status->isClosed()): ?>
                         <details>
-                            <summary class="btn btn-primary btn-sm" style="cursor:pointer;display:inline-flex;align-items:center;gap:0.3rem;">
+                            <summary class="btn btn-outline btn-sm" style="cursor:pointer;display:inline-flex;align-items:center;gap:0.3rem;">
                                 <?= svg_icon('check-circle') ?> <?= _e('problems.show.resolution_toggle') ?>
                             </summary>
-                            <form method="post" action="/problems/<?= e($problem->id) ?>/resolve" class="form-stack" style="margin-top:0.75rem;padding-top:0.75rem;border-top:1px solid var(--border-color);">
+                            <form method="post" action="/problems/<?= e($problem->id) ?>/resolve" class="form-stack" style="margin-top:0.75rem;padding-top:0.75rem;border-top:1px solid var(--border-color);"
+                                  data-confirm="<?= _e('problems.show.resolution_confirm', ['count' => count($linkedIncidents)]) ?>"
+                                  data-confirm-title="<?= _e('problems.show.resolution_toggle') ?>">
                                 <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
 
                                 <div class="form-group">
@@ -284,12 +332,13 @@ $canDelete = !is_revisor() && (\App\Core\Session::hasPermission('problem.delete'
 
                                 <div class="form-group">
                                     <label style="font-size:0.82rem;display:flex;align-items:center;gap:0.4rem;cursor:pointer;">
-                                        <input type="checkbox" name="close_linked_incidents" value="1" checked>
+                                        <input type="checkbox" name="close_linked_incidents" value="1">
                                         <?= _e('problems.show.resolution_close_incidents', ['count' => count($linkedIncidents)]) ?>
                                     </label>
+                                    <div class="form-text text-muted"><?= _e('problems.show.resolution_close_warning') ?></div>
                                 </div>
 
-                                <button type="submit" class="btn btn-primary btn-sm" style="width:100%;">
+                                <button type="submit" class="btn btn-secondary btn-sm" style="width:100%;">
                                     <?= svg_icon('check') ?> <?= _e('problems.show.resolution_btn_submit') ?>
                                 </button>
                             </form>
@@ -305,11 +354,27 @@ $canDelete = !is_revisor() && (\App\Core\Session::hasPermission('problem.delete'
                 </div>
                 <div class="card-body form-stack">
                     <!-- KEDB Button -->
-                    <div>
+                    <div id="problem-kedb-card">
                         <div style="font-size:0.82rem;font-weight:600;margin-bottom:0.25rem;"><?= _e('problems.show.kedb_heading') ?></div>
                         <?php if ($problem->kedbArticleId !== null): ?>
                             <div class="alert alert-info" style="padding:0.5rem 0.75rem;font-size:0.85rem;margin:0;">
-                                <?= _e('problems.show.kedb_recorded_label') ?> <strong><?= e($problem->kedbNumber ?? ('ID #' . $problem->kedbArticleId)) ?></strong>
+                                <div class="flex-between">
+                                    <span><?= _e('problems.show.kedb_recorded_label') ?> <strong><?= e($problem->kedbNumber ?? ('ID #' . $problem->kedbArticleId)) ?></strong></span>
+                                    <?php if (isset($knownError) && $knownError instanceof \App\Models\KnownError): ?>
+                                        <span class="badge <?= e($knownError->status->badgeClass()) ?>"><?= e($knownError->status->label()) ?></span>
+                                    <?php endif; ?>
+                                </div>
+                                <?php if (isset($knownError) && $knownError instanceof \App\Models\KnownError): ?>
+                                    <details class="mt-xs">
+                                        <summary class="text-sm"><?= _e('problems.show.kedb_show_details') ?></summary>
+                                        <div class="mt-xs text-sm">
+                                            <div><strong><?= _e('problems.show.rca_root_cause_readonly_label') ?></strong></div>
+                                            <div class="text-pre-wrap mb-xs"><?= e($knownError->rootCause) ?></div>
+                                            <div><strong><?= _e('problems.show.workaround_title') ?>:</strong></div>
+                                            <div class="text-pre-wrap"><?= e($knownError->workaround) ?></div>
+                                        </div>
+                                    </details>
+                                <?php endif; ?>
                             </div>
                         <?php else: ?>
                             <?php if ($canEdit): ?>

@@ -7,6 +7,7 @@ declare(strict_types=1);
 return [
     'page_title'       => 'Wissensdatenbank – ServiceAnker',
     'show_page_title'  => '{title} – Wissensdatenbank – ServiceAnker',
+    'edit_page_title'  => '{title} bearbeiten – Wissensdatenbank – ServiceAnker',
 
     'index' => [
         'count_badge'            => '{count} Artikel',
@@ -65,12 +66,24 @@ return [
         'helpful_question'       => 'War dieser Artikel hilfreich?',
         'btn_helpful_yes'        => 'Ja, hilfreich',
         'btn_helpful_no'         => 'Nein, Störung melden',
+        'btn_edit'               => 'Bearbeiten',
+        'btn_delete'             => 'Löschen',
+        'confirm_delete'         => 'Möchtest du diesen Wissensdatenbank-Artikel wirklich unwiderruflich löschen?',
+        'confirm_delete_title'   => 'Artikel löschen',
+    ],
+
+    'edit' => [
+        'btn_back_article'       => 'Zurück zum Artikel',
+        'heading'                => 'Artikel bearbeiten',
+        'btn_save'               => 'Änderungen speichern',
     ],
 
     'messages' => [
         'not_found'              => 'Wissensdatenbank-Artikel nicht gefunden.',
         'internal_only'          => 'Dieser Artikel ist nur für interne IT-Mitarbeiter sichtbar.',
         'published'              => 'Artikel \'{title}\' wurde veröffentlicht.',
+        'updated'                => 'Artikel \'{title}\' wurde erfolgreich aktualisiert.',
+        'deleted'                => 'Wissensdatenbank-Artikel wurde gelöscht.',
         'feedback_recorded'      => 'Feedback erfasst.',
         'feedback_thanks'        => 'Vielen Dank für deine Rückmeldung!',
         'admin_manual_denied'    => 'Zugriff verweigert: Das Administrator-Handbuch erfordert Administrationsrechte.',

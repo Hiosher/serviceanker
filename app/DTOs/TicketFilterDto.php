@@ -34,5 +34,6 @@ final readonly class TicketFilterDto
         public array $extraVisibleTicketIds = [],
         /** @var list<int>|null */
         public ?array $onlyTicketIds = null,
+        public bool $isRequesterPerspective = false,
     ) {}
 }

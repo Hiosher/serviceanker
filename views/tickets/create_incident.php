@@ -16,6 +16,9 @@ use App\Enums\Urgency;
 $templates = $templates ?? [];
 $serviceCenters = $serviceCenters ?? [];
 $selectedCi = $selectedCi ?? null;
+$activeUsers = $activeUsers ?? [];
+$availableCis = $availableCis ?? [];
+$currentUserId = $currentUserId ?? (int) \App\Core\Session::get('user_id', 0);
 $incidentTemplatesJson = json_encode(array_map(fn($t) => [
     'id'                           => $t->id,
     'name'                         => $t->name,
@@ -51,6 +54,34 @@ $incidentTemplatesJson = json_encode(array_map(fn($t) => [
                     <?php endif; ?>
                 </div>
                 <span class="badge <?= e($selectedCi->status->badgeClass()) ?>"><?= e($selectedCi->status->label()) ?></span>
+            </div>
+        <?php endif; ?>
+
+        <?php if (!empty($activeUsers) || ($selectedCi === null && !empty($availableCis))): ?>
+            <div class="grid-two-col">
+                <?php if (!empty($activeUsers)): ?>
+                    <div class="form-group">
+                        <label for="on_behalf_of_user_id"><?= _e('tickets.common.on_behalf_of_label') ?></label>
+                        <select id="on_behalf_of_user_id" name="on_behalf_of_user_id" class="form-control" data-searchable="true">
+                            <option value=""><?= _e('tickets.common.on_behalf_of_self') ?></option>
+                            <?php foreach ($activeUsers as $uOpt): ?>
+                                <?php if ($uOpt->id === $currentUserId) continue; ?>
+                                <option value="<?= (int) $uOpt->id ?>"><?= e($uOpt->fullName()) ?> (<?= e($uOpt->email) ?>)</option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                <?php endif; ?>
+                <?php if ($selectedCi === null && !empty($availableCis)): ?>
+                    <div class="form-group">
+                        <label for="incident_ci_id"><?= _e('tickets.create_incident.select_ci_label') ?></label>
+                        <select id="incident_ci_id" name="ci_id" class="form-control" data-searchable="true">
+                            <option value=""><?= _e('tickets.create_incident.select_ci_none') ?></option>
+                            <?php foreach ($availableCis as $ciOpt): ?>
+                                <option value="<?= (int) $ciOpt->id ?>"><?= e($ciOpt->ciNumber) ?> – <?= e($ciOpt->name) ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                <?php endif; ?>
             </div>
         <?php endif; ?>
 

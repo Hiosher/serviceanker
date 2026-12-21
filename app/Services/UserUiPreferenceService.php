@@ -49,6 +49,7 @@ final readonly class UserUiPreferenceService
         }
 
         $hasMultipleCenters = (bool) ($context['has_multiple_centers'] ?? false);
+        $isRequesterView    = (bool) ($context['is_requester_view'] ?? false);
 
         return [
             'number' => [
@@ -97,7 +98,7 @@ final readonly class UserUiPreferenceService
                 'key'             => 'requester',
                 'label_key'       => 'tickets.index.th_requester',
                 'required'        => false,
-                'default_visible' => true,
+                'default_visible' => !$isRequesterView,
             ],
             'assignee' => [
                 'key'             => 'assignee',

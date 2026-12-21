@@ -1,12 +1,23 @@
 <?php
+declare(strict_types=1);
+
 $flashes = \App\Core\Session::pullFlashes();
 $errorModal = \App\Core\Session::pullErrorModal();
 if ($flashes !== []):
 ?>
-<div class="flash-stack" role="status" aria-live="polite">
+<div class="flash-stack">
     <?php foreach ($flashes as $flash): ?>
-        <div class="alert alert-<?= e($flash['type']) ?>">
-            <?= e($flash['message']) ?>
+        <?php
+        $type = (string) ($flash['type'] ?? 'info');
+        $isAssertive = in_array($type, ['error', 'danger'], true);
+        ?>
+        <div class="alert alert-<?= e($type) ?> alert-dismissible"
+             role="<?= $isAssertive ? 'alert' : 'status' ?>"
+             aria-live="<?= $isAssertive ? 'assertive' : 'polite' ?>">
+            <span><?= e((string) ($flash['message'] ?? '')) ?></span>
+            <button type="button" class="alert-dismiss-btn" data-dismiss-alert="true" aria-label="<?= _e('common.close') ?>">
+                <?= svg_icon('x') ?>
+            </button>
         </div>
     <?php endforeach; ?>
 </div>

@@ -404,6 +404,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── UpdateDualControlPermissionsDto.php
 │   │   ├── UpdateHolidayDto.php
 │   │   ├── UpdateIrmEntitlementDto.php
+│   │   ├── UpdateKbArticleDto.php
 │   │   ├── UpdateLlmConfigDto.php
 │   │   ├── UpdateLocalizationSettingsDto.php
 │   │   ├── UpdateOrgPositionDto.php
@@ -1557,6 +1558,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 090-vulnerability-cmdb-change-integration-hardening.md
 │   │   ├── 091-bilingual-deployment-scripts.md
 │   │   ├── 092-role-adaptive-dashboard-approval-hub-and-ux-parity.md
+│   │   ├── 093-itsm-core-ux-accessibility-and-css-remediation.md
 │   │   └── _template.md
 │   ├── FolderTree.md                       # Automatisierte Projekt- und Verzeichnisstruktur
 │   ├── gui_guidelines.md                   # GUI Design- & Gestaltungsrichtlinien
@@ -1788,6 +1790,7 @@ serviceanker/                       # Repository-Root
 │       ├── I18nIntegrityTest.php
 │       ├── IdentityAndRightsManagementIrmTest.php
 │       ├── IrmSollIstReconciliationTest.php
+│       ├── ItsmCoreUxAndAccessibilityTest.php
 │       ├── KnowledgeBaseManualIntegrationTest.php
 │       ├── LdapIntegrationTest.php
 │       ├── LocaleAndTranslatorTest.php
@@ -1935,6 +1938,7 @@ serviceanker/                       # Repository-Root
 │   ├── changes/
 │   │   ├── calendar.php
 │   │   ├── create.php
+│   │   ├── edit.php
 │   │   ├── index.php
 │   │   └── show.php
 │   ├── cmdb/
@@ -1988,6 +1992,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── request_index.php
 │   │   └── team_access.php
 │   ├── kb/
+│   │   ├── edit.php
 │   │   ├── index.php
 │   │   └── show.php
 │   ├── layouts/                            # Basis-Layouts (App, Guest, Portal)
