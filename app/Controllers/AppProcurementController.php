@@ -1342,7 +1342,7 @@ final readonly class AppProcurementController
                 Response::abort($request, 403, Translator::trans('procurement.messages.not_authenticated'));
                 return;
             }
-            if ($accessCtx->roleSlug === 'revisor' || (!$accessCtx->isAdmin && !Session::hasPermission('procurement.email.send'))) {
+            if (Session::isReadOnlyRevisor() || (!$accessCtx->isAdmin && !Session::hasPermission('procurement.email.send'))) {
                 Response::abort($request, 403, Translator::trans('procurement.messages.email_send_forbidden'));
                 return;
             }
@@ -1402,7 +1402,7 @@ final readonly class AppProcurementController
                 Response::abort($request, 403, Translator::trans('procurement.messages.not_authenticated'));
                 return;
             }
-            if ($accessCtx->roleSlug === 'revisor' || (!$accessCtx->isAdmin && !Session::hasPermission('procurement.email.send'))) {
+            if (Session::isReadOnlyRevisor() || (!$accessCtx->isAdmin && !Session::hasPermission('procurement.email.send'))) {
                 Response::abort($request, 403, Translator::trans('procurement.messages.vendor_pause_resume_forbidden'));
                 return;
             }
@@ -1444,7 +1444,7 @@ final readonly class AppProcurementController
                 Response::abort($request, 403, Translator::trans('procurement.messages.not_authenticated'));
                 return;
             }
-            if ($accessCtx->roleSlug === 'revisor' || (!$accessCtx->isAdmin && !Session::hasPermission('procurement.email.send'))) {
+            if (Session::isReadOnlyRevisor() || (!$accessCtx->isAdmin && !Session::hasPermission('procurement.email.send'))) {
                 Response::abort($request, 403, Translator::trans('procurement.messages.vendor_contact_forbidden'));
                 return;
             }

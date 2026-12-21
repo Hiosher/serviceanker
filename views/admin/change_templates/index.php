@@ -15,6 +15,7 @@ $deploymentTypes = $deploymentTypes ?? [];
 $editDeploymentType = $editDeploymentType ?? null;
 $riskLevels = $riskLevels ?? [];
 $availableIcons = $availableIcons ?? [];
+$canManageChangeTemplates = !is_revisor() && (\App\Core\Session::hasPermission('change.manage') || \App\Core\Session::hasPermission('system.settings'));
 ?>
 <div class="page-toolbar">
     <div class="page-toolbar-left action-group">
@@ -22,6 +23,7 @@ $availableIcons = $availableIcons ?? [];
         <span class="badge badge-neutral"><?= _e('admin_templates.change_templates.index.templates_count_badge', ['count' => count($templates)]) ?></span>
         <span class="badge badge-neutral"><?= _e('admin_templates.deployment_types.index.count_badge', ['count' => count($deploymentTypes)]) ?></span>
     </div>
+    <?php if ($canManageChangeTemplates): ?>
     <div class="page-toolbar-right action-group">
         <?php if ($activeTab === 'deployment-types'): ?>
             <button type="button" class="btn btn-primary btn-sm" data-modal-open="modal-deployment-type">
@@ -33,6 +35,7 @@ $availableIcons = $availableIcons ?? [];
             </a>
         <?php endif; ?>
     </div>
+    <?php endif; ?>
 </div>
 
 <!-- Reiter-Navigation -->
@@ -98,17 +101,21 @@ $availableIcons = $availableIcons ?? [];
                                         </span>
                                     </td>
                                     <td>
-                                        <div class="action-group">
-                                            <a href="/admin/change-templates?tab=deployment-types&amp;edit=<?= (int) $dt->id ?>" class="btn btn-outline btn-sm">
-                                                <?= _e('admin_templates.common.edit') ?>
-                                            </a>
-                                            <form method="post" action="/admin/change-deployment-types/<?= (int) $dt->id ?>/toggle" class="inline-form">
-                                                <?= \App\Core\Csrf::tokenField() ?>
-                                                <button type="submit" class="btn btn-ghost btn-sm">
-                                                    <?= $dt->isActive ? _e('admin_templates.common.deactivate') : _e('admin_templates.common.activate') ?>
-                                                </button>
-                                            </form>
-                                        </div>
+                                        <?php if ($canManageChangeTemplates): ?>
+                                            <div class="action-group">
+                                                <a href="/admin/change-templates?tab=deployment-types&amp;edit=<?= (int) $dt->id ?>" class="btn btn-outline btn-sm">
+                                                    <?= _e('admin_templates.common.edit') ?>
+                                                </a>
+                                                <form method="post" action="/admin/change-deployment-types/<?= (int) $dt->id ?>/toggle" class="inline-form">
+                                                    <?= \App\Core\Csrf::tokenField() ?>
+                                                    <button type="submit" class="btn btn-ghost btn-sm">
+                                                        <?= $dt->isActive ? _e('admin_templates.common.deactivate') : _e('admin_templates.common.activate') ?>
+                                                    </button>
+                                                </form>
+                                            </div>
+                                        <?php else: ?>
+                                            <span class="text-muted"><?= _e('admin.common.read_only') ?></span>
+                                        <?php endif; ?>
                                     </td>
                                 </tr>
                             <?php endforeach; ?>
@@ -119,6 +126,7 @@ $availableIcons = $availableIcons ?? [];
         </div>
     </div>
 
+    <?php if ($canManageChangeTemplates): ?>
     <!-- Modal: Ausbringungstyp anlegen / bearbeiten -->
     <div id="modal-deployment-type"
          class="app-modal-overlay"
@@ -212,6 +220,7 @@ $availableIcons = $availableIcons ?? [];
             </form>
         </div>
     </div>
+    <?php endif; ?>
 <?php else: ?>
     <!-- Reiter 1: Change-Vorlagen -->
     <div class="card">
@@ -219,7 +228,9 @@ $availableIcons = $availableIcons ?? [];
             <?php if (empty($templates)): ?>
                 <div class="empty-state">
                     <p><?= _e('admin_templates.change_templates.index.empty') ?></p>
-                    <a href="/admin/change-templates/create" class="btn btn-outline btn-sm"><?= _e('admin_templates.change_templates.index.btn_create_first') ?></a>
+                    <?php if ($canManageChangeTemplates): ?>
+                        <a href="/admin/change-templates/create" class="btn btn-outline btn-sm"><?= _e('admin_templates.change_templates.index.btn_create_first') ?></a>
+                    <?php endif; ?>
                 </div>
             <?php else: ?>
                 <div class="table-responsive">
@@ -266,17 +277,21 @@ $availableIcons = $availableIcons ?? [];
                                         </span>
                                     </td>
                                     <td>
-                                        <div class="action-group">
-                                            <a href="/admin/change-templates/<?= e($tpl->id) ?>/edit" class="btn btn-outline btn-sm"><?= _e('admin_templates.common.edit') ?></a>
-                                            <form method="post" action="/admin/change-templates/<?= e($tpl->id) ?>/toggle" class="inline-form">
-                                                <?= \App\Core\Csrf::tokenField() ?>
-                                                <button type="submit" class="btn btn-ghost btn-sm"><?= $tpl->isActive ? _e('admin_templates.common.deactivate') : _e('admin_templates.common.activate') ?></button>
-                                            </form>
-                                            <form method="post" action="/admin/change-templates/<?= e($tpl->id) ?>/delete" class="inline-form" data-confirm="<?= _e('admin_templates.change_templates.index.delete_confirm') ?>">
-                                                <?= \App\Core\Csrf::tokenField() ?>
-                                                <button type="submit" class="btn btn-danger btn-sm"><?= _e('admin_templates.common.delete') ?></button>
-                                            </form>
-                                        </div>
+                                        <?php if ($canManageChangeTemplates): ?>
+                                            <div class="action-group">
+                                                <a href="/admin/change-templates/<?= e($tpl->id) ?>/edit" class="btn btn-outline btn-sm"><?= _e('admin_templates.common.edit') ?></a>
+                                                <form method="post" action="/admin/change-templates/<?= e($tpl->id) ?>/toggle" class="inline-form">
+                                                    <?= \App\Core\Csrf::tokenField() ?>
+                                                    <button type="submit" class="btn btn-ghost btn-sm"><?= $tpl->isActive ? _e('admin_templates.common.deactivate') : _e('admin_templates.common.activate') ?></button>
+                                                </form>
+                                                <form method="post" action="/admin/change-templates/<?= e($tpl->id) ?>/delete" class="inline-form" data-confirm="<?= _e('admin_templates.change_templates.index.delete_confirm') ?>">
+                                                    <?= \App\Core\Csrf::tokenField() ?>
+                                                    <button type="submit" class="btn btn-danger btn-sm"><?= _e('admin_templates.common.delete') ?></button>
+                                                </form>
+                                            </div>
+                                        <?php else: ?>
+                                            <span class="text-muted"><?= _e('admin.common.read_only') ?></span>
+                                        <?php endif; ?>
                                     </td>
                                 </tr>
                             <?php endforeach; ?>

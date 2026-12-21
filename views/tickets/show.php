@@ -940,6 +940,7 @@ if ($catalogItem !== null) {
                 <?php
                 $canPostComment = (!$isReadOnly && $hasStaffCenterAccess)
                     || $isActiveCollaborator
+                    || $isActiveApprover
                     || $ticket->requesterId === $currentUserId;
                 ?>
                 <?php if ($canPostComment): ?>
@@ -990,7 +991,7 @@ if ($catalogItem !== null) {
                                         <option value="internal"><?= _e('tickets.show.visibility_internal') ?></option>
                                     </select>
                                 </div>
-                            <?php elseif ($isActiveCollaborator): ?>
+                            <?php elseif (($isActiveCollaborator || $isActiveApprover) && $ticket->requesterId !== $currentUserId): ?>
                                 <div class="form-group">
                                     <label><?= _e('tickets.show.visibility_label') ?></label>
                                     <input type="hidden" name="visibility" value="internal">

@@ -75,7 +75,7 @@ final class DocumentationController
     public function index(Request $request): void
     {
         $roleSlug = (string) Session::get('role_slug', 'requester');
-        $hasAdminAccess = Session::hasPermission('system.settings') || in_array($roleSlug, ['admin', 'revisor'], true);
+        $hasAdminAccess = Session::hasPermission('system.settings') || $roleSlug === 'admin' || Session::isReadOnlyRevisor();
 
         $docParam = $request->query('doc');
         $querySuffix = $docParam !== null ? '?doc=' . urlencode((string) $docParam) : '';
@@ -95,7 +95,7 @@ final class DocumentationController
     public function admin(Request $request): void
     {
         $roleSlug = (string) Session::get('role_slug', 'requester');
-        $hasAdminAccess = Session::hasPermission('system.settings') || in_array($roleSlug, ['admin', 'revisor'], true);
+        $hasAdminAccess = Session::hasPermission('system.settings') || $roleSlug === 'admin' || Session::isReadOnlyRevisor();
 
         if (!$hasAdminAccess) {
             Session::flash('error', Translator::trans('common.documentation.admin_access_denied'));
@@ -103,7 +103,7 @@ final class DocumentationController
             return;
         }
 
-        $defaultDoc = ($roleSlug === 'revisor' && !Session::hasPermission('system.settings')) ? 'ADMIN_MANUAL.md' : 'TECHNICAL_DOCUMENTATION.md';
+        $defaultDoc = (Session::isReadOnlyRevisor() && !Session::hasPermission('system.settings')) ? 'ADMIN_MANUAL.md' : 'TECHNICAL_DOCUMENTATION.md';
         $requestedDoc = (string) $request->query('doc', $defaultDoc);
 
         $this->renderDocumentationCenter(

@@ -319,7 +319,7 @@ final readonly class SacmController
             $change = $changeRepo->findById($changeId);
             if ($change !== null && $change->serviceCenterId !== null && $change->serviceCenterId > 0) {
                 $roleSlug = (string) Session::get('role_slug', 'requester');
-                if (!in_array($roleSlug, ['admin', 'revisor'], true) && !Session::hasPermission('service_center.view_all')) {
+                if ($roleSlug !== 'admin' && !Session::isReadOnlyRevisor() && !Session::hasPermission('service_center.view_all')) {
                     $scRepo = new \App\Repositories\ServiceCenterRepository($pdo);
                     $sc = $scRepo->findById($change->serviceCenterId);
                     if ($sc !== null && $sc->isConfidential && !$scRepo->isUserAssignedToCenter($sc->id, $userId)) {

@@ -135,7 +135,7 @@ final readonly class KnowledgeBaseController
     public function adminManual(Request $request): void
     {
         $roleSlug = (string) Session::get('role_slug', 'requester');
-        if (!Session::hasPermission('system.settings') && !in_array($roleSlug, ['admin', 'revisor'], true)) {
+        if (!Session::hasPermission('system.settings') && $roleSlug !== 'admin' && !Session::isReadOnlyRevisor()) {
             Session::flash('error', Translator::trans('kb.messages.admin_manual_denied'));
             Response::redirect('/documentation/user');
             return;

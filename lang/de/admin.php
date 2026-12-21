@@ -201,6 +201,10 @@ return [
             'waiting_reviewer_title'    => 'Vier-Augen-Prinzip: Antragsteller kann eigenen Antrag nicht freigeben',
             'btn_approve'               => 'Genehmigen',
             'btn_reject'                => 'Ablehnen',
+            'confirm_approve_title'     => '4-Augen-Antrag genehmigen',
+            'confirm_approve'           => 'Möchtest du diesen 4-Augen-Antrag jetzt verbindlich genehmigen?',
+            'confirm_reject_title'      => '4-Augen-Antrag ablehnen',
+            'confirm_reject'            => 'Möchtest du diesen 4-Augen-Antrag wirklich ablehnen?',
         ],
 
         'count_badge'            => '{count, plural, =0 {0 Rollen} one {# Rolle} other {# Rollen}}',
@@ -261,6 +265,7 @@ return [
             'data'                            => 'Daten-Import & -Export',
             'report'                          => 'Kennzahlen & Berichte',
             'webhooks'                        => 'Webhooks & Event-Automation',
+            'vulnerability'                   => 'Schwachstellenmanagement',
             'audit'                           => 'Änderungsprotokoll & Revision',
             'admin'                           => 'System & Benutzer (Administration)',
         ],

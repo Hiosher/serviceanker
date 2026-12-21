@@ -18,5 +18,6 @@ final readonly class AddTicketCommentDto
         public string $userAgent,
         public bool $isEmail = false,
         public ?int $emailId = null,
+        public ?string $authorRoleSlug = null,
     ) {}
 }

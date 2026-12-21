@@ -1134,20 +1134,25 @@ final readonly class TicketService
         $isActiveCollaborator = !$dto->isEmail
             && $this->collaborationService !== null
             && $this->collaborationService->isUserActiveCollaboratorOnTicket($ticket->id, $dto->authorId, $ticket->requesterId);
+        $effectiveRoleSlug = $dto->authorRoleSlug ?? $dto->authorRole->value;
+        $isActiveApprover = !$dto->isEmail
+            && $this->approvalWorkflowService !== null
+            && $this->approvalWorkflowService->isUserAuthorizedApproverForTicket($ticket->id, $dto->authorId, $effectiveRoleSlug);
+        $hasInvolvementAccess = $isActiveCollaborator || $isActiveApprover;
 
-        if (!$dto->isEmail && !$isActiveCollaborator) {
+        if (!$dto->isEmail && !$hasInvolvementAccess) {
             $this->assertConfidentialAccess($ticket, $dto->authorId);
         }
 
-        if (!$dto->isEmail && !$hasRegularStaffAccess && !$isActiveCollaborator && $ticket->requesterId !== $dto->authorId) {
+        if (!$dto->isEmail && !$hasRegularStaffAccess && !$hasInvolvementAccess && $ticket->requesterId !== $dto->authorId) {
             throw new AuthorizationException('Du bist nicht berechtigt, dieses Ticket zu kommentieren.');
         }
 
-        if (!$dto->isEmail && $isActiveCollaborator && !$hasRegularStaffAccess && !$dto->isInternal) {
+        if (!$dto->isEmail && $hasInvolvementAccess && !$hasRegularStaffAccess && $ticket->requesterId !== $dto->authorId && !$dto->isInternal) {
             throw new AuthorizationException(\App\Core\Translator::trans('tickets.collaboration.errors.internal_only_for_collaborator'));
         }
 
-        if ($dto->isInternal && !$hasRegularStaffAccess && !$isActiveCollaborator) {
+        if ($dto->isInternal && !$hasRegularStaffAccess && !$hasInvolvementAccess) {
             throw new AuthorizationException('Nur IT-Support-Bearbeiter mit Center-Berechtigung dürfen interne Agenten-Notizen verfassen.');
         }
 

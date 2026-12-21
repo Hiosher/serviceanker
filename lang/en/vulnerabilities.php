@@ -330,6 +330,8 @@ return [
         'btn_renew_submit'   => 'Submit Renewal',
         'badge_renewal_of'   => 'Renewal of #{id}',
         'badge_superseded_by'=> 'Superseded by #{id}',
+        'badge_self_locked'  => '4-Eyes Self-Lock',
+        'self_locked_title'  => 'Four-eyes principle: You cannot approve your own exception request.',
         'empty'              => 'No exceptions or risk acceptances recorded.',
     ],
 

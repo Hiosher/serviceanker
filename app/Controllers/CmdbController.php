@@ -105,7 +105,7 @@ final readonly class CmdbController
         }
 
         $roleSlug = (string) Session::get('role_slug', 'requester');
-        $isGlobalPrivileged = in_array($roleSlug, ['admin', 'revisor'], true);
+        $isGlobalPrivileged = $roleSlug === 'admin' || Session::isReadOnlyRevisor();
         $canViewFullCmdb = $isGlobalPrivileged
             || Session::hasPermission('cmdb.view')
             || Session::hasPermission('cmdb.manage')
@@ -166,7 +166,7 @@ final readonly class CmdbController
         }
 
         $isVulnModuleActive = $modService->isEnabled(SystemModule::VULNERABILITY_MANAGEMENT);
-        $canManageSbom = $roleSlug !== 'revisor' && (Session::hasPermission('cmdb.sbom.manage') || Session::hasPermission('cmdb.manage'));
+        $canManageSbom = !Session::isReadOnlyRevisor() && (Session::hasPermission('cmdb.sbom.manage') || Session::hasPermission('cmdb.manage'));
         $canViewVulnerabilities = $isVulnModuleActive && (
             $isGlobalPrivileged
             || Session::hasPermission('vulnerability.view')
@@ -838,7 +838,8 @@ final readonly class CmdbController
     {
         $userId   = (int) Session::get('user_id', 0);
         $roleSlug = (string) Session::get('role_slug', 'requester');
-        $hasStaffTicketRead = in_array($roleSlug, ['admin', 'revisor'], true)
+        $hasStaffTicketRead = $roleSlug === 'admin'
+            || Session::isReadOnlyRevisor()
             || Session::hasPermission('ticket.view.all')
             || Session::hasPermission('ticket.work');
 
@@ -846,7 +847,7 @@ final readonly class CmdbController
             return [null, max(0, $userId), $userId];
         }
 
-        if (in_array($roleSlug, ['admin', 'revisor'], true) || Session::hasPermission('service_center.view_all')) {
+        if ($roleSlug === 'admin' || Session::isReadOnlyRevisor() || Session::hasPermission('service_center.view_all')) {
             return [null, null, $userId];
         }
 
@@ -876,7 +877,7 @@ final readonly class CmdbController
      */
     private function resolveChangeVisibilityScope(int $userId, string $roleSlug): ?array
     {
-        if (in_array($roleSlug, ['admin', 'revisor'], true) || Session::hasPermission('service_center.view_all')) {
+        if ($roleSlug === 'admin' || Session::isReadOnlyRevisor() || Session::hasPermission('service_center.view_all')) {
             return null;
         }
         try {

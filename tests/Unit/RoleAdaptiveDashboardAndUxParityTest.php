@@ -292,6 +292,26 @@ final class RoleAdaptiveDashboardAndUxParityTest
             $this->assert(in_array('/admin/cmdb/api-keys', $cmdbHrefs, true), 'cmdb.manage zeigt /admin/cmdb/api-keys in CMDB-Gruppe');
             $procHrefs = array_map(static fn (NavigationItemDto $i): string => $i->href, $assetMap['app-procurement']->items);
             $this->assert(in_array('/app-procurement/reporting', $procHrefs, true), 'procurement.reporting zeigt /app-procurement/reporting in Beschaffungsgruppe');
+
+            // 5. Approver ohne Manage/Triage/Admin-Rechte sieht weder Scanner-Import/Shadow-IT noch die Admin-Gruppe service-config
+            $_ENV['MODULE_VULNERABILITY_MANAGEMENT_ENABLED'] = 'true';
+            ModuleManagementService::clearCache();
+            $approverCleanNav = new NavigationService(
+                permissionChecker: static fn (string $perm): bool => in_array($perm, ['vulnerability.view', 'vulnerability.exception.approve', 'category.view', 'approval.decide'], true)
+            );
+            $approverCleanGroups = $approverCleanNav->buildForContext(new NavigationContextDto('/vulnerabilities/exceptions', '', 'approver', 14, false));
+            $approverCleanMap = [];
+            foreach ($approverCleanGroups as $g) {
+                $approverCleanMap[$g->id] = $g;
+            }
+            $this->assert(!isset($approverCleanMap['service-config']), 'Approver mit reinem category.view sieht die Admin-Gruppe service-config nicht');
+            $vulnHrefs = isset($approverCleanMap['vulnerabilities'])
+                ? array_map(static fn (NavigationItemDto $i): string => $i->href, $approverCleanMap['vulnerabilities']->items)
+                : [];
+            $this->assert(in_array('/vulnerabilities/exceptions', $vulnHrefs, true), 'Approver sieht /vulnerabilities/exceptions');
+            $this->assert(!in_array('/vulnerabilities/imports', $vulnHrefs, true), 'Approver ohne Manage-Recht sieht /vulnerabilities/imports nicht');
+            $this->assert(!in_array('/vulnerabilities/shadow-it', $vulnHrefs, true), 'Approver ohne Manage/Triage-Recht sieht /vulnerabilities/shadow-it nicht');
+            unset($_ENV['MODULE_VULNERABILITY_MANAGEMENT_ENABLED']);
         } finally {
             foreach ($envBackup as $k => $v) {
                 if ($v === null) {
@@ -471,5 +491,47 @@ final class RoleAdaptiveDashboardAndUxParityTest
         $dashboardView = (string) file_get_contents($this->rootDir . '/views/dashboard/index.php');
         $this->assert(str_contains($dashboardView, 'dashboard-role-hero'), 'Startseite rendert das rollenadaptive Cockpit');
         $this->assert(!str_contains($dashboardView, 'DashboardController::'), 'Startseiten-View bleibt frei von direkten Controller-/Service-Aufrufen');
+
+        // Vollständige Phase-1-Parität (Custom-Revisor, Admin-Guards, 4AP, No-JS-Prio, Approver-Kommentar)
+        foreach ([
+            'views/irm/certification_show.php',
+            'views/data/templates_import.php',
+            'views/data/templates_export.php',
+            'views/contracts/index.php',
+            'views/cmdb/health.php',
+            'views/admin/sla_profiles.php',
+            'views/admin/routing_rules.php',
+            'views/admin/cmdb_api_keys.php',
+            'views/admin/change_templates/index.php',
+            'views/admin/procurement_blueprints/index.php',
+        ] as $relView) {
+            $src = (string) file_get_contents($this->rootDir . '/' . $relView);
+            $this->assert(str_contains($src, 'is_revisor()'), "{$relView} nutzt zentrales is_revisor()");
+            $this->assert(!str_contains($src, "Session::get('role_slug') !== 'revisor'"), "{$relView} nutzt keine rohe role_slug-Revisor-Prüfung mehr");
+        }
+
+        $procShow = (string) file_get_contents($this->rootDir . '/views/procurement/show.php');
+        $this->assert(!str_contains($procShow, 'id="adhoc_assignee_value" value="revisor"'), 'Ad-hoc-Gate-Dialog setzt nicht mehr die schreibgeschützte Rolle revisor als Default');
+
+        $vulnCtrl = (string) file_get_contents($this->rootDir . '/app/Controllers/VulnerabilityController.php');
+        $this->assert(!str_contains($vulnCtrl, "\$roleSlug !== 'revisor'") && !str_contains($vulnCtrl, "\$roleSlug === 'revisor'"), 'VulnerabilityController prüft Revisor durchgängig über Session::isReadOnlyRevisor()');
+
+        $mailCtrl = (string) file_get_contents($this->rootDir . '/app/Controllers/Admin/MailAdministrationController.php');
+        $this->assert(str_contains($mailCtrl, "\$defaultTab = 'queue';"), 'MailAdministrationController landet für Teamlead (mail_monitor.view) direkt im Queue-Monitor');
+
+        $vulnExc = (string) file_get_contents($this->rootDir . '/views/vulnerabilities/exceptions.php');
+        $this->assert(str_contains($vulnExc, 'vulnerabilities.exceptions.badge_self_locked'), 'views/vulnerabilities/exceptions.php visualisiert die 4AP-Selbstsperre verständlich');
+
+        $rolePerms = (string) file_get_contents($this->rootDir . '/views/admin/role_permissions.php');
+        $roleDc    = (string) file_get_contents($this->rootDir . '/views/admin/role_dual_control.php');
+        $rolesView = (string) file_get_contents($this->rootDir . '/views/admin/roles.php');
+        $this->assert(str_contains($rolePerms, "'vulnerability'") && str_contains($roleDc, "'vulnerability'"), 'Rollen- und 4AP-Matrizen lokalisieren das Modul vulnerability');
+        $this->assert(str_contains($rolesView, 'admin.roles.pending.confirm_approve'), '4AP-Freigaben in views/admin/roles.php sind per data-confirm abgesichert');
+
+        $incCreate = (string) file_get_contents($this->rootDir . '/views/tickets/create_incident.php');
+        $this->assert(str_contains($incCreate, 'id="impact" name="impact" value=""') && str_contains($incCreate, 'id="urgency" name="urgency" value=""'), 'create_incident.php verhindert No-JS-Downgrade auf low/low durch leere Hidden-Defaults');
+
+        $ticketService = (string) file_get_contents($this->rootDir . '/app/Services/TicketService.php');
+        $this->assert(str_contains($ticketService, '$isActiveApprover') && str_contains($ticketShow, '|| $isActiveApprover'), 'Aktive Genehmiger dürfen interne Rückfragen am Ticket kommentieren');
     }
 }

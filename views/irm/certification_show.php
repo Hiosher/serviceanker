@@ -12,7 +12,7 @@ $canReview = isset($canReviewCampaign)
     ? (bool) $canReviewCampaign
     : ($campaign->reviewerId === $currentUserId
         && $campaign->status === \App\Enums\IrmCampaignStatus::ACTIVE
-        && \App\Core\Session::get('role_slug') !== 'revisor');
+        && !is_revisor());
 $isOverrideReview = !empty($isOverrideReviewer);
 
 $isSollIst = ($campaign->campaignType === \App\Enums\IrmCampaignType::SOLL_IST);

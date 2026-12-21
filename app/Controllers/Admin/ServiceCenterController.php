@@ -105,7 +105,7 @@ final readonly class ServiceCenterController
         ksort($knownLdapGroups, SORT_NATURAL | SORT_FLAG_CASE);
 
         $isGlobalCsatEnabled = $this->csatRepository->getCsatSettings()->enabled;
-        $isRevisor = (Session::get('role_slug') === 'revisor' || Session::get('base_role') === 'revisor');
+        $isRevisor = Session::isReadOnlyRevisor();
         $canManageMail = Session::hasPermission('mail.manage') && !$isRevisor;
 
         // Strukturierter Frontend-State (einmalig serialisiert statt N× duplizierter DOM-Optionen, F-080)

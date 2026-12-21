@@ -11,6 +11,7 @@ use App\Enums\CiType;
 
 $newApiKey = Session::getFlash('new_api_key');
 $csrfToken = Session::getCsrfToken();
+$canManageApiKeys = !is_revisor() && Session::hasPermission('cmdb.manage');
 ?>
 <div class="page-toolbar">
     <div class="page-toolbar-left">
@@ -41,9 +42,11 @@ $csrfToken = Session::getCsrfToken();
 <div class="card mb-lg">
     <div class="card-header flex-between">
         <span class="badge badge-neutral"><?= _e('admin.cmdb_api_keys.count_badge', ['count' => count($keys)]) ?></span>
-        <button type="button" class="btn btn-primary btn-sm" data-modal-open="modal-create-api-key">
-            <?= svg_icon('plus') ?> <?= _e('admin.cmdb_api_keys.btn_new_key') ?>
-        </button>
+        <?php if ($canManageApiKeys): ?>
+            <button type="button" class="btn btn-primary btn-sm" data-modal-open="modal-create-api-key">
+                <?= svg_icon('plus') ?> <?= _e('admin.cmdb_api_keys.btn_new_key') ?>
+            </button>
+        <?php endif; ?>
     </div>
         <div class="card-body p-0">
             <div class="table-responsive">
@@ -93,20 +96,24 @@ $csrfToken = Session::getCsrfToken();
                                         <?= $k->lastUsedAt ? e(format_datetime($k->lastUsedAt)) : _e('admin.cmdb_api_keys.last_used_never') ?>
                                     </td>
                                     <td class="text-right">
-                                        <div class="action-group">
-                                            <form method="post" action="/admin/cmdb/api-keys/<?= (int) $k->id ?>/toggle" class="inline-form">
-                                                <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
-                                                <button type="submit" class="btn btn-outline btn-sm" title="<?= $k->isActive ? _e('admin.common.deactivate') : _e('admin.common.activate') ?>">
-                                                    <?= $k->isActive ? svg_icon('pause') : svg_icon('play') ?>
-                                                </button>
-                                            </form>
-                                            <form method="post" action="/admin/cmdb/api-keys/<?= (int) $k->id ?>/delete" class="inline-form" data-confirm="<?= _e('admin.cmdb_api_keys.confirm_delete') ?>" data-confirm-title="<?= _e('admin.cmdb_api_keys.confirm_delete_title') ?>">
-                                                <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
-                                                <button type="submit" class="btn btn-outline btn-sm text-danger" title="<?= _e('admin.common.delete') ?>">
-                                                    <?= svg_icon('trash') ?>
-                                                </button>
-                                            </form>
-                                        </div>
+                                        <?php if ($canManageApiKeys): ?>
+                                            <div class="action-group">
+                                                <form method="post" action="/admin/cmdb/api-keys/<?= (int) $k->id ?>/toggle" class="inline-form">
+                                                    <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
+                                                    <button type="submit" class="btn btn-outline btn-sm" title="<?= $k->isActive ? _e('admin.common.deactivate') : _e('admin.common.activate') ?>">
+                                                        <?= $k->isActive ? svg_icon('pause') : svg_icon('play') ?>
+                                                    </button>
+                                                </form>
+                                                <form method="post" action="/admin/cmdb/api-keys/<?= (int) $k->id ?>/delete" class="inline-form" data-confirm="<?= _e('admin.cmdb_api_keys.confirm_delete') ?>" data-confirm-title="<?= _e('admin.cmdb_api_keys.confirm_delete_title') ?>">
+                                                    <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
+                                                    <button type="submit" class="btn btn-outline btn-sm text-danger" title="<?= _e('admin.common.delete') ?>">
+                                                        <?= svg_icon('trash') ?>
+                                                    </button>
+                                                </form>
+                                            </div>
+                                        <?php else: ?>
+                                            <span class="text-muted"><?= _e('admin.common.read_only') ?></span>
+                                        <?php endif; ?>
                                     </td>
                                 </tr>
                             <?php endforeach; ?>
@@ -123,6 +130,7 @@ $csrfToken = Session::getCsrfToken();
     </div>
 </div>
 
+<?php if ($canManageApiKeys): ?>
 <div id="modal-create-api-key" class="app-modal-overlay" data-modal-overlay="true" role="dialog" aria-modal="true" aria-labelledby="createApiKeyModalTitle">
     <div class="app-modal-dialog">
         <div class="flex-between mb-lg">
@@ -159,3 +167,4 @@ $csrfToken = Session::getCsrfToken();
         </form>
     </div>
 </div>
+<?php endif; ?>

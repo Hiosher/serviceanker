@@ -2015,11 +2015,12 @@ $emailTotalCount     = count($emailsList);
                     </div>
                     <div class="form-group">
                         <label><?= _e('procurement.show.modal_assignee_unit_label') ?></label>
-                        <input type="hidden" name="assignee_value" id="adhoc_assignee_value" value="revisor">
+                        <input type="hidden" name="assignee_value" id="adhoc_assignee_value" value="approver">
 
                         <select id="adhoc_val_role" class="form-control form-control-sm adhoc-val-picker" aria-label="<?= _e('procurement.show.modal_pick_role_aria') ?>">
                             <?php foreach ($roles as $r): ?>
-                                <option value="<?= e($r->slug) ?>" <?= $r->slug === 'revisor' ? 'selected' : '' ?>>
+                                <?php if ($r->slug === 'revisor' || $r->baseRole === \App\Enums\UserRole::REVISOR): continue; endif; ?>
+                                <option value="<?= e($r->slug) ?>" <?= $r->slug === 'approver' ? 'selected' : '' ?>>
                                     <?= _e('procurement.common.role_prefix', ['name' => $r->name]) ?>
                                 </option>
                             <?php endforeach; ?>

@@ -16,7 +16,7 @@ declare(strict_types=1);
 use App\Enums\MailQueueStatus;
 use App\Enums\Priority;
 
-$canEditSettings = \App\Core\Session::hasPermission('system.settings');
+$canEditSettings = !is_revisor() && \App\Core\Session::hasPermission('system.settings');
 $csrfToken = \App\Core\Session::getCsrfToken();
 
 $weekdayLabels = [

@@ -14,10 +14,12 @@ declare(strict_types=1);
         <span class="badge badge-neutral"><?= _e('cmdb.contracts.index.count_badge', ['count' => count($contracts)]) ?></span>
     </div>
     <div class="page-toolbar-right action-group">
-        <a href="/licenses" class="btn btn-outline btn-sm">
-            <?= svg_icon('shield') ?> <?= _e('cmdb.contracts.index.btn_licenses') ?>
-        </a>
-        <?php if (\App\Core\Session::hasPermission('contract.create')): ?>
+        <?php if (\App\Core\Session::hasPermission('license.view')): ?>
+            <a href="/licenses" class="btn btn-outline btn-sm">
+                <?= svg_icon('shield') ?> <?= _e('cmdb.contracts.index.btn_licenses') ?>
+            </a>
+        <?php endif; ?>
+        <?php if (!is_revisor() && \App\Core\Session::hasPermission('contract.create')): ?>
             <a href="/contracts/create" class="btn btn-primary btn-sm">
                 <?= svg_icon('plus') ?> <?= _e('cmdb.contracts.index.btn_new') ?>
             </a>

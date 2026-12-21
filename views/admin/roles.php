@@ -97,14 +97,22 @@ $resolveRoleDesc = static function (\App\Models\Role $role): ?string {
                                     </span>
                                 <?php elseif ($canManageRoles): ?>
                                     <div class="action-group">
-                                        <form method="post" action="/admin/roles/permission-grants/<?= (int) $grant->id ?>/approve" class="inline-form">
+                                        <form method="post" action="/admin/roles/permission-grants/<?= (int) $grant->id ?>/approve" class="inline-form"
+                                              data-confirm="<?= _e('admin.roles.pending.confirm_approve') ?>"
+                                              data-confirm-title="<?= _e('admin.roles.pending.confirm_approve_title') ?>"
+                                              data-confirm-type="warning"
+                                              data-confirm-btn="<?= _e('admin.roles.pending.btn_approve') ?>">
                                             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                                             <input type="hidden" name="return_url" value="/admin/roles">
                                             <button type="submit" class="btn btn-sm btn-secondary">
                                                 <?= svg_icon('check') ?> <?= _e('admin.roles.pending.btn_approve') ?>
                                             </button>
                                         </form>
-                                        <form method="post" action="/admin/roles/permission-grants/<?= (int) $grant->id ?>/reject" class="inline-form">
+                                        <form method="post" action="/admin/roles/permission-grants/<?= (int) $grant->id ?>/reject" class="inline-form"
+                                              data-confirm="<?= _e('admin.roles.pending.confirm_reject') ?>"
+                                              data-confirm-title="<?= _e('admin.roles.pending.confirm_reject_title') ?>"
+                                              data-confirm-type="danger"
+                                              data-confirm-btn="<?= _e('admin.roles.pending.btn_reject') ?>">
                                             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                                             <input type="hidden" name="return_url" value="/admin/roles">
                                             <button type="submit" class="btn btn-sm btn-outline text-danger">

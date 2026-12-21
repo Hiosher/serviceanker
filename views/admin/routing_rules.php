@@ -7,7 +7,7 @@ declare(strict_types=1);
  * @var list<\App\Models\User> $agents
  * @var list<\App\Models\ServiceCatalogItem> $catalogItems
  */
-$canEditSettings = \App\Core\Session::hasPermission('system.settings');
+$canEditSettings = !is_revisor() && \App\Core\Session::hasPermission('system.settings');
 $csrfToken = \App\Core\Session::getCsrfToken();
 ?>
 

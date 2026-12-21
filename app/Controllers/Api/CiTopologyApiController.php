@@ -111,7 +111,7 @@ final readonly class CiTopologyApiController
             $perms = is_array($rawPerms) ? array_values(array_map('strval', $rawPerms)) : [];
             if (
                 $roleSlug !== 'admin'
-                && $roleSlug !== 'revisor'
+                && !Session::isReadOnlyRevisor()
                 && !in_array('vulnerability.view', $perms, true)
                 && !in_array('vulnerability.view_own_assets', $perms, true)
                 && !in_array('vulnerability.view_all', $perms, true)

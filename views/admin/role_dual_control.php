@@ -41,6 +41,7 @@ $moduleLabels = [
     'data'                            => __('admin.roles.modules.data'),
     'report'                          => __('admin.roles.modules.report'),
     'webhooks'                        => __('admin.roles.modules.webhooks'),
+    'vulnerability'                   => __('admin.roles.modules.vulnerability'),
     'audit'                           => __('admin.roles.modules.audit'),
     'admin'                           => __('admin.roles.modules.admin'),
 ];

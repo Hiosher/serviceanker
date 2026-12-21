@@ -154,7 +154,7 @@ final readonly class ProcurementReportingController
     private function resolveAllowedServiceCenterIds(): ?array
     {
         $roleSlug = (string) Session::get('role_slug', 'requester');
-        if (in_array($roleSlug, ['admin', 'revisor'], true) || Session::hasPermission('service_center.view_all')) {
+        if ($roleSlug === 'admin' || Session::isReadOnlyRevisor() || Session::hasPermission('service_center.view_all')) {
             return null;
         }
         $userId = (int) Session::get('user_id', 0);

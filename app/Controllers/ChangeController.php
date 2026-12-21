@@ -205,7 +205,7 @@ final readonly class ChangeController
         $allowedScIds = $this->resolveAllowedServiceCenterIds($userId);
         $canViewProblems = !$isRequesterOnly
             && $this->moduleService->isEnabled(SystemModule::PROBLEM_MANAGEMENT)
-            && (in_array($roleSlug, ['admin', 'revisor'], true) || Session::hasPermission('problem.view'));
+            && ($roleSlug === 'admin' || Session::isReadOnlyRevisor() || Session::hasPermission('problem.view'));
 
         $problems = [];
         if ($canViewProblems && $this->problemRepository !== null) {
@@ -328,7 +328,7 @@ final readonly class ChangeController
                 $this->assertCanReadTicket($linkedTid, $userId);
             }
             if ($problemId > 0) {
-                if (!$isSystemAdmin && $roleSlug !== 'revisor' && !Session::hasPermission('problem.view') && !Session::hasPermission('problem.edit') && !Session::hasPermission('problem.create')) {
+                if (!$isSystemAdmin && !Session::isReadOnlyRevisor() && !Session::hasPermission('problem.view') && !Session::hasPermission('problem.edit') && !Session::hasPermission('problem.create')) {
                     throw new AuthorizationException(Translator::trans('changes.messages.no_permission'));
                 }
                 if ($this->problemRepository !== null) {
@@ -461,7 +461,8 @@ final readonly class ChangeController
         // F-090: Rückverlinkung auf verknüpfte Schwachstellen-Findings & Patch-Kampagnen (fail-closed pro Entity)
         $isVulnEnabled = $this->moduleService->isEnabled(SystemModule::VULNERABILITY_MANAGEMENT);
         $canViewVulnerabilities = !$isRequesterOnly && $isVulnEnabled && (
-            in_array($roleSlug, ['admin', 'revisor'], true)
+            $roleSlug === 'admin'
+            || Session::isReadOnlyRevisor()
             || Session::hasPermission('vulnerability.view')
             || Session::hasPermission('vulnerability.view_own_assets')
             || Session::hasPermission('vulnerability.view_all')
@@ -944,7 +945,8 @@ final readonly class ChangeController
             return;
         }
         $roleSlug = (string) Session::get('role_slug', 'requester');
-        $hasTicketStaffRead = in_array($roleSlug, ['admin', 'revisor'], true)
+        $hasTicketStaffRead = $roleSlug === 'admin'
+            || Session::isReadOnlyRevisor()
             || Session::hasPermission('ticket.view.all')
             || Session::hasPermission('ticket.work');
         if (!$hasTicketStaffRead || !$this->canAccessChangeServiceCenter($ticket->serviceCenterId, $userId)) {
@@ -958,7 +960,7 @@ final readonly class ChangeController
     private function resolveAllowedServiceCenterIds(int $userId): ?array
     {
         $roleSlug = (string) Session::get('role_slug', 'requester');
-        if (in_array($roleSlug, ['admin', 'revisor'], true) || Session::hasPermission('service_center.view_all')) {
+        if ($roleSlug === 'admin' || Session::isReadOnlyRevisor() || Session::hasPermission('service_center.view_all')) {
             return null;
         }
         if ($this->serviceCenterRepository === null) {
@@ -984,7 +986,7 @@ final readonly class ChangeController
             return true;
         }
         $roleSlug = (string) Session::get('role_slug', 'requester');
-        if (in_array($roleSlug, ['admin', 'revisor'], true) || Session::hasPermission('service_center.view_all')) {
+        if ($roleSlug === 'admin' || Session::isReadOnlyRevisor() || Session::hasPermission('service_center.view_all')) {
             return true;
         }
         if ($this->serviceCenterRepository === null) {
@@ -999,7 +1001,8 @@ final readonly class ChangeController
 
     private function isRequesterOnly(string $roleSlug): bool
     {
-        return !in_array($roleSlug, ['admin', 'revisor'], true)
+        return $roleSlug !== 'admin'
+            && !Session::isReadOnlyRevisor()
             && !Session::hasPermission('change.view')
             && !Session::hasPermission('change.edit')
             && !Session::hasPermission('change.manage');

@@ -201,6 +201,10 @@ return [
             'waiting_reviewer_title'    => 'Dual-control principle: Requester cannot approve their own request',
             'btn_approve'               => 'Approve',
             'btn_reject'                => 'Reject',
+            'confirm_approve_title'     => 'Approve Dual-Control Request',
+            'confirm_approve'           => 'Do you want to approve this four-eyes request now?',
+            'confirm_reject_title'      => 'Reject Dual-Control Request',
+            'confirm_reject'            => 'Do you really want to reject this four-eyes request?',
         ],
 
         'count_badge'            => '{count, plural, =0 {0 roles} one {# role} other {# roles}}',
@@ -261,6 +265,7 @@ return [
             'data'                            => 'Data Import & Export',
             'report'                          => 'Metrics & Reports',
             'webhooks'                        => 'Webhooks & Event Automation',
+            'vulnerability'                   => 'Vulnerability Management',
             'audit'                           => 'Audit Trail & Compliance',
             'admin'                           => 'System & Users (Administration)',
         ],

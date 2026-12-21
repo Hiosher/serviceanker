@@ -330,6 +330,8 @@ return [
         'btn_renew_submit'   => 'Verlängerung einreichen',
         'badge_renewal_of'   => 'Verlängerung von #{id}',
         'badge_superseded_by'=> 'Abgelöst durch #{id}',
+        'badge_self_locked'  => '4AP-Selbstsperre',
+        'self_locked_title'  => 'Vier-Augen-Prinzip: Du kannst deinen eigenen Ausnahmeantrag nicht selbst freigeben.',
         'empty'              => 'Keine Ausnahmen oder Risikoakzeptanzen vorhanden.',
     ],
 

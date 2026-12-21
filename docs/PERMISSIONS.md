@@ -513,7 +513,7 @@ Die folgende Matrix zeigt für alle **139 aktiven Berechtigungen** die ausgelief
 | 13 | `change.approve_emergency` | `change` | – | – | ✅ | ✅ | – | – | ✅ |
 | 13b | `change.edit` | `change` | – | ✅ | ✅ | – | – | – | ✅ |
 | 13c | `change.approve` | `change` | – | – | ✅ | ✅ | – | – | ✅ |
-| 14 | `change.create` | `change` | – | ✅ | ✅ | – | – | – | ✅ |
+| 14 | `change.create` | `change` | ✅ | ✅ | ✅ | – | – | – | ✅ |
 | 15 | `change.implement` | `change` | – | ✅ | ✅ | – | – | – | ✅ |
 | 16 | `change.manage` | `change` | – | – | ✅ | – | – | – | ✅ |
 | 17 | `change.view` | `change` | – | ✅ | ✅ | ✅ | 📖 | – | ✅ |

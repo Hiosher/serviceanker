@@ -516,7 +516,7 @@ The following matrix shows the out-of-the-box default assignment to the ITIL sys
 | 13 | `change.approve_emergency` | `change` | – | – | ✅ | ✅ | – | – | ✅ |
 | 14 | `change.edit` | `change` | – | ✅ | ✅ | – | – | – | ✅ |
 | 15 | `change.approve` | `change` | – | – | ✅ | ✅ | – | – | ✅ |
-| 16 | `change.create` | `change` | – | ✅ | ✅ | – | – | – | ✅ |
+| 16 | `change.create` | `change` | ✅ | ✅ | ✅ | – | – | – | ✅ |
 | 17 | `change.implement` | `change` | – | ✅ | ✅ | – | – | – | ✅ |
 | 18 | `change.manage` | `change` | – | – | ✅ | – | – | – | ✅ |
 | 19 | `change.view` | `change` | – | ✅ | ✅ | ✅ | 📖 | – | ✅ |

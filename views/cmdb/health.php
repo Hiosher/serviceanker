@@ -16,7 +16,7 @@ declare(strict_types=1);
         <a href="/cmdb" class="btn btn-outline btn-sm"><?= _e('cmdb.common.btn_inventory') ?></a>
         <a href="/cmdb/baselines" class="btn btn-outline btn-sm"><?= _e('cmdb.common.btn_baselines') ?></a>
         <a href="/cmdb/drifts" class="btn btn-outline btn-sm"><?= _e('cmdb.common.btn_drifts') ?></a>
-        <?php if (\App\Core\Session::hasPermission('cmdb.policy_manage') || \App\Core\Session::hasPermission('cmdb.manage')): ?>
+        <?php if (!is_revisor() && \App\Core\Session::hasPermission('cmdb.policy_manage')): ?>
             <form method="post" action="/cmdb/health/run" class="inline-form">
                 <?= \App\Core\Csrf::tokenField() ?>
                 <button type="submit" class="btn btn-primary btn-sm"><?= svg_icon('play') ?> <?= _e('cmdb.health.btn_run_audit') ?></button>
@@ -107,7 +107,11 @@ declare(strict_types=1);
                                 <td><code><?= e($v->ruleCode) ?></code></td>
                                 <td><?= e($v->violationMessage) ?></td>
                                 <td class="text-right cell-nowrap">
-                                    <a href="/cmdb/<?= (int) $v->ciId ?>/edit" class="btn btn-outline btn-xs"><?= _e('cmdb.health.btn_fix') ?></a>
+                                    <?php if (!is_revisor() && (\App\Core\Session::hasPermission('cmdb.manage') || \App\Core\Session::hasPermission('ticket.work'))): ?>
+                                        <a href="/cmdb/<?= (int) $v->ciId ?>/edit" class="btn btn-outline btn-xs"><?= _e('cmdb.health.btn_fix') ?></a>
+                                    <?php else: ?>
+                                        <a href="/cmdb/<?= (int) $v->ciId ?>" class="btn btn-outline btn-xs"><?= _e('cmdb.common.btn_details') ?></a>
+                                    <?php endif; ?>
                                 </td>
                             </tr>
                         <?php endforeach; ?>

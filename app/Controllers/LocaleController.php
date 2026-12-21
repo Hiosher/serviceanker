@@ -79,7 +79,7 @@ final class LocaleController
             }
 
             // Session-Benutzerkontext synchron halten (sofort wirksam ohne Neuanmeldung)
-            if (!DemoMode::isEnabled() && $roleSlug !== 'revisor') {
+            if (!DemoMode::isEnabled() && !Session::isReadOnlyRevisor()) {
                 $sessionUser = Session::get('user');
                 if (is_array($sessionUser)) {
                     $sessionUser['locale'] = $resetToDefault ? null : $rawLocale;

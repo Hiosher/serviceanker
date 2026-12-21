@@ -6,6 +6,7 @@ declare(strict_types=1);
  */
 
 $csrfToken = \App\Core\Session::getCsrfToken();
+$canManageBlueprints = !is_revisor() && (\App\Core\Session::hasPermission('procurement.blueprint.manage') || \App\Core\Session::hasPermission('system.settings'));
 ?>
 <div class="page-toolbar">
     <div class="page-toolbar-left">
@@ -13,11 +14,13 @@ $csrfToken = \App\Core\Session::getCsrfToken();
             <?= svg_icon('arrow-left') ?> <?= _e('procurement.blueprints_index.btn_back_procurements') ?>
         </a>
     </div>
+    <?php if ($canManageBlueprints): ?>
     <div class="page-toolbar-right action-group">
         <a href="/admin/app-procurement/blueprints/create" class="btn btn-primary btn-sm">
             <?= svg_icon('plus') ?> <?= _e('procurement.blueprints_index.btn_new') ?>
         </a>
     </div>
+    <?php endif; ?>
 </div>
 
 <div class="card">
@@ -59,9 +62,13 @@ $csrfToken = \App\Core\Session::getCsrfToken();
                             <td>
                                 <div class="adm-bp-title-row">
                                     <?= svg_icon((string) ($bp->icon ?: 'layers')) ?>
-                                    <a href="/admin/app-procurement/blueprints/<?= (int) $bp->id ?>/edit" class="ticket-title-link">
+                                    <?php if ($canManageBlueprints): ?>
+                                        <a href="/admin/app-procurement/blueprints/<?= (int) $bp->id ?>/edit" class="ticket-title-link">
+                                            <strong><?= e((string) $bp->name) ?></strong>
+                                        </a>
+                                    <?php else: ?>
                                         <strong><?= e((string) $bp->name) ?></strong>
-                                    </a>
+                                    <?php endif; ?>
                                 </div>
                                 <?php if ($bp->description): ?>
                                     <div class="text-muted adm-bp-desc"><?= e((string) $bp->description) ?></div>
@@ -86,17 +93,21 @@ $csrfToken = \App\Core\Session::getCsrfToken();
                                 <?php endif; ?>
                             </td>
                             <td class="text-right adm-bp-actions-cell">
-                                <div class="action-group">
-                                    <form method="post" action="/admin/app-procurement/blueprints/<?= (int) $bp->id ?>/clone" class="inline-form">
-                                        <input type="hidden" name="_csrf_token" value="<?= e((string) $csrfToken) ?>">
-                                        <button type="submit" class="btn btn-outline btn-sm" title="<?= _e('procurement.blueprints_index.btn_clone_title') ?>">
-                                            <?= svg_icon('copy') ?> <?= _e('procurement.blueprints_index.btn_clone') ?>
-                                        </button>
-                                    </form>
-                                    <a href="/admin/app-procurement/blueprints/<?= (int) $bp->id ?>/edit" class="btn btn-outline btn-sm">
-                                        <?= svg_icon('edit') ?> <?= _e('procurement.common.edit') ?>
-                                    </a>
-                                </div>
+                                <?php if ($canManageBlueprints): ?>
+                                    <div class="action-group">
+                                        <form method="post" action="/admin/app-procurement/blueprints/<?= (int) $bp->id ?>/clone" class="inline-form">
+                                            <input type="hidden" name="_csrf_token" value="<?= e((string) $csrfToken) ?>">
+                                            <button type="submit" class="btn btn-outline btn-sm" title="<?= _e('procurement.blueprints_index.btn_clone_title') ?>">
+                                                <?= svg_icon('copy') ?> <?= _e('procurement.blueprints_index.btn_clone') ?>
+                                            </button>
+                                        </form>
+                                        <a href="/admin/app-procurement/blueprints/<?= (int) $bp->id ?>/edit" class="btn btn-outline btn-sm">
+                                            <?= svg_icon('edit') ?> <?= _e('procurement.common.edit') ?>
+                                        </a>
+                                    </div>
+                                <?php else: ?>
+                                    <span class="text-muted"><?= _e('admin.common.read_only') ?></span>
+                                <?php endif; ?>
                             </td>
                         </tr>
                     <?php endforeach; ?>

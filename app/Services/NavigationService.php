@@ -202,10 +202,10 @@ final class NavigationService
             if ($isAdmin || $this->can('vulnerability.view', 'vulnerability.triage', 'vulnerability.view_all')) {
                 $items[] = new NavigationItemDto(Translator::trans('navigation.items.vuln_triage'), '/vulnerabilities/triage', str_starts_with($path, '/vulnerabilities/triage') || str_starts_with($path, '/vulnerabilities/advisories'));
             }
-            if ($isAdmin || $this->can('vulnerability.manage', 'vulnerability.settings.manage', 'vulnerability.view')) {
+            if ($isAdmin || $this->can('vulnerability.manage', 'vulnerability.settings.manage', 'audit.view')) {
                 $items[] = new NavigationItemDto(Translator::trans('navigation.items.vuln_imports'), '/vulnerabilities/imports', str_starts_with($path, '/vulnerabilities/imports'));
             }
-            if ($isAdmin || $this->can('vulnerability.triage', 'vulnerability.manage', 'vulnerability.view')) {
+            if ($isAdmin || $this->can('vulnerability.triage', 'vulnerability.manage', 'audit.view')) {
                 $items[] = new NavigationItemDto(Translator::trans('navigation.items.vuln_shadow_it'), '/vulnerabilities/shadow-it', str_starts_with($path, '/vulnerabilities/shadow-it'));
             }
             if ($isAdmin || $this->can('vulnerability.manage', 'vulnerability.view', 'vulnerability.view_all')) {
@@ -363,12 +363,13 @@ final class NavigationService
 
         $isTransitionsTab = $path === '/admin/settings' && $tab === 'transitions';
 
-        if ($isAdmin || $this->can('service_center.manage', 'category.manage', 'category.view', 'template.manage', 'template.view', 'change.manage', 'procurement.blueprint.manage', 'sla.override', 'system.settings', 'vulnerability.settings.manage')) {
+        // Reine category.view (Agent/Approver) öffnet nicht die administrative Service-Konfigurationsgruppe (F-092)
+        if ($isAdmin || $this->can('service_center.manage', 'category.manage', 'audit.view', 'template.manage', 'template.view', 'change.manage', 'procurement.blueprint.manage', 'sla.override', 'system.settings', 'vulnerability.settings.manage')) {
             $items = [];
             if ($isAdmin || $this->can('service_center.manage')) {
                 $items[] = new NavigationItemDto(Translator::trans('navigation.items.service_centers'), '/admin/service-centers', str_starts_with($path, '/admin/service-centers'));
             }
-            if ($isAdmin || $this->can('category.manage', 'category.view')) {
+            if ($isAdmin || $this->can('category.manage') || ($this->can('category.view') && $this->can('audit.view', 'service_center.manage', 'template.manage', 'change.manage', 'sla.override', 'system.settings'))) {
                 $items[] = new NavigationItemDto(Translator::trans('navigation.items.categories'), '/admin/categories', str_starts_with($path, '/admin/categories'));
             }
             if ($ticketing && ($isAdmin || $this->can('template.manage', 'template.view', 'system.settings'))) {

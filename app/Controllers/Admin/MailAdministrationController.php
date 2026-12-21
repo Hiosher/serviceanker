@@ -47,7 +47,7 @@ final readonly class MailAdministrationController
         $userRole = (string) (Session::get('role_slug') ?? 'requester');
         $baseRole = (string) (Session::get('base_role') ?? $userRole);
         $isSystemAdmin = ($userRole === 'admin');
-        $isRevisor     = ($userRole === 'revisor' || $baseRole === 'revisor');
+        $isRevisor     = Session::isReadOnlyRevisor();
         $isTeamlead    = ($userRole === 'teamlead' || $baseRole === 'teamlead') && !$isSystemAdmin;
 
         $canManageMail     = Session::hasPermission('mail.manage') && !$isRevisor;
@@ -56,10 +56,12 @@ final readonly class MailAdministrationController
         $canViewMonitor    = Session::hasPermission('mail_monitor.view') || $isSystemAdmin;
         $canManageQueue    = Session::hasPermission('mail_queue.manage') && !$isRevisor;
 
-        // Bestimme Default-Tab basierend auf Berechtigungen
+        // Bestimme Default-Tab basierend auf Berechtigungen (Teamlead mit mail_monitor.view landet direkt im Monitor)
         $defaultTab = 'overview';
         if (!$canViewMonitor && !$canManageMail && $canViewAccounts) {
             $defaultTab = 'accounts';
+        } elseif ($canViewMonitor && !$canManageMail && !$canManageAccounts && !$isRevisor && !$isSystemAdmin) {
+            $defaultTab = 'queue';
         }
 
         $activeTab = (string) $request->input('tab', $defaultTab);
@@ -592,7 +594,7 @@ final readonly class MailAdministrationController
 
     private function canEditTemplateScope(int $userId, string $userRole, ?int $serviceCenterId): bool
     {
-        if ($userRole === 'revisor' || !Session::hasPermission('mail.manage')) {
+        if (Session::isReadOnlyRevisor() || !Session::hasPermission('mail.manage')) {
             return false;
         }
 

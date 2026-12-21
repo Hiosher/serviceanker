@@ -114,8 +114,16 @@ $incidentTemplatesJson = json_encode(array_map(fn($t) => [
             </div>
         </div>
 
-        <?php $roleSlug = (string) \App\Core\Session::get('role_slug', 'requester'); ?>
-        <?php if ($roleSlug === 'requester'): ?>
+        <?php
+        $roleSlug = (string) \App\Core\Session::get('role_slug', 'requester');
+        $baseRole = (string) \App\Core\Session::get('base_role', $roleSlug);
+        $isStaffForPriority = !is_revisor() && (
+            \App\Core\Session::hasPermission('ticket.work')
+            || in_array($roleSlug, ['admin', 'teamlead', 'agent', 'asset_manager'], true)
+            || in_array($baseRole, ['admin', 'teamlead', 'agent', 'asset_manager'], true)
+        );
+        ?>
+        <?php if (!$isStaffForPriority): ?>
             <div class="form-group">
                 <label for="user_priority"><?= _e('tickets.create_incident.user_priority_label') ?></label>
                 <select id="user_priority" name="user_priority" class="form-control">
@@ -127,8 +135,8 @@ $incidentTemplatesJson = json_encode(array_map(fn($t) => [
                 <small class="text-muted d-block" style="font-size:0.85rem;margin-top:0.25rem;">
                     <?= _e('tickets.create_incident.user_priority_help') ?>
                 </small>
-                <input type="hidden" id="impact" name="impact" value="low">
-                <input type="hidden" id="urgency" name="urgency" value="low">
+                <input type="hidden" id="impact" name="impact" value="">
+                <input type="hidden" id="urgency" name="urgency" value="">
             </div>
         <?php else: ?>
             <div class="grid-two-col">

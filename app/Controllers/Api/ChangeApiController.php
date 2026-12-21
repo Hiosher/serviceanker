@@ -85,7 +85,8 @@ final readonly class ChangeApiController
         try {
             $tpl = $this->templateService->getById($id);
             $roleSlug = (string) Session::get('role_slug', 'requester');
-            $isManager = in_array($roleSlug, ['admin', 'revisor'], true)
+            $isManager = $roleSlug === 'admin'
+                || Session::isReadOnlyRevisor()
                 || Session::hasPermission('change.manage')
                 || Session::hasPermission('template.manage');
             if (!$tpl->isActive && !$isManager) {
@@ -130,7 +131,7 @@ final readonly class ChangeApiController
     private function resolveAllowedServiceCenterIds(int $userId): ?array
     {
         $roleSlug = (string) Session::get('role_slug', 'requester');
-        if (in_array($roleSlug, ['admin', 'revisor'], true) || Session::hasPermission('service_center.view_all')) {
+        if ($roleSlug === 'admin' || Session::isReadOnlyRevisor() || Session::hasPermission('service_center.view_all')) {
             return null;
         }
         if ($this->serviceCenterRepository === null) {

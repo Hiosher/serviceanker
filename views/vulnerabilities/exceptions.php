@@ -90,6 +90,10 @@ $canReqException = $canReqException ?? false;
                                         <button type="submit" name="decision" value="approve" class="btn btn-secondary btn-xs"><?= _e('vulnerabilities.exceptions.btn_approve') ?></button>
                                         <button type="submit" name="decision" value="reject" class="btn btn-danger btn-xs"><?= _e('vulnerabilities.exceptions.btn_reject') ?></button>
                                     </form>
+                                <?php elseif ($canDecideException && $exc->status->value === 'pending' && $exc->requestedByUserId === $currentUserId): ?>
+                                    <span class="badge badge-neutral" title="<?= _e('vulnerabilities.exceptions.self_locked_title') ?>">
+                                        <?= svg_icon('lock') ?> <?= _e('vulnerabilities.exceptions.badge_self_locked') ?>
+                                    </span>
                                 <?php else: ?>
                                     <span class="text-muted small"><?= e($exc->approvedByName ?? '–') ?></span>
                                 <?php endif; ?>

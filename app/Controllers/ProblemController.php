@@ -542,7 +542,7 @@ final readonly class ProblemController
     {
         $roleSlug = (string) Session::get('base_role', Session::get('role_slug', 'requester'));
         return $roleSlug === 'admin'
-            || $roleSlug === 'revisor'
+            || Session::isReadOnlyRevisor()
             || Session::hasPermission('service_center.view_all');
     }
 

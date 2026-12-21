@@ -8,7 +8,7 @@ declare(strict_types=1);
  * @var string $activeTab
  */
 $canManage = \App\Core\Session::hasPermission('data.templates.manage')
-    && \App\Core\Session::get('role_slug') !== 'revisor';
+    && !is_revisor();
 ?>
 <div class="page-toolbar">
     <div class="page-toolbar-left">

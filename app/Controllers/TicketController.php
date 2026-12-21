@@ -1082,14 +1082,15 @@ final readonly class TicketController
         $isInternal = ((string) $request->input('visibility', 'public') === 'internal');
 
         $dto = new AddTicketCommentDto(
-            ticketId:   $ticketId,
-            authorId:   $userId,
-            authorRole: $role,
-            body:       (string) $request->input('body', ''),
-            isInternal: $isInternal,
-            attachment: $request->file('attachment'),
-            ipAddress:  $request->ip(),
-            userAgent:  $request->userAgent(),
+            ticketId:       $ticketId,
+            authorId:       $userId,
+            authorRole:     $role,
+            body:           (string) $request->input('body', ''),
+            isInternal:     $isInternal,
+            attachment:     $request->file('attachment'),
+            ipAddress:      $request->ip(),
+            userAgent:      $request->userAgent(),
+            authorRoleSlug: (string) Session::get('role_slug', $role->value),
         );
 
         try {
@@ -1536,7 +1537,7 @@ final readonly class TicketController
             return true;
         }
         $roleSlug = (string) Session::get('role_slug', 'requester');
-        if (in_array($roleSlug, ['admin', 'revisor'], true) || Session::hasPermission('service_center.view_all')) {
+        if ($roleSlug === 'admin' || Session::isReadOnlyRevisor() || Session::hasPermission('service_center.view_all')) {
             return true;
         }
         if ($this->serviceCenterService === null) {
