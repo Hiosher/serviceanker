@@ -83,6 +83,7 @@ final readonly class TicketController
         private ?\App\Repositories\CustomGroupRepository $customGroupRepository = null,
         private ?\App\Repositories\IrmRepository $irmRepository = null,
         private ?\App\Repositories\LdapGroupMappingRepository $ldapGroupMappingRepository = null,
+        private ?\App\Repositories\AuditLogRepository $auditLogRepository = null,
     ) {}
 
     public function index(Request $request): void
@@ -187,14 +188,20 @@ final readonly class TicketController
         $sortByRaw    = trim((string) $request->input('sort_by', 'updated_at'));
         $sortOrderRaw = trim((string) $request->input('sort_order', 'desc'));
 
-        $filter = new TicketFilterDto(
+        // Skalierbare Queue-Paginierung (F-094)
+        $perPageRaw = (int) $request->input('per_page', 50);
+        $perPage    = in_array($perPageRaw, [25, 50, 100], true) ? $perPageRaw : 50;
+        $pageRaw    = max(1, (int) $request->input('page', 1));
+
+        $baseFilter = new TicketFilterDto(
             type:                   $typeRaw !== '' ? TicketType::tryFrom($typeRaw) : null,
             status:                 $statusEnum,
             priority:               $priorityRaw !== '' ? Priority::tryFrom($priorityRaw) : null,
             assignedAgentId:        $assignedAgentId,
             searchQuery:            $searchQuery !== '' ? $searchQuery : null,
-            limit:                  100,
+            limit:                  $perPage,
             serviceCenterId:        $selectedCenterId,
+            offset:                 0,
             sortBy:                 $sortByRaw !== '' ? $sortByRaw : 'updated_at',
             sortOrder:              $sortOrderRaw === 'asc' ? 'asc' : 'desc',
             activityFilter:         $activityFilterRaw !== '' ? $activityFilterRaw : null,
@@ -203,6 +210,30 @@ final readonly class TicketController
             onlyUnassigned:         $onlyUnassigned,
             involvementFilter:      $involvementFilter,
             isRequesterPerspective: !$canViewAll,
+        );
+
+        $totalFilteredCount = $this->ticketService->countTicketsForUser($baseFilter, $userId, $canViewAll, $roleSlug);
+        $totalPages         = max(1, (int) ceil($totalFilteredCount / $perPage));
+        $currentPage        = min($pageRaw, $totalPages);
+        $offset             = ($currentPage - 1) * $perPage;
+
+        $filter = new TicketFilterDto(
+            type:                   $baseFilter->type,
+            status:                 $baseFilter->status,
+            priority:               $baseFilter->priority,
+            assignedAgentId:        $baseFilter->assignedAgentId,
+            searchQuery:            $baseFilter->searchQuery,
+            limit:                  $perPage,
+            serviceCenterId:        $baseFilter->serviceCenterId,
+            offset:                 $offset,
+            sortBy:                 $baseFilter->sortBy,
+            sortOrder:              $baseFilter->sortOrder,
+            activityFilter:         $baseFilter->activityFilter,
+            viewerUserId:           $baseFilter->viewerUserId,
+            statusGroup:            $baseFilter->statusGroup,
+            onlyUnassigned:         $baseFilter->onlyUnassigned,
+            involvementFilter:      $baseFilter->involvementFilter,
+            isRequesterPerspective: $baseFilter->isRequesterPerspective,
         );
 
         $tickets = $this->ticketService->listTicketsForUser($filter, $userId, $canViewAll, $roleSlug);
@@ -214,6 +245,7 @@ final readonly class TicketController
             'pending_approvals'   => count($involvementIds['pending_approvals']),
         ];
         $assignableStaff = $canViewAll ? $this->ticketService->listAssignableStaff() : [];
+        $canBulkEdit     = $canViewAll && !Session::isReadOnlyRevisor() && Session::hasPermission('ticket.work');
 
         $prefService = $this->uiPreferenceService;
         if ($prefService === null && $this->userRepository !== null) {
@@ -247,7 +279,148 @@ final readonly class TicketController
             'tablePreferences'       => $tablePreferences,
             'involvementCounts'      => $involvementCounts,
             'involvementTicketIds'   => $involvementIds,
+            'totalFilteredCount'     => $totalFilteredCount,
+            'currentPage'            => $currentPage,
+            'perPage'                => $perPage,
+            'totalPages'             => $totalPages,
+            'canBulkEdit'            => $canBulkEdit,
         ]);
+    }
+
+    /**
+     * Gebündelte Zuweisungs- oder Statusaktion für mehrere ausgewählte Tickets (F-094).
+     * Prüft pro Ticket Service-Center-Zugriff, State-Machine und schreibt jeweils eigene Audit-Log-Einträge.
+     */
+    public function bulkAction(Request $request): void
+    {
+        if (Session::isReadOnlyRevisor() || !Session::hasPermission('ticket.work')) {
+            Response::abort($request, 403, Translator::trans('tickets.messages.bulk_forbidden'));
+            return;
+        }
+
+        $userId     = (int) Session::get('user_id', 0);
+        $role       = $this->currentUserRole();
+        $roleSlug   = (string) Session::get('role_slug', $role->value);
+        $canViewAll = Session::hasPermission('ticket.view.all');
+
+        $returnQuery = trim((string) $request->input('return_query', ''));
+        $redirectUrl = '/tickets';
+        if ($returnQuery !== '') {
+            $parsed = [];
+            parse_str(ltrim($returnQuery, '?'), $parsed);
+            $allowedKeys = ['center_id', 'type', 'status', 'priority', 'assignee', 'q', 'sort_by', 'sort_order', 'activity', 'involvement', 'per_page', 'page'];
+            $safeParams = [];
+            foreach ($allowedKeys as $k) {
+                if (isset($parsed[$k]) && is_scalar($parsed[$k]) && (string) $parsed[$k] !== '') {
+                    $safeParams[$k] = (string) $parsed[$k];
+                }
+            }
+            if ($safeParams !== []) {
+                $redirectUrl = '/tickets?' . http_build_query($safeParams);
+            }
+        }
+
+        $rawIds = $request->input('ticket_ids', []);
+        $ticketIds = [];
+        if (is_array($rawIds)) {
+            $ticketIds = array_slice(
+                array_values(array_unique(array_filter(array_map('intval', $rawIds), static fn(int $v): bool => $v > 0))),
+                0,
+                100
+            );
+        }
+
+        if ($ticketIds === []) {
+            Session::flash('error', Translator::trans('tickets.messages.bulk_select_required'));
+            Response::redirect($redirectUrl);
+            return;
+        }
+
+        $action = trim((string) $request->input('bulk_action', ''));
+        if (!in_array($action, ['assign', 'status'], true)) {
+            Session::flash('error', Translator::trans('tickets.messages.bulk_invalid_action'));
+            Response::redirect($redirectUrl);
+            return;
+        }
+
+        $assignedAgentId = null;
+        $targetStatus = null;
+        if ($action === 'assign') {
+            $rawAgentId = trim((string) $request->input('assigned_agent_id', ''));
+            $assignedAgentId = ($rawAgentId !== '' && ctype_digit($rawAgentId) && (int) $rawAgentId > 0)
+                ? (int) $rawAgentId
+                : null;
+        } else {
+            $targetStatus = TicketStatus::tryFrom(trim((string) $request->input('target_status', '')));
+            // Auflösen/Schließen erzwingt individuelle Lösungsbeschreibung -> im Bulk-Modus strikt gesperrt
+            if (
+                $targetStatus === null
+                || in_array($targetStatus, [TicketStatus::NEW, TicketStatus::RESOLVED, TicketStatus::CLOSED], true)
+            ) {
+                Session::flash('error', Translator::trans('tickets.messages.bulk_status_not_allowed'));
+                Response::redirect($redirectUrl);
+                return;
+            }
+        }
+
+        $processed = 0;
+        $skipped   = 0;
+
+        foreach ($ticketIds as $ticketId) {
+            try {
+                $details = $this->ticketService->getTicketDetailsForUser(
+                    ticketId:       $ticketId,
+                    viewerUserId:   $userId,
+                    viewerRole:     $role,
+                    canViewAll:     $canViewAll,
+                    viewerRoleSlug: $roleSlug,
+                );
+                if (empty($details['hasStaffCenterAccess'])) {
+                    $skipped++;
+                    continue;
+                }
+                $ticket = $details['ticket'];
+
+                if ($action === 'assign') {
+                    $this->ticketService->assignAgent(new AssignTicketDto(
+                        ticketId:        $ticket->id,
+                        assignedAgentId: $assignedAgentId,
+                        expectedVersion: $ticket->version,
+                        actorUserId:     $userId,
+                        actorRole:       $role,
+                        ipAddress:       $request->ip(),
+                        userAgent:       $request->userAgent(),
+                    ));
+                } else {
+                    $this->ticketService->changeStatus(new ChangeTicketStatusDto(
+                        ticketId:          $ticket->id,
+                        targetStatus:      $targetStatus,
+                        expectedVersion:   $ticket->version,
+                        actorUserId:       $userId,
+                        actorRole:         $role,
+                        resolutionSummary: null,
+                        comment:           null,
+                        isInternalComment: true,
+                        ipAddress:         $request->ip(),
+                        userAgent:         $request->userAgent(),
+                    ));
+                }
+                $processed++;
+            } catch (Throwable) {
+                $skipped++;
+            }
+        }
+
+        if ($processed > 0) {
+            Session::flash('success', Translator::trans('tickets.messages.bulk_result', [
+                'processed' => $processed,
+                'skipped'   => $skipped,
+            ]));
+        } else {
+            Session::flash('error', Translator::trans('tickets.messages.bulk_none_processed'));
+        }
+
+        Response::redirect($redirectUrl);
     }
 
     public function createIncident(Request $request): void
@@ -779,6 +952,23 @@ final readonly class TicketController
             }
         }
 
+        $canViewAuditTrail = Session::isReadOnlyRevisor()
+            || $role === UserRole::ADMIN
+            || Session::hasPermission('audit.view');
+        $ticketAuditLogs = [];
+        if ($canViewAuditTrail) {
+            try {
+                $auditRepo = $this->auditLogRepository ?? new \App\Repositories\AuditLogRepository(\App\Core\Database::getConnection());
+                $ticketAuditLogs = $auditRepo->findByFilter(new \App\DTOs\AuditLogFilterDto(
+                    entityType: 'ticket',
+                    entityId:   $ticket->id,
+                    limit:      50,
+                ));
+            } catch (Throwable) {
+                $ticketAuditLogs = [];
+            }
+        }
+
         View::render('tickets/show', [
             'pageTitle'                  => $details['ticket']->ticketNumber . ' – ' . $details['ticket']->title,
             'ticket'                     => $details['ticket'],
@@ -829,6 +1019,8 @@ final readonly class TicketController
             'ldapGroupNames'             => $ldapGroupNames,
             'requesterSupervisorPreview' => $requesterSupervisorPreview,
             'hasPendingApprovals'        => $hasPendingApprovals,
+            'canViewAuditTrail'          => $canViewAuditTrail,
+            'ticketAuditLogs'            => $ticketAuditLogs,
         ]);
     }
 

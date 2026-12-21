@@ -1559,6 +1559,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 091-bilingual-deployment-scripts.md
 │   │   ├── 092-role-adaptive-dashboard-approval-hub-and-ux-parity.md
 │   │   ├── 093-itsm-core-ux-accessibility-and-css-remediation.md
+│   │   ├── 094-process-excellence-revisor-hub-scaling-and-gui-polish.md
 │   │   └── _template.md
 │   ├── FolderTree.md                       # Automatisierte Projekt- und Verzeichnisstruktur
 │   ├── gui_guidelines.md                   # GUI Design- & Gestaltungsrichtlinien
@@ -1810,6 +1811,7 @@ serviceanker/                       # Repository-Root
 │       ├── PasswordResetTest.php
 │       ├── PriorityMatrixTest.php
 │       ├── ProblemManagementTest.php
+│       ├── ProcessExcellenceAndRevisorHubTest.php
 │       ├── ProcurementEmailCommunicationTest.php
 │       ├── ProcurementSlaAndReportingTest.php
 │       ├── ProcurementStandardizedDossierPdfTest.php

@@ -12,7 +12,7 @@ $isChangeEnabled = $isChangeEnabled ?? true;
     <div class="page-toolbar-left action-group">
         <a href="/vulnerabilities/campaigns" class="btn btn-outline btn-sm"><?= svg_icon('arrow-left') ?> <?= _e('vulnerabilities.nav.campaigns') ?></a>
         <span class="badge <?= e($campaign->status->badgeClass()) ?>"><?= e($campaign->status->label()) ?></span>
-        <span class="badge badge-info"><?= (int) $campaign->resolvedFindings ?> / <?= (int) $campaign->totalFindings ?> (<?= e(number_format($campaign->progressPercent(), 0)) ?>%)</span>
+        <span class="badge badge-info"><?= (int) $campaign->resolvedFindings ?> / <?= (int) $campaign->totalFindings ?> (<?= e(format_number($campaign->progressPercent(), 0)) ?>%)</span>
     </div>
     <?php if ($canCreateChange && !empty($findings)): ?>
         <div class="page-toolbar-right action-group">

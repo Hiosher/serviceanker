@@ -62,6 +62,9 @@ return [
         'snapshot_imported'                       => "Ist-Stand '{name}' erfolgreich importiert ({total} Datensätze, {matched} Benutzer zugeordnet).",
         'snapshot_not_found'                      => 'Snapshot #{id} nicht gefunden.',
         'snapshot_deleted'                        => 'Snapshot erfolgreich gelöscht.',
+        'bulk_select_required'                    => 'Bitte wähle mindestens einen offenen Prüfungseintrag aus.',
+        'bulk_decided'                            => 'Sammelentscheidung gespeichert: {processed} verarbeitet, {skipped} übersprungen.',
+        'bulk_none_processed'                     => 'Keiner der ausgewählten Einträge konnte verarbeitet werden (z. B. 4-Augen-Selbstsperre oder fehlende Pflichtbegründung).',
     ],
 
     'common' => [
@@ -233,6 +236,23 @@ return [
 
     'certification_show' => [
         'btn_back'                   => 'Zurück zur Kampagnenübersicht',
+        'btn_export_csv'             => 'Prüfnachweis (CSV)',
+        'csv_col_campaign'           => 'Kampagne',
+        'csv_col_ci'                 => 'System (CI)',
+        'csv_col_email'              => 'E-Mail',
+        'csv_col_identifier'         => 'Technische Kennung',
+        'csv_col_override'           => 'Sonderrecht (Override)',
+        'csv_col_comment'            => 'Begründung / Kommentar',
+        'csv_col_decided_at'         => 'Entschieden am',
+        'bulk_select_all'            => 'Alle prüfbaren Einträge auswählen ({count})',
+        'bulk_select_section_aria'   => 'Alle offenen Einträge in diesem Abschnitt auswählen',
+        'bulk_selected_suffix'       => 'ausgewählt',
+        'bulk_comment_label'         => 'Begründung für Sammelentscheidung',
+        'bulk_comment_ph'            => 'Optionaler Kommentar für alle ausgewählten Einträge…',
+        'bulk_btn_confirm'           => 'Ausgewählte bestätigen',
+        'bulk_btn_revoke'            => 'Ausgewählte entziehen',
+        'bulk_confirm_approve'       => 'Möchtest du alle ausgewählten Einträge gebündelt bestätigen?',
+        'bulk_confirm_revoke'        => 'Möchtest du allen ausgewählten Einträgen die Berechtigung gebündelt entziehen?',
         'deadline_label'             => 'Frist:',
         'completed_title'            => 'Rezertifizierungs-Kampagne abgeschlossen',
         'completed_desc'             => 'Alle Berechtigungsprüfungen wurden vollständig durchgeführt. Diese Kampagne ist geschlossen und revisionssicher archiviert. Nachträgliche Änderungen sind nicht mehr zulässig.',

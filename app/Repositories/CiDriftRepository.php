@@ -128,6 +128,51 @@ class CiDriftRepository
     }
 
     /**
+     * Filtert Drifts nach Status-Gruppe (`open` | `resolved` | `all`) sowie optionalem CI (F-094).
+     *
+     * @return list<CiDrift>
+     */
+    public function findByStatusGroup(string $statusGroup = 'open', ?int $ciId = null): array
+    {
+        $sql = "
+            SELECT d.*,
+                   ci.ci_number, ci.name AS ci_name,
+                   b.baseline_number,
+                   c.change_number AS change_ticket_number,
+                   ru.first_name AS resolver_first_name, ru.last_name AS resolver_last_name
+            FROM `ci_drifts` d
+            LEFT JOIN `configuration_items` ci ON d.ci_id = ci.id
+            LEFT JOIN `ci_baselines` b ON d.baseline_id = b.id
+            LEFT JOIN `changes` c ON d.change_id = c.id
+            LEFT JOIN `users` ru ON d.resolved_by = ru.id
+            WHERE 1=1
+        ";
+        $params = [];
+
+        if ($statusGroup === 'open') {
+            $sql .= " AND d.status IN ('detected', 'acknowledged')";
+        } elseif ($statusGroup === 'resolved') {
+            $sql .= " AND d.status IN ('accepted_as_baseline', 'reverted')";
+        }
+
+        if ($ciId !== null) {
+            $sql .= " AND d.ci_id = :ci_id";
+            $params['ci_id'] = $ciId;
+        }
+
+        $sql .= " ORDER BY d.detected_at DESC";
+
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->execute($params);
+
+        $results = [];
+        while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
+            $results[] = CiDrift::fromDatabaseRow($row);
+        }
+        return $results;
+    }
+
+    /**
      * @return list<CiDrift>
      */
     public function findOpenByCiId(int $ciId): array

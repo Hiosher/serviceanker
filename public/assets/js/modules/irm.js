@@ -323,9 +323,79 @@ function initIrmResponsibilityTabs() {
     });
 }
 
+function initIrmBulkReview() {
+    const bulkForm = document.querySelector('[data-irm-bulk-form]');
+    if (!bulkForm) {
+        return;
+    }
+
+    const globalSelectAll = document.getElementById('irm-bulk-select-all');
+    const countEl = bulkForm.querySelector('[data-irm-bulk-count]');
+    const submitBtns = Array.from(bulkForm.querySelectorAll('[data-irm-bulk-submit]'));
+    const allBoxes = () => Array.from(document.querySelectorAll('.irm-bulk-checkbox'));
+    const sectionSelectAlls = Array.from(document.querySelectorAll('.irm-section-select-all'));
+
+    function syncState() {
+        const boxes = allBoxes();
+        const checkedCount = boxes.filter((cb) => cb.checked).length;
+
+        if (countEl) {
+            countEl.textContent = String(checkedCount);
+        }
+        submitBtns.forEach((btn) => {
+            btn.disabled = checkedCount === 0;
+        });
+
+        if (globalSelectAll) {
+            globalSelectAll.checked = boxes.length > 0 && checkedCount === boxes.length;
+            globalSelectAll.indeterminate = checkedCount > 0 && checkedCount < boxes.length;
+        }
+
+        sectionSelectAlls.forEach((secCb) => {
+            const tbl = secCb.closest('table');
+            const secBoxes = tbl ? Array.from(tbl.querySelectorAll('.irm-bulk-checkbox')) : [];
+            const secChecked = secBoxes.filter((cb) => cb.checked).length;
+            secCb.disabled = secBoxes.length === 0;
+            secCb.checked = secBoxes.length > 0 && secChecked === secBoxes.length;
+            secCb.indeterminate = secChecked > 0 && secChecked < secBoxes.length;
+        });
+    }
+
+    if (globalSelectAll) {
+        globalSelectAll.addEventListener('change', () => {
+            allBoxes().forEach((cb) => {
+                cb.checked = globalSelectAll.checked;
+            });
+            syncState();
+        });
+    }
+
+    sectionSelectAlls.forEach((secCb) => {
+        secCb.addEventListener('change', () => {
+            const tbl = secCb.closest('table');
+            if (!tbl) {
+                return;
+            }
+            tbl.querySelectorAll('.irm-bulk-checkbox').forEach((cb) => {
+                cb.checked = secCb.checked;
+            });
+            syncState();
+        });
+    });
+
+    document.addEventListener('change', (e) => {
+        if (e.target && e.target.matches('.irm-bulk-checkbox')) {
+            syncState();
+        }
+    });
+
+    syncState();
+}
+
 export function initIrm() {
     initIrmRequestForm();
     initIrmCampaignForm();
     initIrmRegularizeToggles();
     initIrmResponsibilityTabs();
+    initIrmBulkReview();
 }

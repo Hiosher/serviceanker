@@ -9,6 +9,7 @@ return [
     'sidebar_collapse_title'   => 'Collapse navigation',
     'sidebar_mobile_open_aria' => 'Open navigation',
     'documentation_footer'     => 'ServiceAnker Documentation',
+    'pending_dual_control_title' => '{count, plural, one {1 pending four-eyes approval} other {# pending four-eyes approvals}}',
 
     'groups' => [
         'overview'           => 'Overview',

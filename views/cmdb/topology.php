@@ -8,8 +8,22 @@ declare(strict_types=1);
  */
 $nodesJson = json_encode($graph['nodes'] ?? [], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP);
 $edgesJson = json_encode($graph['edges'] ?? [], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP);
+$typeLabelsMap = [];
+foreach (\App\Enums\CiType::cases() as $ciTypeCase) {
+    $typeLabelsMap[$ciTypeCase->value] = $ciTypeCase->label();
+}
+$statusLabelsMap = [];
+foreach (\App\Enums\CiStatus::cases() as $ciStatusCase) {
+    $statusLabelsMap[$ciStatusCase->value] = $ciStatusCase->label();
+}
+$typeLabelsJson = json_encode($typeLabelsMap, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP);
+$statusLabelsJson = json_encode($statusLabelsMap, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP);
 ?>
-<div id="topology-root" data-nodes="<?= e((string) $nodesJson) ?>" data-edges="<?= e((string) $edgesJson) ?>">
+<div id="topology-root"
+     data-nodes="<?= e((string) $nodesJson) ?>"
+     data-edges="<?= e((string) $edgesJson) ?>"
+     data-type-labels="<?= e((string) $typeLabelsJson) ?>"
+     data-status-labels="<?= e((string) $statusLabelsJson) ?>">
     <div class="card mb-lg">
         <div class="card-header flex-between">
             <span class="badge badge-neutral text-mono"><?= e($ci->ciNumber) ?></span>
@@ -99,7 +113,7 @@ $edgesJson = json_encode($graph['edges'] ?? [], JSON_HEX_TAG | JSON_HEX_APOS | J
 
             <hr class="section-divider">
 
-            <div>
+            <div class="card-body">
                 <h4><?= _e('cmdb.topology.impacted_services_title') ?></h4>
                 <?php if (empty($blastRadius['impacted_services'])): ?>
                     <small class="text-muted"><?= _e('cmdb.topology.no_impacted_services') ?></small>
@@ -114,6 +128,48 @@ $edgesJson = json_encode($graph['edges'] ?? [], JSON_HEX_TAG | JSON_HEX_APOS | J
                                     <div><small class="text-muted text-mono"><?= e((string) $svc['ci_number']) ?></small></div>
                                 </div>
                                 <span class="badge badge-danger"><?= _e('cmdb.topology.level_badge', ['distance' => (int) $svc['distance']]) ?></span>
+                            </li>
+                        <?php endforeach; ?>
+                    </ul>
+                <?php endif; ?>
+
+                <hr class="section-divider">
+
+                <h4><?= _e('cmdb.topology.impacted_apps_title') ?></h4>
+                <?php if (empty($blastRadius['impacted_applications'])): ?>
+                    <small class="text-muted"><?= _e('cmdb.topology.no_impacted_apps') ?></small>
+                <?php else: ?>
+                    <ul class="topology-impacted-list">
+                        <?php foreach ($blastRadius['impacted_applications'] as $appCi): ?>
+                            <li class="topology-impacted-item">
+                                <div>
+                                    <a href="/cmdb/<?= (int) $appCi['id'] ?>" class="fw-bold">
+                                        <?= e((string) $appCi['name']) ?>
+                                    </a>
+                                    <div><small class="text-muted text-mono"><?= e((string) $appCi['ci_number']) ?></small></div>
+                                </div>
+                                <span class="badge badge-warning"><?= _e('cmdb.topology.level_badge', ['distance' => (int) $appCi['distance']]) ?></span>
+                            </li>
+                        <?php endforeach; ?>
+                    </ul>
+                <?php endif; ?>
+
+                <hr class="section-divider">
+
+                <h4><?= _e('cmdb.topology.impacted_infra_title') ?></h4>
+                <?php if (empty($blastRadius['impacted_infrastructure'])): ?>
+                    <small class="text-muted"><?= _e('cmdb.topology.no_impacted_infra') ?></small>
+                <?php else: ?>
+                    <ul class="topology-impacted-list">
+                        <?php foreach ($blastRadius['impacted_infrastructure'] as $infraCi): ?>
+                            <li class="topology-impacted-item">
+                                <div>
+                                    <a href="/cmdb/<?= (int) $infraCi['id'] ?>" class="fw-bold">
+                                        <?= e((string) $infraCi['name']) ?>
+                                    </a>
+                                    <div><small class="text-muted text-mono"><?= e((string) $infraCi['ci_number']) ?></small></div>
+                                </div>
+                                <span class="badge badge-neutral"><?= _e('cmdb.topology.level_badge', ['distance' => (int) $infraCi['distance']]) ?></span>
                             </li>
                         <?php endforeach; ?>
                     </ul>

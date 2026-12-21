@@ -104,6 +104,14 @@ $moduleLabels = [
                     </button>
                 </div>
                 <div class="adm-rbac-control-right">
+                    <label class="sr-only" for="perm-status-filter"><?= _e('admin.roles.matrix.filter_status_label') ?></label>
+                    <select id="perm-status-filter" class="form-control form-control-sm adm-rbac-status-filter">
+                        <option value="all"><?= _e('admin.roles.matrix.filter_all') ?></option>
+                        <option value="active"><?= _e('admin.roles.matrix.filter_active') ?></option>
+                        <option value="inactive"><?= _e('admin.roles.matrix.filter_inactive') ?></option>
+                        <option value="dual_control"><?= _e('admin.roles.matrix.filter_4ap') ?></option>
+                        <option value="pending"><?= _e('admin.roles.matrix.filter_pending') ?></option>
+                    </select>
                     <div class="adm-rbac-search-wrap">
                         <span class="adm-rbac-search-icon"><?= svg_icon('search') ?></span>
                         <input type="text" id="perm-search-input" class="form-control form-control-sm adm-rbac-search-input" placeholder="<?= _e('admin.roles.matrix.search_ph') ?>">
@@ -114,6 +122,19 @@ $moduleLabels = [
                 </div>
             </div>
 
+            <?php
+            $totalPermissionsOverall = 0;
+            $totalActiveOverall = 0;
+            foreach ($groupedPermissions as $modPerms) {
+                foreach ($modPerms as $mp) {
+                    $totalPermissionsOverall++;
+                    if (!\App\Core\DemoMode::isPermissionForbiddenInDemo((string) $mp->slug) && in_array($mp->slug, $rolePermissions, true)) {
+                        $totalActiveOverall++;
+                    }
+                }
+            }
+            ?>
+
             <?php foreach ($groupedPermissions as $module => $permissions): ?>
                 <?php
                 $totalInModule = count($permissions);
@@ -122,7 +143,8 @@ $moduleLabels = [
                     if (\App\Core\DemoMode::isPermissionForbiddenInDemo((string) $p->slug)) {
                         continue;
                     }
-                    if (in_array($p->slug, $rolePermissions, true) || isset($pendingByPerm[$p->slug])) {
+                    // Ausstehende 4AP-Anträge sind noch nicht aktiv und zählen erst nach Freigabe (F-094)
+                    if (in_array($p->slug, $rolePermissions, true)) {
                         $activeInModule++;
                     }
                 }
@@ -165,14 +187,17 @@ $moduleLabels = [
                                     $itemClasses .= ' is-pending';
                                 }
                                 ?>
-                                <label class="<?= $itemClasses ?>">
+                                <label class="<?= $itemClasses ?>"
+                                       data-perm-active="<?= $isChecked ? '1' : '0' ?>"
+                                       data-perm-dc="<?= $isDualControl ? '1' : '0' ?>"
+                                       data-perm-pending="<?= $pendingGrant !== null ? '1' : '0' ?>">
                                     <?php if ($isDemoForbiddenPerm): ?>
                                         <input type="checkbox" disabled class="adm-rbac-perm-check">
                                     <?php elseif ($isCoreLocked): ?>
                                         <input type="hidden" name="permissions[]" value="<?= e((string) $perm->slug) ?>" data-perm-locked="<?= e((string) $module) ?>">
                                         <input type="checkbox" checked disabled class="adm-rbac-perm-check">
                                     <?php else: ?>
-                                        <input type="checkbox" name="permissions[]" value="<?= e((string) $perm->slug) ?>" data-perm-module="<?= e((string) $module) ?>" class="adm-rbac-perm-check" <?= ($isChecked || $pendingGrant !== null) ? 'checked' : '' ?> <?= !$canManageRoles ? 'disabled' : '' ?>>
+                                        <input type="checkbox" name="permissions[]" value="<?= e((string) $perm->slug) ?>" data-perm-module="<?= e((string) $module) ?>" class="adm-rbac-perm-check" <?= $isChecked ? 'checked' : '' ?> <?= !$canManageRoles ? 'disabled' : '' ?>>
                                     <?php endif; ?>
 
                                     <div class="adm-rbac-perm-content">
@@ -187,6 +212,9 @@ $moduleLabels = [
                                                 <?php endif; ?>
                                                 <?php if ($isDualControl): ?>
                                                     <span class="badge badge-revisor" title="<?= _e('admin.roles.matrix.badge_4ap_title') ?>"><?= _e('admin.roles.matrix.badge_4ap') ?></span>
+                                                <?php endif; ?>
+                                                <?php if ($pendingGrant !== null): ?>
+                                                    <span class="badge badge-warning"><?= _e('admin.roles.permissions.badge_pending_4ap') ?></span>
                                                 <?php endif; ?>
                                                 <?php if ($isChecked && $isDualControl): ?>
                                                     <span class="badge badge-success"><?= _e('admin.common.active') ?></span>
@@ -220,9 +248,17 @@ $moduleLabels = [
             <?php endforeach; ?>
 
             <?php if ($canManageRoles): ?>
-                <div class="form-actions-end">
-                    <a href="/admin/roles" class="btn btn-secondary"><?= _e('admin.common.cancel') ?></a>
-                    <button type="submit" class="btn btn-primary"><?= _e('admin.roles.permissions.btn_save') ?></button>
+                <div class="adm-rbac-sticky-bar">
+                    <div class="adm-rbac-sticky-summary text-muted">
+                        <span class="badge badge-primary">
+                            <span id="role-perm-total-active"><?= (int) $totalActiveOverall ?></span> / <?= (int) $totalPermissionsOverall ?>
+                        </span>
+                        <span><?= _e('admin.roles.permissions.sticky_summary_label') ?></span>
+                    </div>
+                    <div class="action-group">
+                        <a href="/admin/roles" class="btn btn-secondary"><?= _e('admin.common.cancel') ?></a>
+                        <button type="submit" class="btn btn-primary"><?= _e('admin.roles.permissions.btn_save') ?></button>
+                    </div>
                 </div>
             <?php endif; ?>
         </form>

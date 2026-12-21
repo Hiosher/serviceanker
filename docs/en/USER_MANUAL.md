@@ -643,8 +643,8 @@ Supervisors and compliance reviewers must periodically confirm their employees' 
    * **"Confirm":** The permission remains justified by business need and stays active.
    * **"Revoke"** or **"Clean Up / Delete":** The permission or orphaned account is flagged for deprovisioning, and a task/ticket is created for the access management team.
    * **"Legitimize":** For unauthorized access sprawl, the permission can be retroactively legitimized as an approved exception by entering a justification and an expiration date.
-4. **Correcting Decisions While a Campaign Is Active:** As long as a campaign is still active, an already submitted decision can be reset back to *Pending* via the **"Reopen / Move to In Progress"** button, for example to correct an accidental click.
-5. **Audit-Proof Completion:** Once all entries have been decided or the campaign is manually closed, the campaign becomes read-only. Closed campaigns no longer display any action buttons.
+4. **Bulk Review & Correcting Decisions:** Multiple pending items can be selected via checkboxes and confirmed or revoked in bulk using the action toolbar (with optional comments or mandatory justifications for override reviews, while automatically enforcing the four-eyes self-approval block). As long as a campaign is active, individual decisions can also be reset back to *Pending* via the **"Reset"** button.
+5. **Audit Evidence (CSV) & Audit-Proof Completion:** Click **"Audit Evidence (CSV)"** (`/irm/certification/{id}/export`) to download a sanitized CSV report of the full campaign state for audits. Once all entries are decided or the campaign is closed, it becomes read-only.
 
 ---
 
@@ -759,12 +759,13 @@ The Live War Room serves as the central collaboration hub for the crisis team du
   - **Tech Lead:** Coordinates technical analysis, tracing, logs, and remediation.
   - **Communications Lead:** Responsible for stakeholder updates, Status Page broadcasts, and user communications.
   - **Scribe:** Documents technical details, test results, and timestamps in the situation log.
-* **Triggering Stakeholder Broadcasts:** Directly from the War Room, the communications team can publish timed situation updates, optionally displaying them on the public Status Page and as a portal banner for all end users.
-* **Status Progression:** Advance the lifecycle from `Active` through `Monitoring` and `Mitigated` to `Resolved`.
+* **Triggering Stakeholder Broadcasts:** Directly from the War Room, the communications team can publish timed situation updates, optionally displaying them on the public Status Page and as a portal banner for all end users (for confidential Service Centers, public Status Page synchronization is automatically disabled to protect confidentiality).
+* **Status Progression:** Advance the lifecycle from `Active` through `Monitoring` and `Mitigated` to `Resolved`. Formal closure (`Closed`) is enforced exclusively via the Post-Incident Review (PIR).
 
 ### 7.4 Post-Incident Review (PIR) & Lessons Learned (`/major-incidents/{id}/pir`)
-After successfully restoring service, the Incident Commander closes the Major Incident (`POST /major-incidents/{id}/status`) and documents:
-* **Root Cause Analysis:** Detailed technical identification of the primary trigger.
+After successfully restoring service, the Incident Commander formally closes the Major Incident via the PIR workflow (`/major-incidents/{id}/pir`) and documents:
+* **Executive Highlights:** All milestones pinned during the War Room are surfaced prominently ahead of the full chronological log.
+* **Root Cause Analysis:** Detailed technical identification of the primary trigger plus a 1-click **"Create Follow-Up Problem (RCA)"** action right in the PIR toolbar (`/problems/create?incident_id=...`).
 * **Preventive Measures (Action Items):** Planned corrective actions (e.g., monitoring thresholds, redundancy improvements, code fixes) including links to Change Requests (RFC) or Problem records.
 * **Automated PIR Report:** Under `/major-incidents/{id}/pir`, a print-optimized ITIL Post-Incident Review report is available with exact timeline, MTTR metrics, responders, and lessons learned.
 
@@ -791,10 +792,11 @@ Under **CMDB** (`/cmdb`):
 * Technicians immediately see the full history of past incidents involving that device.
 
 ### 8.3 Visualizing Relationships & Impact Analysis
-* On the CI detail page, the relationship graph visualizes all upstream and downstream dependencies:
+* On the CI topology page (`/cmdb/{id}/topology`), the concentric hop-based graph visualizes all upstream and downstream dependencies with true status/drift coloring and a highlighted root CI:
   * Which server hosts which database?
   * Which application depends on this network switch?
-* Ideal for assessing outage risk before performing maintenance.
+* The right inspector shows the complete cascade impact scope (*Blast Radius*) broken down by **Impacted Business Services**, **Impacted Applications & Databases**, and **Impacted Infrastructure**.
+* In the **Drift Cockpit** (`/cmdb/drifts`), deviations can be filtered by status (*Open*, *Resolved*, *All*) and CI, annotated with optional notes, and resolved via *Acknowledge*, *Accept as Target*, or *Revert*.
 
 ### 8.4 Mobile Inventory Scan via QR Code
 1. Scan the QR code on the device label using your smartphone or tablet.
@@ -812,17 +814,18 @@ Users assigned the `revisor` role are governed by strict controls:
 * Operational agent actions (such as changing status on other users' tickets, assignments, change implementations, or master data modifications) are hidden in the UI and blocked at the HTTP layer by [`RevisorReadOnlyMiddleware`](../../app/Middleware/RevisorReadOnlyMiddleware.php) with `HTTP 403 Forbidden`.
 
 ### 9.2 Searching & Filtering the Tamper-Proof Audit Log
-Under **Audit Log** (`/audit`, `AuditLogController`):
-* Complete, tamper-proof record of all actions performed in the system.
+Under **Auditor Review Cockpit** (`/revisor`) and **Audit Log** (`/audit`, `AuditLogController`):
+* Live compliance KPIs (total & filtered count, last 24 hours activity, active actors in the last 30 days, oldest record) and full pagination.
 * Filterable by:
-  * **User:** Who performed the action?
-  * **Action:** e.g., `status_change`, `assignment`, `approval_granted`, `permission_changed`.
-  * **Entity & ID:** e.g., Ticket `#42`, CI `SRV-01`.
+  * **Full-Text Search:** Search across actors, entities, actions, and old/new payloads.
+  * **User (Actor):** Who performed the action?
+  * **Action:** e.g., `status_changed`, `assigned`, `approval_granted`, `permission_changed`.
+  * **Entity & Object ID:** e.g., Ticket `#42`, CI `#9` — with clickable drilldown links straight into the audited object.
   * **Time Range:** From / To date.
-* **Detail Comparison:** Clicking any entry shows exact before (`old_values`) and after (`new_values`) values. Passwords and cryptographic keys are automatically redacted (`[CHANGED]`).
+* **Detail Comparison & Ticket Audit Trail:** Pretty-printed JSON diffs of before (`old_values`) and after (`new_values`) values; passwords and cryptographic keys are automatically redacted (`[CHANGED]`). Ticket detail pages (`/tickets/{id}`) also display the object-scoped audit trail directly for auditors.
 
 ### 9.3 Exporting Audit Reports
-Audit Logs and ticket lists can be exported as CSV or PDF reports for external auditors or BSI compliance audits.
+Filtered audit evidence can be exported directly from `/revisor` (`/revisor/export`) or `/audit` (`/audit/export`) — independently of the Reporting module — as formula-safe CSV (honoring `audit.view_ip`) or printed to PDF. IRM recertification campaigns likewise provide a direct CSV evidence export (`/irm/certification/{id}/export`).
 
 ---
 

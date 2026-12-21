@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Controllers\Irm;
 
+use App\Core\CsvSafetyHelper;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
@@ -109,6 +110,10 @@ final readonly class CertificationController
         $canReviewCampaign = !$isRevisor
             && $reviewerAuth['authorized']
             && $campaign->status === \App\Enums\IrmCampaignStatus::ACTIVE;
+        $canExportCsv = $roleSlug === 'admin'
+            || $isRevisor
+            || Session::hasPermission('irm.reports.export')
+            || Session::hasPermission('irm.audit.view');
 
         View::render('irm/certification_show', [
             'campaign'           => $campaign,
@@ -116,11 +121,158 @@ final readonly class CertificationController
             'currentUserId'      => $currentUserId,
             'canReviewCampaign'  => $canReviewCampaign,
             'isOverrideReviewer' => $reviewerAuth['is_override'],
+            'canExportCsv'       => $canExportCsv,
             'pageTitle'          => Translator::trans('irm.page_titles.certification_show', [
                 'name' => $campaign->name,
                 'ci'   => (string) ($campaign->ciName ?? ''),
             ]),
         ]);
+    }
+
+    /**
+     * Revisionssicherer CSV-Export einer IRM-Rezertifizierungskampagne (F-094).
+     */
+    public function exportCsv(Request $request, string $id): void
+    {
+        $campaignId = (int) $id;
+        $campaign = $this->irmRepository->findCampaignById($campaignId);
+        if ($campaign === null) {
+            Response::abort($request, 404, Translator::trans('irm.messages.campaign_not_found', ['id' => $campaignId]));
+            return;
+        }
+
+        $currentUserId = (int) Session::get('user_id', 0);
+        $roleSlug = (string) Session::get('role_slug', 'requester');
+        $isRevisor = Session::isReadOnlyRevisor();
+        $canViewAny = $roleSlug === 'admin'
+            || $isRevisor
+            || Session::hasPermission('irm.audit.view')
+            || Session::hasPermission('irm.reports.export');
+        $reviewerAuth = $this->irmService->resolveCertificationReviewerAuthorization($campaign, $currentUserId);
+
+        if ($currentUserId <= 0 || (!$canViewAny && !$reviewerAuth['authorized'])) {
+            Response::abort($request, 403, Translator::trans('irm.messages.campaign_forbidden'));
+            return;
+        }
+
+        $items = $this->irmRepository->findCertificationItems($campaignId);
+        $filename = 'irm_certification_' . $campaign->id . '_' . gmdate('Y-m-d') . '.csv';
+
+        header('Content-Type: text/csv; charset=UTF-8');
+        header('Content-Disposition: attachment; filename="' . $filename . '"');
+        header('X-Content-Type-Options: nosniff');
+        header('Content-Security-Policy: sandbox');
+        header('Cache-Control: no-store, no-cache, must-revalidate, private');
+
+        $out = fopen('php://output', 'wb');
+        if ($out === false) {
+            return;
+        }
+        fwrite($out, "\xEF\xBB\xBF");
+
+        fputcsv($out, CsvSafetyHelper::escapeRow([
+            Translator::trans('irm.certification_show.csv_col_campaign'),
+            Translator::trans('irm.certification_show.csv_col_ci'),
+            Translator::trans('irm.certification_show.col_employee_account'),
+            Translator::trans('irm.certification_show.csv_col_email'),
+            Translator::trans('irm.certification_show.col_target_entitlement'),
+            Translator::trans('irm.certification_show.csv_col_identifier'),
+            Translator::trans('irm.common.col_status'),
+            Translator::trans('irm.certification_show.col_decision'),
+            Translator::trans('irm.certification_show.csv_col_override'),
+            Translator::trans('irm.certification_show.csv_col_comment'),
+            Translator::trans('irm.certification_show.csv_col_decided_at'),
+        ]), ';', '"', '');
+
+        foreach ($items as $item) {
+            fputcsv($out, CsvSafetyHelper::escapeRow([
+                $campaign->name,
+                (string) ($campaign->ciName ?? ''),
+                (string) ($item->userName ?? $item->targetAccountName ?? $item->targetUserIdentifier ?? ''),
+                (string) ($item->userEmail ?? ''),
+                (string) ($item->entitlementName ?? $item->targetEntitlementIdentifier ?? ''),
+                (string) ($item->entitlementIdentifier ?? $item->targetEntitlementIdentifier ?? ''),
+                $item->deltaStatus->label(),
+                $item->decision->label(),
+                $item->isOverride ? '1' : '0',
+                (string) ($item->comment ?? ''),
+                $item->decidedAt !== null ? $item->decidedAt->format('Y-m-d H:i:s') . ' UTC' : '',
+            ]), ';', '"', '');
+        }
+
+        fclose($out);
+        exit;
+    }
+
+    /**
+     * Gebündelte Prüfung mehrerer ausstehender Rezertifizierungseinträge (F-094).
+     * Delegiert jeden einzelnen Eintrag an IrmService::decideCertificationItem() (inkl. 4AP-Selbstsperre & Audit-Log).
+     */
+    public function bulkDecide(Request $request, string $id): void
+    {
+        if (Session::isReadOnlyRevisor()) {
+            Response::abort($request, 403, Translator::trans('irm.messages.campaign_forbidden'));
+            return;
+        }
+
+        $campaignId = (int) $id;
+        $currentUserId = (int) Session::get('user_id', 0);
+        if ($currentUserId <= 0) {
+            Response::abort($request, 403, Translator::trans('irm.messages.missing_login'));
+            return;
+        }
+
+        $decisionRaw = trim((string) $request->input('decision', ''));
+        $decision = IrmDecision::tryFrom($decisionRaw);
+        if ($decision === null || !in_array($decision, [IrmDecision::CONFIRMED, IrmDecision::REVOKED], true)) {
+            Session::flash('error', Translator::trans('irm.messages.invalid_decision'));
+            Response::redirect('/irm/certification/' . $campaignId);
+            return;
+        }
+
+        $rawIds = $request->input('item_ids', []);
+        $itemIds = [];
+        if (is_array($rawIds)) {
+            $itemIds = array_values(array_unique(array_filter(array_map('intval', $rawIds), static fn(int $v): bool => $v > 0)));
+        }
+        if ($itemIds === []) {
+            Session::flash('error', Translator::trans('irm.messages.bulk_select_required'));
+            Response::redirect('/irm/certification/' . $campaignId);
+            return;
+        }
+
+        $commentRaw = trim((string) $request->input('comment', ''));
+        $comment = $commentRaw !== '' ? $commentRaw : null;
+
+        $processed = 0;
+        $skipped = 0;
+        foreach ($itemIds as $itemId) {
+            try {
+                $this->irmService->decideCertificationItem(new DecideCertificationItemDto(
+                    campaignId: $campaignId,
+                    itemId:     $itemId,
+                    reviewerId: $currentUserId,
+                    decision:   $decision,
+                    comment:    $comment,
+                    ipAddress:  $request->ip(),
+                    userAgent:  $request->userAgent(),
+                ));
+                $processed++;
+            } catch (Throwable) {
+                $skipped++;
+            }
+        }
+
+        if ($processed > 0) {
+            Session::flash('success', Translator::trans('irm.messages.bulk_decided', [
+                'processed' => $processed,
+                'skipped'   => $skipped,
+            ]));
+        } else {
+            Session::flash('error', Translator::trans('irm.messages.bulk_none_processed'));
+        }
+
+        Response::redirect('/irm/certification/' . $campaignId);
     }
 
     public function store(Request $request): void

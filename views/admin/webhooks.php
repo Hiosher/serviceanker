@@ -137,7 +137,25 @@ $activeTab = $queueFilter !== '' ? 'queue-tab' : 'sub-tab';
                                             </td>
                                             <td class="text-right">
                                                 <?php if ($canManage): ?>
+                                                    <?php
+                                                    $webhookEditPayload = json_encode([
+                                                        'id'                       => (int) $sub->id,
+                                                        'name'                     => $sub->name,
+                                                        'target_url'               => $sub->targetUrl,
+                                                        'payload_format'           => $sub->payloadFormat->value,
+                                                        'filter_service_center_id' => $sub->filterServiceCenterId !== null ? (string) $sub->filterServiceCenterId : '',
+                                                        'subscribed_events'        => $sub->subscribedEvents,
+                                                        'is_active'                => $sub->isActive,
+                                                        'has_secret'               => !empty($sub->secretToken),
+                                                    ], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP);
+                                                    ?>
                                                     <div class="action-group">
+                                                        <button type="button"
+                                                                class="btn btn-outline btn-sm"
+                                                                data-webhook-edit="true"
+                                                                data-webhook-payload="<?= e((string) $webhookEditPayload) ?>">
+                                                            <?= svg_icon('edit') ?> <?= _e('admin_settings.common.edit') ?>
+                                                        </button>
                                                         <form method="post" action="/admin/webhooks/<?= (int) $sub->id ?>/test" class="inline-form">
                                                             <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
                                                             <button type="submit" class="btn btn-outline btn-sm" title="<?= _e('admin_settings.webhooks.test_btn_title') ?>">
@@ -366,15 +384,20 @@ Headers: X-API-Key: &lt;TOKEN&gt; | Content-Type: application/json</pre>
     </div>
 
     <?php if ($canManage): ?>
-        <!-- Modal: Neuer Webhook -->
+        <!-- Modal: Webhook anlegen / bearbeiten (F-094) -->
         <div id="modal-create-webhook" class="app-modal-overlay" data-modal-overlay="true" role="dialog" aria-modal="true" aria-labelledby="createWebhookModalTitle">
             <div class="app-modal-dialog app-modal-dialog-lg">
                 <div class="flex-between mb-lg">
-                    <h3 id="createWebhookModalTitle" class="mt-0 mb-0"><?= _e('admin_settings.webhooks.modal_webhook_title') ?></h3>
+                    <h3 id="createWebhookModalTitle"
+                        class="mt-0 mb-0"
+                        data-title-create="<?= _e('admin_settings.webhooks.modal_webhook_title') ?>"
+                        data-title-edit="<?= _e('admin_settings.webhooks.modal_webhook_edit_title') ?>">
+                        <?= _e('admin_settings.webhooks.modal_webhook_title') ?>
+                    </h3>
                     <button type="button" class="btn btn-ghost btn-sm" data-modal-close="modal-create-webhook" aria-label="<?= _e('admin_settings.common.close') ?>"><?= svg_icon('x') ?></button>
                 </div>
 
-                <form method="post" action="/admin/webhooks" class="form-stack">
+                <form id="webhook-subscription-form" method="post" action="/admin/webhooks" class="form-stack">
                     <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
 
                     <div class="form-group mb-0">
@@ -410,7 +433,20 @@ Headers: X-API-Key: &lt;TOKEN&gt; | Content-Type: application/json</pre>
 
                     <div class="form-group mb-0">
                         <label for="secret_token"><?= _e('admin_settings.webhooks.secret_token_label') ?></label>
-                        <input type="text" id="secret_token" name="secret_token" class="form-control text-mono" placeholder="<?= _e('admin_settings.webhooks.secret_token_placeholder') ?>">
+                        <input type="text"
+                               id="secret_token"
+                               name="secret_token"
+                               class="form-control text-mono"
+                               data-placeholder-create="<?= _e('admin_settings.webhooks.secret_token_placeholder') ?>"
+                               data-placeholder-edit="<?= _e('admin_settings.webhooks.secret_token_edit_placeholder') ?>"
+                               placeholder="<?= _e('admin_settings.webhooks.secret_token_placeholder') ?>">
+                    </div>
+
+                    <div id="webhook-active-group" class="form-group mb-0 d-none">
+                        <label class="checkbox-label">
+                            <input type="checkbox" id="webhook_is_active" name="is_active" value="1" checked>
+                            <span><?= _e('admin_settings.common.active') ?></span>
+                        </label>
                     </div>
 
                     <div class="form-group mb-0">

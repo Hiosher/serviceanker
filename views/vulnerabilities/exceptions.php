@@ -82,7 +82,8 @@ $canReqException = $canReqException ?? false;
                                     <span class="badge badge-neutral"><?= _e('vulnerabilities.exceptions.badge_superseded_by', ['id' => $exc->supersededByExceptionId]) ?></span>
                                 <?php endif; ?>
                             </td>
-                            <td class="action-group">
+                            <td>
+                                <div class="action-group">
                                 <?php if ($canDecideException && $exc->status->value === 'pending' && $exc->requestedByUserId !== $currentUserId): ?>
                                     <form method="post" action="/vulnerabilities/exceptions/<?= (int) $exc->id ?>/decide" class="action-group">
                                         <?= \App\Core\Csrf::tokenField() ?>
@@ -110,6 +111,7 @@ $canReqException = $canReqException ?? false;
                                         <?= svg_icon('refresh') ?> <?= _e('vulnerabilities.exceptions.btn_renew') ?>
                                     </button>
                                 <?php endif; ?>
+                                </div>
                             </td>
                         </tr>
                     <?php endforeach; ?>

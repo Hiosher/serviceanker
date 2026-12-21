@@ -24,6 +24,10 @@ $canClose = !is_revisor() && (
     \App\Core\Session::hasPermission('major_incident.close')
     || (string) \App\Core\Session::get('role_slug', '') === 'admin'
 );
+$canCreateProblem = !is_revisor()
+    && is_module_enabled('problem_management')
+    && \App\Core\Session::hasPermission('problem.create');
+$hasCloseForm = $canClose && !$mi->isClosed();
 ?>
 <div class="page-toolbar no-print">
     <div class="page-toolbar-left">
@@ -31,7 +35,12 @@ $canClose = !is_revisor() && (
         <span class="badge <?= e($mi->currentStatus->badgeClass()) ?>"><?= e($mi->currentStatus->label()) ?></span>
     </div>
     <div class="page-toolbar-right action-group">
-        <button type="button" class="btn btn-primary btn-sm" data-print-page="true">
+        <?php if ($canCreateProblem): ?>
+            <a href="/problems/create?incident_id=<?= (int) $mi->ticketId ?>" class="btn btn-outline btn-sm">
+                <?= svg_icon('alert-octagon') ?> <?= _e('problems.major_incidents.pir.btn_create_followup_problem') ?>
+            </a>
+        <?php endif; ?>
+        <button type="button" class="btn <?= $hasCloseForm ? 'btn-secondary' : 'btn-primary' ?> btn-sm" data-print-page="true">
             <?= svg_icon('file-text') ?> <?= _e('problems.major_incidents.pir.btn_print') ?>
         </button>
     </div>
@@ -172,6 +181,29 @@ $canClose = !is_revisor() && (
             </div>
         <?php endif; ?>
     </div>
+
+    <!-- Executive Highlights (Angepinnte Meilensteine, F-094) -->
+    <?php if (!empty($pinned)): ?>
+    <div style="margin-bottom:2rem;">
+        <h3 class="pir-section-title">
+            <?= svg_icon('pin') ?> <?= _e('problems.major_incidents.pir.section_highlights', ['count' => count($pinned)]) ?>
+        </h3>
+        <div class="form-stack">
+            <?php foreach ($pinned as $pinEntry): ?>
+                <div class="pir-highlight-item">
+                    <div class="flex-between mb-xs">
+                        <div class="action-group">
+                            <span class="badge <?= e($pinEntry->eventType->badgeClass()) ?>"><?= e($pinEntry->eventType->label()) ?></span>
+                            <strong><?= e($pinEntry->userName ?? __('problems.common.system')) ?></strong>
+                        </div>
+                        <span class="text-mono text-muted small"><?= e(format_datetime($pinEntry->createdAt, true)) ?></span>
+                    </div>
+                    <div style="white-space:pre-wrap;line-height:1.45;"><?= e($pinEntry->message) ?></div>
+                </div>
+            <?php endforeach; ?>
+        </div>
+    </div>
+    <?php endif; ?>
 
     <!-- Chronologischer Krisen-Zeitstrahl -->
     <div style="margin-bottom:1rem;">

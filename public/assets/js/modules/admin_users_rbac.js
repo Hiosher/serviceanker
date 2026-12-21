@@ -111,7 +111,7 @@ function restoreDetailsState(storageKey, selector) {
     }
 }
 
-function setupCollapsibleMatrix({ formEl, storageKey, searchInputId, clearBtnId }) {
+function setupCollapsibleMatrix({ formEl, storageKey, searchInputId, clearBtnId, statusFilterId = null }) {
     const moduleSelector = 'details.adm-rbac-module-card';
     let isFiltering = false;
 
@@ -145,10 +145,12 @@ function setupCollapsibleMatrix({ formEl, storageKey, searchInputId, clearBtnId 
 
     const searchInput = document.getElementById(searchInputId);
     const clearBtn = document.getElementById(clearBtnId);
+    const statusFilter = statusFilterId ? document.getElementById(statusFilterId) : null;
 
     function applyFilter() {
         const q = (searchInput ? searchInput.value : '').trim().toLowerCase();
-        isFiltering = q !== '';
+        const statusVal = statusFilter ? statusFilter.value : 'all';
+        isFiltering = q !== '' || statusVal !== 'all';
 
         if (clearBtn) {
             clearBtn.classList.toggle('d-none', !isFiltering);
@@ -161,8 +163,25 @@ function setupCollapsibleMatrix({ formEl, storageKey, searchInputId, clearBtnId 
             items.forEach((item) => {
                 const slug = (item.querySelector('.adm-rbac-perm-slug')?.textContent || '').toLowerCase();
                 const desc = (item.querySelector('.adm-rbac-perm-desc')?.textContent || '').toLowerCase();
-                const matches = q === '' || slug.includes(q) || desc.includes(q);
+                const matchesText = q === '' || slug.includes(q) || desc.includes(q);
 
+                let matchesStatus = true;
+                if (statusVal !== 'all') {
+                    const cb = item.querySelector('.adm-rbac-perm-check');
+                    const isLocked = item.querySelector('input[data-perm-locked]') !== null;
+                    const isActive = isLocked || (cb instanceof HTMLInputElement && cb.checked);
+                    if (statusVal === 'active') {
+                        matchesStatus = isActive;
+                    } else if (statusVal === 'inactive') {
+                        matchesStatus = !isActive;
+                    } else if (statusVal === 'dual_control') {
+                        matchesStatus = item.getAttribute('data-perm-dc') === '1';
+                    } else if (statusVal === 'pending') {
+                        matchesStatus = item.getAttribute('data-perm-pending') === '1';
+                    }
+                }
+
+                const matches = matchesText && matchesStatus;
                 item.classList.toggle('d-none', !matches);
                 if (matches) {
                     hasMatch = true;
@@ -188,15 +207,26 @@ function setupCollapsibleMatrix({ formEl, storageKey, searchInputId, clearBtnId 
         searchInput.addEventListener('input', applyFilter);
     }
 
+    if (statusFilter) {
+        statusFilter.addEventListener('change', applyFilter);
+    }
+
     if (clearBtn) {
         clearBtn.addEventListener('click', () => {
             if (searchInput) {
                 searchInput.value = '';
-                applyFilter();
+            }
+            if (statusFilter) {
+                statusFilter.value = 'all';
+            }
+            applyFilter();
+            if (searchInput) {
                 searchInput.focus();
             }
         });
     }
+
+    return { applyFilter };
 }
 
 function initRolePermissionsMatrix() {
@@ -205,12 +235,28 @@ function initRolePermissionsMatrix() {
         return;
     }
 
-    setupCollapsibleMatrix({
+    const matrixCtrl = setupCollapsibleMatrix({
         formEl,
         storageKey: PERM_STORAGE_KEY,
         searchInputId: 'perm-search-input',
         clearBtnId: 'btn-clear-search',
+        statusFilterId: 'perm-status-filter',
     });
+
+    function updateOverallCount() {
+        const totalEl = document.getElementById('role-perm-total-active');
+        if (!totalEl) {
+            return;
+        }
+        let total = 0;
+        formEl.querySelectorAll('input[data-perm-module]').forEach((cb) => {
+            if (cb instanceof HTMLInputElement && cb.checked) {
+                total++;
+            }
+        });
+        total += formEl.querySelectorAll('input[data-perm-locked]').length;
+        totalEl.textContent = String(total);
+    }
 
     function updateModuleCount(moduleName) {
         const checkboxes = formEl.querySelectorAll(`input[data-perm-module="${CSS.escape(moduleName)}"]`);
@@ -218,6 +264,10 @@ function initRolePermissionsMatrix() {
         checkboxes.forEach((cb) => {
             if (cb.checked) {
                 count++;
+            }
+            const item = cb.closest('.adm-rbac-perm-item');
+            if (item) {
+                item.setAttribute('data-perm-active', cb.checked ? '1' : '0');
             }
         });
         const lockedInputs = formEl.querySelectorAll(`input[data-perm-locked="${CSS.escape(moduleName)}"]`);
@@ -233,6 +283,8 @@ function initRolePermissionsMatrix() {
             badgeEl.classList.toggle('badge-primary', count > 0);
             badgeEl.classList.toggle('badge-neutral', count === 0);
         }
+
+        updateOverallCount();
     }
 
     formEl.addEventListener('click', (event) => {
@@ -255,6 +307,7 @@ function initRolePermissionsMatrix() {
             }
         });
         updateModuleCount(moduleName);
+        matrixCtrl.applyFilter();
     });
 
     formEl.addEventListener('change', (event) => {

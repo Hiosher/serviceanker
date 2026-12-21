@@ -334,7 +334,8 @@ return [
         'sub_access_review'  => 'Access Review',
         'sub_deadline'       => 'Deadline: {date}',
         'badge_recert'       => 'Recertification',
-        'sub_monitored_svc'  => 'Monitored IT Service',
+        'sub_monitored_svc'       => 'Monitored IT Service',
+        'sub_advisory_severity'   => 'Security Advisory | {severity}',
 
         'proc_status_draft'      => 'Draft',
         'proc_status_submitted'  => 'Submitted',

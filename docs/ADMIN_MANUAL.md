@@ -455,8 +455,8 @@ Jeder Rolle können unter `/admin/roles/{id}/permissions` detaillierte Berechtig
 
 Die Berechtigungsmatrix ist für optimale Übersichtlichkeit in ein- und ausklappbare Funktionsbereiche (`<details class="card-collapsible">`) unterteilt:
 * **Bereiche ein-/ausklappen:** Über globale Schaltflächen (*„Alle aufklappen“* / *„Alle einklappen“*) oder Klick auf die jeweilige Bereichs-Kopfzeile können Abschnitte kompakt zusammengefasst werden. Der Status wird lokal im Browser gespeichert (`localStorage`).
-* **Aktivitäts-Zähler:** Jeder Bereich zeigt bereits im eingeklappten Zustand an, wie viele Berechtigungen darin aktiv zugewiesen sind (z. B. *„5 / 5 aktiv“*).
-* **Live-Filterung:** Ein Suchfeld ermöglicht das direkte Filtern von Berechtigungs-Schlüsseln und Beschreibungen bei automatischer Öffnung relevanter Bereiche.
+* **Aktivitäts-Zähler & Sticky-Speicherleiste:** Jeder Bereich zeigt bereits im eingeklappten Zustand an, wie viele Berechtigungen tatsächlich aktiv zugewiesen sind (ausstehende 4-Augen-Anträge werden separat als *„Ausstehend (4AP)“* markiert und nicht fälschlich angehakt). Eine mitscrollende Speicherleiste am unteren Bildschirmrand zeigt die Live-Gesamtzahl aktiver Berechtigungen und ermöglicht das direkte Speichern ohne Zurückscrollen.
+* **Live- & Status-Filterung:** Neben dem Suchfeld für Schlüssel und Beschreibungen filtert ein Status-Dropdown gezielt nach *Alle*, *Nur aktive*, *Nur inaktive*, *4-Augen-geschützt* oder *Ausstehende 4AP* bei automatischer Öffnung relevanter Bereiche. Offene 4-Augen-Freigabeanträge werden Administratoren zudem direkt als Zähler-Badge am Sidebar-Menüpunkt **Rollen & Berechtigungen** angezeigt.
 
 > **Detaillierte Berechtigungs- & Rollenreferenz (`docs/PERMISSIONS.md`):**  
 > Eine vollständige Beschreibung aller **133 aktiven Berechtigungen** in 22 Funktionsmodulen, deren exakter technischer und fachlicher Zweck sowie die Gesamt-Matrix über alle Systemrollen hinweg findest du im Referenzdokument [`docs/PERMISSIONS.md`](PERMISSIONS.md) (auch direkt im Dokumentations-Explorer unter `/documentation/admin?doc=PERMISSIONS.md` abrufbar).
@@ -1087,7 +1087,7 @@ Unter **Administration → Webhooks → Monitoring-Tokens** (`/admin/webhooks`):
 * Das System erzeugt daraus automatisch einen Incident im zuständigen Service-Center.
 
 ### 16.2 Outbound Webhooks, Retry-Queue & SSRF-Schutz
-* Unter `/admin/webhooks` registrierst du ausgehende Webhooks für Events (z. B. `ticket.created`, `change.approved`).
+* Unter `/admin/webhooks` registrierst und bearbeitest du ausgehende Webhooks (über die Schaltfläche **„Bearbeiten“** im geteilten Erstellungs-/Bearbeitungsdialog) für Events (z. B. `ticket.created`, `change.approved`). Ein leer belassenes Secret-Feld behält dabei den bestehenden HMAC-Schlüssel bei.
 * **SSRF-Schutz, Proxy- & Sitzungshärtung:** Das System blockiert ausgehende Ziel-URLs auf private IP-Netze (`127.0.0.0/8`, `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`), Redirects, eingebettete URL-Zugangsdaten sowie Cloud-Metadaten-Endpunkte (`169.254.169.254`). Für interne On-Premise-Endpunkte können gezielte IPs, CIDR-Subnetze oder Hostnamen über `PRIVATE_NETWORK_ALLOWLIST` (bzw. `ALLOW_PRIVATE_NETWORK_URLS=true`) in der `.env` freigeschaltet werden; Reverse-Proxy-Header (`X-Forwarded-Proto` und `X-Forwarded-For`) werden ausschließlich für `TRUSTED_PROXIES` akzeptiert, erlaubte Redirect-Hosts lassen sich über `TRUSTED_HOSTS` einschränken, und serverseitige Sitzungsfristen werden über `SESSION_IDLE_TIMEOUT` (Standard: 3600 s) sowie `SESSION_ABSOLUTE_TIMEOUT` (Standard: 43200 s) gesteuert. API-Schlüssel für Discovery- und Monitoring-Endpunkte werden aus Sicherheitsgründen ausschließlich über HTTP-Header (`Authorization: Bearer` oder `X-API-Key`) angenommen. Externe Cloud-Sprachmodelle sind für vertrauliche Service-Center standardmäßig gesperrt (nur lokaler On-Premise-Betrieb mit Ollama zulässig).
 * **Retry-Queue:** Schlägt ein Webhook-Aufruf fehl, wird er mit Exponential Backoff bis zu 5-mal wiederholt (`cron_webhook_queue.php`).
 
@@ -1129,10 +1129,11 @@ docker compose exec app rm storage/locks/cron_*.lock
 ```
 
 ### 17.3 Audit-Trail & Revisions-Inspektion
-Unter **Änderungsprotokoll / Audit-Log** (`/audit`, `AuditLogController`):
-* Lückenlose, chronologische Dokumentation aller Aktionen.
-* Filterbar nach Benutzer, Aktionstyp, Entität und Zeitraum.
-* Revisionsprüfer (Rolle `revisor`) haben unbeschränkten Lesezugriff, können Daten jedoch weder verändern noch löschen.
+Unter **Revisor-Prüfcockpit** (`/revisor`) sowie **Änderungsprotokoll / Audit-Log** (`/audit`, `AuditLogController`):
+* Lückenlose, chronologische Dokumentation aller Aktionen mit realen Prüfcockpit-Kennzahlen, Paginierung und formatierten JSON-Diffs.
+* Filterbar nach Volltext, Akteur, Aktionstyp, Entität, Objekt-ID (inkl. direktem Drilldown-Link ins jeweilige Objekt) und Datumszeitraum.
+* Gefilterter CSV-Nachweis-Export (`/revisor/export` bzw. `/audit/export`) steht unabhängig vom Reporting-Modul bereit (inkl. CSV-Formula-Injection-Schutz und `audit.view_ip`-Prüfung).
+* Revisionsprüfer (Rolle `revisor`) haben unbeschränkten Lesezugriff (inkl. objektbezogenem Audit-Trail in Ticket-Details), können Daten jedoch weder verändern noch löschen.
 
 ### 17.4 Notfall-Routinen, Backup & Restore
 * **Datenbank-Backup erstellen (ohne Klartext-Passwort in Prozess-/Shell-Argumenten):**

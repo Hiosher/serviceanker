@@ -8,6 +8,8 @@ use App\DTOs\ResolveCiDriftDto;
 use App\Enums\CiBaselineStatus;
 use App\Enums\CiDriftStatus;
 use App\Enums\CiDriftType;
+use App\Enums\CiStatus;
+use App\Enums\CiType;
 use App\Exceptions\ValidationException;
 use App\Repositories\AuditLogRepository;
 use App\Repositories\CiBaselineRepository;
@@ -203,8 +205,18 @@ class CiDriftDetectionService
             return;
         }
 
-        // Standardfelder wie location, ip_address, asset_tag
+        // Standardfelder wie location, ip_address, asset_tag sowie validierte Enum-Spalten (status, type)
         $allowedColumns = ['name', 'location', 'ip_address', 'asset_tag', 'barcode_data'];
+        if ($fieldName === 'status' && CiStatus::tryFrom($expectedValue) !== null) {
+            $stmt = $this->pdo->prepare("UPDATE `configuration_items` SET `status` = :val, updated_at = NOW() WHERE id = :id");
+            $stmt->execute(['val' => $expectedValue, 'id' => $ciId]);
+            return;
+        }
+        if ($fieldName === 'type' && CiType::tryFrom($expectedValue) !== null) {
+            $stmt = $this->pdo->prepare("UPDATE `configuration_items` SET `type` = :val, updated_at = NOW() WHERE id = :id");
+            $stmt->execute(['val' => $expectedValue, 'id' => $ciId]);
+            return;
+        }
         if (in_array($fieldName, $allowedColumns, true)) {
             $stmt = $this->pdo->prepare("UPDATE `configuration_items` SET `{$fieldName}` = :val, updated_at = NOW() WHERE id = :id");
             $stmt->execute(['val' => $expectedValue, 'id' => $ciId]);
@@ -239,6 +251,17 @@ class CiDriftDetectionService
     public function getOpenDrifts(?int $ciId = null): array
     {
         return $this->driftRepository->findAll(status: null, ciId: $ciId);
+    }
+
+    /**
+     * Liefert Drifts nach Status-Gruppe (`open` | `resolved` | `all`) und optionalem CI (F-094).
+     *
+     * @return list<\App\Models\CiDrift>
+     */
+    public function getDrifts(?int $ciId = null, string $statusGroup = 'open'): array
+    {
+        $normalized = in_array($statusGroup, ['open', 'resolved', 'all'], true) ? $statusGroup : 'open';
+        return $this->driftRepository->findByStatusGroup($normalized, $ciId);
     }
 
     public function getOpenDriftCount(): int

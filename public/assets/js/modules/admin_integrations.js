@@ -646,6 +646,90 @@ function initWebhooksAdmin() {
         const hashId = window.location.hash.slice(1);
         activateTab(hashId);
     }
+
+    // Webhook-Bearbeiten-Modal (F-094): wiederverwendet dasselbe Modal für Anlegen und Bearbeiten
+    const modal = document.getElementById('modal-create-webhook');
+    const form = document.getElementById('webhook-subscription-form');
+    const titleEl = document.getElementById('createWebhookModalTitle');
+    const nameInput = document.getElementById('sub_name');
+    const urlInput = document.getElementById('sub_url');
+    const formatSelect = document.getElementById('payload_format');
+    const centerSelect = document.getElementById('filter_center');
+    const secretInput = document.getElementById('secret_token');
+    const activeGroup = document.getElementById('webhook-active-group');
+    const activeCheckbox = document.getElementById('webhook_is_active');
+
+    function resetWebhookFormForCreate() {
+        if (!form) return;
+        form.action = '/admin/webhooks';
+        if (titleEl && titleEl.dataset.titleCreate) {
+            titleEl.textContent = titleEl.dataset.titleCreate;
+        }
+        if (nameInput) nameInput.value = '';
+        if (urlInput) urlInput.value = '';
+        if (formatSelect) formatSelect.value = 'generic_json';
+        if (centerSelect) centerSelect.value = '';
+        if (secretInput) {
+            secretInput.value = '';
+            if (secretInput.dataset.placeholderCreate) {
+                secretInput.placeholder = secretInput.dataset.placeholderCreate;
+            }
+        }
+        if (activeGroup) activeGroup.classList.add('d-none');
+        if (activeCheckbox) activeCheckbox.checked = true;
+        const defaults = new Set(['ticket.created', 'ticket.status_changed', 'sla.breached']);
+        form.querySelectorAll('input[name="subscribed_events[]"]').forEach((cb) => {
+            if (cb instanceof HTMLInputElement) {
+                cb.checked = defaults.has(cb.value);
+            }
+        });
+    }
+
+    root.querySelectorAll('[data-modal-open="modal-create-webhook"]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            resetWebhookFormForCreate();
+        });
+    });
+
+    root.querySelectorAll('[data-webhook-edit]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            if (!modal || !form) return;
+            let data = null;
+            try {
+                data = JSON.parse(btn.getAttribute('data-webhook-payload') || '{}');
+            } catch {
+                return;
+            }
+            if (!data || !data.id) return;
+
+            form.action = '/admin/webhooks/' + encodeURIComponent(String(data.id));
+            if (titleEl && titleEl.dataset.titleEdit) {
+                titleEl.textContent = titleEl.dataset.titleEdit;
+            }
+            if (nameInput) nameInput.value = data.name || '';
+            if (urlInput) urlInput.value = data.target_url || '';
+            if (formatSelect && data.payload_format) formatSelect.value = data.payload_format;
+            if (centerSelect) centerSelect.value = data.filter_service_center_id || '';
+            if (secretInput) {
+                secretInput.value = '';
+                if (secretInput.dataset.placeholderEdit) {
+                    secretInput.placeholder = secretInput.dataset.placeholderEdit;
+                }
+            }
+            if (activeGroup) activeGroup.classList.remove('d-none');
+            if (activeCheckbox) activeCheckbox.checked = Boolean(data.is_active);
+
+            const selectedEvents = new Set(Array.isArray(data.subscribed_events) ? data.subscribed_events : []);
+            form.querySelectorAll('input[name="subscribed_events[]"]').forEach((cb) => {
+                if (cb instanceof HTMLInputElement) {
+                    cb.checked = selectedEvents.has(cb.value);
+                }
+            });
+
+            modal.classList.add('is-open');
+            if (nameInput) nameInput.focus();
+        });
+    });
 }
 
 export function initAdminIntegrations() {

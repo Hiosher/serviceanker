@@ -113,35 +113,34 @@ class TicketRepository
     }
 
     /**
-     * @return list<Ticket>
+     * Erzeugt gemeinsame WHERE-Bedingungen und PDO-Parameter für Listen- und Zählabfragen (F-094).
+     * Gibt `null` zurück, wenn `onlyTicketIds` explizit leer ist (garantiert 0 Treffer).
+     *
+     * @return array{where: string, params: array<string, mixed>, needsUserReadsJoin: bool}|null
      */
-    public function findByFilter(TicketFilterDto $filter): array
+    private function buildFilterWhereClause(TicketFilterDto $filter): ?array
     {
         // F-071: Verwaiste Legacy-Einträge (z. B. type = 'change') vor/ohne Bereinigungsmigration 070 ausschließen
-        $sql = $this->baseTicketSelectSql($filter->viewerUserId)
-            . " WHERE t.`type` IN (" . $this->validTicketTypesSql() . ")";
+        $where = "t.`type` IN (" . $this->validTicketTypesSql() . ")";
         $params = [];
-
-        if ($filter->viewerUserId !== null) {
-            $params[':viewer_user_id'] = $filter->viewerUserId;
-        }
+        $needsUserReadsJoin = false;
 
         if ($filter->type !== null) {
-            $sql .= " AND t.`type` = :type";
+            $where .= " AND t.`type` = :type";
             $params[':type'] = $filter->type->value;
         }
 
         if ($filter->status !== null) {
-            $sql .= " AND t.`status` = :status";
+            $where .= " AND t.`status` = :status";
             $params[':status'] = $filter->status->value;
         } elseif ($filter->statusGroup === 'open') {
-            $sql .= " AND t.`status` NOT IN ('resolved', 'closed')";
+            $where .= " AND t.`status` NOT IN ('resolved', 'closed')";
         } elseif ($filter->statusGroup === 'pending') {
-            $sql .= " AND t.`status` IN ('pending_customer', 'pending_vendor')";
+            $where .= " AND t.`status` IN ('pending_customer', 'pending_vendor')";
         }
 
         if ($filter->priority !== null) {
-            $sql .= " AND t.`priority` = :priority";
+            $where .= " AND t.`priority` = :priority";
             $params[':priority'] = $filter->priority->value;
         }
 
@@ -150,7 +149,7 @@ class TicketRepository
         if ($filter->onlyTicketIds !== null) {
             $onlyIds = array_values(array_unique(array_filter(array_map('intval', $filter->onlyTicketIds), static fn(int $id): bool => $id > 0)));
             if ($onlyIds === []) {
-                return [];
+                return null;
             }
             $onlyPlaceholders = [];
             foreach ($onlyIds as $idx => $tid) {
@@ -158,10 +157,10 @@ class TicketRepository
                 $onlyPlaceholders[] = $key;
                 $params[$key] = $tid;
             }
-            $sql .= " AND t.`id` IN (" . implode(', ', $onlyPlaceholders) . ")";
+            $where .= " AND t.`id` IN (" . implode(', ', $onlyPlaceholders) . ")";
 
             if ($filter->serviceCenterId !== null) {
-                $sql .= " AND t.`service_center_id` = :service_center_id";
+                $where .= " AND t.`service_center_id` = :service_center_id";
                 $params[':service_center_id'] = $filter->serviceCenterId;
             }
         } else {
@@ -173,9 +172,9 @@ class TicketRepository
                         $extraPlaceholders[] = $key;
                         $params[$key] = $tid;
                     }
-                    $sql .= " AND (t.`requester_id` = :requester_id OR t.`id` IN (" . implode(', ', $extraPlaceholders) . "))";
+                    $where .= " AND (t.`requester_id` = :requester_id OR t.`id` IN (" . implode(', ', $extraPlaceholders) . "))";
                 } else {
-                    $sql .= " AND t.`requester_id` = :requester_id";
+                    $where .= " AND t.`requester_id` = :requester_id";
                 }
                 $params[':requester_id'] = $filter->requesterId;
             }
@@ -183,10 +182,10 @@ class TicketRepository
             // Strikte Schnittmenge: ein manuelles center_id darf allowedServiceCenterIds niemals umgehen (Security-Invariante)
             if ($filter->allowedServiceCenterIds !== null) {
                 if ($filter->allowedServiceCenterIds === [] && $extraVisibleIds === []) {
-                    $sql .= " AND 1 = 0";
+                    $where .= " AND 1 = 0";
                 } elseif ($filter->serviceCenterId !== null) {
                     if (in_array($filter->serviceCenterId, $filter->allowedServiceCenterIds, true)) {
-                        $sql .= " AND t.`service_center_id` = :service_center_id";
+                        $where .= " AND t.`service_center_id` = :service_center_id";
                         $params[':service_center_id'] = $filter->serviceCenterId;
                     } elseif ($extraVisibleIds !== []) {
                         $extraPlaceholders = [];
@@ -195,10 +194,10 @@ class TicketRepository
                             $extraPlaceholders[] = $key;
                             $params[$key] = $tid;
                         }
-                        $sql .= " AND t.`service_center_id` = :service_center_id AND t.`id` IN (" . implode(', ', $extraPlaceholders) . ")";
+                        $where .= " AND t.`service_center_id` = :service_center_id AND t.`id` IN (" . implode(', ', $extraPlaceholders) . ")";
                         $params[':service_center_id'] = $filter->serviceCenterId;
                     } else {
-                        $sql .= " AND 1 = 0";
+                        $where .= " AND 1 = 0";
                     }
                 } else {
                     $visibilityParts = [];
@@ -220,25 +219,25 @@ class TicketRepository
                         }
                         $visibilityParts[] = "t.`id` IN (" . implode(', ', $extraPlaceholders) . ")";
                     }
-                    $sql .= " AND (" . implode(' OR ', $visibilityParts) . ")";
+                    $where .= " AND (" . implode(' OR ', $visibilityParts) . ")";
                 }
             } elseif ($filter->serviceCenterId !== null) {
-                $sql .= " AND t.`service_center_id` = :service_center_id";
+                $where .= " AND t.`service_center_id` = :service_center_id";
                 $params[':service_center_id'] = $filter->serviceCenterId;
             }
         }
 
         if ($filter->onlyUnassigned) {
-            $sql .= " AND t.`assigned_agent_id` IS NULL";
+            $where .= " AND t.`assigned_agent_id` IS NULL";
         } elseif ($filter->assignedAgentId !== null) {
-            $sql .= " AND t.`assigned_agent_id` = :assigned_agent_id";
+            $where .= " AND t.`assigned_agent_id` = :assigned_agent_id";
             $params[':assigned_agent_id'] = $filter->assignedAgentId;
         }
 
         if ($filter->searchQuery !== null && trim($filter->searchQuery) !== '') {
-            $escaped = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], trim($filter->searchQuery));
+            $escaped = str_replace(['!', '%', '_'], ['!!', '!%', '!_'], trim($filter->searchQuery));
             $q = '%' . $escaped . '%';
-            $sql .= " AND (t.`ticket_number` LIKE :q1 OR t.`title` LIKE :q2 OR t.`description` LIKE :q3)";
+            $where .= " AND (t.`ticket_number` LIKE :q1 ESCAPE '!' OR t.`title` LIKE :q2 ESCAPE '!' OR t.`description` LIKE :q3 ESCAPE '!')";
             $params[':q1'] = $q;
             $params[':q2'] = $q;
             $params[':q3'] = $q;
@@ -247,21 +246,69 @@ class TicketRepository
         if ($filter->activityFilter === 'needs_attention') {
             if ($filter->isRequesterPerspective) {
                 // Melder-Perspektive (F-093): Aktion erforderlich bedeutet Support wartet auf Rückmeldung des Melders
-                $sql .= " AND t.`status` = 'pending_customer'";
+                $where .= " AND t.`status` = 'pending_customer'";
             } elseif ($filter->viewerUserId !== null) {
-                $sql .= " AND (t.`last_activity_is_requester` = 1 OR tur.`last_read_at` IS NULL OR t.`updated_at` > tur.`last_read_at`)";
+                $needsUserReadsJoin = true;
+                $where .= " AND (t.`last_activity_is_requester` = 1 OR tur.`last_read_at` IS NULL OR t.`updated_at` > tur.`last_read_at`)";
             } else {
-                $sql .= " AND t.`last_activity_is_requester` = 1";
+                $where .= " AND t.`last_activity_is_requester` = 1";
             }
         } elseif ($filter->activityFilter === 'waiting_on_others') {
             if ($filter->isRequesterPerspective) {
                 // Melder-Perspektive (F-093): Warten auf Support/Dritte
-                $sql .= " AND t.`status` IN ('new', 'assigned', 'in_progress', 'pending_vendor')";
+                $where .= " AND t.`status` IN ('new', 'assigned', 'in_progress', 'pending_vendor')";
             } else {
-                $sql .= " AND t.`status` IN ('pending_customer', 'pending_vendor') AND t.`last_activity_is_requester` = 0";
+                $where .= " AND t.`status` IN ('pending_customer', 'pending_vendor') AND t.`last_activity_is_requester` = 0";
             }
         } elseif ($filter->activityFilter === 'unread' && $filter->viewerUserId !== null) {
-            $sql .= " AND (tur.`last_read_at` IS NULL OR t.`updated_at` > tur.`last_read_at`)";
+            $needsUserReadsJoin = true;
+            $where .= " AND (tur.`last_read_at` IS NULL OR t.`updated_at` > tur.`last_read_at`)";
+        }
+
+        return [
+            'where'              => $where,
+            'params'             => $params,
+            'needsUserReadsJoin' => $needsUserReadsJoin,
+        ];
+    }
+
+    public function countByFilter(TicketFilterDto $filter): int
+    {
+        $built = $this->buildFilterWhereClause($filter);
+        if ($built === null) {
+            return 0;
+        }
+
+        $params = $built['params'];
+        $turJoin = '';
+        if ($built['needsUserReadsJoin'] && $filter->viewerUserId !== null) {
+            $turJoin = " LEFT JOIN `ticket_user_reads` tur ON tur.`ticket_id` = t.`id` AND tur.`user_id` = :viewer_user_id";
+            $params[':viewer_user_id'] = $filter->viewerUserId;
+        }
+
+        $sql = "SELECT COUNT(*) FROM `tickets` t{$turJoin} WHERE " . $built['where'];
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->execute($params);
+
+        return (int) $stmt->fetchColumn();
+    }
+
+    /**
+     * @return list<Ticket>
+     */
+    public function findByFilter(TicketFilterDto $filter): array
+    {
+        $built = $this->buildFilterWhereClause($filter);
+        if ($built === null) {
+            return [];
+        }
+
+        $sql = $this->baseTicketSelectSql($filter->viewerUserId)
+            . " WHERE " . $built['where'];
+        $params = $built['params'];
+
+        if ($filter->viewerUserId !== null) {
+            $params[':viewer_user_id'] = $filter->viewerUserId;
         }
 
         $limit = max(1, min(500, $filter->limit));

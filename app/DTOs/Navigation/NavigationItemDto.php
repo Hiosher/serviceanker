@@ -12,5 +12,6 @@ final readonly class NavigationItemDto
         public string $label,
         public string $href,
         public bool $isActive = false,
+        public ?int $badgeCount = null,
     ) {}
 }

@@ -14,5 +14,6 @@ final readonly class NavigationContextDto
         public string $roleSlug,
         public int $userId,
         public bool $isReadOnlyRevisor = false,
+        public int $pendingDualControlCount = 0,
     ) {}
 }

@@ -39,7 +39,7 @@ $canCommentFinding = !is_revisor();
 <div class="page-toolbar" id="vulnerability-finding-root">
     <div class="page-toolbar-left action-group">
         <a href="/vulnerabilities" class="btn btn-outline btn-sm"><?= svg_icon('arrow-left') ?> <?= _e('vulnerabilities.common.back_cockpit') ?></a>
-        <span class="badge <?= e($finding->effectiveRisk->badgeClass()) ?>"><?= e($finding->effectiveRisk->label()) ?> (<?= e(number_format($finding->riskScore, 1)) ?>)</span>
+        <span class="badge <?= e($finding->effectiveRisk->badgeClass()) ?>"><?= e($finding->effectiveRisk->label()) ?> (<?= e(format_number($finding->riskScore, 1)) ?>)</span>
         <span class="badge <?= e($finding->status->badgeClass()) ?>"><?= e($finding->status->label()) ?></span>
         <span class="badge <?= e($finding->slaStatus->badgeClass()) ?>"><?= e($finding->slaStatus->label()) ?></span>
         <?php if ($finding->isKev): ?>
@@ -119,7 +119,7 @@ $canCommentFinding = !is_revisor();
                 <h4><?= _e('vulnerabilities.show.risk_breakdown_title') ?></h4>
                 <dl class="meta-list">
                     <dt><?= _e('vulnerabilities.show.final_score') ?></dt>
-                    <dd class="text-mono fw-bold"><?= e(number_format($assessment->riskScore, 2)) ?> (<?= e($assessment->effectiveRisk->label()) ?>)</dd>
+                    <dd class="text-mono fw-bold"><?= e(format_number($assessment->riskScore, 2)) ?> (<?= e($assessment->effectiveRisk->label()) ?>)</dd>
                     <?php if (!empty($assessment->factors)): ?>
                         <dt><?= _e('vulnerabilities.show.base_score') ?></dt>
                         <dd class="small"><?= e(implode(' · ', $assessment->factors)) ?></dd>
@@ -129,6 +129,12 @@ $canCommentFinding = !is_revisor();
                         <dd><?= e($finding->riskOverrideReason) ?></dd>
                     <?php endif; ?>
                 </dl>
+            <?php endif; ?>
+
+            <?php if ($advisory !== null && !empty($advisory->description)): ?>
+                <hr class="section-divider">
+                <h4><?= _e('vulnerabilities.show.advisory_context_title') ?></h4>
+                <div class="small" style="white-space:pre-wrap;line-height:1.45;"><?= e($advisory->description) ?></div>
             <?php endif; ?>
         </div>
     </div>
@@ -371,7 +377,8 @@ $canCommentFinding = !is_revisor();
                                     <span class="badge badge-neutral"><?= _e('vulnerabilities.exceptions.badge_superseded_by', ['id' => $exc->supersededByExceptionId]) ?></span>
                                 <?php endif; ?>
                             </td>
-                            <td class="action-group">
+                            <td>
+                                <div class="action-group">
                                 <?php if ($canDecideException && $exc->status->value === 'pending' && $exc->requestedByUserId !== $currentUserId): ?>
                                     <form method="post" action="/vulnerabilities/exceptions/<?= (int) $exc->id ?>/decide" class="action-group">
                                         <?= \App\Core\Csrf::tokenField() ?>
@@ -395,6 +402,7 @@ $canCommentFinding = !is_revisor();
                                         <?= svg_icon('refresh') ?> <?= _e('vulnerabilities.exceptions.btn_renew') ?>
                                     </button>
                                 <?php endif; ?>
+                                </div>
                             </td>
                         </tr>
                     <?php endforeach; ?>

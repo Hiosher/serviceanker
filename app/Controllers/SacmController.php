@@ -194,15 +194,18 @@ final readonly class SacmController
     {
         $ciIdRaw = $request->input('ci_id');
         $ciId = !empty($ciIdRaw) ? (int) $ciIdRaw : null;
+        $statusRaw = trim((string) $request->input('status', 'open'));
+        $selectedStatus = in_array($statusRaw, ['open', 'resolved', 'all'], true) ? $statusRaw : 'open';
 
-        $drifts = $this->driftService->getOpenDrifts($ciId);
+        $drifts = $this->driftService->getDrifts($ciId, $selectedStatus);
         $allCis = $this->cmdbRepository->findAll();
 
         View::render('cmdb/drifts', [
-            'pageTitle'    => Translator::trans('cmdb.page_titles.drifts'),
-            'drifts'       => $drifts,
-            'selectedCiId' => $ciId,
-            'allCis'       => $allCis,
+            'pageTitle'      => Translator::trans('cmdb.page_titles.drifts'),
+            'drifts'         => $drifts,
+            'selectedCiId'   => $ciId,
+            'selectedStatus' => $selectedStatus,
+            'allCis'         => $allCis,
         ]);
     }
 

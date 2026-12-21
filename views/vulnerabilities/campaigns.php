@@ -47,7 +47,7 @@ declare(strict_types=1);
                             <td><a href="/vulnerabilities/campaigns/<?= (int) $camp->id ?>" class="fw-bold"><?= e($camp->title) ?></a></td>
                             <td><?= e($camp->serviceCenterName ?? ('SC #' . $camp->serviceCenterId)) ?></td>
                             <td>
-                                <span class="text-mono small"><?= (int) $camp->resolvedFindings ?> / <?= (int) $camp->totalFindings ?> (<?= e(number_format($camp->progressPercent(), 0)) ?>%)</span>
+                                <span class="text-mono small"><?= (int) $camp->resolvedFindings ?> / <?= (int) $camp->totalFindings ?> (<?= e(format_number($camp->progressPercent(), 0)) ?>%)</span>
                             </td>
                             <td><span class="badge <?= e($camp->status->badgeClass()) ?>"><?= e($camp->status->label()) ?></span></td>
                             <td><?= $camp->targetDueAt !== null ? e(format_date($camp->targetDueAt)) : '–' ?></td>

@@ -288,6 +288,7 @@ return [
             'responder_remove_error'     => 'Fehler beim Entfernen: {message}',
             'pir_closed'                 => 'Post-Incident Review freigegeben und Major Incident abgeschlossen.',
             'close_error'                => 'Fehler beim Abschließen: {message}',
+            'close_via_pir_required'     => 'Ein Major Incident kann nur über die Nachbetrachtung (PIR) formell abgeschlossen werden.',
         ],
 
         'api' => [
@@ -380,6 +381,7 @@ return [
             'change_status_label'           => 'Status ändern:',
             'status_note_placeholder'       => 'Optionale Statusnotiz...',
             'btn_update_status'             => 'Status aktualisieren',
+            'close_via_pir_hint'            => 'Formeller Abschluss erfolgt über die Nachbetrachtung (PIR)',
 
             'broadcast_title'               => 'Stakeholder-Broadcast',
             'broadcast_badge'               => 'Multichannel',
@@ -393,6 +395,7 @@ return [
             'interval_60m'                  => '60 Minuten',
             'interval_120m'                 => '2 Stunden',
             'broadcast_sync_status_page'    => 'Status-Page Banner schalten',
+            'confidential_status_page_blocked' => 'Status-Page-Synchronisation ist für vertrauliche Service-Center gesperrt.',
             'broadcast_webhook'             => 'Krisen-Channel (Teams/Slack) alarmieren',
             'broadcast_confirm_msg'         => 'Möchtest du diesen Stakeholder-Broadcast jetzt über die ausgewählten Kanäle (Status-Page / Ticket / Webhooks) versenden?',
             'btn_broadcast_submit'          => 'Broadcast versenden',
@@ -407,8 +410,9 @@ return [
         ],
 
         'pir' => [
-            'btn_back_war_room'         => 'Zum War-Room',
-            'btn_print'                 => 'Bericht drucken / PDF-Export',
+            'btn_back_war_room'           => 'Zum War-Room',
+            'btn_create_followup_problem' => 'Folge-Problem (RCA) anlegen',
+            'btn_print'                   => 'Bericht drucken / PDF-Export',
             'header_org_subtitle'       => 'Störungsmanagement (Incident Management)',
             'header_title'              => 'Nachbetrachtung (Post-Incident Review / PIR)',
             'documented_at'             => 'Dokumentiert am {datetime} Uhr',
@@ -437,6 +441,7 @@ return [
             'close_confirm_btn'         => 'PIR freigeben',
             'btn_approve_close'         => 'PIR freigeben & Krise offiziell beenden',
 
+            'section_highlights'        => 'Executive Highlights (Angepinnte Meilensteine, {count})',
             'section_timeline'          => '4. Chronologischer Ablauf & Entscheidungs-Protokoll',
             'timeline_th_timestamp'     => 'Zeitstempel',
             'timeline_th_type'          => 'Ereignis-Typ',

@@ -9,6 +9,7 @@ return [
     'sidebar_collapse_title'   => 'Navigation verkleinern',
     'sidebar_mobile_open_aria' => 'Navigation öffnen',
     'documentation_footer'     => 'ServiceAnker Dokumentation',
+    'pending_dual_control_title' => '{count, plural, one {1 ausstehende 4-Augen-Freigabe} other {# ausstehende 4-Augen-Freigaben}}',
 
     'groups' => [
         'overview'           => 'Übersicht',

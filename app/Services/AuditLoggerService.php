@@ -61,4 +61,17 @@ final readonly class AuditLoggerService
     {
         return $this->auditLogRepository->countAll();
     }
+
+    public function countByFilter(AuditLogFilterDto $filter): int
+    {
+        return $this->auditLogRepository->countByFilter($filter);
+    }
+
+    /**
+     * @return array{total: int, last_24h: int, unique_actors_30d: int, oldest_at: ?string}
+     */
+    public function getSummaryStats(): array
+    {
+        return $this->auditLogRepository->getSummaryStats($this->clock->now());
+    }
 }

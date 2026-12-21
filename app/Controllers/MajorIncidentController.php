@@ -110,7 +110,8 @@ final readonly class MajorIncidentController
 
         $broadcastInterval = (int) $request->input('broadcast_interval_minutes', 30);
         $initialMessage = trim((string) $request->input('initial_message', ''));
-        $syncStatusPage = $request->input('sync_status_page') !== null;
+        $isConfidential = $this->isTicketConfidential($ticketId);
+        $syncStatusPage = !$isConfidential && $request->input('sync_status_page') !== null;
         $broadcastWebhook = $request->input('broadcast_webhook') !== null;
 
         try {
@@ -179,21 +180,23 @@ final readonly class MajorIncidentController
         $ticket = $this->ticketRepository?->findById($incident->ticketId);
 
         $availableStaff = $this->userRepository?->findAssignableStaff() ?? [];
+        $isConfidentialCenter = $this->isTicketConfidential($incident->ticketId);
 
         View::render('major_incidents/war_room', [
-            'pageTitle'      => Translator::trans('problems.major_incidents.page_titles.war_room', [
+            'pageTitle'            => Translator::trans('problems.major_incidents.page_titles.war_room', [
                 'number' => $incident->ticketNumber ?? '',
                 'title'  => $incident->ticketTitle ?? Translator::trans('problems.major_incidents.common.major_incident_fallback'),
             ]),
-            'incident'       => $incident,
-            'timeline'       => $timeline,
-            'currentSort'    => $sort,
-            'responders'     => $responders,
-            'ticket'         => $ticket,
-            'availableStaff' => $availableStaff,
-            'eventTypes'     => MajorIncidentEventType::cases(),
-            'responderRoles' => MIMResponderRole::cases(),
-            'statuses'       => MajorIncidentStatus::cases(),
+            'incident'             => $incident,
+            'timeline'             => $timeline,
+            'currentSort'          => $sort,
+            'responders'           => $responders,
+            'ticket'               => $ticket,
+            'availableStaff'       => $availableStaff,
+            'eventTypes'           => MajorIncidentEventType::cases(),
+            'responderRoles'       => MIMResponderRole::cases(),
+            'statuses'             => MajorIncidentStatus::cases(),
+            'isConfidentialCenter' => $isConfidentialCenter,
         ]);
     }
 
@@ -286,7 +289,12 @@ final readonly class MajorIncidentController
         $interval = (int) $request->input('next_broadcast_minutes', 30);
         $statusStr = (string) $request->input('status_update', '');
         $statusUpdate = $statusStr !== '' ? MajorIncidentStatus::tryFrom($statusStr) : null;
-        $syncStatusPage = $request->input('sync_status_page') !== null;
+        if ($statusUpdate === MajorIncidentStatus::CLOSED) {
+            $statusUpdate = null;
+        }
+        $miObj = $this->majorIncidentService->getMajorIncident($miId);
+        $isConfidential = $miObj !== null && $this->isTicketConfidential($miObj->ticketId);
+        $syncStatusPage = !$isConfidential && $request->input('sync_status_page') !== null;
         $broadcastWebhook = $request->input('broadcast_webhook') !== null;
 
         try {
@@ -329,6 +337,12 @@ final readonly class MajorIncidentController
         if ($newStatus === null) {
             Session::flash('error', Translator::trans('problems.major_incidents.messages.invalid_status'));
             Response::redirect("/major-incidents/{$miId}/war-room");
+            return;
+        }
+        if ($newStatus === MajorIncidentStatus::CLOSED) {
+            Session::flash('error', Translator::trans('problems.major_incidents.messages.close_via_pir_required'));
+            Response::redirect("/major-incidents/{$miId}/pir");
+            return;
         }
 
         try {
@@ -503,5 +517,18 @@ final readonly class MajorIncidentController
             return true;
         }
         return $userId > 0 && $this->serviceCenterRepository->isUserAssignedToCenter($sc->id, $userId);
+    }
+
+    private function isTicketConfidential(int $ticketId): bool
+    {
+        if ($this->ticketRepository === null || $this->serviceCenterRepository === null) {
+            return false;
+        }
+        $ticket = $this->ticketRepository->findById($ticketId);
+        if ($ticket === null || $ticket->serviceCenterId <= 0) {
+            return false;
+        }
+        $sc = $this->serviceCenterRepository->findById($ticket->serviceCenterId);
+        return $sc !== null && $sc->isConfidential;
     }
 }

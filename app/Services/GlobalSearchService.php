@@ -1649,7 +1649,7 @@ final readonly class GlobalSearchService
                     $items[] = new GlobalSearchResultItemDto(
                         category: Translator::trans('portal.global_search.cat_vulnerabilities'),
                         title:    (string) $row['advisory_key'] . ' – ' . (string) $row['title'],
-                        subtitle: 'Advisory | ' . strtoupper((string) $row['base_severity']),
+                        subtitle: Translator::trans('portal.global_search.sub_advisory_severity', ['severity' => strtoupper((string) $row['base_severity'])]),
                         url:      '/vulnerabilities/advisories/' . (int) $row['id'],
                         badge:    (string) $row['triage_status'],
                         icon:     'globe'

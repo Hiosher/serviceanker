@@ -228,17 +228,14 @@ final readonly class TicketService
     }
 
     /**
-     * Listet Tickets unter strikter Beachtung der Sichtbarkeitsregeln (ticket.view.all vs. ticket.view.own)
-     * sowie aktiver Ticket-Beteiligungen und offener Genehmigungen (F-077).
-     *
-     * @return list<Ticket>
+     * Erstellt den um Sichtbarkeits-, Center- und Beteiligungsregeln ergänzten Ticket-Filter (F-077 / F-094).
      */
-    public function listTicketsForUser(
+    private function buildEffectiveFilterForUser(
         TicketFilterDto $filter,
         int $viewerUserId,
         bool $canViewAll,
         string $viewerRoleSlug = '',
-    ): array {
+    ): TicketFilterDto {
         $allowedCenterIds = $this->resolveAllowedServiceCenterIds($viewerUserId, $canViewAll);
         $involvement = $this->getUserInvolvementTicketIds($viewerUserId, $viewerRoleSlug);
         $extraVisibleIds = array_values(array_unique(array_merge(
@@ -253,7 +250,7 @@ final readonly class TicketService
             $onlyTicketIds = $involvement['pending_approvals'];
         }
 
-        $effectiveFilter = $canViewAll
+        return $canViewAll
             ? new TicketFilterDto(
                 type:                    $filter->type,
                 status:                  $filter->status,
@@ -274,6 +271,7 @@ final readonly class TicketService
                 involvementFilter:       $filter->involvementFilter,
                 extraVisibleTicketIds:   $extraVisibleIds,
                 onlyTicketIds:           $onlyTicketIds,
+                isRequesterPerspective:  $filter->isRequesterPerspective,
             )
             : new TicketFilterDto(
                 type:                    $filter->type,
@@ -294,8 +292,36 @@ final readonly class TicketService
                 involvementFilter:       $filter->involvementFilter,
                 extraVisibleTicketIds:   $extraVisibleIds,
                 onlyTicketIds:           $onlyTicketIds,
+                isRequesterPerspective:  true,
             );
+    }
 
+    /**
+     * Zählt gefilterte Tickets unter exakt denselben Sichtbarkeits- und Mandantenregeln wie `listTicketsForUser()` (F-094).
+     */
+    public function countTicketsForUser(
+        TicketFilterDto $filter,
+        int $viewerUserId,
+        bool $canViewAll,
+        string $viewerRoleSlug = '',
+    ): int {
+        $effectiveFilter = $this->buildEffectiveFilterForUser($filter, $viewerUserId, $canViewAll, $viewerRoleSlug);
+        return $this->ticketRepository->countByFilter($effectiveFilter);
+    }
+
+    /**
+     * Listet Tickets unter strikter Beachtung der Sichtbarkeitsregeln (ticket.view.all vs. ticket.view.own)
+     * sowie aktiver Ticket-Beteiligungen und offener Genehmigungen (F-077).
+     *
+     * @return list<Ticket>
+     */
+    public function listTicketsForUser(
+        TicketFilterDto $filter,
+        int $viewerUserId,
+        bool $canViewAll,
+        string $viewerRoleSlug = '',
+    ): array {
+        $effectiveFilter = $this->buildEffectiveFilterForUser($filter, $viewerUserId, $canViewAll, $viewerRoleSlug);
         return $this->ticketRepository->findByFilter($effectiveFilter);
     }
 

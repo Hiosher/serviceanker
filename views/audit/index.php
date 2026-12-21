@@ -5,20 +5,73 @@ declare(strict_types=1);
  * @var list<\App\Models\AuditLog> $logs
  * @var list<string> $entityTypes
  * @var list<string> $actions
+ * @var list<\App\Models\User>|null $actors
  * @var int $totalCount
+ * @var int|null $filteredCount
  * @var \App\DTOs\AuditLogFilterDto $filter
+ * @var int|null $currentPage
+ * @var int|null $totalPages
+ * @var array<int, string>|null $entityLinks
  */
 $canViewIp = \App\Core\Session::hasPermission('audit.view_ip');
-$hasActiveFilters = !empty($filter->entityType) || !empty($filter->action) || ($filter->limit !== 100 && $filter->limit !== 50);
+$actors = $actors ?? [];
+$filteredCount = $filteredCount ?? count($logs);
+$currentPage = $currentPage ?? 1;
+$totalPages = $totalPages ?? 1;
+$entityLinks = $entityLinks ?? [];
+
+$hasActiveFilters = !empty($filter->entityType)
+    || !empty($filter->action)
+    || $filter->actorUserId !== null
+    || $filter->entityId !== null
+    || !empty($filter->dateFrom)
+    || !empty($filter->dateTo)
+    || !empty($filter->searchQuery)
+    || ($filter->limit !== 100);
+
+$buildQuery = static function (array $overrides = []) use ($filter): string {
+    $params = [
+        'entity_type'   => $filter->entityType,
+        'action'        => $filter->action,
+        'actor_user_id' => $filter->actorUserId,
+        'entity_id'     => $filter->entityId,
+        'date_from'     => $filter->dateFrom,
+        'date_to'       => $filter->dateTo,
+        'q'             => $filter->searchQuery,
+        'limit'         => $filter->limit !== 100 ? $filter->limit : null,
+    ];
+    foreach ($overrides as $k => $v) {
+        $params[$k] = $v;
+    }
+    $clean = array_filter($params, static fn($v): bool => $v !== null && $v !== '' && $v !== 0);
+    return $clean !== [] ? ('?' . http_build_query($clean)) : '';
+};
+
+$exportQuery = $buildQuery(['limit' => null, 'page' => null]);
 ?>
 <div class="page-toolbar">
-    <div class="page-toolbar-left">
-        <span class="badge badge-neutral"><?= _e('reports.audit.toolbar.entries_count', ['count' => (int) $totalCount]) ?></span>
+    <div class="page-toolbar-left action-group">
+        <span class="badge badge-neutral"><?= _e('reports.audit.toolbar.entries_count', ['count' => (int) $filteredCount]) ?></span>
+        <?php if ($filteredCount !== $totalCount): ?>
+            <span class="text-muted text-sm"><?= _e('reports.audit.toolbar.of_total', ['total' => format_number((int) $totalCount)]) ?></span>
+        <?php endif; ?>
+    </div>
+    <div class="page-toolbar-right action-group">
+        <a href="/audit/export<?= e($exportQuery) ?>" class="btn btn-primary btn-sm">
+            <?= svg_icon('download') ?> <?= _e('reports.audit.toolbar.export_csv_filtered') ?>
+        </a>
     </div>
 </div>
 
 <section class="card filter-card mb-lg">
     <form method="get" action="/audit" class="filter-bar">
+        <div class="form-group filter-field-search">
+            <label for="audit_q"><?= _e('reports.audit.filter.search') ?></label>
+            <input type="text" id="audit_q" name="q" class="form-control form-control-sm"
+                   value="<?= e((string) ($filter->searchQuery ?? '')) ?>"
+                   placeholder="<?= _e('reports.audit.filter.search_ph') ?>">
+        </div>
+
         <div class="form-group filter-field">
             <label for="entity_type"><?= _e('reports.audit.filter.entity_type') ?></label>
             <select name="entity_type" id="entity_type" class="form-control form-control-sm" data-submit-on-change="true">
@@ -32,6 +85,13 @@ $hasActiveFilters = !empty($filter->entityType) || !empty($filter->action) || ($
         </div>
 
         <div class="form-group filter-field">
+            <label for="entity_id"><?= _e('reports.audit.filter.entity_id') ?></label>
+            <input type="number" min="1" id="entity_id" name="entity_id" class="form-control form-control-sm"
+                   value="<?= $filter->entityId !== null ? e($filter->entityId) : '' ?>"
+                   placeholder="#ID">
+        </div>
+
+        <div class="form-group filter-field">
             <label for="action"><?= _e('reports.audit.filter.action') ?></label>
             <select name="action" id="action" class="form-control form-control-sm" data-submit-on-change="true">
                 <option value=""><?= _e('reports.audit.filter.all_actions') ?></option>
@@ -41,6 +101,32 @@ $hasActiveFilters = !empty($filter->entityType) || !empty($filter->action) || ($
                     </option>
                 <?php endforeach; ?>
             </select>
+        </div>
+
+        <?php if (!empty($actors)): ?>
+            <div class="form-group filter-field">
+                <label for="actor_user_id"><?= _e('reports.audit.filter.actor') ?></label>
+                <select name="actor_user_id" id="actor_user_id" class="form-control form-control-sm" data-submit-on-change="true">
+                    <option value=""><?= _e('reports.audit.filter.all_actors') ?></option>
+                    <?php foreach ($actors as $actor): ?>
+                        <option value="<?= e($actor->id) ?>" <?= $filter->actorUserId === $actor->id ? 'selected' : '' ?>>
+                            <?= e($actor->fullName()) ?> (@<?= e($actor->username) ?>)
+                        </option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+        <?php endif; ?>
+
+        <div class="form-group filter-field">
+            <label for="date_from"><?= _e('reports.audit.filter.date_from') ?></label>
+            <input type="date" id="date_from" name="date_from" class="form-control form-control-sm"
+                   value="<?= e((string) ($filter->dateFrom ?? '')) ?>">
+        </div>
+
+        <div class="form-group filter-field">
+            <label for="date_to"><?= _e('reports.audit.filter.date_to') ?></label>
+            <input type="date" id="date_to" name="date_to" class="form-control form-control-sm"
+                   value="<?= e((string) ($filter->dateTo ?? '')) ?>">
         </div>
 
         <div class="form-group filter-field">
@@ -85,6 +171,7 @@ $hasActiveFilters = !empty($filter->entityType) || !empty($filter->action) || ($
                     </tr>
                 <?php endif; ?>
                 <?php foreach ($logs as $log): ?>
+                    <?php $drillUrl = $entityLinks[$log->id] ?? null; ?>
                     <tr>
                         <td class="text-mono">#<?= e($log->id) ?></td>
                         <td class="text-mono">
@@ -100,19 +187,23 @@ $hasActiveFilters = !empty($filter->entityType) || !empty($filter->action) || ($
                         </td>
                         <td>
                             <span class="badge badge-neutral"><?= e($log->entityType) ?></span>
-                            <span class="text-mono">#<?= e($log->entityId) ?></span>
+                            <?php if ($drillUrl !== null): ?>
+                                <a href="<?= safe_href($drillUrl) ?>" class="text-mono fw-bold">#<?= e($log->entityId) ?></a>
+                            <?php else: ?>
+                                <span class="text-mono">#<?= e($log->entityId) ?></span>
+                            <?php endif; ?>
                         </td>
                         <td><code><?= e($log->action) ?></code></td>
                         <td>
                             <?php if ($log->oldValues !== null): ?>
-                                <pre class="json-preview"><?= e(json_encode($log->oldValues, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE)) ?></pre>
+                                <pre class="json-preview"><?= e((string) json_encode($log->oldValues, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE)) ?></pre>
                             <?php else: ?>
                                 <span class="text-muted">–</span>
                             <?php endif; ?>
                         </td>
                         <td>
                             <?php if ($log->newValues !== null): ?>
-                                <pre class="json-preview"><?= e(json_encode($log->newValues, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE)) ?></pre>
+                                <pre class="json-preview"><?= e((string) json_encode($log->newValues, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE)) ?></pre>
                             <?php else: ?>
                                 <span class="text-muted">–</span>
                             <?php endif; ?>
@@ -130,4 +221,23 @@ $hasActiveFilters = !empty($filter->entityType) || !empty($filter->action) || ($
             </tbody>
         </table>
     </div>
+    <?php if ($totalPages > 1): ?>
+        <div class="card-body flex-between">
+            <span class="text-muted text-sm">
+                <?= _e('reports.audit.pagination.page_of', ['page' => $currentPage, 'pages' => $totalPages]) ?>
+            </span>
+            <div class="action-group">
+                <?php if ($currentPage > 1): ?>
+                    <a href="/audit<?= e($buildQuery(['page' => $currentPage - 1])) ?>" class="btn btn-outline btn-sm">
+                        <?= svg_icon('chevron-left') ?> <?= _e('reports.audit.pagination.prev') ?>
+                    </a>
+                <?php endif; ?>
+                <?php if ($currentPage < $totalPages): ?>
+                    <a href="/audit<?= e($buildQuery(['page' => $currentPage + 1])) ?>" class="btn btn-outline btn-sm">
+                        <?= _e('reports.audit.pagination.next') ?> <?= svg_icon('chevron-right') ?>
+                    </a>
+                <?php endif; ?>
+            </div>
+        </div>
+    <?php endif; ?>
 </section>

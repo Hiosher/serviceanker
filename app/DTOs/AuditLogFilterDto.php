@@ -12,5 +12,8 @@ final readonly class AuditLogFilterDto
         public ?int $actorUserId = null,
         public int $limit = 100,
         public int $offset = 0,
+        public ?string $dateFrom = null,
+        public ?string $dateTo = null,
+        public ?string $searchQuery = null,
     ) {}
 }

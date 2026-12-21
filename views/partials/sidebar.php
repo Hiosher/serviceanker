@@ -32,7 +32,14 @@ $_resolvedNavGroups = $navigationGroups ?? navigation_groups();
                 </summary>
                 <div class="nav-group-items">
                     <?php foreach ($navGroup->items as $navItem): ?>
-                        <a href="<?= e($navItem->href) ?>" class="nav-link <?= $navItem->isActive ? 'active' : '' ?>"><?= e($navItem->label) ?></a>
+                        <a href="<?= e($navItem->href) ?>" class="nav-link <?= $navItem->isActive ? 'active' : '' ?>">
+                            <span class="nav-link-label"><?= e($navItem->label) ?></span>
+                            <?php if ($navItem->badgeCount !== null && $navItem->badgeCount > 0): ?>
+                                <span class="badge badge-warning nav-link-badge" title="<?= _e('navigation.pending_dual_control_title', ['count' => $navItem->badgeCount]) ?>">
+                                    <?= (int) $navItem->badgeCount ?>
+                                </span>
+                            <?php endif; ?>
+                        </a>
                     <?php endforeach; ?>
                 </div>
             </details>

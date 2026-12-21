@@ -191,7 +191,8 @@ final class TicketListErgonomicsTest
         ));
         $this->assertTrue(str_contains($spyPdo->lastSql, "t.`status` NOT IN ('resolved', 'closed')"), 'statusGroup=open schließt resolved/closed aus');
         $this->assertTrue(str_contains($spyPdo->lastSql, 't.`assigned_agent_id` IS NULL'), 'onlyUnassigned filtert auf IS NULL');
-        $this->assertEquals('%100\\%\\_test%', $spyPdo->lastParams[':q1'] ?? '', 'LIKE-Suche escaped % und _');
+        $this->assertTrue(str_contains($spyPdo->lastSql, "ESCAPE '!'"), 'LIKE-Suche nutzt Multi-DBMS-portables ESCAPE !');
+        $this->assertEquals('%100!%!_test%', $spyPdo->lastParams[':q1'] ?? '', 'LIKE-Suche escaped % und _ portabel mit !');
 
         // 2. statusGroup=pending
         $repo->findByFilter(new TicketFilterDto(statusGroup: 'pending'));

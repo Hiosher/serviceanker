@@ -41,12 +41,12 @@ $nowUtc = $nowUtc ?? new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
     </div>
     <div class="card stat-card">
         <div class="stat-label"><?= _e('vulnerabilities.kpi.sla_compliance') ?></div>
-        <div class="stat-value"><?= e(number_format($kpis->slaCompliancePercent, 1)) ?>%</div>
+        <div class="stat-value"><?= e(format_number($kpis->slaCompliancePercent, 1)) ?>%</div>
         <div class="stat-meta"><?= _e('vulnerabilities.kpi.sla_breached') ?>: <?= (int) $kpis->slaBreached ?></div>
     </div>
     <div class="card stat-card">
         <div class="stat-label"><?= _e('vulnerabilities.reports.mttr_label') ?></div>
-        <div class="stat-value"><?= $kpis->mttrHours > 0.0 ? e(number_format($kpis->mttrHours, 1) . ' h') : '–' ?></div>
+        <div class="stat-value"><?= $kpis->mttrHours > 0.0 ? e(format_number($kpis->mttrHours, 1) . ' h') : '–' ?></div>
         <div class="stat-meta"><?= _e('vulnerabilities.reports.kev_open_label') ?>: <?= (int) $kpis->kevOpen ?></div>
     </div>
     <div class="card stat-card">
@@ -96,8 +96,8 @@ $nowUtc = $nowUtc ?? new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
                                 <td class="text-mono fw-bold"><?= (int) $pt->openTotal ?></td>
                                 <td class="text-mono"><?= (int) $pt->criticalOpen ?></td>
                                 <td class="text-mono"><?= (int) $pt->slaBreached ?></td>
-                                <td class="text-mono"><?= e(number_format($pt->slaCompliancePct, 1)) ?>%</td>
-                                <td class="text-mono"><?= $pt->mttrHours !== null ? e(number_format($pt->mttrHours, 1) . ' h') : '–' ?></td>
+                                <td class="text-mono"><?= e(format_number($pt->slaCompliancePct, 1)) ?>%</td>
+                                <td class="text-mono"><?= $pt->mttrHours !== null ? e(format_number($pt->mttrHours, 1) . ' h') : '–' ?></td>
                             </tr>
                         <?php endforeach; ?>
                     </tbody>

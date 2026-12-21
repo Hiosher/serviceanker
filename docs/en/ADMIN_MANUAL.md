@@ -462,8 +462,8 @@ Each role can be assigned fine-grained permissions under `/admin/roles/{id}/perm
 
 For clarity, the permission matrix is organized into collapsible functional sections (`<details class="card-collapsible">`):
 * **Expand / Collapse Sections:** Global buttons (*"Expand All"* / *"Collapse All"*) or clicking individual section headers keep large lists compact. State is persisted locally in the browser (`localStorage`).
-* **Active Counters:** Each section shows how many permissions are currently assigned even when collapsed (e.g., *"5 / 5 active"*).
-* **Live Filtering:** A search field filters permission keys and descriptions in real time while automatically expanding matching sections.
+* **Active Counters & Sticky Save Bar:** Each section shows how many permissions are actually active even when collapsed (pending four-eyes grant requests are clearly badged as *"Pending (4AP)"* instead of falsely checked). A sticky save bar at the bottom displays the live total of active permissions and lets you save without scrolling back down.
+* **Live & Status Filtering:** Alongside text search across keys and descriptions, a status filter lets you narrow down to *All*, *Active only*, *Inactive only*, *Dual-control protected*, or *Pending dual control* while automatically expanding matching sections. Pending dual-control requests also surface directly as a counter badge on the **Roles & Permissions** sidebar link for administrators.
 
 > **Detailed Permissions & Role Reference (`docs/en/PERMISSIONS.md`):**  
 > A complete description of all **133 active permissions** across 22 functional modules, their exact technical and business purpose, and the full matrix across all system roles is documented in [`docs/en/PERMISSIONS.md`](PERMISSIONS.md) (also directly accessible in the Documentation Explorer at `/documentation/admin?doc=PERMISSIONS.md`).
@@ -1089,7 +1089,7 @@ Under **Automation & AI → Interfaces & Webhooks → Monitoring Tokens** (`/adm
 * ServiceAnker automatically creates an Incident in the responsible Service Center.
 
 ### 16.2 Outbound Webhooks, Retry Queue & SSRF Protection
-* Under `/admin/webhooks`, register outbound webhooks for domain events (e.g., `ticket.created`, `change.approved`).
+* Under `/admin/webhooks`, register and edit outbound webhooks (via the **"Edit"** button in the shared create/edit dialog) for domain events (e.g., `ticket.created`, `change.approved`). Leaving the secret key blank keeps the existing HMAC key intact.
 * **SSRF Protection, Proxy & Session Hardening:** The platform blocks outbound target URLs pointing to private IP ranges (`127.0.0.0/8`, `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`), HTTP redirects, embedded URL credentials, and cloud metadata endpoints (`169.254.169.254`). For internal on-premises endpoints, specific IPs, CIDR subnets, or hostnames can be allowlisted via `PRIVATE_NETWORK_ALLOWLIST` (or `ALLOW_PRIVATE_NETWORK_URLS=true`) in `.env`; reverse-proxy headers (`X-Forwarded-Proto` and `X-Forwarded-For`) are trusted exclusively from `TRUSTED_PROXIES`, allowed redirect hosts can be restricted via `TRUSTED_HOSTS`, and server-side session lifetimes are controlled via `SESSION_IDLE_TIMEOUT` (default: 3600 s) and `SESSION_ABSOLUTE_TIMEOUT` (default: 43200 s). API keys for Discovery and Monitoring endpoints are accepted exclusively via HTTP headers (`Authorization: Bearer` or `X-API-Key`). External cloud LLMs are blocked by default for confidential Service Centers (only local on-premises operation with Ollama is permitted).
 * **Retry Queue:** If a webhook delivery fails, it is retried with exponential backoff up to 5 times (`cron_webhook_queue.php`).
 
@@ -1131,10 +1131,11 @@ docker compose exec app rm storage/locks/cron_*.lock
 ```
 
 ### 17.3 Audit Trail & Auditor Inspection
-Under **Reports & Audit → Audit Log** (`/audit`, `AuditLogController`):
-* Complete, chronological record of all actions.
-* Filterable by user, action type, entity, and date range.
-* Auditors (role `revisor`) hold unrestricted read access but cannot alter or delete any record.
+Under **Auditor Review Cockpit** (`/revisor`) and **Reports & Audit → Audit Log** (`/audit`, `AuditLogController`):
+* Complete, chronological record of all actions with live cockpit KPIs, pagination, and pretty-printed JSON diffs.
+* Filterable by full-text search, actor, action type, entity, object ID (with direct clickable drilldown links into audited entities), and date range.
+* Filtered CSV evidence export (`/revisor/export` and `/audit/export`) works independently of the Reporting module (with CSV formula-injection protection and `audit.view_ip` enforcement).
+* Auditors (role `revisor`) hold unrestricted read access (including an object-scoped audit trail on ticket detail pages) but cannot alter or delete any record.
 
 ### 17.4 Emergency Routines, Backup & Restore
 * **Create a database backup (without plaintext passwords in process or shell arguments):**

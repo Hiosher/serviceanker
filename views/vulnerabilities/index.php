@@ -25,12 +25,13 @@ $staffUsers = $staffUsers ?? [];
 $campaigns = $campaigns ?? [];
 $exceptionTypes = $exceptionTypes ?? \App\Enums\VulnerabilityExceptionType::cases();
 $canReqException = $canReqException ?? false;
+$onlyMine = !empty($onlyMine);
 $totalPages = $totalPages ?? 1;
 $bulkAllowedStatuses = array_values(array_filter(
     $statuses,
     static fn(\App\Enums\VulnerabilityFindingStatus $st): bool => !in_array($st->value, ['risk_accepted', 'false_positive'], true)
 ));
-$buildIndexQuery = static function (array $overrides = []) use ($filter): string {
+$buildIndexQuery = static function (array $overrides = []) use ($filter, $onlyMine): string {
     $params = [
         'q'                 => $filter->search ?? '',
         'status'            => $filter->status ?? 'active',
@@ -38,6 +39,7 @@ $buildIndexQuery = static function (array $overrides = []) use ($filter): string
         'service_center_id' => $filter->serviceCenterId !== null ? (string) $filter->serviceCenterId : '',
         'sla_status'        => $filter->slaStatus ?? '',
         'only_kev'          => $filter->onlyKev === true ? '1' : '',
+        'assigned_to'       => $onlyMine ? 'me' : '',
         'per_page'          => (string) $filter->perPage,
         'page'              => (string) $filter->page,
     ];
@@ -169,6 +171,12 @@ $canViewExceptions = \App\Core\Session::hasPermission('vulnerability.view') || \
                 <?= _e('vulnerabilities.filter.only_kev') ?>
             </label>
         </div>
+        <div class="form-group filter-field">
+            <label class="checkbox-label">
+                <input type="checkbox" name="assigned_to" value="me" <?= $onlyMine ? 'checked' : '' ?> data-submit-on-change="true">
+                <?= _e('vulnerabilities.filter.only_mine') ?>
+            </label>
+        </div>
         <div class="filter-actions">
             <button type="submit" class="btn btn-secondary btn-sm"><?= svg_icon('search') ?> <?= _e('vulnerabilities.filter.btn_apply') ?></button>
             <a href="/vulnerabilities" class="btn btn-outline btn-sm"><?= _e('vulnerabilities.filter.btn_reset') ?></a>
@@ -272,7 +280,7 @@ $canViewExceptions = \App\Core\Session::hasPermission('vulnerability.view') || \
                             </td>
                             <td>
                                 <span class="badge <?= e($f->effectiveRisk->badgeClass()) ?>"><?= e($f->effectiveRisk->label()) ?></span>
-                                <span class="text-muted small text-mono"><?= e(number_format($f->riskScore, 1)) ?></span>
+                                <span class="text-muted small text-mono"><?= e(format_number($f->riskScore, 1)) ?></span>
                             </td>
                             <td><span class="badge <?= e($f->status->badgeClass()) ?>"><?= e($f->status->label()) ?></span></td>
                             <td>

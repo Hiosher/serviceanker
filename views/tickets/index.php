@@ -22,6 +22,11 @@ $assignableStaff        = $assignableStaff ?? [];
 $selectedAssigneeFilter = $selectedAssigneeFilter ?? '';
 $currentUserId          = $currentUserId ?? 0;
 $hasMultipleCenters     = count($userCenters) > 1;
+$totalFilteredCount     = (int) ($totalFilteredCount ?? count($tickets));
+$currentPage            = max(1, (int) ($currentPage ?? 1));
+$perPage                = (int) ($perPage ?? 50);
+$totalPages             = max(1, (int) ($totalPages ?? 1));
+$canBulkEdit            = !empty($canBulkEdit) && !is_revisor();
 $involvementCounts      = $involvementCounts ?? [
     'collaborations'      => 0,
     'open_collaborations' => 0,
@@ -85,6 +90,9 @@ if (!empty($filter->activityFilter)) {
 if (!empty($filter->involvementFilter)) {
     $currentParams['involvement'] = $filter->involvementFilter;
 }
+if ($perPage !== 50) {
+    $currentParams['per_page'] = $perPage;
+}
 
 /**
  * Erzeugt eine Ziel-URL unter Beibehaltung aller übrigen Filter.
@@ -94,6 +102,9 @@ if (!empty($filter->involvementFilter)) {
  */
 $buildFilterUrl = static function (array $overrides) use ($currentParams): string {
     $params = $currentParams;
+    if (!array_key_exists('page', $overrides)) {
+        unset($params['page']);
+    }
     foreach ($overrides as $key => $val) {
         if ($val === null || ($val === '' && !in_array($key, ['q', 'activity'], true))) {
             unset($params[$key]);
@@ -104,6 +115,12 @@ $buildFilterUrl = static function (array $overrides) use ($currentParams): strin
     $query = http_build_query($params);
     return $query !== '' ? '/tickets?' . $query : '/tickets';
 };
+
+$returnQueryParams = $currentParams;
+if ($currentPage > 1) {
+    $returnQueryParams['page'] = $currentPage;
+}
+$returnQueryString = http_build_query($returnQueryParams);
 
 $buildSortUrl = static function (string $column) use ($currentParams, $filter): string {
     $params       = $currentParams;
@@ -285,7 +302,7 @@ $visibleColumns = $tablePreferences !== null
     )));
 
 $visibleColumnSet  = array_flip($visibleColumns);
-$visibleColCount   = max(1, count($visibleColumns));
+$visibleColCount   = max(1, count($visibleColumns)) + ($canBulkEdit ? 1 : 0);
 $totalMetaLabel    = $selectedCenterObj !== null
     ? $selectedCenterObj->name
     : ($canViewAll ? __('tickets.index.stat_total_meta_all') : __('tickets.index.stat_total_meta_mine'));
@@ -520,10 +537,64 @@ $totalMetaLabel    = $selectedCenterObj !== null
         </div>
     <?php endif; ?>
 
+    <?php if ($canBulkEdit): ?>
+        <form id="ticket-bulk-form" method="POST" action="/tickets/bulk" class="ticket-bulk-bar d-none" data-ticket-bulk-bar>
+            <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+            <input type="hidden" name="return_query" value="<?= e($returnQueryString) ?>">
+            <div class="ticket-bulk-bar-info">
+                <span class="badge badge-info" data-ticket-bulk-count>0</span>
+                <span><?= _e('tickets.index.bulk_selected_label') ?></span>
+            </div>
+            <div class="ticket-bulk-bar-controls">
+                <label class="sr-only" for="ticket-bulk-action"><?= _e('tickets.index.bulk_action_label') ?></label>
+                <select id="ticket-bulk-action" name="bulk_action" class="form-control form-control-sm">
+                    <option value="assign"><?= _e('tickets.index.bulk_action_assign') ?></option>
+                    <option value="status"><?= _e('tickets.index.bulk_action_status') ?></option>
+                </select>
+
+                <div id="ticket-bulk-agent-wrap">
+                    <label class="sr-only" for="ticket-bulk-agent"><?= _e('tickets.index.bulk_agent_label') ?></label>
+                    <select id="ticket-bulk-agent" name="assigned_agent_id" class="form-control form-control-sm">
+                        <option value=""><?= _e('tickets.index.bulk_agent_unassign') ?></option>
+                        <?php foreach ($assignableStaff as $staff): ?>
+                            <option value="<?= (int) $staff->id ?>"><?= e($staff->fullName()) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+
+                <div id="ticket-bulk-status-wrap" class="d-none">
+                    <label class="sr-only" for="ticket-bulk-status"><?= _e('tickets.index.bulk_status_label') ?></label>
+                    <select id="ticket-bulk-status" name="target_status" class="form-control form-control-sm">
+                        <?php foreach ([TicketStatus::ASSIGNED, TicketStatus::IN_PROGRESS, TicketStatus::PENDING_CUSTOMER, TicketStatus::PENDING_VENDOR] as $bulkSt): ?>
+                            <option value="<?= e($bulkSt->value) ?>"><?= e($bulkSt->label()) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+
+                <button type="submit"
+                        class="btn btn-secondary btn-sm"
+                        data-confirm="<?= _e('tickets.index.bulk_confirm') ?>">
+                    <?= svg_icon('check') ?> <?= _e('tickets.index.bulk_btn_apply') ?>
+                </button>
+                <button type="button" id="ticket-bulk-clear" class="btn btn-outline btn-sm">
+                    <?= svg_icon('x') ?> <?= _e('tickets.index.bulk_btn_clear') ?>
+                </button>
+            </div>
+        </form>
+    <?php endif; ?>
+
     <div class="table-responsive">
         <table class="table table-hover ticket-table-main" data-ticket-table>
             <thead>
                 <tr>
+                    <?php if ($canBulkEdit): ?>
+                        <th class="ticket-col-select">
+                            <input type="checkbox"
+                                   id="ticket-bulk-select-all"
+                                   aria-label="<?= _e('tickets.index.bulk_select_all_aria') ?>"
+                                   title="<?= _e('tickets.index.bulk_select_all_aria') ?>">
+                        </th>
+                    <?php endif; ?>
                     <?php foreach ($columnOrder as $colKey): ?>
                         <?php
                         if (!isset($columnDefinitions[$colKey])) {
@@ -844,6 +915,16 @@ $totalMetaLabel    = $selectedCenterObj !== null
                             tabindex="0"
                             role="link"
                             aria-label="<?= _e('tickets.index.row_aria', ['number' => $ticket->ticketNumber, 'title' => $ticket->title]) ?>">
+                            <?php if ($canBulkEdit): ?>
+                                <td class="ticket-col-select">
+                                    <input type="checkbox"
+                                           class="ticket-bulk-checkbox"
+                                           name="ticket_ids[]"
+                                           value="<?= (int) $ticket->id ?>"
+                                           form="ticket-bulk-form"
+                                           aria-label="<?= _e('tickets.index.bulk_select_row_aria', ['number' => $ticket->ticketNumber]) ?>">
+                                </td>
+                            <?php endif; ?>
                             <?php foreach ($columnOrder as $colKey): ?>
                                 <?php
                                 if (!isset($columnDefinitions[$colKey])) {
@@ -1009,4 +1090,48 @@ $totalMetaLabel    = $selectedCenterObj !== null
             </tbody>
         </table>
     </div>
+
+    <?php if ($totalFilteredCount > 0): ?>
+        <?php
+        $rangeStart = (($currentPage - 1) * $perPage) + 1;
+        $rangeEnd   = min($totalFilteredCount, $rangeStart + count($tickets) - 1);
+        ?>
+        <div class="table-pagination-bar">
+            <div class="table-pagination-info text-muted">
+                <?= _e('tickets.index.pagination_range', [
+                    'from'  => format_number($rangeStart, 0),
+                    'to'    => format_number($rangeEnd, 0),
+                    'total' => format_number($totalFilteredCount, 0),
+                ]) ?>
+            </div>
+            <div class="table-pagination-controls">
+                <div class="table-pagination-per-page" role="group" aria-label="<?= _e('tickets.index.pagination_per_page_aria') ?>">
+                    <span class="text-muted"><?= _e('tickets.index.pagination_per_page') ?></span>
+                    <?php foreach ([25, 50, 100] as $ppOpt): ?>
+                        <a href="<?= e($buildFilterUrl(['per_page' => $ppOpt === 50 ? null : $ppOpt, 'page' => null])) ?>"
+                           class="btn btn-xs <?= $perPage === $ppOpt ? 'btn-secondary' : 'btn-outline' ?>">
+                            <?= (int) $ppOpt ?>
+                        </a>
+                    <?php endforeach; ?>
+                </div>
+                <?php if ($totalPages > 1): ?>
+                    <nav class="action-group" aria-label="<?= _e('tickets.index.pagination_nav_aria') ?>">
+                        <?php if ($currentPage > 1): ?>
+                            <a href="<?= e($buildFilterUrl(['page' => $currentPage - 1])) ?>" class="btn btn-xs btn-outline">
+                                <?= svg_icon('chevron-left') ?> <?= _e('tickets.index.pagination_prev') ?>
+                            </a>
+                        <?php endif; ?>
+                        <span class="table-pagination-page text-muted">
+                            <?= _e('tickets.index.pagination_page_of', ['page' => $currentPage, 'pages' => $totalPages]) ?>
+                        </span>
+                        <?php if ($currentPage < $totalPages): ?>
+                            <a href="<?= e($buildFilterUrl(['page' => $currentPage + 1])) ?>" class="btn btn-xs btn-outline">
+                                <?= _e('tickets.index.pagination_next') ?> <?= svg_icon('chevron-right') ?>
+                            </a>
+                        <?php endif; ?>
+                    </nav>
+                <?php endif; ?>
+            </div>
+        </div>
+    <?php endif; ?>
 </section>

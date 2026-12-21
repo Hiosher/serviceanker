@@ -288,6 +288,7 @@ return [
             'responder_remove_error'     => 'Error removing member: {message}',
             'pir_closed'                 => 'Post-Incident Review approved and Major Incident closed.',
             'close_error'                => 'Error closing Major Incident: {message}',
+            'close_via_pir_required'     => 'A Major Incident can only be formally closed via the Post-Incident Review (PIR).',
         ],
 
         'api' => [
@@ -380,6 +381,7 @@ return [
             'change_status_label'           => 'Change Status:',
             'status_note_placeholder'       => 'Optional status note...',
             'btn_update_status'             => 'Update Status',
+            'close_via_pir_hint'            => 'Formal closure is performed via the Post-Incident Review (PIR)',
 
             'broadcast_title'               => 'Stakeholder Broadcast',
             'broadcast_badge'               => 'Multichannel',
@@ -393,6 +395,7 @@ return [
             'interval_60m'                  => '60 minutes',
             'interval_120m'                 => '2 hours',
             'broadcast_sync_status_page'    => 'Display Status Page banner',
+            'confidential_status_page_blocked' => 'Status page synchronization is disabled for confidential Service Centers.',
             'broadcast_webhook'             => 'Alert crisis channel (Teams/Slack)',
             'broadcast_confirm_msg'         => 'Do you want to send this stakeholder broadcast now via the selected channels (Status Page / Ticket / Webhooks)?',
             'btn_broadcast_submit'          => 'Send Broadcast',
@@ -407,8 +410,9 @@ return [
         ],
 
         'pir' => [
-            'btn_back_war_room'         => 'Back to War Room',
-            'btn_print'                 => 'Print Report / PDF Export',
+            'btn_back_war_room'           => 'Back to War Room',
+            'btn_create_followup_problem' => 'Create Follow-Up Problem (RCA)',
+            'btn_print'                   => 'Print Report / PDF Export',
             'header_org_subtitle'       => 'Incident Management',
             'header_title'              => 'Post-Incident Review (PIR)',
             'documented_at'             => 'Documented on {datetime}',
@@ -437,6 +441,7 @@ return [
             'close_confirm_btn'         => 'Approve PIR',
             'btn_approve_close'         => 'Approve PIR & Formally Close Crisis',
 
+            'section_highlights'        => 'Executive Highlights (Pinned Milestones, {count})',
             'section_timeline'          => '4. Chronological Timeline & Decision Log',
             'timeline_th_timestamp'     => 'Timestamp',
             'timeline_th_type'          => 'Event Type',

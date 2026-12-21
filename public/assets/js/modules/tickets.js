@@ -361,11 +361,12 @@ function initTicketList() {
                 });
             }
 
+            const selectOffset = table.querySelector('thead th.ticket-col-select') ? 1 : 0;
             table.querySelectorAll('tbody tr').forEach((row) => {
                 if (row.hasAttribute('data-empty-row')) {
                     const emptyCell = row.querySelector('[data-empty-colspan]');
                     if (emptyCell) {
-                        emptyCell.setAttribute('colspan', String(Math.max(1, visible.length)));
+                        emptyCell.setAttribute('colspan', String(Math.max(1, visible.length) + selectOffset));
                     }
                     return;
                 }
@@ -591,6 +592,70 @@ function initTicketList() {
                 }
             }
         });
+    }
+
+    // Gebündelte Ticket-Aktionen (F-094): Mehrfachauswahl & dynamische Ziel-Auswahlfelder
+    const bulkForm = document.getElementById('ticket-bulk-form');
+    const selectAllCb = document.getElementById('ticket-bulk-select-all');
+    if (bulkForm && table) {
+        const countEl = bulkForm.querySelector('[data-ticket-bulk-count]');
+        const actionSelect = document.getElementById('ticket-bulk-action');
+        const agentWrap = document.getElementById('ticket-bulk-agent-wrap');
+        const statusWrap = document.getElementById('ticket-bulk-status-wrap');
+        const clearBtn = document.getElementById('ticket-bulk-clear');
+
+        const getRowCheckboxes = () => Array.from(table.querySelectorAll('.ticket-bulk-checkbox'));
+
+        function syncBulkBar() {
+            const boxes = getRowCheckboxes();
+            const checkedCount = boxes.filter((cb) => cb.checked).length;
+            if (countEl) {
+                countEl.textContent = String(checkedCount);
+            }
+            bulkForm.classList.toggle('d-none', checkedCount === 0);
+            if (selectAllCb) {
+                selectAllCb.checked = boxes.length > 0 && checkedCount === boxes.length;
+                selectAllCb.indeterminate = checkedCount > 0 && checkedCount < boxes.length;
+            }
+        }
+
+        function syncBulkActionFields() {
+            if (!actionSelect) return;
+            const isStatus = actionSelect.value === 'status';
+            if (agentWrap) agentWrap.classList.toggle('d-none', isStatus);
+            if (statusWrap) statusWrap.classList.toggle('d-none', !isStatus);
+        }
+
+        if (selectAllCb) {
+            selectAllCb.addEventListener('change', () => {
+                getRowCheckboxes().forEach((cb) => {
+                    cb.checked = selectAllCb.checked;
+                });
+                syncBulkBar();
+            });
+        }
+
+        table.addEventListener('change', (e) => {
+            if (e.target && e.target.matches('.ticket-bulk-checkbox')) {
+                syncBulkBar();
+            }
+        });
+
+        if (actionSelect) {
+            actionSelect.addEventListener('change', syncBulkActionFields);
+            syncBulkActionFields();
+        }
+
+        if (clearBtn) {
+            clearBtn.addEventListener('click', () => {
+                getRowCheckboxes().forEach((cb) => {
+                    cb.checked = false;
+                });
+                syncBulkBar();
+            });
+        }
+
+        syncBulkBar();
     }
 }
 

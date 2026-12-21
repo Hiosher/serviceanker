@@ -1229,6 +1229,60 @@ if ($catalogItem !== null) {
                     <?php endif; ?>
                 <?php endif; ?>
             </section>
+
+            <?php if (!empty($canViewAuditTrail)): ?>
+                <?php $ticketAuditLogs = $ticketAuditLogs ?? []; ?>
+                <?php $canViewAuditIp = \App\Core\Session::hasPermission('audit.view_ip'); ?>
+                <details class="card card-collapsible" id="ticket-audit-trail-card" <?= is_revisor() ? 'open' : '' ?>>
+                    <summary class="card-header cursor-pointer flex-between">
+                        <div class="card-summary-left">
+                            <span class="collapse-chevron"><?= svg_icon('chevron-right') ?></span>
+                            <strong><?= svg_icon('shield') ?> <?= _e('tickets.show.audit_trail_heading') ?></strong>
+                        </div>
+                        <div class="card-summary-right">
+                            <span class="badge badge-neutral"><?= (int) count($ticketAuditLogs) ?></span>
+                        </div>
+                    </summary>
+                    <div class="card-collapsible-content">
+                        <?php if (empty($ticketAuditLogs)): ?>
+                            <p class="text-muted mb-0"><?= _e('tickets.show.audit_trail_empty') ?></p>
+                        <?php else: ?>
+                            <div class="table-responsive">
+                                <table class="table table-hover mb-0">
+                                    <thead>
+                                        <tr>
+                                            <th><?= _e('reports.audit.table.col_timestamp') ?></th>
+                                            <th><?= _e('reports.audit.table.col_actor') ?></th>
+                                            <th><?= _e('reports.audit.table.col_action') ?></th>
+                                            <th><?= _e('reports.audit.table.col_new_value') ?></th>
+                                            <th><?= _e('reports.audit.table.col_ip_address') ?></th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <?php foreach ($ticketAuditLogs as $aLog): ?>
+                                            <tr>
+                                                <td class="text-mono small"><?= e(format_datetime($aLog->createdAt, true)) ?></td>
+                                                <td class="small"><?= e($aLog->actorFullName ?? $aLog->actorUsername ?? __('reports.audit.table.system_cron')) ?></td>
+                                                <td><span class="badge badge-neutral"><?= e($aLog->action) ?></span></td>
+                                                <td class="small audit-value-cell">
+                                                    <?php if ($aLog->newValues !== null): ?>
+                                                        <pre class="json-preview"><?= e((string) json_encode($aLog->newValues, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE)) ?></pre>
+                                                    <?php else: ?>
+                                                        <span class="text-muted">–</span>
+                                                    <?php endif; ?>
+                                                </td>
+                                                <td class="text-mono small text-muted">
+                                                    <?= $canViewAuditIp ? e($aLog->ipAddress ?? '–') : e(__('reports.audit.table.ip_hidden_badge')) ?>
+                                                </td>
+                                            </tr>
+                                        <?php endforeach; ?>
+                                    </tbody>
+                                </table>
+                            </div>
+                        <?php endif; ?>
+                    </div>
+                </details>
+            <?php endif; ?>
         </div>
 
         <!-- Rechte Seitenleiste: Mitlaufend (Sticky) – Fristen, Sub-Tasks, Klassifizierung, Eskalation & Anhänge -->

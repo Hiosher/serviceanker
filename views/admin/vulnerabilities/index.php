@@ -132,7 +132,8 @@ $exceptionTypes = $exceptionTypes ?? \App\Enums\VulnerabilityExceptionType::case
                                 <span class="badge <?= $src->lastSyncStatus === 'success' ? 'badge-success' : 'badge-danger' ?>"><?= e($src->lastSyncStatus) ?></span>
                             <?php endif; ?>
                         </td>
-                        <td class="action-group">
+                        <td>
+                            <div class="action-group">
                             <a href="/admin/vulnerabilities?tab=feeds&amp;edit_id=<?= (int) $src->id ?>#admin-feed-form" class="btn btn-outline btn-xs"><?= svg_icon('edit') ?> <?= _e('vulnerabilities.common.edit') ?></a>
                             <form method="post" action="/admin/vulnerabilities/feeds/<?= (int) $src->id ?>/sync" class="inline-form">
                                 <?= \App\Core\Csrf::tokenField() ?>
@@ -142,6 +143,7 @@ $exceptionTypes = $exceptionTypes ?? \App\Enums\VulnerabilityExceptionType::case
                                 <?= \App\Core\Csrf::tokenField() ?>
                                 <button type="submit" class="btn btn-outline btn-xs" data-confirm="<?= _e('vulnerabilities.admin.confirm_delete') ?>"><?= svg_icon('trash') ?></button>
                             </form>
+                            </div>
                         </td>
                     </tr>
                 <?php endforeach; ?>
@@ -301,7 +303,8 @@ $exceptionTypes = $exceptionTypes ?? \App\Enums\VulnerabilityExceptionType::case
                                 <td class="fw-bold"><?= e($wl->name) ?></td>
                                 <td class="text-mono small"><?= e(implode(' / ', array_filter([$wl->vendorPattern, $wl->productPattern, $wl->cpePrefix, $wl->purlPrefix]))) ?></td>
                                 <td><span class="badge <?= $wl->isActive ? 'badge-success' : 'badge-neutral' ?>"><?= $wl->isActive ? _e('vulnerabilities.admin.enabled') : _e('vulnerabilities.admin.disabled') ?></span></td>
-                                <td class="action-group">
+                                <td>
+                                    <div class="action-group">
                                     <form method="post" action="/admin/vulnerabilities/watchlists/<?= (int) $wl->id ?>/apply" class="inline-form">
                                         <?= \App\Core\Csrf::tokenField() ?>
                                         <button type="submit" class="btn btn-outline btn-xs"><?= svg_icon('refresh') ?> <?= _e('vulnerabilities.recorrelate.btn_apply_watchlist') ?></button>
@@ -311,6 +314,7 @@ $exceptionTypes = $exceptionTypes ?? \App\Enums\VulnerabilityExceptionType::case
                                         <?= \App\Core\Csrf::tokenField() ?>
                                         <button type="submit" class="btn btn-outline btn-xs" data-confirm="<?= _e('vulnerabilities.admin.confirm_delete') ?>"><?= svg_icon('trash') ?></button>
                                     </form>
+                                    </div>
                                 </td>
                             </tr>
                         <?php endforeach; ?>
@@ -482,7 +486,8 @@ $exceptionTypes = $exceptionTypes ?? \App\Enums\VulnerabilityExceptionType::case
                                     <span class="badge <?= $conn->lastSyncStatus === 'success' ? 'badge-success' : 'badge-danger' ?>"><?= e($conn->lastSyncStatus) ?></span>
                                 <?php endif; ?>
                             </td>
-                            <td class="action-group">
+                            <td>
+                                <div class="action-group">
                                 <a href="/admin/vulnerabilities?tab=scanners&amp;edit_id=<?= (int) $conn->id ?>#admin-scanner-form" class="btn btn-outline btn-xs"><?= svg_icon('edit') ?> <?= _e('vulnerabilities.common.edit') ?></a>
                                 <?php if ($conn->integrationMode === \App\Enums\ScannerIntegrationMode::PULL): ?>
                                     <form method="post" action="/admin/vulnerabilities/scanners/<?= (int) $conn->id ?>/test" class="inline-form">
@@ -504,6 +509,7 @@ $exceptionTypes = $exceptionTypes ?? \App\Enums\VulnerabilityExceptionType::case
                                     <?= \App\Core\Csrf::tokenField() ?>
                                     <button type="submit" class="btn btn-outline btn-xs" data-confirm="<?= _e('vulnerabilities.admin.confirm_delete') ?>"><?= svg_icon('trash') ?></button>
                                 </form>
+                                </div>
                             </td>
                         </tr>
                     <?php endforeach; ?>
@@ -719,12 +725,14 @@ $exceptionTypes = $exceptionTypes ?? \App\Enums\VulnerabilityExceptionType::case
                                 </td>
                                 <td><span class="badge badge-info"><?= e($r->actionType->label()) ?></span></td>
                                 <td><span class="badge <?= $r->isActive ? 'badge-success' : 'badge-neutral' ?>"><?= $r->isActive ? _e('vulnerabilities.admin.enabled') : _e('vulnerabilities.admin.disabled') ?></span></td>
-                                <td class="action-group">
+                                <td>
+                                    <div class="action-group">
                                     <a href="/admin/vulnerabilities?tab=automation&amp;edit_id=<?= (int) $r->id ?>#admin-automation-form" class="btn btn-outline btn-xs"><?= svg_icon('edit') ?> <?= _e('vulnerabilities.common.edit') ?></a>
                                     <form method="post" action="/admin/vulnerabilities/automation/<?= (int) $r->id ?>/delete" class="inline-form">
                                         <?= \App\Core\Csrf::tokenField() ?>
                                         <button type="submit" class="btn btn-outline btn-xs" data-confirm="<?= _e('vulnerabilities.admin.confirm_delete') ?>"><?= svg_icon('trash') ?></button>
                                     </form>
+                                    </div>
                                 </td>
                             </tr>
                         <?php endforeach; ?>
@@ -851,12 +859,14 @@ $exceptionTypes = $exceptionTypes ?? \App\Enums\VulnerabilityExceptionType::case
                                     <?= $mt->defaultDurationDays !== null ? _e('vulnerabilities.mitigations.days_value', ['days' => $mt->defaultDurationDays]) : '–' ?>
                                 </td>
                                 <td><span class="badge <?= $mt->isActive ? 'badge-success' : 'badge-neutral' ?>"><?= $mt->isActive ? _e('vulnerabilities.admin.enabled') : _e('vulnerabilities.admin.disabled') ?></span></td>
-                                <td class="action-group">
+                                <td>
+                                    <div class="action-group">
                                     <a href="/admin/vulnerabilities?tab=mitigations&amp;edit_id=<?= (int) $mt->id ?>#admin-mitigation-form" class="btn btn-outline btn-xs"><?= svg_icon('edit') ?> <?= _e('vulnerabilities.common.edit') ?></a>
                                     <form method="post" action="/admin/vulnerabilities/mitigations/<?= (int) $mt->id ?>/delete" class="inline-form">
                                         <?= \App\Core\Csrf::tokenField() ?>
                                         <button type="submit" class="btn btn-outline btn-xs" data-confirm="<?= _e('vulnerabilities.admin.confirm_delete') ?>"><?= svg_icon('trash') ?></button>
                                     </form>
+                                    </div>
                                 </td>
                             </tr>
                         <?php endforeach; ?>

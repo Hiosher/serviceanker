@@ -73,9 +73,9 @@ $newCiIdList = array_keys($newCiIds);
                 <dt>CVE</dt>
                 <dd class="text-mono"><?= e($advisory->cveId ?? '–') ?></dd>
                 <dt>CVSS</dt>
-                <dd class="text-mono"><?= $advisory->effectiveCvssScore() !== null ? e(number_format($advisory->effectiveCvssScore(), 1)) : '–' ?></dd>
+                <dd class="text-mono"><?= $advisory->effectiveCvssScore() !== null ? e(format_number($advisory->effectiveCvssScore(), 1)) : '–' ?></dd>
                 <dt>EPSS</dt>
-                <dd class="text-mono"><?= $advisory->epssScore !== null ? e(number_format($advisory->epssScore * 100, 2) . '%') : '–' ?></dd>
+                <dd class="text-mono"><?= $advisory->epssScore !== null ? e(format_number($advisory->epssScore * 100, 2) . '%') : '–' ?></dd>
                 <dt><?= _e('vulnerabilities.advisory.vendor_source') ?></dt>
                 <dd><?= e($advisory->sourceType) ?></dd>
                 <dt><?= _e('vulnerabilities.triage.col_published') ?></dt>
@@ -166,6 +166,40 @@ $newCiIdList = array_keys($newCiIds);
     </div>
     <?php endif; ?>
 </div>
+
+<?php if (!empty($products)): ?>
+<div class="card mb-lg">
+    <div class="card-header">
+        <h3><?= _e('vulnerabilities.advisory.products_title', ['count' => count($products)]) ?></h3>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover mb-0">
+            <thead>
+                <tr>
+                    <th><?= _e('vulnerabilities.triage.col_vendor') ?></th>
+                    <th><?= _e('vulnerabilities.triage.col_product') ?></th>
+                    <th><?= _e('vulnerabilities.advisory.col_version_affected') ?></th>
+                    <th><?= _e('vulnerabilities.advisory.col_version_fixed') ?></th>
+                    <th><?= _e('vulnerabilities.advisory.col_identifier') ?></th>
+                </tr>
+            </thead>
+            <tbody>
+                <?php foreach ($products as $prod): ?>
+                    <tr>
+                        <td><?= e($prod->vendor ?? '–') ?></td>
+                        <td class="fw-bold"><?= e($prod->product) ?></td>
+                        <td class="text-mono small"><?= e($prod->versionAffected ?? '–') ?></td>
+                        <td class="text-mono small"><?= e($prod->versionFixed ?? '–') ?></td>
+                        <td class="text-mono small">
+                            <?= e($prod->cpe23 ?? $prod->purl ?? $prod->ecosystem ?? '–') ?>
+                        </td>
+                    </tr>
+                <?php endforeach; ?>
+            </tbody>
+        </table>
+    </div>
+</div>
+<?php endif; ?>
 
 <div class="grid-two-col mb-lg">
     <div class="card">

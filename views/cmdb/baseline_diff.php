@@ -96,6 +96,10 @@ $baseB = $diffResult['baseline_b'];
                                     <span class="badge badge-warning"><?= _e('cmdb.baseline_diff.status_modified') ?></span>
                                 <?php elseif ($diff['status'] === 'missing'): ?>
                                     <span class="badge badge-danger"><?= _e('cmdb.baseline_diff.status_missing') ?></span>
+                                <?php elseif ($diff['status'] === 'missing_in_target'): ?>
+                                    <span class="badge badge-danger"><?= _e('cmdb.baseline_diff.status_missing_in_target') ?></span>
+                                <?php elseif ($diff['status'] === 'added'): ?>
+                                    <span class="badge badge-info"><?= _e('cmdb.baseline_diff.status_added') ?></span>
                                 <?php else: ?>
                                     <span class="badge badge-neutral"><?= e((string) $diff['status']) ?></span>
                                 <?php endif; ?>
@@ -119,8 +123,8 @@ $baseB = $diffResult['baseline_b'];
                                                     ?>
                                                     <tr>
                                                         <td><code><?= e((string) $ch['field']) ?></code></td>
-                                                        <td class="text-danger"><del><?= e($baseVal !== '' ? $baseVal : __('cmdb.common.empty_value')) ?></del></td>
-                                                        <td class="text-success"><strong><?= e($currVal !== '' ? $currVal : __('cmdb.common.empty_value')) ?></strong></td>
+                                                        <td class="text-success"><strong><?= e($baseVal !== '' ? $baseVal : __('cmdb.common.empty_value')) ?></strong></td>
+                                                        <td class="text-danger"><strong><?= e($currVal !== '' ? $currVal : __('cmdb.common.empty_value')) ?></strong></td>
                                                     </tr>
                                                 <?php else: ?>
                                                     <tr>

@@ -11,6 +11,7 @@ use App\DTOs\Navigation\NavigationGroupDto;
 use App\DTOs\Navigation\NavigationItemDto;
 use App\Enums\SystemModule;
 use App\Repositories\MajorIncidentRepository;
+use App\Repositories\PermissionGrantRequestRepository;
 use Closure;
 use Throwable;
 
@@ -33,18 +34,22 @@ final class NavigationService
     private Closure $permissionChecker;
     /** @var Closure(int): bool */
     private Closure $mimResponderChecker;
+    /** @var Closure(): int */
+    private Closure $pendingDualControlCounter;
 
     /** @var array<string, bool> */
     private array $moduleCache = [];
 
     /**
-     * @param (Closure(string): bool)|null $permissionChecker   Prüft eine Berechtigung des aktuellen Benutzers.
-     * @param (Closure(int): bool)|null    $mimResponderChecker Prüft, ob der Benutzer Responder eines offenen Major Incidents ist.
+     * @param (Closure(string): bool)|null $permissionChecker         Prüft eine Berechtigung des aktuellen Benutzers.
+     * @param (Closure(int): bool)|null    $mimResponderChecker       Prüft, ob der Benutzer Responder eines offenen Major Incidents ist.
+     * @param (Closure(): int)|null        $pendingDualControlCounter Liefert die Anzahl offener 4-Augen-Freigaben (F-094).
      */
     public function __construct(
         ?ModuleManagementService $moduleService = null,
         ?Closure $permissionChecker = null,
         ?Closure $mimResponderChecker = null,
+        ?Closure $pendingDualControlCounter = null,
     ) {
         $this->moduleService       = $moduleService ?? new ModuleManagementService();
         $this->permissionChecker   = $permissionChecker ?? static fn (string $permission): bool => Session::hasPermission($permission);
@@ -53,6 +58,13 @@ final class NavigationService
                 return (new MajorIncidentRepository(Database::getConnection()))->isUserResponderInAnyMajorIncident($userId);
             } catch (Throwable) {
                 return false;
+            }
+        };
+        $this->pendingDualControlCounter = $pendingDualControlCounter ?? static function (): int {
+            try {
+                return (new PermissionGrantRequestRepository(Database::getConnection()))->countPending();
+            } catch (Throwable) {
+                return 0;
             }
         };
     }
@@ -67,13 +79,21 @@ final class NavigationService
         $uri = (string) ($_SERVER['REQUEST_URI'] ?? '/');
         $path = parse_url($uri, PHP_URL_PATH);
         $tab = $_GET['tab'] ?? '';
+        $roleSlug = (string) Session::get('role_slug', 'requester');
+        $isRevisor = Session::isReadOnlyRevisor();
+
+        $pendingDualControlCount = 0;
+        if (!$isRevisor && ($roleSlug === 'admin' || ($this->permissionChecker)('role.manage') || ($this->permissionChecker)('system.settings'))) {
+            $pendingDualControlCount = max(0, ($this->pendingDualControlCounter)());
+        }
 
         return $this->buildForContext(new NavigationContextDto(
-            currentPath:       is_string($path) && $path !== '' ? $path : '/',
-            currentTab:        is_string($tab) ? $tab : '',
-            roleSlug:          (string) Session::get('role_slug', 'requester'),
-            userId:            (int) Session::get('user_id', 0),
-            isReadOnlyRevisor: Session::isReadOnlyRevisor(),
+            currentPath:             is_string($path) && $path !== '' ? $path : '/',
+            currentTab:              is_string($tab) ? $tab : '',
+            roleSlug:                $roleSlug,
+            userId:                  (int) Session::get('user_id', 0),
+            isReadOnlyRevisor:       $isRevisor,
+            pendingDualControlCount: $pendingDualControlCount,
         ));
     }
 
@@ -444,7 +464,15 @@ final class NavigationService
             $items = [];
             if ($this->can('user.view')) {
                 $items[] = new NavigationItemDto(Translator::trans('navigation.items.users'), '/admin/users', str_starts_with($path, '/admin/users'));
-                $items[] = new NavigationItemDto(Translator::trans('navigation.items.roles_permissions'), '/admin/roles', str_starts_with($path, '/admin/roles'));
+                $rolesBadge = (!$isRevisor && $ctx->pendingDualControlCount > 0 && ($isAdmin || $this->can('role.manage', 'system.settings')))
+                    ? $ctx->pendingDualControlCount
+                    : null;
+                $items[] = new NavigationItemDto(
+                    Translator::trans('navigation.items.roles_permissions'),
+                    '/admin/roles',
+                    str_starts_with($path, '/admin/roles'),
+                    $rolesBadge
+                );
             }
             if ($this->can('ldap.view', 'ldap.manage')) {
                 $items[] = new NavigationItemDto(Translator::trans('navigation.items.directory_service'), '/admin/ldap', str_starts_with($path, '/admin/ldap'));

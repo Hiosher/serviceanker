@@ -166,6 +166,8 @@ export function initCmdbTopology() {
 
     const rawNodes = parseJsonAttr(rootEl, 'data-nodes', []);
     const rawEdges = parseJsonAttr(rootEl, 'data-edges', []);
+    const typeLabels = parseJsonAttr(rootEl, 'data-type-labels', {});
+    const statusLabels = parseJsonAttr(rootEl, 'data-status-labels', {});
 
     const svg = document.getElementById('topology-svg');
     const viewport = document.getElementById('viewport-g');
@@ -185,24 +187,65 @@ export function initCmdbTopology() {
     const cy = 250;
     const nodePositions = {};
 
+    // Konzentrisches BFS-Ring-Layout nach Topologie-Hop-Distanz vom Root-CI (F-094)
     const rootNode = rawNodes.find((n) => n.is_root) || rawNodes[0];
     if (rootNode) {
         nodePositions[rootNode.id] = { x: cx, y: cy };
-    }
 
-    const otherNodes = rawNodes.filter((n) => !n.is_root);
-    const count = otherNodes.length;
-
-    if (count > 0) {
-        const radius = Math.min(220, 120 + count * 15);
-        otherNodes.forEach((node, i) => {
-            const angle = ((2 * Math.PI) / count) * i;
-            nodePositions[node.id] = {
-                x: cx + radius * Math.cos(angle),
-                y: cy + radius * Math.sin(angle),
-            };
+        const adjacency = new Map();
+        rawNodes.forEach((n) => adjacency.set(n.id, []));
+        rawEdges.forEach((e) => {
+            if (adjacency.has(e.source_id)) adjacency.get(e.source_id).push(e.target_id);
+            if (adjacency.has(e.target_id)) adjacency.get(e.target_id).push(e.source_id);
         });
+
+        const distMap = new Map([[rootNode.id, 0]]);
+        const queue = [rootNode.id];
+        let maxDist = 0;
+        while (queue.length > 0) {
+            const curr = queue.shift();
+            const d = distMap.get(curr) || 0;
+            const neighbors = adjacency.get(curr) || [];
+            neighbors.forEach((nextId) => {
+                if (!distMap.has(nextId)) {
+                    distMap.set(nextId, d + 1);
+                    if (d + 1 > maxDist) maxDist = d + 1;
+                    queue.push(nextId);
+                }
+            });
+        }
+
+        const rings = new Map();
+        rawNodes.forEach((node) => {
+            if (node.id === rootNode.id) return;
+            const ring = distMap.has(node.id) ? distMap.get(node.id) : Math.max(1, maxDist + 1);
+            if (!rings.has(ring)) rings.set(ring, []);
+            rings.get(ring).push(node);
+        });
+
+        Array.from(rings.keys())
+            .sort((a, b) => a - b)
+            .forEach((ringLevel) => {
+                const ringNodes = rings.get(ringLevel) || [];
+                const ringCount = ringNodes.length;
+                const radius = 125 + (ringLevel - 1) * 95 + Math.min(35, Math.max(0, ringCount - 6) * 5);
+                const angleOffset = (ringLevel - 1) * 0.35;
+                ringNodes.forEach((node, i) => {
+                    const angle = angleOffset + ((2 * Math.PI) / ringCount) * i;
+                    nodePositions[node.id] = {
+                        x: cx + radius * Math.cos(angle),
+                        y: cy + radius * Math.sin(angle),
+                    };
+                });
+            });
     }
+
+    const resolveStatusBadgeClass = (status) => {
+        if (status === 'operational' || status === 'active') return 'badge-success';
+        if (status === 'decommissioned' || status === 'retired') return 'badge-neutral';
+        if (status === 'outage' || status === 'incident' || status === 'broken') return 'badge-danger';
+        return 'badge-warning';
+    };
 
     const selectNode = (node) => {
         const content = document.getElementById('inspector-content');
@@ -218,10 +261,10 @@ export function initCmdbTopology() {
         if (content) content.style.display = 'block';
         if (nameEl) nameEl.textContent = node.name || '';
         if (numberEl) numberEl.textContent = node.ci_number || '';
-        if (typeEl) typeEl.textContent = node.type || '';
+        if (typeEl) typeEl.textContent = typeLabels[node.type] || node.type || '';
         if (stBadge) {
-            stBadge.textContent = node.status || '';
-            stBadge.className = 'badge ' + (node.status === 'operational' ? 'badge-success' : 'badge-warning');
+            stBadge.textContent = statusLabels[node.status] || node.status || '';
+            stBadge.className = 'badge ' + resolveStatusBadgeClass(node.status);
         }
         if (ipEl) ipEl.textContent = node.ip_address || '–';
         if (locEl) locEl.textContent = node.location || '–';
@@ -262,15 +305,25 @@ export function initCmdbTopology() {
         g.setAttribute('transform', `translate(${pos.x}, ${pos.y})`);
         g.style.cursor = 'pointer';
 
-        const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
-        circle.setAttribute('r', node.is_root ? '26' : '20');
-
-        let fill = 'var(--primary)';
+        // Echte Status-/Drift-Farbe auch für den Root-Knoten; Root-Identität über äußeren Fokusring (F-094)
+        let fill = node.is_root ? 'var(--success)' : 'var(--primary)';
         if (node.has_drift) fill = 'var(--warning)';
         if (node.status === 'degraded' || node.status === 'maintenance') fill = 'var(--warning)';
-        if (node.status === 'decommissioned') fill = 'var(--text-muted)';
-        if (node.is_root) fill = 'var(--success)';
+        if (node.status === 'outage' || node.status === 'incident' || node.status === 'broken') fill = 'var(--danger)';
+        if (node.status === 'decommissioned' || node.status === 'retired') fill = 'var(--text-muted)';
 
+        if (node.is_root) {
+            const halo = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+            halo.setAttribute('r', '32');
+            halo.setAttribute('fill', 'none');
+            halo.setAttribute('stroke', 'var(--primary)');
+            halo.setAttribute('stroke-width', '2.5');
+            halo.setAttribute('stroke-dasharray', '4 3');
+            g.appendChild(halo);
+        }
+
+        const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+        circle.setAttribute('r', node.is_root ? '25' : '20');
         circle.setAttribute('fill', fill);
         circle.setAttribute('stroke', 'var(--bg-surface)');
         circle.setAttribute('stroke-width', '3');

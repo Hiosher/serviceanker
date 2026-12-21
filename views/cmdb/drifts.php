@@ -4,8 +4,10 @@ declare(strict_types=1);
  * @var string $pageTitle
  * @var list<\App\Models\CiDrift> $drifts
  * @var int|null $selectedCiId
+ * @var string|null $selectedStatus
  * @var list<\App\Models\ConfigurationItem> $allCis
  */
+$selectedStatus = $selectedStatus ?? 'open';
 ?>
 <div class="page-toolbar">
     <div class="page-toolbar-left">
@@ -37,9 +39,17 @@ declare(strict_types=1);
                 <?php endforeach; ?>
             </select>
         </div>
+        <div class="form-group">
+            <label for="filter-status"><?= _e('cmdb.drifts.filter_status_label') ?></label>
+            <select id="filter-status" name="status" class="form-control form-control-sm" data-submit-on-change="true">
+                <option value="open" <?= $selectedStatus === 'open' ? 'selected' : '' ?>><?= _e('cmdb.drifts.filter_status_open') ?></option>
+                <option value="resolved" <?= $selectedStatus === 'resolved' ? 'selected' : '' ?>><?= _e('cmdb.drifts.filter_status_resolved') ?></option>
+                <option value="all" <?= $selectedStatus === 'all' ? 'selected' : '' ?>><?= _e('cmdb.drifts.filter_status_all') ?></option>
+            </select>
+        </div>
         <div class="filter-actions">
             <button type="submit" class="btn btn-secondary btn-sm"><?= svg_icon('search') ?> <?= _e('cmdb.common.btn_filter') ?></button>
-            <?php if ($selectedCiId !== null): ?>
+            <?php if ($selectedCiId !== null || $selectedStatus !== 'open'): ?>
                 <a href="/cmdb/drifts" class="btn btn-outline btn-sm"><?= _e('cmdb.common.btn_reset') ?></a>
             <?php endif; ?>
         </div>
@@ -88,8 +98,8 @@ declare(strict_types=1);
                                 <?php endif; ?>
                             </td>
                             <td><code><?= e($drift->fieldName) ?></code></td>
-                            <td class="text-danger"><del><?= e($expectedVal !== '' ? $expectedVal : __('cmdb.common.empty_value')) ?></del></td>
-                            <td class="text-success"><strong><?= e($actualVal !== '' ? $actualVal : __('cmdb.common.empty_value')) ?></strong></td>
+                            <td class="text-success"><strong><?= e($expectedVal !== '' ? $expectedVal : __('cmdb.common.empty_value')) ?></strong></td>
+                            <td class="text-danger"><strong><?= e($actualVal !== '' ? $actualVal : __('cmdb.common.empty_value')) ?></strong></td>
                             <td class="text-muted">
                                 <?= e(format_datetime($drift->detectedAt)) ?>
                             </td>
@@ -97,6 +107,9 @@ declare(strict_types=1);
                                 <span class="badge <?= e($drift->status->badgeClass()) ?>">
                                     <?= e($drift->status->label()) ?>
                                 </span>
+                                <?php if (!empty($drift->resolutionNotes)): ?>
+                                    <div><small class="text-muted"><?= e($drift->resolutionNotes) ?></small></div>
+                                <?php endif; ?>
                             </td>
                             <td class="text-right cell-nowrap">
                                 <?php
@@ -104,8 +117,18 @@ declare(strict_types=1);
                                 $canManageDrifts = !is_revisor() && \App\Core\Session::hasPermission('cmdb.drift_manage');
                                 ?>
                                 <?php if ($isDriftOpen && $canManageDrifts): ?>
-                                    <form method="post" action="/cmdb/drifts/<?= (int) $drift->id ?>/resolve" class="action-group">
+                                    <form method="post" action="/cmdb/drifts/<?= (int) $drift->id ?>/resolve" class="action-group drift-resolve-form">
                                         <?= \App\Core\Csrf::tokenField() ?>
+                                        <input type="text"
+                                               name="notes"
+                                               class="form-control form-control-xs drift-notes-input"
+                                               placeholder="<?= _e('cmdb.drifts.notes_placeholder') ?>"
+                                               aria-label="<?= _e('cmdb.drifts.notes_placeholder') ?>">
+                                        <?php if ($drift->status === \App\Enums\CiDriftStatus::DETECTED): ?>
+                                            <button type="submit" name="action" value="acknowledged" class="btn btn-outline btn-xs" title="<?= _e('cmdb.drifts.btn_acknowledge_title') ?>">
+                                                <?= _e('cmdb.drifts.btn_acknowledge') ?>
+                                            </button>
+                                        <?php endif; ?>
                                         <button type="submit" name="action" value="accepted" class="btn btn-outline btn-xs" title="<?= _e('cmdb.drifts.btn_accept_title') ?>">
                                             <?= _e('cmdb.drifts.btn_accept') ?>
                                         </button>

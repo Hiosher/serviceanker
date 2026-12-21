@@ -326,7 +326,8 @@ $bulkStatuses = [
                                                 <span class="badge <?= $pg->matchedCount > 0 ? 'badge-warning' : 'badge-neutral' ?>"><?= (int) $pg->matchedCount ?></span>
                                             </td>
                                             <td><span class="badge <?= e($pg->maxSeverity->badgeClass()) ?>"><?= e($pg->maxSeverity->label()) ?></span></td>
-                                            <td class="action-group">
+                                            <td>
+                                                <div class="action-group">
                                                 <a href="<?= e($prodDrillUrl) ?>" class="btn btn-outline btn-xs"><?= svg_icon('eye') ?> <?= _e('vulnerabilities.triage.btn_show_list') ?></a>
                                                 <?php if ($canTriage && $pg->unmatchedCount > 0): ?>
                                                     <button type="button"
@@ -342,6 +343,7 @@ $bulkStatuses = [
                                                         <?= svg_icon('ban') ?> <?= _e('vulnerabilities.triage.btn_bulk_product') ?>
                                                     </button>
                                                 <?php endif; ?>
+                                                </div>
                                             </td>
                                         </tr>
                                     <?php endforeach; ?>
@@ -526,9 +528,9 @@ $bulkStatuses = [
                             </td>
                             <td><span class="badge <?= e($adv->baseSeverity->badgeClass()) ?>"><?= e($adv->baseSeverity->label()) ?></span></td>
                             <td class="text-mono small">
-                                CVSS: <?= $adv->effectiveCvssScore() !== null ? e(number_format($adv->effectiveCvssScore(), 1)) : '–' ?>
+                                CVSS: <?= $adv->effectiveCvssScore() !== null ? e(format_number($adv->effectiveCvssScore(), 1)) : '–' ?>
                                 <?php if ($adv->epssScore !== null): ?>
-                                    | EPSS: <?= e(number_format($adv->epssScore * 100, 1)) ?>%
+                                    | EPSS: <?= e(format_number($adv->epssScore * 100, 1)) ?>%
                                 <?php endif; ?>
                             </td>
                             <td>
@@ -637,7 +639,8 @@ $bulkStatuses = [
                                 <?php endif; ?>
                             </td>
                             <td><span class="badge badge-neutral"><?= (int) $rule->appliedAdvisoriesCount ?></span></td>
-                            <td class="action-group">
+                            <td>
+                                <div class="action-group">
                                 <?php if ($canTriage): ?>
                                     <form method="post" action="/vulnerabilities/triage/exclusions/<?= (int) $rule->id ?>/review" class="inline-form">
                                         <?= \App\Core\Csrf::tokenField() ?>
@@ -657,6 +660,7 @@ $bulkStatuses = [
                                 <?php else: ?>
                                     <span class="text-muted small">–</span>
                                 <?php endif; ?>
+                                </div>
                             </td>
                         </tr>
                     <?php endforeach; ?>
@@ -704,11 +708,11 @@ $bulkStatuses = [
                     <input type="text" id="ex_product" name="product" class="form-control" placeholder="SharePoint Server / iOS" value="<?= e($editRule?->productDisplay ?? $editRule?->productNorm ?? '') ?>">
                 </div>
                 <div class="form-group mb-0" data-exclusion-field="cpe_prefix">
-                    <label for="ex_cpe">CPE-2.3-Präfix</label>
+                    <label for="ex_cpe"><?= _e('vulnerabilities.exclusions.cpe_prefix_label') ?></label>
                     <input type="text" id="ex_cpe" name="cpe_prefix" class="form-control text-mono" placeholder="cpe:2.3:o:apple:" value="<?= e($editRule?->cpePrefix ?? '') ?>">
                 </div>
                 <div class="form-group mb-0" data-exclusion-field="purl_prefix">
-                    <label for="ex_purl">PURL-Präfix</label>
+                    <label for="ex_purl"><?= _e('vulnerabilities.exclusions.purl_prefix_label') ?></label>
                     <input type="text" id="ex_purl" name="purl_prefix" class="form-control text-mono" placeholder="pkg:npm/" value="<?= e($editRule?->purlPrefix ?? '') ?>">
                 </div>
                 <div class="form-group mb-0" data-exclusion-field="ecosystem">

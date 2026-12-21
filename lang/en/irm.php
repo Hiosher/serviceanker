@@ -62,6 +62,9 @@ return [
         'snapshot_imported'                       => "Actual snapshot '{name}' imported successfully ({total} records, {matched} users matched).",
         'snapshot_not_found'                      => 'Snapshot #{id} not found.',
         'snapshot_deleted'                        => 'Snapshot deleted successfully.',
+        'bulk_select_required'                    => 'Please select at least one pending review item.',
+        'bulk_decided'                            => 'Bulk decision saved: {processed} processed, {skipped} skipped.',
+        'bulk_none_processed'                     => 'None of the selected items could be processed (e.g. four-eyes self-approval block or missing mandatory justification).',
     ],
 
     'common' => [
@@ -233,6 +236,23 @@ return [
 
     'certification_show' => [
         'btn_back'                   => 'Back to Campaign Overview',
+        'btn_export_csv'             => 'Audit Evidence (CSV)',
+        'csv_col_campaign'           => 'Campaign',
+        'csv_col_ci'                 => 'System (CI)',
+        'csv_col_email'              => 'Email',
+        'csv_col_identifier'         => 'Technical Identifier',
+        'csv_col_override'           => 'Override',
+        'csv_col_comment'            => 'Justification / Comment',
+        'csv_col_decided_at'         => 'Decided At',
+        'bulk_select_all'            => 'Select all reviewable items ({count})',
+        'bulk_select_section_aria'   => 'Select all pending items in this section',
+        'bulk_selected_suffix'       => 'selected',
+        'bulk_comment_label'         => 'Bulk decision justification',
+        'bulk_comment_ph'            => 'Optional comment for all selected items…',
+        'bulk_btn_confirm'           => 'Confirm selected',
+        'bulk_btn_revoke'            => 'Revoke selected',
+        'bulk_confirm_approve'       => 'Do you want to confirm all selected items in bulk?',
+        'bulk_confirm_revoke'        => 'Do you want to revoke permissions for all selected items in bulk?',
         'deadline_label'             => 'Deadline:',
         'completed_title'            => 'Recertification Campaign Completed',
         'completed_desc'             => 'All access reviews have been completed. This campaign is closed and archived in an audit-proof manner. Subsequent changes are no longer permitted.',

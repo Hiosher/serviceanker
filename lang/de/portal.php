@@ -334,7 +334,8 @@ return [
         'sub_access_review'  => 'Access Review',
         'sub_deadline'       => 'Frist: {date}',
         'badge_recert'       => 'Rezertifizierung',
-        'sub_monitored_svc'  => 'Überwachter IT-Dienst',
+        'sub_monitored_svc'       => 'Überwachter IT-Dienst',
+        'sub_advisory_severity'   => 'Sicherheitshinweis (Advisory) | {severity}',
 
         'proc_status_draft'      => 'Entwurf',
         'proc_status_submitted'  => 'Eingereicht',

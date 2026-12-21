@@ -35,6 +35,11 @@ $canBroadcast = !$isReadOnlyRevisor && (
     \App\Core\Session::hasPermission('major_incident.broadcast')
     || $isCommander
 );
+$isConfidentialCenter = !empty($isConfidentialCenter);
+$directStatuses = array_values(array_filter(
+    $statuses,
+    static fn(\App\Enums\MajorIncidentStatus $st): bool => $st !== \App\Enums\MajorIncidentStatus::CLOSED
+));
 ?>
 <div class="war-room-container" id="war-room-root"
      data-mi-id="<?= e($incident->id) ?>"
@@ -50,7 +55,7 @@ $canBroadcast = !$isReadOnlyRevisor && (
                         <?= svg_icon('zap', ['style' => 'width:14px;height:14px;vertical-align:-2px;']) ?> <?= _e('problems.major_incidents.war_room.badge_heading', ['id' => $incident->id]) ?>
                     </span>
                     <a href="/tickets/<?= e($incident->ticketId) ?>" class="war-room-ticket-link">
-                        <?= _e('problems.major_incidents.war_room.basis_ticket', ['number' => $incident->ticketNumber ?? __('problems.major_incidents.common.ticket_fallback', ['id' => $incident->ticketId])]) ?> &rarr;
+                        <?= _e('problems.major_incidents.war_room.basis_ticket', ['number' => $incident->ticketNumber ?? __('problems.major_incidents.common.ticket_fallback', ['id' => $incident->ticketId])]) ?> <?= svg_icon('arrow-right') ?>
                     </a>
                     <span class="badge <?= e($incident->currentStatus->badgeClass()) ?>" style="font-size:0.8rem;">
                         <?= e($incident->currentStatus->label()) ?>
@@ -70,7 +75,7 @@ $canBroadcast = !$isReadOnlyRevisor && (
             <!-- Header Quick Actions -->
             <div style="display:flex;gap:0.6rem;align-items:center;flex-wrap:wrap;">
                 <?php if (!empty($incident->bridgeUrl) && \App\Core\UrlSafetyValidator::isSafeHttpUrl($incident->bridgeUrl)): ?>
-                    <a href="<?= safe_href($incident->bridgeUrl) ?>" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm" style="font-weight:600;display:inline-flex;align-items:center;gap:0.4rem;">
+                    <a href="<?= safe_href($incident->bridgeUrl) ?>" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm" style="font-weight:600;display:inline-flex;align-items:center;gap:0.4rem;">
                         <?= svg_icon('megaphone') ?> <?= _e('problems.major_incidents.war_room.btn_bridge') ?>
                     </a>
                 <?php endif; ?>
@@ -78,7 +83,7 @@ $canBroadcast = !$isReadOnlyRevisor && (
                     <?= svg_icon('file-text') ?> <?= _e('problems.major_incidents.war_room.btn_pir') ?>
                 </a>
                 <a href="/major-incidents" class="btn btn-outline btn-sm war-room-outline-btn">
-                    &larr; <?= _e('problems.major_incidents.war_room.btn_all_incidents') ?>
+                    <?= svg_icon('arrow-left') ?> <?= _e('problems.major_incidents.war_room.btn_all_incidents') ?>
                 </a>
             </div>
         </div>
@@ -100,7 +105,7 @@ $canBroadcast = !$isReadOnlyRevisor && (
             </div>
             <?php if ($canBroadcast): ?>
                 <button type="button" class="btn btn-sm btn-danger" data-scroll-to="broadcast-box">
-                    <?= _e('problems.major_incidents.war_room.btn_send_broadcast_now') ?> &rarr;
+                    <?= _e('problems.major_incidents.war_room.btn_send_broadcast_now') ?> <?= svg_icon('arrow-right') ?>
                 </button>
             <?php endif; ?>
         </div>
@@ -232,7 +237,7 @@ $canBroadcast = !$isReadOnlyRevisor && (
                             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                             <label style="font-size:0.78rem;font-weight:600;"><?= _e('problems.major_incidents.war_room.change_status_label') ?></label>
                             <select name="status" class="form-control form-control-sm" style="font-size:0.82rem;">
-                                <?php foreach ($statuses as $st): ?>
+                                <?php foreach ($directStatuses as $st): ?>
                                     <option value="<?= e($st->value) ?>" <?= $incident->currentStatus === $st ? 'selected' : '' ?>>
                                         <?= e($st->label()) ?>
                                     </option>
@@ -242,6 +247,9 @@ $canBroadcast = !$isReadOnlyRevisor && (
                             <button type="submit" class="btn btn-outline btn-sm btn-block">
                                 <?= _e('problems.major_incidents.war_room.btn_update_status') ?>
                             </button>
+                            <div class="text-muted small">
+                                <a href="/major-incidents/<?= e($incident->id) ?>/pir"><?= _e('problems.major_incidents.war_room.close_via_pir_hint') ?></a>
+                            </div>
                         </form>
                     <?php endif; ?>
                 </div>
@@ -269,7 +277,7 @@ $canBroadcast = !$isReadOnlyRevisor && (
                                 <label style="font-size:0.78rem;font-weight:600;"><?= _e('problems.major_incidents.war_room.broadcast_status_label') ?></label>
                                 <select name="status_update" class="form-control form-control-sm" style="font-size:0.8rem;">
                                     <option value=""><?= _e('problems.major_incidents.war_room.broadcast_keep_status', ['status' => $incident->currentStatus->label()]) ?></option>
-                                    <?php foreach ($statuses as $st): ?>
+                                    <?php foreach ($directStatuses as $st): ?>
                                         <?php if ($st !== $incident->currentStatus): ?>
                                             <option value="<?= e($st->value) ?>"><?= e($st->label()) ?></option>
                                         <?php endif; ?>
@@ -286,14 +294,20 @@ $canBroadcast = !$isReadOnlyRevisor && (
                                 </select>
                             </div>
                             <div style="display:flex;flex-direction:column;gap:0.3rem;margin-bottom:0.75rem;font-size:0.75rem;">
-                                <label style="display:flex;align-items:center;gap:0.3rem;">
-                                    <input type="checkbox" name="sync_status_page" value="1" checked> <?= _e('problems.major_incidents.war_room.broadcast_sync_status_page') ?>
-                                </label>
+                                <?php if ($isConfidentialCenter): ?>
+                                    <div class="alert alert-warning mb-0 small">
+                                        <?= svg_icon('lock') ?> <?= _e('problems.major_incidents.war_room.confidential_status_page_blocked') ?>
+                                    </div>
+                                <?php else: ?>
+                                    <label style="display:flex;align-items:center;gap:0.3rem;">
+                                        <input type="checkbox" name="sync_status_page" value="1" checked> <?= _e('problems.major_incidents.war_room.broadcast_sync_status_page') ?>
+                                    </label>
+                                <?php endif; ?>
                                 <label style="display:flex;align-items:center;gap:0.3rem;">
                                     <input type="checkbox" name="broadcast_webhook" value="1" checked> <?= _e('problems.major_incidents.war_room.broadcast_webhook') ?>
                                 </label>
                             </div>
-                            <button type="submit" class="btn btn-primary btn-sm btn-block">
+                            <button type="submit" class="btn btn-secondary btn-sm btn-block">
                                 <?= svg_icon('forward') ?> <?= _e('problems.major_incidents.war_room.btn_broadcast_submit') ?>
                             </button>
                         </form>

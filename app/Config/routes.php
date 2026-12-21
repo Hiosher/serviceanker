@@ -109,6 +109,7 @@ $router->get('/orders', [OrderController::class, 'index'], [AuthMiddleware::clas
 
 // Ticketing-Kern & Kollaboration (Meilenstein 2 & 3)
 $router->get('/tickets', [TicketController::class, 'index'], [AuthMiddleware::class, 'module:ticketing']);
+$router->post('/tickets/bulk', [TicketController::class, 'bulkAction'], [AuthMiddleware::class, 'can:ticket.work', 'module:ticketing']);
 $router->get('/tickets/create-incident', [TicketController::class, 'createIncident'], [AuthMiddleware::class, 'can:ticket.create', 'module:ticketing']);
 $router->post('/tickets/incident', [TicketController::class, 'storeIncident'], [AuthMiddleware::class, 'can:ticket.create', 'module:ticketing']);
 $router->get('/tickets/create-request', [TicketController::class, 'createRequest'], [AuthMiddleware::class, 'can:ticket.create', 'module:ticketing']);
@@ -303,6 +304,7 @@ $router->get('/documentation/user', [DocumentationController::class, 'user'], [A
 $router->get('/reports', [ReportController::class, 'index'], [AuthMiddleware::class, 'can:report.view,audit.view', 'module:reporting']);
 $router->get('/reports/export', [ReportController::class, 'export'], [AuthMiddleware::class, 'can:report.export,audit.view', 'module:reporting']);
 $router->get('/revisor', [AuditLogController::class, 'revisor'], [AuthMiddleware::class, 'can:audit.view']);
+$router->get('/revisor/export', [AuditLogController::class, 'exportCsv'], [AuthMiddleware::class, 'can:audit.view']);
 $router->get('/admin/gdpr', [GdprController::class, 'index'], [AuthMiddleware::class, 'can:gdpr.execute,system.settings']);
 $router->post('/admin/gdpr/run', [GdprController::class, 'run'], [AuthMiddleware::class, 'can:gdpr.execute,system.settings']);
 
@@ -313,6 +315,7 @@ $router->get('/api/kpi', [KpiController::class, 'getMetrics'], [AuthMiddleware::
 
 // Governance, SLA-Konfiguration & Administration (Meilenstein 1 & 3)
 $router->get('/audit', [AuditLogController::class, 'index'], [AuthMiddleware::class, 'can:audit.view']);
+$router->get('/audit/export', [AuditLogController::class, 'exportCsv'], [AuthMiddleware::class, 'can:audit.view']);
 $router->get('/admin/sla', [SlaProfileController::class, 'index'], [AuthMiddleware::class, 'can:system.settings,sla.override']);
 $router->post('/admin/sla/matrix', [SlaProfileController::class, 'updatePriorityMatrix'], [AuthMiddleware::class, 'can:system.settings']);
 $router->post('/admin/sla/matrix/reset', [SlaProfileController::class, 'resetPriorityMatrix'], [AuthMiddleware::class, 'can:system.settings']);
@@ -598,7 +601,9 @@ $router->get('/irm/team-access', [\App\Controllers\Irm\AccessRequestController::
 $router->get('/irm/certification', [\App\Controllers\Irm\CertificationController::class, 'index'], [AuthMiddleware::class, 'module:irm']);
 $router->post('/irm/certification', [\App\Controllers\Irm\CertificationController::class, 'store'], [AuthMiddleware::class, 'can:irm.certification.review', 'module:irm']);
 $router->get('/irm/certification/{id}', [\App\Controllers\Irm\CertificationController::class, 'show'], [AuthMiddleware::class, 'module:irm']);
+$router->get('/irm/certification/{id}/export', [\App\Controllers\Irm\CertificationController::class, 'exportCsv'], [AuthMiddleware::class, 'can:irm.reports.export,irm.audit.view', 'module:irm']);
 $router->post('/irm/certification/{id}/decide', [\App\Controllers\Irm\CertificationController::class, 'decide'], [AuthMiddleware::class, 'module:irm']);
+$router->post('/irm/certification/{id}/bulk-decide', [\App\Controllers\Irm\CertificationController::class, 'bulkDecide'], [AuthMiddleware::class, 'module:irm']);
 $router->post('/irm/certification/{id}/regularize', [\App\Controllers\Irm\CertificationController::class, 'regularize'], [AuthMiddleware::class, 'module:irm']);
 
 $router->get('/irm/actual-entitlements', [\App\Controllers\Irm\TargetSystemImportController::class, 'index'], [AuthMiddleware::class, 'can:irm.target_systems.import,irm.audit.view', 'module:irm']);

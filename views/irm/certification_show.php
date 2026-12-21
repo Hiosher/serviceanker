@@ -14,6 +14,17 @@ $canReview = isset($canReviewCampaign)
         && $campaign->status === \App\Enums\IrmCampaignStatus::ACTIVE
         && !is_revisor());
 $isOverrideReview = !empty($isOverrideReviewer);
+$canExportCsv     = !empty($canExportCsv);
+
+$bulkReviewableCount = 0;
+if ($canReview) {
+    foreach ($items as $item) {
+        if ($item->decision === \App\Enums\IrmDecision::PENDING && $item->userId !== $currentUserId) {
+            $bulkReviewableCount++;
+        }
+    }
+}
+$showBulkCol = $canReview && $bulkReviewableCount > 0;
 
 $isSollIst = ($campaign->campaignType === \App\Enums\IrmCampaignType::SOLL_IST);
 
@@ -54,6 +65,11 @@ if ($isSollIst) {
         <span class="badge <?= e($campaign->campaignType->badgeClass()) ?>"><?= e($campaign->campaignType->label()) ?></span>
         <span class="badge <?= e($campaign->status->badgeClass()) ?>"><?= e($campaign->status->label()) ?></span>
         <span class="text-muted"><?= _e('irm.certification_show.deadline_label') ?> <strong><?= e($campaign->deadline) ?></strong></span>
+        <?php if ($canExportCsv): ?>
+            <a href="/irm/certification/<?= (int) $campaign->id ?>/export" class="btn btn-sm btn-outline">
+                <?= svg_icon('download') ?> <?= _e('irm.certification_show.btn_export_csv') ?>
+            </a>
+        <?php endif; ?>
     </div>
 </div>
 
@@ -97,7 +113,51 @@ if ($isSollIst) {
         </div>
     </div>
 
-    <?php if ($isSollIst): ?>
+    <?php if ($showBulkCol): ?>
+<form id="irm-bulk-decide-form" method="POST" action="/irm/certification/<?= (int) $campaign->id ?>/bulk-decide" class="card mb-lg irm-bulk-bar" data-irm-bulk-form>
+    <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+    <div class="card-body irm-bulk-bar-inner">
+        <div class="irm-bulk-bar-left">
+            <label class="irm-bulk-select-all-label">
+                <input type="checkbox" id="irm-bulk-select-all">
+                <span><?= _e('irm.certification_show.bulk_select_all', ['count' => $bulkReviewableCount]) ?></span>
+            </label>
+            <span class="badge badge-info">
+                <span data-irm-bulk-count>0</span> <?= _e('irm.certification_show.bulk_selected_suffix') ?>
+            </span>
+        </div>
+        <div class="irm-bulk-bar-actions">
+            <label class="sr-only" for="irm-bulk-comment"><?= _e('irm.certification_show.bulk_comment_label') ?></label>
+            <input type="text"
+                   id="irm-bulk-comment"
+                   name="comment"
+                   class="form-control form-control-sm irm-bulk-comment-input"
+                   placeholder="<?= $isOverrideReview ? _e('irm.certification_show.override_comment_ph') : _e('irm.certification_show.bulk_comment_ph') ?>"
+                   <?= $isOverrideReview ? 'required' : '' ?>>
+            <button type="submit"
+                    name="decision"
+                    value="confirmed"
+                    class="btn btn-sm btn-secondary"
+                    data-irm-bulk-submit
+                    data-confirm="<?= _e('irm.certification_show.bulk_confirm_approve') ?>"
+                    disabled>
+                <?= svg_icon('check') ?> <?= _e('irm.certification_show.bulk_btn_confirm') ?>
+            </button>
+            <button type="submit"
+                    name="decision"
+                    value="revoked"
+                    class="btn btn-sm btn-danger"
+                    data-irm-bulk-submit
+                    data-confirm="<?= _e('irm.certification_show.bulk_confirm_revoke') ?>"
+                    disabled>
+                <?= svg_icon('x') ?> <?= _e('irm.certification_show.bulk_btn_revoke') ?>
+            </button>
+        </div>
+    </div>
+</form>
+<?php endif; ?>
+
+<?php if ($isSollIst): ?>
     <div class="irm-delta-kpi-grid">
         <div class="irm-delta-kpi irm-delta-kpi-danger">
             <div class="irm-delta-kpi-title">
@@ -134,6 +194,50 @@ if ($isSollIst) {
     <?php endif; ?>
 </div>
 
+<?php if ($showBulkCol): ?>
+<form id="irm-bulk-decide-form" method="POST" action="/irm/certification/<?= (int) $campaign->id ?>/bulk-decide" class="card mb-lg irm-bulk-bar" data-irm-bulk-form>
+    <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+    <div class="card-body irm-bulk-bar-inner">
+        <div class="irm-bulk-bar-left">
+            <label class="irm-bulk-select-all-label">
+                <input type="checkbox" id="irm-bulk-select-all">
+                <span><?= _e('irm.certification_show.bulk_select_all', ['count' => $bulkReviewableCount]) ?></span>
+            </label>
+            <span class="badge badge-info">
+                <span data-irm-bulk-count>0</span> <?= _e('irm.certification_show.bulk_selected_suffix') ?>
+            </span>
+        </div>
+        <div class="irm-bulk-bar-actions">
+            <label class="sr-only" for="irm-bulk-comment"><?= _e('irm.certification_show.bulk_comment_label') ?></label>
+            <input type="text"
+                   id="irm-bulk-comment"
+                   name="comment"
+                   class="form-control form-control-sm irm-bulk-comment-input"
+                   placeholder="<?= $isOverrideReview ? _e('irm.certification_show.override_comment_ph') : _e('irm.certification_show.bulk_comment_ph') ?>"
+                   <?= $isOverrideReview ? 'required' : '' ?>>
+            <button type="submit"
+                    name="decision"
+                    value="confirmed"
+                    class="btn btn-sm btn-secondary"
+                    data-irm-bulk-submit
+                    data-confirm="<?= _e('irm.certification_show.bulk_confirm_approve') ?>"
+                    disabled>
+                <?= svg_icon('check') ?> <?= _e('irm.certification_show.bulk_btn_confirm') ?>
+            </button>
+            <button type="submit"
+                    name="decision"
+                    value="revoked"
+                    class="btn btn-sm btn-danger"
+                    data-irm-bulk-submit
+                    data-confirm="<?= _e('irm.certification_show.bulk_confirm_revoke') ?>"
+                    disabled>
+                <?= svg_icon('x') ?> <?= _e('irm.certification_show.bulk_btn_revoke') ?>
+            </button>
+        </div>
+    </div>
+</form>
+<?php endif; ?>
+
 <?php if ($isSollIst): ?>
 <div class="card irm-card-danger mb-lg">
     <div class="card-header irm-header-danger">
@@ -146,6 +250,11 @@ if ($isSollIst) {
         <table class="table table-hover">
             <thead>
                 <tr>
+                    <?php if ($showBulkCol): ?>
+                        <th class="irm-col-select">
+                            <input type="checkbox" class="irm-section-select-all" aria-label="<?= _e('irm.certification_show.bulk_select_section_aria') ?>">
+                        </th>
+                    <?php endif; ?>
                     <th><?= _e('irm.certification_show.col_employee_account') ?></th>
                     <th><?= _e('irm.certification_show.col_target_entitlement') ?></th>
                     <th><?= _e('irm.common.col_status') ?></th>
@@ -156,7 +265,7 @@ if ($isSollIst) {
             <tbody>
                 <?php if (empty($unauthorizedItems)): ?>
                     <tr>
-                        <td colspan="5" class="empty-cell">
+                        <td colspan="<?= $showBulkCol ? 6 : 5 ?>" class="empty-cell">
                             <?= svg_icon('check-circle', ['class' => 'text-success']) ?> <?= _e('irm.certification_show.empty_unauthorized') ?>
                         </td>
                     </tr>
@@ -170,6 +279,15 @@ if ($isSollIst) {
                         };
                         ?>
                         <tr class="<?= e($rowClass) ?>">
+                            <?php if ($showBulkCol): ?>
+                                <td class="irm-col-select">
+                                    <?php if ($item->decision === \App\Enums\IrmDecision::PENDING && $item->userId !== $currentUserId): ?>
+                                        <input type="checkbox" class="irm-bulk-checkbox" name="item_ids[]" value="<?= (int) $item->id ?>" form="irm-bulk-decide-form" aria-label="<?= e((string) ($item->userName ?? '')) ?>">
+                                    <?php else: ?>
+                                        <span class="text-muted">–</span>
+                                    <?php endif; ?>
+                                </td>
+                            <?php endif; ?>
                             <td>
                                 <strong><?= e($item->userName) ?></strong>
                                 <div class="text-muted irm-subtext"><?= e($item->userEmail) ?></div>
@@ -273,6 +391,11 @@ if ($isSollIst) {
         <table class="table table-hover">
             <thead>
                 <tr>
+                    <?php if ($showBulkCol): ?>
+                        <th class="irm-col-select">
+                            <input type="checkbox" class="irm-section-select-all" aria-label="<?= _e('irm.certification_show.bulk_select_section_aria') ?>">
+                        </th>
+                    <?php endif; ?>
                     <th><?= _e('irm.certification_show.col_orphan_account') ?></th>
                     <th><?= _e('irm.certification_show.col_entitlement_role') ?></th>
                     <th><?= _e('irm.certification_show.col_delta_status') ?></th>
@@ -283,11 +406,20 @@ if ($isSollIst) {
             <tbody>
                 <?php if (empty($orphanItems)): ?>
                     <tr>
-                        <td colspan="5" class="empty-cell"><?= _e('irm.certification_show.empty_orphan') ?></td>
+                        <td colspan="<?= $showBulkCol ? 6 : 5 ?>" class="empty-cell"><?= _e('irm.certification_show.empty_orphan') ?></td>
                     </tr>
                 <?php else: ?>
                     <?php foreach ($orphanItems as $item): ?>
                         <tr class="<?= $item->decision === \App\Enums\IrmDecision::REVOKED ? 'irm-row-revoked' : '' ?>">
+                            <?php if ($showBulkCol): ?>
+                                <td class="irm-col-select">
+                                    <?php if ($item->decision === \App\Enums\IrmDecision::PENDING && $item->userId !== $currentUserId): ?>
+                                        <input type="checkbox" class="irm-bulk-checkbox" name="item_ids[]" value="<?= (int) $item->id ?>" form="irm-bulk-decide-form" aria-label="<?= e((string) ($item->userName ?? '')) ?>">
+                                    <?php else: ?>
+                                        <span class="text-muted">–</span>
+                                    <?php endif; ?>
+                                </td>
+                            <?php endif; ?>
                             <td>
                                 <code class="text-mono"><?= e($item->userName) ?></code>
                                 <?php if ($item->targetAccountName): ?>
@@ -355,6 +487,11 @@ if ($isSollIst) {
         <table class="table table-hover">
             <thead>
                 <tr>
+                    <?php if ($showBulkCol): ?>
+                        <th class="irm-col-select">
+                            <input type="checkbox" class="irm-section-select-all" aria-label="<?= _e('irm.certification_show.bulk_select_section_aria') ?>">
+                        </th>
+                    <?php endif; ?>
                     <th><?= _e('irm.common.col_employee') ?></th>
                     <th><?= _e('irm.certification_show.col_target_right') ?></th>
                     <th><?= _e('irm.certification_show.col_delta_status') ?></th>
@@ -365,11 +502,20 @@ if ($isSollIst) {
             <tbody>
                 <?php if (empty($missingItems)): ?>
                     <tr>
-                        <td colspan="5" class="empty-cell"><?= _e('irm.certification_show.empty_missing') ?></td>
+                        <td colspan="<?= $showBulkCol ? 6 : 5 ?>" class="empty-cell"><?= _e('irm.certification_show.empty_missing') ?></td>
                     </tr>
                 <?php else: ?>
                     <?php foreach ($missingItems as $item): ?>
                         <tr>
+                            <?php if ($showBulkCol): ?>
+                                <td class="irm-col-select">
+                                    <?php if ($item->decision === \App\Enums\IrmDecision::PENDING && $item->userId !== $currentUserId): ?>
+                                        <input type="checkbox" class="irm-bulk-checkbox" name="item_ids[]" value="<?= (int) $item->id ?>" form="irm-bulk-decide-form" aria-label="<?= e((string) ($item->userName ?? '')) ?>">
+                                    <?php else: ?>
+                                        <span class="text-muted">–</span>
+                                    <?php endif; ?>
+                                </td>
+                            <?php endif; ?>
                             <td>
                                 <strong><?= e($item->userName) ?></strong>
                                 <div class="text-muted irm-subtext"><?= e($item->userEmail) ?></div>
@@ -436,6 +582,11 @@ if ($isSollIst) {
         <table class="table table-hover">
             <thead>
                 <tr>
+                    <?php if ($showBulkCol): ?>
+                        <th class="irm-col-select">
+                            <input type="checkbox" class="irm-section-select-all" aria-label="<?= _e('irm.certification_show.bulk_select_section_aria') ?>">
+                        </th>
+                    <?php endif; ?>
                     <th><?= _e('irm.common.col_employee') ?></th>
                     <th><?= _e('irm.common.col_entitlement') ?></th>
                     <th><?= _e('irm.common.col_risk') ?></th>
@@ -446,7 +597,7 @@ if ($isSollIst) {
             <tbody>
                 <?php if (empty($conformItems)): ?>
                     <tr>
-                        <td colspan="5" class="empty-cell"><?= _e('irm.certification_show.empty_conform') ?></td>
+                        <td colspan="<?= $showBulkCol ? 6 : 5 ?>" class="empty-cell"><?= _e('irm.certification_show.empty_conform') ?></td>
                     </tr>
                 <?php else: ?>
                     <?php foreach ($conformItems as $item): ?>
@@ -458,6 +609,15 @@ if ($isSollIst) {
                         };
                         ?>
                         <tr class="<?= e($conformRowClass) ?>">
+                            <?php if ($showBulkCol): ?>
+                                <td class="irm-col-select">
+                                    <?php if ($item->decision === \App\Enums\IrmDecision::PENDING && $item->userId !== $currentUserId): ?>
+                                        <input type="checkbox" class="irm-bulk-checkbox" name="item_ids[]" value="<?= (int) $item->id ?>" form="irm-bulk-decide-form" aria-label="<?= e((string) ($item->userName ?? '')) ?>">
+                                    <?php else: ?>
+                                        <span class="text-muted">–</span>
+                                    <?php endif; ?>
+                                </td>
+                            <?php endif; ?>
                             <td>
                                 <strong><?= e($item->userName) ?></strong>
                                 <div class="text-muted irm-subtext"><?= e($item->userEmail) ?></div>
@@ -540,6 +700,11 @@ if ($isSollIst) {
         <table class="table table-hover">
             <thead>
                 <tr>
+                    <?php if ($showBulkCol): ?>
+                        <th class="irm-col-select">
+                            <input type="checkbox" class="irm-section-select-all" aria-label="<?= _e('irm.certification_show.bulk_select_section_aria') ?>">
+                        </th>
+                    <?php endif; ?>
                     <th><?= _e('irm.common.col_employee') ?></th>
                     <th><?= _e('irm.certification_show.col_special_entitlement') ?></th>
                     <th><?= _e('irm.common.col_risk') ?></th>
@@ -551,7 +716,7 @@ if ($isSollIst) {
             <tbody>
                 <?php if (empty($exceptionItems)): ?>
                     <tr>
-                        <td colspan="6" class="empty-cell"><?= _e('irm.certification_show.empty_exceptions') ?></td>
+                        <td colspan="<?= $showBulkCol ? 7 : 6 ?>" class="empty-cell"><?= _e('irm.certification_show.empty_exceptions') ?></td>
                     </tr>
                 <?php else: ?>
                     <?php foreach ($exceptionItems as $item): ?>
@@ -563,6 +728,15 @@ if ($isSollIst) {
                         };
                         ?>
                         <tr class="<?= e($excRowClass) ?>">
+                            <?php if ($showBulkCol): ?>
+                                <td class="irm-col-select">
+                                    <?php if ($item->decision === \App\Enums\IrmDecision::PENDING && $item->userId !== $currentUserId): ?>
+                                        <input type="checkbox" class="irm-bulk-checkbox" name="item_ids[]" value="<?= (int) $item->id ?>" form="irm-bulk-decide-form" aria-label="<?= e((string) ($item->userName ?? '')) ?>">
+                                    <?php else: ?>
+                                        <span class="text-muted">–</span>
+                                    <?php endif; ?>
+                                </td>
+                            <?php endif; ?>
                             <td>
                                 <strong><?= e($item->userName) ?></strong>
                                 <div class="text-muted irm-subtext"><?= e($item->userEmail) ?></div>
@@ -646,6 +820,11 @@ if ($isSollIst) {
         <table class="table table-hover">
             <thead>
                 <tr>
+                    <?php if ($showBulkCol): ?>
+                        <th class="irm-col-select">
+                            <input type="checkbox" class="irm-section-select-all" aria-label="<?= _e('irm.certification_show.bulk_select_section_aria') ?>">
+                        </th>
+                    <?php endif; ?>
                     <th><?= _e('irm.common.col_employee') ?></th>
                     <th><?= _e('irm.certification_show.col_source_position') ?></th>
                     <th><?= _e('irm.certification_show.col_standard_entitlement') ?></th>
@@ -657,7 +836,7 @@ if ($isSollIst) {
             <tbody>
                 <?php if (empty($standardItems)): ?>
                     <tr>
-                        <td colspan="6" class="empty-cell"><?= _e('irm.certification_show.empty_standard') ?></td>
+                        <td colspan="<?= $showBulkCol ? 7 : 6 ?>" class="empty-cell"><?= _e('irm.certification_show.empty_standard') ?></td>
                     </tr>
                 <?php else: ?>
                     <?php foreach ($standardItems as $item): ?>
@@ -669,6 +848,15 @@ if ($isSollIst) {
                         };
                         ?>
                         <tr class="<?= e($stdRowClass) ?>">
+                            <?php if ($showBulkCol): ?>
+                                <td class="irm-col-select">
+                                    <?php if ($item->decision === \App\Enums\IrmDecision::PENDING && $item->userId !== $currentUserId): ?>
+                                        <input type="checkbox" class="irm-bulk-checkbox" name="item_ids[]" value="<?= (int) $item->id ?>" form="irm-bulk-decide-form" aria-label="<?= e((string) ($item->userName ?? '')) ?>">
+                                    <?php else: ?>
+                                        <span class="text-muted">–</span>
+                                    <?php endif; ?>
+                                </td>
+                            <?php endif; ?>
                             <td>
                                 <strong><?= e($item->userName) ?></strong>
                                 <div class="text-muted irm-subtext"><?= e($item->userEmail) ?></div>

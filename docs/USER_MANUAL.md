@@ -637,8 +637,8 @@ Führungskräfte und Audit-Prüfer müssen in periodischen Abständen die System
    * **„Bestätigen“**: Das Recht ist weiterhin fachlich legitimiert und bleibt aktiv.
    * **„Entziehen“** bzw. **„Bereinigen / Löschen“**: Das Recht bzw. das verwaiste Konto wird zur Deprovisionierung vorgemerkt und ein Task/Ticket für den Berechtigungsmanager erstellt.
    * **„Legitimieren“**: Bei unberechtigtem Wildwuchs kann das Recht nachträglich unter Angabe einer Begründung und Befristung als Ausnahmegenehmigung legitimiert werden.
-4. **Korrekturmöglichkeit während laufender Kampagne:** Solange eine Kampagne aktiv ist, kann eine bereits getroffene Entscheidung über die Schaltfläche **„In Bearbeitung nehmen“** wieder auf den Status *Ausstehend* zurückgesetzt werden, um z. B. Fehlklicks zu korrigieren.
-5. **Revisionssicherer Abschluss:** Sobald alle Einträge entschieden sind oder die Kampagne manuell abgeschlossen wurde, wird die Kampagne schreibgeschützt. In abgeschlossenen Kampagnen stehen keine Aktionsschaltflächen mehr zur Verfügung.
+4. **Gebündelte Prüfung (Bulk-Review) & Korrekturmöglichkeit:** Mehrere offene Einträge lassen sich über die Auswahlkästchen und die Sammelaktionsleiste gebündelt **bestätigen** oder **entziehen** (inkl. optionalem Kommentar bzw. Pflichtbegründung bei Sonderrechts-Prüfungen und unter automatischer Wahrung der 4-Augen-Selbstfreigabesperre). Solange eine Kampagne aktiv ist, kann zudem jede bereits getroffene Entscheidung über die Schaltfläche **„Zurücksetzen“** wieder auf *Ausstehend* gestellt werden.
+5. **Prüfnachweis (CSV) & revisionssicherer Abschluss:** Über **„Prüfnachweis (CSV)“** (`/irm/certification/{id}/export`) exportierst du den vollständigen Kampagnenstatus als abgesicherte CSV-Datei für Revisionen. Sobald alle Einträge entschieden sind oder die Kampagne manuell abgeschlossen wurde, wird sie schreibgeschützt.
 
 ---
 
@@ -752,12 +752,13 @@ Der Live-War-Room ist die zentrale Kollaborations-Zentrale für das Krisenteam w
   - **Tech Lead:** Koordiniert technische Analyse, Tracing, Logs und Fehlerbehebung.
   - **Communications Lead:** Verantwortlich für Stakeholder-Updates, Status-Page-Broadcasts und Kundeninformation.
   - **Scribe:** Protokolliert technische Details, Testergebnisse und Zeitstempel im Lagemelder.
-* **Stakeholder-Broadcast auslösen:** Das Kommunikationsteam kann direkt aus dem War-Room heraus zeitgesteuerte Lagemeldungen erfassen, die optional auf der öffentlichen Status-Seite publiziert und als Portal-Banner für alle Endanwender eingeblendet werden.
-* **Status-Fortschritt:** Umschalten des Lebenszyklus von `Aktiv` über `Monitoring` und `Eingedämmt` bis hin zu `Gelöst`.
+* **Stakeholder-Broadcast auslösen:** Das Kommunikationsteam kann direkt aus dem War-Room heraus zeitgesteuerte Lagemeldungen erfassen, die optional auf der öffentlichen Status-Seite publiziert und als Portal-Banner für alle Endanwender eingeblendet werden (bei vertraulichen Service-Centern ist die öffentliche Status-Page-Synchronisation zum Vertraulichkeitsschutz automatisch gesperrt).
+* **Status-Fortschritt:** Umschalten des Lebenszyklus von `Aktiv` über `Monitoring` und `Eingedämmt` bis hin zu `Gelöst`. Der formelle Abschluss (`Geschlossen`) erfolgt verbindlich über das Post-Incident Review (PIR).
 
 ### 7.4 Post-Incident Review (PIR) & Lessons Learned (`/major-incidents/{id}/pir`)
-Nach erfolgreicher Lösung der Störung schließt der Incident Commander den Major Incident ab (`POST /major-incidents/{id}/status`) und dokumentiert:
-* **Ursachenanalyse & Root Cause:** Detaillierte technische Feststellung des Primärauslösers.
+Nach erfolgreicher Lösung der Störung schließt der Incident Commander den Major Incident verbindlich über das PIR-Formular (`/major-incidents/{id}/pir`) ab und dokumentiert:
+* **Executive Highlights:** Alle im War-Room angepinnten Meilensteine werden kompakt vor der vollständigen Zeitachse hervorgehoben.
+* **Ursachenanalyse & Root Cause:** Detaillierte technische Feststellung des Primärauslösers sowie 1-Klick-Anlage eines verknüpften **Folge-Problems (RCA)** direkt aus der PIR-Werkzeugleiste (`/problems/create?incident_id=...`).
 * **Präventivmaßnahmen (Action Items):** Geplante Korrekturen (z. B. Monitoring-Schwellenwerte, Redundanzen, Code-Fixes) inklusive Verknüpfung zu Change Requests (RFC) oder Problem-Tickets.
 * **Automatisierter PIR-Bericht:** Unter `/major-incidents/{id}/pir` steht ein druckoptimierter ITIL-Post-Incident-Review mit exakter Zeitachse, MTTR-Metrik, Respondern und Lessons Learned zur Verfügung.
 
@@ -784,10 +785,11 @@ Unter **CMDB** (`/cmdb`):
 * Dadurch sehen Techniker sofort die Historie aller vergangenen Störungen an diesem Gerät.
 
 ### 8.3 Beziehungen & Auswirkungsanalyse visualisieren
-* In der CI-Detailansicht visualisiert der Beziehungs-Graph alle Abhängigkeiten:
+* In der Topologie-Ansicht (`/cmdb/{id}/topology`) visualisiert der konzentrische Beziehungs-Graph alle Abhängigkeiten nach Ebenen (Hops) mit realer Status- und Drift-Färbung sowie hervorgehobenem Wurzel-CI:
   * Welcher Server betreibt welche Datenbank?
   * Welche Anwendung hängt von diesem Switch ab?
-* Ideal zur Abschätzung von Ausfallrisiken vor Wartungsarbeiten.
+* Die rechte Seitenleiste zeigt den vollständigen Kaskadenauswirkungsbereich (*Blast Radius*) getrennt nach **Gefährdeten Fachdiensten**, **Betroffenen Anwendungen & Datenbanken** und **Betroffener Infrastruktur**.
+* Im **Drift-Cockpit** (`/cmdb/drifts`) lassen sich Abweichungen nach Status (*Offen*, *Behoben*, *Alle*) und CI filtern sowie mit optionalen Notizen als *Zur Kenntnis*, *Als Soll übernehmen* oder *Zurücksetzen* bearbeiten.
 
 ### 8.4 Mobiler Inventur-Scan via QR-Code
 1. Scanne den QR-Code auf dem Geräte-Etikett mit deinem Smartphone oder Tablet.
@@ -805,17 +807,18 @@ Benutzer mit der Rolle `revisor` unterliegen strikten Kontrollen:
 * Operative Bearbeiterfunktionen (z. B. Statuswechsel an fremden Tickets, Zuweisungen, Change-Umsetzungen, Stammdatenänderungen) sind ausgeblendet und werden auf HTTP-Ebene durch die [`RevisorReadOnlyMiddleware`](../app/Middleware/RevisorReadOnlyMiddleware.php) mit `HTTP 403 Forbidden` abgewiesen.
 
 ### 9.2 Revisionssicheres Audit-Log durchsuchen & filtern
-Unter **Änderungsprotokoll / Audit-Log** (`/audit`, `AuditLogController`):
-* Vollständiges, manipulationssicheres Verzeichnis aller Aktionen im System.
+Unter **Revisor-Prüfcockpit** (`/revisor`) sowie **Änderungsprotokoll / Audit-Log** (`/audit`, `AuditLogController`):
+* Reale Kennzahlen (Gesamtzahl & Filtertreffer, Aktivitäten der letzten 24 Stunden, aktive Akteure der letzten 30 Tage, ältester Nachweis) und vollständige Paginierung.
 * Filterbar nach:
-  * **Benutzer:** Wer hat die Aktion ausgeführt?
-  * **Aktion:** z. B. `status_change`, `assignment`, `approval_granted`, `permission_changed`.
-  * **Entität & ID:** z. B. Ticket `#42`, CI `SRV-01`.
+  * **Volltextsuche:** Suche über Akteur, Objekt, Aktion sowie alte und neue Werte.
+  * **Benutzer (Akteur):** Wer hat die Aktion ausgeführt?
+  * **Aktion:** z. B. `status_changed`, `assigned`, `approval_granted`, `permission_changed`.
+  * **Entität & Objekt-ID:** z. B. Ticket `#42`, CI `#9` – mit anklickbaren Direktlinks direkt ins geprüfte Objekt.
   * **Zeitraum:** Von / Bis Datum.
-* **Detail-Vergleich:** Klick auf einen Eintrag zeigt exakt die alten Werte (`old_values`) und neuen Werte (`new_values`). Passwörter und kryptografische Schlüssel werden automatisch maskiert (`[GEÄNDERT]`).
+* **Detail-Vergleich & Ticket-Audit:** Formatierte JSON-Ansicht der alten (`old_values`) und neuen Werte (`new_values`); Passwörter und kryptografische Schlüssel werden automatisch maskiert (`[GEÄNDERT]`). Zudem zeigen Ticket-Detailansichten (`/tickets/{id}`) Revisoren direkt das objektbezogene Revisionsprotokoll an.
 
 ### 9.3 Export von Revisionsberichten
-Audit-Logs und Ticket-Listen können für externe Wirtschaftsprüfer oder BSI-Audits als CSV- oder PDF-Berichte exportiert werden.
+Gefilterte Audit-Nachweise lassen sich direkt aus `/revisor` (`/revisor/export`) oder `/audit` (`/audit/export`) – unabhängig vom Reporting-Modul – als CSV-Datei exportieren (unter Wahrung von `audit.view_ip` und CSV-Formula-Injection-Schutz) oder über die Druckansicht als PDF archivieren. Ebenso stehen IRM-Rezertifizierungskampagnen direkt als CSV-Prüfnachweis bereit (`/irm/certification/{id}/export`).
 
 ---
 
