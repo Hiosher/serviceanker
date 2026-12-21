@@ -68,7 +68,7 @@ return [
         'contracts'                => 'Verträge',
         'licenses_sam'             => 'Lizenzen (SAM)',
         'procurement_dossiers'     => 'Beschaffungs-Dossiers',
-        'request_application'      => 'Anwendung beantragen',
+        'request_application'      => 'Beschaffung starten',
         'procurement_reporting'    => 'Beschaffungs-Reporting',
         'my_permissions'           => 'Meine Berechtigungen',
         'team_permissions'         => 'Team-Berechtigungen',

@@ -68,7 +68,7 @@ return [
         'contracts'                => 'Contracts',
         'licenses_sam'             => 'Licenses (SAM)',
         'procurement_dossiers'     => 'Procurement Dossiers',
-        'request_application'      => 'Request Application',
+        'request_application'      => 'Start Procurement',
         'procurement_reporting'    => 'Procurement Reporting',
         'my_permissions'           => 'My Permissions',
         'team_permissions'         => 'Team Permissions',

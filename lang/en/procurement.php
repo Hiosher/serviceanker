@@ -7,7 +7,7 @@ declare(strict_types=1);
 return [
     'titles' => [
         'index'                => 'Application Procurement – ServiceAnker',
-        'select_blueprint'     => 'Select Process Blueprint – ServiceAnker',
+        'select_blueprint'     => 'Start Procurement – ServiceAnker',
         'create'               => 'Start New Procurement – ServiceAnker',
         'edit'                 => 'Edit Draft: {number} – ServiceAnker',
         'show'                 => '{number} – {app} – ServiceAnker',
