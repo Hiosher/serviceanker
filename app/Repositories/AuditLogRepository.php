@@ -219,8 +219,8 @@ class AuditLogRepository
             $sql .= " AND ("
                 . "LOWER(al.`entity_type`) LIKE :sq1 ESCAPE '!'"
                 . " OR LOWER(al.`action`) LIKE :sq2 ESCAPE '!'"
-                . " OR LOWER(COALESCE(al.`old_values`, '')) LIKE :sq3 ESCAPE '!'"
-                . " OR LOWER(COALESCE(al.`new_values`, '')) LIKE :sq4 ESCAPE '!'"
+                . " OR LOWER(COALESCE(CAST(al.`old_values` AS CHAR), '')) LIKE :sq3 ESCAPE '!'"
+                . " OR LOWER(COALESCE(CAST(al.`new_values` AS CHAR), '')) LIKE :sq4 ESCAPE '!'"
                 . " OR LOWER(COALESCE(u.`username`, '')) LIKE :sq5 ESCAPE '!'"
                 . " OR LOWER(COALESCE(u.`first_name`, '')) LIKE :sq6 ESCAPE '!'"
                 . " OR LOWER(COALESCE(u.`last_name`, '')) LIKE :sq7 ESCAPE '!'"
@@ -279,7 +279,9 @@ class AuditLogRepository
             id:            (int) $row['id'],
             actorUserId:   isset($row['actor_user_id']) ? (int) $row['actor_user_id'] : null,
             actorUsername: isset($row['actor_username']) ? (string) $row['actor_username'] : null,
-            actorFullName: isset($row['actor_full_name']) ? (string) $row['actor_full_name'] : null,
+            actorFullName: isset($row['actor_full_name']) && trim((string) $row['actor_full_name']) !== ''
+                ? trim((string) $row['actor_full_name'])
+                : null,
             entityType:    (string) $row['entity_type'],
             entityId:      (int) $row['entity_id'],
             action:        (string) $row['action'],

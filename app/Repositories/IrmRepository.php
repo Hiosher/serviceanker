@@ -25,13 +25,18 @@ use App\Models\OrgPosition;
 use App\Models\User;
 use App\Models\UserPosition;
 use DateTimeImmutable;
+use DateTimeZone;
 use PDO;
 
 class IrmRepository
 {
+    protected ?DateTimeZone $utc = null;
+
     public function __construct(
         protected PDO $pdo,
-    ) {}
+    ) {
+        $this->utc = new DateTimeZone('UTC');
+    }
 
     // =========================================================================
     // 1. Organisatorische Stellen (org_positions)
@@ -1071,7 +1076,7 @@ class IrmRepository
         $effectiveReviewerIds = [$reviewerId => true];
         try {
             $deputyRepo = new UserDeputyRepository($this->pdo);
-            $refNow = $nowUtc ?? new DateTimeImmutable('now', $this->utc);
+            $refNow = $nowUtc ?? new DateTimeImmutable('now', $this->utc ?? new DateTimeZone('UTC'));
             foreach ($deputyRepo->findPrincipalsForDeputy($reviewerId, onlyActive: true) as $dep) {
                 if ($dep->userId > 0 && $dep->isCurrentlyValid($refNow)) {
                     $effectiveReviewerIds[$dep->userId] = true;

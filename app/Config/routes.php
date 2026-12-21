@@ -301,8 +301,8 @@ $router->get('/documentation/admin', [DocumentationController::class, 'admin'], 
 $router->get('/documentation/user', [DocumentationController::class, 'user'], [AuthMiddleware::class]);
 
 // Meilenstein 5: Enterprise Reporting, KPI & DSGVO
-$router->get('/reports', [ReportController::class, 'index'], [AuthMiddleware::class, 'can:report.view,audit.view', 'module:reporting']);
-$router->get('/reports/export', [ReportController::class, 'export'], [AuthMiddleware::class, 'can:report.export,audit.view', 'module:reporting']);
+$router->get('/reports', [ReportController::class, 'index'], [AuthMiddleware::class, 'can:report.view,audit.view', 'module:reporting_csat']);
+$router->get('/reports/export', [ReportController::class, 'export'], [AuthMiddleware::class, 'can:report.export,audit.view', 'module:reporting_csat']);
 $router->get('/revisor', [AuditLogController::class, 'revisor'], [AuthMiddleware::class, 'can:audit.view']);
 $router->get('/revisor/export', [AuditLogController::class, 'exportCsv'], [AuthMiddleware::class, 'can:audit.view']);
 $router->get('/admin/gdpr', [GdprController::class, 'index'], [AuthMiddleware::class, 'can:gdpr.execute,system.settings']);
@@ -311,7 +311,7 @@ $router->post('/admin/gdpr/run', [GdprController::class, 'run'], [AuthMiddleware
 // Asynchrone API-Endpunkte (Fetch API / JSON-Envelope)
 $router->post('/api/tickets/{id}/heartbeat', [CollisionController::class, 'heartbeat'], [AuthMiddleware::class, 'can:ticket.work', 'module:ticketing']);
 $router->get('/api/deflection', [DeflectionController::class, 'suggest'], [AuthMiddleware::class]);
-$router->get('/api/kpi', [KpiController::class, 'getMetrics'], [AuthMiddleware::class, 'can:report.view,audit.view']);
+$router->get('/api/kpi', [KpiController::class, 'getMetrics'], [AuthMiddleware::class, 'can:report.view,audit.view', 'module:reporting_csat']);
 
 // Governance, SLA-Konfiguration & Administration (Meilenstein 1 & 3)
 $router->get('/audit', [AuditLogController::class, 'index'], [AuthMiddleware::class, 'can:audit.view']);
@@ -527,7 +527,7 @@ $router->post('/api/tickets/{id}/ai/generate-kb-draft', [\App\Controllers\Api\Ti
 $router->get('/feedback/{token}', [FeedbackController::class, 'show']);
 $router->post('/feedback/{token}', [FeedbackController::class, 'submit']);
 
-$router->get('/admin/csat', [CsatController::class, 'index'], [AuthMiddleware::class, 'can:csat.view']);
+$router->get('/admin/csat', [CsatController::class, 'index'], [AuthMiddleware::class, 'can:csat.view', 'module:reporting_csat']);
 $router->get('/admin/csat/settings', [CsatController::class, 'settings'], [AuthMiddleware::class, 'can:system.settings']);
 $router->post('/admin/csat/settings', [CsatController::class, 'saveSettings'], [AuthMiddleware::class, 'can:system.settings']);
 

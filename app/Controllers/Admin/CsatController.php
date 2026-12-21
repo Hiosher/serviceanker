@@ -17,6 +17,7 @@ use App\Repositories\ServiceCenterRepository;
 use App\Repositories\UserRepository;
 use App\Services\CsatService;
 use DateTimeImmutable;
+use DateTimeZone;
 use Throwable;
 
 /**
@@ -46,8 +47,15 @@ final readonly class CsatController
         $catItemIdRaw = $request->input('catalog_item_id');
         $ratingRaw   = $request->input('rating');
 
-        $dateFrom = $dateFromStr !== '' ? new DateTimeImmutable($dateFromStr . ' 00:00:00') : null;
-        $dateTo   = $dateToStr !== '' ? new DateTimeImmutable($dateToStr . ' 23:59:59') : null;
+        $utc      = new DateTimeZone('UTC');
+        $dateFrom = self::parseFilterDate($dateFromStr, '00:00:00', $utc);
+        $dateTo   = self::parseFilterDate($dateToStr, '23:59:59', $utc);
+        if ($dateFrom === null) {
+            $dateFromStr = '';
+        }
+        if ($dateTo === null) {
+            $dateToStr = '';
+        }
         $scId     = $scIdRaw !== null && is_numeric($scIdRaw) && (int) $scIdRaw > 0 ? (int) $scIdRaw : null;
         $agentId  = $agentIdRaw !== null && is_numeric($agentIdRaw) && (int) $agentIdRaw > 0 ? (int) $agentIdRaw : null;
         $catItemId = $catItemIdRaw !== null && is_numeric($catItemIdRaw) && (int) $catItemIdRaw > 0 ? (int) $catItemIdRaw : null;
@@ -138,5 +146,17 @@ final readonly class CsatController
         }
 
         Response::redirect('/admin/settings?tab=csat');
+    }
+
+    private static function parseFilterDate(string $dateStr, string $timePart, DateTimeZone $utc): ?DateTimeImmutable
+    {
+        if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $dateStr) !== 1) {
+            return null;
+        }
+        $parsed = DateTimeImmutable::createFromFormat('!Y-m-d H:i:s', $dateStr . ' ' . $timePart, $utc);
+        if ($parsed === false || $parsed->format('Y-m-d') !== $dateStr) {
+            return null;
+        }
+        return $parsed;
     }
 }

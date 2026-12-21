@@ -78,7 +78,7 @@ final readonly class AuditLogController
         }
         fwrite($out, "\xEF\xBB\xBF");
 
-        fputcsv($out, CsvSafetyHelper::escapeRow([
+        fputcsv($out, CsvSafetyHelper::sanitizeRow([
             'ID',
             Translator::trans('reports.audit.table.col_timestamp'),
             Translator::trans('reports.audit.table.col_actor'),
@@ -120,7 +120,7 @@ final readonly class AuditLogController
                     ? (string) ($log->ipAddress ?? '')
                     : Translator::trans('reports.audit.table.ip_hidden_badge');
 
-                fputcsv($out, CsvSafetyHelper::escapeRow([
+                fputcsv($out, CsvSafetyHelper::sanitizeRow([
                     (string) $log->id,
                     $log->createdAt->format('Y-m-d H:i:s') . ' UTC',
                     $actorName,

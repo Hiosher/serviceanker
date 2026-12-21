@@ -1054,8 +1054,8 @@ INI;
 
         // Sicherheitsprüfung
         $keyToMask = $appKey;
-        if (empty($keyToMask) && file_exists($this->basePath . '/.env')) {
-            $envContent = (string) file_get_contents($this->basePath . '/.env');
+        if (empty($keyToMask) && is_file($this->basePath . '/.env') && is_readable($this->basePath . '/.env')) {
+            $envContent = (string) (@file_get_contents($this->basePath . '/.env') ?: '');
             if (preg_match('/^APP_KEY=([a-f0-9]{32,128})$/m', $envContent, $m)) {
                 $keyToMask = $m[1];
             }

@@ -7,16 +7,19 @@ final class Env
 {
     public static function load(string $filePath): void
     {
-        if (!is_file($filePath)) {
+        if (!is_file($filePath) || !is_readable($filePath)) {
             $candidate = dirname($filePath) . '/.env.serviceanker';
-            if (is_file($candidate)) {
+            if (is_file($candidate) && is_readable($candidate)) {
                 $filePath = $candidate;
             } else {
                 return;
             }
         }
 
-        $lines = file($filePath, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
+        // In gehärteten Docker-/Bare-Metal-Setups (chmod 600 .env für Host-User/root) liegen
+        // Umgebungsvariablen bereits über env_file/EnvironmentFile im Prozess vor; nicht lesbare
+        // Dateien dürfen daher keine PHP-Warnung pro Request auslösen.
+        $lines = @file($filePath, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
         if ($lines === false) {
             return;
         }

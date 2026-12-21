@@ -26,7 +26,7 @@ $baseQuery = [
     'agent_id'          => $filter->agentId !== null ? (string) $filter->agentId : '',
 ];
 $canOpenCsatSettings = !empty($canManage) && !is_revisor() && \App\Core\Session::hasPermission('system.settings');
-$canOpenReports = is_module_enabled(\App\Enums\SystemModule::REPORTING)
+$canOpenReports = is_module_enabled(\App\Enums\SystemModule::REPORTING_CSAT)
     && (\App\Core\Session::hasPermission('report.view') || \App\Core\Session::hasPermission('audit.view'));
 ?>
 <div id="admin-csat-root">

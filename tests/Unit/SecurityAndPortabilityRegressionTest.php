@@ -9,6 +9,7 @@ use App\Core\ClockInterface;
 use App\Core\Crypto;
 use App\Core\CsvSafetyHelper;
 use App\Core\Database;
+use App\Core\Env;
 use App\Core\QueryNormalizer;
 use App\Core\Request;
 use App\Core\Response;
@@ -21,7 +22,9 @@ use App\Models\CmdbExternalConnector;
 use App\Models\OidcConfig;
 use App\Repositories\AuditLogRepository;
 use App\Repositories\CmdbExternalConnectorRepository;
+use App\Repositories\CmdbRepository;
 use App\Repositories\ImportJobRepository;
+use App\Repositories\IrmRepository;
 use App\Repositories\OidcConfigRepository;
 use App\Repositories\RoleRepository;
 use App\Repositories\UserRepository;
@@ -56,6 +59,7 @@ final class SecurityAndPortabilityRegressionTest
         $this->testImportJobRepositoryColumnAllowlist();
         $this->testExternalCmdbWebhookAuthentication();
         $this->testOidcIdTokenSignatureAndClaimsValidation();
+        $this->testEnvLoadUnreadableAndRepositoryUtcWarnings();
 
         echo "[OK] SecurityAndPortabilityRegressionTest: Alle {$this->assertions} Assertions erfolgreich bestanden." . PHP_EOL;
     }
@@ -477,5 +481,72 @@ final class SecurityAndPortabilityRegressionTest
             $rejectedNoJwks = true;
         }
         $this->assertTrue($rejectedNoJwks, 'ID-Token ohne jwks_uri im Discovery-Dokument wird abgelehnt');
+    }
+
+    private function testEnvLoadUnreadableAndRepositoryUtcWarnings(): void
+    {
+        $warnings = [];
+        set_error_handler(static function (int $severity, string $message, string $file, int $line) use (&$warnings): bool {
+            if ((error_reporting() & $severity) !== 0) {
+                $warnings[] = "{$message} ({$file}:{$line})";
+            }
+            return true;
+        });
+
+        $tmpDir = sys_get_temp_dir() . '/sa_env_perm_' . bin2hex(random_bytes(4));
+        @mkdir($tmpDir, 0700, true);
+        $envFile = $tmpDir . '/.env';
+        $fallbackFile = $tmpDir . '/.env.serviceanker';
+        $testKey = 'SA_ENV_FALLBACK_TEST_' . strtoupper(bin2hex(random_bytes(4)));
+
+        try {
+            // 1. Nicht lesbare .env darf keine PHP-Warning auslösen (chmod 0600 Host-User vs. www-data)
+            file_put_contents($envFile, "{$testKey}=from_unreadable\n");
+            @chmod($envFile, 0000);
+            if (!is_readable($envFile)) {
+                Env::load($envFile);
+                $this->assertSame([], $warnings, 'Env::load() erzeugt bei nicht lesbarer .env keine PHP-Warnung');
+                $this->assertSame(null, Env::get($testKey), 'Nicht lesbare .env wird still übersprungen');
+
+                // Fallback auf lesbare .env.serviceanker greift weiterhin
+                file_put_contents($fallbackFile, "{$testKey}=from_fallback\n");
+                Env::load($envFile);
+                $this->assertSame([], $warnings, 'Env::load()-Fallback auf .env.serviceanker erzeugt keine PHP-Warnung');
+                $this->assertSame('from_fallback', Env::get($testKey), 'Lesbare .env.serviceanker wird als Fallback geladen');
+            }
+
+            // 2. IrmRepository::findCampaignsForReviewer() ohne $nowUtc erzeugt kein Undefined property $utc
+            $mockPdo = new class extends PDO {
+                public function __construct() {}
+                public function prepare(string $query, array $options = []): \PDOStatement|false
+                {
+                    return new class extends \PDOStatement {
+                        public function execute(?array $params = null): bool { return true; }
+                        public function fetchAll(int $mode = PDO::FETCH_DEFAULT, mixed ...$args): array { return []; }
+                        public function fetchColumn(int $column = 0): mixed { return false; }
+                    };
+                }
+                public function lastInsertId(?string $name = null): string { return '77'; }
+            };
+
+            $irmRepo = new IrmRepository($mockPdo);
+            $campaigns = $irmRepo->findCampaignsForReviewer(5);
+            $this->assertSame([], $campaigns, 'IrmRepository::findCampaignsForReviewer() läuft ohne $nowUtc fehlerfrei');
+
+            // 3. CmdbRepository::linkTicketToAsset() erzeugt kein Undefined property $utc
+            $cmdbRepo = new CmdbRepository($mockPdo);
+            $linkId = $cmdbRepo->linkTicketToAsset(10, 20);
+            $this->assertSame(77, $linkId, 'CmdbRepository::linkTicketToAsset() läuft fehlerfrei');
+
+            $this->assertSame([], $warnings, 'Weder Env::load() noch IrmRepository/CmdbRepository erzeugen PHP-Warnungen');
+        } finally {
+            restore_error_handler();
+            putenv($testKey);
+            unset($_ENV[$testKey]);
+            @chmod($envFile, 0600);
+            @unlink($envFile);
+            @unlink($fallbackFile);
+            @rmdir($tmpDir);
+        }
     }
 }

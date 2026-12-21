@@ -170,7 +170,7 @@ final readonly class CertificationController
         }
         fwrite($out, "\xEF\xBB\xBF");
 
-        fputcsv($out, CsvSafetyHelper::escapeRow([
+        fputcsv($out, CsvSafetyHelper::sanitizeRow([
             Translator::trans('irm.certification_show.csv_col_campaign'),
             Translator::trans('irm.certification_show.csv_col_ci'),
             Translator::trans('irm.certification_show.col_employee_account'),
@@ -185,7 +185,7 @@ final readonly class CertificationController
         ]), ';', '"', '');
 
         foreach ($items as $item) {
-            fputcsv($out, CsvSafetyHelper::escapeRow([
+            fputcsv($out, CsvSafetyHelper::sanitizeRow([
                 $campaign->name,
                 (string) ($campaign->ciName ?? ''),
                 (string) ($item->userName ?? $item->targetAccountName ?? $item->targetUserIdentifier ?? ''),

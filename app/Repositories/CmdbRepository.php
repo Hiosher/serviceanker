@@ -20,6 +20,7 @@ use App\Models\TicketApproval;
 use App\Models\TicketApprovalVote;
 use App\Models\TicketAssetLink;
 use DateTimeImmutable;
+use DateTimeZone;
 use PDO;
 
 /**
@@ -29,9 +30,13 @@ use PDO;
  */
 class CmdbRepository
 {
+    private ?DateTimeZone $utc = null;
+
     public function __construct(
         private PDO $pdo,
-    ) {}
+    ) {
+        $this->utc = new DateTimeZone('UTC');
+    }
 
     // =========================================================================
     // 1. Configuration Items (CIs)
@@ -796,7 +801,7 @@ class CmdbRepository
 
     public function linkTicketToAsset(int $ticketId, int $ciId, string $impactType = 'affected'): int
     {
-        $nowStr = (new \DateTimeImmutable('now', $this->utc))->format('Y-m-d H:i:s');
+        $nowStr = (new DateTimeImmutable('now', $this->utc ?? new DateTimeZone('UTC')))->format('Y-m-d H:i:s');
         $checkStmt = $this->pdo->prepare("
             SELECT `id` FROM `ticket_asset_links`
             WHERE `ticket_id` = :ticket_id AND `ci_id` = :ci_id

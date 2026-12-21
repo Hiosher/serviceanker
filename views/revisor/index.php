@@ -67,7 +67,7 @@ if (!empty($summaryStats['oldest_at'])) {
         <?php endif; ?>
     </div>
     <div class="page-toolbar-right action-group">
-        <?php if (is_module_enabled(\App\Enums\SystemModule::REPORTING)): ?>
+        <?php if (is_module_enabled(\App\Enums\SystemModule::REPORTING_CSAT)): ?>
             <a href="/reports/export?type=audit_compliance&format=pdf" target="_blank" rel="noopener" class="btn btn-outline btn-sm">
                 <?= svg_icon('printer') ?> <?= _e('reports.audit.toolbar.print_pdf') ?>
             </a>
