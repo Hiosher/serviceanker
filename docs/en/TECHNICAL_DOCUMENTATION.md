@@ -707,7 +707,7 @@ System configuration is managed via standardized environment variables or the pr
 | **APP_PRIVACY_URL** | string | *(empty)* | Optional URL for Privacy Policy in the app and login footer (DACH compliance; leave empty to hide). |
 | **APP_DEMO_MODE** | bool | `false` | Enables Public Demo Mode (F-073): 1-click role login, demo banner with role switcher, and safeguards (outbound block, seed-account protection, blocking maintenance mode & live DB migration). Strictly `false` in production! |
 | **DEMO_RESET_TOKEN** | string | *(empty)* | Optional Bearer secret (min. 32 characters) for the automated reset endpoint `POST /api/demo/reset` (Fail-Closed: effective only when `APP_DEMO_MODE=true` and key length is sufficient). |
-| **DEMO_RESET_SCHEDULE_LABEL** | string | `täglich um 03:00 Uhr` | Human-readable notice text for the automatic reset interval displayed in the demo banner and demo login page. |
+| **DEMO_RESET_SCHEDULE_LABEL** | string | *(empty / localized)* | Optional human-readable notice text for the automatic reset interval displayed in the demo banner and demo login page; empty = automatic DE/EN localization (`täglich ca. 03:00 Uhr MEZ/MESZ` / `daily around 03:00 CET/CEST`). |
 | **APP_TIMEZONE** | string | `UTC` | Time zone of the PHP backend and database. Strictly `UTC` per Architecture Rule 6. |
 | **APP_DISPLAY_TIMEZONE** | string | `Europe/Berlin` | Local time zone for formatted display of date and time values in views. |
 | **APP_LOCALE** | string | `de` | Instance default language for fresh installations, background workers, and fallback when no system setting is saved (F-074). |

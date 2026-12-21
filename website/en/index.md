@@ -86,7 +86,7 @@ Every functional domain can be enabled or disabled individually via feature togg
 <div class="sa-demo-box" markdown="1">
 Explore ServiceAnker directly in your browser at **[demo.serviceanker.org](https://demo.serviceanker.org)** with **1-click role login** across all six ITIL standard roles (*Requester, Agent, Teamlead, Approver, Auditor/Revisor, Admin*), an in-app role switcher banner, and instant **DE / EN language switching**.
 
-* **Automatic Reset:** Resets daily at 03:00 CET to a clean sample dataset.
+* **Automatic Reset:** Resets daily around 03:00 CET/CEST to a clean sample dataset.
 * **Hardened Sandbox:** Outbound emails, webhooks, external integrations, demo account mutations, maintenance mode, and live DB migrations are disabled in demo mode.
 </div>
 

@@ -45,7 +45,7 @@ Rechtsgrundlage ist § 25 Abs. 2 Nr. 2 TDDDG i. V. m. Art. 6 Abs. 1 lit. f DSGVO
 ### 4.3 Eingaben in der öffentlichen Demo & automatischer Reset
 **Bitte gib in der öffentlichen Demo-Instanz keinerlei echte personenbezogene Daten, vertrauliche Unternehmensinformationen oder reale Passwörter ein.** Alle Inhalte in der Demo sind für andere Demo-Besucher sichtbar.
 
-Die gesamte Demo-Datenbank sowie temporär hochgeladene Testdateien werden **automatisch täglich um 03:00 Uhr** vollständig gelöscht und auf den neutralen Auslieferungszustand zurückgesetzt. Ausgehende E-Mails und externe Schnittstellen sind im Demo-Modus technisch deaktiviert.
+Die gesamte Demo-Datenbank sowie temporär hochgeladene Testdateien werden **automatisch täglich ca. 03:00 Uhr MEZ/MESZ** vollständig gelöscht und auf den neutralen Auslieferungszustand zurückgesetzt. Ausgehende E-Mails und externe Schnittstellen sind im Demo-Modus technisch deaktiviert.
 
 ## 5. Deine Rechte nach der DSGVO
 

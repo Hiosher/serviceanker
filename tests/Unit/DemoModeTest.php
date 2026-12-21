@@ -8,6 +8,7 @@ use App\Core\Autoloader;
 use App\Core\ClockInterface;
 use App\Core\Database;
 use App\Core\DemoMode;
+use App\Core\LocaleContext;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
@@ -861,12 +862,25 @@ final class DemoModeTest
         $this->setEnv('APP_HOMEPAGE_URL', 'https://serviceanker.org');
         $this->setEnv('APP_IMPRINT_URL', 'https://serviceanker.org/impressum/');
         $this->setEnv('APP_PRIVACY_URL', 'https://serviceanker.org/datenschutz/');
-        $this->setEnv('DEMO_RESET_SCHEDULE_LABEL', 'täglich um 03:00 Uhr');
+        $this->setEnv('DEMO_RESET_SCHEDULE_LABEL', 'täglich ca. 03:00 Uhr MEZ/MESZ');
 
         $this->assertSame('https://serviceanker.org', DemoMode::homepageUrl(), 'APP_HOMEPAGE_URL korrekt gelesen');
         $this->assertSame('https://serviceanker.org/impressum/', DemoMode::imprintUrl(), 'APP_IMPRINT_URL korrekt gelesen');
         $this->assertSame('https://serviceanker.org/datenschutz/', DemoMode::privacyUrl(), 'APP_PRIVACY_URL korrekt gelesen');
-        $this->assertSame('täglich um 03:00 Uhr', DemoMode::resetScheduleLabel(), 'DEMO_RESET_SCHEDULE_LABEL korrekt gelesen');
+        $this->assertSame('täglich ca. 03:00 Uhr MEZ/MESZ', DemoMode::resetScheduleLabel(), 'DEMO_RESET_SCHEDULE_LABEL korrekt gelesen');
+
+        // Leeres DEMO_RESET_SCHEDULE_LABEL greift automatisch auf den lokalisierten DE/EN-Standard inkl. Zeitzone zurück
+        $this->setEnv('DEMO_RESET_SCHEDULE_LABEL', '');
+        $this->assertSame(
+            'täglich ca. 03:00 Uhr MEZ/MESZ',
+            LocaleContext::runWithLocale('de', static fn (): string => DemoMode::resetScheduleLabel()),
+            'Leeres DEMO_RESET_SCHEDULE_LABEL liefert deutschen Zeitzonen-Standard'
+        );
+        $this->assertSame(
+            'daily around 03:00 CET/CEST',
+            LocaleContext::runWithLocale('en', static fn (): string => DemoMode::resetScheduleLabel()),
+            'Leeres DEMO_RESET_SCHEDULE_LABEL liefert englischen Zeitzonen-Standard'
+        );
     }
 
     private function testDemoRoleAuthenticationAndAuditTrail(): void

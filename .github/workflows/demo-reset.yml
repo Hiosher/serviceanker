@@ -2,8 +2,9 @@ name: Scheduled Demo Reset
 
 on:
   schedule:
-    # Täglich um 02:00 UTC (03:00 MEZ / 04:00 MESZ)
-    - cron: '0 2 * * *'
+    # Täglich um 03:17 Uhr Europe/Berlin (MEZ/MESZ; ungerade Minute reduziert GitHub-Queue-Verzögerungen zur vollen Stunde)
+    - cron: '17 3 * * *'
+      timezone: 'Europe/Berlin'
   workflow_dispatch:
 
 permissions:

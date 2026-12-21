@@ -45,7 +45,7 @@ The legal basis is § 25(2) No. 2 TDDDG in conjunction with Art. 6(1)(f) GDPR.
 ### 4.3 Entries in the Public Demo & Automatic Reset
 **Please do not enter any real personal data, confidential corporate information, or real passwords into the public demo instance.** All data entered in the demo is visible to other demo visitors.
 
-The entire demo database and any temporarily uploaded test files are **automatically wiped and reset daily at 03:00 CET** to a clean sample dataset. Outbound emails and external integrations are technically disabled in demo mode.
+The entire demo database and any temporarily uploaded test files are **automatically wiped and reset daily around 03:00 CET/CEST** to a clean sample dataset. Outbound emails and external integrations are technically disabled in demo mode.
 
 ## 5. Your Rights under the GDPR
 

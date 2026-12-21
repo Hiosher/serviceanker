@@ -709,7 +709,7 @@ Die Konfiguration des Systems erfolgt über standardisierte Umgebungsvariablen b
 | **APP_PRIVACY_URL** | string | *(leer)* | Optionale URL zur Datenschutzerklärung im App- und Login-Footer (DACH-Compliance; leer lassen zum Ausblenden). |
 | **APP_DEMO_MODE** | bool | `false` | Aktiviert den öffentlichen Demo-Modus (F-073): 1-Klick-Rollen-Login, Demo-Banner mit Rollenwechsel sowie Schutzsperren (Outbound-Blockade, Schutz der Seed-Konten, Sperre von Wartungsmodus & Live-DB-Migration). Im Produktivbetrieb strikt `false`! |
 | **DEMO_RESET_TOKEN** | string | *(leer)* | Optionales Bearer-Secret (mind. 32 Zeichen) für den automatisierten Reset-Endpunkt `POST /api/demo/reset` (Fail-Closed: nur wirksam bei `APP_DEMO_MODE=true` und ausreichender Schlüssellänge). |
-| **DEMO_RESET_SCHEDULE_LABEL** | string | `täglich um 03:00 Uhr` | Menschnlesbarer Hinweistext für das automatische Reset-Intervall im Demo-Banner und auf der Demo-Login-Seite. |
+| **DEMO_RESET_SCHEDULE_LABEL** | string | *(leer / lokalisiert)* | Optionaler menschenlesbarer Hinweistext für das automatische Reset-Intervall im Demo-Banner und auf der Demo-Login-Seite; leer = automatische DE/EN-Lokalisierung (`täglich ca. 03:00 Uhr MEZ/MESZ` / `daily around 03:00 CET/CEST`). |
 | **APP_TIMEZONE** | string | `UTC` | Zeitzone des PHP-Backends und der Datenbank. Gemäß Architekturregel 6 strikt `UTC`. |
 | **APP_DISPLAY_TIMEZONE**| string | `Europe/Berlin` | Lokale Zeitzone zur formatierten Darstellung von Datums- und Uhrzeitwerten in den Views. |
 | **APP_LOCALE** | string | `de` | Instanz-Standardsprache für Neuinstallationen, Hintergrund-Worker und Fallback bei nicht gesetzter Systemeinstellung (F-074). |

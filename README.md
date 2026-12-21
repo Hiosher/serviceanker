@@ -14,7 +14,7 @@
 **Sicheres, modulares Enterprise-ITSM-, CMDB-, IRM-, Schwachstellenmanagement- & IT-Governance-System nach ITIL v4 – komplett ohne externe Framework-Abhängigkeiten.**
 
 * **Projekt-Website & Online-Dokumentation:** [https://serviceanker.org](https://serviceanker.org) *(Deutsch)* · [https://serviceanker.org/en/](https://serviceanker.org/en/) *(English)*
-* **Öffentliche Live-Demo:** [https://demo.serviceanker.org](https://demo.serviceanker.org) *(1-Klick-Rollen-Login für alle 6 ITIL-Rollen, DE/EN-Sprachumschaltung, täglicher automatischer Reset um 03:00 Uhr)*
+* **Öffentliche Live-Demo:** [https://demo.serviceanker.org](https://demo.serviceanker.org) *(1-Klick-Rollen-Login für alle 6 ITIL-Rollen, DE/EN-Sprachumschaltung, täglicher automatischer Reset ca. 03:00 Uhr MEZ/MESZ)*
 
 > **Overview (English):** ServiceAnker is a self-hosted, zero-dependency PHP 8.2+ (Docker PHP 8.4) ITSM, CMDB, Identity & Rights Management (IRM), Vulnerability Management, Software Asset Management (SAM), and Application Procurement platform designed around ITIL v4, GDPR/DSGVO, BSI IT-Grundschutz, NIS2, and audit-proof governance. It supports MySQL/MariaDB, PostgreSQL, and Microsoft SQL Server out of one portable codebase, ships with full **German (`de`) and English (`en`)** localization across UI, emails, exports, AI assistants, and manuals ([English README](README.en.md) · [English Docs](https://serviceanker.org/en/)), uses zero Composer/npm/CDN dependencies, and is released as Free Software under the **GNU AGPL-3.0-or-later**.
 

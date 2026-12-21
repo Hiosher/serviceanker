@@ -427,7 +427,7 @@ return [
     ],
 
     'demo' => [
-        'reset_schedule_default' => 'daily at 03:00',
+        'reset_schedule_default' => 'daily around 03:00 CET/CEST',
         'roles' => [
             'requester' => [
                 'label'       => 'Requester',

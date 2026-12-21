@@ -14,7 +14,7 @@
 **Secure, modular Enterprise ITSM, CMDB, IRM, Vulnerability Management & IT Governance platform aligned with ITIL v4 — engineered in pure PHP with zero external framework dependencies.**
 
 * **Project Website & Online Documentation:** [https://serviceanker.org/en/](https://serviceanker.org/en/) *(searchable English manuals, architecture & quickstart)* · [https://serviceanker.org](https://serviceanker.org) *(German)*
-* **Public Live Demo:** [https://demo.serviceanker.org](https://demo.serviceanker.org) *(1-click role login for all 6 ITIL standard roles, live DE/EN language switcher, daily automatic reset at 03:00 CET)*
+* **Public Live Demo:** [https://demo.serviceanker.org](https://demo.serviceanker.org) *(1-click role login for all 6 ITIL standard roles, live DE/EN language switcher, daily automatic reset around 03:00 CET/CEST)*
 
 ---
 

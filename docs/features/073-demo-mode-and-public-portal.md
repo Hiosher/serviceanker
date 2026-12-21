@@ -91,7 +91,7 @@ Gemäß **Architekturregel 4 & 8** (Trennung Web vs. API, einheitliches JSON-Env
 * **CLI-Skript (`cli/reset_demo.php`):**
   * `php cli/reset_demo.php` – Führt `DemoModeService::resetDemoInstance()` via CLI (Cronjob / SSH) aus; geschützt über `CliGuard::assertCli()` und striktes `APP_DEMO_MODE=true`.
 * **Projekt-Website & Automatisierung:**
-  * `mkdocs.yml`, `website/` (zweisprachige DE/EN-Landingpage, Impressum-/Datenschutz-Vorlagen, ServiceAnker-CSS-Design-Tokens ohne externe CDNs) sowie `.github/workflows/pages.yml` (GitHub Pages auf `serviceanker.org`) und `.github/workflows/demo-reset.yml` (täglicher Demo-Reset um 03:00 Uhr).
+  * `mkdocs.yml`, `website/` (zweisprachige DE/EN-Landingpage, Impressum-/Datenschutz-Vorlagen, ServiceAnker-CSS-Design-Tokens ohne externe CDNs) sowie `.github/workflows/pages.yml` (GitHub Pages auf `serviceanker.org`) und `.github/workflows/demo-reset.yml` (täglicher Demo-Reset ca. 03:00 Uhr MEZ/MESZ über `timezone: 'Europe/Berlin'`, `cron: '17 3 * * *'`).
 
 ---
 

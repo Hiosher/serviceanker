@@ -87,7 +87,7 @@ Alle Fachbereiche lassen sich einzeln über Feature-Toggles (Admin-Oberfläche m
 <div class="sa-demo-box" markdown="1">
 **Sofort testen ohne Installation:** Auf **[demo.serviceanker.org](https://demo.serviceanker.org)** kannst du ServiceAnker per **1-Klick-Rollen-Login** direkt aus Sicht aller sechs ITIL-Standardrollen ausprobieren (*Melder, Bearbeiter, Teamleitung, Genehmiger, IT-Revisor, Administrator*) und über den Demo-Banner jederzeit zwischen den Rollen wechseln.
 
-* **Automatischer Reset:** Täglich um 03:00 Uhr auf einen frischen Demo-Datenbestand.
+* **Automatischer Reset:** Täglich ca. 03:00 Uhr MEZ/MESZ auf einen frischen Demo-Datenbestand.
 * **Abgesicherte Sandbox:** Ausgehende E-Mails, Webhooks, externe Verbindungen sowie Kennwort-/MFA-Änderungen an den Demo-Konten sind deaktiviert.
 </div>
 

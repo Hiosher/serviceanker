@@ -12,7 +12,7 @@
     <?php if (!empty($demoModeEnabled) && !empty($demoRoles)): ?>
         <div class="demo-login-section">
             <p class="demo-login-intro">
-                <?= _e('auth.login.demo_intro', ['schedule' => (string) ($demoResetSchedule ?? 'täglich um 03:00 Uhr')]) ?>
+                <?= _e('auth.login.demo_intro', ['schedule' => (string) ($demoResetSchedule ?? __('portal.demo.reset_schedule_default'))]) ?>
             </p>
             <div class="demo-role-grid">
                 <?php foreach ($demoRoles as $roleKey => $roleInfo): ?>

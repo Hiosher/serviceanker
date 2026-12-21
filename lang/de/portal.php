@@ -427,7 +427,7 @@ return [
     ],
 
     'demo' => [
-        'reset_schedule_default' => 'täglich um 03:00 Uhr',
+        'reset_schedule_default' => 'täglich ca. 03:00 Uhr MEZ/MESZ',
         'roles' => [
             'requester' => [
                 'label'       => 'Melder (Requester)',
