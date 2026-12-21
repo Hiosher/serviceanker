@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 /**
- * Central English translations for all 94 Backed Enums in App\Enums\* (F-074).
+ * Central English translations for all 95 Backed Enums in App\Enums\* (F-074).
  */
 return [
     'ai_task' => [
@@ -809,6 +809,16 @@ return [
             'csat_feedback'    => 'Customer Satisfaction & Feedback (CSAT)',
         ],
     ],
+    'service_center_member_role' => [
+        'label' => [
+            'agent' => 'Agent',
+            'lead'  => 'Team Lead',
+        ],
+        'description' => [
+            'agent' => 'Standard handling of tickets, collaborations, and assigned records in the Service Center.',
+            'lead'  => 'Operational lead of the Service Center (center-scoped lead privileges, SLA escalations, and team lead approvals).',
+        ],
+    ],
     'service_health_status' => [
         'label' => [
             'operational'   => 'Operational',
@@ -1017,13 +1027,14 @@ return [
     ],
     'workflow_approver_source' => [
         'label' => [
-            'role'         => 'Role (RBAC)',
-            'ci_owner'     => 'CI Data Owner from CMDB',
-            'user'           => 'Fixed User',
-            'irm_supervisor' => 'Requester Supervisor (IRM Hierarchy)',
-            'irm_position'   => 'IRM Position (Organizational Position)',
-            'custom_group' => 'Permission Group (ServiceAnker)',
-            'ldap_group'   => 'LDAP Group',
+            'role'                => 'Role (RBAC)',
+            'ci_owner'            => 'CI Data Owner from CMDB',
+            'user'                => 'Fixed User',
+            'irm_supervisor'      => 'Requester Supervisor (IRM Hierarchy)',
+            'irm_position'        => 'IRM Position (Organizational Position)',
+            'custom_group'        => 'Permission Group (ServiceAnker)',
+            'ldap_group'          => 'LDAP Group',
+            'service_center_lead' => 'Responsible Service Center Team Lead',
         ],
     ],
     'workflow_condition_operator' => [

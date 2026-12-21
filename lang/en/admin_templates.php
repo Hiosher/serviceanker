@@ -97,6 +97,7 @@ return [
             'action_activate_title'     => 'Activate template',
             'delete_confirm'            => 'Do you really want to delete the template "{name}"?',
             'delete_confirm_title'      => 'Delete Template',
+            'read_only_other_center'    => 'Read-only',
         ],
 
         'form' => [
@@ -219,6 +220,7 @@ return [
             'approver_source_irm_position'    => 'Organizational Position (IRM)',
             'approver_source_custom_group'    => 'Permission Group (ServiceAnker)',
             'approver_source_ldap_group'      => 'LDAP Group',
+            'approver_source_service_center_lead' => 'Responsible Service Center Team Lead',
             'step_role_slug_label'            => 'Role Slug *',
             'step_role_slug_ph'               => 'e.g. teamlead, approver, admin',
             'step_source_ci_field_label'      => 'Source CMDB Field (Form Field) *',
@@ -253,8 +255,10 @@ return [
             'created'     => 'Template "{name}" ({type}) was created successfully.',
             'updated'     => 'Template "{name}" was updated successfully.',
             'activated'   => 'Template "{name}" was activated.',
-            'deactivated' => 'Template "{name}" was deactivated.',
-            'deleted'     => 'Template was deleted successfully.',
+            'deactivated'     => 'Template "{name}" was deactivated.',
+            'deleted'         => 'Template was deleted successfully.',
+            'no_lead_center'  => 'You are currently not assigned as team lead of any Service Center.',
+            'not_center_lead' => 'You can only edit templates for Service Centers where you are assigned as team lead.',
         ],
     ],
 

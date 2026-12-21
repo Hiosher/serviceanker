@@ -945,11 +945,17 @@ final class MailAdministrationAndMonitorTest
                 }
                 return $this->findAll();
             }
+            public function findLeadCentersForUser(int $userId): array {
+                return $this->findCentersForUser($userId);
+            }
             public function isUserAssignedToCenter(int $centerId, int $userId): bool {
                 if ($userId === 50) {
                     return $centerId === 1; // User 50 nur in Center 1
                 }
                 return true;
+            }
+            public function isUserLeadOfCenter(int $centerId, int $userId): bool {
+                return $this->isUserAssignedToCenter($centerId, $userId);
             }
         };
     }

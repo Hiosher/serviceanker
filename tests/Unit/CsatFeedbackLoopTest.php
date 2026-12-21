@@ -359,6 +359,9 @@ final class CsatFeedbackLoopTest
                 }
                 return $res;
             }
+            public function findLeadCentersForUser(int $userId): array {
+                return $this->findCentersForUser($userId);
+            }
         };
 
         $this->catRepo = new class($this->pdo, $test) extends ServiceCatalogRepository {

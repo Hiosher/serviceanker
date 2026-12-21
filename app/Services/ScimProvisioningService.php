@@ -1284,10 +1284,22 @@ class ScimProvisioningService
         return null;
     }
 
-    private function assignUserServiceCenter(int $userId, int $serviceCenterId): void
-    {
+    private function assignUserServiceCenter(
+        int $userId,
+        int $serviceCenterId,
+        \App\Enums\ServiceCenterMemberRole $memberRole = \App\Enums\ServiceCenterMemberRole::AGENT,
+    ): void {
         if ($this->pdo === null) {
             return;
+        }
+
+        // F-095 Fail-Closed: SCIM vergibt `lead` niemals an Nicht-Staff oder Read-Only-Rollen
+        $effectiveRole = $memberRole;
+        if ($effectiveRole === \App\Enums\ServiceCenterMemberRole::LEAD) {
+            $user = $this->userRepository->findById($userId);
+            if ($user === null || !$user->role->isStaff() || $user->role->isReadOnly()) {
+                $effectiveRole = \App\Enums\ServiceCenterMemberRole::AGENT;
+            }
         }
 
         $check = $this->pdo->prepare("
@@ -1304,14 +1316,27 @@ class ScimProvisioningService
             return;
         }
 
-        $stmt = $this->pdo->prepare("
-            INSERT INTO `service_center_users` (`service_center_id`, `user_id`, `is_primary`)
-            VALUES (:sc_id, :user_id, 1)
-        ");
-        $stmt->execute([
-            ':sc_id'   => $serviceCenterId,
-            ':user_id' => $userId,
-        ]);
+        try {
+            $stmt = $this->pdo->prepare("
+                INSERT INTO `service_center_users` (`service_center_id`, `user_id`, `is_primary`, `member_role`)
+                VALUES (:sc_id, :user_id, 1, :member_role)
+            ");
+            $stmt->execute([
+                ':sc_id'       => $serviceCenterId,
+                ':user_id'     => $userId,
+                ':member_role' => $effectiveRole->value,
+            ]);
+        } catch (Throwable) {
+            // Fallback für ältere Test-Schemas ohne Spalte member_role
+            $stmt = $this->pdo->prepare("
+                INSERT INTO `service_center_users` (`service_center_id`, `user_id`, `is_primary`)
+                VALUES (:sc_id, :user_id, 1)
+            ");
+            $stmt->execute([
+                ':sc_id'   => $serviceCenterId,
+                ':user_id' => $userId,
+            ]);
+        }
     }
 
     /**

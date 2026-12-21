@@ -16,7 +16,7 @@ The **Application Base** encompasses central system administration, the Role-Bas
 | **System Settings, Modules, Language, DB & Maintenance** | `/admin/settings` | `SystemSettingsController`, `DatabaseMigrationApiController`, `MaintenanceModeApiController` | `SystemHealthService`, `LocaleService`, `ModuleManagementService`, `ColorSchemeService`, `MaintenanceModeService`, `DatabaseMigrationService`, `DatabaseGrantGeneratorService`, `BareMetalSetupService` |
 | **User Management** | `/admin/users` | `UserController` | `UserService`, `TotpService`, `PasswordResetService`, `UserDeputyService`, `NotificationPreferenceService` |
 | **Roles, RBAC & Dual Control (4-Eyes Principle)** | `/admin/roles`, `/admin/roles/dual-control` | `RoleController` | `RoleService`, `NavigationService` |
-| **Service Centers (Tenants / ESM)** | `/admin/service-centers` | `ServiceCenterController` | `ServiceCenterService` |
+| **Service Centers (Tenants / ESM)** | `/admin/service-centers` | `ServiceCenterController` | `ServiceCenterService`, `ServiceCenterScopeService` |
 | **Central Category Management** | `/admin/categories` | `CategoryController`, `CategoryApiController` | `CategoryService` |
 | **LDAP / Active Directory Integration** | `/admin/ldap` | `LdapController`, `LdapApiController` | `LdapService` |
 | **OIDC Single Sign-On & MFA Policy** | `/admin/oidc` | `OidcSecurityController` | `OidcAuthService`, `TotpService` |
@@ -53,7 +53,7 @@ The **Application Base** encompasses central system administration, the Role-Bas
 * Under `/admin/roles/dual-control` (also accessible directly from each role's permission matrix at `/admin/roles/{id}/permissions`), you configure for each permission whether assigning it to a role is subject to **Dual Control (4-Eyes Principle)**. In addition to `audit.view_ip`, security-critical administration, authentication, and integration permissions (`user.manage`, `role.manage`, `system.settings`, `auth_security.manage`, `ldap.manage`, `scim.manage`, `admin.database.manage`, `mail_account.manage`, `webhook.manage`, `cmdb.external.manage`, `system.modules.manage`) are pre-configured with Dual Control by default; removing a Dual Control requirement itself requires secondary review by a second Administrator. Roles that contain at least one Dual Control–protected permission are automatically classified as **privileged roles**—as a result, assigning a user to that role also requires confirmation by a second Administrator.
 
 ### 2.3 Authentication: LDAP (`/admin/ldap`) & OIDC/MFA (`/admin/oidc`)
-* **LDAP/LDAPS:** Configuration of host, port (389/636), Bind DN, Base DN, search filter, and group-to-role / Service Center mapping, including a live connection test.
+* **LDAP/LDAPS:** Configuration of host, port (389/636), Bind DN, Base DN, search filter, and group-to-role / Service Center mapping (including Service Center function *Agent* / *Team Lead*), plus a live connection test.
 * **OIDC Single Sign-On:** Configuration of the discovery URL (`.well-known/openid-configuration`), Client ID, Client Secret, scopes, and JIT provisioning rules.
 
 ---

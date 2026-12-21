@@ -66,6 +66,7 @@ final class ApprovalWorkflowService
     private LdapGroupMappingRepository $ldapGroupMappingRepo;
     private UserRepository $userRepo;
     private ServiceCenterRepository $serviceCenterRepo;
+    private ServiceCenterScopeService $scopeService;
 
     public function __construct(
         private readonly PDO $pdo,
@@ -83,6 +84,7 @@ final class ApprovalWorkflowService
         ?LdapGroupMappingRepository $ldapGroupMappingRepository = null,
         ?UserRepository $userRepository = null,
         ?ServiceCenterRepository $serviceCenterRepository = null,
+        ?ServiceCenterScopeService $scopeService = null,
     ) {
         $this->workflowRepo = $workflowRepository ?? new WorkflowRepository($this->pdo);
         $this->slaRepo = $slaRepository ?? new SlaRepository($this->pdo);
@@ -92,6 +94,7 @@ final class ApprovalWorkflowService
         $this->ldapGroupMappingRepo = $ldapGroupMappingRepository ?? new LdapGroupMappingRepository($this->pdo);
         $this->userRepo = $userRepository ?? new UserRepository($this->pdo);
         $this->serviceCenterRepo = $serviceCenterRepository ?? new ServiceCenterRepository($this->pdo);
+        $this->scopeService = $scopeService ?? new ServiceCenterScopeService($this->serviceCenterRepo, $this->userRepo);
     }
 
     // =========================================================================
@@ -217,11 +220,12 @@ final class ApprovalWorkflowService
     {
         $now = $this->clock->now();
         $approvalId = $this->cmdbRepository->insertApproval(
-            ticketId:   $ticketId,
-            stepNumber: 1,
-            approverId: null,
-            roleSlug:   'teamlead',
-            status:     ApprovalStatus::PENDING,
+            ticketId:       $ticketId,
+            stepNumber:     1,
+            approverId:     null,
+            roleSlug:       'teamlead',
+            status:         ApprovalStatus::PENDING,
+            approverSource: WorkflowApproverSource::SERVICE_CENTER_LEAD->value,
         );
 
         $this->workflowRepo->insertStep(
@@ -232,7 +236,10 @@ final class ApprovalWorkflowService
             status:               WorkflowStepStatus::IN_PROGRESS,
             dependsOn:            [],
             isVisibleToRequester: true,
-            config:               ['role_slug' => 'teamlead'],
+            config:               [
+                'approver_source' => WorkflowApproverSource::SERVICE_CENTER_LEAD->value,
+                'role_slug'       => 'teamlead',
+            ],
             linkedEntityType:     'ticket_approval',
             linkedEntityId:       $approvalId,
         );
@@ -319,6 +326,8 @@ final class ApprovalWorkflowService
                     $roleSlug = 'group';
                 } elseif ($approverSource === WorkflowApproverSource::LDAP_GROUP) {
                     $roleSlug = 'ldap';
+                } elseif ($approverSource === WorkflowApproverSource::SERVICE_CENTER_LEAD) {
+                    $roleSlug = 'teamlead';
                 }
 
                 // Auto-Approval-Prüfung
@@ -346,6 +355,11 @@ final class ApprovalWorkflowService
                         if (in_array($ticket->requesterId, $memberIds, true)) {
                             $isAutoApproved = true;
                             $autoApproveReason = 'Automatisch genehmigt: Ticketersteller ist Mitglied der zuständigen Berechtigungsgruppe.';
+                        }
+                    } elseif ($approverSource === WorkflowApproverSource::SERVICE_CENTER_LEAD && $ticket->serviceCenterId > 0) {
+                        if ($this->scopeService->canLeadCenter($ticket->requesterId, '', $ticket->serviceCenterId)) {
+                            $isAutoApproved = true;
+                            $autoApproveReason = 'Automatisch genehmigt: Ticketersteller ist Teamleitung des zuständigen Service-Centers.';
                         }
                     }
                 }
@@ -944,6 +958,27 @@ final class ApprovalWorkflowService
                 $targetDisplayLabel = $lgName;
                 break;
 
+            case WorkflowApproverSource::SERVICE_CENTER_LEAD:
+                $leadUsers = $this->scopeService->resolveActiveCenterLeadUsers($ticket->serviceCenterId);
+                if ($leadUsers === []) {
+                    throw new ValidationException(Translator::trans('tickets.adhoc_approval.errors.no_center_lead'));
+                }
+                $eligibleLeadCount = 0;
+                foreach ($leadUsers as $lu) {
+                    if ($lu->id !== $ticket->requesterId && $lu->id !== $actor->id) {
+                        $eligibleLeadCount++;
+                    }
+                }
+                if ($requiredCount > 1 && $eligibleLeadCount < $requiredCount) {
+                    throw new ValidationException(Translator::trans('tickets.adhoc_approval.errors.quorum_exceeds_members', [
+                        'required' => $requiredCount,
+                        'eligible' => $eligibleLeadCount,
+                    ]));
+                }
+                $roleSlug = 'service_center_lead';
+                $targetDisplayLabel = WorkflowApproverSource::SERVICE_CENTER_LEAD->label();
+                break;
+
             default:
                 throw new ValidationException(Translator::trans('tickets.adhoc_approval.errors.unsupported_source'));
         }
@@ -1358,12 +1393,57 @@ final class ApprovalWorkflowService
             }
         }
 
-        // 7. Rollenbasierte Genehmigung (RBAC-Fallback, pool-basiert)
+        // 6b. Teamleitung des zuständigen Service-Centers (F-095, inkl. Stellvertreter)
         $source = $approval->approverSource ?? '';
+        if ($source === WorkflowApproverSource::SERVICE_CENTER_LEAD->value) {
+            try {
+                $ticket = $this->ticketRepository->findById($approval->ticketId);
+            } catch (Throwable) {
+                $ticket = null;
+            }
+            if ($ticket !== null && $ticket->serviceCenterId > 0) {
+                $leadUsers = $this->scopeService->resolveActiveCenterLeadUsers($ticket->serviceCenterId);
+                foreach ($leadUsers as $lead) {
+                    if ($lead->id === $userId) {
+                        return true;
+                    }
+                    if ($this->deputyRepo->isDeputyFor($lead->id, $userId, $this->clock->now())) {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+
+        // 7. Rollenbasierte Genehmigung (RBAC-Fallback, pool-basiert; für role_slug='teamlead' SC-Lead-bevorzugt, F-095)
         $isRoleBased = ($source === '' || $source === WorkflowApproverSource::ROLE->value);
-        if ($isRoleBased && $approval->roleSlug !== '' && $userRoleSlug === $approval->roleSlug) {
-            if ($approval->approverId === null || $approval->approverId === $userId) {
-                return true;
+        if ($isRoleBased && $approval->roleSlug !== '') {
+            if ($approval->roleSlug === 'teamlead' && $approval->approverId === null) {
+                try {
+                    $ticket = $this->ticketRepository->findById($approval->ticketId);
+                    if ($ticket !== null && $ticket->serviceCenterId > 0) {
+                        $scLeads = $this->scopeService->resolveActiveCenterLeadUsers($ticket->serviceCenterId);
+                        if ($scLeads !== []) {
+                            foreach ($scLeads as $lead) {
+                                if ($lead->id === $userId) {
+                                    return true;
+                                }
+                                if ($this->deputyRepo->isDeputyFor($lead->id, $userId, $this->clock->now())) {
+                                    return true;
+                                }
+                            }
+                            return false;
+                        }
+                    }
+                } catch (Throwable) {
+                    // Fallback auf Rollenprüfung in isolierten Tests ohne SC-Lead-Schema
+                }
+            }
+
+            if ($userRoleSlug === $approval->roleSlug) {
+                if ($approval->approverId === null || $approval->approverId === $userId) {
+                    return true;
+                }
             }
         }
 
@@ -1660,28 +1740,51 @@ final class ApprovalWorkflowService
             }
         }
 
-        // Fallback für rollenbasierte Vorlagen-Genehmigungen
-        if ($userIds === [] && $approval->approverSource === WorkflowApproverSource::ROLE->value && $approval->roleSlug !== '') {
-            try {
-                $stmt = $this->pdo->prepare("
-                    SELECT u.`id`
-                    FROM `users` u
-                    INNER JOIN `roles` r ON r.`id` = u.`role_id`
-                    WHERE r.`slug` = :role_slug
-                      AND u.`is_active` = 1
-                ");
-                $stmt->execute([':role_slug' => $approval->roleSlug]);
-                foreach ($stmt->fetchAll(PDO::FETCH_COLUMN) as $uid) {
-                    $userIds[] = (int) $uid;
-                }
-            } catch (Throwable) {
-            }
-        }
-
         $ticket = null;
         try {
             $ticket = $this->ticketRepository->findById($approval->ticketId);
         } catch (Throwable) {
+        }
+
+        // Teamleitung des zuständigen Service-Centers (F-095) inkl. aktiver Stellvertreter
+        if (
+            $approval->approverSource === WorkflowApproverSource::SERVICE_CENTER_LEAD->value
+            && $ticket !== null
+            && $ticket->serviceCenterId > 0
+        ) {
+            foreach ($this->scopeService->resolveActiveCenterLeadUsers($ticket->serviceCenterId) as $lead) {
+                $userIds[] = $lead->id;
+                foreach ($this->deputyRepo->findDeputiesForUser($lead->id, onlyActive: true) as $dep) {
+                    if ($dep->isCurrentlyValid($now)) {
+                        $userIds[] = $dep->deputyUserId;
+                    }
+                }
+            }
+        }
+
+        // Fallback für rollenbasierte Vorlagen-Genehmigungen (bei role_slug = 'teamlead' SC-Leads bevorzugen)
+        if ($userIds === [] && $approval->approverSource === WorkflowApproverSource::ROLE->value && $approval->roleSlug !== '') {
+            if ($approval->roleSlug === 'teamlead' && $ticket !== null && $ticket->serviceCenterId > 0) {
+                foreach ($this->scopeService->resolveActiveCenterLeadUsers($ticket->serviceCenterId) as $lead) {
+                    $userIds[] = $lead->id;
+                }
+            }
+            if ($userIds === []) {
+                try {
+                    $stmt = $this->pdo->prepare("
+                        SELECT u.`id`
+                        FROM `users` u
+                        INNER JOIN `roles` r ON r.`id` = u.`role_id`
+                        WHERE r.`slug` = :role_slug
+                          AND u.`is_active` = 1
+                    ");
+                    $stmt->execute([':role_slug' => $approval->roleSlug]);
+                    foreach ($stmt->fetchAll(PDO::FETCH_COLUMN) as $uid) {
+                        $userIds[] = (int) $uid;
+                    }
+                } catch (Throwable) {
+                }
+            }
         }
 
         $requesterId = $ticket?->requesterId;

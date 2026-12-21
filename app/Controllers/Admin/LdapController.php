@@ -12,11 +12,13 @@ use App\Core\View;
 use App\DTOs\SaveLdapConfigDto;
 use App\DTOs\SaveLdapGroupMappingDto;
 use App\Enums\LdapEncryption;
+use App\Enums\ServiceCenterMemberRole;
 use App\Enums\UserRole;
 use App\Exceptions\ValidationException;
 use App\Repositories\LdapConfigRepository;
 use App\Repositories\LdapGroupMappingRepository;
 use App\Repositories\RoleRepository;
+use App\Repositories\ServiceCenterRepository;
 use App\Services\LdapSyncService;
 
 final readonly class LdapController
@@ -26,6 +28,7 @@ final readonly class LdapController
         private LdapGroupMappingRepository $groupMappingRepository,
         private RoleRepository $roleRepository,
         private LdapSyncService $syncService,
+        private ?ServiceCenterRepository $serviceCenterRepository = null,
     ) {}
 
     public function index(Request $request): void
@@ -33,13 +36,21 @@ final readonly class LdapController
         $config = $this->configRepository->findConfig();
         $mappings = $config !== null ? $this->groupMappingRepository->findAllByConfigId($config->id) : [];
         $roles = $this->roleRepository->findAll();
+        $serviceCenters = $this->serviceCenterRepository !== null ? $this->serviceCenterRepository->findAllActive() : [];
+        $serviceCenterNames = [];
+        foreach ($serviceCenters as $sc) {
+            $serviceCenterNames[$sc->id] = $sc->name;
+        }
 
         View::render('admin/ldap', [
-            'pageTitle' => Translator::trans('admin_settings.ldap.page_title'),
-            'config'    => $config,
-            'mappings'  => $mappings,
-            'roles'     => $roles,
-            'encryptions' => LdapEncryption::cases(),
+            'pageTitle'          => Translator::trans('admin_settings.ldap.page_title'),
+            'config'             => $config,
+            'mappings'           => $mappings,
+            'roles'              => $roles,
+            'serviceCenters'     => $serviceCenters,
+            'serviceCenterNames' => $serviceCenterNames,
+            'memberRoles'        => ServiceCenterMemberRole::cases(),
+            'encryptions'        => LdapEncryption::cases(),
         ]);
     }
 
@@ -156,13 +167,23 @@ final readonly class LdapController
             return;
         }
 
+        $targetScRaw = $request->input('target_service_center_id');
+        $targetServiceCenterId = ($targetScRaw !== null && is_numeric($targetScRaw) && (int) $targetScRaw > 0)
+            ? (int) $targetScRaw
+            : null;
+        $targetMemberRoleRaw = trim((string) $request->input('target_member_role', 'agent'));
+        $targetMemberRole = $targetServiceCenterId !== null
+            ? (ServiceCenterMemberRole::tryFrom($targetMemberRoleRaw) ?? ServiceCenterMemberRole::AGENT)
+            : ServiceCenterMemberRole::AGENT;
+
         $dto = new SaveLdapGroupMappingDto(
             ldapConfigId:          $config->id,
             groupDn:               $groupDn,
             groupName:             $groupName,
             targetRoleId:          $targetRoleId,
-            targetServiceCenterId: null,
+            targetServiceCenterId: $targetServiceCenterId,
             priority:              $priority,
+            targetMemberRole:      $targetMemberRole,
         );
 
         $actorUserId = Session::userId();

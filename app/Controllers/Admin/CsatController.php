@@ -30,6 +30,7 @@ final readonly class CsatController
         private ServiceCenterRepository $serviceCenterRepository,
         private ServiceCatalogRepository $serviceCatalogRepository,
         private UserRepository $userRepository,
+        private ?\App\Services\ServiceCenterScopeService $scopeService = null,
     ) {}
 
     public function index(Request $request): void
@@ -71,11 +72,16 @@ final readonly class CsatController
         $totalFeedbacks = $this->csatService->getFeedbackCount($filter, $userId, $userRole);
         $totalPages = max(1, (int) ceil($totalFeedbacks / $limit));
 
-        // Auswahllisten für Filter aufbereiten (Mandantentrennung für Teamleads)
-        if ($userRole === UserRole::TEAMLEAD) {
-            $serviceCenters = $this->serviceCenterRepository->findCentersForUser($userId);
-        } else {
+        // Auswahllisten für Filter aufbereiten (Mandantentrennung für SC-Teamleads, F-095)
+        $hasGlobalCenterView = ($roleSlug === 'admin')
+            || Session::isReadOnlyRevisor()
+            || Session::hasPermission('service_center.view_all');
+        if ($hasGlobalCenterView) {
             $serviceCenters = $this->serviceCenterRepository->findAllActive();
+        } elseif ($this->scopeService !== null) {
+            $serviceCenters = $this->scopeService->resolveLeadCenters($userId, $roleSlug, false);
+        } else {
+            $serviceCenters = $this->serviceCenterRepository->findLeadCentersForUser($userId);
         }
 
         $catalogItems = $this->serviceCatalogRepository->findAllActive();

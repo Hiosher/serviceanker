@@ -94,7 +94,8 @@ return [
         'assignees' => [
             'position_prefix'        => 'Stelle: {name}',
             'role_prefix'            => 'Rolle: {name}',
-            'service_center_prefix'  => 'Service-Center: {name}',
+            'service_center_prefix'      => 'Service-Center: {name}',
+            'service_center_lead_prefix' => 'Teamleitung ({name})',
             'user_prefix'            => 'Benutzer: {name}',
             'requester'              => 'Antragsteller',
             'requester_named'        => 'Antragsteller: {name}',

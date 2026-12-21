@@ -209,16 +209,85 @@ final class InMemoryServiceCenterRepository extends ServiceCenterRepository
         return $result;
     }
 
-    public function syncAgentsForCenter(int $centerId, array $userIds, ?int $primaryUserId = null): void
+    /** @var array<int, list<int>> */
+    public array $assignedLeadUsers = [];
+
+    public function findDirectLeadUserIds(int $centerId): array
     {
-        $this->assignedUsers[$centerId] = array_values(array_unique(array_map('intval', $userIds)));
+        return $this->assignedLeadUsers[$centerId] ?? [];
     }
 
-    public function syncGroupsForCenter(int $centerId, array $customGroupIds, array $ldapGroupNames): void
+    public function findDirectAgentOnlyUserIds(int $centerId): array
     {
+        $all   = $this->assignedUsers[$centerId] ?? [];
+        $leads = $this->assignedLeadUsers[$centerId] ?? [];
+        return array_values(array_diff($all, $leads));
+    }
+
+    public function findLeadUserIds(int $centerId): array
+    {
+        $leads = $this->assignedLeadUsers[$centerId] ?? [];
+        foreach ($this->assignedGroups[$centerId] ?? [] as $g) {
+            if ($g->memberRole !== \App\Enums\ServiceCenterMemberRole::LEAD) {
+                continue;
+            }
+            if ($g->groupType === 'custom' && $g->customGroupId !== null) {
+                foreach ($this->customGroupMembers[$g->customGroupId] ?? [] as $m) {
+                    $leads[] = $m;
+                }
+            } elseif ($g->groupType === 'ldap' && $g->ldapGroupName !== null) {
+                foreach ($this->userLdapGroups as $uId => $userGroups) {
+                    if (in_array($g->ldapGroupName, $userGroups, true)) {
+                        $leads[] = $uId;
+                    }
+                }
+            }
+        }
+        return array_values(array_unique(array_map('intval', $leads)));
+    }
+
+    public function isUserLeadOfCenter(int $centerId, int $userId): bool
+    {
+        return in_array($userId, $this->findLeadUserIds($centerId), true);
+    }
+
+    public function findLeadCentersForUser(int $userId): array
+    {
+        $result = [];
+        foreach ($this->centers as $sc) {
+            if ($sc->isActive && $this->isUserLeadOfCenter($sc->id, $userId)) {
+                $result[] = $sc;
+            }
+        }
+        return $result;
+    }
+
+    public function syncAgentsForCenter(
+        int $centerId,
+        array $userIds,
+        ?int $primaryUserId = null,
+        array $leadUserIds = [],
+    ): void {
+        $leads = array_values(array_unique(array_map('intval', $leadUserIds)));
+        $all   = array_values(array_unique(array_merge(array_map('intval', $userIds), $leads)));
+        $this->assignedUsers[$centerId]     = $all;
+        $this->assignedLeadUsers[$centerId] = $leads;
+    }
+
+    public function syncGroupsForCenter(
+        int $centerId,
+        array $customGroupIds,
+        array $ldapGroupNames,
+        array $leadCustomGroupIds = [],
+        array $leadLdapGroupNames = [],
+    ): void {
         $groups = [];
         $id = 1;
-        foreach ($customGroupIds as $cgId) {
+        $leadCgMap = array_flip(array_map('intval', $leadCustomGroupIds));
+        $leadLgMap = array_flip(array_map('strtolower', $leadLdapGroupNames));
+        $allCustomIds = array_values(array_unique(array_merge(array_map('intval', $customGroupIds), array_map('intval', $leadCustomGroupIds))));
+        $allLdapNames = array_values(array_unique(array_merge($ldapGroupNames, $leadLdapGroupNames)));
+        foreach ($allCustomIds as $cgId) {
             $cg = $this->customGroups[$cgId] ?? null;
             $groups[] = new ServiceCenterGroup(
                 id:              $id++,
@@ -228,9 +297,12 @@ final class InMemoryServiceCenterRepository extends ServiceCenterRepository
                 customGroupName: $cg?->name,
                 ldapGroupName:   null,
                 ldapGroupDn:     null,
+                memberRole:      isset($leadCgMap[$cgId])
+                    ? \App\Enums\ServiceCenterMemberRole::LEAD
+                    : \App\Enums\ServiceCenterMemberRole::AGENT,
             );
         }
-        foreach ($ldapGroupNames as $lgName) {
+        foreach ($allLdapNames as $lgName) {
             $groups[] = new ServiceCenterGroup(
                 id:              $id++,
                 serviceCenterId: $centerId,
@@ -239,6 +311,9 @@ final class InMemoryServiceCenterRepository extends ServiceCenterRepository
                 customGroupName: null,
                 ldapGroupName:   $lgName,
                 ldapGroupDn:     'CN=' . $lgName . ',OU=Groups,DC=corp',
+                memberRole:      isset($leadLgMap[strtolower($lgName)])
+                    ? \App\Enums\ServiceCenterMemberRole::LEAD
+                    : \App\Enums\ServiceCenterMemberRole::AGENT,
             );
         }
         $this->assignedGroups[$centerId] = $groups;

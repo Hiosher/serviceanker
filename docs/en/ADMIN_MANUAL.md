@@ -534,11 +534,13 @@ Under **Administration → Service Centers** (`/admin/service-centers`), you par
 * **AI Governance & Tenant Isolation (Guardrail 6):** Using the *"Allow AI assistants for this Service Center"* toggle (`ai_enabled`), AI-powered capabilities (reply drafts, summaries, triage) can be selectively and completely disabled for privacy- or confidentiality-sensitive departments (such as HR or Executive Management).
 * Tickets and service catalogs are scoped to their respective Service Center, protecting sensitive records (such as HR requests) from unauthorized access.
 
-### 4.2 Assignment Groups & Scalable User Assignment
-Within a Service Center, specialized agents and teams are assigned via a structured 3-tab modal (**Direct Agents**, **Groups & LDAP**, **Effective Agents**):
-* **Two-Column Dual-List for Large Teams:** Both direct Service Center agents and custom group memberships (managed in the dedicated **Custom Groups** page tab) use a two-column transfer picker: **Available** on the left with full-text search, role filter, and *"Add all visible"*; **Assigned (N)** on the right with its own search, role/email metadata, 1-click remove, and *"Remove all"*.
-* **Custom & LDAP Security Groups:** Custom groups (with member counts and Service Center usage indicators) and LDAP security groups are managed via searchable checkbox lists; additional LDAP group names can be added right inside the modal.
-* **Transparent Effective Overview:** Direct assignments and group memberships stay strictly separated in storage. The read-only **Effective Agents** tab displays all resulting agents live with source badges (*Direct* / *Group: …*), preventing accidental duplicate direct assignments.
+### 4.2 Team Leads, Assignment Groups & Scalable User Assignment
+Within a Service Center, you manage team leads, specialized agents, and teams via a structured 4-tab modal (**Team Lead**, **Direct Agents**, **Groups & LDAP**, **Effective Agents**):
+* **Service Center-Scoped Team Lead Governance (Capability × Mandate):** Global roles (e.g., `teamlead`) define the functional capability, while the actual leadership mandate is granted directly within each Service Center via the membership function (*Agent* or *Team Lead*). Outside the System Administrator role, leadership and configuration actions (such as SLA overrides, template, macro, canned response, status page, CSAT, mail monitor, major incident, problem, and procurement approvals) apply strictly in Service Centers where the user holds an active Team Lead mandate. The overview table at `/admin/service-centers` displays assigned team leads in a dedicated column and highlights active Service Centers without any team lead via a warning badge.
+* **Dedicated "Team Lead" Tab & Two-Column Dual-List:** Both direct team leads and direct Service Center agents, as well as custom group memberships (managed in the dedicated **Custom Groups** page tab), use a two-column transfer picker: **Available** on the left with full-text search, role filter, and *"Add all visible"*; **Assigned (N)** on the right with its own search, role/email metadata, 1-click remove, and *"Remove all"*.
+* **Custom & LDAP Security Groups with Role Selection:** Custom groups (with member counts and Service Center usage indicators) and LDAP security groups are managed via searchable checkbox lists; for each selected group, a dropdown sets whether members act as **Agent** or **Team Lead** in that Service Center. Additional LDAP group names can be added right inside the modal.
+* **Transparent Effective Overview:** Direct assignments and group memberships stay strictly separated in storage. The read-only **Effective Agents** tab displays all resulting members live with source and role badges (*Direct* / *Group: …*, highlighted for *Team Lead*), making duplicate assignments and effective team leads immediately visible.
+* **Dynamic SLA Escalation:** On approaching or actual SLA breaches, ServiceAnker automatically notifies all active team leads of the affected Service Center (honoring individual notification preferences and language settings, deduplicating when the assigned agent is also a team lead; if no active team lead is configured, the transfer notification address of the Service Center's mail profile serves as an optional fallback).
 * Agents can belong to multiple groups; when editing a group, all current members are preloaded and can also be cleared completely if required.
 
 ### 4.3 Decommissioning Service Centers
@@ -564,6 +566,7 @@ Under **Service Configuration → Ticket Templates** (`/admin/templates`), you c
     * *LDAP Group:* Assignment to a security group synced from the directory service (e.g., `SG-IT-Approvers`).
     * *CI Data Owner:* Dynamic assignment based on the Configuration Item selected on the ticket.
     * *Supervisor (Manager):* Dynamic assignment to the Requester's direct manager.
+    * *Responsible Service Center Team Lead:* Dynamic assignment to all active team leads of the Service Center responsible for the ticket (including automatic profile deputy resolution and self-approval blocking).
   * **Deputies & Auditability:** Alongside step-level deputies, personal approvers automatically leverage profile-based deputies (`/profile/deputies`). For delegated decisions, the actual acting user is immutably stored in `decided_by_user_id` and recorded in the Audit Log. If no custom steps are defined, standard role-based approval applies automatically.
 * **CSAT Customer Satisfaction Survey:** Enables automatic dispatch of a satisfaction survey to the Requester after resolution confirmation.
 * **Deadlines & SLA Monitoring:** The *"Enable Deadlines & SLA Monitoring"* switch (default: enabled) controls whether response and resolution deadlines are calculated and monitored for tickets created from this template. Disabling it creates SLA-exempt tickets (`is_sla_exempt = 1`) that are excluded from the SLA monitor and treated neutrally in SLA compliance metrics, avoiding false alarms on purely informational or non-time-critical requests. Applies to all template types (Service Request, Incident, and Change templates). Changes take effect on newly created tickets only (snapshot principle).
@@ -858,11 +861,13 @@ Under **Administration → Directory Service** (`/admin/ldap`), integrate your e
 * **Bind User:** Service account for directory searches (e.g., `CN=svc_serviceanker,OU=Services,DC=company,DC=local`).
 * **Base DN:** Search base for users (e.g., `OU=Employees,DC=company,DC=local`).
 
-### 11.2 Mapping Groups to ServiceAnker Roles
-Under `/admin/ldap/mappings`, map Active Directory security groups to ServiceAnker roles:
-* `CN=IT-Admins,OU=Groups...` → Role `Admin`
-* `CN=IT-Support,OU=Groups...` → Role `Agent`
+### 11.2 Mapping Groups to ServiceAnker Roles & Service Centers
+Under `/admin/ldap/mappings`, map Active Directory security groups to ServiceAnker roles and optionally directly to a target Service Center along with a Service Center function (**Agent** or **Team Lead**):
+* `CN=IT-Teamleads,OU=Groups...` → Role `Teamlead`, Service Center `IT Service Desk` (Function: `Team Lead`)
+* `CN=IT-Support,OU=Groups...` → Role `Agent`, Service Center `IT Service Desk` (Function: `Agent`)
 * `CN=All-Employees,OU=Groups...` → Role `Requester`
+* **Automatic Demotion (Fail-Closed):** When a user leaves an Active Directory security group mapped to `Team Lead`, LDAP sync and login automatically revoke that Service Center team lead mandate unless another active group assignment grants it.
+* **Security Note:** Privileged system roles (`admin`, `revisor`) and custom roles holding Dual Control permissions cannot be granted automatically via LDAP mappings, SCIM group mappings, or OIDC claims; they must always be assigned inside ServiceAnker under controlled governance.
 
 ### 11.3 Synchronization Diagnostics & CLI Execution
 * **Connection Test:** Click *"Test Connection"* to verify LDAP BIND and TLS certificate validation.

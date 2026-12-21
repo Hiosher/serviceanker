@@ -12,6 +12,9 @@ final readonly class SaveServiceCenterDto
      * @param list<int> $agentUserIds
      * @param list<int> $customGroupIds
      * @param list<string> $ldapGroupNames
+     * @param list<int> $leadUserIds
+     * @param list<int> $leadCustomGroupIds
+     * @param list<string> $leadLdapGroupNames
      */
     public function __construct(
         public ?int $id,
@@ -29,5 +32,8 @@ final readonly class SaveServiceCenterDto
         public ?int $primaryUserId = null,
         public array $customGroupIds = [],
         public array $ldapGroupNames = [],
+        public array $leadUserIds = [],
+        public array $leadCustomGroupIds = [],
+        public array $leadLdapGroupNames = [],
     ) {}
 }

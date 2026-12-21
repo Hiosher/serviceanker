@@ -980,6 +980,20 @@ final class CannedResponsesAndMacrosTest
             {
                 return in_array($serviceCenterId, $this->assignments[$userId] ?? [], true);
             }
+            public function isUserLeadOfCenter(int $serviceCenterId, int $userId): bool
+            {
+                return in_array($serviceCenterId, $this->assignments[$userId] ?? [], true);
+            }
+            public function findLeadCentersForUser(int $userId): array
+            {
+                $result = [];
+                foreach ($this->assignments[$userId] ?? [] as $cid) {
+                    if (isset($this->centers[$cid])) {
+                        $result[] = $this->centers[$cid];
+                    }
+                }
+                return $result;
+            }
         };
 
         $userRepo = new class($pdo, $users) extends UserRepository {
@@ -994,8 +1008,9 @@ final class CannedResponsesAndMacrosTest
             public function findPermissionSlugsByRoleId(int $roleId): array
             {
                 return match ($roleId) {
-                    1 => ['ticket.work', 'ticket.assign', 'sla.override', 'ticket.transfer_center', 'ticket.email.send', 'service_center.view_all'],
-                    2, 3 => ['ticket.work', 'ticket.assign', 'sla.override', 'ticket.transfer_center', 'ticket.email.send'],
+                    1 => ['ticket.work', 'ticket.assign', 'sla.override', 'ticket.transfer_center', 'ticket.email.send', 'service_center.view_all', 'canned_response.manage', 'macro.manage'],
+                    2 => ['ticket.work', 'ticket.assign', 'sla.override', 'ticket.transfer_center', 'ticket.email.send', 'canned_response.manage', 'macro.manage'],
+                    3 => ['ticket.work', 'ticket.assign', 'sla.override', 'ticket.transfer_center', 'ticket.email.send'],
                     default => [],
                 };
             }
@@ -1442,7 +1457,7 @@ final class CannedResponsesAndMacrosTest
     ): User {
         return new User(
             id: $id,
-            roleId: 1,
+            roleId: $id,
             role: $role,
             roleName: $role->label(),
             username: strtolower($firstName),
@@ -1460,6 +1475,7 @@ final class CannedResponsesAndMacrosTest
             lastLoginAt: null,
             createdAt: $this->now,
             updatedAt: $this->now,
+            roleSlug: $role->value,
         );
     }
 

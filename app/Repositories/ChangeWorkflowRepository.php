@@ -146,14 +146,38 @@ class ChangeWorkflowRepository
         ];
 
         if (!$canApproveAny) {
+            // F-095: Service-Center ermitteln, in denen der Benutzer (oder ein vertretener Prinzipal) SC-Teamlead ist
+            $leadCenterIds = [];
+            try {
+                $scRepo = new ServiceCenterRepository($this->pdo);
+                foreach (array_merge([$userId], $principalIdList) as $effUid) {
+                    foreach ($scRepo->findLeadCentersForUser((int) $effUid) as $leadSc) {
+                        $leadCenterIds[$leadSc->id] = true;
+                    }
+                }
+            } catch (\Throwable) {
+                $leadCenterIds = [];
+            }
+            $leadCenterIdList = array_values(array_map('intval', array_keys($leadCenterIds)));
+
             $matchClauses = [
                 'ca.`approver_id` = :uid1',
                 'ca.`deputy_user_id` = :uid2',
-                '(ca.`approver_id` IS NULL AND ca.`approver_role` = :role_slug)',
+                "(ca.`approver_id` IS NULL AND (ca.`approver_source` IS NULL OR ca.`approver_source` <> 'service_center_lead') AND ca.`approver_role` = :role_slug)",
             ];
             $params[':uid1'] = $userId;
             $params[':uid2'] = $userId;
             $params[':role_slug'] = $roleSlug;
+
+            if ($leadCenterIdList !== []) {
+                $leadPlaceholders = [];
+                foreach ($leadCenterIdList as $idx => $lScId) {
+                    $lKey = ':lead_sc_' . $idx;
+                    $leadPlaceholders[] = $lKey;
+                    $params[$lKey] = $lScId;
+                }
+                $matchClauses[] = "(ca.`approver_id` IS NULL AND ca.`approver_source` = 'service_center_lead' AND c.`service_center_id` IN (" . implode(', ', $leadPlaceholders) . '))';
+            }
 
             if ($principalIdList !== []) {
                 $depPlaceholders = [];

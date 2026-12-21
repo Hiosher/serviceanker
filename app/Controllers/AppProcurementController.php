@@ -740,16 +740,18 @@ final readonly class AppProcurementController
             $isReadOnlyRevisor = Session::isReadOnlyRevisor();
             $canDecideGates = false;
             $canVote        = false;
-            $canReopen      = !$isReadOnlyRevisor && ($accessCtx->isAdmin || Session::hasPermission('procurement.gate.reopen') || $accessCtx->hasManagePermission);
-            $canAssignAnyGate = !$isReadOnlyRevisor && ($accessCtx->isAdmin || Session::hasPermission('procurement.gate.assign') || $accessCtx->hasManagePermission);
-            $canAdhoc       = !$isReadOnlyRevisor && ($accessCtx->isAdmin || Session::hasPermission('procurement.gate.adhoc') || $accessCtx->hasManagePermission);
+            $isCenterLead   = $this->accessService->canLeadProcurementCenter($proc, $accessCtx);
+            $canReopen      = !$isReadOnlyRevisor && ($accessCtx->isAdmin || ($isCenterLead && (Session::hasPermission('procurement.gate.reopen') || $accessCtx->hasManagePermission)));
+            $canAssignAnyGate = !$isReadOnlyRevisor && ($accessCtx->isAdmin || ($isCenterLead && (Session::hasPermission('procurement.gate.assign') || $accessCtx->hasManagePermission)));
+            $canAdhoc       = !$isReadOnlyRevisor && ($accessCtx->isAdmin || ($isCenterLead && (Session::hasPermission('procurement.gate.adhoc') || $accessCtx->hasManagePermission)));
             $canClarify     = false;
             $canTransition  = !$isReadOnlyRevisor && ($accessCtx->isAdmin || Session::hasPermission('procurement.transition') || $accessCtx->hasManagePermission);
             $canExportPdf   = true;
             $aiAvailable    = $this->aiAssistantService->isAiAnalysisAvailable($proc->serviceCenterId);
 
-            $userServiceCenterIds = $accessCtx->serviceCenterIds;
-            $userPositionIds      = $accessCtx->positionIds;
+            $userServiceCenterIds     = $accessCtx->serviceCenterIds;
+            $userLeadServiceCenterIds = $accessCtx->leadServiceCenterIds;
+            $userPositionIds          = $accessCtx->positionIds;
 
             $gateAuthMap = [];
             $gateOverrideMap = [];
@@ -896,8 +898,9 @@ final readonly class AppProcurementController
                 'positionMap'          => $positionMap,
                 'roleMap'              => $roleMap,
                 'userMap'              => $userMap,
-                'userServiceCenterIds' => $userServiceCenterIds,
-                'userPositionIds'      => $userPositionIds,
+                'userServiceCenterIds'     => $userServiceCenterIds,
+                'userLeadServiceCenterIds' => $userLeadServiceCenterIds,
+                'userPositionIds'          => $userPositionIds,
                 'currentUserId'        => $currentUserId,
                 'roleSlug'           => $roleSlug,
                 'canDecideGates'     => $canDecideGates,
@@ -1212,7 +1215,13 @@ final readonly class AppProcurementController
             $gId      = (int) $gateId;
             $actorId  = (int) Session::get('user_id', 0);
             $roleSlug = (string) Session::get('role_slug', 'requester');
-            if ($actorId <= 0 || ($roleSlug !== 'admin' && !Session::hasPermission('procurement.gate.reopen') && !Session::hasPermission('procurement.manage'))) {
+            $proc     = $this->procurementService->getRequestById($procId);
+            $accessCtx = $this->accessService->buildContextFromSession();
+            $isCenterLead = $this->accessService->canLeadProcurementCenter($proc, $accessCtx);
+            if (
+                $actorId <= 0
+                || (!$accessCtx->isAdmin && (!$isCenterLead || (!Session::hasPermission('procurement.gate.reopen') && !Session::hasPermission('procurement.manage'))))
+            ) {
                 throw new ValidationException(Translator::trans('procurement.messages.gate_reopen_forbidden'));
             }
             $reason = trim((string) $request->input('reason', ''));
@@ -1256,9 +1265,10 @@ final readonly class AppProcurementController
             $actorId  = (int) Session::get('user_id', 0);
             $roleSlug = (string) Session::get('role_slug', 'requester');
 
-            $canAssignAny = $roleSlug === 'admin'
-                || Session::hasPermission('procurement.gate.assign')
-                || Session::hasPermission('procurement.manage');
+            $accessCtx    = $this->accessService->buildContextFromSession();
+            $isCenterLead = $this->accessService->canLeadProcurementCenter($proc, $accessCtx);
+            $canAssignAny = $accessCtx->isAdmin
+                || ($isCenterLead && (Session::hasPermission('procurement.gate.assign') || Session::hasPermission('procurement.manage')));
 
             $isAssigned = $this->isUserAuthorizedForGate($targetGate, $proc, $actorId, $roleSlug);
 

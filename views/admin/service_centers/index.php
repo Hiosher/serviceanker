@@ -99,6 +99,7 @@ $stateJson = (string) json_encode(
                             <th><?= _e('admin.service_centers.th_prefix') ?></th>
                             <th><?= _e('admin.service_centers.th_type_status') ?></th>
                             <th><?= _e('admin.service_centers.th_mail_profile') ?></th>
+                            <th><?= _e('admin.service_centers.th_leads') ?></th>
                             <th><?= _e('admin.service_centers.th_agents_groups') ?></th>
                             <th><?= _e('admin.service_centers.th_tickets') ?></th>
                             <th class="text-right"><?= _e('admin.common.actions') ?></th>
@@ -107,17 +108,19 @@ $stateJson = (string) json_encode(
                     <tbody>
                         <?php if ($centers === []): ?>
                             <tr>
-                                <td colspan="7" class="empty-cell"><?= _e('admin.service_centers.empty') ?></td>
+                                <td colspan="8" class="empty-cell"><?= _e('admin.service_centers.empty') ?></td>
                             </tr>
                         <?php else: ?>
                             <?php foreach ($centers as $c): ?>
                                 <?php
                                 $effectiveIds = $assignedMap[$c->id] ?? [];
                                 $directIds = $directAssignedMap[$c->id] ?? [];
+                                $effectiveLeadIds = $effectiveLeadMap[$c->id] ?? [];
                                 $assignedGroups = $assignedGroupsMap[$c->id] ?? [];
                                 $effectiveCount = count($effectiveIds);
                                 $directCount = count($directIds);
                                 $groupCount = count($assignedGroups);
+                                $leadCount = count($effectiveLeadIds);
                                 $isDecom = $c->isDecommissioned();
                                 $mailProfile = $mailProfilesByCenterId[$c->id] ?? null;
                                 $transferMode = $mailProfile?->transferNotificationMode ?? \App\Enums\TransferNotificationMode::AGENTS;
@@ -185,6 +188,38 @@ $stateJson = (string) json_encode(
                                                 </a>
                                             <?php endif; ?>
                                         </div>
+                                    </td>
+                                    <td class="adm-sc-leads-cell">
+                                        <?php if ($leadCount === 0): ?>
+                                            <span class="badge badge-warning" title="<?= _e('admin.service_centers.no_lead_title') ?>">
+                                                <?= svg_icon('alert-triangle') ?> <?= _e('admin.service_centers.no_lead_badge') ?>
+                                            </span>
+                                        <?php else: ?>
+                                            <div class="adm-sc-badges">
+                                                <?php
+                                                $shownLeads = 0;
+                                                foreach ($effectiveLeadIds as $leadUid):
+                                                    $leadObj = $staffById[$leadUid] ?? null;
+                                                    if ($leadObj === null) {
+                                                        continue;
+                                                    }
+                                                    $shownLeads++;
+                                                    if ($shownLeads <= 2):
+                                                ?>
+                                                    <span class="badge badge-primary" title="<?= e($leadObj->email) ?>">
+                                                        <?= svg_icon('shield') ?> <?= e($leadObj->fullName()) ?>
+                                                    </span>
+                                                <?php
+                                                    endif;
+                                                endforeach;
+                                                if ($leadCount > 2):
+                                                ?>
+                                                    <span class="badge badge-info">
+                                                        <?= _e('admin.service_centers.leads_more_count', ['count' => $leadCount - 2]) ?>
+                                                    </span>
+                                                <?php endif; ?>
+                                            </div>
+                                        <?php endif; ?>
                                     </td>
                                     <td>
                                         <?php
@@ -447,7 +482,7 @@ $stateJson = (string) json_encode(
             </div>
         </div>
 
-        <!-- Modal 2: Bearbeiter & Gruppen zuweisen (3 Tabs: Direkte Bearbeiter | Gruppen & LDAP | Effektiv) -->
+        <!-- Modal 2: Teamleitung, Bearbeiter & Gruppen zuweisen (4 Tabs, F-080 / F-095) -->
         <div id="modal-sc-agents" class="app-modal-overlay" data-modal-overlay="true" role="dialog" aria-modal="true" aria-labelledby="sc-agents-modal-title">
             <div class="app-modal-dialog adm-sc-modal adm-sc-modal-xl">
                 <div class="adm-sc-modal-header">
@@ -459,7 +494,11 @@ $stateJson = (string) json_encode(
                     <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
 
                     <div class="adm-sc-modal-tabs" role="tablist">
-                        <button type="button" role="tab" aria-selected="true" class="adm-sc-modal-tab-btn active" data-sc-agents-tab="direct">
+                        <button type="button" role="tab" aria-selected="true" class="adm-sc-modal-tab-btn active" data-sc-agents-tab="leads">
+                            <?= svg_icon('shield') ?> <?= _e('admin.service_centers.assign_tab_leads') ?>
+                            <span class="badge badge-primary" id="sc-tab-count-leads">0</span>
+                        </button>
+                        <button type="button" role="tab" aria-selected="false" class="adm-sc-modal-tab-btn" data-sc-agents-tab="direct">
                             <?= svg_icon('user') ?> <?= _e('admin.service_centers.assign_tab_direct') ?>
                             <span class="badge badge-neutral" id="sc-tab-count-direct">0</span>
                         </button>
@@ -474,8 +513,13 @@ $stateJson = (string) json_encode(
                     </div>
 
                     <div class="adm-sc-modal-body">
-                        <!-- Sub-Tab 1: Direkte Bearbeiter (Dual-List) -->
-                        <div id="sc-agents-panel-direct" class="adm-sc-modal-panel active" role="tabpanel">
+                        <!-- Sub-Tab 1: Direkte Teamleitung (Dual-List, F-095) -->
+                        <div id="sc-agents-panel-leads" class="adm-sc-modal-panel active" role="tabpanel">
+                            <div id="sc-direct-leads-dual-list"></div>
+                        </div>
+
+                        <!-- Sub-Tab 2: Direkte Bearbeiter (Dual-List) -->
+                        <div id="sc-agents-panel-direct" class="adm-sc-modal-panel" role="tabpanel">
                             <div id="sc-direct-agents-dual-list"></div>
                         </div>
 

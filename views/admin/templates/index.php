@@ -185,30 +185,38 @@ $csrfToken = Session::getCsrfToken();
                                     <?php endif; ?>
                                 </td>
                                 <?php if ($canManage): ?>
+                                    <?php
+                                    $canManageRow = (!isset($manageableCenterIds) || $manageableCenterIds === null)
+                                        || in_array((int) $t->defaultServiceCenterId, $manageableCenterIds, true);
+                                    ?>
                                     <td class="text-right">
-                                        <div class="action-group">
-                                            <a href="/admin/templates/<?= (int) $t->id ?>/edit" class="btn btn-sm btn-outline" title="<?= _e('admin_templates.common.edit') ?>">
-                                                <?= svg_icon('edit') ?>
-                                            </a>
+                                        <?php if ($canManageRow): ?>
+                                            <div class="action-group">
+                                                <a href="/admin/templates/<?= (int) $t->id ?>/edit" class="btn btn-sm btn-outline" title="<?= _e('admin_templates.common.edit') ?>">
+                                                    <?= svg_icon('edit') ?>
+                                                </a>
 
-                                            <form method="post" action="/admin/templates/<?= (int) $t->id ?>/toggle" class="inline-form">
-                                                <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
-                                                <button type="submit" class="btn btn-sm btn-outline" title="<?= $t->isActive ? _e('admin_templates.templates.index.action_deactivate_title') : _e('admin_templates.templates.index.action_activate_title') ?>">
-                                                    <?= $t->isActive ? svg_icon('pause') : svg_icon('play') ?>
-                                                </button>
-                                            </form>
+                                                <form method="post" action="/admin/templates/<?= (int) $t->id ?>/toggle" class="inline-form">
+                                                    <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
+                                                    <button type="submit" class="btn btn-sm btn-outline" title="<?= $t->isActive ? _e('admin_templates.templates.index.action_deactivate_title') : _e('admin_templates.templates.index.action_activate_title') ?>">
+                                                        <?= $t->isActive ? svg_icon('pause') : svg_icon('play') ?>
+                                                    </button>
+                                                </form>
 
-                                            <form method="post" action="/admin/templates/<?= (int) $t->id ?>/delete" class="inline-form"
-                                                  data-confirm="<?= _e('admin_templates.templates.index.delete_confirm', ['name' => (string) $t->name]) ?>"
-                                                  data-confirm-title="<?= _e('admin_templates.templates.index.delete_confirm_title') ?>"
-                                                  data-confirm-type="danger"
-                                                  data-confirm-btn="<?= _e('admin_templates.common.delete') ?>">
-                                                <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
-                                                <button type="submit" class="btn btn-sm btn-outline text-danger" title="<?= _e('admin_templates.common.delete') ?>">
-                                                    <?= svg_icon('trash') ?>
-                                                </button>
-                                            </form>
-                                        </div>
+                                                <form method="post" action="/admin/templates/<?= (int) $t->id ?>/delete" class="inline-form"
+                                                      data-confirm="<?= _e('admin_templates.templates.index.delete_confirm', ['name' => (string) $t->name]) ?>"
+                                                      data-confirm-title="<?= _e('admin_templates.templates.index.delete_confirm_title') ?>"
+                                                      data-confirm-type="danger"
+                                                      data-confirm-btn="<?= _e('admin_templates.common.delete') ?>">
+                                                    <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
+                                                    <button type="submit" class="btn btn-sm btn-outline text-danger" title="<?= _e('admin_templates.common.delete') ?>">
+                                                        <?= svg_icon('trash') ?>
+                                                    </button>
+                                                </form>
+                                            </div>
+                                        <?php else: ?>
+                                            <span class="badge badge-neutral"><?= _e('admin_templates.templates.index.read_only_other_center') ?></span>
+                                        <?php endif; ?>
                                     </td>
                                 <?php endif; ?>
                             </tr>

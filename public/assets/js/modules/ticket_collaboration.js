@@ -64,7 +64,7 @@ function initAdhocApprovalForm() {
         return;
     }
 
-    const quorumSources = new Set(['irm_position', 'custom_group', 'ldap_group']);
+    const quorumSources = new Set(['irm_position', 'custom_group', 'ldap_group', 'service_center_lead']);
     const optionalFields = new Set(['deputy_user_id']);
 
     const syncSourceFields = () => {

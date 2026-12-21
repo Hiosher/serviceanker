@@ -24,6 +24,7 @@ use App\Services\EmailTemplateService;
 use App\Services\LocaleService;
 use App\Services\MailAdministrationService;
 use App\Services\MailMonitorService;
+use App\Services\ServiceCenterScopeService;
 use Throwable;
 
 final readonly class MailAdministrationController
@@ -35,6 +36,7 @@ final readonly class MailAdministrationController
         private ServiceCenterRepository $serviceCenterRepository,
         private EmailTemplateService $emailTemplateService,
         private ?LocaleService $localeService = null,
+        private ?ServiceCenterScopeService $scopeService = null,
     ) {}
 
     public function index(Request $request): void
@@ -96,31 +98,25 @@ final readonly class MailAdministrationController
         $hasGlobalCenterView = $isSystemAdmin || $isRevisor || Session::hasPermission('service_center.view_all');
         $allCenters          = $this->serviceCenterRepository->findAll();
         $userCenters         = $this->serviceCenterRepository->findCentersForUser($userId);
+        $leadCenters         = $this->scopeService !== null
+            ? $this->scopeService->resolveLeadCenters($userId, $userRole, $isRevisor)
+            : $this->serviceCenterRepository->findLeadCentersForUser($userId);
         $memberCenterIds     = array_values(array_map(static fn($c) => (int) $c->id, $userCenters));
+        $leadCenterIds       = array_values(array_map(static fn($c) => (int) $c->id, $leadCenters));
 
         $allowedServiceCenterIds    = null;
         $restrictConfidential       = false;
         $includeUnscopedSystemMails = $isSystemAdmin || $isRevisor;
 
-        if ($isTeamlead && !$hasGlobalCenterView) {
-            // Fail-Closed: Ein Teamlead ohne zugeordnete Service-Center sieht keine fremden Queue-Daten
-            $allowedCenters = $userCenters;
-            $allowedServiceCenterIds = $memberCenterIds;
+        if (!$hasGlobalCenterView) {
+            // F-095 Fail-Closed: Nicht-Admin ohne service_center.view_all sieht im Mail-Monitor ausschließlich seine SC-Lead-Center
+            $allowedCenters = $leadCenters;
+            $allowedServiceCenterIds = $leadCenterIds;
             $includeUnscopedSystemMails = false;
-            if ($memberCenterIds === []) {
+            if ($leadCenterIds === []) {
                 $serviceCenterId = null;
-            } elseif ($serviceCenterId === null || !in_array($serviceCenterId, $memberCenterIds, true)) {
-                $serviceCenterId = $memberCenterIds[0];
-            }
-        } elseif (!$hasGlobalCenterView) {
-            $restrictConfidential = true;
-            $allowedCenters = array_values(array_filter(
-                $allCenters,
-                static fn($c): bool => !$c->isConfidential || in_array((int) $c->id, $memberCenterIds, true)
-            ));
-            $visibleIds = array_map(static fn($c): int => (int) $c->id, $allowedCenters);
-            if ($serviceCenterId !== null && !in_array($serviceCenterId, $visibleIds, true)) {
-                $serviceCenterId = null;
+            } elseif ($serviceCenterId === null || !in_array($serviceCenterId, $leadCenterIds, true)) {
+                $serviceCenterId = $leadCenterIds[0];
             }
         } else {
             $allowedCenters = $allCenters;
@@ -598,13 +594,14 @@ final readonly class MailAdministrationController
             return false;
         }
 
-        if ($userRole === 'teamlead') {
+        if ($userRole !== 'admin') {
             if ($serviceCenterId === null) {
                 return false;
             }
-            $userCenters      = $this->serviceCenterRepository->findCentersForUser($userId);
-            $allowedCenterIds = array_map(static fn($c) => $c->id, $userCenters);
-            return in_array($serviceCenterId, $allowedCenterIds, true);
+            if ($this->scopeService !== null) {
+                return $this->scopeService->canLeadCenter($userId, $userRole, $serviceCenterId, false);
+            }
+            return $this->serviceCenterRepository->isUserLeadOfCenter($serviceCenterId, $userId);
         }
 
         return true;

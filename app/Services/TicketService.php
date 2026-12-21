@@ -78,6 +78,7 @@ final readonly class TicketService
         private ?CmdbRepository $cmdbRepository = null,
         private ?ApprovalWorkflowService $approvalWorkflowService = null,
         private ?TicketCollaborationService $collaborationService = null,
+        private ?ServiceCenterScopeService $scopeService = null,
     ) {}
 
     // =========================================================================
@@ -867,6 +868,36 @@ final readonly class TicketService
 
         $ticket      = $this->requireTicketById($dto->ticketId);
         $this->assertConfidentialAccess($ticket, $dto->actorUserId, true);
+
+        // F-095: SC-gebundene Teamlead-Prüfung für sla.override (echter System-Admin oder SC-Lead)
+        if ($this->scopeService !== null || $this->serviceCenterRepository !== null) {
+            $actorUser     = $this->userRepository->findById($dto->actorUserId);
+            $actorRoleSlug = $actorUser?->roleSlug ?? $dto->actorRole->value;
+            $isRevisor     = $actorUser !== null && $actorUser->role->isReadOnly();
+            if ($isRevisor) {
+                throw new AuthorizationException('Schreibschutz aktiv: Prüfer dürfen keine SLA- oder Prioritäts-Übersteuerungen vornehmen.');
+            }
+            if ($actorRoleSlug !== 'admin') {
+                if ($this->scopeService !== null) {
+                    $perms = $actorUser !== null ? $this->userRepository->findPermissionSlugsByRoleId($actorUser->roleId) : null;
+                    $this->scopeService->assertCanLeadCenter(
+                        userId:             $dto->actorUserId,
+                        roleSlug:           $actorRoleSlug,
+                        serviceCenterId:    $ticket->serviceCenterId,
+                        requiredPermission: 'sla.override',
+                        permissions:        $perms,
+                        isReadOnlyRevisor:  false,
+                    );
+                } elseif ($ticket->serviceCenterId > 0) {
+                    if (!$this->serviceCenterRepository->isUserLeadOfCenter($ticket->serviceCenterId, $dto->actorUserId)) {
+                        throw new AuthorizationException(
+                            'Du bist in diesem Service-Center nicht als Teamleitung eingetragen und darfst hier keine Prioritäten oder SLAs übersteuern.'
+                        );
+                    }
+                }
+            }
+        }
+
         $now         = $this->clock->now();
 
         // Fristfrei-Logik (F-029): Im Standard fristfrei bleiben, auf Wunsch per enableSla reaktivierbar

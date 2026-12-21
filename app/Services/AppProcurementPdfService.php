@@ -1793,6 +1793,11 @@ class AppProcurementPdfService
             return Translator::trans('pdf.procurement.assignees.service_center_prefix', ['name' => $name ?? ('#' . $val)]);
         }
 
+        if ($type === 'service_center_lead') {
+            $name = $this->assigneeLookups['service_centers'][(int) $val] ?? null;
+            return Translator::trans('pdf.procurement.assignees.service_center_lead_prefix', ['name' => $name ?? ('#' . $val)]);
+        }
+
         if ($type === 'position') {
             $title = $this->assigneeLookups['positions'][(int) $val] ?? null;
             return Translator::trans('pdf.procurement.assignees.position_prefix', ['name' => $title ?? ('#' . $val)]);

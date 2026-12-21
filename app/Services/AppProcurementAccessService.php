@@ -92,6 +92,7 @@ class AppProcurementAccessService
 
         $effectiveUserIds = [];
         $serviceCenterIds = [];
+        $leadServiceCenterIds = [];
         $positionIds      = [];
         $isSystemAdmin    = ($normalizedSessionRole === 'admin');
         $loadedUser       = null;
@@ -158,6 +159,19 @@ class AppProcurementAccessService
                 // Bei fehlender Tabelle ignorieren
             }
 
+            // Service-Center-Teamleitungen (eigene + aktiv vertretene Personen, F-095)
+            try {
+                foreach (array_keys($effectiveUserIds) as $uid) {
+                    foreach ($this->serviceCenterRepository->findLeadCentersForUser((int) $uid) as $leadSc) {
+                        if ((int) $leadSc->id > 0) {
+                            $leadServiceCenterIds[(int) $leadSc->id] = true;
+                        }
+                    }
+                }
+            } catch (Throwable) {
+                // Bei fehlender Tabelle / Spalte ignorieren
+            }
+
             // Aktive IRM-Stellen des Benutzers sowie aller aktiv vertretenen Personen
             try {
                 foreach (array_keys($effectiveUserIds) as $uid) {
@@ -221,6 +235,7 @@ class AppProcurementAccessService
             hasGlobalGateDecidePermission: $hasGlobalDecide,
             hasServiceCenterViewAll:       $hasServiceCenterViewAll,
             hasApprovalOverridePermission: $hasApprovalOverride,
+            leadServiceCenterIds:          array_values(array_map('intval', array_keys($leadServiceCenterIds))),
         );
     }
 
@@ -305,11 +320,51 @@ class AppProcurementAccessService
             return is_numeric($value) && in_array((int) $value, $ctx->serviceCenterIds, true);
         }
 
+        if ($type === 'service_center_lead') {
+            $targetScId = is_numeric($value) && (int) $value > 0 ? (int) $value : (int) ($proc->serviceCenterId ?? 0);
+            if ($targetScId <= 0) {
+                return false;
+            }
+            foreach ($ctx->effectiveUserIds as $effUid) {
+                try {
+                    if ($this->serviceCenterRepository->isUserLeadOfCenter($targetScId, (int) $effUid)) {
+                        return true;
+                    }
+                } catch (Throwable) {
+                }
+            }
+            return false;
+        }
+
         if ($type === 'position') {
             return is_numeric($value) && in_array((int) $value, $ctx->positionIds, true);
         }
 
         return false;
+    }
+
+    /**
+     * Prüft, ob der Benutzer die Teamleitungs-Hoheit für das federführende Service-Center der Beschaffung besitzt (F-095).
+     */
+    public function canLeadProcurementCenter(
+        AppProcurementRequest $proc,
+        ProcurementAccessContextDto $ctx,
+    ): bool {
+        if ($ctx->isAdmin) {
+            return true;
+        }
+        if ($ctx->userId <= 0 || in_array('revisor', $ctx->matchedRoleSlugs, true)) {
+            return false;
+        }
+        $scId = (int) ($proc->serviceCenterId ?? 0);
+        if ($scId <= 0) {
+            return false;
+        }
+        try {
+            return $this->serviceCenterRepository->isUserLeadOfCenter($scId, $ctx->userId);
+        } catch (Throwable) {
+            return false;
+        }
     }
 
     /**
@@ -414,6 +469,16 @@ class AppProcurementAccessService
                 $scPlaceholders[] = $pSc;
             }
             $assigneeConditions[] = "({$gateAlias}.assignee_type = 'service_center' AND {$gateAlias}.assignee_value IN (" . implode(', ', $scPlaceholders) . '))';
+        }
+
+        if ($ctx->leadServiceCenterIds !== []) {
+            $leadScPlaceholders = [];
+            foreach ($ctx->leadServiceCenterIds as $idx => $scId) {
+                $pLeadSc = ':' . $paramPrefix . '_lsc_' . $idx;
+                $params[$pLeadSc] = (string) $scId;
+                $leadScPlaceholders[] = $pLeadSc;
+            }
+            $assigneeConditions[] = "({$gateAlias}.assignee_type = 'service_center_lead' AND {$gateAlias}.assignee_value IN (" . implode(', ', $leadScPlaceholders) . '))';
         }
 
         if ($ctx->positionIds !== []) {

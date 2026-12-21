@@ -32,20 +32,12 @@ final readonly class ReportingService
         private ReportingRepository $reportingRepository,
         private AuditLoggerService $auditLogger,
         private ClockInterface $clock,
+        private ?ServiceCenterScopeService $scopeService = null,
     ) {}
 
     public function getKpiDashboard(?int $userId = null): KpiDashboardDto
     {
-        $allowedCenterIds = null;
-        if (
-            \App\Core\Session::has('user_id')
-            && (string) \App\Core\Session::get('role_slug', '') !== 'admin'
-            && (string) \App\Core\Session::get('role_slug', '') !== 'revisor'
-            && !\App\Core\Session::hasPermission('service_center.view_all')
-        ) {
-            $effectiveUserId = $userId !== null && $userId > 0 ? $userId : (int) \App\Core\Session::get('user_id', 0);
-            $allowedCenterIds = $this->reportingRepository->findVisibleServiceCenterIdsForUser($effectiveUserId);
-        }
+        $allowedCenterIds = $this->resolveReportingAllowedCenterIds($userId);
 
         if ($allowedCenterIds !== null) {
             $scoped = $this->reportingRepository->getScopedKpiMetrics($allowedCenterIds);
@@ -95,15 +87,7 @@ final readonly class ReportingService
 
         $timestamp = $this->clock->now()->format('Ymd_His');
 
-        $allowedCenterIds = null;
-        if (
-            \App\Core\Session::has('user_id')
-            && (string) \App\Core\Session::get('role_slug', '') !== 'admin'
-            && (string) \App\Core\Session::get('role_slug', '') !== 'revisor'
-            && !\App\Core\Session::hasPermission('service_center.view_all')
-        ) {
-            $allowedCenterIds = $this->reportingRepository->findVisibleServiceCenterIdsForUser($dto->userId);
-        }
+        $allowedCenterIds = $this->resolveReportingAllowedCenterIds($dto->userId);
 
         if ($dto->reportType === ReportType::AUDIT_COMPLIANCE) {
             $rows = $this->reportingRepository->findAuditLogsForExport($dto->startDate, $dto->endDate);
@@ -269,5 +253,41 @@ final readonly class ReportingService
 </body>
 </html>
 HTML;
+    }
+
+    /**
+     * Ermittelt die erlaubten Service-Center-IDs für KPI-Dashboards und Exporte (F-095).
+     * System-Admin, Revisor und Benutzer mit `service_center.view_all` erhalten Gesamtsicht (`null`).
+     * Nicht-Admins ohne `service_center.view_all` werden fail-closed auf ihre SC-Lead-Mandate begrenzt.
+     *
+     * @return list<int>|null
+     */
+    private function resolveReportingAllowedCenterIds(?int $userId): ?array
+    {
+        if (!\App\Core\Session::has('user_id')) {
+            return null;
+        }
+
+        $roleSlug = (string) \App\Core\Session::get('role_slug', '');
+        if (
+            $roleSlug === 'admin'
+            || \App\Core\Session::isReadOnlyRevisor()
+            || \App\Core\Session::hasPermission('service_center.view_all')
+        ) {
+            return null;
+        }
+
+        $effectiveUserId = ($userId !== null && $userId > 0)
+            ? $userId
+            : (int) \App\Core\Session::get('user_id', 0);
+        if ($effectiveUserId <= 0) {
+            return [];
+        }
+
+        if ($this->scopeService !== null) {
+            return $this->scopeService->resolveLeadCenterIds($effectiveUserId, $roleSlug, false) ?? [];
+        }
+
+        return $this->reportingRepository->findVisibleServiceCenterIdsForUser($effectiveUserId);
     }
 }

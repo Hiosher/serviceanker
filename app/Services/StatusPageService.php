@@ -48,6 +48,7 @@ final readonly class StatusPageService
         private ?LocaleService $localeService = null,
         private ?TicketRepository $ticketRepository = null,
         private ?ServiceCenterRepository $serviceCenterRepository = null,
+        private ?ServiceCenterScopeService $scopeService = null,
     ) {}
 
     // =========================================================================
@@ -130,6 +131,8 @@ final readonly class StatusPageService
 
     public function createService(SaveMonitoredServiceDto $dto, int $actorUserId): MonitoredService
     {
+        $this->assertActorCanManageStatusCenter($actorUserId, $dto->serviceCenterId);
+
         $name = trim($dto->name);
         if ($name === '' || strlen($name) < 2) {
             throw new ValidationException('Der Name des Services muss mindestens 2 Zeichen lang sein.');
@@ -175,6 +178,11 @@ final readonly class StatusPageService
         $existing = $this->repository->findServiceById($id);
         if ($existing === null) {
             throw new NotFoundException("Der Service mit der ID #{$id} existiert nicht.");
+        }
+
+        $this->assertActorCanManageStatusCenter($actorUserId, $existing->serviceCenterId);
+        if ($dto->serviceCenterId !== $existing->serviceCenterId) {
+            $this->assertActorCanManageStatusCenter($actorUserId, $dto->serviceCenterId);
         }
 
         $name = trim($dto->name);
@@ -226,6 +234,8 @@ final readonly class StatusPageService
             throw new NotFoundException("Der Service mit der ID #{$id} existiert nicht.");
         }
 
+        $this->assertActorCanManageStatusCenter($actorUserId, $existing->serviceCenterId);
+
         $this->pdo->beginTransaction();
         try {
             $this->repository->deleteService($id);
@@ -265,6 +275,8 @@ final readonly class StatusPageService
 
     public function createBroadcast(SaveBroadcastDto $dto, int $actorUserId): ServiceIncidentBroadcast
     {
+        $this->assertActorCanManageBroadcastService($actorUserId, $dto->serviceId);
+
         $title = trim($dto->title);
         $message = trim($dto->message);
 
@@ -328,6 +340,11 @@ final readonly class StatusPageService
         $existing = $this->repository->findBroadcastById($id);
         if ($existing === null) {
             throw new NotFoundException("Die Störungsmeldung mit der ID #{$id} existiert nicht.");
+        }
+
+        $this->assertActorCanManageBroadcastService($actorUserId, $existing->serviceId);
+        if ($dto->serviceId !== $existing->serviceId) {
+            $this->assertActorCanManageBroadcastService($actorUserId, $dto->serviceId);
         }
 
         $title = trim($dto->title);
@@ -411,11 +428,14 @@ final readonly class StatusPageService
         return $updated;
     }
 
-    public function resolveBroadcast(int $id, int $actorUserId): ServiceIncidentBroadcast
+    public function resolveBroadcast(int $id, int $actorUserId, bool $enforceScope = true): ServiceIncidentBroadcast
     {
         $existing = $this->repository->findBroadcastById($id);
         if ($existing === null) {
             throw new NotFoundException("Die Störungsmeldung mit der ID #{$id} existiert nicht.");
+        }
+        if ($enforceScope) {
+            $this->assertActorCanManageBroadcastService($actorUserId, $existing->serviceId);
         }
 
         $now = $this->clock->now();
@@ -470,7 +490,7 @@ final readonly class StatusPageService
         foreach ($broadcasts as $broadcast) {
             if ($broadcast->status->isActive()) {
                 try {
-                    $this->resolveBroadcast($broadcast->id, $actorUserId);
+                    $this->resolveBroadcast($broadcast->id, $actorUserId, enforceScope: false);
                     $resolvedIds[] = $broadcast->id;
                 } catch (Throwable) {
                     // Resilient
@@ -492,7 +512,7 @@ final readonly class StatusPageService
                 $bId = (int) $extraId;
                 if (!in_array($bId, $resolvedIds, true)) {
                     try {
-                        $this->resolveBroadcast($bId, $actorUserId);
+                        $this->resolveBroadcast($bId, $actorUserId, enforceScope: false);
                     } catch (Throwable) {
                         // Resilient
                     }
@@ -509,6 +529,8 @@ final readonly class StatusPageService
         if ($existing === null) {
             throw new NotFoundException("Die Störungsmeldung mit der ID #{$id} existiert nicht.");
         }
+
+        $this->assertActorCanManageBroadcastService($actorUserId, $existing->serviceId);
 
         $this->pdo->beginTransaction();
         try {
@@ -679,6 +701,47 @@ final readonly class StatusPageService
         if (!$hasGlobalView && !$scRepo->isUserAssignedToCenter($serviceCenterId, $actorUserId)) {
             throw new AuthorizationException('Du besitzt keine Berechtigung, Tickets aus diesem vertraulichen Service-Center mit Störungsmeldungen zu verknüpfen.');
         }
+    }
+
+    /**
+     * Erzwingt das SC-Lead-Mandat für Status-Services (`service_status.manage`, F-095).
+     * Globale Einträge ohne SC bleiben System-Administratoren vorbehalten.
+     */
+    private function assertActorCanManageStatusCenter(int $actorUserId, ?int $serviceCenterId): void
+    {
+        if ($this->scopeService === null) {
+            return;
+        }
+        $uRepo = $this->userRepository ?? new UserRepository($this->pdo);
+        $actor = $actorUserId > 0 ? $uRepo->findById($actorUserId) : null;
+        if ($actor === null || !$actor->isActive || $actor->isAnonymized) {
+            throw new AuthorizationException('Zugriff verweigert: Kein aktives Benutzerkonto für diese Status-Aktion.');
+        }
+        $perms = $actor->isSystemAdmin() ? [] : $uRepo->findPermissionSlugsByRoleId($actor->roleId);
+        $this->scopeService->assertCanLeadCenter(
+            userId:             $actor->id,
+            roleSlug:           $actor->roleSlug,
+            serviceCenterId:    $serviceCenterId,
+            requiredPermission: 'service_status.manage',
+            permissions:        $perms,
+            isReadOnlyRevisor:  $actor->role->isReadOnly(),
+        );
+    }
+
+    private function assertActorCanManageBroadcastService(int $actorUserId, ?int $serviceId): void
+    {
+        if ($this->scopeService === null) {
+            return;
+        }
+        $serviceCenterId = null;
+        if ($serviceId !== null && $serviceId > 0) {
+            $service = $this->repository->findServiceById($serviceId);
+            if ($service === null) {
+                throw new ValidationException("Der ausgewählte Status-Service #{$serviceId} existiert nicht.");
+            }
+            $serviceCenterId = $service->serviceCenterId;
+        }
+        $this->assertActorCanManageStatusCenter($actorUserId, $serviceCenterId);
     }
 
     /**

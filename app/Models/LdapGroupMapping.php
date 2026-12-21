@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Enums\ServiceCenterMemberRole;
 use DateTimeImmutable;
 
 final readonly class LdapGroupMapping
@@ -20,5 +21,6 @@ final readonly class LdapGroupMapping
         public DateTimeImmutable $updatedAt,
         public ?string $roleName = null,
         public ?string $roleSlug = null,
+        public ServiceCenterMemberRole $targetMemberRole = ServiceCenterMemberRole::AGENT,
     ) {}
 }

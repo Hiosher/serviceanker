@@ -17,6 +17,7 @@ use App\Enums\CustomFieldType;
 use App\Enums\Impact;
 use App\Enums\TicketType;
 use App\Enums\Urgency;
+use App\Exceptions\AuthorizationException;
 use App\Exceptions\ConflictException;
 use App\Exceptions\NotFoundException;
 use App\Exceptions\ValidationException;
@@ -27,11 +28,12 @@ use App\Repositories\LdapGroupMappingRepository;
 use App\Repositories\ServiceCenterRepository;
 use App\Repositories\UserRepository;
 use App\Services\CategoryService;
+use App\Services\ServiceCenterScopeService;
 use App\Services\TemplateManagementService;
 
 /**
- * Web-Controller zur Verwaltung von Incident-, Service-Request- und Change-Vorlagen (F-001, F-018, F-039).
- * Zugriff für Admin und Teamlead (template.manage), Lesezugriff für Revisor (template.view).
+ * Web-Controller zur Verwaltung von Incident-, Service-Request- und Change-Vorlagen (F-001, F-018, F-039, F-095).
+ * Zugriff für Admin und SC-Teamlead (template.manage), Lesezugriff für Revisor (template.view).
  */
 final readonly class TemplateController
 {
@@ -44,6 +46,7 @@ final readonly class TemplateController
         private ?CustomGroupRepository $customGroupRepository = null,
         private ?LdapGroupMappingRepository $ldapGroupMappingRepository = null,
         private ?CategoryService $categoryService = null,
+        private ?ServiceCenterScopeService $scopeService = null,
     ) {}
 
     public function index(Request $request): void
@@ -70,15 +73,19 @@ final readonly class TemplateController
         }));
 
         $serviceCenters = $this->serviceCenterRepository?->findAllActive() ?? [];
+        $isSystemAdmin  = ((string) Session::get('role_slug', '') === 'admin');
+        $manageableCenterIds = $this->resolveManageableCenterIds();
 
         View::render('admin/templates/index', [
-            'pageTitle'        => Translator::trans('admin_templates.page_titles.templates_index'),
-            'templates'        => $filtered,
-            'categories'       => $this->templateService->listCategories(),
-            'selectedType'     => $selectedType,
-            'selectedStatus'   => $statusParam,
-            'selectedCategory' => $categoryParam,
-            'serviceCenters'   => $serviceCenters,
+            'pageTitle'           => Translator::trans('admin_templates.page_titles.templates_index'),
+            'templates'           => $filtered,
+            'categories'          => $this->templateService->listCategories(),
+            'selectedType'        => $selectedType,
+            'selectedStatus'      => $statusParam,
+            'selectedCategory'    => $categoryParam,
+            'serviceCenters'      => $serviceCenters,
+            'isSystemAdmin'       => $isSystemAdmin,
+            'manageableCenterIds' => $manageableCenterIds,
         ]);
     }
 
@@ -86,7 +93,12 @@ final readonly class TemplateController
     {
         $defaultTypeRaw = (string) $request->input('type', TicketType::SERVICE_REQUEST->value);
         $defaultType = TicketType::tryFrom($defaultTypeRaw) ?? TicketType::SERVICE_REQUEST;
-        $serviceCenters = $this->serviceCenterRepository?->findAllActive() ?? [];
+        $serviceCenters = $this->resolveSelectableCentersForWrite();
+        if ($serviceCenters === [] && (string) Session::get('role_slug', '') !== 'admin') {
+            Session::flash('error', Translator::trans('admin_templates.templates.messages.no_lead_center'));
+            Response::redirect('/admin/templates');
+            return;
+        }
         $allTemplates = $this->templateService->listTemplatesForAdmin();
 
         $allPositions = $this->irmRepository?->findAllPositions(onlyActive: true) ?? [];
@@ -134,6 +146,9 @@ final readonly class TemplateController
                 'type' => $created->templateType->shortLabel(),
             ]));
             Response::redirect('/admin/templates');
+        } catch (AuthorizationException $e) {
+            Session::flash('error', $e->getMessage());
+            Response::redirect('/admin/templates');
         } catch (ValidationException $e) {
             Session::flash('error', $e->getMessage());
             Response::redirect('/admin/templates/create');
@@ -148,7 +163,19 @@ final readonly class TemplateController
         $templateId = (int) $id;
         try {
             $item = $this->templateService->getTemplateById($templateId);
-            $serviceCenters = $this->serviceCenterRepository?->findAllActive() ?? [];
+            $manageableCenterIds = $this->resolveManageableCenterIds();
+            if (
+                $manageableCenterIds !== null
+                && !Session::isReadOnlyRevisor()
+                && !in_array($item->defaultServiceCenterId, $manageableCenterIds, true)
+            ) {
+                Session::flash('error', Translator::trans('admin_templates.templates.messages.not_center_lead'));
+                Response::redirect('/admin/templates');
+                return;
+            }
+            $serviceCenters = Session::isReadOnlyRevisor()
+                ? ($this->serviceCenterRepository?->findAllActive() ?? [])
+                : $this->resolveSelectableCentersForWrite();
             $allTemplates = $this->templateService->listTemplatesForAdmin();
 
             $allPositions = $this->irmRepository?->findAllPositions(onlyActive: true) ?? [];
@@ -199,6 +226,9 @@ final readonly class TemplateController
 
             Session::flash('success', Translator::trans('admin_templates.templates.messages.updated', ['name' => $updated->name]));
             Response::redirect('/admin/templates');
+        } catch (AuthorizationException $e) {
+            Session::flash('error', $e->getMessage());
+            Response::redirect('/admin/templates');
         } catch (NotFoundException $e) {
             Session::flash('error', $e->getMessage());
             Response::redirect('/admin/templates');
@@ -227,7 +257,7 @@ final readonly class TemplateController
                     : 'admin_templates.templates.messages.deactivated',
                 ['name' => $updated->name]
             ));
-        } catch (NotFoundException $e) {
+        } catch (AuthorizationException | NotFoundException $e) {
             Session::flash('error', $e->getMessage());
         }
 
@@ -248,13 +278,49 @@ final readonly class TemplateController
             );
 
             Session::flash('success', Translator::trans('admin_templates.templates.messages.deleted'));
-        } catch (ConflictException $e) {
-            Session::flash('error', $e->getMessage());
-        } catch (NotFoundException $e) {
+        } catch (AuthorizationException | ConflictException | NotFoundException $e) {
             Session::flash('error', $e->getMessage());
         }
 
         Response::redirect('/admin/templates');
+    }
+
+    /**
+     * @return list<int>|null null = alle Service-Center (System-Admin)
+     */
+    private function resolveManageableCenterIds(): ?array
+    {
+        $roleSlug = (string) Session::get('role_slug', 'requester');
+        if ($roleSlug === 'admin') {
+            return null;
+        }
+        $userId = (int) Session::get('user_id', 0);
+        if ($userId <= 0 || Session::isReadOnlyRevisor()) {
+            return [];
+        }
+        if ($this->scopeService !== null) {
+            return $this->scopeService->resolveLeadCenterIds($userId, $roleSlug, false) ?? [];
+        }
+        if ($this->serviceCenterRepository !== null) {
+            return array_map(static fn($c): int => $c->id, $this->serviceCenterRepository->findLeadCentersForUser($userId));
+        }
+        return [];
+    }
+
+    /**
+     * @return list<\App\Models\ServiceCenter>
+     */
+    private function resolveSelectableCentersForWrite(): array
+    {
+        $allActive = $this->serviceCenterRepository?->findAllActive() ?? [];
+        $manageable = $this->resolveManageableCenterIds();
+        if ($manageable === null) {
+            return $allActive;
+        }
+        return array_values(array_filter(
+            $allActive,
+            static fn($sc): bool => in_array($sc->id, $manageable, true)
+        ));
     }
 
     private function parseDtoFromRequest(Request $request): SaveTicketTemplateDto

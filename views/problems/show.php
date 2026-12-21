@@ -5,7 +5,8 @@ $roleSlug = (string) \App\Core\Session::get('role_slug', 'requester');
 $currentUserId = (int) \App\Core\Session::get('user_id', 0);
 $canEdit = !is_revisor() && (\App\Core\Session::hasPermission('problem.edit') || $roleSlug === 'admin');
 $canBroadcast = !is_revisor() && (\App\Core\Session::hasPermission('problem.broadcast') || $roleSlug === 'admin');
-$canClose = !is_revisor() && (\App\Core\Session::hasPermission('problem.close') || $roleSlug === 'admin');
+$canLeadProblem = isset($canLeadProblemCenter) ? (bool) $canLeadProblemCenter : true;
+$canClose = !is_revisor() && ($roleSlug === 'admin' || ($canLeadProblem && \App\Core\Session::hasPermission('problem.close')));
 $canLinkIncident = !is_revisor() && (\App\Core\Session::hasPermission('problem.link_incident') || $roleSlug === 'admin');
 $canDelete = !is_revisor() && (\App\Core\Session::hasPermission('problem.delete') || $roleSlug === 'admin');
 ?>

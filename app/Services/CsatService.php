@@ -47,6 +47,7 @@ final readonly class CsatService
         private ClockInterface $clock,
         private ?EmailTemplateService $emailTemplateService = null,
         private ?LocaleService $localeService = null,
+        private ?ServiceCenterScopeService $scopeService = null,
     ) {}
 
     public function getSettings(): CsatConfigurationDto
@@ -367,18 +368,44 @@ final readonly class CsatService
     }
 
     /**
-     * Ermittelt die für den aktuellen Benutzer sichtbaren Service-Center-IDs (Mandantentrennung).
+     * Ermittelt die für den aktuellen Benutzer sichtbaren Service-Center-IDs (Mandantentrennung, F-095).
+     * Für Nicht-Admins/Nicht-Revisoren ohne `service_center.view_all` strikt auf SC-Lead-Mandate begrenzt.
      *
-     * @return list<int>|null null = alle sichtbar (Admin, Revisor)
+     * @return list<int>|null null = alle sichtbar (System-Admin, Revisor, service_center.view_all)
      */
     private function resolveAllowedCenterIds(?int $userId, ?UserRole $userRole): ?array
     {
-        if ($userRole === null || $userRole === UserRole::ADMIN || $userRole === UserRole::REVISOR) {
+        if ($userRole === null || $userRole === UserRole::REVISOR) {
+            return null;
+        }
+
+        if ($userId !== null && $userId > 0) {
+            $user = $this->userRepository->findById($userId);
+            if ($user !== null) {
+                if ($user->isSystemAdmin() || $user->role->isReadOnly()) {
+                    return null;
+                }
+                $perms = $this->userRepository->findPermissionSlugsByRoleId($user->roleId);
+                if (in_array('service_center.view_all', $perms, true)) {
+                    return null;
+                }
+                if ($this->scopeService !== null) {
+                    return $this->scopeService->resolveLeadCenterIds($userId, $user->roleSlug, false) ?? [];
+                }
+                $centers = $this->serviceCenterRepository->findLeadCentersForUser($userId);
+                return array_map(fn($c) => $c->id, $centers);
+            }
+        }
+
+        if ($userRole === UserRole::ADMIN) {
             return null;
         }
 
         if ($userRole === UserRole::TEAMLEAD && $userId !== null) {
-            $centers = $this->serviceCenterRepository->findCentersForUser($userId);
+            if ($this->scopeService !== null) {
+                return $this->scopeService->resolveLeadCenterIds($userId, $userRole->value, false) ?? [];
+            }
+            $centers = $this->serviceCenterRepository->findLeadCentersForUser($userId);
             return array_map(fn($c) => $c->id, $centers);
         }
 

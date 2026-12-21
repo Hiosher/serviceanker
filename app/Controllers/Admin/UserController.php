@@ -17,6 +17,7 @@ use App\Exceptions\AuthorizationException;
 use App\Exceptions\ValidationException;
 use App\Repositories\PermissionRepository;
 use App\Repositories\RoleRepository;
+use App\Repositories\ServiceCenterRepository;
 use App\Repositories\UserRepository;
 use App\Services\AuthService;
 use App\Services\PasswordResetService;
@@ -33,6 +34,7 @@ final readonly class UserController
         private RoleRepository $roleRepository,
         private ?PasswordResetService $passwordResetService = null,
         private ?PermissionRepository $permissionRepository = null,
+        private ?ServiceCenterRepository $serviceCenterRepository = null,
     ) {}
 
     public function index(Request $request): void
@@ -53,12 +55,23 @@ final readonly class UserController
             search:     $search !== '' ? $search : null,
         );
 
+        $userCenterMemberships = [];
+        if ($this->serviceCenterRepository !== null && $users !== []) {
+            try {
+                $userIds = array_map(static fn($u): int => $u->id, $users);
+                $userCenterMemberships = $this->serviceCenterRepository->findCenterMembershipsForUsers($userIds);
+            } catch (\Throwable) {
+                $userCenterMemberships = [];
+            }
+        }
+
         View::render('admin/users', [
-            'pageTitle'       => Translator::trans('admin.users.page_title'),
-            'users'           => $users,
-            'roles'           => $this->roleRepository->findAll(),
-            'assignableStaff' => $this->userRepository->findAssignableStaff(),
-            'nowUtc'          => new DateTimeImmutable('now', new DateTimeZone('UTC')),
+            'pageTitle'             => Translator::trans('admin.users.page_title'),
+            'users'                 => $users,
+            'roles'                 => $this->roleRepository->findAll(),
+            'assignableStaff'       => $this->userRepository->findAssignableStaff(),
+            'userCenterMemberships' => $userCenterMemberships,
+            'nowUtc'                => new DateTimeImmutable('now', new DateTimeZone('UTC')),
             'filters'         => [
                 'is_active'   => $isActiveRaw !== null && $isActiveRaw !== '' ? (string) $isActiveRaw : '',
                 'role_id'     => $roleId !== null ? (string) $roleId : '',

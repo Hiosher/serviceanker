@@ -37,6 +37,7 @@ final readonly class CannedResponseService
         private ?ServiceCenterRepository $serviceCenterRepository = null,
         private ?UserRepository $userRepository = null,
         private ?ModuleManagementService $moduleService = null,
+        private ?ServiceCenterScopeService $scopeService = null,
     ) {}
 
     // =========================================================================
@@ -649,7 +650,17 @@ final readonly class CannedResponseService
 
     private function assertCanManageScope(int $actorUserId, UserRole $actorRole, ?int $serviceCenterId): void
     {
-        if ($actorRole === UserRole::ADMIN) {
+        if ($actorRole->isReadOnly()) {
+            throw new AuthorizationException('Schreibschutz aktiv: Prüfer dürfen keine Textbausteine verwalten.');
+        }
+
+        $actorUser     = ($this->userRepository !== null && $actorUserId > 0) ? $this->userRepository->findById($actorUserId) : null;
+        $isSystemAdmin = $actorUser !== null ? $actorUser->isSystemAdmin() : ($actorRole === UserRole::ADMIN);
+        if ($actorUser !== null && $actorUser->role->isReadOnly()) {
+            throw new AuthorizationException('Schreibschutz aktiv: Prüfer dürfen keine Textbausteine verwalten.');
+        }
+
+        if ($isSystemAdmin) {
             if ($serviceCenterId !== null && $this->serviceCenterRepository !== null) {
                 $sc = $this->serviceCenterRepository->findById($serviceCenterId);
                 if ($sc === null) {
@@ -659,25 +670,36 @@ final readonly class CannedResponseService
             return;
         }
 
-        if ($actorRole === UserRole::TEAMLEAD) {
-            if ($serviceCenterId === null) {
-                throw new AuthorizationException(
-                    'Teamleads dürfen Textbausteine nur für ihre zugewiesenen Service-Center verwalten (globale Vorlagen sind Administratoren vorbehalten).'
-                );
+        // F-095: Nicht-Admin benötigt RBAC-Berechtigung (bzw. Teamlead-Rolle in isolierten Tests) UND SC-Lead-Mandat
+        $hasPermission = $actorRole === UserRole::TEAMLEAD;
+        if ($actorUser !== null) {
+            $perms = $this->userRepository->findPermissionSlugsByRoleId($actorUser->roleId);
+            if ($perms !== []) {
+                $hasPermission = in_array('canned_response.manage', $perms, true);
             }
-            if ($this->serviceCenterRepository !== null) {
-                $sc = $this->serviceCenterRepository->findById($serviceCenterId);
-                if ($sc === null) {
-                    throw new ValidationException('Das ausgewählte Service-Center existiert nicht.');
-                }
-                if (!$this->serviceCenterRepository->isUserAssignedToCenter($serviceCenterId, $actorUserId)) {
-                    throw new AuthorizationException('Du kannst nur Textbausteine für dein eigenes Service-Center verwalten.');
-                }
-            }
-            return;
+        }
+        if (!$hasPermission) {
+            throw new AuthorizationException('Du besitzt keine Berechtigung zum Verwalten von Textbausteinen.');
         }
 
-        throw new AuthorizationException('Du besitzt keine Berechtigung zum Verwalten von Textbausteinen.');
+        if ($serviceCenterId === null) {
+            throw new AuthorizationException(
+                'Teamleads dürfen Textbausteine nur für Service-Center mit Teamleitungs-Mandat verwalten (globale Vorlagen sind Administratoren vorbehalten).'
+            );
+        }
+
+        if ($this->serviceCenterRepository !== null) {
+            $sc = $this->serviceCenterRepository->findById($serviceCenterId);
+            if ($sc === null) {
+                throw new ValidationException('Das ausgewählte Service-Center existiert nicht.');
+            }
+            $isLead = $this->scopeService !== null
+                ? $this->scopeService->canLeadCenter($actorUserId, $actorUser?->roleSlug ?? $actorRole->value, $serviceCenterId)
+                : $this->serviceCenterRepository->isUserLeadOfCenter($serviceCenterId, $actorUserId);
+            if (!$isLead) {
+                throw new AuthorizationException('Du kannst Textbausteine nur für Service-Center verwalten, in denen du als Teamleitung eingetragen bist.');
+            }
+        }
     }
 
     public function assertUserCanAccessServiceCenterScope(

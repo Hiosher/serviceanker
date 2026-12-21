@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Repositories;
 
 use App\DTOs\SaveLdapGroupMappingDto;
+use App\Enums\ServiceCenterMemberRole;
 use App\Models\LdapGroupMapping;
 use DateTimeImmutable;
 use DateTimeZone;
@@ -98,6 +99,7 @@ class LdapGroupMappingRepository
                     `group_name` = :group_name,
                     `target_role_id` = :target_role_id,
                     `target_service_center_id` = :target_service_center_id,
+                    `target_member_role` = :target_member_role,
                     `priority` = :priority,
                     `updated_at` = :updated_at
                 WHERE `id` = :id
@@ -109,6 +111,7 @@ class LdapGroupMappingRepository
                 ':group_name'              => $dto->groupName,
                 ':target_role_id'          => $dto->targetRoleId,
                 ':target_service_center_id'=> $dto->targetServiceCenterId,
+                ':target_member_role'      => $dto->targetMemberRole->value,
                 ':priority'                => $dto->priority,
                 ':updated_at'              => $now,
                 ':id'                      => $existingId,
@@ -120,10 +123,10 @@ class LdapGroupMappingRepository
         $stmt = $this->pdo->prepare("
             INSERT INTO `ldap_group_mappings` (
                 `ldap_config_id`, `group_dn`, `group_name`, `target_role_id`,
-                `target_service_center_id`, `priority`, `created_at`, `updated_at`
+                `target_service_center_id`, `target_member_role`, `priority`, `created_at`, `updated_at`
             ) VALUES (
                 :ldap_config_id, :group_dn, :group_name, :target_role_id,
-                :target_service_center_id, :priority, :created_at, :updated_at
+                :target_service_center_id, :target_member_role, :priority, :created_at, :updated_at
             )
         ");
 
@@ -133,6 +136,7 @@ class LdapGroupMappingRepository
             ':group_name'              => $dto->groupName,
             ':target_role_id'          => $dto->targetRoleId,
             ':target_service_center_id'=> $dto->targetServiceCenterId,
+            ':target_member_role'      => $dto->targetMemberRole->value,
             ':priority'                => $dto->priority,
             ':created_at'              => $now,
             ':updated_at'              => $now,
@@ -165,6 +169,7 @@ class LdapGroupMappingRepository
             updatedAt:              new DateTimeImmutable((string) $row['updated_at'], $this->utc),
             roleName:               isset($row['role_name']) ? (string) $row['role_name'] : null,
             roleSlug:               isset($row['role_slug']) ? (string) $row['role_slug'] : null,
+            targetMemberRole:       ServiceCenterMemberRole::tryFrom((string) ($row['target_member_role'] ?? 'agent')) ?? ServiceCenterMemberRole::AGENT,
         );
     }
 }

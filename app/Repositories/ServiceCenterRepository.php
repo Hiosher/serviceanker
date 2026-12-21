@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace App\Repositories;
 
 use App\DTOs\SaveServiceCenterDto;
+use App\Enums\ServiceCenterMemberRole;
 use App\Models\CustomGroup;
 use App\Models\ServiceCenter;
 use App\Models\ServiceCenterGroup;
@@ -30,6 +31,7 @@ class ServiceCenterRepository
         $stmt = $this->pdo->prepare("
             SELECT sc.*,
                    (SELECT COUNT(*) FROM `service_center_users` scu WHERE scu.`service_center_id` = sc.`id`) AS `assigned_count`,
+                   (SELECT COUNT(*) FROM `service_center_users` scu_l WHERE scu_l.`service_center_id` = sc.`id` AND scu_l.`member_role` = 'lead') AS `lead_count`,
                    (SELECT COUNT(*) FROM `tickets` t WHERE t.`service_center_id` = sc.`id` AND t.`status` NOT IN ('resolved', 'closed')) AS `open_ticket_count`
             FROM `service_centers` sc
             WHERE sc.`id` = :id
@@ -46,6 +48,7 @@ class ServiceCenterRepository
         $stmt = $this->pdo->prepare("
             SELECT sc.*,
                    (SELECT COUNT(*) FROM `service_center_users` scu WHERE scu.`service_center_id` = sc.`id`) AS `assigned_count`,
+                   (SELECT COUNT(*) FROM `service_center_users` scu_l WHERE scu_l.`service_center_id` = sc.`id` AND scu_l.`member_role` = 'lead') AS `lead_count`,
                    (SELECT COUNT(*) FROM `tickets` t WHERE t.`service_center_id` = sc.`id` AND t.`status` NOT IN ('resolved', 'closed')) AS `open_ticket_count`
             FROM `service_centers` sc
             WHERE sc.`slug` = :slug
@@ -65,6 +68,7 @@ class ServiceCenterRepository
         $stmt = $this->pdo->query("
             SELECT sc.*,
                    (SELECT COUNT(*) FROM `service_center_users` scu WHERE scu.`service_center_id` = sc.`id`) AS `assigned_count`,
+                   (SELECT COUNT(*) FROM `service_center_users` scu_l WHERE scu_l.`service_center_id` = sc.`id` AND scu_l.`member_role` = 'lead') AS `lead_count`,
                    (SELECT COUNT(*) FROM `tickets` t WHERE t.`service_center_id` = sc.`id` AND t.`status` NOT IN ('resolved', 'closed')) AS `open_ticket_count`
             FROM `service_centers` sc
             ORDER BY sc.`is_active` DESC, sc.`id` ASC
@@ -86,6 +90,7 @@ class ServiceCenterRepository
         $stmt = $this->pdo->query("
             SELECT sc.*,
                    (SELECT COUNT(*) FROM `service_center_users` scu WHERE scu.`service_center_id` = sc.`id`) AS `assigned_count`,
+                   (SELECT COUNT(*) FROM `service_center_users` scu_l WHERE scu_l.`service_center_id` = sc.`id` AND scu_l.`member_role` = 'lead') AS `lead_count`,
                    (SELECT COUNT(*) FROM `tickets` t WHERE t.`service_center_id` = sc.`id` AND t.`status` NOT IN ('resolved', 'closed')) AS `open_ticket_count`
             FROM `service_centers` sc
             WHERE sc.`is_active` = 1
@@ -196,6 +201,310 @@ class ServiceCenterRepository
     }
 
     /**
+     * Liefert alle aktiven Service-Center, in denen der Benutzer explizit als Teamleitung (`lead`)
+     * geführt ist (direkt, über eine Lead-Custom-Gruppe oder über ein Lead-LDAP-Mapping, F-095).
+     *
+     * @return list<ServiceCenter>
+     */
+    public function findLeadCentersForUser(int $userId): array
+    {
+        if ($userId <= 0) {
+            return [];
+        }
+
+        $stmt = $this->pdo->prepare("
+            SELECT DISTINCT sc.*,
+                   (SELECT COUNT(*) FROM `service_center_users` scu2 WHERE scu2.`service_center_id` = sc.`id`) AS `assigned_count`,
+                   (SELECT COUNT(*) FROM `service_center_users` scu_l WHERE scu_l.`service_center_id` = sc.`id` AND scu_l.`member_role` = 'lead') AS `lead_count`,
+                   (SELECT COUNT(*) FROM `tickets` t WHERE t.`service_center_id` = sc.`id` AND t.`status` NOT IN ('resolved', 'closed')) AS `open_ticket_count`
+            FROM `service_centers` sc
+            LEFT JOIN `service_center_users` scu
+                ON scu.`service_center_id` = sc.`id`
+               AND scu.`user_id` = :uid1
+               AND scu.`member_role` = 'lead'
+            LEFT JOIN `service_center_groups` scg_c
+                ON scg_c.`service_center_id` = sc.`id`
+               AND scg_c.`group_type` = 'custom'
+               AND scg_c.`member_role` = 'lead'
+            LEFT JOIN `custom_group_members` cgm
+                ON cgm.`group_id` = scg_c.`custom_group_id`
+               AND cgm.`user_id` = :uid2
+            LEFT JOIN `ldap_group_mappings` lgm
+                ON lgm.`target_service_center_id` = sc.`id`
+               AND lgm.`target_member_role` = 'lead'
+            LEFT JOIN `users` u
+                ON u.`id` = :uid3
+               AND u.`role_id` = lgm.`target_role_id`
+               AND u.`auth_source` = 'ldap'
+            WHERE sc.`is_active` = 1
+              AND (
+                  scu.`user_id` IS NOT NULL
+                  OR cgm.`user_id` IS NOT NULL
+                  OR (u.`id` IS NOT NULL AND lgm.`id` IS NOT NULL)
+              )
+            ORDER BY sc.`name` ASC
+        ");
+        $stmt->execute([
+            ':uid1' => $userId,
+            ':uid2' => $userId,
+            ':uid3' => $userId,
+        ]);
+
+        $centers = [];
+        while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
+            $centers[] = $this->hydrateServiceCenter($row);
+        }
+
+        return $centers;
+    }
+
+    /**
+     * Prüft, ob ein Benutzer in einem konkreten Service-Center als Teamleitung (`lead`)
+     * eingetragen ist (direkt, über eine Lead-Custom-Gruppe oder über ein Lead-LDAP-Mapping, F-095).
+     */
+    public function isUserLeadOfCenter(int $centerId, int $userId): bool
+    {
+        if ($centerId <= 0 || $userId <= 0) {
+            return false;
+        }
+
+        // 1. Direkte Lead-Zuweisung in service_center_users
+        $stmt1 = $this->pdo->prepare("
+            SELECT COUNT(*)
+            FROM `service_center_users`
+            WHERE `service_center_id` = :center_id
+              AND `user_id` = :user_id
+              AND `member_role` = 'lead'
+        ");
+        $stmt1->execute([
+            ':center_id' => $centerId,
+            ':user_id'   => $userId,
+        ]);
+        if ((int) $stmt1->fetchColumn() > 0) {
+            return true;
+        }
+
+        // 2. Mitgliedschaft in einer als Teamleitung zugewiesenen Custom-Gruppe
+        $stmt2 = $this->pdo->prepare("
+            SELECT COUNT(*)
+            FROM `service_center_groups` scg
+            INNER JOIN `custom_group_members` cgm ON cgm.`group_id` = scg.`custom_group_id`
+            WHERE scg.`service_center_id` = :center_id
+              AND scg.`group_type` = 'custom'
+              AND scg.`member_role` = 'lead'
+              AND cgm.`user_id` = :user_id
+        ");
+        $stmt2->execute([
+            ':center_id' => $centerId,
+            ':user_id'   => $userId,
+        ]);
+        if ((int) $stmt2->fetchColumn() > 0) {
+            return true;
+        }
+
+        // 3. LDAP-Gruppen-Mapping mit Ziel-SC und target_member_role = 'lead'
+        $stmt3 = $this->pdo->prepare("
+            SELECT COUNT(*)
+            FROM `ldap_group_mappings` lgm
+            INNER JOIN `users` u ON u.`id` = :user_id
+            WHERE lgm.`target_service_center_id` = :center_id
+              AND lgm.`target_member_role` = 'lead'
+              AND u.`role_id` = lgm.`target_role_id`
+              AND u.`auth_source` = 'ldap'
+        ");
+        $stmt3->execute([
+            ':center_id' => $centerId,
+            ':user_id'   => $userId,
+        ]);
+
+        return (int) $stmt3->fetchColumn() > 0;
+    }
+
+    /**
+     * Liefert direkt als Teamleitung (`member_role = 'lead'`) zugewiesene Benutzer-IDs (F-095).
+     *
+     * @return list<int>
+     */
+    public function findDirectLeadUserIds(int $centerId): array
+    {
+        $stmt = $this->pdo->prepare("
+            SELECT `user_id`
+            FROM `service_center_users`
+            WHERE `service_center_id` = :center_id
+              AND `member_role` = 'lead'
+            ORDER BY `is_primary` DESC, `user_id` ASC
+        ");
+        $stmt->execute([':center_id' => $centerId]);
+
+        return array_values(array_unique(array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN))));
+    }
+
+    /**
+     * Liefert direkt als reguläre Bearbeiter (`member_role = 'agent'`) zugewiesene Benutzer-IDs (F-095).
+     *
+     * @return list<int>
+     */
+    public function findDirectAgentOnlyUserIds(int $centerId): array
+    {
+        $stmt = $this->pdo->prepare("
+            SELECT `user_id`
+            FROM `service_center_users`
+            WHERE `service_center_id` = :center_id
+              AND `member_role` = 'agent'
+            ORDER BY `is_primary` DESC, `user_id` ASC
+        ");
+        $stmt->execute([':center_id' => $centerId]);
+
+        return array_values(array_unique(array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN))));
+    }
+
+    /**
+     * Liefert alle effektiven Teamlead-Benutzer-IDs eines Service-Centers
+     * (direkt als `lead`, über Lead-Custom-Gruppen sowie über Lead-LDAP-Mappings, F-095).
+     *
+     * @return list<int>
+     */
+    public function findLeadUserIds(int $centerId): array
+    {
+        if ($centerId <= 0) {
+            return [];
+        }
+
+        $directIds = $this->findDirectLeadUserIds($centerId);
+
+        $stmtGroup = $this->pdo->prepare("
+            SELECT DISTINCT cgm.`user_id`
+            FROM `service_center_groups` scg
+            INNER JOIN `custom_group_members` cgm ON cgm.`group_id` = scg.`custom_group_id`
+            WHERE scg.`service_center_id` = :center_id
+              AND scg.`group_type` = 'custom'
+              AND scg.`member_role` = 'lead'
+        ");
+        $stmtGroup->execute([':center_id' => $centerId]);
+        $groupIds = array_map('intval', $stmtGroup->fetchAll(PDO::FETCH_COLUMN));
+
+        $ldapIds = [];
+        try {
+            $stmtLdap = $this->pdo->prepare("
+                SELECT DISTINCT u.`id`
+                FROM `ldap_group_mappings` lgm
+                INNER JOIN `users` u ON u.`role_id` = lgm.`target_role_id`
+                WHERE lgm.`target_service_center_id` = :center_id
+                  AND lgm.`target_member_role` = 'lead'
+                  AND u.`auth_source` = 'ldap'
+                  AND u.`is_active` = 1
+            ");
+            $stmtLdap->execute([':center_id' => $centerId]);
+            $ldapIds = array_map('intval', $stmtLdap->fetchAll(PDO::FETCH_COLUMN));
+        } catch (\Throwable) {
+            // Isolierte Umgebungen ohne ldap_group_mappings-Tabelle
+        }
+
+        return array_values(array_unique(array_merge($directIds, $groupIds, $ldapIds)));
+    }
+
+    /**
+     * Legt eine Benutzer-Mitgliedschaft im Service-Center an oder aktualisiert ihre `member_role` (F-095).
+     */
+    public function upsertUserMembership(
+        int $centerId,
+        int $userId,
+        ServiceCenterMemberRole $memberRole,
+        bool $isPrimary = false,
+    ): void {
+        if ($centerId <= 0 || $userId <= 0) {
+            return;
+        }
+
+        $check = $this->pdo->prepare("
+            SELECT `member_role`
+            FROM `service_center_users`
+            WHERE `service_center_id` = :center_id
+              AND `user_id` = :user_id
+        ");
+        $check->execute([
+            ':center_id' => $centerId,
+            ':user_id'   => $userId,
+        ]);
+        $existing = $check->fetchColumn();
+
+        if ($existing !== false) {
+            if ((string) $existing !== $memberRole->value) {
+                $upd = $this->pdo->prepare("
+                    UPDATE `service_center_users`
+                    SET `member_role` = :member_role
+                    WHERE `service_center_id` = :center_id
+                      AND `user_id` = :user_id
+                ");
+                $upd->execute([
+                    ':member_role' => $memberRole->value,
+                    ':center_id'   => $centerId,
+                    ':user_id'     => $userId,
+                ]);
+            }
+            return;
+        }
+
+        $ins = $this->pdo->prepare("
+            INSERT INTO `service_center_users` (`service_center_id`, `user_id`, `is_primary`, `member_role`)
+            VALUES (:center_id, :user_id, :is_primary, :member_role)
+        ");
+        $ins->execute([
+            ':center_id'   => $centerId,
+            ':user_id'     => $userId,
+            ':is_primary'  => $isPrimary ? 1 : 0,
+            ':member_role' => $memberRole->value,
+        ]);
+    }
+
+    /**
+     * Liefert die direkte Zuordnung aller Service-Center-Rollen für eine Menge von Benutzer-IDs
+     * (für kompakte Anzeige in der Benutzerverwaltung, F-095).
+     *
+     * @param list<int> $userIds
+     * @return array<int, list<array{center_id: int, center_name: string, code_prefix: string, member_role: string}>>
+     */
+    public function findCenterMembershipsForUsers(array $userIds): array
+    {
+        $cleanIds = array_values(array_unique(array_filter(array_map('intval', $userIds), static fn(int $id): bool => $id > 0)));
+        if ($cleanIds === []) {
+            return [];
+        }
+
+        $placeholders = [];
+        $params = [];
+        foreach ($cleanIds as $idx => $uid) {
+            $ph = ':u' . $idx;
+            $placeholders[] = $ph;
+            $params[$ph] = $uid;
+        }
+
+        $inSql = implode(', ', $placeholders);
+        $stmt = $this->pdo->prepare("
+            SELECT scu.`user_id`, sc.`id` AS `center_id`, sc.`name` AS `center_name`, sc.`code_prefix`, scu.`member_role`
+            FROM `service_center_users` scu
+            INNER JOIN `service_centers` sc ON sc.`id` = scu.`service_center_id`
+            WHERE sc.`is_active` = 1
+              AND scu.`user_id` IN ({$inSql})
+            ORDER BY sc.`name` ASC
+        ");
+        $stmt->execute($params);
+
+        $map = [];
+        while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
+            $uid = (int) $row['user_id'];
+            $map[$uid][] = [
+                'center_id'   => (int) $row['center_id'],
+                'center_name' => (string) $row['center_name'],
+                'code_prefix' => (string) ($row['code_prefix'] ?? ''),
+                'member_role' => (string) ($row['member_role'] ?? 'agent'),
+            ];
+        }
+
+        return $map;
+    }
+
+    /**
      * Liefert ausschließlich direkt zugewiesene Benutzer-IDs aus `service_center_users`
      * (ohne indirekte Mitgliedschaften über Gruppen, F-080).
      *
@@ -268,6 +577,7 @@ class ServiceCenterRepository
                 ldapGroupDn:       isset($row['ldap_group_dn']) ? (string) $row['ldap_group_dn'] : null,
                 assignedAt:        isset($row['assigned_at']) ? new DateTimeImmutable((string) $row['assigned_at'], $this->utc) : null,
                 memberCount:       isset($row['member_count']) ? (int) $row['member_count'] : 0,
+                memberRole:        ServiceCenterMemberRole::tryFrom((string) ($row['member_role'] ?? 'agent')) ?? ServiceCenterMemberRole::AGENT,
             );
         }
 
@@ -310,77 +620,112 @@ class ServiceCenterRepository
     }
 
     /**
-     * Synchronisiert die zugewiesenen Agents eines Service-Centers.
+     * Synchronisiert die zugewiesenen Agents und Teamleads eines Service-Centers (F-095).
+     * Vorrangregel: Jeder Eintrag in $leadUserIds wird genau einmal mit member_role = 'lead' gespeichert.
      *
      * @param list<int> $userIds
+     * @param list<int> $leadUserIds
      */
-    public function syncAgentsForCenter(int $centerId, array $userIds, ?int $primaryUserId = null): void
-    {
+    public function syncAgentsForCenter(
+        int $centerId,
+        array $userIds,
+        ?int $primaryUserId = null,
+        array $leadUserIds = [],
+    ): void {
         $stmtDel = $this->pdo->prepare("DELETE FROM `service_center_users` WHERE `service_center_id` = :center_id");
         $stmtDel->execute([':center_id' => $centerId]);
 
-        if (empty($userIds)) {
+        $cleanLeads  = array_values(array_unique(array_filter(array_map('intval', $leadUserIds), static fn(int $id): bool => $id > 0)));
+        $leadLookup  = array_flip($cleanLeads);
+        $cleanAgents = array_values(array_unique(array_filter(array_map('intval', $userIds), static fn(int $id): bool => $id > 0)));
+        $allIds      = array_values(array_unique(array_merge($cleanLeads, $cleanAgents)));
+
+        if ($allIds === []) {
             return;
         }
 
         $stmtIns = $this->pdo->prepare("
-            INSERT INTO `service_center_users` (`service_center_id`, `user_id`, `is_primary`)
-            VALUES (:center_id, :user_id, :is_primary)
+            INSERT INTO `service_center_users` (`service_center_id`, `user_id`, `is_primary`, `member_role`)
+            VALUES (:center_id, :user_id, :is_primary, :member_role)
         ");
 
-        $uniqueIds = array_values(array_unique(array_map('intval', $userIds)));
-        foreach ($uniqueIds as $uId) {
-            $isPrimary = ($primaryUserId !== null && $uId === $primaryUserId) ? 1 : 0;
+        foreach ($allIds as $uId) {
+            $isPrimary  = ($primaryUserId !== null && $uId === $primaryUserId) ? 1 : 0;
+            $memberRole = isset($leadLookup[$uId])
+                ? ServiceCenterMemberRole::LEAD->value
+                : ServiceCenterMemberRole::AGENT->value;
             $stmtIns->execute([
-                ':center_id'  => $centerId,
-                ':user_id'    => $uId,
-                ':is_primary' => $isPrimary,
+                ':center_id'   => $centerId,
+                ':user_id'     => $uId,
+                ':is_primary'  => $isPrimary,
+                ':member_role' => $memberRole,
             ]);
         }
     }
 
     /**
-     * Synchronisiert zugewiesene Gruppen (benutzerdefinierte Gruppen und LDAP-Gruppen) eines Service-Centers.
+     * Synchronisiert zugewiesene Gruppen (benutzerdefinierte Gruppen und LDAP-Gruppen) eines Service-Centers
+     * inklusive der SC-Funktion (`agent` | `lead`, F-095).
      *
      * @param list<int> $customGroupIds
      * @param list<string> $ldapGroupNames
+     * @param list<int> $leadCustomGroupIds
+     * @param list<string> $leadLdapGroupNames
      */
-    public function syncGroupsForCenter(int $centerId, array $customGroupIds, array $ldapGroupNames): void
-    {
+    public function syncGroupsForCenter(
+        int $centerId,
+        array $customGroupIds,
+        array $ldapGroupNames,
+        array $leadCustomGroupIds = [],
+        array $leadLdapGroupNames = [],
+    ): void {
         $stmtDel = $this->pdo->prepare("DELETE FROM `service_center_groups` WHERE `service_center_id` = :center_id");
         $stmtDel->execute([':center_id' => $centerId]);
 
+        $cleanLeadCustomIds = array_values(array_unique(array_filter(array_map('intval', $leadCustomGroupIds), static fn(int $id): bool => $id > 0)));
+        $leadCustomLookup   = array_flip($cleanLeadCustomIds);
+        $allCustomIds       = array_values(array_unique(array_filter(
+            array_map('intval', array_merge($customGroupIds, $cleanLeadCustomIds)),
+            static fn(int $id): bool => $id > 0
+        )));
+
         // 1. Benutzerdefinierte Gruppen einfügen
-        if (!empty($customGroupIds)) {
+        if ($allCustomIds !== []) {
             $stmtInsCustom = $this->pdo->prepare("
-                INSERT INTO `service_center_groups` (`service_center_id`, `group_type`, `custom_group_id`, `ldap_group_name`)
-                VALUES (:center_id, 'custom', :custom_group_id, NULL)
+                INSERT INTO `service_center_groups` (`service_center_id`, `group_type`, `custom_group_id`, `ldap_group_name`, `member_role`)
+                VALUES (:center_id, 'custom', :custom_group_id, NULL, :member_role)
             ");
-            $uniqueCustomIds = array_values(array_unique(array_map('intval', $customGroupIds)));
-            foreach ($uniqueCustomIds as $cgId) {
-                if ($cgId > 0) {
-                    $stmtInsCustom->execute([
-                        ':center_id'        => $centerId,
-                        ':custom_group_id'  => $cgId,
-                    ]);
-                }
+            foreach ($allCustomIds as $cgId) {
+                $role = isset($leadCustomLookup[$cgId])
+                    ? ServiceCenterMemberRole::LEAD->value
+                    : ServiceCenterMemberRole::AGENT->value;
+                $stmtInsCustom->execute([
+                    ':center_id'       => $centerId,
+                    ':custom_group_id' => $cgId,
+                    ':member_role'     => $role,
+                ]);
             }
         }
 
         // 2. LDAP-Gruppen einfügen
-        if (!empty($ldapGroupNames)) {
+        $cleanLeadLdap = array_values(array_unique(array_filter(array_map('trim', $leadLdapGroupNames))));
+        $leadLdapLookup = array_flip(array_map('strtolower', $cleanLeadLdap));
+        $allLdapNames   = array_values(array_unique(array_filter(array_map('trim', array_merge($ldapGroupNames, $cleanLeadLdap)))));
+
+        if ($allLdapNames !== []) {
             $stmtInsLdap = $this->pdo->prepare("
-                INSERT INTO `service_center_groups` (`service_center_id`, `group_type`, `custom_group_id`, `ldap_group_name`)
-                VALUES (:center_id, 'ldap', NULL, :ldap_group_name)
+                INSERT INTO `service_center_groups` (`service_center_id`, `group_type`, `custom_group_id`, `ldap_group_name`, `member_role`)
+                VALUES (:center_id, 'ldap', NULL, :ldap_group_name, :member_role)
             ");
-            $uniqueLdapNames = array_values(array_unique(array_filter(array_map('trim', $ldapGroupNames))));
-            foreach ($uniqueLdapNames as $lgName) {
-                if ($lgName !== '') {
-                    $stmtInsLdap->execute([
-                        ':center_id'        => $centerId,
-                        ':ldap_group_name'  => $lgName,
-                    ]);
-                }
+            foreach ($allLdapNames as $lgName) {
+                $role = isset($leadLdapLookup[strtolower($lgName)])
+                    ? ServiceCenterMemberRole::LEAD->value
+                    : ServiceCenterMemberRole::AGENT->value;
+                $stmtInsLdap->execute([
+                    ':center_id'       => $centerId,
+                    ':ldap_group_name' => $lgName,
+                    ':member_role'     => $role,
+                ]);
             }
         }
     }
@@ -594,6 +939,7 @@ class ServiceCenterRepository
             decommissionedByUserId: !empty($row['decommissioned_by_user_id']) ? (int) $row['decommissioned_by_user_id'] : null,
             decommissionReason:     isset($row['decommission_reason']) && is_string($row['decommission_reason']) ? $row['decommission_reason'] : null,
             aiEnabled:              isset($row['ai_enabled']) ? (bool) $row['ai_enabled'] : true,
+            leadCount:              isset($row['lead_count']) ? (int) $row['lead_count'] : 0,
         );
     }
 }

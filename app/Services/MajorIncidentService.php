@@ -58,6 +58,8 @@ class MajorIncidentService
     private ?ServiceCenterRepository $serviceCenterRepository;
     private ?StatusPageService $statusPageService;
     private ?WebhookQueueService $webhookQueueService;
+    private ?ServiceCenterScopeService $scopeService;
+    private ?\App\Repositories\UserRepository $userRepository;
     private ClockInterface $clock;
     private DateTimeZone $utc;
 
@@ -71,6 +73,8 @@ class MajorIncidentService
         ?WebhookQueueService $webhookQueueService = null,
         ?ClockInterface $clock = null,
         ?ServiceCenterRepository $serviceCenterRepository = null,
+        ?ServiceCenterScopeService $scopeService = null,
+        ?\App\Repositories\UserRepository $userRepository = null,
     ) {
         $resolvedPdo = $pdo;
         if ($resolvedPdo === null) {
@@ -88,6 +92,8 @@ class MajorIncidentService
         $this->serviceCenterRepository = $serviceCenterRepository ?? new ServiceCenterRepository($this->pdo);
         $this->statusPageService       = $statusPageService;
         $this->webhookQueueService     = $webhookQueueService;
+        $this->scopeService            = $scopeService;
+        $this->userRepository          = $userRepository;
         $this->clock                   = $clock ?? new SystemClock();
         $this->utc                     = new DateTimeZone('UTC');
     }
@@ -188,6 +194,8 @@ class MajorIncidentService
         if ($ticket === null) {
             throw new NotFoundException("Das Ticket #{$dto->ticketId} wurde nicht gefunden.");
         }
+
+        $this->assertCanLeadMajorIncidentCenter($actorUserId, $ticket->serviceCenterId, 'major_incident.declare');
 
         $existing = $this->majorIncidentRepository->findByTicketId($dto->ticketId);
         if ($existing !== null) {
@@ -347,6 +355,8 @@ class MajorIncidentService
             throw new NotFoundException("Major Incident #{$dto->majorIncidentId} nicht gefunden.");
         }
 
+        $this->assertCanLeadMajorIncidentByTicketId($dto->userId, $mi->ticketId, 'major_incident.broadcast');
+
         $msg = trim($dto->message);
         if ($msg === '') {
             throw new ValidationException('Die Nachricht des Timeline-Eintrags darf nicht leer sein.');
@@ -440,6 +450,8 @@ class MajorIncidentService
         if ($mi === null) {
             throw new NotFoundException("Major Incident #{$dto->majorIncidentId} nicht gefunden.");
         }
+
+        $this->assertCanLeadMajorIncidentByTicketId($dto->userId, $mi->ticketId, 'major_incident.broadcast');
 
         $msg = trim($dto->message);
         if ($msg === '') {
@@ -577,6 +589,8 @@ class MajorIncidentService
             throw new NotFoundException("Major Incident #{$dto->majorIncidentId} nicht gefunden.");
         }
 
+        $this->assertCanLeadMajorIncidentByTicketId($dto->userId, $mi->ticketId, 'major_incident.manage');
+
         if ($mi->currentStatus === $dto->newStatus) {
             return $mi;
         }
@@ -667,6 +681,8 @@ class MajorIncidentService
             throw new NotFoundException("Major Incident #{$dto->majorIncidentId} nicht gefunden.");
         }
 
+        $this->assertCanLeadMajorIncidentByTicketId($dto->assignedByUserId, $mi->ticketId, 'major_incident.manage');
+
         $now = $this->clock->now()->setTimezone($this->utc);
 
         $this->pdo->beginTransaction();
@@ -726,6 +742,8 @@ class MajorIncidentService
             throw new NotFoundException("Major Incident #{$majorIncidentId} nicht gefunden.");
         }
 
+        $this->assertCanLeadMajorIncidentByTicketId($actorUserId, $mi->ticketId, 'major_incident.manage');
+
         if ($userId === $mi->commanderUserId) {
             throw new ValidationException("Der Incident Commander kann nicht aus dem Swarm-Team entfernt werden.");
         }
@@ -775,6 +793,8 @@ class MajorIncidentService
         if ($mi === null) {
             throw new NotFoundException("Major Incident #{$dto->majorIncidentId} nicht gefunden.");
         }
+
+        $this->assertCanLeadMajorIncidentByTicketId($dto->userId, $mi->ticketId, 'major_incident.close');
 
         $pir = trim($dto->pirSummary);
         $pirLen = function_exists('mb_strlen') ? mb_strlen($pir) : strlen($pir);
@@ -926,5 +946,41 @@ class MajorIncidentService
         } catch (Throwable) {
             return "User #{$userId}";
         }
+    }
+
+    /**
+     * Erzwingt das SC-Lead-Mandat für Major-Incident-Führungsaktionen (F-095).
+     */
+    private function assertCanLeadMajorIncidentByTicketId(int $actorUserId, int $ticketId, string $permission): void
+    {
+        if ($this->scopeService === null) {
+            return;
+        }
+        $ticket = $this->ticketRepository->findById($ticketId);
+        if ($ticket === null) {
+            return;
+        }
+        $this->assertCanLeadMajorIncidentCenter($actorUserId, $ticket->serviceCenterId, $permission);
+    }
+
+    private function assertCanLeadMajorIncidentCenter(int $actorUserId, int $serviceCenterId, string $permission): void
+    {
+        if ($this->scopeService === null) {
+            return;
+        }
+        $uRepo = $this->userRepository ?? new \App\Repositories\UserRepository($this->pdo);
+        $actor = $actorUserId > 0 ? $uRepo->findById($actorUserId) : null;
+        if ($actor === null || !$actor->isActive || $actor->isAnonymized) {
+            throw new \App\Exceptions\AuthorizationException('Zugriff verweigert: Kein aktives Benutzerkonto für diese Major-Incident-Aktion.');
+        }
+        $perms = $actor->isSystemAdmin() ? [] : $uRepo->findPermissionSlugsByRoleId($actor->roleId);
+        $this->scopeService->assertCanLeadCenter(
+            userId:             $actor->id,
+            roleSlug:           $actor->roleSlug,
+            serviceCenterId:    $serviceCenterId,
+            requiredPermission: $permission,
+            permissions:        $perms,
+            isReadOnlyRevisor:  $actor->role->isReadOnly(),
+        );
     }
 }

@@ -97,6 +97,7 @@ return [
             'action_activate_title'     => 'Vorlage aktivieren',
             'delete_confirm'            => 'Möchtest du die Vorlage „{name}“ wirklich löschen?',
             'delete_confirm_title'      => 'Vorlage löschen',
+            'read_only_other_center'    => 'Nur Lesezugriff',
         ],
 
         'form' => [
@@ -219,6 +220,7 @@ return [
             'approver_source_irm_position'    => 'Organisatorische Stelle (IRM)',
             'approver_source_custom_group'    => 'Berechtigungsgruppe (ServiceAnker)',
             'approver_source_ldap_group'      => 'LDAP-Gruppe',
+            'approver_source_service_center_lead' => 'Teamleitung des zuständigen Service-Centers',
             'step_role_slug_label'            => 'Rollen-Kürzel (Slug) *',
             'step_role_slug_ph'               => 'z. B. teamlead, approver, admin',
             'step_source_ci_field_label'      => 'Quell-Inventarfeld (Formularfeld) *',
@@ -253,8 +255,10 @@ return [
             'created'     => 'Vorlage „{name}“ ({type}) wurde erfolgreich angelegt.',
             'updated'     => 'Vorlage „{name}“ wurde erfolgreich aktualisiert.',
             'activated'   => 'Vorlage „{name}“ wurde aktiviert.',
-            'deactivated' => 'Vorlage „{name}“ wurde deaktiviert.',
-            'deleted'     => 'Vorlage wurde erfolgreich gelöscht.',
+            'deactivated'     => 'Vorlage „{name}“ wurde deaktiviert.',
+            'deleted'         => 'Vorlage wurde erfolgreich gelöscht.',
+            'no_lead_center'  => 'Dir ist aktuell kein Service-Center als Teamleitung zugeordnet.',
+            'not_center_lead' => 'Du kannst nur Vorlagen für Service-Center bearbeiten, in denen du als Teamleitung eingetragen bist.',
         ],
     ],
 

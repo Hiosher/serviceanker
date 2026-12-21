@@ -773,6 +773,7 @@ return [
             'supervisor_self_conflict'  => 'Vier-Augen-Prinzip: Der ermittelte Vorgesetzte ist identisch mit dem Melder oder dem anfordernden Bearbeiter.',
             'invalid_position'          => 'Die ausgewählte IRM-Stelle ist nicht vorhanden oder inaktiv.',
             'invalid_group'             => 'Die ausgewählte Berechtigungsgruppe ist nicht vorhanden oder inaktiv.',
+            'no_center_lead'            => 'Für das führende Service-Center dieses Tickets ist aktuell keine aktive Teamleitung hinterlegt.',
             'quorum_exceeds_members'    => 'Das gewählte Quorum ({required}) übersteigt die Anzahl der stimmberechtigten Personen ({eligible}).',
             'unsupported_source'        => 'Die gewählte Genehmiger-Quelle wird nicht unterstützt.',
             'confidential_ack_required' => 'Für dieses vertrauliche Service-Center muss die bewusste Zugriffs-Freigabe ausdrücklich bestätigt werden.',

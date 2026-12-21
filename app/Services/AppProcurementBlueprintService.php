@@ -366,6 +366,7 @@ class AppProcurementBlueprintService
                 $allowedATypes = [
                     'role',
                     'service_center',
+                    'service_center_lead',
                     'position',
                     'user',
                     'requester',

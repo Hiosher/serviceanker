@@ -387,6 +387,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── SslCertificateDetailsDto.php
 │   │   ├── SslSettingsDto.php
 │   │   ├── SubscribeBroadcastDto.php
+│   │   ├── SyncServiceCenterHandlersDto.php
 │   │   ├── TablePreferencesDto.php
 │   │   ├── TestLdapBindDto.php
 │   │   ├── TestLdapConnectionDto.php
@@ -547,6 +548,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── ScannerIntegrationMode.php
 │   │   ├── ScannerProviderType.php
 │   │   ├── ScanScope.php
+│   │   ├── ServiceCenterMemberRole.php
 │   │   ├── ServiceHealthStatus.php
 │   │   ├── SlaStatus.php
 │   │   ├── SoftwareComponentSource.php
@@ -953,6 +955,7 @@ serviceanker/                       # Repository-Root
 │       ├── SbomImportService.php
 │       ├── ScimProvisioningService.php
 │       ├── ServiceCatalogValidator.php
+│       ├── ServiceCenterScopeService.php
 │       ├── ServiceCenterService.php
 │       ├── SlaCalculatorService.php
 │       ├── SmartSearchService.php
@@ -1140,6 +1143,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 084_create_vulnerability_metric_snapshots.sql
 │   │   ├── 085_widen_vulnerability_cvss_vector_columns.sql
 │   │   ├── 086_expand_asset_manager_role_permissions.sql
+│   │   ├── 087_add_service_center_teamlead_scope.sql
 │   │   ├── mysql/
 │   │   │   ├── 001_init_core_rbac_audit.sql
 │   │   │   ├── 002_create_tickets_and_comments.sql
@@ -1225,7 +1229,8 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── 083_create_vulnerability_mitigation_templates_and_renewals.sql
 │   │   │   ├── 084_create_vulnerability_metric_snapshots.sql
 │   │   │   ├── 085_widen_vulnerability_cvss_vector_columns.sql
-│   │   │   └── 086_expand_asset_manager_role_permissions.sql
+│   │   │   ├── 086_expand_asset_manager_role_permissions.sql
+│   │   │   └── 087_add_service_center_teamlead_scope.sql
 │   │   ├── pgsql/
 │   │   │   ├── 001_init_core_rbac_audit.sql
 │   │   │   ├── 002_create_tickets_and_comments.sql
@@ -1311,7 +1316,8 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── 083_create_vulnerability_mitigation_templates_and_renewals.sql
 │   │   │   ├── 084_create_vulnerability_metric_snapshots.sql
 │   │   │   ├── 085_widen_vulnerability_cvss_vector_columns.sql
-│   │   │   └── 086_expand_asset_manager_role_permissions.sql
+│   │   │   ├── 086_expand_asset_manager_role_permissions.sql
+│   │   │   └── 087_add_service_center_teamlead_scope.sql
 │   │   └── sqlsrv/
 │   │       ├── 001_init_core_rbac_audit.sql
 │   │       ├── 002_create_tickets_and_comments.sql
@@ -1397,7 +1403,8 @@ serviceanker/                       # Repository-Root
 │   │       ├── 083_create_vulnerability_mitigation_templates_and_renewals.sql
 │   │       ├── 084_create_vulnerability_metric_snapshots.sql
 │   │       ├── 085_widen_vulnerability_cvss_vector_columns.sql
-│   │       └── 086_expand_asset_manager_role_permissions.sql
+│   │       ├── 086_expand_asset_manager_role_permissions.sql
+│   │       └── 087_add_service_center_teamlead_scope.sql
 │   └── seeds/                              # Initiale Stammdaten & Entwicklungs-Testdaten
 │       ├── .gitkeep
 │       ├── DatabaseSeeder.php
@@ -1560,6 +1567,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 092-role-adaptive-dashboard-approval-hub-and-ux-parity.md
 │   │   ├── 093-itsm-core-ux-accessibility-and-css-remediation.md
 │   │   ├── 094-process-excellence-revisor-hub-scaling-and-gui-polish.md
+│   │   ├── 095-service-center-scoped-teamlead-governance.md
 │   │   └── _template.md
 │   ├── FolderTree.md                       # Automatisierte Projekt- und Verzeichnisstruktur
 │   ├── gui_guidelines.md                   # GUI Design- & Gestaltungsrichtlinien
@@ -1832,6 +1840,7 @@ serviceanker/                       # Repository-Root
 │       ├── SelectiveSeedingTest.php
 │       ├── ServiceCatalogViewAndSearchTest.php
 │       ├── ServiceCenterErgonomicsAndTransferNotificationsTest.php
+│       ├── ServiceCenterScopedTeamleadGovernanceTest.php
 │       ├── ServiceCenterTest.php
 │       ├── SlaCalculatorTest.php
 │       ├── SlaRulesAndCustomMatrixTest.php

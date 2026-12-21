@@ -923,6 +923,44 @@ final class DatabaseSeeder
                             $stmtInsertScUser->execute([':sc_id' => 1, ':user_id' => (int) $uId]);
                         }
                     }
+
+                    // F-095: Teamlead im IT-Service-Center (1) als 'lead' setzen und im Testdaten-Modus
+                    // zusätzlich als regulären Bearbeiter ('agent') im Organisations-Center (2) demonstrieren
+                    if (self::columnExists($pdo, 'service_center_users', 'member_role')) {
+                        try {
+                            $stmtTeamleads = $pdo->prepare("
+                                SELECT u.`id` FROM `users` u
+                                JOIN `roles` r ON r.`id` = u.`role_id`
+                                WHERE r.`slug` = 'teamlead' OR r.`base_role` = 'teamlead'
+                            ");
+                            $stmtTeamleads->execute();
+                            $teamleadIds = array_map('intval', $stmtTeamleads->fetchAll(PDO::FETCH_COLUMN));
+
+                            if ($teamleadIds !== []) {
+                                $stmtPromoteLead = $pdo->prepare("
+                                    UPDATE `service_center_users`
+                                    SET `member_role` = 'lead'
+                                    WHERE `service_center_id` = :sc_id AND `user_id` = :user_id
+                                ");
+                                $stmtInsertOrgaAgent = $pdo->prepare("
+                                    INSERT INTO `service_center_users` (`service_center_id`, `user_id`, `is_primary`, `member_role`)
+                                    VALUES (:sc_id, :user_id, 0, 'agent')
+                                ");
+
+                                foreach ($teamleadIds as $tlId) {
+                                    $stmtPromoteLead->execute([':sc_id' => 1, ':user_id' => $tlId]);
+                                    if ($withTestData) {
+                                        $stmtAssignSc->execute([':sc_id' => 2, ':user_id' => $tlId]);
+                                        if (!$stmtAssignSc->fetchColumn()) {
+                                            $stmtInsertOrgaAgent->execute([':sc_id' => 2, ':user_id' => $tlId]);
+                                        }
+                                    }
+                                }
+                            }
+                        } catch (Throwable) {
+                            // Unkritisch bei isolierten Mock-PDO-Umgebungen
+                        }
+                    }
                 }
             }
 

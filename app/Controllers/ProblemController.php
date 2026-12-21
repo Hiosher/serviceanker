@@ -28,6 +28,7 @@ use App\Repositories\ServiceCenterRepository;
 use App\Repositories\TicketRepository;
 use App\Repositories\UserRepository;
 use App\Services\ProblemService;
+use App\Services\ServiceCenterScopeService;
 use Throwable;
 
 final readonly class ProblemController
@@ -41,6 +42,7 @@ final readonly class ProblemController
         private ?CmdbRepository $cmdbRepository = null,
         private ?AuditLogRepository $auditLogRepository = null,
         private ?UserRepository $userRepository = null,
+        private ?ServiceCenterScopeService $scopeService = null,
     ) {}
 
     public function index(Request $request): void
@@ -218,12 +220,22 @@ final readonly class ProblemController
             ? $this->cmdbRepository->findKnownErrorById($problem->kedbArticleId)
             : null;
 
+        $currentUserId = (int) Session::get('user_id', 0);
+        $currentRoleSlug = (string) Session::get('role_slug', 'requester');
+        $canLeadProblemCenter = ($currentRoleSlug === 'admin')
+            || (
+                !Session::isReadOnlyRevisor()
+                && $this->scopeService !== null
+                && $this->scopeService->canLeadCenter($currentUserId, $currentRoleSlug, $problem->serviceCenterId, false)
+            );
+
         View::render('problems/show', [
             'pageTitle'        => Translator::trans('problems.page_titles.show', [
                 'number' => $problem->problemNumber,
                 'title'  => $problem->title,
             ]),
-            'problem'          => $problem,
+            'problem'              => $problem,
+            'canLeadProblemCenter' => $canLeadProblemCenter,
             'knownError'       => $knownError,
             'activeTab'        => $activeTab,
             'linkedIncidents'  => $linkedIncidents,
@@ -304,7 +316,14 @@ final readonly class ProblemController
         }
 
         $roleSlug = (string) Session::get('role_slug', 'requester');
-        $canClose = ($roleSlug === 'admin' || Session::hasPermission('problem.close'));
+        $problemForClose = $this->problemService->getProblemById($problemId);
+        $canLeadForClose = ($roleSlug === 'admin')
+            || (
+                $problemForClose !== null
+                && !Session::isReadOnlyRevisor()
+                && ($this->scopeService === null || $this->scopeService->canLeadCenter($userId, $roleSlug, $problemForClose->serviceCenterId, false))
+            );
+        $canClose = ($roleSlug === 'admin' || (Session::hasPermission('problem.close') && $canLeadForClose));
         if (!$canClose && in_array($status, [ProblemStatus::RESOLVED, ProblemStatus::CLOSED], true)) {
             Session::flash('error', Translator::trans('problems.messages.close_permission_required'));
             Response::redirect('/problems/' . $problemId);

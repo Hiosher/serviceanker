@@ -171,7 +171,8 @@ To prevent excessive scrolling in long ticket timelines:
 * **Automatic Pausing:** Setting the status to `pending_customer` or `pending_vendor` **stops** the SLA clock. The deadline is automatically extended by the duration of the pause.
 * **Resumption:** As soon as the customer replies or you switch the status back to `in_progress`, the SLA clock resumes running.
 * **SLA-Exempt Records:** If a ticket was created from a template with deadlines disabled, the record is **SLA-exempt** (`is_sla_exempt`). The Deadlines card in the sidebar neutrally displays *"No deadline agreed"*, and the ticket list shows a neutral dash `–` in the deadline column. No escalations or SLA warnings are triggered.
-* **Optional SLA Reactivation on Priority Change:** Agents holding the `sla.override` permission can check *"Enable deadlines & SLA for this ticket"* during a manual priority adjustment to assign a regular SLA profile to the record if needed.
+* **Optional SLA Reactivation & Team Lead Mandate:** Team leads holding the `sla.override` permission can override priority and deadlines with justification in Service Centers where they hold an active Team Lead mandate, and can check *"Enable deadlines & SLA for this ticket"* on SLA-exempt records to assign a regular SLA profile.
+* **Targeted SLA Escalation:** On approaching or actual SLA breaches, ServiceAnker automatically notifies the active team leads of the ticket's responsible Service Center (honoring personal notification preferences).
 
 ---
 

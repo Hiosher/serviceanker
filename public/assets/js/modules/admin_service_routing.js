@@ -219,10 +219,11 @@ function initServiceCentersAdmin() {
         showAppModalOverlay(modalCenter, centerNameInput);
     }
 
-    // ---- 4. Modal 2: Bearbeiter & Gruppen (3 Tabs + DualList + Live-Effektiv-Ansicht) ----
+    // ---- 4. Modal 2: Teamleitung, Bearbeiter & Gruppen (4 Tabs + DualList + Live-Effektiv-Ansicht, F-080 / F-095) ----
     const modalAgents = document.getElementById('modal-sc-agents');
     const formAgents = document.getElementById('form-sc-agents');
     const agentsModalTitle = document.getElementById('sc-agents-modal-title');
+    const directLeadsDualListEl = document.getElementById('sc-direct-leads-dual-list');
     const directDualListEl = document.getElementById('sc-direct-agents-dual-list');
     const customGroupsListEl = document.getElementById('sc-assign-custom-groups-list');
     const ldapGroupsListEl = document.getElementById('sc-assign-ldap-groups-list');
@@ -233,6 +234,7 @@ function initServiceCentersAdmin() {
     const effectiveSearchInput = document.getElementById('sc-effective-search');
     const effectiveListEl = document.getElementById('sc-effective-list');
     const effectiveLdapNoteEl = document.getElementById('sc-effective-ldap-note');
+    const countLeadsBadge = document.getElementById('sc-tab-count-leads');
     const countDirectBadge = document.getElementById('sc-tab-count-direct');
     const countGroupsBadge = document.getElementById('sc-tab-count-groups');
     const countEffectiveBadge = document.getElementById('sc-tab-count-effective');
@@ -240,9 +242,12 @@ function initServiceCentersAdmin() {
     const ldapGroupsSelectedBadge = document.getElementById('sc-ldap-groups-selected-count');
     const agentsTabBtns = modalAgents ? modalAgents.querySelectorAll('[data-sc-agents-tab]') : [];
 
+    let leadsPicker = null;
     let directPicker = null;
     let selectedCustomGroupIds = new Set();
+    let leadCustomGroupIds = new Set();
     let selectedLdapGroups = new Set();
+    let leadLdapGroups = new Set();
     let allLdapGroupNames = [];
 
     function activateAgentsTab(tabName) {
@@ -252,7 +257,7 @@ function initServiceCentersAdmin() {
             btn.classList.toggle('active', active);
             btn.setAttribute('aria-selected', active ? 'true' : 'false');
         });
-        ['direct', 'groups', 'effective'].forEach((key) => {
+        ['leads', 'direct', 'groups', 'effective'].forEach((key) => {
             const panel = document.getElementById(`sc-agents-panel-${key}`);
             if (panel) {
                 panel.classList.toggle('active', key === tabName);
@@ -263,71 +268,114 @@ function initServiceCentersAdmin() {
     agentsTabBtns.forEach((btn) => {
         btn.addEventListener('click', (e) => {
             e.preventDefault();
-            activateAgentsTab(btn.getAttribute('data-sc-agents-tab') || 'direct');
+            activateAgentsTab(btn.getAttribute('data-sc-agents-tab') || 'leads');
         });
     });
 
     function buildGroupMembershipMap() {
-        // userId -> list<string> (Namen der ausgewählten benutzerdefinierten Gruppen)
+        // userId -> list<{name: string, isLead: boolean}>
         const map = new Map();
         selectedCustomGroupIds.forEach((groupId) => {
             const g = groupsById.get(groupId);
             if (!g || !Array.isArray(g.memberUserIds)) return;
+            const isLead = leadCustomGroupIds.has(groupId);
             g.memberUserIds.forEach((uidRaw) => {
                 const uid = Number(uidRaw);
                 if (!map.has(uid)) {
                     map.set(uid, []);
                 }
-                map.get(uid).push(g.name);
+                map.get(uid).push({ name: g.name, isLead });
             });
         });
         return map;
     }
 
     function updateAssignmentCountsAndEffectiveView() {
-        const directIds = directPicker ? directPicker.getSelectedIds() : [];
-        const directSet = new Set(directIds);
+        const leadIds = leadsPicker ? leadsPicker.getSelectedIds() : [];
+        const leadSet = new Set(leadIds);
+        const rawDirectIds = directPicker ? directPicker.getSelectedIds() : [];
+        // Gegenseitige Exklusivität: Personen in Teamleitung werden im Bearbeiter-Tab nicht doppelt gezählt
+        const directOnlyIds = rawDirectIds.filter((id) => !leadSet.has(id));
+        const directOnlySet = new Set(directOnlyIds);
         const groupMemberMap = buildGroupMembershipMap();
 
-        // Vereinigung aller effektiven Bearbeiter (direkt + über ausgewählte Custom-Gruppen)
-        const effectiveIds = new Set(directIds);
+        // Vereinigung aller effektiven Bearbeiter (Teamleads + direkte Bearbeiter + Custom-Gruppen)
+        const effectiveIds = new Set([...leadIds, ...directOnlyIds]);
         groupMemberMap.forEach((_groups, uid) => {
             effectiveIds.add(uid);
         });
 
         const totalGroupsCount = selectedCustomGroupIds.size + selectedLdapGroups.size;
 
-        if (countDirectBadge) countDirectBadge.textContent = String(directIds.length);
+        if (countLeadsBadge) countLeadsBadge.textContent = String(leadIds.length);
+        if (countDirectBadge) countDirectBadge.textContent = String(directOnlyIds.length);
         if (countGroupsBadge) countGroupsBadge.textContent = String(totalGroupsCount);
         if (countEffectiveBadge) countEffectiveBadge.textContent = String(effectiveIds.size);
         if (customGroupsSelectedBadge) customGroupsSelectedBadge.textContent = String(selectedCustomGroupIds.size);
         if (ldapGroupsSelectedBadge) ldapGroupsSelectedBadge.textContent = String(selectedLdapGroups.size);
 
-        // Badges in der Dual-List aktualisieren, wenn Personen bereits über Gruppen enthalten sind
-        if (directPicker) {
-            directPicker.setExtraBadgesProvider((item) => {
-                const viaGroups = groupMemberMap.get(item.id);
-                if (!viaGroups || viaGroups.length === 0) {
-                    return [];
+        // Badges in der Teamlead-Dual-List: Hinweis, falls Rolle keine globalen Leitungsrechte besitzt
+        if (leadsPicker) {
+            leadsPicker.setExtraBadgesProvider((item) => {
+                const badges = [];
+                const staffObj = staffById.get(item.id);
+                if (staffObj && staffObj.hasLeadPermissions === false) {
+                    badges.push({
+                        text: t('admin_routing.sc_lead_no_global_perms_badge'),
+                        variant: 'warning',
+                    });
                 }
-                const label =
-                    viaGroups.length === 1
-                        ? t('admin_routing.sc_via_group_one', { group: viaGroups[0] })
-                        : t('admin_routing.sc_via_group_many', { count: viaGroups.length });
-                return [{ text: label, variant: 'info' }];
+                const viaGroups = (groupMemberMap.get(item.id) || []).filter((g) => g.isLead);
+                if (viaGroups.length === 1) {
+                    badges.push({
+                        text: t('admin_routing.sc_via_group_one', { group: viaGroups[0].name }),
+                        variant: 'info',
+                    });
+                } else if (viaGroups.length > 1) {
+                    badges.push({
+                        text: t('admin_routing.sc_via_group_many', { count: viaGroups.length }),
+                        variant: 'info',
+                    });
+                }
+                return badges;
             });
         }
 
-        renderEffectiveList(directSet, groupMemberMap, effectiveIds);
+        // Badges in der Bearbeiter-Dual-List
+        if (directPicker) {
+            directPicker.setExtraBadgesProvider((item) => {
+                const badges = [];
+                if (leadSet.has(item.id)) {
+                    badges.push({
+                        text: t('admin_routing.sc_already_lead_badge'),
+                        variant: 'primary',
+                    });
+                }
+                const viaGroups = groupMemberMap.get(item.id);
+                if (viaGroups && viaGroups.length > 0) {
+                    const label =
+                        viaGroups.length === 1
+                            ? t('admin_routing.sc_via_group_one', { group: viaGroups[0].name })
+                            : t('admin_routing.sc_via_group_many', { count: viaGroups.length });
+                    badges.push({ text: label, variant: 'info' });
+                }
+                return badges;
+            });
+        }
+
+        renderEffectiveList(leadSet, directOnlySet, groupMemberMap, effectiveIds);
     }
 
-    function renderEffectiveList(directSet, groupMemberMap, effectiveIds) {
+    function renderEffectiveList(leadSet, directOnlySet, groupMemberMap, effectiveIds) {
         if (!effectiveListEl) return;
 
         if (effectiveLdapNoteEl) {
             if (selectedLdapGroups.size > 0) {
+                const formattedLdap = Array.from(selectedLdapGroups).map((g) =>
+                    leadLdapGroups.has(g) ? `${g} (${t('admin_routing.sc_member_role_lead')})` : g
+                );
                 effectiveLdapNoteEl.textContent = t('admin_routing.sc_effective_ldap_note', {
-                    groups: Array.from(selectedLdapGroups).join(', '),
+                    groups: formattedLdap.join(', '),
                 });
                 effectiveLdapNoteEl.classList.remove('d-none');
             } else {
@@ -342,13 +390,28 @@ function initServiceCentersAdmin() {
             const u = staffById.get(uid);
             if (!u) return;
             const groups = groupMemberMap.get(uid) || [];
-            const hay = `${u.name} ${u.email} ${u.role} ${groups.join(' ')}`.toLowerCase();
+            const isDirectLead = leadSet.has(uid);
+            const isGroupLead = groups.some((g) => g.isLead);
+            const isEffectiveLead = isDirectLead || isGroupLead;
+            const hay = `${u.name} ${u.email} ${u.role} ${groups.map((g) => g.name).join(' ')} ${isEffectiveLead ? 'teamlead lead' : 'agent'}`.toLowerCase();
             if (q === '' || hay.includes(q)) {
-                effectiveUsers.push({ user: u, isDirect: directSet.has(uid), groups });
+                effectiveUsers.push({
+                    user: u,
+                    isDirectLead,
+                    isDirectAgent: directOnlySet.has(uid),
+                    isEffectiveLead,
+                    groups,
+                });
             }
         });
 
-        effectiveUsers.sort((a, b) => a.user.name.localeCompare(b.user.name));
+        // Teamleitungen zuerst, dann alphabetisch
+        effectiveUsers.sort((a, b) => {
+            if (a.isEffectiveLead !== b.isEffectiveLead) {
+                return a.isEffectiveLead ? -1 : 1;
+            }
+            return a.user.name.localeCompare(b.user.name);
+        });
 
         effectiveListEl.innerHTML = '';
         if (effectiveUsers.length === 0) {
@@ -363,7 +426,7 @@ function initServiceCentersAdmin() {
         }
 
         const frag = document.createDocumentFragment();
-        effectiveUsers.forEach(({ user, isDirect, groups }) => {
+        effectiveUsers.forEach(({ user, isDirectLead, isDirectAgent, isEffectiveLead, groups }) => {
             const row = document.createElement('div');
             row.className = 'adm-sc-effective-row';
 
@@ -380,6 +443,20 @@ function initServiceCentersAdmin() {
             nameLine.appendChild(nameStrong);
             nameLine.appendChild(roleBadge);
 
+            const funcBadge = document.createElement('span');
+            funcBadge.className = isEffectiveLead ? 'badge badge-primary' : 'badge badge-neutral';
+            funcBadge.textContent = isEffectiveLead
+                ? t('admin_routing.sc_member_role_lead')
+                : t('admin_routing.sc_member_role_agent');
+            nameLine.appendChild(funcBadge);
+
+            if (isEffectiveLead && user.hasLeadPermissions === false) {
+                const warnBadge = document.createElement('span');
+                warnBadge.className = 'badge badge-warning';
+                warnBadge.textContent = t('admin_routing.sc_lead_no_global_perms_badge');
+                nameLine.appendChild(warnBadge);
+            }
+
             const emailEl = document.createElement('div');
             emailEl.className = 'dl-item-email text-muted';
             emailEl.textContent = user.email;
@@ -389,16 +466,23 @@ function initServiceCentersAdmin() {
 
             const sources = document.createElement('div');
             sources.className = 'adm-sc-badges';
-            if (isDirect) {
+            if (isDirectLead) {
+                const directLeadBadge = document.createElement('span');
+                directLeadBadge.className = 'badge badge-primary';
+                directLeadBadge.textContent = t('admin_routing.sc_source_direct_lead');
+                sources.appendChild(directLeadBadge);
+            } else if (isDirectAgent) {
                 const directBadge = document.createElement('span');
-                directBadge.className = 'badge badge-primary';
+                directBadge.className = 'badge badge-neutral';
                 directBadge.textContent = t('admin_routing.sc_source_direct');
                 sources.appendChild(directBadge);
             }
-            groups.forEach((groupName) => {
+            groups.forEach((g) => {
                 const gBadge = document.createElement('span');
-                gBadge.className = 'badge badge-info';
-                gBadge.textContent = t('admin_routing.sc_source_group', { group: groupName });
+                gBadge.className = g.isLead ? 'badge badge-primary' : 'badge badge-info';
+                gBadge.textContent = g.isLead
+                    ? t('admin_routing.sc_source_group_lead', { group: g.name })
+                    : t('admin_routing.sc_source_group', { group: g.name });
                 sources.appendChild(gBadge);
             });
 
@@ -428,23 +512,63 @@ function initServiceCentersAdmin() {
         let visibleCount = 0;
 
         groups.forEach((g) => {
+            const gid = Number(g.id);
             const hay = `${g.name} ${g.slug} ${g.description || ''}`.toLowerCase();
             const matches = q === '' || hay.includes(q);
-            const checked = selectedCustomGroupIds.has(Number(g.id));
+            const checked = selectedCustomGroupIds.has(gid);
+            const isLead = leadCustomGroupIds.has(gid);
 
-            const label = document.createElement('label');
-            label.className = `adm-sc-checklist-item${matches ? '' : ' d-none'}`;
+            const itemRow = document.createElement('div');
+            itemRow.className = `adm-sc-checklist-item${matches ? '' : ' d-none'}`;
 
             const checkbox = document.createElement('input');
             checkbox.type = 'checkbox';
             checkbox.name = 'custom_group_ids[]';
-            checkbox.value = String(g.id);
+            checkbox.value = String(gid);
             checkbox.checked = checked;
+
+            const hiddenLead = document.createElement('input');
+            hiddenLead.type = 'hidden';
+            hiddenLead.name = 'lead_custom_group_ids[]';
+            hiddenLead.value = String(gid);
+            hiddenLead.disabled = !(checked && isLead);
+
+            const roleSelect = document.createElement('select');
+            roleSelect.className = 'form-control form-control-sm adm-sc-group-role-select';
+            roleSelect.disabled = !checked;
+            roleSelect.setAttribute('aria-label', t('admin_routing.sc_group_role_aria', { group: g.name }));
+            const optAgent = document.createElement('option');
+            optAgent.value = 'agent';
+            optAgent.textContent = t('admin_routing.sc_member_role_agent');
+            const optLead = document.createElement('option');
+            optLead.value = 'lead';
+            optLead.textContent = t('admin_routing.sc_member_role_lead');
+            roleSelect.appendChild(optAgent);
+            roleSelect.appendChild(optLead);
+            roleSelect.value = isLead ? 'lead' : 'agent';
+
             checkbox.addEventListener('change', () => {
                 if (checkbox.checked) {
-                    selectedCustomGroupIds.add(Number(g.id));
+                    selectedCustomGroupIds.add(gid);
+                    roleSelect.disabled = false;
+                    hiddenLead.disabled = roleSelect.value !== 'lead';
                 } else {
-                    selectedCustomGroupIds.delete(Number(g.id));
+                    selectedCustomGroupIds.delete(gid);
+                    leadCustomGroupIds.delete(gid);
+                    roleSelect.value = 'agent';
+                    roleSelect.disabled = true;
+                    hiddenLead.disabled = true;
+                }
+                updateAssignmentCountsAndEffectiveView();
+            });
+
+            roleSelect.addEventListener('change', () => {
+                if (roleSelect.value === 'lead') {
+                    leadCustomGroupIds.add(gid);
+                    hiddenLead.disabled = false;
+                } else {
+                    leadCustomGroupIds.delete(gid);
+                    hiddenLead.disabled = true;
                 }
                 updateAssignmentCountsAndEffectiveView();
             });
@@ -463,10 +587,12 @@ function initServiceCentersAdmin() {
             countBadge.className = 'badge badge-info';
             countBadge.textContent = t('admin_routing.sc_members_count', { count: Number(g.memberCount || 0) });
 
-            label.appendChild(checkbox);
-            label.appendChild(textWrap);
-            label.appendChild(countBadge);
-            frag.appendChild(label);
+            itemRow.appendChild(checkbox);
+            itemRow.appendChild(hiddenLead);
+            itemRow.appendChild(textWrap);
+            itemRow.appendChild(countBadge);
+            itemRow.appendChild(roleSelect);
+            frag.appendChild(itemRow);
 
             if (matches) visibleCount++;
         });
@@ -499,20 +625,59 @@ function initServiceCentersAdmin() {
         allLdapGroupNames.forEach((groupName) => {
             const matches = q === '' || groupName.toLowerCase().includes(q);
             const checked = selectedLdapGroups.has(groupName);
+            const isLead = leadLdapGroups.has(groupName);
 
-            const label = document.createElement('label');
-            label.className = `adm-sc-checklist-item${matches ? '' : ' d-none'}`;
+            const itemRow = document.createElement('div');
+            itemRow.className = `adm-sc-checklist-item${matches ? '' : ' d-none'}`;
 
             const checkbox = document.createElement('input');
             checkbox.type = 'checkbox';
             checkbox.name = 'ldap_groups[]';
             checkbox.value = groupName;
             checkbox.checked = checked;
+
+            const hiddenLead = document.createElement('input');
+            hiddenLead.type = 'hidden';
+            hiddenLead.name = 'lead_ldap_groups[]';
+            hiddenLead.value = groupName;
+            hiddenLead.disabled = !(checked && isLead);
+
+            const roleSelect = document.createElement('select');
+            roleSelect.className = 'form-control form-control-sm adm-sc-group-role-select';
+            roleSelect.disabled = !checked;
+            roleSelect.setAttribute('aria-label', t('admin_routing.sc_group_role_aria', { group: groupName }));
+            const optAgent = document.createElement('option');
+            optAgent.value = 'agent';
+            optAgent.textContent = t('admin_routing.sc_member_role_agent');
+            const optLead = document.createElement('option');
+            optLead.value = 'lead';
+            optLead.textContent = t('admin_routing.sc_member_role_lead');
+            roleSelect.appendChild(optAgent);
+            roleSelect.appendChild(optLead);
+            roleSelect.value = isLead ? 'lead' : 'agent';
+
             checkbox.addEventListener('change', () => {
                 if (checkbox.checked) {
                     selectedLdapGroups.add(groupName);
+                    roleSelect.disabled = false;
+                    hiddenLead.disabled = roleSelect.value !== 'lead';
                 } else {
                     selectedLdapGroups.delete(groupName);
+                    leadLdapGroups.delete(groupName);
+                    roleSelect.value = 'agent';
+                    roleSelect.disabled = true;
+                    hiddenLead.disabled = true;
+                }
+                updateAssignmentCountsAndEffectiveView();
+            });
+
+            roleSelect.addEventListener('change', () => {
+                if (roleSelect.value === 'lead') {
+                    leadLdapGroups.add(groupName);
+                    hiddenLead.disabled = false;
+                } else {
+                    leadLdapGroups.delete(groupName);
+                    hiddenLead.disabled = true;
                 }
                 updateAssignmentCountsAndEffectiveView();
             });
@@ -524,9 +689,11 @@ function initServiceCentersAdmin() {
             titleEl.textContent = groupName;
             textWrap.appendChild(titleEl);
 
-            label.appendChild(checkbox);
-            label.appendChild(textWrap);
-            frag.appendChild(label);
+            itemRow.appendChild(checkbox);
+            itemRow.appendChild(hiddenLead);
+            itemRow.appendChild(textWrap);
+            itemRow.appendChild(roleSelect);
+            frag.appendChild(itemRow);
 
             if (matches) visibleCount++;
         });
@@ -586,19 +753,37 @@ function initServiceCentersAdmin() {
             agentsModalTitle.textContent = t('admin_routing.sc_agents_title', { name: center.name });
         }
 
+        const initialLeadIds = Array.isArray(center.directLeadUserIds) ? center.directLeadUserIds : [];
+        const initialAgentOnlyIds = Array.isArray(center.directAgentUserIds)
+            ? center.directAgentUserIds
+            : (center.directUserIds || []).filter((id) => !initialLeadIds.includes(id));
+
+        if (!leadsPicker && directLeadsDualListEl instanceof HTMLElement) {
+            leadsPicker = new DualListPicker(directLeadsDualListEl, {
+                inputName: 'lead_user_ids[]',
+                items: state.staffUsers || [],
+                selectedIds: initialLeadIds,
+                onChange: () => updateAssignmentCountsAndEffectiveView(),
+            });
+        } else if (leadsPicker) {
+            leadsPicker.setSelectedIds(initialLeadIds);
+        }
+
         if (!directPicker && directDualListEl instanceof HTMLElement) {
             directPicker = new DualListPicker(directDualListEl, {
                 inputName: 'agent_user_ids[]',
                 items: state.staffUsers || [],
-                selectedIds: center.directUserIds || [],
+                selectedIds: initialAgentOnlyIds,
                 onChange: () => updateAssignmentCountsAndEffectiveView(),
             });
         } else if (directPicker) {
-            directPicker.setSelectedIds(center.directUserIds || []);
+            directPicker.setSelectedIds(initialAgentOnlyIds);
         }
 
         selectedCustomGroupIds = new Set((center.customGroupIds || []).map((id) => Number(id)));
+        leadCustomGroupIds = new Set((center.leadCustomGroupIds || []).map((id) => Number(id)));
         selectedLdapGroups = new Set((center.ldapGroups || []).map((name) => String(name)));
+        leadLdapGroups = new Set((center.leadLdapGroups || []).map((name) => String(name)));
         allLdapGroupNames = Array.from(new Set([...(state.knownLdapGroups || []), ...selectedLdapGroups])).sort((a, b) =>
             a.localeCompare(b)
         );
@@ -611,7 +796,7 @@ function initServiceCentersAdmin() {
         renderCustomGroupChecklist();
         renderLdapGroupChecklist();
         updateAssignmentCountsAndEffectiveView();
-        activateAgentsTab('direct');
+        activateAgentsTab('leads');
         showAppModalOverlay(modalAgents);
     }
 

@@ -130,7 +130,22 @@ $csrfToken = \App\Core\Session::getCsrfToken();
                                         <?php endif; ?>
                                     </td>
                                     <td class="text-right cell-nowrap">
-                                        <?php if ($canManage): ?>
+                                        <?php
+                                        $bcServiceCenterId = null;
+                                        if ($bc->serviceId !== null) {
+                                            foreach ($services as $srvMatch) {
+                                                if ($srvMatch->id === $bc->serviceId) {
+                                                    $bcServiceCenterId = $srvMatch->serviceCenterId;
+                                                    break;
+                                                }
+                                            }
+                                        }
+                                        $canManageBcRow = $canManage && (
+                                            (!isset($manageableCenterIds) || $manageableCenterIds === null)
+                                            || ($bcServiceCenterId !== null && in_array($bcServiceCenterId, $manageableCenterIds, true))
+                                        );
+                                        ?>
+                                        <?php if ($canManageBcRow): ?>
                                             <div class="action-group">
                                                 <?php if ($bc->isActive()): ?>
                                                     <form method="post" action="/admin/services/broadcast/<?= (int) $bc->id ?>/resolve" class="inline-form"
@@ -252,7 +267,13 @@ $csrfToken = \App\Core\Session::getCsrfToken();
                                         <div class="text-muted adm-svc-pos"><?= _e('admin.services.monitored.position_label', ['order' => (int) $srv->displayOrder]) ?></div>
                                     </td>
                                     <td class="text-right cell-nowrap">
-                                        <?php if ($canManage): ?>
+                                        <?php
+                                        $canManageSrvRow = $canManage && (
+                                            (!isset($manageableCenterIds) || $manageableCenterIds === null)
+                                            || in_array((int) $srv->serviceCenterId, $manageableCenterIds, true)
+                                        );
+                                        ?>
+                                        <?php if ($canManageSrvRow): ?>
                                             <div class="action-group">
                                                 <button type="button" class="btn btn-sm btn-outline"
                                                         data-edit-service="<?= e((string) $srvJson) ?>"
@@ -300,9 +321,13 @@ $csrfToken = \App\Core\Session::getCsrfToken();
                     <div class="form-group mb-0">
                         <label for="bc_service_id"><?= _e('admin.services.broadcasts.field_service') ?></label>
                         <select id="bc_service_id" name="service_id" class="form-control">
-                            <option value=""><?= _e('admin.services.broadcasts.option_general') ?></option>
+                            <?php if (!isset($manageableCenterIds) || $manageableCenterIds === null): ?>
+                                <option value=""><?= _e('admin.services.broadcasts.option_general') ?></option>
+                            <?php endif; ?>
                             <?php foreach ($services as $srv): ?>
-                                <option value="<?= (int) $srv->id ?>"><?= e($srv->name) ?> (<?= e($srv->serviceCenterName ?? __('admin.services.broadcasts.center_fallback')) ?>)</option>
+                                <?php if (!isset($manageableCenterIds) || $manageableCenterIds === null || in_array((int) $srv->serviceCenterId, $manageableCenterIds, true)): ?>
+                                    <option value="<?= (int) $srv->id ?>"><?= e($srv->name) ?> (<?= e($srv->serviceCenterName ?? __('admin.services.broadcasts.center_fallback')) ?>)</option>
+                                <?php endif; ?>
                             <?php endforeach; ?>
                         </select>
                     </div>

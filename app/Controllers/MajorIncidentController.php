@@ -25,6 +25,7 @@ use App\Repositories\ServiceCenterRepository;
 use App\Repositories\TicketRepository;
 use App\Repositories\UserRepository;
 use App\Services\MajorIncidentService;
+use App\Services\ServiceCenterScopeService;
 use Throwable;
 
 final readonly class MajorIncidentController
@@ -35,6 +36,7 @@ final readonly class MajorIncidentController
         private ?TicketRepository $ticketRepository = null,
         private ?UserRepository $userRepository = null,
         private ?ServiceCenterRepository $serviceCenterRepository = null,
+        private ?ServiceCenterScopeService $scopeService = null,
     ) {}
 
     public function index(Request $request): void
@@ -181,22 +183,30 @@ final readonly class MajorIncidentController
 
         $availableStaff = $this->userRepository?->findAssignableStaff() ?? [];
         $isConfidentialCenter = $this->isTicketConfidential($incident->ticketId);
+        $currentRoleSlug = (string) Session::get('role_slug', 'requester');
+        $canLeadIncidentCenter = ($currentRoleSlug === 'admin')
+            || (
+                $ticket !== null
+                && !Session::isReadOnlyRevisor()
+                && ($this->scopeService === null || $this->scopeService->canLeadCenter($actorUserId, $currentRoleSlug, $ticket->serviceCenterId, false))
+            );
 
         View::render('major_incidents/war_room', [
-            'pageTitle'            => Translator::trans('problems.major_incidents.page_titles.war_room', [
+            'pageTitle'             => Translator::trans('problems.major_incidents.page_titles.war_room', [
                 'number' => $incident->ticketNumber ?? '',
                 'title'  => $incident->ticketTitle ?? Translator::trans('problems.major_incidents.common.major_incident_fallback'),
             ]),
-            'incident'             => $incident,
-            'timeline'             => $timeline,
-            'currentSort'          => $sort,
-            'responders'           => $responders,
-            'ticket'               => $ticket,
-            'availableStaff'       => $availableStaff,
-            'eventTypes'           => MajorIncidentEventType::cases(),
-            'responderRoles'       => MIMResponderRole::cases(),
-            'statuses'             => MajorIncidentStatus::cases(),
-            'isConfidentialCenter' => $isConfidentialCenter,
+            'incident'              => $incident,
+            'timeline'              => $timeline,
+            'currentSort'           => $sort,
+            'responders'            => $responders,
+            'ticket'                => $ticket,
+            'availableStaff'        => $availableStaff,
+            'eventTypes'            => MajorIncidentEventType::cases(),
+            'responderRoles'        => MIMResponderRole::cases(),
+            'statuses'              => MajorIncidentStatus::cases(),
+            'isConfidentialCenter'  => $isConfidentialCenter,
+            'canLeadIncidentCenter' => $canLeadIncidentCenter,
         ]);
     }
 

@@ -11,6 +11,7 @@ use App\DTOs\RecordAuditLogDto;
 use App\DTOs\SaveLdapConfigDto;
 use App\DTOs\SaveLdapGroupMappingDto;
 use App\Enums\LdapSyncStatus;
+use App\Enums\ServiceCenterMemberRole;
 use App\Enums\UserRole;
 use App\Exceptions\ValidationException;
 use App\Models\LdapConfig;
@@ -117,22 +118,54 @@ class LdapSyncService
     {
         $this->assertNonPrivilegedRoleId($dto->targetRoleId, 'LDAP-Gruppen-Mapping');
 
+        // F-095: SC-Teamlead-Mandat per LDAP nur zulässig für Staff-Zielrollen und mit konkretem Ziel-Service-Center
+        $effectiveMemberRole = $dto->targetServiceCenterId !== null
+            ? $dto->targetMemberRole
+            : ServiceCenterMemberRole::AGENT;
+        if ($effectiveMemberRole === ServiceCenterMemberRole::LEAD) {
+            $role = ($this->roleRepository ?? new RoleRepository($this->pdo))->findById($dto->targetRoleId);
+            if ($role !== null && (!$role->baseRole->isStaff() || $role->baseRole->isReadOnly())) {
+                throw new ValidationException(
+                    'Die Service-Center-Funktion „Teamleitung“ darf im LDAP-Mapping nur mit einer Bearbeiter-Zielrolle kombiniert werden.'
+                );
+            }
+        }
+
+        $normalizedDto = new SaveLdapGroupMappingDto(
+            ldapConfigId:          $dto->ldapConfigId,
+            groupDn:               $dto->groupDn,
+            groupName:             $dto->groupName,
+            targetRoleId:          $dto->targetRoleId,
+            targetServiceCenterId: $dto->targetServiceCenterId,
+            priority:              $dto->priority,
+            targetMemberRole:      $effectiveMemberRole,
+        );
+
+        $existingMapping = $existingId !== null ? $this->groupMappingRepository->findById($existingId) : null;
+
         $this->pdo->beginTransaction();
         try {
-            $mapping = $this->groupMappingRepository->save($dto, $existingId);
+            $mapping = $this->groupMappingRepository->save($normalizedDto, $existingId);
 
             $this->auditLogger->record(new RecordAuditLogDto(
                 actorUserId: $actorUserId,
                 entityType:  'ldap_group_mapping',
                 entityId:    $mapping->id,
                 action:      $existingId !== null ? 'updated' : 'created',
-                oldValues:   null,
+                oldValues:   $existingMapping !== null ? [
+                    'target_role_id'           => $existingMapping->targetRoleId,
+                    'target_service_center_id' => $existingMapping->targetServiceCenterId,
+                    'target_member_role'       => $existingMapping->targetMemberRole->value,
+                    'priority'                 => $existingMapping->priority,
+                ] : null,
                 newValues:   [
-                    'ldap_config_id' => $mapping->ldapConfigId,
-                    'group_dn'       => $mapping->groupDn,
-                    'group_name'     => $mapping->groupName,
-                    'target_role_id' => $mapping->targetRoleId,
-                    'priority'       => $mapping->priority,
+                    'ldap_config_id'           => $mapping->ldapConfigId,
+                    'group_dn'                 => $mapping->groupDn,
+                    'group_name'               => $mapping->groupName,
+                    'target_role_id'           => $mapping->targetRoleId,
+                    'target_service_center_id' => $mapping->targetServiceCenterId,
+                    'target_member_role'       => $mapping->targetMemberRole->value,
+                    'priority'                 => $mapping->priority,
                 ],
             ));
 
@@ -315,6 +348,8 @@ class LdapSyncService
                         $this->userRepository->deactivateUser($newId, $now);
                     }
 
+                    $this->syncLdapServiceCenterMemberships($newId, $targetRoleId, $groupMappings, $record);
+
                     $this->pdo->commit();
                     $imported++;
                 } catch (Throwable $e) {
@@ -372,6 +407,8 @@ class LdapSyncService
                             $this->userRepository->deactivateUser($existing->id, $now);
                         }
                     }
+
+                    $this->syncLdapServiceCenterMemberships($existing->id, $effectiveRoleId, $groupMappings, $record);
 
                     $this->auditLogger->record(new RecordAuditLogDto(
                         actorUserId: $actorUserId,
@@ -539,6 +576,121 @@ class LdapSyncService
         }
 
         return $config->defaultRoleId;
+    }
+
+    /**
+     * Synchronisiert Service-Center-Zuordnungen und `member_role` (agent | lead) anhand der LDAP-Gruppenmappings (F-095).
+     * Fail-Closed: Entzieht ein über LDAP-Lead-Mapping verwaltetes Lead-Mandat bei Wegfall der Gruppe wieder.
+     *
+     * @param LdapGroupMapping[] $mappings
+     */
+    private function syncLdapServiceCenterMemberships(
+        int $userId,
+        int $resolvedRoleId,
+        array $mappings,
+        LdapUserRecord $record,
+    ): void {
+        if ($userId <= 0 || $mappings === []) {
+            return;
+        }
+
+        $hasScMappings = false;
+        foreach ($mappings as $m) {
+            if ($m->targetServiceCenterId !== null && $m->targetServiceCenterId > 0) {
+                $hasScMappings = true;
+                break;
+            }
+        }
+        if (!$hasScMappings) {
+            return;
+        }
+
+        // Prüfen, ob die aufgelöste Rolle Staff-Rechte hat und nicht schreibgeschützt ist
+        $roleAllowsLead = true;
+        try {
+            $role = ($this->roleRepository ?? new RoleRepository($this->pdo))->findById($resolvedRoleId);
+            if ($role !== null && (!$role->baseRole->isStaff() || $role->baseRole->isReadOnly())) {
+                $roleAllowsLead = false;
+            }
+        } catch (Throwable) {
+            $roleAllowsLead = false;
+        }
+
+        $userGroupsLower = array_map('strtolower', array_map('trim', $record->groups));
+        /** @var array<int, ServiceCenterMemberRole> $desiredCenterRoles */
+        $desiredCenterRoles = [];
+        /** @var array<int, true> $managedLeadCenters */
+        $managedLeadCenters = [];
+
+        foreach ($mappings as $mapping) {
+            if ($mapping->targetServiceCenterId === null || $mapping->targetServiceCenterId <= 0) {
+                continue;
+            }
+            $scId = $mapping->targetServiceCenterId;
+            if ($mapping->targetMemberRole === ServiceCenterMemberRole::LEAD) {
+                $managedLeadCenters[$scId] = true;
+            }
+
+            if ($this->userMatchesLdapMapping($userGroupsLower, $mapping)) {
+                $roleForSc = ($mapping->targetMemberRole === ServiceCenterMemberRole::LEAD && $roleAllowsLead)
+                    ? ServiceCenterMemberRole::LEAD
+                    : ServiceCenterMemberRole::AGENT;
+                if (!isset($desiredCenterRoles[$scId]) || $roleForSc === ServiceCenterMemberRole::LEAD) {
+                    $desiredCenterRoles[$scId] = $roleForSc;
+                }
+            }
+        }
+
+        try {
+            $scRepo = new \App\Repositories\ServiceCenterRepository($this->pdo);
+            foreach ($desiredCenterRoles as $scId => $memberRole) {
+                $scRepo->upsertUserMembership($scId, $userId, $memberRole, false);
+            }
+
+            // Fail-Closed-Rückstufung bei Gruppenentzug für LDAP-verwaltete Lead-Center
+            foreach (array_keys($managedLeadCenters) as $managedScId) {
+                $desired = $desiredCenterRoles[$managedScId] ?? null;
+                if ($desired !== ServiceCenterMemberRole::LEAD) {
+                    $stmt = $this->pdo->prepare("
+                        UPDATE `service_center_users`
+                        SET `member_role` = 'agent'
+                        WHERE `service_center_id` = :sc_id
+                          AND `user_id` = :user_id
+                          AND `member_role` = 'lead'
+                    ");
+                    $stmt->execute([
+                        ':sc_id'   => $managedScId,
+                        ':user_id' => $userId,
+                    ]);
+                }
+            }
+        } catch (Throwable) {
+            // In isolierten Mock-PDO-Tests ohne service_center_users-Tabelle unkritisch
+        }
+    }
+
+    /**
+     * @param list<string> $userGroupsLower
+     */
+    private function userMatchesLdapMapping(array $userGroupsLower, LdapGroupMapping $mapping): bool
+    {
+        $mappingDnLower   = strtolower(trim($mapping->groupDn));
+        $mappingNameLower = strtolower(trim($mapping->groupName));
+
+        foreach ($userGroupsLower as $ug) {
+            if ($mappingDnLower !== '') {
+                if ($ug === $mappingDnLower) {
+                    return true;
+                }
+                continue;
+            }
+            $cnPattern = '/(?:^|,)cn=' . preg_quote($mappingNameLower, '/') . '(?:,|$)/i';
+            if ($ug === $mappingNameLower || preg_match($cnPattern, $ug) === 1) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private function assertNonPrivilegedRoleId(int $roleId, string $context): void

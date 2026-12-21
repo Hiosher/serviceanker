@@ -16,7 +16,7 @@ Die **Anwendungs-Basis** umfasst die zentrale Systemverwaltung, das Rollen- und 
 | **Systemeinstellungen, Module, Sprache, DB & Wartung** | `/admin/settings` | `SystemSettingsController`, `DatabaseMigrationApiController`, `MaintenanceModeApiController` | `SystemHealthService`, `LocaleService`, `ModuleManagementService`, `ColorSchemeService`, `MaintenanceModeService`, `DatabaseMigrationService`, `DatabaseGrantGeneratorService`, `BareMetalSetupService` |
 | **Benutzerverwaltung** | `/admin/users` | `UserController` | `UserService`, `TotpService`, `PasswordResetService`, `UserDeputyService`, `NotificationPreferenceService` |
 | **Rollen, RBAC & Vier-Augen-Prinzip (4AP)** | `/admin/roles`, `/admin/roles/dual-control` | `RoleController` | `RoleService`, `NavigationService` |
-| **Service-Center (Mandanten / ESM)** | `/admin/service-centers` | `ServiceCenterController` | `ServiceCenterService` |
+| **Service-Center (Mandanten / ESM)** | `/admin/service-centers` | `ServiceCenterController` | `ServiceCenterService`, `ServiceCenterScopeService` |
 | **Zentrales Kategorien-Management** | `/admin/categories` | `CategoryController`, `CategoryApiController` | `CategoryService` |
 | **LDAP / Active Directory Integration** | `/admin/ldap` | `LdapController`, `LdapApiController` | `LdapService` |
 | **OIDC Single Sign-On & MFA-Policy** | `/admin/oidc` | `OidcSecurityController` | `OidcAuthService`, `TotpService` |
@@ -53,7 +53,7 @@ Die **Anwendungs-Basis** umfasst die zentrale Systemverwaltung, das Rollen- und 
 * Unter `/admin/roles/dual-control` (auch direkt aus der Berechtigungs-Matrix jeder Rolle unter `/admin/roles/{id}/permissions` erreichbar) legst du für jede Berechtigung fest, ob deren Zuweisung an eine Rolle dem **Vier-Augen-Prinzip (4AP)** unterliegt. Neben `audit.view_ip` sind sicherheitskritische Administrations-, Authentifizierungs- und Integrationsrechte (`user.manage`, `role.manage`, `system.settings`, `auth_security.manage`, `ldap.manage`, `scim.manage`, `admin.database.manage`, `mail_account.manage`, `webhook.manage`, `cmdb.external.manage`, `system.modules.manage`) standardmäßig mit 4AP vorbelegt; das Aufheben einer 4AP-Pflicht erfordert selbst eine Zweitprüfung durch einen zweiten Administrator. Rollen, die mindestens eine 4AP-geschützte Berechtigung besitzen, gelten automatisch als **privilegierte Rollen** – dadurch erfordert auch die Zuweisung eines Benutzers zu dieser Rolle die Bestätigung eines zweiten Administrators.
 
 ### 2.3 Authentifizierung: LDAP (`/admin/ldap`) & OIDC/MFA (`/admin/oidc`)
-* **LDAP/LDAPS:** Konfiguration von Host, Port (389/636), Bind-DN, Base-DN, Suchfilter und Gruppen-zu-Rollen/Service-Center-Mapping inkl. Live-Verbindungstest.
+* **LDAP/LDAPS:** Konfiguration von Host, Port (389/636), Bind-DN, Base-DN, Suchfilter und Gruppen-zu-Rollen/Service-Center-Mapping (inkl. Center-Funktion *Bearbeiter* / *Teamleitung*) sowie Live-Verbindungstest.
 * **OIDC Single Sign-On:** Hinterlegung von Discovery-URL (`.well-known/openid-configuration`), Client-ID, Client-Secret, Scopes und JIT-Provisioning-Regeln.
 
 ---

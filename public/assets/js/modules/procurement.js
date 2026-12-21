@@ -578,10 +578,11 @@ function initDossierInteractions() {
         const requesterId = adhocTypeSel.getAttribute('data-requester-id') || '';
         const syncAdhocVal = () => {
             const t = adhocTypeSel.value;
+            const effectivePickerKey = t === 'service_center_lead' ? 'service_center' : t;
             ['role', 'service_center', 'position', 'user', 'requester'].forEach((typeKey) => {
                 const el = document.getElementById('adhoc_val_' + typeKey);
                 if (el) {
-                    if (typeKey === t) {
+                    if (typeKey === effectivePickerKey) {
                         el.style.display = 'block';
                         adhocHiddenVal.value = t === 'requester' ? requesterId : el.value;
                     } else {
@@ -606,10 +607,11 @@ function initDossierInteractions() {
         if (!reassignTypeSel || !reassignHiddenVal) return;
         const requesterId = reassignTypeSel.getAttribute('data-requester-id') || '';
         const t = reassignTypeSel.value;
+        const effectivePickerKey = t === 'service_center_lead' ? 'service_center' : t;
         ['role', 'service_center', 'position', 'user', 'requester'].forEach((typeKey) => {
             const el = document.getElementById('reassign_val_' + typeKey);
             if (el) {
-                if (typeKey === t) {
+                if (typeKey === effectivePickerKey) {
                     el.style.display = 'block';
                     if (preferredVal !== undefined && preferredVal !== null && preferredVal !== '') {
                         el.value = preferredVal;

@@ -7,6 +7,7 @@ use App\Core\ClockInterface;
 use App\DTOs\DecommissionServiceCenterDto;
 use App\DTOs\RecordAuditLogDto;
 use App\DTOs\SaveServiceCenterDto;
+use App\DTOs\SyncServiceCenterHandlersDto;
 use App\Exceptions\NotFoundException;
 use App\Exceptions\ValidationException;
 use App\Models\CustomGroup;
@@ -90,6 +91,36 @@ final readonly class ServiceCenterService
     }
 
     /**
+     * Liefert direkt als Teamleitung (`member_role = 'lead'`) zugewiesene Benutzer-IDs (F-095).
+     *
+     * @return list<int>
+     */
+    public function getDirectLeadUserIds(int $centerId): array
+    {
+        return $this->serviceCenterRepository->findDirectLeadUserIds($centerId);
+    }
+
+    /**
+     * Liefert direkt als reguläre Bearbeiter (`member_role = 'agent'`) zugewiesene Benutzer-IDs (F-095).
+     *
+     * @return list<int>
+     */
+    public function getDirectAgentOnlyUserIds(int $centerId): array
+    {
+        return $this->serviceCenterRepository->findDirectAgentOnlyUserIds($centerId);
+    }
+
+    /**
+     * Liefert alle effektiven Teamlead-IDs (direkt + Lead-Gruppen + Lead-LDAP-Mappings, F-095).
+     *
+     * @return list<int>
+     */
+    public function getEffectiveLeadUserIds(int $centerId): array
+    {
+        return $this->serviceCenterRepository->findLeadUserIds($centerId);
+    }
+
+    /**
      * @return list<int>
      */
     public function getAssignedUserIds(int $centerId): array
@@ -127,12 +158,19 @@ final readonly class ServiceCenterService
         try {
             $centerId = $this->serviceCenterRepository->insert($dto, $now);
 
-            if (!empty($dto->agentUserIds)) {
-                $this->serviceCenterRepository->syncAgentsForCenter($centerId, $dto->agentUserIds, $dto->primaryUserId);
+            if (!empty($dto->agentUserIds) || !empty($dto->leadUserIds)) {
+                $this->validateLeadUserIds($dto->leadUserIds);
+                $this->serviceCenterRepository->syncAgentsForCenter($centerId, $dto->agentUserIds, $dto->primaryUserId, $dto->leadUserIds);
             }
 
-            if (!empty($dto->customGroupIds) || !empty($dto->ldapGroupNames)) {
-                $this->serviceCenterRepository->syncGroupsForCenter($centerId, $dto->customGroupIds, $dto->ldapGroupNames);
+            if (!empty($dto->customGroupIds) || !empty($dto->ldapGroupNames) || !empty($dto->leadCustomGroupIds) || !empty($dto->leadLdapGroupNames)) {
+                $this->serviceCenterRepository->syncGroupsForCenter(
+                    $centerId,
+                    $dto->customGroupIds,
+                    $dto->ldapGroupNames,
+                    $dto->leadCustomGroupIds,
+                    $dto->leadLdapGroupNames,
+                );
             }
 
             $this->auditLogger->record(new RecordAuditLogDto(
@@ -188,12 +226,19 @@ final readonly class ServiceCenterService
         try {
             $this->serviceCenterRepository->update($dto, $now);
 
-            if (!empty($dto->agentUserIds)) {
-                $this->serviceCenterRepository->syncAgentsForCenter($dto->id, $dto->agentUserIds, $dto->primaryUserId);
+            if (!empty($dto->agentUserIds) || !empty($dto->leadUserIds)) {
+                $this->validateLeadUserIds($dto->leadUserIds);
+                $this->serviceCenterRepository->syncAgentsForCenter($dto->id, $dto->agentUserIds, $dto->primaryUserId, $dto->leadUserIds);
             }
 
-            if (!empty($dto->customGroupIds) || !empty($dto->ldapGroupNames)) {
-                $this->serviceCenterRepository->syncGroupsForCenter($dto->id, $dto->customGroupIds, $dto->ldapGroupNames);
+            if (!empty($dto->customGroupIds) || !empty($dto->ldapGroupNames) || !empty($dto->leadCustomGroupIds) || !empty($dto->leadLdapGroupNames)) {
+                $this->serviceCenterRepository->syncGroupsForCenter(
+                    $dto->id,
+                    $dto->customGroupIds,
+                    $dto->ldapGroupNames,
+                    $dto->leadCustomGroupIds,
+                    $dto->leadLdapGroupNames,
+                );
             }
 
             $this->auditLogger->record(new RecordAuditLogDto(
@@ -243,11 +288,34 @@ final readonly class ServiceCenterService
     // =========================================================================
 
     /**
-     * Synchronisiert sowohl direkte Bearbeiter als auch Gruppen (Custom & LDAP) eines Service-Centers.
+     * Synchronisiert Teamleads, direkte Bearbeiter und Gruppen eines Service-Centers per typisiertem DTO (F-095).
+     */
+    public function syncHandlersByDto(SyncServiceCenterHandlersDto $dto): void
+    {
+        $this->syncHandlers(
+            centerId:           $dto->centerId,
+            agentUserIds:       $dto->agentUserIds,
+            customGroupIds:     $dto->customGroupIds,
+            ldapGroupNames:     $dto->ldapGroupNames,
+            actorUserId:        $dto->actorUserId,
+            primaryUserId:      $dto->primaryUserId,
+            ipAddress:          $dto->ipAddress,
+            userAgent:          $dto->userAgent,
+            leadUserIds:        $dto->leadUserIds,
+            leadCustomGroupIds: $dto->leadCustomGroupIds,
+            leadLdapGroupNames: $dto->leadLdapGroupNames,
+        );
+    }
+
+    /**
+     * Synchronisiert sowohl direkte Bearbeiter & Teamleads als auch Gruppen (Custom & LDAP) eines Service-Centers.
      *
      * @param list<int> $agentUserIds
      * @param list<int> $customGroupIds
      * @param list<string> $ldapGroupNames
+     * @param list<int> $leadUserIds
+     * @param list<int> $leadCustomGroupIds
+     * @param list<string> $leadLdapGroupNames
      */
     public function syncHandlers(
         int $centerId,
@@ -258,14 +326,55 @@ final readonly class ServiceCenterService
         ?int $primaryUserId = null,
         ?string $ipAddress = null,
         ?string $userAgent = null,
+        array $leadUserIds = [],
+        array $leadCustomGroupIds = [],
+        array $leadLdapGroupNames = [],
     ): void {
         $center = $this->getCenterById($centerId);
-        $oldUserIds = $this->serviceCenterRepository->findAssignedUserIds($centerId);
+        $cleanLeadUserIds = array_values(array_unique(array_filter(array_map('intval', $leadUserIds), static fn(int $id): bool => $id > 0)));
+        $this->validateLeadUserIds($cleanLeadUserIds);
+
+        $oldUserIds      = $this->serviceCenterRepository->findAssignedUserIds($centerId);
+        $oldDirectLeads  = $this->serviceCenterRepository->findDirectLeadUserIds($centerId);
+        $oldDirectAgents = $this->serviceCenterRepository->findDirectAgentOnlyUserIds($centerId);
+        $oldGroups       = $this->serviceCenterRepository->findAssignedGroups($centerId);
+        $oldLeadCustom   = [];
+        $oldLeadLdap     = [];
+        foreach ($oldGroups as $og) {
+            if ($og->memberRole->isLead()) {
+                if ($og->groupType === 'custom' && $og->customGroupId !== null) {
+                    $oldLeadCustom[] = $og->customGroupId;
+                } elseif ($og->groupType === 'ldap' && $og->ldapGroupName !== null) {
+                    $oldLeadLdap[] = $og->ldapGroupName;
+                }
+            }
+        }
+
+        $cleanAgentOnlyIds = array_values(array_diff(
+            array_values(array_unique(array_filter(array_map('intval', $agentUserIds), static fn(int $id): bool => $id > 0))),
+            $cleanLeadUserIds
+        ));
+        $cleanLeadCustomIds = array_values(array_unique(array_filter(array_map('intval', $leadCustomGroupIds), static fn(int $id): bool => $id > 0)));
+        $cleanCustomGroupIds = array_values(array_unique(array_merge(
+            array_filter(array_map('intval', $customGroupIds), static fn(int $id): bool => $id > 0),
+            $cleanLeadCustomIds
+        )));
+        $cleanLeadLdapNames = array_values(array_unique(array_filter(array_map('trim', $leadLdapGroupNames))));
+        $cleanLdapNames     = array_values(array_unique(array_merge(
+            array_filter(array_map('trim', $ldapGroupNames)),
+            $cleanLeadLdapNames
+        )));
 
         $this->pdo->beginTransaction();
         try {
-            $this->serviceCenterRepository->syncAgentsForCenter($centerId, $agentUserIds, $primaryUserId);
-            $this->serviceCenterRepository->syncGroupsForCenter($centerId, $customGroupIds, $ldapGroupNames);
+            $this->serviceCenterRepository->syncAgentsForCenter($centerId, $cleanAgentOnlyIds, $primaryUserId, $cleanLeadUserIds);
+            $this->serviceCenterRepository->syncGroupsForCenter(
+                $centerId,
+                $cleanCustomGroupIds,
+                $cleanLdapNames,
+                $cleanLeadCustomIds,
+                $cleanLeadLdapNames,
+            );
 
             $this->auditLogger->record(new RecordAuditLogDto(
                 actorUserId: $actorUserId,
@@ -273,15 +382,23 @@ final readonly class ServiceCenterService
                 entityId:    $centerId,
                 action:      'service_center_handlers_synced',
                 oldValues:   [
-                    'center_name' => $center->name,
-                    'user_ids'    => $oldUserIds,
+                    'center_name'           => $center->name,
+                    'user_ids'              => $oldUserIds,
+                    'lead_user_ids'         => $oldDirectLeads,
+                    'agent_user_ids'        => $oldDirectAgents,
+                    'lead_custom_group_ids' => $oldLeadCustom,
+                    'lead_ldap_group_names' => $oldLeadLdap,
                 ],
                 newValues:   [
-                    'center_name'      => $center->name,
-                    'user_ids'         => array_values(array_unique($agentUserIds)),
-                    'custom_group_ids' => array_values(array_unique($customGroupIds)),
-                    'ldap_group_names' => array_values(array_unique($ldapGroupNames)),
-                    'primary_user_id'  => $primaryUserId,
+                    'center_name'           => $center->name,
+                    'user_ids'              => array_values(array_unique(array_merge($cleanLeadUserIds, $cleanAgentOnlyIds))),
+                    'lead_user_ids'         => $cleanLeadUserIds,
+                    'agent_user_ids'        => $cleanAgentOnlyIds,
+                    'custom_group_ids'      => $cleanCustomGroupIds,
+                    'lead_custom_group_ids' => $cleanLeadCustomIds,
+                    'ldap_group_names'      => $cleanLdapNames,
+                    'lead_ldap_group_names' => $cleanLeadLdapNames,
+                    'primary_user_id'       => $primaryUserId,
                 ],
                 ipAddress:   $ipAddress,
                 userAgent:   $userAgent,
@@ -293,6 +410,29 @@ final readonly class ServiceCenterService
                 $this->pdo->rollBack();
             }
             throw $e;
+        }
+    }
+
+    /**
+     * Stellt sicher, dass nur aktive, nicht-schreibgeschützte Staff-Benutzer als SC-Teamleitung eingetragen werden (F-095).
+     *
+     * @param list<int> $leadUserIds
+     */
+    private function validateLeadUserIds(array $leadUserIds): void
+    {
+        foreach ($leadUserIds as $uid) {
+            if ($uid <= 0) {
+                continue;
+            }
+            $user = $this->userRepository->findById($uid);
+            if ($user === null || !$user->isActive || $user->isAnonymized) {
+                throw new ValidationException("Benutzer #{$uid} ist nicht aktiv und kann nicht als Teamleitung zugewiesen werden.");
+            }
+            if (!$user->role->isStaff() || $user->role->isReadOnly()) {
+                throw new ValidationException(
+                    "Benutzer '{$user->fullName()}' besitzt die Rolle '{$user->roleName}' und kann nicht als Teamleitung eines Service-Centers eingetragen werden."
+                );
+            }
         }
     }
 

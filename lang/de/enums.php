@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 /**
- * Zentrale deutsche Übersetzungen für alle 94 Backed Enums in App\Enums\* (F-074).
+ * Zentrale deutsche Übersetzungen für alle 95 Backed Enums in App\Enums\* (F-074).
  */
 return [
     'ai_task' => [
@@ -809,6 +809,16 @@ return [
             'csat_feedback' => 'Zufriedenheit & Service-Feedback (CSAT)',
         ],
     ],
+    'service_center_member_role' => [
+        'label' => [
+            'agent' => 'Bearbeiter',
+            'lead'  => 'Teamleitung',
+        ],
+        'description' => [
+            'agent' => 'Reguläre Bearbeitung von Tickets, Zuarbeiten und zugeordneten Vorgängen im Service-Center.',
+            'lead'  => 'Fachliche Leitung des Service-Centers (Leitungsrechte im Center, SLA-Eskalationen und Teamlead-Freigaben).',
+        ],
+    ],
     'service_health_status' => [
         'label' => [
             'operational' => 'Betriebsbereit',
@@ -1024,6 +1034,7 @@ return [
             'irm_position' => 'IRM-Stelle (Organisatorische Stelle)',
             'custom_group' => 'Berechtigungsgruppe (ServiceAnker)',
             'ldap_group' => 'LDAP-Gruppe',
+            'service_center_lead' => 'Teamleitung des zuständigen Service-Centers',
         ],
     ],
     'workflow_condition_operator' => [

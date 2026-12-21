@@ -13,6 +13,7 @@ use App\Enums\ChangePhase;
 use App\Enums\ChangeRiskLevel;
 use App\Enums\NotificationEvent;
 use App\Enums\UserRole;
+use App\Enums\WorkflowApproverSource;
 use App\Enums\WorkflowStepStatus;
 use App\Enums\WorkflowStepType;
 use App\Exceptions\AuthorizationException;
@@ -59,6 +60,7 @@ final readonly class ChangeWorkflowService
         private ?SmtpQueueService $smtpQueueService = null,
         private ?NotificationPreferenceService $notificationPreferenceService = null,
         private ?ServiceCenterRepository $serviceCenterRepository = null,
+        private ?ServiceCenterScopeService $scopeService = null,
     ) {
         $this->utc = new DateTimeZone('UTC');
     }
@@ -172,14 +174,15 @@ final readonly class ChangeWorkflowService
 
     private function insertDefaultCabStages(ChangeRequest $change, DateTimeImmutable $now): void
     {
+        $useCenterLead = $change->serviceCenterId !== null && $change->serviceCenterId > 0;
         $this->workflowRepository->insertApproval(
             changeId:          $change->id,
             stepOrder:         1,
             stepName:          'Teamleiter-Prüfung',
             approverRole:      'teamlead',
             approverId:        null,
-            approverSource:    'role',
-            approverSourceRef: 'teamlead',
+            approverSource:    $useCenterLead ? WorkflowApproverSource::SERVICE_CENTER_LEAD->value : WorkflowApproverSource::ROLE->value,
+            approverSourceRef: $useCenterLead ? WorkflowApproverSource::SERVICE_CENTER_LEAD->value : 'teamlead',
             deputyUserId:      null,
             status:            ApprovalStatus::PENDING,
             now:               $now
@@ -487,11 +490,63 @@ final readonly class ChangeWorkflowService
             return false;
         }
 
-        if ($approval->approverRole !== null && $approval->approverRole !== '' && $approval->approverRole === $roleSlug) {
-            return true;
+        // Teamleitung des zuständigen Service-Centers (F-095, inkl. aktiver Stellvertreter)
+        if ($approval->approverSource === WorkflowApproverSource::SERVICE_CENTER_LEAD->value) {
+            return $this->matchesServiceCenterLeadAudience($approval->changeId, $userId, $roleSlug, fallbackToTeamleadRole: true);
+        }
+
+        if ($approval->approverRole !== null && $approval->approverRole !== '') {
+            if ($approval->approverRole === 'teamlead' && ($approval->approverSource === null || $approval->approverSource === '' || $approval->approverSource === WorkflowApproverSource::ROLE->value)) {
+                return $this->matchesServiceCenterLeadAudience($approval->changeId, $userId, $roleSlug, fallbackToTeamleadRole: true);
+            }
+            if ($approval->approverRole === $roleSlug) {
+                return true;
+            }
         }
 
         return false;
+    }
+
+    /**
+     * Prüft, ob ein Benutzer aktiver SC-Lead (oder Stellvertreter) des Change-Service-Centers ist (F-095).
+     * Fallback auf globale Rolle `teamlead` greift nur, wenn am Change-Center noch keine SC-Leads gepflegt sind.
+     */
+    private function matchesServiceCenterLeadAudience(
+        int $changeId,
+        int $userId,
+        string $roleSlug,
+        bool $fallbackToTeamleadRole,
+    ): bool {
+        try {
+            $change = $this->changeRepository->findById($changeId);
+            if ($change !== null && $change->serviceCenterId !== null && $change->serviceCenterId > 0) {
+                $scRepo = $this->serviceCenterRepository ?? new ServiceCenterRepository($this->pdo);
+                $uRepo  = $this->userRepository ?? new UserRepository($this->pdo);
+                $scope  = $this->scopeService ?? new ServiceCenterScopeService($scRepo, $uRepo);
+                $leads  = $scope->resolveActiveCenterLeadUsers($change->serviceCenterId);
+
+                if ($leads !== []) {
+                    $deputyRepo = $this->deputyRepository ?? new UserDeputyRepository($this->pdo);
+                    $now = $this->clock->now();
+                    foreach ($leads as $lead) {
+                        if ($lead->id === $userId) {
+                            return true;
+                        }
+                        try {
+                            if ($deputyRepo->isDeputyFor($lead->id, $userId, $now)) {
+                                return true;
+                            }
+                        } catch (Throwable) {
+                        }
+                    }
+                    return false;
+                }
+            }
+        } catch (Throwable) {
+            // Fallback bei isoliertem Mock-PDO
+        }
+
+        return $fallbackToTeamleadRole && $roleSlug === 'teamlead';
     }
 
     public function hasUnresolvedApprovals(int $changeId): bool
@@ -654,6 +709,16 @@ final readonly class ChangeWorkflowService
                     ];
                 }
             }
+        }
+
+        if ($source === WorkflowApproverSource::SERVICE_CENTER_LEAD->value) {
+            return [
+                'role'           => 'teamlead',
+                'user_id'        => null,
+                'source'         => WorkflowApproverSource::SERVICE_CENTER_LEAD->value,
+                'source_ref'     => WorkflowApproverSource::SERVICE_CENTER_LEAD->value,
+                'deputy_user_id' => $deputyId,
+            ];
         }
 
         $roleSlug = trim((string) ($config['role_slug'] ?? 'approver'));

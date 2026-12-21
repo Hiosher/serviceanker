@@ -17,14 +17,15 @@ use App\Enums\BroadcastStatus;
 use App\Enums\ServiceHealthStatus;
 use App\Exceptions\ValidationException;
 use App\Services\CmdbService;
+use App\Services\ServiceCenterScopeService;
 use App\Services\ServiceCenterService;
 use App\Services\StatusPageService;
 use DateTimeImmutable;
 use Throwable;
 
 /**
- * Web-Controller zur Verwaltung von Status-Services, Wartungsfenstern und Broadcast-Bannern (F-009).
- * Zugriff für Administratoren und Teamleads (service_status.manage, service_status.view).
+ * Web-Controller zur Verwaltung von Status-Services, Wartungsfenstern und Broadcast-Bannern (F-009 / F-095).
+ * Zugriff für Administratoren und SC-Teamleads (service_status.manage, service_status.view).
  */
 final readonly class StatusController
 {
@@ -32,25 +33,44 @@ final readonly class StatusController
         private StatusPageService $statusPageService,
         private ServiceCenterService $serviceCenterService,
         private CmdbService $cmdbService,
+        private ?ServiceCenterScopeService $scopeService = null,
     ) {}
 
     public function index(Request $request): void
     {
         $services = $this->statusPageService->getAllServices();
         $broadcasts = $this->statusPageService->getAllBroadcasts();
-        $serviceCenters = $this->serviceCenterService->listAllCenters();
+        $allServiceCenters = $this->serviceCenterService->listAllCenters();
         $cis = $this->cmdbService->getAllCis();
 
-        $canManage = Session::hasPermission('service_status.manage')
-            && !Session::isReadOnlyRevisor();
+        $userId        = (int) Session::get('user_id', 0);
+        $roleSlug      = (string) Session::get('role_slug', 'requester');
+        $isSystemAdmin = ($roleSlug === 'admin');
+        $isRevisor     = Session::isReadOnlyRevisor();
+        $canManage     = Session::hasPermission('service_status.manage') && !$isRevisor;
+
+        $manageableCenterIds = null;
+        if (!$isSystemAdmin && $this->scopeService !== null) {
+            $manageableCenterIds = $this->scopeService->resolveLeadCenterIds($userId, $roleSlug, $isRevisor) ?? [];
+        }
+
+        $selectableServiceCenters = $manageableCenterIds === null
+            ? $allServiceCenters
+            : array_values(array_filter(
+                $allServiceCenters,
+                static fn($sc): bool => in_array($sc->id, $manageableCenterIds, true)
+            ));
 
         View::render('admin/services/index', [
-            'pageTitle'      => Translator::trans('admin.services.page_title'),
-            'services'       => $services,
-            'broadcasts'     => $broadcasts,
-            'serviceCenters' => $serviceCenters,
-            'cis'            => $cis,
-            'canManage'      => $canManage,
+            'pageTitle'           => Translator::trans('admin.services.page_title'),
+            'services'            => $services,
+            'broadcasts'          => $broadcasts,
+            'serviceCenters'      => $selectableServiceCenters,
+            'allServiceCenters'   => $allServiceCenters,
+            'cis'                 => $cis,
+            'canManage'           => $canManage,
+            'isSystemAdmin'       => $isSystemAdmin,
+            'manageableCenterIds' => $manageableCenterIds,
         ]);
     }
 

@@ -63,6 +63,7 @@ final readonly class MacroExecutionService
         private ?SmtpQueueService $smtpQueueService = null,
         private ?ModuleManagementService $moduleService = null,
         private ?ApprovalWorkflowService $approvalWorkflowService = null,
+        private ?ServiceCenterScopeService $scopeService = null,
     ) {}
 
     // =========================================================================
@@ -1092,7 +1093,17 @@ final readonly class MacroExecutionService
 
     private function assertCanManageScope(int $actorUserId, UserRole $actorRole, ?int $serviceCenterId): void
     {
-        if ($actorRole === UserRole::ADMIN) {
+        if ($actorRole->isReadOnly()) {
+            throw new AuthorizationException('Schreibschutz aktiv: Prüfer dürfen keine Aktions-Makros verwalten.');
+        }
+
+        $actorUser     = ($actorUserId > 0) ? $this->userRepository->findById($actorUserId) : null;
+        $isSystemAdmin = $actorUser !== null ? $actorUser->isSystemAdmin() : ($actorRole === UserRole::ADMIN);
+        if ($actorUser !== null && $actorUser->role->isReadOnly()) {
+            throw new AuthorizationException('Schreibschutz aktiv: Prüfer dürfen keine Aktions-Makros verwalten.');
+        }
+
+        if ($isSystemAdmin) {
             if ($serviceCenterId !== null && $this->serviceCenterRepository !== null) {
                 $sc = $this->serviceCenterRepository->findById($serviceCenterId);
                 if ($sc === null) {
@@ -1102,25 +1113,36 @@ final readonly class MacroExecutionService
             return;
         }
 
-        if ($actorRole === UserRole::TEAMLEAD) {
-            if ($serviceCenterId === null) {
-                throw new AuthorizationException(
-                    'Teamleads dürfen Aktions-Makros nur für ihre zugewiesenen Service-Center verwalten (globale Makros sind Administratoren vorbehalten).'
-                );
+        // F-095: Nicht-Admin benötigt RBAC-Berechtigung (bzw. Teamlead-Rolle in isolierten Tests) UND SC-Lead-Mandat
+        $hasPermission = $actorRole === UserRole::TEAMLEAD;
+        if ($actorUser !== null) {
+            $perms = $this->userRepository->findPermissionSlugsByRoleId($actorUser->roleId);
+            if ($perms !== []) {
+                $hasPermission = in_array('macro.manage', $perms, true);
             }
-            if ($this->serviceCenterRepository !== null) {
-                $sc = $this->serviceCenterRepository->findById($serviceCenterId);
-                if ($sc === null) {
-                    throw new ValidationException('Das ausgewählte Service-Center existiert nicht.');
-                }
-                if (!$this->serviceCenterRepository->isUserAssignedToCenter($serviceCenterId, $actorUserId)) {
-                    throw new AuthorizationException('Du kannst nur Aktions-Makros für dein eigenes Service-Center verwalten.');
-                }
-            }
-            return;
+        }
+        if (!$hasPermission) {
+            throw new AuthorizationException('Du besitzt keine Berechtigung zum Verwalten von Aktions-Makros.');
         }
 
-        throw new AuthorizationException('Du besitzt keine Berechtigung zum Verwalten von Aktions-Makros.');
+        if ($serviceCenterId === null) {
+            throw new AuthorizationException(
+                'Teamleads dürfen Aktions-Makros nur für Service-Center mit Teamleitungs-Mandat verwalten (globale Makros sind Administratoren vorbehalten).'
+            );
+        }
+
+        if ($this->serviceCenterRepository !== null) {
+            $sc = $this->serviceCenterRepository->findById($serviceCenterId);
+            if ($sc === null) {
+                throw new ValidationException('Das ausgewählte Service-Center existiert nicht.');
+            }
+            $isLead = $this->scopeService !== null
+                ? $this->scopeService->canLeadCenter($actorUserId, $actorUser?->roleSlug ?? $actorRole->value, $serviceCenterId)
+                : $this->serviceCenterRepository->isUserLeadOfCenter($serviceCenterId, $actorUserId);
+            if (!$isLead) {
+                throw new AuthorizationException('Du kannst Aktions-Makros nur für Service-Center verwalten, in denen du als Teamleitung eingetragen bist.');
+            }
+        }
     }
 
     /**

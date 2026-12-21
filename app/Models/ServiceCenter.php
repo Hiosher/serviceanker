@@ -29,6 +29,7 @@ final readonly class ServiceCenter
         public ?int $decommissionedByUserId = null,
         public ?string $decommissionReason = null,
         public bool $aiEnabled = true,
+        public int $leadCount = 0,
     ) {}
 
     public function isDecommissioned(): bool

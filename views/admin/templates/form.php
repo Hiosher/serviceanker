@@ -597,6 +597,7 @@ $initialSubtasksJson = (string) json_encode($item?->subtaskTemplates ?? [], JSON
                         <option value="irm_position"><?= _e('admin_templates.templates.form.approver_source_irm_position') ?></option>
                         <option value="custom_group"><?= _e('admin_templates.templates.form.approver_source_custom_group') ?></option>
                         <option value="ldap_group"><?= _e('admin_templates.templates.form.approver_source_ldap_group') ?></option>
+                        <option value="service_center_lead"><?= _e('admin_templates.templates.form.approver_source_service_center_lead') ?></option>
                     </select>
                 </div>
                 <div class="step-role-config form-group mb-0">

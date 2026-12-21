@@ -15,7 +15,9 @@ use App\Exceptions\AuthorizationException;
 use App\Exceptions\ConflictException;
 use App\Exceptions\NotFoundException;
 use App\Exceptions\ValidationException;
+use App\Services\ServiceCenterScopeService;
 use App\Services\TicketAiAssistantService;
+use App\Repositories\TicketRepository;
 use Throwable;
 
 /**
@@ -26,6 +28,8 @@ final readonly class TicketAiApiController
 {
     public function __construct(
         private TicketAiAssistantService $aiAssistantService,
+        private ?ServiceCenterScopeService $scopeService = null,
+        private ?TicketRepository $ticketRepository = null,
     ) {}
 
     /**
@@ -129,10 +133,19 @@ final readonly class TicketAiApiController
         $priority = !empty($priorityRaw) ? Priority::tryFrom((string) $priorityRaw) : null;
 
         if ($priority !== null) {
-            $baseRole = (string) Session::get('base_role', Session::get('role_slug', 'requester'));
-            if ($baseRole !== 'admin' && !Session::hasPermission('sla.override')) {
-                Response::jsonError(Translator::trans('tickets.messages.ai_triage_no_permission'), 403);
-                return;
+            $roleSlug = (string) Session::get('role_slug', 'requester');
+            if ($roleSlug !== 'admin') {
+                if (Session::isReadOnlyRevisor() || !Session::hasPermission('sla.override')) {
+                    Response::jsonError(Translator::trans('tickets.messages.ai_triage_no_permission'), 403);
+                    return;
+                }
+                if ($this->scopeService !== null && $this->ticketRepository !== null) {
+                    $ticketForScope = $this->ticketRepository->findById($ticketId);
+                    if ($ticketForScope !== null && !$this->scopeService->canLeadCenter($actorUserId, $roleSlug, $ticketForScope->serviceCenterId, false)) {
+                        Response::jsonError(Translator::trans('tickets.messages.ai_triage_no_permission'), 403);
+                        return;
+                    }
+                }
             }
         }
 

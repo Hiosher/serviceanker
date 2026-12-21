@@ -127,6 +127,20 @@ foreach ($roles as $r) {
                                     <span class="badge <?= $u->role === \App\Enums\UserRole::REVISOR ? 'badge-revisor' : 'badge-primary' ?>">
                                         <?= e($userRoleDisplay) ?>
                                     </span>
+                                    <?php
+                                    $scMemberships = ($userCenterMemberships ?? [])[$u->id] ?? [];
+                                    if ($scMemberships !== []):
+                                    ?>
+                                        <div class="adm-usr-sc-badges">
+                                            <?php foreach ($scMemberships as $m): ?>
+                                                <?php $isLeadMembership = ($m['member_role'] ?? 'agent') === 'lead'; ?>
+                                                <span class="badge <?= $isLeadMembership ? 'badge-info' : 'badge-neutral' ?>"
+                                                      title="<?= e((string) $m['center_name']) ?> – <?= e($isLeadMembership ? \App\Enums\ServiceCenterMemberRole::LEAD->label() : \App\Enums\ServiceCenterMemberRole::AGENT->label()) ?>">
+                                                    <?php if ($isLeadMembership): ?><?= svg_icon('shield') ?> <?php endif; ?><?= e((string) ($m['code_prefix'] !== '' ? $m['code_prefix'] : $m['center_name'])) ?>
+                                                </span>
+                                            <?php endforeach; ?>
+                                        </div>
+                                    <?php endif; ?>
                                 </td>
                                 <td>
                                     <?php if ($u->isManagedExternally()): ?>

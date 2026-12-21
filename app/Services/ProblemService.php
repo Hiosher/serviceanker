@@ -46,6 +46,8 @@ class ProblemService
     private ?TicketRepository $ticketRepository;
     private ?CmdbRepository $cmdbRepository;
     private ?CmdbService $cmdbService;
+    private ?ServiceCenterScopeService $scopeService;
+    private ?\App\Repositories\UserRepository $userRepository;
     private ClockInterface $clock;
     private DateTimeZone $utc;
 
@@ -58,6 +60,8 @@ class ProblemService
         ?CmdbRepository $cmdbRepository = null,
         ?CmdbService $cmdbService = null,
         ?ClockInterface $clock = null,
+        ?ServiceCenterScopeService $scopeService = null,
+        ?\App\Repositories\UserRepository $userRepository = null,
     ) {
         $resolvedPdo = $pdo;
         if ($resolvedPdo === null) {
@@ -74,6 +78,8 @@ class ProblemService
         $this->ticketRepository     = $ticketRepository ?? new TicketRepository($this->pdo);
         $this->cmdbRepository       = $cmdbRepository ?? new CmdbRepository($this->pdo);
         $this->cmdbService          = $cmdbService;
+        $this->scopeService         = $scopeService;
+        $this->userRepository       = $userRepository;
         $this->clock                 = $clock ?? new SystemClock();
         $this->utc                   = new DateTimeZone('UTC');
     }
@@ -275,6 +281,10 @@ class ProblemService
             return $problem;
         }
 
+        if (in_array($newStatus, [ProblemStatus::RESOLVED, ProblemStatus::CLOSED], true)) {
+            $this->assertCanLeadProblemCenter($actorUserId, $problem->serviceCenterId);
+        }
+
         $now = $this->clock->now()->setTimezone($this->utc);
         $fields = ['status' => $newStatus->value];
 
@@ -416,6 +426,8 @@ class ProblemService
             throw new NotFoundException("Problem-Ticket #{$dto->problemId} nicht gefunden.");
         }
 
+        $this->assertCanLeadProblemCenter($dto->actorUserId, $problem->serviceCenterId);
+
         $resolution = trim($dto->resolution);
         if ($resolution === '' || strlen($resolution) < 5) {
             throw new ValidationException('Bitte dokumentiere die endgültige Lösung (mindestens 5 Zeichen).', ['resolution' => 'Lösung zu kurz']);
@@ -509,6 +521,30 @@ class ProblemService
         ?string $ua = null
     ): Problem {
         return $this->changeStatus($problemId, ProblemStatus::CLOSED, $actorUserId, $comment, $ip, $ua);
+    }
+
+    /**
+     * Erzwingt das SC-Lead-Mandat für das Auflösen/Schließen von Problem-Tickets (`problem.close`, F-095).
+     */
+    private function assertCanLeadProblemCenter(int $actorUserId, int $serviceCenterId): void
+    {
+        if ($this->scopeService === null) {
+            return;
+        }
+        $uRepo = $this->userRepository ?? new \App\Repositories\UserRepository($this->pdo);
+        $actor = $actorUserId > 0 ? $uRepo->findById($actorUserId) : null;
+        if ($actor === null || !$actor->isActive || $actor->isAnonymized) {
+            throw new \App\Exceptions\AuthorizationException('Zugriff verweigert: Kein aktives Benutzerkonto für diese Problem-Aktion.');
+        }
+        $perms = $actor->isSystemAdmin() ? [] : $uRepo->findPermissionSlugsByRoleId($actor->roleId);
+        $this->scopeService->assertCanLeadCenter(
+            userId:             $actor->id,
+            roleSlug:           $actor->roleSlug,
+            serviceCenterId:    $serviceCenterId,
+            requiredPermission: 'problem.close',
+            permissions:        $perms,
+            isReadOnlyRevisor:  $actor->role->isReadOnly(),
+        );
     }
 
     // =========================================================================

@@ -84,6 +84,7 @@ final readonly class TicketController
         private ?\App\Repositories\IrmRepository $irmRepository = null,
         private ?\App\Repositories\LdapGroupMappingRepository $ldapGroupMappingRepository = null,
         private ?\App\Repositories\AuditLogRepository $auditLogRepository = null,
+        private ?\App\Services\ServiceCenterScopeService $scopeService = null,
     ) {}
 
     public function index(Request $request): void
@@ -969,6 +970,14 @@ final readonly class TicketController
             }
         }
 
+        $currentRoleSlug = (string) Session::get('role_slug', $role->value);
+        $canLeadTicketCenter = ($currentRoleSlug === 'admin')
+            || (
+                !Session::isReadOnlyRevisor()
+                && $this->scopeService !== null
+                && $this->scopeService->canLeadCenter($userId, $currentRoleSlug, $ticket->serviceCenterId, false)
+            );
+
         View::render('tickets/show', [
             'pageTitle'                  => $details['ticket']->ticketNumber . ' – ' . $details['ticket']->title,
             'ticket'                     => $details['ticket'],
@@ -1013,6 +1022,7 @@ final readonly class TicketController
             'canCollaborate'             => $canCollaborate,
             'canRequestApproval'         => $canRequestApproval,
             'isConfidentialCenter'       => $isConfidentialCenter,
+            'canLeadTicketCenter'        => $canLeadTicketCenter,
             'allActiveUsers'             => $allActiveUsers,
             'activeCustomGroups'         => $activeCustomGroups,
             'activeOrgPositions'         => $activeOrgPositions,

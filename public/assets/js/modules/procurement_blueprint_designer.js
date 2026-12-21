@@ -1744,7 +1744,7 @@ export function initProcurementBlueprintDesigner() {
             );
         }
         let html = '<select class="form-control form-control-sm gate-aval" data-sidx="' + sIdx + '" data-gidx="' + gIdx + '">';
-        if (aType === 'service_center') {
+        if (aType === 'service_center' || aType === 'service_center_lead') {
             html +=
                 '<option value="selected" ' +
                 (String(curVal) === 'selected' || !curVal ? 'selected' : '') +
@@ -2601,6 +2601,11 @@ export function initProcurementBlueprintDesigner() {
                         (g.assignee_type === 'service_center' ? 'selected' : '') +
                         '>' +
                         esc(t('blueprint_designer.atype_service_center', {}, 'Service-Center')) +
+                        '</option>' +
+                        '<option value="service_center_lead" ' +
+                        (g.assignee_type === 'service_center_lead' ? 'selected' : '') +
+                        '>' +
+                        esc(t('blueprint_designer.atype_service_center_lead', {}, 'Teamleitung (Service-Center)')) +
                         '</option>' +
                         '<option value="position" ' +
                         (g.assignee_type === 'position' ? 'selected' : '') +

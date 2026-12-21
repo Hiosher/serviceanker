@@ -1661,7 +1661,8 @@ if ($catalogItem !== null) {
                         <dd class="text-mono"><?= e(format_datetime($ticket->updatedAt, true)) ?></dd>
                     </dl>
 
-                    <?php if (!$isReadOnly && $hasStaffCenterAccess && \App\Core\Session::hasPermission('sla.override') && !empty($impacts) && !empty($urgencies)): ?>
+                    <?php $canLeadThisCenter = isset($canLeadTicketCenter) ? (bool) $canLeadTicketCenter : true; ?>
+                    <?php if (!$isReadOnly && $hasStaffCenterAccess && $canLeadThisCenter && \App\Core\Session::hasPermission('sla.override') && !empty($impacts) && !empty($urgencies)): ?>
                         <hr style="border:0;border-top:1px solid var(--border-color);margin:1rem 0;">
                         <form method="post" action="/tickets/<?= e($ticket->id) ?>/priority" class="form-stack">
                             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
@@ -1796,7 +1797,7 @@ if ($catalogItem !== null) {
                                     <p class="text-muted" style="font-size:0.82rem;margin:0 0 0.6rem 0;">
                                         <?= _e('tickets.show.major_empty') ?>
                                     </p>
-                                    <?php if ($canWorkTicket && \App\Core\Session::hasPermission('major_incident.declare')): ?>
+                                    <?php if ($canWorkTicket && ($canLeadTicketCenter ?? true) && \App\Core\Session::hasPermission('major_incident.declare')): ?>
                                         <button type="button" class="btn btn-danger btn-xs btn-block" data-toggle-target="declare-major-form" style="display:flex;align-items:center;justify-content:center;gap:0.3rem;">
                                             <?= svg_icon('zap') ?> <?= _e('tickets.show.major_declare_toggle_btn') ?>
                                         </button>
@@ -2338,6 +2339,7 @@ if ($catalogItem !== null) {
                                         <option value="irm_position"><?= e(WorkflowApproverSource::IRM_POSITION->label()) ?></option>
                                         <option value="custom_group"><?= e(WorkflowApproverSource::CUSTOM_GROUP->label()) ?></option>
                                         <option value="ldap_group"><?= e(WorkflowApproverSource::LDAP_GROUP->label()) ?></option>
+                                        <option value="service_center_lead"><?= e(WorkflowApproverSource::SERVICE_CENTER_LEAD->label()) ?></option>
                                     </select>
                                 </div>
                             </div>

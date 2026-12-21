@@ -124,6 +124,10 @@ $resolveAssigneeLabel = static function (\App\Models\AppProcurementGateInstance 
         $scName = $serviceCenterMap[(int) $val] ?? null;
         return __('procurement.common.service_center_prefix', ['name' => $scName ?? ('#' . $val)]);
     }
+    if ($type === 'service_center_lead') {
+        $scName = $serviceCenterMap[(int) $val] ?? null;
+        return __('procurement.common.service_center_lead_prefix', ['name' => $scName ?? ('#' . $val)]);
+    }
     if ($type === 'position') {
         $posName = $positionMap[(int) $val] ?? null;
         return __('procurement.common.position_prefix', ['name' => $posName ?? ('#' . $val)]);
@@ -676,6 +680,7 @@ foreach ($clarifications as $clarCheck) {
                         || ($gate->assigneeType === 'requester' && ((int) $gate->assigneeValue === ($currentUserId ?? 0) || $isRequesterForGate))
                         || ($gate->assigneeType === 'role' && $gate->assigneeValue === ($roleSlug ?? ''))
                         || ($gate->assigneeType === 'service_center' && in_array((int) $gate->assigneeValue, $userServiceCenterIds ?? [], true))
+                        || ($gate->assigneeType === 'service_center_lead' && in_array((int) $gate->assigneeValue, $userLeadServiceCenterIds ?? [], true))
                         || ($gate->assigneeType === 'position' && in_array((int) $gate->assigneeValue, $userPositionIds ?? [], true));
                 }
                 $isOverrideForGate   = !$isAssignedToGate && !empty(($gateOverrideMap ?? [])[$gate->id]);
@@ -2021,6 +2026,7 @@ $emailTotalCount     = count($emailsList);
                         <select name="assignee_type" id="adhoc_assignee_type" class="form-control form-control-sm" data-requester-id="<?= e((string) $procurement->requesterUserId) ?>">
                             <option value="role"><?= _e('procurement.show.modal_assignee_type_role') ?></option>
                             <option value="service_center"><?= _e('procurement.show.modal_assignee_type_sc') ?></option>
+                            <option value="service_center_lead"><?= _e('procurement.show.modal_assignee_type_sc_lead') ?></option>
                             <?php if ($positions !== []): ?>
                                 <option value="position"><?= _e('procurement.show.modal_assignee_type_position') ?></option>
                             <?php endif; ?>
@@ -2111,6 +2117,7 @@ $emailTotalCount     = count($emailsList);
                         <select name="assignee_type" id="reassign_assignee_type" class="form-control form-control-sm" data-requester-id="<?= e((string) $procurement->requesterUserId) ?>">
                             <option value="role"><?= _e('procurement.show.modal_assignee_type_role') ?></option>
                             <option value="service_center"><?= _e('procurement.show.modal_assignee_type_sc') ?></option>
+                            <option value="service_center_lead"><?= _e('procurement.show.modal_assignee_type_sc_lead') ?></option>
                             <?php if ($positions !== []): ?>
                                 <option value="position"><?= _e('procurement.show.modal_assignee_type_position') ?></option>
                             <?php endif; ?>

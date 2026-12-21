@@ -8704,6 +8704,23 @@ details.broadcast-accordion-item[open] summary .accordion-chevron {
     flex: 1 1 auto;
 }
 
+.adm-sc-group-role-select {
+    width: auto;
+    min-width: 7.5rem;
+    flex-shrink: 0;
+}
+
+.adm-sc-leads-cell {
+    min-width: 11rem;
+}
+
+.adm-usr-sc-badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+    margin-top: 0.3rem;
+}
+
 .adm-sc-ldap-add-bar {
     display: flex;
     align-items: center;

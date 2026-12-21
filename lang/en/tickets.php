@@ -773,6 +773,7 @@ return [
             'supervisor_self_conflict'  => 'Four-eyes principle: The resolved supervisor is identical to the requester or requesting agent.',
             'invalid_position'          => 'The selected IRM position does not exist or is inactive.',
             'invalid_group'             => 'The selected permission group does not exist or is inactive.',
+            'no_center_lead'            => 'No active team lead is currently assigned to this ticket\'s leading Service Center.',
             'quorum_exceeds_members'    => 'The selected quorum ({required}) exceeds the number of eligible voters ({eligible}).',
             'unsupported_source'        => 'The selected approver source is not supported.',
             'confidential_ack_required' => 'Explicit confirmation of confidential ticket disclosure is required for this Service Center.',

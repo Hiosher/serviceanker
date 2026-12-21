@@ -10,12 +10,14 @@ use App\DTOs\SaveTicketTemplateDto;
 use App\Enums\CustomFieldType;
 use App\Enums\Priority;
 use App\Enums\TicketType;
+use App\Exceptions\AuthorizationException;
 use App\Exceptions\ConflictException;
 use App\Exceptions\NotFoundException;
 use App\Exceptions\ValidationException;
 use App\Models\ServiceCatalogItem;
 use App\Repositories\AuditLogRepository;
 use App\Repositories\ServiceCatalogRepository;
+use App\Repositories\UserRepository;
 use DateTimeImmutable;
 use DateTimeZone;
 use PDO;
@@ -37,6 +39,8 @@ final readonly class TemplateManagementService
         private ServiceCatalogRepository $repository,
         private AuditLogRepository $auditLogRepository,
         private ClockInterface $clock,
+        private ?ServiceCenterScopeService $scopeService = null,
+        private ?UserRepository $userRepository = null,
     ) {
         $this->utc = new DateTimeZone('UTC');
     }
@@ -100,6 +104,8 @@ final readonly class TemplateManagementService
         ?string $ipAddress = null,
         ?string $userAgent = null
     ): ServiceCatalogItem {
+        $this->assertActorCanManageTemplateCenter($actorUserId, $dto->defaultServiceCenterId);
+
         $normalizedSlug = trim($dto->slug) !== '' ? trim($dto->slug) : $this->normalizeSlug('', $dto->name);
         $this->validateDto($dto, $normalizedSlug);
 
@@ -220,6 +226,10 @@ final readonly class TemplateManagementService
         ?string $userAgent = null
     ): ServiceCatalogItem {
         $existing = $this->getTemplateById($id);
+        $this->assertActorCanManageTemplateCenter($actorUserId, $existing->defaultServiceCenterId);
+        if ($dto->defaultServiceCenterId !== $existing->defaultServiceCenterId) {
+            $this->assertActorCanManageTemplateCenter($actorUserId, $dto->defaultServiceCenterId);
+        }
 
         $normalizedSlug = trim($dto->slug) !== '' ? trim($dto->slug) : $this->normalizeSlug('', $dto->name);
         $this->validateDto($dto, $normalizedSlug);
@@ -304,6 +314,7 @@ final readonly class TemplateManagementService
         ?string $userAgent = null
     ): ServiceCatalogItem {
         $existing = $this->getTemplateById($id);
+        $this->assertActorCanManageTemplateCenter($actorUserId, $existing->defaultServiceCenterId);
         $newActiveState = !$existing->isActive;
         $now = $this->clock->now()->setTimezone($this->utc);
 
@@ -376,6 +387,7 @@ final readonly class TemplateManagementService
         ?string $userAgent = null
     ): void {
         $existing = $this->getTemplateById($id);
+        $this->assertActorCanManageTemplateCenter($actorUserId, $existing->defaultServiceCenterId);
 
         if ($this->repository->hasReferencedTickets($id)) {
             throw new ConflictException(
@@ -526,5 +538,29 @@ final readonly class TemplateManagementService
             'subtask_templates'            => $item->subtaskTemplates,
             'is_sla_enabled'               => $item->isSlaEnabled,
         ];
+    }
+
+    /**
+     * Erzwingt das SC-Lead-Mandat für Vorlagenverwaltung (`template.manage`, F-095).
+     */
+    private function assertActorCanManageTemplateCenter(int $actorUserId, ?int $serviceCenterId): void
+    {
+        if ($this->scopeService === null) {
+            return;
+        }
+        $uRepo = $this->userRepository ?? new UserRepository($this->pdo);
+        $actor = $actorUserId > 0 ? $uRepo->findById($actorUserId) : null;
+        if ($actor === null || !$actor->isActive || $actor->isAnonymized) {
+            throw new AuthorizationException('Zugriff verweigert: Kein aktives Benutzerkonto für die Vorlagenverwaltung.');
+        }
+        $perms = $actor->isSystemAdmin() ? [] : $uRepo->findPermissionSlugsByRoleId($actor->roleId);
+        $this->scopeService->assertCanLeadCenter(
+            userId:             $actor->id,
+            roleSlug:           $actor->roleSlug,
+            serviceCenterId:    $serviceCenterId,
+            requiredPermission: 'template.manage',
+            permissions:        $perms,
+            isReadOnlyRevisor:  $actor->role->isReadOnly(),
+        );
     }
 }

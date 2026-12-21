@@ -10,6 +10,7 @@ final readonly class ProcurementAccessContextDto
      * @param list<int> $effectiveUserIds
      * @param list<int> $serviceCenterIds
      * @param list<int> $positionIds
+     * @param list<int> $leadServiceCenterIds
      */
     public function __construct(
         public int $userId,
@@ -24,5 +25,6 @@ final readonly class ProcurementAccessContextDto
         public bool $hasGlobalGateDecidePermission = false,
         public bool $hasServiceCenterViewAll = false,
         public bool $hasApprovalOverridePermission = false,
+        public array $leadServiceCenterIds = [],
     ) {}
 }

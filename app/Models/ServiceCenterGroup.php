@@ -3,10 +3,11 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Enums\ServiceCenterMemberRole;
 use DateTimeImmutable;
 
 /**
- * Repräsentiert eine zugewiesene Gruppe (benutzerdefiniert oder LDAP) als Bearbeiter eines Service-Centers.
+ * Repräsentiert eine zugewiesene Gruppe (benutzerdefiniert oder LDAP) als Bearbeiter oder Teamleitung eines Service-Centers (F-002 / F-095).
  */
 final readonly class ServiceCenterGroup
 {
@@ -20,6 +21,7 @@ final readonly class ServiceCenterGroup
         public ?string $ldapGroupDn = null,
         public ?DateTimeImmutable $assignedAt = null,
         public int $memberCount = 0,
+        public ServiceCenterMemberRole $memberRole = ServiceCenterMemberRole::AGENT,
     ) {}
 
     public function displayName(): string

@@ -54,6 +54,7 @@ final readonly class MailMonitorService
         private UserRepository $userRepository,
         private ?ServiceCenterRepository $serviceCenterRepository = null,
         private ?ModuleManagementService $moduleService = null,
+        private ?ServiceCenterScopeService $scopeService = null,
     ) {}
 
     /**
@@ -355,12 +356,14 @@ final readonly class MailMonitorService
 
         if ($serviceCenterId !== null) {
             $this->checkCenterScope($serviceCenterId, $actingUserId, $userRole);
-        } elseif ($userRole === 'teamlead' && $this->serviceCenterRepository !== null) {
-            $centers = $this->serviceCenterRepository->findCentersForUser($actingUserId);
-            if ($centers === []) {
-                throw new ValidationException('Zugriff verweigert: Dir ist kein Service-Center für den Stapel-Retry zugeordnet.');
+        } elseif ($userRole === 'teamlead' && ($this->scopeService !== null || $this->serviceCenterRepository !== null)) {
+            $leadCenters = $this->scopeService !== null
+                ? $this->scopeService->resolveLeadCenters($actingUserId, $userRole, false)
+                : $this->serviceCenterRepository->findLeadCentersForUser($actingUserId);
+            if ($leadCenters === []) {
+                throw new ValidationException('Zugriff verweigert: Dir ist kein Service-Center als Teamleitung für den Stapel-Retry zugeordnet.');
             }
-            $serviceCenterId = $centers[0]->id;
+            $serviceCenterId = $leadCenters[0]->id;
         } elseif ($userRole !== 'admin' && $userRole !== null && !\App\Core\Session::hasPermission('service_center.view_all')) {
             throw new ValidationException('Zugriff verweigert: Ein globaler Stapel-Retry ohne Service-Center-Filter ist nur für Administratoren zulässig.');
         }
@@ -605,9 +608,12 @@ final readonly class MailMonitorService
                     'Zugriff verweigert: Systemweite E-Mails ohne Service-Center-Zuordnung können nur durch Administratoren bearbeitet werden.'
                 );
             }
-            if ($this->serviceCenterRepository !== null && !$this->serviceCenterRepository->isUserAssignedToCenter($serviceCenterId, $actingUserId)) {
+            $isLead = $this->scopeService !== null
+                ? $this->scopeService->canLeadCenter($actingUserId, $userRole, $serviceCenterId, false)
+                : ($this->serviceCenterRepository !== null && $this->serviceCenterRepository->isUserLeadOfCenter($serviceCenterId, $actingUserId));
+            if (($this->scopeService !== null || $this->serviceCenterRepository !== null) && !$isLead) {
                 throw new ValidationException(
-                    "Zugriff verweigert: Du bist als Teamlead nicht für das Service-Center (ID {$serviceCenterId}) autorisiert."
+                    "Zugriff verweigert: Du bist nicht als Teamleitung für das Service-Center (ID {$serviceCenterId}) autorisiert."
                 );
             }
             return;

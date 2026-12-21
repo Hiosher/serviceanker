@@ -21,19 +21,20 @@ foreach ($responders as $respItem) {
         break;
     }
 }
+$canLeadIncident = isset($canLeadIncidentCenter) ? (bool) $canLeadIncidentCenter : true;
 $isCommander = !$isReadOnlyRevisor && (
-    \App\Core\Session::hasPermission('major_incident.manage')
-    || (string) \App\Core\Session::get('role_slug', '') === 'admin'
+    (string) \App\Core\Session::get('role_slug', '') === 'admin'
+    || ($canLeadIncident && \App\Core\Session::hasPermission('major_incident.manage'))
 );
 $canContribute = !$isReadOnlyRevisor && (
     \App\Core\Session::hasPermission('major_incident.contribute')
-    || \App\Core\Session::hasPermission('major_incident.manage')
+    || $isCommander
     || $isAssignedResponder
     || (string) \App\Core\Session::get('role_slug', '') === 'admin'
 );
 $canBroadcast = !$isReadOnlyRevisor && (
-    \App\Core\Session::hasPermission('major_incident.broadcast')
-    || $isCommander
+    $isCommander
+    || ($canLeadIncident && \App\Core\Session::hasPermission('major_incident.broadcast'))
 );
 $isConfidentialCenter = !empty($isConfidentialCenter);
 $directStatuses = array_values(array_filter(

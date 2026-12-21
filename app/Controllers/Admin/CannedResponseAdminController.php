@@ -26,6 +26,7 @@ final readonly class CannedResponseAdminController
     public function __construct(
         private CannedResponseService $cannedResponseService,
         private ?ServiceCenterRepository $serviceCenterRepository = null,
+        private ?\App\Services\ServiceCenterScopeService $scopeService = null,
     ) {}
 
     public function index(Request $request): void
@@ -52,13 +53,18 @@ final readonly class CannedResponseAdminController
             : [];
 
         $currentUserId = (int) Session::get('user_id', 0);
-        $isSystemAdmin = Session::get('role_slug') === 'admin';
+        $currentRoleSlug = (string) Session::get('role_slug', 'requester');
+        $isSystemAdmin = ($currentRoleSlug === 'admin');
         $manageableCenterIds = null;
-        if (!$isSystemAdmin && $this->serviceCenterRepository !== null && $currentUserId > 0) {
-            $manageableCenterIds = [];
-            foreach ($serviceCenters as $sc) {
-                if ($this->serviceCenterRepository->isUserAssignedToCenter($sc->id, $currentUserId)) {
-                    $manageableCenterIds[] = $sc->id;
+        if (!$isSystemAdmin && $currentUserId > 0) {
+            if ($this->scopeService !== null) {
+                $manageableCenterIds = $this->scopeService->resolveLeadCenterIds($currentUserId, $currentRoleSlug, Session::isReadOnlyRevisor()) ?? [];
+            } elseif ($this->serviceCenterRepository !== null) {
+                $manageableCenterIds = [];
+                foreach ($serviceCenters as $sc) {
+                    if ($this->serviceCenterRepository->isUserLeadOfCenter($sc->id, $currentUserId)) {
+                        $manageableCenterIds[] = $sc->id;
+                    }
                 }
             }
         }

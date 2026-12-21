@@ -29,11 +29,13 @@ use App\Models\ServiceIncidentBroadcast;
 use App\Models\SlaPause;
 use App\Models\SlaProfile;
 use App\Models\Ticket;
+use App\Repositories\MailCenterProfileRepository;
 use App\Repositories\SlaRepository;
 use App\Repositories\StatusPageRepository;
 use App\Repositories\TicketRepository;
 use App\Repositories\UserRepository;
 use App\Services\NotificationPreferenceService;
+use App\Services\ServiceCenterScopeService;
 use DateTimeImmutable;
 use DateTimeZone;
 use PDO;
@@ -66,6 +68,8 @@ final readonly class SlaCalculatorService
         private ?NotificationPreferenceService $notificationPreferenceService = null,
         private ?EmailTemplateService $emailTemplateService = null,
         private ?LocaleService $localeService = null,
+        private ?ServiceCenterScopeService $scopeService = null,
+        private ?MailCenterProfileRepository $mailCenterProfileRepository = null,
     ) {
         $this->utc = new DateTimeZone('UTC');
     }
@@ -1082,72 +1086,168 @@ final readonly class SlaCalculatorService
             return;
         }
 
-        $eventName       = $isBreach ? 'sla.breached' : 'sla.warning';
-        $recipientEmail  = 'teamlead@serviceanker.local';
-        $recipientLocale = $this->resolveInstanceDefaultLocale();
-        $recipientName   = Translator::trans('emails.runtime.sla_teamlead_fallback_name', [], $recipientLocale);
+        $eventName     = $isBreach ? 'sla.breached' : 'sla.warning';
+        $defaultLocale = $this->resolveInstanceDefaultLocale();
 
+        /** @var array<string, array{email: string, name: string, locale: string, userId: ?int, isLead: bool}> $recipients */
+        $recipients = [];
+
+        // 1. Zugewiesener Bearbeiter (falls vorhanden & aktiv)
         if ($ticket->assignedAgentId !== null && $this->userRepository !== null) {
             $agent = $this->userRepository->findById($ticket->assignedAgentId);
-            if ($agent !== null && $agent->isActive) {
-                if ($this->notificationPreferenceService !== null
-                    && !$this->notificationPreferenceService->shouldSendEmail($agent->id, $eventName)) {
-                    return;
+            if ($agent !== null && $agent->isActive && !$agent->isAnonymized) {
+                $allowed = $this->notificationPreferenceService === null
+                    || $this->notificationPreferenceService->shouldSendEmail($agent->id, $eventName);
+                if ($allowed && filter_var($agent->email, FILTER_VALIDATE_EMAIL)) {
+                    $key = strtolower(trim($agent->email));
+                    $recipients[$key] = [
+                        'email'  => $agent->email,
+                        'name'   => $agent->fullName(),
+                        'locale' => $this->resolveRecipientLocale($agent->locale, $defaultLocale),
+                        'userId' => $agent->id,
+                        'isLead' => false,
+                    ];
                 }
-                $recipientEmail  = $agent->email;
-                $recipientName   = $agent->fullName();
-                $recipientLocale = $this->resolveRecipientLocale($agent->locale, $recipientLocale);
+            }
+        }
+
+        // 2. Aktive SC-Teamleads des Ticket-Service-Centers (F-095):
+        //    - bei unzugewiesenem Ticket für Vorwarnung & Bruch
+        //    - bei eingetretenem SLA-Bruch zusätzlich als Eskalationskopie (dedupliziert)
+        $notifiedLeadUserIds = [];
+        if ($this->scopeService !== null && ($ticket->assignedAgentId === null || $isBreach)) {
+            $leadUsers = $this->scopeService->resolveActiveCenterLeadUsers($ticket->serviceCenterId);
+            foreach ($leadUsers as $lead) {
+                if (!filter_var($lead->email, FILTER_VALIDATE_EMAIL)) {
+                    continue;
+                }
+                $key = strtolower(trim($lead->email));
+                if (isset($recipients[$key])) {
+                    $notifiedLeadUserIds[] = $lead->id;
+                    continue;
+                }
+                $allowed = $this->notificationPreferenceService === null
+                    || $this->notificationPreferenceService->shouldSendEmail($lead->id, $eventName);
+                if (!$allowed) {
+                    continue;
+                }
+                $recipients[$key] = [
+                    'email'  => $lead->email,
+                    'name'   => $lead->fullName(),
+                    'locale' => $this->resolveRecipientLocale($lead->locale, $defaultLocale),
+                    'userId' => $lead->id,
+                    'isLead' => true,
+                ];
+                $notifiedLeadUserIds[] = $lead->id;
+            }
+        }
+
+        // 3. Fallback ohne Dummy-Adresse: Verteiler-E-Mail aus MailCenterProfile, falls unzugewiesen & keine aktiven SC-Leads
+        if ($recipients === [] && $ticket->assignedAgentId === null) {
+            $fallbackEmail = null;
+            if ($this->mailCenterProfileRepository !== null && $ticket->serviceCenterId > 0) {
+                try {
+                    $profile = $this->mailCenterProfileRepository->findByServiceCenterId($ticket->serviceCenterId);
+                    if ($profile !== null && $profile->transferNotificationEmail !== null && filter_var($profile->transferNotificationEmail, FILTER_VALIDATE_EMAIL)) {
+                        $fallbackEmail = $profile->transferNotificationEmail;
+                    }
+                } catch (Throwable) {
+                    $fallbackEmail = null;
+                }
+            }
+
+            if ($fallbackEmail !== null) {
+                $recipients[strtolower($fallbackEmail)] = [
+                    'email'  => $fallbackEmail,
+                    'name'   => Translator::trans('emails.runtime.sla_teamlead_fallback_name', [], $defaultLocale),
+                    'locale' => $defaultLocale,
+                    'userId' => null,
+                    'isLead' => false,
+                ];
+            } else {
+                error_log(sprintf(
+                    '[SLA] Kein aktiver Service-Center-Teamlead oder Eskalations-Verteiler für Service-Center #%d (Ticket %s, %s).',
+                    $ticket->serviceCenterId,
+                    $ticket->ticketNumber,
+                    $eventName
+                ));
             }
         }
 
         $templateEnum = $isBreach ? SystemEmailTemplate::SLA_BREACHED : SystemEmailTemplate::SLA_WARNING;
+        $recipientIdx = 0;
 
-        $rendered = LocaleContext::runWithLocale($recipientLocale, function () use ($ticket, $metrics, $recipientName, $templateEnum, $recipientLocale): array {
-            $vars = [
-                'recipient_name'      => $recipientName,
-                'ticket_number'       => $ticket->ticketNumber,
-                'ticket_title'        => $ticket->title,
-                'ticket_priority'     => $ticket->priority->label(),
-                'sla_profile_name'    => $metrics->profile?->name ?? Translator::trans('emails.runtime.sla_profile_fallback_name'),
-                'consumed_percentage' => (string) $metrics->consumedPercentage,
-                'elapsed_time'        => $metrics->formattedElapsedBusinessTime(),
-                'remaining_time'      => $metrics->formattedRemainingBusinessTime(),
-            ];
+        foreach ($recipients as $rcp) {
+            $recipientIdx++;
+            $recipientLocale = $rcp['locale'];
+            $recipientName   = $rcp['name'];
+            $recipientEmail  = $rcp['email'];
 
-            if ($this->emailTemplateService !== null) {
-                $dto = $this->emailTemplateService->renderTemplate($templateEnum, $vars, $ticket->serviceCenterId, $recipientLocale);
-                return [
-                    'shouldSend' => $dto->shouldSend,
-                    'subject'    => $dto->subject,
-                    'body'       => $dto->bodyText,
+            $rendered = LocaleContext::runWithLocale($recipientLocale, function () use ($ticket, $metrics, $recipientName, $templateEnum, $recipientLocale): array {
+                $vars = [
+                    'recipient_name'      => $recipientName,
+                    'ticket_number'       => $ticket->ticketNumber,
+                    'ticket_title'        => $ticket->title,
+                    'ticket_priority'     => $ticket->priority->label(),
+                    'sla_profile_name'    => $metrics->profile?->name ?? Translator::trans('emails.runtime.sla_profile_fallback_name'),
+                    'consumed_percentage' => (string) $metrics->consumedPercentage,
+                    'elapsed_time'        => $metrics->formattedElapsedBusinessTime(),
+                    'remaining_time'      => $metrics->formattedRemainingBusinessTime(),
                 ];
+
+                if ($this->emailTemplateService !== null) {
+                    $dto = $this->emailTemplateService->renderTemplate($templateEnum, $vars, $ticket->serviceCenterId, $recipientLocale);
+                    return [
+                        'shouldSend' => $dto->shouldSend,
+                        'subject'    => $dto->subject,
+                        'body'       => $dto->bodyText,
+                    ];
+                }
+
+                $vars['signature'] = $templateEnum->defaultSignatureFallback($recipientLocale);
+                return [
+                    'shouldSend' => true,
+                    'subject'    => trim(EmailTemplateService::interpolate($templateEnum->defaultSubject($recipientLocale), $vars)),
+                    'body'       => trim(EmailTemplateService::interpolate($templateEnum->defaultBody($recipientLocale), $vars)),
+                ];
+            });
+
+            if ($rendered['shouldSend']) {
+                $messageId = count($recipients) === 1
+                    ? sprintf('<sla-%s-ticket-%d@serviceanker.local>', $isBreach ? 'breach' : 'warn', $ticket->id)
+                    : sprintf('<sla-%s-ticket-%d-r%d@serviceanker.local>', $isBreach ? 'breach' : 'warn', $ticket->id, $recipientIdx);
+
+                $this->slaRepository->enqueueMail(new EnqueueMailDto(
+                    ticketId:        $ticket->id,
+                    recipientEmail:  $recipientEmail,
+                    recipientName:   $recipientName,
+                    subject:         $rendered['subject'],
+                    bodyText:        $rendered['body'],
+                    eventName:       $eventName,
+                    messageIdHeader: $messageId,
+                    serviceCenterId: $ticket->serviceCenterId,
+                ), $nowUtc);
             }
+        }
 
-            $vars['signature'] = $templateEnum->defaultSignatureFallback($recipientLocale);
-            return [
-                'shouldSend' => true,
-                'subject'    => trim(EmailTemplateService::interpolate($templateEnum->defaultSubject($recipientLocale), $vars)),
-                'body'       => trim(EmailTemplateService::interpolate($templateEnum->defaultBody($recipientLocale), $vars)),
-            ];
-        });
-
-        $shouldEnqueueMail = $rendered['shouldSend'];
-        $subject           = $rendered['subject'];
-        $body              = $rendered['body'];
-
-        if ($shouldEnqueueMail) {
-            $messageId = sprintf('<sla-%s-ticket-%d@serviceanker.local>', $isBreach ? 'breach' : 'warn', $ticket->id);
-
-            $this->slaRepository->enqueueMail(new EnqueueMailDto(
-                ticketId:        $ticket->id,
-                recipientEmail:  $recipientEmail,
-                recipientName:   $recipientName,
-                subject:         $subject,
-                bodyText:        $body,
-                eventName:       $eventName,
-                messageIdHeader: $messageId,
-                serviceCenterId: $ticket->serviceCenterId,
-            ), $nowUtc);
+        if ($notifiedLeadUserIds !== [] && $this->auditLogger !== null) {
+            try {
+                $this->auditLogger->record(new RecordAuditLogDto(
+                    actorUserId: null,
+                    entityType:  'sla_escalation',
+                    entityId:    $ticket->id,
+                    action:      $isBreach ? 'sla_breach_leads_notified' : 'sla_warning_leads_notified',
+                    oldValues:   null,
+                    newValues:   [
+                        'service_center_id'      => $ticket->serviceCenterId,
+                        'notified_lead_user_ids' => array_values(array_unique($notifiedLeadUserIds)),
+                    ],
+                    ipAddress:   '127.0.0.1',
+                    userAgent:   'CLI/cron_sla_check',
+                ));
+            } catch (Throwable) {
+                // Nicht-blockierend bei isolierten Unit-Tests ohne Audit-Tabelle
+            }
         }
 
         if ($this->eventDispatcher !== null) {

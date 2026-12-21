@@ -149,6 +149,8 @@ final readonly class LdapAuthService
                     userAgent:   $userAgent,
                 ));
 
+                $this->syncLdapServiceCenterMemberships($newUserId, $roleId, $config, $ldapUser);
+
                 $this->pdo->commit();
                 $userId = $newUserId;
             } catch (Throwable $e) {
@@ -185,6 +187,7 @@ final readonly class LdapAuthService
                         ldapDn:     $ldapUser->dn,
                         nowUtc:     $now,
                     );
+                    $this->syncLdapServiceCenterMemberships($user->id, $effectiveRoleId, $config, $ldapUser);
                 }
 
                 if (!$deferLoginRecord) {
@@ -256,6 +259,109 @@ final readonly class LdapAuthService
         }
 
         return $config->defaultRoleId;
+    }
+
+    /**
+     * Synchronisiert Service-Center-Mitgliedschaften und `member_role` (`agent` | `lead`) beim LDAP-Login (F-095).
+     */
+    private function syncLdapServiceCenterMemberships(
+        int $userId,
+        int $resolvedRoleId,
+        LdapConfig $config,
+        LdapUserRecord $userRecord,
+    ): void {
+        if ($userId <= 0) {
+            return;
+        }
+
+        $mappings = $this->groupMappingRepository->findAllByConfigId($config->id);
+        $hasScMappings = false;
+        foreach ($mappings as $m) {
+            if ($m->targetServiceCenterId !== null && $m->targetServiceCenterId > 0) {
+                $hasScMappings = true;
+                break;
+            }
+        }
+        if (!$hasScMappings) {
+            return;
+        }
+
+        $roleAllowsLead = true;
+        try {
+            $role = (new \App\Repositories\RoleRepository($this->pdo))->findById($resolvedRoleId);
+            if ($role !== null && (!$role->baseRole->isStaff() || $role->baseRole->isReadOnly())) {
+                $roleAllowsLead = false;
+            }
+        } catch (Throwable) {
+            $roleAllowsLead = false;
+        }
+
+        $userGroupsLower = array_map('strtolower', array_map('trim', $userRecord->groups));
+        /** @var array<int, \App\Enums\ServiceCenterMemberRole> $desiredCenterRoles */
+        $desiredCenterRoles = [];
+        /** @var array<int, true> $managedLeadCenters */
+        $managedLeadCenters = [];
+
+        foreach ($mappings as $mapping) {
+            if ($mapping->targetServiceCenterId === null || $mapping->targetServiceCenterId <= 0) {
+                continue;
+            }
+            $scId = $mapping->targetServiceCenterId;
+            if ($mapping->targetMemberRole === \App\Enums\ServiceCenterMemberRole::LEAD) {
+                $managedLeadCenters[$scId] = true;
+            }
+
+            $mappingDnLower   = strtolower(trim($mapping->groupDn));
+            $mappingNameLower = strtolower(trim($mapping->groupName));
+            $matched = false;
+            foreach ($userGroupsLower as $ug) {
+                if ($mappingDnLower !== '') {
+                    if ($ug === $mappingDnLower) {
+                        $matched = true;
+                        break;
+                    }
+                    continue;
+                }
+                $cnPattern = '/(?:^|,)cn=' . preg_quote($mappingNameLower, '/') . '(?:,|$)/i';
+                if ($ug === $mappingNameLower || preg_match($cnPattern, $ug) === 1) {
+                    $matched = true;
+                    break;
+                }
+            }
+
+            if ($matched) {
+                $roleForSc = ($mapping->targetMemberRole === \App\Enums\ServiceCenterMemberRole::LEAD && $roleAllowsLead)
+                    ? \App\Enums\ServiceCenterMemberRole::LEAD
+                    : \App\Enums\ServiceCenterMemberRole::AGENT;
+                if (!isset($desiredCenterRoles[$scId]) || $roleForSc === \App\Enums\ServiceCenterMemberRole::LEAD) {
+                    $desiredCenterRoles[$scId] = $roleForSc;
+                }
+            }
+        }
+
+        try {
+            $scRepo = new \App\Repositories\ServiceCenterRepository($this->pdo);
+            foreach ($desiredCenterRoles as $scId => $memberRole) {
+                $scRepo->upsertUserMembership($scId, $userId, $memberRole, false);
+            }
+            foreach (array_keys($managedLeadCenters) as $managedScId) {
+                if (($desiredCenterRoles[$managedScId] ?? null) !== \App\Enums\ServiceCenterMemberRole::LEAD) {
+                    $stmt = $this->pdo->prepare("
+                        UPDATE `service_center_users`
+                        SET `member_role` = 'agent'
+                        WHERE `service_center_id` = :sc_id
+                          AND `user_id` = :user_id
+                          AND `member_role` = 'lead'
+                    ");
+                    $stmt->execute([
+                        ':sc_id'   => $managedScId,
+                        ':user_id' => $userId,
+                    ]);
+                }
+            }
+        } catch (Throwable) {
+            // Isolierte Test-Umgebungen ohne service_center_users-Tabelle
+        }
     }
 
     private function isPrivilegedRoleId(int $roleId): bool

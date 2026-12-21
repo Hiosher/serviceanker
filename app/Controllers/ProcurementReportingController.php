@@ -158,18 +158,15 @@ final readonly class ProcurementReportingController
             return null;
         }
         $userId = (int) Session::get('user_id', 0);
-        $visible = [];
-        foreach ($this->serviceCenterRepository->findAllActive() as $sc) {
-            if (!$sc->isConfidential) {
-                $visible[(int) $sc->id] = true;
-            }
+        if ($userId <= 0) {
+            return [];
         }
-        if ($userId > 0) {
-            foreach ($this->serviceCenterRepository->findCentersForUser($userId) as $sc) {
-                $visible[(int) $sc->id] = true;
-            }
+        try {
+            $leadCenters = $this->serviceCenterRepository->findLeadCentersForUser($userId);
+            return array_values(array_map(static fn($sc): int => (int) $sc->id, $leadCenters));
+        } catch (Throwable) {
+            return [];
         }
-        return array_values(array_map('intval', array_keys($visible)));
     }
 
     /**

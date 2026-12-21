@@ -297,6 +297,7 @@ $activeEncryption = $config?->encryption ?? \App\Enums\LdapEncryption::LDAPS;
                                 <th class="adm-ldap-col-prio"><?= _e('admin_settings.ldap.col_priority') ?></th>
                                 <th><?= _e('admin_settings.ldap.col_group_dn') ?></th>
                                 <th><?= _e('admin_settings.ldap.col_assigned_role') ?></th>
+                                <th><?= _e('admin_settings.ldap.col_service_center') ?></th>
                                 <?php if ($canManageLdap): ?>
                                     <th class="text-right"><?= _e('admin_settings.common.actions') ?></th>
                                 <?php endif; ?>
@@ -305,7 +306,7 @@ $activeEncryption = $config?->encryption ?? \App\Enums\LdapEncryption::LDAPS;
                         <tbody>
                             <?php if (empty($mappings)): ?>
                                 <tr>
-                                    <td colspan="<?= $canManageLdap ? 4 : 3 ?>" class="empty-cell">
+                                    <td colspan="<?= $canManageLdap ? 5 : 4 ?>" class="empty-cell">
                                         <?= _e('admin_settings.ldap.mappings_empty') ?>
                                     </td>
                                 </tr>
@@ -321,6 +322,20 @@ $activeEncryption = $config?->encryption ?? \App\Enums\LdapEncryption::LDAPS;
                                             <span class="badge badge-primary">
                                                 <?= e((string) ($m->roleName ?? __('admin_settings.ldap.role_fallback', ['id' => $m->targetRoleId]))) ?>
                                             </span>
+                                        </td>
+                                        <td>
+                                            <?php if ($m->targetServiceCenterId !== null): ?>
+                                                <div class="adm-sc-badges">
+                                                    <span class="badge badge-info">
+                                                        <?= e((string) (($serviceCenterNames ?? [])[$m->targetServiceCenterId] ?? ('#' . $m->targetServiceCenterId))) ?>
+                                                    </span>
+                                                    <span class="badge <?= e($m->targetMemberRole->badgeClass()) ?>">
+                                                        <?= e($m->targetMemberRole->label()) ?>
+                                                    </span>
+                                                </div>
+                                            <?php else: ?>
+                                                <span class="text-muted">–</span>
+                                            <?php endif; ?>
                                         </td>
                                         <?php if ($canManageLdap): ?>
                                             <td class="text-right">
@@ -366,6 +381,23 @@ $activeEncryption = $config?->encryption ?? \App\Enums\LdapEncryption::LDAPS;
                             <select id="new_target_role_id" name="target_role_id" class="form-control" form="form-new-mapping" required>
                                 <?php foreach ($roles as $role): ?>
                                     <option value="<?= (int) $role->id ?>"><?= e((string) $role->name) ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="new_target_service_center_id"><?= _e('admin_settings.ldap.new_target_sc_label') ?></label>
+                            <select id="new_target_service_center_id" name="target_service_center_id" class="form-control" form="form-new-mapping">
+                                <option value=""><?= _e('admin_settings.ldap.new_target_sc_none') ?></option>
+                                <?php foreach (($serviceCenters ?? []) as $sc): ?>
+                                    <option value="<?= (int) $sc->id ?>"><?= e((string) $sc->name) ?> (<?= e((string) $sc->codePrefix) ?>)</option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="new_target_member_role"><?= _e('admin_settings.ldap.new_target_member_role_label') ?></label>
+                            <select id="new_target_member_role" name="target_member_role" class="form-control" form="form-new-mapping">
+                                <?php foreach (($memberRoles ?? \App\Enums\ServiceCenterMemberRole::cases()) as $mr): ?>
+                                    <option value="<?= e($mr->value) ?>"><?= e($mr->label()) ?></option>
                                 <?php endforeach; ?>
                             </select>
                         </div>

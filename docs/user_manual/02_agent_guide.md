@@ -171,7 +171,8 @@ Um langes Scrollen bei umfangreichen Ticket-Verläufen zu vermeiden:
 * **Automatisches Pausieren:** Setzt du den Status auf `pending_customer` oder `pending_vendor`, wird die SLA-Uhr **gestoppt**. Die Frist verlängert sich automatisch um die Dauer der Pause.
 * **Wiederaufnahme:** Sobald der Kunde antwortet oder du den Status zurück auf `in_progress` setzt, läuft die SLA-Uhr weiter.
 * **Fristfreie Vorgänge:** Wurde ein Ticket auf Basis einer Vorlage erstellt, bei der Fristen deaktiviert sind, gilt der Vorgang als **fristfrei** (`is_sla_exempt`). In der Fristen-Karte der Seitenleiste wird neutral *„Keine Frist vereinbart“* angezeigt, und in der Ticket-Liste erscheint in der Fristenspalte ein neutraler Strich `–`. Es erfolgen keine Eskalationen oder SLA-Vorwarnungen.
-* **Optionale SLA-Reaktivierung bei Prioritätsänderung:** Bearbeiter mit der Berechtigung `sla.override` können bei einer manuellen Prioritätsanpassung über die Checkbox *„Fristen & SLA für dieses Ticket aktivieren“* dem Vorgang bei Bedarf ein reguläres SLA-Profil zuweisen.
+* **Optionale SLA-Reaktivierung & Teamleitungs-Mandat:** Wenn du die Berechtigung `sla.override` sowie ein aktives Teamleitungs-Mandat im jeweiligen Service-Center besitzt, kannst du Prioritäten und Fristen begründet überschreiben sowie bei fristfreien Vorgängen über die Checkbox *„Fristen & SLA für dieses Ticket aktivieren“* ein reguläres SLA-Profil zuweisen.
+* **Gezielte SLA-Eskalation:** Bei drohenden oder eingetretenen SLA-Überschreitungen benachrichtigt ServiceAnker automatisch die aktiven Teamleitungen des zuständigen Service-Centers (gemäß persönlicher Benachrichtigungspräferenzen).
 
 ---
 

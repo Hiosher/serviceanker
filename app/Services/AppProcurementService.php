@@ -728,6 +728,9 @@ class AppProcurementService
                     } elseif ($bpAssigneeType === 'service_center' && in_array((string) ($gateDef['assignee_value'] ?? ''), ['', 'selected', '0'], true)) {
                         $resolvedAssigneeType = 'service_center';
                         $resolvedAssigneeVal  = (string) $serviceCenterId;
+                    } elseif ($bpAssigneeType === 'service_center_lead' && in_array((string) ($gateDef['assignee_value'] ?? ''), ['', 'selected', '0'], true)) {
+                        $resolvedAssigneeType = 'service_center_lead';
+                        $resolvedAssigneeVal  = (string) $serviceCenterId;
                     } else {
                         $resolvedAssigneeType = $bpAssigneeType;
                         $resolvedAssigneeVal  = (string) ($gateDef['assignee_value'] ?? 'agent');
@@ -1732,7 +1735,7 @@ class AppProcurementService
 
         $type = trim($dto->assigneeType);
         $val  = trim($dto->assigneeValue);
-        if (!in_array($type, ['role', 'position', 'user', 'service_center', 'requester'], true)) {
+        if (!in_array($type, ['role', 'position', 'user', 'service_center', 'service_center_lead', 'requester'], true)) {
             throw new ValidationException('Ungültiger Zuständigkeitstyp.', ['assignee_type' => 'Ungültiger Typ']);
         }
         if ($val === '') {
