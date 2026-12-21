@@ -13,9 +13,11 @@ use App\Models\CmdbExternalConnector;
  */
 
 $canManage = Session::hasPermission('cmdb.external.manage')
-    && Session::get('role_slug') !== 'revisor';
-$canSync = Session::hasPermission('cmdb.external.sync');
-$canResolve = Session::hasPermission('cmdb.external.resolve_conflicts');
+    && !is_revisor();
+$canSync = Session::hasPermission('cmdb.external.sync')
+    && !is_revisor();
+$canResolve = Session::hasPermission('cmdb.external.resolve_conflicts')
+    && !is_revisor();
 $csrfToken = Session::getCsrfToken();
 $activeCount = count(array_filter($connectors, static fn(CmdbExternalConnector $c): bool => $c->isActive));
 ?>

@@ -105,7 +105,7 @@ Every role in ServiceAnker is grounded in one of the 7 ITIL base types defined i
 | **`teamlead`** | Team Lead | ✅ Yes | ❌ No | ❌ No | `teamlead` (*System Role*) | Service Owner & Team Lead. Monitors team SLAs, coordinates escalations, Major Incidents, Problems, and Changes, manages templates, and evaluates KPIs/reports. |
 | **`approver`** | Approver | ❌ No | ❌ No | ❌ No | `approver` (*System Role*) | Line manager, cost center owner, or Change Advisory Board (CAB) member. Decides on approval requests for Service Requests, Changes, and IRM access requests. |
 | **`revisor`** | Auditor (Revisor) | ❌ No | ✅ **Yes** | ❌ No | `revisor` (*System Role*) | Internal IT auditor, external financial auditor, or Data Protection Officer. Holds system-wide read access to tickets, audit logs, configurations, IRM, and reports, retains employee self-service (report tickets, view/request own access), and may render departmental approvals for direct reports. Operational processing of third-party tickets and IT mutations are strictly blocked. |
-| **`asset_manager`** | Asset Manager | ✅ Yes | ❌ No | ❌ No | *(Base type for Custom Roles / Discovery)* | Specialized base type for hardware/license managers and CMDB custodians with staff status (`isStaff() = true`) overseeing Configuration Items, QR labels, and discovery scanners. |
+| **`asset_manager`** | Asset Manager | ✅ Yes | ❌ No | ❌ No | `asset_manager` (*System Role*) | Full-featured role for hardware, software, contract, and license managers (`isStaff() = true`): maintains Configuration Items (CMDB including SACM baselines, drifts, topology & external sync), IT contracts & software licenses (SAM including DIN 66399 disposal), CMDB import/export, QR labels, discovery scanners, Go-Live transitions (`procurement.transition`), and personal employee self-service. |
 | **`admin`** | Administrator | ✅ Yes | ❌ No | ✅ **Yes** | `admin` (*System Role*) | Overall platform administrator. Holds full access to all system, security, user, role, integration, and database settings. |
 
 ---
@@ -503,7 +503,7 @@ The following matrix shows the out-of-the-box default assignment to the ITIL sys
 | 1 | `admin.database.manage` | `admin` | – | – | – | – | – | – | ✅ 👁️‍🗨️ |
 | 2 | `approval.decide` | `approval` | – | – | – | ✅ | ✅ | – | ✅ |
 | 2a | `approval.override` | `approval` | – | – | – | – | – | – | – 👁️‍🗨️ *(Opt-In)* |
-| 3 | `asset.dispose` | `contract_and_license_management` | – | ✅ | ✅ | – | – | – | ✅ |
+| 3 | `asset.dispose` | `contract_and_license_management` | – | ✅ | ✅ | – | – | ✅ | ✅ |
 | 4 | `audit.view` | `audit` | – | – | – | – | 📖 | – | ✅ |
 | 5 | `audit.view_ip` | `audit` | – | – | – | – | – | – | ✅ 👁️‍🗨️ |
 | 6 | `auth_security.manage` | `auth_security` | – | – | – | – | – | – | ✅ 👁️‍🗨️ |
@@ -521,30 +521,30 @@ The following matrix shows the out-of-the-box default assignment to the ITIL sys
 | 18 | `change.manage` | `change` | – | – | ✅ | – | – | – | ✅ |
 | 19 | `change.view` | `change` | – | ✅ | ✅ | ✅ | 📖 | – | ✅ |
 | 20 | `cmdb.api_ingest` | `cmdb` | – | – | – | – | – | ✅ | ✅ |
-| 21 | `cmdb.baseline_manage` | `cmdb` | – | – | ✅ | ✅ | – | – | ✅ |
-| 22 | `cmdb.drift_manage` | `cmdb` | – | – | – | – | – | – | ✅ |
-| 23 | `cmdb.drift_view` | `cmdb` | – | ✅ | ✅ | – | 📖 | – | ✅ |
+| 21 | `cmdb.baseline_manage` | `cmdb` | – | – | ✅ | ✅ | – | ✅ | ✅ |
+| 22 | `cmdb.drift_manage` | `cmdb` | – | – | – | – | – | ✅ | ✅ |
+| 23 | `cmdb.drift_view` | `cmdb` | – | ✅ | ✅ | – | 📖 | ✅ | ✅ |
 | 24 | `cmdb.external.manage` | `cmdb` | – | – | – | – | – | – | ✅ 👁️‍🗨️ |
-| 25 | `cmdb.external.resolve_conflicts` | `cmdb` | – | – | ✅ | – | – | – | ✅ |
-| 26 | `cmdb.external.sync` | `cmdb` | – | – | ✅ | – | – | – | ✅ |
+| 25 | `cmdb.external.resolve_conflicts` | `cmdb` | – | – | ✅ | – | – | ✅ | ✅ |
+| 26 | `cmdb.external.sync` | `cmdb` | – | – | ✅ | – | – | ✅ | ✅ |
 | 27 | `cmdb.manage` | `cmdb` | – | ✅ | ✅ | – | – | ✅ | ✅ |
 | 28 | `cmdb.policy_manage` | `cmdb` | – | – | – | – | – | – | ✅ |
-| 29 | `cmdb.topology_view` | `cmdb` | – | ✅ | ✅ | ✅ | 📖 | – | ✅ |
+| 29 | `cmdb.topology_view` | `cmdb` | – | ✅ | ✅ | ✅ | 📖 | ✅ | ✅ |
 | 30 | `cmdb.view` | `cmdb` | – | ✅ | ✅ | ✅ | 📖 | ✅ | ✅ |
-| 31 | `contract.create` | `contract_and_license_management` | – | ✅ | ✅ | – | – | – | ✅ |
+| 31 | `contract.create` | `contract_and_license_management` | – | ✅ | ✅ | – | – | ✅ | ✅ |
 | 32 | `contract.delete` | `contract_and_license_management` | – | – | – | – | – | – | ✅ |
-| 33 | `contract.edit` | `contract_and_license_management` | – | ✅ | ✅ | – | – | – | ✅ |
-| 34 | `contract.manage` | `contract_and_license_management` | – | – | ✅ | – | – | – | ✅ |
-| 35 | `contract.view` | `contract_and_license_management` | – | ✅ | ✅ | – | 📖 | – | ✅ |
+| 33 | `contract.edit` | `contract_and_license_management` | – | ✅ | ✅ | – | – | ✅ | ✅ |
+| 34 | `contract.manage` | `contract_and_license_management` | – | – | ✅ | – | – | ✅ | ✅ |
+| 35 | `contract.view` | `contract_and_license_management` | – | ✅ | ✅ | – | 📖 | ✅ | ✅ |
 | 36 | `csat.manage` | `admin` | – | – | – | – | – | – | ✅ |
 | 37 | `csat.view` | `audit` | – | – | ✅ | – | 📖 | – | ✅ |
-| 38 | `data.cmdb.export` | `data` | – | – | ✅ | – | – | – | ✅ |
-| 39 | `data.cmdb.import` | `data` | – | – | – | – | – | – | ✅ |
-| 40 | `data.history.view` | `data` | – | – | ✅ | – | 📖 | – | ✅ |
+| 38 | `data.cmdb.export` | `data` | – | – | ✅ | – | – | ✅ | ✅ |
+| 39 | `data.cmdb.import` | `data` | – | – | – | – | – | ✅ | ✅ |
+| 40 | `data.history.view` | `data` | – | – | ✅ | – | 📖 | ✅ | ✅ |
 | 41 | `data.irm.export` | `data` | – | – | ✅ | – | – | – | ✅ |
 | 42 | `data.irm.import` | `data` | – | – | – | – | – | – | ✅ |
 | 43 | `data.templates.manage` | `data` | – | – | – | – | – | – | ✅ |
-| 44 | `deflection.use` | `deflection` | ✅ | ✅ | ✅ | ✅ | 📖 | – | ✅ |
+| 44 | `deflection.use` | `deflection` | ✅ | ✅ | ✅ | ✅ | 📖 | ✅ | ✅ |
 | 45 | `deflection.view` | `deflection` | – | – | ✅ | – | 📖 | – | ✅ |
 | 46 | `gdpr.execute` | `admin` | – | – | – | – | – | – | ✅ |
 | 47 | `irm.admin` | `irm` | – | – | – | – | – | – | ✅ |
@@ -560,13 +560,13 @@ The following matrix shows the out-of-the-box default assignment to the ITIL sys
 | 57 | `irm.target_systems.import` | `irm` | – | – | ✅ | – | – | – | ✅ |
 | 58 | `irm.team.view_rights` | `irm` | – | – | ✅ | – | – | – | ✅ |
 | 59 | `kb.manage` | `kb` | – | ✅ | ✅ | – | – | – | ✅ |
-| 60 | `kb.view` | `kb` | ✅ | ✅ | ✅ | ✅ | 📖 | – | ✅ |
+| 60 | `kb.view` | `kb` | ✅ | ✅ | ✅ | ✅ | 📖 | ✅ | ✅ |
 | 61 | `ldap.manage` | `admin` | – | – | – | – | – | – | ✅ 👁️‍🗨️ |
 | 62 | `ldap.sync` | `admin` | – | – | – | – | – | – | ✅ |
 | 63 | `ldap.view` | `admin` | – | – | – | – | 📖 | – | ✅ |
-| 64 | `license.assign` | `contract_and_license_management` | – | – | ✅ | – | – | – | ✅ |
-| 65 | `license.manage` | `contract_and_license_management` | – | – | ✅ | – | – | – | ✅ |
-| 66 | `license.view` | `contract_and_license_management` | – | ✅ | ✅ | – | 📖 | – | ✅ |
+| 64 | `license.assign` | `contract_and_license_management` | – | – | ✅ | – | – | ✅ | ✅ |
+| 65 | `license.manage` | `contract_and_license_management` | – | – | ✅ | – | – | ✅ | ✅ |
+| 66 | `license.view` | `contract_and_license_management` | – | ✅ | ✅ | – | 📖 | ✅ | ✅ |
 | 67 | `llm_config.manage` | `llm` | – | – | – | – | – | – | ✅ |
 | 68 | `llm_config.view` | `llm` | – | – | ✅ | – | 📖 | – | ✅ |
 | 69 | `macro.manage` | `canned_responses_macros` | – | – | ✅ | – | – | – | ✅ |
@@ -609,7 +609,7 @@ The following matrix shows the out-of-the-box default assignment to the ITIL sys
 | 106 | `role.manage` | `admin` | – | – | – | – | – | – | 🔒 |
 | 107 | `scim.manage` | `scim` | – | – | – | – | – | – | ✅ 👁️‍🗨️ |
 | 108 | `scim.view` | `scim` | – | – | – | – | 📖 | – | ✅ |
-| 109 | `search.global` | `admin` | ✅ | ✅ | ✅ | ✅ | 📖 | – | ✅ |
+| 109 | `search.global` | `admin` | ✅ | ✅ | ✅ | ✅ | 📖 | ✅ | ✅ |
 | 110 | `service_center.manage` | `admin` | – | – | – | – | – | – | ✅ |
 | 111 | `service_center.view_all` | `audit` | – | – | – | – | 📖 | – | ✅ |
 | 112 | `service_status.manage` | `admin` | – | – | ✅ | – | – | – | ✅ |
@@ -624,23 +624,23 @@ The following matrix shows the out-of-the-box default assignment to the ITIL sys
 | 121 | `ticket.approval.request` | `ticket` | – | ✅ | ✅ | – | – | – | ✅ |
 | 122 | `ticket.assign` | `ticket` | – | ✅ | ✅ | – | – | – | ✅ |
 | 123 | `ticket.collaborate` | `ticket` | – | ✅ | ✅ | – | – | – | ✅ |
-| 124 | `ticket.create` | `ticket` | ✅ | ✅ | ✅ | ✅ | ✅ | – | ✅ |
+| 124 | `ticket.create` | `ticket` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | 125 | `ticket.email.send` | `ticket` | – | ✅ | ✅ | – | – | – | ✅ |
 | 126 | `ticket.link_master` | `ticket` | – | ✅ | ✅ | – | – | – | ✅ |
 | 127 | `ticket.transfer_center` | `ticket` | – | ✅ | ✅ | – | – | – | ✅ |
 | 128 | `ticket.view.all` | `ticket` | – | ✅ | ✅ | ✅ | 📖 | – | ✅ |
-| 129 | `ticket.view.own` | `ticket` | ✅ | ✅ | ✅ | ✅ | ✅ | – | ✅ |
+| 129 | `ticket.view.own` | `ticket` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | 130 | `ticket.work` | `ticket` | – | ✅ | ✅ | – | – | – | ✅ |
 | 131 | `user.manage` | `admin` | – | – | – | – | – | – | 🔒 |
-| 132 | `user.notifications.manage` | `admin` | ✅ | ✅ | ✅ | ✅ | 📖 | – | ✅ |
-| 133 | `user.quick_links.manage` | `admin` | ✅ | ✅ | ✅ | ✅ | 📖 | – | ✅ |
-| 134 | `user.deputies.manage` | `admin` | ✅ | ✅ | ✅ | ✅ | 📖 | – | ✅ |
-| 135 | `user.self_mfa` | `auth_security` | ✅ | ✅ | ✅ | ✅ | 📖 | – | ✅ |
+| 132 | `user.notifications.manage` | `admin` | ✅ | ✅ | ✅ | ✅ | 📖 | ✅ | ✅ |
+| 133 | `user.quick_links.manage` | `admin` | ✅ | ✅ | ✅ | ✅ | 📖 | ✅ | ✅ |
+| 134 | `user.deputies.manage` | `admin` | ✅ | ✅ | ✅ | ✅ | 📖 | ✅ | ✅ |
+| 135 | `user.self_mfa` | `auth_security` | ✅ | ✅ | ✅ | ✅ | 📖 | ✅ | ✅ |
 | 136 | `user.view` | `admin` | – | – | ✅ | – | 📖 | – | ✅ |
 | 137 | `webhook.manage` | `webhooks` | – | – | – | – | – | – | ✅ 👁️‍🗨️ |
 | 138 | `webhook.view` | `webhooks` | – | – | ✅ | – | 📖 | – | ✅ |
 | 139 | `cmdb.sbom.manage` | `cmdb` | – | ✅ | ✅ | – | – | ✅ | ✅ |
-| 140 | `vulnerability.view` | `vulnerability` | – | ✅ | ✅ | ✅ | 📖 | – | ✅ |
+| 140 | `vulnerability.view` | `vulnerability` | – | ✅ | ✅ | ✅ | 📖 | ✅ | ✅ |
 | 141 | `vulnerability.view_own_assets` | `vulnerability` | ✅ | ✅ | ✅ | ✅ | 📖 | ✅ | ✅ |
 | 142 | `vulnerability.view_all` | `vulnerability` | – | – | ✅ | – | 📖 | – | ✅ |
 | 143 | `vulnerability.triage` | `vulnerability` | – | ✅ | ✅ | – | – | – | ✅ |

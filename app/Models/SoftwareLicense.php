@@ -63,8 +63,31 @@ final readonly class SoftwareLicense
         return round(($this->assignedCount / $this->totalQuantity) * 100, 1);
     }
 
-    public function getComplianceStatus(): string
+    public function isExpired(?DateTimeImmutable $now = null): bool
     {
+        if ($this->expiryDate === null) {
+            return false;
+        }
+        $today = ($now ?? new DateTimeImmutable('now', new \DateTimeZone('UTC')))->format('Y-m-d');
+        return $this->expiryDate->format('Y-m-d') < $today;
+    }
+
+    public function isExpiringSoon(int $days = 30, ?DateTimeImmutable $now = null): bool
+    {
+        if ($this->expiryDate === null || $this->isExpired($now)) {
+            return false;
+        }
+        $ref = $now ?? new DateTimeImmutable('now', new \DateTimeZone('UTC'));
+        $limit = $ref->modify("+{$days} days")->format('Y-m-d');
+        return $this->expiryDate->format('Y-m-d') <= $limit;
+    }
+
+    public function getComplianceStatus(?DateTimeImmutable $now = null): string
+    {
+        if ($this->isExpired($now)) {
+            return 'expired'; // Abgelaufen (Kritisch)
+        }
+
         if ($this->isOverbooked()) {
             return 'underlicensed'; // Unterlizenzierung (Kritisch)
         }
@@ -73,8 +96,8 @@ final readonly class SoftwareLicense
             return 'exhausted'; // Vollständig ausgeschöpft (100%)
         }
 
-        if ($this->getUtilizationPercentage() >= 90.0) {
-            return 'warning'; // Nahe an der Grenze
+        if ($this->getUtilizationPercentage() >= 90.0 || $this->isExpiringSoon(30, $now)) {
+            return 'warning'; // Nahe an der Grenze oder läuft bald ab
         }
 
         return 'compliant'; // Im grünen Bereich

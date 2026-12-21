@@ -52,10 +52,13 @@ $aiAvailability      = $aiAvailability ?? [
     'kb_draft' => false,
 ];
 $hasStaffCenterAccess = $hasStaffCenterAccess ?? $currentRole->isStaff();
-$canUseAiSummary = $hasStaffCenterAccess && !empty($aiAvailability['summary']);
-$canUseAiReply   = $hasStaffCenterAccess && !empty($aiAvailability['reply']);
-$canUseAiTriage  = $hasStaffCenterAccess && !empty($aiAvailability['triage']);
-$canUseAiKbDraft = $hasStaffCenterAccess && !empty($aiAvailability['kb_draft']);
+$isReadOnly           = $currentRole->isReadOnly() || is_revisor();
+$canWorkTicket        = !$isReadOnly && $hasStaffCenterAccess && \App\Core\Session::hasPermission('ticket.work');
+$canSendTicketEmail   = !$isReadOnly && $hasStaffCenterAccess && \App\Core\Session::hasPermission('ticket.email.send');
+$canUseAiSummary = $canWorkTicket && !empty($aiAvailability['summary']);
+$canUseAiReply   = $canSendTicketEmail && !empty($aiAvailability['reply']);
+$canUseAiTriage  = $canWorkTicket && !empty($aiAvailability['triage']);
+$canUseAiKbDraft = $canWorkTicket && !empty($aiAvailability['kb_draft']);
 $workflowSteps       = $workflowSteps ?? [];
 $isWorkflowBlocked   = $isWorkflowBlocked ?? false;
 $childTickets        = $childTickets ?? [];
@@ -138,6 +141,7 @@ if ($catalogItem !== null) {
 <div id="ticket-collaboration-root"
      data-ticket-id="<?= e($ticket->id) ?>"
      data-ticket-version="<?= e($ticket->version) ?>"
+     data-collision-enabled="<?= $canWorkTicket ? '1' : '0' ?>"
      <?= $cannedResponsesJson !== null ? 'data-canned-responses="' . e($cannedResponsesJson) . '"' : '' ?>>
 
     <div id="ticket-live-alerts" class="ticket-live-alerts-sticky">
@@ -199,7 +203,7 @@ if ($catalogItem !== null) {
                         </div>
                     </div>
                     <div class="ticket-focus-banner-actions">
-                        <?php if (!$currentRole->isReadOnly()): ?>
+                        <?php if (!$isReadOnly || $isActiveCollaborator): ?>
                             <a href="#form-ticket-comment" class="btn btn-outline btn-sm">
                                 <?= svg_icon('edit', ['class' => 'icon']) ?> <?= _e('tickets.show.focus_collab_note_cta') ?>
                             </a>
@@ -214,6 +218,7 @@ if ($catalogItem !== null) {
     <?php endif; ?>
 
     <?php if (($majorIncident ?? null) !== null): ?>
+        <?php $canAccessMajorWarRoom = $hasStaffCenterAccess && \App\Core\Session::hasPermission('major_incident.view'); ?>
         <div class="alert alert-danger major-incident-banner mb-lg">
             <div style="display:flex;align-items:center;gap:0.75rem;">
                 <span class="text-danger" style="font-size:1.75rem;line-height:1;"><?= svg_icon('zap', ['style' => 'width:28px;height:28px;']) ?></span>
@@ -222,17 +227,19 @@ if ($catalogItem !== null) {
                     <div class="major-incident-banner-meta">
                         <?= _e('tickets.show.major_banner_status') ?> <strong><?= e($majorIncident->currentStatus->label()) ?></strong> |
                         <?= _e('tickets.show.major_banner_commander') ?> <strong><?= e($majorIncident->commanderName ?? __('tickets.show.major_banner_user_fallback', ['id' => $majorIncident->commanderUserId])) ?></strong>
-                        <?php if (!empty($majorIncident->bridgeUrl) && \App\Core\UrlSafetyValidator::isSafeHttpUrl($majorIncident->bridgeUrl)): ?>
+                        <?php if ($canAccessMajorWarRoom && !empty($majorIncident->bridgeUrl) && \App\Core\UrlSafetyValidator::isSafeHttpUrl($majorIncident->bridgeUrl)): ?>
                             | <a href="<?= safe_href($majorIncident->bridgeUrl) ?>" target="_blank" rel="noopener noreferrer" class="major-incident-bridge-link"><?= _e('tickets.show.major_banner_bridge') ?> &rarr;</a>
                         <?php endif; ?>
                     </div>
                 </div>
             </div>
-            <div style="display:flex;gap:0.5rem;">
-                <a href="/major-incidents/<?= e($majorIncident->id) ?>/war-room" class="btn btn-danger btn-sm" style="font-weight:600;display:inline-flex;align-items:center;gap:0.4rem;">
-                    <?= svg_icon('zap') ?> <?= _e('tickets.show.major_banner_war_room') ?>
-                </a>
-            </div>
+            <?php if ($canAccessMajorWarRoom): ?>
+                <div style="display:flex;gap:0.5rem;">
+                    <a href="/major-incidents/<?= e($majorIncident->id) ?>/war-room" class="btn btn-danger btn-sm" style="font-weight:600;display:inline-flex;align-items:center;gap:0.4rem;">
+                        <?= svg_icon('zap') ?> <?= _e('tickets.show.major_banner_war_room') ?>
+                    </a>
+                </div>
+            <?php endif; ?>
         </div>
     <?php endif; ?>
 
@@ -261,7 +268,7 @@ if ($catalogItem !== null) {
                     </div>
                     <div class="ticket-body-text"><?= nl2br(e($ticket->description)) ?></div>
 
-                    <?php if ($hasStaffCenterAccess && !$currentRole->isReadOnly() && ($initialInboundEmail !== null || $ticket->externalMessageId !== null)): ?>
+                    <?php if ($canSendTicketEmail && ($initialInboundEmail !== null || $ticket->externalMessageId !== null)): ?>
                         <div style="margin-top:0.75rem;padding-top:0.5rem;border-top:1px dashed var(--border-color);display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.5rem;">
                             <span class="badge badge-success" style="font-size:0.75rem;display:inline-flex;align-items:center;gap:0.25rem;">
                                 <?= svg_icon('mail', ['class' => 'icon', 'style' => 'width:12px;height:12px;']) ?> <?= _e('tickets.show.email_inbound_badge') ?>
@@ -874,7 +881,7 @@ if ($catalogItem !== null) {
                                         <time class="text-mono text-muted">
                                             <?= e(format_datetime($comment->createdAt, true)) ?>
                                         </time>
-                                        <?php if ($hasStaffCenterAccess && !$currentRole->isReadOnly()): ?>
+                                        <?php if ($canSendTicketEmail): ?>
                                             <?php if ($commentEmail !== null): ?>
                                                 <?php if ($commentEmail->direction->isInbound()): ?>
                                                     <button type="button" class="btn btn-sm btn-outline" style="padding:2px 8px;font-size:0.78rem;display:inline-flex;align-items:center;gap:0.3rem;"
@@ -931,13 +938,14 @@ if ($catalogItem !== null) {
                 </div>
 
                 <?php
-                $canPostComment = !$currentRole->isReadOnly()
-                    && ($hasStaffCenterAccess || $isActiveCollaborator || $ticket->requesterId === $currentUserId);
+                $canPostComment = (!$isReadOnly && $hasStaffCenterAccess)
+                    || $isActiveCollaborator
+                    || $ticket->requesterId === $currentUserId;
                 ?>
                 <?php if ($canPostComment): ?>
                     <hr style="border:0;border-top:1px solid var(--border-color);margin:1.5rem 0;">
 
-                    <?php if ($hasStaffCenterAccess): ?>
+                    <?php if ($canSendTicketEmail): ?>
                         <div class="tabs-nav mb-md" style="display:flex;gap:0.5rem;border-bottom:1px solid var(--border-color);padding-bottom:0.5rem;">
                             <button type="button" class="btn btn-sm btn-primary" id="tab-btn-comment"><?= _e('tickets.show.tab_comment') ?></button>
                             <button type="button" class="btn btn-sm btn-outline" id="tab-btn-email"><?= _e('tickets.show.tab_email') ?></button>
@@ -1007,7 +1015,7 @@ if ($catalogItem !== null) {
                         </div>
                     </form>
 
-                    <?php if ($hasStaffCenterAccess): ?>
+                    <?php if ($canSendTicketEmail): ?>
                         <form id="form-ticket-email" method="post" action="/tickets/<?= e($ticket->id) ?>/email" enctype="multipart/form-data" class="form-stack" style="display:none;" data-collision-watch="true">
                             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                             <input type="hidden" id="email-reply-to-id" name="reply_to_email_id" value="">
@@ -1343,7 +1351,7 @@ if ($catalogItem !== null) {
                                             <?php endif; ?>
                                         </div>
                                     </div>
-                                    <?php if ($hasStaffCenterAccess): ?>
+                                    <?php if ($canWorkTicket): ?>
                                         <form method="post" action="/tickets/<?= e($ticket->id) ?>/subtasks/<?= e($subtask->id) ?>/toggle">
                                             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                                             <button type="submit" class="btn btn-outline btn-sm">
@@ -1583,7 +1591,7 @@ if ($catalogItem !== null) {
                         <dd class="text-mono"><?= e(format_datetime($ticket->updatedAt, true)) ?></dd>
                     </dl>
 
-                    <?php if ($hasStaffCenterAccess && \App\Core\Session::hasPermission('sla.override') && !empty($impacts) && !empty($urgencies)): ?>
+                    <?php if (!$isReadOnly && $hasStaffCenterAccess && \App\Core\Session::hasPermission('sla.override') && !empty($impacts) && !empty($urgencies)): ?>
                         <hr style="border:0;border-top:1px solid var(--border-color);margin:1rem 0;">
                         <form method="post" action="/tickets/<?= e($ticket->id) ?>/priority" class="form-stack">
                             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
@@ -1660,9 +1668,11 @@ if ($catalogItem !== null) {
             <?php
             $linkedBroadcasts = $linkedBroadcasts ?? [];
             $activeBroadcasts = $activeBroadcasts ?? [];
-            $showBroadcastsSection = is_module_enabled(\App\Enums\SystemModule::STATUS_PAGE) || $linkedBroadcasts !== [];
-            $showProblemSection = is_module_enabled(\App\Enums\SystemModule::PROBLEM_MANAGEMENT) && ($ticket->isIncident() || ($linkedProblem ?? null) !== null);
-            $showMajorSection = is_module_enabled(\App\Enums\SystemModule::MAJOR_INCIDENTS) && ($ticket->isIncident() || ($majorIncident ?? null) !== null);
+            $canViewMajorSection = $hasStaffCenterAccess && \App\Core\Session::hasPermission('major_incident.view');
+            $canViewProblemSection = $hasStaffCenterAccess && \App\Core\Session::hasPermission('problem.view');
+            $showBroadcastsSection = ($hasStaffCenterAccess && is_module_enabled(\App\Enums\SystemModule::STATUS_PAGE)) || $linkedBroadcasts !== [];
+            $showProblemSection = is_module_enabled(\App\Enums\SystemModule::PROBLEM_MANAGEMENT) && $canViewProblemSection && ($ticket->isIncident() || ($linkedProblem ?? null) !== null);
+            $showMajorSection = is_module_enabled(\App\Enums\SystemModule::MAJOR_INCIDENTS) && $canViewMajorSection && ($ticket->isIncident() || ($majorIncident ?? null) !== null);
             $hasActiveProblem = ($linkedProblem ?? null) !== null;
             $hasActiveMajor = ($majorIncident ?? null) !== null;
             $hasEscalationCard = $showBroadcastsSection || $showProblemSection || $showMajorSection;
@@ -1716,7 +1726,7 @@ if ($catalogItem !== null) {
                                     <p class="text-muted" style="font-size:0.82rem;margin:0 0 0.6rem 0;">
                                         <?= _e('tickets.show.major_empty') ?>
                                     </p>
-                                    <?php if ($hasStaffCenterAccess && \App\Core\Session::hasPermission('major_incident.declare')): ?>
+                                    <?php if ($canWorkTicket && \App\Core\Session::hasPermission('major_incident.declare')): ?>
                                         <button type="button" class="btn btn-danger btn-xs btn-block" data-toggle-target="declare-major-form" style="display:flex;align-items:center;justify-content:center;gap:0.3rem;">
                                             <?= svg_icon('zap') ?> <?= _e('tickets.show.major_declare_toggle_btn') ?>
                                         </button>
@@ -1775,7 +1785,7 @@ if ($catalogItem !== null) {
                                             <div style="white-space:pre-wrap;margin-top:0.25rem;"><?= e($linkedProblem->workaround) ?></div>
                                         </div>
                                     <?php endif; ?>
-                                    <?php if ($hasStaffCenterAccess && \App\Core\Session::hasPermission('problem.link_incident')): ?>
+                                    <?php if ($canWorkTicket && \App\Core\Session::hasPermission('problem.link_incident')): ?>
                                         <form method="post" action="/tickets/<?= e($ticket->id) ?>/unlink-problem" data-confirm="<?= _e('tickets.show.problem_unlink_confirm') ?>" data-confirm-title="<?= _e('tickets.show.problem_unlink_title') ?>">
                                             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                                             <input type="hidden" name="problem_id" value="<?= e($linkedProblem->id) ?>">
@@ -1788,7 +1798,7 @@ if ($catalogItem !== null) {
                                     <p class="text-muted" style="font-size:0.82rem;margin:0 0 0.6rem 0;">
                                         <?= _e('tickets.show.problem_empty') ?>
                                     </p>
-                                    <?php if ($hasStaffCenterAccess && (\App\Core\Session::hasPermission('problem.create') || \App\Core\Session::hasPermission('problem.link_incident'))): ?>
+                                    <?php if ($canWorkTicket && (\App\Core\Session::hasPermission('problem.create') || \App\Core\Session::hasPermission('problem.link_incident'))): ?>
                                         <div style="display:flex;flex-direction:column;gap:0.4rem;">
                                             <?php if (\App\Core\Session::hasPermission('problem.create')): ?>
                                                 <a href="/problems/create?incident_id=<?= e($ticket->id) ?>" class="btn btn-outline btn-xs" style="text-align:center;display:flex;align-items:center;justify-content:center;gap:0.3rem;">
@@ -1838,7 +1848,7 @@ if ($catalogItem !== null) {
                                     <p class="text-muted" style="font-size:0.82rem;margin:0 0 0.6rem;"><?= _e('tickets.show.broadcasts_empty') ?></p>
                                 <?php endif; ?>
 
-                                <?php if ($hasStaffCenterAccess && $activeBroadcasts !== []): ?>
+                                <?php if ($canWorkTicket && $activeBroadcasts !== []): ?>
                                     <form method="post" action="/admin/services/broadcast/placeholder/link-ticket" class="form-stack"
                                           data-broadcast-link-form="true">
                                         <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
@@ -1904,10 +1914,10 @@ if ($catalogItem !== null) {
 
     <!-- Fixe Aktions-Fußzeile (Sticky Action Bar & 1-Klick-Makros) -->
     <?php
-    $canChangeStatus = !$currentRole->isReadOnly() && $allowedNextStatuses !== [];
-    $canAssign = $hasStaffCenterAccess && \App\Core\Session::hasPermission('ticket.assign');
-    $canTransferSc = $hasStaffCenterAccess && \App\Core\Session::hasPermission('ticket.transfer_center') && !empty($serviceCenters);
-    $canExecuteMacro = $hasStaffCenterAccess && $isCannedMacrosModuleEnabled && \App\Core\Session::hasPermission('macro.use') && !empty($availableMacros);
+    $canChangeStatus = !$isReadOnly && $allowedNextStatuses !== [];
+    $canAssign = !$isReadOnly && $hasStaffCenterAccess && \App\Core\Session::hasPermission('ticket.assign');
+    $canTransferSc = !$isReadOnly && $hasStaffCenterAccess && \App\Core\Session::hasPermission('ticket.transfer_center') && !empty($serviceCenters);
+    $canExecuteMacro = !$isReadOnly && $hasStaffCenterAccess && $isCannedMacrosModuleEnabled && \App\Core\Session::hasPermission('macro.use') && !empty($availableMacros);
     ?>
     <?php if ($canChangeStatus || $canAssign || $canTransferSc || $canExecuteMacro || $canCollaborate || $canRequestApproval): ?>
         <div class="ticket-sticky-footer-wrap" id="ticket-action-bar-wrap">

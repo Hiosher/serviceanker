@@ -104,7 +104,7 @@ Jede Rolle in ServiceAnker basiert auf einem der 7 in [`App\Enums\UserRole`](../
 | **`teamlead`** | Teamleitung | ✅ Ja | ❌ Nein | ❌ Nein | `teamlead` (*Systemrolle*) | Service Owner & Teamleiter. Überwacht Team-SLAs, koordiniert Eskalationen, Major Incidents, Problems und Changes, verwaltet Vorlagen und wertet KPIs/Berichte aus. |
 | **`approver`** | Genehmiger | ❌ Nein | ❌ Nein | ❌ Nein | `approver` (*Systemrolle*) | Führungskraft, Kostenstellenverantwortlicher oder Mitglied des Change Advisory Boards (CAB). Entscheidet über Freigabeanträge bei Service Requests, Changes und IRM-Anträgen. |
 | **`revisor`** | Prüfer | ❌ Nein | ✅ **Ja** | ❌ Nein | `revisor` (*Systemrolle*) | Interner IT-Prüfer, Wirtschaftsprüfer oder Datenschutzbeauftragter. Besitzt systemweiten Lesezugriff auf Tickets, Audit-Logs, Konfigurationen, IRM und Berichte, verfügt über Mitarbeiter-Self-Service (Tickets melden, eigene Rechte einsehen/beantragen) und kann Fachbereichs-Genehmigungen für unterstellte Mitarbeiter treffen. Operative Bearbeitung fremder Tickets und IT-Änderungen sind strikt unterbunden. |
-| **`asset_manager`** | Inventarverwaltung | ✅ Ja | ❌ Nein | ❌ Nein | *(Basistyp für Custom-Rollen / Discovery)* | Spezialisierter Basistyp für Hardware-/Lizenzverwalter und CMDB-Verantwortliche mit Mitarbeiterstatus (`isStaff() = true`), die Configuration Items, QR-Labels und Discovery-Scanner betreuen. |
+| **`asset_manager`** | Inventarverwaltung | ✅ Ja | ❌ Nein | ❌ Nein | `asset_manager` (*Systemrolle*) | Vollwertige Rolle für Hardware-, Software-, Vertrags- und Lizenzverwalter (`isStaff() = true`): pflegt Configuration Items (CMDB inkl. SACM-Baselines, Drifts, Topologie & externem Sync), IT-Verträge & Software-Lizenzen (SAM inkl. DIN-66399-Ausmusterung), CMDB-Import/-Export, QR-Labels, Discovery-Scanner, Go-Live-Transitions (`procurement.transition`) sowie eigenen Mitarbeiter-Self-Service. |
 | **`admin`** | Administrator | ✅ Ja | ❌ Nein | ✅ **Ja** | `admin` (*Systemrolle*) | Gesamtverantwortlicher Plattform-Administrator. Besitzt Vollzugriff auf alle System-, Sicherheits-, Benutzer-, Rollen-, Integrations- und Datenbankeinstellungen. |
 
 ---
@@ -500,7 +500,7 @@ Die folgende Matrix zeigt für alle **139 aktiven Berechtigungen** die ausgelief
 | 1 | `admin.database.manage` | `admin` | – | – | – | – | – | – | ✅ 👁️‍🗨️ |
 | 2 | `approval.decide` | `approval` | – | – | – | ✅ | ✅ | – | ✅ |
 | 2a | `approval.override` | `approval` | – | – | – | – | – | – | – 👁️‍🗨️ *(Opt-In)* |
-| 3 | `asset.dispose` | `contract_and_license_management` | – | ✅ | ✅ | – | – | – | ✅ |
+| 3 | `asset.dispose` | `contract_and_license_management` | – | ✅ | ✅ | – | – | ✅ | ✅ |
 | 4 | `audit.view` | `audit` | – | – | – | – | 📖 | – | ✅ |
 | 5 | `audit.view_ip` | `audit` | – | – | – | – | – | – | ✅ 👁️‍🗨️ |
 | 6 | `auth_security.manage` | `auth_security` | – | – | – | – | – | – | ✅ 👁️‍🗨️ |
@@ -518,30 +518,30 @@ Die folgende Matrix zeigt für alle **139 aktiven Berechtigungen** die ausgelief
 | 16 | `change.manage` | `change` | – | – | ✅ | – | – | – | ✅ |
 | 17 | `change.view` | `change` | – | ✅ | ✅ | ✅ | 📖 | – | ✅ |
 | 18 | `cmdb.api_ingest` | `cmdb` | – | – | – | – | – | ✅ | ✅ |
-| 19 | `cmdb.baseline_manage` | `cmdb` | – | – | ✅ | ✅ | – | – | ✅ |
-| 20 | `cmdb.drift_manage` | `cmdb` | – | – | – | – | – | – | ✅ |
-| 21 | `cmdb.drift_view` | `cmdb` | – | ✅ | ✅ | – | 📖 | – | ✅ |
+| 19 | `cmdb.baseline_manage` | `cmdb` | – | – | ✅ | ✅ | – | ✅ | ✅ |
+| 20 | `cmdb.drift_manage` | `cmdb` | – | – | – | – | – | ✅ | ✅ |
+| 21 | `cmdb.drift_view` | `cmdb` | – | ✅ | ✅ | – | 📖 | ✅ | ✅ |
 | 22 | `cmdb.external.manage` | `cmdb` | – | – | – | – | – | – | ✅ 👁️‍🗨️ |
-| 23 | `cmdb.external.resolve_conflicts` | `cmdb` | – | – | ✅ | – | – | – | ✅ |
-| 24 | `cmdb.external.sync` | `cmdb` | – | – | ✅ | – | – | – | ✅ |
+| 23 | `cmdb.external.resolve_conflicts` | `cmdb` | – | – | ✅ | – | – | ✅ | ✅ |
+| 24 | `cmdb.external.sync` | `cmdb` | – | – | ✅ | – | – | ✅ | ✅ |
 | 25 | `cmdb.manage` | `cmdb` | – | ✅ | ✅ | – | – | ✅ | ✅ |
 | 26 | `cmdb.policy_manage` | `cmdb` | – | – | – | – | – | – | ✅ |
-| 27 | `cmdb.topology_view` | `cmdb` | – | ✅ | ✅ | ✅ | 📖 | – | ✅ |
+| 27 | `cmdb.topology_view` | `cmdb` | – | ✅ | ✅ | ✅ | 📖 | ✅ | ✅ |
 | 28 | `cmdb.view` | `cmdb` | – | ✅ | ✅ | ✅ | 📖 | ✅ | ✅ |
-| 29 | `contract.create` | `contract_and_license_management` | – | ✅ | ✅ | – | – | – | ✅ |
+| 29 | `contract.create` | `contract_and_license_management` | – | ✅ | ✅ | – | – | ✅ | ✅ |
 | 30 | `contract.delete` | `contract_and_license_management` | – | – | – | – | – | – | ✅ |
-| 31 | `contract.edit` | `contract_and_license_management` | – | ✅ | ✅ | – | – | – | ✅ |
-| 32 | `contract.manage` | `contract_and_license_management` | – | – | ✅ | – | – | – | ✅ |
-| 33 | `contract.view` | `contract_and_license_management` | – | ✅ | ✅ | – | 📖 | – | ✅ |
+| 31 | `contract.edit` | `contract_and_license_management` | – | ✅ | ✅ | – | – | ✅ | ✅ |
+| 32 | `contract.manage` | `contract_and_license_management` | – | – | ✅ | – | – | ✅ | ✅ |
+| 33 | `contract.view` | `contract_and_license_management` | – | ✅ | ✅ | – | 📖 | ✅ | ✅ |
 | 34 | `csat.manage` | `admin` | – | – | – | – | – | – | ✅ |
 | 35 | `csat.view` | `audit` | – | – | ✅ | – | 📖 | – | ✅ |
-| 36 | `data.cmdb.export` | `data` | – | – | ✅ | – | – | – | ✅ |
-| 37 | `data.cmdb.import` | `data` | – | – | – | – | – | – | ✅ |
-| 38 | `data.history.view` | `data` | – | – | ✅ | – | 📖 | – | ✅ |
+| 36 | `data.cmdb.export` | `data` | – | – | ✅ | – | – | ✅ | ✅ |
+| 37 | `data.cmdb.import` | `data` | – | – | – | – | – | ✅ | ✅ |
+| 38 | `data.history.view` | `data` | – | – | ✅ | – | 📖 | ✅ | ✅ |
 | 39 | `data.irm.export` | `data` | – | – | ✅ | – | – | – | ✅ |
 | 40 | `data.irm.import` | `data` | – | – | – | – | – | – | ✅ |
 | 41 | `data.templates.manage` | `data` | – | – | – | – | – | – | ✅ |
-| 42 | `deflection.use` | `deflection` | ✅ | ✅ | ✅ | ✅ | 📖 | – | ✅ |
+| 42 | `deflection.use` | `deflection` | ✅ | ✅ | ✅ | ✅ | 📖 | ✅ | ✅ |
 | 43 | `deflection.view` | `deflection` | – | – | ✅ | – | 📖 | – | ✅ |
 | 44 | `gdpr.execute` | `admin` | – | – | – | – | – | – | ✅ |
 | 45 | `irm.admin` | `irm` | – | – | – | – | – | – | ✅ |
@@ -557,13 +557,13 @@ Die folgende Matrix zeigt für alle **139 aktiven Berechtigungen** die ausgelief
 | 55 | `irm.target_systems.import` | `irm` | – | – | ✅ | – | – | – | ✅ |
 | 56 | `irm.team.view_rights` | `irm` | – | – | ✅ | – | – | – | ✅ |
 | 57 | `kb.manage` | `kb` | – | ✅ | ✅ | – | – | – | ✅ |
-| 58 | `kb.view` | `kb` | ✅ | ✅ | ✅ | ✅ | 📖 | – | ✅ |
+| 58 | `kb.view` | `kb` | ✅ | ✅ | ✅ | ✅ | 📖 | ✅ | ✅ |
 | 59 | `ldap.manage` | `admin` | – | – | – | – | – | – | ✅ 👁️‍🗨️ |
 | 60 | `ldap.sync` | `admin` | – | – | – | – | – | – | ✅ |
 | 61 | `ldap.view` | `admin` | – | – | – | – | 📖 | – | ✅ |
-| 62 | `license.assign` | `contract_and_license_management` | – | – | ✅ | – | – | – | ✅ |
-| 63 | `license.manage` | `contract_and_license_management` | – | – | ✅ | – | – | – | ✅ |
-| 64 | `license.view` | `contract_and_license_management` | – | ✅ | ✅ | – | 📖 | – | ✅ |
+| 62 | `license.assign` | `contract_and_license_management` | – | – | ✅ | – | – | ✅ | ✅ |
+| 63 | `license.manage` | `contract_and_license_management` | – | – | ✅ | – | – | ✅ | ✅ |
+| 64 | `license.view` | `contract_and_license_management` | – | ✅ | ✅ | – | 📖 | ✅ | ✅ |
 | 65 | `llm_config.manage` | `llm` | – | – | – | – | – | – | ✅ |
 | 66 | `llm_config.view` | `llm` | – | – | ✅ | – | 📖 | – | ✅ |
 | 67 | `macro.manage` | `canned_responses_macros` | – | – | ✅ | – | – | – | ✅ |
@@ -606,7 +606,7 @@ Die folgende Matrix zeigt für alle **139 aktiven Berechtigungen** die ausgelief
 | 103 | `role.manage` | `admin` | – | – | – | – | – | – | 🔒 |
 | 104 | `scim.manage` | `scim` | – | – | – | – | – | – | ✅ 👁️‍🗨️ |
 | 105 | `scim.view` | `scim` | – | – | – | – | 📖 | – | ✅ |
-| 106 | `search.global` | `admin` | ✅ | ✅ | ✅ | ✅ | 📖 | – | ✅ |
+| 106 | `search.global` | `admin` | ✅ | ✅ | ✅ | ✅ | 📖 | ✅ | ✅ |
 | 107 | `service_center.manage` | `admin` | – | – | – | – | – | – | ✅ |
 | 108 | `service_center.view_all` | `audit` | – | – | – | – | 📖 | – | ✅ |
 | 109 | `service_status.manage` | `admin` | – | – | ✅ | – | – | – | ✅ |
@@ -621,23 +621,23 @@ Die folgende Matrix zeigt für alle **139 aktiven Berechtigungen** die ausgelief
 | 118 | `ticket.approval.request` | `ticket` | – | ✅ | ✅ | – | – | – | ✅ |
 | 119 | `ticket.assign` | `ticket` | – | ✅ | ✅ | – | – | – | ✅ |
 | 120 | `ticket.collaborate` | `ticket` | – | ✅ | ✅ | – | – | – | ✅ |
-| 121 | `ticket.create` | `ticket` | ✅ | ✅ | ✅ | ✅ | ✅ | – | ✅ |
+| 121 | `ticket.create` | `ticket` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | 122 | `ticket.email.send` | `ticket` | – | ✅ | ✅ | – | – | – | ✅ |
 | 123 | `ticket.link_master` | `ticket` | – | ✅ | ✅ | – | – | – | ✅ |
 | 124 | `ticket.transfer_center` | `ticket` | – | ✅ | ✅ | – | – | – | ✅ |
 | 125 | `ticket.view.all` | `ticket` | – | ✅ | ✅ | ✅ | 📖 | – | ✅ |
-| 126 | `ticket.view.own` | `ticket` | ✅ | ✅ | ✅ | ✅ | ✅ | – | ✅ |
+| 126 | `ticket.view.own` | `ticket` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | 127 | `ticket.work` | `ticket` | – | ✅ | ✅ | – | – | – | ✅ |
 | 128 | `user.manage` | `admin` | – | – | – | – | – | – | 🔒 |
-| 129 | `user.notifications.manage` | `admin` | ✅ | ✅ | ✅ | ✅ | 📖 | – | ✅ |
-| 130 | `user.quick_links.manage` | `admin` | ✅ | ✅ | ✅ | ✅ | 📖 | – | ✅ |
-| 131 | `user.deputies.manage` | `admin` | ✅ | ✅ | ✅ | ✅ | 📖 | – | ✅ |
-| 132 | `user.self_mfa` | `auth_security` | ✅ | ✅ | ✅ | ✅ | 📖 | – | ✅ |
+| 129 | `user.notifications.manage` | `admin` | ✅ | ✅ | ✅ | ✅ | 📖 | ✅ | ✅ |
+| 130 | `user.quick_links.manage` | `admin` | ✅ | ✅ | ✅ | ✅ | 📖 | ✅ | ✅ |
+| 131 | `user.deputies.manage` | `admin` | ✅ | ✅ | ✅ | ✅ | 📖 | ✅ | ✅ |
+| 132 | `user.self_mfa` | `auth_security` | ✅ | ✅ | ✅ | ✅ | 📖 | ✅ | ✅ |
 | 133 | `user.view` | `admin` | – | – | ✅ | – | 📖 | – | ✅ |
 | 134 | `webhook.manage` | `webhooks` | – | – | – | – | – | – | ✅ 👁️‍🗨️ |
 | 135 | `webhook.view` | `webhooks` | – | – | ✅ | – | 📖 | – | ✅ |
 | 136 | `cmdb.sbom.manage` | `cmdb` | – | ✅ | ✅ | – | – | ✅ | ✅ |
-| 137 | `vulnerability.view` | `vulnerability` | – | ✅ | ✅ | ✅ | 📖 | – | ✅ |
+| 137 | `vulnerability.view` | `vulnerability` | – | ✅ | ✅ | ✅ | 📖 | ✅ | ✅ |
 | 138 | `vulnerability.view_own_assets` | `vulnerability` | ✅ | ✅ | ✅ | ✅ | 📖 | ✅ | ✅ |
 | 139 | `vulnerability.view_all` | `vulnerability` | – | – | ✅ | – | 📖 | – | ✅ |
 | 140 | `vulnerability.triage` | `vulnerability` | – | ✅ | ✅ | – | – | – | ✅ |

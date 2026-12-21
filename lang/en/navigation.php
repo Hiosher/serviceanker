@@ -5,9 +5,10 @@ declare(strict_types=1);
  * Main navigation (Sidebar & Dashboard Tiles, F-054 / F-074) – English.
  */
 return [
-    'sidebar_collapse_aria'  => 'Collapse sidebar',
-    'sidebar_collapse_title' => 'Collapse navigation',
-    'documentation_footer'   => 'ServiceAnker Documentation',
+    'sidebar_collapse_aria'    => 'Collapse sidebar',
+    'sidebar_collapse_title'   => 'Collapse navigation',
+    'sidebar_mobile_open_aria' => 'Open navigation',
+    'documentation_footer'     => 'ServiceAnker Documentation',
 
     'groups' => [
         'overview'           => 'Overview',
@@ -31,6 +32,7 @@ return [
 
     'items' => [
         'home'                     => 'Home',
+        'my_approvals'             => 'My Approvals',
         'system_status'            => 'System Status',
         'all_tickets'              => 'All Tickets',
         'report_incident'          => 'Report Incident',
@@ -59,12 +61,14 @@ return [
         'drift_cockpit'            => 'Drift Cockpit',
         'health_policies'          => 'Health & Policies',
         'cmdb_templates'           => 'CMDB Templates',
+        'cmdb_api_keys'            => 'Discovery API Keys',
         'external_cmdb'            => 'External CMDB',
         'cmdb_conflicts'           => 'CMDB Conflicts',
         'contracts'                => 'Contracts',
         'licenses_sam'             => 'Licenses (SAM)',
         'procurement_dossiers'     => 'Procurement Dossiers',
         'request_application'      => 'Request Application',
+        'procurement_reporting'    => 'Procurement Reporting',
         'my_permissions'           => 'My Permissions',
         'team_permissions'         => 'Team Permissions',
         'positions_org'            => 'Positions & Org Chart',

@@ -75,13 +75,17 @@ $currentUsername = (string) ($currentUser['username'] ?? '');
     <div class="app-main">
         <header class="app-topbar">
             <div class="topbar-location">
+                <button type="button" class="sidebar-mobile-toggle" id="sidebar-mobile-toggle" aria-label="<?= _e('navigation.sidebar_mobile_open_aria') ?>" title="<?= _e('navigation.sidebar_mobile_open_aria') ?>" aria-controls="app-sidebar" aria-expanded="false">
+                    <?= svg_icon('menu') ?>
+                </button>
                 <h1 class="topbar-title-text"><?= e($locationTitle) ?></h1>
-                <?php if ($currentRole === 'revisor'): ?>
+                <?php if (is_revisor()): ?>
                     <span class="badge badge-revisor" title="<?= _e('common.topbar.revisor_readonly_title') ?>">
                         <?= svg_icon('lock') ?> <?= _e('common.topbar.revisor_badge') ?>
                     </span>
                 <?php endif; ?>
-                <?php if ($userId > 0): ?>
+                <?php $canManageQuickLinks = $userId > 0 && !is_revisor() && \App\Core\Session::hasPermission('user.quick_links.manage'); ?>
+                <?php if ($canManageQuickLinks): ?>
                     <button type="button" class="topbar-pin-btn<?= $isCurrentPinned ? ' is-pinned' : '' ?>" id="topbar-pin-current-btn" title="<?= $isCurrentPinned ? _e('common.topbar.pin_remove_title') : _e('common.topbar.pin_add_title') ?>" aria-label="<?= _e('common.topbar.pin_aria') ?>" data-current-title="<?= e($locationTitle) ?>" data-current-url="<?= e($currentPath) ?>" data-is-pinned="<?= $isCurrentPinned ? '1' : '0' ?>">
                         <?= svg_icon('pin') ?>
                     </button>
@@ -89,11 +93,13 @@ $currentUsername = (string) ($currentUser['username'] ?? '');
             </div>
 
             <div class="topbar-center">
+                <?php if (\App\Core\Session::hasPermission('search.global')): ?>
                 <button type="button" class="topbar-search-trigger" id="global-search-trigger" aria-label="<?= _e('common.topbar.global_search_aria') ?>" title="<?= _e('common.topbar.global_search_title') ?>">
                     <span class="search-trigger-icon"><?= svg_icon('search') ?></span>
                     <span class="search-trigger-placeholder"><?= _e('common.search') ?></span>
                     <kbd class="search-trigger-kbd"><abbr title="<?= _e('common.topbar.shortcut_modifier_title') ?>"><?= _e('common.topbar.shortcut_modifier') ?></abbr> K</kbd>
                 </button>
+                <?php endif; ?>
 
                 <nav class="topbar-quick-links" id="topbar-quick-links-nav" aria-label="<?= _e('common.topbar.quick_links_aria') ?>">
                     <?php foreach ($quickLinks as $link): ?>
@@ -104,7 +110,7 @@ $currentUsername = (string) ($currentUser['username'] ?? '');
                     <?php endforeach; ?>
                 </nav>
 
-                <?php if ($userId > 0): ?>
+                <?php if ($canManageQuickLinks): ?>
                     <button type="button" class="topbar-manage-links-btn" id="quick-links-manage-trigger" title="<?= _e('common.topbar.quick_links_manage') ?>" aria-label="<?= _e('common.topbar.quick_links_manage') ?>">
                         <?= svg_icon('plus') ?>
                     </button>
@@ -112,9 +118,11 @@ $currentUsername = (string) ($currentUser['username'] ?? '');
             </div>
 
             <div class="topbar-actions">
+                <?php if (is_module_enabled('knowledge_base') && \App\Core\Session::hasPermission('kb.view')): ?>
                 <a href="/kb" class="topbar-icon-btn" title="<?= _e('common.topbar.help_kb_title') ?>" aria-label="<?= _e('common.topbar.help_aria') ?>">
                     <?= svg_icon('help-circle') ?>
                 </a>
+                <?php endif; ?>
 
                 <div class="topbar-dropdown" id="user-menu-container">
                     <button type="button" class="topbar-avatar-btn" id="user-menu-toggle" aria-haspopup="true" aria-expanded="false" title="<?= _e('common.topbar.account_title', ['name' => (string) ($currentUser['full_name'] ?? __('common.user_fallback'))]) ?>">
@@ -250,9 +258,11 @@ $currentUsername = (string) ($currentUser['username'] ?? '');
                         <strong><?= _e('common.maintenance_banner.active_title') ?></strong> <?= _e('common.maintenance_banner.active_desc', ['flag' => '/storage/maintenance.flag']) ?>
                     </span>
                 </div>
+                <?php if (\App\Core\Session::hasPermission('system.settings')): ?>
                 <a href="/admin/settings?tab=maintenance" class="btn btn-sm btn-maintenance">
                     <?= _e('common.maintenance_banner.manage_btn') ?> &rarr;
                 </a>
+                <?php endif; ?>
             </div>
         <?php endif; ?>
 

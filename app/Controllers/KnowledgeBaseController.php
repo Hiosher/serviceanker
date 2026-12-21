@@ -44,7 +44,7 @@ final readonly class KnowledgeBaseController
             'articles'        => $articles,
             'selectedCategory'=> $category,
             'search'          => $search,
-            'canManageKb'     => Session::hasPermission('ticket.work') || Session::hasPermission('system.settings'),
+            'canManageKb'     => !Session::isReadOnlyRevisor() && (Session::hasPermission('kb.manage') || Session::hasPermission('ticket.work')),
         ]);
     }
 

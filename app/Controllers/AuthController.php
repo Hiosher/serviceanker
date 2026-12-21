@@ -146,7 +146,9 @@ final readonly class AuthController
             throw new \RuntimeException('TotpService nicht initialisiert.');
         }
 
-        $secret = $this->totpService->generateSecret();
+        // Bestehendes Setup-Secret in derselben MFA-Setup-Session wiederverwenden (kein stiller QR-Reset bei Tippfehler, F-092)
+        $existingSecret = trim((string) Session::get('temp_mfa_secret', ''));
+        $secret = $existingSecret !== '' ? $existingSecret : $this->totpService->generateSecret();
         Session::set('temp_mfa_secret', $secret);
 
         $otpUri = $this->totpService->generateOtpAuthUri($user->username, $secret);

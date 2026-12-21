@@ -13,15 +13,21 @@ declare(strict_types=1);
         <span class="badge badge-neutral"><?= _e('cmdb.baselines.count_badge', ['count' => count($baselines)]) ?></span>
     </div>
     <div class="page-toolbar-right action-group">
-        <a href="/cmdb" class="btn btn-outline btn-sm"><?= _e('cmdb.common.btn_inventory') ?></a>
-        <a href="/cmdb/drifts" class="btn btn-outline btn-sm">
-            <?= _e('cmdb.common.btn_drifts') ?>
-            <?php if ($openDriftsCount > 0): ?>
-                <span class="badge badge-danger"><?= (int) $openDriftsCount ?></span>
-            <?php endif; ?>
-        </a>
-        <a href="/cmdb/health" class="btn btn-outline btn-sm"><?= _e('cmdb.common.btn_health') ?></a>
-        <?php if (\App\Core\Session::hasPermission('cmdb.baseline_manage') || \App\Core\Session::hasPermission('cmdb.manage')): ?>
+        <?php if (\App\Core\Session::hasPermission('cmdb.view') || \App\Core\Session::hasPermission('cmdb.manage')): ?>
+            <a href="/cmdb" class="btn btn-outline btn-sm"><?= _e('cmdb.common.btn_inventory') ?></a>
+        <?php endif; ?>
+        <?php if (\App\Core\Session::hasPermission('cmdb.drift_view') || \App\Core\Session::hasPermission('cmdb.drift_manage')): ?>
+            <a href="/cmdb/drifts" class="btn btn-outline btn-sm">
+                <?= _e('cmdb.common.btn_drifts') ?>
+                <?php if ($openDriftsCount > 0): ?>
+                    <span class="badge badge-danger"><?= (int) $openDriftsCount ?></span>
+                <?php endif; ?>
+            </a>
+        <?php endif; ?>
+        <?php if (\App\Core\Session::hasPermission('cmdb.policy_manage')): ?>
+            <a href="/cmdb/health" class="btn btn-outline btn-sm"><?= _e('cmdb.common.btn_health') ?></a>
+        <?php endif; ?>
+        <?php if (!is_revisor() && \App\Core\Session::hasPermission('cmdb.baseline_manage')): ?>
             <button type="button" class="btn btn-primary btn-sm" data-modal-open="modal-create-baseline">
                 <?= svg_icon('plus') ?> <?= _e('cmdb.baselines.btn_freeze_new') ?>
             </button>

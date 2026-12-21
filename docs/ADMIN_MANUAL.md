@@ -358,6 +358,7 @@ Unter **Administration → Einstellungen → Startseite & Widgets** (`/admin/set
 * **Automatische Abhängigkeitsprüfung:**
   * Jedes Widget prüft sein zugrundeliegendes Fachmodul. Ist das Modul inaktiv, wird das Widget auf der Startseite automatisch unterdrückt.
   * In der Administration wird der Abhängigkeitsstatus transparent als Warn- oder Erfolgs-Badge angezeigt.
+* **Rollenadaptives Startseiten-Cockpit & 4AP-Fokus:** Die Startseite (`/`) passt ihren Einstiegsbereich automatisch an das jeweilige ITIL-Rollenprofil an (Melder, Bearbeiter, Teamleitung, Genehmiger, Inventarverwalter, Prüfer, Administrator) und blendet für Systemadministratoren bei offenen 4-Augen-Berechtigungs- oder Modulanträgen einen prioritären Aktionsbanner ein. Alle konfigurierten Widget-Schalter bleiben dabei wirksam.
 * **Audit-Protokollierung:** Jede Änderung an der Startseitenkonfiguration wird im Audit-Log revisionssicher unter `dashboard_widget_toggled` festgehalten.
 
 ### 2.10 Globales Erscheinungsbild, Farbschemata & Corporate Design
@@ -443,7 +444,7 @@ ServiceAnker verfügt über 7 fest im System verankerte Basisrollen ([`App\Enums
 2. **Revisor (`revisor`):** Gesetzlicher Revisions- und Prüfmodus. Vollständige Einsicht in Tickets, CMDB, IRM und Audit-Logs, jedoch durch Middleware technisch gegen jede Datenmodifikation gesperrt.
 3. **Teamlead (`teamlead`):** Disziplinarische und fachliche Teamleitung. Zuweisung von Tickets innerhalb des Service-Centers, Prioritätsanpassungen, Genehmigungen und Eskalationsmanagement.
 4. **Agent (`agent`):** Fachbearbeiter für Incidents, Service Requests und Asset-Pflege.
-5. **Asset Manager (`asset_manager`):** Spezialisierter Inventar- und Lizenzverwalter (`isStaff() = true`) für Configuration Items (CMDB), QR-Code-Etiketten, Discovery-Scanner und Go-Live-Transitions.
+5. **Asset Manager (`asset_manager`):** Vollwertiger Inventar-, Vertrags- und Lizenzverwalter (`isStaff() = true`) für Configuration Items (CMDB inkl. SACM-Baselines, Drifts, Topologie & externem Sync), IT-Verträge & Software-Lizenzen (SAM inkl. DIN-66399-Ausmusterung), CMDB-Import/-Export, QR-Code-Etiketten, Discovery-Scanner, Go-Live-Transitions und eigenen Self-Service.
 6. **Approver (`approver`):** Mitglied des Change Advisory Boards (CAB) oder Freigabeberechtigter für Serviceanfragen und IRM-Rechte.
 7. **Requester (`requester`):** Endanwender / Kunde. Kann Störungen melden, eigene Anfragen verfolgen und CSAT-Bewertungen abgeben.
 

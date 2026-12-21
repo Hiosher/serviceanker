@@ -20,7 +20,7 @@ declare(strict_types=1);
  * @var array<string, mixed> $frontendState
  */
 $canManage = \App\Core\Session::hasPermission('service_center.manage')
-    && \App\Core\Session::get('role_slug') !== 'revisor';
+    && !is_revisor();
 $csrfToken = \App\Core\Session::getCsrfToken();
 $activeTab = ($activeTab ?? 'centers') === 'groups' ? 'groups' : 'centers';
 $stateJson = (string) json_encode(

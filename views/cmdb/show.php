@@ -55,13 +55,17 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
                 <?= _e('cmdb.common.btn_drifts') ?>
             </a>
         <?php endif; ?>
-        <?php if ($disposal === null && $ci->status !== \App\Enums\CiStatus::DECOMMISSIONED && \App\Core\Session::hasPermission('asset.dispose')): ?>
+        <?php
+        $canEditCi = !is_revisor() && (\App\Core\Session::hasPermission('cmdb.manage') || \App\Core\Session::hasPermission('ticket.work'));
+        $isContractModuleActive = is_module_enabled(\App\Enums\SystemModule::CONTRACT_AND_LICENSE_MANAGEMENT);
+        ?>
+        <?php if ($disposal === null && $isContractModuleActive && !is_revisor() && \App\Core\Session::hasPermission('asset.dispose')): ?>
             <button type="button" class="btn btn-outline text-danger btn-sm" data-modal-open="modal-dispose-asset">
                 <?= svg_icon('trash') ?> <?= _e('cmdb.show.btn_dispose') ?>
             </button>
         <?php endif; ?>
         <?php if (\App\Core\Session::hasPermission('cmdb.view')): ?>
-            <a href="/cmdb/scan/<?= e($ci->assetTag ?: $ci->ciNumber) ?>" class="btn btn-outline btn-sm">
+            <a href="/cmdb/scan/<?= e(rawurlencode($ci->assetTag ?: $ci->ciNumber)) ?>" class="btn btn-outline btn-sm">
                 <?= svg_icon('smartphone') ?> <?= _e('cmdb.show.btn_mobile_view') ?>
             </a>
         <?php endif; ?>
@@ -75,7 +79,7 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
                 <?= svg_icon('tag') ?> <?= _e('cmdb.common.btn_print_label') ?>
             </a>
         <?php endif; ?>
-        <?php if (\App\Core\Session::hasPermission('ticket.work') && \App\Core\Session::get('role_slug') !== 'revisor'): ?>
+        <?php if ($canEditCi): ?>
             <button type="button" class="btn btn-primary btn-sm" data-modal-open="modal-edit-ci">
                 <?= svg_icon('edit') ?> <?= _e('cmdb.common.btn_edit') ?>
             </button>
@@ -184,7 +188,9 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
                 <hr class="section-divider">
                 <div class="flex-between mb-lg">
                     <h4 class="mt-0 mb-0"><?= _e('cmdb.show.attributes_heading', ['type' => $ci->type->label()]) ?></h4>
-                    <button type="button" class="btn btn-link btn-sm p-0" data-modal-open="modal-edit-ci"><?= _e('cmdb.common.btn_edit') ?></button>
+                    <?php if ($canEditCi): ?>
+                        <button type="button" class="btn btn-link btn-sm p-0" data-modal-open="modal-edit-ci"><?= _e('cmdb.common.btn_edit') ?></button>
+                    <?php endif; ?>
                 </div>
                 <?php
                 $currentTemplate = $typeTemplates[$ci->type->value] ?? null;
@@ -233,6 +239,7 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
         </div>
     </div>
 
+    <?php if ($canEditCi && $disposal === null): ?>
     <div class="card">
         <div class="card-header">
             <h3><?= _e('cmdb.show.status_card_title') ?></h3>
@@ -263,14 +270,17 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
             </form>
         </div>
     </div>
+    <?php endif; ?>
 </div>
 
 <div class="card mb-lg">
     <div class="card-header flex-between">
         <h3><?= _e('cmdb.show.relations_title') ?></h3>
-        <button type="button" class="btn btn-outline btn-sm" data-modal-open="modal-add-relation">
-            <?= svg_icon('plus') ?> <?= _e('cmdb.show.btn_add_relation') ?>
-        </button>
+        <?php if ($canEditCi): ?>
+            <button type="button" class="btn btn-outline btn-sm" data-modal-open="modal-add-relation">
+                <?= svg_icon('plus') ?> <?= _e('cmdb.show.btn_add_relation') ?>
+            </button>
+        <?php endif; ?>
     </div>
     <div class="table-responsive">
         <table class="table table-hover mb-0">

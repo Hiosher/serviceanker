@@ -50,12 +50,6 @@ final readonly class MacroAdminController
             ? (int) $scFilterRaw
             : null;
 
-        $editMacro = null;
-        $editIdRaw = $request->input('edit');
-        if ($editIdRaw !== null && is_numeric($editIdRaw) && (int) $editIdRaw > 0) {
-            $editMacro = $this->macroExecutionService->findById((int) $editIdRaw);
-        }
-
         $serviceCenters = $this->serviceCenterRepository !== null
             ? $this->serviceCenterRepository->findAllActive()
             : [];
@@ -63,20 +57,43 @@ final readonly class MacroAdminController
             ? $this->userRepository->findAssignableStaff()
             : [];
 
+        $currentUserId = (int) Session::get('user_id', 0);
+        $isSystemAdmin = Session::get('role_slug') === 'admin';
+        $manageableCenterIds = null;
+        if (!$isSystemAdmin && $this->serviceCenterRepository !== null && $currentUserId > 0) {
+            $manageableCenterIds = [];
+            foreach ($serviceCenters as $sc) {
+                if ($this->serviceCenterRepository->isUserAssignedToCenter($sc->id, $currentUserId)) {
+                    $manageableCenterIds[] = $sc->id;
+                }
+            }
+        }
+
+        $editMacro = null;
+        $editIdRaw = $request->input('edit');
+        if ($editIdRaw !== null && is_numeric($editIdRaw) && (int) $editIdRaw > 0) {
+            $candidate = $this->macroExecutionService->findById((int) $editIdRaw);
+            if ($candidate !== null && ($isSystemAdmin || ($candidate->serviceCenterId !== null && in_array($candidate->serviceCenterId, $manageableCenterIds ?? [], true)))) {
+                $editMacro = $candidate;
+            }
+        }
+
         View::render('admin/macros/index', [
-            'pageTitle'        => Translator::trans('admin_templates.page_titles.macros_index'),
-            'macros'           => $this->macroExecutionService->listAll($serviceCenterId, false),
-            'cannedResponses'  => $this->cannedResponseService->listAll(null, null, null, true),
-            'serviceCenters'   => $serviceCenters,
-            'assignableStaff'  => $assignableStaff,
-            'actionTypes'      => MacroActionType::cases(),
-            'statuses'         => TicketStatus::cases(),
-            'impacts'          => Impact::cases(),
-            'urgencies'        => Urgency::cases(),
-            'placeholders'     => $this->cannedResponseService->getSupportedPlaceholders(),
-            'editMacro'        => $editMacro,
-            'selectedCenterId' => $serviceCenterId,
-            'canManage'        => Session::hasPermission('macro.manage') || Session::get('role_slug') === 'admin',
+            'pageTitle'           => Translator::trans('admin_templates.page_titles.macros_index'),
+            'macros'              => $this->macroExecutionService->listAll($serviceCenterId, false),
+            'cannedResponses'     => $this->cannedResponseService->listAll(null, null, null, true),
+            'serviceCenters'      => $serviceCenters,
+            'assignableStaff'     => $assignableStaff,
+            'actionTypes'         => MacroActionType::cases(),
+            'statuses'            => TicketStatus::cases(),
+            'impacts'             => Impact::cases(),
+            'urgencies'           => Urgency::cases(),
+            'placeholders'        => $this->cannedResponseService->getSupportedPlaceholders(),
+            'editMacro'           => $editMacro,
+            'selectedCenterId'    => $serviceCenterId,
+            'isSystemAdmin'       => $isSystemAdmin,
+            'manageableCenterIds' => $manageableCenterIds,
+            'canManage'           => !Session::isReadOnlyRevisor() && (Session::hasPermission('macro.manage') || $isSystemAdmin),
         ]);
     }
 

@@ -70,7 +70,7 @@ $defUrgency   = $selectedTemplate?->defaultUrgency ?? Urgency::MEDIUM;
         </div>
     <?php endif; ?>
 
-    <form method="post" action="/changes" enctype="multipart/form-data">
+    <form method="post" action="/changes" enctype="multipart/form-data" id="create-change-form">
         <?= \App\Core\Csrf::tokenField() ?>
         <?php if ($selectedTemplate !== null): ?>
             <input type="hidden" name="template_id" value="<?= e($selectedTemplate->id) ?>">
@@ -172,7 +172,7 @@ $defUrgency   = $selectedTemplate?->defaultUrgency ?? Urgency::MEDIUM;
                         </select>
                     </div>
 
-                    <div class="form-group">
+                    <div class="form-group" id="target-section-deployment">
                         <label for="chg_dep_type"><?= _e('changes.create.field_deployment_type') ?></label>
                         <select id="chg_dep_type" name="deployment_type_id" class="form-control">
                             <option value=""><?= _e('changes.common.select_placeholder') ?></option>
@@ -186,9 +186,9 @@ $defUrgency   = $selectedTemplate?->defaultUrgency ?? Urgency::MEDIUM;
                 </div>
 
                 <?php if (!empty($assets)): ?>
-                    <div class="form-group">
+                    <div class="form-group" id="target-section-cmdb">
                         <label for="chg_assets"><?= _e('changes.create.field_assets') ?></label>
-                        <select id="chg_assets" name="affected_ci_ids[]" class="form-control" multiple size="5">
+                        <select id="chg_assets" name="affected_ci_ids[]" class="form-control" multiple size="5" data-searchable="true">
                             <?php foreach ($assets as $asset): ?>
                                 <option value="<?= e($asset->id) ?>" <?= in_array($asset->id, $prefilledAssetIds, true) ? 'selected' : '' ?>>
                                     <?= e($asset->name) ?> (<?= e(($asset->assetTag !== null && $asset->assetTag !== '') ? $asset->assetTag : $asset->ciNumber) ?>)
@@ -209,33 +209,43 @@ $defUrgency   = $selectedTemplate?->defaultUrgency ?? Urgency::MEDIUM;
                     </div>
                 </div>
 
+                <div id="conflict-warning-banner" class="alert alert-warning mb-md d-none" role="alert">
+                    <div>
+                        <strong><?= svg_icon('alert-triangle') ?> <?= _e('changes.create.conflict_warning_title') ?></strong>
+                        <ul id="conflict-warning-list" class="mb-0 mt-xs"></ul>
+                    </div>
+                </div>
+
                 <div class="grid-2">
                     <div class="form-group">
                         <label>
-                            <input type="checkbox" name="requires_downtime" value="1">
+                            <input type="checkbox" id="chg_requires_downtime" name="requires_downtime" value="1">
                             <?= _e('changes.create.field_requires_downtime') ?>
                         </label>
                     </div>
-                    <div class="form-group">
+                    <div class="form-group" id="downtime-minutes-group">
                         <label for="chg_downtime"><?= _e('changes.create.field_downtime_minutes') ?></label>
                         <input type="number" id="chg_downtime" name="estimated_downtime_minutes" class="form-control" min="0" value="0">
                     </div>
                 </div>
 
                 <?php if (!$isRequesterOnly): ?>
-                    <div class="grid-2">
+                    <?php $canUseEmergencyFastTrack = \App\Core\Session::hasPermission('change.approve_emergency') || \App\Core\Session::hasPermission('change.edit') || \App\Core\Session::hasPermission('change.manage'); ?>
+                    <?php if ($canUseEmergencyFastTrack): ?>
+                    <div class="grid-2" id="emergency-fast-track-box">
                         <div class="form-group">
                             <label>
-                                <input type="checkbox" name="is_emergency_fast_track" value="1">
+                                <input type="checkbox" id="chg_emergency_fast_track" name="is_emergency_fast_track" value="1">
                                 <?= _e('changes.create.field_emergency_fast_track') ?>
                             </label>
                         </div>
-                        <div class="form-group">
+                        <div class="form-group" id="emergency-justification-group">
                             <label for="chg_emerg_just"><?= _e('changes.create.field_emergency_justification') ?></label>
                             <input type="text" id="chg_emerg_just" name="emergency_justification" class="form-control"
                                    placeholder="<?= _e('changes.create.field_emergency_justification_ph') ?>">
                         </div>
                     </div>
+                    <?php endif; ?>
 
                     <?php if (!empty($services)): ?>
                         <div class="grid-2">

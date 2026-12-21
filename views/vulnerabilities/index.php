@@ -48,14 +48,31 @@ $buildIndexQuery = static function (array $overrides = []) use ($filter): string
     return '/vulnerabilities' . ($clean !== [] ? '?' . http_build_query($clean) : '');
 };
 ?>
+<?php
+$canViewTriage = \App\Core\Session::hasPermission('vulnerability.view') || \App\Core\Session::hasPermission('vulnerability.triage') || \App\Core\Session::hasPermission('vulnerability.view_all');
+$canViewImports = \App\Core\Session::hasPermission('vulnerability.view') || \App\Core\Session::hasPermission('vulnerability.manage') || \App\Core\Session::hasPermission('vulnerability.settings.manage');
+$canViewShadowIt = \App\Core\Session::hasPermission('vulnerability.view') || \App\Core\Session::hasPermission('vulnerability.triage') || \App\Core\Session::hasPermission('vulnerability.manage');
+$canViewCampaigns = \App\Core\Session::hasPermission('vulnerability.view') || \App\Core\Session::hasPermission('vulnerability.view_all') || \App\Core\Session::hasPermission('vulnerability.manage');
+$canViewExceptions = \App\Core\Session::hasPermission('vulnerability.view') || \App\Core\Session::hasPermission('vulnerability.view_all') || \App\Core\Session::hasPermission('vulnerability.exception.request') || \App\Core\Session::hasPermission('vulnerability.exception.approve');
+?>
 <div class="page-toolbar" id="vulnerability-cockpit-root">
     <div class="page-toolbar-left action-group">
         <span class="badge badge-neutral"><?= _e('vulnerabilities.index.count_badge', ['count' => $totalFindings]) ?></span>
-        <a href="/vulnerabilities/triage" class="btn btn-outline btn-sm"><?= svg_icon('globe') ?> <?= _e('vulnerabilities.nav.triage') ?> (<?= (int) $kpis->pendingTriageAdvisories ?>)</a>
-        <a href="/vulnerabilities/imports" class="btn btn-outline btn-sm"><?= svg_icon('upload') ?> <?= _e('vulnerabilities.nav.imports') ?></a>
-        <a href="/vulnerabilities/shadow-it" class="btn btn-outline btn-sm"><?= svg_icon('server') ?> <?= _e('vulnerabilities.nav.shadow_it') ?> (<?= (int) $kpis->shadowItHosts ?>)</a>
-        <a href="/vulnerabilities/campaigns" class="btn btn-outline btn-sm"><?= svg_icon('layers') ?> <?= _e('vulnerabilities.nav.campaigns') ?></a>
-        <a href="/vulnerabilities/exceptions" class="btn btn-outline btn-sm"><?= svg_icon('clock') ?> <?= _e('vulnerabilities.nav.exceptions') ?></a>
+        <?php if ($canViewTriage): ?>
+            <a href="/vulnerabilities/triage" class="btn btn-outline btn-sm"><?= svg_icon('globe') ?> <?= _e('vulnerabilities.nav.triage') ?> (<?= (int) $kpis->pendingTriageAdvisories ?>)</a>
+        <?php endif; ?>
+        <?php if ($canViewImports): ?>
+            <a href="/vulnerabilities/imports" class="btn btn-outline btn-sm"><?= svg_icon('upload') ?> <?= _e('vulnerabilities.nav.imports') ?></a>
+        <?php endif; ?>
+        <?php if ($canViewShadowIt): ?>
+            <a href="/vulnerabilities/shadow-it" class="btn btn-outline btn-sm"><?= svg_icon('server') ?> <?= _e('vulnerabilities.nav.shadow_it') ?> (<?= (int) $kpis->shadowItHosts ?>)</a>
+        <?php endif; ?>
+        <?php if ($canViewCampaigns): ?>
+            <a href="/vulnerabilities/campaigns" class="btn btn-outline btn-sm"><?= svg_icon('layers') ?> <?= _e('vulnerabilities.nav.campaigns') ?></a>
+        <?php endif; ?>
+        <?php if ($canViewExceptions): ?>
+            <a href="/vulnerabilities/exceptions" class="btn btn-outline btn-sm"><?= svg_icon('clock') ?> <?= _e('vulnerabilities.nav.exceptions') ?></a>
+        <?php endif; ?>
     </div>
     <div class="page-toolbar-right action-group">
         <?php if ($canReport): ?>
@@ -85,11 +102,13 @@ $buildIndexQuery = static function (array $overrides = []) use ($filter): string
         <div class="kpi-stat-value text-warning"><?= e((string) $kpis->slaBreached) ?></div>
         <div class="stat-meta"><?= _e('vulnerabilities.kpi.sla_warning', ['count' => $kpis->slaWarning]) ?></div>
     </a>
+    <?php if ($canViewTriage): ?>
     <a href="/vulnerabilities/triage?triage_status=pending" class="card card-kpi kpi-card-link kpi-accent-primary">
         <div class="stat-label"><?= _e('vulnerabilities.kpi.pending_triage') ?></div>
         <div class="kpi-stat-value"><?= e((string) $kpis->pendingTriageAdvisories) ?></div>
         <div class="stat-meta"><?= _e('vulnerabilities.kpi.active_exceptions', ['count' => $kpis->pendingExceptions]) ?></div>
     </a>
+    <?php endif; ?>
 </div>
 
 <div class="card filter-card mb-lg">

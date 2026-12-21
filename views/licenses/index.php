@@ -158,10 +158,14 @@ $complianceRateFormatted = format_number($complianceRate, floor($complianceRate)
                                 </div>
                             </td>
                             <td>
-                                <?php if ($license->isOverbooked()): ?>
+                                <?php if ($license->isExpired()): ?>
+                                    <span class="badge badge-danger"><?= _e('cmdb.licenses.index.status_expired') ?></span>
+                                <?php elseif ($license->isOverbooked()): ?>
                                     <span class="badge badge-danger"><?= _e('cmdb.licenses.index.status_underlicensed') ?></span>
                                 <?php elseif ($license->assignedCount === $license->totalQuantity): ?>
                                     <span class="badge badge-warning"><?= _e('cmdb.licenses.index.status_exhausted') ?></span>
+                                <?php elseif ($license->isExpiringSoon(30) || $license->getUtilizationPercentage() >= 90.0): ?>
+                                    <span class="badge badge-warning"><?= _e('cmdb.licenses.index.status_warning') ?></span>
                                 <?php else: ?>
                                     <span class="badge badge-success"><?= _e('cmdb.licenses.index.status_compliant') ?></span>
                                 <?php endif; ?>

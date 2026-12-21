@@ -149,6 +149,7 @@ $resolvedRoleDisplay = \App\Enums\UserRole::tryFrom($user->role->value)?->label(
             </fieldset>
         <?php endif; ?>
 
+        <?php if (\App\Core\Session::hasPermission('user.self_mfa')): ?>
         <fieldset class="profile-fieldset">
             <legend class="profile-legend"><?= _e('common.profile.mfa_legend') ?></legend>
 
@@ -173,7 +174,9 @@ $resolvedRoleDisplay = \App\Enums\UserRole::tryFrom($user->role->value)?->label(
                 </div>
             </div>
         </fieldset>
+        <?php endif; ?>
 
+        <?php if (\App\Core\Session::hasPermission('user.notifications.manage')): ?>
         <fieldset class="profile-fieldset">
             <legend class="profile-legend"><?= _e('common.profile.notifications_legend') ?></legend>
 
@@ -194,7 +197,9 @@ $resolvedRoleDisplay = \App\Enums\UserRole::tryFrom($user->role->value)?->label(
                 </div>
             </div>
         </fieldset>
+        <?php endif; ?>
 
+        <?php if (\App\Core\Session::hasPermission('user.deputies.manage')): ?>
         <fieldset class="profile-fieldset">
             <legend class="profile-legend"><?= _e('common.profile.deputies_legend') ?></legend>
 
@@ -215,6 +220,7 @@ $resolvedRoleDisplay = \App\Enums\UserRole::tryFrom($user->role->value)?->label(
                 </div>
             </div>
         </fieldset>
+        <?php endif; ?>
 
         <fieldset class="profile-fieldset">
             <legend class="profile-legend"><?= _e('common.profile.password_legend') ?></legend>

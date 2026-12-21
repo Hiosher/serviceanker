@@ -3,11 +3,11 @@ declare(strict_types=1);
 
 $roleSlug = (string) \App\Core\Session::get('role_slug', 'requester');
 $currentUserId = (int) \App\Core\Session::get('user_id', 0);
-$canEdit = \App\Core\Session::hasPermission('problem.edit') || $roleSlug === 'admin';
-$canBroadcast = \App\Core\Session::hasPermission('problem.broadcast') || $roleSlug === 'admin';
-$canClose = \App\Core\Session::hasPermission('problem.close') || $roleSlug === 'admin';
-$canLinkIncident = \App\Core\Session::hasPermission('problem.link_incident') || $roleSlug === 'admin';
-$canDelete = \App\Core\Session::hasPermission('problem.delete') || $roleSlug === 'admin';
+$canEdit = !is_revisor() && (\App\Core\Session::hasPermission('problem.edit') || $roleSlug === 'admin');
+$canBroadcast = !is_revisor() && (\App\Core\Session::hasPermission('problem.broadcast') || $roleSlug === 'admin');
+$canClose = !is_revisor() && (\App\Core\Session::hasPermission('problem.close') || $roleSlug === 'admin');
+$canLinkIncident = !is_revisor() && (\App\Core\Session::hasPermission('problem.link_incident') || $roleSlug === 'admin');
+$canDelete = !is_revisor() && (\App\Core\Session::hasPermission('problem.delete') || $roleSlug === 'admin');
 ?>
 <!-- Kopfzeile mit Metadaten -->
 <div class="page-toolbar">

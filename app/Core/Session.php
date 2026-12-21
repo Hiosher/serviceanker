@@ -213,6 +213,19 @@ final class Session
         return $id !== null ? (int) $id : null;
     }
 
+    /**
+     * Prüft konsistent zu RevisorReadOnlyMiddleware, ob die aktive Sitzung eine
+     * schreibgeschützte Revisor-Rolle (Systemrolle oder Custom-Rolle mit base_role=revisor) trägt (F-092).
+     */
+    public static function isReadOnlyRevisor(): bool
+    {
+        $sessionUser = (array) self::get('user', []);
+        $roleSlug = (string) (self::get('role_slug') ?? ($sessionUser['role_slug'] ?? ''));
+        $baseRole = (string) (self::get('base_role') ?? ($sessionUser['base_role'] ?? ''));
+
+        return $roleSlug === 'revisor' || $baseRole === 'revisor';
+    }
+
     public static function flash(string $type, ?string $message = null): ?string
     {
         if ($message === null) {

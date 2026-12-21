@@ -6,19 +6,28 @@ declare(strict_types=1);
  * @var string $activeTab
  */
 ?>
+<?php $canManageExportTemplates = !is_revisor() && \App\Core\Session::hasPermission('data.templates.manage'); ?>
 <div class="card">
+    <?php if ($canManageExportTemplates): ?>
     <div class="card-header flex-between justify-content-end">
         <div class="action-group">
             <a href="/data/templates/export" class="btn btn-outline btn-sm"><?= _e('admin_templates.data.export_index.btn_manage_templates') ?></a>
         </div>
     </div>
+    <?php endif; ?>
 
     <div class="card-body">
         <?php require __DIR__ . '/partials/tabs.php'; ?>
 
         <?php if (empty($templates)): ?>
             <p class="text-muted mb-0">
-                <?= _e('admin_templates.data.export_index.empty_prefix') ?> <a href="/data/templates/export"><?= _e('admin_templates.data.export_index.empty_link') ?></a> <?= _e('admin_templates.data.export_index.empty_suffix') ?>
+                <?= _e('admin_templates.data.export_index.empty_prefix') ?>
+                <?php if ($canManageExportTemplates): ?>
+                    <a href="/data/templates/export"><?= _e('admin_templates.data.export_index.empty_link') ?></a>
+                <?php else: ?>
+                    <span><?= _e('admin_templates.data.export_index.empty_link') ?></span>
+                <?php endif; ?>
+                <?= _e('admin_templates.data.export_index.empty_suffix') ?>
             </p>
         <?php else: ?>
             <form method="post" action="/data/export/download" class="form-stack">

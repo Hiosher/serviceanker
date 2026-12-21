@@ -36,9 +36,18 @@ $urgencies        = $urgencies ?? Urgency::cases();
 $placeholders     = $placeholders ?? [];
 $editMacro        = $editMacro ?? null;
 $selectedCenterId = $selectedCenterId ?? null;
-$canManage        = $canManage ?? false;
-$roleSlug         = (string) \App\Core\Session::get('base_role', \App\Core\Session::get('role_slug', 'agent'));
-$csrfToken        = \App\Core\Session::getCsrfToken();
+$canManage           = ($canManage ?? false) && !is_revisor();
+$isSystemAdmin       = $isSystemAdmin ?? (\App\Core\Session::get('role_slug') === 'admin');
+$manageableCenterIds = $manageableCenterIds ?? null;
+$manageableCenters   = $isSystemAdmin
+    ? $serviceCenters
+    : array_values(array_filter(
+        $serviceCenters,
+        static fn(ServiceCenter $sc): bool => is_array($manageableCenterIds) && in_array($sc->id, $manageableCenterIds, true)
+    ));
+$canCreateNew        = $canManage && ($isSystemAdmin || $manageableCenters !== []);
+$canViewCanned       = \App\Core\Session::hasPermission('canned_response.view') || \App\Core\Session::hasPermission('canned_response.manage');
+$csrfToken           = \App\Core\Session::getCsrfToken();
 
 $initialActions = [];
 if ($editMacro !== null && $editMacro->actions !== []) {
@@ -93,10 +102,12 @@ $initialActionsJson = json_encode($initialActions, JSON_UNESCAPED_UNICODE);
             <span class="badge badge-neutral"><?= _e('admin_templates.macros.index.count_badge', ['count' => count($macros)]) ?></span>
         </div>
         <div class="page-toolbar-right action-group">
-            <a href="/admin/canned-responses" class="btn btn-outline btn-sm">
-                <?= svg_icon('file-text') ?> <?= _e('admin_templates.macros.index.link_canned_responses') ?> <?= svg_icon('arrow-right') ?>
-            </a>
-            <?php if ($canManage): ?>
+            <?php if ($canViewCanned): ?>
+                <a href="/admin/canned-responses" class="btn btn-outline btn-sm">
+                    <?= svg_icon('file-text') ?> <?= _e('admin_templates.macros.index.link_canned_responses') ?> <?= svg_icon('arrow-right') ?>
+                </a>
+            <?php endif; ?>
+            <?php if ($canCreateNew): ?>
                 <button type="button" class="btn btn-primary btn-sm" data-modal-open="modal-macro-form">
                     <?= svg_icon('plus') ?> <?= _e('admin_templates.macros.index.btn_new') ?>
                 </button>
@@ -182,29 +193,37 @@ $initialActionsJson = json_encode($initialActions, JSON_UNESCAPED_UNICODE);
                                             <?php endif; ?>
                                         </td>
                                         <?php if ($canManage): ?>
+                                            <?php
+                                            $canManageRow = $isSystemAdmin
+                                                || ($macro->serviceCenterId !== null && is_array($manageableCenterIds) && in_array($macro->serviceCenterId, $manageableCenterIds, true));
+                                            ?>
                                             <td class="text-right adm-macro-actions-cell">
-                                                <div class="action-group">
-                                                    <a href="/admin/macros?edit=<?= (int) $macro->id ?>" class="btn btn-outline btn-xs">
-                                                        <?= svg_icon('edit') ?> <?= _e('admin_templates.common.edit') ?>
-                                                    </a>
-                                                    <form method="post" action="/admin/macros/<?= (int) $macro->id ?>/toggle" class="inline-form">
-                                                        <input type="hidden" name="_csrf_token" value="<?= e((string) $csrfToken) ?>">
-                                                        <input type="hidden" name="is_active" value="<?= $macro->isActive ? '0' : '1' ?>">
-                                                        <button type="submit" class="btn btn-outline btn-xs">
-                                                            <?= $macro->isActive ? _e('admin_templates.common.deactivate') : _e('admin_templates.common.activate') ?>
-                                                        </button>
-                                                    </form>
-                                                    <form method="post" action="/admin/macros/<?= (int) $macro->id ?>/delete" class="inline-form"
-                                                          data-confirm="<?= _e('admin_templates.macros.index.delete_confirm') ?>"
-                                                          data-confirm-title="<?= _e('admin_templates.macros.index.delete_confirm_title') ?>"
-                                                          data-confirm-type="danger"
-                                                          data-confirm-btn="<?= _e('admin_templates.common.delete') ?>">
-                                                        <input type="hidden" name="_csrf_token" value="<?= e((string) $csrfToken) ?>">
-                                                        <button type="submit" class="btn btn-outline btn-xs text-danger" title="<?= _e('admin_templates.common.delete') ?>">
-                                                            <?= svg_icon('trash') ?>
-                                                        </button>
-                                                    </form>
-                                                </div>
+                                                <?php if ($canManageRow): ?>
+                                                    <div class="action-group">
+                                                        <a href="/admin/macros?edit=<?= (int) $macro->id ?>" class="btn btn-outline btn-xs">
+                                                            <?= svg_icon('edit') ?> <?= _e('admin_templates.common.edit') ?>
+                                                        </a>
+                                                        <form method="post" action="/admin/macros/<?= (int) $macro->id ?>/toggle" class="inline-form">
+                                                            <input type="hidden" name="_csrf_token" value="<?= e((string) $csrfToken) ?>">
+                                                            <input type="hidden" name="is_active" value="<?= $macro->isActive ? '0' : '1' ?>">
+                                                            <button type="submit" class="btn btn-outline btn-xs">
+                                                                <?= $macro->isActive ? _e('admin_templates.common.deactivate') : _e('admin_templates.common.activate') ?>
+                                                            </button>
+                                                        </form>
+                                                        <form method="post" action="/admin/macros/<?= (int) $macro->id ?>/delete" class="inline-form"
+                                                              data-confirm="<?= _e('admin_templates.macros.index.delete_confirm') ?>"
+                                                              data-confirm-title="<?= _e('admin_templates.macros.index.delete_confirm_title') ?>"
+                                                              data-confirm-type="danger"
+                                                              data-confirm-btn="<?= _e('admin_templates.common.delete') ?>">
+                                                            <input type="hidden" name="_csrf_token" value="<?= e((string) $csrfToken) ?>">
+                                                            <button type="submit" class="btn btn-outline btn-xs text-danger" title="<?= _e('admin_templates.common.delete') ?>">
+                                                                <?= svg_icon('trash') ?>
+                                                            </button>
+                                                        </form>
+                                                    </div>
+                                                <?php else: ?>
+                                                    <span class="text-muted">–</span>
+                                                <?php endif; ?>
                                             </td>
                                         <?php endif; ?>
                                     </tr>
@@ -215,7 +234,7 @@ $initialActionsJson = json_encode($initialActions, JSON_UNESCAPED_UNICODE);
         </div>
     </section>
 
-    <?php if ($canManage): ?>
+    <?php if ($canCreateNew): ?>
         <div id="modal-macro-form"
              class="app-modal-overlay"
              data-modal-overlay="true"<?= $editMacro !== null ? ' data-modal-auto-open="true" data-modal-close-url="/admin/macros"' : '' ?>
@@ -255,11 +274,11 @@ $initialActionsJson = json_encode($initialActions, JSON_UNESCAPED_UNICODE);
 
                     <div class="form-group mb-0">
                         <label for="macro-sc"><?= _e('admin_templates.macros.modal.field_scope') ?></label>
-                        <select id="macro-sc" name="service_center_id" class="form-control" data-searchable="true">
-                            <?php if ($roleSlug === 'admin'): ?>
+                        <select id="macro-sc" name="service_center_id" class="form-control" data-searchable="true"<?= $isSystemAdmin ? '' : ' required' ?>>
+                            <?php if ($isSystemAdmin): ?>
                                 <option value=""><?= _e('admin_templates.canned_responses.modal.scope_global_full') ?></option>
                             <?php endif; ?>
-                            <?php foreach ($serviceCenters as $sc): ?>
+                            <?php foreach ($manageableCenters as $sc): ?>
                                 <option value="<?= (int) $sc->id ?>" <?= ($editMacro?->serviceCenterId === $sc->id) ? 'selected' : '' ?>>
                                     <?= e((string) $sc->name) ?> (<?= e((string) $sc->codePrefix) ?>)
                                 </option>

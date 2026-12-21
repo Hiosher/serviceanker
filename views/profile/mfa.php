@@ -64,6 +64,12 @@
                 </div>
             </div>
 
+            <?php if (!empty($isMfaEnforced)): ?>
+                <div class="alert alert-info mb-0">
+                    <?= svg_icon('shield') ?>
+                    <span><?= _e('portal.messages.mfa_role_enforced') ?></span>
+                </div>
+            <?php else: ?>
             <fieldset class="profile-fieldset">
                 <legend class="profile-legend profile-legend-danger"><?= _e('portal.profile_mfa.disable_legend') ?></legend>
                 <p class="text-muted text-sm mt-0">
@@ -75,7 +81,7 @@
 
                     <div class="form-group">
                         <label for="disable_code"><?= _e('portal.profile_mfa.disable_code_label') ?></label>
-                        <input type="text" id="disable_code" name="code" class="form-control mfa-totp-input" placeholder="123456" maxlength="16" required autocomplete="one-time-code">
+                        <input type="text" id="disable_code" name="code" class="form-control mfa-totp-input" placeholder="123456 / xxxx-xxxx-xxxx-xxxx" maxlength="24" required autocomplete="one-time-code">
                     </div>
 
                     <?php if ($user->authSource === 'local'): ?>
@@ -92,6 +98,7 @@
                     </div>
                 </form>
             </fieldset>
+            <?php endif; ?>
 
         <?php else: ?>
             <div class="alert alert-info mb-lg">
@@ -130,6 +137,7 @@
                                 class="form-control mfa-totp-input"
                                 placeholder="123456"
                                 maxlength="8"
+                                inputmode="numeric"
                                 required
                                 autofocus
                                 autocomplete="one-time-code"

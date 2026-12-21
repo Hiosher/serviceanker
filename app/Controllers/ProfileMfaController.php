@@ -51,17 +51,23 @@ final readonly class ProfileMfaController
         $qrSvg = null;
 
         if (!$user->totpEnabled) {
-            $secret = $this->totpService->generateSecret();
+            // Bestehendes Setup-Secret der laufenden Session beibehalten, damit Tippfehler die gescannte App nicht entwerten (F-092)
+            $existingSecret = trim((string) Session::get('temp_mfa_secret', ''));
+            $secret = $existingSecret !== '' ? $existingSecret : $this->totpService->generateSecret();
             Session::set('temp_mfa_secret', $secret);
 
             $otpUri = $this->totpService->generateOtpAuthUri($user->username, $secret);
             $qrSvg  = $this->totpService->generateQrCodeSvg($otpUri, 4, 2);
         }
 
+        $oidcConfig = $this->oidcConfigRepository?->get();
+        $isMfaEnforced = $oidcConfig !== null && in_array($user->roleSlug, $oidcConfig->enforceMfaRoles, true);
+
         View::render('profile/mfa', [
             'pageTitle'           => Translator::trans('portal.page_titles.profile_mfa'),
             'user'                => $user,
             'isTotpEnabled'       => $user->totpEnabled,
+            'isMfaEnforced'       => $isMfaEnforced,
             'secret'              => $secret,
             'qrSvg'               => $qrSvg,
             'newRecoveryCodes'    => $newRecoveryCodes,

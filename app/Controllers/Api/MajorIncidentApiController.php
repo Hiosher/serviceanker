@@ -50,8 +50,8 @@ final readonly class MajorIncidentApiController
             'message'    => $entry->message,
             'is_pinned'  => $entry->isPinned,
             'user_name'  => $entry->userName ?? Translator::trans('problems.common.system'),
-            'created_at' => $entry->createdAt->format('Y-m-d H:i:s'),
-            'time_human' => $entry->createdAt->format('H:i:s'),
+            'created_at' => \App\Core\LocaleFormatter::formatDateTime($entry->createdAt, true),
+            'time_human' => \App\Core\LocaleFormatter::formatTime($entry->createdAt, true),
         ], $entries);
 
         Response::json([
@@ -114,8 +114,8 @@ final readonly class MajorIncidentApiController
                     'message'    => $entry->message,
                     'is_pinned'  => $entry->isPinned,
                     'user_name'  => $entry->userName ?? Translator::trans('problems.common.system'),
-                    'created_at' => $entry->createdAt->format('Y-m-d H:i:s'),
-                    'time_human' => $entry->createdAt->format('H:i:s'),
+                    'created_at' => \App\Core\LocaleFormatter::formatDateTime($entry->createdAt, true),
+                    'time_human' => \App\Core\LocaleFormatter::formatTime($entry->createdAt, true),
                 ],
             ]);
         } catch (Throwable $e) {

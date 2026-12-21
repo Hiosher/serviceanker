@@ -33,13 +33,15 @@ $banners = $activeBanners ?? [];
                 </div>
 
                 <div class="broadcast-banner-actions">
-                    <form method="post" action="/status/subscribe" class="d-inline">
-                        <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
-                        <input type="hidden" name="broadcast_id" value="<?= e($banner->id) ?>">
-                        <button type="submit" class="btn btn-sm btn-primary" title="<?= _e('portal.broadcast.affected_title') ?>">
-                            <?= svg_icon('bell') ?> <?= _e('portal.broadcast.affected_btn') ?>
-                        </button>
-                    </form>
+                    <?php if (!is_revisor()): ?>
+                        <form method="post" action="/status/subscribe" class="inline-form">
+                            <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                            <input type="hidden" name="broadcast_id" value="<?= e($banner->id) ?>">
+                            <button type="submit" class="btn btn-sm btn-primary" title="<?= _e('portal.broadcast.affected_title') ?>">
+                                <?= svg_icon('bell') ?> <?= _e('portal.broadcast.affected_btn') ?>
+                            </button>
+                        </form>
+                    <?php endif; ?>
                     <button type="button" class="alert-dismiss-btn" title="<?= _e('portal.broadcast.dismiss_title') ?>" data-dismiss-alert aria-label="<?= _e('portal.broadcast.dismiss_aria') ?>">
                         <?= svg_icon('x') ?>
                     </button>

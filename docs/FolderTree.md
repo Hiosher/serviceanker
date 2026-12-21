@@ -178,6 +178,8 @@ serviceanker/                       # Repository-Root
 │   │   ├── AiTriageResponseDto.php
 │   │   ├── AppearanceSettingsDto.php
 │   │   ├── ApplyWorkaroundDto.php
+│   │   ├── Approval/
+│   │   │   └── ApprovalHubSummaryDto.php
 │   │   ├── AssignTicketDto.php
 │   │   ├── AssignUserPositionDto.php
 │   │   ├── AuditLogFilterDto.php
@@ -858,6 +860,7 @@ serviceanker/                       # Repository-Root
 │       ├── AppProcurementService.php
 │       ├── AppProcurementSlaService.php
 │       ├── AppProcurementTestService.php
+│       ├── ApprovalHubService.php
 │       ├── ApprovalWorkflowService.php
 │       ├── AssetDisposalService.php
 │       ├── AssetLabelService.php
@@ -1135,6 +1138,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 083_create_vulnerability_mitigation_templates_and_renewals.sql
 │   │   ├── 084_create_vulnerability_metric_snapshots.sql
 │   │   ├── 085_widen_vulnerability_cvss_vector_columns.sql
+│   │   ├── 086_expand_asset_manager_role_permissions.sql
 │   │   ├── mysql/
 │   │   │   ├── 001_init_core_rbac_audit.sql
 │   │   │   ├── 002_create_tickets_and_comments.sql
@@ -1219,7 +1223,8 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── 082_create_vulnerability_correlation_runs.sql
 │   │   │   ├── 083_create_vulnerability_mitigation_templates_and_renewals.sql
 │   │   │   ├── 084_create_vulnerability_metric_snapshots.sql
-│   │   │   └── 085_widen_vulnerability_cvss_vector_columns.sql
+│   │   │   ├── 085_widen_vulnerability_cvss_vector_columns.sql
+│   │   │   └── 086_expand_asset_manager_role_permissions.sql
 │   │   ├── pgsql/
 │   │   │   ├── 001_init_core_rbac_audit.sql
 │   │   │   ├── 002_create_tickets_and_comments.sql
@@ -1304,7 +1309,8 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── 082_create_vulnerability_correlation_runs.sql
 │   │   │   ├── 083_create_vulnerability_mitigation_templates_and_renewals.sql
 │   │   │   ├── 084_create_vulnerability_metric_snapshots.sql
-│   │   │   └── 085_widen_vulnerability_cvss_vector_columns.sql
+│   │   │   ├── 085_widen_vulnerability_cvss_vector_columns.sql
+│   │   │   └── 086_expand_asset_manager_role_permissions.sql
 │   │   └── sqlsrv/
 │   │       ├── 001_init_core_rbac_audit.sql
 │   │       ├── 002_create_tickets_and_comments.sql
@@ -1389,7 +1395,8 @@ serviceanker/                       # Repository-Root
 │   │       ├── 082_create_vulnerability_correlation_runs.sql
 │   │       ├── 083_create_vulnerability_mitigation_templates_and_renewals.sql
 │   │       ├── 084_create_vulnerability_metric_snapshots.sql
-│   │       └── 085_widen_vulnerability_cvss_vector_columns.sql
+│   │       ├── 085_widen_vulnerability_cvss_vector_columns.sql
+│   │       └── 086_expand_asset_manager_role_permissions.sql
 │   └── seeds/                              # Initiale Stammdaten & Entwicklungs-Testdaten
 │       ├── .gitkeep
 │       ├── DatabaseSeeder.php
@@ -1549,6 +1556,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 089-vulnerability-risk-trends-and-vex-export.md
 │   │   ├── 090-vulnerability-cmdb-change-integration-hardening.md
 │   │   ├── 091-bilingual-deployment-scripts.md
+│   │   ├── 092-role-adaptive-dashboard-approval-hub-and-ux-parity.md
 │   │   └── _template.md
 │   ├── FolderTree.md                       # Automatisierte Projekt- und Verzeichnisstruktur
 │   ├── gui_guidelines.md                   # GUI Design- & Gestaltungsrichtlinien
@@ -1805,6 +1813,7 @@ serviceanker/                       # Repository-Root
 │       ├── ProcurementWorkflowNotificationsTest.php
 │       ├── ProfilePasswordChangeTest.php
 │       ├── RequestTest.php
+│       ├── RoleAdaptiveDashboardAndUxParityTest.php
 │       ├── RoleBasedDocumentationCenterTest.php
 │       ├── RoutingRuleServiceTest.php
 │       ├── SacmServiceTest.php

@@ -30,6 +30,12 @@ $isChangeEnabled = $isChangeEnabled ?? true;
 $isTicketingEnabled = $isTicketingEnabled ?? true;
 $isProblemEnabled = $isProblemEnabled ?? true;
 ?>
+<?php
+$canViewAdvisory = \App\Core\Session::hasPermission('vulnerability.view') || \App\Core\Session::hasPermission('vulnerability.triage') || \App\Core\Session::hasPermission('vulnerability.view_all');
+$canViewCmdb = \App\Core\Session::hasPermission('cmdb.view') || \App\Core\Session::hasPermission('cmdb.manage');
+$hasAnyFindingAction = $canManage || $canTriage || $canCreateChange || $canCreateTicket || $canCreateProblem;
+$canCommentFinding = !is_revisor();
+?>
 <div class="page-toolbar" id="vulnerability-finding-root">
     <div class="page-toolbar-left action-group">
         <a href="/vulnerabilities" class="btn btn-outline btn-sm"><?= svg_icon('arrow-left') ?> <?= _e('vulnerabilities.common.back_cockpit') ?></a>
@@ -41,7 +47,7 @@ $isProblemEnabled = $isProblemEnabled ?? true;
         <?php endif; ?>
     </div>
     <div class="page-toolbar-right action-group">
-        <?php if ($advisory !== null): ?>
+        <?php if ($advisory !== null && $canViewAdvisory): ?>
             <a href="/vulnerabilities/advisories/<?= (int) $advisory->id ?>" class="btn btn-outline btn-sm"><?= svg_icon('globe') ?> <?= e($advisory->advisoryKey) ?></a>
         <?php endif; ?>
         <?php if ($canReqException && $finding->status->isActive()): ?>
@@ -50,7 +56,7 @@ $isProblemEnabled = $isProblemEnabled ?? true;
     </div>
 </div>
 
-<div class="grid-two-col mb-lg">
+<div class="<?= $hasAnyFindingAction ? 'grid-two-col' : '' ?> mb-lg">
     <div class="card">
         <div class="card-header flex-between">
             <h2><?= e($finding->findingNumber) ?></h2>
@@ -61,11 +67,13 @@ $isProblemEnabled = $isProblemEnabled ?? true;
                 <dt><?= _e('vulnerabilities.col.asset_host') ?></dt>
                 <dd>
                     <?php if ($ci !== null): ?>
-                        <?php if ($isCmdbEnabled): ?>
+                        <?php if ($isCmdbEnabled && $canViewCmdb): ?>
                             <a href="/cmdb/<?= (int) $ci->id ?>" class="fw-bold"><?= e($ci->ciNumber) ?> – <?= e($ci->name) ?></a>
                         <?php else: ?>
                             <span class="fw-bold"><?= e($ci->ciNumber) ?> – <?= e($ci->name) ?></span>
-                            <span class="badge badge-neutral"><?= _e('vulnerabilities.common.module_disabled_badge') ?></span>
+                            <?php if (!$isCmdbEnabled): ?>
+                                <span class="badge badge-neutral"><?= _e('vulnerabilities.common.module_disabled_badge') ?></span>
+                            <?php endif; ?>
                         <?php endif; ?>
                         <span class="badge <?= e($ci->securityCriticality->badgeClass()) ?>"><?= e($ci->securityCriticality->label()) ?></span>
                         <span class="badge <?= e($ci->networkExposure->badgeClass()) ?>"><?= e($ci->networkExposure->label()) ?></span>
@@ -125,6 +133,7 @@ $isProblemEnabled = $isProblemEnabled ?? true;
         </div>
     </div>
 
+    <?php if ($hasAnyFindingAction): ?>
     <div class="card">
         <div class="card-header">
             <h3><?= _e('vulnerabilities.show.actions_title') ?></h3>
@@ -234,6 +243,7 @@ $isProblemEnabled = $isProblemEnabled ?? true;
             <?php endif; ?>
         </div>
     </div>
+    <?php endif; ?>
 </div>
 
 <div class="grid-two-col mb-lg">
@@ -410,6 +420,7 @@ $isProblemEnabled = $isProblemEnabled ?? true;
                 </div>
             </div>
         <?php endforeach; ?>
+        <?php if ($canCommentFinding): ?>
         <form method="post" action="/vulnerabilities/findings/<?= (int) $finding->id ?>/comments" class="form-stack">
             <?= \App\Core\Csrf::tokenField() ?>
             <div class="form-group mb-0">
@@ -418,6 +429,7 @@ $isProblemEnabled = $isProblemEnabled ?? true;
             </div>
             <div><button type="submit" class="btn btn-secondary btn-sm"><?= _e('vulnerabilities.show.btn_add_comment') ?></button></div>
         </form>
+        <?php endif; ?>
     </div>
 </div>
 

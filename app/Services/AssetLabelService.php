@@ -172,20 +172,26 @@ class AssetLabelService
         $scanUrl = $this->getScanUrl($ci, $baseUrl);
         $qrSvg = $this->generateQrCodeSvg($scanUrl, moduleSize: 3, margin: 1);
 
-        // QR Code SVG inner path extrahieren
+        // QR Code SVG inner path & dynamische viewBox extrahieren (verhindert Abschneiden bei URLs > 44 Zeichen, F-092)
         preg_match('/<svg[^>]*>(.*?)<\/svg>/is', $qrSvg, $matches);
         $qrInner = $matches[1] ?? '';
+        preg_match('/viewBox="([^"]+)"/i', $qrSvg, $qrVbMatches);
+        $qrViewBox = $qrVbMatches[1] ?? '0 0 96 96';
 
         // Barcode Wert: bevorzugt barcode_data, sonst asset_tag, sonst ci_number
         $barcodeVal = $ci->barcodeData ?: ($ci->assetTag ?: $ci->ciNumber);
         $barcodeSvg = $this->generateBarcodeSvg($barcodeVal, height: 26, barWidth: 1);
         preg_match('/<svg[^>]*>(.*?)<\/svg>/is', $barcodeSvg, $bcMatches);
         $bcInner = $bcMatches[1] ?? '';
+        preg_match('/viewBox="([^"]+)"/i', $barcodeSvg, $bcVbMatches);
+        $bcViewBox = $bcVbMatches[1] ?? '0 0 336 26';
 
         $labelWidth = 360;
         $labelHeight = 170;
         $typeX = $labelWidth - 12;
-        $trimmedName = strlen($ci->name) > 24 ? substr($ci->name, 0, 21) . '...' : $ci->name;
+        $trimmedName = function_exists('mb_strimwidth')
+            ? mb_strimwidth($ci->name, 0, 24, '...', 'UTF-8')
+            : (string) preg_replace('/^(.{21}).{4,}$/su', '$1...', $ci->name);
         $ciName = htmlspecialchars($trimmedName, ENT_QUOTES, 'UTF-8');
         $ciNum = htmlspecialchars($ci->ciNumber, ENT_QUOTES, 'UTF-8');
         $assetTag = htmlspecialchars($ci->assetTag ?? 'KEIN TAG', ENT_QUOTES, 'UTF-8');
@@ -206,7 +212,7 @@ class AssetLabelService
     <!-- QR Code Container (Links) -->
     <g transform="translate(12, 38)">
         <rect x="-2" y="-2" width="100" height="100" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1" rx="4"/>
-        <svg x="0" y="0" width="96" height="96" viewBox="0 0 96 96">
+        <svg x="0" y="0" width="96" height="96" viewBox="{$qrViewBox}" preserveAspectRatio="xMidYMid meet">
             {$qrInner}
         </svg>
     </g>
@@ -224,7 +230,7 @@ class AssetLabelService
 
     <!-- Barcode Footer (Zentriert) -->
     <g transform="translate(12, 138)">
-        <svg x="0" y="0" width="336" height="26" viewBox="0 0 336 26" preserveAspectRatio="none">
+        <svg x="0" y="0" width="336" height="26" viewBox="{$bcViewBox}" preserveAspectRatio="xMidYMid meet">
             {$bcInner}
         </svg>
     </g>

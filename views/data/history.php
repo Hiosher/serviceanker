@@ -12,11 +12,13 @@ declare(strict_types=1);
     <div class="page-toolbar-left">
         <?php require __DIR__ . '/partials/tabs.php'; ?>
     </div>
+    <?php if (!is_revisor() && (\App\Core\Session::hasPermission('data.cmdb.import') || \App\Core\Session::hasPermission('data.irm.import'))): ?>
     <div class="page-toolbar-right action-group">
         <a href="/data/import" class="btn btn-primary btn-sm">
             <?= svg_icon('upload') ?> <?= _e('admin_templates.data.history.btn_new_import') ?>
         </a>
     </div>
+    <?php endif; ?>
 </div>
 
 <div class="card filter-card mb-lg">

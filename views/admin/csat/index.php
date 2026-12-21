@@ -25,6 +25,9 @@ $baseQuery = [
     'catalog_item_id'   => $filter->catalogItemId !== null ? (string) $filter->catalogItemId : '',
     'agent_id'          => $filter->agentId !== null ? (string) $filter->agentId : '',
 ];
+$canOpenCsatSettings = !empty($canManage) && !is_revisor() && \App\Core\Session::hasPermission('system.settings');
+$canOpenReports = is_module_enabled(\App\Enums\SystemModule::REPORTING)
+    && (\App\Core\Session::hasPermission('report.view') || \App\Core\Session::hasPermission('audit.view'));
 ?>
 <div id="admin-csat-root">
     <div class="page-toolbar">
@@ -32,14 +35,16 @@ $baseQuery = [
             <span class="badge badge-neutral"><?= _e('reports.csat.toolbar.feedback_count', ['count' => (int) $totalFeedbacks]) ?></span>
         </div>
         <div class="page-toolbar-right action-group">
-            <?php if ($canManage): ?>
-                <a href="/admin/settings" class="btn btn-outline btn-sm">
+            <?php if ($canOpenCsatSettings): ?>
+                <a href="/admin/settings?tab=csat" class="btn btn-outline btn-sm">
                     <?= svg_icon('edit') ?> <?= _e('reports.csat.toolbar.system_settings') ?>
                 </a>
             <?php endif; ?>
-            <a href="/reports" class="btn btn-secondary btn-sm">
-                <?= svg_icon('download') ?> <?= _e('reports.csat.toolbar.report_export') ?>
-            </a>
+            <?php if ($canOpenReports): ?>
+                <a href="/reports" class="btn btn-secondary btn-sm">
+                    <?= svg_icon('download') ?> <?= _e('reports.csat.toolbar.report_export') ?>
+                </a>
+            <?php endif; ?>
         </div>
     </div>
 
@@ -53,8 +58,8 @@ $baseQuery = [
                         <?= _e('reports.csat.disabled_banner.description') ?>
                     </div>
                 </div>
-                <?php if ($canManage): ?>
-                    <a href="/admin/settings" class="btn btn-sm btn-outline">
+                <?php if ($canOpenCsatSettings): ?>
+                    <a href="/admin/settings?tab=csat" class="btn btn-sm btn-outline">
                         <?= _e('reports.csat.disabled_banner.activate') ?>
                     </a>
                 <?php endif; ?>

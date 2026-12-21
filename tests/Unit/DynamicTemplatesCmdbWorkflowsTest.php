@@ -460,6 +460,12 @@ $cmdbRepo = new class($pdo, [$ciSoftware, $ciServer]) extends App\Repositories\C
     }
 };
 
+$_SESSION = [
+    'user_id'     => 1,
+    'role_slug'   => 'agent',
+    'base_role'   => 'agent',
+    'permissions' => ['cmdb.view', 'ticket.work'],
+];
 $cmdbService = new App\Services\CmdbService($pdo, $cmdbRepo, $auditService, $clock);
 $controller = new App\Controllers\CmdbController($cmdbService);
 

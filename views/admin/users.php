@@ -9,7 +9,7 @@ declare(strict_types=1);
  * @var array{is_active: string, role_id: string, auth_source: string, q: string} $filters
  */
 $canManageUsers = \App\Core\Session::hasPermission('user.manage')
-    && \App\Core\Session::get('role_slug') !== 'revisor';
+    && !is_revisor();
 $currentUtc = $nowUtc ?? new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
 $hasActiveFilters = $filters['q'] !== '' || $filters['is_active'] !== '' || $filters['role_id'] !== '' || $filters['auth_source'] !== '';
 

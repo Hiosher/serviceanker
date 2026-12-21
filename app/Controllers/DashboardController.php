@@ -11,7 +11,15 @@ use App\Core\View;
 use App\DTOs\AuditLogFilterDto;
 use App\Enums\IrmEntitlementStatus;
 use App\Enums\SystemModule;
+use App\Repositories\CiDriftRepository;
+use App\Repositories\CmdbRepository;
+use App\Repositories\ContractRepository;
 use App\Repositories\IrmRepository;
+use App\Repositories\MajorIncidentRepository;
+use App\Repositories\ModuleRepository;
+use App\Repositories\PermissionGrantRequestRepository;
+use App\Repositories\SoftwareLicenseRepository;
+use App\Services\ApprovalHubService;
 use App\Services\AuditLoggerService;
 use App\Services\AuthService;
 use App\Services\ModuleManagementService;
@@ -28,13 +36,41 @@ final readonly class DashboardController
         private ?StatusPageService $statusPageService = null,
         private ?IrmRepository $irmRepository = null,
         private ?ModuleManagementService $moduleService = null,
+        private ?ApprovalHubService $approvalHubService = null,
     ) {}
+
+    /**
+     * Ordnet der aktuellen Benutzersitzung ein klares ITIL-Dashboard-Profil zu (F-092).
+     * Hinweis zur Sicherheit (Architekturregel): Nur der Systemadministrator (`role_slug === 'admin'`)
+     * erhält das Admin-Profil; benutzerdefinierte Rollen mit `base_role = admin` fallen fail-safe auf `teamlead` zurück.
+     */
+    public static function resolveRoleProfile(string $roleSlug, string $baseRole, bool $isReadOnlyRevisor): string
+    {
+        if ($isReadOnlyRevisor || $roleSlug === 'revisor' || $baseRole === 'revisor') {
+            return 'revisor';
+        }
+        if ($roleSlug === 'admin') {
+            return 'admin';
+        }
+
+        $effectiveBase = $baseRole !== '' ? $baseRole : $roleSlug;
+        return match ($effectiveBase) {
+            'admin', 'teamlead' => 'teamlead',
+            'agent'             => 'agent',
+            'approver'          => 'approver',
+            'asset_manager'     => 'asset_manager',
+            default             => 'requester',
+        };
+    }
 
     public function index(Request $request): void
     {
-        $userId     = (int) Session::get('user_id', 0);
-        $canViewAll = Session::hasPermission('ticket.view.all');
-        $roleSlug   = (string) Session::get('role_slug', 'requester');
+        $userId            = (int) Session::get('user_id', 0);
+        $canViewAll        = Session::hasPermission('ticket.view.all');
+        $roleSlug          = (string) Session::get('role_slug', 'requester');
+        $baseRole          = (string) Session::get('base_role', $roleSlug);
+        $isReadOnlyRevisor = Session::isReadOnlyRevisor();
+        $dashboardProfile  = self::resolveRoleProfile($roleSlug, $baseRole, $isReadOnlyRevisor);
 
         $recentAuditLogs = Session::hasPermission('audit.view')
             ? $this->auditLoggerService->getLogs(new AuditLogFilterDto(limit: 8))
@@ -58,7 +94,6 @@ final readonly class DashboardController
                 $irmStats['active_entitlements'] = count($entitlements);
                 $irmStats['assigned_positions']  = count($positions);
             } catch (Throwable) {
-                // Defensive Fallback falls IRM-Tabellen noch nicht initialisiert sind
                 $irmStats = [
                     'active_entitlements' => 0,
                     'assigned_positions'  => 0,
@@ -78,16 +113,138 @@ final readonly class DashboardController
             }
         }
 
+        // Modulübergreifende Genehmigungs-Kennzahlen für Genehmiger, Teamleads, Admins & aktive Approver
+        $approvalCounts = [
+            'tickets'         => 0,
+            'changes'         => 0,
+            'procurement'     => 0,
+            'vulnerabilities' => 0,
+            'irm'             => 0,
+            'total'           => 0,
+        ];
+        $hasApprovalCapability = !$isReadOnlyRevisor && (
+            $roleSlug === 'admin'
+            || in_array($dashboardProfile, ['approver', 'teamlead'], true)
+            || Session::hasPermission('approval.decide')
+            || Session::hasPermission('change.approve')
+            || Session::hasPermission('irm.certification.review')
+            || Session::hasPermission('procurement.gate.decide')
+            || Session::hasPermission('vulnerability.exception.approve')
+        );
+        if ($hasApprovalCapability && $userId > 0) {
+            try {
+                $hubService = $this->approvalHubService ?? new ApprovalHubService(
+                    moduleService: $moduleService,
+                    irmRepository: $this->irmRepository,
+                );
+                $approvalCounts = $hubService->getPendingApprovalsForUser($userId, $roleSlug, false, 50)->counts();
+            } catch (Throwable) {
+            }
+        }
+
+        // Operative Major-Incident-Kennzahl
+        $activeMajorIncidentsCount = 0;
+        if (
+            $moduleService->isEnabled(SystemModule::MAJOR_INCIDENTS)
+            && ($roleSlug === 'admin' || Session::hasPermission('major_incident.view'))
+        ) {
+            try {
+                $pdo = Database::getConnection();
+                $activeMajorIncidentsCount = count((new MajorIncidentRepository($pdo))->findActiveIncidents());
+            } catch (Throwable) {
+                $activeMajorIncidentsCount = 0;
+            }
+        }
+
+        // CMDB-, SACM- & SAM-Kennzahlen (Asset-Manager, Admin, Revisor)
+        $assetStats = null;
+        if (in_array($dashboardProfile, ['asset_manager', 'admin', 'revisor'], true)) {
+            $hasCmdb = $moduleService->isEnabled(SystemModule::CMDB)
+                && ($roleSlug === 'admin' || Session::hasPermission('cmdb.view') || Session::hasPermission('cmdb.manage'));
+            $hasContracts = $moduleService->isEnabled(SystemModule::CONTRACT_AND_LICENSE_MANAGEMENT)
+                && ($roleSlug === 'admin' || Session::hasPermission('contract.view'));
+            $hasLicenses = $moduleService->isEnabled(SystemModule::CONTRACT_AND_LICENSE_MANAGEMENT)
+                && ($roleSlug === 'admin' || Session::hasPermission('license.view'));
+
+            if ($hasCmdb || $hasContracts || $hasLicenses) {
+                $assetStats = [
+                    'has_cmdb'           => $hasCmdb,
+                    'has_drifts'         => $hasCmdb && ($roleSlug === 'admin' || Session::hasPermission('cmdb.drift_view') || Session::hasPermission('cmdb.drift_manage')),
+                    'has_contracts'      => $hasContracts,
+                    'has_licenses'       => $hasLicenses,
+                    'total_cis'          => 0,
+                    'open_drifts'        => 0,
+                    'expiring_contracts' => 0,
+                    'license_alerts'     => 0,
+                ];
+                try {
+                    $pdo = Database::getConnection();
+                    if ($hasCmdb) {
+                        $assetStats['total_cis'] = count((new CmdbRepository($pdo))->findAll());
+                        if ($assetStats['has_drifts']) {
+                            $assetStats['open_drifts'] = (new CiDriftRepository($pdo))->countOpen();
+                        }
+                    }
+                    if ($hasContracts) {
+                        $expiring = 0;
+                        foreach ((new ContractRepository($pdo))->findActiveContractsWithEndDate() as $contract) {
+                            $light = $contract->getTrafficLightStatus();
+                            if ($light === 'red' || $light === 'yellow') {
+                                $expiring++;
+                            }
+                        }
+                        $assetStats['expiring_contracts'] = $expiring;
+                    }
+                    if ($hasLicenses) {
+                        $alerts = 0;
+                        foreach ((new SoftwareLicenseRepository($pdo))->findAll() as $license) {
+                            if ($license->isOverbooked() || $license->isExpired() || $license->isExpiringSoon()) {
+                                $alerts++;
+                            }
+                        }
+                        $assetStats['license_alerts'] = $alerts;
+                    }
+                } catch (Throwable) {
+                    // Fail-safe auf 0 bei Teil-Migrationen
+                }
+            }
+        }
+
+        // Admin-4-Augen-Prinzip-Banner (nur für Systemadministratoren / berechtigte Prüfer, niemals für Revisoren)
+        $adminDualControlStats = null;
+        if (!$isReadOnlyRevisor && ($roleSlug === 'admin' || Session::hasPermission('role.manage') || Session::hasPermission('system.settings'))) {
+            $pendingPermGrants = 0;
+            $pendingModuleReqs = 0;
+            try {
+                $pdo = Database::getConnection();
+                if ($roleSlug === 'admin' || Session::hasPermission('role.manage')) {
+                    $pendingPermGrants = (new PermissionGrantRequestRepository($pdo))->countPending();
+                }
+                if ($roleSlug === 'admin' || Session::hasPermission('system.settings')) {
+                    $pendingModuleReqs = count((new ModuleRepository($pdo))->getPendingRequests());
+                }
+            } catch (Throwable) {
+            }
+            $adminDualControlStats = [
+                'pending_permission_grants' => $pendingPermGrants,
+                'pending_module_requests'   => $pendingModuleReqs,
+                'total'                     => $pendingPermGrants + $pendingModuleReqs,
+            ];
+        }
+
+        // Schwachstellen-Kennzahlen (mit sauberer Trennung zwischen Cockpit- und Triage-Sicht)
         $vulnStats = null;
+        $canViewVulnTriage = $roleSlug === 'admin'
+            || $isReadOnlyRevisor
+            || Session::hasPermission('vulnerability.view')
+            || Session::hasPermission('vulnerability.triage')
+            || Session::hasPermission('vulnerability.view_all');
         if (
             $moduleService->isEnabled(SystemModule::VULNERABILITY_MANAGEMENT)
             && $userId > 0
             && (
-                $roleSlug === 'admin'
-                || $roleSlug === 'revisor'
-                || Session::hasPermission('vulnerability.view')
+                $canViewVulnTriage
                 || Session::hasPermission('vulnerability.view_own_assets')
-                || Session::hasPermission('vulnerability.view_all')
             )
         ) {
             try {
@@ -96,7 +253,7 @@ final readonly class DashboardController
                 $perms = is_array($rawPerms) ? array_values(array_map('strval', $rawPerms)) : [];
                 $accessSvc = new \App\Services\VulnerabilityAccessService(
                     new \App\Repositories\ServiceCenterRepository($pdo),
-                    new \App\Repositories\CmdbRepository($pdo)
+                    new CmdbRepository($pdo)
                 );
                 $allowedSc = $accessSvc->resolveAllowedServiceCenterIds($userId, $roleSlug, $perms);
                 $ownedCis = $accessSvc->resolveOwnedCiIdsForScope($userId, $roleSlug, $perms);
@@ -114,6 +271,7 @@ final readonly class DashboardController
                     'kev_open'       => $kpis->kevOpen,
                     'sla_breached'   => $kpis->slaBreached,
                     'pending_triage' => $kpis->pendingTriageAdvisories,
+                    'can_triage'     => $canViewVulnTriage,
                 ];
             } catch (Throwable) {
                 $vulnStats = null;
@@ -121,15 +279,20 @@ final readonly class DashboardController
         }
 
         View::render('dashboard/index', [
-            'pageTitle'         => Translator::trans('portal.page_titles.dashboard'),
-            'activeUserCount'   => $this->authService->countActiveUsers(),
-            'auditLogCount'     => $this->auditLoggerService->countAll(),
-            'ticketStats'       => $this->ticketService->getSummaryStatsForUser($userId, $canViewAll, null, $roleSlug),
-            'involvementCounts' => $involvementCounts,
-            'recentAuditLogs'   => $recentAuditLogs,
-            'activeBanners'     => $activeBanners,
-            'irmStats'          => $irmStats,
-            'vulnStats'         => $vulnStats,
+            'pageTitle'                 => Translator::trans('portal.page_titles.dashboard'),
+            'dashboardProfile'          => $dashboardProfile,
+            'activeUserCount'           => $this->authService->countActiveUsers(),
+            'auditLogCount'             => $this->auditLoggerService->countAll(),
+            'ticketStats'               => $this->ticketService->getSummaryStatsForUser($userId, $canViewAll, null, $roleSlug),
+            'involvementCounts'         => $involvementCounts,
+            'approvalCounts'            => $approvalCounts,
+            'activeMajorIncidentsCount' => $activeMajorIncidentsCount,
+            'assetStats'                => $assetStats,
+            'adminDualControlStats'     => $adminDualControlStats,
+            'recentAuditLogs'           => $recentAuditLogs,
+            'activeBanners'             => $activeBanners,
+            'irmStats'                  => $irmStats,
+            'vulnStats'                 => $vulnStats,
         ]);
     }
 }

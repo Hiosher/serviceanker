@@ -24,11 +24,17 @@ final readonly class ReportController
         $userId = (int) Session::get('user_id', 0);
         $kpis = $this->reportingService->getKpiDashboard($userId > 0 ? $userId : null);
 
+        $allowedReportTypes = array_values(array_filter(
+            ReportType::cases(),
+            static fn (ReportType $rt): bool => self::canExportReportType($rt)
+        ));
+
         View::render('reports/index', [
             'pageTitle'   => Translator::trans('reports.page_title'),
             'kpis'        => $kpis,
-            'reportTypes' => ReportType::cases(),
+            'reportTypes' => $allowedReportTypes,
             'formats'     => ExportFormat::cases(),
+            'canExport'   => Session::hasPermission('report.export') || Session::hasPermission('audit.view'),
         ]);
     }
 
@@ -42,6 +48,11 @@ final readonly class ReportController
 
         $type   = ReportType::tryFrom($typeStr) ?? ReportType::KPI_SUMMARY;
         $format = ExportFormat::tryFrom($fmtStr) ?? ExportFormat::CSV;
+
+        if (!self::canExportReportType($type)) {
+            Response::abort($request, 403, Translator::trans('common.errors.forbidden_default'));
+            return;
+        }
 
         $dto = new ReportExportRequestDto(
             reportType: $type,
@@ -67,5 +78,16 @@ final readonly class ReportController
 
         echo $document->content;
         exit;
+    }
+
+    private static function canExportReportType(ReportType $type): bool
+    {
+        return match ($type) {
+            ReportType::AUDIT_COMPLIANCE => Session::hasPermission('audit.view'),
+            ReportType::CSAT_FEEDBACK    => Session::hasPermission('csat.view') || Session::hasPermission('audit.view'),
+            default                      => Session::hasPermission('report.export')
+                || Session::hasPermission('report.view')
+                || Session::hasPermission('audit.view'),
+        };
     }
 }

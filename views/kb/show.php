@@ -45,15 +45,26 @@ $kbCategories = [
             </div>
         <?php endif; ?>
 
-        <div class="card kb-helpful-box">
-            <h4 class="mb-sm"><?= _e('kb.show.helpful_question') ?></h4>
-            <div class="d-flex gap-xs justify-center flex-wrap">
-                <form method="post" action="/kb/<?= e($article->id) ?>/helpful">
-                    <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
-                    <button type="submit" class="btn btn-primary btn-sm"><?= _e('kb.show.btn_helpful_yes') ?></button>
-                </form>
-                <a href="/tickets/create-incident" class="btn btn-outline btn-sm"><?= _e('kb.show.btn_helpful_no') ?></a>
+        <?php
+        $canVoteHelpful = !is_revisor();
+        $canReportIncident = is_module_enabled(\App\Enums\SystemModule::TICKETING)
+            && \App\Core\Session::hasPermission('ticket.create');
+        ?>
+        <?php if ($canVoteHelpful || $canReportIncident): ?>
+            <div class="card kb-helpful-box">
+                <h4 class="mb-sm"><?= _e('kb.show.helpful_question') ?></h4>
+                <div class="action-group justify-center">
+                    <?php if ($canVoteHelpful): ?>
+                        <form method="post" action="/kb/<?= e($article->id) ?>/helpful">
+                            <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                            <button type="submit" class="btn btn-primary btn-sm"><?= _e('kb.show.btn_helpful_yes') ?></button>
+                        </form>
+                    <?php endif; ?>
+                    <?php if ($canReportIncident): ?>
+                        <a href="/tickets/create-incident" class="btn btn-outline btn-sm"><?= _e('kb.show.btn_helpful_no') ?></a>
+                    <?php endif; ?>
+                </div>
             </div>
-        </div>
+        <?php endif; ?>
     </div>
 </div>

@@ -20,8 +20,10 @@ $timeline = $report['timeline'];
 $pinned = $report['pinnedEntries'];
 $responders = $report['responders'];
 
-$canClose = \App\Core\Session::hasPermission('major_incident.close')
-    || (string) \App\Core\Session::get('role_slug', '') === 'admin';
+$canClose = !is_revisor() && (
+    \App\Core\Session::hasPermission('major_incident.close')
+    || (string) \App\Core\Session::get('role_slug', '') === 'admin'
+);
 ?>
 <div class="page-toolbar no-print">
     <div class="page-toolbar-left">

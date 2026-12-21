@@ -737,13 +737,14 @@ final readonly class AppProcurementController
             $attachments = $this->procurementService->getAttachmentsForRequest($proc->id);
             $votes = $this->procurementService->getVotesForRequest($proc->id);
             $clarifications = $this->procurementService->getClarificationsForRequest($proc->id);
+            $isReadOnlyRevisor = Session::isReadOnlyRevisor();
             $canDecideGates = false;
             $canVote        = false;
-            $canReopen      = $accessCtx->isAdmin || Session::hasPermission('procurement.gate.reopen') || $accessCtx->hasManagePermission;
-            $canAssignAnyGate = $accessCtx->isAdmin || Session::hasPermission('procurement.gate.assign') || $accessCtx->hasManagePermission;
-            $canAdhoc       = $accessCtx->isAdmin || Session::hasPermission('procurement.gate.adhoc') || $accessCtx->hasManagePermission;
+            $canReopen      = !$isReadOnlyRevisor && ($accessCtx->isAdmin || Session::hasPermission('procurement.gate.reopen') || $accessCtx->hasManagePermission);
+            $canAssignAnyGate = !$isReadOnlyRevisor && ($accessCtx->isAdmin || Session::hasPermission('procurement.gate.assign') || $accessCtx->hasManagePermission);
+            $canAdhoc       = !$isReadOnlyRevisor && ($accessCtx->isAdmin || Session::hasPermission('procurement.gate.adhoc') || $accessCtx->hasManagePermission);
             $canClarify     = false;
-            $canTransition  = $accessCtx->isAdmin || Session::hasPermission('procurement.transition') || $accessCtx->hasManagePermission;
+            $canTransition  = !$isReadOnlyRevisor && ($accessCtx->isAdmin || Session::hasPermission('procurement.transition') || $accessCtx->hasManagePermission);
             $canExportPdf   = true;
             $aiAvailable    = $this->aiAssistantService->isAiAnalysisAvailable($proc->serviceCenterId);
 
@@ -754,8 +755,8 @@ final readonly class AppProcurementController
             $gateOverrideMap = [];
             $myActiveGates = [];
             foreach ($gates as $g) {
-                $isAuthorized = $this->accessService->isAuthorizedForGate($g, $proc, $accessCtx);
-                $isOverride   = !$isAuthorized && $this->accessService->canOverrideGate($g, $proc, $accessCtx);
+                $isAuthorized = !$isReadOnlyRevisor && $this->accessService->isAuthorizedForGate($g, $proc, $accessCtx);
+                $isOverride   = !$isReadOnlyRevisor && !$isAuthorized && $this->accessService->canOverrideGate($g, $proc, $accessCtx);
                 $gateAuthMap[$g->id] = $isAuthorized;
                 $gateOverrideMap[$g->id] = $isOverride;
                 // „Mein Prüf-Fokus“ bleibt strikt auf reguläre Zuweisungen + Vertretungen begrenzt (F-079)
@@ -819,7 +820,7 @@ final readonly class AppProcurementController
                 } catch (\Throwable) {}
             }
             $successors = $this->procurementService->getSuccessorsForRequest($proc->id);
-            $canRestart = ($proc->status === ProcurementStatus::REJECTED) && (
+            $canRestart = !$isReadOnlyRevisor && ($proc->status === ProcurementStatus::REJECTED) && (
                 $roleSlug === 'admin'
                 || $proc->requesterUserId === $currentUserId
                 || Session::hasPermission('procurement.manage')
@@ -854,7 +855,7 @@ final readonly class AppProcurementController
             $requesterUser  = $this->userRepository->findById($proc->requesterUserId);
             $requesterEmail = $requesterUser?->email;
             $senderContext  = $this->emailService->resolveSenderContext($proc);
-            $canSendEmail   = $roleSlug !== 'revisor' && ($accessCtx->isAdmin || Session::hasPermission('procurement.email.send'));
+            $canSendEmail   = !$isReadOnlyRevisor && ($accessCtx->isAdmin || Session::hasPermission('procurement.email.send'));
 
             View::render('procurement/show', [
                 'pageTitle'          => Translator::trans('procurement.titles.show', [

@@ -10,7 +10,7 @@ declare(strict_types=1);
  */
 use App\Core\Session;
 
-$canManage = Session::hasPermission('webhook.manage') && Session::get('role_slug') !== 'revisor';
+$canManage = Session::hasPermission('webhook.manage') && !is_revisor();
 $newMonitoringToken = Session::getFlash('new_monitoring_token');
 $csrfToken = Session::getCsrfToken();
 $activeTab = $queueFilter !== '' ? 'queue-tab' : 'sub-tab';

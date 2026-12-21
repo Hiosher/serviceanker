@@ -11,12 +11,15 @@ use App\Enums\ImportTransactionMode;
 
 $selectedTplId = (int) ($_GET['template_id'] ?? ($preview?->templateId ?? 0));
 ?>
+<?php $canManageImportTemplates = !is_revisor() && \App\Core\Session::hasPermission('data.templates.manage'); ?>
 <div class="card">
+    <?php if ($canManageImportTemplates): ?>
     <div class="card-header flex-between justify-content-end">
         <div class="action-group">
             <a href="/data/templates/import" class="btn btn-outline btn-sm"><?= _e('admin_templates.data.import_wizard.btn_manage_templates') ?></a>
         </div>
     </div>
+    <?php endif; ?>
 
     <div class="card-body">
         <?php require __DIR__ . '/partials/tabs.php'; ?>
@@ -75,7 +78,7 @@ $selectedTplId = (int) ($_GET['template_id'] ?? ($preview?->templateId ?? 0));
                 </div>
 
                 <div class="form-actions-end">
-                    <a href="/data/templates/import" class="btn btn-outline"><?= _e('admin_templates.common.cancel') ?></a>
+                    <a href="<?= $canManageImportTemplates ? '/data/templates/import' : '/data/import' ?>" class="btn btn-outline"><?= _e('admin_templates.common.cancel') ?></a>
                     <button type="submit" class="btn btn-primary">
                         <?= svg_icon('search') ?>
                         <?= _e('admin_templates.data.import_wizard.btn_start_preview') ?>

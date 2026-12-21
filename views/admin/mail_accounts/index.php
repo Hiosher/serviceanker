@@ -8,8 +8,8 @@ declare(strict_types=1);
 
 $accounts = $accounts ?? [];
 $canManage = isset($canManage)
-    ? (bool) $canManage
-    : (\App\Core\Session::hasPermission('mail_account.manage') && \App\Core\Session::get('role_slug') !== 'revisor');
+    ? ((bool) $canManage && !is_revisor())
+    : (\App\Core\Session::hasPermission('mail_account.manage') && !is_revisor());
 ?>
 
 <div class="adm-mail-root" data-admin-mail-root>

@@ -182,18 +182,22 @@ Unter **Mein Profil → Stellvertreter** (`/profile/deputies`, `ProfileDeputyCon
 * **Revisionssicherheit & Audit-Trail:** Bei Entscheidungen durch einen Stellvertreter bleibt der primär zugewiesene Genehmiger unverändert im Datensatz vermerkt. Der tatsächlich handelnde Benutzer wird dauerhaft in `decided_by_user_id` festgehalten und im Ticket-Verlauf sowie Audit-Log mit dem Hinweis *(in Vertretung)* transparent ausgewiesen.
 
 ### 1.4 Das Dashboard im Überblick
-Nach der Anmeldung gelangst du auf das persönliche Dashboard (`/`):
-* **Als Endanwender (Requester):** Du siehst deine offenen Tickets, den aktuellen Bearbeitungsstatus und Schnellzugriffe zum Melden einer Störung oder Bestellen einer Leistung.
-* **Als Bearbeiter (Agent / Teamlead):** Du siehst deine zugewiesenen Tickets, ungeklärte Tickets in deinen Gruppen, nahende SLA-Fristen (Eskalationswarnungen) sowie KPI-Kacheln (MTTR, SLA-Erfüllung).
+Nach der Anmeldung gelangst du auf das **rollenadaptive Dashboard** (`/`), das Cockpit, Kennzahlen und Schnellaktionen gezielt an deine ITIL-Rolle anpasst:
+* **Als Melder (Requester):** Du siehst die intelligente Schnellsuche, Direkteinstiege für Störungen und Serviceanfragen sowie deine offenen Tickets und Aufträge.
+* **Als Bearbeiter (Agent) & Teamleitung (Teamlead):** Du siehst sofort deine zugewiesenen, unzugewiesenen und SLA-kritischen Tickets, aktive Major Incidents sowie direkte Queue- und Berichts-Einstiege; der Self-Service-Zusatzbereich lässt sich kompakt auf- und zuklappen.
+* **Als Genehmiger (Approver):** Du siehst ein kompaktes Genehmigungs-Cockpit mit Direktlinks in den modulübergreifenden **Genehmigungs-Hub „Meine Genehmigungen“** (`/orders?tab=approvals`) über Tickets, Changes (CAB), Anwendungsbeschaffungen, Schwachstellen-Ausnahmen und aktive IRM-Rezertifizierungen.
+* **Als Inventarverwalter (Asset Manager):** Du siehst deinen CMDB- und SAM-Fokus mit Kennzahlen zu offenen Drifts, Vertragsfristen und Lizenz-Compliance (inkl. überbuchter und abgelaufener Lizenzen).
+* **Als Prüfer (Revisor):** Du siehst das schreibgeschützte Revisions-Cockpit mit direktem Zugriff auf Audit-Logs, Berichte und Daten-Exporte.
+* **Als Administrator (Admin):** Du erhältst zusätzlich einen prioritären **Vier-Augen-Fokusbanner**, sobald offene Berechtigungs- oder Modulfreigaben auf eine Zweitprüfung warten.
 
 ### 1.5 Das Rollen- und Berechtigungskonzept
 ServiceAnker passt die Menüführung und sichtbare Funktionen dynamisch an deine Rolle an:
 * **Requester:** Kann eigene Anfragen stellen, bearbeiten und Feedback abgeben.
 * **Agent:** Bearbeitet Tickets, führt CIs und pflegt die Wissensdatenbank.
-* **Teamlead:** Verwaltet Team-Tickets, priorisiert und übernimmt Eskalationen.
-* **Asset Manager:** Pflegt Inventarobjekte (CMDB), QR-Code-Etiketten, Discovery-Scanner und Go-Live-Transitions.
-* **Approver:** Prüft und genehmigt Serviceanfragen, Changes und IRM-Rechte.
-* **Revisor:** Vollständiger Lesezugriff auf alle Bereiche und Audit-Logs ohne Schreibrechte.
+* **Teamlead:** Verwaltet Team-Tickets, priorisiert, übernimmt Eskalationen und wertet KPI-/SLA- sowie CSAT-Berichte aus.
+* **Asset Manager:** Pflegt Inventarobjekte (CMDB inkl. SACM-Baselines, Drifts, Topologie & externem Sync), IT-Verträge & Software-Lizenzen (SAM inkl. DIN-66399-Ausmusterung), CMDB-Importe/-Exporte, QR-Code-Etiketten, Discovery-Scanner, Go-Live-Transitions sowie eigene Self-Service-Anfragen.
+* **Approver:** Prüft und genehmigt Serviceanfragen, Changes (CAB), Beschaffungs-Gates, Schwachstellen-Ausnahmen und IRM-Rechte zentral über „Meine Genehmigungen“ (`/orders?tab=approvals`).
+* **Revisor:** Vollständiger Lesezugriff auf alle Bereiche und Audit-Logs ohne operative Schreibrechte.
 * **Admin:** Konfiguriert das Gesamtsystem (siehe [Administrator-Handbuch](ADMIN_MANUAL.md)).
 
 ### 1.6 Übersicht der Anwendungsbereiche und Controller
@@ -210,18 +214,18 @@ Zur Orientierung für Anwender und Entwickler bildet die folgende Übersicht die
 | **Zwei-Faktor-Authentifizierung (MFA / TOTP)** | `/profile/mfa` | `ProfileMfaController` | Alle Benutzer |
 | **Benachrichtigungs-Präferenzen** | `/profile/notifications` | `ProfileNotificationController` | Alle Benutzer |
 | **Stellvertreter-Verwaltung (Freigaben)** | `/profile/deputies` | `ProfileDeputyController` | Alle Benutzer |
-| **Haupt-Dashboard** | `/` | `DashboardController` | Requester, Agent, Teamlead |
-| **Aufträge & Anträge (Schlanke Ansicht)** | `/orders` | `OrderController` | Requester, Approver, Agent |
+| **Haupt-Dashboard (Rollenadaptiv)** | `/` | `DashboardController` | Alle Benutzer (rollenadaptiv je ITIL-Profil) |
+| **Aufträge & Zentraler Genehmigungs-Hub** | `/orders`, `/orders?tab=approvals` | `OrderController` | Alle Benutzer (Self-Service) & Genehmiger (5-Domänen-Hub) |
 | **Schwachstellenmanagement (Cockpit, Triage, Scanner & Berichte)** | `/vulnerabilities`, `/vulnerabilities/triage`, `/vulnerabilities/imports`, `/vulnerabilities/shadow-it`, `/vulnerabilities/campaigns`, `/vulnerabilities/exceptions`, `/vulnerabilities/reports` | `VulnerabilityController` | ISB, Bearbeiter, Teamleitung, Genehmiger, Asset-Verantwortliche, Revisor |
 | **Tickets (Incidents & Requests)**| `/tickets/*` | `TicketController` | Requester, Agent, Teamlead |
 | **Major Incident Management & War-Room** | `/major-incidents/*` | `MajorIncidentController` | Agent, Teamlead, Incident Commander |
 | **Problem Management & RCA** | `/problems/*` | `ProblemController` | Agent, Teamlead, Problem Manager |
 | **Change Management (ECM & CAB)** | `/changes/*` | `ChangeController` | Agent, Teamlead, Approver |
 | **CMDB & Asset-Inventar** | `/cmdb/*` | `CmdbController` | Agent, Teamlead, Asset Manager |
-| **Service Configuration Management (SACM)** | `/cmdb/baselines`, `/cmdb/drifts`, `/cmdb/health`, `/cmdb/{id}/topology` | `SacmController` | Agent, Teamlead, Approver, Revisor, Admin |
+| **Service Configuration Management (SACM)** | `/cmdb/baselines`, `/cmdb/drifts`, `/cmdb/health`, `/cmdb/{id}/topology` | `SacmController` | Agent, Teamlead, Asset Manager, Approver, Revisor, Admin |
 | **Identity & Rights Management (IRM)** | `/irm/request`, `/irm/my-access`, `/irm/team-access`, `/irm/entitlements`, `/irm/positions` (Fallback bei deaktiviertem IRM: `/admin/settings?tab=positions`), `/irm/actual-entitlements`, `/irm/certification`, `/irm/queue` | `AccessRequestController`, `EntitlementController`, `PositionController`, `TargetSystemImportController`, `CertificationController`, `ProvisioningQueueController` | Requester, Approver, Agent, Teamlead, Revisor, Admin |
 | **IT-Vertragsmanagement** | `/contracts/*` | `ContractController` | Teamlead, Asset Manager, Revisor |
-| **Software-Lizenzmanagement (SAM)** | `/licenses/*` | `LicenseController` | Teamlead, Lizenzmanager, Revisor |
+| **Software-Lizenzmanagement (SAM)** | `/licenses/*` | `LicenseController` | Teamlead, Asset Manager, Lizenzmanager, Revisor |
 | **Anwendungsbeschaffung & Software-Onboarding** | `/app-procurement/*` | `AppProcurementController` | Requester, Agent, Teamlead, Approver (ISB/DSB/Architektur/Einkauf), Revisor, Admin |
 | **Beschaffungs- & Prozess-Reporting** | `/app-procurement/reporting` | `ProcurementReportingController` | Teamlead, Revisor, Admin, Prozessmanager |
 | **Wissensdatenbank** | `/kb/*` | `KnowledgeBaseController` | Alle Benutzer |
@@ -230,7 +234,7 @@ Zur Orientierung für Anwender und Entwickler bildet die folgende Übersicht die
 | **Öffentliche Statusseite** | `/status` | `StatusPageController` | Alle Benutzer / Kunden |
 | **Reporting & Kennzahlen** | `/reports` | `ReportController` | Teamlead, Revisor, Admin |
 | **Revisionssicheres Audit-Log** | `/audit` | `AuditLogController` | Revisor, Admin |
-| **Datenverwaltung (Import/Export)**| `/data/*` | `DataManagementController` | Agent, Teamlead, Admin |
+| **Datenverwaltung (Import/Export)**| `/data/*` | `DataManagementController` | Asset Manager, Teamlead, Revisor (Export/Verlauf), Admin |
 | **Topbar-Schnellzugriffe (Pins)** | `/api/quick-links/*` | `UserQuickLinkController` | Alle Benutzer |
 | **Globale Spotlight-Suche (`Strg+K`)** | `/api/search/global` | `GlobalSearchController` | Alle Benutzer |
 

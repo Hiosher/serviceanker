@@ -367,14 +367,32 @@ export function initDataTemplateMapping() {
     if (!form) return;
 
     const domainSelect = form.querySelector('select[data-create-domain-url]');
-    if (domainSelect) {
+    const typeSelect = form.querySelector('#type');
+    const entitySelect = form.querySelector('#entity_type');
+    const buildCreateTemplateUrl = (domainVal, entityVal) => {
+        const currentType = typeSelect ? typeSelect.value : 'import';
+        const params = new URLSearchParams({
+            type: currentType || 'import',
+            domain: domainVal || 'cmdb',
+        });
+        if (entityVal) {
+            params.set('entity_type', entityVal);
+        }
+        return buildSafeInternalUrl('/data/templates/create?' + params.toString());
+    };
+    if (domainSelect && !domainSelect.disabled) {
         domainSelect.addEventListener('change', () => {
-            const baseUrl = domainSelect.getAttribute('data-create-domain-url') || '';
-            if (baseUrl) {
-                const safeUrl = buildSafeInternalUrl(baseUrl + encodeURIComponent(domainSelect.value));
-                if (safeUrl) {
-                    window.location.assign(safeUrl);
-                }
+            const safeUrl = buildCreateTemplateUrl(domainSelect.value, '');
+            if (safeUrl) {
+                window.location.assign(safeUrl);
+            }
+        });
+    }
+    if (entitySelect && !entitySelect.disabled && domainSelect && !domainSelect.disabled) {
+        entitySelect.addEventListener('change', () => {
+            const safeUrl = buildCreateTemplateUrl(domainSelect.value, entitySelect.value);
+            if (safeUrl) {
+                window.location.assign(safeUrl);
             }
         });
     }

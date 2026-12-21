@@ -14,9 +14,11 @@ declare(strict_types=1);
     </div>
     <div class="page-toolbar-right action-group">
         <span class="text-muted"><?= _e('irm.actual_show.snapshot_date_label') ?> <strong><?= e($snapshot->snapshotDate) ?></strong></span>
-        <a href="/irm/certification?ci_id=<?= (int) $snapshot->ciId ?>&amp;snapshot_id=<?= (int) $snapshot->id ?>&amp;type=soll_ist" class="btn btn-sm btn-primary">
-            <?= svg_icon('check-circle') ?> <?= _e('irm.actual_show.btn_start_recert') ?>
-        </a>
+        <?php if (!is_revisor() && (\App\Core\Session::hasPermission('irm.certification.review') || \App\Core\Session::hasPermission('irm.admin'))): ?>
+            <a href="/irm/certification?ci_id=<?= (int) $snapshot->ciId ?>&amp;snapshot_id=<?= (int) $snapshot->id ?>&amp;type=soll_ist" class="btn btn-sm btn-primary">
+                <?= svg_icon('check-circle') ?> <?= _e('irm.actual_show.btn_start_recert') ?>
+            </a>
+        <?php endif; ?>
     </div>
 </div>
 

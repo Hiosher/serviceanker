@@ -19,12 +19,18 @@ declare(strict_types=1);
         </span>
     </div>
 
+    <?php
+    $canCreateIncidentOnScan = is_module_enabled('ticketing') && \App\Core\Session::hasPermission('ticket.create');
+    $canChangeStatusOnScan = !is_revisor() && (\App\Core\Session::hasPermission('cmdb.manage') || \App\Core\Session::hasPermission('ticket.work'));
+    ?>
     <div class="card mobile-scan-hero">
         <div class="card-body">
+            <?php if ($canCreateIncidentOnScan): ?>
             <a href="/tickets/create-incident?ci_id=<?= (int) $ci->id ?>&amp;asset_tag=<?= e(urlencode($ci->assetTag ?? '')) ?>"
                class="btn btn-danger btn-block">
                 <?= svg_icon('warning') ?> <?= _e('cmdb.mobile_scan.btn_report_incident') ?>
             </a>
+            <?php endif; ?>
             <div class="mobile-scan-actions">
                 <a href="/cmdb/<?= (int) $ci->id ?>/label" class="btn btn-outline btn-sm btn-block">
                     <?= svg_icon('tag') ?> <?= _e('cmdb.mobile_scan.btn_show_label') ?>
@@ -65,6 +71,7 @@ declare(strict_types=1);
         </div>
     </div>
 
+    <?php if ($canChangeStatusOnScan): ?>
     <div class="card">
         <div class="card-header">
             <h3><?= _e('cmdb.mobile_scan.card_change_status') ?></h3>
@@ -72,7 +79,7 @@ declare(strict_types=1);
         <div class="card-body">
             <form method="post" action="/cmdb/<?= (int) $ci->id ?>/status" class="form-stack">
                 <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
-                <input type="hidden" name="redirect_to" value="/cmdb/scan/<?= e($ci->assetTag ?: $ci->ciNumber) ?>">
+                <input type="hidden" name="redirect_to" value="/cmdb/scan/<?= e(rawurlencode($ci->assetTag ?: $ci->ciNumber)) ?>">
 
                 <div class="form-group mb-0">
                     <label for="status_select"><?= _e('cmdb.mobile_scan.status_new_label') ?></label>
@@ -94,6 +101,7 @@ declare(strict_types=1);
             </form>
         </div>
     </div>
+    <?php endif; ?>
 
     <div class="card">
         <div class="card-header flex-between">

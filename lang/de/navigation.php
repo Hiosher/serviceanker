@@ -5,9 +5,10 @@ declare(strict_types=1);
  * Hauptnavigation (Sidebar & Startseiten-Kacheln, F-054 / F-074) – Deutsch.
  */
 return [
-    'sidebar_collapse_aria'  => 'Sidebar einklappen',
-    'sidebar_collapse_title' => 'Navigation verkleinern',
-    'documentation_footer'   => 'ServiceAnker Dokumentation',
+    'sidebar_collapse_aria'    => 'Sidebar einklappen',
+    'sidebar_collapse_title'   => 'Navigation verkleinern',
+    'sidebar_mobile_open_aria' => 'Navigation öffnen',
+    'documentation_footer'     => 'ServiceAnker Dokumentation',
 
     'groups' => [
         'overview'           => 'Übersicht',
@@ -31,6 +32,7 @@ return [
 
     'items' => [
         'home'                     => 'Startseite',
+        'my_approvals'             => 'Meine Genehmigungen',
         'system_status'            => 'Systemstatus',
         'all_tickets'              => 'Alle Tickets',
         'report_incident'          => 'Störung melden',
@@ -59,12 +61,14 @@ return [
         'drift_cockpit'            => 'Drift Cockpit',
         'health_policies'          => 'Health & Policies',
         'cmdb_templates'           => 'CMDB-Vorlagen',
+        'cmdb_api_keys'            => 'Discovery-API-Keys',
         'external_cmdb'            => 'Externe CMDB',
         'cmdb_conflicts'           => 'CMDB-Konflikte',
         'contracts'                => 'Verträge',
         'licenses_sam'             => 'Lizenzen (SAM)',
         'procurement_dossiers'     => 'Beschaffungs-Dossiers',
         'request_application'      => 'Anwendung beantragen',
+        'procurement_reporting'    => 'Beschaffungs-Reporting',
         'my_permissions'           => 'Meine Berechtigungen',
         'team_permissions'         => 'Team-Berechtigungen',
         'positions_org'            => 'Stellen & Organisation',

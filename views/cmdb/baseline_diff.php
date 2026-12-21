@@ -132,8 +132,11 @@ $baseB = $diffResult['baseline_b'];
                                     </table>
                                 <?php endif; ?>
                             </td>
-                            <td class="text-right">
-                                <a href="/cmdb/<?= (int) $diff['ci_id'] ?>/topology" class="btn btn-outline btn-xs"><?= _e('cmdb.common.btn_topology') ?></a>
+                            <td class="text-right cell-nowrap">
+                                <?php if (\App\Core\Session::hasPermission('cmdb.topology_view')): ?>
+                                    <a href="/cmdb/<?= (int) $diff['ci_id'] ?>/topology" class="btn btn-outline btn-xs"><?= _e('cmdb.common.btn_topology') ?></a>
+                                <?php endif; ?>
+                                <a href="/cmdb/<?= (int) $diff['ci_id'] ?>" class="btn btn-outline btn-xs"><?= _e('cmdb.common.btn_open') ?></a>
                             </td>
                         </tr>
                     <?php endforeach; ?>

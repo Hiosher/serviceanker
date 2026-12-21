@@ -59,7 +59,7 @@ $monthLabel = $monthName . ' ' . $firstOfMonth->format('Y');
     </div>
     <div class="page-toolbar-right action-group">
         <a href="/changes" class="btn btn-outline btn-sm"><?= _e('changes.calendar.btn_list_view') ?></a>
-        <?php if (\App\Core\Session::hasPermission('change.create') && \App\Core\Session::get('role_slug') !== 'revisor'): ?>
+        <?php if (\App\Core\Session::hasPermission('change.create') && !is_revisor()): ?>
             <a href="/changes/create" class="btn btn-primary btn-sm">
                 <?= svg_icon('plus') ?> <?= _e('changes.index.btn_plan') ?>
             </a>

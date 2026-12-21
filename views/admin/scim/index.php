@@ -13,12 +13,16 @@ use App\Core\Session;
 use App\Middleware\CsrfMiddleware;
 
 $newScimToken = Session::getFlash('new_scim_token');
+$canManageScim = !is_revisor() && Session::hasPermission('scim.manage');
+$canViewSettings = Session::hasPermission('system.settings');
 ?>
+<?php if ($canViewSettings): ?>
 <div class="page-toolbar">
     <div class="page-toolbar-left">
         <a href="/admin/settings" class="btn btn-outline btn-sm"><?= svg_icon('arrow-left') ?> <?= _e('admin_settings.common.back_to_settings') ?></a>
     </div>
 </div>
+<?php endif; ?>
 
 <?php if ($newScimToken): ?>
     <div class="adm-scim-token-reveal">
@@ -74,7 +78,11 @@ $newScimToken = Session::getFlash('new_scim_token');
         <?php if (!$status->isEnabled): ?>
             <div class="alert alert-warning adm-scim-disabled-alert">
                 <?= _e('admin_settings.scim.disabled_alert_before_code') ?> <code>/api/scim/v2/*</code> <?= _e('admin_settings.scim.disabled_alert_after_code') ?>
-                <a href="/admin/settings?tab=modules"><?= _e('admin_settings.scim.disabled_alert_link_left') ?> <?= svg_icon('arrow-right') ?> <?= _e('admin_settings.scim.disabled_alert_link_right') ?></a> <?= _e('admin_settings.scim.disabled_alert_suffix') ?>
+                <?php if ($canViewSettings): ?>
+                    <a href="/admin/settings?tab=modules"><?= _e('admin_settings.scim.disabled_alert_link_left') ?> <?= svg_icon('arrow-right') ?> <?= _e('admin_settings.scim.disabled_alert_link_right') ?></a> <?= _e('admin_settings.scim.disabled_alert_suffix') ?>
+                <?php else: ?>
+                    <strong><?= _e('admin_settings.scim.disabled_alert_link_left') ?> / <?= _e('admin_settings.scim.disabled_alert_link_right') ?></strong> <?= _e('admin_settings.scim.disabled_alert_suffix') ?>
+                <?php endif; ?>
             </div>
         <?php endif; ?>
     </div>
@@ -86,9 +94,11 @@ $newScimToken = Session::getFlash('new_scim_token');
         <h2><?= _e('admin_settings.scim.tokens_heading') ?></h2>
         <div class="action-group">
             <span class="badge badge-neutral"><?= _e('admin_settings.scim.tokens_count_badge', ['count' => count($tokens)]) ?></span>
-            <button type="button" class="btn btn-primary btn-sm" data-modal-open="modal-create-scim-token">
-                <?= svg_icon('plus') ?> <?= _e('admin_settings.scim.new_token_btn') ?>
-            </button>
+            <?php if ($canManageScim): ?>
+                <button type="button" class="btn btn-primary btn-sm" data-modal-open="modal-create-scim-token">
+                    <?= svg_icon('plus') ?> <?= _e('admin_settings.scim.new_token_btn') ?>
+                </button>
+            <?php endif; ?>
         </div>
     </div>
         <div class="table-responsive">
@@ -100,13 +110,15 @@ $newScimToken = Session::getFlash('new_scim_token');
                         <th><?= _e('admin_settings.common.status') ?></th>
                         <th><?= _e('admin_settings.scim.col_valid_until') ?></th>
                         <th><?= _e('admin_settings.scim.col_last_used') ?></th>
-                        <th class="text-right"><?= _e('admin_settings.common.action') ?></th>
+                        <?php if ($canManageScim): ?>
+                            <th class="text-right"><?= _e('admin_settings.common.action') ?></th>
+                        <?php endif; ?>
                     </tr>
                 </thead>
                 <tbody>
                     <?php if (empty($tokens)): ?>
                         <tr>
-                            <td colspan="6" class="empty-cell">
+                            <td colspan="<?= $canManageScim ? 6 : 5 ?>" class="empty-cell">
                                 <?= _e('admin_settings.scim.tokens_empty') ?>
                             </td>
                         </tr>
@@ -135,18 +147,20 @@ $newScimToken = Session::getFlash('new_scim_token');
                                 <td class="text-mono text-muted">
                                     <?= $t->lastUsedAt ? e(format_datetime($t->lastUsedAt)) : _e('admin_settings.common.never') ?>
                                 </td>
-                                <td class="text-right">
-                                    <?php if ($t->isActive): ?>
-                                        <form action="/admin/scim/tokens/<?= (int) $t->id ?>/revoke" method="POST" class="inline-form" data-confirm="<?= _e('admin_settings.scim.revoke_confirm') ?>" data-confirm-title="<?= _e('admin_settings.scim.revoke_confirm_title') ?>">
-                                            <?= CsrfMiddleware::field() ?>
-                                            <button type="submit" class="btn btn-sm btn-outline text-danger" title="<?= _e('admin_settings.scim.revoke_btn_title') ?>">
-                                                <?= _e('admin_settings.scim.revoke_btn') ?>
-                                            </button>
-                                        </form>
-                                    <?php else: ?>
-                                        <span class="text-muted">–</span>
-                                    <?php endif; ?>
-                                </td>
+                                <?php if ($canManageScim): ?>
+                                    <td class="text-right">
+                                        <?php if ($t->isActive): ?>
+                                            <form action="/admin/scim/tokens/<?= (int) $t->id ?>/revoke" method="POST" class="inline-form" data-confirm="<?= _e('admin_settings.scim.revoke_confirm') ?>" data-confirm-title="<?= _e('admin_settings.scim.revoke_confirm_title') ?>">
+                                                <?= CsrfMiddleware::field() ?>
+                                                <button type="submit" class="btn btn-sm btn-outline text-danger" title="<?= _e('admin_settings.scim.revoke_btn_title') ?>">
+                                                    <?= _e('admin_settings.scim.revoke_btn') ?>
+                                                </button>
+                                            </form>
+                                        <?php else: ?>
+                                            <span class="text-muted">–</span>
+                                        <?php endif; ?>
+                                    </td>
+                                <?php endif; ?>
                             </tr>
                         <?php endforeach; ?>
                     <?php endif; ?>
@@ -161,9 +175,11 @@ $newScimToken = Session::getFlash('new_scim_token');
         <h2><?= _e('admin_settings.scim.mappings_heading') ?></h2>
         <div class="action-group">
             <span class="badge badge-neutral"><?= _e('admin_settings.scim.mappings_count_badge', ['count' => count($mappings)]) ?></span>
-            <button type="button" class="btn btn-secondary btn-sm" data-modal-open="modal-create-scim-mapping">
-                <?= svg_icon('plus') ?> <?= _e('admin_settings.scim.new_mapping_btn') ?>
-            </button>
+            <?php if ($canManageScim): ?>
+                <button type="button" class="btn btn-secondary btn-sm" data-modal-open="modal-create-scim-mapping">
+                    <?= svg_icon('plus') ?> <?= _e('admin_settings.scim.new_mapping_btn') ?>
+                </button>
+            <?php endif; ?>
         </div>
     </div>
         <div class="table-responsive">
@@ -173,13 +189,15 @@ $newScimToken = Session::getFlash('new_scim_token');
                         <th><?= _e('admin_settings.scim.col_idp_group') ?></th>
                         <th><?= _e('admin_settings.scim.col_target_role') ?></th>
                         <th><?= _e('admin_settings.scim.col_target_center') ?></th>
-                        <th class="text-right"><?= _e('admin_settings.common.action') ?></th>
+                        <?php if ($canManageScim): ?>
+                            <th class="text-right"><?= _e('admin_settings.common.action') ?></th>
+                        <?php endif; ?>
                     </tr>
                 </thead>
                 <tbody>
                     <?php if (empty($mappings)): ?>
                         <tr>
-                            <td colspan="4" class="empty-cell">
+                            <td colspan="<?= $canManageScim ? 4 : 3 ?>" class="empty-cell">
                                 <?= _e('admin_settings.scim.mappings_empty_before') ?> <em><?= _e('admin_settings.scim.mappings_empty_role') ?></em>.
                             </td>
                         </tr>
@@ -193,14 +211,16 @@ $newScimToken = Session::getFlash('new_scim_token');
                                 <td>
                                     <?= $m->serviceCenterName ? e((string) $m->serviceCenterName) : '<span class="text-muted">–</span>' ?>
                                 </td>
-                                <td class="text-right">
-                                    <form action="/admin/scim/mappings/<?= (int) $m->id ?>/delete" method="POST" class="inline-form" data-confirm="<?= _e('admin_settings.scim.delete_mapping_confirm') ?>" data-confirm-title="<?= _e('admin_settings.scim.delete_mapping_title') ?>">
-                                        <?= CsrfMiddleware::field() ?>
-                                        <button type="submit" class="btn btn-sm btn-outline text-danger">
-                                            <?= svg_icon('trash') ?> <?= _e('admin_settings.common.delete') ?>
-                                        </button>
-                                    </form>
-                                </td>
+                                <?php if ($canManageScim): ?>
+                                    <td class="text-right">
+                                        <form action="/admin/scim/mappings/<?= (int) $m->id ?>/delete" method="POST" class="inline-form" data-confirm="<?= _e('admin_settings.scim.delete_mapping_confirm') ?>" data-confirm-title="<?= _e('admin_settings.scim.delete_mapping_title') ?>">
+                                            <?= CsrfMiddleware::field() ?>
+                                            <button type="submit" class="btn btn-sm btn-outline text-danger">
+                                                <?= svg_icon('trash') ?> <?= _e('admin_settings.common.delete') ?>
+                                            </button>
+                                        </form>
+                                    </td>
+                                <?php endif; ?>
                             </tr>
                         <?php endforeach; ?>
                     <?php endif; ?>
@@ -209,6 +229,7 @@ $newScimToken = Session::getFlash('new_scim_token');
     </div>
 </div>
 
+<?php if ($canManageScim): ?>
 <!-- Modal: Neues SCIM-Token erzeugen -->
 <div id="modal-create-scim-token" class="app-modal-overlay" data-modal-overlay="true" role="dialog" aria-modal="true" aria-labelledby="createScimTokenModalTitle">
     <div class="app-modal-dialog">
@@ -285,3 +306,4 @@ $newScimToken = Session::getFlash('new_scim_token');
         </form>
     </div>
 </div>
+<?php endif; ?>

@@ -383,6 +383,7 @@ return [
             'interval_120m'                 => '2 hours',
             'broadcast_sync_status_page'    => 'Display Status Page banner',
             'broadcast_webhook'             => 'Alert crisis channel (Teams/Slack)',
+            'broadcast_confirm_msg'         => 'Do you want to send this stakeholder broadcast now via the selected channels (Status Page / Ticket / Webhooks)?',
             'btn_broadcast_submit'          => 'Send Broadcast',
 
             'swarm_title'                   => 'Swarm Crisis Team',

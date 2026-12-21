@@ -117,6 +117,7 @@ return [
         'btn_submit'                       => 'Submit Change',
         'btn_save_draft'                   => 'Save as Draft',
         'btn_cancel'                       => 'Cancel',
+        'conflict_warning_title'           => 'Schedule or asset conflict detected:',
     ],
 
     'show' => [
@@ -239,6 +240,14 @@ return [
         'vuln_col_risk'                 => 'Risk',
         'vuln_col_status'               => 'Status',
         'vuln_col_progress'             => 'Progress',
+        'section_audit'                 => 'Audit Trail',
+        'audit_th_timestamp'            => 'Timestamp',
+        'audit_th_actor'                => 'Actor',
+        'audit_th_action'               => 'Action',
+        'audit_th_details'              => 'Details',
+        'audit_th_ip'                   => 'IP Address',
+        'audit_system'                  => 'System',
+        'audit_ip_hidden'               => 'Protected',
     ],
 
     'calendar' => [

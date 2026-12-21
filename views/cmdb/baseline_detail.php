@@ -16,7 +16,7 @@ declare(strict_types=1);
         <div class="action-group">
             <a href="/cmdb/baselines" class="btn btn-outline btn-sm"><?= svg_icon('arrow-left') ?> <?= _e('cmdb.baseline_detail.btn_back') ?></a>
             <a href="/cmdb/baselines/<?= (int) $baseline->id ?>/diff" class="btn btn-outline btn-sm"><?= _e('cmdb.baseline_detail.btn_diff') ?></a>
-            <?php if ($baseline->status === \App\Enums\CiBaselineStatus::DRAFT && (\App\Core\Session::hasPermission('cmdb.baseline_manage') || \App\Core\Session::hasPermission('cmdb.manage'))): ?>
+            <?php if ($baseline->status === \App\Enums\CiBaselineStatus::DRAFT && !is_revisor() && \App\Core\Session::hasPermission('cmdb.baseline_manage')): ?>
                 <form method="post" action="/cmdb/baselines/<?= (int) $baseline->id ?>/approve"
                       data-confirm="<?= _e('cmdb.baseline_detail.confirm_approve_msg') ?>"
                       data-confirm-title="<?= _e('cmdb.baseline_detail.confirm_approve_title') ?>"
@@ -124,7 +124,9 @@ declare(strict_types=1);
                             <?php endif; ?>
                         </td>
                         <td class="text-right cell-nowrap">
-                            <a href="/cmdb/<?= (int) $item->ciId ?>/topology" class="btn btn-outline btn-xs"><?= _e('cmdb.common.btn_topology') ?></a>
+                            <?php if (\App\Core\Session::hasPermission('cmdb.topology_view')): ?>
+                                <a href="/cmdb/<?= (int) $item->ciId ?>/topology" class="btn btn-outline btn-xs"><?= _e('cmdb.common.btn_topology') ?></a>
+                            <?php endif; ?>
                             <a href="/cmdb/<?= (int) $item->ciId ?>" class="btn btn-outline btn-xs"><?= _e('cmdb.common.btn_open') ?></a>
                         </td>
                     </tr>

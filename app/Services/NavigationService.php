@@ -69,10 +69,11 @@ final class NavigationService
         $tab = $_GET['tab'] ?? '';
 
         return $this->buildForContext(new NavigationContextDto(
-            currentPath: is_string($path) && $path !== '' ? $path : '/',
-            currentTab:  is_string($tab) ? $tab : '',
-            roleSlug:    (string) Session::get('role_slug', 'requester'),
-            userId:      (int) Session::get('user_id', 0),
+            currentPath:       is_string($path) && $path !== '' ? $path : '/',
+            currentTab:        is_string($tab) ? $tab : '',
+            roleSlug:          (string) Session::get('role_slug', 'requester'),
+            userId:            (int) Session::get('user_id', 0),
+            isReadOnlyRevisor: Session::isReadOnlyRevisor(),
         ));
     }
 
@@ -101,9 +102,10 @@ final class NavigationService
     public function buildForContext(NavigationContextDto $ctx): array
     {
         $this->moduleCache = [];
-        $path    = $ctx->currentPath;
-        $tab     = $ctx->currentTab;
-        $isAdmin = $ctx->roleSlug === 'admin';
+        $path      = $ctx->currentPath;
+        $tab       = $ctx->currentTab;
+        $isAdmin   = $ctx->roleSlug === 'admin';
+        $isRevisor = $ctx->isReadOnlyRevisor || $ctx->roleSlug === 'revisor';
 
         $ticketing   = $this->module(SystemModule::TICKETING);
         $change      = $this->module(SystemModule::CHANGE_MANAGEMENT);
@@ -123,8 +125,22 @@ final class NavigationService
 
         $groups = [];
 
-        // Übersicht
+        // Übersicht (inkl. dauerhaftem Approval-Hub für Genehmiger auch bei aktivem Ticketing, F-092)
+        $canUseApprovalHub = !$isRevisor && ($isAdmin || $this->can(
+            'approval.decide',
+            'change.approve',
+            'irm.certification.review',
+            'procurement.gate.decide',
+            'vulnerability.exception.approve'
+        ));
         $items = [new NavigationItemDto(Translator::trans('navigation.items.home'), '/', $path === '/')];
+        if ($orders && $ticketing && $canUseApprovalHub) {
+            $items[] = new NavigationItemDto(
+                Translator::trans('navigation.items.my_approvals'),
+                '/orders?tab=approvals',
+                $path === '/orders' && $tab === 'approvals'
+            );
+        }
         if ($status) {
             $items[] = new NavigationItemDto(Translator::trans('navigation.items.system_status'), '/status', $path === '/status');
         }
@@ -139,14 +155,14 @@ final class NavigationService
             $groups[] = new NavigationGroupDto('ticketing', Translator::trans('navigation.groups.ticketing'), 'ticket', $items);
         } elseif ($orders) {
             // Schlanke Auftragsansicht – nur bei aktivem Modul „Self-Service-Aufträge“ (F-054)
-            $items = [new NavigationItemDto(Translator::trans('navigation.items.my_orders'), '/orders', $path === '/orders')];
+            $items = [new NavigationItemDto(Translator::trans('navigation.items.my_orders'), '/orders', $path === '/orders' && $tab !== 'approvals' && $tab !== 'queue')];
             if ($irm && ($isAdmin || $this->can('irm.catalog.request'))) {
                 $items[] = new NavigationItemDto(Translator::trans('navigation.items.request_rights'), '/irm/request', $path === '/irm/request');
             }
-            if ($isAdmin || $this->can('irm.certification.review', 'approval.decide', 'change.approve')) {
+            if ($canUseApprovalHub) {
                 $items[] = new NavigationItemDto(Translator::trans('navigation.items.approvals'), '/orders?tab=approvals', $path === '/orders' && $tab === 'approvals');
             }
-            if ($isAdmin || $this->can('irm.fulfillment.process')) {
+            if (!$isRevisor && ($isAdmin || $this->can('irm.fulfillment.process'))) {
                 $items[] = new NavigationItemDto(Translator::trans('navigation.items.provisioning'), '/orders?tab=queue', $path === '/orders' && $tab === 'queue');
             }
             $groups[] = new NavigationGroupDto('orders', Translator::trans('navigation.groups.orders'), 'ticket', $items, str_starts_with($path, '/orders'));
@@ -158,7 +174,7 @@ final class NavigationService
                 new NavigationItemDto(Translator::trans('navigation.items.change_overview'), '/changes', $path === '/changes'),
                 new NavigationItemDto(Translator::trans('navigation.items.change_calendar'), '/changes/calendar', $path === '/changes/calendar'),
             ];
-            if ($this->can('change.create') && $ctx->roleSlug !== 'revisor') {
+            if ($this->can('change.create') && !$isRevisor) {
                 $items[] = new NavigationItemDto(Translator::trans('navigation.items.plan_change'), '/changes/create', $path === '/changes/create');
             }
             $groups[] = new NavigationGroupDto('changes', Translator::trans('navigation.groups.changes'), 'calendar', $items, str_starts_with($path, '/changes'));
@@ -166,7 +182,7 @@ final class NavigationService
 
         if ($problem && ($isAdmin || $this->can('problem.view'))) {
             $items = [new NavigationItemDto(Translator::trans('navigation.items.problem_overview'), '/problems', $path === '/problems')];
-            if ($this->can('problem.create') && $ctx->roleSlug !== 'revisor') {
+            if ($this->can('problem.create') && !$isRevisor) {
                 $items[] = new NavigationItemDto(Translator::trans('navigation.items.create_problem'), '/problems/create', $path === '/problems/create');
             }
             $groups[] = new NavigationGroupDto('problems', Translator::trans('navigation.groups.problems'), 'alert-octagon', $items, str_starts_with($path, '/problems'));
@@ -226,10 +242,11 @@ final class NavigationService
             if ($isAdmin || $this->can('cmdb.policy_manage')) {
                 $items[] = new NavigationItemDto(Translator::trans('navigation.items.health_policies'), '/cmdb/health', str_starts_with($path, '/cmdb/health'));
             }
-            if ($isAdmin || $this->can('cmdb.manage', 'system.settings')) {
+            if ($isAdmin || $this->can('cmdb.manage')) {
                 $items[] = new NavigationItemDto(Translator::trans('navigation.items.cmdb_templates'), '/admin/cmdb/templates', str_starts_with($path, '/admin/cmdb/templates'));
+                $items[] = new NavigationItemDto(Translator::trans('navigation.items.cmdb_api_keys'), '/admin/cmdb/api-keys', str_starts_with($path, '/admin/cmdb/api-keys'));
             }
-            if ($isAdmin || $this->can('cmdb.external.manage')) {
+            if ($isAdmin || $this->can('cmdb.external.manage', 'cmdb.external.sync')) {
                 $items[] = new NavigationItemDto(Translator::trans('navigation.items.external_cmdb'), '/admin/cmdb/external',
                     $path === '/admin/cmdb/external'
                     || str_starts_with($path, '/admin/cmdb/external/create')
@@ -257,10 +274,13 @@ final class NavigationService
 
         if ($procurement) {
             $items = [new NavigationItemDto(Translator::trans('navigation.items.procurement_dossiers'), '/app-procurement', $path === '/app-procurement')];
-            if ($isAdmin || $this->can('procurement.create')) {
+            if (!$isRevisor && ($isAdmin || $this->can('procurement.create'))) {
                 $items[] = new NavigationItemDto(Translator::trans('navigation.items.request_application'), '/app-procurement/create', $path === '/app-procurement/create');
             }
-            $groups[] = new NavigationGroupDto('app-procurement', Translator::trans('navigation.groups.app_procurement'), 'layers', $items, str_starts_with($path, '/app-procurement'));
+            if ($isAdmin || $this->can('procurement.reporting', 'procurement.manage', 'system.settings')) {
+                $items[] = new NavigationItemDto(Translator::trans('navigation.items.procurement_reporting'), '/app-procurement/reporting', str_starts_with($path, '/app-procurement/reporting') || str_starts_with($path, '/procurement/reporting'));
+            }
+            $groups[] = new NavigationGroupDto('app-procurement', Translator::trans('navigation.groups.app_procurement'), 'layers', $items, str_starts_with($path, '/app-procurement') || str_starts_with($path, '/procurement/reporting'));
         }
 
         if ($irm && $this->can(
@@ -293,39 +313,57 @@ final class NavigationService
             $groups[] = new NavigationGroupDto('irm', Translator::trans('navigation.groups.irm'), 'shield', $items);
         }
 
-        if ($this->can('audit.view')) {
+        if ($isAdmin || $this->can('audit.view') || ($reporting && $this->can('report.view', 'csat.view'))) {
             $items = [];
-            if ($reporting) {
+            if ($reporting && ($isAdmin || $this->can('report.view', 'audit.view'))) {
                 $items[] = new NavigationItemDto(Translator::trans('navigation.items.kpis_reports'), '/reports', str_starts_with($path, '/reports'));
-                if ($this->can('csat.view')) {
-                    $items[] = new NavigationItemDto(Translator::trans('navigation.items.csat'), '/admin/csat', str_starts_with($path, '/admin/csat'));
-                }
             }
-            $items[] = new NavigationItemDto(Translator::trans('navigation.items.audit_cockpit'), '/revisor', str_starts_with($path, '/revisor'));
-            $items[] = new NavigationItemDto(Translator::trans('navigation.items.audit_log'), '/audit', $path === '/audit');
-            $groups[] = new NavigationGroupDto('reporting-revision', Translator::trans('navigation.groups.reporting_revision'), 'bar-chart', $items);
+            if ($reporting && ($isAdmin || $this->can('csat.view'))) {
+                $items[] = new NavigationItemDto(Translator::trans('navigation.items.csat'), '/admin/csat', str_starts_with($path, '/admin/csat'));
+            }
+            if ($isAdmin || $this->can('audit.view')) {
+                $items[] = new NavigationItemDto(Translator::trans('navigation.items.audit_cockpit'), '/revisor', str_starts_with($path, '/revisor'));
+                $items[] = new NavigationItemDto(Translator::trans('navigation.items.audit_log'), '/audit', $path === '/audit');
+            }
+            if ($items !== []) {
+                $groups[] = new NavigationGroupDto(
+                    'reporting-revision',
+                    Translator::trans('navigation.groups.reporting_revision'),
+                    'bar-chart',
+                    $items,
+                    str_starts_with($path, '/reports') || str_starts_with($path, '/admin/csat') || str_starts_with($path, '/revisor') || $path === '/audit'
+                );
+            }
         }
 
         if ($isAdmin || $this->can('data.templates.manage', 'data.history.view', 'data.cmdb.import', 'data.cmdb.export', 'data.irm.import', 'data.irm.export')) {
-            $canTemplates = $isAdmin || $this->can('data.templates.manage');
+            $canTemplates = !$isRevisor && ($isAdmin || $this->can('data.templates.manage'));
+            $canImport    = !$isRevisor && ($isAdmin || $this->can('data.cmdb.import', 'data.irm.import'));
+            $canExport    = $isAdmin || $this->can('data.cmdb.export', 'data.irm.export');
             $items = [];
             if ($canTemplates) {
                 $items[] = new NavigationItemDto(Translator::trans('navigation.items.import_templates'), '/data/templates/import', $path === '/data' || str_starts_with($path, '/data/templates/import'));
             }
-            $items[] = new NavigationItemDto(Translator::trans('navigation.items.import_wizard'), '/data/import', str_starts_with($path, '/data/import'));
+            if ($canImport) {
+                $items[] = new NavigationItemDto(Translator::trans('navigation.items.import_wizard'), '/data/import', str_starts_with($path, '/data/import'));
+            }
             if ($canTemplates) {
                 $items[] = new NavigationItemDto(Translator::trans('navigation.items.export_templates'), '/data/templates/export', str_starts_with($path, '/data/templates/export'));
             }
-            $items[] = new NavigationItemDto(Translator::trans('navigation.items.export'), '/data/export', str_starts_with($path, '/data/export'));
+            if ($canExport) {
+                $items[] = new NavigationItemDto(Translator::trans('navigation.items.export'), '/data/export', str_starts_with($path, '/data/export'));
+            }
             if ($isAdmin || $this->can('data.history.view')) {
                 $items[] = new NavigationItemDto(Translator::trans('navigation.items.data_history'), '/data/history', str_starts_with($path, '/data/history'));
             }
-            $groups[] = new NavigationGroupDto('data-management', Translator::trans('navigation.groups.data_management'), 'database', $items, str_starts_with($path, '/data'));
+            if ($items !== []) {
+                $groups[] = new NavigationGroupDto('data-management', Translator::trans('navigation.groups.data_management'), 'database', $items, str_starts_with($path, '/data'));
+            }
         }
 
         $isTransitionsTab = $path === '/admin/settings' && $tab === 'transitions';
 
-        if ($isAdmin || $this->can('service_center.manage', 'category.manage', 'category.view', 'template.manage', 'template.view', 'change.manage', 'sla.override', 'system.settings', 'vulnerability.settings.manage')) {
+        if ($isAdmin || $this->can('service_center.manage', 'category.manage', 'category.view', 'template.manage', 'template.view', 'change.manage', 'procurement.blueprint.manage', 'sla.override', 'system.settings', 'vulnerability.settings.manage')) {
             $items = [];
             if ($isAdmin || $this->can('service_center.manage')) {
                 $items[] = new NavigationItemDto(Translator::trans('navigation.items.service_centers'), '/admin/service-centers', str_starts_with($path, '/admin/service-centers'));
@@ -355,16 +393,19 @@ final class NavigationService
             if ($ticketing && ($isAdmin || $this->can('system.settings'))) {
                 $items[] = new NavigationItemDto(Translator::trans('navigation.items.status_transitions'), '/admin/settings?tab=transitions', $isTransitionsTab);
             }
-            $groups[] = new NavigationGroupDto('service-config', Translator::trans('navigation.groups.service_config'), 'sliders', $items,
-                str_starts_with($path, '/admin/service-centers')
-                || str_starts_with($path, '/admin/categories')
-                || str_starts_with($path, '/admin/templates')
-                || str_starts_with($path, '/admin/change-templates')
-                || str_starts_with($path, '/admin/change-deployment-types')
-                || str_starts_with($path, '/admin/vulnerabilities')
-                || str_starts_with($path, '/admin/sla')
-                || $isTransitionsTab
-            );
+            if ($items !== []) {
+                $groups[] = new NavigationGroupDto('service-config', Translator::trans('navigation.groups.service_config'), 'sliders', $items,
+                    str_starts_with($path, '/admin/service-centers')
+                    || str_starts_with($path, '/admin/categories')
+                    || str_starts_with($path, '/admin/templates')
+                    || str_starts_with($path, '/admin/change-templates')
+                    || str_starts_with($path, '/admin/change-deployment-types')
+                    || str_starts_with($path, '/admin/app-procurement/blueprints')
+                    || str_starts_with($path, '/admin/vulnerabilities')
+                    || str_starts_with($path, '/admin/sla')
+                    || $isTransitionsTab
+                );
+            }
         }
 
         $canSeeCanned = $canned && $this->can('canned_response.view', 'canned_response.manage', 'macro.view', 'macro.manage');
@@ -396,7 +437,7 @@ final class NavigationService
 
         // F-065: E-Mail-Administration ist modulunabhängige Kern-Infrastruktur (Ausgangsversand wird modulübergreifend genutzt).
         $canSeeMail = $isAdmin || $this->can('mail.manage', 'mail_account.view', 'mail_account.manage', 'mail_monitor.view');
-        if ($isAdmin || $this->can('user.view', 'system.settings', 'service_status.manage', 'ldap.view', 'ldap.manage', 'auth_security.view', 'auth_security.manage') || $canSeeMail) {
+        if ($isAdmin || $this->can('user.view', 'system.settings', 'gdpr.execute', 'service_status.manage', 'ldap.view', 'ldap.manage', 'auth_security.view', 'auth_security.manage', 'scim.view', 'scim.manage') || $canSeeMail) {
             $isSettingsPage = ($path === '/admin/settings' && $tab !== 'transitions')
                 || str_starts_with($path, '/admin/settings/positions');
             $items = [];
@@ -419,22 +460,28 @@ final class NavigationService
             if ($this->can('service_status.manage')) {
                 $items[] = new NavigationItemDto(Translator::trans('navigation.items.status_maintenance'), '/admin/services', str_starts_with($path, '/admin/services'));
             }
-            if ($this->can('system.settings')) {
+            if ($this->can('gdpr.execute', 'system.settings')) {
                 $items[] = new NavigationItemDto(Translator::trans('navigation.items.privacy_gdpr'), '/admin/gdpr', str_starts_with($path, '/admin/gdpr'));
+            }
+            if ($this->can('system.settings')) {
                 $items[] = new NavigationItemDto(Translator::trans('navigation.items.documentation'), '/admin/documentation', str_starts_with($path, '/admin/documentation') || str_starts_with($path, '/admin/settings/documentation'));
                 $items[] = new NavigationItemDto(Translator::trans('navigation.items.system_settings'), '/admin/settings', $isSettingsPage);
             }
-            $groups[] = new NavigationGroupDto('administration', Translator::trans('navigation.groups.administration'), 'settings', $items,
-                str_starts_with($path, '/admin/users')
-                || str_starts_with($path, '/admin/roles')
-                || str_starts_with($path, '/admin/ldap')
-                || str_starts_with($path, '/admin/security/sso')
-                || str_starts_with($path, '/admin/scim')
-                || str_starts_with($path, '/admin/mail')
-                || str_starts_with($path, '/admin/services')
-                || str_starts_with($path, '/admin/gdpr')
-                || $isSettingsPage
-            );
+            if ($items !== []) {
+                $groups[] = new NavigationGroupDto('administration', Translator::trans('navigation.groups.administration'), 'settings', $items,
+                    str_starts_with($path, '/admin/users')
+                    || str_starts_with($path, '/admin/roles')
+                    || str_starts_with($path, '/admin/ldap')
+                    || str_starts_with($path, '/admin/security/sso')
+                    || str_starts_with($path, '/admin/scim')
+                    || str_starts_with($path, '/admin/mail')
+                    || str_starts_with($path, '/admin/services')
+                    || str_starts_with($path, '/admin/gdpr')
+                    || str_starts_with($path, '/admin/documentation')
+                    || str_starts_with($path, '/admin/settings/documentation')
+                    || $isSettingsPage
+                );
+            }
         }
 
         return $groups;

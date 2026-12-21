@@ -789,12 +789,15 @@ final readonly class CmdbController
             return;
         }
 
+        // Melder ohne CMDB-Leserecht erhalten beim Service-Katalog-Auto-Fill eine sichere Projektion ohne interne IP/Roh-Metadaten (F-092)
+        $hasFullCiAccess = $this->canAccessCi($ci);
+
         Response::jsonSuccess([
             'id'                             => $ci->id,
             'ci_number'                      => $ci->ciNumber,
             'name'                           => $ci->name,
             'type'                           => $ci->type->value,
-            'owner_id'                       => $ci->ownerId,
+            'owner_id'                       => $hasFullCiAccess ? $ci->ownerId : null,
             'owner_name'                     => $ci->ownerName,
             'business_owner_position_id'     => $ci->businessOwnerPositionId,
             'business_owner_position_name'   => $ci->businessOwnerPositionName,
@@ -806,9 +809,9 @@ final readonly class CmdbController
             'technischer_verantwortlicher'   => $ci->getTechnischerVerantwortlicherLabel(),
             'berechtigungsmanager'           => $ci->getBerechtigungsmanagerLabel(),
             'location'                       => $ci->location,
-            'ip_address'                     => $ci->ipAddress,
+            'ip_address'                     => $hasFullCiAccess ? $ci->ipAddress : null,
             'asset_tag'                      => $ci->assetTag,
-            'attributes'                     => $ci->attributes,
+            'attributes'                     => $hasFullCiAccess ? $ci->attributes : [],
         ]);
     }
 

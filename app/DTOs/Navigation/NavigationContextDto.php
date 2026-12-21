@@ -13,5 +13,6 @@ final readonly class NavigationContextDto
         public string $currentTab,
         public string $roleSlug,
         public int $userId,
+        public bool $isReadOnlyRevisor = false,
     ) {}
 }

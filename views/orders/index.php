@@ -1,37 +1,70 @@
 <?php
+declare(strict_types=1);
+
 /**
  * @var string $pageTitle
  * @var string $activeTab
  * @var bool $isTicketingEnabled
  * @var bool $isIrmEnabled
+ * @var bool|null $isChangeEnabled
+ * @var bool|null $isProcurementEnabled
+ * @var bool|null $isVulnEnabled
+ * @var bool|null $canReview
+ * @var bool|null $canFulfill
  * @var list<\App\Models\IrmUserEntitlement> $userEntitlements
  * @var list<\App\Models\IrmProvisioningQueueItem> $pendingQueueItems
  * @var list<\App\Models\IrmCertificationCampaign> $campaigns
+ * @var list<\App\Models\ChangeRequest>|null $myChanges
+ * @var list<\App\Models\Ticket>|null $pendingTicketApprovals
+ * @var list<array{approval: \App\Models\ChangeApproval, change_number: string, change_title: string, change_phase: string, planned_start_at: string}>|null $pendingChangeApprovals
+ * @var list<\App\Models\AppProcurementRequest>|null $pendingProcurementRequests
+ * @var list<\App\Models\VulnerabilityException>|null $pendingVulnExceptions
+ * @var \App\DTOs\Approval\ApprovalHubSummaryDto|null $approvalSummary
  * @var int $userId
  */
 
-$isChangeEnabled = $isChangeEnabled ?? false;
-$myChanges = $myChanges ?? [];
-$pendingChangeApprovals = $pendingChangeApprovals ?? [];
+$isChangeEnabled            = $isChangeEnabled ?? false;
+$isProcurementEnabled       = $isProcurementEnabled ?? false;
+$isVulnEnabled              = $isVulnEnabled ?? false;
+$myChanges                  = $myChanges ?? [];
+$pendingTicketApprovals     = $pendingTicketApprovals ?? [];
+$pendingChangeApprovals     = $pendingChangeApprovals ?? [];
+$pendingProcurementRequests = $pendingProcurementRequests ?? [];
+$pendingVulnExceptions      = $pendingVulnExceptions ?? [];
+$campaigns                  = $campaigns ?? [];
 
-$canFulfill = \App\Core\Session::get('role_slug') === 'admin'
-    || \App\Core\Session::hasPermission('irm.fulfillment.process');
-$canReview = !empty($pendingChangeApprovals)
-    || !empty($campaigns)
+$canFulfill = $canFulfill ?? (!is_revisor() && (
+    \App\Core\Session::get('role_slug') === 'admin'
+    || \App\Core\Session::hasPermission('irm.fulfillment.process')
+));
+
+$totalApprovalsCount = $approvalSummary !== null
+    ? $approvalSummary->totalCount()
+    : (count($pendingTicketApprovals) + count($pendingChangeApprovals) + count($pendingProcurementRequests) + count($pendingVulnExceptions) + count($campaigns));
+
+$canReview = $canReview ?? ($totalApprovalsCount > 0 || (!is_revisor() && (
+    \App\Core\Session::hasPermission('approval.decide')
+    || \App\Core\Session::hasPermission('change.approve')
     || \App\Core\Session::hasPermission('irm.certification.review')
-    || \App\Core\Session::hasPermission('change.approve');
+    || \App\Core\Session::hasPermission('procurement.gate.decide')
+    || \App\Core\Session::hasPermission('vulnerability.exception.approve')
+)));
+
+$canRequestIrm   = $isIrmEnabled && \App\Core\Session::hasPermission('irm.catalog.request');
+$myOrdersCount   = count($userEntitlements) + count($myChanges);
+$actionBtnLabel  = is_revisor() ? __('portal.orders.view_btn') : __('portal.orders.review_approve_btn');
 ?>
 
 <div>
-    <div class="flex-between justify-content-end mb-lg">
-        <div class="action-group">
-            <?php if ($isIrmEnabled && (\App\Core\Session::hasPermission('irm.catalog.request') || \App\Core\Session::get('role_slug') === 'admin')): ?>
+    <?php if ($canRequestIrm): ?>
+        <div class="flex-between justify-content-end mb-lg">
+            <div class="action-group">
                 <a href="/irm/request" class="btn btn-primary">
                     <?= svg_icon('plus') ?> <?= _e('portal.orders.new_request_btn') ?>
                 </a>
-            <?php endif; ?>
+            </div>
         </div>
-    </div>
+    <?php endif; ?>
 
     <?php if (!$isTicketingEnabled): ?>
         <div class="orders-info-banner">
@@ -45,11 +78,11 @@ $canReview = !empty($pendingChangeApprovals)
     <!-- Tab-Navigation -->
     <div class="orders-tabs-nav">
         <a href="/orders?tab=my-orders" class="orders-tab-link <?= $activeTab === 'my-orders' ? 'active' : '' ?>">
-            <?= _e('portal.orders.tab_my_orders', ['count' => count($userEntitlements)]) ?>
+            <?= _e('portal.orders.tab_my_orders', ['count' => $myOrdersCount]) ?>
         </a>
         <?php if ($canReview): ?>
             <a href="/orders?tab=approvals" class="orders-tab-link <?= $activeTab === 'approvals' ? 'active' : '' ?>">
-                <?= _e('portal.orders.tab_approvals', ['count' => count($campaigns) + count($pendingChangeApprovals)]) ?>
+                <?= _e('portal.orders.tab_approvals', ['count' => $totalApprovalsCount]) ?>
             </a>
         <?php endif; ?>
         <?php if ($canFulfill): ?>
@@ -64,12 +97,12 @@ $canReview = !empty($pendingChangeApprovals)
         <div class="card">
             <?php if (empty($userEntitlements)): ?>
                 <div class="orders-empty-state">
-                    <div class="text-muted mb-xs"><?= svg_icon('clipboard', ['class' => 'icon', 'style' => 'width:36px;height:36px;']) ?></div>
+                    <div class="text-muted mb-xs"><?= svg_icon('clipboard', ['class' => 'icon icon-lg']) ?></div>
                     <h3 class="mb-xs"><?= _e('portal.orders.empty_orders_title') ?></h3>
                     <p class="mb-0">
                         <?= _e('portal.orders.empty_orders_desc') ?>
                     </p>
-                    <?php if ($isIrmEnabled): ?>
+                    <?php if ($canRequestIrm): ?>
                         <div class="mt-md">
                             <a href="/irm/request" class="btn btn-secondary btn-sm">
                                 <?= _e('portal.orders.request_right_btn') ?>
@@ -79,7 +112,7 @@ $canReview = !empty($pendingChangeApprovals)
                 </div>
             <?php else: ?>
                 <div class="table-responsive">
-                    <table class="table table-hover">
+                    <table class="table table-hover mb-0">
                         <thead>
                             <tr>
                                 <th><?= _e('portal.orders.col_app_system') ?></th>
@@ -131,44 +164,84 @@ $canReview = !empty($pendingChangeApprovals)
                 <div class="card-header">
                     <h3><?= _e('portal.orders.my_changes_title', ['count' => count($myChanges)]) ?></h3>
                 </div>
-                <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-hover mb-0">
+                        <thead>
+                            <tr>
+                                <th><?= _e('portal.orders.col_number') ?></th>
+                                <th><?= _e('portal.orders.col_title') ?></th>
+                                <th><?= _e('portal.orders.col_phase') ?></th>
+                                <th><?= _e('portal.orders.col_planned_start') ?></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <?php foreach ($myChanges as $chg): ?>
+                                <tr>
+                                    <td><a href="/changes/<?= (int) $chg->id ?>"><strong><?= e($chg->changeNumber) ?></strong></a></td>
+                                    <td><a href="/changes/<?= (int) $chg->id ?>"><?= e($chg->title) ?></a></td>
+                                    <td><span class="badge <?= e($chg->changePhase->badgeClass()) ?>"><?= e($chg->changePhase->label()) ?></span></td>
+                                    <td><?= e(format_datetime($chg->plannedStartAt)) ?></td>
+                                </tr>
+                            <?php endforeach; ?>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        <?php endif; ?>
+    <?php endif; ?>
+
+    <!-- Tab Inhalt: Modulübergreifender Approval-Hub (5 Domänen) -->
+    <?php if ($activeTab === 'approvals' && $canReview): ?>
+        <?php if ($totalApprovalsCount === 0): ?>
+            <div class="card">
+                <div class="orders-empty-state">
+                    <div class="text-success mb-xs"><?= svg_icon('check-circle', ['class' => 'icon icon-lg']) ?></div>
+                    <h3 class="mb-xs"><?= _e('portal.orders.all_done_title') ?></h3>
+                    <p class="mb-0"><?= _e('portal.orders.all_done_desc') ?></p>
+                </div>
+            </div>
+        <?php else: ?>
+            <?php if ($isTicketingEnabled && !empty($pendingTicketApprovals)): ?>
+                <div class="card mb-lg">
+                    <div class="card-header">
+                        <h3><?= svg_icon('ticket') ?> <?= _e('portal.orders.ticket_approvals_title', ['count' => count($pendingTicketApprovals)]) ?></h3>
+                    </div>
                     <div class="table-responsive">
-                        <table class="table table-hover">
+                        <table class="table table-hover mb-0">
                             <thead>
                                 <tr>
                                     <th><?= _e('portal.orders.col_number') ?></th>
                                     <th><?= _e('portal.orders.col_title') ?></th>
-                                    <th><?= _e('portal.orders.col_phase') ?></th>
-                                    <th><?= _e('portal.orders.col_planned_start') ?></th>
+                                    <th><?= _e('portal.orders.col_requester') ?></th>
+                                    <th><?= _e('portal.orders.col_status') ?></th>
+                                    <th class="text-right"><?= _e('portal.orders.col_action') ?></th>
                                 </tr>
                             </thead>
                             <tbody>
-                                <?php foreach ($myChanges as $chg): ?>
+                                <?php foreach ($pendingTicketApprovals as $tItem): ?>
                                     <tr>
-                                        <td><a href="/changes/<?= e($chg->id) ?>"><strong><?= e($chg->changeNumber) ?></strong></a></td>
-                                        <td><a href="/changes/<?= e($chg->id) ?>"><?= e($chg->title) ?></a></td>
-                                        <td><span class="badge <?= e($chg->changePhase->badgeClass()) ?>"><?= e($chg->changePhase->label()) ?></span></td>
-                                        <td><?= e(format_datetime($chg->plannedStartAt)) ?></td>
+                                        <td class="text-mono"><strong><?= e($tItem->ticketNumber) ?></strong></td>
+                                        <td><?= e($tItem->title) ?></td>
+                                        <td><?= e($tItem->requesterName) ?></td>
+                                        <td><span class="badge <?= e($tItem->status->badgeClass()) ?>"><?= e($tItem->status->label()) ?></span></td>
+                                        <td class="text-right">
+                                            <a href="/tickets/<?= (int) $tItem->id ?>#ticket-approvals-section" class="btn btn-secondary btn-sm"><?= e($actionBtnLabel) ?></a>
+                                        </td>
                                     </tr>
                                 <?php endforeach; ?>
                             </tbody>
                         </table>
                     </div>
                 </div>
-            </div>
-        <?php endif; ?>
-    <?php endif; ?>
+            <?php endif; ?>
 
-    <!-- Tab Inhalt: Genehmigungen & Prüfungen -->
-    <?php if ($activeTab === 'approvals' && $canReview): ?>
-        <?php if ($isChangeEnabled && !empty($pendingChangeApprovals)): ?>
-            <div class="card mb-lg">
-                <div class="card-header">
-                    <h3><?= _e('portal.orders.cab_approvals_title', ['count' => count($pendingChangeApprovals)]) ?></h3>
-                </div>
-                <div class="card-body">
+            <?php if ($isChangeEnabled && !empty($pendingChangeApprovals)): ?>
+                <div class="card mb-lg">
+                    <div class="card-header">
+                        <h3><?= svg_icon('calendar') ?> <?= _e('portal.orders.cab_approvals_title', ['count' => count($pendingChangeApprovals)]) ?></h3>
+                    </div>
                     <div class="table-responsive">
-                        <table class="table table-hover">
+                        <table class="table table-hover mb-0">
                             <thead>
                                 <tr>
                                     <th><?= _e('portal.orders.col_number') ?></th>
@@ -181,11 +254,11 @@ $canReview = !empty($pendingChangeApprovals)
                                 <?php foreach ($pendingChangeApprovals as $item): ?>
                                     <?php $appr = $item['approval']; ?>
                                     <tr>
-                                        <td><strong><?= e($item['change_number']) ?></strong></td>
+                                        <td class="text-mono"><strong><?= e($item['change_number']) ?></strong></td>
                                         <td><?= e($item['change_title']) ?></td>
                                         <td><?= e($appr->stepName) ?></td>
                                         <td class="text-right">
-                                            <a href="/changes/<?= e($appr->changeId) ?>" class="btn btn-secondary btn-sm"><?= _e('portal.orders.review_approve_btn') ?></a>
+                                            <a href="/changes/<?= (int) $appr->changeId ?>" class="btn btn-secondary btn-sm"><?= e($actionBtnLabel) ?></a>
                                         </td>
                                     </tr>
                                 <?php endforeach; ?>
@@ -193,50 +266,118 @@ $canReview = !empty($pendingChangeApprovals)
                         </table>
                     </div>
                 </div>
-            </div>
-        <?php endif; ?>
-        <div class="card">
-            <?php if (empty($campaigns)): ?>
-                <div class="orders-empty-state">
-                    <div class="text-success mb-xs"><?= svg_icon('check-circle', ['class' => 'icon', 'style' => 'width:36px;height:36px;']) ?></div>
-                    <h3 class="mb-xs"><?= _e('portal.orders.all_done_title') ?></h3>
-                    <p class="mb-0"><?= _e('portal.orders.all_done_desc') ?></p>
-                </div>
-            <?php else: ?>
-                <div class="table-responsive">
-                    <table class="table table-hover">
-                        <thead>
-                            <tr>
-                                <th><?= _e('portal.orders.col_campaign') ?></th>
-                                <th><?= _e('portal.orders.col_deadline') ?></th>
-                                <th class="text-center"><?= _e('portal.orders.col_status') ?></th>
-                                <th class="text-right"><?= _e('portal.orders.col_action') ?></th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <?php foreach ($campaigns as $camp): ?>
+            <?php endif; ?>
+
+            <?php if ($isProcurementEnabled && !empty($pendingProcurementRequests)): ?>
+                <div class="card mb-lg">
+                    <div class="card-header">
+                        <h3><?= svg_icon('layers') ?> <?= _e('portal.orders.procurement_approvals_title', ['count' => count($pendingProcurementRequests)]) ?></h3>
+                    </div>
+                    <div class="table-responsive">
+                        <table class="table table-hover mb-0">
+                            <thead>
                                 <tr>
-                                    <td>
-                                        <strong><?= e($camp->name) ?></strong>
-                                    </td>
-                                    <td>
-                                        <?= e(format_date($camp->deadlineDate)) ?>
-                                    </td>
-                                    <td class="text-center">
-                                        <span class="badge badge-warning"><?= e($camp->status->label()) ?></span>
-                                    </td>
-                                    <td class="text-right">
-                                        <a href="/irm/certification/<?= e((int) $camp->id) ?>" class="btn btn-secondary btn-sm">
-                                            <?= _e('portal.orders.review_approve_btn') ?>
-                                        </a>
-                                    </td>
+                                    <th><?= _e('portal.orders.col_number') ?></th>
+                                    <th><?= _e('portal.orders.col_application') ?></th>
+                                    <th><?= _e('portal.orders.col_requester') ?></th>
+                                    <th><?= _e('portal.orders.col_status') ?></th>
+                                    <th class="text-right"><?= _e('portal.orders.col_action') ?></th>
                                 </tr>
-                            <?php endforeach; ?>
-                        </tbody>
-                    </table>
+                            </thead>
+                            <tbody>
+                                <?php foreach ($pendingProcurementRequests as $procReq): ?>
+                                    <tr>
+                                        <td class="text-mono"><strong><?= e($procReq->requestNumber) ?></strong></td>
+                                        <td>
+                                            <strong><?= e($procReq->applicationName) ?></strong>
+                                            <div class="text-muted text-sm"><?= e($procReq->vendorName) ?></div>
+                                        </td>
+                                        <td><?= e($procReq->requesterName ?? ('#' . $procReq->requesterUserId)) ?></td>
+                                        <td><span class="badge <?= e($procReq->status->badgeClass()) ?>"><?= e($procReq->status->label()) ?></span></td>
+                                        <td class="text-right">
+                                            <a href="/app-procurement/<?= (int) $procReq->id ?>" class="btn btn-secondary btn-sm"><?= e($actionBtnLabel) ?></a>
+                                        </td>
+                                    </tr>
+                                <?php endforeach; ?>
+                            </tbody>
+                        </table>
+                    </div>
                 </div>
             <?php endif; ?>
-        </div>
+
+            <?php if ($isVulnEnabled && !empty($pendingVulnExceptions)): ?>
+                <div class="card mb-lg">
+                    <div class="card-header">
+                        <h3><?= svg_icon('shield') ?> <?= _e('portal.orders.vuln_approvals_title', ['count' => count($pendingVulnExceptions)]) ?></h3>
+                    </div>
+                    <div class="table-responsive">
+                        <table class="table table-hover mb-0">
+                            <thead>
+                                <tr>
+                                    <th><?= _e('portal.orders.col_finding') ?></th>
+                                    <th><?= _e('portal.orders.col_exception_type') ?></th>
+                                    <th><?= _e('portal.orders.col_requester') ?></th>
+                                    <th><?= _e('portal.orders.col_expires_at') ?></th>
+                                    <th class="text-right"><?= _e('portal.orders.col_action') ?></th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <?php foreach ($pendingVulnExceptions as $vExc): ?>
+                                    <tr>
+                                        <td>
+                                            <strong class="text-mono"><?= e($vExc->findingNumber ?? ('#' . $vExc->findingId)) ?></strong>
+                                            <?php if ($vExc->findingTitle !== null): ?>
+                                                <div class="text-muted text-sm"><?= e($vExc->findingTitle) ?></div>
+                                            <?php endif; ?>
+                                        </td>
+                                        <td><span class="badge badge-warning"><?= e($vExc->exceptionType->label()) ?></span></td>
+                                        <td><?= e($vExc->requestedByName ?? ('#' . $vExc->requestedByUserId)) ?></td>
+                                        <td><?= $vExc->expiresAt !== null ? e(format_date($vExc->expiresAt)) : _e('portal.orders.valid_unlimited') ?></td>
+                                        <td class="text-right">
+                                            <a href="/vulnerabilities/exceptions" class="btn btn-secondary btn-sm"><?= e($actionBtnLabel) ?></a>
+                                        </td>
+                                    </tr>
+                                <?php endforeach; ?>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            <?php endif; ?>
+
+            <?php if ($isIrmEnabled && !empty($campaigns)): ?>
+                <div class="card mb-lg">
+                    <div class="card-header">
+                        <h3><?= svg_icon('shield') ?> <?= _e('portal.orders.irm_approvals_title', ['count' => count($campaigns)]) ?></h3>
+                    </div>
+                    <div class="table-responsive">
+                        <table class="table table-hover mb-0">
+                            <thead>
+                                <tr>
+                                    <th><?= _e('portal.orders.col_campaign') ?></th>
+                                    <th><?= _e('portal.orders.col_deadline') ?></th>
+                                    <th class="text-center"><?= _e('portal.orders.col_status') ?></th>
+                                    <th class="text-right"><?= _e('portal.orders.col_action') ?></th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <?php foreach ($campaigns as $camp): ?>
+                                    <tr>
+                                        <td><strong><?= e($camp->name) ?></strong></td>
+                                        <td><?= e($camp->deadline) ?></td>
+                                        <td class="text-center">
+                                            <span class="badge <?= e($camp->status->badgeClass()) ?>"><?= e($camp->status->label()) ?></span>
+                                        </td>
+                                        <td class="text-right">
+                                            <a href="/irm/certification/<?= (int) $camp->id ?>" class="btn btn-secondary btn-sm"><?= e($actionBtnLabel) ?></a>
+                                        </td>
+                                    </tr>
+                                <?php endforeach; ?>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            <?php endif; ?>
+        <?php endif; ?>
     <?php endif; ?>
 
     <!-- Tab Inhalt: Provisionierungs-Queue -->
@@ -248,18 +389,18 @@ $canReview = !empty($pendingChangeApprovals)
             </div>
             <?php if (empty($pendingQueueItems)): ?>
                 <div class="orders-empty-state">
-                    <div class="text-primary mb-xs"><?= svg_icon('zap', ['class' => 'icon', 'style' => 'width:36px;height:36px;']) ?></div>
+                    <div class="text-primary mb-xs"><?= svg_icon('zap', ['class' => 'icon icon-lg']) ?></div>
                     <h3 class="mb-xs"><?= _e('portal.orders.empty_queue_title') ?></h3>
                     <p class="mb-0"><?= _e('portal.orders.empty_queue_desc') ?></p>
                 </div>
             <?php else: ?>
                 <div class="table-responsive">
-                    <table class="table table-hover">
+                    <table class="table table-hover mb-0">
                         <thead>
                             <tr>
                                 <th><?= _e('portal.orders.col_id') ?></th>
                                 <th><?= _e('portal.orders.col_target_system') ?></th>
-                                <th class="text-center"><?= _e('portal.orders.col_action') ?></th>
+                                <th class="text-center"><?= _e('portal.orders.col_operation') ?></th>
                                 <th><?= _e('portal.orders.col_created_at') ?></th>
                                 <th class="text-right"><?= _e('portal.orders.col_action') ?></th>
                             </tr>
@@ -267,9 +408,9 @@ $canReview = !empty($pendingChangeApprovals)
                         <tbody>
                             <?php foreach ($pendingQueueItems as $item): ?>
                                 <tr>
-                                    <td class="text-mono">#<?= e((int) $item->id) ?></td>
+                                    <td class="text-mono">#<?= (int) $item->id ?></td>
                                     <td>
-                                        <strong><?= e($item->targetSystemName ?? __('portal.orders.system_fallback')) ?></strong>
+                                        <strong><?= e($item->ciName ?? __('portal.orders.system_fallback')) ?></strong>
                                     </td>
                                     <td class="text-center">
                                         <span class="badge badge-warning"><?= e($item->action->label()) ?></span>

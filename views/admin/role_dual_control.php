@@ -7,7 +7,8 @@ declare(strict_types=1);
  * @var list<\App\Models\PermissionGrantRequest>|null $pendingRemovals
  */
 $canManageRoles = \App\Core\Session::hasPermission('role.manage')
-    && \App\Core\Session::get('role_slug') !== 'revisor';
+    && !is_revisor();
+$immutableSlugs = $immutableDualControlSlugs ?? [];
 
 $pendingRemovalBySlug = [];
 if (!empty($pendingRemovals)) {
@@ -204,10 +205,11 @@ foreach ($groupedPermissions as $perms) {
                         <div class="adm-rbac-perm-grid">
                             <?php foreach ($permissions as $perm): ?>
                                 <?php
-                                $isDc = $perm->requiresDualControl || in_array($perm->slug, $dualControlSlugs, true);
+                                $isImmutableDc = in_array($perm->slug, $immutableSlugs, true);
+                                $isDc = $isImmutableDc || $perm->requiresDualControl || in_array($perm->slug, $dualControlSlugs, true);
                                 $pendingRemoval = $pendingRemovalBySlug[$perm->slug] ?? null;
                                 $itemClasses = 'adm-rbac-perm-item';
-                                if (!$canManageRoles) {
+                                if (!$canManageRoles || $isImmutableDc) {
                                     $itemClasses .= ' is-readonly';
                                 }
                                 if ($isDc) {
@@ -218,13 +220,20 @@ foreach ($groupedPermissions as $perms) {
                                 }
                                 ?>
                                 <label class="<?= $itemClasses ?>">
-                                    <input type="checkbox" name="dual_control_slugs[]" value="<?= e((string) $perm->slug) ?>" data-dc-module="<?= e((string) $module) ?>" class="adm-rbac-perm-check dc-check-item" <?= $isDc ? 'checked' : '' ?> <?= !$canManageRoles ? 'disabled' : '' ?>>
+                                    <?php if ($isImmutableDc && $canManageRoles): ?>
+                                        <input type="hidden" name="dual_control_slugs[]" value="<?= e((string) $perm->slug) ?>">
+                                    <?php endif; ?>
+                                    <input type="checkbox" name="<?= $isImmutableDc ? '' : 'dual_control_slugs[]' ?>" value="<?= e((string) $perm->slug) ?>" data-dc-module="<?= e((string) $module) ?>" class="adm-rbac-perm-check dc-check-item" <?= $isDc ? 'checked' : '' ?> <?= (!$canManageRoles || $isImmutableDc) ? 'disabled' : '' ?>>
 
                                     <div class="adm-rbac-perm-content">
                                         <div class="adm-rbac-perm-header">
                                             <strong class="adm-rbac-perm-slug"><?= e((string) $perm->slug) ?></strong>
                                             <div class="adm-rbac-perm-badges">
-                                                <span class="badge badge-revisor<?= $isDc ? '' : ' d-none' ?>" data-dc-indicator="true"><?= _e('admin.roles.matrix.badge_4ap') ?></span>
+                                                <?php if ($isImmutableDc): ?>
+                                                    <span class="badge badge-revisor"><?= svg_icon('lock') ?> <?= _e('admin.roles.matrix.badge_4ap') ?></span>
+                                                <?php else: ?>
+                                                    <span class="badge badge-revisor<?= $isDc ? '' : ' d-none' ?>" data-dc-indicator="true"><?= _e('admin.roles.matrix.badge_4ap') ?></span>
+                                                <?php endif; ?>
                                                 <?php if ($pendingRemoval !== null): ?>
                                                     <span class="badge badge-warning"><?= _e('admin.roles.dual_control.badge_removal_pending') ?></span>
                                                 <?php endif; ?>

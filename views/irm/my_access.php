@@ -30,7 +30,9 @@ $uniqueCount = (int) ($responsibleCis['unique_ci_count'] ?? 0);
         <span class="badge badge-neutral"><?= _e('irm.positions_index.count_badge', ['count' => count($userPositions)]) ?></span>
     </div>
     <div class="page-toolbar-right action-group">
-        <a href="/irm/request" class="btn btn-primary btn-sm"><?= svg_icon('plus') ?> <?= _e('irm.my_access.btn_request_new') ?></a>
+        <?php if (\App\Core\Session::hasPermission('irm.catalog.request')): ?>
+            <a href="/irm/request" class="btn btn-primary btn-sm"><?= svg_icon('plus') ?> <?= _e('irm.my_access.btn_request_new') ?></a>
+        <?php endif; ?>
     </div>
 </div>
 
@@ -174,7 +176,12 @@ $uniqueCount = (int) ($responsibleCis['unique_ci_count'] ?? 0);
         </div>
 
         <?php
-        $renderCiTable = static function (array $items, string $roleKey, string $emptyMessage): void {
+        $canViewCmdb = \App\Core\Session::hasPermission('cmdb.view') || \App\Core\Session::hasPermission('cmdb.manage');
+        $canViewCert = \App\Core\Session::hasPermission('irm.certification.review') || \App\Core\Session::hasPermission('irm.audit.view') || is_revisor();
+        $canViewActualImports = \App\Core\Session::hasPermission('irm.target_systems.import') || \App\Core\Session::hasPermission('irm.audit.view');
+        $canViewQueue = \App\Core\Session::hasPermission('irm.fulfillment.process') || \App\Core\Session::hasPermission('irm.audit.view');
+
+        $renderCiTable = static function (array $items, string $roleKey, string $emptyMessage) use ($canViewCmdb, $canViewCert, $canViewActualImports, $canViewQueue): void {
         ?>
             <div class="table-responsive">
                 <table class="table table-hover">
@@ -206,9 +213,13 @@ $uniqueCount = (int) ($responsibleCis['unique_ci_count'] ?? 0);
                                 <tr>
                                     <td>
                                         <div><code class="text-mono irm-code-sm"><?= e($ci->ciNumber) ?></code></div>
-                                        <a href="/cmdb/<?= (int) $ci->id ?>" class="irm-link-strong">
-                                            <?= e($ci->name) ?>
-                                        </a>
+                                        <?php if ($canViewCmdb): ?>
+                                            <a href="/cmdb/<?= (int) $ci->id ?>" class="irm-link-strong">
+                                                <?= e($ci->name) ?>
+                                            </a>
+                                        <?php else: ?>
+                                            <strong><?= e($ci->name) ?></strong>
+                                        <?php endif; ?>
                                         <?php if (!empty($ci->location)): ?>
                                             <div class="text-muted irm-subtext"><?= _e('irm.my_access.ci_location', ['location' => $ci->location]) ?></div>
                                         <?php endif; ?>
@@ -237,13 +248,17 @@ $uniqueCount = (int) ($responsibleCis['unique_ci_count'] ?? 0);
                                     </td>
                                     <td class="text-right">
                                         <div class="action-group">
-                                            <a href="/cmdb/<?= (int) $ci->id ?>" class="btn btn-outline btn-sm"><?= _e('irm.my_access.btn_details') ?></a>
+                                            <?php if ($canViewCmdb): ?>
+                                                <a href="/cmdb/<?= (int) $ci->id ?>" class="btn btn-outline btn-sm"><?= _e('irm.my_access.btn_details') ?></a>
+                                            <?php endif; ?>
                                             <?php if ($roleKey === 'business_owner'): ?>
-                                                <a href="/irm/certification" class="btn btn-outline btn-sm" title="<?= _e('irm.my_access.btn_recert_title') ?>"><?= _e('irm.common.btn_certification_short') ?></a>
-                                                <?php if (in_array($ci->type->value, ['software', 'cloud_service'], true)): ?>
+                                                <?php if ($canViewCert): ?>
+                                                    <a href="/irm/certification" class="btn btn-outline btn-sm" title="<?= _e('irm.my_access.btn_recert_title') ?>"><?= _e('irm.common.btn_certification_short') ?></a>
+                                                <?php endif; ?>
+                                                <?php if ($canViewActualImports && in_array($ci->type->value, ['software', 'cloud_service'], true)): ?>
                                                     <a href="/irm/actual-entitlements?ci_id=<?= (int) $ci->id ?>" class="btn btn-outline btn-sm" title="<?= _e('irm.my_access.btn_actual_imports_title') ?>"><?= _e('irm.my_access.btn_actual_imports') ?></a>
                                                 <?php endif; ?>
-                                            <?php elseif ($roleKey === 'access_manager'): ?>
+                                            <?php elseif ($roleKey === 'access_manager' && $canViewQueue): ?>
                                                 <a href="/irm/queue" class="btn btn-outline btn-sm" title="<?= _e('irm.my_access.btn_provisioning_title') ?>"><?= _e('irm.my_access.btn_provisioning') ?></a>
                                             <?php endif; ?>
                                         </div>

@@ -885,15 +885,23 @@ function initCreateChange() {
     const form = document.getElementById('create-change-form');
     if (!form) return;
 
-    const categoryEl = document.getElementById('change_category');
+    const categoryEl = document.getElementById('chg_cat') || document.getElementById('change_category');
     const fastTrackBox = document.getElementById('emergency-fast-track-box');
-    const fastTrackCheck = document.getElementById('is_emergency_fast_track');
+    const fastTrackCheck = document.getElementById('chg_emergency_fast_track') || document.getElementById('is_emergency_fast_track');
     const justGroup = document.getElementById('emergency-justification-group');
-    const justInput = document.getElementById('emergency_justification');
+    const justInput = document.getElementById('chg_emerg_just') || document.getElementById('emergency_justification');
+    const targetTypeSelect = document.getElementById('chg_target_type');
     const targetCmdbRadio = document.getElementById('target_cmdb');
     const targetDepRadio = document.getElementById('target_deployment');
-    const downtimeCheck = document.getElementById('requires_downtime');
+    const downtimeCheck = document.getElementById('chg_requires_downtime') || document.getElementById('requires_downtime');
     const downtimeGroup = document.getElementById('downtime-minutes-group');
+
+    function isCmdbTargetSelected() {
+        if (targetTypeSelect) {
+            return targetTypeSelect.value === 'cmdb_assets' || targetTypeSelect.value === 'cmdb';
+        }
+        return targetCmdbRadio ? targetCmdbRadio.checked : true;
+    }
 
     function onFastTrackToggled() {
         if (!fastTrackCheck || !justGroup) return;
@@ -907,7 +915,7 @@ function initCreateChange() {
     function onChangeCategoryChanged() {
         if (!categoryEl || !fastTrackBox) return;
         if (categoryEl.value === 'emergency_patch') {
-            fastTrackBox.style.display = 'block';
+            fastTrackBox.style.display = '';
         } else {
             fastTrackBox.style.display = 'none';
             if (fastTrackCheck) {
@@ -918,35 +926,44 @@ function initCreateChange() {
     }
 
     async function triggerConflictCheck() {
-        const startEl = document.getElementById('planned_start_at');
-        const endEl = document.getElementById('planned_end_at');
+        const startEl = document.getElementById('chg_start') || document.getElementById('planned_start_at');
+        const endEl = document.getElementById('chg_end') || document.getElementById('planned_end_at');
         const banner = document.getElementById('conflict-warning-banner');
         const list = document.getElementById('conflict-warning-list');
         if (!startEl || !endEl || !banner || !list) return;
 
+        const hideBanner = () => {
+            banner.classList.add('d-none');
+            banner.style.display = 'none';
+        };
+        const showBanner = () => {
+            banner.classList.remove('d-none');
+            banner.style.display = 'block';
+        };
+
         const startVal = startEl.value;
         const endVal = endEl.value;
         if (!startVal || !endVal) {
-            banner.style.display = 'none';
+            hideBanner();
             return;
         }
 
-        const isCmdb = targetCmdbRadio ? targetCmdbRadio.checked : true;
+        const isCmdb = isCmdbTargetSelected();
         const params = new URLSearchParams({ start: startVal, end: endVal });
 
         if (isCmdb) {
-            const ciSelect = document.getElementById('affected_ci_ids');
+            const ciSelect = document.getElementById('chg_assets') || document.getElementById('affected_ci_ids');
             const selected = ciSelect ? Array.from(ciSelect.selectedOptions).map((o) => o.value).filter(Boolean) : [];
             if (selected.length === 0) {
-                banner.style.display = 'none';
+                hideBanner();
                 return;
             }
             params.set('ci_ids', selected.join(','));
         } else {
-            const depSelect = document.getElementById('deployment_type_id');
+            const depSelect = document.getElementById('chg_dep_type') || document.getElementById('deployment_type_id');
             const depId = depSelect ? depSelect.value : '';
             if (!depId) {
-                banner.style.display = 'none';
+                hideBanner();
                 return;
             }
             params.set('deployment_type_id', depId);
@@ -961,34 +978,36 @@ function initCreateChange() {
                 list.innerHTML = '';
                 json.data.conflicts.forEach((c) => {
                     const li = document.createElement('li');
+                    const num = c.change_number || c.ticket_number || ('CHG#' + (c.id || ''));
+                    const reason = c.reason || c.conflict_reason || '';
                     li.textContent = t(
                         'tickets.conflict_range',
                         {
-                            number: c.ticket_number,
-                            title: c.title,
-                            start: c.planned_start_at,
-                            end: c.planned_end_at,
-                            reason: c.conflict_reason,
+                            number: num,
+                            title: c.title || '',
+                            start: c.planned_start_at || '',
+                            end: c.planned_end_at || '',
+                            reason,
                         },
-                        `${c.ticket_number} (${c.title}): ${c.planned_start_at} bis ${c.planned_end_at} – ${c.conflict_reason}`
+                        `${num} (${c.title || ''}): ${c.planned_start_at || ''} bis ${c.planned_end_at || ''} – ${reason}`
                     );
                     list.appendChild(li);
                 });
-                banner.style.display = 'block';
+                showBanner();
             } else {
-                banner.style.display = 'none';
+                hideBanner();
             }
         } catch {
-            banner.style.display = 'none';
+            hideBanner();
         }
     }
 
     function onTargetTypeChanged() {
-        const isCmdb = targetCmdbRadio ? targetCmdbRadio.checked : true;
+        const isCmdb = isCmdbTargetSelected();
         const secCmdb = document.getElementById('target-section-cmdb');
         const secDep = document.getElementById('target-section-deployment');
-        if (secCmdb) secCmdb.style.display = isCmdb ? 'block' : 'none';
-        if (secDep) secDep.style.display = isCmdb ? 'none' : 'block';
+        if (secCmdb) secCmdb.style.display = isCmdb ? '' : 'none';
+        if (secDep) secDep.style.display = isCmdb ? 'none' : '';
         triggerConflictCheck();
     }
 
@@ -1136,23 +1155,31 @@ function initCreateChange() {
     if (fastTrackCheck) {
         fastTrackCheck.addEventListener('change', onFastTrackToggled);
     }
+    if (targetTypeSelect) {
+        targetTypeSelect.addEventListener('change', onTargetTypeChanged);
+    }
     if (targetCmdbRadio) {
         targetCmdbRadio.addEventListener('change', onTargetTypeChanged);
     }
     if (targetDepRadio) {
         targetDepRadio.addEventListener('change', onTargetTypeChanged);
     }
-    ['affected_ci_ids', 'deployment_type_id', 'planned_start_at', 'planned_end_at'].forEach((id) => {
+    ['chg_assets', 'chg_dep_type', 'chg_start', 'chg_end', 'affected_ci_ids', 'deployment_type_id', 'planned_start_at', 'planned_end_at'].forEach((id) => {
         const el = document.getElementById(id);
         if (el) {
             el.addEventListener('change', triggerConflictCheck);
         }
     });
     if (downtimeCheck && downtimeGroup) {
-        downtimeCheck.addEventListener('change', () => {
-            downtimeGroup.style.display = downtimeCheck.checked ? 'block' : 'none';
-        });
+        const syncDowntime = () => {
+            downtimeGroup.style.display = downtimeCheck.checked ? '' : 'none';
+        };
+        downtimeCheck.addEventListener('change', syncDowntime);
+        syncDowntime();
     }
+    onChangeCategoryChanged();
+    onFastTrackToggled();
+    onTargetTypeChanged();
 }
 
 export function attachSlashCommandAutocomplete(textareaId, cannedResponsesData) {

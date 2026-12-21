@@ -19,10 +19,10 @@ use App\Enums\ChangeTargetType;
  */
 
 $canCreateChange = \App\Core\Session::hasPermission('change.create')
-    && \App\Core\Session::get('role_slug') !== 'revisor';
+    && !is_revisor();
 
 $canManageChange = \App\Core\Session::hasPermission('change.manage')
-    && \App\Core\Session::get('role_slug') !== 'revisor';
+    && !is_revisor();
 ?>
 <div class="page-toolbar">
     <div class="page-toolbar-left">

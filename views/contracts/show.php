@@ -107,7 +107,24 @@ $intervalKey = match ($contract->costInterval) {
             <h3><?= _e('cmdb.contracts.show.monitor_title') ?></h3>
         </div>
         <div class="card-body">
-            <?php if ($contract->endDate): ?>
+            <?php if ($light === 'gray'): ?>
+                <div class="contract-traffic-box">
+                    <div class="contract-traffic-header text-muted">
+                        <?= svg_icon('clock') ?>
+                        <h4><?= _e('cmdb.contracts.show.traffic_gray_inactive', ['status' => $contract->status->label()]) ?></h4>
+                    </div>
+                    <?php if ($contract->endDate): ?>
+                        <p class="mb-0">
+                            <small class="text-muted">
+                                <?= _e('cmdb.contracts.show.deadline_detail_prefix') ?> <strong><?= e(format_date($deadline)) ?></strong> <?= _e('cmdb.contracts.show.deadline_detail_suffix', [
+                                    'end_date' => format_date($contract->endDate),
+                                    'days'     => (int) $contract->cancellationPeriodDays,
+                                ]) ?>
+                            </small>
+                        </p>
+                    <?php endif; ?>
+                </div>
+            <?php elseif ($contract->endDate): ?>
                 <?php
                 $trafficClass = $light === 'red' ? 'contract-traffic-red' : ($light === 'yellow' ? 'contract-traffic-yellow' : 'contract-traffic-green');
                 $textColorClass = $light === 'red' ? 'text-danger' : ($light === 'yellow' ? 'text-warning' : 'text-success');
@@ -171,10 +188,11 @@ $intervalKey = match ($contract->costInterval) {
     </div>
 </div>
 
+<?php $canEditContract = \App\Core\Session::hasPermission('contract.edit') && !is_revisor(); ?>
 <div class="card mb-lg">
     <div class="card-header flex-between">
         <h3><?= _e('cmdb.contracts.show.linked_assets_heading', ['count' => count($linkedAssets)]) ?></h3>
-        <?php if (\App\Core\Session::hasPermission('contract.edit')): ?>
+        <?php if ($canEditContract): ?>
             <button type="button" class="btn btn-outline btn-sm" data-modal-open="modal-link-asset">
                 <?= svg_icon('plus') ?> <?= _e('cmdb.contracts.show.btn_link_asset') ?>
             </button>
@@ -190,7 +208,7 @@ $intervalKey = match ($contract->costInterval) {
                     <th><?= _e('cmdb.contracts.show.asset_col_status') ?></th>
                     <th><?= _e('cmdb.contracts.show.asset_col_location') ?></th>
                     <th><?= _e('cmdb.contracts.show.asset_col_linked_at') ?></th>
-                    <?php if (\App\Core\Session::hasPermission('contract.edit')): ?>
+                    <?php if ($canEditContract): ?>
                         <th class="text-right"><?= _e('cmdb.common.label_action') ?></th>
                     <?php endif; ?>
                 </tr>
@@ -198,7 +216,7 @@ $intervalKey = match ($contract->costInterval) {
             <tbody>
                 <?php if (empty($linkedAssets)): ?>
                     <tr>
-                        <td colspan="7" class="empty-cell"><?= _e('cmdb.contracts.show.linked_assets_empty') ?></td>
+                        <td colspan="<?= $canEditContract ? 7 : 6 ?>" class="empty-cell"><?= _e('cmdb.contracts.show.linked_assets_empty') ?></td>
                     </tr>
                 <?php else: ?>
                     <?php foreach ($linkedAssets as $asset): ?>
@@ -225,7 +243,7 @@ $intervalKey = match ($contract->costInterval) {
                             </td>
                             <td><?= e((string) ($asset['location'] ?? '–')) ?></td>
                             <td><?= e(format_datetime(new \DateTimeImmutable((string) $asset['linked_at']))) ?></td>
-                            <?php if (\App\Core\Session::hasPermission('contract.edit')): ?>
+                            <?php if ($canEditContract): ?>
                                 <td class="text-right">
                                     <form method="post" action="/contracts/<?= (int) $contract->id ?>/unlink-ci" class="inline-form" data-confirm="<?= _e('cmdb.contracts.show.confirm_unlink_msg') ?>" data-confirm-title="<?= _e('cmdb.contracts.show.confirm_unlink_title') ?>">
                                         <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
@@ -292,7 +310,9 @@ $intervalKey = match ($contract->costInterval) {
                                 </div>
                             </td>
                             <td>
-                                <?php if ($lic->isOverbooked()): ?>
+                                <?php if ($lic->isExpired()): ?>
+                                    <span class="badge badge-danger"><?= _e('cmdb.licenses.index.status_expired') ?></span>
+                                <?php elseif ($lic->isOverbooked()): ?>
                                     <span class="badge badge-danger"><?= _e('cmdb.contracts.show.status_underlicensed') ?></span>
                                 <?php else: ?>
                                     <span class="badge badge-success"><?= _e('cmdb.contracts.show.status_compliant') ?></span>
@@ -309,6 +329,7 @@ $intervalKey = match ($contract->costInterval) {
     </div>
 </div>
 
+<?php if ($canEditContract): ?>
 <div id="modal-link-asset" class="app-modal-overlay" data-modal-overlay="true">
     <div class="app-modal-dialog">
         <div class="flex-between mb-lg">
@@ -337,3 +358,4 @@ $intervalKey = match ($contract->costInterval) {
         </form>
     </div>
 </div>
+<?php endif; ?>

@@ -32,11 +32,11 @@ $templatesJson = json_encode($typeTemplatesData, JSON_UNESCAPED_UNICODE | JSON_H
         <?php if (\App\Core\Session::hasPermission('cmdb.policy_manage')): ?>
             <a href="/cmdb/health" class="btn btn-outline btn-sm"><?= _e('cmdb.common.btn_health') ?></a>
         <?php endif; ?>
-        <?php if (\App\Core\Session::hasPermission('cmdb.manage') || \App\Core\Session::hasPermission('system.settings')): ?>
+        <?php if (\App\Core\Session::hasPermission('cmdb.manage')): ?>
             <a href="/admin/cmdb/templates" class="btn btn-outline btn-sm"><?= _e('cmdb.common.btn_templates') ?></a>
             <a href="/admin/cmdb/api-keys" class="btn btn-outline btn-sm"><?= _e('cmdb.common.btn_api_keys') ?></a>
         <?php endif; ?>
-        <?php if (\App\Core\Session::hasPermission('system.settings') || \App\Core\Session::hasPermission('ticket.work') || \App\Core\Session::hasPermission('cmdb.manage')): ?>
+        <?php if (!is_revisor() && (\App\Core\Session::hasPermission('cmdb.manage') || \App\Core\Session::hasPermission('ticket.work'))): ?>
             <button type="button" class="btn btn-primary btn-sm" data-modal-open="modal-create-ci">
                 <?= svg_icon('plus') ?> <?= _e('cmdb.index.btn_new_ci') ?>
             </button>
@@ -140,7 +140,7 @@ $templatesJson = json_encode($typeTemplatesData, JSON_UNESCAPED_UNICODE | JSON_H
                             <td class="text-right cell-nowrap">
                                 <div class="action-group">
                                     <a href="/cmdb/<?= (int) $ci->id ?>" class="btn btn-outline btn-xs"><?= _e('cmdb.common.btn_details') ?></a>
-                                    <?php if (\App\Core\Session::hasPermission('ticket.work') && \App\Core\Session::get('role_slug') !== 'revisor'): ?>
+                                    <?php if (!is_revisor() && (\App\Core\Session::hasPermission('cmdb.manage') || \App\Core\Session::hasPermission('ticket.work'))): ?>
                                         <a href="/cmdb/<?= (int) $ci->id ?>/edit" class="btn btn-outline btn-xs" title="<?= _e('cmdb.common.btn_edit') ?>"><?= svg_icon('edit') ?></a>
                                     <?php endif; ?>
                                     <?php if (\App\Core\Session::hasPermission('cmdb.view')): ?>

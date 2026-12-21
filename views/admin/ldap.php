@@ -9,19 +9,22 @@ declare(strict_types=1);
  */
 
 $canManageLdap = \App\Core\Session::hasPermission('ldap.manage')
-    && \App\Core\Session::get('role_slug') !== 'revisor';
+    && !is_revisor();
 $canSyncLdap = \App\Core\Session::hasPermission('ldap.sync')
-    && \App\Core\Session::get('role_slug') !== 'revisor';
+    && !is_revisor();
+$canViewUsersRoles = \App\Core\Session::hasPermission('user.view');
 
 $activeEncryption = $config?->encryption ?? \App\Enums\LdapEncryption::LDAPS;
 ?>
 
+<?php if ($canViewUsersRoles): ?>
 <div class="adm-ldap-toolbar justify-content-end">
     <div class="action-group">
         <a href="/admin/users" class="btn btn-sm btn-outline"><?= svg_icon('users') ?> <?= _e('admin_settings.ldap.toolbar_users') ?></a>
         <a href="/admin/roles" class="btn btn-sm btn-outline"><?= svg_icon('shield') ?> <?= _e('admin_settings.ldap.toolbar_roles') ?></a>
     </div>
 </div>
+<?php endif; ?>
 
 <!-- Status-Übersicht -->
 <div class="card adm-ldap-status-card">
@@ -250,17 +253,19 @@ $activeEncryption = $config?->encryption ?? \App\Enums\LdapEncryption::LDAPS;
                 </div>
 
                 <!-- Testabfrage -->
-                <div class="adm-ldap-query-box">
-                    <h3 class="adm-ldap-query-title"><?= _e('admin_settings.ldap.test_query_heading') ?></h3>
-                    <div class="adm-ldap-query-row">
-                        <input type="text" id="test-query-username" class="form-control adm-ldap-query-input" placeholder="<?= _e('admin_settings.ldap.test_query_placeholder') ?>">
-                        <button type="button" id="btn-test-query" class="btn btn-outline">
-                            <?= svg_icon('search') ?> <span data-btn-label><?= _e('admin_settings.ldap.test_query_btn') ?></span>
-                        </button>
+                <?php if ($canManageLdap): ?>
+                    <div class="adm-ldap-query-box">
+                        <h3 class="adm-ldap-query-title"><?= _e('admin_settings.ldap.test_query_heading') ?></h3>
+                        <div class="adm-ldap-query-row">
+                            <input type="text" id="test-query-username" class="form-control adm-ldap-query-input" placeholder="<?= _e('admin_settings.ldap.test_query_placeholder') ?>">
+                            <button type="button" id="btn-test-query" class="btn btn-outline">
+                                <?= svg_icon('search') ?> <span data-btn-label><?= _e('admin_settings.ldap.test_query_btn') ?></span>
+                            </button>
+                        </div>
+                        <div id="test-query-result" class="d-none"></div>
+                        <div id="test-query-preview"></div>
                     </div>
-                    <div id="test-query-result" class="d-none"></div>
-                    <div id="test-query-preview"></div>
-                </div>
+                <?php endif; ?>
             </div>
         </div>
     </div>
@@ -321,6 +326,7 @@ $activeEncryption = $config?->encryption ?? \App\Enums\LdapEncryption::LDAPS;
                                             <td class="text-right">
                                                 <button type="submit"
                                                         formaction="/admin/ldap/mappings/<?= (int) $m->id ?>/delete"
+                                                        formnovalidate
                                                         class="btn btn-sm btn-outline text-danger"
                                                         data-confirm="<?= _e('admin_settings.ldap.delete_mapping_confirm') ?>"
                                                         data-confirm-title="<?= _e('admin_settings.ldap.delete_mapping_title') ?>">

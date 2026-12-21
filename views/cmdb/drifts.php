@@ -12,9 +12,15 @@ declare(strict_types=1);
         <span class="badge badge-neutral"><?= _e('cmdb.drifts.count_badge', ['count' => count($drifts)]) ?></span>
     </div>
     <div class="page-toolbar-right action-group">
-        <a href="/cmdb" class="btn btn-outline btn-sm"><?= _e('cmdb.common.btn_inventory') ?></a>
-        <a href="/cmdb/baselines" class="btn btn-outline btn-sm"><?= _e('cmdb.common.btn_baselines') ?></a>
-        <a href="/cmdb/health" class="btn btn-outline btn-sm"><?= _e('cmdb.common.btn_health') ?></a>
+        <?php if (\App\Core\Session::hasPermission('cmdb.view') || \App\Core\Session::hasPermission('cmdb.manage')): ?>
+            <a href="/cmdb" class="btn btn-outline btn-sm"><?= _e('cmdb.common.btn_inventory') ?></a>
+        <?php endif; ?>
+        <?php if (\App\Core\Session::hasPermission('cmdb.view') || \App\Core\Session::hasPermission('cmdb.baseline_manage')): ?>
+            <a href="/cmdb/baselines" class="btn btn-outline btn-sm"><?= _e('cmdb.common.btn_baselines') ?></a>
+        <?php endif; ?>
+        <?php if (\App\Core\Session::hasPermission('cmdb.policy_manage')): ?>
+            <a href="/cmdb/health" class="btn btn-outline btn-sm"><?= _e('cmdb.common.btn_health') ?></a>
+        <?php endif; ?>
     </div>
 </div>
 
@@ -93,7 +99,11 @@ declare(strict_types=1);
                                 </span>
                             </td>
                             <td class="text-right cell-nowrap">
-                                <?php if (in_array($drift->status, [\App\Enums\CiDriftStatus::DETECTED, \App\Enums\CiDriftStatus::ACKNOWLEDGED], true) && (\App\Core\Session::hasPermission('cmdb.drift_manage') || \App\Core\Session::hasPermission('cmdb.manage'))): ?>
+                                <?php
+                                $isDriftOpen = in_array($drift->status, [\App\Enums\CiDriftStatus::DETECTED, \App\Enums\CiDriftStatus::ACKNOWLEDGED], true);
+                                $canManageDrifts = !is_revisor() && \App\Core\Session::hasPermission('cmdb.drift_manage');
+                                ?>
+                                <?php if ($isDriftOpen && $canManageDrifts): ?>
                                     <form method="post" action="/cmdb/drifts/<?= (int) $drift->id ?>/resolve" class="action-group">
                                         <?= \App\Core\Csrf::tokenField() ?>
                                         <button type="submit" name="action" value="accepted" class="btn btn-outline btn-xs" title="<?= _e('cmdb.drifts.btn_accept_title') ?>">
@@ -108,6 +118,8 @@ declare(strict_types=1);
                                             <?= _e('cmdb.drifts.btn_revert') ?>
                                         </button>
                                     </form>
+                                <?php elseif ($isDriftOpen): ?>
+                                    <span class="text-muted">–</span>
                                 <?php else: ?>
                                     <small class="text-muted"><?= _e('cmdb.drifts.resolved_by', ['name' => $drift->resolvedByName ?? __('cmdb.common.system_fallback')]) ?></small>
                                 <?php endif; ?>

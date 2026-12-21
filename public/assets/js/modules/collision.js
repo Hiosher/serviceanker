@@ -17,6 +17,41 @@ export function initCollisionDetection() {
         return;
     }
 
+    // Dynamische Pflichtfeld-Markierung für das State-Machine-Formular (auch ohne Heartbeat nutzbar)
+    const statusSelect = document.getElementById('next-status');
+    const resolutionInput = document.getElementById('resolution_summary');
+    const commentInput = document.getElementById('status_comment');
+
+    function syncStateMachineRequiredFields() {
+        if (!statusSelect) {
+            return;
+        }
+        const selectedOption = statusSelect.options[statusSelect.selectedIndex];
+        if (!selectedOption) {
+            return;
+        }
+
+        const requiresResolution = selectedOption.dataset.requiresResolution === '1';
+        const requiresComment = selectedOption.dataset.requiresComment === '1';
+
+        if (resolutionInput) {
+            resolutionInput.required = requiresResolution;
+        }
+        if (commentInput) {
+            commentInput.required = requiresComment;
+        }
+    }
+
+    if (statusSelect) {
+        statusSelect.addEventListener('change', syncStateMachineRequiredFields);
+        syncStateMachineRequiredFields();
+    }
+
+    // Heartbeat nur für Bearbeiter mit ticket.work senden (vermeidet 403-Fehler für Melder/Genehmiger/Revisoren)
+    if (root.dataset.collisionEnabled === '0') {
+        return;
+    }
+
     const liveAlertsWrap = document.getElementById('ticket-live-alerts');
     const collisionBanner = document.getElementById('collision-banner');
     const collisionText = document.getElementById('collision-banner-text');
@@ -92,36 +127,6 @@ export function initCollisionDetection() {
             }
         });
     });
-
-    // Dynamische Pflichtfeld-Markierung für das State-Machine-Formular
-    const statusSelect = document.getElementById('next-status');
-    const resolutionInput = document.getElementById('resolution_summary');
-    const commentInput = document.getElementById('status_comment');
-
-    function syncStateMachineRequiredFields() {
-        if (!statusSelect) {
-            return;
-        }
-        const selectedOption = statusSelect.options[statusSelect.selectedIndex];
-        if (!selectedOption) {
-            return;
-        }
-
-        const requiresResolution = selectedOption.dataset.requiresResolution === '1';
-        const requiresComment = selectedOption.dataset.requiresComment === '1';
-
-        if (resolutionInput) {
-            resolutionInput.required = requiresResolution;
-        }
-        if (commentInput) {
-            commentInput.required = requiresComment;
-        }
-    }
-
-    if (statusSelect) {
-        statusSelect.addEventListener('change', syncStateMachineRequiredFields);
-        syncStateMachineRequiredFields();
-    }
 
     window.addEventListener('beforeunload', () => {
         window.clearInterval(intervalId);

@@ -123,8 +123,9 @@ final readonly class LicenseController
 
         $assignments = $this->licenseService->getAssignments($licenseId);
         $compliance  = $this->licenseService->calculateComplianceQuotient($licenseId);
-        $users       = $this->userRepository->findAllActive();
-        $cis         = $this->cmdbRepository->findAll();
+        $canAssign   = Session::hasPermission('license.assign') && !Session::isReadOnlyRevisor();
+        $users       = $canAssign ? $this->userRepository->findAllActive() : [];
+        $cis         = $canAssign ? $this->cmdbRepository->findAll() : [];
 
         View::render('licenses/show', [
             'pageTitle'   => Translator::trans('cmdb.page_titles.licenses_show', ['name' => $license->name]),

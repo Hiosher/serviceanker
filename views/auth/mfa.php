@@ -9,7 +9,7 @@
 
     <?php if (!empty($isSetup)): ?>
         <div class="alert alert-warning mb-md">
-            <strong><?= _e('auth.mfa.mandatory_prefix') ?></strong> <?= _e('auth.mfa.mandatory_text', ['role' => $user->role->label()]) ?>
+            <strong><?= _e('auth.mfa.mandatory_prefix') ?></strong> <?= _e('auth.mfa.mandatory_text', ['role' => $user->roleName ?: $user->role->label()]) ?>
         </div>
 
         <div class="mfa-qr-card d-block text-center mb-md">
@@ -41,8 +41,9 @@
                 id="code"
                 name="code"
                 class="form-control mfa-totp-input"
-                placeholder="<?= $isSetup ? '123456' : '123456 / xxxx-xxxx' ?>"
-                maxlength="19"
+                placeholder="<?= $isSetup ? '123456' : '123456 / xxxx-xxxx-xxxx-xxxx' ?>"
+                maxlength="24"
+                <?= $isSetup ? 'inputmode="numeric"' : '' ?>
                 required
                 autofocus
                 autocomplete="one-time-code"

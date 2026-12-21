@@ -37,17 +37,17 @@ declare(strict_types=1);
     </div>
 
     <div class="page-toolbar-right action-group">
-        <?php if (\App\Core\Session::hasPermission('procurement.reporting') || \App\Core\Session::get('role_slug') === 'admin'): ?>
+        <?php if (\App\Core\Session::hasPermission('procurement.reporting') || \App\Core\Session::hasPermission('procurement.manage') || \App\Core\Session::hasPermission('system.settings')): ?>
             <a href="/app-procurement/reporting" class="btn btn-outline btn-sm" title="<?= _e('procurement.index.btn_reporting_title') ?>">
                 <?= svg_icon('pie-chart') ?> <?= _e('procurement.index.btn_reporting') ?>
             </a>
         <?php endif; ?>
-        <?php if ($canManageBlueprints): ?>
+        <?php if ($canManageBlueprints && !is_revisor()): ?>
             <a href="/admin/app-procurement/blueprints" class="btn btn-outline btn-sm" title="<?= _e('procurement.index.btn_blueprints_title') ?>" aria-label="<?= _e('procurement.index.btn_blueprints_title') ?>">
                 <?= svg_icon('sliders') ?> <?= _e('procurement.index.btn_blueprints') ?>
             </a>
         <?php endif; ?>
-        <?php if (\App\Core\Session::hasPermission('procurement.create') || \App\Core\Session::get('role_slug') === 'admin'): ?>
+        <?php if (!is_revisor() && \App\Core\Session::hasPermission('procurement.create')): ?>
             <a href="/app-procurement/create" class="btn btn-primary btn-sm">
                 <?= svg_icon('plus') ?> <?= _e('procurement.index.btn_new') ?>
             </a>
@@ -181,7 +181,13 @@ declare(strict_types=1);
                                 </span>
                             </td>
                             <td class="text-right" style="white-space: nowrap;">
-                                <?php if ($req->status === \App\Enums\ProcurementStatus::DRAFT): ?>
+                                <?php
+                                $canEditDraftRow = !is_revisor()
+                                    && $req->status === \App\Enums\ProcurementStatus::DRAFT
+                                    && \App\Core\Session::hasPermission('procurement.create')
+                                    && ($req->requesterUserId === (int) \App\Core\Session::get('user_id', 0) || \App\Core\Session::hasPermission('procurement.manage'));
+                                ?>
+                                <?php if ($canEditDraftRow): ?>
                                     <a href="/app-procurement/<?= e((string) $req->id) ?>/edit" class="btn btn-outline btn-sm" title="<?= _e('procurement.index.btn_edit_title') ?>">
                                         <?= svg_icon('edit') ?> <?= _e('procurement.common.edit') ?>
                                     </a>

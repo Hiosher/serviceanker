@@ -77,10 +77,14 @@ $fillClass = $license->isOverbooked()
     <div class="card">
         <div class="card-header flex-between">
             <h3><?= _e('cmdb.licenses.show.compliance_title') ?></h3>
-            <?php if ($license->isOverbooked()): ?>
+            <?php if ($license->isExpired()): ?>
+                <span class="badge badge-danger"><?= _e('cmdb.licenses.index.status_expired') ?></span>
+            <?php elseif ($license->isOverbooked()): ?>
                 <span class="badge badge-danger"><?= _e('cmdb.licenses.show.badge_underlicensed') ?></span>
             <?php elseif ($compliance['assignedQuantity'] === $compliance['totalQuantity']): ?>
                 <span class="badge badge-warning"><?= _e('cmdb.licenses.show.badge_full') ?></span>
+            <?php elseif ($license->isExpiringSoon(30) || $license->getUtilizationPercentage() >= 90.0): ?>
+                <span class="badge badge-warning"><?= _e('cmdb.licenses.index.status_warning') ?></span>
             <?php else: ?>
                 <span class="badge badge-success"><?= _e('cmdb.licenses.show.badge_compliant') ?></span>
             <?php endif; ?>
@@ -116,6 +120,12 @@ $fillClass = $license->isOverbooked()
                 </div>
             </div>
 
+            <?php if ($license->isExpired()): ?>
+                <div class="alert alert-error mt-lg mb-0">
+                    <strong><?= _e('cmdb.licenses.show.expired_warn_prefix') ?></strong> <?= _e('cmdb.licenses.show.expired_warn_text', ['date' => format_date($license->expiryDate)]) ?>
+                </div>
+            <?php endif; ?>
+
             <?php if ($license->isOverbooked()): ?>
                 <div class="alert alert-error mt-lg mb-0">
                     <strong><?= _e('cmdb.licenses.show.overbooked_warn_prefix') ?></strong> <?= _e('cmdb.licenses.show.overbooked_warn_text', ['count' => (int) abs($compliance['availableQuantity'])]) ?>
@@ -128,7 +138,8 @@ $fillClass = $license->isOverbooked()
 <div class="card mb-lg">
     <div class="card-header flex-between">
         <h3><?= _e('cmdb.licenses.show.assignments_heading', ['count' => count($assignments)]) ?></h3>
-        <?php if (\App\Core\Session::hasPermission('license.assign')): ?>
+        <?php $canAssignLicense = \App\Core\Session::hasPermission('license.assign') && !is_revisor(); ?>
+        <?php if ($canAssignLicense): ?>
             <button type="button" class="btn btn-outline btn-sm" data-modal-open="modal-assign-license">
                 <?= svg_icon('plus') ?> <?= _e('cmdb.licenses.show.btn_assign') ?>
             </button>
@@ -142,7 +153,7 @@ $fillClass = $license->isOverbooked()
                     <th><?= _e('cmdb.licenses.show.assign_col_target') ?></th>
                     <th><?= _e('cmdb.licenses.show.assign_col_details') ?></th>
                     <th><?= _e('cmdb.licenses.show.assign_col_date') ?></th>
-                    <?php if (\App\Core\Session::hasPermission('license.assign')): ?>
+                    <?php if ($canAssignLicense): ?>
                         <th class="text-right"><?= _e('cmdb.common.label_action') ?></th>
                     <?php endif; ?>
                 </tr>
@@ -150,7 +161,7 @@ $fillClass = $license->isOverbooked()
             <tbody>
                 <?php if (empty($assignments)): ?>
                     <tr>
-                        <td colspan="5" class="empty-cell"><?= _e('cmdb.licenses.show.assignments_empty') ?></td>
+                        <td colspan="<?= $canAssignLicense ? 5 : 4 ?>" class="empty-cell"><?= _e('cmdb.licenses.show.assignments_empty') ?></td>
                     </tr>
                 <?php else: ?>
                     <?php foreach ($assignments as $a): ?>
@@ -173,7 +184,7 @@ $fillClass = $license->isOverbooked()
                                 <?php endif; ?>
                             </td>
                             <td><?= e(format_datetime($a->assignedAt)) ?></td>
-                            <?php if (\App\Core\Session::hasPermission('license.assign')): ?>
+                            <?php if ($canAssignLicense): ?>
                                 <td class="text-right">
                                     <form method="post" action="/licenses/<?= (int) $license->id ?>/unassign" class="inline-form" data-confirm="<?= _e('cmdb.licenses.show.confirm_unassign_msg') ?>" data-confirm-title="<?= _e('cmdb.licenses.show.confirm_unassign_title') ?>">
                                         <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
@@ -190,6 +201,7 @@ $fillClass = $license->isOverbooked()
     </div>
 </div>
 
+<?php if ($canAssignLicense): ?>
 <div id="modal-assign-license" class="app-modal-overlay" data-modal-overlay="true">
     <div class="app-modal-dialog">
         <div class="flex-between mb-lg">
@@ -244,3 +256,4 @@ $fillClass = $license->isOverbooked()
         </form>
     </div>
 </div>
+<?php endif; ?>

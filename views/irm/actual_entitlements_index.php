@@ -7,8 +7,19 @@ declare(strict_types=1);
  * @var list<\App\Models\ConfigurationItem> $cis
  * @var int|null $ciId
  */
-$canManage = \App\Core\Session::hasPermission('irm.target_systems.import')
-    || \App\Core\Session::hasPermission('irm.admin');
+$canManage = !is_revisor() && (
+    \App\Core\Session::hasPermission('irm.target_systems.import')
+    || \App\Core\Session::hasPermission('irm.admin')
+);
+$canStartRecert = !is_revisor() && (
+    \App\Core\Session::hasPermission('irm.certification.review')
+    || \App\Core\Session::hasPermission('irm.admin')
+);
+$canViewCertifications = \App\Core\Session::hasPermission('irm.certification.review')
+    || \App\Core\Session::hasPermission('irm.audit.view')
+    || is_revisor();
+$canViewEntitlements = \App\Core\Session::hasPermission('irm.ci.manage_entitlements')
+    || \App\Core\Session::hasPermission('irm.audit.view');
 ?>
 <div class="page-toolbar">
     <div class="page-toolbar-left">
@@ -22,8 +33,12 @@ $canManage = \App\Core\Session::hasPermission('irm.target_systems.import')
         </nav>
     </div>
     <div class="page-toolbar-right action-group">
-        <a href="/irm/certification" class="btn btn-sm btn-outline"><?= _e('irm.common.btn_certifications') ?></a>
-        <a href="/irm/entitlements" class="btn btn-sm btn-outline"><?= _e('irm.common.btn_blueprints') ?></a>
+        <?php if ($canViewCertifications): ?>
+            <a href="/irm/certification" class="btn btn-sm btn-outline"><?= _e('irm.common.btn_certifications') ?></a>
+        <?php endif; ?>
+        <?php if ($canViewEntitlements): ?>
+            <a href="/irm/entitlements" class="btn btn-sm btn-outline"><?= _e('irm.common.btn_blueprints') ?></a>
+        <?php endif; ?>
     </div>
 </div>
 
@@ -163,9 +178,11 @@ $canManage = \App\Core\Session::hasPermission('irm.target_systems.import')
                                     <a href="/irm/actual-entitlements/<?= (int) $snap->id ?>" class="btn btn-xs btn-outline" title="<?= _e('irm.actual_index.btn_view_title') ?>">
                                         <?= svg_icon('eye') ?> <?= _e('irm.actual_index.btn_view') ?>
                                     </a>
-                                    <a href="/irm/certification?ci_id=<?= (int) $snap->ciId ?>&amp;snapshot_id=<?= (int) $snap->id ?>&amp;type=soll_ist" class="btn btn-xs btn-secondary" title="<?= _e('irm.actual_index.btn_recertify_title') ?>">
-                                        <?= svg_icon('check-circle') ?> <?= _e('irm.actual_index.btn_recertify') ?>
-                                    </a>
+                                    <?php if ($canStartRecert): ?>
+                                        <a href="/irm/certification?ci_id=<?= (int) $snap->ciId ?>&amp;snapshot_id=<?= (int) $snap->id ?>&amp;type=soll_ist" class="btn btn-xs btn-secondary" title="<?= _e('irm.actual_index.btn_recertify_title') ?>">
+                                            <?= svg_icon('check-circle') ?> <?= _e('irm.actual_index.btn_recertify') ?>
+                                        </a>
+                                    <?php endif; ?>
                                     <?php if ($canManage): ?>
                                         <form method="POST" action="/irm/actual-entitlements/<?= (int) $snap->id ?>/delete" data-confirm="<?= _e('irm.actual_index.delete_confirm') ?>" data-confirm-title="<?= _e('irm.actual_index.delete_confirm_title') ?>" data-confirm-type="danger" data-confirm-btn="<?= _e('irm.common.btn_delete') ?>" class="inline-form">
                                             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">

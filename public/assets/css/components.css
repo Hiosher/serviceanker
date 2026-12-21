@@ -3983,6 +3983,16 @@ details.card-collapsible[open] .collapse-chevron {
 
 @media (max-width: 600px) {
     .topbar-center {
+        max-width: none;
+        gap: 0.25rem;
+    }
+    .topbar-search-trigger {
+        min-width: 0;
+        padding: 0.4rem 0.55rem;
+    }
+    .search-trigger-placeholder,
+    .search-trigger-kbd,
+    .topbar-manage-links-btn {
         display: none;
     }
 }
@@ -14618,4 +14628,80 @@ details.broadcast-accordion-item[open] summary .accordion-chevron {
     background: var(--primary-light);
     color: var(--primary);
     text-decoration: none;
+}
+
+/* =========================================================================
+   Rollenadaptives ITIL-Dashboard & Approval-Hub (F-092)
+   ========================================================================= */
+.dashboard-role-hero {
+    padding: 1.1rem 1.25rem;
+    border-left: 4px solid var(--primary);
+}
+
+.dashboard-role-hero-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    flex-wrap: wrap;
+}
+
+.dashboard-role-hero-title-wrap {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    min-width: 0;
+}
+
+.dashboard-role-hero-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.35rem;
+    height: 2.35rem;
+    border-radius: var(--radius);
+    background: var(--primary-light);
+    color: var(--primary);
+    flex-shrink: 0;
+}
+
+.dashboard-role-hero-title {
+    margin: 0 0 0.15rem 0;
+    font-size: 1.1rem;
+}
+
+.dashboard-approval-strip {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    flex-wrap: wrap;
+    margin-top: 0.9rem;
+    padding-top: 0.85rem;
+    border-top: 1px solid var(--border-color);
+}
+
+.dashboard-4ap-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    flex-wrap: wrap;
+}
+
+.dashboard-4ap-banner-content {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.dashboard-4ap-banner-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.icon.icon-lg {
+    width: 36px;
+    height: 36px;
 }

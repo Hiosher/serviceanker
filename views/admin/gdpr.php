@@ -12,7 +12,11 @@ declare(strict_types=1);
             <h2><?= _e('admin.gdpr.run_heading') ?></h2>
         </div>
         <div class="card-body">
-            <form method="post" action="/admin/gdpr/run" class="form-stack">
+            <form method="post" action="/admin/gdpr/run" class="form-stack"
+                  data-confirm="<?= _e('admin.gdpr.confirm_run_msg') ?>"
+                  data-confirm-title="<?= _e('admin.gdpr.confirm_run_title') ?>"
+                  data-confirm-type="danger"
+                  data-confirm-btn="<?= _e('admin.gdpr.btn_start_cleanup') ?>">
                 <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
 
                 <div class="form-group">

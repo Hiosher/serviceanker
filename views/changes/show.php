@@ -622,7 +622,12 @@ $linkedVulnerabilityCampaigns = $linkedVulnerabilityCampaigns ?? [];
                 </ul>
             <?php endif; ?>
 
-            <?php if (!$change->isTerminal()): ?>
+            <?php
+            $canUploadAttachment = !is_revisor()
+                && !$change->isTerminal()
+                && ($canEdit || $canImplement || \App\Core\Session::hasPermission('change.create'));
+            ?>
+            <?php if ($canUploadAttachment): ?>
                 <form method="post" action="/changes/<?= e($change->id) ?>/attachments" enctype="multipart/form-data" class="filter-bar mt-sm">
                     <?= \App\Core\Csrf::tokenField() ?>
                     <div class="form-group filter-field-search">
@@ -725,21 +730,82 @@ $linkedVulnerabilityCampaigns = $linkedVulnerabilityCampaigns ?? [];
             <?php endforeach; ?>
         <?php endif; ?>
 
-        <form method="post" action="/changes/<?= e($change->id) ?>/comments" class="mt-md">
-            <?= \App\Core\Csrf::tokenField() ?>
-            <div class="form-group">
-                <label for="chg_comment_body"><?= _e('changes.show.field_comment_body') ?></label>
-                <textarea id="chg_comment_body" name="body" class="form-control" rows="3" required></textarea>
-            </div>
-            <?php if (!$isRequesterOnly): ?>
+        <?php
+        $canPostChangeComment = !is_revisor()
+            && !$change->isTerminal()
+            && ($canEdit || $canImplement || \App\Core\Session::hasPermission('change.view') || \App\Core\Session::hasPermission('change.create'));
+        ?>
+        <?php if ($canPostChangeComment): ?>
+            <form method="post" action="/changes/<?= e($change->id) ?>/comments" class="mt-md">
+                <?= \App\Core\Csrf::tokenField() ?>
                 <div class="form-group">
-                    <label>
-                        <input type="checkbox" name="is_internal" value="1">
-                        <?= _e('changes.show.field_comment_internal') ?>
-                    </label>
+                    <label for="chg_comment_body"><?= _e('changes.show.field_comment_body') ?></label>
+                    <textarea id="chg_comment_body" name="body" class="form-control" rows="3" required></textarea>
                 </div>
-            <?php endif; ?>
-            <button type="submit" class="btn btn-secondary btn-sm"><?= _e('changes.show.btn_save_comment') ?></button>
-        </form>
+                <?php if (!$isRequesterOnly): ?>
+                    <div class="form-group">
+                        <label>
+                            <input type="checkbox" name="is_internal" value="1">
+                            <?= _e('changes.show.field_comment_internal') ?>
+                        </label>
+                    </div>
+                <?php endif; ?>
+                <button type="submit" class="btn btn-secondary btn-sm"><?= _e('changes.show.btn_save_comment') ?></button>
+            </form>
+        <?php endif; ?>
     </div>
 </div>
+
+<?php if (!empty($auditLogs) && (\App\Core\Session::hasPermission('audit.view') || !$isRequesterOnly)): ?>
+<details class="card card-collapsible mb-lg">
+    <summary class="card-header cursor-pointer flex-between">
+        <div class="card-summary-left">
+            <span class="collapse-chevron"><?= svg_icon('chevron-right') ?></span>
+            <strong><?= svg_icon('clock') ?> <?= _e('changes.show.section_audit') ?></strong>
+        </div>
+        <div class="card-summary-right">
+            <span class="badge badge-neutral"><?= (int) count($auditLogs) ?></span>
+        </div>
+    </summary>
+    <div class="card-collapsible-content">
+        <div class="table-responsive">
+            <table class="table table-hover mb-0">
+                <thead>
+                    <tr>
+                        <th><?= _e('changes.show.audit_th_timestamp') ?></th>
+                        <th><?= _e('changes.show.audit_th_actor') ?></th>
+                        <th><?= _e('changes.show.audit_th_action') ?></th>
+                        <th><?= _e('changes.show.audit_th_details') ?></th>
+                        <th><?= _e('changes.show.audit_th_ip') ?></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php foreach ($auditLogs as $log): ?>
+                        <tr>
+                            <td class="text-mono text-sm"><?= e(format_datetime($log->createdAt, true)) ?></td>
+                            <td><?= e($log->actorFullName ?? ($log->actorUsername ?? __('changes.show.audit_system'))) ?></td>
+                            <td><code><?= e($log->action) ?></code></td>
+                            <td class="text-sm">
+                                <?php if (!empty($log->newValues)): ?>
+                                    <?php foreach ($log->newValues as $k => $v): ?>
+                                        <div><strong><?= e((string) $k) ?>:</strong> <?= is_scalar($v) ? e((string) $v) : e((string) json_encode($v, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)) ?></div>
+                                    <?php endforeach; ?>
+                                <?php else: ?>
+                                    –
+                                <?php endif; ?>
+                            </td>
+                            <td class="text-mono text-sm">
+                                <?php if (\App\Core\Session::hasPermission('audit.view_ip')): ?>
+                                    <?= e($log->ipAddress ?? '–') ?>
+                                <?php else: ?>
+                                    <span class="text-muted"><?= _e('changes.show.audit_ip_hidden') ?></span>
+                                <?php endif; ?>
+                            </td>
+                        </tr>
+                    <?php endforeach; ?>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</details>
+<?php endif; ?>

@@ -821,6 +821,8 @@ return [
         'field_dry_run_label' => 'Dry run:',
         'field_dry_run_desc'  => 'Simulate only, do not modify data',
         'btn_start_cleanup'   => 'Start cleanup',
+        'confirm_run_msg'     => 'Do you want to start the GDPR cleanup run with the selected settings? If dry-run is unchecked, data will be irreversibly anonymized.',
+        'confirm_run_title'   => 'Start GDPR Cleanup',
 
         'rules_heading'       => 'Cleanup Rules',
         'rule_users_title'    => 'Users:',

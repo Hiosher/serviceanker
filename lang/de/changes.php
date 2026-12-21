@@ -117,6 +117,7 @@ return [
         'btn_submit'                       => 'Änderung einreichen',
         'btn_save_draft'                   => 'Als Entwurf speichern',
         'btn_cancel'                       => 'Abbrechen',
+        'conflict_warning_title'           => 'Termin- oder Asset-Konflikt erkannt:',
     ],
 
     'show' => [
@@ -239,6 +240,14 @@ return [
         'vuln_col_risk'                 => 'Risiko',
         'vuln_col_status'               => 'Status',
         'vuln_col_progress'             => 'Fortschritt',
+        'section_audit'                 => 'Änderungsprotokoll (Audit-Trail)',
+        'audit_th_timestamp'            => 'Zeitpunkt',
+        'audit_th_actor'                => 'Akteur',
+        'audit_th_action'               => 'Aktion',
+        'audit_th_details'              => 'Details',
+        'audit_th_ip'                   => 'IP-Adresse',
+        'audit_system'                  => 'System',
+        'audit_ip_hidden'               => 'Geschützt',
     ],
 
     'calendar' => [

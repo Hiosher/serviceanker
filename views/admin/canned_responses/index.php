@@ -24,9 +24,18 @@ $editItem         = $editItem ?? null;
 $selectedCenterId = $selectedCenterId ?? null;
 $selectedCategory = $selectedCategory ?? null;
 $searchQuery      = $searchQuery ?? null;
-$canManage        = $canManage ?? false;
-$roleSlug         = (string) \App\Core\Session::get('base_role', \App\Core\Session::get('role_slug', 'agent'));
-$csrfToken        = \App\Core\Session::getCsrfToken();
+$canManage           = ($canManage ?? false) && !is_revisor();
+$isSystemAdmin       = $isSystemAdmin ?? (\App\Core\Session::get('role_slug') === 'admin');
+$manageableCenterIds = $manageableCenterIds ?? null;
+$manageableCenters   = $isSystemAdmin
+    ? $serviceCenters
+    : array_values(array_filter(
+        $serviceCenters,
+        static fn(ServiceCenter $sc): bool => is_array($manageableCenterIds) && in_array($sc->id, $manageableCenterIds, true)
+    ));
+$canCreateNew        = $canManage && ($isSystemAdmin || $manageableCenters !== []);
+$canViewMacros       = \App\Core\Session::hasPermission('macro.view') || \App\Core\Session::hasPermission('macro.manage');
+$csrfToken           = \App\Core\Session::getCsrfToken();
 ?>
 <?php
 $hasActiveFilters = !empty($searchQuery) || $selectedCenterId !== null || !empty($selectedCategory);
@@ -37,10 +46,12 @@ $hasActiveFilters = !empty($searchQuery) || $selectedCenterId !== null || !empty
             <span class="badge badge-neutral"><?= _e('admin_templates.canned_responses.index.count_badge', ['count' => count($cannedResponses)]) ?></span>
         </div>
         <div class="page-toolbar-right action-group">
-            <a href="/admin/macros" class="btn btn-outline btn-sm">
-                <?= svg_icon('zap') ?> <?= _e('admin_templates.canned_responses.index.link_macros') ?> <?= svg_icon('arrow-right') ?>
-            </a>
-            <?php if ($canManage): ?>
+            <?php if ($canViewMacros): ?>
+                <a href="/admin/macros" class="btn btn-outline btn-sm">
+                    <?= svg_icon('zap') ?> <?= _e('admin_templates.canned_responses.index.link_macros') ?> <?= svg_icon('arrow-right') ?>
+                </a>
+            <?php endif; ?>
+            <?php if ($canCreateNew): ?>
                 <button type="button" class="btn btn-primary btn-sm" data-modal-open="modal-canned-response">
                     <?= svg_icon('plus') ?> <?= _e('admin_templates.canned_responses.index.btn_new') ?>
                 </button>
@@ -145,29 +156,37 @@ $hasActiveFilters = !empty($searchQuery) || $selectedCenterId !== null || !empty
                                             <?php endif; ?>
                                         </td>
                                         <?php if ($canManage): ?>
+                                            <?php
+                                            $canManageRow = $isSystemAdmin
+                                                || ($cr->serviceCenterId !== null && is_array($manageableCenterIds) && in_array($cr->serviceCenterId, $manageableCenterIds, true));
+                                            ?>
                                             <td class="text-right adm-cr-actions-cell">
-                                                <div class="action-group">
-                                                    <a href="/admin/canned-responses?edit=<?= (int) $cr->id ?>" class="btn btn-outline btn-xs" title="<?= _e('admin_templates.common.edit') ?>">
-                                                        <?= svg_icon('edit') ?> <?= _e('admin_templates.common.edit') ?>
-                                                    </a>
-                                                    <form method="post" action="/admin/canned-responses/<?= (int) $cr->id ?>/toggle" class="inline-form">
-                                                        <input type="hidden" name="_csrf_token" value="<?= e((string) $csrfToken) ?>">
-                                                        <input type="hidden" name="is_active" value="<?= $cr->isActive ? '0' : '1' ?>">
-                                                        <button type="submit" class="btn btn-outline btn-xs" title="<?= $cr->isActive ? _e('admin_templates.common.deactivate') : _e('admin_templates.common.activate') ?>">
-                                                            <?= $cr->isActive ? _e('admin_templates.common.deactivate') : _e('admin_templates.common.activate') ?>
-                                                        </button>
-                                                    </form>
-                                                    <form method="post" action="/admin/canned-responses/<?= (int) $cr->id ?>/delete" class="inline-form"
-                                                          data-confirm="<?= _e('admin_templates.canned_responses.index.delete_confirm') ?>"
-                                                          data-confirm-title="<?= _e('admin_templates.canned_responses.index.delete_confirm_title') ?>"
-                                                          data-confirm-type="danger"
-                                                          data-confirm-btn="<?= _e('admin_templates.common.delete') ?>">
-                                                        <input type="hidden" name="_csrf_token" value="<?= e((string) $csrfToken) ?>">
-                                                        <button type="submit" class="btn btn-outline btn-xs text-danger" title="<?= _e('admin_templates.common.delete') ?>">
-                                                            <?= svg_icon('trash') ?>
-                                                        </button>
-                                                    </form>
-                                                </div>
+                                                <?php if ($canManageRow): ?>
+                                                    <div class="action-group">
+                                                        <a href="/admin/canned-responses?edit=<?= (int) $cr->id ?>" class="btn btn-outline btn-xs" title="<?= _e('admin_templates.common.edit') ?>">
+                                                            <?= svg_icon('edit') ?> <?= _e('admin_templates.common.edit') ?>
+                                                        </a>
+                                                        <form method="post" action="/admin/canned-responses/<?= (int) $cr->id ?>/toggle" class="inline-form">
+                                                            <input type="hidden" name="_csrf_token" value="<?= e((string) $csrfToken) ?>">
+                                                            <input type="hidden" name="is_active" value="<?= $cr->isActive ? '0' : '1' ?>">
+                                                            <button type="submit" class="btn btn-outline btn-xs" title="<?= $cr->isActive ? _e('admin_templates.common.deactivate') : _e('admin_templates.common.activate') ?>">
+                                                                <?= $cr->isActive ? _e('admin_templates.common.deactivate') : _e('admin_templates.common.activate') ?>
+                                                            </button>
+                                                        </form>
+                                                        <form method="post" action="/admin/canned-responses/<?= (int) $cr->id ?>/delete" class="inline-form"
+                                                              data-confirm="<?= _e('admin_templates.canned_responses.index.delete_confirm') ?>"
+                                                              data-confirm-title="<?= _e('admin_templates.canned_responses.index.delete_confirm_title') ?>"
+                                                              data-confirm-type="danger"
+                                                              data-confirm-btn="<?= _e('admin_templates.common.delete') ?>">
+                                                            <input type="hidden" name="_csrf_token" value="<?= e((string) $csrfToken) ?>">
+                                                            <button type="submit" class="btn btn-outline btn-xs text-danger" title="<?= _e('admin_templates.common.delete') ?>">
+                                                                <?= svg_icon('trash') ?>
+                                                            </button>
+                                                        </form>
+                                                    </div>
+                                                <?php else: ?>
+                                                    <span class="text-muted">–</span>
+                                                <?php endif; ?>
                                             </td>
                                         <?php endif; ?>
                                     </tr>
@@ -178,7 +197,7 @@ $hasActiveFilters = !empty($searchQuery) || $selectedCenterId !== null || !empty
         </div>
     </section>
 
-    <?php if ($canManage): ?>
+    <?php if ($canCreateNew): ?>
         <div id="modal-canned-response"
              class="app-modal-overlay"
              data-modal-overlay="true"<?= $editItem !== null ? ' data-modal-auto-open="true" data-modal-close-url="/admin/canned-responses"' : '' ?>
@@ -221,11 +240,11 @@ $hasActiveFilters = !empty($searchQuery) || $selectedCenterId !== null || !empty
 
                     <div class="form-group mb-0">
                         <label for="cr-sc"><?= _e('admin_templates.canned_responses.modal.field_scope') ?></label>
-                        <select id="cr-sc" name="service_center_id" class="form-control" data-searchable="true">
-                            <?php if ($roleSlug === 'admin'): ?>
+                        <select id="cr-sc" name="service_center_id" class="form-control" data-searchable="true"<?= $isSystemAdmin ? '' : ' required' ?>>
+                            <?php if ($isSystemAdmin): ?>
                                 <option value=""><?= _e('admin_templates.canned_responses.modal.scope_global_full') ?></option>
                             <?php endif; ?>
-                            <?php foreach ($serviceCenters as $sc): ?>
+                            <?php foreach ($manageableCenters as $sc): ?>
                                 <option value="<?= (int) $sc->id ?>" <?= ($editItem?->serviceCenterId === $sc->id) ? 'selected' : '' ?>>
                                     <?= e((string) $sc->name) ?> (<?= e((string) $sc->codePrefix) ?>)
                                 </option>

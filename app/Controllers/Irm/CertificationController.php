@@ -39,34 +39,46 @@ final readonly class CertificationController
         }
 
         $roleSlug = (string) Session::get('role_slug', 'requester');
-        $canViewAllCampaigns = in_array($roleSlug, ['admin', 'revisor'], true)
-            || Session::hasPermission('irm.certification.review')
-            || Session::hasPermission('irm.audit.view');
+        $isRevisor = Session::isReadOnlyRevisor();
+        // Nur Audit-/Admin-Rollen sehen fremde Kampagnen; reine Prüfer sehen nur ihre eigenen Kampagnen.
+        $canViewAllCampaigns = $roleSlug === 'admin'
+            || $isRevisor
+            || Session::hasPermission('irm.audit.view')
+            || Session::hasPermission('irm.admin');
+        $canCreateCampaign = !$isRevisor
+            && ($roleSlug === 'admin'
+                || Session::hasPermission('irm.certification.review')
+                || Session::hasPermission('irm.admin'));
 
         if ($canViewAllCampaigns) {
             $campaigns = $this->irmRepository->findAllCampaigns();
         } else {
             $campaigns = $this->irmRepository->findCampaignsForReviewer($currentUserId);
-            if ($campaigns === []) {
+            if ($campaigns === [] && !$canCreateCampaign) {
                 Response::abort($request, 403, Translator::trans('irm.messages.campaign_forbidden'));
                 return;
             }
         }
 
-        $cis = $canViewAllCampaigns ? $this->cmdbRepository->findAll() : [];
-        $users = $canViewAllCampaigns ? $this->userRepository->findAll() : [];
+        $loadCreateOptions = $canViewAllCampaigns || $canCreateCampaign;
+        $cis = $loadCreateOptions ? $this->cmdbRepository->findAll() : [];
+        $users = $loadCreateOptions ? $this->userRepository->findAll() : [];
 
         $snapshots = [];
-        if ($canViewAllCampaigns && $this->targetSystemRepository !== null) {
+        if ($loadCreateOptions && $this->targetSystemRepository !== null) {
             $snapshots = $this->targetSystemRepository->findSnapshots();
         }
 
         View::render('irm/certification_index', [
-            'campaigns' => $campaigns,
-            'cis'       => $cis,
-            'users'     => $users,
-            'snapshots' => $snapshots,
-            'pageTitle' => Translator::trans('irm.page_titles.certification_index'),
+            'campaigns'            => $campaigns,
+            'cis'                  => $cis,
+            'users'                => $users,
+            'snapshots'            => $snapshots,
+            'canReview'            => $canCreateCampaign,
+            'canViewActualImports' => Session::hasPermission('irm.target_systems.import') || Session::hasPermission('irm.audit.view'),
+            'canViewEntitlements'  => Session::hasPermission('irm.ci.manage_entitlements') || Session::hasPermission('irm.audit.view'),
+            'canViewPositions'     => Session::hasPermission('irm.positions.manage') || Session::hasPermission('irm.audit.view') || Session::hasPermission('system.settings'),
+            'pageTitle'            => Translator::trans('irm.page_titles.certification_index'),
         ]);
     }
 
@@ -83,7 +95,9 @@ final readonly class CertificationController
         $items = $this->irmRepository->findCertificationItems($campaignId);
         $currentUserId = (int) Session::get('user_id', 0);
         $roleSlug = (string) Session::get('role_slug', 'requester');
-        $canViewAny = in_array($roleSlug, ['admin', 'revisor'], true)
+        $isRevisor = Session::isReadOnlyRevisor();
+        $canViewAny = $roleSlug === 'admin'
+            || $isRevisor
             || Session::hasPermission('irm.audit.view');
         $reviewerAuth = $this->irmService->resolveCertificationReviewerAuthorization($campaign, $currentUserId);
 
@@ -92,9 +106,9 @@ final readonly class CertificationController
             return;
         }
 
-        $canReviewCampaign = $reviewerAuth['authorized']
-            && $campaign->status === \App\Enums\IrmCampaignStatus::ACTIVE
-            && $roleSlug !== 'revisor';
+        $canReviewCampaign = !$isRevisor
+            && $reviewerAuth['authorized']
+            && $campaign->status === \App\Enums\IrmCampaignStatus::ACTIVE;
 
         View::render('irm/certification_show', [
             'campaign'           => $campaign,

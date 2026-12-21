@@ -37,7 +37,7 @@ final readonly class PasswordResetController
                 header('Retry-After: ' . $limit['retry_after']);
             }
             Session::flash('error', Translator::trans('auth.controller.rate_limited'));
-            Response::redirect('/forgot-password');
+            Response::redirect('/password-reset');
         }
 
         $identifier = (string) $request->input('identifier', '');

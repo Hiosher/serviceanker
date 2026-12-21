@@ -13,7 +13,7 @@ use App\Enums\ChangeRiskLevel;
 $canManage = (
     \App\Core\Session::hasPermission('change.manage')
     || \App\Core\Session::hasPermission('template.manage')
-) && \App\Core\Session::get('role_slug') !== 'revisor';
+) && !is_revisor();
 $csrfToken = \App\Core\Session::getCsrfToken();
 ?>
 <div class="card">

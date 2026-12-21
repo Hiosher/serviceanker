@@ -1721,9 +1721,10 @@ final class IdentityAndRightsManagementIrmTest
 
         // 7. certification_index.php
         $output = $this->renderTemplate($baseViewsDir . 'certification_index.php', [
-            'campaigns' => [],
-            'cis'       => [],
-            'users'     => [],
+            'campaigns'            => [],
+            'cis'                  => [],
+            'users'                => [],
+            'canViewActualImports' => true,
         ]);
         $this->assertTrue(str_contains($output, 'Ist-Berechtigungen (Import)'), 'certification_index renders');
 

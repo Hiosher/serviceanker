@@ -80,16 +80,18 @@ $heroHeadingTag = $isLoggedIn ? 'h2' : 'h1';
                                         <span class="text-mono"><?= _e('portal.status_page.subscribers_count', ['count' => $broadcast->subscriberCount]) ?></span>
                                     <?php endif; ?>
                                 </div>
-                                <form method="post" action="/status/subscribe" class="d-flex gap-2 align-items-center">
-                                    <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
-                                    <input type="hidden" name="broadcast_id" value="<?= e($broadcast->id) ?>">
-                                    <?php if (!$isLoggedIn): ?>
-                                        <input type="email" name="email" class="form-control form-control-sm" placeholder="<?= _e('portal.status_page.email_placeholder') ?>" required>
-                                    <?php endif; ?>
-                                    <button type="submit" class="btn btn-primary btn-sm">
-                                        <?= $isLoggedIn ? _e('portal.status_page.btn_me_too') : _e('portal.status_page.btn_notify') ?>
-                                    </button>
-                                </form>
+                                <?php if (!$isLoggedIn || !is_revisor()): ?>
+                                    <form method="post" action="/status/subscribe" class="action-group">
+                                        <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                                        <input type="hidden" name="broadcast_id" value="<?= e($broadcast->id) ?>">
+                                        <?php if (!$isLoggedIn): ?>
+                                            <input type="email" name="email" class="form-control form-control-sm" placeholder="<?= _e('portal.status_page.email_placeholder') ?>" required>
+                                        <?php endif; ?>
+                                        <button type="submit" class="btn btn-primary btn-sm">
+                                            <?= $isLoggedIn ? _e('portal.status_page.btn_me_too') : _e('portal.status_page.btn_notify') ?>
+                                        </button>
+                                    </form>
+                                <?php endif; ?>
                             </div>
                         </div>
                     </details>

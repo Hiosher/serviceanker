@@ -332,6 +332,17 @@ namespace {
         }
     }
 
+    if (!function_exists('is_revisor')) {
+        /**
+         * Prüft konsistent zu RevisorReadOnlyMiddleware, ob der aktuelle Benutzer eine
+         * schreibgeschützte Revisor-Rolle (Systemrolle oder Custom-Rolle mit base_role=revisor) hat (F-092).
+         */
+        function is_revisor(): bool
+        {
+            return \App\Core\Session::isReadOnlyRevisor();
+        }
+    }
+
     if (!function_exists('is_module_enabled')) {
         /**
          * Prüft, ob ein Systemmodul aktiv ist (Fail-Closed bei unerwarteten Fehlern).

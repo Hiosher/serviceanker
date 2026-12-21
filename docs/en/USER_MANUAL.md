@@ -185,17 +185,21 @@ Under **My Profile → Approval Deputies** (`/profile/deputies`, `ProfileDeputyC
 * **Auditability & Audit Trail:** When a deputy makes a decision, the originally assigned approver remains recorded on the item. The user who actually performed the action is permanently logged in `decided_by_user_id` and transparently displayed in the ticket history and Audit Log with the note *(on behalf of / Deputy)*.
 
 ### 1.4 The Dashboard at a Glance
-After signing in, you land on your personal Dashboard (`/`):
-* **As an End User (Requester):** You see your open tickets, their current processing status, and quick actions to report an incident or order a service.
-* **As a Support Agent / Teamlead:** You see your assigned tickets, unassigned tickets in your groups, approaching SLA deadlines (escalation warnings), and KPI tiles (MTTR, SLA compliance).
+After signing in, you land on the **role-adaptive Dashboard** (`/`), which tailors its cockpit, KPIs, and quick actions to your ITIL role:
+* **As a Requester:** You see Smart Search, direct entry points to report an incident or request a service, and your open tickets and orders.
+* **As an Agent or Teamlead:** You immediately see assigned, unassigned, and SLA-critical tickets, active Major Incidents, and direct queue/reporting shortcuts; the secondary Self-Service section collapses neatly on demand.
+* **As an Approver:** You see a dedicated approval cockpit with direct links into the cross-module **"My Approvals" hub** (`/orders?tab=approvals`) covering Tickets, Changes (CAB), Application Procurement gates, Vulnerability exceptions, and active IRM recertification campaigns.
+* **As an Asset Manager:** You see your CMDB and SAM workspace with open drift counts, contract expiry alerts, and license compliance metrics (including overbooked and expired pools).
+* **As an Auditor (Revisor):** You see the read-only audit cockpit with immediate shortcuts to Audit Logs, Reports, and Data Exports.
+* **As an Administrator (Admin):** You additionally receive a priority **four-eyes focus banner** whenever pending role/permission or module toggle requests await second-eye review.
 
 ### 1.5 Roles & Permissions Concept
 ServiceAnker dynamically adapts navigation menus and visible functions to your role:
 * **Requester:** Can submit and track own requests, comment, and provide feedback.
 * **Agent:** Processes tickets, manages Configuration Items (CIs), and maintains the Knowledge Base.
-* **Teamlead:** Manages team tickets, prioritizes workloads, and handles escalations.
-* **Asset Manager:** Maintains inventory items (CMDB), QR code labels, discovery scanners, and Go-Live transitions.
-* **Approver:** Reviews and approves Service Requests, Changes, and IRM permissions.
+* **Teamlead:** Manages team tickets, prioritizes workloads, handles escalations, and evaluates KPI/SLA and CSAT reports.
+* **Asset Manager:** Maintains inventory items (CMDB including SACM baselines, drifts, topology & external sync), IT contracts & software licenses (SAM including DIN 66399 disposal), CMDB imports/exports, QR code labels, discovery scanners, Go-Live transitions, and personal self-service requests.
+* **Approver:** Reviews and approves Service Requests, Changes (CAB), procurement review gates, vulnerability exceptions, and IRM permissions centrally via **"My Approvals"** (`/orders?tab=approvals`).
 * **Auditor (Revisor):** Full read-only access across all areas and Audit Logs without operational write permissions.
 * **Administrator (Admin):** Configures the entire system (see the [Administrator Manual](ADMIN_MANUAL.md)).
 
@@ -213,18 +217,18 @@ For orientation for both users and developers, the following overview maps each 
 | **Two-Factor Authentication (MFA / TOTP)** | `/profile/mfa` | `ProfileMfaController` | All Users |
 | **Notification Preferences** | `/profile/notifications` | `ProfileNotificationController` | All Users |
 | **Approval Deputies Management** | `/profile/deputies` | `ProfileDeputyController` | All Users |
-| **Main Dashboard** | `/` | `DashboardController` | Requester, Agent, Teamlead |
-| **Orders & Requests (Streamlined View)** | `/orders` | `OrderController` | Requester, Approver, Agent |
+| **Main Dashboard (Role-Adaptive)** | `/` | `DashboardController` | All Users (adaptive per ITIL role) |
+| **Orders & Central Approval Hub** | `/orders`, `/orders?tab=approvals` | `OrderController` | All Users (Self-Service) & Approvers (5-domain hub) |
 | **Vulnerability Management (Cockpit, Triage, Scanners & Reports)** | `/vulnerabilities`, `/vulnerabilities/triage`, `/vulnerabilities/imports`, `/vulnerabilities/shadow-it`, `/vulnerabilities/campaigns`, `/vulnerabilities/exceptions`, `/vulnerabilities/reports` | `VulnerabilityController` | CISO, Agent, Team Lead, Approver, Asset Owners, Auditor |
 | **Tickets (Incidents & Requests)** | `/tickets/*` | `TicketController` | Requester, Agent, Teamlead |
 | **Major Incident Management & War Room** | `/major-incidents/*` | `MajorIncidentController` | Agent, Teamlead, Incident Commander |
 | **Problem Management & RCA** | `/problems/*` | `ProblemController` | Agent, Teamlead, Problem Manager |
 | **Change Management (ECM & CAB)** | `/changes/*` | `ChangeController` | Agent, Teamlead, Approver |
 | **CMDB & Asset Inventory** | `/cmdb/*` | `CmdbController` | Agent, Teamlead, Asset Manager |
-| **Service Configuration Management (SACM)** | `/cmdb/baselines`, `/cmdb/drifts`, `/cmdb/health`, `/cmdb/{id}/topology` | `SacmController` | Agent, Teamlead, Approver, Revisor, Admin |
+| **Service Configuration Management (SACM)** | `/cmdb/baselines`, `/cmdb/drifts`, `/cmdb/health`, `/cmdb/{id}/topology` | `SacmController` | Agent, Teamlead, Asset Manager, Approver, Revisor, Admin |
 | **Identity & Rights Management (IRM)** | `/irm/request`, `/irm/my-access`, `/irm/team-access`, `/irm/entitlements`, `/irm/positions` (fallback when IRM is disabled: `/admin/settings?tab=positions`), `/irm/actual-entitlements`, `/irm/certification`, `/irm/queue` | `AccessRequestController`, `EntitlementController`, `PositionController`, `TargetSystemImportController`, `CertificationController`, `ProvisioningQueueController` | Requester, Approver, Agent, Teamlead, Revisor, Admin |
 | **IT Contract Management** | `/contracts/*` | `ContractController` | Teamlead, Asset Manager, Revisor |
-| **Software License Management (SAM)** | `/licenses/*` | `LicenseController` | Teamlead, License Manager, Revisor |
+| **Software License Management (SAM)** | `/licenses/*` | `LicenseController` | Teamlead, Asset Manager, License Manager, Revisor |
 | **Application Procurement & Software Onboarding** | `/app-procurement/*` | `AppProcurementController` | Requester, Agent, Teamlead, Approver (InfoSec/DPO/Architecture/Purchasing), Revisor, Admin |
 | **Procurement & Process Reporting** | `/app-procurement/reporting` | `ProcurementReportingController` | Teamlead, Revisor, Admin, Process Manager |
 | **Knowledge Base** | `/kb/*` | `KnowledgeBaseController` | All Users |
@@ -233,7 +237,7 @@ For orientation for both users and developers, the following overview maps each 
 | **Public Status Page** | `/status` | `StatusPageController` | All Users / Customers |
 | **Reporting & KPIs** | `/reports` | `ReportController` | Teamlead, Revisor, Admin |
 | **Tamper-Proof Audit Log** | `/audit` | `AuditLogController` | Revisor, Admin |
-| **Data Management (Import/Export)** | `/data/*` | `DataManagementController` | Agent, Teamlead, Admin |
+| **Data Management (Import/Export)** | `/data/*` | `DataManagementController` | Asset Manager, Teamlead, Revisor (Export/History), Admin |
 | **Topbar Quick Links (Pins)** | `/api/quick-links/*` | `UserQuickLinkController` | All Users |
 | **Global Spotlight Search (`Ctrl+K`)** | `/api/search/global` | `GlobalSearchController` | All Users |
 

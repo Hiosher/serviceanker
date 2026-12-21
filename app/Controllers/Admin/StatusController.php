@@ -42,7 +42,7 @@ final readonly class StatusController
         $cis = $this->cmdbService->getAllCis();
 
         $canManage = Session::hasPermission('service_status.manage')
-            && Session::get('role_slug') !== 'revisor';
+            && !Session::isReadOnlyRevisor();
 
         View::render('admin/services/index', [
             'pageTitle'      => Translator::trans('admin.services.page_title'),

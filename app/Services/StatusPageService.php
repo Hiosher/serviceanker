@@ -71,6 +71,17 @@ final readonly class StatusPageService
         $activeBroadcasts = $this->repository->findAllBroadcasts(activeOnly: true);
         $activeBanners = $this->repository->findActivePortalBanners();
 
+        if ($publicOnly) {
+            $activeBroadcasts = array_values(array_filter(
+                $activeBroadcasts,
+                static fn (ServiceIncidentBroadcast $b): bool => $b->isPublic
+            ));
+            $activeBanners = array_values(array_filter(
+                $activeBanners,
+                static fn (ServiceIncidentBroadcast $b): bool => $b->isPublic
+            ));
+        }
+
         $systemHealth = ServiceHealthStatus::OPERATIONAL;
 
         foreach ($services as $service) {

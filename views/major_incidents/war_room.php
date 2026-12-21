@@ -12,14 +12,29 @@ declare(strict_types=1);
  * @var list<\App\Enums\MajorIncidentStatus> $statuses
  */
 
-$isCommander = ((int) \App\Core\Session::get('user_id', 0) === $incident->commanderUserId)
+$currentUserId = (int) \App\Core\Session::get('user_id', 0);
+$isReadOnlyRevisor = is_revisor();
+$isAssignedResponder = false;
+foreach ($responders as $respItem) {
+    if ($respItem->userId === $currentUserId) {
+        $isAssignedResponder = true;
+        break;
+    }
+}
+$isCommander = !$isReadOnlyRevisor && (
+    \App\Core\Session::hasPermission('major_incident.manage')
+    || (string) \App\Core\Session::get('role_slug', '') === 'admin'
+);
+$canContribute = !$isReadOnlyRevisor && (
+    \App\Core\Session::hasPermission('major_incident.contribute')
     || \App\Core\Session::hasPermission('major_incident.manage')
-    || (string) \App\Core\Session::get('role_slug', '') === 'admin';
-$canContribute = \App\Core\Session::hasPermission('major_incident.contribute')
-    || \App\Core\Session::hasPermission('major_incident.manage')
-    || (string) \App\Core\Session::get('role_slug', '') === 'admin';
-$canBroadcast = \App\Core\Session::hasPermission('major_incident.broadcast')
-    || $isCommander;
+    || $isAssignedResponder
+    || (string) \App\Core\Session::get('role_slug', '') === 'admin'
+);
+$canBroadcast = !$isReadOnlyRevisor && (
+    \App\Core\Session::hasPermission('major_incident.broadcast')
+    || $isCommander
+);
 ?>
 <div class="war-room-container" id="war-room-root"
      data-mi-id="<?= e($incident->id) ?>"
@@ -92,7 +107,7 @@ $canBroadcast = \App\Core\Session::hasPermission('major_incident.broadcast')
     <?php endif; ?>
 
     <!-- 2-Spalten War-Room Grid -->
-    <div style="display:grid;grid-template-columns:1fr 380px;gap:1.5rem;align-items:start;">
+    <div class="war-room-grid">
         <!-- Linke Hauptspalte: Live-Timeline & Quick Post -->
         <div class="form-stack">
             <!-- Neuer Eintrag erfassen -->
@@ -115,9 +130,11 @@ $canBroadcast = \App\Core\Session::hasPermission('major_incident.broadcast')
                                             <option value="<?= e($et->value) ?>"><?= e($et->label()) ?></option>
                                         <?php endforeach; ?>
                                     </select>
+                                    <?php if ($isCommander): ?>
                                     <label style="font-size:0.8rem;display:flex;align-items:center;gap:0.3rem;cursor:pointer;">
                                         <input type="checkbox" name="is_pinned" value="1"> <?= _e('problems.major_incidents.war_room.new_entry_pin_label') ?>
                                     </label>
+                                    <?php endif; ?>
                                 </div>
                                 <button type="submit" class="btn btn-primary btn-sm">
                                     <?= svg_icon('plus') ?> <?= _e('problems.major_incidents.war_room.new_entry_btn_submit') ?>
@@ -238,7 +255,11 @@ $canBroadcast = \App\Core\Session::hasPermission('major_incident.broadcast')
                         <span class="badge badge-primary" style="font-size:0.7rem;"><?= _e('problems.major_incidents.war_room.broadcast_badge') ?></span>
                     </div>
                     <div style="padding:1rem;">
-                        <form method="post" action="/major-incidents/<?= e($incident->id) ?>/broadcast">
+                        <form method="post" action="/major-incidents/<?= e($incident->id) ?>/broadcast"
+                              data-confirm="<?= _e('problems.major_incidents.war_room.broadcast_confirm_msg') ?>"
+                              data-confirm-title="<?= _e('problems.major_incidents.war_room.broadcast_title') ?>"
+                              data-confirm-type="warning"
+                              data-confirm-btn="<?= _e('problems.major_incidents.war_room.btn_broadcast_submit') ?>">
                             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                             <div class="form-group mb-sm">
                                 <label style="font-size:0.78rem;font-weight:600;"><?= _e('problems.major_incidents.war_room.broadcast_message_label') ?></label>

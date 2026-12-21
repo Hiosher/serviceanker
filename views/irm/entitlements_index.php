@@ -8,17 +8,27 @@ declare(strict_types=1);
  * @var list<\App\Enums\IrmRiskLevel> $riskLevels
  * @var list<\App\Enums\IrmProvisioningType> $provTypes
  */
-$canManage = \App\Core\Session::hasPermission('irm.entitlements.manage')
-    || \App\Core\Session::hasPermission('irm.ci.manage_entitlements')
-    || \App\Core\Session::hasPermission('irm.admin');
+$canManage = !is_revisor() && (
+    \App\Core\Session::hasPermission('irm.entitlements.manage')
+    || \App\Core\Session::hasPermission('irm.admin')
+);
+$canViewPositions = \App\Core\Session::hasPermission('irm.positions.manage')
+    || \App\Core\Session::hasPermission('irm.audit.view')
+    || \App\Core\Session::hasPermission('system.settings');
+$canViewQueue = \App\Core\Session::hasPermission('irm.fulfillment.process')
+    || \App\Core\Session::hasPermission('irm.audit.view');
 ?>
 <div class="page-toolbar">
     <div class="page-toolbar-left">
         <span class="badge badge-neutral"><?= _e('irm.entitlements.count_badge', ['count' => count($entitlements)]) ?></span>
     </div>
     <div class="page-toolbar-right action-group">
-        <a href="/irm/positions" class="btn btn-sm btn-outline"><?= _e('irm.common.btn_positions') ?></a>
-        <a href="/irm/queue" class="btn btn-sm btn-outline"><?= _e('irm.common.btn_queue') ?></a>
+        <?php if ($canViewPositions): ?>
+            <a href="/irm/positions" class="btn btn-sm btn-outline"><?= _e('irm.common.btn_positions') ?></a>
+        <?php endif; ?>
+        <?php if ($canViewQueue): ?>
+            <a href="/irm/queue" class="btn btn-sm btn-outline"><?= _e('irm.common.btn_queue') ?></a>
+        <?php endif; ?>
     </div>
 </div>
 

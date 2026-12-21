@@ -15,7 +15,9 @@ $edgesJson = json_encode($graph['edges'] ?? [], JSON_HEX_TAG | JSON_HEX_APOS | J
             <span class="badge badge-neutral text-mono"><?= e($ci->ciNumber) ?></span>
             <div class="action-group">
                 <a href="/cmdb/<?= (int) $ci->id ?>" class="btn btn-outline btn-sm"><?= svg_icon('arrow-left') ?> <?= _e('cmdb.topology.btn_back_ci') ?></a>
-                <a href="/cmdb/drifts?ci_id=<?= (int) $ci->id ?>" class="btn btn-outline btn-sm"><?= _e('cmdb.common.btn_drifts') ?></a>
+                <?php if (\App\Core\Session::hasPermission('cmdb.drift_view') || \App\Core\Session::hasPermission('cmdb.drift_manage')): ?>
+                    <a href="/cmdb/drifts?ci_id=<?= (int) $ci->id ?>" class="btn btn-outline btn-sm"><?= _e('cmdb.common.btn_drifts') ?></a>
+                <?php endif; ?>
                 <button type="button" class="btn btn-primary btn-sm" data-topology-zoom="reset"><?= _e('cmdb.topology.btn_center_view') ?></button>
             </div>
         </div>

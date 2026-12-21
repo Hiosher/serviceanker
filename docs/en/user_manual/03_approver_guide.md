@@ -51,8 +51,8 @@ As a line manager or cost center owner, requests are routed to you whenever an e
   * Requester's business justification
   * A secure direct link to the record in the portal.
 
-### 2.2 Decision in the Web Portal (including Ad-hoc Approvals & Multi-Eye Quorum)
-1. Open the ticket (`/tickets/{id}`) directly via the email deep link, the *"Open Collaborations & Approvals"* dashboard card, the **"Pending Approvals"** filter on `/tickets`, or the orders overview (`/orders`).
+### 2.2 Decision in the Web Portal (including Central Approval Hub, Ad-hoc Approvals & Multi-Eye Quorum)
+1. Use the permanent **"My Approvals"** menu item (`/orders?tab=approvals`) under *Overview* or your Approver Dashboard (`/`) to access all pending approvals bundled across modules in a single view (Tickets & Service Requests, Changes/CAB, Application Procurement review gates, four-eyes Vulnerability exceptions, and active IRM recertification campaigns—including your active deputy delegations). Alternatively, open individual tickets directly via the email deep link or the **"Pending Approvals"** filter on `/tickets`.
 2. At the top of the ticket, the **personal focus banner** directs you straight to your pending decision; the approval section displays both workflow approvals and **ad-hoc approvals** (including live quorum progress `X / Y votes` and the vote log).
 3. Review the ticket history including internal notes and attachments. Under the four-eyes principle, you cannot vote on tickets you submitted yourself or approvals you requested yourself.
 4. Click **"Approve"**. For single approvals, or once the required multi-eye quorum is reached, the status transitions to *Approved*, allowing the support team to proceed and close the ticket.

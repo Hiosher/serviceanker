@@ -6,15 +6,21 @@ declare(strict_types=1);
  * @var string|null $selectedStatus
  * @var list<\App\Enums\IrmQueueStatus> $statuses
  */
-$canManage = \App\Core\Session::hasPermission('irm.admin')
-    || \App\Core\Session::hasPermission('irm.fulfillment.process');
+$canManage = !is_revisor() && (
+    \App\Core\Session::hasPermission('irm.admin')
+    || \App\Core\Session::hasPermission('irm.fulfillment.process')
+);
+$canViewEntitlements = \App\Core\Session::hasPermission('irm.ci.manage_entitlements')
+    || \App\Core\Session::hasPermission('irm.audit.view');
 ?>
 <div class="page-toolbar">
     <div class="page-toolbar-left">
         <span class="badge badge-neutral"><?= _e('irm.queue.count_badge', ['count' => count($items)]) ?></span>
     </div>
     <div class="page-toolbar-right action-group">
-        <a href="/irm/entitlements" class="btn btn-sm btn-outline"><?= _e('irm.common.btn_entitlements') ?></a>
+        <?php if ($canViewEntitlements): ?>
+            <a href="/irm/entitlements" class="btn btn-sm btn-outline"><?= _e('irm.common.btn_entitlements') ?></a>
+        <?php endif; ?>
         <?php if ($canManage): ?>
             <form method="POST" action="/irm/queue/run-batch" class="inline-form">
                 <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">

@@ -51,8 +51,8 @@ Als Vorgesetzter oder Kostenstellenverantwortlicher werden dir Anträge vorgeleg
   * Begründung des Antragstellers
   * Einen sicheren Direktlink zum Vorgang im Portal.
 
-### 2.2 Entscheidung im Web-Portal (inkl. Ad-hoc-Genehmigungen & Mehr-Augen-Quorum)
-1. Öffne das Ticket (`/tickets/{id}`) direkt über den E-Mail-Link, die Startseiten-Kachel *„Offene Zuarbeiten & Genehmigungen“*, den Filter **„Offene Genehmigungen“** unter `/tickets` oder die Auftragsübersicht (`/orders`).
+### 2.2 Entscheidung im Web-Portal (inkl. Zentralem Genehmigungs-Hub, Ad-hoc-Genehmigungen & Mehr-Augen-Quorum)
+1. Über den dauerhaften Menüpunkt **„Meine Genehmigungen“** (`/orders?tab=approvals`) im Bereich *Übersicht* sowie über dein Genehmiger-Dashboard (`/`) findest du sämtliche persönlichen Freigaben modulübergreifend gebündelt an einem Ort (Tickets & Serviceanfragen, Changes/CAB, Prüf-Gates der Anwendungsbeschaffung, Vier-Augen-Schwachstellenausnahmen sowie aktive IRM-Rezertifizierungskampagnen – jeweils inklusive deiner aktiven Stellvertretungen). Alternativ kannst du einzelne Tickets direkt über den E-Mail-Link oder den Filter **„Offene Genehmigungen“** unter `/tickets` öffnen.
 2. Oben im Ticket weist dich das **persönliche Aktions-Banner** direkt auf deine offene Entscheidung hin; im Genehmigungsbereich siehst du neben Vorlagen-Schritten auch **Ad-hoc-Genehmigungen** (inkl. aktuellem Quorum-Fortschritt `X / Y Stimmen` und Einzelstimmenprotokoll).
 3. Prüfe den Ticketverlauf inkl. interner Notizen und Anhänge. Aus Gründen des Vier-Augen-Prinzips kannst du nicht über eigene Tickets oder selbst angeforderte Genehmigungen abstimmen.
 4. Klicke auf **„Freigeben (Approve)“**. Bei Einzelgenehmigungen oder sobald das geforderte Mehr-Augen-Quorum erreicht ist, wechselt der Status auf *Genehmigt*, und das Support-Team kann den Vorgang fortführen und abschließen.

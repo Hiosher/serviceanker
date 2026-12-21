@@ -11,14 +11,22 @@ use App\Models\CmdbSyncConflict;
  */
 
 $csrfToken = Session::getCsrfToken();
+$canBackToExternal = Session::hasPermission('cmdb.external.manage') || Session::hasPermission('cmdb.external.sync');
+$canResolveConflicts = !is_revisor() && Session::hasPermission('cmdb.external.resolve_conflicts');
 ?>
 
 <div class="card">
     <div class="card-header flex-between">
         <span class="badge badge-neutral"><?= _e('cmdb.external.conflicts.count_badge', ['count' => count($conflicts)]) ?></span>
-        <a href="/admin/cmdb/external" class="btn btn-secondary btn-sm">
-            <?= svg_icon('arrow-left') ?> <?= _e('cmdb.external.conflicts.btn_back') ?>
-        </a>
+        <?php if ($canBackToExternal): ?>
+            <a href="/admin/cmdb/external" class="btn btn-secondary btn-sm">
+                <?= svg_icon('arrow-left') ?> <?= _e('cmdb.external.conflicts.btn_back') ?>
+            </a>
+        <?php elseif (Session::hasPermission('cmdb.view')): ?>
+            <a href="/cmdb" class="btn btn-secondary btn-sm">
+                <?= svg_icon('arrow-left') ?> <?= _e('cmdb.external.conflicts.btn_back') ?>
+            </a>
+        <?php endif; ?>
     </div>
 
     <div class="card-body">
@@ -65,6 +73,7 @@ $csrfToken = Session::getCsrfToken();
                             </div>
                         </div>
 
+                        <?php if ($canResolveConflicts): ?>
                         <form method="post" action="/admin/cmdb/external/conflicts/<?= (int) $cf->id ?>/resolve" class="adm-cmdb-resolve-bar">
                             <input type="hidden" name="csrf_token" value="<?= e($csrfToken) ?>">
 
@@ -92,6 +101,7 @@ $csrfToken = Session::getCsrfToken();
                                 <button type="submit" class="btn <?= $idx === 0 ? 'btn-primary' : 'btn-secondary' ?> btn-sm"><?= _e('cmdb.external.conflicts.btn_resolve') ?></button>
                             </div>
                         </form>
+                        <?php endif; ?>
                     </div>
                 <?php endforeach; ?>
             </div>

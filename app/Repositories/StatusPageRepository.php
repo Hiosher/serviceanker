@@ -160,6 +160,7 @@ class StatusPageRepository
         $stmt = $this->pdo->prepare("
             SELECT sib.*,
                    ms.name AS service_name,
+                   COALESCE(ms.is_visible_public, 1) AS service_is_public,
                    CONCAT(u.first_name, ' ', u.last_name) AS created_by_name,
                    (SELECT COUNT(*) FROM service_broadcast_subscribers sbs WHERE sbs.broadcast_id = sib.id) AS subscriber_count,
                    (SELECT COUNT(*) FROM service_broadcast_tickets sbt WHERE sbt.broadcast_id = sib.id) AS linked_ticket_count
@@ -183,6 +184,7 @@ class StatusPageRepository
         $sql = "
             SELECT sib.*,
                    ms.name AS service_name,
+                   COALESCE(ms.is_visible_public, 1) AS service_is_public,
                    CONCAT(u.first_name, ' ', u.last_name) AS created_by_name,
                    (SELECT COUNT(*) FROM service_broadcast_subscribers sbs WHERE sbs.broadcast_id = sib.id) AS subscriber_count,
                    (SELECT COUNT(*) FROM service_broadcast_tickets sbt WHERE sbt.broadcast_id = sib.id) AS linked_ticket_count
@@ -211,6 +213,7 @@ class StatusPageRepository
         $stmt = $this->pdo->query("
             SELECT sib.*,
                    ms.name AS service_name,
+                   COALESCE(ms.is_visible_public, 1) AS service_is_public,
                    CONCAT(u.first_name, ' ', u.last_name) AS created_by_name,
                    (SELECT COUNT(*) FROM service_broadcast_subscribers sbs WHERE sbs.broadcast_id = sib.id) AS subscriber_count,
                    (SELECT COUNT(*) FROM service_broadcast_tickets sbt WHERE sbt.broadcast_id = sib.id) AS linked_ticket_count
@@ -234,6 +237,7 @@ class StatusPageRepository
         $stmt = $this->pdo->query("
             SELECT sib.*,
                    ms.name AS service_name,
+                   COALESCE(ms.is_visible_public, 1) AS service_is_public,
                    CONCAT(u.first_name, ' ', u.last_name) AS created_by_name,
                    (SELECT COUNT(*) FROM service_broadcast_subscribers sbs WHERE sbs.broadcast_id = sib.id) AS subscriber_count,
                    (SELECT COUNT(*) FROM service_broadcast_tickets sbt WHERE sbt.broadcast_id = sib.id) AS linked_ticket_count
@@ -257,6 +261,7 @@ class StatusPageRepository
         $stmt = $this->pdo->prepare("
             SELECT sib.*,
                    ms.name AS service_name,
+                   COALESCE(ms.is_visible_public, 1) AS service_is_public,
                    CONCAT(u.first_name, ' ', u.last_name) AS created_by_name,
                    (SELECT COUNT(*) FROM service_broadcast_subscribers sbs WHERE sbs.broadcast_id = sib.id) AS subscriber_count,
                    (SELECT COUNT(*) FROM service_broadcast_tickets sbt WHERE sbt.broadcast_id = sib.id) AS linked_ticket_count
@@ -512,6 +517,7 @@ class StatusPageRepository
         $stmt = $this->pdo->prepare("
             SELECT sib.*,
                    ms.name AS service_name,
+                   COALESCE(ms.is_visible_public, 1) AS service_is_public,
                    CONCAT(u.first_name, ' ', u.last_name) AS created_by_name,
                    (SELECT COUNT(*) FROM service_broadcast_subscribers sbs WHERE sbs.broadcast_id = sib.id) AS subscriber_count,
                    (SELECT COUNT(*) FROM service_broadcast_tickets sbt WHERE sbt.broadcast_id = sib.id) AS linked_ticket_count
@@ -620,6 +626,7 @@ class StatusPageRepository
             createdByName:      $r['created_by_name'] ?? null,
             subscriberCount:    (int) ($r['subscriber_count'] ?? 0),
             linkedTicketCount:  (int) ($r['linked_ticket_count'] ?? 0),
+            isPublic:           array_key_exists('service_is_public', $r) ? (bool) $r['service_is_public'] : true,
         );
     }
 }

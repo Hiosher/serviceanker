@@ -22,29 +22,36 @@ declare(strict_types=1);
 use App\Core\Session;
 
 $csrfToken = Session::getCsrfToken();
+$canManageLlm = !is_revisor() && (Session::hasPermission('llm_config.manage') || Session::hasPermission('system.settings'));
+$canViewSettings = Session::hasPermission('system.settings');
+$disabledAttr = $canManageLlm ? '' : ' disabled';
 ?>
 <div id="llm-admin-root" data-admin-integrations="true">
-    <div class="page-toolbar">
-        <div class="page-toolbar-left">
-            <a href="/admin/settings" class="btn btn-outline btn-sm">
-                <?= svg_icon('arrow-left') ?> <?= _e('admin_settings.common.system_settings') ?>
-            </a>
+    <?php if ($canViewSettings): ?>
+        <div class="page-toolbar">
+            <div class="page-toolbar-left">
+                <a href="/admin/settings" class="btn btn-outline btn-sm">
+                    <?= svg_icon('arrow-left') ?> <?= _e('admin_settings.common.system_settings') ?>
+                </a>
+            </div>
+            <div class="page-toolbar-right action-group">
+                <a href="/admin/modules" class="btn btn-outline btn-sm">
+                    <?= svg_icon('sliders') ?> <?= _e('admin_settings.llm.module_management_btn') ?>
+                </a>
+            </div>
         </div>
-        <div class="page-toolbar-right action-group">
-            <a href="/admin/modules" class="btn btn-outline btn-sm">
-                <?= svg_icon('sliders') ?> <?= _e('admin_settings.llm.module_management_btn') ?>
-            </a>
-        </div>
-    </div>
+    <?php endif; ?>
 
     <?php if (!$isAiModuleEnabled): ?>
         <div class="alert alert-warning mb-lg adm-llm-module-alert">
             <?= svg_icon('warning', ['class' => 'adm-llm-alert-icon']) ?>
             <div>
                 <strong><?= _e('admin_settings.llm.module_disabled_prefix') ?></strong> <?= _e('admin_settings.llm.module_disabled_before') ?> <em><?= _e('admin_settings.llm.module_disabled_name') ?></em> (<code class="text-mono">SystemModule::AI_ASSISTANT</code>) <?= _e('admin_settings.llm.module_disabled_after') ?>
-                <a href="/admin/modules" class="adm-llm-alert-link">
-                    <?= _e('admin_settings.llm.module_disabled_link') ?> <?= svg_icon('arrow-right') ?>
-                </a>
+                <?php if ($canViewSettings): ?>
+                    <a href="/admin/modules" class="adm-llm-alert-link">
+                        <?= _e('admin_settings.llm.module_disabled_link') ?> <?= svg_icon('arrow-right') ?>
+                    </a>
+                <?php endif; ?>
             </div>
         </div>
     <?php endif; ?>
@@ -92,7 +99,7 @@ $csrfToken = Session::getCsrfToken();
 
                     <div class="adm-int-toggle-box">
                         <label class="radio-inline-label fw-bold">
-                            <input type="checkbox" name="is_enabled" value="1" <?= $config->isEnabled ? 'checked' : '' ?>>
+                            <input type="checkbox" name="is_enabled" value="1" <?= $config->isEnabled ? 'checked' : '' ?><?= $disabledAttr ?>>
                             <span><?= _e('admin_settings.llm.enable_ai_label') ?></span>
                         </label>
                     </div>
@@ -100,7 +107,7 @@ $csrfToken = Session::getCsrfToken();
                     <div class="grid-two-col">
                         <div class="form-group mb-0">
                             <label for="provider"><?= _e('admin_settings.llm.provider_label') ?></label>
-                            <select id="provider" name="provider" class="form-control" required>
+                            <select id="provider" name="provider" class="form-control" required<?= $disabledAttr ?>>
                                 <?php foreach ($providers as $p): ?>
                                     <option value="<?= e($p->value) ?>" <?= $config->provider === $p ? 'selected' : '' ?>>
                                         <?= e($p->label()) ?>
@@ -113,7 +120,7 @@ $csrfToken = Session::getCsrfToken();
                             <label for="api_url"><?= _e('admin_settings.llm.api_url_label') ?></label>
                             <input type="url" id="api_url" name="api_url" class="form-control text-mono" required
                                    value="<?= e($config->apiUrl) ?>"
-                                   placeholder="http://localhost:11434">
+                                   placeholder="http://localhost:11434"<?= $disabledAttr ?>>
                         </div>
                     </div>
 
@@ -122,14 +129,14 @@ $csrfToken = Session::getCsrfToken();
                             <label for="model_name"><?= _e('admin_settings.llm.default_model_label') ?></label>
                             <input type="text" id="model_name" name="model_name" class="form-control" list="models-datalist" required
                                    value="<?= e($config->modelName) ?>"
-                                   placeholder="<?= _e('admin_settings.llm.default_model_placeholder') ?>">
+                                   placeholder="<?= _e('admin_settings.llm.default_model_placeholder') ?>"<?= $disabledAttr ?>>
                         </div>
 
                         <div class="form-group mb-0">
                             <label for="api_key"><?= _e('admin_settings.llm.api_key_label') ?></label>
                             <input type="password" id="api_key" name="api_key" class="form-control" autocomplete="new-password"
                                    value=""
-                                   placeholder="<?= !empty($config->apiKey) ? _e('admin_settings.llm.api_key_stored') : _e('admin_settings.llm.api_key_placeholder') ?>">
+                                   placeholder="<?= !empty($config->apiKey) ? _e('admin_settings.llm.api_key_stored') : _e('admin_settings.llm.api_key_placeholder') ?>"<?= $disabledAttr ?>>
                         </div>
                     </div>
 
@@ -137,14 +144,14 @@ $csrfToken = Session::getCsrfToken();
                         <div class="form-group mb-0">
                             <label for="timeout_seconds"><?= _e('admin_settings.llm.timeout_label') ?></label>
                             <input type="number" id="timeout_seconds" name="timeout_seconds" class="form-control" min="1" max="30" required
-                                   value="<?= (int) $config->timeoutSeconds ?>">
+                                   value="<?= (int) $config->timeoutSeconds ?>"<?= $disabledAttr ?>>
                             <small class="form-hint text-muted"><?= _e('admin_settings.llm.timeout_hint') ?></small>
                         </div>
 
                         <div class="form-group mb-0">
                             <label for="temperature"><?= _e('admin_settings.llm.temperature_label') ?></label>
                             <input type="number" id="temperature" name="temperature" class="form-control" min="0.0" max="1.0" step="0.05" required
-                                   value="<?= e(number_format($config->temperature, 2, '.', '')) ?>">
+                                   value="<?= e(number_format($config->temperature, 2, '.', '')) ?>"<?= $disabledAttr ?>>
                             <small class="form-hint text-muted"><?= _e('admin_settings.llm.temperature_hint') ?></small>
                         </div>
                     </div>
@@ -152,12 +159,14 @@ $csrfToken = Session::getCsrfToken();
                     <div class="form-group mb-0">
                         <label for="system_prompt"><?= _e('admin_settings.llm.system_prompt_label') ?></label>
                         <textarea id="system_prompt" name="system_prompt" class="form-control text-mono" rows="2"
-                                  placeholder="<?= _e('admin_settings.llm.system_prompt_placeholder') ?>"><?= e($config->systemPrompt ?? '') ?></textarea>
+                                  placeholder="<?= _e('admin_settings.llm.system_prompt_placeholder') ?>"<?= $disabledAttr ?>><?= e($config->systemPrompt ?? '') ?></textarea>
                     </div>
 
-                    <div class="form-actions-end">
-                        <button type="submit" class="btn btn-primary"><?= _e('admin_settings.llm.save_global_btn') ?></button>
-                    </div>
+                    <?php if ($canManageLlm): ?>
+                        <div class="form-actions-end">
+                            <button type="submit" class="btn btn-primary"><?= _e('admin_settings.llm.save_global_btn') ?></button>
+                        </div>
+                    <?php endif; ?>
                 </form>
             </div>
         </div>
@@ -193,28 +202,36 @@ $csrfToken = Session::getCsrfToken();
                     </div>
                 </div>
 
-                <div class="adm-llm-test-actions mb-lg">
-                    <button type="button" class="btn btn-secondary adm-llm-test-btn-grow" id="btn-test-connection">
-                        <span id="btn-test-spinner" class="d-none"><?= svg_icon('spinner', ['class' => 'icon-spin']) ?></span>
-                        <span id="btn-test-label"><?= _e('admin_settings.llm.test_conn_btn') ?></span>
-                    </button>
-                    <button type="button" class="btn btn-outline" id="btn-fetch-models">
-                        <?= svg_icon('refresh') ?>
-                        <span id="btn-fetch-models-label"><?= _e('admin_settings.llm.fetch_models_btn') ?></span>
-                    </button>
-                </div>
+                <?php if ($canManageLlm): ?>
+                    <div class="adm-llm-test-actions mb-lg">
+                        <button type="button" class="btn btn-secondary adm-llm-test-btn-grow" id="btn-test-connection">
+                            <span id="btn-test-spinner" class="d-none"><?= svg_icon('spinner', ['class' => 'icon-spin']) ?></span>
+                            <span id="btn-test-label"><?= _e('admin_settings.llm.test_conn_btn') ?></span>
+                        </button>
+                        <button type="button" class="btn btn-outline" id="btn-fetch-models">
+                            <?= svg_icon('refresh') ?>
+                            <span id="btn-fetch-models-label"><?= _e('admin_settings.llm.fetch_models_btn') ?></span>
+                        </button>
+                    </div>
+                <?php endif; ?>
 
                 <div id="models-list-card" class="adm-llm-models-box">
                     <div class="adm-llm-models-title text-muted"><?= _e('admin_settings.llm.installed_models_title') ?></div>
                     <div id="models-badges-container" class="adm-int-badge-wrap">
                         <?php if (!empty($installedModels)): ?>
                             <?php foreach ($installedModels as $im): ?>
-                                <button type="button"
-                                        class="badge badge-neutral adm-llm-model-chip"
-                                        data-select-model="<?= e($im->name) ?>"
-                                        title="<?= _e('admin_settings.llm.select_model_title') ?>">
-                                    <?= e($im->name) ?><?= $im->size ? ' (' . e($im->size) . ')' : '' ?>
-                                </button>
+                                <?php if ($canManageLlm): ?>
+                                    <button type="button"
+                                            class="badge badge-neutral adm-llm-model-chip"
+                                            data-select-model="<?= e($im->name) ?>"
+                                            title="<?= _e('admin_settings.llm.select_model_title') ?>">
+                                        <?= e($im->name) ?><?= $im->size ? ' (' . e($im->size) . ')' : '' ?>
+                                    </button>
+                                <?php else: ?>
+                                    <span class="badge badge-neutral">
+                                        <?= e($im->name) ?><?= $im->size ? ' (' . e($im->size) . ')' : '' ?>
+                                    </span>
+                                <?php endif; ?>
                             <?php endforeach; ?>
                         <?php else: ?>
                             <span class="text-muted adm-int-subtext"><?= _e('admin_settings.llm.fetch_models_hint') ?></span>
@@ -267,7 +284,7 @@ $csrfToken = Session::getCsrfToken();
 
                         <div>
                             <label class="radio-inline-label fw-bold">
-                                <input type="checkbox" name="is_enabled" value="1" <?= $isEnabled ? 'checked' : '' ?>>
+                                <input type="checkbox" name="is_enabled" value="1" <?= $isEnabled ? 'checked' : '' ?><?= $disabledAttr ?>>
                                 <span><?= _e('admin_settings.llm.enable_task_label') ?></span>
                             </label>
                         </div>
@@ -276,7 +293,7 @@ $csrfToken = Session::getCsrfToken();
                             <div class="form-group mb-0">
                                 <label for="model_<?= e($task->value) ?>"><?= _e('admin_settings.llm.task_model_label') ?></label>
                                 <input type="text" id="model_<?= e($task->value) ?>" name="model_name" class="form-control" list="models-datalist" required
-                                       value="<?= e($modelName) ?>" placeholder="<?= e($task->defaultModel()) ?>">
+                                       value="<?= e($modelName) ?>" placeholder="<?= e($task->defaultModel()) ?>"<?= $disabledAttr ?>>
                                 <small class="form-hint text-muted"><?= _e('admin_settings.llm.task_default_prefix') ?> <code class="text-mono"><?= e($task->defaultModel()) ?></code></small>
                             </div>
 
@@ -284,83 +301,91 @@ $csrfToken = Session::getCsrfToken();
                                 <label for="temp_<?= e($task->value) ?>"><?= _e('admin_settings.llm.task_temperature_label') ?> <span id="temp_val_<?= e($task->value) ?>" class="fw-bold text-mono"><?= e(format_number($temperature, 2)) ?></span></label>
                                 <input type="range" id="temp_<?= e($task->value) ?>" name="temperature" class="form-control adm-llm-range-input" min="0.0" max="1.0" step="0.05"
                                        value="<?= e((string) $temperature) ?>"
-                                       data-range-output="temp_val_<?= e($task->value) ?>">
+                                       data-range-output="temp_val_<?= e($task->value) ?>"<?= $disabledAttr ?>>
                                 <small class="form-hint text-muted"><?= _e('admin_settings.llm.task_temperature_hint') ?></small>
                             </div>
 
                             <div class="form-group mb-0">
                                 <label for="tokens_<?= e($task->value) ?>"><?= _e('admin_settings.llm.task_max_tokens_label') ?></label>
                                 <input type="number" id="tokens_<?= e($task->value) ?>" name="max_tokens" class="form-control" min="20" max="4096" required
-                                       value="<?= (int) $maxTokens ?>">
+                                       value="<?= (int) $maxTokens ?>"<?= $disabledAttr ?>>
                             </div>
 
                             <div class="form-group mb-0">
                                 <label for="timeout_<?= e($task->value) ?>"><?= _e('admin_settings.llm.task_timeout_label') ?></label>
                                 <input type="number" id="timeout_<?= e($task->value) ?>" name="timeout_seconds" class="form-control" min="1" max="30" required
-                                       value="<?= (int) $timeout ?>">
+                                       value="<?= (int) $timeout ?>"<?= $disabledAttr ?>>
                             </div>
                         </div>
 
                         <div class="form-group mb-0">
                             <div class="flex-between adm-llm-prompt-head">
                                 <label for="prompt_<?= e($task->value) ?>"><?= _e('admin_settings.llm.task_prompt_label') ?></label>
-                                <span class="text-muted adm-int-subtext"><?= _e('admin_settings.llm.task_insert_vars_hint') ?></span>
+                                <?php if ($canManageLlm): ?>
+                                    <span class="text-muted adm-int-subtext"><?= _e('admin_settings.llm.task_insert_vars_hint') ?></span>
+                                <?php endif; ?>
                             </div>
 
-                            <div class="adm-llm-var-bar">
-                                <?php foreach ($task->supportedVariables() as $var): ?>
-                                    <button type="button"
-                                            class="badge badge-primary adm-llm-var-chip"
-                                            data-insert-var="<?= e($var) ?>"
-                                            data-target-textarea="prompt_<?= e($task->value) ?>">
-                                        <?= e($var) ?>
+                            <?php if ($canManageLlm): ?>
+                                <div class="adm-llm-var-bar">
+                                    <?php foreach ($task->supportedVariables() as $var): ?>
+                                        <button type="button"
+                                                class="badge badge-primary adm-llm-var-chip"
+                                                data-insert-var="<?= e($var) ?>"
+                                                data-target-textarea="prompt_<?= e($task->value) ?>">
+                                            <?= e($var) ?>
+                                        </button>
+                                    <?php endforeach; ?>
+                                </div>
+                            <?php endif; ?>
+
+                            <textarea id="prompt_<?= e($task->value) ?>" name="system_prompt" class="form-control text-mono" rows="4" required<?= $disabledAttr ?>><?= e($systemPrompt) ?></textarea>
+                        </div>
+
+                        <?php if ($canManageLlm): ?>
+                            <div class="flex-between adm-llm-task-actions">
+                                <div class="action-group">
+                                    <button type="submit" class="btn btn-secondary btn-sm">
+                                        <?= svg_icon('save') ?> <?= _e('admin_settings.llm.save_profile_btn') ?>
                                     </button>
-                                <?php endforeach; ?>
-                            </div>
-
-                            <textarea id="prompt_<?= e($task->value) ?>" name="system_prompt" class="form-control text-mono" rows="4" required><?= e($systemPrompt) ?></textarea>
-                        </div>
-
-                        <div class="flex-between adm-llm-task-actions">
-                            <div class="action-group">
-                                <button type="submit" class="btn btn-secondary btn-sm">
-                                    <?= svg_icon('save') ?> <?= _e('admin_settings.llm.save_profile_btn') ?>
+                                    <button type="button" class="btn btn-outline btn-sm" data-toggle-test-runner="test-runner-<?= e($task->value) ?>">
+                                        <?= svg_icon('zap') ?> <?= _e('admin_settings.llm.simulate_test_btn') ?>
+                                    </button>
+                                </div>
+                                <button type="button" class="btn btn-outline btn-sm text-danger" data-reset-task="<?= e($task->value) ?>">
+                                    <?= svg_icon('rotate-ccw') ?> <?= _e('admin_settings.llm.reset_prompt_btn') ?>
                                 </button>
+                            </div>
+                        <?php endif; ?>
+                    </form>
+
+                    <?php if ($canManageLlm): ?>
+                        <form id="form-reset-<?= e($task->value) ?>" method="post" action="/admin/llm/task/reset-prompt" class="d-none">
+                            <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
+                            <input type="hidden" name="task_key" value="<?= e($task->value) ?>">
+                        </form>
+
+                        <div id="test-runner-<?= e($task->value) ?>" class="adm-llm-test-runner d-none">
+                            <div class="flex-between">
+                                <strong><?= _e('admin_settings.llm.test_runner_heading', ['task' => $task->label()]) ?></strong>
                                 <button type="button" class="btn btn-outline btn-sm" data-toggle-test-runner="test-runner-<?= e($task->value) ?>">
-                                    <?= svg_icon('zap') ?> <?= _e('admin_settings.llm.simulate_test_btn') ?>
+                                    <?= svg_icon('x') ?> <?= _e('admin_settings.common.close') ?>
                                 </button>
                             </div>
-                            <button type="button" class="btn btn-outline btn-sm text-danger" data-reset-task="<?= e($task->value) ?>">
-                                <?= svg_icon('rotate-ccw') ?> <?= _e('admin_settings.llm.reset_prompt_btn') ?>
-                            </button>
-                        </div>
-                    </form>
+                            <div class="form-group mb-0">
+                                <label for="sample_input_<?= e($task->value) ?>"><?= _e('admin_settings.llm.sample_input_label') ?></label>
+                                <input type="text" id="sample_input_<?= e($task->value) ?>" class="form-control"
+                                       value="<?= _e('admin_settings.llm.sample_input_default') ?>">
+                            </div>
+                            <div>
+                                <button type="button" class="btn btn-secondary btn-sm" id="btn-run-test-<?= e($task->value) ?>" data-run-task-test="<?= e($task->value) ?>">
+                                    <?= svg_icon('play') ?> <?= _e('admin_settings.llm.run_test_btn') ?>
+                                </button>
+                            </div>
 
-                    <form id="form-reset-<?= e($task->value) ?>" method="post" action="/admin/llm/task/reset-prompt" class="d-none">
-                        <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
-                        <input type="hidden" name="task_key" value="<?= e($task->value) ?>">
-                    </form>
-
-                    <div id="test-runner-<?= e($task->value) ?>" class="adm-llm-test-runner d-none">
-                        <div class="flex-between">
-                            <strong><?= _e('admin_settings.llm.test_runner_heading', ['task' => $task->label()]) ?></strong>
-                            <button type="button" class="btn btn-outline btn-sm" data-toggle-test-runner="test-runner-<?= e($task->value) ?>">
-                                <?= svg_icon('x') ?> <?= _e('admin_settings.common.close') ?>
-                            </button>
+                            <pre id="test-output-<?= e($task->value) ?>" class="adm-llm-test-output text-mono d-none"></pre>
                         </div>
-                        <div class="form-group mb-0">
-                            <label for="sample_input_<?= e($task->value) ?>"><?= _e('admin_settings.llm.sample_input_label') ?></label>
-                            <input type="text" id="sample_input_<?= e($task->value) ?>" class="form-control"
-                                   value="<?= _e('admin_settings.llm.sample_input_default') ?>">
-                        </div>
-                        <div>
-                            <button type="button" class="btn btn-secondary btn-sm" id="btn-run-test-<?= e($task->value) ?>" data-run-task-test="<?= e($task->value) ?>">
-                                <?= svg_icon('play') ?> <?= _e('admin_settings.llm.run_test_btn') ?>
-                            </button>
-                        </div>
-
-                        <pre id="test-output-<?= e($task->value) ?>" class="adm-llm-test-output text-mono d-none"></pre>
-                    </div>
+                    <?php endif; ?>
                 </div>
             </div>
         <?php endforeach; ?>

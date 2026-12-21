@@ -15,7 +15,7 @@ use App\Models\TicketCategory;
  */
 
 $canManage = \App\Core\Session::hasPermission('category.manage')
-    && \App\Core\Session::get('role_slug') !== 'revisor';
+    && !is_revisor();
 $csrfToken = \App\Core\Session::getCsrfToken();
 $hasActiveFilters = $selectedCenterId !== null || $selectedScope !== null || $selectedStatus !== '' || $searchQuery !== '';
 ?>

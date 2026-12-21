@@ -8,7 +8,7 @@ $hasActiveFilters = ($statusFilter !== 'open' && $statusFilter !== '') || $prioF
     <div class="page-toolbar-left">
         <span class="badge badge-neutral"><?= _e('problems.index.count_badge', ['count' => $totalCount]) ?></span>
     </div>
-    <?php if (\App\Core\Session::hasPermission('problem.create') && $roleSlug !== 'revisor'): ?>
+    <?php if (\App\Core\Session::hasPermission('problem.create') && !is_revisor()): ?>
         <div class="page-toolbar-right action-group">
             <a href="/problems/create" class="btn btn-primary btn-sm">
                 <?= svg_icon('plus') ?> <?= _e('problems.index.btn_create') ?>

@@ -386,11 +386,20 @@ $isTerminalRejected = in_array($procurement->status, [\App\Enums\ProcurementStat
                     <?= _e('procurement.show.draft_banner_desc') ?>
                 </p>
             </div>
+            <?php
+            $canEditOrSubmitDraft = !is_revisor() && (
+                $procurement->requesterUserId === ($currentUserId ?? 0)
+                || ($roleSlug ?? '') === 'admin'
+                || !empty($canManage)
+            );
+            ?>
             <div class="proc-toolbar-actions">
-                <a href="/app-procurement/<?= e((string) $procurement->id) ?>/edit" class="btn btn-outline btn-sm">
-                    <?= svg_icon('edit') ?> <?= _e('procurement.show.btn_edit_draft') ?>
-                </a>
-                <?php if ($procurement->requesterUserId === ($currentUserId ?? 0) || ($roleSlug ?? '') === 'admin' || !empty($canManage)): ?>
+                <?php if ($canEditOrSubmitDraft && \App\Core\Session::hasPermission('procurement.create')): ?>
+                    <a href="/app-procurement/<?= e((string) $procurement->id) ?>/edit" class="btn btn-outline btn-sm">
+                        <?= svg_icon('edit') ?> <?= _e('procurement.show.btn_edit_draft') ?>
+                    </a>
+                <?php endif; ?>
+                <?php if ($canEditOrSubmitDraft): ?>
                     <form method="post" action="/app-procurement/<?= e((string) $procurement->id) ?>/submit" style="margin: 0;">
                         <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                         <button type="submit" class="btn btn-primary btn-sm">
@@ -525,24 +534,40 @@ $isTerminalRejected = in_array($procurement->status, [\App\Enums\ProcurementStat
                 </strong>
                 <div class="proc-toolbar-actions mt-2">
                     <?php if ($procurement->linkedCmdbCiId !== null): ?>
-                        <a href="/cmdb/<?= e((string) $procurement->linkedCmdbCiId) ?>" class="badge badge-success">
-                            <?= _e('procurement.show.linked_ci', ['id' => $procurement->linkedCmdbCiId]) ?>
-                        </a>
+                        <?php if (is_module_enabled('cmdb') && (\App\Core\Session::hasPermission('cmdb.view') || \App\Core\Session::hasPermission('cmdb.manage'))): ?>
+                            <a href="/cmdb/<?= e((string) $procurement->linkedCmdbCiId) ?>" class="badge badge-success">
+                                <?= _e('procurement.show.linked_ci', ['id' => $procurement->linkedCmdbCiId]) ?>
+                            </a>
+                        <?php else: ?>
+                            <span class="badge badge-success"><?= _e('procurement.show.linked_ci', ['id' => $procurement->linkedCmdbCiId]) ?></span>
+                        <?php endif; ?>
                     <?php endif; ?>
                     <?php if ($procurement->linkedContractId !== null): ?>
-                        <a href="/contracts/<?= e((string) $procurement->linkedContractId) ?>" class="badge badge-success">
-                            <?= _e('procurement.show.linked_contract', ['id' => $procurement->linkedContractId]) ?>
-                        </a>
+                        <?php if (is_module_enabled('contract_and_license_management') && \App\Core\Session::hasPermission('contract.view')): ?>
+                            <a href="/contracts/<?= e((string) $procurement->linkedContractId) ?>" class="badge badge-success">
+                                <?= _e('procurement.show.linked_contract', ['id' => $procurement->linkedContractId]) ?>
+                            </a>
+                        <?php else: ?>
+                            <span class="badge badge-success"><?= _e('procurement.show.linked_contract', ['id' => $procurement->linkedContractId]) ?></span>
+                        <?php endif; ?>
                     <?php endif; ?>
                     <?php if ($procurement->linkedLicenseId !== null): ?>
-                        <a href="/licenses/<?= e((string) $procurement->linkedLicenseId) ?>" class="badge badge-success">
-                            <?= _e('procurement.show.linked_license', ['id' => $procurement->linkedLicenseId]) ?>
-                        </a>
+                        <?php if (is_module_enabled('contract_and_license_management') && \App\Core\Session::hasPermission('license.view')): ?>
+                            <a href="/licenses/<?= e((string) $procurement->linkedLicenseId) ?>" class="badge badge-success">
+                                <?= _e('procurement.show.linked_license', ['id' => $procurement->linkedLicenseId]) ?>
+                            </a>
+                        <?php else: ?>
+                            <span class="badge badge-success"><?= _e('procurement.show.linked_license', ['id' => $procurement->linkedLicenseId]) ?></span>
+                        <?php endif; ?>
                     <?php endif; ?>
                     <?php if ($procurement->linkedChangeTicketId !== null): ?>
-                        <a href="/changes/<?= e((string) $procurement->linkedChangeTicketId) ?>" class="badge badge-info">
-                            <?= _e('procurement.show.linked_change', ['id' => $procurement->linkedChangeTicketId]) ?>
-                        </a>
+                        <?php if (is_module_enabled('change_management') && \App\Core\Session::hasPermission('change.view')): ?>
+                            <a href="/changes/<?= e((string) $procurement->linkedChangeTicketId) ?>" class="badge badge-info">
+                                <?= _e('procurement.show.linked_change', ['id' => $procurement->linkedChangeTicketId]) ?>
+                            </a>
+                        <?php else: ?>
+                            <span class="badge badge-info"><?= _e('procurement.show.linked_change', ['id' => $procurement->linkedChangeTicketId]) ?></span>
+                        <?php endif; ?>
                     <?php endif; ?>
                 </div>
             </div>
@@ -640,9 +665,9 @@ $isTerminalRejected = in_array($procurement->status, [\App\Enums\ProcurementStat
                 }
                 $isOverrideForGate   = !$isAssignedToGate && !empty(($gateOverrideMap ?? [])[$gate->id]);
 
-                $canDecideThisGate   = $isAssignedToGate || $isOverrideForGate;
+                $canDecideThisGate   = !is_revisor() && ($isAssignedToGate || $isOverrideForGate);
                 $canVoteThisGate     = $canDecideThisGate;
-                $canReassignThisGate = $isAssignedToGate || !empty($canAssignAnyGate);
+                $canReassignThisGate = !is_revisor() && ($isAssignedToGate || !empty($canAssignAnyGate));
 
                 $gateCardMod = match ($gate->status) {
                     \App\Enums\ProcurementGateStatus::APPROVED => 'is-approved',
@@ -1506,7 +1531,7 @@ $emailTotalCount     = count($emailsList);
                         <?php else: ?>
                             <div class="proc-banner proc-banner-warning mb-0">
                                 <span class="badge badge-warning mb-2"><?= _e('procurement.show.clarification_open_badge') ?></span>
-                                <?php if ($procurement->requesterUserId === ($currentUserId ?? 0) || ($roleSlug ?? '') === 'admin'): ?>
+                                <?php if (!is_revisor() && ($procurement->requesterUserId === ($currentUserId ?? 0) || ($roleSlug ?? '') === 'admin')): ?>
                                     <form method="post" action="/app-procurement/<?= e((string) $procurement->id) ?>/clarifications/<?= e((string) $clar->id) ?>/answer" class="mt-1">
                                         <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                                         <div class="form-group">
@@ -1544,6 +1569,7 @@ $emailTotalCount     = count($emailsList);
             <p class="text-muted small mb-3"><?= _e('procurement.show.comments_empty') ?></p>
         <?php endif; ?>
 
+        <?php if (!is_revisor()): ?>
         <form method="post" action="/app-procurement/<?= e((string) $procurement->id) ?>/comments">
             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
             <div class="form-group">
@@ -1556,6 +1582,7 @@ $emailTotalCount     = count($emailsList);
                 </button>
             </div>
         </form>
+        <?php endif; ?>
     </div>
 </div>
 
@@ -1932,6 +1959,7 @@ $emailTotalCount     = count($emailsList);
                 <p class="text-muted small mb-3"><?= _e('procurement.show.sidebar_attachments_empty') ?></p>
             <?php endif; ?>
 
+            <?php if (!is_revisor()): ?>
             <form method="post" action="/app-procurement/<?= e((string) $procurement->id) ?>/attachments" enctype="multipart/form-data" class="proc-subbox">
                 <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                 <div class="form-group">
@@ -1950,6 +1978,7 @@ $emailTotalCount     = count($emailsList);
                     <?= svg_icon('upload') ?> <?= _e('procurement.show.sidebar_btn_upload') ?>
                 </button>
             </form>
+            <?php endif; ?>
         </div>
     </div>
 </aside>

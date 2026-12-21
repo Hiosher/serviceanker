@@ -27,6 +27,7 @@ final readonly class ServiceIncidentBroadcast
         public ?string $createdByName = null,
         public int $subscriberCount = 0,
         public int $linkedTicketCount = 0,
+        public bool $isPublic = true,
     ) {}
 
     public function isActive(): bool

@@ -47,15 +47,30 @@ final readonly class CannedResponseAdminController
             ? trim((string) $request->input('q'))
             : null;
 
-        $editItem = null;
-        $editIdRaw = $request->input('edit');
-        if ($editIdRaw !== null && is_numeric($editIdRaw) && (int) $editIdRaw > 0) {
-            $editItem = $this->cannedResponseService->findById((int) $editIdRaw);
-        }
-
         $serviceCenters = $this->serviceCenterRepository !== null
             ? $this->serviceCenterRepository->findAllActive()
             : [];
+
+        $currentUserId = (int) Session::get('user_id', 0);
+        $isSystemAdmin = Session::get('role_slug') === 'admin';
+        $manageableCenterIds = null;
+        if (!$isSystemAdmin && $this->serviceCenterRepository !== null && $currentUserId > 0) {
+            $manageableCenterIds = [];
+            foreach ($serviceCenters as $sc) {
+                if ($this->serviceCenterRepository->isUserAssignedToCenter($sc->id, $currentUserId)) {
+                    $manageableCenterIds[] = $sc->id;
+                }
+            }
+        }
+
+        $editItem = null;
+        $editIdRaw = $request->input('edit');
+        if ($editIdRaw !== null && is_numeric($editIdRaw) && (int) $editIdRaw > 0) {
+            $candidate = $this->cannedResponseService->findById((int) $editIdRaw);
+            if ($candidate !== null && ($isSystemAdmin || ($candidate->serviceCenterId !== null && in_array($candidate->serviceCenterId, $manageableCenterIds ?? [], true)))) {
+                $editItem = $candidate;
+            }
+        }
 
         $cannedResponses = $this->cannedResponseService->listAll(
             serviceCenterId: $serviceCenterId,
@@ -65,16 +80,18 @@ final readonly class CannedResponseAdminController
         );
 
         View::render('admin/canned_responses/index', [
-            'pageTitle'          => Translator::trans('admin_templates.page_titles.canned_responses_index'),
-            'cannedResponses'    => $cannedResponses,
-            'categories'         => $this->cannedResponseService->listCategories(),
-            'serviceCenters'     => $serviceCenters,
-            'placeholders'       => $this->cannedResponseService->getSupportedPlaceholders(),
-            'editItem'           => $editItem,
-            'selectedCenterId'   => $serviceCenterId,
-            'selectedCategory'   => $categoryFilter,
-            'searchQuery'        => $searchQuery,
-            'canManage'          => Session::hasPermission('canned_response.manage') || Session::get('role_slug') === 'admin',
+            'pageTitle'           => Translator::trans('admin_templates.page_titles.canned_responses_index'),
+            'cannedResponses'     => $cannedResponses,
+            'categories'          => $this->cannedResponseService->listCategories(),
+            'serviceCenters'      => $serviceCenters,
+            'placeholders'        => $this->cannedResponseService->getSupportedPlaceholders(),
+            'editItem'            => $editItem,
+            'selectedCenterId'    => $serviceCenterId,
+            'selectedCategory'    => $categoryFilter,
+            'searchQuery'         => $searchQuery,
+            'isSystemAdmin'       => $isSystemAdmin,
+            'manageableCenterIds' => $manageableCenterIds,
+            'canManage'           => !Session::isReadOnlyRevisor() && (Session::hasPermission('canned_response.manage') || $isSystemAdmin),
         ]);
     }
 

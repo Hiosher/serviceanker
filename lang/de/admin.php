@@ -821,6 +821,8 @@ return [
         'field_dry_run_label' => 'Testlauf:',
         'field_dry_run_desc'  => 'Nur simulieren, keine Daten ändern',
         'btn_start_cleanup'   => 'Bereinigung starten',
+        'confirm_run_msg'     => 'Möchtest du den DSGVO-Bereinigungslauf mit den gewählten Einstellungen starten? Bei deaktiviertem Testlauf (Dry-Run) werden Daten unwiderruflich anonymisiert.',
+        'confirm_run_title'   => 'DSGVO-Bereinigung starten',
 
         'rules_heading'       => 'Regeln für die Bereinigung',
         'rule_users_title'    => 'Benutzer:',

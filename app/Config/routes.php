@@ -222,7 +222,7 @@ $router->post('/tickets/{id}/apply-macro', [\App\Controllers\Api\MacroApiControl
 
 // Meilenstein 4: CMDB & Configuration Items
 $router->get('/cmdb', [CmdbController::class, 'index'], [AuthMiddleware::class, 'can:cmdb.view,cmdb.manage', 'module:cmdb']);
-$router->post('/cmdb', [CmdbController::class, 'store'], [AuthMiddleware::class, 'can:ticket.work', 'module:cmdb']);
+$router->post('/cmdb', [CmdbController::class, 'store'], [AuthMiddleware::class, 'can:cmdb.manage,ticket.work', 'module:cmdb']);
 
 // F-043: Service Configuration Management (SACM) – Spezifische Routen vor Wildcard /cmdb/{id}
 $router->get('/cmdb/baselines', [SacmController::class, 'baselines'], [AuthMiddleware::class, 'can:cmdb.view,cmdb.baseline_manage', 'module:cmdb']);
@@ -264,13 +264,13 @@ $router->post('/api/v1/cmdb/ingest', [CmdbDiscoveryApiController::class, 'ingest
 
 // F-015: CMDB Options & Attributes API für dynamische Formulare
 $router->get('/api/cmdb/options', [CmdbController::class, 'options'], [AuthMiddleware::class, 'can:cmdb.view,ticket.create,ticket.work', 'module:cmdb']);
-$router->get('/api/cmdb/{id}/attributes', [CmdbController::class, 'attributes'], [AuthMiddleware::class, 'can:cmdb.view,ticket.work', 'module:cmdb']);
+$router->get('/api/cmdb/{id}/attributes', [CmdbController::class, 'attributes'], [AuthMiddleware::class, 'can:cmdb.view,ticket.work,ticket.create', 'module:cmdb']);
 
 // CI-Detailansichten & Modifikationen (Wildcard /cmdb/{id} muss nach allen spezifischen /cmdb/* Routen stehen)
-$router->get('/cmdb/{id}/edit', [CmdbController::class, 'edit'], [AuthMiddleware::class, 'can:ticket.work', 'module:cmdb']);
-$router->post('/cmdb/{id}', [CmdbController::class, 'update'], [AuthMiddleware::class, 'can:ticket.work', 'module:cmdb']);
-$router->post('/cmdb/{id}/status', [CmdbController::class, 'updateStatus'], [AuthMiddleware::class, 'can:ticket.work', 'module:cmdb']);
-$router->post('/cmdb/{id}/relationships', [CmdbController::class, 'addRelationship'], [AuthMiddleware::class, 'can:ticket.work', 'module:cmdb']);
+$router->get('/cmdb/{id}/edit', [CmdbController::class, 'edit'], [AuthMiddleware::class, 'can:cmdb.manage,ticket.work', 'module:cmdb']);
+$router->post('/cmdb/{id}', [CmdbController::class, 'update'], [AuthMiddleware::class, 'can:cmdb.manage,ticket.work', 'module:cmdb']);
+$router->post('/cmdb/{id}/status', [CmdbController::class, 'updateStatus'], [AuthMiddleware::class, 'can:cmdb.manage,ticket.work', 'module:cmdb']);
+$router->post('/cmdb/{id}/relationships', [CmdbController::class, 'addRelationship'], [AuthMiddleware::class, 'can:cmdb.manage,ticket.work', 'module:cmdb']);
 $router->post('/cmdb/{id}/dispose', [CmdbController::class, 'dispose'], [AuthMiddleware::class, 'can:asset.dispose', 'module:contract_and_license_management']);
 $router->post('/cmdb/{id}/security-classification', [CmdbController::class, 'updateSecurityClassification'], [AuthMiddleware::class, 'can:cmdb.sbom.manage,cmdb.manage', 'module:cmdb']);
 $router->post('/cmdb/{id}/sbom/upload', [CmdbController::class, 'uploadSbom'], [AuthMiddleware::class, 'can:cmdb.sbom.manage,cmdb.manage', 'module:cmdb']);
@@ -283,7 +283,7 @@ $router->get('/kb', [KnowledgeBaseController::class, 'index'], [AuthMiddleware::
 $router->get('/kb/manual/user', [KnowledgeBaseController::class, 'userManual'], [AuthMiddleware::class]);
 $router->get('/kb/manual/admin', [KnowledgeBaseController::class, 'adminManual'], [AuthMiddleware::class, 'can:system.settings']);
 $router->get('/knowledge-base', [KnowledgeBaseController::class, 'index'], [AuthMiddleware::class, 'module:knowledge_base']);
-$router->post('/kb', [KnowledgeBaseController::class, 'store'], [AuthMiddleware::class, 'can:ticket.work', 'module:knowledge_base']);
+$router->post('/kb', [KnowledgeBaseController::class, 'store'], [AuthMiddleware::class, 'can:kb.manage,ticket.work', 'module:knowledge_base']);
 $router->get('/kb/{id}', [KnowledgeBaseController::class, 'show'], [AuthMiddleware::class, 'module:knowledge_base']);
 $router->post('/kb/{id}/helpful', [KnowledgeBaseController::class, 'helpful'], [AuthMiddleware::class, 'module:knowledge_base']);
 
@@ -293,20 +293,20 @@ $router->get('/documentation/admin', [DocumentationController::class, 'admin'], 
 $router->get('/documentation/user', [DocumentationController::class, 'user'], [AuthMiddleware::class]);
 
 // Meilenstein 5: Enterprise Reporting, KPI & DSGVO
-$router->get('/reports', [ReportController::class, 'index'], [AuthMiddleware::class, 'can:audit.view', 'module:reporting']);
-$router->get('/reports/export', [ReportController::class, 'export'], [AuthMiddleware::class, 'can:audit.view', 'module:reporting']);
+$router->get('/reports', [ReportController::class, 'index'], [AuthMiddleware::class, 'can:report.view,audit.view', 'module:reporting']);
+$router->get('/reports/export', [ReportController::class, 'export'], [AuthMiddleware::class, 'can:report.export,audit.view', 'module:reporting']);
 $router->get('/revisor', [AuditLogController::class, 'revisor'], [AuthMiddleware::class, 'can:audit.view']);
-$router->get('/admin/gdpr', [GdprController::class, 'index'], [AuthMiddleware::class, 'can:system.settings']);
-$router->post('/admin/gdpr/run', [GdprController::class, 'run'], [AuthMiddleware::class, 'can:system.settings']);
+$router->get('/admin/gdpr', [GdprController::class, 'index'], [AuthMiddleware::class, 'can:gdpr.execute,system.settings']);
+$router->post('/admin/gdpr/run', [GdprController::class, 'run'], [AuthMiddleware::class, 'can:gdpr.execute,system.settings']);
 
 // Asynchrone API-Endpunkte (Fetch API / JSON-Envelope)
 $router->post('/api/tickets/{id}/heartbeat', [CollisionController::class, 'heartbeat'], [AuthMiddleware::class, 'can:ticket.work', 'module:ticketing']);
 $router->get('/api/deflection', [DeflectionController::class, 'suggest'], [AuthMiddleware::class]);
-$router->get('/api/kpi', [KpiController::class, 'getMetrics'], [AuthMiddleware::class, 'can:audit.view']);
+$router->get('/api/kpi', [KpiController::class, 'getMetrics'], [AuthMiddleware::class, 'can:report.view,audit.view']);
 
 // Governance, SLA-Konfiguration & Administration (Meilenstein 1 & 3)
 $router->get('/audit', [AuditLogController::class, 'index'], [AuthMiddleware::class, 'can:audit.view']);
-$router->get('/admin/sla', [SlaProfileController::class, 'index'], [AuthMiddleware::class, 'can:system.settings']);
+$router->get('/admin/sla', [SlaProfileController::class, 'index'], [AuthMiddleware::class, 'can:system.settings,sla.override']);
 $router->post('/admin/sla/matrix', [SlaProfileController::class, 'updatePriorityMatrix'], [AuthMiddleware::class, 'can:system.settings']);
 $router->post('/admin/sla/matrix/reset', [SlaProfileController::class, 'resetPriorityMatrix'], [AuthMiddleware::class, 'can:system.settings']);
 $router->post('/admin/sla/profiles', [SlaProfileController::class, 'updateProfile'], [AuthMiddleware::class, 'can:system.settings']);
@@ -377,10 +377,10 @@ $router->post('/admin/templates/{id}/delete', [TemplateController::class, 'delet
 $router->get('/api/templates/{id}', [TemplateApiController::class, 'show'], [AuthMiddleware::class]);
 
 // F-018: Verwaltbare Ausbringungstypen für das Change Management
-$router->get('/admin/change-deployment-types', [DeploymentTypeController::class, 'index'], [AuthMiddleware::class, 'can:template.view']);
-$router->post('/admin/change-deployment-types', [DeploymentTypeController::class, 'store'], [AuthMiddleware::class, 'can:template.manage']);
-$router->post('/admin/change-deployment-types/{id}', [DeploymentTypeController::class, 'update'], [AuthMiddleware::class, 'can:template.manage']);
-$router->post('/admin/change-deployment-types/{id}/toggle', [DeploymentTypeController::class, 'toggle'], [AuthMiddleware::class, 'can:template.manage']);
+$router->get('/admin/change-deployment-types', [DeploymentTypeController::class, 'index'], [AuthMiddleware::class, 'can:template.view,change.manage']);
+$router->post('/admin/change-deployment-types', [DeploymentTypeController::class, 'store'], [AuthMiddleware::class, 'can:template.manage,change.manage']);
+$router->post('/admin/change-deployment-types/{id}', [DeploymentTypeController::class, 'update'], [AuthMiddleware::class, 'can:template.manage,change.manage']);
+$router->post('/admin/change-deployment-types/{id}/toggle', [DeploymentTypeController::class, 'toggle'], [AuthMiddleware::class, 'can:template.manage,change.manage']);
 
 // F-044: Zentrales Kategorien-Management & n:m Service-Center-Zuordnung
 $router->get('/admin/categories', [CategoryController::class, 'index'], [AuthMiddleware::class, 'can:category.view']);
@@ -395,7 +395,7 @@ $router->post('/admin/categories/{id}/delete', [CategoryController::class, 'dele
 $router->get('/api/categories', [CategoryApiController::class, 'index'], [AuthMiddleware::class]);
 
 // F-045: Bidirektionaler externer CMDB-Connector & i-doit-Integration
-$router->get('/admin/cmdb/external', [ExternalCmdbController::class, 'index'], [AuthMiddleware::class, 'can:cmdb.external.manage']);
+$router->get('/admin/cmdb/external', [ExternalCmdbController::class, 'index'], [AuthMiddleware::class, 'can:cmdb.external.manage,cmdb.external.sync']);
 $router->get('/admin/cmdb/external/create', [ExternalCmdbController::class, 'create'], [AuthMiddleware::class, 'can:cmdb.external.manage']);
 $router->post('/admin/cmdb/external', [ExternalCmdbController::class, 'store'], [AuthMiddleware::class, 'can:cmdb.external.manage']);
 $router->get('/admin/cmdb/external/{id}/edit', [ExternalCmdbController::class, 'edit'], [AuthMiddleware::class, 'can:cmdb.external.manage']);
@@ -495,16 +495,16 @@ $router->post('/admin/webhooks/queue/{id}/retry', [\App\Controllers\Admin\Webhoo
 $router->post('/api/v1/inbound/monitoring-alert', [\App\Controllers\Api\MonitoringAlertApiController::class, 'handle']);
 
 // F-012 & F-027: Intelligenter Melder-Einstieg, Ticket-Deflection & Modularer KI-Core
-$router->get('/admin/llm', [\App\Controllers\Admin\LlmController::class, 'index'], [AuthMiddleware::class, 'can:system.settings']);
-$router->post('/admin/llm', [\App\Controllers\Admin\LlmController::class, 'update'], [AuthMiddleware::class, 'can:system.settings']);
-$router->post('/admin/llm/task', [\App\Controllers\Admin\LlmController::class, 'updateTask'], [AuthMiddleware::class, 'can:system.settings']);
-$router->post('/admin/llm/task/reset-prompt', [\App\Controllers\Admin\LlmController::class, 'resetTaskPrompt'], [AuthMiddleware::class, 'can:system.settings']);
-$router->get('/admin/settings/ai', [\App\Controllers\Admin\LlmController::class, 'index'], [AuthMiddleware::class, 'can:system.settings']);
+$router->get('/admin/llm', [\App\Controllers\Admin\LlmController::class, 'index'], [AuthMiddleware::class, 'can:llm_config.view,llm_config.manage,system.settings']);
+$router->post('/admin/llm', [\App\Controllers\Admin\LlmController::class, 'update'], [AuthMiddleware::class, 'can:llm_config.manage,system.settings']);
+$router->post('/admin/llm/task', [\App\Controllers\Admin\LlmController::class, 'updateTask'], [AuthMiddleware::class, 'can:llm_config.manage,system.settings']);
+$router->post('/admin/llm/task/reset-prompt', [\App\Controllers\Admin\LlmController::class, 'resetTaskPrompt'], [AuthMiddleware::class, 'can:llm_config.manage,system.settings']);
+$router->get('/admin/settings/ai', [\App\Controllers\Admin\LlmController::class, 'index'], [AuthMiddleware::class, 'can:llm_config.view,llm_config.manage,system.settings']);
 $router->get('/api/smart-search', [\App\Controllers\Api\SmartSearchApiController::class, 'search'], [AuthMiddleware::class]);
 $router->post('/api/deflection/track', [DeflectionController::class, 'track'], [AuthMiddleware::class]);
-$router->post('/api/admin/llm/test-connection', [\App\Controllers\Api\LlmApiController::class, 'testConnection'], [AuthMiddleware::class, 'can:system.settings']);
-$router->get('/api/admin/llm/models', [\App\Controllers\Api\LlmApiController::class, 'listModels'], [AuthMiddleware::class, 'can:system.settings']);
-$router->post('/api/admin/llm/test-task', [\App\Controllers\Api\LlmApiController::class, 'testTask'], [AuthMiddleware::class, 'can:system.settings']);
+$router->post('/api/admin/llm/test-connection', [\App\Controllers\Api\LlmApiController::class, 'testConnection'], [AuthMiddleware::class, 'can:llm_config.manage,system.settings']);
+$router->get('/api/admin/llm/models', [\App\Controllers\Api\LlmApiController::class, 'listModels'], [AuthMiddleware::class, 'can:llm_config.manage,system.settings']);
+$router->post('/api/admin/llm/test-task', [\App\Controllers\Api\LlmApiController::class, 'testTask'], [AuthMiddleware::class, 'can:llm_config.manage,system.settings']);
 
 // F-028: Aufgabenspezifische KI-Assistenten in ITSM-Fachbereichen
 $router->post('/api/tickets/{id}/ai/suggest-reply', [\App\Controllers\Api\TicketAiApiController::class, 'suggestReply'], [AuthMiddleware::class, 'can:ticket.email.send', 'module:ticketing', 'module:ai_assistant']);
@@ -522,7 +522,7 @@ $router->get('/admin/csat/settings', [CsatController::class, 'settings'], [AuthM
 $router->post('/admin/csat/settings', [CsatController::class, 'saveSettings'], [AuthMiddleware::class, 'can:system.settings']);
 
 // F-014: Systemeinstellungen, CSAT & SSL/TLS-Zertifikatsverwaltung
-$router->get('/admin/settings', [SystemSettingsController::class, 'index'], [AuthMiddleware::class, 'can:system.settings,irm.positions.manage']);
+$router->get('/admin/settings', [SystemSettingsController::class, 'index'], [AuthMiddleware::class, 'can:system.settings,irm.positions.manage,system.modules.manage']);
 $router->get('/admin/modules', function() { \App\Core\Response::redirect('/admin/settings?tab=modules'); }, [AuthMiddleware::class, 'can:system.settings']);
 $router->get('/admin/settings/modules', function() { \App\Core\Response::redirect('/admin/settings?tab=modules'); }, [AuthMiddleware::class, 'can:system.settings']);
 $router->get('/admin/settings/documentation', [SystemSettingsController::class, 'documentation'], [AuthMiddleware::class, 'can:system.settings']);

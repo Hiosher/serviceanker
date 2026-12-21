@@ -365,6 +365,7 @@ Under **Administration → System Settings → Home & Widgets** (`/admin/setting
 * **Automatic Dependency Check:**
   * Each widget checks its underlying functional module. If the module is inactive, the widget is automatically suppressed on the home page.
   * In Administration, dependency status is transparently displayed as a warning or success badge.
+* **Role-Adaptive Home Cockpit & Four-Eyes Focus:** The home page (`/`) automatically adapts its primary workspace to the signed-in user's ITIL role profile (Requester, Agent, Teamlead, Approver, Asset Manager, Auditor, Administrator) and displays a priority action banner for System Administrators whenever four-eyes permission or module toggle requests await second-eye review. All configured widget toggles remain enforced.
 * **Audit Logging:** Every change to the home page configuration is recorded immutably in the Audit Log under `dashboard_widget_toggled`.
 
 ### 2.9 Configurable Ticket Status Transitions: ITIL Rulebook vs. Custom
@@ -450,7 +451,7 @@ ServiceAnker provides 7 built-in core roles ([`App\Enums\UserRole`](../../app/En
 2. **Auditor / Revisor (`revisor`):** Statutory audit and inspection mode. Full visibility into tickets, CMDB, IRM, and Audit Logs, technically blocked by middleware from making any data modifications.
 3. **Teamlead (`teamlead`):** Functional and disciplinary team lead. Assigns tickets within the Service Center, adjusts priorities, handles approvals, and manages escalations.
 4. **Agent (`agent`):** Operational specialist handling Incidents, Service Requests, and asset maintenance.
-5. **Asset Manager (`asset_manager`):** Dedicated inventory and license manager (`isStaff() = true`) for Configuration Items (CMDB), QR code labels, discovery scanners, and Go-Live transitions.
+5. **Asset Manager (`asset_manager`):** Full-featured inventory, contract, and license manager (`isStaff() = true`) for Configuration Items (CMDB including SACM baselines, drifts, topology & external sync), IT contracts & software licenses (SAM including DIN 66399 disposal), CMDB import/export, QR code labels, discovery scanners, Go-Live transitions, and personal self-service.
 6. **Approver (`approver`):** Member of the Change Advisory Board (CAB) or designated approver for Service Requests and IRM entitlements.
 7. **Requester (`requester`):** End user / customer. Can report incidents, track own requests, and submit CSAT ratings.
 

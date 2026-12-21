@@ -11,7 +11,7 @@ declare(strict_types=1);
 $isDemoProtectedRole = \App\Core\DemoMode::isEnabled()
     && \App\Core\DemoMode::isProtectedRole($role->isSystem, (string) $role->slug);
 $canManageRoles = \App\Core\Session::hasPermission('role.manage')
-    && \App\Core\Session::get('role_slug') !== 'revisor'
+    && !is_revisor()
     && !$isDemoProtectedRole;
 
 $coreAdminPermissions = ['user.manage', 'role.manage', 'system.settings'];

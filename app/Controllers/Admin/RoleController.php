@@ -160,10 +160,11 @@ final readonly class RoleController
     public function dualControlSettings(Request $request): void
     {
         View::render('admin/role_dual_control', [
-            'pageTitle'          => Translator::trans('admin.roles.dual_control_page_title'),
-            'groupedPermissions' => $this->permissionRepository->findAllGroupedByModule(),
-            'dualControlSlugs'   => $this->permissionRepository->findDualControlSlugs(),
-            'pendingRemovals'    => $this->roleService->getPendingDualControlRemovals(),
+            'pageTitle'                 => Translator::trans('admin.roles.dual_control_page_title'),
+            'groupedPermissions'        => $this->permissionRepository->findAllGroupedByModule(),
+            'dualControlSlugs'          => $this->permissionRepository->findDualControlSlugs(),
+            'immutableDualControlSlugs' => \App\Services\RoleService::DUAL_CONTROL_PERMISSIONS,
+            'pendingRemovals'           => $this->roleService->getPendingDualControlRemovals(),
         ]);
     }
 

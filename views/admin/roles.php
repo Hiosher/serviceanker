@@ -9,7 +9,7 @@ declare(strict_types=1);
  * @var list<string>|null $dualControlSlugs
  */
 $canManageRoles = \App\Core\Session::hasPermission('role.manage')
-    && \App\Core\Session::get('role_slug') !== 'revisor';
+    && !is_revisor();
 
 $resolveRoleLabel = static function (\App\Models\Role $role): string {
     $key = 'roles_permissions.roles.' . $role->slug . '.name';
@@ -86,7 +86,12 @@ $resolveRoleDesc = static function (\App\Models\Role $role): ?string {
                             </td>
                             <td class="text-mono"><?= e(format_datetime($grant->createdAt)) ?></td>
                             <td class="adm-rbac-actions-cell">
-                                <?php if ($grant->requestedByUserId === \App\Core\Session::userId()): ?>
+                                <?php
+                                $currentUid = \App\Core\Session::userId();
+                                $isSelfOrBeneficiary = $grant->requestedByUserId === $currentUid
+                                    || ($grant->targetUserId !== null && $grant->targetUserId === $currentUid);
+                                ?>
+                                <?php if ($isSelfOrBeneficiary): ?>
                                     <span class="text-muted" title="<?= _e('admin.roles.pending.waiting_reviewer_title') ?>">
                                         <?= svg_icon('lock') ?> <?= _e('admin.roles.pending.waiting_reviewer') ?>
                                     </span>

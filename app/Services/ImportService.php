@@ -168,8 +168,9 @@ final class ImportService
                 $action = 'insert';
             }
 
-            // Bis zu 50 Zeilen für die Ansicht aufbereiten
-            if ($rowNumber <= 50) {
+            // Bis zu 50 reguläre Beispielzeilen sowie zusätzlich bis zu 50 fehlerhafte Zeilen jenseits von Zeile 50 anzeigen (F-092)
+            $shouldIncludeInPreview = ($rowNumber <= 50) || ($action === 'error' && $errorCount <= 50);
+            if ($shouldIncludeInPreview) {
                 $identifierVal = null;
                 if ($template->matchingKey !== null && isset($mappedData[$template->matchingKey])) {
                     $identifierVal = (string) $mappedData[$template->matchingKey];

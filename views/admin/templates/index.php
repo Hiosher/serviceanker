@@ -13,25 +13,29 @@ use App\Enums\TicketType;
  * @var string $selectedCategory
  */
 
-$canManage = Session::hasPermission('template.manage')
-    && Session::get('role_slug') !== 'revisor';
+$canManage = Session::hasPermission('template.manage') && !is_revisor();
+$canManageChangeTemplates = is_module_enabled('change_management') && Session::hasPermission('change.manage') && !is_revisor();
 $csrfToken = Session::getCsrfToken();
 ?>
 <div class="page-toolbar">
     <div class="page-toolbar-left">
         <span class="badge badge-neutral"><?= _e('admin_templates.templates.index.count_badge', ['count' => count($templates)]) ?></span>
     </div>
-    <?php if ($canManage): ?>
+    <?php if ($canManage || $canManageChangeTemplates): ?>
         <div class="page-toolbar-right action-group">
-            <a href="/admin/templates/create?type=incident" class="btn btn-outline btn-sm">
-                <?= svg_icon('plus') ?> <?= _e('admin_templates.templates.index.btn_new_incident') ?>
-            </a>
-            <a href="/admin/templates/create?type=service_request" class="btn btn-outline btn-sm">
-                <?= svg_icon('plus') ?> <?= _e('admin_templates.templates.index.btn_new_request') ?>
-            </a>
-            <a href="/admin/templates/create?type=change" class="btn btn-primary btn-sm">
-                <?= svg_icon('plus') ?> <?= _e('admin_templates.templates.index.btn_new_change') ?>
-            </a>
+            <?php if ($canManageChangeTemplates): ?>
+                <a href="/admin/change-templates" class="btn btn-outline btn-sm">
+                    <?= svg_icon('calendar') ?> <?= _e('navigation.items.change_configuration') ?>
+                </a>
+            <?php endif; ?>
+            <?php if ($canManage): ?>
+                <a href="/admin/templates/create?type=incident" class="btn btn-outline btn-sm">
+                    <?= svg_icon('plus') ?> <?= _e('admin_templates.templates.index.btn_new_incident') ?>
+                </a>
+                <a href="/admin/templates/create?type=service_request" class="btn btn-primary btn-sm">
+                    <?= svg_icon('plus') ?> <?= _e('admin_templates.templates.index.btn_new_request') ?>
+                </a>
+            <?php endif; ?>
         </div>
     <?php endif; ?>
 </div>

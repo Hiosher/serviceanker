@@ -8,8 +8,25 @@ declare(strict_types=1);
  * @var list<\App\Models\IrmTargetSystemSnapshot> $snapshots
  */
 $snapshots = $snapshots ?? [];
-$canReview = \App\Core\Session::hasPermission('irm.certification.review')
-    || \App\Core\Session::hasPermission('irm.admin');
+$canReview = isset($canReview)
+    ? (bool) $canReview
+    : (!is_revisor() && (
+        \App\Core\Session::hasPermission('irm.certification.review')
+        || \App\Core\Session::hasPermission('irm.admin')
+    ));
+$canViewActualImports = isset($canViewActualImports)
+    ? (bool) $canViewActualImports
+    : (\App\Core\Session::hasPermission('irm.target_systems.import')
+        || \App\Core\Session::hasPermission('irm.audit.view'));
+$canViewEntitlements = isset($canViewEntitlements)
+    ? (bool) $canViewEntitlements
+    : (\App\Core\Session::hasPermission('irm.ci.manage_entitlements')
+        || \App\Core\Session::hasPermission('irm.audit.view'));
+$canViewPositions = isset($canViewPositions)
+    ? (bool) $canViewPositions
+    : (\App\Core\Session::hasPermission('irm.positions.manage')
+        || \App\Core\Session::hasPermission('irm.audit.view')
+        || \App\Core\Session::hasPermission('system.settings'));
 
 $preSelectedCiId = isset($_GET['ci_id']) ? (int) $_GET['ci_id'] : 0;
 $preSelectedSnapshotId = isset($_GET['snapshot_id']) ? (int) $_GET['snapshot_id'] : 0;
@@ -20,9 +37,15 @@ $preSelectedType = isset($_GET['type']) ? (string) $_GET['type'] : 'soll_soll';
         <span class="badge badge-neutral"><?= _e('irm.certification_index.count_badge', ['count' => count($campaigns)]) ?></span>
     </div>
     <div class="page-toolbar-right action-group">
-        <a href="/irm/actual-entitlements" class="btn btn-sm btn-outline"><?= svg_icon('database') ?> <?= _e('irm.certification_index.btn_actual_imports') ?></a>
-        <a href="/irm/entitlements" class="btn btn-sm btn-outline"><?= _e('irm.common.btn_blueprints') ?></a>
-        <a href="/irm/positions" class="btn btn-sm btn-outline"><?= _e('irm.common.btn_positions_short') ?></a>
+        <?php if ($canViewActualImports): ?>
+            <a href="/irm/actual-entitlements" class="btn btn-sm btn-outline"><?= svg_icon('database') ?> <?= _e('irm.certification_index.btn_actual_imports') ?></a>
+        <?php endif; ?>
+        <?php if ($canViewEntitlements): ?>
+            <a href="/irm/entitlements" class="btn btn-sm btn-outline"><?= _e('irm.common.btn_blueprints') ?></a>
+        <?php endif; ?>
+        <?php if ($canViewPositions): ?>
+            <a href="/irm/positions" class="btn btn-sm btn-outline"><?= _e('irm.common.btn_positions_short') ?></a>
+        <?php endif; ?>
     </div>
 </div>
 
