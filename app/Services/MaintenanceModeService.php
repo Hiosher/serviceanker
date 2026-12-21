@@ -376,6 +376,11 @@ final class MaintenanceModeService
                 'path' => $this->basePath . '/storage/logs/cron_sacm_policy_audit.lock',
                 'rel'  => '/storage/logs/cron_sacm_policy_audit.lock',
             ],
+            'cron_log_rotation' => [
+                'name' => 'Log-Rotation & Überlaufschutz (cron_log_rotation)',
+                'path' => $this->basePath . '/storage/logs/cron_log_rotation.lock',
+                'rel'  => '/storage/logs/cron_log_rotation.lock',
+            ],
         ];
 
         $items = [];

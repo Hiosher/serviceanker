@@ -633,6 +633,7 @@ The central worker dispatcher `bin/worker.php` serves as the **Single Source of 
 | `cli/cron_external_cmdb_sync.php` | Periodic / Cyclic | Runs inbound synchronization for all active external CMDB connectors (e.g., i-doit) into the local shadow cache (F-045). |
 | `cli/worker_cmdb_sync_queue.php` | Continuous / Cron | Processes due outbound write-backs to source systems from the asynchronous synchronization queue (F-045). |
 | `cli/cron_gdpr_cleanup.php` | Daily (02:00) | Pseudonymizes closed historical data according to configured GDPR retention periods. |
+| `cli/cron_log_rotation.php` | Every minute / Periodic (Worker) | Checks `storage/logs/*.log` independently of the database against `LOG_MAX_SIZE_MB`, rotates via `flock`-protected `copytruncate` with optional gzip compression (`LOG_MAX_FILES`, `LOG_COMPRESS`), and prunes historical `install_report_*.{md,json}` archives (`php bin/worker.php logs:rotate [--force]`, F-096). |
 | `cli/ldap_sync.php` | Hourly | Performs automated full synchronization with configured LDAP / Active Directory servers. |
 | `cli/setup_baremetal.php` | One-time / On-demand | Native Bare-Metal Setup Wizard (pre-flight checks, DB init, vHost & systemd generators). |
 | `cli/generate_install_report.php` | One-time / On-demand | Generates an automated, audit-proof installation and status report (Markdown & JSON). |
@@ -761,6 +762,12 @@ System configuration is managed via standardized environment variables or the pr
 | **OUTBOUND_HTTP_PROXY** | string | *(empty)* | Optional global corporate HTTP(S) proxy for outbound feed and scanner requests (SSRF-validated via `UrlSafetyValidator`, F-082). |
 | **OUTBOUND_PROXY_NO_PROXY** | string | `localhost,127.0.0.1,::1` | Comma-separated host/domain bypass list (`NO_PROXY`) for direct connections without proxy (F-082). |
 | **VULN_RECORRELATION_INTERVAL_HOURS** | int | `24` | Minimum interval in hours for the periodic full inventory reconciliation in `cli/cron_vulnerability_recorrelate.php` / `bin/worker.php` (overridable via `--force`, F-086). |
+| **LOG_MAX_SIZE_MB** | int | `20` | Maximum size (in MiB, range `1`–`1024`) per active `storage/logs/*.log` file before automatic `copytruncate` rotation (`LogRotationService` / `cli/cron_log_rotation.php`, F-096). |
+| **LOG_MAX_FILES** | int | `5` | Maximum number of retained rotated generations (`*.log.1[.gz]` to `*.log.N[.gz]`, range `1`–`100`) per log file (F-096). |
+| **LOG_COMPRESS** | bool | `true` | Enables gzip compression (`zlib`) for rotated log archives under `storage/logs/` (F-096). |
+| **LOG_INSTALL_REPORT_RETENTION** | int | `10` | Number of historical installation reports retained per file extension (`install_report_*.md` / `*.json`, range `1`–`200`) under `storage/logs/` (F-096). |
+| **DOCKER_LOG_MAX_SIZE** | string | `10m` | Maximum size of a Docker `json-file` container log file (`stdout`/`stderr`) per service in `docker-compose.yml` (F-096). |
+| **DOCKER_LOG_MAX_FILE** | int | `5` | Maximum number of rotated Docker `json-file` container log files per service in `docker-compose.yml` (F-096). |
 | **TRUSTED_PROXIES** | string | *(empty)* | Comma-separated list of trusted reverse proxy IPs or CIDR ranges (e.g., `127.0.0.1,10.0.0.0/8`). Only requests from listed proxies may evaluate `X-Forwarded-Proto` for HTTPS detection and Secure cookies. |
 | **ALLOW_PRIVATE_NETWORK_URLS** | bool | `false` | Global on-premise exception for private RFC 1918 / loopback networks in outbound webhooks/connectors. Cloud metadata endpoints (`169.254.169.254`) remain permanently blocked. |
 | **PRIVATE_NETWORK_ALLOWLIST** | string | *(empty)* | Comma-separated list of explicitly permitted internal hostnames, IPs, or CIDR subnets for outbound connections in on-premise deployments (recommended over `ALLOW_PRIVATE_NETWORK_URLS=true`). |
@@ -833,6 +840,7 @@ To ensure maintainability and documentation integrity, the following table lists
 | `LdapClientService` | Bind and search operations against LDAP directories | `LdapClientInterface` |
 | `LdapSyncService` | Periodic user & group synchronization run | `LdapGroupMappingRepository`, `UserRepository` |
 | `LlmConfigurationService` | Management of LLM prompts & connection settings (Ollama/APIs) | `LlmConfigurationRepository` |
+| `LogRotationService` | Platform-independent, database-free `copytruncate` log rotation (64 KiB streaming, gzip, symlink/path containment), archive pruning, `install_report_*` retention, and log directory sizing for `SystemHealthService` (F-096) | `LogRotationConfigDto`, `LogRotationResultDto`, `storage/logs/` |
 | `MailAccountService` | Configuration & health checks for inbound mailboxes | `MailAccountRepository` |
 | `MailAdministrationService` | Global email settings & dispatch profiles | `MailSettingsRepository`, `MailCenterProfileRepository` |
 | `EmailTemplateService` | Multilingual editable system email templates (`email_notification_templates.locale`), 4-tier cascade (SC+Locale → Global+Locale → `lang/{locale}/emails.php` → Fallback Chain), placeholder/block rendering (`{#key}...{/key}`, `{signature}`) & dispatch control (F-068, F-074) | `EmailNotificationTemplateRepository`, `MailAdministrationService`, `AuditLoggerService` |
@@ -862,7 +870,7 @@ To ensure maintainability and documentation integrity, the following table lists
 | `SmtpQueueService` | Asynchronous queuing & dispatch of outbound emails | `MailQueueItem` |
 | `SslCertificateService` | SSL/TLS certificate management & PEM key validation | `SslSettingsRepository` |
 | `StatusPageService` | Management of monitored services, incidents & public status pages | `StatusPageRepository`, `MonitoredService` |
-| `SystemHealthService` | Real-time checks of database, storage, permissions & queues including actionable remediation steps (`action_items`) | System metrics |
+| `SystemHealthService` | Real-time checks of database, storage, log volume (`LogRotationService`, F-096), permissions & queues including actionable remediation steps (`action_items`) | System metrics, `LogRotationService` |
 | `TemplateManagementService` | Dynamic ticket and form templates | `ServiceCatalogRepository` |
 | `TicketDeflectionService` | Measurement & logging of self-service ticket deflection | `TicketDeflectionLogRepository` |
 | `TicketEmailService` | Email communication inside ticket threads, Reply & Forward including RFC 5322 threading | `TicketEmailRepository`, `TicketEmail` |

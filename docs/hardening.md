@@ -66,7 +66,7 @@ Gesetzt in `public/.htaccess`, `docker/apache-security.conf` und `app/Core/Respo
 | `php.ini-production` als Basis | Produktive Standardwerte |
 | `expose_php = Off` | Kein `X-Powered-By` |
 | `display_errors` (Entrypoint, abhängig von `APP_ENV`/`DISPLAY_ERRORS`) | In Produktion `Off` |
-| `log_errors = On`, `error_log` in `storage/logs/` | Fehler gehen in Logdatei statt zum Client |
+| `log_errors = On`, `ignore_repeated_errors = On`, `ignore_repeated_source = On`, `error_log` in `storage/logs/` | Fehler gehen in Logdatei statt zum Client; identische Wiederholungen pro Request werden gedämpft, und `LogRotationService` (`cli/cron_log_rotation.php`) rotiert `storage/logs/*.log` automatisch per `copytruncate` & Gzip |
 | `allow_url_include = Off`, `allow_url_fopen = Off` | Keine Remote-Includes/-Dateizugriffe, Outbound läuft über cURL |
 | `disable_functions` = `exec, passthru, shell_exec, system, proc_open, popen, pcntl_exec, show_source, highlight_file, dl` | Kein Shell-Zugriff bei Code-Injection |
 | `open_basedir = /var/www/html:/tmp:/usr/local/lib/php` | Dateizugriffe auf die Anwendung beschränkt |
@@ -103,6 +103,7 @@ Das `secure`-Flag des Session-Cookies setzt `app/Core/Session.php` abhängig von
 |---|---|
 | `cap_drop: ALL` & `security_opt: no-new-privileges:true` | Vollständiger Entzug aller Linux-Capabilities (inkl. Bounding-Set) und Blockade von Privilegienerweiterungen (`setuid`/`setgid`) auf allen Services (`app`, `worker`, `db`, `mailpit`) |
 | `pids_limit: 256` & `mem_limit` | Schutz gegen Fork-Bombs und Speichererschöpfung (inkl. `db` mit `1g` Limit und minimalen MySQL-Capabilities) |
+| `logging: json-file` (`DOCKER_LOG_MAX_SIZE=10m`, `DOCKER_LOG_MAX_FILE=5`) | Begrenzt `stdout`/`stderr`-Containerlogs für alle Services (`app`, `worker`, `db`, `mailpit`) gegen Datenträger-Überlauf |
 | `DB_PASSWORD`, `DB_ROOT_PASSWORD` in `.env` + Entrypoint-Check & `MYSQL_PWD`-Healthcheck | Unabhängige kryptografische Passwörter (`deploy.sh`/`deploy.ps1`); in `APP_ENV=production` brechen Entrypoint, `Database::createConnection()` und Seeder bei Standard- oder leeren Passwörtern sowie fehlendem `APP_KEY` strikt ab; der DB-Healthcheck nutzt `MYSQL_PWD` statt CLI-`-p`-Argumenten |
 | Datenbank-Port an `127.0.0.1` gebunden (`DB_BIND_IP`) | DB nicht von außen erreichbar |
 | Mailpit nur im Profil `dev`, an `127.0.0.1` gebunden & gepinnt (`v1.22.3`) | Kein Mailpit in Produktion; auch im Dev-Modus nur lokal erreichbar |

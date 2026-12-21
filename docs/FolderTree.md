@@ -273,6 +273,8 @@ serviceanker/                       # Repository-Root
 │   │   ├── LocaleManifestDto.php
 │   │   ├── LocalizationSettingsDto.php
 │   │   ├── LoginRequestDto.php
+│   │   ├── LogRotationConfigDto.php
+│   │   ├── LogRotationResultDto.php
 │   │   ├── Macro/
 │   │   │   ├── CreateCannedResponseDto.php
 │   │   │   ├── CreateTicketMacroDto.php
@@ -932,6 +934,7 @@ serviceanker/                       # Repository-Root
 │       │   └── OllamaClient.php
 │       ├── LlmConfigurationService.php
 │       ├── LocaleService.php
+│       ├── LogRotationService.php
 │       ├── MacroExecutionService.php
 │       ├── MailAccountService.php
 │       ├── MailAdministrationService.php
@@ -1033,6 +1036,7 @@ serviceanker/                       # Repository-Root
 │   ├── cron_gdpr_cleanup.php
 │   ├── cron_irm_lifecycle.php
 │   ├── cron_irm_provision.php
+│   ├── cron_log_rotation.php
 │   ├── cron_mail_ingest.php
 │   ├── cron_mail_queue.php
 │   ├── cron_procurement_sla_check.php
@@ -1568,6 +1572,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 093-itsm-core-ux-accessibility-and-css-remediation.md
 │   │   ├── 094-process-excellence-revisor-hub-scaling-and-gui-polish.md
 │   │   ├── 095-service-center-scoped-teamlead-governance.md
+│   │   ├── 096-log-rotation-and-overflow-protection.md
 │   │   └── _template.md
 │   ├── FolderTree.md                       # Automatisierte Projekt- und Verzeichnisstruktur
 │   ├── gui_guidelines.md                   # GUI Design- & Gestaltungsrichtlinien
@@ -1803,6 +1808,7 @@ serviceanker/                       # Repository-Root
 │       ├── KnowledgeBaseManualIntegrationTest.php
 │       ├── LdapIntegrationTest.php
 │       ├── LocaleAndTranslatorTest.php
+│       ├── LogRotationAndOverflowProtectionTest.php
 │       ├── MailAccountIntegrationTest.php
 │       ├── MailAdministrationAndMonitorTest.php
 │       ├── MailTicketingDecouplingTest.php

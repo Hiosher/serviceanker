@@ -1103,7 +1103,7 @@ Unter **Administration → Webhooks → Monitoring-Tokens** (`/admin/webhooks`):
 ### 17.1 System-Health Diagnose (/admin/settings?tab=system)
 Liefert Administratoren eine Echtzeit-Übersicht des Gesamtsystems:
 * **Datenbank:** Verbindungstest, Roundtrip-Latenz und offene Verbindungen.
-* **Dateisystem:** Schreibberechtigungen für `storage/attachments`, `storage/exports`, `storage/logs` und `storage/ssl`.
+* **Dateisystem & Protokoll-Volumen:** Schreibberechtigungen für `storage/attachments`, `storage/exports`, `storage/logs` und `storage/ssl` sowie automatische Überwachung der Logdatei-Größen unter `storage/logs/` inkl. konkreter Handlungsschritte bei ungewöhnlichem Log-Wachstum.
 * **Warteschlangen:** Füllstand von `mail_queue`, `webhook_queue` und `provisioning_queue`.
 * **Migrations-Status:** Anzeige ausstehender Datenbankmigrationen.
 
@@ -1124,7 +1124,14 @@ docker compose logs -f app
 # Manueller Test eines CLI-Workers
 docker compose exec app php cli/cron_sla_check.php
 docker compose exec app php cli/cron_mail_ingest.php
+
+# Log-Rotation manuell auslösen (ohne Container-Neustart, copytruncate + Gzip)
+docker compose exec app php bin/worker.php logs:rotate --force
 ```
+
+**Automatische Log-Rotation & Überlaufschutz:**
+* Der Hintergrund-Worker prüft `storage/logs/*.log` (u. a. `php_error.log`, `worker.log`, `cron.log`) datenbankunabhängig in jedem Zyklus (`cron_log_rotation.php`) und rotiert Dateien ab `LOG_MAX_SIZE_MB` (Standard: `20` MiB) im laufenden Betrieb per `copytruncate` in bis zu `LOG_MAX_FILES` (Standard: `5`) Gzip-komprimierte Generationen (`LOG_COMPRESS=true`). Ältere Installationsbericht-Archive (`install_report_*.{md,json}`) werden gemäß `LOG_INSTALL_REPORT_RETENTION` (Standard: `10`) bereinigt.
+* Im Docker-Betrieb sind zusätzlich die Container-Logs (`stdout`/`stderr`) aller Dienste über `DOCKER_LOG_MAX_SIZE` (Standard: `10m`) und `DOCKER_LOG_MAX_FILE` (Standard: `5`) begrenzt; für Linux Bare-Metal enthält die generierte `serviceanker-logrotate.conf` sowohl `maxsize 25M` als auch `copytruncate`.
 
 Hängt ein Worker-Lockfile nach einem unerwarteten Systemneustart:
 ```bash

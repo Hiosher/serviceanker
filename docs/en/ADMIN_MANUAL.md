@@ -1105,7 +1105,7 @@ Under **Automation & AI → Interfaces & Webhooks → Monitoring Tokens** (`/adm
 ### 17.1 System Health Diagnostics (/admin/settings?tab=system)
 Provides Administrators with a real-time overview of overall system health:
 * **Database:** Connectivity test, round-trip latency, and active connections.
-* **Filesystem:** Write permissions for `storage/attachments`, `storage/exports`, `storage/logs`, and `storage/ssl`.
+* **Filesystem & Log Volume:** Write permissions for `storage/attachments`, `storage/exports`, `storage/logs`, and `storage/ssl`, plus automatic size monitoring of `storage/logs/` with actionable remediation steps when log growth becomes abnormal.
 * **Queues:** Backlog counts for `mail_queue`, `webhook_queue`, and `provisioning_queue`.
 * **Migration Status:** Displays pending database migrations.
 
@@ -1126,7 +1126,14 @@ docker compose logs -f app
 # Manually test a CLI worker
 docker compose exec app php cli/cron_sla_check.php
 docker compose exec app php cli/cron_mail_ingest.php
+
+# Trigger log rotation manually (without container restart, copytruncate + gzip)
+docker compose exec app php bin/worker.php logs:rotate --force
 ```
+
+**Automatic Log Rotation & Overflow Protection:**
+* The background worker inspects `storage/logs/*.log` (including `php_error.log`, `worker.log`, `cron.log`) independently of the database on every cycle (`cron_log_rotation.php`) and rotates files reaching `LOG_MAX_SIZE_MB` (default: `20` MiB) in place via `copytruncate` into up to `LOG_MAX_FILES` (default: `5`) gzip-compressed generations (`LOG_COMPRESS=true`). Older archived installation reports (`install_report_*.{md,json}`) are pruned according to `LOG_INSTALL_REPORT_RETENTION` (default: `10`).
+* In Docker deployments, container `stdout`/`stderr` logs are additionally capped via `DOCKER_LOG_MAX_SIZE` (default: `10m`) and `DOCKER_LOG_MAX_FILE` (default: `5`); on Linux bare-metal systems, the generated `serviceanker-logrotate.conf` includes both `maxsize 25M` and `copytruncate`.
 
 If a worker lockfile remains stuck after an unexpected system reboot:
 ```bash

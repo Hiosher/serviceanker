@@ -24,6 +24,7 @@ declare(strict_types=1);
  *   php bin/worker.php vuln:feeds
  *   php bin/worker.php vuln:scanners
  *   php bin/worker.php vuln:recorrelate
+ *   php bin/worker.php logs:rotate [--force]
  *   php bin/worker.php gdpr:cleanup
  */
 
@@ -104,6 +105,7 @@ $periodicScripts = [
     'cron_vulnerability_feed_sync.php',
     'cron_vulnerability_scanner_sync.php',
     'cron_vulnerability_recorrelate.php',
+    'cron_log_rotation.php',
 ];
 
 switch ($action) {
@@ -195,6 +197,10 @@ switch ($action) {
         require $basePath . '/cli/cron_vulnerability_recorrelate.php';
         break;
 
+    case 'logs:rotate':
+        require $basePath . '/cli/cron_log_rotation.php';
+        break;
+
     case 'gdpr:cleanup':
         require $basePath . '/cli/cron_gdpr_cleanup.php';
         break;
@@ -220,6 +226,7 @@ switch ($action) {
         echo "  vuln:feeds        Öffentliche Schwachstellen-Feeds (CERT-Bund, KEV, NVD, OSV) synchronisieren" . PHP_EOL;
         echo "  vuln:scanners     Externe Schwachstellenscanner (Pull-Connectoren) synchronisieren" . PHP_EOL;
         echo "  vuln:recorrelate  Vollabgleich aller Advisories gegen CMDB, SBOM, SAM & Watchlists ausführen" . PHP_EOL;
+        echo "  logs:rotate       Logdateien unter storage/logs/ rotieren & Alt-Archive bereinigen (--force erzwingt Rotation)" . PHP_EOL;
         echo "  gdpr:cleanup      DSGVO-Bereinigung und Pseudonymisierung ausführen" . PHP_EOL;
         break;
 }

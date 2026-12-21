@@ -66,7 +66,7 @@ Configured in `public/.htaccess`, `docker/apache-security.conf`, and `app/Core/R
 | Based on `php.ini-production` | Hardened production defaults |
 | `expose_php = Off` | Suppresses the `X-Powered-By` header |
 | `display_errors` (entrypoint, governed by `APP_ENV`/`DISPLAY_ERRORS`) | `Off` in production |
-| `log_errors = On`, `error_log` in `storage/logs/` | Errors are written to log files instead of sent to the client |
+| `log_errors = On`, `ignore_repeated_errors = On`, `ignore_repeated_source = On`, `error_log` in `storage/logs/` | Errors are written to log files instead of sent to the client; duplicate warnings per request are suppressed, and `LogRotationService` (`cli/cron_log_rotation.php`) rotates `storage/logs/*.log` automatically via `copytruncate` & gzip |
 | `allow_url_include = Off`, `allow_url_fopen = Off` | Disables remote includes and URL file wrappers; outbound traffic uses cURL |
 | `disable_functions` = `exec, passthru, shell_exec, system, proc_open, popen, pcntl_exec, show_source, highlight_file, dl` | Prevents shell execution in case of code injection |
 | `open_basedir = /var/www/html:/tmp:/usr/local/lib/php` | Restricts filesystem access to the application paths |
@@ -103,6 +103,7 @@ The `secure` flag on the session cookie is set by `app/Core/Session.php` dependi
 |---|---|
 | `cap_drop: ALL` & `security_opt: no-new-privileges:true` | Drops all Linux capabilities (including bounding set) and blocks privilege escalation (`setuid`/`setgid`) across all services (`app`, `worker`, `db`, `mailpit`) |
 | `pids_limit: 256` & `mem_limit` | Mitigates fork bombs and memory exhaustion (including `db` with `1g` limit and minimal MySQL capabilities) |
+| `logging: json-file` (`DOCKER_LOG_MAX_SIZE=10m`, `DOCKER_LOG_MAX_FILE=5`) | Bounds `stdout`/`stderr` container logs across all services (`app`, `worker`, `db`, `mailpit`) to prevent disk exhaustion |
 | `DB_PASSWORD`, `DB_ROOT_PASSWORD` in `.env` + entrypoint check & `MYSQL_PWD` healthcheck | Independent cryptographic passwords (`deploy.sh`/`deploy.ps1`); under `APP_ENV=production`, entrypoint, `Database::createConnection()`, and seeders fail closed on default or empty passwords and missing `APP_KEY`; DB healthcheck uses `MYSQL_PWD` instead of `-p` CLI arguments |
 | Database port bound to `127.0.0.1` (`DB_BIND_IP`) | Database is not externally reachable |
 | Mailpit limited to the `dev` profile, bound to `127.0.0.1` & pinned (`v1.22.3`) | No Mailpit in production; local-only even in dev mode |

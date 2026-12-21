@@ -166,6 +166,34 @@ final class SystemHealthService
             ];
         }
 
+        // 2b. Stark angewachsene Logdateien unter storage/logs/ (F-096)
+        $logsStatus = (string) ($storageInfo['logs_status'] ?? 'ok');
+        if ($logsStatus === 'danger' || $logsStatus === 'warning') {
+            $logsHuman   = (string) ($storageInfo['logs_total_human'] ?? '–');
+            $largestFile = (string) ($storageInfo['logs_largest_file'] ?? 'php_error.log');
+            $largestSize = (string) ($storageInfo['logs_largest_human'] ?? '–');
+            $items[] = [
+                'severity' => $logsStatus,
+                'category' => 'Dateisystem & Speicherplatz',
+                'title'    => $logsStatus === 'danger'
+                    ? 'Protokollverzeichnis storage/logs/ kritisch groß'
+                    : 'Ungewöhnlich große Protokolldateien unter storage/logs/',
+                'summary'  => "Aktuelle Log-Belegung: {$logsHuman} (größte aktive Datei: {$largestFile} mit {$largestSize}). Prüfe wiederkehrende Fehlermeldungen sowie den Hintergrund-Worker für die automatische Log-Rotation.",
+                'steps'    => [
+                    [
+                        'label'   => 'Log-Rotation sofort manuell anstoßen',
+                        'command' => 'php bin/worker.php logs:rotate --force',
+                        'note'    => 'Rotiert und komprimiert aktive *.log-Dateien unter storage/logs/ ohne Neustart von Apache/PHP (copytruncate).',
+                    ],
+                    [
+                        'label'   => 'Docker-Worker-Status & Grenzwerte prüfen',
+                        'command' => 'docker compose ps worker && docker compose logs --tail=50 worker',
+                        'note'    => 'Stelle sicher, dass der Worker-Dienst läuft und LOG_MAX_SIZE_MB / LOG_MAX_FILES in .env passend konfiguriert sind.',
+                    ],
+                ],
+            ];
+        }
+
         // 3. Fehlende Pflicht-PHP-Erweiterungen
         $missingExtensions = [];
         foreach ($extensionsInfo['items'] ?? [] as $ext) {
@@ -718,6 +746,12 @@ final class SystemHealthService
      *     disk_free_human: string,
      *     disk_total_human: string,
      *     disk_used_percent: float,
+     *     logs_status: 'ok'|'warning'|'danger',
+     *     logs_total_bytes: int,
+     *     logs_total_human: string,
+     *     logs_largest_file: ?string,
+     *     logs_largest_bytes: int,
+     *     logs_largest_human: string,
      *     unwritable_paths: list<string>,
      *     paths: list<array{name: string, path: string, exists: bool, writable: bool}>
      * }
@@ -771,16 +805,31 @@ final class SystemHealthService
             $diskStatus = 'warning';
         }
 
-        $status = !$allWritable ? 'danger' : $diskStatus;
+        $logSummary = (new LogRotationService($this->basePath . '/storage/logs'))->getLogDirectorySummary();
+        $logsStatus = $logSummary['status'];
+
+        if (!$allWritable || $diskStatus === 'danger' || $logsStatus === 'danger') {
+            $status = 'danger';
+        } elseif ($diskStatus === 'warning' || $logsStatus === 'warning') {
+            $status = 'warning';
+        } else {
+            $status = 'ok';
+        }
 
         return [
-            'status'            => $status,
-            'disk_status'       => $diskStatus,
-            'disk_free_human'   => $this->formatBytes((float) $freeBytes),
-            'disk_total_human'  => $this->formatBytes((float) $totalBytes),
-            'disk_used_percent' => $usedPercent,
-            'unwritable_paths'  => $unwritablePaths,
-            'paths'             => $paths,
+            'status'             => $status,
+            'disk_status'        => $diskStatus,
+            'disk_free_human'    => $this->formatBytes((float) $freeBytes),
+            'disk_total_human'   => $this->formatBytes((float) $totalBytes),
+            'disk_used_percent'  => $usedPercent,
+            'logs_status'        => $logsStatus,
+            'logs_total_bytes'   => $logSummary['total_bytes'],
+            'logs_total_human'   => $this->formatBytes((float) $logSummary['total_bytes']),
+            'logs_largest_file'  => $logSummary['largest_file'],
+            'logs_largest_bytes' => $logSummary['largest_bytes'],
+            'logs_largest_human' => $this->formatBytes((float) $logSummary['largest_bytes']),
+            'unwritable_paths'   => $unwritablePaths,
+            'paths'              => $paths,
         ];
     }
 

@@ -386,15 +386,17 @@ SYSTEMD;
 30 2 * * * {$unixUser} /usr/bin/php {$unixBasePath}/bin/worker.php gdpr:cleanup >> {$unixBasePath}/storage/logs/cron.log 2>&1
 CRON;
 
-        // 5. Logrotate Konfiguration
+        // 5. Logrotate Konfiguration (mit maxsize & copytruncate gegen Überlauf bei laufenden File-Handles, F-096)
         $logrotate = <<<LOGROTATE
 {$basePath}/storage/logs/*.log {
     weekly
+    maxsize 25M
     missingok
     rotate 12
     compress
     delaycompress
     notifempty
+    copytruncate
     create 0640 {$user} {$user}
 }
 LOGROTATE;

@@ -632,6 +632,7 @@ Der zentrale Worker-Dispatcher `bin/worker.php` bildet die **Single Source of Tr
 | `cli/cron_external_cmdb_sync.php` | Periodisch / Zyklisch | Führt den Inbound-Abgleich aller aktiven externen CMDB-Connectors (z. B. i-doit) in den lokalen Shadow-Cache aus (F-045). |
 | `cli/worker_cmdb_sync_queue.php` | Kontinuierlich / Cron | Verarbeitet fällige Outbound-Write-Backs an Quellsysteme aus der asynchronen Synchronisationswarteschlange (F-045). |
 | `cli/cron_gdpr_cleanup.php` | Täglich (02:00) | Pseudonymisiert geschlossene Altdaten gemäß den konfigurierten DSGVO-Aufbewahrungsfristen. |
+| `cli/cron_log_rotation.php` | Jede Minute / Periodisch (Worker) | Prüft `storage/logs/*.log` datenbankunabhängig auf Überschreitung von `LOG_MAX_SIZE_MB`, rotiert per `flock`-gesichertem `copytruncate` inkl. Gzip-Komprimierung (`LOG_MAX_FILES`, `LOG_COMPRESS`) und bereinigt historische `install_report_*.{md,json}`-Archive (`php bin/worker.php logs:rotate [--force]`, F-096). |
 | `cli/ldap_sync.php` | Stündlich | Führt den automatischen Vollabgleich mit konfigurierten LDAP-/Active-Directory-Servern durch. |
 | `cli/setup_baremetal.php` | Einmalig / On-Demand | Nativer Bare-Metal-Setup-Assistent (Pre-Flight, DB-Init, VHost- & Systemd-Generatoren). |
 | `cli/generate_install_report.php` | Einmalig / On-Demand | Erstellt automatisierten, revisionssicheren Installations- und Statusbericht (Markdown & JSON). |
@@ -764,6 +765,12 @@ Die Konfiguration des Systems erfolgt über standardisierte Umgebungsvariablen b
 | **OUTBOUND_HTTP_PROXY** | string | *(leer)* | Optionaler globaler Corporate-HTTP(S)-Proxy für ausgehende Feed- und Scanner-Abrufe (SSRF-validiert über `UrlSafetyValidator`, F-082). |
 | **OUTBOUND_PROXY_NO_PROXY** | string | `localhost,127.0.0.1,::1` | Kommagetrennte Host-/Domain-Ausnahmeliste (`NO_PROXY`) für direkte Verbindungen ohne Proxy (F-082). |
 | **VULN_RECORRELATION_INTERVAL_HOURS** | int | `24` | Mindestintervall in Stunden für den periodischen Bestands-Vollabgleich in `cli/cron_vulnerability_recorrelate.php` / `bin/worker.php` (mit `--force` übersteuerbar, F-086). |
+| **LOG_MAX_SIZE_MB** | int | `20` | Maximale Größe (in MiB, Bereich `1`–`1024`) pro aktiver `storage/logs/*.log`-Datei vor automatischer `copytruncate`-Rotation (`LogRotationService` / `cli/cron_log_rotation.php`, F-096). |
+| **LOG_MAX_FILES** | int | `5` | Maximale Anzahl aufbewahrter Rotations-Generationen (`*.log.1[.gz]` bis `*.log.N[.gz]`, Bereich `1`–`100`) je Logdatei (F-096). |
+| **LOG_COMPRESS** | bool | `true` | Aktiviert Gzip-Komprimierung (`zlib`) für rotierte Logdateien unter `storage/logs/` (F-096). |
+| **LOG_INSTALL_REPORT_RETENTION** | int | `10` | Anzahl aufzubewahrender historischer Installationsberichte pro Dateityp (`install_report_*.md` / `*.json`, Bereich `1`–`200`) unter `storage/logs/` (F-096). |
+| **DOCKER_LOG_MAX_SIZE** | string | `10m` | Maximale Größe einer Docker-`json-file`-Logdatei (`stdout`/`stderr`) pro Container in `docker-compose.yml` (F-096). |
+| **DOCKER_LOG_MAX_FILE** | int | `5` | Maximale Anzahl rotierter Docker-`json-file`-Logdateien pro Container in `docker-compose.yml` (F-096). |
 | **TRUSTED_PROXIES** | string | *(leer)* | Kommagetrennte Liste vertrauenswürdiger Reverse-Proxy-IPs oder CIDR-Netze (z. B. `127.0.0.1,10.0.0.0/8`). Nur Anfragen von gelisteten Proxys dürfen `X-Forwarded-Proto` (HTTPS/Secure-Cookies) und `X-Forwarded-For` (`Request::ip()`, rechter nicht-vertrauenswürdiger Hop) auswerten. |
 | **TRUSTED_HOSTS** | string | *(leer)* | Optionale kommagetrennte Allowlist zulässiger HTTP-`Host`-Header für 301-HTTPS-Redirects in `HttpsEnforcementMiddleware` (außerhalb Dev/Test fail-closed auf `APP_URL`-Host). |
 | **SESSION_IDLE_TIMEOUT** | int | `3600` | Serverseitiger Inaktivitäts-Timeout für angemeldete Sitzungen in Sekunden (Standard: 60 Min.; Hintergrund-Polls wie Ticket-Heartbeat verlängern das Zeitfenster nicht). |
@@ -839,6 +846,7 @@ Zur Sicherstellung der Wartbarkeit und Dokumentationsintegrität listet die folg
 | `LdapClientService` | Bind- und Suchoperationen gegen LDAP-Verzeichnisse | `LdapClientInterface` |
 | `LdapSyncService` | Periodischer Benutzer- & Gruppensynchronisations-Lauf | `LdapGroupMappingRepository`, `UserRepository` |
 | `LlmConfigurationService` | Verwaltung von LLM-Prompts & Verbindungsdaten (Ollama/APIs) | `LlmConfigurationRepository` |
+| `LogRotationService` | Plattformunabhängige, datenbankfreie `copytruncate`-Log-Rotation (64-KiB-Streaming, Gzip, Symlink-/Pfad-Containment), Generationen-Bereinigung, `install_report_*`-Retention sowie Log-Volumen-Prüfung für `SystemHealthService` (F-096) | `LogRotationConfigDto`, `LogRotationResultDto`, `storage/logs/` |
 | `MailAccountService` | Konfiguration & Statusprüfung eingehender Postfächer | `MailAccountRepository` |
 | `MailAdministrationService` | Globale E-Mail-Einstellungen & Dispatch-Profile | `MailSettingsRepository`, `MailCenterProfileRepository` |
 | `EmailTemplateService` | Mehrsprachige, bearbeitbare System-E-Mail-Vorlagen (`email_notification_templates.locale`), 4-stufige Kaskade (SC+Locale → Global+Locale → `lang/{locale}/emails.php` → Fallback-Kette), Platzhalter-/Block-Rendering (`{#key}...{/key}`, `{signature}`) & Versandsteuerung (F-068, F-074) | `EmailNotificationTemplateRepository`, `MailAdministrationService`, `AuditLoggerService` |
@@ -868,7 +876,7 @@ Zur Sicherstellung der Wartbarkeit und Dokumentationsintegrität listet die folg
 | `SmtpQueueService` | Asynchrones Einreihen & Versenden ausgehender E-Mails | `MailQueueItem` |
 | `SslCertificateService` | SSL/TLS-Zertifikatsverwaltung & Validierung von PEM-Schlüsseln | `SslSettingsRepository` |
 | `StatusPageService` | Verwaltung von Diensten, Vorfällen & öffentlichen Statusseiten | `StatusPageRepository`, `MonitoredService` |
-| `SystemHealthService` | Echtzeitprüfung von Datenbank, Speicher, Rechten & Warteschlangen inkl. konkreter Handlungsschritte (`action_items`) | System-Metriken |
+| `SystemHealthService` | Echtzeitprüfung von Datenbank, Speicher, Log-Volumen (`LogRotationService`, F-096), Rechten & Warteschlangen inkl. konkreter Handlungsschritte (`action_items`) | System-Metriken, `LogRotationService` |
 | `TemplateManagementService` | Dynamische Ticket- und Formularvorlagen | `ServiceCatalogRepository` |
 | `TicketDeflectionService` | Messung & Protokollierung von Self-Service-Ticketvermeidung | `TicketDeflectionLogRepository` |
 | `TicketEmailService` | E-Mail-Kommunikation innerhalb von Ticket-Threads, Antworten (Reply) & Weiterleiten (Forward) inkl. RFC-5322 Threading | `TicketEmailRepository`, `TicketEmail` |

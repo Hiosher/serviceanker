@@ -16,6 +16,11 @@ services:
     security_opt:
       - no-new-privileges:true
     pids_limit: 256
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "${DOCKER_LOG_MAX_SIZE:-10m}"
+        max-file: "${DOCKER_LOG_MAX_FILE:-5}"
     volumes:
       - ./:/var/www/html
     env_file:
@@ -69,6 +74,11 @@ services:
     security_opt:
       - no-new-privileges:true
     pids_limit: 256
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "${DOCKER_LOG_MAX_SIZE:-10m}"
+        max-file: "${DOCKER_LOG_MAX_FILE:-5}"
     volumes:
       - ./:/var/www/html
     env_file:
@@ -116,6 +126,11 @@ services:
       - no-new-privileges:true
     pids_limit: 256
     mem_limit: 1g
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "${DOCKER_LOG_MAX_SIZE:-10m}"
+        max-file: "${DOCKER_LOG_MAX_FILE:-5}"
     ports:
       - "${DB_BIND_IP:-127.0.0.1}:${DB_EXTERNAL_PORT:-3306}:3306"
     environment:
@@ -143,6 +158,11 @@ services:
     restart: unless-stopped
     security_opt:
       - no-new-privileges:true
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "${DOCKER_LOG_MAX_SIZE:-10m}"
+        max-file: "${DOCKER_LOG_MAX_FILE:-5}"
     ports:
       - "127.0.0.1:${MAILPIT_UI_PORT:-8025}:8025"   # Web-Oberfläche nur lokal unter http://127.0.0.1:8025
       - "127.0.0.1:${MAILPIT_SMTP_PORT:-1025}:1025" # SMTP-Port nur lokal
