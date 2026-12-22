@@ -103,6 +103,13 @@ final readonly class ChangeController
         $requesterScope = $isRequesterOnly ? $userId : null;
         $allowedScIds   = $this->resolveAllowedServiceCenterIds($userId);
 
+        $pendingApprovals = $this->workflowRepository->findPendingApprovalsForUser(
+            $userId,
+            $roleSlug,
+            false,
+            $allowedScIds
+        );
+
         $totalChanges = $this->changeService->countChanges(
             category:                $selectedCategory,
             phase:                   $selectedPhase,
@@ -115,10 +122,10 @@ final readonly class ChangeController
         );
 
         $pagination = PaginationDto::fromRequest(
-            request:     $request,
-            totalItems:  $totalChanges,
-            basePath:    '/changes',
-            queryParams: [
+            request:         $request,
+            totalItems:      $totalChanges,
+            basePath:        '/changes',
+            queryParams:     [
                 'category' => $catRaw,
                 'phase'    => $phaseRaw,
                 'risk'     => $riskRaw,
@@ -126,6 +133,8 @@ final readonly class ChangeController
                 'q'        => $search,
                 'filter'   => $filter,
             ],
+            autoModeEnabled: $pendingApprovals === [],
+            viewportKey:     'changes',
         );
 
         $changes = $this->changeService->listChanges(
@@ -139,13 +148,6 @@ final readonly class ChangeController
             allowedServiceCenterIds: $allowedScIds,
             viewerUserId:            $userId,
             offset:                  $pagination->offset(),
-        );
-
-        $pendingApprovals = $this->workflowRepository->findPendingApprovalsForUser(
-            $userId,
-            $roleSlug,
-            false,
-            $allowedScIds
         );
 
         View::render('changes/index', [

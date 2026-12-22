@@ -24,7 +24,7 @@ $canManage = \App\Core\Session::hasPermission('irm.positions.manage')
     <?php endif; ?>
 </div>
 
-<div class="card">
+<div class="card<?= table_viewport_class($pagination ?? null) ?>"<?= table_viewport_attrs($pagination ?? null) ?>>
 
     <?php if ($canManage): ?>
     <div class="irm-card-section">

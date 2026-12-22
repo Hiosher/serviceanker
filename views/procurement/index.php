@@ -59,7 +59,7 @@ declare(strict_types=1);
 <div class="card filter-card mb-lg">
     <form method="get" action="/app-procurement" class="filter-bar">
         <input type="hidden" name="tab" value="<?= e($activeTab) ?>">
-        <?php if (isset($pagination) && $pagination instanceof \App\DTOs\PaginationDto && $pagination->perPage !== $pagination->defaultPerPage): ?>
+        <?php if (isset($pagination) && $pagination instanceof \App\DTOs\PaginationDto && $pagination->shouldPersistPerPageInForm()): ?>
             <input type="hidden" name="per_page" value="<?= (int) $pagination->perPage ?>">
         <?php endif; ?>
 
@@ -94,7 +94,7 @@ declare(strict_types=1);
 </div>
 
 <!-- Verfahrenstabelle -->
-<div class="card">
+<div class="card<?= table_viewport_class($pagination ?? null) ?>"<?= table_viewport_attrs($pagination ?? null) ?>>
     <div class="table-responsive">
         <table class="table table-hover mb-0">
             <thead>

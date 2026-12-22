@@ -103,12 +103,12 @@ $snapshotTotalCount = isset($pagination) && $pagination instanceof \App\DTOs\Pag
 </div>
 <?php endif; ?>
 
-<div class="card">
+<div class="card<?= table_viewport_class($pagination ?? null) ?>"<?= table_viewport_attrs($pagination ?? null) ?>>
     <div class="card-header flex-between">
         <h2><?= _e('irm.actual_index.list_heading', ['count' => $snapshotTotalCount]) ?></h2>
         <?php if (!empty($cis)): ?>
             <form method="GET" action="/irm/actual-entitlements" class="irm-filter-inline">
-                <?php if (isset($pagination) && $pagination instanceof \App\DTOs\PaginationDto && $pagination->perPage !== $pagination->defaultPerPage): ?>
+                <?php if (isset($pagination) && $pagination instanceof \App\DTOs\PaginationDto && $pagination->shouldPersistPerPageInForm()): ?>
                     <input type="hidden" name="per_page" value="<?= (int) $pagination->perPage ?>">
                 <?php endif; ?>
                 <select name="ci_id" class="form-control irm-select-compact" data-submit-on-change="true">

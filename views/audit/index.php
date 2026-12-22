@@ -131,9 +131,13 @@ $exportQuery = $buildQuery(['limit' => null, 'page' => null]);
 
         <div class="form-group filter-field">
             <label for="limit"><?= _e('reports.audit.filter.limit') ?></label>
+            <?php $isAuditAuto = isset($pagination) && $pagination instanceof \App\DTOs\PaginationDto && $pagination->isAutoActive; ?>
             <select name="limit" id="limit" class="form-control form-control-sm" data-submit-on-change="true">
+                <option value="auto" <?= $isAuditAuto ? 'selected' : '' ?>>
+                    <?= $isAuditAuto ? _e('common.pagination.auto_active', ['count' => $pagination->perPage]) : _e('common.pagination.auto') ?>
+                </option>
                 <?php foreach ([50, 100, 250, 500] as $lim): ?>
-                    <option value="<?= e($lim) ?>" <?= $filter->limit === $lim ? 'selected' : '' ?>>
+                    <option value="<?= e($lim) ?>" <?= !$isAuditAuto && $filter->limit === $lim ? 'selected' : '' ?>>
                         <?= e($lim) ?>
                     </option>
                 <?php endforeach; ?>
@@ -149,7 +153,7 @@ $exportQuery = $buildQuery(['limit' => null, 'page' => null]);
     </form>
 </section>
 
-<section class="card">
+<section class="card<?= table_viewport_class($pagination ?? null) ?>"<?= table_viewport_attrs($pagination ?? null, true, 56) ?>>
     <div class="table-responsive">
         <table class="table table-hover">
             <thead>

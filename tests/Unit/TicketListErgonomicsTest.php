@@ -60,13 +60,14 @@ final class TicketListErgonomicsTest
         $this->assertFalse($singleCenter->isVisible('service_center'), 'Service-Center bei nur 1 Center standardmäßig aus');
         $this->assertFalse($singleCenter->isVisible('created_at'), 'Erstellt am standardmäßig aus');
         $this->assertTrue($singleCenter->isVisible('number'), 'Nummer standardmäßig sichtbar');
-        $this->assertTrue($singleCenter->isVisible('subject'), 'Betreff standardmäßig sichtbar');
+        $this->assertFalse($singleCenter->isVisible('subject'), 'Betreff wird vollbreit oberhalb der Metadaten gerendert (keine schmale Spalte)');
+        $this->assertFalse(in_array('subject', $singleCenter->order, true), 'Betreff ist nicht mehr in den Metadaten-Spalten');
         $this->assertFalse($singleCenter->isVisible('actions'), 'Obsolete Spalte actions ist nicht mehr vorhanden');
         $this->assertFalse(in_array('actions', $singleCenter->order, true), 'Obsolete Spalte actions ist nicht mehr in Spaltenreihenfolge');
 
         $multiCenter = $service->getTablePreferences(7, UserUiPreferenceService::TABLE_TICKETS, ['has_multiple_centers' => true]);
         $this->assertTrue($multiCenter->isVisible('service_center'), 'Service-Center ab 2 Centern standardmäßig an');
-        $this->assertEquals(11, count($multiCenter->order), 'Alle 11 Ticket-Spalten in Reihenfolge enthalten');
+        $this->assertEquals(10, count($multiCenter->order), 'Alle 10 konfigurierbaren Ticket-Metadaten-Spalten in Reihenfolge enthalten');
     }
 
     private function testUiPreferenceSaveNormalizationAndRequiredColumns(): void
@@ -80,23 +81,24 @@ final class TicketListErgonomicsTest
             7,
             new TablePreferencesDto(
                 tableKey: UserUiPreferenceService::TABLE_TICKETS,
-                order:    ['created_at', 'subject', 'number', 'unknown_col', 'subject'],
-                visible:  ['created_at', 'invalid_col'], // versucht Pflichtspalten number & subject auszublenden
+                order:    ['created_at', 'priority', 'number', 'unknown_col', 'subject', 'priority'],
+                visible:  ['created_at', 'invalid_col', 'subject'], // versucht Pflichtspalte number auszublenden & veraltetes subject einzuschleusen
             ),
             ['has_multiple_centers' => true],
         );
 
         $this->assertEquals('created_at', $saved->order[0], 'Benutzerdefinierte Reihenfolge beginnt mit created_at');
-        $this->assertEquals('subject', $saved->order[1], 'Pflichtspalte subject darf verschoben werden');
+        $this->assertEquals('priority', $saved->order[1], 'Optionale Spalte priority darf verschoben werden');
         $this->assertEquals('number', $saved->order[2], 'Pflichtspalte number darf verschoben werden');
-        $this->assertEquals(11, count($saved->order), 'Fehlende gültige Spalten werden automatisch ergänzt');
+        $this->assertEquals(10, count($saved->order), 'Fehlende gültige Metadaten-Spalten werden automatisch ergänzt');
         $this->assertFalse(in_array('unknown_col', $saved->order, true), 'Unbekannte Spalten werden herausgefiltert');
+        $this->assertFalse(in_array('subject', $saved->order, true), 'Veraltete Spalte subject wird beim Speichern bereinigt');
 
         $this->assertTrue($saved->isVisible('number'), 'Pflichtspalte number bleibt erzwungen sichtbar');
-        $this->assertTrue($saved->isVisible('subject'), 'Pflichtspalte subject bleibt erzwungen sichtbar');
+        $this->assertFalse($saved->isVisible('subject'), 'Betreff wird nicht mehr als Spaltenpräferenz gespeichert');
         $this->assertTrue($saved->isVisible('created_at'), 'Optionale Spalte created_at wurde eingeblendet');
         $this->assertFalse($saved->isVisible('due_date'), 'Abgewählte Spalte due_date wurde ausgeblendet');
-        $this->assertEquals(['created_at', 'subject', 'number'], $saved->visibleOrderedColumns(), 'visibleOrderedColumns entspricht Anzeigereihenfolge');
+        $this->assertEquals(['created_at', 'number'], $saved->visibleOrderedColumns(), 'visibleOrderedColumns entspricht Anzeigereihenfolge');
 
         $reloaded = $service->getTablePreferences(7, UserUiPreferenceService::TABLE_TICKETS, ['has_multiple_centers' => true]);
         $this->assertEquals($saved->order, $reloaded->order, 'Reihenfolge wurde persistent gespeichert');
@@ -118,6 +120,8 @@ final class TicketListErgonomicsTest
         $migrated = $service->getTablePreferences(7, UserUiPreferenceService::TABLE_TICKETS, ['has_multiple_centers' => false]);
         $this->assertFalse(in_array('actions', $migrated->order, true), 'Alte gespeicherte Spalte actions wird beim Laden aus Reihenfolge entfernt');
         $this->assertFalse($migrated->isVisible('actions'), 'Alte gespeicherte Spalte actions wird beim Laden aus Sichtbarkeit entfernt');
+        $this->assertFalse(in_array('subject', $migrated->order, true), 'Alte gespeicherte Spalte subject wird beim Laden aus Reihenfolge entfernt');
+        $this->assertFalse($migrated->isVisible('subject'), 'Alte gespeicherte Spalte subject wird beim Laden aus Sichtbarkeit entfernt');
         $this->assertEquals('updated_at', $migrated->order[0], 'Verbleibende benutzerdefinierte Reihenfolge bleibt nach Bereinigung erhalten');
 
         $defaults = $service->resetTablePreferences(7, UserUiPreferenceService::TABLE_TICKETS, ['has_multiple_centers' => false]);
@@ -367,6 +371,12 @@ final class TicketListErgonomicsTest
         $this->assertTrue(str_contains($viewContent, 'data-th-filter-trigger="assignee"'), 'Bearbeiter Spaltenfilter existiert');
         $this->assertTrue(str_contains($viewContent, 'data-columns-picker'), 'Spalten-Konfigurator existiert');
         $this->assertFalse(str_contains($viewContent, 'data-col="actions"'), 'Obsolete Spalte Aktion wurde aus Ticket-Tabelle entfernt');
+        $this->assertFalse(str_contains($viewContent, 'data-col="subject"'), 'Schmale Betreff-Spalte wurde durch vollbreite Zeile ersetzt');
+        $this->assertTrue(str_contains($viewContent, 'ticket-row-subject'), 'Vollbreite Betreff-Zeile (Variante B) existiert');
+        $this->assertTrue(str_contains($viewContent, 'ticket-row-meta'), 'Zugehörige Metadaten-Zeile (Variante B) existiert');
+        $this->assertTrue(str_contains($viewContent, 'data-subject-colspan'), 'Dynamisches colspan für Betreff-Zeile existiert');
+        $this->assertTrue(str_contains($viewContent, 'data-vp-item-group='), 'Zweizeilige Ticket-Gruppierung für Auto-Paginierung existiert');
+        $this->assertTrue(str_contains($viewContent, 'rowspan="2"'), 'Checkbox erstreckt sich über beide Ticket-Zeilen');
         $this->assertEquals(1, substr_count($viewContent, 'btn-primary'), 'Maximal ein btn-primary in der Ticket-Übersicht');
 
         $revisorMw = (string) file_get_contents($rootDir . '/app/Middleware/RevisorReadOnlyMiddleware.php');

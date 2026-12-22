@@ -57,15 +57,17 @@ final readonly class UserController
         );
 
         $pagination = PaginationDto::fromRequest(
-            request:     $request,
-            totalItems:  $totalUsers,
-            basePath:    '/admin/users',
-            queryParams: [
+            request:         $request,
+            totalItems:      $totalUsers,
+            basePath:        '/admin/users',
+            queryParams:     [
                 'is_active'   => $isActiveRaw !== null && $isActiveRaw !== '' ? (string) $isActiveRaw : '',
                 'role_id'     => $roleId !== null ? (string) $roleId : '',
                 'auth_source' => $authSource,
                 'q'           => $search,
             ],
+            autoModeEnabled: true,
+            viewportKey:     'admin_users',
         );
 
         $users = $this->userRepository->findByFilters(

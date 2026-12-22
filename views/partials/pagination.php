@@ -4,7 +4,7 @@ declare(strict_types=1);
 use App\DTOs\PaginationDto;
 
 /**
- * Zentrale, barrierefreie Tabellen-Paginierungsleiste (F-101, docs/gui_guidelines.md § 5.4).
+ * Zentrale, barrierefreie Tabellen-Paginierungsleiste (F-101, F-102, docs/gui_guidelines.md § 5.4).
  *
  * Erwartet:
  * @var PaginationDto|null $pagination
@@ -26,13 +26,24 @@ $totalPages = $pagination->totalPages();
         ]) ?>
     </div>
     <div class="table-pagination-controls">
-        <?php if (count($pagination->allowedPerPages) > 1): ?>
+        <?php if ($pagination->autoModeEnabled || count($pagination->allowedPerPages) > 1): ?>
             <div class="table-pagination-per-page" role="group" aria-label="<?= _e('common.pagination.per_page_aria') ?>">
                 <span class="text-muted"><?= _e('common.pagination.per_page') ?></span>
+                <?php if ($pagination->autoModeEnabled): ?>
+                    <a href="<?= safe_href($pagination->urlForAuto()) ?>"
+                       class="btn btn-xs <?= $pagination->isAutoActive ? 'btn-secondary' : 'btn-outline' ?>"
+                       title="<?= _e('common.pagination.auto_title') ?>"
+                       <?= $pagination->isAutoActive ? 'aria-current="true"' : '' ?>>
+                        <?= $pagination->isAutoActive
+                            ? _e('common.pagination.auto_active', ['count' => $pagination->perPage])
+                            : _e('common.pagination.auto') ?>
+                    </a>
+                <?php endif; ?>
                 <?php foreach ($pagination->allowedPerPages as $ppOpt): ?>
+                    <?php $isFixedActive = !$pagination->isAutoActive && $pagination->perPage === $ppOpt; ?>
                     <a href="<?= safe_href($pagination->urlForPerPage($ppOpt)) ?>"
-                       class="btn btn-xs <?= $pagination->perPage === $ppOpt ? 'btn-secondary' : 'btn-outline' ?>"
-                       <?= $pagination->perPage === $ppOpt ? 'aria-current="true"' : '' ?>>
+                       class="btn btn-xs <?= $isFixedActive ? 'btn-secondary' : 'btn-outline' ?>"
+                       <?= $isFixedActive ? 'aria-current="true"' : '' ?>>
                         <?= (int) $ppOpt ?>
                     </a>
                 <?php endforeach; ?>

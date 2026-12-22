@@ -122,7 +122,7 @@ $canManageChange = \App\Core\Session::hasPermission('change.manage')
 <!-- Einheitliche Such- & Filterleiste -->
 <div class="card filter-card mb-lg">
     <form method="get" action="/changes" class="filter-bar">
-        <?php if (isset($pagination) && $pagination instanceof \App\DTOs\PaginationDto && $pagination->perPage !== $pagination->defaultPerPage): ?>
+        <?php if (isset($pagination) && $pagination instanceof \App\DTOs\PaginationDto && $pagination->shouldPersistPerPageInForm()): ?>
             <input type="hidden" name="per_page" value="<?= (int) $pagination->perPage ?>">
         <?php endif; ?>
         <div class="form-group filter-field-search">
@@ -189,7 +189,7 @@ $canManageChange = \App\Core\Session::hasPermission('change.manage')
 </div>
 
 <!-- Change-Liste -->
-<div class="card">
+<div class="card<?= table_viewport_class($pagination ?? null, empty($pendingApprovals)) ?>"<?= table_viewport_attrs($pagination ?? null, empty($pendingApprovals), 56) ?>>
     <div class="card-body">
         <?php if (empty($changes)): ?>
             <div class="empty-state">

@@ -21,7 +21,7 @@ declare(strict_types=1);
     <?php endif; ?>
 </div>
 
-<div class="card">
+<div class="card<?= table_viewport_class($pagination ?? null) ?>"<?= table_viewport_attrs($pagination ?? null) ?>>
     <div class="card-header">
         <h2><?= _e('vulnerabilities.campaigns.table_heading') ?></h2>
     </div>

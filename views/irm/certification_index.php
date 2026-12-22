@@ -49,7 +49,7 @@ $preSelectedType = isset($_GET['type']) ? (string) $_GET['type'] : 'soll_soll';
     </div>
 </div>
 
-<div class="card">
+<div class="card<?= table_viewport_class($pagination ?? null) ?>"<?= table_viewport_attrs($pagination ?? null) ?>>
 
     <?php if ($canReview): ?>
     <div class="irm-card-section">

@@ -399,10 +399,12 @@ final readonly class DataManagementController
         $domainFilter = $domainStr !== '' ? $domainStr : null;
         $totalJobs = $this->jobRepository->countAll($domainFilter);
         $pagination = PaginationDto::fromRequest(
-            request:     $request,
-            totalItems:  $totalJobs,
-            basePath:    '/data/history',
-            queryParams: ['domain' => $domainStr],
+            request:         $request,
+            totalItems:      $totalJobs,
+            basePath:        '/data/history',
+            queryParams:     ['domain' => $domainStr],
+            autoModeEnabled: true,
+            viewportKey:     'data_history',
         );
         $jobs = $this->jobRepository->findAll($domainFilter, $pagination->limit(), $pagination->offset());
 

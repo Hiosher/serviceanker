@@ -232,6 +232,50 @@ final class View
 
         return $viewData;
     }
+
+    /**
+     * Liefert die CSS-Klasse für Viewport-Tabellen-Cards (F-102).
+     */
+    public static function tableViewportClass(mixed $pagination, bool $enabled = true): string
+    {
+        if (
+            !$enabled
+            || !$pagination instanceof \App\DTOs\PaginationDto
+            || !$pagination->autoModeEnabled
+            || $pagination->viewportKey === ''
+        ) {
+            return '';
+        }
+
+        return ' table-viewport-card';
+    }
+
+    /**
+     * Rendert XSS-sichere deklarative `data-vp-*`-Attribute für Viewport-Tabellen-Cards (F-102).
+     */
+    public static function tableViewportAttrs(mixed $pagination, bool $enabled = true, int $estimatedRowHeight = 48): string
+    {
+        if (
+            !$enabled
+            || !$pagination instanceof \App\DTOs\PaginationDto
+            || !$pagination->autoModeEnabled
+            || $pagination->viewportKey === ''
+        ) {
+            return '';
+        }
+
+        $attrs = $pagination->viewportAttributes($estimatedRowHeight);
+        if ($attrs === []) {
+            return '';
+        }
+
+        $html = '';
+        foreach ($attrs as $name => $value) {
+            $html .= ' ' . self::e($name) . '="' . self::e($value) . '"';
+        }
+
+        return $html;
+    }
 }
 }
 
@@ -247,6 +291,26 @@ namespace {
         function safe_href(?string $url, string $fallback = '#'): string
         {
             return \App\Core\View::safeHref($url, $fallback);
+        }
+    }
+
+    if (!function_exists('table_viewport_class')) {
+        /**
+         * Liefert bei aktivem Viewport-Modus die CSS-Klasse ` table-viewport-card` (F-102).
+         */
+        function table_viewport_class(mixed $pagination, bool $enabled = true): string
+        {
+            return \App\Core\View::tableViewportClass($pagination, $enabled);
+        }
+    }
+
+    if (!function_exists('table_viewport_attrs')) {
+        /**
+         * Rendert XSS-sichere `data-vp-*`-Attribute für die adaptive Viewport-Paginierung (F-102).
+         */
+        function table_viewport_attrs(mixed $pagination, bool $enabled = true, int $estimatedRowHeight = 48): string
+        {
+            return \App\Core\View::tableViewportAttrs($pagination, $enabled, $estimatedRowHeight);
         }
     }
 

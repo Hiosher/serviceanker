@@ -90,7 +90,11 @@ if (!empty($filter->activityFilter)) {
 if (!empty($filter->involvementFilter)) {
     $currentParams['involvement'] = $filter->involvementFilter;
 }
-if ($perPage !== 50) {
+if (isset($pagination) && $pagination instanceof \App\DTOs\PaginationDto) {
+    if ($pagination->shouldPersistPerPageInForm()) {
+        $currentParams['per_page'] = $pagination->perPage;
+    }
+} elseif ($perPage !== 50) {
     $currentParams['per_page'] = $perPage;
 }
 
@@ -275,11 +279,11 @@ if ($selectedAssigneeFilter !== '') {
 }
 
 // Spalten-Definitionen & gespeicherte Benutzer-Konfiguration (Zero-FOUC Server-Side-Rendering)
+// Der Betreff wird im zweizeiligen Layout (Variante B) immer über die volle Breite oberhalb der Metadaten-Spalten dargestellt.
 $columnDefinitions = $columnDefinitions ?? [
     'number'         => ['key' => 'number', 'label_key' => 'tickets.index.col_number', 'required' => true, 'default_visible' => true],
     'service_center' => ['key' => 'service_center', 'label_key' => 'tickets.index.col_service_center', 'required' => false, 'default_visible' => $hasMultipleCenters],
     'type'           => ['key' => 'type', 'label_key' => 'tickets.index.th_type', 'required' => false, 'default_visible' => true],
-    'subject'        => ['key' => 'subject', 'label_key' => 'tickets.index.th_subject_category', 'required' => true, 'default_visible' => true],
     'priority'       => ['key' => 'priority', 'label_key' => 'tickets.index.th_priority', 'required' => false, 'default_visible' => true],
     'status'         => ['key' => 'status', 'label_key' => 'tickets.index.th_status_activity', 'required' => false, 'default_visible' => true],
     'due_date'       => ['key' => 'due_date', 'label_key' => 'tickets.index.th_due', 'required' => false, 'default_visible' => true],
@@ -300,8 +304,9 @@ $visibleColumns = $tablePreferences !== null
         static fn(array $def): bool => $def['required'] || $def['default_visible']
     )));
 
-$visibleColumnSet  = array_flip($visibleColumns);
-$visibleColCount   = max(1, count($visibleColumns)) + ($canBulkEdit ? 1 : 0);
+$visibleColumnSet    = array_flip($visibleColumns);
+$visibleMetaColCount = max(1, count($visibleColumns));
+$visibleColCount     = $visibleMetaColCount + ($canBulkEdit ? 1 : 0);
 $totalMetaLabel    = $selectedCenterObj !== null
     ? $selectedCenterObj->name
     : ($canViewAll ? __('tickets.index.stat_total_meta_all') : __('tickets.index.stat_total_meta_mine'));
@@ -390,7 +395,7 @@ $totalMetaLabel    = $selectedCenterObj !== null
 </div>
 
 <!-- 3. Ticket-Tabelle mit integrierter Ansichts-/Spalten-Leiste, aktiven Filter-Chips & Spaltenkopf-Filtern -->
-<section class="card ticket-list-card">
+<section class="card ticket-list-card<?= table_viewport_class($pagination ?? null) ?>"<?= table_viewport_attrs($pagination ?? null, true, 68) ?>>
     <div class="card-header ticket-table-toolbar">
         <nav class="ticket-view-tabs" aria-label="<?= _e('tickets.index.view_aria') ?>">
             <a href="<?= e($buildFilterUrl(['activity' => '', 'involvement' => null])) ?>"
@@ -688,11 +693,6 @@ $totalMetaLabel    = $selectedCenterObj !== null
                                 </div>
                             </th>
 
-                        <?php elseif ($colKey === 'subject'): ?>
-                            <th class="<?= trim($hiddenClass) ?>" data-col="subject">
-                                <?= _e('tickets.index.th_subject_category') ?>
-                            </th>
-
                         <?php elseif ($colKey === 'priority'): ?>
                             <th class="th-sortable th-filterable<?= $hiddenClass ?>" data-col="priority">
                                 <div class="th-header-inner">
@@ -904,13 +904,14 @@ $totalMetaLabel    = $selectedCenterObj !== null
                             $urgencyClass = 'urgency-paused';
                         }
                         ?>
-                        <tr class="ticket-table-row ticket-clickable-row <?= e($urgencyClass) ?><?= $ticket->hasUnreadUpdate ? ' ticket-row-unread' : '' ?>"
+                        <tr class="ticket-table-row ticket-row-subject ticket-clickable-row <?= e($urgencyClass) ?><?= $ticket->hasUnreadUpdate ? ' ticket-row-unread' : '' ?>"
+                            data-vp-item-group="<?= (int) $ticket->id ?>"
                             data-href="/tickets/<?= e($ticket->id) ?>"
                             tabindex="0"
                             role="link"
                             aria-label="<?= _e('tickets.index.row_aria', ['number' => $ticket->ticketNumber, 'title' => $ticket->title]) ?>">
                             <?php if ($canBulkEdit): ?>
-                                <td class="ticket-col-select">
+                                <td class="ticket-col-select" rowspan="2">
                                     <input type="checkbox"
                                            class="ticket-bulk-checkbox"
                                            name="ticket_ids[]"
@@ -919,6 +920,49 @@ $totalMetaLabel    = $selectedCenterObj !== null
                                            aria-label="<?= _e('tickets.index.bulk_select_row_aria', ['number' => $ticket->ticketNumber]) ?>">
                                 </td>
                             <?php endif; ?>
+                            <td colspan="<?= e((string) $visibleMetaColCount) ?>" class="ticket-subject-span-cell" data-subject-colspan>
+                                <div class="ticket-subject-line">
+                                    <?php if ($ticket->hasUnreadUpdate): ?>
+                                        <span class="unread-dot" title="<?= _e('tickets.index.unread_dot_title') ?>"></span>
+                                    <?php endif; ?>
+                                    <a href="/tickets/<?= e($ticket->id) ?>" class="ticket-title-link<?= $ticket->hasUnreadUpdate ? ' is-unread' : '' ?>">
+                                        <?= e($ticket->title) ?>
+                                    </a>
+                                    <span class="ticket-subject-meta text-muted">
+                                        <span class="ticket-subject-sep" aria-hidden="true">&middot;</span>
+                                        <span><?= e($ticket->category) ?></span>
+                                        <?php if ($ticket->catalogItemName !== null): ?>
+                                            <span class="ticket-subject-sep" aria-hidden="true">&bull;</span>
+                                            <span><?= _e('tickets.index.catalog_prefix') ?> <strong><?= e($ticket->catalogItemName) ?></strong></span>
+                                        <?php endif; ?>
+                                    </span>
+                                    <?php if (isset($pendingApprovalTicketSet[$ticket->id]) || isset($openCollabTicketSet[$ticket->id]) || isset($collabTicketSet[$ticket->id])): ?>
+                                        <span class="ticket-involvement-badges ticket-involvement-badges-inline">
+                                            <?php if (isset($pendingApprovalTicketSet[$ticket->id])): ?>
+                                                <span class="badge badge-warning ticket-activity-badge">
+                                                    <?= svg_icon('shield') ?>
+                                                    <span><?= _e('tickets.index.badge_pending_approval') ?></span>
+                                                </span>
+                                            <?php endif; ?>
+                                            <?php if (isset($openCollabTicketSet[$ticket->id])): ?>
+                                                <span class="badge badge-info ticket-activity-badge">
+                                                    <?= svg_icon('users') ?>
+                                                    <span><?= _e('tickets.index.badge_open_collaboration') ?></span>
+                                                </span>
+                                            <?php elseif (isset($collabTicketSet[$ticket->id])): ?>
+                                                <span class="badge badge-neutral ticket-activity-badge">
+                                                    <?= svg_icon('users') ?>
+                                                    <span><?= _e('tickets.index.badge_collaboration') ?></span>
+                                                </span>
+                                            <?php endif; ?>
+                                        </span>
+                                    <?php endif; ?>
+                                </div>
+                            </td>
+                        </tr>
+                        <tr class="ticket-table-row ticket-row-meta ticket-clickable-row <?= e($urgencyClass) ?><?= $ticket->hasUnreadUpdate ? ' ticket-row-unread' : '' ?>"
+                            data-vp-item-group="<?= (int) $ticket->id ?>"
+                            data-href="/tickets/<?= e($ticket->id) ?>">
                             <?php foreach ($columnOrder as $colKey): ?>
                                 <?php
                                 if (!isset($columnDefinitions[$colKey])) {
@@ -930,9 +974,6 @@ $totalMetaLabel    = $selectedCenterObj !== null
                                 <?php if ($colKey === 'number'): ?>
                                     <td class="text-mono ticket-cell-number<?= $hiddenClass ?>" data-col="number">
                                         <div class="ticket-number-inline">
-                                            <?php if ($ticket->hasUnreadUpdate): ?>
-                                                <span class="unread-dot" title="<?= _e('tickets.index.unread_dot_title') ?>"></span>
-                                            <?php endif; ?>
                                             <a href="/tickets/<?= e($ticket->id) ?>" class="ticket-link">
                                                 <strong><?= e($ticket->ticketNumber) ?></strong>
                                             </a>
@@ -947,48 +988,14 @@ $totalMetaLabel    = $selectedCenterObj !== null
                                     </td>
 
                                 <?php elseif ($colKey === 'type'): ?>
-                                    <td class="<?= trim($hiddenClass) ?>" data-col="type">
+                                    <td class="ticket-cell-compact<?= $hiddenClass ?>" data-col="type">
                                         <span class="badge <?= e($ticket->type->badgeClass()) ?>">
                                             <?= e($ticket->type->shortLabel()) ?>
                                         </span>
                                     </td>
 
-                                <?php elseif ($colKey === 'subject'): ?>
-                                    <td class="<?= trim($hiddenClass) ?>" data-col="subject">
-                                        <a href="/tickets/<?= e($ticket->id) ?>" class="ticket-title-link<?= $ticket->hasUnreadUpdate ? ' is-unread' : '' ?>">
-                                            <?= e($ticket->title) ?>
-                                        </a>
-                                        <div class="text-muted ticket-cell-submeta">
-                                            <?= e($ticket->category) ?>
-                                            <?php if ($ticket->catalogItemName !== null): ?>
-                                                &bull; <?= _e('tickets.index.catalog_prefix') ?> <strong><?= e($ticket->catalogItemName) ?></strong>
-                                            <?php endif; ?>
-                                        </div>
-                                        <?php if (isset($pendingApprovalTicketSet[$ticket->id]) || isset($openCollabTicketSet[$ticket->id]) || isset($collabTicketSet[$ticket->id])): ?>
-                                            <div class="ticket-involvement-badges">
-                                                <?php if (isset($pendingApprovalTicketSet[$ticket->id])): ?>
-                                                    <span class="badge badge-warning ticket-activity-badge">
-                                                        <?= svg_icon('shield') ?>
-                                                        <span><?= _e('tickets.index.badge_pending_approval') ?></span>
-                                                    </span>
-                                                <?php endif; ?>
-                                                <?php if (isset($openCollabTicketSet[$ticket->id])): ?>
-                                                    <span class="badge badge-info ticket-activity-badge">
-                                                        <?= svg_icon('users') ?>
-                                                        <span><?= _e('tickets.index.badge_open_collaboration') ?></span>
-                                                    </span>
-                                                <?php elseif (isset($collabTicketSet[$ticket->id])): ?>
-                                                    <span class="badge badge-neutral ticket-activity-badge">
-                                                        <?= svg_icon('users') ?>
-                                                        <span><?= _e('tickets.index.badge_collaboration') ?></span>
-                                                    </span>
-                                                <?php endif; ?>
-                                            </div>
-                                        <?php endif; ?>
-                                    </td>
-
                                 <?php elseif ($colKey === 'priority'): ?>
-                                    <td class="<?= trim($hiddenClass) ?>" data-col="priority">
+                                    <td class="ticket-cell-compact<?= $hiddenClass ?>" data-col="priority">
                                         <span class="badge <?= e($ticket->priority->badgeClass()) ?>">
                                             <?= e($ticket->priority->label()) ?>
                                         </span>

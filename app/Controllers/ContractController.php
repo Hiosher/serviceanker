@@ -62,14 +62,16 @@ final readonly class ContractController
 
         $totalContracts = $this->contractService->countContracts($status, $type, $search !== '' ? $search : null);
         $pagination = PaginationDto::fromRequest(
-            request:     $request,
-            totalItems:  $totalContracts,
-            basePath:    '/contracts',
-            queryParams: [
+            request:         $request,
+            totalItems:      $totalContracts,
+            basePath:        '/contracts',
+            queryParams:     [
                 'status' => $statusRaw,
                 'type'   => $typeRaw,
                 'q'      => $search,
             ],
+            autoModeEnabled: true,
+            viewportKey:     'contracts',
         );
 
         $contracts = $this->contractService->getAllContracts(

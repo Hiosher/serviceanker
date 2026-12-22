@@ -80,10 +80,12 @@ final readonly class SacmController
         $statusRaw = trim((string) $request->input('status', ''));
         $allBaselines = $this->baselineService->getAllBaselines($statusRaw !== '' ? $statusRaw : null);
         $pagedBaselines = PaginationDto::paginateArray(
-            allItems:    $allBaselines,
-            request:     $request,
-            basePath:    '/cmdb/baselines',
-            queryParams: ['status' => $statusRaw],
+            allItems:        $allBaselines,
+            request:         $request,
+            basePath:        '/cmdb/baselines',
+            queryParams:     ['status' => $statusRaw],
+            autoModeEnabled: true,
+            viewportKey:     'cmdb_baselines',
         );
         $services = $this->cmdbRepository->findAll();
 
@@ -207,13 +209,15 @@ final readonly class SacmController
 
         $allDrifts = $this->driftService->getDrifts($ciId, $selectedStatus);
         $pagedDrifts = PaginationDto::paginateArray(
-            allItems:    $allDrifts,
-            request:     $request,
-            basePath:    '/cmdb/drifts',
-            queryParams: [
+            allItems:        $allDrifts,
+            request:         $request,
+            basePath:        '/cmdb/drifts',
+            queryParams:     [
                 'ci_id'  => $ciId !== null ? (string) $ciId : '',
                 'status' => $selectedStatus !== 'open' ? $selectedStatus : '',
             ],
+            autoModeEnabled: true,
+            viewportKey:     'cmdb_drifts',
         );
         $allCis = $this->cmdbRepository->findAll();
 

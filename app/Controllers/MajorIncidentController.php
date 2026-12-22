@@ -72,10 +72,12 @@ final readonly class MajorIncidentController
         ));
 
         $paged = PaginationDto::paginateArray(
-            allItems:    $visibleIncidents,
-            request:     $request,
-            basePath:    '/major-incidents',
-            queryParams: ['status' => $statusFilter !== 'active_only' ? $statusFilter : ''],
+            allItems:        $visibleIncidents,
+            request:         $request,
+            basePath:        '/major-incidents',
+            queryParams:     ['status' => $statusFilter !== 'active_only' ? $statusFilter : ''],
+            autoModeEnabled: true,
+            viewportKey:     'major_incidents',
         );
         $incidents = $paged['items'];
         $pagination = $paged['pagination'];

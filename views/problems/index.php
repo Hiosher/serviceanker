@@ -44,7 +44,7 @@ $hasActiveFilters = ($statusFilter !== 'open' && $statusFilter !== '') || $prioF
 <!-- Einheitliche Such- & Filterleiste -->
 <div class="card filter-card mb-lg">
     <form method="get" action="/problems" class="filter-bar">
-        <?php if (isset($pagination) && $pagination instanceof \App\DTOs\PaginationDto && $pagination->perPage !== $pagination->defaultPerPage): ?>
+        <?php if (isset($pagination) && $pagination instanceof \App\DTOs\PaginationDto && $pagination->shouldPersistPerPageInForm()): ?>
             <input type="hidden" name="per_page" value="<?= (int) $pagination->perPage ?>">
         <?php endif; ?>
         <div class="form-group filter-field-search">
@@ -99,7 +99,7 @@ $hasActiveFilters = ($statusFilter !== 'open' && $statusFilter !== '') || $prioF
 </div>
 
 <!-- Tabellenübersicht -->
-<div class="card">
+<div class="card<?= table_viewport_class($pagination ?? null) ?>"<?= table_viewport_attrs($pagination ?? null) ?>>
     <div class="card-header flex-between">
         <h2 style="font-size:0.95rem;margin:0;">
             <?= _e('problems.index.table_heading', ['count' => $totalCount]) ?>

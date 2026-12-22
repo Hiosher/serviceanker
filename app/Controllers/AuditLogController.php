@@ -175,13 +175,23 @@ final readonly class AuditLogController
     {
         $parsed = $this->buildFilterFromRequest($request, ignorePagination: false);
         $baseFilter = $parsed['filter'];
-        $limit = $parsed['limit'];
 
         $filteredCount = $this->auditLoggerService->countByFilter($baseFilter);
         $basePath = $template === 'revisor/index' ? '/revisor' : '/audit';
+        $viewportKey = $template === 'revisor/index' ? 'revisor' : 'audit';
+        $limitSelection = PaginationDto::resolvePerPageSelection(
+            request:         $request,
+            defaultPerPage:  100,
+            allowedPerPages: [50, 100, 250, 500],
+            param:           'limit',
+            autoModeEnabled: true,
+            viewportKey:     $viewportKey,
+            autoMinPerPage:  10,
+            autoMaxPerPage:  250,
+        );
         $pagination = PaginationDto::create(
             requestedPage:   $parsed['page'],
-            perPage:         $limit,
+            perPage:         $limitSelection['perPage'],
             totalItems:      $filteredCount,
             basePath:        $basePath,
             queryParams:     [
@@ -196,6 +206,11 @@ final readonly class AuditLogController
             defaultPerPage:  100,
             allowedPerPages: [50, 100, 250, 500],
             perPageParam:    'limit',
+            autoModeEnabled: true,
+            isAutoActive:    $limitSelection['isAutoActive'],
+            viewportKey:     $viewportKey,
+            autoMinPerPage:  10,
+            autoMaxPerPage:  250,
         );
 
         $filter = new AuditLogFilterDto(

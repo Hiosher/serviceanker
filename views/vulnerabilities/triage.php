@@ -36,7 +36,8 @@ $latestCorrelationRun = $latestCorrelationRun ?? null;
 $exclusionScopes = $exclusionScopes ?? \App\Enums\VulnerabilityExclusionMatchScope::cases();
 $nowUtc = $nowUtc ?? new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
 
-$buildQuery = static function (array $overrides = []) use ($filter): string {
+$isTriageAutoPerPage = isset($pagination) && $pagination instanceof \App\DTOs\PaginationDto && $pagination->isAutoActive;
+$buildQuery = static function (array $overrides = []) use ($filter, $isTriageAutoPerPage): string {
     $params = [
         'view'          => $filter->viewMode,
         'triage_status' => $filter->triageStatus ?? '',
@@ -48,7 +49,7 @@ $buildQuery = static function (array $overrides = []) use ($filter): string {
         'product'       => $filter->productNorm ?? '',
         'unmapped'      => $filter->unmappedOnly ? '1' : '',
         'q'             => $filter->search ?? '',
-        'per_page'      => (string) $filter->perPage,
+        'per_page'      => $isTriageAutoPerPage ? '' : (string) $filter->perPage,
         'page'          => (string) $filter->page,
     ];
     foreach ($overrides as $k => $v) {
@@ -60,7 +61,7 @@ $buildQuery = static function (array $overrides = []) use ($filter): string {
             if ($k === 'page' && $v === '1') {
                 continue;
             }
-            if ($k === 'per_page' && $v === '25') {
+            if ($k === 'per_page' && $v === 'auto') {
                 continue;
             }
             if ($k === 'match_filter' && $v === 'all') {
@@ -195,8 +196,11 @@ $bulkStatuses = [
         <div class="form-group filter-field">
             <label for="tr-pp"><?= _e('vulnerabilities.triage.per_page') ?></label>
             <select id="tr-pp" name="per_page" class="form-control form-control-sm" data-submit-on-change="true">
+                <option value="auto" <?= $isTriageAutoPerPage ? 'selected' : '' ?>>
+                    <?= $isTriageAutoPerPage ? _e('common.pagination.auto_active', ['count' => $filter->perPage]) : _e('common.pagination.auto') ?>
+                </option>
                 <?php foreach ([25, 50, 100] as $pp): ?>
-                    <option value="<?= $pp ?>" <?= $filter->perPage === $pp ? 'selected' : '' ?>><?= $pp ?></option>
+                    <option value="<?= $pp ?>" <?= !$isTriageAutoPerPage && $filter->perPage === $pp ? 'selected' : '' ?>><?= $pp ?></option>
                 <?php endforeach; ?>
             </select>
         </div>
@@ -439,10 +443,10 @@ $bulkStatuses = [
     <?php endif; ?>
 
 <?php elseif ($filter->viewMode === 'list'): ?>
-<div class="card">
+<div class="card<?= table_viewport_class($pagination ?? null) ?>"<?= table_viewport_attrs($pagination ?? null, true, 56) ?>>
     <div class="card-header flex-between">
         <h2><?= _e('vulnerabilities.triage.table_heading', ['count' => $totalAdvisories]) ?></h2>
-        <span class="badge badge-neutral"><?= _e('vulnerabilities.triage.page_indicator', ['page' => $filter->page, 'total' => $totalPages]) ?></span>
+        <span class="badge badge-neutral" data-vp-sync="page-indicator"><?= _e('vulnerabilities.triage.page_indicator', ['page' => $filter->page, 'total' => $totalPages]) ?></span>
     </div>
     <?php if ($canTriage): ?>
     <form method="post" action="/vulnerabilities/triage/bulk" data-vuln-list-bulk-form="true">

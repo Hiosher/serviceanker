@@ -362,12 +362,18 @@ function initTicketList() {
             }
 
             const selectOffset = table.querySelector('thead th.ticket-col-select') ? 1 : 0;
+            const visibleMetaCount = Math.max(1, visible.length);
             table.querySelectorAll('tbody tr').forEach((row) => {
                 if (row.hasAttribute('data-empty-row')) {
                     const emptyCell = row.querySelector('[data-empty-colspan]');
                     if (emptyCell) {
-                        emptyCell.setAttribute('colspan', String(Math.max(1, visible.length) + selectOffset));
+                        emptyCell.setAttribute('colspan', String(visibleMetaCount + selectOffset));
                     }
+                    return;
+                }
+                const subjectSpanCell = row.querySelector('[data-subject-colspan]');
+                if (subjectSpanCell) {
+                    subjectSpanCell.setAttribute('colspan', String(visibleMetaCount));
                     return;
                 }
                 const tdMap = new Map();
@@ -518,6 +524,15 @@ function initTicketList() {
             updateMoveButtons();
         }
 
+        // Nach einem adaptiven Auto-Paginierungs-Update (F-102) aktive Spaltenauswahl & colspan synchron halten
+        document.addEventListener('serviceanker:table-updated', (event) => {
+            if (!event.detail || !event.detail.container || !event.detail.container.contains(table)) {
+                return;
+            }
+            const { order, visible } = readStateFromList();
+            applyColumnStateToTable(order, visible);
+        });
+
         if (resetBtn && resetUrl) {
             resetBtn.addEventListener('click', async () => {
                 clearTimeout(saveTimer);
@@ -655,6 +670,7 @@ function initTicketList() {
             });
         }
 
+        document.addEventListener('serviceanker:table-updated', syncBulkBar);
         syncBulkBar();
     }
 }

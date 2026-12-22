@@ -76,7 +76,7 @@ $complianceRateFormatted = format_number($complianceRate, floor($complianceRate)
 
 <div class="card filter-card mb-lg">
     <form method="get" action="/licenses" class="filter-bar">
-        <?php if (isset($pagination) && $pagination instanceof \App\DTOs\PaginationDto && $pagination->perPage !== $pagination->defaultPerPage): ?>
+        <?php if (isset($pagination) && $pagination instanceof \App\DTOs\PaginationDto && $pagination->shouldPersistPerPageInForm()): ?>
             <input type="hidden" name="per_page" value="<?= (int) $pagination->perPage ?>">
         <?php endif; ?>
         <div class="form-group filter-field-search">
@@ -92,7 +92,7 @@ $complianceRateFormatted = format_number($complianceRate, floor($complianceRate)
     </form>
 </div>
 
-<div class="card">
+<div class="card<?= table_viewport_class($pagination ?? null) ?>"<?= table_viewport_attrs($pagination ?? null) ?>>
     <div class="table-responsive">
         <table class="table table-hover mb-0">
             <thead>

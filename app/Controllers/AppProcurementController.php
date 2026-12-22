@@ -172,14 +172,16 @@ final readonly class AppProcurementController
         );
 
         $paged = PaginationDto::paginateArray(
-            allItems:    $allRequests,
-            request:     $request,
-            basePath:    '/app-procurement',
-            queryParams: [
+            allItems:        $allRequests,
+            request:         $request,
+            basePath:        '/app-procurement',
+            queryParams:     [
                 'tab'    => $tab !== '' && $tab !== 'all' ? $tab : '',
                 'status' => $statusRaw,
                 'q'      => $search,
             ],
+            autoModeEnabled: true,
+            viewportKey:     'procurement',
         );
 
         View::render('procurement/index', [

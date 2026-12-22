@@ -70,12 +70,6 @@ final readonly class UserUiPreferenceService
                 'required'        => false,
                 'default_visible' => true,
             ],
-            'subject' => [
-                'key'             => 'subject',
-                'label_key'       => 'tickets.index.th_subject_category',
-                'required'        => true,
-                'default_visible' => true,
-            ],
             'priority' => [
                 'key'             => 'priority',
                 'label_key'       => 'tickets.index.th_priority',

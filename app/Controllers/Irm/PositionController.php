@@ -55,10 +55,12 @@ final readonly class PositionController
         $allPositions = $this->irmRepository->findAllPositions();
         $listUrl = $this->listUrl($isIrmEnabled);
         $paged = PaginationDto::paginateArray(
-            allItems:    $allPositions,
-            request:     $request,
-            basePath:    $listUrl,
-            queryParams: [],
+            allItems:        $allPositions,
+            request:         $request,
+            basePath:        $listUrl,
+            queryParams:     [],
+            autoModeEnabled: true,
+            viewportKey:     'irm_positions',
         );
 
         View::render('irm/positions_index', [

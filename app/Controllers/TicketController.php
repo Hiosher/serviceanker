@@ -190,10 +190,16 @@ final readonly class TicketController
         $sortByRaw    = trim((string) $request->input('sort_by', 'updated_at'));
         $sortOrderRaw = trim((string) $request->input('sort_order', 'desc'));
 
-        // Skalierbare Queue-Paginierung (F-094)
-        $perPageRaw = (int) $request->input('per_page', 50);
-        $perPage    = in_array($perPageRaw, [25, 50, 100], true) ? $perPageRaw : 50;
-        $pageRaw    = max(1, (int) $request->input('page', 1));
+        // Skalierbare Queue-Paginierung mit adaptivem Auto-Modus als Standard (F-094, F-102)
+        $perPageSelection = PaginationDto::resolvePerPageSelection(
+            request:         $request,
+            defaultPerPage:  50,
+            allowedPerPages: PaginationDto::DEFAULT_PER_PAGE_OPTIONS,
+            autoModeEnabled: true,
+            viewportKey:     'tickets',
+        );
+        $perPage = $perPageSelection['perPage'];
+        $pageRaw = PaginationDto::resolvePage($request);
 
         $baseFilter = new TicketFilterDto(
             type:                   $typeRaw !== '' ? TicketType::tryFrom($typeRaw) : null,
@@ -250,12 +256,15 @@ final readonly class TicketController
         }
 
         $pagination = PaginationDto::create(
-            requestedPage:  $pageRaw,
-            perPage:        $perPage,
-            totalItems:     $totalFilteredCount,
-            basePath:       '/tickets',
-            queryParams:    $ticketQueryParams,
-            defaultPerPage: 50,
+            requestedPage:   $pageRaw,
+            perPage:         $perPage,
+            totalItems:      $totalFilteredCount,
+            basePath:        '/tickets',
+            queryParams:     $ticketQueryParams,
+            defaultPerPage:  50,
+            autoModeEnabled: true,
+            isAutoActive:    $perPageSelection['isAutoActive'],
+            viewportKey:     'tickets',
         );
         $totalPages  = $pagination->totalPages();
         $currentPage = $pagination->page;

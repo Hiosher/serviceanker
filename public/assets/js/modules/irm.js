@@ -389,6 +389,7 @@ function initIrmBulkReview() {
         }
     });
 
+    document.addEventListener('serviceanker:table-updated', syncState);
     syncState();
 }
 

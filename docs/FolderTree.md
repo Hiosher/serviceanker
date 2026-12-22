@@ -1590,6 +1590,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 099-admin-navigation-and-settings-restructuring.md
 │   │   ├── 100-irm-usability-provisioning-connectors-and-manual-fallback.md
 │   │   ├── 101-unified-table-pagination.md
+│   │   ├── 102-adaptive-viewport-table-pagination.md
 │   │   └── _template.md
 │   ├── FolderTree.md                       # Automatisierte Projekt- und Verzeichnisstruktur
 │   ├── gui_guidelines.md                   # GUI Design- & Gestaltungsrichtlinien
@@ -1734,6 +1735,7 @@ serviceanker/                       # Repository-Root
 │   │       │   ├── searchable_select.js
 │   │       │   ├── sidebar.js
 │   │       │   ├── smart_search.js
+│   │       │   ├── table_viewport.js
 │   │       │   ├── theme.js
 │   │       │   ├── tickets.js
 │   │       │   ├── ticket_actions.js
@@ -1778,6 +1780,7 @@ serviceanker/                       # Repository-Root
 │       └── .gitkeep
 ├── tests/                                  # Automatisierte Tests
 │   └── Unit/                               # Unit-Tests für ITIL-Logik & Dokumentationsintegrität
+│       ├── AdaptiveViewportTablePaginationTest.php
 │       ├── AdminNavigationAndSettingsRestructuringTest.php
 │       ├── AiDomainIntegrationAndAssistantsTest.php
 │       ├── AiIntegrationHardeningTest.php

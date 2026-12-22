@@ -31,7 +31,8 @@ $bulkAllowedStatuses = array_values(array_filter(
     $statuses,
     static fn(\App\Enums\VulnerabilityFindingStatus $st): bool => !in_array($st->value, ['risk_accepted', 'false_positive'], true)
 ));
-$buildIndexQuery = static function (array $overrides = []) use ($filter, $onlyMine): string {
+$isVulnAutoPerPage = isset($pagination) && $pagination instanceof \App\DTOs\PaginationDto && $pagination->isAutoActive;
+$buildIndexQuery = static function (array $overrides = []) use ($filter, $onlyMine, $isVulnAutoPerPage): string {
     $params = [
         'q'                 => $filter->search ?? '',
         'status'            => $filter->status ?? 'active',
@@ -40,7 +41,7 @@ $buildIndexQuery = static function (array $overrides = []) use ($filter, $onlyMi
         'sla_status'        => $filter->slaStatus ?? '',
         'only_kev'          => $filter->onlyKev === true ? '1' : '',
         'assigned_to'       => $onlyMine ? 'me' : '',
-        'per_page'          => (string) $filter->perPage,
+        'per_page'          => $isVulnAutoPerPage ? '' : (string) $filter->perPage,
         'page'              => (string) $filter->page,
     ];
     foreach ($overrides as $k => $v) {
@@ -160,8 +161,11 @@ $canViewExceptions = \App\Core\Session::hasPermission('vulnerability.view') || \
         <div class="form-group filter-field">
             <label for="vuln-per-page"><?= _e('vulnerabilities.filter.per_page') ?></label>
             <select id="vuln-per-page" name="per_page" class="form-control form-control-sm" data-submit-on-change="true">
+                <option value="auto" <?= $isVulnAutoPerPage ? 'selected' : '' ?>>
+                    <?= $isVulnAutoPerPage ? _e('common.pagination.auto_active', ['count' => $filter->perPage]) : _e('common.pagination.auto') ?>
+                </option>
                 <?php foreach ([25, 50, 100] as $pp): ?>
-                    <option value="<?= (int) $pp ?>" <?= $filter->perPage === $pp ? 'selected' : '' ?>><?= (int) $pp ?></option>
+                    <option value="<?= (int) $pp ?>" <?= !$isVulnAutoPerPage && $filter->perPage === $pp ? 'selected' : '' ?>><?= (int) $pp ?></option>
                 <?php endforeach; ?>
             </select>
         </div>
@@ -184,7 +188,7 @@ $canViewExceptions = \App\Core\Session::hasPermission('vulnerability.view') || \
     </form>
 </div>
 
-<div class="card">
+<div class="card<?= table_viewport_class($pagination ?? null) ?>"<?= table_viewport_attrs($pagination ?? null, true, 56) ?>>
     <div class="card-header flex-between">
         <h2><?= _e('vulnerabilities.index.table_heading', ['count' => $totalFindings]) ?></h2>
         <?php if ($canManage && !empty($findings)): ?>

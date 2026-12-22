@@ -74,15 +74,17 @@ final readonly class ProblemController
 
         $totalCount = $this->problemService->countProblems($filters);
         $pagination = PaginationDto::fromRequest(
-            request:     $request,
-            totalItems:  $totalCount,
-            basePath:    '/problems',
-            queryParams: [
+            request:         $request,
+            totalItems:      $totalCount,
+            basePath:        '/problems',
+            queryParams:     [
                 'status'            => $statusRaw !== 'open' ? $statusRaw : '',
                 'service_center_id' => $scId > 0 ? (string) $scId : '',
                 'priority'          => $prioRaw,
                 'q'                 => $search,
             ],
+            autoModeEnabled: true,
+            viewportKey:     'problems',
         );
 
         $problems = $this->problemService->listProblems($filters, $pagination->limit(), $pagination->offset());

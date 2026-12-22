@@ -29,10 +29,12 @@ final readonly class ProvisioningQueueController
 
         $totalItems = $this->irmRepository->countQueueItems($status);
         $pagination = PaginationDto::fromRequest(
-            request:     $request,
-            totalItems:  $totalItems,
-            basePath:    '/irm/queue',
-            queryParams: ['status' => $statusStr],
+            request:         $request,
+            totalItems:      $totalItems,
+            basePath:        '/irm/queue',
+            queryParams:     ['status' => $statusStr],
+            autoModeEnabled: true,
+            viewportKey:     'irm_queue',
         );
         $items = $this->irmRepository->findAllQueueItems($status, $pagination->limit(), $pagination->offset());
 

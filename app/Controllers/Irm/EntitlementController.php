@@ -40,10 +40,12 @@ final readonly class EntitlementController
         }
 
         $pagination = PaginationDto::fromRequest(
-            request:     $request,
-            totalItems:  $totalEntitlements,
-            basePath:    '/irm/entitlements',
-            queryParams: ['ci_id' => $ciId !== null ? (string) $ciId : ''],
+            request:         $request,
+            totalItems:      $totalEntitlements,
+            basePath:        '/irm/entitlements',
+            queryParams:     ['ci_id' => $ciId !== null ? (string) $ciId : ''],
+            autoModeEnabled: true,
+            viewportKey:     'irm_entitlements',
         );
 
         if ($ciId !== null) {

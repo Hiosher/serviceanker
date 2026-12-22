@@ -72,10 +72,12 @@ final readonly class CertificationController
         }
 
         $pagedCampaigns = PaginationDto::paginateArray(
-            allItems:    $campaigns,
-            request:     $request,
-            basePath:    '/irm/certification',
-            queryParams: [],
+            allItems:        $campaigns,
+            request:         $request,
+            basePath:        '/irm/certification',
+            queryParams:     [],
+            autoModeEnabled: true,
+            viewportKey:     'irm_certification',
         );
 
         View::render('irm/certification_index', [

@@ -76,14 +76,16 @@ final readonly class CmdbController
 
         $totalCis = $this->cmdbService->countCis($type, $status, $search !== '' ? $search : null);
         $pagination = PaginationDto::fromRequest(
-            request:     $request,
-            totalItems:  $totalCis,
-            basePath:    '/cmdb',
-            queryParams: [
+            request:         $request,
+            totalItems:      $totalCis,
+            basePath:        '/cmdb',
+            queryParams:     [
                 'type'   => $typeRaw,
                 'status' => $statusRaw,
                 'q'      => $search,
             ],
+            autoModeEnabled: true,
+            viewportKey:     'cmdb',
         );
 
         $cis = $this->cmdbService->getAllCis(

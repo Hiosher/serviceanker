@@ -14323,6 +14323,154 @@ details.broadcast-accordion-item[open] summary .accordion-chevron {
     margin-top: 0.1rem;
 }
 
+/* Zweizeilige Ticket-Queue (Variante B: vollbreiter Betreff oben, kompakte Metadaten-Spalten darunter) */
+.ticket-table-main {
+    width: 100%;
+    font-size: 0.80rem;
+}
+
+.ticket-table-main thead th {
+    padding: 0.5rem 0.45rem;
+    font-size: 0.76rem;
+    white-space: nowrap;
+}
+
+.ticket-table-main thead th.ticket-col-select {
+    width: 2rem;
+    padding: 0.5rem 0.35rem;
+}
+
+.ticket-table-main .th-header-inner {
+    gap: 0.15rem;
+}
+
+.ticket-table-main .th-sort-link {
+    gap: 0.15rem;
+}
+
+.ticket-table-main .th-filter-btn {
+    padding: 0.1rem 0.15rem;
+}
+
+.ticket-table-main .ticket-row-subject > td:not(.ticket-col-select) {
+    border-bottom: none;
+    padding: 0.52rem 0.45rem 0.14rem;
+}
+
+.ticket-table-main .ticket-row-subject > td.ticket-col-select {
+    width: 2rem;
+    padding: 0.35rem;
+    vertical-align: middle;
+    border-bottom: 1px solid var(--border-color);
+}
+
+.ticket-table-main .ticket-row-meta > td {
+    border-top: none;
+    border-bottom: 1px solid var(--border-color);
+    padding: 0.14rem 0.45rem 0.52rem;
+    vertical-align: middle;
+    font-size: 0.78rem;
+}
+
+.ticket-table-main .ticket-cell-number {
+    font-size: 0.76rem;
+    white-space: nowrap;
+}
+
+.ticket-table-main .ticket-cell-compact {
+    white-space: nowrap;
+}
+
+.ticket-table-main .ticket-row-meta .badge,
+.ticket-table-main .ticket-row-meta .badge-center {
+    font-size: 0.70rem;
+    padding: 0.16rem 0.45rem;
+    white-space: nowrap;
+}
+
+.ticket-table-main .ticket-row-meta td[data-col="requester"],
+.ticket-table-main .ticket-row-meta td[data-col="assignee"] {
+    max-width: 125px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.ticket-table-main .ticket-row-meta td[data-col="requester"] > div,
+.ticket-table-main .ticket-row-meta td[data-col="assignee"] {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.ticket-table-main .ticket-row-meta td[data-col="updated_at"] .ticket-cell-meta-xs {
+    max-width: 118px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.ticket-table-main .ticket-cell-datetime {
+    font-size: 0.75rem;
+}
+
+.ticket-subject-line {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 0.2rem 0.45rem;
+    line-height: 1.35;
+}
+
+.ticket-subject-line .unread-dot {
+    align-self: center;
+    flex-shrink: 0;
+}
+
+.ticket-subject-line .ticket-title-link {
+    font-size: 0.89rem;
+    font-weight: 500;
+    color: var(--primary);
+    text-decoration: none;
+    overflow-wrap: anywhere;
+}
+
+.ticket-subject-line .ticket-title-link.is-unread {
+    font-weight: 700;
+}
+
+.ticket-subject-line .ticket-title-link:hover {
+    text-decoration: underline;
+}
+
+.ticket-subject-meta {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.3rem;
+    font-size: 0.76rem;
+    color: var(--text-muted);
+}
+
+.ticket-involvement-badges-inline {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.3rem;
+    margin-top: 0;
+}
+
+.ticket-table-main .ticket-row-subject:hover,
+.ticket-table-main .ticket-row-subject:has(+ .ticket-row-meta:hover),
+.ticket-table-main .ticket-row-subject:hover + .ticket-row-meta,
+.ticket-table-main .ticket-row-meta:hover {
+    background-color: var(--bg-surface-hover) !important;
+}
+
+.ticket-table-main .ticket-row-subject:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: -2px;
+}
+
 .ticket-activity-badge-wrap {
     margin-top: 0.25rem;
 }
@@ -15091,6 +15239,111 @@ details.broadcast-accordion-item[open] summary .accordion-chevron {
     }
     .table-pagination-page {
         display: inline;
+    }
+}
+
+/* =========================================================================
+   Viewport-angepasster Tabellenrahmen & dynamische Auto-Paginierung (F-102)
+   ========================================================================= */
+
+.table-viewport-card.is-vp-loading tbody {
+    opacity: 0.6;
+    transition: opacity 0.12s ease;
+}
+
+@media screen and (min-width: 993px) and (min-height: 700px) {
+    .app-scroll-area:has(.table-viewport-card:not(.is-viewport-fallback)) {
+        overflow-y: hidden;
+        display: flex;
+        flex-direction: column;
+    }
+
+    .app-content:has(.table-viewport-card:not(.is-viewport-fallback)) {
+        flex: 1 1 0%;
+        min-height: 0;
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+        box-sizing: border-box;
+    }
+
+    .app-content:has(.table-viewport-card:not(.is-viewport-fallback)) > :not(.table-viewport-card):not(:has(.table-viewport-card)) {
+        flex-shrink: 0;
+    }
+
+    .app-content > div:has(> .table-viewport-card:not(.is-viewport-fallback)),
+    .app-content > section:has(> .table-viewport-card:not(.is-viewport-fallback)) {
+        flex: 1 1 0%;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+    }
+
+    .app-content > div:has(> .table-viewport-card:not(.is-viewport-fallback)) > :not(.table-viewport-card),
+    .app-content > section:has(> .table-viewport-card:not(.is-viewport-fallback)) > :not(.table-viewport-card) {
+        flex-shrink: 0;
+    }
+
+    .table-viewport-card:not(.is-viewport-fallback) {
+        flex: 1 1 0%;
+        min-height: 280px;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+        margin-bottom: 0;
+    }
+
+    .table-viewport-card:not(.is-viewport-fallback) > :not(.table-responsive):not(.card-body):not(form:has(> .table-responsive)) {
+        flex-shrink: 0;
+    }
+
+    .table-viewport-card:not(.is-viewport-fallback) > .card-body,
+    .table-viewport-card:not(.is-viewport-fallback) > form:has(> .table-responsive),
+    .table-viewport-card:not(.is-viewport-fallback) > .card-body > form:has(> .table-responsive) {
+        flex: 1 1 0%;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+    }
+
+    .table-viewport-card:not(.is-viewport-fallback) > .card-body > :not(.table-responsive):not(form:has(> .table-responsive)),
+    .table-viewport-card:not(.is-viewport-fallback) > form:has(> .table-responsive) > :not(.table-responsive) {
+        flex-shrink: 0;
+    }
+
+    .table-viewport-card:not(.is-viewport-fallback) .table-responsive {
+        flex: 1 1 0%;
+        min-height: 0;
+        overflow: auto;
+    }
+
+    .table-viewport-card:not(.is-viewport-fallback) .table thead th {
+        position: sticky;
+        top: 0;
+        z-index: 2;
+        background: var(--bg-surface-elevated);
+        box-shadow: inset 0 -2px 0 var(--border-input);
+    }
+
+    .table-viewport-card:not(.is-viewport-fallback) .table-pagination-bar {
+        flex-shrink: 0;
+    }
+}
+
+@media print {
+    .app-scroll-area:has(.table-viewport-card),
+    .app-content:has(.table-viewport-card),
+    .table-viewport-card,
+    .table-viewport-card .table-responsive {
+        display: block;
+        height: auto;
+        max-height: none;
+        overflow: visible;
+    }
+
+    .table-viewport-card .table thead th {
+        position: static;
+        box-shadow: none;
     }
 }
 

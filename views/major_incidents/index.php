@@ -48,7 +48,7 @@ declare(strict_types=1);
 </div>
 
 <!-- Filter Tabs -->
-<div class="card mb-lg">
+<div class="card mb-lg<?= table_viewport_class($pagination ?? null) ?>"<?= table_viewport_attrs($pagination ?? null) ?>>
     <div style="padding:0.75rem 1rem;border-bottom:1px solid var(--border-color);display:flex;gap:0.5rem;flex-wrap:wrap;align-items:center;">
         <span style="font-size:0.85rem;font-weight:600;margin-right:0.5rem;"><?= _e('problems.major_incidents.index.filter_label') ?></span>
         <a href="/major-incidents?status=active_only" class="btn btn-sm <?= $statusFilter === 'active_only' ? 'btn-primary' : 'btn-outline' ?>">

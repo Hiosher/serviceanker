@@ -51,7 +51,7 @@ $entitlementTotalCount = isset($pagination) && $pagination instanceof \App\DTOs\
 
 <div class="card filter-card mb-lg">
     <form method="GET" action="/irm/entitlements" class="filter-bar">
-        <?php if (isset($pagination) && $pagination instanceof \App\DTOs\PaginationDto && $pagination->perPage !== $pagination->defaultPerPage): ?>
+        <?php if (isset($pagination) && $pagination instanceof \App\DTOs\PaginationDto && $pagination->shouldPersistPerPageInForm()): ?>
             <input type="hidden" name="per_page" value="<?= (int) $pagination->perPage ?>">
         <?php endif; ?>
         <div class="form-group filter-field-search">
@@ -74,7 +74,7 @@ $entitlementTotalCount = isset($pagination) && $pagination instanceof \App\DTOs\
     </form>
 </div>
 
-<div class="card">
+<div class="card<?= table_viewport_class($pagination ?? null) ?>"<?= table_viewport_attrs($pagination ?? null) ?>>
 
     <?php if ($canManage): ?>
     <div class="irm-card-section-surface">

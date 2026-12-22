@@ -55,10 +55,12 @@ final readonly class LicenseController
         $search = trim((string) $request->input('q', ''));
         $totalLicenses = $this->licenseService->countLicenses($search !== '' ? $search : null);
         $pagination = PaginationDto::fromRequest(
-            request:     $request,
-            totalItems:  $totalLicenses,
-            basePath:    '/licenses',
-            queryParams: ['q' => $search],
+            request:         $request,
+            totalItems:      $totalLicenses,
+            basePath:        '/licenses',
+            queryParams:     ['q' => $search],
+            autoModeEnabled: true,
+            viewportKey:     'licenses',
         );
 
         $licenses = $this->licenseService->getAllLicenses(

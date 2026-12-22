@@ -38,10 +38,12 @@ final readonly class TargetSystemImportController
 
         $allSnapshots = $this->targetSystemService->getSnapshots($ciId);
         $pagedSnapshots = PaginationDto::paginateArray(
-            allItems:    $allSnapshots,
-            request:     $request,
-            basePath:    '/irm/actual-entitlements',
-            queryParams: ['ci_id' => $ciId !== null ? (string) $ciId : ''],
+            allItems:        $allSnapshots,
+            request:         $request,
+            basePath:        '/irm/actual-entitlements',
+            queryParams:     ['ci_id' => $ciId !== null ? (string) $ciId : ''],
+            autoModeEnabled: true,
+            viewportKey:     'irm_actual_entitlements',
         );
         $templates = $this->targetSystemService->getTemplates($ciId);
         $cis = $this->cmdbRepository->findAll();
