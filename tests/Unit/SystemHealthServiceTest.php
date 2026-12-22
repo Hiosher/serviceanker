@@ -21,9 +21,12 @@ final class SystemHealthServiceTest
         $this->testEvaluateDatabaseLifecycle();
         $this->testExtensionsInfoStructure();
         $this->testStorageInfoStructure();
+        $this->testStorageOnDemandAndUnwritableSubdirectories();
+        $this->testReadOnlyHardeningProductionDevAndDemoModes();
         $this->testWorkersInfoStructure();
         $this->testGetSystemHealthAggregatesCorrectly();
         $this->testBuildActionItemsGeneratesRemediationSteps();
+        $this->testFilesystemHardeningUiAndInfrastructureSync();
 
         echo "[OK] SystemHealthServiceTest: Alle {$this->assertions} Assertions erfolgreich bestanden." . PHP_EOL;
     }
@@ -112,13 +115,291 @@ final class SystemHealthServiceTest
 
     private function testStorageInfoStructure(): void
     {
-        $service = new SystemHealthService(null, dirname(__DIR__, 2));
+        $service = new SystemHealthService(null, dirname(__DIR__, 2), 'local', false);
         $storage = $service->getStorageInfo();
 
         $this->assertTrue(isset($storage['status']));
         $this->assertTrue(in_array($storage['status'], ['ok', 'warning', 'danger'], true));
         $this->assertTrue(isset($storage['paths']) && is_array($storage['paths']));
-        $this->assertTrue(count($storage['paths']) >= 4);
+        $this->assertSame(12, count($storage['paths']), 'Alle 12 produktiven storage/-Pfade werden geprüft');
+
+        $storageNames = array_column($storage['paths'], 'name');
+        foreach ([
+            'storage',
+            'storage/appearance',
+            'storage/attachments',
+            'storage/cache/rate_limits',
+            'storage/exports',
+            'storage/imports',
+            'storage/install',
+            'storage/locks',
+            'storage/logs',
+            'storage/procurement_attachments',
+            'storage/ssl',
+            'storage/uploads',
+        ] as $expectedStorageDir) {
+            $this->assertTrue(
+                in_array($expectedStorageDir, $storageNames, true),
+                "Storage-Pfad '{$expectedStorageDir}' fehlt in getStorageInfo()"
+            );
+        }
+
+        $this->assertTrue(isset($storage['protected_paths']) && is_array($storage['protected_paths']));
+        $protectedNames = array_column($storage['protected_paths'], 'name');
+        foreach (['.', 'public', 'public/index.php', 'app', 'views', 'cli', 'bin', 'database', 'lang', '.env'] as $expectedProtected) {
+            $this->assertTrue(
+                in_array($expectedProtected, $protectedNames, true),
+                "Geschützter Pfad '{$expectedProtected}' fehlt in getStorageInfo()"
+            );
+        }
+    }
+
+    private function testStorageOnDemandAndUnwritableSubdirectories(): void
+    {
+        $tmpDir = sys_get_temp_dir() . '/sa_health_storage_' . bin2hex(random_bytes(5));
+        mkdir($tmpDir, 0755, true);
+
+        try {
+            // Nur die 6 verpflichtend vorhandenen Kern-Verzeichnisse anlegen; On-Demand-Ordner bleiben abwesend
+            foreach ([
+                'storage',
+                'storage/attachments',
+                'storage/exports',
+                'storage/locks',
+                'storage/logs',
+                'storage/ssl',
+            ] as $dir) {
+                mkdir($tmpDir . '/' . $dir, 0755, true);
+            }
+
+            $service = new SystemHealthService(null, $tmpDir, 'local', false);
+            $storage = $service->getStorageInfo();
+
+            $this->assertSame([], $storage['unwritable_paths'], 'Fehlende On-Demand-Unterverzeichnisse erzeugen bei beschreibbarem storage/ keinen Fehler');
+            $this->assertFalse(is_dir($tmpDir . '/storage/cache/rate_limits'), 'GET-Diagnose legt fehlende On-Demand-Ordner nicht ungefragt an');
+            $this->assertFalse(is_dir($tmpDir . '/storage/procurement_attachments'), 'GET-Diagnose bleibt seiteneffektfrei');
+
+            $byName = [];
+            foreach ($storage['paths'] as $entry) {
+                $byName[$entry['name']] = $entry;
+            }
+            $this->assertSame('writable', $byName['storage/logs']['state']);
+            $this->assertSame('on_demand', $byName['storage/cache/rate_limits']['state']);
+            $this->assertTrue($byName['storage/cache/rate_limits']['writable']);
+            $this->assertFalse($byName['storage/cache/rate_limits']['exists']);
+            $this->assertSame('on_demand', $byName['storage/procurement_attachments']['state']);
+            $this->assertSame('on_demand', $byName['storage/uploads']['state']);
+
+            // Schreibgeschütztes Zwischenverzeichnis (storage/cache) und schreibgeschützter existierender Ordner (storage/uploads)
+            // POSIX-Berechtigungstests nur ausführen, wenn nicht als root (UID 0 ignoriert DAC-Schreibschutz)
+            if (PHP_OS_FAMILY !== 'Windows' && (!function_exists('posix_geteuid') || posix_geteuid() !== 0)) {
+                mkdir($tmpDir . '/storage/cache', 0555, true);
+                mkdir($tmpDir . '/storage/uploads', 0555, true);
+                clearstatcache(true);
+
+                $lockedStorage = $service->getStorageInfo();
+                $this->assertSame('danger', $lockedStorage['status'], 'Schreibgeschützte Storage-Pfade ergeben Status danger');
+                $this->assertTrue(
+                    in_array('storage/cache/rate_limits', $lockedStorage['unwritable_paths'], true),
+                    'Schreibgeschützter Elternordner storage/cache markiert storage/cache/rate_limits als unwritable'
+                );
+                $this->assertTrue(
+                    in_array('storage/uploads', $lockedStorage['unwritable_paths'], true),
+                    'Schreibgeschützter bestehender Ordner storage/uploads wird als unwritable erkannt'
+                );
+            }
+        } finally {
+            $this->removeDirectoryRecursive($tmpDir);
+        }
+    }
+
+    private function testReadOnlyHardeningProductionDevAndDemoModes(): void
+    {
+        $tmpDir = sys_get_temp_dir() . '/sa_health_hardening_' . bin2hex(random_bytes(5));
+        mkdir($tmpDir, 0755, true);
+
+        try {
+            foreach ([
+                'app',
+                'bin',
+                'cli',
+                'database',
+                'lang',
+                'public',
+                'views',
+                'storage',
+                'storage/attachments',
+                'storage/exports',
+                'storage/locks',
+                'storage/logs',
+                'storage/ssl',
+            ] as $dir) {
+                mkdir($tmpDir . '/' . $dir, 0755, true);
+            }
+            file_put_contents($tmpDir . '/public/index.php', "<?php\n");
+            file_put_contents($tmpDir . '/public/.htaccess', "Options -Indexes\n");
+            file_put_contents($tmpDir . '/public/web.config', "<configuration />\n");
+
+            $isNonRootPosix = PHP_OS_FAMILY !== 'Windows' && (!function_exists('posix_geteuid') || posix_geteuid() !== 0);
+
+            if ($isNonRootPosix) {
+                // Fall A: Gehärtete Produktion ohne .env (alles read-only außer storage/)
+                chmod($tmpDir . '/public/index.php', 0444);
+                chmod($tmpDir . '/public/.htaccess', 0444);
+                chmod($tmpDir . '/public/web.config', 0444);
+                foreach (['app', 'bin', 'cli', 'database', 'lang', 'public', 'views'] as $roDir) {
+                    chmod($tmpDir . '/' . $roDir, 0555);
+                }
+                chmod($tmpDir, 0555);
+                clearstatcache(true);
+
+                $prodSvc = new SystemHealthService(null, $tmpDir, 'production', false);
+                $prodInfo = $prodSvc->getStorageInfo();
+
+                $this->assertSame('ok', $prodInfo['hardening_status'], 'Vollständig schreibgeschützte Code-Pfade liefern hardening_status=ok');
+                $this->assertSame('ok', $prodInfo['status']);
+                $this->assertSame([], $prodInfo['writable_protected_paths']);
+
+                $protectedMap = [];
+                foreach ($prodInfo['protected_paths'] as $entry) {
+                    $protectedMap[$entry['name']] = $entry;
+                }
+                $this->assertSame('readonly', $protectedMap['.']['state']);
+                $this->assertSame('readonly', $protectedMap['app']['state']);
+                $this->assertSame('readonly', $protectedMap['public']['state']);
+                $this->assertSame('readonly', $protectedMap['public/index.php']['state']);
+                $this->assertSame('readonly', $protectedMap['public/.htaccess']['state']);
+                $this->assertSame('readonly', $protectedMap['public/web.config']['state']);
+                $this->assertSame('readonly', $protectedMap['lang']['state']);
+                $this->assertSame('absent_protected', $protectedMap['.env']['state'], 'Fehlende .env im Container gilt als absent_protected');
+
+                // Fall B: .env vorhanden und komplett gesperrt (chmod 0000 -> restricted_protected)
+                chmod($tmpDir, 0755);
+                file_put_contents($tmpDir . '/.env', "APP_ENV=production\n");
+                chmod($tmpDir . '/.env', 0000);
+                chmod($tmpDir, 0555);
+                clearstatcache(true);
+
+                $restrictedInfo = $prodSvc->getStorageInfo();
+                $restrictedEnv = null;
+                foreach ($restrictedInfo['protected_paths'] as $entry) {
+                    if ($entry['name'] === '.env') {
+                        $restrictedEnv = $entry;
+                    }
+                }
+                $this->assertNotNull($restrictedEnv);
+                $this->assertSame('restricted_protected', $restrictedEnv['state'], 'Unlesbare und schreibgeschützte .env gilt als restricted_protected');
+                $this->assertSame('ok', $restrictedInfo['hardening_status']);
+
+                // Fall C: Beschreibbare Code-/Konfigurationspfade in Produktion -> warning + Action-Item
+                chmod($tmpDir, 0755);
+                chmod($tmpDir . '/public', 0755);
+                chmod($tmpDir . '/.env', 0600);
+                clearstatcache(true);
+
+                $riskInfo = $prodSvc->getStorageInfo();
+                $this->assertSame('warning', $riskInfo['hardening_status'], 'Beschreibbare Code-Pfade in Produktion ergeben warning');
+                $this->assertSame('warning', $riskInfo['status']);
+                $this->assertTrue(in_array('public', $riskInfo['writable_protected_paths'], true));
+                $this->assertTrue(in_array('.env', $riskInfo['writable_protected_paths'], true));
+
+                $riskActions = $prodSvc->buildActionItems(
+                    ['status' => 'ok'],
+                    ['items' => []],
+                    ['connected' => true, 'status' => 'ok', 'pending_migrations' => 0],
+                    $riskInfo
+                );
+                $this->assertSame(1, count($riskActions), 'Beschreibbare Code-Pfade in Produktion erzeugen einen Härtungs-Handlungsschritt');
+                $this->assertSame('warning', $riskActions[0]['severity']);
+                $this->assertStringContains('docker-compose.prod.yml', (string) $riskActions[0]['steps'][0]['command']);
+                $this->assertStringContains('chown -R root:www-data', (string) $riskActions[0]['steps'][1]['command']);
+                $this->assertStringContains('icacls', (string) $riskActions[0]['steps'][2]['command']);
+            }
+
+            // Fall D: Entwicklungsmodus (local) -> beschreibbare Code-Pfade bleiben neutral (kein warning, kein Action-Item)
+            chmod($tmpDir, 0755);
+            chmod($tmpDir . '/public', 0755);
+            clearstatcache(true);
+
+            $devSvc = new SystemHealthService(null, $tmpDir, 'local', false);
+            $devInfo = $devSvc->getStorageInfo();
+            $this->assertTrue($devInfo['is_dev_environment']);
+            $this->assertSame('ok', $devInfo['hardening_status'], 'Im Entwicklungsmodus erzeugen beschreibbare Code-Pfade keine Warnung');
+            $devPublic = null;
+            foreach ($devInfo['protected_paths'] as $entry) {
+                if ($entry['name'] === 'public') {
+                    $devPublic = $entry;
+                }
+            }
+            $this->assertNotNull($devPublic);
+            $this->assertSame('writable_dev', $devPublic['state']);
+
+            $devActions = $devSvc->buildActionItems(
+                ['status' => 'ok'],
+                ['items' => []],
+                ['connected' => true, 'status' => 'ok', 'pending_migrations' => 0],
+                $devInfo
+            );
+            $this->assertSame(0, count($devActions), 'Im Entwicklungsmodus wird kein Hardening-Action-Item erzeugt');
+
+            // Fall E: Öffentlicher Demo-Modus -> Host-Code-Berechtigungen bleiben serverseitig verborgen
+            $demoSvc = new SystemHealthService(null, $tmpDir, 'production', true);
+            $demoInfo = $demoSvc->getStorageInfo();
+            $this->assertTrue($demoInfo['hardening_hidden_in_demo']);
+            $this->assertSame('ok', $demoInfo['hardening_status']);
+            $this->assertSame([], $demoInfo['protected_paths']);
+            $this->assertSame([], $demoInfo['writable_protected_paths']);
+        } finally {
+            $this->removeDirectoryRecursive($tmpDir);
+        }
+    }
+
+    private function testFilesystemHardeningUiAndInfrastructureSync(): void
+    {
+        $rootDir = dirname(__DIR__, 2);
+
+        $viewHtml = (string) file_get_contents($rootDir . '/views/admin/settings/index.php');
+        $this->assertStringContains('id="system-health-filesystem-card"', $viewHtml);
+        $this->assertStringContains('id="system-health-storage-writable-panel"', $viewHtml);
+        $this->assertStringContains('id="system-health-filesystem-hardening-panel"', $viewHtml);
+        $this->assertStringContains('admin_settings.system.storage_hardening_section', $viewHtml);
+        $this->assertStringContains('admin_settings.system.storage_on_demand', $viewHtml);
+
+        $this->assertSame(
+            'Code- & Konfigurationsschutz',
+            \App\Core\Translator::trans('admin_settings.system.storage_hardening_section', [], 'de')
+        );
+        $this->assertSame(
+            'Code & configuration protection',
+            \App\Core\Translator::trans('admin_settings.system.storage_hardening_section', [], 'en')
+        );
+
+        $dockerfile = (string) file_get_contents($rootDir . '/Dockerfile');
+        $this->assertStringContains('/var/www/html/storage/imports', $dockerfile);
+        $this->assertStringContains('storage/cache/rate_limits', $dockerfile);
+        $this->assertStringContains('storage/procurement_attachments', $dockerfile);
+    }
+
+    private function removeDirectoryRecursive(string $dir): void
+    {
+        if (!is_dir($dir)) {
+            return;
+        }
+        @chmod($dir, 0755);
+        $items = @scandir($dir) ?: [];
+        foreach ($items as $item) {
+            if ($item === '.' || $item === '..') {
+                continue;
+            }
+            $path = $dir . '/' . $item;
+            if (is_dir($path) && !is_link($path)) {
+                $this->removeDirectoryRecursive($path);
+            } else {
+                @chmod($path, 0644);
+                @unlink($path);
+            }
+        }
+        @rmdir($dir);
     }
 
     private function testWorkersInfoStructure(): void

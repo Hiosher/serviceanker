@@ -1106,7 +1106,7 @@ Unter **Administration → Webhooks → Monitoring-Tokens** (`/admin/webhooks`):
 ### 17.1 System-Health Diagnose (/admin/settings?tab=system)
 Liefert Administratoren eine Echtzeit-Übersicht des Gesamtsystems:
 * **Datenbank:** Verbindungstest, Roundtrip-Latenz und offene Verbindungen.
-* **Dateisystem & Protokoll-Volumen:** Schreibberechtigungen für `storage/attachments`, `storage/exports`, `storage/logs` und `storage/ssl` sowie automatische Überwachung der Logdatei-Größen unter `storage/logs/` inkl. konkreter Handlungsschritte bei ungewöhnlichem Log-Wachstum.
+* **Dateisystem, Code-Schutz & Protokoll-Volumen:** Schreibberechtigungen für alle 12 Laufzeitverzeichnisse unter `storage/` (`storage/`, `appearance`, `attachments`, `cache/rate_limits`, `exports`, `imports`, `install`, `locks`, `logs`, `procurement_attachments`, `ssl`, `uploads` inkl. On-Demand-Erkennung), eigenständige Read-Only-Härtungsprüfung für Anwendungs-Code und Konfiguration (`.`, `public/`, `public/index.php`, `.htaccess`/`web.config`, `app/`, `views/`, `cli/`, `bin/`, `database/`, `lang/`, `.env`) mit umgebungs- und demo-bewussten Härtungsschritten sowie automatische Überwachung der Logdatei-Größen unter `storage/logs/` inkl. konkreter Handlungsschritte bei ungewöhnlichem Log-Wachstum.
 * **Warteschlangen:** Füllstand von `mail_queue`, `webhook_queue` und `provisioning_queue`.
 * **Migrations-Status:** Anzeige ausstehender Datenbankmigrationen.
 

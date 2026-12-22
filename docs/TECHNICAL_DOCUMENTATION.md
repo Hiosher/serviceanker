@@ -876,7 +876,7 @@ Zur Sicherstellung der Wartbarkeit und Dokumentationsintegrität listet die folg
 | `SmtpQueueService` | Asynchrones Einreihen & Versenden ausgehender E-Mails | `MailQueueItem` |
 | `SslCertificateService` | SSL/TLS-Zertifikatsverwaltung & Validierung von PEM-Schlüsseln | `SslSettingsRepository` |
 | `StatusPageService` | Verwaltung von Diensten, Vorfällen & öffentlichen Statusseiten | `StatusPageRepository`, `MonitoredService` |
-| `SystemHealthService` | Echtzeitprüfung von Datenbank, Speicher, Log-Volumen (`LogRotationService`, F-096), Rechten & Warteschlangen inkl. konkreter Handlungsschritte (`action_items`) | System-Metriken, `LogRotationService` |
+| `SystemHealthService` | Echtzeitprüfung von Datenbank, allen 12 `storage/`-Verzeichnissen (inkl. On-Demand-Erkennung), Read-Only-Code-/Konfigurationsschutz (`APP_ENV`- & Demo-bewusst, F-098), Log-Volumen (`LogRotationService`, F-096) & Warteschlangen inkl. konkreter Handlungsschritte (`action_items`) | System-Metriken, `LogRotationService` |
 | `TemplateManagementService` | Dynamische Ticket- und Formularvorlagen | `ServiceCatalogRepository` |
 | `TicketDeflectionService` | Messung & Protokollierung von Self-Service-Ticketvermeidung | `TicketDeflectionLogRepository` |
 | `TicketEmailService` | E-Mail-Kommunikation innerhalb von Ticket-Threads, Antworten (Reply) & Weiterleiten (Forward) inkl. RFC-5322 Threading | `TicketEmailRepository`, `TicketEmail` |
@@ -936,7 +936,7 @@ ServiceAnker stellt vollständig zweisprachige (Deutsch & Englisch) Deployment-S
 Unter `/admin/settings` (Tab *„System-Diagnose & Lifecycle“* / `?tab=system`) bzw. über den `SystemHealthService` liefert das System Echtzeit-Metriken:
 * Status der Datenbankverbindungen und Latenz.
 * Füllstand der Warteschlangen (`mail_queue`, `webhook_queue`, `provisioning_queue`).
-* Zustand der Dateisystem-Berechtigungen (`storage/attachments`, `storage/logs`).
+* Zustand der Dateisystem-Berechtigungen für alle 12 produktiven `storage/`-Laufzeitverzeichnisse (`storage/`, `appearance`, `attachments`, `cache/rate_limits`, `exports`, `imports`, `install`, `locks`, `logs`, `procurement_attachments`, `ssl`, `uploads`) inkl. seiteneffektfreier On-Demand-Prüfung sowie Read-Only-Härtungsprüfung für Anwendungs-Code und Konfiguration (`.`, `public/`, `public/index.php`, `.htaccess`/`web.config`, `app/`, `views/`, `cli/`, `bin/`, `database/`, `lang/`, `.env`; F-098) mit konkreten Härtungsbefehlen für Docker, Linux Bare-Metal und Windows/IIS.
 * Ausstehende Datenbankmigrationen.
 
 ---

@@ -1108,7 +1108,7 @@ Under **Automation & AI → Interfaces & Webhooks → Monitoring Tokens** (`/adm
 ### 17.1 System Health Diagnostics (/admin/settings?tab=system)
 Provides Administrators with a real-time overview of overall system health:
 * **Database:** Connectivity test, round-trip latency, and active connections.
-* **Filesystem & Log Volume:** Write permissions for `storage/attachments`, `storage/exports`, `storage/logs`, and `storage/ssl`, plus automatic size monitoring of `storage/logs/` with actionable remediation steps when log growth becomes abnormal.
+* **Filesystem, Code Protection & Log Volume:** Write permissions across all 12 runtime directories under `storage/` (`storage/`, `appearance`, `attachments`, `cache/rate_limits`, `exports`, `imports`, `install`, `locks`, `logs`, `procurement_attachments`, `ssl`, `uploads`, including on-demand detection), dedicated read-only hardening checks for application code and configuration (`.`, `public/`, `public/index.php`, `.htaccess`/`web.config`, `app/`, `views/`, `cli/`, `bin/`, `database/`, `lang/`, `.env`) with environment- and demo-aware remediation steps, plus automatic size monitoring of `storage/logs/` with actionable steps when log growth becomes abnormal.
 * **Queues:** Backlog counts for `mail_queue`, `webhook_queue`, and `provisioning_queue`.
 * **Migration Status:** Displays pending database migrations.
 

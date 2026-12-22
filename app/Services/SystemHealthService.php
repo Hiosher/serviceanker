@@ -5,20 +5,36 @@ namespace App\Services;
 
 use App\Core\AppVersion;
 use App\Core\Database;
+use App\Core\DemoMode;
+use App\Core\Env;
 use PDO;
 use Throwable;
 
 /**
- * Service für Diagnose, Komponenten-Übersicht und Lifecycle-Monitoring.
- * Analysiert PHP-Runtime, Datenbank, Dateisystem-Rechte, Hintergrund-Worker und EOL-Stände.
+ * Service für Diagnose, Komponenten-Übersicht und Lifecycle-Monitoring (F-096, F-098).
+ *
+ * Analysiert PHP-Runtime, Datenbank, vollständige `storage/`-Schreibrechte (inkl. On-Demand-Pfade
+ * ohne GET-Seiteneffekte), Read-Only-Code-/Konfigurationsschutz (`docs/hardening.md`),
+ * Log-Volumen, Hintergrund-Worker und EOL-Stände.
+ *
+ * Sicherheits-Invarianten:
+ * - Fail-Closed-Umgebungserkennung: Nur explizite Dev-/Test-Modi (`local`, `dev`, `development`, `testing`)
+ *   dämpfen beschreibbare Code-Pfade als Entwicklungshinweis; alle anderen Umgebungen warnen produktiv.
+ * - Im öffentlichen Demo-Modus (`DemoMode::isEnabled()`) wird die Host-Code-Berechtigungsprüfung
+ *   serverseitig maskiert, um Infrastruktur-Fingerprinting auf Shared-Hosting-Instanzen zu vermeiden.
  */
 final class SystemHealthService
 {
+    /** @var list<string> Explizite Dev-/Test-Positivliste analog zu Crypto, Database & Dockerfile */
+    private const DEV_ENVIRONMENTS = ['local', 'dev', 'development', 'testing'];
+
     private string $basePath;
 
     public function __construct(
         private ?PDO $pdo = null,
-        ?string $basePath = null
+        ?string $basePath = null,
+        private ?string $appEnvOverride = null,
+        private ?bool $demoModeOverride = null,
     ) {
         $this->basePath = $basePath ?? dirname(__DIR__, 2);
     }
@@ -87,7 +103,7 @@ final class SystemHealthService
             'storage'        => $storageInfo,
             'workers'        => $workersInfo,
             'queues'         => $queuesInfo,
-            'webserver'      => \App\Core\DemoMode::isEnabled()
+            'webserver'      => $this->isDemoModeEnabled()
                 ? 'Demo-Webserver (verborgen)'
                 : ($_SERVER['SERVER_SOFTWARE'] ?? 'Apache / PHP SAPI (' . PHP_SAPI . ')'),
             'checked_at'     => gmdate('d.m.Y H:i:s') . ' UTC',
@@ -141,6 +157,41 @@ final class SystemHealthService
                         'label'   => 'Windows Server (IIS / PowerShell als Administrator)',
                         'command' => 'icacls storage /grant "IIS_IUSRS:(OI)(CI)M" /T',
                         'note'    => 'Gewährt dem IIS-Anwendungspool Änderungs- und Schreibrechte für storage und alle Unterverzeichnisse.',
+                    ],
+                ],
+            ];
+        }
+
+        // 1b. Dateisystem-Härtung: schreibbare Code- oder Konfigurationspfade im Produktivbetrieb (F-098)
+        $writableProtectedPaths = is_array($storageInfo['writable_protected_paths'] ?? null)
+            ? $storageInfo['writable_protected_paths']
+            : [];
+        $hardeningStatus = (string) ($storageInfo['hardening_status'] ?? 'ok');
+        if ($hardeningStatus === 'warning' && $writableProtectedPaths !== []) {
+            $protectedList = implode(', ', array_map(
+                static fn(string $p): string => $p === '.' ? './' : $p,
+                $writableProtectedPaths
+            ));
+            $items[] = [
+                'severity' => 'warning',
+                'category' => 'Dateisystem & Speicherplatz',
+                'title'    => 'Code- oder Konfigurationspfade sind für den Webserver beschreibbar',
+                'summary'  => "Betroffene Pfade: {$protectedList}. Im Produktivbetrieb darf der Webserver-Prozess ausschließlich unter storage/ schreiben; Schreibrechte auf Anwendungs-Code, CLI-Skripten, Sprachpaketen oder .env erhöhen das Risiko von Webshell-Persistenz und Rechteausweitungen.",
+                'steps'    => [
+                    [
+                        'label'   => 'Docker-Produktivbetrieb (unveränderbares Image & read_only)',
+                        'command' => 'docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build',
+                        'note'    => 'Betreibt den Container ohne Host-Bind-Mount mit read_only: true und beschreibbarem app_storage-Volume (statt ./:/var/www/html).',
+                    ],
+                    [
+                        'label'   => 'Linux Bare-Metal (Apache / Nginx / PHP-FPM)',
+                        'command' => 'sudo chown -R root:www-data . && sudo chmod -R u=rwX,g=rX,o= . && sudo chown -R www-data:www-data storage && sudo chmod -R 770 storage && sudo chmod 700 storage/ssl',
+                        'note'    => 'Entzieht dem Webserver-Benutzer Schreibrechte auf Code und Konfiguration; .env zusätzlich mit chmod 600 schützen (Änderungen erfolgen dann ausschließlich über den Host-Admin).',
+                    ],
+                    [
+                        'label'   => 'Windows Server (IIS / PowerShell als Administrator)',
+                        'command' => 'icacls . /grant "IIS_IUSRS:(OI)(CI)RX" /T && icacls storage /grant "IIS_IUSRS:(OI)(CI)M" /T',
+                        'note'    => 'Gewährt dem IIS-Anwendungspool (bzw. IIS AppPool\\<SiteName>) nur Lese-/Ausführrechte (RX) auf Code-Verzeichnisse und Änderungsrechte (M) ausschließlich auf storage\\.',
                     ],
                 ],
             ];
@@ -753,31 +804,61 @@ final class SystemHealthService
      *     logs_largest_bytes: int,
      *     logs_largest_human: string,
      *     unwritable_paths: list<string>,
-     *     paths: list<array{name: string, path: string, exists: bool, writable: bool}>
+     *     paths: list<array{name: string, path: string, exists: bool, writable: bool, state: 'writable'|'on_demand'|'unwritable'}>,
+     *     hardening_status: 'ok'|'warning',
+     *     hardening_hidden_in_demo: bool,
+     *     is_dev_environment: bool,
+     *     is_windows: bool,
+     *     writable_protected_paths: list<string>,
+     *     protected_paths: list<array{
+     *         name: string,
+     *         type: 'dir'|'file',
+     *         exists: bool,
+     *         readable: bool,
+     *         writable: bool,
+     *         state: 'readonly'|'restricted_protected'|'absent_protected'|'writable_dev'|'writable_risk'
+     *     }>
      * }
      */
     public function getStorageInfo(): array
     {
-        $directories = [
-            'storage'             => $this->basePath . '/storage',
-            'storage/appearance'  => $this->basePath . '/storage/appearance',
-            'storage/attachments' => $this->basePath . '/storage/attachments',
-            'storage/logs'        => $this->basePath . '/storage/logs',
-            'storage/locks'       => $this->basePath . '/storage/locks',
-            'storage/exports'     => $this->basePath . '/storage/exports',
-            'storage/ssl'         => $this->basePath . '/storage/ssl',
+        // Vollständige Liste produktiver storage/-Laufzeitverzeichnisse (F-098):
+        // Optionale On-Demand-Ordner werden bei fehlender Existenz anhand des nächstgelegenen
+        // vorhandenen Elternverzeichnisses unter storage/ bewertet, um GET-Seiteneffekte und
+        // Fehlalarme bei frischen Checkouts/Upgrades zu vermeiden.
+        $storageDefinitions = [
+            'storage'                         => ['required_existing' => true],
+            'storage/appearance'              => ['required_existing' => false],
+            'storage/attachments'             => ['required_existing' => true],
+            'storage/cache/rate_limits'       => ['required_existing' => false],
+            'storage/exports'                 => ['required_existing' => true],
+            'storage/imports'                 => ['required_existing' => false],
+            'storage/install'                 => ['required_existing' => false],
+            'storage/locks'                   => ['required_existing' => true],
+            'storage/logs'                    => ['required_existing' => true],
+            'storage/procurement_attachments' => ['required_existing' => false],
+            'storage/ssl'                     => ['required_existing' => true],
+            'storage/uploads'                 => ['required_existing' => false],
         ];
 
         $paths = [];
         $unwritablePaths = [];
         $allWritable = true;
 
-        foreach ($directories as $name => $fullPath) {
-            if ($name === 'storage/appearance' && !is_dir($fullPath) && is_writable($this->basePath . '/storage')) {
-                @mkdir($fullPath, 0775, true);
-            }
+        foreach ($storageDefinitions as $name => $meta) {
+            $fullPath = $this->basePath . '/' . $name;
             $exists   = is_dir($fullPath);
-            $writable = $exists && is_writable($fullPath);
+
+            if ($exists) {
+                $writable = is_writable($fullPath);
+                $state    = $writable ? 'writable' : 'unwritable';
+            } elseif (!$meta['required_existing'] && $this->isNearestStorageAncestorWritable($fullPath)) {
+                $writable = true;
+                $state    = 'on_demand';
+            } else {
+                $writable = false;
+                $state    = 'unwritable';
+            }
 
             if (!$writable) {
                 $allWritable = false;
@@ -789,7 +870,80 @@ final class SystemHealthService
                 'path'     => $fullPath,
                 'exists'   => $exists,
                 'writable' => $writable,
+                'state'    => $state,
             ];
+        }
+
+        $isDemo    = $this->isDemoModeEnabled();
+        $isDevEnv  = $this->isDevelopmentEnvironment();
+        $isWindows = PHP_OS_FAMILY === 'Windows';
+
+        $protectedPaths         = [];
+        $writableProtectedPaths = [];
+        $hardeningHiddenInDemo  = false;
+        $hardeningStatus        = 'ok';
+
+        if ($isDemo) {
+            // Öffentliche Demo-Instanzen laufen teils auf Shared Webhosting; die Host-Berechtigungslage
+            // wird gegenüber anonymen Demo-Besuchern bewusst nicht offengelegt (F-073 / F-098).
+            $hardeningHiddenInDemo = true;
+        } else {
+            $protectedDefinitions = [
+                '.'                 => ['rel' => '',                  'type' => 'dir',  'show_if_absent' => true],
+                'public'            => ['rel' => 'public',            'type' => 'dir',  'show_if_absent' => true],
+                'public/index.php'  => ['rel' => 'public/index.php',  'type' => 'file', 'show_if_absent' => true],
+                'public/.htaccess'  => ['rel' => 'public/.htaccess',  'type' => 'file', 'show_if_absent' => false],
+                'public/web.config' => ['rel' => 'public/web.config', 'type' => 'file', 'show_if_absent' => false],
+                'app'               => ['rel' => 'app',               'type' => 'dir',  'show_if_absent' => true],
+                'views'             => ['rel' => 'views',             'type' => 'dir',  'show_if_absent' => true],
+                'cli'               => ['rel' => 'cli',               'type' => 'dir',  'show_if_absent' => true],
+                'bin'               => ['rel' => 'bin',               'type' => 'dir',  'show_if_absent' => true],
+                'database'          => ['rel' => 'database',          'type' => 'dir',  'show_if_absent' => true],
+                'lang'              => ['rel' => 'lang',              'type' => 'dir',  'show_if_absent' => true],
+                '.env'              => ['rel' => '.env',              'type' => 'file', 'show_if_absent' => true],
+            ];
+
+            foreach ($protectedDefinitions as $name => $meta) {
+                $fullPath = $meta['rel'] === ''
+                    ? $this->basePath
+                    : ($this->basePath . '/' . $meta['rel']);
+
+                $exists = $meta['type'] === 'dir' ? is_dir($fullPath) : is_file($fullPath);
+                if (!$exists && !$meta['show_if_absent']) {
+                    continue;
+                }
+
+                if (!$exists) {
+                    $readable = false;
+                    $writable = false;
+                    $state    = 'absent_protected';
+                } else {
+                    $readable = is_readable($fullPath);
+                    $writable = is_writable($fullPath);
+
+                    if ($writable) {
+                        $state = $isDevEnv ? 'writable_dev' : 'writable_risk';
+                        $writableProtectedPaths[] = $name;
+                    } elseif (!$readable) {
+                        $state = 'restricted_protected';
+                    } else {
+                        $state = 'readonly';
+                    }
+                }
+
+                $protectedPaths[] = [
+                    'name'     => $name,
+                    'type'     => $meta['type'],
+                    'exists'   => $exists,
+                    'readable' => $readable,
+                    'writable' => $writable,
+                    'state'    => $state,
+                ];
+            }
+
+            if ($writableProtectedPaths !== [] && !$isDevEnv) {
+                $hardeningStatus = 'warning';
+            }
         }
 
         $freeBytes  = @disk_free_space($this->basePath . '/storage') ?: 0;
@@ -810,27 +964,77 @@ final class SystemHealthService
 
         if (!$allWritable || $diskStatus === 'danger' || $logsStatus === 'danger') {
             $status = 'danger';
-        } elseif ($diskStatus === 'warning' || $logsStatus === 'warning') {
+        } elseif ($diskStatus === 'warning' || $logsStatus === 'warning' || $hardeningStatus === 'warning') {
             $status = 'warning';
         } else {
             $status = 'ok';
         }
 
         return [
-            'status'             => $status,
-            'disk_status'        => $diskStatus,
-            'disk_free_human'    => $this->formatBytes((float) $freeBytes),
-            'disk_total_human'   => $this->formatBytes((float) $totalBytes),
-            'disk_used_percent'  => $usedPercent,
-            'logs_status'        => $logsStatus,
-            'logs_total_bytes'   => $logSummary['total_bytes'],
-            'logs_total_human'   => $this->formatBytes((float) $logSummary['total_bytes']),
-            'logs_largest_file'  => $logSummary['largest_file'],
-            'logs_largest_bytes' => $logSummary['largest_bytes'],
-            'logs_largest_human' => $this->formatBytes((float) $logSummary['largest_bytes']),
-            'unwritable_paths'   => $unwritablePaths,
-            'paths'              => $paths,
+            'status'                   => $status,
+            'disk_status'              => $diskStatus,
+            'disk_free_human'          => $this->formatBytes((float) $freeBytes),
+            'disk_total_human'         => $this->formatBytes((float) $totalBytes),
+            'disk_used_percent'        => $usedPercent,
+            'logs_status'              => $logsStatus,
+            'logs_total_bytes'         => $logSummary['total_bytes'],
+            'logs_total_human'         => $this->formatBytes((float) $logSummary['total_bytes']),
+            'logs_largest_file'        => $logSummary['largest_file'],
+            'logs_largest_bytes'       => $logSummary['largest_bytes'],
+            'logs_largest_human'       => $this->formatBytes((float) $logSummary['largest_bytes']),
+            'unwritable_paths'         => $unwritablePaths,
+            'paths'                    => $paths,
+            'hardening_status'         => $hardeningStatus,
+            'hardening_hidden_in_demo' => $hardeningHiddenInDemo,
+            'is_dev_environment'       => $isDevEnv,
+            'is_windows'               => $isWindows,
+            'writable_protected_paths' => $writableProtectedPaths,
+            'protected_paths'          => $protectedPaths,
         ];
+    }
+
+    /**
+     * Prüft ohne Dateisystem-Schreibzugriff, ob das nächstgelegene bestehende Elternverzeichnis
+     * unterhalb von `storage/` beschreibbar ist (für on-demand angelegte Unterverzeichnisse).
+     */
+    private function isNearestStorageAncestorWritable(string $targetPath): bool
+    {
+        $storageRoot = rtrim($this->basePath, '/\\') . '/storage';
+        $normalizedRoot = str_replace('\\', '/', $storageRoot);
+        $candidate = dirname($targetPath);
+
+        while (true) {
+            $normalizedCandidate = str_replace('\\', '/', $candidate);
+            if (
+                $normalizedCandidate !== $normalizedRoot
+                && !str_starts_with($normalizedCandidate, $normalizedRoot . '/')
+            ) {
+                return false;
+            }
+
+            if (is_dir($candidate)) {
+                return is_writable($candidate);
+            }
+
+            $parent = dirname($candidate);
+            if ($parent === $candidate) {
+                return false;
+            }
+            $candidate = $parent;
+        }
+    }
+
+    private function isDevelopmentEnvironment(): bool
+    {
+        $rawEnv = $this->appEnvOverride ?? (string) Env::get('APP_ENV', 'production');
+        $normalized = strtolower(trim($rawEnv));
+
+        return in_array($normalized, self::DEV_ENVIRONMENTS, true);
+    }
+
+    private function isDemoModeEnabled(): bool
+    {
+        return $this->demoModeOverride ?? DemoMode::isEnabled();
     }
 
     /**

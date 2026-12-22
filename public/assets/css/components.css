@@ -11765,6 +11765,70 @@ details.broadcast-accordion-item[open] summary .accordion-chevron {
     background: var(--danger);
 }
 
+/* Dateisystem-Diagnose: Storage-Schreibrechte & Read-Only-Code-Schutz (F-098) */
+.adm-set-fs-panel {
+    background: var(--bg-surface);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+}
+
+.adm-set-fs-panel-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.75rem 1rem;
+    border-bottom: 1px solid var(--border-color);
+    flex-wrap: wrap;
+}
+
+.adm-set-fs-panel-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    font-size: 0.92rem;
+    font-weight: 600;
+    color: var(--text-main);
+    margin: 0;
+}
+
+.adm-set-fs-panel-title .icon {
+    width: 16px;
+    height: 16px;
+    color: var(--text-muted);
+    flex-shrink: 0;
+}
+
+.adm-set-fs-panel-meta {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+}
+
+.adm-set-fs-target {
+    font-size: 0.75rem;
+    color: var(--text-muted);
+}
+
+.adm-set-fs-demo-box {
+    padding: 1rem;
+    color: var(--text-muted);
+    font-size: 0.86rem;
+    line-height: 1.5;
+}
+
+.adm-set-fs-footnote {
+    margin-top: 0.75rem;
+    margin-bottom: 0;
+    font-size: 0.82rem;
+    color: var(--text-muted);
+    line-height: 1.45;
+}
+
 /* Hintergrund-Worker & Queue-Übersicht */
 .adm-set-worker-grid {
     display: grid;

@@ -1574,6 +1574,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 095-service-center-scoped-teamlead-governance.md
 │   │   ├── 096-log-rotation-and-overflow-protection.md
 │   │   ├── 097-custom-role-editing-and-base-role-change.md
+│   │   ├── 098-filesystem-hardening-and-storage-diagnostics.md
 │   │   └── _template.md
 │   ├── FolderTree.md                       # Automatisierte Projekt- und Verzeichnisstruktur
 │   ├── gui_guidelines.md                   # GUI Design- & Gestaltungsrichtlinien

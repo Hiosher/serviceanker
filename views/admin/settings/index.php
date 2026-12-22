@@ -410,103 +410,211 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
             </div>
         </div>
 
-        <div class="grid-two-col mb-lg">
-            <div class="card bg-subtle">
-                <div class="card-header flex-between">
-                    <h3 class="adm-set-card-title"><?= svg_icon('package') ?> <?= _e('admin_settings.system.extensions_heading') ?></h3>
-                    <?php if ($health['extensions']['all_required_loaded'] ?? false): ?>
-                        <span class="badge badge-success"><?= _e('admin_settings.system.extensions_complete') ?></span>
-                    <?php else: ?>
-                        <span class="badge badge-danger"><?= _e('admin_settings.system.extensions_missing') ?></span>
-                    <?php endif; ?>
-                </div>
-                <div class="card-body p-0">
-                    <div class="table-responsive">
-                        <table class="table table-hover mb-0">
-                            <thead>
-                                <tr>
-                                    <th><?= _e('admin_settings.system.extensions_col_module') ?></th>
-                                    <th><?= _e('admin_settings.system.extensions_col_purpose') ?></th>
-                                    <th class="text-right"><?= _e('admin_settings.common.status') ?></th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <?php foreach ($health['extensions']['items'] ?? [] as $ext): ?>
-                                    <tr>
-                                        <td class="text-mono fw-bold"><?= e((string) $ext['name']) ?></td>
-                                        <td class="text-muted"><?= e((string) $ext['purpose']) ?></td>
-                                        <td class="text-right">
-                                            <?php if (!empty($ext['loaded'])): ?>
-                                                <span class="badge badge-success"><?= _e('admin_settings.common.active') ?></span>
-                                            <?php elseif (!empty($ext['required'])): ?>
-                                                <span class="badge badge-danger"><?= _e('admin_settings.system.extensions_missing_badge') ?></span>
-                                            <?php else: ?>
-                                                <span class="badge badge-neutral"><?= _e('admin_settings.common.optional') ?></span>
-                                            <?php endif; ?>
-                                        </td>
-                                    </tr>
-                                <?php endforeach; ?>
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
+        <?php
+        $storage                = is_array($health['storage'] ?? null) ? $health['storage'] : [];
+        $diskPercent            = min(100, max(0, (int) ($storage['disk_used_percent'] ?? 0)));
+        $unwritableStoragePaths = is_array($storage['unwritable_paths'] ?? null) ? $storage['unwritable_paths'] : [];
+        $protectedPaths         = is_array($storage['protected_paths'] ?? null) ? $storage['protected_paths'] : [];
+        $writableProtectedPaths = is_array($storage['writable_protected_paths'] ?? null) ? $storage['writable_protected_paths'] : [];
+        $hardeningStatus        = (string) ($storage['hardening_status'] ?? 'ok');
+        $hardeningHiddenInDemo  = !empty($storage['hardening_hidden_in_demo']);
+        $isDevEnv               = !empty($storage['is_dev_environment']);
+        $isWindowsOs            = !empty($storage['is_windows']);
+        ?>
+        <div class="card bg-subtle mb-lg" id="system-health-filesystem-card">
+            <div class="card-header flex-between">
+                <h3 class="adm-set-card-title"><?= svg_icon('folder') ?> <?= _e('admin_settings.system.storage_heading') ?></h3>
+                <span class="adm-set-header-stat text-muted">
+                    <?= _e('admin_settings.system.storage_free_prefix') ?> <strong><?= e((string) ($storage['disk_free_human'] ?? '–')) ?></strong> / <?= e((string) ($storage['disk_total_human'] ?? '–')) ?> <?= _e('admin_settings.system.storage_used_pct', ['percent' => $diskPercent]) ?>
+                </span>
             </div>
 
-            <?php
-            $storage = is_array($health['storage'] ?? null) ? $health['storage'] : [];
-            $diskPercent = min(100, max(0, (int) ($storage['disk_used_percent'] ?? 0)));
-            ?>
-            <div class="card bg-subtle">
-                <div class="card-header flex-between">
-                    <h3 class="adm-set-card-title"><?= svg_icon('folder') ?> <?= _e('admin_settings.system.storage_heading') ?></h3>
-                    <span class="adm-set-header-stat text-muted">
-                        <?= _e('admin_settings.system.storage_free_prefix') ?> <strong><?= e((string) ($storage['disk_free_human'] ?? '–')) ?></strong> / <?= e((string) ($storage['disk_total_human'] ?? '–')) ?> <?= _e('admin_settings.system.storage_used_pct', ['percent' => $diskPercent]) ?>
-                    </span>
+            <div class="card-body">
+                <div class="adm-set-progress" role="progressbar" aria-valuenow="<?= (int) $diskPercent ?>" aria-valuemin="0" aria-valuemax="100">
+                    <div class="adm-set-progress-bar <?= $diskPercent > 85 ? 'is-danger' : '' ?>" data-progress-width="<?= (int) $diskPercent ?>"></div>
                 </div>
 
-                <div class="card-body">
-                    <div class="adm-set-progress" role="progressbar" aria-valuenow="<?= (int) $diskPercent ?>" aria-valuemin="0" aria-valuemax="100">
-                        <div class="adm-set-progress-bar <?= $diskPercent > 85 ? 'is-danger' : '' ?>" data-progress-width="<?= (int) $diskPercent ?>"></div>
-                    </div>
-
-                    <div class="table-responsive">
-                        <table class="table table-hover mb-0">
-                            <thead>
-                                <tr>
-                                    <th><?= _e('admin_settings.system.storage_col_path') ?></th>
-                                    <th><?= _e('admin_settings.system.storage_col_exists') ?></th>
-                                    <th class="text-right"><?= _e('admin_settings.system.storage_col_writable') ?></th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <?php foreach ($storage['paths'] ?? [] as $p): ?>
-                                    <tr>
-                                        <td class="text-mono"><?= e((string) $p['name']) ?>/</td>
-                                        <td>
-                                            <?php if (!empty($p['exists'])): ?>
-                                                <span class="text-success"><?= _e('admin_settings.common.yes') ?></span>
-                                            <?php else: ?>
-                                                <span class="text-danger"><?= _e('admin_settings.common.no') ?></span>
-                                            <?php endif; ?>
-                                        </td>
-                                        <td class="text-right">
-                                            <?php if (!empty($p['writable'])): ?>
-                                                <span class="badge badge-success"><?= _e('admin_settings.system.storage_writable') ?></span>
-                                            <?php else: ?>
-                                                <span class="badge badge-danger"><?= _e('admin_settings.system.storage_readonly') ?></span>
-                                            <?php endif; ?>
-                                        </td>
-                                    </tr>
-                                <?php endforeach; ?>
-                            </tbody>
-                        </table>
-                    </div>
-
-                    <?php if (!empty($storage['unwritable_paths']) && is_array($storage['unwritable_paths'])): ?>
-                        <div class="alert alert-danger mt-md mb-0">
-                            <strong><?= _e('admin_settings.system.storage_unwritable_prefix') ?></strong> <?= _e('admin_settings.system.storage_unwritable_before') ?> <code>storage/</code> <?= _e('admin_settings.system.storage_unwritable_middle') ?> <code>chown</code> / <code>chmod</code> <?= _e('admin_settings.system.storage_unwritable_or') ?> <code>icacls</code>).
+                <div class="grid-two-col">
+                    <div class="adm-set-fs-panel" id="system-health-storage-writable-panel">
+                        <div class="adm-set-fs-panel-head">
+                            <h4 class="adm-set-fs-panel-title"><?= svg_icon('folder') ?> <?= _e('admin_settings.system.storage_writable_section') ?></h4>
+                            <div class="adm-set-fs-panel-meta">
+                                <span class="adm-set-fs-target"><?= _e('admin_settings.system.storage_target_writable') ?></span>
+                                <?php if ($unwritableStoragePaths === []): ?>
+                                    <span class="badge badge-success"><?= _e('admin_settings.system.storage_writable') ?></span>
+                                <?php else: ?>
+                                    <span class="badge badge-danger"><?= _e('admin_settings.system.storage_missing_count_badge', ['count' => count($unwritableStoragePaths)]) ?></span>
+                                <?php endif; ?>
+                            </div>
                         </div>
-                    <?php endif; ?>
+
+                        <div class="table-responsive">
+                            <table class="table table-hover mb-0">
+                                <thead>
+                                    <tr>
+                                        <th><?= _e('admin_settings.system.storage_col_path') ?></th>
+                                        <th><?= _e('admin_settings.system.storage_col_exists') ?></th>
+                                        <th class="text-right"><?= _e('admin_settings.system.storage_col_status') ?></th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <?php foreach ($storage['paths'] ?? [] as $p): ?>
+                                        <?php
+                                        $pExists = !empty($p['exists']);
+                                        $pState  = (string) ($p['state'] ?? (!empty($p['writable']) ? 'writable' : 'unwritable'));
+                                        ?>
+                                        <tr>
+                                            <td class="text-mono"><?= e((string) $p['name']) ?>/</td>
+                                            <td>
+                                                <?php if ($pExists): ?>
+                                                    <span class="text-success"><?= _e('admin_settings.common.yes') ?></span>
+                                                <?php elseif ($pState === 'on_demand'): ?>
+                                                    <span class="text-muted"><?= _e('admin_settings.common.no') ?></span>
+                                                <?php else: ?>
+                                                    <span class="text-danger"><?= _e('admin_settings.common.no') ?></span>
+                                                <?php endif; ?>
+                                            </td>
+                                            <td class="text-right">
+                                                <?php if ($pState === 'writable'): ?>
+                                                    <span class="badge badge-success"><?= _e('admin_settings.system.storage_writable') ?></span>
+                                                <?php elseif ($pState === 'on_demand'): ?>
+                                                    <span class="badge badge-neutral"><?= _e('admin_settings.system.storage_on_demand') ?></span>
+                                                <?php elseif ($pExists): ?>
+                                                    <span class="badge badge-danger"><?= _e('admin_settings.system.storage_readonly_existing') ?></span>
+                                                <?php else: ?>
+                                                    <span class="badge badge-danger"><?= _e('admin_settings.system.storage_readonly') ?></span>
+                                                <?php endif; ?>
+                                            </td>
+                                        </tr>
+                                    <?php endforeach; ?>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div class="adm-set-fs-panel" id="system-health-filesystem-hardening-panel">
+                        <div class="adm-set-fs-panel-head">
+                            <h4 class="adm-set-fs-panel-title"><?= svg_icon('lock') ?> <?= _e('admin_settings.system.storage_hardening_section') ?></h4>
+                            <div class="adm-set-fs-panel-meta">
+                                <span class="adm-set-fs-target"><?= _e('admin_settings.system.storage_target_readonly') ?></span>
+                                <?php if ($hardeningHiddenInDemo): ?>
+                                    <span class="badge badge-neutral"><?= _e('admin_settings.system.storage_hardening_badge_demo') ?></span>
+                                <?php elseif ($hardeningStatus === 'warning'): ?>
+                                    <span class="badge badge-warning"><?= _e('admin_settings.system.storage_hardening_badge_risk', ['count' => count($writableProtectedPaths)]) ?></span>
+                                <?php elseif ($writableProtectedPaths !== [] && $isDevEnv): ?>
+                                    <span class="badge badge-neutral"><?= _e('admin_settings.system.storage_hardening_badge_dev') ?></span>
+                                <?php else: ?>
+                                    <span class="badge badge-success"><?= _e('admin_settings.system.storage_hardening_badge_ok') ?></span>
+                                <?php endif; ?>
+                            </div>
+                        </div>
+
+                        <?php if ($hardeningHiddenInDemo): ?>
+                            <div class="adm-set-fs-demo-box">
+                                <?= _e('admin_settings.system.storage_hardening_demo_notice') ?>
+                            </div>
+                        <?php else: ?>
+                            <div class="table-responsive">
+                                <table class="table table-hover mb-0">
+                                    <thead>
+                                        <tr>
+                                            <th><?= _e('admin_settings.system.storage_hardening_col_path') ?></th>
+                                            <th class="text-right"><?= _e('admin_settings.system.storage_col_status') ?></th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <?php foreach ($protectedPaths as $pp): ?>
+                                            <?php
+                                            $ppName  = (string) ($pp['name'] ?? '');
+                                            $ppType  = (string) ($pp['type'] ?? 'dir');
+                                            $ppState = (string) ($pp['state'] ?? 'readonly');
+                                            $ppDisplay = $ppName === '.'
+                                                ? './'
+                                                : ($ppType === 'dir' ? $ppName . '/' : $ppName);
+                                            ?>
+                                            <tr>
+                                                <td class="text-mono"><?= e($ppDisplay) ?></td>
+                                                <td class="text-right">
+                                                    <?php if ($ppState === 'readonly'): ?>
+                                                        <span class="badge badge-success"><?= _e('admin_settings.system.storage_hardening_state_readonly') ?></span>
+                                                    <?php elseif ($ppState === 'restricted_protected'): ?>
+                                                        <span class="badge badge-success"><?= _e('admin_settings.system.storage_hardening_state_restricted') ?></span>
+                                                    <?php elseif ($ppState === 'absent_protected'): ?>
+                                                        <span class="badge badge-success"><?= _e('admin_settings.system.storage_hardening_state_absent') ?></span>
+                                                    <?php elseif ($ppState === 'writable_risk'): ?>
+                                                        <span class="badge badge-warning"><?= _e('admin_settings.system.storage_hardening_state_writable_risk') ?></span>
+                                                    <?php else: ?>
+                                                        <span class="badge badge-neutral"><?= _e('admin_settings.system.storage_hardening_state_writable_dev') ?></span>
+                                                    <?php endif; ?>
+                                                </td>
+                                            </tr>
+                                        <?php endforeach; ?>
+                                    </tbody>
+                                </table>
+                            </div>
+                        <?php endif; ?>
+                    </div>
+                </div>
+
+                <?php if ($unwritableStoragePaths !== []): ?>
+                    <div class="alert alert-danger mt-md mb-0">
+                        <strong><?= _e('admin_settings.system.storage_unwritable_prefix') ?></strong> <?= _e('admin_settings.system.storage_unwritable_before') ?> <code>storage/</code> <?= _e('admin_settings.system.storage_unwritable_middle') ?> <code>chown</code> / <code>chmod</code> <?= _e('admin_settings.system.storage_unwritable_or') ?> <code>icacls</code>).
+                    </div>
+                <?php endif; ?>
+
+                <?php if ($hardeningStatus === 'warning' && $writableProtectedPaths !== []): ?>
+                    <div class="alert alert-warning mt-md mb-0">
+                        <strong><?= _e('admin_settings.system.storage_hardening_warning_prefix') ?></strong> <?= _e('admin_settings.system.storage_hardening_warning_body') ?>
+                    </div>
+                <?php endif; ?>
+
+                <?php if (!$hardeningHiddenInDemo && $isDevEnv && $writableProtectedPaths !== []): ?>
+                    <p class="adm-set-fs-footnote"><?= _e('admin_settings.system.storage_hardening_dev_note') ?></p>
+                <?php endif; ?>
+
+                <?php if (!$hardeningHiddenInDemo && $isWindowsOs): ?>
+                    <p class="adm-set-fs-footnote"><?= _e('admin_settings.system.storage_hardening_windows_note') ?></p>
+                <?php endif; ?>
+            </div>
+        </div>
+
+        <div class="card bg-subtle mb-lg">
+            <div class="card-header flex-between">
+                <h3 class="adm-set-card-title"><?= svg_icon('package') ?> <?= _e('admin_settings.system.extensions_heading') ?></h3>
+                <?php if ($health['extensions']['all_required_loaded'] ?? false): ?>
+                    <span class="badge badge-success"><?= _e('admin_settings.system.extensions_complete') ?></span>
+                <?php else: ?>
+                    <span class="badge badge-danger"><?= _e('admin_settings.system.extensions_missing') ?></span>
+                <?php endif; ?>
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover mb-0">
+                        <thead>
+                            <tr>
+                                <th><?= _e('admin_settings.system.extensions_col_module') ?></th>
+                                <th><?= _e('admin_settings.system.extensions_col_purpose') ?></th>
+                                <th class="text-right"><?= _e('admin_settings.common.status') ?></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <?php foreach ($health['extensions']['items'] ?? [] as $ext): ?>
+                                <tr>
+                                    <td class="text-mono fw-bold"><?= e((string) $ext['name']) ?></td>
+                                    <td class="text-muted"><?= e((string) $ext['purpose']) ?></td>
+                                    <td class="text-right">
+                                        <?php if (!empty($ext['loaded'])): ?>
+                                            <span class="badge badge-success"><?= _e('admin_settings.common.active') ?></span>
+                                        <?php elseif (!empty($ext['required'])): ?>
+                                            <span class="badge badge-danger"><?= _e('admin_settings.system.extensions_missing_badge') ?></span>
+                                        <?php else: ?>
+                                            <span class="badge badge-neutral"><?= _e('admin_settings.common.optional') ?></span>
+                                        <?php endif; ?>
+                                    </td>
+                                </tr>
+                            <?php endforeach; ?>
+                        </tbody>
+                    </table>
                 </div>
             </div>
         </div>

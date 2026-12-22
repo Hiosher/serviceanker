@@ -871,7 +871,7 @@ To ensure maintainability and documentation integrity, the following table lists
 | `SmtpQueueService` | Asynchronous queuing & dispatch of outbound emails | `MailQueueItem` |
 | `SslCertificateService` | SSL/TLS certificate management & PEM key validation | `SslSettingsRepository` |
 | `StatusPageService` | Management of monitored services, incidents & public status pages | `StatusPageRepository`, `MonitoredService` |
-| `SystemHealthService` | Real-time checks of database, storage, log volume (`LogRotationService`, F-096), permissions & queues including actionable remediation steps (`action_items`) | System metrics, `LogRotationService` |
+| `SystemHealthService` | Real-time checks of database, all 12 `storage/` runtime directories (incl. on-demand detection), read-only code/configuration protection (`APP_ENV`- & demo-aware, F-098), log volume (`LogRotationService`, F-096) & queues including actionable remediation steps (`action_items`) | System metrics, `LogRotationService` |
 | `TemplateManagementService` | Dynamic ticket and form templates | `ServiceCatalogRepository` |
 | `TicketDeflectionService` | Measurement & logging of self-service ticket deflection | `TicketDeflectionLogRepository` |
 | `TicketEmailService` | Email communication inside ticket threads, Reply & Forward including RFC 5322 threading | `TicketEmailRepository`, `TicketEmail` |
@@ -931,7 +931,7 @@ ServiceAnker provides fully bilingual (German & English) deployment scripts for 
 Under `/admin/settings` (*"System Diagnostics & Lifecycle"* tab / `?tab=system`) and via `SystemHealthService`, the system provides real-time operational metrics:
 * Database connection health and latency.
 * Queue backlogs (`mail_queue`, `webhook_queue`, `provisioning_queue`).
-* Filesystem permission status (`storage/attachments`, `storage/logs`).
+* Filesystem permission diagnostics across all 12 runtime `storage/` directories (`storage/`, `appearance`, `attachments`, `cache/rate_limits`, `exports`, `imports`, `install`, `locks`, `logs`, `procurement_attachments`, `ssl`, `uploads`) including side-effect-free on-demand checks, plus read-only hardening verification for application code and configuration (`.`, `public/`, `public/index.php`, `.htaccess`/`web.config`, `app/`, `views/`, `cli/`, `bin/`, `database/`, `lang/`, `.env`; F-098) with actionable Docker, Linux bare-metal, and Windows/IIS remediation commands.
 * Pending database migrations.
 
 ---

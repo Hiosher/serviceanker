@@ -150,15 +150,20 @@ final class BareMetalSetupService
             ];
         }
 
-        // Zu prüfende Speicherverzeichnisse
+        // Zu prüfende Speicherverzeichnisse (synchron zu SystemHealthService & Dockerfile, F-098)
         $directoriesToCheck = [
             'storage/appearance',
-            'storage/logs',
             'storage/attachments',
+            'storage/cache/rate_limits',
             'storage/exports',
             'storage/imports',
-            'storage/templates',
             'storage/install',
+            'storage/locks',
+            'storage/logs',
+            'storage/procurement_attachments',
+            'storage/ssl',
+            'storage/templates',
+            'storage/uploads',
             'var/run',
         ];
 
@@ -168,7 +173,16 @@ final class BareMetalSetupService
         foreach ($directoriesToCheck as $relDir) {
             $absDir = $this->basePath . '/' . $relDir;
             if (!is_dir($absDir)) {
-                @mkdir($absDir, 0775, true);
+                $dirMode = match ($relDir) {
+                    'storage/ssl' => 0700,
+                    'storage/attachments',
+                    'storage/cache/rate_limits',
+                    'storage/imports',
+                    'storage/procurement_attachments',
+                    'storage/uploads' => 0750,
+                    default => 0775,
+                };
+                @mkdir($absDir, $dirMode, true);
             }
 
             $isWritable = is_dir($absDir) && is_writable($absDir);
