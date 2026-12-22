@@ -455,7 +455,10 @@ ServiceAnker provides 7 built-in core roles ([`App\Enums\UserRole`](../../app/En
 6. **Approver (`approver`):** Member of the Change Advisory Board (CAB) or designated approver for Service Requests and IRM entitlements.
 7. **Requester (`requester`):** End user / customer. Can report incidents, track own requests, and submit CSAT ratings.
 
-Additional custom roles can be created under **Administration → Roles & Permissions** (`/admin/roles`).
+Additional custom roles can be created under **Administration → Roles & Permissions** (`/admin/roles`) and updated later via **Edit** to adjust their name, description, and technical **Base Role**:
+* **System roles remain protected:** The 7 built-in system roles keep their metadata and base role immutable.
+* **Immediate effect & Service Center visibility:** Changing the base role of a custom role takes effect immediately on the next request for all assigned users (for example, switching from *Requester* or *Asset Manager* to *Agent* or *Teamlead* immediately makes assigned users selectable in Service Center and ticket assignee lists). Before saving, the dialog highlights affected users as well as any existing direct Service Center assignments when switching away from an agent-capable base role.
+* **Protection for privileged base roles:** While users are assigned to a custom role, switching the base role into or out of the privileged **Administrator** or **Auditor** base roles is blocked to protect Dual Control, read-only auditor enforcement, and the minimum administrator count. Name and description remain editable, and every update is recorded in the Audit Log.
 
 ### 3.3 Granular Permissions & Self-Lockout Protection
 Each role can be assigned fine-grained permissions under `/admin/roles/{id}/permissions` (e.g., `ticket.create`, `ticket.assign`, `cmdb.manage`, `irm.admin`, `system.settings`).

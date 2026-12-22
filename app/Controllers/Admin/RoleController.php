@@ -11,6 +11,7 @@ use App\Core\View;
 use App\DTOs\CreateRoleDto;
 use App\DTOs\DecidePermissionGrantDto;
 use App\DTOs\UpdateDualControlPermissionsDto;
+use App\DTOs\UpdateRoleDto;
 use App\DTOs\UpdateRolePermissionsDto;
 use App\Enums\PermissionGrantStatus;
 use App\Enums\PermissionGrantType;
@@ -20,6 +21,7 @@ use App\Exceptions\ValidationException;
 use App\Repositories\PermissionRepository;
 use App\Repositories\RoleRepository;
 use App\Services\RoleService;
+use Throwable;
 
 final readonly class RoleController
 {
@@ -33,17 +35,25 @@ final readonly class RoleController
     {
         $roles = $this->roleRepository->findAll();
         $userCounts = [];
+        $scAssignmentCounts = [];
         foreach ($roles as $role) {
             $userCounts[$role->id] = $this->roleRepository->countAssignedUsers($role->id);
+            try {
+                $scAssignmentCounts[$role->id] = $this->roleRepository->countServiceCenterAssignmentsForRole($role->id);
+            } catch (Throwable) {
+                $scAssignmentCounts[$role->id] = 0;
+            }
         }
 
         View::render('admin/roles', [
-            'pageTitle'        => Translator::trans('admin.roles.page_title'),
-            'roles'            => $roles,
-            'userCounts'       => $userCounts,
-            'baseRoles'        => UserRole::cases(),
-            'pendingGrants'    => $this->roleService->getPendingPermissionGrants(),
-            'dualControlSlugs' => $this->permissionRepository->findDualControlSlugs(),
+            'pageTitle'          => Translator::trans('admin.roles.page_title'),
+            'roles'              => $roles,
+            'userCounts'         => $userCounts,
+            'scAssignmentCounts' => $scAssignmentCounts,
+            'baseRoles'          => UserRole::cases(),
+            'pendingGrants'      => $this->roleService->getPendingPermissionGrants(),
+            'dualControlSlugs'   => $this->permissionRepository->findDualControlSlugs(),
+            'isSystemAdmin'      => $this->isActorSystemAdmin(),
         ]);
     }
 
@@ -85,6 +95,97 @@ final readonly class RoleController
                     'slug' => $created->slug,
                 ])
             );
+        } catch (AuthorizationException $e) {
+            Response::abort($request, 403, $e->getMessage());
+        } catch (ValidationException $e) {
+            Session::flash('error', $e->getMessage());
+        }
+
+        Response::redirect('/admin/roles');
+    }
+
+    /**
+     * Aktualisiert Stammdaten (Name, Beschreibung, Basistyp) einer benutzerdefinierten Rolle (F-097).
+     */
+    public function update(Request $request, string $id): void
+    {
+        $actorUserId = (int) Session::get('user_id', 0);
+        if ($actorUserId <= 0) {
+            Response::abort($request, 403, Translator::trans('errors.http.403_message'));
+        }
+
+        $roleId = (int) $id;
+        if ($roleId <= 0) {
+            Session::flash('error', Translator::trans('admin.roles.flash.not_found'));
+            Response::redirect('/admin/roles');
+        }
+
+        $baseRoleValue = trim((string) $request->input('base_role', ''));
+        $baseRole = UserRole::tryFrom($baseRoleValue);
+        if ($baseRole === null) {
+            Session::flash('error', Translator::trans('admin.roles.flash.invalid_base_role'));
+            Response::redirect('/admin/roles');
+        }
+
+        $existing = $this->roleRepository->findById($roleId);
+
+        $dto = new UpdateRoleDto(
+            roleId:           $roleId,
+            name:             (string) $request->input('name', ''),
+            description:      (string) $request->input('description', ''),
+            baseRole:         $baseRole,
+            actorUserId:      $actorUserId,
+            ipAddress:        $request->ip(),
+            userAgent:        $request->userAgent(),
+            actorBaseRole:    $this->resolveActorBaseRole(),
+            actorPermissions: $this->resolveActorPermissions(),
+        );
+
+        try {
+            $updated = $this->roleService->updateRole($dto);
+
+            if ($existing !== null && $existing->baseRole !== $updated->baseRole) {
+                $scStaffRoles = [UserRole::AGENT, UserRole::TEAMLEAD, UserRole::ADMIN];
+                $leftScStaff = in_array($existing->baseRole, $scStaffRoles, true)
+                    && !in_array($updated->baseRole, $scStaffRoles, true);
+
+                $scAssignments = 0;
+                if ($leftScStaff) {
+                    try {
+                        $scAssignments = $this->roleRepository->countServiceCenterAssignmentsForRole($roleId);
+                    } catch (Throwable) {
+                        $scAssignments = 0;
+                    }
+                }
+
+                if ($leftScStaff && $scAssignments > 0) {
+                    Session::flash(
+                        'success',
+                        Translator::trans('admin.roles.flash.updated_base_role_sc_warning', [
+                            'name'     => $updated->name,
+                            'old_base' => $existing->baseRole->label(),
+                            'new_base' => $updated->baseRole->label(),
+                            'sc_count' => $scAssignments,
+                        ])
+                    );
+                } else {
+                    Session::flash(
+                        'success',
+                        Translator::trans('admin.roles.flash.updated_base_role', [
+                            'name'     => $updated->name,
+                            'old_base' => $existing->baseRole->label(),
+                            'new_base' => $updated->baseRole->label(),
+                        ])
+                    );
+                }
+            } else {
+                Session::flash(
+                    'success',
+                    Translator::trans('admin.roles.flash.updated', [
+                        'name' => $updated->name,
+                    ])
+                );
+            }
         } catch (AuthorizationException $e) {
             Response::abort($request, 403, $e->getMessage());
         } catch (ValidationException $e) {

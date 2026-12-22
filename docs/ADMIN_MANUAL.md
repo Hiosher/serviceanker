@@ -448,7 +448,10 @@ ServiceAnker verfügt über 7 fest im System verankerte Basisrollen ([`App\Enums
 6. **Approver (`approver`):** Mitglied des Change Advisory Boards (CAB) oder Freigabeberechtigter für Serviceanfragen und IRM-Rechte.
 7. **Requester (`requester`):** Endanwender / Kunde. Kann Störungen melden, eigene Anfragen verfolgen und CSAT-Bewertungen abgeben.
 
-Unter **Administration → Rollen** (`/admin/roles`) können zusätzliche Rollen angelegt werden.
+Unter **Administration → Rollen** (`/admin/roles`) können zusätzliche Rollen angelegt und nachträglich über **Bearbeiten** in Name, Beschreibung sowie ihrem technischen **Basistyp** angepasst werden:
+* **Systemrollen bleiben geschützt:** Die 7 vordefinierten Systemrollen behalten unveränderlich ihre Stammdaten und ihren Basistyp.
+* **Sofortige Wirkung & Service-Center-Sichtbarkeit:** Eine Änderung des Basistyps einer eigenen Rolle wirkt für alle zugeordneten Benutzer unmittelbar beim nächsten Seitenaufruf (z. B. beim Wechsel von *Melder* oder *Asset-Manager* auf *Bearbeiter* oder *Teamleitung*, wodurch betroffene Benutzer sofort in der Service-Center- und Ticket-Auswahl sichtbar werden). Vor dem Speichern weist der Dialog transparent auf betroffene Benutzer sowie auf noch bestehende direkte Service-Center-Zuweisungen hin, falls von einem Bearbeiter-Basistyp weggewechselt wird.
+* **Schutz privilegierter Basistypen:** Solange einer eigenen Rolle noch Benutzer zugewiesen sind, ist ein Basistyp-Wechsel hinein in oder heraus aus den privilegierten Basistypen **Administrator** oder **Revisor** technisch gesperrt (Wahrung des Vier-Augen-Prinzips, des Revisor-Schreibschutzes und des Admin-Mindestbestands). Name und Beschreibung können dennoch weiterhin angepasst werden. Jede Änderung wird revisionssicher im Audit-Log protokolliert.
 
 ### 3.3 Granulare Berechtigungen & Schutz vor Self-Lockout
 Jeder Rolle können unter `/admin/roles/{id}/permissions` detaillierte Berechtigungen zugewiesen werden (z. B. `ticket.create`, `ticket.assign`, `cmdb.manage`, `irm.admin`, `system.settings`).

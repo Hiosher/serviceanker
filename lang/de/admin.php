@@ -162,6 +162,10 @@ return [
 
         'flash' => [
             'created'                                   => "Die neue Custom-Rolle '{name}' ({slug}) wurde erfolgreich erstellt und im Audit-Log vermerkt.",
+            'updated'                                   => "Die Rolle '{name}' wurde erfolgreich aktualisiert und im Audit-Log vermerkt.",
+            'updated_base_role'                         => "Die Rolle '{name}' wurde aktualisiert (Basistyp von '{old_base}' auf '{new_base}' geändert). Die Änderung wirkt für betroffene Benutzer sofort.",
+            'updated_base_role_sc_warning'              => "Die Rolle '{name}' wurde aktualisiert (Basistyp von '{old_base}' auf '{new_base}' geändert). Hinweis: Zugeordnete Benutzer besitzen noch {sc_count, plural, one {# direkte Service-Center-Zuweisung} other {# direkte Service-Center-Zuweisungen}}, die unter Service-Center geprüft werden sollten.",
+            'invalid_base_role'                         => 'Ungültiger Basistyp ausgewählt.',
             'not_found'                                 => 'Rolle nicht gefunden.',
             'permissions_updated_dual_control'          => "Berechtigungen aktualisiert. Für die Vergabe von '{permissions}' ist ein technisches Vier-Augen-Prinzip erforderlich. Der Freigabeantrag wurde hinterlegt und muss von einer zweiten berechtigten Person genehmigt werden.",
             'permissions_updated'                       => 'Berechtigungen erfolgreich aktualisiert.',
@@ -227,6 +231,7 @@ return [
         'active_perms_count'     => '{count} aktiv',
         'badge_demo_protected'   => 'Demo-geschützt',
         'badge_demo_title'       => 'Standard-Rollen sind im öffentlichen Demo-Modus schreibgeschützt',
+        'btn_edit_title'         => 'Stammdaten und Basistyp bearbeiten',
         'btn_view_permissions'   => 'Berechtigungen ansehen',
         'btn_permissions'        => 'Berechtigungen',
         'confirm_delete'         => 'Möchtest du die Rolle „{name}“ wirklich löschen?',
@@ -235,6 +240,8 @@ return [
         'btn_delete_locked_title'=> '{count, plural, one {Nicht löschbar: Es ist noch # Benutzer zugewiesen} other {Nicht löschbar: Es sind noch # Benutzer zugewiesen}}',
 
         'create_modal_title'     => 'Neue Rolle anlegen',
+        'edit_modal_title'       => 'Eigene Rolle bearbeiten',
+        'edit_slug_label'        => 'Kennung:',
         'field_slug'             => 'Kennung *',
         'field_slug_ph'          => 'z. B. facility_manager',
         'field_slug_hint'        => 'Nur Kleinbuchstaben, Ziffern, Unterstrich und Bindestrich.',
@@ -242,6 +249,7 @@ return [
         'field_name_ph'          => 'z. B. Facility Manager',
         'field_base_role'        => 'Basistyp *',
         'btn_create_submit'      => 'Rolle anlegen',
+        'btn_edit_submit'        => 'Änderungen speichern',
 
         'modules' => [
             'ticket'                          => 'Tickets (Störungen, Anfragen, Änderungen)',

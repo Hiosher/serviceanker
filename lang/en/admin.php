@@ -162,6 +162,10 @@ return [
 
         'flash' => [
             'created'                                   => "Custom role '{name}' ({slug}) was created successfully and recorded in the audit log.",
+            'updated'                                   => "Role '{name}' was updated successfully and recorded in the audit log.",
+            'updated_base_role'                         => "Role '{name}' was updated (base role changed from '{old_base}' to '{new_base}'). The change takes effect immediately for affected users.",
+            'updated_base_role_sc_warning'              => "Role '{name}' was updated (base role changed from '{old_base}' to '{new_base}'). Note: Assigned users still hold {sc_count, plural, one {# direct service center assignment} other {# direct service center assignments}} that should be reviewed under Service Centers.",
+            'invalid_base_role'                         => 'Invalid base role selected.',
             'not_found'                                 => 'Role not found.',
             'permissions_updated_dual_control'          => "Permissions updated. Granting '{permissions}' requires technical dual-control approval. The approval request has been submitted and must be approved by a second authorized person.",
             'permissions_updated'                       => 'Permissions updated successfully.',
@@ -227,6 +231,7 @@ return [
         'active_perms_count'     => '{count} active',
         'badge_demo_protected'   => 'Demo-protected',
         'badge_demo_title'       => 'Default roles are read-only in public demo mode',
+        'btn_edit_title'         => 'Edit role details and base role',
         'btn_view_permissions'   => 'View permissions',
         'btn_permissions'        => 'Permissions',
         'confirm_delete'         => 'Do you really want to delete the role "{name}"?',
@@ -235,6 +240,8 @@ return [
         'btn_delete_locked_title'=> '{count, plural, one {Cannot delete: # user is still assigned} other {Cannot delete: # users are still assigned}}',
 
         'create_modal_title'     => 'Create New Role',
+        'edit_modal_title'       => 'Edit Custom Role',
+        'edit_slug_label'        => 'Slug:',
         'field_slug'             => 'Slug *',
         'field_slug_ph'          => 'e.g. facility_manager',
         'field_slug_hint'        => 'Lowercase letters, digits, underscores, and hyphens only.',
@@ -242,6 +249,7 @@ return [
         'field_name_ph'          => 'e.g. Facility Manager',
         'field_base_role'        => 'Base Role *',
         'btn_create_submit'      => 'Create role',
+        'btn_edit_submit'        => 'Save changes',
 
         'modules' => [
             'ticket'                          => 'Tickets (Incidents, Requests, Changes)',

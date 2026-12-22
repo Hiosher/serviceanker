@@ -89,6 +89,22 @@ class RoleRepository
         return (int) $stmt->fetchColumn();
     }
 
+    /**
+     * Zählt direkte Service-Center-Zuordnungen aller Benutzer dieser Rolle (F-097).
+     */
+    public function countServiceCenterAssignmentsForRole(int $roleId): int
+    {
+        $stmt = $this->pdo->prepare("
+            SELECT COUNT(*)
+            FROM `service_center_users` scu
+            INNER JOIN `users` u ON u.`id` = scu.`user_id`
+            WHERE u.`role_id` = :role_id
+        ");
+        $stmt->execute([':role_id' => $roleId]);
+
+        return (int) $stmt->fetchColumn();
+    }
+
     public function insert(
         string $slug,
         string $name,

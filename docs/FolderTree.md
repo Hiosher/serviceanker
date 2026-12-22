@@ -1573,6 +1573,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 094-process-excellence-revisor-hub-scaling-and-gui-polish.md
 │   │   ├── 095-service-center-scoped-teamlead-governance.md
 │   │   ├── 096-log-rotation-and-overflow-protection.md
+│   │   ├── 097-custom-role-editing-and-base-role-change.md
 │   │   └── _template.md
 │   ├── FolderTree.md                       # Automatisierte Projekt- und Verzeichnisstruktur
 │   ├── gui_guidelines.md                   # GUI Design- & Gestaltungsrichtlinien

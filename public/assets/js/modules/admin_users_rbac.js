@@ -510,8 +510,185 @@ function initSsoConnectionTest() {
     });
 }
 
+function initRoleEditModal() {
+    const modal = document.getElementById('modal-edit-role');
+    const form = document.getElementById('form-edit-role');
+    const slugDisplay = document.getElementById('edit_role_slug_display');
+    const usersBadge = document.getElementById('edit_role_users_badge');
+    const nameInput = document.getElementById('edit_role_name');
+    const descInput = document.getElementById('edit_role_description');
+    const baseSelect = document.getElementById('edit_base_role');
+    const fallbackHidden = document.getElementById('edit_base_role_fallback');
+    const baseHint = document.getElementById('edit_base_role_hint');
+    const lockNotice = document.getElementById('edit_base_role_lock_notice');
+    const lockText = document.getElementById('edit_base_role_lock_text');
+    const impactNotice = document.getElementById('edit_base_role_impact_notice');
+    const impactText = document.getElementById('edit_base_role_impact_text');
+
+    if (
+        !(modal instanceof HTMLElement)
+        || !(form instanceof HTMLFormElement)
+        || !(nameInput instanceof HTMLInputElement)
+        || !(descInput instanceof HTMLTextAreaElement)
+        || !(baseSelect instanceof HTMLSelectElement)
+        || !(fallbackHidden instanceof HTMLInputElement)
+    ) {
+        return;
+    }
+
+    const isSystemAdmin = modal.getAttribute('data-is-system-admin') === '1';
+    const privilegedBases = new Set(['admin', 'revisor']);
+    const scStaffBases = new Set(['agent', 'teamlead', 'admin']);
+
+    let currentRoleMeta = {
+        originalBase: 'requester',
+        assignedUsers: 0,
+        scAssignments: 0,
+    };
+
+    function updateImpactNotice() {
+        if (!(impactNotice instanceof HTMLElement) || !(impactText instanceof HTMLElement)) {
+            return;
+        }
+        const selectedBase = baseSelect.value;
+        const { originalBase, assignedUsers, scAssignments } = currentRoleMeta;
+
+        if (baseSelect.disabled || selectedBase === originalBase || assignedUsers <= 0) {
+            impactNotice.classList.add('d-none');
+            impactText.textContent = '';
+            return;
+        }
+
+        const parts = [
+            t(
+                assignedUsers === 1 ? 'admin_rbac.role_base_change_impact_users_one' : 'admin_rbac.role_base_change_impact_users_other',
+                { count: assignedUsers }
+            ),
+        ];
+
+        const wasScStaff = scStaffBases.has(originalBase);
+        const willBeScStaff = scStaffBases.has(selectedBase);
+
+        if (wasScStaff && !willBeScStaff && scAssignments > 0) {
+            parts.push(
+                t(
+                    scAssignments === 1 ? 'admin_rbac.role_base_change_sc_orphaned_one' : 'admin_rbac.role_base_change_sc_orphaned_other',
+                    { count: scAssignments }
+                )
+            );
+        } else if (!wasScStaff && willBeScStaff) {
+            parts.push(t('admin_rbac.role_base_change_sc_enabled'));
+        }
+
+        impactText.textContent = parts.join(' ');
+        impactNotice.classList.remove('d-none');
+    }
+
+    function populateModal(trigger) {
+        const roleId = trigger.getAttribute('data-role-id') || '0';
+        const slug = trigger.getAttribute('data-role-slug') || '';
+        const name = trigger.getAttribute('data-role-name') || '';
+        const description = trigger.getAttribute('data-role-description') || '';
+        const baseRole = trigger.getAttribute('data-role-base') || 'requester';
+        const baseLabel = trigger.getAttribute('data-role-base-label') || baseRole;
+        const assignedUsers = Number.parseInt(trigger.getAttribute('data-role-users') || '0', 10) || 0;
+        const scAssignments = Number.parseInt(trigger.getAttribute('data-role-sc-assignments') || '0', 10) || 0;
+
+        currentRoleMeta = {
+            originalBase: baseRole,
+            assignedUsers,
+            scAssignments,
+        };
+
+        form.action = '/admin/roles/' + encodeURIComponent(roleId);
+        if (slugDisplay) {
+            slugDisplay.textContent = slug;
+        }
+        if (usersBadge) {
+            usersBadge.textContent = t(
+                assignedUsers === 1 ? 'admin_rbac.role_edit_users_badge_one' : 'admin_rbac.role_edit_users_badge_other',
+                { count: assignedUsers }
+            );
+        }
+
+        nameInput.value = name;
+        descInput.value = description;
+
+        const baseLockedForPrivilegedUsers = assignedUsers > 0 && privilegedBases.has(baseRole);
+
+        Array.from(baseSelect.options).forEach((opt) => {
+            const isPrivOpt = privilegedBases.has(opt.value);
+            if (baseLockedForPrivilegedUsers) {
+                opt.disabled = opt.value !== baseRole;
+            } else if (isPrivOpt && (!isSystemAdmin || assignedUsers > 0)) {
+                opt.disabled = true;
+            } else {
+                opt.disabled = false;
+            }
+        });
+
+        baseSelect.value = baseRole;
+
+        if (baseLockedForPrivilegedUsers) {
+            baseSelect.disabled = true;
+            fallbackHidden.value = baseRole;
+            fallbackHidden.disabled = false;
+
+            if (lockNotice instanceof HTMLElement && lockText instanceof HTMLElement) {
+                lockText.textContent = t(
+                    assignedUsers === 1 ? 'admin_rbac.role_base_locked_privileged_one' : 'admin_rbac.role_base_locked_privileged_other',
+                    {
+                        role: baseLabel,
+                        count: assignedUsers,
+                    }
+                );
+                lockNotice.classList.remove('d-none');
+            }
+            if (baseHint instanceof HTMLElement) {
+                baseHint.classList.add('d-none');
+                baseHint.textContent = '';
+            }
+        } else {
+            baseSelect.disabled = false;
+            fallbackHidden.value = '';
+            fallbackHidden.disabled = true;
+
+            if (lockNotice instanceof HTMLElement && lockText instanceof HTMLElement) {
+                lockNotice.classList.add('d-none');
+                lockText.textContent = '';
+            }
+            if (baseHint instanceof HTMLElement) {
+                if (isSystemAdmin && assignedUsers > 0) {
+                    baseHint.textContent = t('admin_rbac.role_base_privileged_disabled_hint');
+                    baseHint.classList.remove('d-none');
+                } else {
+                    baseHint.textContent = '';
+                    baseHint.classList.add('d-none');
+                }
+            }
+        }
+
+        updateImpactNotice();
+    }
+
+    baseSelect.addEventListener('change', updateImpactNotice);
+
+    // Capture-Phase: Felder befüllen, bevor forms.js das Modal öffnet und fokussiert
+    document.addEventListener(
+        'click',
+        (event) => {
+            const trigger = event.target instanceof Element ? event.target.closest('[data-role-edit-trigger]') : null;
+            if (trigger) {
+                populateModal(trigger);
+            }
+        },
+        true
+    );
+}
+
 export function initAdminUsersRbac() {
     initUserDeactivateModal();
+    initRoleEditModal();
     initRolePermissionsMatrix();
     initDualControlMatrix();
     initSsoConnectionTest();

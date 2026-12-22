@@ -4,12 +4,16 @@ declare(strict_types=1);
 /**
  * @var list<\App\Models\Role> $roles
  * @var array<int, int> $userCounts
+ * @var array<int, int> $scAssignmentCounts
  * @var list<\App\Enums\UserRole> $baseRoles
  * @var list<\App\Models\PermissionGrantRequest> $pendingGrants
  * @var list<string>|null $dualControlSlugs
+ * @var bool $isSystemAdmin
  */
 $canManageRoles = \App\Core\Session::hasPermission('role.manage')
     && !is_revisor();
+$isSystemAdmin = (bool) ($isSystemAdmin ?? false);
+$scAssignmentCounts = $scAssignmentCounts ?? [];
 
 $resolveRoleLabel = static function (\App\Models\Role $role): string {
     $key = 'roles_permissions.roles.' . $role->slug . '.name';
@@ -209,12 +213,35 @@ $resolveRoleDesc = static function (\App\Models\Role $role): ?string {
                                 </span>
                             </td>
                             <td class="adm-rbac-actions-cell">
-                                <?php $isDemoLockedRole = \App\Core\DemoMode::isEnabled() && \App\Core\DemoMode::isProtectedRole($r->isSystem, (string) $r->slug); ?>
+                                <?php
+                                $isDemoLockedRole = \App\Core\DemoMode::isEnabled() && \App\Core\DemoMode::isProtectedRole($r->isSystem, (string) $r->slug);
+                                $isPrivilegedRole = $r->isPrivileged($dualControlSlugs ?? [])
+                                    || in_array($r->baseRole, [\App\Enums\UserRole::ADMIN, \App\Enums\UserRole::REVISOR], true);
+                                $canEditRole = $canManageRoles && !$r->isSystem && !$isDemoLockedRole && ($isSystemAdmin || !$isPrivilegedRole);
+                                $scAssignments = (int) ($scAssignmentCounts[$r->id] ?? 0);
+                                ?>
                                 <div class="action-group">
                                     <?php if ($isDemoLockedRole): ?>
                                         <span class="badge badge-neutral" title="<?= _e('admin.roles.badge_demo_title') ?>">
                                             <?= svg_icon('lock') ?> <?= _e('admin.roles.badge_demo_protected') ?>
                                         </span>
+                                    <?php endif; ?>
+                                    <?php if ($canEditRole): ?>
+                                        <button type="button"
+                                                class="btn btn-sm btn-outline"
+                                                data-modal-open="modal-edit-role"
+                                                data-role-edit-trigger="true"
+                                                data-role-id="<?= (int) $r->id ?>"
+                                                data-role-slug="<?= e((string) $r->slug) ?>"
+                                                data-role-name="<?= e((string) $r->name) ?>"
+                                                data-role-description="<?= e((string) ($r->description ?? '')) ?>"
+                                                data-role-base="<?= e((string) $r->baseRole->value) ?>"
+                                                data-role-base-label="<?= e((string) $r->baseRole->label()) ?>"
+                                                data-role-users="<?= (int) $assigned ?>"
+                                                data-role-sc-assignments="<?= $scAssignments ?>"
+                                                title="<?= _e('admin.roles.btn_edit_title') ?>">
+                                            <?= svg_icon('edit') ?> <?= _e('admin.common.edit') ?>
+                                        </button>
                                     <?php endif; ?>
                                     <a href="/admin/roles/<?= (int) $r->id ?>/permissions" class="btn btn-sm btn-outline">
                                         <?= $isDemoLockedRole ? _e('admin.roles.btn_view_permissions') : _e('admin.roles.btn_permissions') ?>
@@ -272,9 +299,10 @@ $resolveRoleDesc = static function (\App\Models\Role $role): ?string {
 
             <div class="form-group mb-0">
                 <label for="base_role"><?= _e('admin.roles.field_base_role') ?></label>
-                <select id="base_role" name="base_role" class="form-control" required>
+                <select id="base_role" name="base_role" class="form-control" data-no-search="true" required>
                     <?php foreach ($baseRoles as $bRole): ?>
-                        <option value="<?= e((string) $bRole->value) ?>">
+                        <?php $isPrivOption = in_array($bRole, [\App\Enums\UserRole::ADMIN, \App\Enums\UserRole::REVISOR], true); ?>
+                        <option value="<?= e((string) $bRole->value) ?>"<?= (!$isSystemAdmin && $isPrivOption) ? ' disabled' : '' ?>>
                             <?= e((string) $bRole->label()) ?>
                         </option>
                     <?php endforeach; ?>
@@ -284,6 +312,68 @@ $resolveRoleDesc = static function (\App\Models\Role $role): ?string {
             <div class="form-actions-end">
                 <button type="button" class="btn btn-outline" data-modal-close="modal-create-role"><?= _e('admin.common.cancel') ?></button>
                 <button type="submit" class="btn btn-primary"><?= _e('admin.roles.btn_create_submit') ?></button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div id="modal-edit-role"
+     class="app-modal-overlay"
+     data-modal-overlay="true"
+     data-is-system-admin="<?= $isSystemAdmin ? '1' : '0' ?>"
+     role="dialog"
+     aria-modal="true"
+     aria-labelledby="editRoleModalTitle">
+    <div class="app-modal-dialog">
+        <div class="flex-between mb-lg">
+            <h3 id="editRoleModalTitle" class="mt-0 mb-0"><?= _e('admin.roles.edit_modal_title') ?></h3>
+            <button type="button" class="btn btn-ghost btn-sm" data-modal-close="modal-edit-role" aria-label="<?= _e('admin.common.close') ?>"><?= svg_icon('x') ?></button>
+        </div>
+
+        <form id="form-edit-role" method="post" action="/admin/roles/0" class="form-stack">
+            <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+            <input type="hidden" id="edit_base_role_fallback" name="base_role" value="" disabled>
+
+            <div class="adm-rbac-edit-meta">
+                <span><?= _e('admin.roles.edit_slug_label') ?> <code id="edit_role_slug_display"></code></span>
+                <span class="badge badge-neutral" id="edit_role_users_badge"></span>
+            </div>
+
+            <div class="form-group mb-0">
+                <label for="edit_role_name"><?= _e('admin.roles.field_name') ?></label>
+                <input type="text" id="edit_role_name" name="name" class="form-control" required maxlength="100" placeholder="<?= _e('admin.roles.field_name_ph') ?>">
+            </div>
+
+            <div class="form-group mb-0">
+                <label for="edit_role_description"><?= _e('admin.common.description') ?></label>
+                <textarea id="edit_role_description" name="description" class="form-control" rows="2" maxlength="500"></textarea>
+            </div>
+
+            <div class="form-group mb-0">
+                <label for="edit_base_role"><?= _e('admin.roles.field_base_role') ?></label>
+                <select id="edit_base_role" name="base_role" class="form-control" data-no-search="true" required>
+                    <?php foreach ($baseRoles as $bRole): ?>
+                        <option value="<?= e((string) $bRole->value) ?>">
+                            <?= e((string) $bRole->label()) ?>
+                        </option>
+                    <?php endforeach; ?>
+                </select>
+                <small id="edit_base_role_hint" class="text-muted d-none"></small>
+            </div>
+
+            <div id="edit_base_role_lock_notice" class="adm-rbac-base-notice d-none" role="status">
+                <span class="adm-rbac-base-notice-icon"><?= svg_icon('lock') ?></span>
+                <span id="edit_base_role_lock_text"></span>
+            </div>
+
+            <div id="edit_base_role_impact_notice" class="adm-rbac-base-notice d-none" role="status">
+                <span class="adm-rbac-base-notice-icon"><?= svg_icon('warning') ?></span>
+                <span id="edit_base_role_impact_text"></span>
+            </div>
+
+            <div class="form-actions-end">
+                <button type="button" class="btn btn-outline" data-modal-close="modal-edit-role"><?= _e('admin.common.cancel') ?></button>
+                <button type="submit" class="btn btn-primary"><?= _e('admin.roles.btn_edit_submit') ?></button>
             </div>
         </form>
     </div>

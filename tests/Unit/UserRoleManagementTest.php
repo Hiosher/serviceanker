@@ -13,6 +13,7 @@ use App\DTOs\UpdateRoleDto;
 use App\DTOs\UpdateRolePermissionsDto;
 use App\DTOs\UpdateUserDto;
 use App\Enums\UserRole;
+use App\Exceptions\AuthorizationException;
 use App\Exceptions\ValidationException;
 use App\Models\Permission;
 use App\Models\Role;
@@ -86,6 +87,13 @@ final class UserRoleManagementTest
         $this->testRoleServiceDeletesUnassignedCustomRole();
         $this->testRoleServiceProtectsAdminCorePermissions();
         $this->testRoleServiceUpdatesPermissionsAndRecordsAuditLog();
+        $this->testRoleServiceUpdatesCustomRoleAndBaseRoleWithAuditLog();
+        $this->testRoleServiceRejectsEditingSystemRole();
+        $this->testRoleServiceBlocksPrivilegedBaseRoleTransitionsWithAssignedUsers();
+        $this->testRoleServiceAllowsMetadataEditOnPrivilegedRoleWithUsersWhenBaseUnchanged();
+        $this->testRoleServiceAllowsPrivilegedBaseRoleTransitionWhenRoleHasNoUsers();
+        $this->testRoleServiceBlocksNonAdminFromEditingPrivilegedRoleOrSettingPrivilegedBase();
+        $this->testRoleRepositoryCountsServiceCenterAssignmentsForRole();
         $this->testRevisorReadOnlyMiddlewareSelfServicePaths();
 
         echo "[OK] UserRoleManagementTest: Alle {$this->assertions} Assertions erfolgreich bestanden." . PHP_EOL;
@@ -1236,6 +1244,375 @@ final class UserRoleManagementTest
         $this->assertSame('permissions_updated', $recordedAudits[0]->action, 'Action muss permissions_updated sein.');
         $this->assertSame(['ticket.create', 'ticket.view.own'], $recordedAudits[0]->oldValues['permissions'] ?? [], 'Alte Permissions im Audit.');
         $this->assertSame(['ticket.create', 'ticket.view.own', 'ticket.work'], $recordedAudits[0]->newValues['permissions'] ?? [], 'Neue Permissions im Audit.');
+    }
+
+    private function testRoleServiceUpdatesCustomRoleAndBaseRoleWithAuditLog(): void
+    {
+        $now = $this->clock->now();
+        $recordedAudits = [];
+        $auditLogger = $this->createCapturingAuditLogger($recordedAudits);
+
+        $roleRepo = new class($this->pdo, $now) extends RoleRepository {
+            public string $name = 'Facility Koordination';
+            public ?string $description = 'Bisherige Beschreibung';
+            public UserRole $baseRole = UserRole::REQUESTER;
+            public function __construct(PDO $pdo, private DateTimeImmutable $now) { parent::__construct($pdo); }
+            public function findById(int $id): ?Role {
+                return new Role(21, 'facility_coord', $this->name, $this->description, false, $this->baseRole, $this->now, ['ticket.view.own']);
+            }
+            public function findPermissionSlugsByRoleId(int $roleId): array {
+                return ['ticket.view.own'];
+            }
+            public function countAssignedUsers(int $roleId): int {
+                return 3;
+            }
+            public function update(int $id, string $name, ?string $description, UserRole $baseRole): void {
+                $this->name = $name;
+                $this->description = $description;
+                $this->baseRole = $baseRole;
+            }
+        };
+
+        $permRepo = new class($this->pdo) extends PermissionRepository {
+            public function findDualControlSlugs(): array {
+                return ['audit.view_ip'];
+            }
+        };
+
+        $service = new RoleService($this->pdo, $roleRepo, $permRepo, $auditLogger, $this->clock);
+
+        $updated = $service->updateRole(new UpdateRoleDto(
+            roleId: 21,
+            name: 'Facility Service Desk',
+            description: '  Bearbeitet jetzt Service-Center-Tickets  ',
+            baseRole: UserRole::AGENT,
+            actorUserId: 1,
+            ipAddress: '127.0.0.1',
+            userAgent: 'TestSuite',
+            actorBaseRole: UserRole::ADMIN,
+        ));
+
+        $this->assertSame('Facility Service Desk', $updated->name, 'Rollenname muss aktualisiert sein.');
+        $this->assertSame('Bearbeitet jetzt Service-Center-Tickets', $updated->description, 'Beschreibung muss getrimmt gespeichert werden.');
+        $this->assertSame(UserRole::AGENT, $updated->baseRole, 'Basistyp muss auf AGENT gewechselt haben.');
+        $this->assertSame(1, count($recordedAudits), 'Audit-Log für Rollen-Update muss erzeugt sein.');
+        $this->assertSame('updated', $recordedAudits[0]->action, 'Audit-Action muss updated sein.');
+        $this->assertSame('requester', $recordedAudits[0]->oldValues['base_role'] ?? null, 'Alter Basistyp im Audit.');
+        $this->assertSame('agent', $recordedAudits[0]->newValues['base_role'] ?? null, 'Neuer Basistyp im Audit.');
+        $this->assertSame(3, $recordedAudits[0]->newValues['assigned_users_affected'] ?? null, 'Betroffene Benutzerzahl im Audit.');
+    }
+
+    private function testRoleServiceRejectsEditingSystemRole(): void
+    {
+        $now = $this->clock->now();
+        $auditLogger = $this->createMockAuditLogger();
+
+        $roleRepo = new class($this->pdo, $now) extends RoleRepository {
+            public function __construct(PDO $pdo, private DateTimeImmutable $now) { parent::__construct($pdo); }
+            public function findById(int $id): ?Role {
+                return new Role(2, 'agent', 'Bearbeiter', null, true, UserRole::AGENT, $this->now);
+            }
+        };
+
+        $permRepo = new class($this->pdo) extends PermissionRepository {};
+        $service = new RoleService($this->pdo, $roleRepo, $permRepo, $auditLogger, $this->clock);
+
+        $caught = false;
+        try {
+            $service->updateRole(new UpdateRoleDto(
+                roleId: 2,
+                name: 'Geänderter Agent',
+                description: null,
+                baseRole: UserRole::TEAMLEAD,
+                actorUserId: 1,
+                ipAddress: '127.0.0.1',
+                userAgent: 'TestSuite',
+                actorBaseRole: UserRole::ADMIN,
+            ));
+        } catch (ValidationException $e) {
+            $caught = true;
+            $this->assertTrue(str_contains($e->getMessage(), 'Systemrollen'), 'Fehlermeldung muss Systemrollen nennen.');
+        }
+
+        $this->assertTrue($caught, 'Systemrollen dürfen nicht über updateRole() bearbeitet werden.');
+    }
+
+    private function testRoleServiceBlocksPrivilegedBaseRoleTransitionsWithAssignedUsers(): void
+    {
+        $now = $this->clock->now();
+        $auditLogger = $this->createMockAuditLogger();
+        $permRepo = new class($this->pdo) extends PermissionRepository {
+            public function findDualControlSlugs(): array {
+                return ['audit.view_ip'];
+            }
+        };
+
+        $cases = [
+            ['from' => UserRole::AGENT,   'to' => UserRole::ADMIN,   'label' => 'Hochstufung agent -> admin'],
+            ['from' => UserRole::AGENT,   'to' => UserRole::REVISOR, 'label' => 'Hochstufung agent -> revisor'],
+            ['from' => UserRole::REVISOR, 'to' => UserRole::AGENT,   'label' => 'Abstufung revisor -> agent'],
+            ['from' => UserRole::ADMIN,   'to' => UserRole::AGENT,   'label' => 'Abstufung admin -> agent'],
+        ];
+
+        foreach ($cases as $case) {
+            $from = $case['from'];
+            $roleRepo = new class($this->pdo, $now, $from) extends RoleRepository {
+                public function __construct(PDO $pdo, private DateTimeImmutable $now, private UserRole $base) { parent::__construct($pdo); }
+                public function findById(int $id): ?Role {
+                    return new Role(30, 'custom_priv', 'Custom Priv', null, false, $this->base, $this->now);
+                }
+                public function findPermissionSlugsByRoleId(int $roleId): array {
+                    return [];
+                }
+                public function countAssignedUsers(int $roleId): int {
+                    return 2;
+                }
+            };
+
+            $service = new RoleService($this->pdo, $roleRepo, $permRepo, $auditLogger, $this->clock);
+
+            $caught = false;
+            try {
+                $service->updateRole(new UpdateRoleDto(
+                    roleId: 30,
+                    name: 'Custom Priv',
+                    description: null,
+                    baseRole: $case['to'],
+                    actorUserId: 1,
+                    ipAddress: '127.0.0.1',
+                    userAgent: 'TestSuite',
+                    actorBaseRole: UserRole::ADMIN,
+                ));
+            } catch (ValidationException) {
+                $caught = true;
+            }
+
+            $this->assertTrue($caught, "Basistyp-Wechsel mit Benutzern muss blockiert werden: {$case['label']}");
+        }
+    }
+
+    private function testRoleServiceAllowsMetadataEditOnPrivilegedRoleWithUsersWhenBaseUnchanged(): void
+    {
+        $now = $this->clock->now();
+        $recordedAudits = [];
+        $auditLogger = $this->createCapturingAuditLogger($recordedAudits);
+
+        $roleRepo = new class($this->pdo, $now) extends RoleRepository {
+            public string $name = 'Externer Prüfer';
+            public ?string $description = 'Alt';
+            public function __construct(PDO $pdo, private DateTimeImmutable $now) { parent::__construct($pdo); }
+            public function findById(int $id): ?Role {
+                return new Role(31, 'ext_auditor', $this->name, $this->description, false, UserRole::REVISOR, $this->now);
+            }
+            public function findPermissionSlugsByRoleId(int $roleId): array {
+                return ['audit.view'];
+            }
+            public function countAssignedUsers(int $roleId): int {
+                return 4;
+            }
+            public function update(int $id, string $name, ?string $description, UserRole $baseRole): void {
+                $this->name = $name;
+                $this->description = $description;
+            }
+        };
+
+        $permRepo = new class($this->pdo) extends PermissionRepository {
+            public function findDualControlSlugs(): array {
+                return ['audit.view_ip'];
+            }
+        };
+
+        $service = new RoleService($this->pdo, $roleRepo, $permRepo, $auditLogger, $this->clock);
+
+        $updated = $service->updateRole(new UpdateRoleDto(
+            roleId: 31,
+            name: 'Externer Prüfer (ISO)',
+            description: 'Aktualisierte Beschreibung',
+            baseRole: UserRole::REVISOR,
+            actorUserId: 1,
+            ipAddress: '127.0.0.1',
+            userAgent: 'TestSuite',
+            actorBaseRole: UserRole::ADMIN,
+        ));
+
+        $this->assertSame('Externer Prüfer (ISO)', $updated->name, 'Name privilegierter Rolle mit Benutzern bleibt editierbar.');
+        $this->assertSame(UserRole::REVISOR, $updated->baseRole, 'Basistyp bleibt unverändert REVISOR.');
+        $this->assertSame(1, count($recordedAudits), 'Audit-Log muss erstellt sein.');
+    }
+
+    private function testRoleServiceAllowsPrivilegedBaseRoleTransitionWhenRoleHasNoUsers(): void
+    {
+        $now = $this->clock->now();
+        $auditLogger = $this->createMockAuditLogger();
+
+        $roleRepo = new class($this->pdo, $now) extends RoleRepository {
+            public UserRole $baseRole = UserRole::REQUESTER;
+            public function __construct(PDO $pdo, private DateTimeImmutable $now) { parent::__construct($pdo); }
+            public function findById(int $id): ?Role {
+                return new Role(32, 'empty_custom', 'Leere Rolle', null, false, $this->baseRole, $this->now);
+            }
+            public function findPermissionSlugsByRoleId(int $roleId): array {
+                return [];
+            }
+            public function countAssignedUsers(int $roleId): int {
+                return 0;
+            }
+            public function update(int $id, string $name, ?string $description, UserRole $baseRole): void {
+                $this->baseRole = $baseRole;
+            }
+        };
+
+        $permRepo = new class($this->pdo) extends PermissionRepository {
+            public function findDualControlSlugs(): array {
+                return ['audit.view_ip'];
+            }
+        };
+
+        $service = new RoleService($this->pdo, $roleRepo, $permRepo, $auditLogger, $this->clock);
+
+        $toRevisor = $service->updateRole(new UpdateRoleDto(
+            roleId: 32,
+            name: 'Leere Rolle',
+            description: null,
+            baseRole: UserRole::REVISOR,
+            actorUserId: 1,
+            ipAddress: '127.0.0.1',
+            userAgent: 'TestSuite',
+            actorBaseRole: UserRole::ADMIN,
+        ));
+        $this->assertSame(UserRole::REVISOR, $toRevisor->baseRole, 'Leere Rolle darf durch Admin auf REVISOR umgestellt werden.');
+
+        $toAgent = $service->updateRole(new UpdateRoleDto(
+            roleId: 32,
+            name: 'Leere Rolle',
+            description: null,
+            baseRole: UserRole::AGENT,
+            actorUserId: 1,
+            ipAddress: '127.0.0.1',
+            userAgent: 'TestSuite',
+            actorBaseRole: UserRole::ADMIN,
+        ));
+        $this->assertSame(UserRole::AGENT, $toAgent->baseRole, 'Leere REVISOR-Rolle darf durch Admin auf AGENT umgestellt werden.');
+    }
+
+    private function testRoleServiceBlocksNonAdminFromEditingPrivilegedRoleOrSettingPrivilegedBase(): void
+    {
+        $now = $this->clock->now();
+        $auditLogger = $this->createMockAuditLogger();
+        $permRepo = new class($this->pdo) extends PermissionRepository {
+            public function findDualControlSlugs(): array {
+                return ['audit.view_ip'];
+            }
+        };
+
+        // Fall A: Nicht-Admin versucht, Rolle mit 4AP-Recht zu bearbeiten
+        $repo4ap = new class($this->pdo, $now) extends RoleRepository {
+            public function __construct(PDO $pdo, private DateTimeImmutable $now) { parent::__construct($pdo); }
+            public function findById(int $id): ?Role {
+                return new Role(33, 'dc_agent', '4AP Agent', null, false, UserRole::AGENT, $this->now, ['audit.view_ip']);
+            }
+            public function findPermissionSlugsByRoleId(int $roleId): array {
+                return ['audit.view_ip'];
+            }
+        };
+        $service4ap = new RoleService($this->pdo, $repo4ap, $permRepo, $auditLogger, $this->clock);
+
+        $caught4ap = false;
+        try {
+            $service4ap->updateRole(new UpdateRoleDto(
+                roleId: 33,
+                name: 'Geändert',
+                description: null,
+                baseRole: UserRole::AGENT,
+                actorUserId: 5,
+                ipAddress: '127.0.0.1',
+                userAgent: 'TestSuite',
+                actorBaseRole: UserRole::AGENT,
+            ));
+        } catch (AuthorizationException) {
+            $caught4ap = true;
+        }
+        $this->assertTrue($caught4ap, 'Nicht-Admin darf Rolle mit 4AP-Berechtigung nicht bearbeiten.');
+
+        // Fall B: Nicht-Admin versucht, unprivilegierte leere Rolle auf REVISOR hochzustufen
+        $repoNormal = new class($this->pdo, $now) extends RoleRepository {
+            public function __construct(PDO $pdo, private DateTimeImmutable $now) { parent::__construct($pdo); }
+            public function findById(int $id): ?Role {
+                return new Role(34, 'normal_custom', 'Normal', null, false, UserRole::REQUESTER, $this->now);
+            }
+            public function findPermissionSlugsByRoleId(int $roleId): array {
+                return ['ticket.create'];
+            }
+            public function countAssignedUsers(int $roleId): int {
+                return 0;
+            }
+        };
+        $serviceNormal = new RoleService($this->pdo, $repoNormal, $permRepo, $auditLogger, $this->clock);
+
+        $caughtPrivTarget = false;
+        try {
+            $serviceNormal->updateRole(new UpdateRoleDto(
+                roleId: 34,
+                name: 'Normal',
+                description: null,
+                baseRole: UserRole::REVISOR,
+                actorUserId: 5,
+                ipAddress: '127.0.0.1',
+                userAgent: 'TestSuite',
+                actorBaseRole: UserRole::AGENT,
+            ));
+        } catch (AuthorizationException) {
+            $caughtPrivTarget = true;
+        }
+        $this->assertTrue($caughtPrivTarget, 'Nicht-Admin darf Basistyp nicht auf REVISOR/ADMIN umstellen.');
+    }
+
+    private function testRoleRepositoryCountsServiceCenterAssignmentsForRole(): void
+    {
+        $capturedSql = '';
+        $capturedParams = [];
+
+        $mockPdo = new class($capturedSql, $capturedParams) extends PDO {
+            public function __construct(private string &$sqlRef, private array &$paramsRef) {}
+
+            public function prepare(string $query, array $options = []): \PDOStatement|false
+            {
+                $this->sqlRef = $query;
+                $paramsRef = &$this->paramsRef;
+
+                return new class($paramsRef) extends \PDOStatement {
+                    private int $result = 0;
+
+                    public function __construct(private array &$paramsRef) {}
+
+                    public function execute(?array $params = null): bool
+                    {
+                        $this->paramsRef = $params ?? [];
+                        $roleId = (int) ($this->paramsRef[':role_id'] ?? 0);
+                        $this->result = match ($roleId) {
+                            10 => 3,
+                            11 => 1,
+                            default => 0,
+                        };
+                        return true;
+                    }
+
+                    public function fetchColumn(int $column = 0): mixed
+                    {
+                        return $this->result;
+                    }
+                };
+            }
+        };
+
+        $repo = new RoleRepository($mockPdo);
+
+        $this->assertSame(3, $repo->countServiceCenterAssignmentsForRole(10), 'Rolle 10 muss 3 direkte SC-Zuweisungen liefern.');
+        $this->assertTrue(str_contains($capturedSql, 'service_center_users'), 'SQL muss Tabelle service_center_users abfragen.');
+        $this->assertTrue(str_contains($capturedSql, 'INNER JOIN `users`'), 'SQL muss gegen users joinen.');
+        $this->assertSame([':role_id' => 10], $capturedParams, 'Parameter :role_id muss gebunden werden.');
+        $this->assertSame(1, $repo->countServiceCenterAssignmentsForRole(11), 'Rolle 11 muss 1 direkte SC-Zuweisung liefern.');
+        $this->assertSame(0, $repo->countServiceCenterAssignmentsForRole(99), 'Unbekannte Rolle muss 0 SC-Zuweisungen liefern.');
     }
 
     private function createMockAuditLogger(): AuditLoggerService

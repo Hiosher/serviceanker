@@ -210,8 +210,13 @@ final class RoleService
     }
 
     /**
-     * Aktualisiert Stammdaten einer Rolle (Name, Beschreibung, Basistyp).
-     * Systemrollen behalten zwingend ihren Basistyp.
+     * Aktualisiert Stammdaten einer benutzerdefinierten Rolle (Name, Beschreibung, Basistyp, F-097).
+     *
+     * Sicherheitsinvarianten:
+     * - Systemrollen (`is_system = 1`) sind vollständig gegen Bearbeitung geschützt.
+     * - Nicht-System-Admins dürfen privilegierte Rollen weder bearbeiten noch `admin`/`revisor` als Ziel wählen.
+     * - Bei bereits zugewiesenen Benutzern ist jeder Basistyp-Wechsel in oder aus den privilegierten
+     *   Basisrollen (`admin`, `revisor`) gesperrt (4-Augen-Prinzip, Revisor-Schreibschutz & Admin-Mindestbestand).
      */
     public function updateRole(UpdateRoleDto $dto): Role
     {
@@ -222,12 +227,30 @@ final class RoleService
 
         \App\Core\DemoMode::assertDemoRoleMutable($role->isSystem, $role->slug, 'die Bearbeitung');
 
+        if ($role->isSystem) {
+            throw new ValidationException('Systemrollen können nicht in ihren Stammdaten oder ihrem Basistyp bearbeitet werden.');
+        }
+
         $name = trim($dto->name);
         if ($name === '') {
             throw new ValidationException('Der Rollenname ist ein Pflichtfeld.');
         }
+        $nameLen = function_exists('mb_strlen') ? mb_strlen($name, 'UTF-8') : strlen($name);
+        if ($nameLen > 100) {
+            throw new ValidationException('Der Rollenname darf maximal 100 Zeichen lang sein.');
+        }
 
-        $baseRole = $role->isSystem ? $role->baseRole : $dto->baseRole;
+        $cleanDescription = $dto->description !== null && trim($dto->description) !== ''
+            ? trim($dto->description)
+            : null;
+        if ($cleanDescription !== null) {
+            $descLen = function_exists('mb_strlen') ? mb_strlen($cleanDescription, 'UTF-8') : strlen($cleanDescription);
+            if ($descLen > 500) {
+                throw new ValidationException('Die Rollenbeschreibung darf maximal 500 Zeichen lang sein.');
+            }
+        }
+
+        $baseRole = $dto->baseRole;
 
         if ($dto->actorBaseRole !== null && $dto->actorBaseRole !== UserRole::ADMIN) {
             $oldPerms = $this->roleRepository->findPermissionSlugsByRoleId($role->id);
@@ -245,15 +268,23 @@ final class RoleService
             }
         }
 
-        if (
-            !$role->isSystem
-            && $role->baseRole !== $baseRole
-            && ($baseRole === UserRole::ADMIN || $baseRole === UserRole::REVISOR)
-            && $this->roleRepository->countAssignedUsers($role->id) > 0
-        ) {
-            throw new ValidationException(
-                'Eine Rolle mit bereits zugewiesenen Benutzern darf nicht nachträglich zur privilegierten Basisrolle hochgestuft werden (4-Augen-Prinzip).'
-            );
+        $assignedUsers = $this->roleRepository->countAssignedUsers($role->id);
+        if ($role->baseRole !== $baseRole && $assignedUsers > 0) {
+            if ($baseRole === UserRole::ADMIN || $baseRole === UserRole::REVISOR) {
+                throw new ValidationException(
+                    'Eine Rolle mit bereits zugewiesenen Benutzern darf nicht nachträglich auf die privilegierte Basisrolle Admin oder Revisor umgestellt werden (4-Augen-Prinzip).'
+                );
+            }
+            if ($role->baseRole === UserRole::REVISOR) {
+                throw new ValidationException(
+                    'Der Basistyp Revisor darf nicht geändert werden, solange dieser Rolle noch Benutzer zugewiesen sind (Schreibschutz-Sicherung).'
+                );
+            }
+            if ($role->baseRole === UserRole::ADMIN) {
+                throw new ValidationException(
+                    'Der Basistyp Administrator darf nicht geändert werden, solange dieser Rolle noch Benutzer zugewiesen sind (4-Augen-Prinzip & Admin-Schutz).'
+                );
+            }
         }
 
         $this->pdo->beginTransaction();
@@ -261,7 +292,7 @@ final class RoleService
             $this->roleRepository->update(
                 id:          $role->id,
                 name:        $name,
-                description: $dto->description !== null && trim($dto->description) !== '' ? trim($dto->description) : null,
+                description: $cleanDescription,
                 baseRole:    $baseRole,
             );
 
@@ -276,9 +307,10 @@ final class RoleService
                     'base_role'   => $role->baseRole->value,
                 ],
                 newValues:   [
-                    'name'        => $name,
-                    'description' => $dto->description,
-                    'base_role'   => $baseRole->value,
+                    'name'                    => $name,
+                    'description'             => $cleanDescription,
+                    'base_role'               => $baseRole->value,
+                    'assigned_users_affected' => $assignedUsers,
                 ],
                 ipAddress:   $dto->ipAddress,
                 userAgent:   $dto->userAgent,
