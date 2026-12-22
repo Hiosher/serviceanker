@@ -25,7 +25,7 @@ foreach ($roles as $r) {
 <div data-admin-users-rbac="true">
     <div class="page-toolbar">
         <div class="page-toolbar-left">
-            <span class="badge badge-neutral"><?= _e('admin.users.count_badge', ['count' => count($users)]) ?></span>
+            <span class="badge badge-neutral"><?= _e('admin.users.count_badge', ['count' => isset($pagination) && $pagination instanceof \App\DTOs\PaginationDto ? $pagination->totalItems : count($users)]) ?></span>
         </div>
         <div class="page-toolbar-right action-group">
             <?php if (\App\Core\Session::hasPermission('user.view')): ?>
@@ -41,6 +41,9 @@ foreach ($roles as $r) {
 
     <div class="card filter-card mb-lg">
         <form method="get" action="/admin/users" class="filter-bar">
+            <?php if (isset($pagination) && $pagination instanceof \App\DTOs\PaginationDto && $pagination->perPage !== $pagination->defaultPerPage): ?>
+                <input type="hidden" name="per_page" value="<?= (int) $pagination->perPage ?>">
+            <?php endif; ?>
             <div class="form-group filter-field-search">
                 <label for="filter-q"><?= _e('admin.users.filter_search_label') ?></label>
                 <input type="text" id="filter-q" name="q" class="form-control form-control-sm" placeholder="<?= _e('admin.users.filter_search_placeholder') ?>" value="<?= e((string) $filters['q']) ?>">
@@ -238,6 +241,7 @@ foreach ($roles as $r) {
                     </tbody>
                 </table>
         </div>
+        <?php $paginationItemCount = count($users); require dirname(__DIR__) . '/partials/pagination.php'; ?>
     </section>
 </div>
 

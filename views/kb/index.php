@@ -16,7 +16,7 @@ $kbCategories = [
 ?>
 <div class="page-toolbar">
     <div class="page-toolbar-left">
-        <span class="badge badge-neutral"><?= _e('kb.index.count_badge', ['count' => count($articles)]) ?></span>
+        <span class="badge badge-neutral"><?= _e('kb.index.count_badge', ['count' => isset($pagination) && $pagination instanceof \App\DTOs\PaginationDto ? $pagination->totalItems : count($articles)]) ?></span>
     </div>
     <?php if ($canManageKb): ?>
         <div class="page-toolbar-right action-group">
@@ -29,6 +29,9 @@ $kbCategories = [
 
 <div class="card filter-card mb-lg">
     <form method="get" action="/kb" class="filter-bar">
+        <?php if (isset($pagination) && $pagination instanceof \App\DTOs\PaginationDto && $pagination->perPage !== $pagination->defaultPerPage): ?>
+            <input type="hidden" name="per_page" value="<?= (int) $pagination->perPage ?>">
+        <?php endif; ?>
         <div class="form-group filter-field-search">
             <label for="q"><?= _e('kb.index.filter_search_label') ?></label>
             <input type="text" id="q" name="q" value="<?= e($search) ?>" class="form-control form-control-sm" placeholder="<?= _e('kb.index.filter_search_ph') ?>">
@@ -112,6 +115,12 @@ $kbCategories = [
         <?php endforeach; ?>
     <?php endif; ?>
 </div>
+
+<?php if (isset($pagination) && $pagination instanceof \App\DTOs\PaginationDto && $pagination->shouldShowBar()): ?>
+<div class="card mt-lg">
+    <?php $paginationItemCount = count($articles); require dirname(__DIR__) . '/partials/pagination.php'; ?>
+</div>
+<?php endif; ?>
 
 <!-- Modal: Artikel anlegen -->
 <?php if ($canManageKb): ?>

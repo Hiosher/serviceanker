@@ -148,7 +148,7 @@ final readonly class KnowledgeBaseService
     /**
      * @return list<KbArticle>
      */
-    public function getAllArticles(?string $category = null, bool $onlyPublic = true): array
+    public function getAllArticles(?string $category = null, bool $onlyPublic = true, ?int $limit = null, int $offset = 0): array
     {
         $sql = "
             SELECT kb.*, u.first_name, u.last_name
@@ -167,7 +167,12 @@ final readonly class KnowledgeBaseService
             $params[':category'] = $category;
         }
 
-        $sql .= " ORDER BY kb.helpful_count DESC, kb.view_count DESC, kb.created_at DESC";
+        $sql .= " ORDER BY kb.helpful_count DESC, kb.view_count DESC, kb.created_at DESC, kb.id DESC";
+        if ($limit !== null) {
+            $safeLimit = max(1, min(500, $limit));
+            $safeOffset = max(0, $offset);
+            $sql .= " LIMIT {$safeLimit} OFFSET {$safeOffset}";
+        }
 
         $stmt = $this->pdo->prepare($sql);
         $stmt->execute($params);
@@ -180,8 +185,28 @@ final readonly class KnowledgeBaseService
         return $articles;
     }
 
+    public function countArticles(?string $category = null, bool $onlyPublic = true): int
+    {
+        $sql = "SELECT COUNT(*) FROM `kb_articles` kb WHERE 1=1";
+        $params = [];
+
+        if ($onlyPublic) {
+            $sql .= " AND kb.is_public = 1";
+        }
+
+        if ($category !== null && trim($category) !== '') {
+            $sql .= " AND kb.category = :category";
+            $params[':category'] = $category;
+        }
+
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->execute($params);
+
+        return (int) $stmt->fetchColumn();
+    }
+
     /**
-     * Portierbare Volltext- und Schlagwortsuche für die Wissensdatenbank (F-093).
+     * Portierbare Volltext- und Schlagwortsuche für die Wissensdatenbank (F-093 / F-101).
      * Unterstützt Kategorie-Filter, interne Runbooks (bei $onlyPublic = false),
      * Kurzbegriffe ab 2 Zeichen (z. B. AD, IP, 2FA) sowie Suche über Titel, Inhalt, Lösung und Schlagwörter.
      *
@@ -191,13 +216,70 @@ final readonly class KnowledgeBaseService
         string $query,
         ?string $category = null,
         bool $onlyPublic = true,
-        int $limit = 50
+        int $limit = 50,
+        int $offset = 0,
     ): array {
         $cleanQuery = trim($query);
         if ($cleanQuery === '') {
-            return $this->getAllArticles($category, $onlyPublic);
+            return $this->getAllArticles($category, $onlyPublic, $limit, $offset);
         }
 
+        $built = $this->buildSearchWhereClause($cleanQuery, $category, $onlyPublic);
+        if ($built === null) {
+            return [];
+        }
+
+        $safeLimit = max(1, min(200, $limit));
+        $safeOffset = max(0, $offset);
+        $sql = "
+            SELECT kb.*, u.first_name, u.last_name
+            FROM `kb_articles` kb
+            LEFT JOIN `users` u ON kb.author_id = u.id
+            WHERE {$built['where']}
+            ORDER BY kb.helpful_count DESC, kb.view_count DESC, kb.created_at DESC, kb.id DESC
+            LIMIT {$safeLimit} OFFSET {$safeOffset}
+        ";
+
+        $stmt = $this->pdo->prepare($sql);
+        foreach ($built['params'] as $k => $v) {
+            $stmt->bindValue($k, (string) $v, PDO::PARAM_STR);
+        }
+        $stmt->execute();
+
+        $articles = [];
+        while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
+            $articles[] = KbArticle::fromDatabaseRow($row);
+        }
+
+        return $articles;
+    }
+
+    public function countSearchArticles(string $query, ?string $category = null, bool $onlyPublic = true): int
+    {
+        $cleanQuery = trim($query);
+        if ($cleanQuery === '') {
+            return $this->countArticles($category, $onlyPublic);
+        }
+
+        $built = $this->buildSearchWhereClause($cleanQuery, $category, $onlyPublic);
+        if ($built === null) {
+            return 0;
+        }
+
+        $stmt = $this->pdo->prepare("SELECT COUNT(*) FROM `kb_articles` kb WHERE {$built['where']}");
+        foreach ($built['params'] as $k => $v) {
+            $stmt->bindValue($k, (string) $v, PDO::PARAM_STR);
+        }
+        $stmt->execute();
+
+        return (int) $stmt->fetchColumn();
+    }
+
+    /**
+     * @return array{where: string, params: array<string, string>}|null
+     */
+    private function buildSearchWhereClause(string $cleanQuery, ?string $category, bool $onlyPublic): ?array
+    {
         $words = preg_split('/\s+/', $cleanQuery) ?: [];
         $tokens = [];
         foreach (array_slice($words, 0, 6) as $word) {
@@ -213,23 +295,18 @@ final readonly class KnowledgeBaseService
             if ($len >= 2) {
                 $tokens[] = $cleanQuery;
             } else {
-                return [];
+                return null;
             }
         }
 
-        $sql = "
-            SELECT kb.*, u.first_name, u.last_name
-            FROM `kb_articles` kb
-            LEFT JOIN `users` u ON kb.author_id = u.id
-            WHERE 1=1
-        ";
+        $where = '1=1';
         $params = [];
 
         if ($onlyPublic) {
-            $sql .= " AND kb.is_public = 1";
+            $where .= ' AND kb.is_public = 1';
         }
         if ($category !== null && trim($category) !== '') {
-            $sql .= " AND kb.category = :category";
+            $where .= ' AND kb.category = :category';
             $params[':category'] = trim($category);
         }
 
@@ -243,22 +320,9 @@ final readonly class KnowledgeBaseService
             $params[":qs{$i}"] = $likeVal;
             $params[":qk{$i}"] = $likeVal;
         }
-        $sql .= ' AND (' . implode(' AND ', $tokenClauses) . ')';
-        $sql .= ' ORDER BY kb.helpful_count DESC, kb.view_count DESC, kb.created_at DESC LIMIT :limit';
+        $where .= ' AND (' . implode(' AND ', $tokenClauses) . ')';
 
-        $stmt = $this->pdo->prepare($sql);
-        foreach ($params as $k => $v) {
-            $stmt->bindValue($k, (string) $v, PDO::PARAM_STR);
-        }
-        $stmt->bindValue(':limit', max(1, min(200, $limit)), PDO::PARAM_INT);
-        $stmt->execute();
-
-        $articles = [];
-        while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
-            $articles[] = KbArticle::fromDatabaseRow($row);
-        }
-
-        return $articles;
+        return ['where' => $where, 'params' => $params];
     }
 
     public function updateArticle(UpdateKbArticleDto $dto): KbArticle

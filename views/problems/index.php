@@ -44,6 +44,9 @@ $hasActiveFilters = ($statusFilter !== 'open' && $statusFilter !== '') || $prioF
 <!-- Einheitliche Such- & Filterleiste -->
 <div class="card filter-card mb-lg">
     <form method="get" action="/problems" class="filter-bar">
+        <?php if (isset($pagination) && $pagination instanceof \App\DTOs\PaginationDto && $pagination->perPage !== $pagination->defaultPerPage): ?>
+            <input type="hidden" name="per_page" value="<?= (int) $pagination->perPage ?>">
+        <?php endif; ?>
         <div class="form-group filter-field-search">
             <label for="filter-search"><?= _e('problems.index.filter_search_label') ?></label>
             <input type="text" id="filter-search" name="q" class="form-control form-control-sm" placeholder="<?= _e('problems.index.filter_search_placeholder') ?>" value="<?= e($searchQuery) ?>">
@@ -190,20 +193,7 @@ $hasActiveFilters = ($statusFilter !== 'open' && $statusFilter !== '') || $prioF
                     </tbody>
                 </table>
             </div>
-
-            <?php if ($totalPages > 1): ?>
-                <div class="card-footer flex-between" style="padding:0.75rem 1rem;">
-                    <span class="text-muted" style="font-size:0.82rem;"><?= _e('problems.common.pagination_page', ['current' => $currentPage, 'total' => $totalPages]) ?></span>
-                    <div style="display:flex;gap:0.3rem;">
-                        <?php if ($currentPage > 1): ?>
-                            <a href="/problems?page=<?= e($currentPage - 1) ?>&status=<?= e($statusFilter) ?>&service_center_id=<?= e($scFilter) ?>&priority=<?= e($prioFilter) ?>&q=<?= urlencode((string) $searchQuery) ?>" class="btn btn-outline btn-xs">&laquo; <?= _e('problems.common.pagination_prev') ?></a>
-                        <?php endif; ?>
-                        <?php if ($currentPage < $totalPages): ?>
-                            <a href="/problems?page=<?= e($currentPage + 1) ?>&status=<?= e($statusFilter) ?>&service_center_id=<?= e($scFilter) ?>&priority=<?= e($prioFilter) ?>&q=<?= urlencode((string) $searchQuery) ?>" class="btn btn-outline btn-xs"><?= _e('problems.common.pagination_next') ?> &raquo;</a>
-                        <?php endif; ?>
-                    </div>
-                </div>
-            <?php endif; ?>
         <?php endif; ?>
     </div>
+    <?php $paginationItemCount = count($problems); require dirname(__DIR__) . '/partials/pagination.php'; ?>
 </div>

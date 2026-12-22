@@ -368,27 +368,7 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
             </table>
         </div>
 
-        <?php if ($totalPages > 1): ?>
-            <div class="adm-csat-pagination flex-between">
-                <div class="text-muted adm-csat-page-info">
-                    <?= _e('reports.csat.pagination.page_info', ['current' => (int) $currentPage, 'total' => (int) $totalPages]) ?>
-                </div>
-                <div class="action-group">
-                    <?php if ($currentPage > 1): ?>
-                        <?php $prevUrl = '?' . http_build_query(array_merge(['page' => $currentPage - 1], $baseQuery)); ?>
-                        <a href="<?= e($prevUrl) ?>" class="btn btn-outline btn-sm">
-                            <?= svg_icon('chevron-left') ?> <?= _e('reports.csat.pagination.previous') ?>
-                        </a>
-                    <?php endif; ?>
-                    <?php if ($currentPage < $totalPages): ?>
-                        <?php $nextUrl = '?' . http_build_query(array_merge(['page' => $currentPage + 1], $baseQuery)); ?>
-                        <a href="<?= e($nextUrl) ?>" class="btn btn-outline btn-sm">
-                            <?= _e('reports.csat.pagination.next') ?> <?= svg_icon('chevron-right') ?>
-                        </a>
-                    <?php endif; ?>
-                </div>
-            </div>
-        <?php endif; ?>
+        <?php $paginationItemCount = count($feedbacks); require dirname(__DIR__, 2) . '/partials/pagination.php'; ?>
     </div>
     <?php endif; ?>
 </div>

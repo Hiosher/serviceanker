@@ -553,19 +553,7 @@ $bulkStatuses = [
     </form>
     <?php endif; ?>
 
-    <?php if ($totalPages > 1): ?>
-    <div class="card-body flex-between">
-        <div class="text-muted small"><?= _e('vulnerabilities.triage.page_indicator', ['page' => $filter->page, 'total' => $totalPages]) ?></div>
-        <div class="action-group">
-            <?php if ($filter->page > 1): ?>
-                <a href="<?= e($buildQuery(['page' => (string) ($filter->page - 1)])) ?>" class="btn btn-outline btn-xs"><?= svg_icon('chevron-left') ?> <?= _e('vulnerabilities.triage.btn_prev_page') ?></a>
-            <?php endif; ?>
-            <?php if ($filter->page < $totalPages): ?>
-                <a href="<?= e($buildQuery(['page' => (string) ($filter->page + 1)])) ?>" class="btn btn-outline btn-xs"><?= _e('vulnerabilities.triage.btn_next_page') ?> <?= svg_icon('chevron-right') ?></a>
-            <?php endif; ?>
-        </div>
-    </div>
-    <?php endif; ?>
+    <?php $paginationItemCount = count($advisories); require dirname(__DIR__) . '/partials/pagination.php'; ?>
 </div>
 
 <?php else: ?>

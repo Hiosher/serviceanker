@@ -215,4 +215,15 @@ return [
         'transfer_reason_needed' => 'Bitte eine Übergabenotiz angeben.',
         'transfer_internal_err'  => 'Interner Fehler bei der Ticket-Übergabe: {message}',
     ],
+
+    'pagination' => [
+        'range'          => 'Zeige {from}–{to} von {total}',
+        'per_page'       => 'Pro Seite:',
+        'per_page_aria'  => 'Einträge pro Seite',
+        'nav_aria'       => 'Seitennavigation',
+        'prev'           => 'Zurück',
+        'next'           => 'Weiter',
+        'page_of'        => 'Seite {page} von {pages}',
+        'goto_page_aria' => 'Zu Seite {page} wechseln',
+    ],
 ];

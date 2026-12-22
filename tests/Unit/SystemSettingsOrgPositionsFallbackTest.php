@@ -107,7 +107,7 @@ final class SystemSettingsOrgPositionsFallbackTest
                 public function __construct(PDO $pdo, private OrgPosition $pos) {
                     parent::__construct($pdo);
                 }
-                public function findAllPositions(bool $onlyActive = false): array {
+                public function findAllPositions(bool $onlyActive = false, ?int $limit = null, int $offset = 0): array {
                     return [$this->pos];
                 }
                 public function findPositionById(int $id): ?OrgPosition {

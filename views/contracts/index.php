@@ -11,7 +11,7 @@ declare(strict_types=1);
 ?>
 <div class="page-toolbar">
     <div class="page-toolbar-left">
-        <span class="badge badge-neutral"><?= _e('cmdb.contracts.index.count_badge', ['count' => count($contracts)]) ?></span>
+        <span class="badge badge-neutral"><?= _e('cmdb.contracts.index.count_badge', ['count' => isset($pagination) && $pagination instanceof \App\DTOs\PaginationDto ? $pagination->totalItems : count($contracts)]) ?></span>
     </div>
     <div class="page-toolbar-right action-group">
         <?php if (\App\Core\Session::hasPermission('license.view')): ?>
@@ -29,6 +29,9 @@ declare(strict_types=1);
 
 <div class="card filter-card mb-lg">
     <form method="get" action="/contracts" class="filter-bar">
+        <?php if (isset($pagination) && $pagination instanceof \App\DTOs\PaginationDto && $pagination->perPage !== $pagination->defaultPerPage): ?>
+            <input type="hidden" name="per_page" value="<?= (int) $pagination->perPage ?>">
+        <?php endif; ?>
         <div class="form-group filter-field-search">
             <label for="filter-q"><?= _e('cmdb.common.label_search') ?></label>
             <input type="text" id="filter-q" name="q" class="form-control form-control-sm" placeholder="<?= _e('cmdb.contracts.index.filter_search_ph') ?>" value="<?= e($searchQuery) ?>">
@@ -185,4 +188,5 @@ declare(strict_types=1);
             </tbody>
         </table>
     </div>
+    <?php $paginationItemCount = count($contracts); require dirname(__DIR__) . '/partials/pagination.php'; ?>
 </div>

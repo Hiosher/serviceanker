@@ -23,6 +23,9 @@ declare(strict_types=1);
 
 <div class="card filter-card mb-lg">
     <form method="get" action="/data/history" class="filter-bar">
+        <?php if (isset($pagination) && $pagination instanceof \App\DTOs\PaginationDto && $pagination->perPage !== $pagination->defaultPerPage): ?>
+            <input type="hidden" name="per_page" value="<?= (int) $pagination->perPage ?>">
+        <?php endif; ?>
         <div class="form-group filter-field">
             <label for="filter_domain"><?= _e('admin_templates.data.common.filter_domain') ?></label>
             <select id="filter_domain" name="domain" class="form-control form-control-sm" data-submit-on-change="true">
@@ -116,4 +119,5 @@ declare(strict_types=1);
             </div>
         <?php endif; ?>
     </div>
+    <?php $paginationItemCount = count($jobs); require dirname(__DIR__) . '/partials/pagination.php'; ?>
 </div>

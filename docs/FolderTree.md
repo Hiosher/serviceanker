@@ -306,6 +306,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── OidcCallbackDto.php
 │   │   ├── OidcDiscoveryDto.php
 │   │   ├── OverrideTicketPriorityDto.php
+│   │   ├── PaginationDto.php
 │   │   ├── PriorityCalculationResultDto.php
 │   │   ├── Problem/
 │   │   │   ├── CreateProblemDto.php
@@ -1588,6 +1589,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 098-filesystem-hardening-and-storage-diagnostics.md
 │   │   ├── 099-admin-navigation-and-settings-restructuring.md
 │   │   ├── 100-irm-usability-provisioning-connectors-and-manual-fallback.md
+│   │   ├── 101-unified-table-pagination.md
 │   │   └── _template.md
 │   ├── FolderTree.md                       # Automatisierte Projekt- und Verzeichnisstruktur
 │   ├── gui_guidelines.md                   # GUI Design- & Gestaltungsrichtlinien
@@ -1883,6 +1885,7 @@ serviceanker/                       # Repository-Root
 │       ├── TicketListErgonomicsTest.php
 │       ├── TicketNumberingSchemeTest.php
 │       ├── TopbarQuickAccessAndGlobalSearchTest.php
+│       ├── UnifiedTablePaginationTest.php
 │       ├── UserRoleManagementTest.php
 │       ├── ViewTimezoneFormatTest.php
 │       ├── VulnerabilityBulkTriageAndExclusionsTest.php
@@ -2052,6 +2055,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── broadcast_banner.php
 │   │   ├── doc_explorer_sidebar.php
 │   │   ├── flash_messages.php
+│   │   ├── pagination.php
 │   │   ├── sidebar.php
 │   │   └── status_badge.php
 │   ├── problems/

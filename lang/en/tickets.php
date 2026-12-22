@@ -115,7 +115,6 @@ return [
         'th_assignee'               => 'Assignee',
         'th_updated'                => 'Updated',
         'th_updated_sort_title'     => 'Sort by last updated',
-        'th_action'                 => 'Action',
 
         'search_placeholder'            => 'Search tickets (number, subject…)',
         'search_aria'                   => 'Search tickets by number, subject, or description',
@@ -177,7 +176,6 @@ return [
         'author_requester'          => 'Requester',
         'author_support'            => 'Support',
         'created_prefix'            => 'Created: {date}',
-        'btn_open'                  => 'Open',
         'view_requester_needs_attention_title' => 'Tickets currently waiting for your response',
         'view_requester_waiting'               => 'In Progress with Support',
         'view_requester_waiting_title'         => 'Tickets currently being worked on by Support or external vendors',

@@ -59,6 +59,9 @@ declare(strict_types=1);
 <div class="card filter-card mb-lg">
     <form method="get" action="/app-procurement" class="filter-bar">
         <input type="hidden" name="tab" value="<?= e($activeTab) ?>">
+        <?php if (isset($pagination) && $pagination instanceof \App\DTOs\PaginationDto && $pagination->perPage !== $pagination->defaultPerPage): ?>
+            <input type="hidden" name="per_page" value="<?= (int) $pagination->perPage ?>">
+        <?php endif; ?>
 
         <div class="form-group filter-field-search">
             <label for="f_q"><?= _e('procurement.index.filter_search_label') ?></label>
@@ -205,4 +208,5 @@ declare(strict_types=1);
             </tbody>
         </table>
     </div>
+    <?php $paginationItemCount = count($requests); require dirname(__DIR__) . '/partials/pagination.php'; ?>
 </div>

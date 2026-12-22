@@ -17,7 +17,7 @@ $complianceRateFormatted = format_number($complianceRate, floor($complianceRate)
 ?>
 <div class="page-toolbar">
     <div class="page-toolbar-left">
-        <span class="badge badge-neutral"><?= _e('cmdb.licenses.index.count_badge', ['count' => count($licenses)]) ?></span>
+        <span class="badge badge-neutral"><?= _e('cmdb.licenses.index.count_badge', ['count' => isset($pagination) && $pagination instanceof \App\DTOs\PaginationDto ? $pagination->totalItems : count($licenses)]) ?></span>
     </div>
     <div class="page-toolbar-right action-group">
         <a href="/contracts" class="btn btn-outline btn-sm">
@@ -76,6 +76,9 @@ $complianceRateFormatted = format_number($complianceRate, floor($complianceRate)
 
 <div class="card filter-card mb-lg">
     <form method="get" action="/licenses" class="filter-bar">
+        <?php if (isset($pagination) && $pagination instanceof \App\DTOs\PaginationDto && $pagination->perPage !== $pagination->defaultPerPage): ?>
+            <input type="hidden" name="per_page" value="<?= (int) $pagination->perPage ?>">
+        <?php endif; ?>
         <div class="form-group filter-field-search">
             <label for="filter-q"><?= _e('cmdb.common.label_search') ?></label>
             <input type="text" id="filter-q" name="q" class="form-control form-control-sm" placeholder="<?= _e('cmdb.licenses.index.filter_search_ph') ?>" value="<?= e($searchQuery) ?>">
@@ -179,4 +182,5 @@ $complianceRateFormatted = format_number($complianceRate, floor($complianceRate)
             </tbody>
         </table>
     </div>
+    <?php $paginationItemCount = count($licenses); require dirname(__DIR__) . '/partials/pagination.php'; ?>
 </div>

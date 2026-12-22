@@ -252,6 +252,9 @@ class CmdbRepository
         return $this->findAll($type, $status, $search);
     }
 
+    /**
+     * @return list<ConfigurationItem>
+     */
     public function findPaged(?CiType $type = null, ?CiStatus $status = null, ?string $search = null, int $limit = 500, int $offset = 0): array
     {
         $sql = "
@@ -261,7 +264,48 @@ class CmdbRepository
             WHERE 1=1
         ";
         $params = [];
+        $this->appendCiListFilters($sql, $params, $type, $status, $search);
 
+        $safeLimit  = max(1, min(1000, $limit));
+        $safeOffset = max(0, $offset);
+        $sql .= " ORDER BY ci.name ASC, ci.id ASC LIMIT {$safeLimit} OFFSET {$safeOffset}";
+
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->execute($params);
+
+        $items = [];
+        while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
+            $items[] = ConfigurationItem::fromDatabaseRow($row);
+        }
+
+        return $items;
+    }
+
+    /**
+     * Zählt Configuration Items mit identischen Filterbedingungen für serverseitige Paginierung (F-101).
+     */
+    public function countAll(?CiType $type = null, ?CiStatus $status = null, ?string $search = null): int
+    {
+        $sql = "SELECT COUNT(*) FROM `configuration_items` ci WHERE 1=1";
+        $params = [];
+        $this->appendCiListFilters($sql, $params, $type, $status, $search);
+
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->execute($params);
+
+        return (int) $stmt->fetchColumn();
+    }
+
+    /**
+     * @param array<string, mixed> $params
+     */
+    private function appendCiListFilters(
+        string &$sql,
+        array &$params,
+        ?CiType $type,
+        ?CiStatus $status,
+        ?string $search,
+    ): void {
         if ($type !== null) {
             $sql .= " AND ci.type = :type";
             $params[':type'] = $type->value;
@@ -273,28 +317,15 @@ class CmdbRepository
         }
 
         if ($search !== null && trim($search) !== '') {
-            $sql .= " AND (ci.name LIKE :search1 OR ci.ci_number LIKE :search2 OR ci.ip_address LIKE :search3 OR ci.location LIKE :search4 OR ci.asset_tag LIKE :search5)";
-            $searchTerm = '%' . trim($search) . '%';
+            $escaped = str_replace(['!', '%', '_'], ['!!', '!%', '!_'], trim($search));
+            $searchTerm = '%' . $escaped . '%';
+            $sql .= " AND (ci.name LIKE :search1 ESCAPE '!' OR ci.ci_number LIKE :search2 ESCAPE '!' OR ci.ip_address LIKE :search3 ESCAPE '!' OR ci.location LIKE :search4 ESCAPE '!' OR ci.asset_tag LIKE :search5 ESCAPE '!')";
             $params[':search1'] = $searchTerm;
             $params[':search2'] = $searchTerm;
             $params[':search3'] = $searchTerm;
             $params[':search4'] = $searchTerm;
             $params[':search5'] = $searchTerm;
         }
-
-        $safeLimit  = max(1, min(1000, $limit));
-        $safeOffset = max(0, $offset);
-        $sql .= " ORDER BY ci.name ASC OFFSET {$safeOffset} ROWS FETCH NEXT {$safeLimit} ROWS ONLY";
-
-        $stmt = $this->pdo->prepare($sql);
-        $stmt->execute($params);
-
-        $items = [];
-        while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
-            $items[] = ConfigurationItem::fromDatabaseRow($row);
-        }
-
-        return $items;
     }
 
     /**

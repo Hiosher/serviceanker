@@ -10,7 +10,7 @@ declare(strict_types=1);
 ?>
 <div class="page-toolbar">
     <div class="page-toolbar-left">
-        <span class="badge badge-neutral"><?= _e('cmdb.baselines.count_badge', ['count' => count($baselines)]) ?></span>
+        <span class="badge badge-neutral"><?= _e('cmdb.baselines.count_badge', ['count' => isset($pagination) && $pagination instanceof \App\DTOs\PaginationDto ? $pagination->totalItems : count($baselines)]) ?></span>
     </div>
     <div class="page-toolbar-right action-group">
         <?php if (\App\Core\Session::hasPermission('cmdb.view') || \App\Core\Session::hasPermission('cmdb.manage')): ?>
@@ -37,6 +37,9 @@ declare(strict_types=1);
 
 <div class="card filter-card mb-lg">
     <form method="get" action="/cmdb/baselines" class="filter-bar">
+        <?php if (isset($pagination) && $pagination instanceof \App\DTOs\PaginationDto && $pagination->perPage !== $pagination->defaultPerPage): ?>
+            <input type="hidden" name="per_page" value="<?= (int) $pagination->perPage ?>">
+        <?php endif; ?>
         <div class="form-group filter-field">
             <label for="filter-status"><?= _e('cmdb.common.label_status') ?></label>
             <select id="filter-status" name="status" class="form-control form-control-sm" data-submit-on-change="true">
@@ -122,6 +125,7 @@ declare(strict_types=1);
             </tbody>
         </table>
     </div>
+    <?php $paginationItemCount = count($baselines); require dirname(__DIR__) . '/partials/pagination.php'; ?>
 </div>
 
 <div id="modal-create-baseline" class="app-modal-overlay" data-modal-overlay="true">

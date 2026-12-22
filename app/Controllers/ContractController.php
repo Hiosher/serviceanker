@@ -11,6 +11,7 @@ use App\Core\Translator;
 use App\Core\View;
 use App\DTOs\Contract\CreateContractDto;
 use App\DTOs\Contract\UpdateContractDto;
+use App\DTOs\PaginationDto;
 use App\Enums\ContractStatus;
 use App\Enums\ContractType;
 use App\Exceptions\NotFoundException;
@@ -59,11 +60,31 @@ final readonly class ContractController
         $status = $statusRaw !== '' ? ContractStatus::tryFrom($statusRaw) : null;
         $type   = $typeRaw !== '' ? ContractType::tryFrom($typeRaw) : null;
 
-        $contracts = $this->contractService->getAllContracts($status, $type, $search !== '' ? $search : null);
+        $totalContracts = $this->contractService->countContracts($status, $type, $search !== '' ? $search : null);
+        $pagination = PaginationDto::fromRequest(
+            request:     $request,
+            totalItems:  $totalContracts,
+            basePath:    '/contracts',
+            queryParams: [
+                'status' => $statusRaw,
+                'type'   => $typeRaw,
+                'q'      => $search,
+            ],
+        );
+
+        $contracts = $this->contractService->getAllContracts(
+            $status,
+            $type,
+            $search !== '' ? $search : null,
+            $pagination->limit(),
+            $pagination->offset(),
+        );
 
         View::render('contracts/index', [
             'pageTitle'       => Translator::trans('cmdb.page_titles.contracts_index'),
             'contracts'       => $contracts,
+            'totalContracts'  => $totalContracts,
+            'pagination'      => $pagination,
             'selectedStatus'  => $statusRaw,
             'selectedType'    => $typeRaw,
             'searchQuery'     => $search,

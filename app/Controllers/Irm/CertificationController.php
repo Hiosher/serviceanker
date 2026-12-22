@@ -11,6 +11,7 @@ use App\Core\Translator;
 use App\Core\View;
 use App\DTOs\CreateCertificationCampaignDto;
 use App\DTOs\DecideCertificationItemDto;
+use App\DTOs\PaginationDto;
 use App\DTOs\RegularizeCertificationItemDto;
 use App\Enums\IrmCampaignType;
 use App\Enums\IrmDecision;
@@ -70,8 +71,16 @@ final readonly class CertificationController
             $snapshots = $this->targetSystemRepository->findSnapshots();
         }
 
+        $pagedCampaigns = PaginationDto::paginateArray(
+            allItems:    $campaigns,
+            request:     $request,
+            basePath:    '/irm/certification',
+            queryParams: [],
+        );
+
         View::render('irm/certification_index', [
-            'campaigns'            => $campaigns,
+            'campaigns'            => $pagedCampaigns['items'],
+            'pagination'           => $pagedCampaigns['pagination'],
             'cis'                  => $cis,
             'users'                => $users,
             'snapshots'            => $snapshots,

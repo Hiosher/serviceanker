@@ -9,6 +9,7 @@ use App\Core\Session;
 use App\Core\Translator;
 use App\Core\View;
 use App\DTOs\AuditLogFilterDto;
+use App\DTOs\PaginationDto;
 use App\DTOs\RecordAuditLogDto;
 use App\Models\AuditLog;
 use App\Repositories\UserRepository;
@@ -173,14 +174,44 @@ final readonly class AuditLogController
     private function renderAuditView(Request $request, string $template, string $pageTitle): void
     {
         $parsed = $this->buildFilterFromRequest($request, ignorePagination: false);
-        $filter = $parsed['filter'];
-        $currentPage = $parsed['page'];
+        $baseFilter = $parsed['filter'];
         $limit = $parsed['limit'];
 
+        $filteredCount = $this->auditLoggerService->countByFilter($baseFilter);
+        $basePath = $template === 'revisor/index' ? '/revisor' : '/audit';
+        $pagination = PaginationDto::create(
+            requestedPage:   $parsed['page'],
+            perPage:         $limit,
+            totalItems:      $filteredCount,
+            basePath:        $basePath,
+            queryParams:     [
+                'entity_type'   => $baseFilter->entityType,
+                'action'        => $baseFilter->action,
+                'actor_user_id' => $baseFilter->actorUserId,
+                'entity_id'     => $baseFilter->entityId,
+                'date_from'     => $baseFilter->dateFrom,
+                'date_to'       => $baseFilter->dateTo,
+                'q'             => $baseFilter->searchQuery,
+            ],
+            defaultPerPage:  100,
+            allowedPerPages: [50, 100, 250, 500],
+            perPageParam:    'limit',
+        );
+
+        $filter = new AuditLogFilterDto(
+            entityType:  $baseFilter->entityType,
+            entityId:    $baseFilter->entityId,
+            action:      $baseFilter->action,
+            actorUserId: $baseFilter->actorUserId,
+            limit:       $pagination->limit(),
+            offset:      $pagination->offset(),
+            dateFrom:    $baseFilter->dateFrom,
+            dateTo:      $baseFilter->dateTo,
+            searchQuery: $baseFilter->searchQuery,
+        );
+
         $logs = $this->auditLoggerService->getLogs($filter);
-        $filteredCount = $this->auditLoggerService->countByFilter($filter);
         $summaryStats = $this->auditLoggerService->getSummaryStats();
-        $totalPages = max(1, (int) ceil($filteredCount / max(1, $limit)));
 
         $entityLinks = [];
         foreach ($logs as $log) {
@@ -209,8 +240,9 @@ final readonly class AuditLogController
             'filteredCount' => $filteredCount,
             'summaryStats'  => $summaryStats,
             'filter'        => $filter,
-            'currentPage'   => $currentPage,
-            'totalPages'    => $totalPages,
+            'currentPage'   => $pagination->page,
+            'totalPages'    => $pagination->totalPages(),
+            'pagination'    => $pagination,
             'entityLinks'   => $entityLinks,
         ]);
     }

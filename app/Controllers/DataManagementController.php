@@ -12,6 +12,7 @@ use App\DTOs\ExportExecutionRequestDto;
 use App\DTOs\FieldMappingItemDto;
 use App\DTOs\ImportExecutionRequestDto;
 use App\DTOs\ImportPreviewRequestDto;
+use App\DTOs\PaginationDto;
 use App\DTOs\SaveImportExportTemplateDto;
 use App\Enums\ExportFormat;
 use App\Enums\ImportExportDomain;
@@ -395,11 +396,21 @@ final readonly class DataManagementController
     public function history(Request $request): void
     {
         $domainStr = trim((string) $request->input('domain', ''));
-        $jobs = $this->jobRepository->findAll($domainStr ?: null, 100, 0);
+        $domainFilter = $domainStr !== '' ? $domainStr : null;
+        $totalJobs = $this->jobRepository->countAll($domainFilter);
+        $pagination = PaginationDto::fromRequest(
+            request:     $request,
+            totalItems:  $totalJobs,
+            basePath:    '/data/history',
+            queryParams: ['domain' => $domainStr],
+        );
+        $jobs = $this->jobRepository->findAll($domainFilter, $pagination->limit(), $pagination->offset());
 
         View::render('data/history', [
             'pageTitle'      => Translator::trans('admin_templates.page_titles.data_history'),
             'jobs'           => $jobs,
+            'totalJobs'      => $totalJobs,
+            'pagination'     => $pagination,
             'selectedDomain' => $domainStr,
             'domains'        => ImportExportDomain::cases(),
             'activeTab'      => 'history',

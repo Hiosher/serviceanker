@@ -215,4 +215,15 @@ return [
         'transfer_reason_needed' => 'Please provide a transfer note.',
         'transfer_internal_err'  => 'Internal error transferring ticket: {message}',
     ],
+
+    'pagination' => [
+        'range'          => 'Showing {from}–{to} of {total}',
+        'per_page'       => 'Per page:',
+        'per_page_aria'  => 'Items per page',
+        'nav_aria'       => 'Pagination',
+        'prev'           => 'Previous',
+        'next'           => 'Next',
+        'page_of'        => 'Page {page} of {pages}',
+        'goto_page_aria' => 'Go to page {page}',
+    ],
 ];

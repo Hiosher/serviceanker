@@ -15,7 +15,7 @@ $canViewEntitlements = \App\Core\Session::hasPermission('irm.ci.manage_entitleme
 ?>
 <div class="page-toolbar">
     <div class="page-toolbar-left">
-        <span class="badge badge-neutral"><?= _e('irm.queue.count_badge', ['count' => count($items)]) ?></span>
+        <span class="badge badge-neutral"><?= _e('irm.queue.count_badge', ['count' => isset($pagination) && $pagination instanceof \App\DTOs\PaginationDto ? $pagination->totalItems : count($items)]) ?></span>
     </div>
     <div class="page-toolbar-right action-group">
         <?php if ($canViewEntitlements): ?>
@@ -32,6 +32,9 @@ $canViewEntitlements = \App\Core\Session::hasPermission('irm.ci.manage_entitleme
 
 <div class="card filter-card mb-lg">
     <form method="GET" action="/irm/queue" class="filter-bar">
+        <?php if (isset($pagination) && $pagination instanceof \App\DTOs\PaginationDto && $pagination->perPage !== $pagination->defaultPerPage): ?>
+            <input type="hidden" name="per_page" value="<?= (int) $pagination->perPage ?>">
+        <?php endif; ?>
         <div class="form-group filter-field">
             <label for="filter-status"><?= _e('irm.common.col_status') ?></label>
             <select id="filter-status" name="status" class="form-control form-control-sm" data-submit-on-change="true">
@@ -164,4 +167,5 @@ $canViewEntitlements = \App\Core\Session::hasPermission('irm.ci.manage_entitleme
             </tbody>
         </table>
     </div>
+    <?php $paginationItemCount = count($items); require dirname(__DIR__) . '/partials/pagination.php'; ?>
 </div>

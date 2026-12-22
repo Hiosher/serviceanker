@@ -14,6 +14,7 @@ use App\DTOs\MajorIncident\BroadcastStatusUpdateDto;
 use App\DTOs\MajorIncident\CloseMajorIncidentDto;
 use App\DTOs\MajorIncident\DeclareMajorIncidentDto;
 use App\DTOs\MajorIncident\UpdateMajorIncidentStatusDto;
+use App\DTOs\PaginationDto;
 use App\Enums\MajorIncidentEventType;
 use App\Enums\MajorIncidentStatus;
 use App\Enums\MIMResponderRole;
@@ -53,21 +54,15 @@ final readonly class MajorIncidentController
         }
 
         $statusFilter = trim((string) $request->input('status', 'active_only'));
-        $page = max(1, (int) $request->input('page', 1));
-        $limit = 25;
-        $offset = ($page - 1) * $limit;
 
-        $incidents = $this->majorIncidentService->listMajorIncidents(
+        // ACL- und Vertraulichkeitsfilterung erfolgt vor dem Seiten-Slicing für konsistente Seitenzahlen (F-101)
+        $allIncidents = $this->majorIncidentService->listMajorIncidents(
             status: $statusFilter !== '' ? $statusFilter : null,
-            limit: $limit,
-            offset: $offset
+            limit:  500,
+            offset: 0,
         );
-        $totalCount = $this->majorIncidentService->countMajorIncidents(
-            status: $statusFilter !== '' ? $statusFilter : null
-        );
-
-        $incidents = array_values(array_filter(
-            $incidents,
+        $visibleIncidents = array_values(array_filter(
+            $allIncidents,
             function (MajorIncident $mi) use ($hasGlobalView, $userId): bool {
                 if (!$hasGlobalView && $this->majorIncidentRepository->findResponder($mi->id, $userId) === null) {
                     return false;
@@ -75,9 +70,16 @@ final readonly class MajorIncidentController
                 return $this->canAccessTicketCenter($mi->ticketId, $userId);
             }
         ));
-        if (!$hasGlobalView || count($incidents) < $totalCount) {
-            $totalCount = count($incidents);
-        }
+
+        $paged = PaginationDto::paginateArray(
+            allItems:    $visibleIncidents,
+            request:     $request,
+            basePath:    '/major-incidents',
+            queryParams: ['status' => $statusFilter !== 'active_only' ? $statusFilter : ''],
+        );
+        $incidents = $paged['items'];
+        $pagination = $paged['pagination'];
+        $totalCount = $pagination->totalItems;
 
         $statusCounts = $this->majorIncidentService->getStatusCounts();
         $avgMttr = $this->majorIncidentService->getAverageMttrMinutes();
@@ -89,8 +91,9 @@ final readonly class MajorIncidentController
             'statusCounts' => $statusCounts,
             'statusFilter' => $statusFilter,
             'avgMttr'      => $avgMttr,
-            'currentPage'  => $page,
-            'totalPages'   => max(1, (int) ceil($totalCount / $limit)),
+            'currentPage'  => $pagination->page,
+            'totalPages'   => $pagination->totalPages(),
+            'pagination'   => $pagination,
         ]);
     }
 

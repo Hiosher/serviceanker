@@ -10,6 +10,7 @@ use App\Core\Translator;
 use App\Core\View;
 use App\DTOs\CreateUserRequestDto;
 use App\DTOs\DeactivateUserDto;
+use App\DTOs\PaginationDto;
 use App\DTOs\ResetFailedLoginAttemptsDto;
 use App\DTOs\UpdateUserDto;
 use App\Enums\UserRole;
@@ -48,11 +49,32 @@ final readonly class UserController
         $authSource = (string) $request->input('auth_source', '');
         $search = (string) $request->input('q', '');
 
+        $totalUsers = $this->userRepository->countByFilters(
+            isActive:   $isActive,
+            roleId:     $roleId,
+            authSource: $authSource !== '' ? $authSource : null,
+            search:     $search !== '' ? $search : null,
+        );
+
+        $pagination = PaginationDto::fromRequest(
+            request:     $request,
+            totalItems:  $totalUsers,
+            basePath:    '/admin/users',
+            queryParams: [
+                'is_active'   => $isActiveRaw !== null && $isActiveRaw !== '' ? (string) $isActiveRaw : '',
+                'role_id'     => $roleId !== null ? (string) $roleId : '',
+                'auth_source' => $authSource,
+                'q'           => $search,
+            ],
+        );
+
         $users = $this->userRepository->findByFilters(
             isActive:   $isActive,
             roleId:     $roleId,
             authSource: $authSource !== '' ? $authSource : null,
             search:     $search !== '' ? $search : null,
+            limit:      $pagination->limit(),
+            offset:     $pagination->offset(),
         );
 
         $userCenterMemberships = [];
@@ -68,6 +90,8 @@ final readonly class UserController
         View::render('admin/users', [
             'pageTitle'             => Translator::trans('admin.users.page_title'),
             'users'                 => $users,
+            'totalUsers'            => $totalUsers,
+            'pagination'            => $pagination,
             'roles'                 => $this->roleRepository->findAll(),
             'assignableStaff'       => $this->userRepository->findAssignableStaff(),
             'userCenterMemberships' => $userCenterMemberships,

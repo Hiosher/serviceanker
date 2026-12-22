@@ -394,7 +394,7 @@ In the ticket overview (`/tickets`), agents maintain complete visibility into re
   * Click the filter icon directly inside the column headers to filter in one click by **Service Center** (when assigned to more than one center), **Type**, **Priority**, **Status** (including quick groups *All Open* and *SLA Paused*), and **Assignee** (*All*, *Assigned to Me*, *Unassigned*, or specific staff members).
   * Whenever at least one filter is active, a compact chip bar below the table header lists every active filter (including filters on currently hidden columns) for single-click removal alongside **"Reset all"**.
 * **Customizable Table Columns (Show/Hide & Column Order):**
-  * Click **"Columns"** on the right side of the table header to show or hide optional columns (such as *Service Center*, *Due*, *Requester*, *Assignee*, *Action*, or the optional *Created* column; *Number* and *Subject* remain required).
+  * Click **"Columns"** on the right side of the table header to show or hide optional columns (such as *Service Center*, *Due*, *Requester*, *Assignee*, or the optional *Created* column; *Number* and *Subject* remain required).
   * Reorder columns freely via **Drag & Drop** or the **Up/Down buttons**, and restore defaults anytime via **"Reset"**. Preferences are saved directly to your user account across browsers and devices.
 * **Sortable Column Headers (Click-to-Sort):**
   * Column headers (*Number*, *Priority*, *Status & Activity*, *Due*, *Created*, *Updated*) can be clicked directly to sort ascending or descending.
@@ -662,6 +662,7 @@ Click **Change Management → Plan Change** (`/tickets/create-change`, `TicketCo
 * **Planned Schedule:** Start and end date/time.
 * **Rollout Plan & Fallback Plan:** Detailed step-by-step instructions for implementation and rollback.
 * **Save Draft & Edit Later (`/changes/{id}/edit`):** You can save a change as a draft first, update all fields later, and submit directly from the edit form. On the detail page, a CAB focus banner (when your approval is pending) and an automatic conflict banner (for schedule/asset overlaps) surface priority actions immediately; sent and received emails can be expanded inline, and cancelling a change is protected by a confirmation modal.
+* **Unified Table Pagination Across Growing Lists:** The Change overview (`/changes`) as well as other growing list views (Tickets, Problems, Major Incidents, CMDB Inventory, Baselines/Drifts, Contracts, Licenses, App Procurement, Knowledge Base, IRM lists, Data Import History, and Vulnerability views) provide a consistent pagination bar at the bottom of the table with range indicator (*"Showing 1–25 of …"*), selectable page size (`25 / 50 / 100`), and direct page numbers while preserving all active search and filter criteria.
 
 ### 5.2 The 8-Phase Lifecycle of a Change
 Every change progresses through structured phases ([`App\Enums\ChangePhase`](../../app/Enums/ChangePhase.php)):

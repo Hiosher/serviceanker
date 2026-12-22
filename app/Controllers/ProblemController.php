@@ -9,6 +9,7 @@ use App\Core\Session;
 use App\Core\Translator;
 use App\Core\View;
 use App\DTOs\AuditLogFilterDto;
+use App\DTOs\PaginationDto;
 use App\DTOs\Problem\CreateProblemDto;
 use App\DTOs\Problem\LinkIncidentDto;
 use App\DTOs\Problem\PublishWorkaroundDto;
@@ -51,9 +52,6 @@ final readonly class ProblemController
         $scId = (int) $request->input('service_center_id', 0);
         $prioRaw = trim((string) $request->input('priority', ''));
         $search = trim((string) $request->input('q', ''));
-        $page = max(1, (int) $request->input('page', 1));
-        $limit = 25;
-        $offset = ($page - 1) * $limit;
 
         $filters = [];
         if ($statusRaw !== '') {
@@ -74,8 +72,20 @@ final readonly class ProblemController
             $filters['allowed_service_center_ids'] = array_map(static fn($sc): int => $sc->id, $visibleCenters);
         }
 
-        $problems = $this->problemService->listProblems($filters, $limit, $offset);
         $totalCount = $this->problemService->countProblems($filters);
+        $pagination = PaginationDto::fromRequest(
+            request:     $request,
+            totalItems:  $totalCount,
+            basePath:    '/problems',
+            queryParams: [
+                'status'            => $statusRaw !== 'open' ? $statusRaw : '',
+                'service_center_id' => $scId > 0 ? (string) $scId : '',
+                'priority'          => $prioRaw,
+                'q'                 => $search,
+            ],
+        );
+
+        $problems = $this->problemService->listProblems($filters, $pagination->limit(), $pagination->offset());
         $statusCounts = $this->problemService->getStatusCounts();
 
         $serviceCenters = $visibleCenters;
@@ -89,8 +99,9 @@ final readonly class ProblemController
             'scFilter'       => $scId,
             'prioFilter'     => $prioRaw,
             'searchQuery'    => $search,
-            'currentPage'    => $page,
-            'totalPages'     => max(1, (int) ceil($totalCount / $limit)),
+            'currentPage'    => $pagination->page,
+            'totalPages'     => $pagination->totalPages(),
+            'pagination'     => $pagination,
             'serviceCenters' => $serviceCenters,
             'priorities'     => Priority::cases(),
         ]);

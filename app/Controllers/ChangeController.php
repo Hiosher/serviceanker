@@ -15,6 +15,7 @@ use App\DTOs\AuditLogFilterDto;
 use App\DTOs\CreateChangeRequestDto;
 use App\DTOs\CreateChangeSubtaskDto;
 use App\DTOs\DecideChangeApprovalDto;
+use App\DTOs\PaginationDto;
 use App\DTOs\SendChangeEmailDto;
 use App\DTOs\UpdateChangeRequestDto;
 use App\Enums\ApprovalStatus;
@@ -102,6 +103,31 @@ final readonly class ChangeController
         $requesterScope = $isRequesterOnly ? $userId : null;
         $allowedScIds   = $this->resolveAllowedServiceCenterIds($userId);
 
+        $totalChanges = $this->changeService->countChanges(
+            category:                $selectedCategory,
+            phase:                   $selectedPhase,
+            riskLevel:               $selectedRisk,
+            targetType:              $selectedTargetType,
+            searchQuery:             $search !== '' ? $search : null,
+            requesterId:             $requesterScope,
+            allowedServiceCenterIds: $allowedScIds,
+            viewerUserId:            $userId,
+        );
+
+        $pagination = PaginationDto::fromRequest(
+            request:     $request,
+            totalItems:  $totalChanges,
+            basePath:    '/changes',
+            queryParams: [
+                'category' => $catRaw,
+                'phase'    => $phaseRaw,
+                'risk'     => $riskRaw,
+                'target'   => $targetRaw,
+                'q'        => $search,
+                'filter'   => $filter,
+            ],
+        );
+
         $changes = $this->changeService->listChanges(
             category:                $selectedCategory,
             phase:                   $selectedPhase,
@@ -109,9 +135,10 @@ final readonly class ChangeController
             targetType:              $selectedTargetType,
             searchQuery:             $search !== '' ? $search : null,
             requesterId:             $requesterScope,
-            limit:                   150,
+            limit:                   $pagination->limit(),
             allowedServiceCenterIds: $allowedScIds,
             viewerUserId:            $userId,
+            offset:                  $pagination->offset(),
         );
 
         $pendingApprovals = $this->workflowRepository->findPendingApprovalsForUser(
@@ -124,6 +151,8 @@ final readonly class ChangeController
         View::render('changes/index', [
             'pageTitle'          => Translator::trans('changes.page_titles.index'),
             'changes'            => $changes,
+            'totalChanges'       => $totalChanges,
+            'pagination'         => $pagination,
             'kpis'               => $this->changeService->getKpis($requesterScope, $allowedScIds, $userId),
             'pendingApprovals'   => $pendingApprovals,
             'isRequesterOnly'    => $isRequesterOnly,

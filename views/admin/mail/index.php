@@ -757,51 +757,10 @@ $availableTemplateLocales = $availableTemplateLocales ?? \App\Core\LocaleRegistr
                     </div>
                 <?php endif; ?>
 
-                <?php if ($totalPages > 1): ?>
-                    <?php
-                    $buildPageHref = static function (int $targetPage) use ($queueSubtab, $serviceCenterId, $rawStatus, $actionTaken, $search): string {
-                        $params = ['tab' => 'queue', 'subtab' => $queueSubtab, 'page' => $targetPage];
-                        if ($serviceCenterId !== null) {
-                            $params['service_center_id'] = $serviceCenterId;
-                        }
-                        if ($rawStatus !== '') {
-                            $params['status'] = $rawStatus;
-                        }
-                        if ($actionTaken !== '') {
-                            $params['action'] = $actionTaken;
-                        }
-                        if ($search !== null && $search !== '') {
-                            $params['search'] = $search;
-                        }
-                        return '/admin/mail?' . http_build_query($params);
-                    };
-                    ?>
-                    <div class="adm-mail-pagination">
-                        <div class="adm-mail-meta">
-                            <?= _e('emails.admin.queue.pagination_info', ['page' => (int) $page, 'totalPages' => (int) $totalPages, 'totalItems' => (int) $totalItems]) ?>
-                        </div>
-                        <div class="adm-mail-page-links">
-                            <?php if ($page > 1): ?>
-                                <a href="<?= safe_href($buildPageHref($page - 1)) ?>" class="btn btn-sm btn-secondary">
-                                    <?= svg_icon('chevron-left') ?> <?= _e('emails.admin.queue.btn_prev') ?>
-                                </a>
-                            <?php endif; ?>
-
-                            <?php for ($p = max(1, $page - 2); $p <= min($totalPages, $page + 2); $p++): ?>
-                                <a href="<?= safe_href($buildPageHref($p)) ?>"
-                                   class="btn btn-sm btn-secondary<?= ($p === $page) ? ' adm-mail-page-active' : '' ?>">
-                                    <?= (int) $p ?>
-                                </a>
-                            <?php endfor; ?>
-
-                            <?php if ($page < $totalPages): ?>
-                                <a href="<?= safe_href($buildPageHref($page + 1)) ?>" class="btn btn-sm btn-secondary">
-                                    <?= _e('emails.admin.queue.btn_next') ?> <?= svg_icon('chevron-right') ?>
-                                </a>
-                            <?php endif; ?>
-                        </div>
-                    </div>
-                <?php endif; ?>
+                <?php
+                $paginationItemCount = $queueSubtab === 'ingest' ? count($ingestLogs) : count($queueItems);
+                require dirname(__DIR__, 2) . '/partials/pagination.php';
+                ?>
             </div>
         <?php endif; ?>
 

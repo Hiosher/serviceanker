@@ -9,6 +9,7 @@ use App\Core\Session;
 use App\Core\Translator;
 use App\Core\View;
 use App\DTOs\CreateTargetImportTemplateDto;
+use App\DTOs\PaginationDto;
 use App\DTOs\UpdateTargetImportTemplateDto;
 use App\Enums\IrmEntitlementMappingField;
 use App\Enums\IrmUserMappingField;
@@ -35,13 +36,20 @@ final readonly class TargetSystemImportController
         $ciIdRaw = $request->input('ci_id');
         $ciId = ($ciIdRaw !== null && $ciIdRaw !== '') ? (int) $ciIdRaw : null;
 
-        $snapshots = $this->targetSystemService->getSnapshots($ciId);
+        $allSnapshots = $this->targetSystemService->getSnapshots($ciId);
+        $pagedSnapshots = PaginationDto::paginateArray(
+            allItems:    $allSnapshots,
+            request:     $request,
+            basePath:    '/irm/actual-entitlements',
+            queryParams: ['ci_id' => $ciId !== null ? (string) $ciId : ''],
+        );
         $templates = $this->targetSystemService->getTemplates($ciId);
         $cis = $this->cmdbRepository->findAll();
 
         View::render('irm/actual_entitlements_index', [
-            'snapshots' => $snapshots,
-            'templates' => $templates,
+            'snapshots'  => $pagedSnapshots['items'],
+            'pagination' => $pagedSnapshots['pagination'],
+            'templates'  => $templates,
             'cis'       => $cis,
             'ciId'      => $ciId,
             'pageTitle' => Translator::trans('irm.page_titles.actual_entitlements_index'),

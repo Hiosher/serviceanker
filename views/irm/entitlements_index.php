@@ -22,13 +22,14 @@ $canViewPositions = \App\Core\Session::hasPermission('irm.positions.manage')
 $canViewQueue = \App\Core\Session::hasPermission('irm.fulfillment.process')
     || \App\Core\Session::hasPermission('irm.audit.view');
 $csrfToken = \App\Core\Session::getCsrfToken();
+$entitlementTotalCount = isset($pagination) && $pagination instanceof \App\DTOs\PaginationDto ? $pagination->totalItems : count($entitlements);
 ?>
 <div data-irm-entitlements-root="true">
 <div class="page-toolbar">
     <div class="page-toolbar-left">
         <nav class="data-tabs-nav mb-0" aria-label="<?= _e('irm.entitlements.tabs_aria') ?>">
             <a href="/irm/entitlements" class="data-tab-link active">
-                <?= svg_icon('shield') ?> <?= _e('irm.entitlements.tab_entitlements', ['count' => count($entitlements)]) ?>
+                <?= svg_icon('shield') ?> <?= _e('irm.entitlements.tab_entitlements', ['count' => $entitlementTotalCount]) ?>
             </a>
             <?php if ($canViewConnectors): ?>
                 <a href="/irm/entitlements/connectors<?= $selectedCiId !== null ? '?ci_id=' . (int) $selectedCiId : '' ?>" class="data-tab-link">
@@ -38,7 +39,7 @@ $csrfToken = \App\Core\Session::getCsrfToken();
         </nav>
     </div>
     <div class="page-toolbar-right action-group">
-        <span class="badge badge-neutral"><?= _e('irm.entitlements.count_badge', ['count' => count($entitlements)]) ?></span>
+        <span class="badge badge-neutral"><?= _e('irm.entitlements.count_badge', ['count' => $entitlementTotalCount]) ?></span>
         <?php if ($canViewPositions): ?>
             <a href="/irm/positions" class="btn btn-sm btn-outline"><?= _e('irm.common.btn_positions') ?></a>
         <?php endif; ?>
@@ -50,6 +51,9 @@ $csrfToken = \App\Core\Session::getCsrfToken();
 
 <div class="card filter-card mb-lg">
     <form method="GET" action="/irm/entitlements" class="filter-bar">
+        <?php if (isset($pagination) && $pagination instanceof \App\DTOs\PaginationDto && $pagination->perPage !== $pagination->defaultPerPage): ?>
+            <input type="hidden" name="per_page" value="<?= (int) $pagination->perPage ?>">
+        <?php endif; ?>
         <div class="form-group filter-field-search">
             <label for="ci_filter"><?= _e('irm.common.col_ci') ?></label>
             <select id="ci_filter" name="ci_id" class="form-control form-control-sm" data-submit-on-change="true">
@@ -223,6 +227,7 @@ $csrfToken = \App\Core\Session::getCsrfToken();
             </tbody>
         </table>
     </div>
+    <?php $paginationItemCount = count($entitlements); require dirname(__DIR__) . '/partials/pagination.php'; ?>
 </div>
 
 <?php if ($canManage): ?>

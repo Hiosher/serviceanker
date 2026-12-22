@@ -107,7 +107,7 @@ class SoftwareLicenseRepository
     /**
      * @return list<SoftwareLicense>
      */
-    public function findAll(?string $search = null): array
+    public function findAll(?string $search = null, ?int $limit = null, int $offset = 0): array
     {
         $sql = "
             SELECT
@@ -120,16 +120,14 @@ class SoftwareLicenseRepository
             WHERE 1=1
         ";
         $params = [];
+        $this->appendSearchFilter($sql, $params, $search);
 
-        if ($search !== null && trim($search) !== '') {
-            $escaped = str_replace(['!', '%', '_'], ['!!', '!%', '!_'], trim($search));
-            $like = '%' . $escaped . '%';
-            $sql .= " AND (sl.`name` LIKE :q1 ESCAPE '!' OR sl.`publisher` LIKE :q2 ESCAPE '!')";
-            $params[':q1'] = $like;
-            $params[':q2'] = $like;
+        $sql .= " ORDER BY sl.`name` ASC, sl.`id` ASC";
+        if ($limit !== null) {
+            $safeLimit = max(1, min(500, $limit));
+            $safeOffset = max(0, $offset);
+            $sql .= " LIMIT {$safeLimit} OFFSET {$safeOffset}";
         }
-
-        $sql .= " ORDER BY sl.`name` ASC";
 
         $stmt = $this->pdo->prepare($sql);
         $stmt->execute($params);
@@ -140,6 +138,32 @@ class SoftwareLicenseRepository
         }
 
         return $results;
+    }
+
+    public function countAll(?string $search = null): int
+    {
+        $sql = "SELECT COUNT(*) FROM `software_licenses` sl WHERE 1=1";
+        $params = [];
+        $this->appendSearchFilter($sql, $params, $search);
+
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->execute($params);
+
+        return (int) $stmt->fetchColumn();
+    }
+
+    /**
+     * @param array<string, mixed> $params
+     */
+    private function appendSearchFilter(string &$sql, array &$params, ?string $search): void
+    {
+        if ($search !== null && trim($search) !== '') {
+            $escaped = str_replace(['!', '%', '_'], ['!!', '!%', '!_'], trim($search));
+            $like = '%' . $escaped . '%';
+            $sql .= " AND (sl.`name` LIKE :q1 ESCAPE '!' OR sl.`publisher` LIKE :q2 ESCAPE '!')";
+            $params[':q1'] = $like;
+            $params[':q2'] = $like;
+        }
     }
 
     /**

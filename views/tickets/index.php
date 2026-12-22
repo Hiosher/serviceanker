@@ -287,7 +287,6 @@ $columnDefinitions = $columnDefinitions ?? [
     'assignee'       => ['key' => 'assignee', 'label_key' => 'tickets.index.th_assignee', 'required' => false, 'default_visible' => true],
     'created_at'     => ['key' => 'created_at', 'label_key' => 'tickets.index.col_created_at', 'required' => false, 'default_visible' => false],
     'updated_at'     => ['key' => 'updated_at', 'label_key' => 'tickets.index.th_updated', 'required' => false, 'default_visible' => true],
-    'actions'        => ['key' => 'actions', 'label_key' => 'tickets.index.th_action', 'required' => false, 'default_visible' => true],
 ];
 
 $columnOrder = $tablePreferences !== null
@@ -879,11 +878,6 @@ $totalMetaLabel    = $selectedCenterObj !== null
                                     <span class="sort-indicator"><?= ($sortBy === 'updated_at' || $sortBy === '') ? ($sortOrder === 'asc' ? svg_icon('arrow-up') : svg_icon('arrow-down')) : svg_icon('chevrons-up-down') ?></span>
                                 </a>
                             </th>
-
-                        <?php elseif ($colKey === 'actions'): ?>
-                            <th class="text-right<?= $hiddenClass ?>" data-col="actions">
-                                <?= _e('tickets.index.th_action') ?>
-                            </th>
                         <?php endif; ?>
                     <?php endforeach; ?>
                 </tr>
@@ -1077,11 +1071,6 @@ $totalMetaLabel    = $selectedCenterObj !== null
                                             </div>
                                         <?php endif; ?>
                                     </td>
-
-                                <?php elseif ($colKey === 'actions'): ?>
-                                    <td class="table-actions<?= $hiddenClass ?>" data-col="actions">
-                                        <a href="/tickets/<?= e($ticket->id) ?>" class="btn btn-outline btn-sm"><?= _e('tickets.index.btn_open') ?></a>
-                                    </td>
                                 <?php endif; ?>
                             <?php endforeach; ?>
                         </tr>
@@ -1091,47 +1080,19 @@ $totalMetaLabel    = $selectedCenterObj !== null
         </table>
     </div>
 
-    <?php if ($totalFilteredCount > 0): ?>
-        <?php
-        $rangeStart = (($currentPage - 1) * $perPage) + 1;
-        $rangeEnd   = min($totalFilteredCount, $rangeStart + count($tickets) - 1);
-        ?>
-        <div class="table-pagination-bar">
-            <div class="table-pagination-info text-muted">
-                <?= _e('tickets.index.pagination_range', [
-                    'from'  => format_number($rangeStart, 0),
-                    'to'    => format_number($rangeEnd, 0),
-                    'total' => format_number($totalFilteredCount, 0),
-                ]) ?>
-            </div>
-            <div class="table-pagination-controls">
-                <div class="table-pagination-per-page" role="group" aria-label="<?= _e('tickets.index.pagination_per_page_aria') ?>">
-                    <span class="text-muted"><?= _e('tickets.index.pagination_per_page') ?></span>
-                    <?php foreach ([25, 50, 100] as $ppOpt): ?>
-                        <a href="<?= e($buildFilterUrl(['per_page' => $ppOpt === 50 ? null : $ppOpt, 'page' => null])) ?>"
-                           class="btn btn-xs <?= $perPage === $ppOpt ? 'btn-secondary' : 'btn-outline' ?>">
-                            <?= (int) $ppOpt ?>
-                        </a>
-                    <?php endforeach; ?>
-                </div>
-                <?php if ($totalPages > 1): ?>
-                    <nav class="action-group" aria-label="<?= _e('tickets.index.pagination_nav_aria') ?>">
-                        <?php if ($currentPage > 1): ?>
-                            <a href="<?= e($buildFilterUrl(['page' => $currentPage - 1])) ?>" class="btn btn-xs btn-outline">
-                                <?= svg_icon('chevron-left') ?> <?= _e('tickets.index.pagination_prev') ?>
-                            </a>
-                        <?php endif; ?>
-                        <span class="table-pagination-page text-muted">
-                            <?= _e('tickets.index.pagination_page_of', ['page' => $currentPage, 'pages' => $totalPages]) ?>
-                        </span>
-                        <?php if ($currentPage < $totalPages): ?>
-                            <a href="<?= e($buildFilterUrl(['page' => $currentPage + 1])) ?>" class="btn btn-xs btn-outline">
-                                <?= _e('tickets.index.pagination_next') ?> <?= svg_icon('chevron-right') ?>
-                            </a>
-                        <?php endif; ?>
-                    </nav>
-                <?php endif; ?>
-            </div>
-        </div>
-    <?php endif; ?>
+    <!-- .table-pagination-bar (views/partials/pagination.php) -->
+    <?php
+    if (!isset($pagination) || !$pagination instanceof \App\DTOs\PaginationDto) {
+        $pagination = \App\DTOs\PaginationDto::create(
+            requestedPage:  $currentPage,
+            perPage:        $perPage,
+            totalItems:     $totalFilteredCount,
+            basePath:       '/tickets',
+            queryParams:    $currentParams,
+            defaultPerPage: 50,
+        );
+    }
+    $paginationItemCount = count($tickets);
+    require dirname(__DIR__) . '/partials/pagination.php';
+    ?>
 </section>

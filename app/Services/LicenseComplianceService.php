@@ -268,9 +268,14 @@ class LicenseComplianceService
     /**
      * @return list<SoftwareLicense>
      */
-    public function getAllLicenses(?string $search = null): array
+    public function getAllLicenses(?string $search = null, ?int $limit = null, int $offset = 0): array
     {
-        return $this->licenseRepository->findAll($search);
+        return $this->licenseRepository->findAll($search, $limit, $offset);
+    }
+
+    public function countLicenses(?string $search = null): int
+    {
+        return $this->licenseRepository->countAll($search);
     }
 
     /**

@@ -277,9 +277,19 @@ class ContractService
     /**
      * @return list<Contract>
      */
-    public function getAllContracts(?ContractStatus $status = null, ?ContractType $type = null, ?string $search = null): array
+    public function getAllContracts(
+        ?ContractStatus $status = null,
+        ?ContractType $type = null,
+        ?string $search = null,
+        ?int $limit = null,
+        int $offset = 0,
+    ): array {
+        return $this->contractRepository->findAll($status, $type, $search, $limit, $offset);
+    }
+
+    public function countContracts(?ContractStatus $status = null, ?ContractType $type = null, ?string $search = null): int
     {
-        return $this->contractRepository->findAll($status, $type, $search);
+        return $this->contractRepository->countAll($status, $type, $search);
     }
 
     /**

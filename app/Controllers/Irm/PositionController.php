@@ -12,6 +12,7 @@ use App\Core\View;
 use App\DTOs\AssignUserPositionDto;
 use App\DTOs\AuditLogFilterDto;
 use App\DTOs\CreateOrgPositionDto;
+use App\DTOs\PaginationDto;
 use App\DTOs\UpdateOrgPositionDto;
 use App\Enums\SystemModule;
 use App\Exceptions\ValidationException;
@@ -51,13 +52,22 @@ final readonly class PositionController
             return;
         }
 
-        $positions = $this->irmRepository->findAllPositions();
+        $allPositions = $this->irmRepository->findAllPositions();
+        $listUrl = $this->listUrl($isIrmEnabled);
+        $paged = PaginationDto::paginateArray(
+            allItems:    $allPositions,
+            request:     $request,
+            basePath:    $listUrl,
+            queryParams: [],
+        );
 
         View::render('irm/positions_index', [
-            'positions'        => $positions,
+            'positions'        => $paged['items'],
+            'allPositions'     => $allPositions,
+            'pagination'       => $paged['pagination'],
             'isIrmEnabled'     => $isIrmEnabled,
             'basePositionPath' => $this->basePositionPath($isIrmEnabled),
-            'listUrl'          => $this->listUrl($isIrmEnabled),
+            'listUrl'          => $listUrl,
             'pageTitle'        => Translator::trans('irm.page_titles.positions_index'),
         ]);
     }

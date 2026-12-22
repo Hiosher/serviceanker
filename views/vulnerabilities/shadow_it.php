@@ -13,12 +13,15 @@ $isCmdbEnabled = $isCmdbEnabled ?? true;
 <div class="page-toolbar">
     <div class="page-toolbar-left action-group">
         <a href="/vulnerabilities" class="btn btn-outline btn-sm"><?= svg_icon('arrow-left') ?> <?= _e('vulnerabilities.common.back_cockpit') ?></a>
-        <span class="badge badge-warning"><?= _e('vulnerabilities.shadow_it.count_badge', ['count' => count($unmatchedHosts)]) ?></span>
+        <span class="badge badge-warning"><?= _e('vulnerabilities.shadow_it.count_badge', ['count' => isset($pagination) && $pagination instanceof \App\DTOs\PaginationDto ? $pagination->totalItems : count($unmatchedHosts)]) ?></span>
     </div>
 </div>
 
 <div class="card filter-card mb-lg">
     <form method="get" action="/vulnerabilities/shadow-it" class="filter-bar">
+        <?php if (isset($pagination) && $pagination instanceof \App\DTOs\PaginationDto && $pagination->perPage !== $pagination->defaultPerPage): ?>
+            <input type="hidden" name="per_page" value="<?= (int) $pagination->perPage ?>">
+        <?php endif; ?>
         <div class="form-group filter-field">
             <label for="sh-status"><?= _e('vulnerabilities.col.status') ?></label>
             <select id="sh-status" name="status" class="form-control form-control-sm" data-submit-on-change="true">
@@ -26,7 +29,7 @@ $isCmdbEnabled = $isCmdbEnabled ?? true;
                 <option value="linked" <?= $selectedStatus === 'linked' ? 'selected' : '' ?>><?= _e('enums.unmatched_host_status.label.linked') ?></option>
                 <option value="ci_created" <?= $selectedStatus === 'ci_created' ? 'selected' : '' ?>><?= _e('enums.unmatched_host_status.label.ci_created') ?></option>
                 <option value="ignored" <?= $selectedStatus === 'ignored' ? 'selected' : '' ?>><?= _e('enums.unmatched_host_status.label.ignored') ?></option>
-                <option value=""><?= _e('vulnerabilities.filter.all') ?></option>
+                <option value="all" <?= ($selectedStatus === '' || $selectedStatus === 'all') ? 'selected' : '' ?>><?= _e('vulnerabilities.filter.all') ?></option>
             </select>
         </div>
         <div class="filter-actions">
@@ -102,4 +105,5 @@ $isCmdbEnabled = $isCmdbEnabled ?? true;
             </tbody>
         </table>
     </div>
+    <?php $paginationItemCount = count($unmatchedHosts); require dirname(__DIR__) . '/partials/pagination.php'; ?>
 </div>

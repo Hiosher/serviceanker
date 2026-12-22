@@ -8,6 +8,7 @@ use App\Core\Response;
 use App\Core\Session;
 use App\Core\Translator;
 use App\Core\View;
+use App\DTOs\PaginationDto;
 use App\Enums\IrmQueueStatus;
 use App\Repositories\IrmRepository;
 use App\Services\IrmProvisioningService;
@@ -23,12 +24,22 @@ final readonly class ProvisioningQueueController
     public function index(Request $request): void
     {
         $statusRaw = $request->input('status');
-        $status = $statusRaw !== null && $statusRaw !== '' ? IrmQueueStatus::tryFrom((string) $statusRaw) : null;
+        $statusStr = is_scalar($statusRaw) ? trim((string) $statusRaw) : '';
+        $status = $statusStr !== '' ? IrmQueueStatus::tryFrom($statusStr) : null;
 
-        $items = $this->irmRepository->findAllQueueItems($status, 100);
+        $totalItems = $this->irmRepository->countQueueItems($status);
+        $pagination = PaginationDto::fromRequest(
+            request:     $request,
+            totalItems:  $totalItems,
+            basePath:    '/irm/queue',
+            queryParams: ['status' => $statusStr],
+        );
+        $items = $this->irmRepository->findAllQueueItems($status, $pagination->limit(), $pagination->offset());
 
         View::render('irm/queue_index', [
             'items'          => $items,
+            'totalItems'     => $totalItems,
+            'pagination'     => $pagination,
             'selectedStatus' => $statusRaw,
             'statuses'       => IrmQueueStatus::cases(),
             'pageTitle'      => Translator::trans('irm.page_titles.queue_index'),

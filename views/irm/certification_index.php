@@ -34,7 +34,7 @@ $preSelectedType = isset($_GET['type']) ? (string) $_GET['type'] : 'soll_soll';
 ?>
 <div class="page-toolbar">
     <div class="page-toolbar-left">
-        <span class="badge badge-neutral"><?= _e('irm.certification_index.count_badge', ['count' => count($campaigns)]) ?></span>
+        <span class="badge badge-neutral"><?= _e('irm.certification_index.count_badge', ['count' => isset($pagination) && $pagination instanceof \App\DTOs\PaginationDto ? $pagination->totalItems : count($campaigns)]) ?></span>
     </div>
     <div class="page-toolbar-right action-group">
         <?php if ($canViewActualImports): ?>
@@ -207,4 +207,5 @@ $preSelectedType = isset($_GET['type']) ? (string) $_GET['type'] : 'soll_soll';
             </tbody>
         </table>
     </div>
+    <?php $paginationItemCount = count($campaigns); require dirname(__DIR__) . '/partials/pagination.php'; ?>
 </div>

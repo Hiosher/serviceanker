@@ -9,6 +9,7 @@ use App\Core\Session;
 use App\Core\Translator;
 use App\Core\View;
 use App\DTOs\CreateKbArticleDto;
+use App\DTOs\PaginationDto;
 use App\DTOs\UpdateKbArticleDto;
 use App\Exceptions\NotFoundException;
 use App\Exceptions\ValidationException;
@@ -30,22 +31,48 @@ final readonly class KnowledgeBaseController
             && !Session::hasPermission('system.settings');
 
         if ($search !== '') {
+            $totalArticles = $this->kbService->countSearchArticles(
+                query:      $search,
+                category:   $category !== '' ? $category : null,
+                onlyPublic: $onlyPublic,
+            );
+            $pagination = PaginationDto::fromRequest(
+                request:     $request,
+                totalItems:  $totalArticles,
+                basePath:    '/kb',
+                queryParams: ['q' => $search, 'category' => $category],
+            );
             $articles = $this->kbService->searchArticles(
                 query:      $search,
                 category:   $category !== '' ? $category : null,
                 onlyPublic: $onlyPublic,
-                limit:      50,
+                limit:      $pagination->limit(),
+                offset:     $pagination->offset(),
             );
         } else {
-            $articles = $this->kbService->getAllArticles($category !== '' ? $category : null, $onlyPublic);
+            $totalArticles = $this->kbService->countArticles($category !== '' ? $category : null, $onlyPublic);
+            $pagination = PaginationDto::fromRequest(
+                request:     $request,
+                totalItems:  $totalArticles,
+                basePath:    '/kb',
+                queryParams: ['category' => $category],
+            );
+            $articles = $this->kbService->getAllArticles(
+                $category !== '' ? $category : null,
+                $onlyPublic,
+                $pagination->limit(),
+                $pagination->offset(),
+            );
         }
 
         View::render('kb/index', [
             'pageTitle'        => Translator::trans('kb.page_title'),
-            'articles'        => $articles,
-            'selectedCategory'=> $category,
-            'search'          => $search,
-            'canManageKb'     => !Session::isReadOnlyRevisor() && (Session::hasPermission('kb.manage') || Session::hasPermission('ticket.work')),
+            'articles'         => $articles,
+            'totalArticles'    => $totalArticles,
+            'pagination'       => $pagination,
+            'selectedCategory' => $category,
+            'search'           => $search,
+            'canManageKb'      => !Session::isReadOnlyRevisor() && (Session::hasPermission('kb.manage') || Session::hasPermission('ticket.work')),
         ]);
     }
 

@@ -11,7 +11,7 @@ $selectedStatus = $selectedStatus ?? 'open';
 ?>
 <div class="page-toolbar">
     <div class="page-toolbar-left">
-        <span class="badge badge-neutral"><?= _e('cmdb.drifts.count_badge', ['count' => count($drifts)]) ?></span>
+        <span class="badge badge-neutral"><?= _e('cmdb.drifts.count_badge', ['count' => isset($pagination) && $pagination instanceof \App\DTOs\PaginationDto ? $pagination->totalItems : count($drifts)]) ?></span>
     </div>
     <div class="page-toolbar-right action-group">
         <?php if (\App\Core\Session::hasPermission('cmdb.view') || \App\Core\Session::hasPermission('cmdb.manage')): ?>
@@ -28,6 +28,9 @@ $selectedStatus = $selectedStatus ?? 'open';
 
 <div class="card filter-card mb-lg">
     <form method="get" action="/cmdb/drifts" class="filter-bar">
+        <?php if (isset($pagination) && $pagination instanceof \App\DTOs\PaginationDto && $pagination->perPage !== $pagination->defaultPerPage): ?>
+            <input type="hidden" name="per_page" value="<?= (int) $pagination->perPage ?>">
+        <?php endif; ?>
         <div class="form-group filter-field-search">
             <label for="filter-ci"><?= _e('cmdb.drifts.filter_ci_label') ?></label>
             <select id="filter-ci" name="ci_id" class="form-control form-control-sm" data-submit-on-change="true">
@@ -153,4 +156,5 @@ $selectedStatus = $selectedStatus ?? 'open';
             </tbody>
         </table>
     </div>
+    <?php $paginationItemCount = count($drifts); require dirname(__DIR__) . '/partials/pagination.php'; ?>
 </div>

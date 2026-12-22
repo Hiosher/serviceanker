@@ -14,7 +14,7 @@ $canManage = \App\Core\Session::hasPermission('irm.positions.manage')
 ?>
 <div class="page-toolbar">
     <div class="page-toolbar-left">
-        <span class="badge badge-neutral"><?= _e('irm.positions_index.count_badge', ['count' => count($positions)]) ?></span>
+        <span class="badge badge-neutral"><?= _e('irm.positions_index.count_badge', ['count' => isset($pagination) && $pagination instanceof \App\DTOs\PaginationDto ? $pagination->totalItems : count($positions)]) ?></span>
     </div>
     <?php if ($isIrmEnabled): ?>
         <div class="page-toolbar-right action-group">
@@ -46,7 +46,7 @@ $canManage = \App\Core\Session::hasPermission('irm.positions.manage')
                 <label for="supervisor_position_id"><?= _e('irm.positions_index.field_supervisor') ?></label>
                 <select id="supervisor_position_id" name="supervisor_position_id" class="form-control" data-searchable="true">
                     <option value=""><?= _e('irm.positions_index.supervisor_none') ?></option>
-                    <?php foreach ($positions as $p): ?>
+                    <?php foreach (($allPositions ?? $positions) as $p): ?>
                         <option value="<?= (int) $p->id ?>"><?= e($p->name) ?> (<?= e($p->code) ?>)</option>
                     <?php endforeach; ?>
                 </select>
@@ -117,4 +117,5 @@ $canManage = \App\Core\Session::hasPermission('irm.positions.manage')
             </tbody>
         </table>
     </div>
+    <?php $paginationItemCount = count($positions); require dirname(__DIR__) . '/partials/pagination.php'; ?>
 </div>

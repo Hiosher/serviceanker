@@ -443,6 +443,7 @@ Under **Administration → Users** (`/admin/users`), you manage local user accou
 
 * **Create Users:** Required fields are username, email address, first and last name, and primary role. You can assign an initial password directly or send an email invitation.
 * **Reset Failed Login Counter & Unlock Accounts:** Whenever failed login or MFA attempts are recorded for an account (`failed_login_attempts > 0`) or the account is temporarily locked (`locked_until`), you can reset the counter to `0` and immediately lift an active temporary lock from both the user list (`/admin/users`) and the edit view (`/admin/users/{id}/edit`) via **"Reset Failed Attempts"** (`POST /admin/users/{id}/reset-failed-logins`, permission `can:user.manage`). This action is atomically logged in the Audit Log (`action: 'failed_logins_reset'`).
+* **Scalable Pagination in Administrative Tables:** Growing directory and log views such as User Management (`/admin/users`), Mail Monitor (`/admin/mail`), CSAT Feedback (`/admin/csat`), Audit Trail (`/audit`, `/revisor`), and Data Import History (`/data/history`) use a unified server-side pagination bar with range indicator, selectable page size (`25 / 50 / 100`, or `50 / 100 / 250 / 500` in the Audit Log), and direct page navigation while preserving all active filters.
 * **Deactivate Accounts:** Deactivated users can no longer sign in and receive no notifications. Existing ticket assignments are preserved for audit traceability.
 
 ### 3.2 The 7 Standard ITIL Roles & Custom Roles

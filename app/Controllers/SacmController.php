@@ -11,6 +11,7 @@ use App\Core\Translator;
 use App\Core\View;
 use App\DTOs\CreateCiBaselineDto;
 use App\DTOs\CreateCiChangeAttributeDto;
+use App\DTOs\PaginationDto;
 use App\DTOs\ResolveCiDriftDto;
 use App\Enums\CiBaselineStatus;
 use App\Enums\CiDriftStatus;
@@ -77,12 +78,19 @@ final readonly class SacmController
     public function baselines(Request $request): void
     {
         $statusRaw = trim((string) $request->input('status', ''));
-        $baselines = $this->baselineService->getAllBaselines($statusRaw !== '' ? $statusRaw : null);
+        $allBaselines = $this->baselineService->getAllBaselines($statusRaw !== '' ? $statusRaw : null);
+        $pagedBaselines = PaginationDto::paginateArray(
+            allItems:    $allBaselines,
+            request:     $request,
+            basePath:    '/cmdb/baselines',
+            queryParams: ['status' => $statusRaw],
+        );
         $services = $this->cmdbRepository->findAll();
 
         View::render('cmdb/baselines', [
             'pageTitle'      => Translator::trans('cmdb.page_titles.baselines'),
-            'baselines'      => $baselines,
+            'baselines'      => $pagedBaselines['items'],
+            'pagination'     => $pagedBaselines['pagination'],
             'selectedStatus' => $statusRaw,
             'services'       => $services,
             'openDriftsCount'=> $this->driftService->getOpenDriftCount(),
@@ -197,12 +205,22 @@ final readonly class SacmController
         $statusRaw = trim((string) $request->input('status', 'open'));
         $selectedStatus = in_array($statusRaw, ['open', 'resolved', 'all'], true) ? $statusRaw : 'open';
 
-        $drifts = $this->driftService->getDrifts($ciId, $selectedStatus);
+        $allDrifts = $this->driftService->getDrifts($ciId, $selectedStatus);
+        $pagedDrifts = PaginationDto::paginateArray(
+            allItems:    $allDrifts,
+            request:     $request,
+            basePath:    '/cmdb/drifts',
+            queryParams: [
+                'ci_id'  => $ciId !== null ? (string) $ciId : '',
+                'status' => $selectedStatus !== 'open' ? $selectedStatus : '',
+            ],
+        );
         $allCis = $this->cmdbRepository->findAll();
 
         View::render('cmdb/drifts', [
             'pageTitle'      => Translator::trans('cmdb.page_titles.drifts'),
-            'drifts'         => $drifts,
+            'drifts'         => $pagedDrifts['items'],
+            'pagination'     => $pagedDrifts['pagination'],
             'selectedCiId'   => $ciId,
             'selectedStatus' => $selectedStatus,
             'allCis'         => $allCis,

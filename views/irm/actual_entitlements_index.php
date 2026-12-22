@@ -20,12 +20,13 @@ $canViewCertifications = \App\Core\Session::hasPermission('irm.certification.rev
     || is_revisor();
 $canViewEntitlements = \App\Core\Session::hasPermission('irm.ci.manage_entitlements')
     || \App\Core\Session::hasPermission('irm.audit.view');
+$snapshotTotalCount = isset($pagination) && $pagination instanceof \App\DTOs\PaginationDto ? $pagination->totalItems : count($snapshots);
 ?>
 <div class="page-toolbar">
     <div class="page-toolbar-left">
         <nav class="data-tabs-nav mb-0" aria-label="<?= _e('irm.actual_index.tabs_aria') ?>">
             <a href="/irm/actual-entitlements" class="data-tab-link active">
-                <?= svg_icon('database') ?> <?= _e('irm.actual_index.tab_snapshots', ['count' => count($snapshots)]) ?>
+                <?= svg_icon('database') ?> <?= _e('irm.actual_index.tab_snapshots', ['count' => $snapshotTotalCount]) ?>
             </a>
             <a href="/irm/actual-entitlements/templates" class="data-tab-link">
                 <?= svg_icon('file-text') ?> <?= _e('irm.actual_index.tab_templates', ['count' => count($templates)]) ?>
@@ -104,9 +105,12 @@ $canViewEntitlements = \App\Core\Session::hasPermission('irm.ci.manage_entitleme
 
 <div class="card">
     <div class="card-header flex-between">
-        <h2><?= _e('irm.actual_index.list_heading', ['count' => count($snapshots)]) ?></h2>
+        <h2><?= _e('irm.actual_index.list_heading', ['count' => $snapshotTotalCount]) ?></h2>
         <?php if (!empty($cis)): ?>
             <form method="GET" action="/irm/actual-entitlements" class="irm-filter-inline">
+                <?php if (isset($pagination) && $pagination instanceof \App\DTOs\PaginationDto && $pagination->perPage !== $pagination->defaultPerPage): ?>
+                    <input type="hidden" name="per_page" value="<?= (int) $pagination->perPage ?>">
+                <?php endif; ?>
                 <select name="ci_id" class="form-control irm-select-compact" data-submit-on-change="true">
                     <option value=""><?= _e('irm.actual_index.filter_all_cis') ?></option>
                     <?php foreach ($cis as $ci): ?>
@@ -199,4 +203,5 @@ $canViewEntitlements = \App\Core\Session::hasPermission('irm.ci.manage_entitleme
             </tbody>
         </table>
     </div>
+    <?php $paginationItemCount = count($snapshots); require dirname(__DIR__) . '/partials/pagination.php'; ?>
 </div>

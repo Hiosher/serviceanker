@@ -10,6 +10,7 @@ use App\Core\Translator;
 use App\Core\View;
 use App\DTOs\Csat\CsatConfigurationDto;
 use App\DTOs\Csat\CsatReportFilterDto;
+use App\DTOs\PaginationDto;
 use App\Enums\UserRole;
 use App\Exceptions\ValidationException;
 use App\Repositories\ServiceCatalogRepository;
@@ -72,13 +73,23 @@ final readonly class CsatController
 
         $metrics = $this->csatService->getMetrics($filter, $userId, $userRole);
 
-        $page = max(1, (int) $request->input('page', 1));
-        $limit = 25;
-        $offset = ($page - 1) * $limit;
-
-        $feedbacks = $this->csatService->getFeedbacks($filter, $limit, $offset, $userId, $userRole);
         $totalFeedbacks = $this->csatService->getFeedbackCount($filter, $userId, $userRole);
-        $totalPages = max(1, (int) ceil($totalFeedbacks / $limit));
+        $pagination = PaginationDto::fromRequest(
+            request:     $request,
+            totalItems:  $totalFeedbacks,
+            basePath:    '/admin/csat',
+            queryParams: [
+                'date_from'         => $dateFromStr,
+                'date_to'           => $dateToStr,
+                'service_center_id' => $scId,
+                'agent_id'          => $agentId,
+                'catalog_item_id'   => $catItemId,
+                'rating'            => $rating,
+            ],
+        );
+        $feedbacks = $this->csatService->getFeedbacks($filter, $pagination->limit(), $pagination->offset(), $userId, $userRole);
+        $page = $pagination->page;
+        $totalPages = $pagination->totalPages();
 
         // Auswahllisten für Filter aufbereiten (Mandantentrennung für SC-Teamleads, F-095)
         $hasGlobalCenterView = ($roleSlug === 'admin')
@@ -106,6 +117,7 @@ final readonly class CsatController
             'totalFeedbacks'    => $totalFeedbacks,
             'currentPage'       => $page,
             'totalPages'        => $totalPages,
+            'pagination'        => $pagination,
             'filter'            => $filter,
             'dateFromStr'       => $dateFromStr,
             'dateToStr'         => $dateToStr,

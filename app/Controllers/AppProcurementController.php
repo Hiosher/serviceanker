@@ -9,6 +9,7 @@ use App\Core\Response;
 use App\Core\Session;
 use App\Core\Translator;
 use App\Core\View;
+use App\DTOs\PaginationDto;
 use App\DTOs\Procurement\AddProcurementCommentDto;
 use App\DTOs\Procurement\AnswerClarificationDto;
 use App\DTOs\Procurement\CreateProcurementRequestDto;
@@ -161,7 +162,7 @@ final readonly class AppProcurementController
             ? $accessCtx
             : null;
 
-        $requests = $this->procurementService->getAllRequests(
+        $allRequests = $this->procurementService->getAllRequests(
             $statusFilter,
             $search !== '' ? $search : null,
             $requesterFilter,
@@ -170,9 +171,21 @@ final readonly class AppProcurementController
             $confidentialScope
         );
 
+        $paged = PaginationDto::paginateArray(
+            allItems:    $allRequests,
+            request:     $request,
+            basePath:    '/app-procurement',
+            queryParams: [
+                'tab'    => $tab !== '' && $tab !== 'all' ? $tab : '',
+                'status' => $statusRaw,
+                'q'      => $search,
+            ],
+        );
+
         View::render('procurement/index', [
             'pageTitle'        => Translator::trans('procurement.titles.index'),
-            'requests'         => $requests,
+            'requests'         => $paged['items'],
+            'pagination'       => $paged['pagination'],
             'selectedStatus'   => $statusRaw,
             'searchQuery'      => $search,
             'activeTab'        => $tab,

@@ -509,7 +509,7 @@ final class ContractAndLicenseManagementTest
                 }
                 return null;
             }
-            public function findAll(?ContractStatus $status = null, ?ContractType $type = null, ?string $search = null): array
+            public function findAll(?ContractStatus $status = null, ?ContractType $type = null, ?string $search = null, ?int $limit = null, int $offset = 0): array
             {
                 return array_values($this->cRef);
             }
@@ -609,7 +609,7 @@ final class ContractAndLicenseManagementTest
                     assignedCount: $count,
                 );
             }
-            public function findAll(?string $search = null): array
+            public function findAll(?string $search = null, ?int $limit = null, int $offset = 0): array
             {
                 $res = [];
                 foreach (array_keys($this->licRef) as $id) {

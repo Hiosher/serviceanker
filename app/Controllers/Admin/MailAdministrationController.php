@@ -12,6 +12,7 @@ use App\Core\Session;
 use App\Core\Translator;
 use App\Core\View;
 use App\DTOs\LocaleManifestDto;
+use App\DTOs\PaginationDto;
 use App\DTOs\SaveEmailNotificationTemplateDto;
 use App\DTOs\SaveGlobalMailSettingsDto;
 use App\DTOs\SaveMailCenterProfileDto;
@@ -147,24 +148,13 @@ final readonly class MailAdministrationController
             $profilesByCenterId[$cp->serviceCenterId] = $cp;
         }
 
-        $offset = ($page - 1) * 25;
         $queueItems = [];
         $ingestLogs = [];
         $totalItems = 0;
+        $pagination = null;
 
         if ($canViewMonitor) {
             if ($queueSubtab === 'ingest') {
-                $ingestLogs = $this->mailMonitorService->getIngestLogs(
-                    actionTaken:                $actionTaken !== '' ? $actionTaken : null,
-                    serviceCenterId:            $serviceCenterId,
-                    search:                     $search,
-                    limit:                      25,
-                    offset:                     $offset,
-                    allowedServiceCenterIds:    $allowedServiceCenterIds,
-                    restrictConfidential:       $restrictConfidential,
-                    memberServiceCenterIds:     $memberCenterIds,
-                    includeUnscopedSystemMails: $includeUnscopedSystemMails,
-                );
                 $totalItems = $this->mailMonitorService->countIngestLogs(
                     actionTaken:                $actionTaken !== '' ? $actionTaken : null,
                     serviceCenterId:            $serviceCenterId,
@@ -174,18 +164,31 @@ final readonly class MailAdministrationController
                     memberServiceCenterIds:     $memberCenterIds,
                     includeUnscopedSystemMails: $includeUnscopedSystemMails,
                 );
-            } else {
-                $queueItems = $this->mailMonitorService->getQueueItems(
-                    status:                     $statusEnum,
+                $pagination = PaginationDto::fromRequest(
+                    request:     $request,
+                    totalItems:  $totalItems,
+                    basePath:    '/admin/mail',
+                    queryParams: [
+                        'tab'               => 'queue',
+                        'subtab'            => $queueSubtab,
+                        'service_center_id' => $serviceCenterId,
+                        'status'            => $rawStatus,
+                        'action'            => $actionTaken,
+                        'search'            => $search,
+                    ],
+                );
+                $ingestLogs = $this->mailMonitorService->getIngestLogs(
+                    actionTaken:                $actionTaken !== '' ? $actionTaken : null,
                     serviceCenterId:            $serviceCenterId,
                     search:                     $search,
-                    limit:                      25,
-                    offset:                     $offset,
+                    limit:                      $pagination->limit(),
+                    offset:                     $pagination->offset(),
                     allowedServiceCenterIds:    $allowedServiceCenterIds,
                     restrictConfidential:       $restrictConfidential,
                     memberServiceCenterIds:     $memberCenterIds,
                     includeUnscopedSystemMails: $includeUnscopedSystemMails,
                 );
+            } else {
                 $totalItems = $this->mailMonitorService->countQueueItems(
                     status:                     $statusEnum,
                     serviceCenterId:            $serviceCenterId,
@@ -195,10 +198,35 @@ final readonly class MailAdministrationController
                     memberServiceCenterIds:     $memberCenterIds,
                     includeUnscopedSystemMails: $includeUnscopedSystemMails,
                 );
+                $pagination = PaginationDto::fromRequest(
+                    request:     $request,
+                    totalItems:  $totalItems,
+                    basePath:    '/admin/mail',
+                    queryParams: [
+                        'tab'               => 'queue',
+                        'subtab'            => $queueSubtab,
+                        'service_center_id' => $serviceCenterId,
+                        'status'            => $rawStatus,
+                        'action'            => $actionTaken,
+                        'search'            => $search,
+                    ],
+                );
+                $queueItems = $this->mailMonitorService->getQueueItems(
+                    status:                     $statusEnum,
+                    serviceCenterId:            $serviceCenterId,
+                    search:                     $search,
+                    limit:                      $pagination->limit(),
+                    offset:                     $pagination->offset(),
+                    allowedServiceCenterIds:    $allowedServiceCenterIds,
+                    restrictConfidential:       $restrictConfidential,
+                    memberServiceCenterIds:     $memberCenterIds,
+                    includeUnscopedSystemMails: $includeUnscopedSystemMails,
+                );
             }
         }
 
-        $totalPages = max(1, (int) ceil($totalItems / 25));
+        $page = $pagination?->page ?? 1;
+        $totalPages = $pagination?->totalPages() ?? 1;
 
         $templateScopeRaw      = (string) $request->input('tpl_sc', '');
         $templateScopeCenterId = ($templateScopeRaw !== '' && ctype_digit($templateScopeRaw) && (int) $templateScopeRaw > 0)
@@ -248,6 +276,7 @@ final readonly class MailAdministrationController
             'page'                     => $page,
             'totalPages'               => $totalPages,
             'totalItems'               => $totalItems,
+            'pagination'               => $pagination,
             'userRole'                 => $userRole,
             'canManageMail'            => $canManageMail,
             'canManageAccounts'        => $canManageAccounts,

@@ -513,9 +513,23 @@ final readonly class CmdbService
     /**
      * @return list<ConfigurationItem>
      */
-    public function getAllCis(?CiType $type = null, ?CiStatus $status = null, ?string $search = null): array
-    {
+    public function getAllCis(
+        ?CiType $type = null,
+        ?CiStatus $status = null,
+        ?string $search = null,
+        ?int $limit = null,
+        int $offset = 0,
+    ): array {
+        if ($limit !== null) {
+            return $this->cmdbRepository->findPaged($type, $status, $search, $limit, $offset);
+        }
+
         return $this->cmdbRepository->findAll($type, $status, $search);
+    }
+
+    public function countCis(?CiType $type = null, ?CiStatus $status = null, ?string $search = null): int
+    {
+        return $this->cmdbRepository->countAll($type, $status, $search);
     }
 
     /**

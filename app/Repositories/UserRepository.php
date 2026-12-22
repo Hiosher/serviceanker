@@ -153,7 +153,9 @@ class UserRepository
         ?bool $isActive = null,
         ?int $roleId = null,
         ?string $authSource = null,
-        ?string $search = null
+        ?string $search = null,
+        ?int $limit = null,
+        int $offset = 0,
     ): array {
         $sql = "
             SELECT
@@ -167,7 +169,56 @@ class UserRepository
             WHERE 1=1
         ";
         $params = [];
+        $this->appendUserFilters($sql, $params, $isActive, $roleId, $authSource, $search);
 
+        $sql .= " ORDER BY u.`id` ASC";
+        if ($limit !== null) {
+            $safeLimit = max(1, min(500, $limit));
+            $safeOffset = max(0, $offset);
+            $sql .= " LIMIT {$safeLimit} OFFSET {$safeOffset}";
+        }
+
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->execute($params);
+
+        $users = [];
+        while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
+            $users[] = $this->hydrate($row);
+        }
+
+        return $users;
+    }
+
+    /**
+     * Zählt Benutzer mit identischen Filterbedingungen für serverseitige Paginierung (F-101).
+     */
+    public function countByFilters(
+        ?bool $isActive = null,
+        ?int $roleId = null,
+        ?string $authSource = null,
+        ?string $search = null,
+    ): int {
+        $sql = "SELECT COUNT(*) FROM `users` u WHERE 1=1";
+        $params = [];
+        $this->appendUserFilters($sql, $params, $isActive, $roleId, $authSource, $search);
+
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->execute($params);
+
+        return (int) $stmt->fetchColumn();
+    }
+
+    /**
+     * @param array<string, mixed> $params
+     */
+    private function appendUserFilters(
+        string &$sql,
+        array &$params,
+        ?bool $isActive,
+        ?int $roleId,
+        ?string $authSource,
+        ?string $search,
+    ): void {
         if ($isActive !== null) {
             $sql .= " AND u.`is_active` = :is_active";
             $params[':is_active'] = $isActive ? 1 : 0;
@@ -184,26 +235,15 @@ class UserRepository
         }
 
         if ($search !== null && trim($search) !== '') {
-            $sql .= " AND (u.`username` LIKE :q1 OR u.`email` LIKE :q2 OR u.`first_name` LIKE :q3 OR u.`last_name` LIKE :q4 OR u.`department` LIKE :q5)";
-            $term = '%' . trim($search) . '%';
+            $escaped = str_replace(['!', '%', '_'], ['!!', '!%', '!_'], trim($search));
+            $term = '%' . $escaped . '%';
+            $sql .= " AND (u.`username` LIKE :q1 ESCAPE '!' OR u.`email` LIKE :q2 ESCAPE '!' OR u.`first_name` LIKE :q3 ESCAPE '!' OR u.`last_name` LIKE :q4 ESCAPE '!' OR u.`department` LIKE :q5 ESCAPE '!')";
             $params[':q1'] = $term;
             $params[':q2'] = $term;
             $params[':q3'] = $term;
             $params[':q4'] = $term;
             $params[':q5'] = $term;
         }
-
-        $sql .= " ORDER BY u.`id` ASC";
-
-        $stmt = $this->pdo->prepare($sql);
-        $stmt->execute($params);
-
-        $users = [];
-        while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
-            $users[] = $this->hydrate($row);
-        }
-
-        return $users;
     }
 
     /**

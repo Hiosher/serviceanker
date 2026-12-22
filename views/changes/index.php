@@ -26,7 +26,7 @@ $canManageChange = \App\Core\Session::hasPermission('change.manage')
 ?>
 <div class="page-toolbar">
     <div class="page-toolbar-left">
-        <span class="badge badge-neutral"><?= _e('changes.index.count_badge', ['count' => count($changes)]) ?></span>
+        <span class="badge badge-neutral"><?= _e('changes.index.count_badge', ['count' => isset($pagination) && $pagination instanceof \App\DTOs\PaginationDto ? $pagination->totalItems : count($changes)]) ?></span>
     </div>
     <div class="page-toolbar-right action-group">
         <a href="/changes/calendar" class="btn btn-outline btn-sm">
@@ -122,6 +122,9 @@ $canManageChange = \App\Core\Session::hasPermission('change.manage')
 <!-- Einheitliche Such- & Filterleiste -->
 <div class="card filter-card mb-lg">
     <form method="get" action="/changes" class="filter-bar">
+        <?php if (isset($pagination) && $pagination instanceof \App\DTOs\PaginationDto && $pagination->perPage !== $pagination->defaultPerPage): ?>
+            <input type="hidden" name="per_page" value="<?= (int) $pagination->perPage ?>">
+        <?php endif; ?>
         <div class="form-group filter-field-search">
             <label for="f_q"><?= _e('changes.index.filter_search_label') ?></label>
             <input type="text" id="f_q" name="q" class="form-control form-control-sm"
@@ -262,4 +265,5 @@ $canManageChange = \App\Core\Session::hasPermission('change.manage')
             </div>
         <?php endif; ?>
     </div>
+    <?php $paginationItemCount = count($changes); require dirname(__DIR__) . '/partials/pagination.php'; ?>
 </div>

@@ -165,20 +165,5 @@ declare(strict_types=1);
         </table>
     </div>
 
-    <!-- Pagination -->
-    <?php if ($totalPages > 1): ?>
-        <div style="padding:0.75rem 1rem;border-top:1px solid var(--border-color);display:flex;justify-content:space-between;align-items:center;">
-            <div class="text-muted" style="font-size:0.8rem;">
-                <?= _e('problems.major_incidents.index.pagination_summary', ['current' => $currentPage, 'total' => $totalPages, 'count' => $totalCount]) ?>
-            </div>
-            <div style="display:flex;gap:0.25rem;">
-                <?php if ($currentPage > 1): ?>
-                    <a href="/major-incidents?status=<?= e($statusFilter) ?>&page=<?= e($currentPage - 1) ?>" class="btn btn-outline btn-xs">&larr; <?= _e('problems.common.pagination_prev') ?></a>
-                <?php endif; ?>
-                <?php if ($currentPage < $totalPages): ?>
-                    <a href="/major-incidents?status=<?= e($statusFilter) ?>&page=<?= e($currentPage + 1) ?>" class="btn btn-outline btn-xs"><?= _e('problems.common.pagination_next') ?> &rarr;</a>
-                <?php endif; ?>
-            </div>
-        </div>
-    <?php endif; ?>
+    <?php $paginationItemCount = count($incidents); require dirname(__DIR__) . '/partials/pagination.php'; ?>
 </div>

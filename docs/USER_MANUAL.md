@@ -389,7 +389,7 @@ In der Ticket-Übersicht (`/tickets`) haben Bearbeiter stets die volle Transpare
   * Über das Filter-Symbol direkt in den Tabellen-Spaltenköpfen filterst du mit einem Klick nach **Service-Center** (ab zwei zugewiesenen Centern), **Typ**, **Priorität**, **Status** (inkl. der Sammelgruppen *Alle offenen* und *Frist pausiert*) sowie **Bearbeiter** (*Alle*, *Mir zugewiesen*, *Nicht zugewiesen* oder gezielt nach Kolleginnen/Kollegen).
   * Sobald mindestens ein Filter aktiv ist, zeigt eine kompakte Chip-Leiste unter dem Tabellenkopf alle aktiven Filter (auch für aktuell ausgeblendete Spalten) zum gezielten Einzel-Entfernen sowie **„Alle zurücksetzen“**.
 * **Individualisierbare Tabellenansicht (Spalten ein-/ausblenden & Reihenfolge):**
-  * Über den Button **„Spalten“** rechts im Tabellenkopf blendest du Spalten nach Bedarf ein oder aus (z. B. *Service-Center*, *Frist*, *Melder*, *Bearbeiter*, *Aktion* oder die optional verfügbare Spalte *Erstellt am*; *Nummer* und *Betreff* bleiben als Pflichtspalten immer sichtbar).
+  * Über den Button **„Spalten“** rechts im Tabellenkopf blendest du Spalten nach Bedarf ein oder aus (z. B. *Service-Center*, *Frist*, *Melder*, *Bearbeiter* oder die optional verfügbare Spalte *Erstellt am*; *Nummer* und *Betreff* bleiben als Pflichtspalten immer sichtbar).
   * Die Spaltenreihenfolge lässt sich per **Drag & Drop** oder über die **Hoch-/Runter-Buttons** frei festlegen und per **„Standard“** jederzeit zurücksetzen. Alle Anpassungen werden direkt an deinem Benutzerkonto gespeichert und stehen geräteübergreifend sofort bereit.
 * **Sortierbare Spaltenköpfe (Click-to-Sort):**
   * Spaltenköpfe (*Nummer*, *Priorität*, *Status & Aktivität*, *Frist*, *Erstellt am*, *Aktualisiert*) können direkt per Klick aufsteigend und absteigend sortiert werden.
@@ -655,6 +655,7 @@ Klicke auf **Changes → Change erstellen** (`/tickets/create-change`, `TicketCo
 * **Geplanter Zeitraum:** Start- und Endzeitpunkt.
 * **Rollout-Plan & Fallback-Plan:** Detaillierte Schritt-für-Schritt-Anleitung zur Umsetzung und Rückabwicklung.
 * **Entwurf speichern & später bearbeiten (`/changes/{id}/edit`):** Du kannst einen Change zunächst als Entwurf speichern, alle Angaben nachträglich anpassen und direkt aus der Bearbeitungsansicht einreichen. Auf der Detailseite zeigen ein CAB-Fokus-Banner (bei offener persönlicher Freigabe) sowie ein automatisches Konflikt-Banner (bei Termin- oder Asset-Überschneidungen) sofort die wichtigsten Handlungspunkte; gesendete und empfangene E-Mails lassen sich direkt im Verlauf aufklappen, und ein Abbruch ist über einen bestätigten Dialog abgesichert.
+* **Einheitliche Tabellen-Paginierung in allen wachsenden Übersichten:** Sowohl die Change-Übersicht (`/changes`) als auch weitere wachsende Listen (z. B. Tickets, Problems, Major Incidents, CMDB-Inventar, Baselines/Drifts, Verträge, Lizenzen, Anwendungsbeschaffung, Wissensdatenbank, IRM-Bestände, Datenimport-Historie und Schwachstellenansichten) bieten am Tabellenende eine einheitliche Navigationsleiste mit Trefferbereich (*„Zeige 1–25 von …“*), wählbarer Seitengröße (`25 / 50 / 100`) und direkten Seitenzahlen – alle aktiven Such- und Filterkriterien bleiben beim Blättern erhalten.
 
 ### 5.2 Der 8-Phasen-Lebenszyklus eines Changes
 Ein Change durchläuft strukturierte Phasen ([`App\Enums\ChangePhase`](../app/Enums/ChangePhase.php)):

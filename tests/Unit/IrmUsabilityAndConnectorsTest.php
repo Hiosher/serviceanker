@@ -182,7 +182,7 @@ final class IrmUsabilityAndConnectorsTest
             }
             public function findPositionById(int $id): ?OrgPosition { return $id === $this->pos->id ? $this->pos : null; }
             public function findEntitlementIdsForPosition(int $positionId): array { return [101]; }
-            public function findAllEntitlements(bool $onlyActive = false): array { return $this->ents; }
+            public function findAllEntitlements(bool $onlyActive = false, ?int $limit = null, int $offset = 0): array { return $this->ents; }
             public function syncPositionEntitlements(int $positionId, array $entitlementIds): void { $this->synced = $entitlementIds; }
         };
 

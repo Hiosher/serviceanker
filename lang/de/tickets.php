@@ -115,7 +115,6 @@ return [
         'th_assignee'               => 'Bearbeiter',
         'th_updated'                => 'Aktualisiert',
         'th_updated_sort_title'     => 'Nach Aktualisierung sortieren',
-        'th_action'                 => 'Aktion',
 
         'search_placeholder'            => 'Tickets suchen (Nummer, Betreff…)',
         'search_aria'                   => 'Tickets nach Nummer, Betreff oder Beschreibung durchsuchen',
@@ -177,7 +176,6 @@ return [
         'author_requester'          => 'Melder',
         'author_support'            => 'Support',
         'created_prefix'            => 'Erstellt: {date}',
-        'btn_open'                  => 'Öffnen',
         'view_requester_needs_attention_title' => 'Tickets, bei denen eine Rückmeldung von dir benötigt wird',
         'view_requester_waiting'               => 'In Bearbeitung beim Support',
         'view_requester_waiting_title'         => 'Tickets, die aktuell vom Support oder externen Dienstleistern bearbeitet werden',

@@ -20,7 +20,7 @@ $templatesJson = json_encode($typeTemplatesData, JSON_UNESCAPED_UNICODE | JSON_H
 ?>
 <div class="page-toolbar">
     <div class="page-toolbar-left">
-        <span class="badge badge-neutral"><?= _e('cmdb.index.count_badge', ['count' => count($cis)]) ?></span>
+        <span class="badge badge-neutral"><?= _e('cmdb.index.count_badge', ['count' => isset($pagination) && $pagination instanceof \App\DTOs\PaginationDto ? $pagination->totalItems : count($cis)]) ?></span>
     </div>
     <div class="page-toolbar-right action-group">
         <?php if (\App\Core\Session::hasPermission('cmdb.view') || \App\Core\Session::hasPermission('cmdb.baseline_manage')): ?>
@@ -46,6 +46,9 @@ $templatesJson = json_encode($typeTemplatesData, JSON_UNESCAPED_UNICODE | JSON_H
 
 <div class="card filter-card mb-lg">
     <form method="get" action="/cmdb" class="filter-bar">
+        <?php if (isset($pagination) && $pagination instanceof \App\DTOs\PaginationDto && $pagination->perPage !== $pagination->defaultPerPage): ?>
+            <input type="hidden" name="per_page" value="<?= (int) $pagination->perPage ?>">
+        <?php endif; ?>
         <div class="form-group filter-field-search">
             <label for="filter-q"><?= _e('cmdb.common.label_search') ?></label>
             <input type="text" id="filter-q" name="q" value="<?= e($search) ?>" class="form-control form-control-sm" placeholder="<?= _e('cmdb.index.filter_search_ph') ?>">
@@ -154,6 +157,7 @@ $templatesJson = json_encode($typeTemplatesData, JSON_UNESCAPED_UNICODE | JSON_H
             </tbody>
         </table>
     </div>
+    <?php $paginationItemCount = count($cis); require dirname(__DIR__) . '/partials/pagination.php'; ?>
 </div>
 
 <div id="modal-create-ci" class="app-modal-overlay" data-modal-overlay="true">

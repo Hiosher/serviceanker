@@ -353,7 +353,7 @@ if (!class_exists('Tests\Unit\MockIrmRepositoryImplementation')) {
             return null;
         }
 
-        public function findAllPositions(bool $onlyActive = false): array {
+        public function findAllPositions(bool $onlyActive = false, ?int $limit = null, int $offset = 0): array {
             return array_values($this->state['positions'] ?? []);
         }
 

@@ -12,6 +12,7 @@ use App\Core\View;
 use App\DTOs\Contract\AssignLicenseDto;
 use App\DTOs\Contract\CreateSoftwareLicenseDto;
 use App\DTOs\Contract\UpdateSoftwareLicenseDto;
+use App\DTOs\PaginationDto;
 use App\Enums\LicenseModel;
 use App\Exceptions\NotFoundException;
 use App\Exceptions\ValidationException;
@@ -52,12 +53,26 @@ final readonly class LicenseController
     public function index(Request $request): void
     {
         $search = trim((string) $request->input('q', ''));
-        $licenses = $this->licenseService->getAllLicenses($search !== '' ? $search : null);
+        $totalLicenses = $this->licenseService->countLicenses($search !== '' ? $search : null);
+        $pagination = PaginationDto::fromRequest(
+            request:     $request,
+            totalItems:  $totalLicenses,
+            basePath:    '/licenses',
+            queryParams: ['q' => $search],
+        );
+
+        $licenses = $this->licenseService->getAllLicenses(
+            $search !== '' ? $search : null,
+            $pagination->limit(),
+            $pagination->offset(),
+        );
         $overview = $this->licenseService->getComplianceOverview();
 
         View::render('licenses/index', [
-            'pageTitle'   => Translator::trans('cmdb.page_titles.licenses_index'),
-            'licenses'    => $licenses,
+            'pageTitle'     => Translator::trans('cmdb.page_titles.licenses_index'),
+            'licenses'      => $licenses,
+            'totalLicenses' => $totalLicenses,
+            'pagination'    => $pagination,
             'overview'    => $overview,
             'searchQuery' => $search,
         ]);

@@ -9,6 +9,7 @@ use App\Core\Session;
 use App\Core\Translator;
 use App\Core\View;
 use App\DTOs\CreateIrmEntitlementDto;
+use App\DTOs\PaginationDto;
 use App\DTOs\UpdateIrmEntitlementDto;
 use App\Enums\IrmProvisioningType;
 use App\Enums\IrmRiskLevel;
@@ -33,9 +34,22 @@ final readonly class EntitlementController
         $ciId = $ciIdRaw !== null && $ciIdRaw !== '' ? (int) $ciIdRaw : null;
 
         if ($ciId !== null) {
-            $entitlements = $this->irmRepository->findEntitlementsByCiId($ciId);
+            $totalEntitlements = $this->irmRepository->countEntitlementsByCiId($ciId);
         } else {
-            $entitlements = $this->irmRepository->findAllEntitlements();
+            $totalEntitlements = $this->irmRepository->countAllEntitlements();
+        }
+
+        $pagination = PaginationDto::fromRequest(
+            request:     $request,
+            totalItems:  $totalEntitlements,
+            basePath:    '/irm/entitlements',
+            queryParams: ['ci_id' => $ciId !== null ? (string) $ciId : ''],
+        );
+
+        if ($ciId !== null) {
+            $entitlements = $this->irmRepository->findEntitlementsByCiId($ciId, false, $pagination->limit(), $pagination->offset());
+        } else {
+            $entitlements = $this->irmRepository->findAllEntitlements(false, $pagination->limit(), $pagination->offset());
         }
 
         $cis = $this->cmdbRepository->findAll();
@@ -50,6 +64,8 @@ final readonly class EntitlementController
 
         View::render('irm/entitlements_index', [
             'entitlements'      => $entitlements,
+            'totalEntitlements' => $totalEntitlements,
+            'pagination'        => $pagination,
             'cis'               => $cis,
             'connectors'        => $connectors,
             'canViewConnectors' => $canViewConnectors,

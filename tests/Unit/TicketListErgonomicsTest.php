@@ -61,11 +61,12 @@ final class TicketListErgonomicsTest
         $this->assertFalse($singleCenter->isVisible('created_at'), 'Erstellt am standardmäßig aus');
         $this->assertTrue($singleCenter->isVisible('number'), 'Nummer standardmäßig sichtbar');
         $this->assertTrue($singleCenter->isVisible('subject'), 'Betreff standardmäßig sichtbar');
-        $this->assertTrue($singleCenter->isVisible('actions'), 'Aktion standardmäßig sichtbar');
+        $this->assertFalse($singleCenter->isVisible('actions'), 'Obsolete Spalte actions ist nicht mehr vorhanden');
+        $this->assertFalse(in_array('actions', $singleCenter->order, true), 'Obsolete Spalte actions ist nicht mehr in Spaltenreihenfolge');
 
         $multiCenter = $service->getTablePreferences(7, UserUiPreferenceService::TABLE_TICKETS, ['has_multiple_centers' => true]);
         $this->assertTrue($multiCenter->isVisible('service_center'), 'Service-Center ab 2 Centern standardmäßig an');
-        $this->assertEquals(12, count($multiCenter->order), 'Alle 12 Ticket-Spalten in Reihenfolge enthalten');
+        $this->assertEquals(11, count($multiCenter->order), 'Alle 11 Ticket-Spalten in Reihenfolge enthalten');
     }
 
     private function testUiPreferenceSaveNormalizationAndRequiredColumns(): void
@@ -88,13 +89,13 @@ final class TicketListErgonomicsTest
         $this->assertEquals('created_at', $saved->order[0], 'Benutzerdefinierte Reihenfolge beginnt mit created_at');
         $this->assertEquals('subject', $saved->order[1], 'Pflichtspalte subject darf verschoben werden');
         $this->assertEquals('number', $saved->order[2], 'Pflichtspalte number darf verschoben werden');
-        $this->assertEquals(12, count($saved->order), 'Fehlende gültige Spalten werden automatisch ergänzt');
+        $this->assertEquals(11, count($saved->order), 'Fehlende gültige Spalten werden automatisch ergänzt');
         $this->assertFalse(in_array('unknown_col', $saved->order, true), 'Unbekannte Spalten werden herausgefiltert');
 
         $this->assertTrue($saved->isVisible('number'), 'Pflichtspalte number bleibt erzwungen sichtbar');
         $this->assertTrue($saved->isVisible('subject'), 'Pflichtspalte subject bleibt erzwungen sichtbar');
         $this->assertTrue($saved->isVisible('created_at'), 'Optionale Spalte created_at wurde eingeblendet');
-        $this->assertFalse($saved->isVisible('actions'), 'Abgewählte Spalte actions wurde ausgeblendet');
+        $this->assertFalse($saved->isVisible('due_date'), 'Abgewählte Spalte due_date wurde ausgeblendet');
         $this->assertEquals(['created_at', 'subject', 'number'], $saved->visibleOrderedColumns(), 'visibleOrderedColumns entspricht Anzeigereihenfolge');
 
         $reloaded = $service->getTablePreferences(7, UserUiPreferenceService::TABLE_TICKETS, ['has_multiple_centers' => true]);
@@ -109,10 +110,15 @@ final class TicketListErgonomicsTest
         $repo = $this->createInMemoryUserRepo([
             7 => [
                 'other_feature' => ['flag' => true],
-                'tables'        => ['tickets' => ['order' => ['actions', 'number'], 'visible' => ['number', 'subject']]],
+                'tables'        => ['tickets' => ['order' => ['actions', 'updated_at', 'number'], 'visible' => ['actions', 'number', 'subject']]],
             ],
         ]);
         $service = new UserUiPreferenceService($repo, $this->fixedClock());
+
+        $migrated = $service->getTablePreferences(7, UserUiPreferenceService::TABLE_TICKETS, ['has_multiple_centers' => false]);
+        $this->assertFalse(in_array('actions', $migrated->order, true), 'Alte gespeicherte Spalte actions wird beim Laden aus Reihenfolge entfernt');
+        $this->assertFalse($migrated->isVisible('actions'), 'Alte gespeicherte Spalte actions wird beim Laden aus Sichtbarkeit entfernt');
+        $this->assertEquals('updated_at', $migrated->order[0], 'Verbleibende benutzerdefinierte Reihenfolge bleibt nach Bereinigung erhalten');
 
         $defaults = $service->resetTablePreferences(7, UserUiPreferenceService::TABLE_TICKETS, ['has_multiple_centers' => false]);
         $this->assertEquals('number', $defaults->order[0], 'Reset stellt Standardreihenfolge wieder her');
@@ -360,6 +366,7 @@ final class TicketListErgonomicsTest
         $this->assertTrue(str_contains($viewContent, 'data-th-filter-trigger="status"'), 'Status Spaltenfilter existiert');
         $this->assertTrue(str_contains($viewContent, 'data-th-filter-trigger="assignee"'), 'Bearbeiter Spaltenfilter existiert');
         $this->assertTrue(str_contains($viewContent, 'data-columns-picker'), 'Spalten-Konfigurator existiert');
+        $this->assertFalse(str_contains($viewContent, 'data-col="actions"'), 'Obsolete Spalte Aktion wurde aus Ticket-Tabelle entfernt');
         $this->assertEquals(1, substr_count($viewContent, 'btn-primary'), 'Maximal ein btn-primary in der Ticket-Übersicht');
 
         $revisorMw = (string) file_get_contents($rootDir . '/app/Middleware/RevisorReadOnlyMiddleware.php');

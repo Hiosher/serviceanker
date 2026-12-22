@@ -246,23 +246,5 @@ if (!empty($summaryStats['oldest_at'])) {
             </tbody>
         </table>
     </div>
-    <?php if ($totalPages > 1): ?>
-        <div class="card-body flex-between">
-            <span class="text-muted text-sm">
-                <?= _e('reports.audit.pagination.page_of', ['page' => $currentPage, 'pages' => $totalPages]) ?>
-            </span>
-            <div class="action-group">
-                <?php if ($currentPage > 1): ?>
-                    <a href="/revisor<?= e($buildQuery(['page' => $currentPage - 1])) ?>" class="btn btn-outline btn-sm">
-                        <?= svg_icon('chevron-left') ?> <?= _e('reports.audit.pagination.prev') ?>
-                    </a>
-                <?php endif; ?>
-                <?php if ($currentPage < $totalPages): ?>
-                    <a href="/revisor<?= e($buildQuery(['page' => $currentPage + 1])) ?>" class="btn btn-outline btn-sm">
-                        <?= _e('reports.audit.pagination.next') ?> <?= svg_icon('chevron-right') ?>
-                    </a>
-                <?php endif; ?>
-            </div>
-        </div>
-    <?php endif; ?>
+    <?php $paginationItemCount = count($logs); require dirname(__DIR__) . '/partials/pagination.php'; ?>
 </div>

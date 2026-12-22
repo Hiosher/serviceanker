@@ -80,7 +80,7 @@ class IrmRepository
     /**
      * @return list<OrgPosition>
      */
-    public function findAllPositions(bool $onlyActive = false): array
+    public function findAllPositions(bool $onlyActive = false, ?int $limit = null, int $offset = 0): array
     {
         $sql = "
             SELECT p.*,
@@ -95,12 +95,27 @@ class IrmRepository
         if ($onlyActive) {
             $sql .= " WHERE p.is_active = 1";
         }
-        $sql .= " ORDER BY p.department ASC, p.name ASC";
+        $sql .= " ORDER BY p.department ASC, p.name ASC, p.id ASC";
+        if ($limit !== null) {
+            $safeLimit = max(1, min(500, $limit));
+            $safeOffset = max(0, $offset);
+            $sql .= " LIMIT {$safeLimit} OFFSET {$safeOffset}";
+        }
 
         $stmt = $this->pdo->query($sql);
         $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
         return array_map(static fn(array $r) => OrgPosition::fromDatabaseRow($r), $rows);
+    }
+
+    public function countPositions(bool $onlyActive = false): int
+    {
+        $sql = "SELECT COUNT(*) FROM org_positions p";
+        if ($onlyActive) {
+            $sql .= " WHERE p.is_active = 1";
+        }
+
+        return (int) $this->pdo->query($sql)->fetchColumn();
     }
 
     public function insertPosition(CreateOrgPositionDto $dto): int
@@ -373,7 +388,7 @@ class IrmRepository
     /**
      * @return list<IrmEntitlement>
      */
-    public function findEntitlementsByCiId(int $ciId, bool $onlyActive = false): array
+    public function findEntitlementsByCiId(int $ciId, bool $onlyActive = false, ?int $limit = null, int $offset = 0): array
     {
         $sql = "
             SELECT e.*, ci.name AS ci_name,
@@ -388,7 +403,12 @@ class IrmRepository
         if ($onlyActive) {
             $sql .= " AND e.is_active = 1";
         }
-        $sql .= " ORDER BY e.name ASC";
+        $sql .= " ORDER BY e.name ASC, e.id ASC";
+        if ($limit !== null) {
+            $safeLimit = max(1, min(500, $limit));
+            $safeOffset = max(0, $offset);
+            $sql .= " LIMIT {$safeLimit} OFFSET {$safeOffset}";
+        }
 
         $stmt = $this->pdo->prepare($sql);
         $stmt->execute([':ci_id' => $ciId]);
@@ -397,10 +417,22 @@ class IrmRepository
         return array_map(static fn(array $r) => IrmEntitlement::fromDatabaseRow($r), $rows);
     }
 
+    public function countEntitlementsByCiId(int $ciId, bool $onlyActive = false): int
+    {
+        $sql = "SELECT COUNT(*) FROM irm_entitlements e WHERE e.ci_id = :ci_id";
+        if ($onlyActive) {
+            $sql .= " AND e.is_active = 1";
+        }
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->execute([':ci_id' => $ciId]);
+
+        return (int) $stmt->fetchColumn();
+    }
+
     /**
      * @return list<IrmEntitlement>
      */
-    public function findAllEntitlements(bool $onlyActive = false): array
+    public function findAllEntitlements(bool $onlyActive = false, ?int $limit = null, int $offset = 0): array
     {
         $sql = "
             SELECT e.*, ci.name AS ci_name,
@@ -414,12 +446,27 @@ class IrmRepository
         if ($onlyActive) {
             $sql .= " WHERE e.is_active = 1";
         }
-        $sql .= " ORDER BY ci.name ASC, e.name ASC";
+        $sql .= " ORDER BY ci.name ASC, e.name ASC, e.id ASC";
+        if ($limit !== null) {
+            $safeLimit = max(1, min(500, $limit));
+            $safeOffset = max(0, $offset);
+            $sql .= " LIMIT {$safeLimit} OFFSET {$safeOffset}";
+        }
 
         $stmt = $this->pdo->query($sql);
         $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
         return array_map(static fn(array $r) => IrmEntitlement::fromDatabaseRow($r), $rows);
+    }
+
+    public function countAllEntitlements(bool $onlyActive = false): int
+    {
+        $sql = "SELECT COUNT(*) FROM irm_entitlements e";
+        if ($onlyActive) {
+            $sql .= " WHERE e.is_active = 1";
+        }
+
+        return (int) $this->pdo->query($sql)->fetchColumn();
     }
 
     public function insertEntitlement(CreateIrmEntitlementDto $dto): int
@@ -922,7 +969,7 @@ class IrmRepository
     /**
      * @return list<IrmProvisioningQueueItem>
      */
-    public function findAllQueueItems(?IrmQueueStatus $status = null, int $limit = 100): array
+    public function findAllQueueItems(?IrmQueueStatus $status = null, int $limit = 100, int $offset = 0): array
     {
         $sql = "
             SELECT q.*,
@@ -943,13 +990,36 @@ class IrmRepository
             $sql .= " WHERE q.status = :status";
             $params[':status'] = $status->value;
         }
-        $sql .= " ORDER BY q.id DESC LIMIT " . (int) $limit;
+        $safeLimit = max(1, min(500, $limit));
+        $safeOffset = max(0, $offset);
+        $sql .= " ORDER BY q.id DESC LIMIT {$safeLimit} OFFSET {$safeOffset}";
 
         $stmt = $this->pdo->prepare($sql);
         $stmt->execute($params);
         $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
         return array_map(static fn(array $r) => IrmProvisioningQueueItem::fromDatabaseRow($r), $rows);
+    }
+
+    public function countQueueItems(?IrmQueueStatus $status = null): int
+    {
+        $sql = "
+            SELECT COUNT(*)
+            FROM irm_provisioning_queue q
+            JOIN irm_user_entitlements ue ON q.user_entitlement_id = ue.id
+            JOIN users u ON ue.user_id = u.id
+            JOIN irm_entitlements e ON ue.entitlement_id = e.id
+            JOIN configuration_items ci ON e.ci_id = ci.id
+        ";
+        $params = [];
+        if ($status !== null) {
+            $sql .= " WHERE q.status = :status";
+            $params[':status'] = $status->value;
+        }
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->execute($params);
+
+        return (int) $stmt->fetchColumn();
     }
 
     public function linkManualTicketToQueueItem(int $id, int $ticketId): void

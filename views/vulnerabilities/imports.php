@@ -145,4 +145,5 @@ declare(strict_types=1);
             </tbody>
         </table>
     </div>
+    <?php $paginationItemCount = count($scanRuns); require dirname(__DIR__) . '/partials/pagination.php'; ?>
 </div>

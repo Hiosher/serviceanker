@@ -118,12 +118,6 @@ final readonly class UserUiPreferenceService
                 'required'        => false,
                 'default_visible' => true,
             ],
-            'actions' => [
-                'key'             => 'actions',
-                'label_key'       => 'tickets.index.th_action',
-                'required'        => false,
-                'default_visible' => true,
-            ],
         ];
     }
 

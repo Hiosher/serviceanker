@@ -21,6 +21,7 @@ use App\DTOs\CreateServiceRequestDto;
 use App\DTOs\DecideApprovalDto;
 use App\DTOs\LinkMasterTicketDto;
 use App\DTOs\LinkTicketAssetDto;
+use App\DTOs\PaginationDto;
 use App\DTOs\RemoveTicketCollaborationDto;
 use App\DTOs\RequestAdhocApprovalDto;
 use App\DTOs\SendTicketEmailDto;
@@ -214,9 +215,51 @@ final readonly class TicketController
         );
 
         $totalFilteredCount = $this->ticketService->countTicketsForUser($baseFilter, $userId, $canViewAll, $roleSlug);
-        $totalPages         = max(1, (int) ceil($totalFilteredCount / $perPage));
-        $currentPage        = min($pageRaw, $totalPages);
-        $offset             = ($currentPage - 1) * $perPage;
+        $ticketQueryParams = [];
+        if ($selectedCenterId !== null) {
+            $ticketQueryParams['center_id'] = (string) $selectedCenterId;
+        }
+        if ($baseFilter->type !== null) {
+            $ticketQueryParams['type'] = $baseFilter->type->value;
+        }
+        if ($baseFilter->status !== null) {
+            $ticketQueryParams['status'] = $baseFilter->status->value;
+        } elseif ($baseFilter->statusGroup !== null) {
+            $ticketQueryParams['status'] = $baseFilter->statusGroup;
+        }
+        if ($baseFilter->priority !== null) {
+            $ticketQueryParams['priority'] = $baseFilter->priority->value;
+        }
+        if ($selectedAssigneeFilter !== '') {
+            $ticketQueryParams['assignee'] = $selectedAssigneeFilter;
+        }
+        if ($baseFilter->searchQuery !== null && $baseFilter->searchQuery !== '') {
+            $ticketQueryParams['q'] = $baseFilter->searchQuery;
+        }
+        if ($baseFilter->sortBy !== 'updated_at') {
+            $ticketQueryParams['sort_by'] = $baseFilter->sortBy;
+            $ticketQueryParams['sort_order'] = $baseFilter->sortOrder;
+        } elseif ($baseFilter->sortOrder !== 'desc') {
+            $ticketQueryParams['sort_order'] = $baseFilter->sortOrder;
+        }
+        if ($baseFilter->activityFilter !== null && $baseFilter->activityFilter !== '') {
+            $ticketQueryParams['activity'] = $baseFilter->activityFilter;
+        }
+        if ($baseFilter->involvementFilter !== null && $baseFilter->involvementFilter !== '') {
+            $ticketQueryParams['involvement'] = $baseFilter->involvementFilter;
+        }
+
+        $pagination = PaginationDto::create(
+            requestedPage:  $pageRaw,
+            perPage:        $perPage,
+            totalItems:     $totalFilteredCount,
+            basePath:       '/tickets',
+            queryParams:    $ticketQueryParams,
+            defaultPerPage: 50,
+        );
+        $totalPages  = $pagination->totalPages();
+        $currentPage = $pagination->page;
+        $offset      = $pagination->offset();
 
         $filter = new TicketFilterDto(
             type:                   $baseFilter->type,
@@ -284,6 +327,7 @@ final readonly class TicketController
             'currentPage'            => $currentPage,
             'perPage'                => $perPage,
             'totalPages'             => $totalPages,
+            'pagination'             => $pagination,
             'canBulkEdit'            => $canBulkEdit,
         ]);
     }

@@ -387,6 +387,7 @@ class ChangeManagementRepository
     }
 
     /**
+     * @param list<int>|null $allowedServiceCenterIds
      * @return list<ChangeRequest>
      */
     public function listChanges(
@@ -399,10 +400,90 @@ class ChangeManagementRepository
         int $limit = 150,
         ?array $allowedServiceCenterIds = null,
         ?int $viewerUserId = null,
+        int $offset = 0,
     ): array {
         $sql = $this->baseSelectSql() . " WHERE 1=1";
         $params = [];
+        $this->appendListFilters(
+            $sql,
+            $params,
+            $category,
+            $phase,
+            $riskLevel,
+            $targetType,
+            $searchQuery,
+            $requesterId,
+            $allowedServiceCenterIds,
+            $viewerUserId,
+        );
 
+        $safeLimit = max(1, min(500, $limit));
+        $safeOffset = max(0, $offset);
+        $sql .= " ORDER BY c.`planned_start_at` DESC, c.`id` DESC LIMIT {$safeLimit} OFFSET {$safeOffset}";
+
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->execute($params);
+
+        $results = [];
+        while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
+            $results[] = $this->hydrateChange($row);
+        }
+
+        return $results;
+    }
+
+    /**
+     * Zählt Änderungsanträge mit identischen Filter- und Vertraulichkeitsbedingungen (F-101).
+     *
+     * @param list<int>|null $allowedServiceCenterIds
+     */
+    public function countChanges(
+        ?ChangeCategory $category = null,
+        ?ChangePhase $phase = null,
+        ?ChangeRiskLevel $riskLevel = null,
+        ?ChangeTargetType $targetType = null,
+        ?string $searchQuery = null,
+        ?int $requesterId = null,
+        ?array $allowedServiceCenterIds = null,
+        ?int $viewerUserId = null,
+    ): int {
+        $sql = "SELECT COUNT(*) FROM `changes` c WHERE 1=1";
+        $params = [];
+        $this->appendListFilters(
+            $sql,
+            $params,
+            $category,
+            $phase,
+            $riskLevel,
+            $targetType,
+            $searchQuery,
+            $requesterId,
+            $allowedServiceCenterIds,
+            $viewerUserId,
+        );
+
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->execute($params);
+
+        return (int) $stmt->fetchColumn();
+    }
+
+    /**
+     * @param array<string, mixed> $params
+     * @param list<int>|null $allowedServiceCenterIds
+     */
+    private function appendListFilters(
+        string &$sql,
+        array &$params,
+        ?ChangeCategory $category,
+        ?ChangePhase $phase,
+        ?ChangeRiskLevel $riskLevel,
+        ?ChangeTargetType $targetType,
+        ?string $searchQuery,
+        ?int $requesterId,
+        ?array $allowedServiceCenterIds,
+        ?int $viewerUserId,
+    ): void {
         if ($category !== null) {
             $sql .= " AND c.`change_category` = :category";
             $params[':category'] = $category->value;
@@ -424,26 +505,14 @@ class ChangeManagementRepository
             $params[':requester_id'] = $requesterId;
         }
         if ($searchQuery !== null && trim($searchQuery) !== '') {
-            $like = '%' . trim($searchQuery) . '%';
-            $sql .= " AND (c.`change_number` LIKE :sq1 OR c.`title` LIKE :sq2 OR c.`description` LIKE :sq3)";
+            $escaped = str_replace(['!', '%', '_'], ['!!', '!%', '!_'], trim($searchQuery));
+            $like = '%' . $escaped . '%';
+            $sql .= " AND (c.`change_number` LIKE :sq1 ESCAPE '!' OR c.`title` LIKE :sq2 ESCAPE '!' OR c.`description` LIKE :sq3 ESCAPE '!')";
             $params[':sq1'] = $like;
             $params[':sq2'] = $like;
             $params[':sq3'] = $like;
         }
         $this->appendConfidentialCenterScope($sql, $params, $allowedServiceCenterIds, 'c', 'lst_sc', $viewerUserId);
-
-        $safeLimit = max(1, min(500, $limit));
-        $sql .= " ORDER BY c.`planned_start_at` DESC, c.`id` DESC LIMIT {$safeLimit}";
-
-        $stmt = $this->pdo->prepare($sql);
-        $stmt->execute($params);
-
-        $results = [];
-        while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
-            $results[] = $this->hydrateChange($row);
-        }
-
-        return $results;
     }
 
     /**

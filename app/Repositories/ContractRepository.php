@@ -209,8 +209,13 @@ class ContractRepository
     /**
      * @return list<Contract>
      */
-    public function findAll(?ContractStatus $status = null, ?ContractType $type = null, ?string $search = null): array
-    {
+    public function findAll(
+        ?ContractStatus $status = null,
+        ?ContractType $type = null,
+        ?string $search = null,
+        ?int $limit = null,
+        int $offset = 0,
+    ): array {
         $sql = "
             SELECT
                 c.*,
@@ -222,7 +227,48 @@ class ContractRepository
             WHERE 1=1
         ";
         $params = [];
+        $this->appendListFilters($sql, $params, $status, $type, $search);
 
+        $sql .= " ORDER BY c.`end_date` ASC, c.`id` DESC";
+        if ($limit !== null) {
+            $safeLimit = max(1, min(500, $limit));
+            $safeOffset = max(0, $offset);
+            $sql .= " LIMIT {$safeLimit} OFFSET {$safeOffset}";
+        }
+
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->execute($params);
+
+        $results = [];
+        while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
+            $results[] = Contract::fromDatabaseRow($row);
+        }
+
+        return $results;
+    }
+
+    public function countAll(?ContractStatus $status = null, ?ContractType $type = null, ?string $search = null): int
+    {
+        $sql = "SELECT COUNT(*) FROM `contracts` c WHERE 1=1";
+        $params = [];
+        $this->appendListFilters($sql, $params, $status, $type, $search);
+
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->execute($params);
+
+        return (int) $stmt->fetchColumn();
+    }
+
+    /**
+     * @param array<string, mixed> $params
+     */
+    private function appendListFilters(
+        string &$sql,
+        array &$params,
+        ?ContractStatus $status,
+        ?ContractType $type,
+        ?string $search,
+    ): void {
         if ($status !== null) {
             $sql .= " AND c.`status` = :status";
             $params[':status'] = $status->value;
@@ -241,18 +287,6 @@ class ContractRepository
             $params[':q2'] = $like;
             $params[':q3'] = $like;
         }
-
-        $sql .= " ORDER BY c.`end_date` ASC, c.`id` DESC";
-
-        $stmt = $this->pdo->prepare($sql);
-        $stmt->execute($params);
-
-        $results = [];
-        while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
-            $results[] = Contract::fromDatabaseRow($row);
-        }
-
-        return $results;
     }
 
     /**

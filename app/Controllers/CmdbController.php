@@ -12,6 +12,7 @@ use App\Core\View;
 use App\DTOs\Contract\RecordAssetDisposalDto;
 use App\DTOs\CreateCiRelationshipDto;
 use App\DTOs\CreateConfigurationItemDto;
+use App\DTOs\PaginationDto;
 use App\DTOs\UpdateConfigurationItemDto;
 use App\DTOs\UpdateConfigurationItemStatusDto;
 use App\DTOs\Vulnerability\CiSoftwareComponentDto;
@@ -73,13 +74,33 @@ final readonly class CmdbController
         $type   = $typeRaw !== '' ? CiType::tryFrom($typeRaw) : null;
         $status = $statusRaw !== '' ? CiStatus::tryFrom($statusRaw) : null;
 
-        $cis = $this->cmdbService->getAllCis($type, $status, $search !== '' ? $search : null);
+        $totalCis = $this->cmdbService->countCis($type, $status, $search !== '' ? $search : null);
+        $pagination = PaginationDto::fromRequest(
+            request:     $request,
+            totalItems:  $totalCis,
+            basePath:    '/cmdb',
+            queryParams: [
+                'type'   => $typeRaw,
+                'status' => $statusRaw,
+                'q'      => $search,
+            ],
+        );
+
+        $cis = $this->cmdbService->getAllCis(
+            $type,
+            $status,
+            $search !== '' ? $search : null,
+            $pagination->limit(),
+            $pagination->offset(),
+        );
         $positions = $this->cmdbService->getAllOrgPositions();
         $typeTemplates = $this->cmdbService->getAllTypeTemplates();
 
         View::render('cmdb/index', [
             'pageTitle'     => Translator::trans('cmdb.page_titles.index'),
             'cis'           => $cis,
+            'totalCis'      => $totalCis,
+            'pagination'    => $pagination,
             'selectedType'  => $typeRaw,
             'selectedStatus'=> $statusRaw,
             'search'        => $search,

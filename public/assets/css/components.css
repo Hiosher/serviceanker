@@ -10102,18 +10102,6 @@ details.broadcast-accordion-item[open] summary .accordion-chevron {
     max-width: 300px;
 }
 
-.adm-csat-pagination {
-    padding-top: 0.85rem;
-    margin-top: 0.85rem;
-    border-top: 1px solid var(--border-color);
-    flex-wrap: wrap;
-    gap: 0.5rem;
-}
-
-.adm-csat-page-info {
-    font-size: 0.85rem;
-}
-
 /* --- 6. Beschaffungs-Blueprints (.adm-bp-*) --- */
 .adm-bp-title-row {
     display: flex;
@@ -10560,29 +10548,6 @@ details.broadcast-accordion-item[open] summary .accordion-chevron {
 .adm-mail-actions-cell {
     text-align: right;
     white-space: nowrap;
-}
-
-.adm-mail-pagination {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 1rem;
-    flex-wrap: wrap;
-    margin-top: 1.25rem;
-}
-
-.adm-mail-page-links {
-    display: flex;
-    gap: 0.35rem;
-    flex-wrap: wrap;
-    align-items: center;
-}
-
-.adm-mail-page-active {
-    border-color: var(--primary);
-    color: var(--primary);
-    background: var(--primary-light);
-    font-weight: 700;
 }
 
 .adm-mail-form-grid-2 {
@@ -15068,17 +15033,65 @@ details.broadcast-accordion-item[open] summary .accordion-chevron {
     background: var(--bg-surface);
 }
 
+.card-body > .table-pagination-bar {
+    margin: 0.75rem -1.25rem -1.25rem;
+    padding: 0.75rem 1.25rem;
+}
+
 .table-pagination-controls,
-.table-pagination-per-page {
+.table-pagination-per-page,
+.table-pagination-pages {
     display: flex;
     align-items: center;
     flex-wrap: wrap;
-    gap: 0.4rem;
+    gap: 0.35rem;
+}
+
+.table-pagination-controls {
+    gap: 0.75rem;
+}
+
+.table-pagination-nav {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+}
+
+.table-pagination-num {
+    min-width: 1.85rem;
+    justify-content: center;
+}
+
+.table-pagination-ellipsis {
+    padding: 0 0.25rem;
+    font-size: 0.84rem;
+    user-select: none;
 }
 
 .table-pagination-info,
 .table-pagination-page {
     font-size: 0.84rem;
+}
+
+.table-pagination-page {
+    display: none;
+}
+
+@media (max-width: 768px) {
+    .table-pagination-bar {
+        flex-direction: column;
+        align-items: stretch;
+    }
+    .table-pagination-controls {
+        justify-content: space-between;
+    }
+    .table-pagination-pages {
+        display: none;
+    }
+    .table-pagination-page {
+        display: inline;
+    }
 }
 
 .irm-bulk-bar-inner {

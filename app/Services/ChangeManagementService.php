@@ -973,6 +973,7 @@ final readonly class ChangeManagementService
         int $limit = 150,
         ?array $allowedServiceCenterIds = null,
         ?int $viewerUserId = null,
+        int $offset = 0,
     ): array {
         return $this->changeRepository->listChanges(
             category:                $category,
@@ -982,6 +983,32 @@ final readonly class ChangeManagementService
             searchQuery:             $searchQuery,
             requesterId:             $requesterId,
             limit:                   $limit,
+            allowedServiceCenterIds: $allowedServiceCenterIds,
+            viewerUserId:            $viewerUserId,
+            offset:                  $offset,
+        );
+    }
+
+    /**
+     * @param list<int>|null $allowedServiceCenterIds
+     */
+    public function countChanges(
+        ?ChangeCategory $category = null,
+        ?ChangePhase $phase = null,
+        ?ChangeRiskLevel $riskLevel = null,
+        ?ChangeTargetType $targetType = null,
+        ?string $searchQuery = null,
+        ?int $requesterId = null,
+        ?array $allowedServiceCenterIds = null,
+        ?int $viewerUserId = null,
+    ): int {
+        return $this->changeRepository->countChanges(
+            category:                $category,
+            phase:                   $phase,
+            riskLevel:               $riskLevel,
+            targetType:              $targetType,
+            searchQuery:             $searchQuery,
+            requesterId:             $requesterId,
             allowedServiceCenterIds: $allowedServiceCenterIds,
             viewerUserId:            $viewerUserId,
         );

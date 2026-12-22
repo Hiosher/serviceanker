@@ -10,7 +10,7 @@ declare(strict_types=1);
 <div class="page-toolbar">
     <div class="page-toolbar-left action-group">
         <a href="/vulnerabilities" class="btn btn-outline btn-sm"><?= svg_icon('arrow-left') ?> <?= _e('vulnerabilities.common.back_cockpit') ?></a>
-        <span class="badge badge-neutral"><?= _e('vulnerabilities.campaigns.count_badge', ['count' => count($campaigns)]) ?></span>
+        <span class="badge badge-neutral"><?= _e('vulnerabilities.campaigns.count_badge', ['count' => isset($pagination) && $pagination instanceof \App\DTOs\PaginationDto ? $pagination->totalItems : count($campaigns)]) ?></span>
     </div>
     <?php if ($canManage): ?>
         <div class="page-toolbar-right">
@@ -57,6 +57,7 @@ declare(strict_types=1);
             </tbody>
         </table>
     </div>
+    <?php $paginationItemCount = count($campaigns); require dirname(__DIR__) . '/partials/pagination.php'; ?>
 </div>
 
 <?php if ($canManage): ?>

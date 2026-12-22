@@ -13,7 +13,9 @@ declare(strict_types=1);
  */
 $trendDays = $trendDays ?? 90;
 $trendPoints = $trendPoints ?? [];
+$trendTablePoints = $trendTablePoints ?? array_slice(array_reverse($trendPoints), 0, 10);
 $trendSvg = $trendSvg ?? '';
+$topAdvisories = $topAdvisories ?? ($kpis->topAdvisories ?? []);
 $exclusionRules = $exclusionRules ?? [];
 $exclusionSummary = $exclusionSummary ?? ['total' => 0, 'active' => 0, 'due_soon' => 0, 'expired' => 0, 'disabled' => 0];
 $nowUtc = $nowUtc ?? new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
@@ -56,7 +58,7 @@ $nowUtc = $nowUtc ?? new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
     </div>
 </div>
 
-<div class="card mb-lg">
+<div class="card mb-lg" id="report-trend-table">
     <div class="card-header flex-between">
         <h3><?= svg_icon('chart') ?> <?= _e('vulnerabilities.reports.trend_title', ['days' => $trendDays]) ?></h3>
         <div class="action-group">
@@ -90,7 +92,7 @@ $nowUtc = $nowUtc ?? new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
                         </tr>
                     </thead>
                     <tbody>
-                        <?php foreach (array_slice(array_reverse($trendPoints), 0, 10) as $pt): ?>
+                        <?php foreach ($trendTablePoints as $pt): ?>
                             <tr>
                                 <td class="text-mono"><?= e($pt->snapshotDate) ?></td>
                                 <td class="text-mono fw-bold"><?= (int) $pt->openTotal ?></td>
@@ -105,6 +107,11 @@ $nowUtc = $nowUtc ?? new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
             </div>
         <?php endif; ?>
     </div>
+    <?php
+    $pagination = $trendPagination ?? null;
+    $paginationItemCount = count($trendTablePoints);
+    require dirname(__DIR__) . '/partials/pagination.php';
+    ?>
 </div>
 
 <?php if ($canExportVulnReports): ?>
@@ -165,7 +172,7 @@ $nowUtc = $nowUtc ?? new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
         </div>
     </div>
 
-    <div class="card">
+    <div class="card" id="report-top-cves">
         <div class="card-header">
             <h3><?= _e('vulnerabilities.reports.top_cves_title') ?></h3>
         </div>
@@ -179,10 +186,10 @@ $nowUtc = $nowUtc ?? new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
                     </tr>
                 </thead>
                 <tbody>
-                    <?php if (empty($kpis->topAdvisories)): ?>
+                    <?php if (empty($topAdvisories)): ?>
                         <tr><td colspan="3" class="empty-cell"><?= _e('vulnerabilities.index.empty') ?></td></tr>
                     <?php else: ?>
-                        <?php foreach ($kpis->topAdvisories as $row): ?>
+                        <?php foreach ($topAdvisories as $row): ?>
                             <tr>
                                 <td class="text-mono fw-bold"><?= e((string) ($row['advisory_key'] ?? '')) ?></td>
                                 <td><?= e((string) ($row['title'] ?? '')) ?></td>
@@ -193,11 +200,16 @@ $nowUtc = $nowUtc ?? new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
                 </tbody>
             </table>
         </div>
+        <?php
+        $pagination = $topAdvisoriesPagination ?? null;
+        $paginationItemCount = count($topAdvisories);
+        require dirname(__DIR__) . '/partials/pagination.php';
+        ?>
     </div>
 </div>
 
 <div class="grid-two-col mb-lg">
-    <div class="card">
+    <div class="card" id="report-not-affected">
         <div class="card-header">
             <h3><?= _e('vulnerabilities.reports.not_affected_title') ?></h3>
         </div>
@@ -223,9 +235,14 @@ $nowUtc = $nowUtc ?? new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
                 </tbody>
             </table>
         </div>
+        <?php
+        $pagination = $notAffectedPagination ?? null;
+        $paginationItemCount = count($notAffected);
+        require dirname(__DIR__) . '/partials/pagination.php';
+        ?>
     </div>
 
-    <div class="card">
+    <div class="card" id="report-exceptions">
         <div class="card-header">
             <h3><?= _e('vulnerabilities.reports.exceptions_title') ?></h3>
         </div>
@@ -253,10 +270,15 @@ $nowUtc = $nowUtc ?? new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
                 </tbody>
             </table>
         </div>
+        <?php
+        $pagination = $exceptionsPagination ?? null;
+        $paginationItemCount = count($exceptions);
+        require dirname(__DIR__) . '/partials/pagination.php';
+        ?>
     </div>
 </div>
 
-<div class="card">
+<div class="card" id="report-exclusions">
     <div class="card-header flex-between">
         <h3><?= _e('vulnerabilities.exclusions.list_title') ?></h3>
         <div class="action-group">
@@ -300,4 +322,9 @@ $nowUtc = $nowUtc ?? new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
             </tbody>
         </table>
     </div>
+    <?php
+    $pagination = $exclusionsPagination ?? null;
+    $paginationItemCount = count($exclusionRules);
+    require dirname(__DIR__) . '/partials/pagination.php';
+    ?>
 </div>

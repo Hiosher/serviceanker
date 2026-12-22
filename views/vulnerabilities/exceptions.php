@@ -16,12 +16,15 @@ $canReqException = $canReqException ?? false;
 <div class="page-toolbar" id="vulnerability-exceptions-root">
     <div class="page-toolbar-left action-group">
         <a href="/vulnerabilities" class="btn btn-outline btn-sm"><?= svg_icon('arrow-left') ?> <?= _e('vulnerabilities.common.back_cockpit') ?></a>
-        <span class="badge badge-neutral"><?= _e('vulnerabilities.exceptions.count_badge', ['count' => count($exceptions)]) ?></span>
+        <span class="badge badge-neutral"><?= _e('vulnerabilities.exceptions.count_badge', ['count' => isset($pagination) && $pagination instanceof \App\DTOs\PaginationDto ? $pagination->totalItems : count($exceptions)]) ?></span>
     </div>
 </div>
 
 <div class="card filter-card mb-lg">
     <form method="get" action="/vulnerabilities/exceptions" class="filter-bar">
+        <?php if (isset($pagination) && $pagination instanceof \App\DTOs\PaginationDto && $pagination->perPage !== $pagination->defaultPerPage): ?>
+            <input type="hidden" name="per_page" value="<?= (int) $pagination->perPage ?>">
+        <?php endif; ?>
         <div class="form-group filter-field">
             <label for="exc-st"><?= _e('vulnerabilities.col.status') ?></label>
             <select id="exc-st" name="status" class="form-control form-control-sm" data-submit-on-change="true">
@@ -119,6 +122,7 @@ $canReqException = $canReqException ?? false;
             </tbody>
         </table>
     </div>
+    <?php $paginationItemCount = count($exceptions); require dirname(__DIR__) . '/partials/pagination.php'; ?>
 </div>
 
 <?php if ($canReqException): ?>

@@ -51,15 +51,12 @@ final class ImportJobRepository
             $params[':domain'] = $domain;
         }
 
-        $sql .= " ORDER BY j.created_at DESC LIMIT :limit OFFSET :offset";
+        $safeLimit = max(1, min(500, $limit));
+        $safeOffset = max(0, $offset);
+        $sql .= " ORDER BY j.created_at DESC, j.id DESC LIMIT {$safeLimit} OFFSET {$safeOffset}";
 
         $stmt = $this->pdo->prepare($sql);
-        foreach ($params as $k => $v) {
-            $stmt->bindValue($k, $v);
-        }
-        $stmt->bindValue(':limit', $limit, PDO::PARAM_INT);
-        $stmt->bindValue(':offset', $offset, PDO::PARAM_INT);
-        $stmt->execute();
+        $stmt->execute($params);
 
         $jobs = [];
         while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
